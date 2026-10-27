@@ -3,8 +3,14 @@
  *
  * Linear / Jira: when a comment tagged [customer-reply] is added to an issue,
  * route it back to the partner's original channel as a reply.
+ *
+ * Required env vars:
+ *   LINEAR_WEBHOOK_SECRET  — Linear webhook signing secret (Settings → API → Webhooks)
+ *   JIRA_WEBHOOK_SECRET    — Jira webhook secret token
+ *   INBOUND_WEBHOOK_SECRET — Bearer token for the generic /resolve endpoint
  */
 import { Hono } from 'hono';
+import { createHmac, timingSafeEqual } from 'crypto';
 import { eq, and } from 'drizzle-orm';
 import { getDb } from '../database.js';
 import { monitoredMessages } from '../db/index.js';
@@ -13,10 +19,34 @@ import type { HonoEnv } from '../hono-types.js';
 
 export const inboundWebhooksRoute = new Hono<HonoEnv>();
 
+// Verify HMAC-SHA256 signature. Returns false if secret not configured (warn-only in dev).
+function verifyHmac(secret: string | undefined, sigHeader: string | undefined, body: string): boolean {
+  if (!secret) return true; // no secret configured — skip (log warning in prod via caller)
+  if (!sigHeader) return false;
+  // Strip 'sha256=' prefix if present (Linear format)
+  const incoming = sigHeader.startsWith('sha256=') ? sigHeader.slice(7) : sigHeader;
+  const expected = createHmac('sha256', secret).update(body).digest('hex');
+  try {
+    return timingSafeEqual(Buffer.from(incoming, 'hex'), Buffer.from(expected, 'hex'));
+  } catch {
+    return false;
+  }
+}
+
 // Linear webhook — POST /api/inbound-webhooks/linear
 // Receives issue comment events. Routes [customer-reply]-tagged comments to partner.
 inboundWebhooksRoute.post('/linear', async c => {
-  const payload = await c.req.json() as Record<string, unknown>;
+  const rawBody = await c.req.text();
+  const linearSecret = process.env['LINEAR_WEBHOOK_SECRET'];
+  const sig = c.req.header('linear-signature') ?? c.req.header('x-hub-signature-256');
+  if (linearSecret && !verifyHmac(linearSecret, sig, rawBody)) {
+    return c.json({ error: 'Invalid signature' }, 401);
+  }
+  if (!linearSecret) {
+    console.warn('[inbound-webhooks/linear] LINEAR_WEBHOOK_SECRET not set — signature verification skipped');
+  }
+
+  const payload = JSON.parse(rawBody) as Record<string, unknown>;
 
   // Only handle IssueComment actions
   if (payload['type'] !== 'Comment' || payload['action'] !== 'create') {
@@ -62,7 +92,17 @@ inboundWebhooksRoute.post('/linear', async c => {
 // Jira webhook — POST /api/inbound-webhooks/jira
 // Receives issue comment events. Routes [customer-reply]-tagged comments to partner.
 inboundWebhooksRoute.post('/jira', async c => {
-  const payload = await c.req.json() as Record<string, unknown>;
+  const rawBody = await c.req.text();
+  const jiraSecret = process.env['JIRA_WEBHOOK_SECRET'];
+  const sig = c.req.header('x-hub-signature-256') ?? c.req.header('x-hub-signature');
+  if (jiraSecret && !verifyHmac(jiraSecret, sig, rawBody)) {
+    return c.json({ error: 'Invalid signature' }, 401);
+  }
+  if (!jiraSecret) {
+    console.warn('[inbound-webhooks/jira] JIRA_WEBHOOK_SECRET not set — signature verification skipped');
+  }
+
+  const payload = JSON.parse(rawBody) as Record<string, unknown>;
 
   // Jira webhook event type for comment creation
   const webhookEvent = String(payload['webhookEvent'] ?? '');
@@ -102,7 +142,23 @@ inboundWebhooksRoute.post('/jira', async c => {
 
 // Generic resolve endpoint — POST /api/inbound-webhooks/resolve
 // Allows external systems to mark a conversation resolved via webhook.
+// Requires Authorization: Bearer <INBOUND_WEBHOOK_SECRET> header.
 inboundWebhooksRoute.post('/resolve', async c => {
+  const secret = process.env['INBOUND_WEBHOOK_SECRET'];
+  if (secret) {
+    const auth = c.req.header('authorization') ?? '';
+    const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
+    let valid = false;
+    try {
+      valid = token.length > 0 && timingSafeEqual(Buffer.from(token), Buffer.from(secret));
+    } catch {
+      valid = false;
+    }
+    if (!valid) return c.json({ error: 'Unauthorized' }, 401);
+  } else {
+    console.warn('[inbound-webhooks/resolve] INBOUND_WEBHOOK_SECRET not set — endpoint is unauthenticated');
+  }
+
   let body: { conversationId?: string; orgId?: string };
   try {
     body = await c.req.json<typeof body>();

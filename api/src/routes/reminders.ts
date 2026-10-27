@@ -104,14 +104,12 @@ remindersRoute.post(
       const reminder = await updateReminderStatus(db, id, orgId, status);
 
       // Manage the BullMQ repeating job.
-      const jobKey = `reminder:${id}`;
+      // For 'ended', remove the repeating job entirely.
+      // For 'paused'/'active', the DB status is the source of truth — the worker
+      // checks it before processing, so no queue-level pause is needed.
+      // (reminderQueue.pause() is a global operation that would stop ALL reminders.)
       if (status === 'ended') {
-        // Remove the repeating job entirely.
-        await reminderQueue.removeRepeatable(jobKey, { every: reminder.intervalHours * 3600000 });
-      } else if (status === 'paused') {
-        await reminderQueue.pause();
-      } else if (status === 'active') {
-        await reminderQueue.resume();
+        await reminderQueue.removeRepeatable(`reminder:${id}`, { every: reminder.intervalHours * 3600000 });
       }
 
       return c.json({ reminder });
