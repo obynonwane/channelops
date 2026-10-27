@@ -1,0 +1,254 @@
+# ChannelOps — Claude Context
+
+ChannelOps is a multi-tenant B2B communication platform for teams managing large
+networks of external stakeholders across messaging platforms — Slack, Teams, WhatsApp,
+Telegram, Google Chat, Discord, Line, Viber, Mattermost, Email, SMS, and more.
+
+**North star:** Write once. Deliver everywhere. Track every response.
+**First value in under 3 minutes. Full power discovered over time.**
+
+The full product spec lives in `SAAS_PRD.md` in this directory. Read it before making
+any architectural or product decisions. The HTML version (`SAAS_PRD.html`) is generated
+by `build_prd_html.py` — run `python3 build_prd_html.py` to regenerate after edits.
+
+---
+
+## What ChannelOps does
+
+Two things:
+
+**1. Announcements** — Operators write a message once. The platform formats it natively
+for every connected channel (Slack mrkdwn, Telegram HTML, WhatsApp template, etc.) and
+delivers it to every partner simultaneously. Operators see per-channel delivery status
+and confirmation tracking in real time.
+
+**2. Reminders** — Recurring check-ins that ask recipients to confirm they have completed
+an action. Reminders re-send on a schedule until the deadline or until all targets
+acknowledge. Progress is tracked per-target.
+
+---
+
+## Tech Stack — locked decisions
+
+Do not revisit these without a concrete reason. Switching mid-build is weeks of rework.
+
+### Repo structure — three self-contained apps
+
+```
+channelops/
+├── web/          # Next.js 15 (App Router) — customer UI + admin panel
+├── api/          # Hono + Zod — REST API + webhook ingestion
+└── worker/       # Node.js + BullMQ — scheduler, reminders, ack polling
+```
+
+Each app is fully self-contained with its own `package.json`, `tsconfig.json`, `node_modules`, and (for api) `migrations/`.
+The db schema, types, and utilities are inlined into `src/db/` and `src/types/` within each app that needs them.
+
+Start all three in separate terminals:
+- `cd web && npm run dev`
+- `cd api && npm run dev`
+- `cd worker && npm run dev`
+
+### Framework choices
+
+| Layer           | Choice                  | Reason                                                                 |
+|-----------------|-------------------------|------------------------------------------------------------------------|
+| Frontend        | Next.js 15 (App Router) | RSC, file-based routing, strong AI codegen support                     |
+| API backend     | Hono + Zod              | Lightweight, TypeScript-first, ultrafast. Routes are plain functions.  |
+| Background jobs | Node.js + BullMQ        | Scheduled sends, retries, ack polling. Long-running, not HTTP.         |
+| Database        | PostgreSQL + Drizzle ORM | TypeScript-first ORM, SQL-close, no magic                             |
+| Auth            | Better Auth             | Self-hosted OSS. Sessions, MFA, SSO, org membership. We own the data. |
+| Job queue       | BullMQ + Redis          | Dead-letter queues, per-platform rate limiting, retry logic built in   |
+| Payments        | Stripe                  | Billing tiers, seat metering, trial management, usage overages         |
+| Email           | Resend                  | Invites, approval notifications, scheduled reports                     |
+| Object storage  | Cloudflare R2           | Attachments, exported reports. No egress fees.                         |
+| Structure       | Self-contained apps     | Each app has its own package.json, node_modules, and tsconfig          |
+| Deployment      | Railway                 | One project: web, api, worker, admin as separate services              |
+| AI              | @anthropic-ai/sdk       | Formatting, classification, Auto-pilot (haiku for classification, sonnet for composition) |
+
+### Why Hono over NestJS
+
+Hono routes are plain functions. The AI generates them correctly and they are
+readable at a glance. NestJS enforced structure (modules, DI, decorators) pays
+off at 5+ engineers writing independently — not before. When the team grows to
+that size, evaluate migration. Until then, enforce structure through conventions:
+
+```
+apps/api/src/
+├── routes/           # Hono route + Zod schema + OpenAPI spec
+├── services/         # Business logic — no HTTP concepts
+├── repositories/     # Drizzle queries — no business logic
+└── middleware/       # Auth, rate limiting, logging
+```
+
+Routes handle HTTP only. Services hold all logic. Repositories hold all queries.
+This is non-negotiable from commit one.
+
+### Why Better Auth over Clerk/Auth0
+
+Better Auth is open-source MIT, runs on our Postgres DB, no third party holds
+user credentials. Covers: sessions, MFA (TOTP + backup codes), SSO (SAML/OIDC
+for Enterprise), org membership, invite flows, API key issuance. Do not switch
+to a managed provider unless Better Auth has a critical unpatched CVE.
+
+---
+
+## Database migrations — rules
+
+Every schema change is a versioned migration file with both UP and DOWN.
+No exceptions. No migration ships without a working DOWN.
+
+```
+packages/db/migrations/
+  0001_initial_schema.sql
+  0002_add_spaces.sql
+  0003_add_channels.sql
+  ...
+  NNNN_<description>.sql    # always 4-digit zero-padded
+```
+
+Each file structure:
+```sql
+-- UP
+ALTER TABLE ...;
+
+-- DOWN
+ALTER TABLE ...;  -- must fully reverse the UP
+```
+
+Migration rules:
+- Never edit a migration after it has been applied
+- Every migration has a working DOWN
+- Never drop a column in the same migration that removes the code using it
+- Additive changes first, removals in a later migration
+- NOT NULL columns always have a DEFAULT or a backfill in the same migration
+- UNIQUE and index additions use CONCURRENTLY in production
+
+Tracking table (created in 0001):
+```sql
+CREATE TABLE schema_migrations (
+  version     TEXT PRIMARY KEY,   -- '0003_add_channels'
+  applied_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  applied_by  TEXT NOT NULL       -- service name or 'manual'
+);
+```
+
+Runner: auto-runs on startup before first request. Wraps each migration in a
+transaction — partial applies are impossible. Manual rollback: `node migrate down`
+applies the DOWN of the most recent migration. `--steps N` rolls back N.
+
+---
+
+## Core data model (quick reference)
+
+```
+orgs                  — one billing account, one subscription
+users                 — org members; org_role = org_owner | org_admin | NULL
+spaces                — isolated operational contexts within an org
+space_members         — user ↔ space with a role (space_admin|operator|drafter|viewer)
+platform_connections  — one row per connected workspace/account per platform
+channels              — one row per connected channel/group (linked to platform_connection)
+partners              — external stakeholder entities (company or individual)
+announcements         — one row per announcement (source markdown, status, send_at)
+variants              — one row per platform per announcement (rendered payload)
+delivery_log          — one row per channel per announcement (status, sent_at, error)
+reminder_configs      — recurring check-in configs (interval, deadline, status)
+target_acknowledgments — per-target ack tracking for reminders
+```
+
+Full schema with all columns, indexes, and FK constraints: see SAAS_PRD.md §10.2.
+
+---
+
+## Key product rules (do not violate)
+
+- **Plain language everywhere.** No jargon in the UI. "Variant" → "Preview". "Ack" → "Confirmation". "Space" hidden during onboarding until a second team joins. "Monitoring" → "See partner replies". If a word needs defining, change the word.
+- **One variant per platform, not per channel.** Render once, fan out to all channels on that platform. Never render separately per channel — wastes tokens, risks inconsistency.
+- **Test sends are always immediate.** `env=test` channels receive instantly, every time. No scheduling option for test.
+- **`env` is the safety gate.** Test and production targets never cross. Enforced in dispatcher before every send.
+- **`send_at` stored in UTC always.** UI converts local time to UTC before sending to API.
+- **Cancellation only applies to `approved` (scheduled) announcements.** Drafts are deleted, not cancelled.
+- **Migrations: never edit an applied migration.** Always add a new one.
+- **Secrets never hardcoded.** All tokens and credentials come from environment variables.
+
+---
+
+## Roles (flat, 6 total)
+
+```
+Org Owner      — full access, billing, can delete org
+Org Admin      — full access except billing deletion
+Space Admin    — full access within their Space(s)
+Space Operator — send, schedule, test, retry within their Space(s)
+Space Drafter  — create and edit drafts only (cannot send)
+Space Viewer   — read-only within their Space(s)
+```
+
+Full RBAC matrix: SAAS_PRD.md §16.
+
+---
+
+## Pricing tiers (summary)
+
+| Tier       | Channels | Seats | Key limits                                   |
+|------------|----------|-------|----------------------------------------------|
+| Starter    | 20       | 3     | No approval workflow, 1 Space, 1 agent rule  |
+| Pro        | 75       | 10    | Approval workflow, 3 Spaces                  |
+| Growth     | 250      | 25    | White-label subdomain, CRM sync, 10 Spaces   |
+| Scale      | 750      | 75    | SSO, SCIM, agent triggers, unlimited Spaces  |
+| Enterprise | Custom   | Custom| Custom domain, SLA, dedicated infra          |
+
+Full pricing with feature flags per tier: SAAS_PRD.md §14.
+
+---
+
+## Landing page — implemented
+
+The landing page is live at `web/src/app/page.tsx`. It is fully self-contained
+(inline styles + injected CSS, no Tailwind). Full spec: SAAS_PRD.md §46.5.
+
+**Headline:** "One message out. / Every response back."
+**Badge:** "Announcement platform for partner networks"
+
+**Colour palette (locked):**
+- Background: `#F7F6F3` (warm off-white)
+- Accent: `#C84000` (burnt orange)
+- Ink: `#0F0E0C`
+- Dark showcase bg: `#0D0B09` (used inside animated scenes only)
+
+**Typography:** Inter (UI) + Fraunces (display headings)
+
+**Sections in order:** MegaNav → Hero → DarkNetworkScene → PlatformStrip →
+PublicDemo → PartnerRepliesScene → ConfirmationTrackingScene → ApiHealthScene →
+PlatformEcosystem → GettingStarted → FAQ → CTAFooter
+
+All animated scenes auto-advance on a timer with manual step dots. Animations
+disabled when `prefers-reduced-motion` is set.
+
+---
+
+## What to build first (Phase 1 scope)
+
+See SAAS_PRD.md §17 for the full build roadmap. Phase 1 covers:
+1. App scaffold (three self-contained apps: web, api, worker)
+2. Database migrations runner + `0001_initial_schema.sql`
+3. Better Auth setup (sessions, org membership, invite flow)
+4. Core announcement flow (draft → format → test → send)
+5. Slack + Telegram + Discord connectors
+6. Basic delivery tracking
+7. Landing page
+
+Everything in Phase 1 is single-Space, single-org. Multi-tenancy layering comes
+in Phase 2.
+
+---
+
+## Language and style
+
+- TypeScript throughout — no JavaScript files in any app
+- No `any` types — use `unknown` and narrow
+- Zod for all external input validation (API boundaries, env vars, webhook payloads)
+- Drizzle for all DB queries — no raw SQL except in migrations
+- All dates stored and compared in UTC
+- Error messages are plain English — no stack traces, no HTTP codes in customer-facing surfaces
+- Each app runs independently: `npm run dev` from its own directory

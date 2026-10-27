@@ -1,0 +1,126 @@
+import { Hono } from 'hono';
+import { zValidator } from '@hono/zod-validator';
+import { z } from 'zod';
+import crypto from 'node:crypto';
+import { eq } from 'drizzle-orm';
+import { getDb } from '../../database.js';
+import { orgContext } from '../../middleware/org-context.js';
+import { addWhatsAppNumber } from '../../services/whatsapp-connector.js';
+import { getPlatformConnectionsByOrg } from '../../repositories/platform-connections.js';
+import { platformConnections } from '../../db/index.js';
+import { ingestMessage } from '../../services/monitoring.js';
+import type { HonoEnv } from '../../hono-types.js';
+
+export const whatsappRoute = new Hono<HonoEnv>();
+
+const connectSchema = z.object({
+  phoneNumberId: z.string().min(1),
+  accessToken: z.string().min(1),
+  phoneNumber: z.string().min(1),
+});
+
+// Connect a WhatsApp Business number.
+whatsappRoute.post('/connect', orgContext, zValidator('json', connectSchema), async c => {
+  const orgId = c.get('orgId');
+  const { phoneNumberId, accessToken, phoneNumber } = c.req.valid('json');
+  const db = getDb();
+
+  try {
+    const result = await addWhatsAppNumber(db, { orgId, phoneNumberId, accessToken, phoneNumber });
+    return c.json(result, 201);
+  } catch (err) {
+    return c.json({ error: String(err) }, 400);
+  }
+});
+
+// List connected WhatsApp numbers.
+whatsappRoute.get('/connections', orgContext, async c => {
+  const orgId = c.get('orgId');
+  const db = getDb();
+  const connections = await getPlatformConnectionsByOrg(db, orgId, 'whatsapp');
+  return c.json({ connections });
+});
+
+// ── Meta webhook verification (GET) ─────────────────────────────────────────
+// Meta calls this when you save the webhook URL in the app dashboard.
+whatsappRoute.get('/webhook', async c => {
+  const mode = c.req.query('hub.mode');
+  const token = c.req.query('hub.verify_token');
+  const challenge = c.req.query('hub.challenge');
+
+  const verifyToken = process.env['WHATSAPP_VERIFY_TOKEN'];
+  if (!verifyToken) return c.text('WHATSAPP_VERIFY_TOKEN not configured', 500);
+
+  if (mode === 'subscribe' && token === verifyToken) {
+    return c.text(challenge ?? '', 200);
+  }
+  return c.text('Forbidden', 403);
+});
+
+// ── Meta webhook inbound messages (POST) ────────────────────────────────────
+// Meta signs each delivery with X-Hub-Signature-256 using the App Secret.
+whatsappRoute.post('/webhook', async c => {
+  const appSecret = process.env['WHATSAPP_APP_SECRET'];
+  const rawBody = await c.req.text();
+
+  if (appSecret) {
+    const sig = c.req.header('x-hub-signature-256') ?? '';
+    const expected = 'sha256=' + crypto.createHmac('sha256', appSecret).update(rawBody).digest('hex');
+    const sigBuf = Buffer.from(sig);
+    const expBuf = Buffer.from(expected);
+    if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+      return c.json({ error: 'Invalid signature' }, 401);
+    }
+  }
+
+  const payload = JSON.parse(rawBody) as Record<string, unknown>;
+  const db = getDb();
+
+  const entries = payload['entry'] as Array<Record<string, unknown>> | undefined;
+  if (!entries?.length) return c.json({ ok: true });
+
+  for (const entry of entries) {
+    const changes = entry['changes'] as Array<Record<string, unknown>> | undefined;
+    if (!changes?.length) continue;
+
+    for (const change of changes) {
+      const value = change['value'] as Record<string, unknown> | undefined;
+      if (!value) continue;
+
+      const phoneNumberId = String(value['phone_number_id'] ?? '');
+      const messages = value['messages'] as Array<Record<string, unknown>> | undefined;
+      if (!messages?.length) continue;
+
+      // Find the platformConnection by phoneNumberId in meta.
+      const allConnections = await db.query.platformConnections.findMany({
+        where: eq(platformConnections.platform, 'whatsapp'),
+      });
+      const conn = allConnections.find(c => {
+        const meta = c.meta as Record<string, string> | null;
+        return meta?.['phoneNumberId'] === phoneNumberId;
+      });
+      if (!conn) continue;
+
+      for (const msg of messages) {
+        if (msg['type'] !== 'text') continue;
+        const textObj = msg['text'] as Record<string, unknown> | undefined;
+        const body = String(textObj?.['body'] ?? '');
+        if (!body) continue;
+
+        const from = String(msg['from'] ?? '');
+        const msgId = String(msg['id'] ?? '');
+
+        await ingestMessage(db, {
+          orgId: conn.orgId,
+          platform: 'whatsapp',
+          externalChannelId: from,
+          externalMsgId: msgId,
+          senderId: from,
+          body,
+        });
+      }
+    }
+  }
+
+  return c.json({ ok: true });
+});

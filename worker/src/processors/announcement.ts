@@ -1,0 +1,207 @@
+/**
+ * Announcement processor — runs inside BullMQ worker.
+ * Reads variants from DB, fans out to channels, updates delivery_log.
+ */
+
+import { eq, and } from 'drizzle-orm';
+import {
+  createDb,
+  announcements,
+  channels,
+  channelSpaceAssignments,
+  variants,
+  deliveryLog,
+  platformConnections,
+} from '../db/index.js';
+import type { DispatchJob } from './types.js';
+import { sendSlackMessage } from '../senders/slack.js';
+import { sendTelegramMessage } from '../senders/telegram.js';
+import { sendDiscordMessage } from '../senders/discord.js';
+import { sendWhatsAppMessage } from '../senders/whatsapp.js';
+import { sendTeamsMessage } from '../senders/teams.js';
+import { sendSmsMessage } from '../senders/sms.js';
+import { sendEmailMessage } from '../senders/email.js';
+import { sendLineMessage } from '../senders/line.js';
+import { sendViberMessage } from '../senders/viber.js';
+import { sendGoogleChatMessage } from '../senders/google-chat.js';
+import { sendMattermostMessage } from '../senders/mattermost.js';
+import { sendRocketchatMessage } from '../senders/rocketchat.js';
+
+export type { DispatchJob };
+
+export async function processAnnouncement(data: DispatchJob): Promise<void> {
+  const db = createDb(process.env['DATABASE_URL']!);
+  const { announcementId, env } = data;
+
+  // Load announcement.
+  const announcement = await db.query.announcements.findFirst({
+    where: eq(announcements.id, announcementId),
+  });
+  if (!announcement) throw new Error(`Announcement ${announcementId} not found`);
+
+  // Get channels for this space + env.
+  const assignments = await db.query.channelSpaceAssignments.findMany({
+    where: eq(channelSpaceAssignments.spaceId, announcement.spaceId),
+  });
+
+  const channelIds = assignments.map(a => a.channelId);
+  if (channelIds.length === 0) return;
+
+  const targetChannels = await db.query.channels.findMany({
+    where: and(
+      // Only channels matching the env (live or test).
+      eq(channels.env, env)
+    ),
+  });
+
+  const filteredChannels = targetChannels.filter(ch =>
+    channelIds.includes(ch.id)
+  );
+
+  // Process each channel.
+  for (const channel of filteredChannels) {
+    // Find variant for this channel's platform.
+    const variant = await db.query.variants.findFirst({
+      where: and(
+        eq(variants.announcementId, announcementId),
+        eq(variants.platform, channel.platform)
+      ),
+    });
+
+    if (!variant) {
+      // No variant for this platform — mark skipped.
+      await db
+        .update(deliveryLog)
+        .set({ status: 'skipped' })
+        .where(
+          and(
+            eq(deliveryLog.announcementId, announcementId),
+            eq(deliveryLog.channelId, channel.id)
+          )
+        );
+      continue;
+    }
+
+    // Get the platform connection for the token.
+    const conn = await db.query.platformConnections.findFirst({
+      where: eq(platformConnections.id, channel.platformConnectionId),
+    });
+    if (!conn) continue;
+
+    const meta = conn.meta as Record<string, string> | null;
+    const encryptedToken = meta?.['token'];
+    if (!encryptedToken) continue;
+
+    const payload = variant.payload as { title: string; text: string };
+
+    try {
+      let messageId = '';
+
+      if (channel.platform === 'slack') {
+        ({ messageId } = await sendSlackMessage(
+          encryptedToken,
+          channel.externalId,
+          payload
+        ));
+      } else if (channel.platform === 'telegram') {
+        ({ messageId } = await sendTelegramMessage(
+          encryptedToken,
+          channel.externalId,
+          payload
+        ));
+      } else if (channel.platform === 'discord') {
+        ({ messageId } = await sendDiscordMessage(
+          encryptedToken,
+          channel.externalId,
+          payload
+        ));
+      } else if (channel.platform === 'teams') {
+        const { decryptSecret } = await import('../db/index.js');
+        const webhookUrl = decryptSecret(encryptedToken);
+        ({ messageId } = await sendTeamsMessage(webhookUrl, payload));
+      } else if (channel.platform === 'whatsapp') {
+        const phoneNumberId = (conn.meta as Record<string, string> | null)?.['phoneNumberId'] ?? '';
+        if (!phoneNumberId) throw new Error('WhatsApp phoneNumberId missing from connection meta');
+        ({ messageId } = await sendWhatsAppMessage(
+          encryptedToken,
+          phoneNumberId,
+          channel.externalId,
+          payload
+        ));
+      } else if (channel.platform === 'sms') {
+        const smsMeta = conn.meta as Record<string, string> | null;
+        const accountSid = smsMeta?.['accountSid'] ?? '';
+        const fromNumber = smsMeta?.['fromNumber'] ?? '';
+        if (!accountSid || !fromNumber) throw new Error('SMS connection missing accountSid or fromNumber');
+        ({ messageId } = await sendSmsMessage(accountSid, encryptedToken, fromNumber, channel.externalId, payload));
+      } else if (channel.platform === 'email') {
+        const emailMeta = conn.meta as Record<string, string> | null;
+        const fromEmail = emailMeta?.['fromEmail'] ?? '';
+        const fromName = emailMeta?.['fromName'] ?? '';
+        if (!fromEmail) throw new Error('Email connection missing fromEmail');
+        ({ messageId } = await sendEmailMessage(fromEmail, fromName, channel.externalId, payload));
+      } else if (channel.platform === 'line') {
+        ({ messageId } = await sendLineMessage(encryptedToken, channel.externalId, payload));
+      } else if (channel.platform === 'viber') {
+        ({ messageId } = await sendViberMessage(encryptedToken, channel.externalId, payload));
+      } else if (channel.platform === 'google_chat') {
+        const { decryptSecret } = await import('../db/index.js');
+        const webhookUrl = decryptSecret(encryptedToken);
+        ({ messageId } = await sendGoogleChatMessage(webhookUrl, payload));
+      } else if (channel.platform === 'mattermost') {
+        const { decryptSecret } = await import('../db/index.js');
+        const webhookUrl = decryptSecret(encryptedToken);
+        ({ messageId } = await sendMattermostMessage(webhookUrl, payload));
+      } else if (channel.platform === 'rocketchat') {
+        const { decryptSecret } = await import('../db/index.js');
+        const webhookUrl = decryptSecret(encryptedToken);
+        ({ messageId } = await sendRocketchatMessage(webhookUrl, payload));
+      } else {
+        // Unsupported platform in Phase 1 — skip.
+        await db
+          .update(deliveryLog)
+          .set({ status: 'skipped' })
+          .where(
+            and(
+              eq(deliveryLog.announcementId, announcementId),
+              eq(deliveryLog.channelId, channel.id)
+            )
+          );
+        continue;
+      }
+
+      await db
+        .update(deliveryLog)
+        .set({ status: 'sent', sentAt: new Date(), messageId })
+        .where(
+          and(
+            eq(deliveryLog.announcementId, announcementId),
+            eq(deliveryLog.channelId, channel.id)
+          )
+        );
+    } catch (err) {
+      await db
+        .update(deliveryLog)
+        .set({
+          status: 'failed',
+          error: err instanceof Error ? err.message : String(err),
+        })
+        .where(
+          and(
+            eq(deliveryLog.announcementId, announcementId),
+            eq(deliveryLog.channelId, channel.id)
+          )
+        );
+      // Re-throw so BullMQ retries the job.
+      throw err;
+    }
+  }
+
+  // If all channels are live, mark the announcement as sent.
+  if (env === 'live') {
+    await db
+      .update(announcements)
+      .set({ status: 'sent', updatedAt: new Date() })
+      .where(eq(announcements.id, announcementId));
+  }
+}

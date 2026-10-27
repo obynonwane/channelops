@@ -1,0 +1,165 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import { reminders as remindersApi, type ReminderConfig, type ReminderTarget } from '../../../../lib/api';
+import { PLATFORM_COLORS } from '../../../../lib/platform';
+import { fmtDatetime } from '../../../../lib/fmt';
+
+const STATUS_TARGET: Record<string, { bg: string; text: string }> = {
+  pending:      { bg: 'rgba(100,116,139,0.15)', text: '#64748B' },
+  acknowledged: { bg: 'rgba(74,222,128,0.12)',  text: '#4ADE80' },
+  opted_out:    { bg: 'rgba(248,113,113,0.12)', text: '#F87171' },
+};
+
+
+export default function ReminderDetailPage() {
+  const { id } = useParams<{ id: string }>();
+  const router = useRouter();
+  const [reminder, setReminder] = useState<ReminderConfig | null>(null);
+  const [targets, setTargets] = useState<ReminderTarget[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [acting, setActing] = useState(false);
+
+  useEffect(() => {
+    if (!id) return;
+    remindersApi.get(id)
+      .then(r => { setReminder(r.reminder); setTargets(r.targets); })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, [id]);
+
+  async function act(fn: () => Promise<unknown>, newStatus: ReminderConfig['status']) {
+    setActing(true);
+    try {
+      await fn();
+      setReminder(prev => prev ? { ...prev, status: newStatus } : prev);
+    } catch {
+      /* ignore */
+    } finally {
+      setActing(false);
+    }
+  }
+
+  if (loading) return <div className="p-8"><p className="text-slate-500 text-sm">Loading…</p></div>;
+  if (!reminder) return <div className="p-8"><p className="text-slate-400">Not found.</p></div>;
+
+  const acked    = targets.filter(t => t.status === 'acknowledged').length;
+  const pending  = targets.filter(t => t.status === 'pending').length;
+
+  return (
+    <div className="p-8 max-w-3xl">
+      <button
+        onClick={() => router.push('/reminders')}
+        className="text-slate-500 text-sm hover:text-slate-300 transition-colors mb-6 flex items-center gap-1"
+      >
+        ← Reminders
+      </button>
+
+      {/* Header */}
+      <div className="flex items-start justify-between gap-4 mb-8">
+        <div>
+          <h1 className="text-2xl font-bold mb-1">{reminder.title}</h1>
+          <p className="text-slate-400 text-sm">
+            Every {reminder.intervalHours}h · max {reminder.maxSends} sends
+            {reminder.deadlineAt ? ` · Deadline ${fmtDatetime(reminder.deadlineAt)}` : ''}
+          </p>
+        </div>
+        <div className="flex gap-2 shrink-0">
+          {reminder.status === 'active' && (
+            <button
+              onClick={() => act(() => remindersApi.pause(id), 'paused')}
+              disabled={acting}
+              className="text-sm px-4 py-2 rounded-lg text-slate-300 hover:text-white transition-colors disabled:opacity-40"
+              style={{ border: '1px solid var(--surface-border)' }}
+            >
+              Pause
+            </button>
+          )}
+          {reminder.status === 'paused' && (
+            <button
+              onClick={() => act(() => remindersApi.resume(id), 'active')}
+              disabled={acting}
+              className="gradient-btn text-sm px-4 py-2 rounded-lg text-white disabled:opacity-40"
+            >
+              Resume
+            </button>
+          )}
+          {reminder.status !== 'ended' && (
+            <button
+              onClick={() => act(() => remindersApi.end(id), 'ended')}
+              disabled={acting}
+              className="text-sm px-4 py-2 rounded-lg text-red-400 hover:text-red-300 transition-colors disabled:opacity-40"
+              style={{ border: '1px solid rgba(248,113,113,0.3)' }}
+            >
+              End
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Summary */}
+      <div className="grid grid-cols-3 gap-3 mb-8">
+        {[
+          { label: 'Targets',      value: targets.length },
+          { label: 'Acknowledged', value: acked,   color: acked > 0 ? '#4ADE80' : undefined },
+          { label: 'Pending',      value: pending,  color: pending > 0 ? '#FBBF24' : undefined },
+        ].map(card => (
+          <div
+            key={card.label}
+            className="rounded-xl p-4"
+            style={{ background: 'var(--surface)', border: '1px solid var(--surface-border)' }}
+          >
+            <p className="text-slate-500 text-xs mb-1">{card.label}</p>
+            <p className="text-2xl font-bold" style={{ color: card.color ?? 'inherit' }}>
+              {card.value}
+            </p>
+          </div>
+        ))}
+      </div>
+
+      {/* Message */}
+      <div
+        className="rounded-xl p-5 mb-6"
+        style={{ background: 'var(--surface)', border: '1px solid var(--surface-border)' }}
+      >
+        <p className="text-xs text-slate-500 font-medium uppercase tracking-wide mb-3">Message</p>
+        <pre className="text-sm text-slate-300 font-mono whitespace-pre-wrap leading-relaxed">
+          {reminder.message}
+        </pre>
+      </div>
+
+      {/* Target list */}
+      {targets.length > 0 && (
+        <div>
+          <h2 className="text-sm font-semibold text-slate-400 uppercase tracking-wide mb-3">Targets</h2>
+          <div className="space-y-2">
+            {targets.map(t => {
+              const badge = STATUS_TARGET[t.status] ?? STATUS_TARGET['pending']!;
+              const color = PLATFORM_COLORS[t.channel.platform] ?? '#6B7280';
+              return (
+                <div
+                  key={t.id}
+                  className="rounded-xl px-4 py-3 flex items-center gap-3"
+                  style={{ background: 'var(--surface)', border: '1px solid var(--surface-border)' }}
+                >
+                  <span className="w-2 h-2 rounded-full shrink-0" style={{ background: color }} />
+                  <span className="font-medium text-sm flex-1">{t.channel.name}</span>
+                  <span className="text-xs text-slate-500 capitalize">{t.channel.platform}</span>
+                  <span className="text-xs text-slate-600">Sent {t.sendCount}×</span>
+                  <span className="text-xs text-slate-600">{fmtDatetime(t.lastSentAt)}</span>
+                  <span
+                    className="text-xs px-2 py-0.5 rounded-full font-medium"
+                    style={{ background: badge.bg, color: badge.text }}
+                  >
+                    {t.status.replace('_', ' ')}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

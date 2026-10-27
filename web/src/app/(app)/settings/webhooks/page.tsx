@@ -1,0 +1,299 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+
+type WebhookEvent =
+  | 'announcement.sent'
+  | 'announcement.failed'
+  | 'announcement.approved'
+  | 'ack.received'
+  | 'reminder.fired'
+  | 'channel.disconnected';
+
+const ALL_EVENTS: { value: WebhookEvent; label: string; desc: string }[] = [
+  { value: 'announcement.sent',      label: 'Announcement sent',      desc: 'When an announcement is delivered to all channels' },
+  { value: 'announcement.failed',    label: 'Announcement failed',    desc: 'When one or more channels fail to deliver' },
+  { value: 'announcement.approved',  label: 'Announcement approved',  desc: 'When an announcement passes approval' },
+  { value: 'ack.received',           label: 'Acknowledgment received', desc: 'When a partner confirms an announcement' },
+  { value: 'reminder.fired',         label: 'Reminder fired',         desc: 'When a reminder run completes' },
+  { value: 'channel.disconnected',   label: 'Channel disconnected',   desc: 'When a channel loses its connection' },
+];
+
+type WebhookSub = {
+  id: string;
+  name: string;
+  url: string;
+  events: string[];
+  secret: string;
+  lastTriggeredAt: string | null;
+  createdAt: string;
+};
+
+const BASE = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
+
+async function apiReq<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${BASE}${path}`, {
+    ...init,
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({ error: res.statusText }));
+    throw new Error((body as { error?: string }).error ?? `HTTP ${res.status}`);
+  }
+  return res.json() as Promise<T>;
+}
+
+export default function WebhooksPage() {
+  const [webhooks, setWebhooks] = useState<WebhookSub[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [showForm, setShowForm] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [newUrl, setNewUrl] = useState('');
+  const [newEvents, setNewEvents] = useState<Set<WebhookEvent>>(new Set(['announcement.sent', 'announcement.failed']));
+  const [newSecret, setNewSecret] = useState('');
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState('');
+  const [revealSecret, setRevealSecret] = useState<string | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
+  const [testMsg, setTestMsg] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    apiReq<{ webhooks: WebhookSub[] }>('/api/webhooks')
+      .then(r => setWebhooks(r.webhooks))
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, []);
+
+  function toggleEvent(ev: WebhookEvent) {
+    setNewEvents(prev => {
+      const next = new Set(prev);
+      next.has(ev) ? next.delete(ev) : next.add(ev);
+      return next;
+    });
+  }
+
+  async function handleCreate() {
+    if (!newName.trim() || !newUrl.trim() || newEvents.size === 0) return;
+    setCreating(true);
+    setCreateError('');
+    try {
+      const res = await apiReq<{ webhook: WebhookSub }>('/api/webhooks', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: newName,
+          url: newUrl,
+          events: [...newEvents],
+          ...(newSecret && { secret: newSecret }),
+        }),
+      });
+      setWebhooks(prev => [...prev, res.webhook]);
+      setRevealSecret(res.webhook.secret);
+      setShowForm(false);
+      setNewName('');
+      setNewUrl('');
+      setNewSecret('');
+      setNewEvents(new Set(['announcement.sent', 'announcement.failed']));
+    } catch (err) {
+      setCreateError(err instanceof Error ? err.message : 'Failed to create webhook');
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  async function handleDelete(id: string) {
+    await apiReq(`/api/webhooks/${id}`, { method: 'DELETE' }).catch(() => {});
+    setWebhooks(prev => prev.filter(w => w.id !== id));
+  }
+
+  async function handleTest(id: string) {
+    try {
+      const res = await apiReq<{ message: string }>(`/api/webhooks/${id}/test`, { method: 'POST' });
+      setTestMsg(prev => ({ ...prev, [id]: res.message }));
+      setTimeout(() => setTestMsg(prev => { const n = { ...prev }; delete n[id]; return n; }), 4000);
+    } catch {
+      setTestMsg(prev => ({ ...prev, [id]: 'Test failed' }));
+    }
+  }
+
+  function copy(text: string, key: string) {
+    navigator.clipboard.writeText(text).then(() => {
+      setCopied(key);
+      setTimeout(() => setCopied(null), 2000);
+    }).catch(() => {});
+  }
+
+  const card: React.CSSProperties = {
+    background: 'var(--surface)',
+    border: '1px solid var(--surface-border)',
+    borderRadius: 12,
+    padding: 20,
+  };
+
+  const input: React.CSSProperties = {
+    width: '100%',
+    padding: '7px 11px',
+    border: '1px solid var(--color-border)',
+    borderRadius: 6,
+    fontSize: 13,
+    background: 'transparent',
+    color: 'inherit',
+    outline: 'none',
+    fontFamily: 'inherit',
+    boxSizing: 'border-box',
+  };
+
+  return (
+    <div className="p-8 max-w-2xl">
+      <div className="flex items-start justify-between gap-4 mb-6">
+        <div>
+          <h1 className="text-2xl font-bold mb-1">Outbound Webhooks</h1>
+          <p className="text-slate-400 text-sm">Receive real-time events from ChannelOps in your own systems.</p>
+        </div>
+        <button
+          onClick={() => { setShowForm(true); setRevealSecret(null); }}
+          className="text-sm px-4 py-2 rounded-lg font-medium shrink-0"
+          style={{ background: '#C84000', color: '#fff' }}
+        >
+          + Add webhook
+        </button>
+      </div>
+
+      {/* Secret reveal after creation */}
+      {revealSecret && (
+        <div style={{ ...card, marginBottom: 20, borderColor: 'rgba(74,222,128,0.3)', background: 'rgba(74,222,128,0.05)' }}>
+          <p className="text-sm font-semibold text-green-400 mb-1">Webhook created — save your signing secret</p>
+          <p className="text-xs text-slate-400 mb-3">
+            This secret is shown once. Use it to verify the HMAC-SHA256 signature on the <code>X-ChannelOps-Signature</code> header.
+          </p>
+          <div className="flex items-center gap-2">
+            <code className="text-xs flex-1 rounded px-3 py-2 truncate" style={{ background: 'rgba(0,0,0,0.3)', color: '#A5B4FC' }}>
+              {revealSecret}
+            </code>
+            <button
+              onClick={() => copy(revealSecret, 'secret')}
+              className="text-xs px-3 py-2 rounded shrink-0"
+              style={{ background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.12)' }}
+            >
+              {copied === 'secret' ? 'Copied!' : 'Copy'}
+            </button>
+          </div>
+          <button
+            onClick={() => setRevealSecret(null)}
+            className="text-xs text-slate-500 mt-3 hover:text-slate-300"
+          >
+            I've saved it — dismiss
+          </button>
+        </div>
+      )}
+
+      {/* Create form */}
+      {showForm && (
+        <div style={{ ...card, marginBottom: 20 }}>
+          <p className="text-sm font-semibold mb-4">New webhook</p>
+          <div className="flex flex-col gap-3">
+            <div>
+              <label className="text-xs text-slate-400 block mb-1">Name</label>
+              <input style={input} value={newName} onChange={e => setNewName(e.target.value)} placeholder="My monitoring system" />
+            </div>
+            <div>
+              <label className="text-xs text-slate-400 block mb-1">URL</label>
+              <input style={input} type="url" value={newUrl} onChange={e => setNewUrl(e.target.value)} placeholder="https://your-system.example.com/hooks/channelops" />
+            </div>
+            <div>
+              <label className="text-xs text-slate-400 block mb-2">Events</label>
+              <div className="flex flex-col gap-1.5">
+                {ALL_EVENTS.map(ev => (
+                  <label key={ev.value} className="flex items-start gap-2.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={newEvents.has(ev.value)}
+                      onChange={() => toggleEvent(ev.value)}
+                      className="mt-0.5"
+                    />
+                    <div>
+                      <p className="text-sm">{ev.label}</p>
+                      <p className="text-xs text-slate-500">{ev.desc}</p>
+                    </div>
+                  </label>
+                ))}
+              </div>
+            </div>
+            <div>
+              <label className="text-xs text-slate-400 block mb-1">Signing secret (optional — we'll generate one)</label>
+              <input style={input} value={newSecret} onChange={e => setNewSecret(e.target.value)} placeholder="Leave blank to auto-generate" />
+            </div>
+            {createError && <p className="text-xs text-red-400">{createError}</p>}
+            <div className="flex gap-2">
+              <button
+                onClick={handleCreate}
+                disabled={creating || !newName.trim() || !newUrl.trim() || newEvents.size === 0}
+                className="text-sm px-4 py-2 rounded-lg font-medium disabled:opacity-50"
+                style={{ background: '#C84000', color: '#fff' }}
+              >
+                {creating ? 'Creating…' : 'Create webhook'}
+              </button>
+              <button
+                onClick={() => setShowForm(false)}
+                className="text-sm px-4 py-2 rounded-lg text-slate-400"
+                style={{ border: '1px solid var(--surface-border)' }}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Webhooks list */}
+      {loading ? (
+        <p className="text-slate-500 text-sm">Loading…</p>
+      ) : webhooks.length === 0 ? (
+        <div style={card} className="text-center py-12">
+          <p className="text-3xl mb-3">🔗</p>
+          <p className="text-sm font-medium mb-1">No webhooks yet</p>
+          <p className="text-xs text-slate-500">Add a webhook to receive real-time events in your own systems.</p>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-3">
+          {webhooks.map(wh => (
+            <div key={wh.id} style={card}>
+              <div className="flex items-start justify-between gap-4 mb-2">
+                <div className="min-w-0">
+                  <p className="text-sm font-medium truncate">{wh.name}</p>
+                  <p className="text-xs text-slate-500 truncate">{wh.url}</p>
+                </div>
+                <div className="flex gap-2 shrink-0">
+                  <button
+                    onClick={() => handleTest(wh.id)}
+                    className="text-xs px-2 py-1 rounded"
+                    style={{ border: '1px solid var(--surface-border)' }}
+                  >
+                    Send test
+                  </button>
+                  <button
+                    onClick={() => handleDelete(wh.id)}
+                    className="text-xs text-red-400 hover:text-red-300"
+                  >
+                    Delete
+                  </button>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-1.5 mb-1">
+                {wh.events.map(ev => (
+                  <span key={ev} className="text-xs px-2 py-0.5 rounded" style={{ background: 'rgba(100,116,139,0.15)', color: '#94A3B8' }}>
+                    {ev}
+                  </span>
+                ))}
+              </div>
+              <p className="text-xs text-slate-600">
+                Last triggered: {wh.lastTriggeredAt ? new Date(wh.lastTriggeredAt).toLocaleString() : 'Never'}
+              </p>
+              {testMsg[wh.id] && <p className="text-xs text-green-400 mt-1">{testMsg[wh.id]}</p>}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

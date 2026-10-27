@@ -1,0 +1,118 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { announcements as api, type Announcement } from '../../../lib/api';
+import { fmtDate } from '../../../lib/fmt';
+import { PageHeader } from '../../../components/PageHeader';
+import { EmptyState } from '../../../components/EmptyState';
+
+const STATUS_BADGE: Record<string, string> = {
+  draft:            'badge-draft',
+  pending_approval: 'badge-pending',
+  scheduled:        'badge-scheduled',
+  sending:          'badge-pending',
+  sent:             'badge-sent',
+  failed:           'badge-failed',
+  cancelled:        'badge-cancelled',
+};
+
+const STATUS_LABEL: Record<string, string> = {
+  draft:            'Draft',
+  pending_approval: 'Pending approval',
+  scheduled:        'Scheduled',
+  sending:          'Sending',
+  sent:             'Sent',
+  failed:           'Failed',
+  cancelled:        'Cancelled',
+};
+
+const TH: React.CSSProperties = {
+  padding: '10px 16px', textAlign: 'left', fontSize: 11, fontWeight: 500,
+  color: 'var(--color-text-secondary)', textTransform: 'uppercase',
+  letterSpacing: '0.05em', background: 'var(--color-surface-subtle)',
+};
+
+function SkeletonRows() {
+  return (
+    <>
+      {Array.from({ length: 5 }).map((_, i) => (
+        <tr key={i} className="table-row">
+          <td style={{ padding: '0 16px' }}><div className="skeleton" style={{ width: '60%', height: 13 }} /></td>
+          <td style={{ padding: '0 16px' }}><div className="skeleton" style={{ width: 64, height: 20, borderRadius: 4 }} /></td>
+          <td style={{ padding: '0 16px' }}><div className="skeleton" style={{ width: 80, height: 13 }} /></td>
+        </tr>
+      ))}
+    </>
+  );
+}
+
+export default function AnnouncementsPage() {
+  const [rows, setRows] = useState<Announcement[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    api.list()
+      .then(r => setRows(r.announcements))
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, []);
+
+  return (
+    <div style={{ padding: 32, maxWidth: 960 }}>
+      <PageHeader
+        title="Announcements"
+        description="Messages sent to your partner channels."
+        action={<Link href="/announcements/new" className="btn btn-primary">Compose</Link>}
+      />
+
+      <div className="card" style={{ overflow: 'hidden' }}>
+        {!loading && rows.length === 0 ? (
+          <EmptyState
+            icon={
+              <svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="var(--color-text-disabled)" strokeWidth="1.5">
+                <path d="M4 8h24M4 16h16M4 24h10" strokeLinecap="round" />
+                <path d="M26 20l4 4-4 4" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            }
+            message="No announcements yet."
+            action={<Link href="/announcements/new" className="btn btn-primary">Compose your first announcement</Link>}
+          />
+        ) : (
+          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <thead>
+              <tr style={{ borderBottom: '1px solid var(--color-border)' }}>
+                {['Title', 'Status', 'Created'].map(h => <th key={h} style={TH}>{h}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? <SkeletonRows /> : rows.map(r => (
+                <tr
+                  key={r.id}
+                  className="table-row"
+                  style={{ cursor: 'pointer' }}
+                  onClick={() => { window.location.href = `/announcements/${r.id}`; }}
+                >
+                  <td style={{ padding: '0 16px', fontSize: 13, fontWeight: 500, color: 'var(--color-text)', maxWidth: 400 }}>
+                    <span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {r.title}
+                    </span>
+                  </td>
+                  <td style={{ padding: '0 16px' }}>
+                    <span className={`badge ${STATUS_BADGE[r.status] ?? 'badge-draft'}`}>
+                      <span className="badge-dot" />
+                      {STATUS_LABEL[r.status] ?? r.status}
+                    </span>
+                  </td>
+                  <td style={{ padding: '0 16px', fontSize: 13, color: 'var(--color-text-secondary)', fontVariantNumeric: 'tabular-nums' }}>
+                    {fmtDate(r.createdAt)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </div>
+  );
+}

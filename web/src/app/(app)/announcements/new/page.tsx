@@ -1,0 +1,394 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { announcements, channels as channelsApi, reminders as remindersApi, spaces as spacesApi, type Space, type Variant } from '../../../../lib/api';
+import { PLATFORM_COLORS, PLATFORM_LABELS } from '../../../../lib/platform';
+
+type Stage = 'compose' | 'preview' | 'confirm';
+
+export default function NewAnnouncementPage() {
+  const router = useRouter();
+  const [stage, setStage] = useState<Stage>('compose');
+  const [title, setTitle] = useState('');
+  const [source, setSource] = useState('');
+  const [spaceId, setSpaceId] = useState('');
+  const [spaceList, setSpaceList] = useState<Space[]>([]);
+  const [announcementId, setAnnouncementId] = useState('');
+  const [variants, setVariants] = useState<Variant[]>([]);
+  const [activeVariant, setActiveVariant] = useState<string>('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [testSent, setTestSent] = useState(false);
+  const [requestAck, setRequestAck] = useState(false);
+  const [ackDeadline, setAckDeadline] = useState('');
+  const [sendAt, setSendAt] = useState('');
+
+  useEffect(() => {
+    spacesApi.list()
+      .then(r => {
+        setSpaceList(r.spaces);
+        if (r.spaces.length > 0 && r.spaces[0]) {
+          setSpaceId(r.spaces[0].id);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  async function handleFormat() {
+    if (!title.trim() || !source.trim() || !spaceId) return;
+    setLoading(true);
+    setError('');
+    try {
+      const { announcement } = await announcements.create({ spaceId, title, source });
+      setAnnouncementId(announcement.id);
+      await announcements.format(announcement.id);
+      const { variants: v } = await announcements.variants(announcement.id);
+      setVariants(v);
+      if (v.length > 0 && v[0]) setActiveVariant(v[0].platform);
+      setStage('preview');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Formatting failed');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleTestSend() {
+    setLoading(true);
+    setError('');
+    try {
+      await announcements.test(announcementId);
+      setTestSent(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Test send failed');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleSend() {
+    setLoading(true);
+    setError('');
+    try {
+      // Convert datetime-local (local time) to UTC ISO string for the API.
+      const opts = sendAt !== '' ? { sendAt: new Date(sendAt).toISOString() } : undefined;
+      await announcements.submit(announcementId, opts);
+
+      // If acknowledgment was requested, create a companion reminder targeting
+      // all live channels in the space.
+      if (requestAck) {
+        const { channels } = await channelsApi.list(spaceId);
+        const liveChannelIds = channels.filter(c => c.env === 'live').map(c => c.id);
+        if (liveChannelIds.length > 0) {
+          await remindersApi.create({
+            spaceId,
+            title: `Acknowledgment: ${title}`,
+            message: `Please confirm you have read and acted on the following announcement: **${title}**.\n\nReply with "confirmed" or click the confirmation link.`,
+            intervalHours: 24,
+            maxSends: 5,
+            ...(ackDeadline && { deadlineAt: new Date(ackDeadline).toISOString() }),
+            channelIds: liveChannelIds,
+          });
+        }
+      }
+
+      router.push('/announcements');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Send failed');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const activeText = variants.find(v => v.platform === activeVariant)?.payload.text ?? '';
+
+  const inputStyle: React.CSSProperties = {
+    width: '100%',
+    padding: '7px 11px',
+    border: '1px solid var(--color-border)',
+    borderRadius: 4,
+    fontSize: 13,
+    background: '#fff',
+    color: 'var(--color-text)',
+    outline: 'none',
+    fontFamily: 'inherit',
+  };
+
+  const labelStyle: React.CSSProperties = {
+    display: 'block',
+    fontSize: 13,
+    fontWeight: 500,
+    marginBottom: 5,
+    color: 'var(--color-text)',
+  };
+
+  return (
+    <div style={{ padding: '32px', maxWidth: '720px' }}>
+      {/* Page header + stepper */}
+      <div style={{ marginBottom: '28px' }}>
+        <h1 style={{ marginBottom: '8px' }}>New announcement</h1>
+        <div style={{ display: 'flex', gap: 20, fontSize: 13 }}>
+          {(['compose', 'preview', 'confirm'] as Stage[]).map((s, i) => (
+            <span
+              key={s}
+              style={{
+                fontWeight: stage === s ? 600 : 400,
+                color: stage === s ? 'var(--color-brand)' : 'var(--color-text-disabled)',
+              }}
+            >
+              {i + 1}. {s.charAt(0).toUpperCase() + s.slice(1)}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      {stage === 'compose' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          {spaceList.length > 1 && (
+            <div>
+              <label style={labelStyle}>Space</label>
+              <select
+                value={spaceId}
+                onChange={e => setSpaceId(e.target.value)}
+                style={inputStyle}
+              >
+                {spaceList.map(s => (
+                  <option key={s.id} value={s.id}>{s.name}</option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <div>
+            <label style={labelStyle}>Title</label>
+            <input
+              type="text"
+              value={title}
+              onChange={e => setTitle(e.target.value)}
+              style={inputStyle}
+              placeholder="Quarterly infrastructure update"
+            />
+          </div>
+
+          <div>
+            <label style={labelStyle}>
+              Message{' '}
+              <span style={{ fontWeight: 400, color: 'var(--color-text-secondary)' }}>(Markdown)</span>
+            </label>
+            <textarea
+              rows={12}
+              value={source}
+              onChange={e => setSource(e.target.value)}
+              style={{ ...inputStyle, fontFamily: 'var(--font-mono, monospace)', resize: 'none' }}
+              placeholder="Write your message in Markdown. ChannelOps will format it natively for each platform."
+            />
+          </div>
+
+          {error && (
+            <div style={{ padding: '10px 12px', background: 'var(--color-error-light)', border: '1px solid #FECACA', borderRadius: 4, fontSize: 13, color: 'var(--color-error)' }}>
+              {error}
+            </div>
+          )}
+
+          <button
+            onClick={handleFormat}
+            disabled={loading || !title.trim() || !source.trim() || !spaceId}
+            className="btn btn-primary"
+            style={{ justifyContent: 'center', padding: '10px 20px', alignSelf: 'flex-start' }}
+          >
+            {loading ? 'Formatting…' : 'Format for all channels →'}
+          </button>
+        </div>
+      )}
+
+      {stage === 'preview' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          {/* Platform tabs */}
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            {variants.map(v => (
+              <button
+                key={v.platform}
+                onClick={() => setActiveVariant(v.platform)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 7,
+                  padding: '5px 12px',
+                  borderRadius: 4,
+                  fontSize: 13,
+                  fontWeight: 500,
+                  cursor: 'pointer',
+                  background: activeVariant === v.platform ? 'var(--color-brand-light)' : 'transparent',
+                  border: `1px solid ${activeVariant === v.platform ? 'var(--color-brand-border)' : 'var(--color-border)'}`,
+                  color: activeVariant === v.platform ? 'var(--color-brand)' : 'var(--color-text-secondary)',
+                  transition: 'all 100ms',
+                }}
+              >
+                <span
+                  style={{ width: 7, height: 7, borderRadius: '50%', background: PLATFORM_COLORS[v.platform] ?? '#6B7280', flexShrink: 0 }}
+                />
+                {PLATFORM_LABELS[v.platform] ?? v.platform}
+              </button>
+            ))}
+          </div>
+
+          {/* Formatted text preview */}
+          <div className="card" style={{ padding: 16 }}>
+            <p style={{ fontSize: 11, fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--color-text-secondary)', marginBottom: 10 }}>
+              {PLATFORM_LABELS[activeVariant] ?? activeVariant} preview
+            </p>
+            <pre style={{ fontSize: 13, color: 'var(--color-text)', fontFamily: 'var(--font-mono, monospace)', whiteSpace: 'pre-wrap', lineHeight: 1.6, margin: 0 }}>
+              {activeText}
+            </pre>
+          </div>
+
+          {testSent && (
+            <div style={{ padding: '10px 12px', background: 'var(--color-success-light)', border: '1px solid #A7F3D0', borderRadius: 4, fontSize: 13, color: 'var(--color-success)' }}>
+              Test sent to your test channels.
+            </div>
+          )}
+
+          {error && (
+            <div style={{ padding: '10px 12px', background: 'var(--color-error-light)', border: '1px solid #FECACA', borderRadius: 4, fontSize: 13, color: 'var(--color-error)' }}>
+              {error}
+            </div>
+          )}
+
+          <div style={{ display: 'flex', gap: 10 }}>
+            <button
+              onClick={handleTestSend}
+              disabled={loading}
+              className="btn btn-secondary"
+            >
+              {loading ? 'Sending…' : testSent ? 'Send test again' : 'Send test'}
+            </button>
+            <button
+              onClick={() => setStage('confirm')}
+              disabled={loading}
+              className="btn btn-primary"
+            >
+              Review & send →
+            </button>
+          </div>
+        </div>
+      )}
+
+      {stage === 'confirm' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+          <div className="card" style={{ padding: 20 }}>
+            <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', marginBottom: 4 }}>Title</p>
+            <p style={{ fontSize: 14, fontWeight: 600, marginBottom: 16 }}>{title}</p>
+            <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', marginBottom: 8 }}>Platforms</p>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {variants.map(v => (
+                <span
+                  key={v.platform}
+                  className="badge"
+                  style={{ background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)', color: 'var(--color-text)' }}
+                >
+                  <span style={{ width: 6, height: 6, borderRadius: '50%', background: PLATFORM_COLORS[v.platform] ?? '#6B7280' }} />
+                  {PLATFORM_LABELS[v.platform] ?? v.platform}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          {/* Schedule option */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', fontSize: 14 }}>
+              <input
+                type="checkbox"
+                checked={sendAt !== ''}
+                onChange={e => setSendAt(e.target.checked ? new Date(Date.now() + 3600_000).toISOString().slice(0, 16) : '')}
+                style={{ width: 16, height: 16, cursor: 'pointer' }}
+              />
+              <span>Schedule for later</span>
+            </label>
+            {sendAt === '' && (
+              <p style={{ fontSize: 12, color: 'var(--color-text-secondary)', marginLeft: 26 }}>
+                Leave unchecked to send immediately.
+              </p>
+            )}
+            {sendAt !== '' && (
+              <input
+                type="datetime-local"
+                value={sendAt}
+                onChange={e => setSendAt(e.target.value)}
+                style={{ ...inputStyle, marginLeft: 26, width: 'auto' }}
+              />
+            )}
+          </div>
+
+          {/* Request acknowledgment */}
+          <div
+            style={{
+              padding: 16,
+              borderRadius: 8,
+              border: requestAck ? '1px solid rgba(59,130,246,0.4)' : '1px solid var(--color-border)',
+              background: requestAck ? 'rgba(59,130,246,0.06)' : 'transparent',
+              transition: 'all 150ms',
+            }}
+          >
+            <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={requestAck}
+                onChange={e => setRequestAck(e.target.checked)}
+                style={{ width: 16, height: 16, cursor: 'pointer', marginTop: 2 }}
+              />
+              <div>
+                <p style={{ fontSize: 14, fontWeight: 500, margin: '0 0 2px' }}>Request acknowledgment</p>
+                <p style={{ fontSize: 12, color: 'var(--color-text-secondary)', margin: 0 }}>
+                  Recipients confirm they've acted on this message. Follow-ups fire automatically until everyone responds.
+                </p>
+              </div>
+            </label>
+            {requestAck && (
+              <div style={{ marginTop: 12, marginLeft: 26 }}>
+                <label style={{ fontSize: 12, fontWeight: 500, display: 'block', marginBottom: 4 }}>
+                  Deadline (optional)
+                </label>
+                <input
+                  type="datetime-local"
+                  value={ackDeadline}
+                  onChange={e => setAckDeadline(e.target.value)}
+                  style={{ ...inputStyle, width: 'auto' }}
+                />
+                <p style={{ fontSize: 11, color: 'var(--color-text-secondary)', marginTop: 6 }}>
+                  ChannelOps will follow up every 24 h until all targets confirm or this deadline passes.
+                </p>
+              </div>
+            )}
+          </div>
+
+          <p style={{ fontSize: 13, color: 'var(--color-text-secondary)' }}>
+            This will send to all live channels in the space. You cannot undo a send.
+          </p>
+
+          {error && (
+            <div style={{ padding: '10px 12px', background: 'var(--color-error-light)', border: '1px solid #FECACA', borderRadius: 4, fontSize: 13, color: 'var(--color-error)' }}>
+              {error}
+            </div>
+          )}
+
+          <div style={{ display: 'flex', gap: 10 }}>
+            <button
+              onClick={() => setStage('preview')}
+              className="btn btn-secondary"
+            >
+              ← Back
+            </button>
+            <button
+              onClick={handleSend}
+              disabled={loading}
+              className="btn btn-primary"
+            >
+              {loading ? 'Sending…' : 'Send now'}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

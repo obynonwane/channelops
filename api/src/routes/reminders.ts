@@ -1,0 +1,136 @@
+import { Hono } from 'hono';
+import { zValidator } from '@hono/zod-validator';
+import { z } from 'zod';
+import { getDb } from '../database.js';
+import { orgContext } from '../middleware/org-context.js';
+import {
+  createReminderConfig,
+  listReminderConfigs,
+  getReminderConfig,
+  updateReminderStatus,
+  addReminderTargets,
+  listReminderTargets,
+  acknowledgeTarget,
+} from '../repositories/reminders.js';
+import { reminderQueue } from '../queues.js';
+import type { HonoEnv } from '../hono-types.js';
+
+export const remindersRoute = new Hono<HonoEnv>();
+
+remindersRoute.use(orgContext);
+
+// List reminders (optionally filtered by spaceId)
+remindersRoute.get('/', async c => {
+  const orgId = c.get('orgId');
+  const { spaceId } = c.req.query() as { spaceId?: string };
+  const db = getDb();
+  const items = await listReminderConfigs(db, orgId, spaceId);
+  return c.json({ reminders: items });
+});
+
+// Get one reminder
+remindersRoute.get('/:id', async c => {
+  const orgId = c.get('orgId');
+  const id = c.req.param('id');
+  const db = getDb();
+  const reminder = await getReminderConfig(db, id, orgId);
+  if (!reminder) return c.json({ error: 'Not found' }, 404);
+  const targets = await listReminderTargets(db, id);
+  return c.json({ reminder, targets });
+});
+
+const createSchema = z.object({
+  spaceId: z.string().uuid(),
+  title: z.string().min(1).max(200),
+  message: z.string().min(1),
+  intervalHours: z.number().int().min(1).max(720).optional(),
+  deadlineAt: z.string().datetime().optional(),
+  maxSends: z.number().int().min(1).max(100).optional(),
+  channelIds: z.array(z.string().uuid()).min(1),
+});
+
+// Create a reminder
+remindersRoute.post('/', zValidator('json', createSchema), async c => {
+  const { userId, orgId } = { userId: c.get('userId'), orgId: c.get('orgId') };
+  const body = c.req.valid('json');
+  const db = getDb();
+
+  const reminder = await createReminderConfig(db, {
+    orgId,
+    spaceId: body.spaceId,
+    title: body.title,
+    message: body.message,
+    createdBy: userId,
+    ...(body.intervalHours !== undefined && { intervalHours: body.intervalHours }),
+    ...(body.deadlineAt !== undefined && { deadlineAt: new Date(body.deadlineAt) }),
+    ...(body.maxSends !== undefined && { maxSends: body.maxSends }),
+  });
+
+  const targets = await addReminderTargets(db, reminder.id, body.channelIds);
+
+  // Enqueue a repeating BullMQ job for this reminder.
+  // The job key is the reminder ID so pause/resume/end can find and manage it.
+  const repeatMs = reminder.intervalHours * 60 * 60 * 1000;
+  await reminderQueue.add(
+    `reminder:${reminder.id}`,
+    { reminderId: reminder.id },
+    {
+      repeat: { every: repeatMs },
+      jobId: `reminder:${reminder.id}`,
+    }
+  );
+
+  return c.json({ reminder, targets }, 201);
+});
+
+// Pause / resume / end a reminder
+remindersRoute.post(
+  '/:id/:action',
+  async c => {
+    const orgId = c.get('orgId');
+    const id = c.req.param('id');
+    const action = c.req.param('action');
+    const db = getDb();
+
+    const statusMap: Record<string, 'active' | 'paused' | 'ended'> = {
+      pause: 'paused',
+      resume: 'active',
+      end: 'ended',
+    };
+    const status = statusMap[action];
+    if (!status) return c.json({ error: 'Unknown action' }, 400);
+
+    try {
+      const reminder = await updateReminderStatus(db, id, orgId, status);
+
+      // Manage the BullMQ repeating job.
+      const jobKey = `reminder:${id}`;
+      if (status === 'ended') {
+        // Remove the repeating job entirely.
+        await reminderQueue.removeRepeatable(jobKey, { every: reminder.intervalHours * 3600000 });
+      } else if (status === 'paused') {
+        await reminderQueue.pause();
+      } else if (status === 'active') {
+        await reminderQueue.resume();
+      }
+
+      return c.json({ reminder });
+    } catch (err) {
+      return c.json({ error: String(err) }, 404);
+    }
+  }
+);
+
+// Mark a target acknowledged (called from webhook or manually)
+remindersRoute.post('/:id/targets/:channelId/ack', async c => {
+  const orgId = c.get('orgId');
+  const id = c.req.param('id');
+  const channelId = c.req.param('channelId');
+  const db = getDb();
+
+  const reminder = await getReminderConfig(db, id, orgId);
+  if (!reminder) return c.json({ error: 'Not found' }, 404);
+
+  await acknowledgeTarget(db, id, channelId);
+  return c.json({ ok: true });
+});

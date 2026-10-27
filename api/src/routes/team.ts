@@ -1,0 +1,159 @@
+import { Hono } from 'hono';
+import { zValidator } from '@hono/zod-validator';
+import { z } from 'zod';
+import { randomBytes } from 'crypto';
+import { eq } from 'drizzle-orm';
+import { orgContext } from '../middleware/org-context.js';
+import { checkSeatLimit } from '../middleware/plan-limits.js';
+import { getDb } from '../database.js';
+import { orgs, users, spaces } from '../db/index.js';
+import {
+  listOrgMembers,
+  listPendingInvites,
+  createInvite,
+  revokeInvite,
+  getInviteByToken,
+} from '../repositories/team.js';
+import { sendInviteEmail } from '../services/invite-email.js';
+import type { HonoEnv } from '../hono-types.js';
+
+export const teamRoute = new Hono<HonoEnv>();
+
+teamRoute.use(orgContext);
+
+// GET /api/team — list org members
+teamRoute.get('/', async c => {
+  const orgId = c.get('orgId');
+  const db = getDb();
+  const members = await listOrgMembers(db, orgId);
+  return c.json({ members });
+});
+
+// GET /api/team/invites — list pending invites
+teamRoute.get('/invites', async c => {
+  const orgId = c.get('orgId');
+  const db = getDb();
+  const invites = await listPendingInvites(db, orgId);
+  return c.json({ invites });
+});
+
+const inviteSchema = z.object({
+  email: z.email(),
+  orgRole: z.enum(['org_admin']).nullable().optional(),
+  spaces: z
+    .array(
+      z.object({
+        spaceId: z.string().uuid(),
+        role: z.enum(['space_admin', 'space_operator', 'space_drafter', 'space_viewer']),
+      })
+    )
+    .default([]),
+});
+
+// POST /api/team/invite — send invite
+teamRoute.post('/invite', zValidator('json', inviteSchema), async c => {
+  const userId = c.get('userId');
+  const orgId = c.get('orgId');
+  const body = c.req.valid('json');
+  const db = getDb();
+
+  try {
+    await checkSeatLimit(db, orgId);
+  } catch (err) {
+    return c.json({ error: String(err) }, 402);
+  }
+
+  const org = await db.query.orgs.findFirst({ where: eq(orgs.id, orgId) });
+  if (!org) return c.json({ error: 'Organisation not found' }, 404);
+
+  const inviter = await db.query.users.findFirst({
+    where: eq(users.id, userId),
+    columns: { name: true },
+  });
+
+  const token = randomBytes(32).toString('hex');
+
+  const invite = await createInvite(db, {
+    orgId,
+    email: body.email,
+    orgRole: body.orgRole ?? null,
+    invitedBy: userId,
+    token,
+    spaceAssignments: body.spaces,
+  });
+
+  const spaceDetails = await Promise.all(
+    body.spaces.map(async sa => {
+      const space = await db.query.spaces.findFirst({ where: eq(spaces.id, sa.spaceId) });
+      return { name: space?.name ?? sa.spaceId, role: sa.role };
+    })
+  );
+
+  try {
+    await sendInviteEmail({
+      to: body.email,
+      orgName: org.displayName ?? org.name,
+      inviterName: inviter?.name ?? 'Your team',
+      spaces: spaceDetails,
+      token,
+    });
+  } catch (err) {
+    // Log and continue — invite record is created; user can resend
+    console.error('[team] email send failed:', err);
+  }
+
+  return c.json({ invite }, 201);
+});
+
+// DELETE /api/team/invites/:id — revoke
+teamRoute.delete('/invites/:id', async c => {
+  const orgId = c.get('orgId');
+  const id = c.req.param('id');
+  const db = getDb();
+  await revokeInvite(db, id, orgId);
+  return c.json({ ok: true });
+});
+
+// POST /api/team/invites/:id/resend — resend invite email
+teamRoute.post('/invites/:id/resend', async c => {
+  const orgId = c.get('orgId');
+  const id = c.req.param('id');
+  const db = getDb();
+
+  const result = await getInviteByToken(db, id).catch(() => null);
+  // Fetch by id instead (getInviteByToken uses token; use direct query here)
+  const invite = await db.query.orgInvites.findFirst({
+    where: (t, { eq, and, isNull }) =>
+      and(eq(t.id, id), eq(t.orgId, orgId), isNull(t.acceptedAt)),
+  });
+
+  if (!invite) return c.json({ error: 'Invite not found' }, 404);
+
+  const now = new Date();
+  if (invite.expiresAt < now) return c.json({ error: 'Invite has expired — please create a new one' }, 410);
+
+  const org = await db.query.orgs.findFirst({ where: eq(orgs.id, orgId) });
+  if (!org) return c.json({ error: 'Organisation not found' }, 404);
+
+  const inviter = await db.query.users.findFirst({
+    where: eq(users.id, c.get('userId')),
+    columns: { name: true },
+  });
+
+  const inviteData = await getInviteByToken(db, invite.token);
+  const spaceDetails = inviteData?.inviteSpaces ?? [];
+
+  try {
+    await sendInviteEmail({
+      to: invite.email,
+      orgName: org.displayName ?? org.name,
+      inviterName: inviter?.name ?? 'Your team',
+      spaces: spaceDetails.map(s => ({ name: s.name, role: s.role })),
+      token: invite.token,
+    });
+  } catch {
+    return c.json({ error: 'Failed to send email' }, 500);
+  }
+
+  return c.json({ ok: true });
+});

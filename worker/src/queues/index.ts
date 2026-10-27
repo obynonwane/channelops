@@ -1,0 +1,18 @@
+import { Queue } from 'bullmq';
+
+const connection = { url: process.env['REDIS_URL'] ?? 'redis://localhost:6379' };
+
+// Announcement dispatch: one job per announcement after approval/scheduling
+export const announcementQueue = new Queue('announcements', { connection });
+
+// Reminder scheduler: recurring jobs per reminder_config
+export const reminderQueue = new Queue('reminders', { connection });
+
+// Delivery retry: re-queued by the dispatcher on transient failures
+export const retryQueue = new Queue('delivery-retry', { connection });
+
+// Discord channel polling — compensates for Discord's lack of HTTP push webhooks
+export const discordPollQueue = new Queue('discord-poll', { connection });
+
+// Endpoint health monitor checks — one job per monitor per interval
+export const endpointMonitorQueue = new Queue('endpoint-monitor', { connection });

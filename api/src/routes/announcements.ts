@@ -1,0 +1,303 @@
+import { Hono } from 'hono';
+import { zValidator } from '@hono/zod-validator';
+import { z } from 'zod';
+import { eq } from 'drizzle-orm';
+import { getDb } from '../database.js';
+import { spaces } from '../db/index.js';
+import { orgContext } from '../middleware/org-context.js';
+import {
+  createDraft,
+  formatAnnouncement,
+  testSendAnnouncement,
+  submitAnnouncement,
+  approveAndSend,
+  rejectAnnouncement,
+  cancelAnnouncement,
+} from '../services/announcement.js';
+import {
+  getAnnouncement,
+  getVariants,
+  listAnnouncements,
+  updateAnnouncementStatus,
+  updateAnnouncement,
+} from '../repositories/announcements.js';
+import { getDeliveryStatus } from '../repositories/delivery.js';
+import type { HonoEnv } from '../hono-types.js';
+
+export const announcementsRoute = new Hono<HonoEnv>();
+
+announcementsRoute.use(orgContext);
+
+const createSchema = z.object({
+  spaceId: z.string().uuid(),
+  title: z.string().min(1).max(200),
+  source: z.string().min(1),
+  sendAt: z.string().datetime().optional(),
+});
+
+// Create a draft.
+announcementsRoute.post('/', zValidator('json', createSchema), async c => {
+  const orgId = c.get('orgId');
+  const userId = c.get('userId');
+  const { spaceId, title, source, sendAt } = c.req.valid('json');
+  const db = getDb();
+
+  const announcement = await createDraft(db, {
+    orgId,
+    spaceId,
+    title,
+    source,
+    createdBy: userId,
+    ...(sendAt && { sendAt: new Date(sendAt) }),
+  });
+
+  return c.json({ announcement }, 201);
+});
+
+// List announcements (optionally filtered by spaceId query param).
+announcementsRoute.get('/', async c => {
+  const orgId = c.get('orgId');
+  const { spaceId } = c.req.query() as { spaceId?: string };
+  const db = getDb();
+  const items = await listAnnouncements(db, orgId, spaceId);
+  return c.json({ announcements: items });
+});
+
+// Get one announcement.
+announcementsRoute.get('/:id', async c => {
+  const orgId = c.get('orgId');
+  const id = c.req.param('id');
+  const db = getDb();
+  const announcement = await getAnnouncement(db, id, orgId);
+  if (!announcement) return c.json({ error: 'Not found' }, 404);
+  return c.json({ announcement });
+});
+
+const updateSchema = z.object({
+  sendAt: z.string().datetime().nullable().optional(),
+});
+
+// Update draft fields (e.g. sendAt) before submitting.
+announcementsRoute.patch('/:id', zValidator('json', updateSchema), async c => {
+  const orgId = c.get('orgId');
+  const id = c.req.param('id');
+  const { sendAt } = c.req.valid('json');
+  const db = getDb();
+
+  const announcement = await getAnnouncement(db, id, orgId);
+  if (!announcement) return c.json({ error: 'Not found' }, 404);
+  if (announcement.status !== 'draft') {
+    return c.json({ error: 'Can only update draft announcements' }, 400);
+  }
+
+  const updated = await updateAnnouncement(db, id, orgId, {
+    ...(sendAt !== undefined && { sendAt: sendAt ? new Date(sendAt) : null }),
+  });
+  return c.json({ announcement: updated });
+});
+
+// Format — call Claude for all platforms in the space.
+announcementsRoute.post('/:id/format', async c => {
+  const orgId = c.get('orgId');
+  const id = c.req.param('id');
+  const db = getDb();
+
+  try {
+    const result = await formatAnnouncement(db, id, orgId);
+    return c.json(result);
+  } catch (err) {
+    return c.json({ error: String(err) }, 400);
+  }
+});
+
+// Send to test channels (immediate, status unchanged).
+announcementsRoute.post('/:id/test', async c => {
+  const orgId = c.get('orgId');
+  const id = c.req.param('id');
+  const db = getDb();
+
+  try {
+    const result = await testSendAnnouncement(db, id, orgId);
+    return c.json(result);
+  } catch (err) {
+    return c.json({ error: String(err) }, 400);
+  }
+});
+
+// Submit for approval (or send immediately if approval_mode is off).
+// Accepts an optional JSON body: { sendAt?: string (ISO 8601) }
+announcementsRoute.post('/:id/submit', async c => {
+  const orgId = c.get('orgId');
+  const id = c.req.param('id');
+  const db = getDb();
+
+  // Optional body: caller may pass sendAt to schedule the announcement.
+  let sendAt: Date | undefined;
+  try {
+    const body = await c.req.json<{ sendAt?: string }>();
+    if (body.sendAt) sendAt = new Date(body.sendAt);
+  } catch { /* empty or no body is fine */ }
+
+  const announcement = await getAnnouncement(db, id, orgId);
+  if (!announcement) return c.json({ error: 'Not found' }, 404);
+
+  // Persist sendAt on the announcement record before submitting.
+  if (sendAt) {
+    await updateAnnouncementStatus(db, id, orgId, 'draft', { sendAt });
+  }
+
+  const space = await db.query.spaces.findFirst({
+    where: eq(spaces.id, announcement.spaceId),
+  });
+
+  try {
+    const result = await submitAnnouncement(
+      db,
+      id,
+      orgId,
+      space?.approvalMode ?? false
+    );
+    return c.json(result);
+  } catch (err) {
+    return c.json({ error: String(err) }, 400);
+  }
+});
+
+// Approve a pending_approval announcement.
+announcementsRoute.post('/:id/approve', async c => {
+  const orgId = c.get('orgId');
+  const userId = c.get('userId');
+  const id = c.req.param('id');
+  const db = getDb();
+
+  try {
+    const result = await approveAndSend(db, id, orgId, userId);
+    return c.json(result);
+  } catch (err) {
+    return c.json({ error: String(err) }, 400);
+  }
+});
+
+// Reject a pending_approval announcement (returns to draft).
+announcementsRoute.post('/:id/reject', async c => {
+  const orgId = c.get('orgId');
+  const id = c.req.param('id');
+  const db = getDb();
+
+  try {
+    await rejectAnnouncement(db, id, orgId);
+    return c.json({ status: 'draft' });
+  } catch (err) {
+    return c.json({ error: String(err) }, 400);
+  }
+});
+
+// Cancel a scheduled announcement.
+announcementsRoute.post('/:id/cancel', async c => {
+  const orgId = c.get('orgId');
+  const id = c.req.param('id');
+  const db = getDb();
+
+  try {
+    await cancelAnnouncement(db, id, orgId);
+    return c.json({ status: 'cancelled' });
+  } catch (err) {
+    return c.json({ error: String(err) }, 400);
+  }
+});
+
+// Get delivery status per channel.
+announcementsRoute.get('/:id/delivery', async c => {
+  const orgId = c.get('orgId');
+  const id = c.req.param('id');
+  const db = getDb();
+
+  const announcement = await getAnnouncement(db, id, orgId);
+  if (!announcement) return c.json({ error: 'Not found' }, 404);
+
+  const rows = await getDeliveryStatus(db, id);
+  return c.json({ delivery: rows });
+});
+
+// Get formatted variants per platform.
+announcementsRoute.get('/:id/variants', async c => {
+  const orgId = c.get('orgId');
+  const id = c.req.param('id');
+  const db = getDb();
+
+  const announcement = await getAnnouncement(db, id, orgId);
+  if (!announcement) return c.json({ error: 'Not found' }, 404);
+
+  const rows = await getVariants(db, id);
+  return c.json({ variants: rows });
+});
+
+// Link unfurl — fetch Open Graph metadata for a URL to show a preview in the composer.
+// Results are cached for 1 hour on the client; no server-side caching here.
+announcementsRoute.post('/unfurl', async c => {
+  let body: { url?: string };
+  try {
+    body = await c.req.json<{ url?: string }>();
+  } catch {
+    return c.json({ error: 'Invalid request body' }, 400);
+  }
+
+  if (!body.url) return c.json({ error: 'url is required' }, 400);
+
+  let parsed: URL;
+  try {
+    parsed = new URL(body.url);
+  } catch {
+    return c.json({ error: 'Invalid URL' }, 400);
+  }
+
+  // Only allow http/https to avoid SSRF on internal URLs
+  if (!['http:', 'https:'].includes(parsed.protocol)) {
+    return c.json({ error: 'Only http/https URLs are supported' }, 400);
+  }
+
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5000);
+
+    const res = await fetch(parsed.toString(), {
+      signal: controller.signal,
+      headers: { 'User-Agent': 'ChannelOpsBot/1.0 (link preview)' },
+    });
+    clearTimeout(timeout);
+
+    if (!res.ok) {
+      return c.json({ preview: null, reason: `Upstream returned ${res.status}` });
+    }
+
+    const html = await res.text();
+
+    // Extract Open Graph tags
+    const getMeta = (prop: string): string | null => {
+      const match = html.match(new RegExp(`<meta[^>]+(?:property|name)=["']${prop}["'][^>]+content=["']([^"']+)["']`, 'i'))
+        ?? html.match(new RegExp(`<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["']${prop}["']`, 'i'));
+      return match?.[1] ?? null;
+    };
+
+    const titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i);
+
+    const preview = {
+      url: parsed.toString(),
+      title: getMeta('og:title') ?? getMeta('twitter:title') ?? titleMatch?.[1]?.trim() ?? null,
+      description: getMeta('og:description') ?? getMeta('description') ?? getMeta('twitter:description') ?? null,
+      image: getMeta('og:image') ?? getMeta('twitter:image') ?? null,
+      siteName: getMeta('og:site_name') ?? null,
+    };
+
+    if (!preview.title && !preview.description) {
+      return c.json({ preview: null, reason: 'No preview available — will appear as a plain link.' });
+    }
+
+    return c.json({ preview });
+  } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError') {
+      return c.json({ preview: null, reason: 'Request timed out' });
+    }
+    return c.json({ preview: null, reason: 'No preview available — will appear as a plain link.' });
+  }
+});

@@ -1,0 +1,219 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { suppression, type BlockItem } from '../../../../lib/api';
+
+type Reason = 'unsubscribe' | 'bounce' | 'manual' | 'stop';
+
+type SuppressionItem = BlockItem & { reason: Reason | null };
+
+const REASON_LABELS: Record<Reason, string> = {
+  unsubscribe: 'Unsubscribed',
+  bounce:      'Hard bounce',
+  manual:      'Manual',
+  stop:        'STOP reply',
+};
+
+const REASON_COLORS: Record<Reason, string> = {
+  unsubscribe: '#94a3b8',
+  bounce:      '#f87171',
+  manual:      '#94a3b8',
+  stop:        '#fb923c',
+};
+
+export default function SuppressionPage() {
+  const [items, setItems]         = useState<SuppressionItem[]>([]);
+  const [loading, setLoading]     = useState(true);
+  const [showForm, setShowForm]   = useState(false);
+  const [identifier, setIdentifier] = useState('');
+  const [platform, setPlatform]     = useState('');
+  const [reason, setReason]         = useState<Reason>('manual');
+  const [saving, setSaving]         = useState(false);
+  const [removingId, setRemovingId] = useState<string | null>(null);
+  const [error, setError]           = useState('');
+
+  useEffect(() => {
+    suppression.list()
+      .then(d => setItems(d.items as SuppressionItem[]))
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, []);
+
+  async function handleAdd() {
+    if (!identifier.trim()) return;
+    setSaving(true);
+    setError('');
+    try {
+      const data = await suppression.add({
+        identifier: identifier.trim(),
+        reason,
+        ...(platform.trim() && { platform: platform.trim() }),
+      });
+      setItems(prev => [data.item as SuppressionItem, ...prev]);
+      setShowForm(false);
+      setIdentifier('');
+      setPlatform('');
+      setReason('manual');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to add to suppression list');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleRemove(id: string) {
+    setRemovingId(id);
+    try {
+      await suppression.remove(id);
+      setItems(prev => prev.filter(i => i.id !== id));
+    } catch {
+      /* ignore */
+    } finally {
+      setRemovingId(null);
+    }
+  }
+
+  const card: React.CSSProperties = {
+    background: 'var(--surface)',
+    border: '1px solid var(--surface-border)',
+    borderRadius: 12,
+  };
+
+  return (
+    <div className="p-8 max-w-3xl">
+      <div className="flex items-start justify-between gap-4 mb-8">
+        <div>
+          <h1 className="text-2xl font-bold mb-1">Suppression List</h1>
+          <p className="text-slate-400 text-sm">Channels and contacts that will not receive messages.</p>
+        </div>
+        <button
+          onClick={() => { setShowForm(v => !v); setError(''); }}
+          className="text-sm px-4 py-2 rounded-lg font-medium shrink-0 transition-colors"
+          style={{ background: '#1d4ed8', color: '#fff' }}
+        >
+          {showForm ? 'Cancel' : '+ Add to suppression list'}
+        </button>
+      </div>
+
+      {/* Info banner */}
+      <div
+        className="rounded-xl p-4 mb-6 flex gap-3 items-start"
+        style={{ background: 'rgba(250,204,21,0.07)', border: '1px solid rgba(250,204,21,0.2)' }}
+      >
+        <span className="text-yellow-400 shrink-0">ℹ</span>
+        <p className="text-sm text-yellow-200">
+          Suppressed identifiers are excluded from all sends and reminders. Remove them from this list to re-enable.
+        </p>
+      </div>
+
+      {/* Add form */}
+      {showForm && (
+        <div style={{ ...card, padding: 20, marginBottom: 24 }}>
+          <p className="text-xs text-slate-500 font-medium uppercase tracking-wide mb-4">Add to suppression list</p>
+          <div className="space-y-3">
+            <div>
+              <label className="block text-xs font-medium text-slate-400 mb-1">Identifier</label>
+              <input
+                type="text"
+                value={identifier}
+                onChange={e => setIdentifier(e.target.value)}
+                placeholder="Channel ID, email, phone, or external ID"
+                className="w-full rounded-lg px-3 py-2 text-sm"
+                style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid var(--surface-border)', color: 'inherit' }}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-400 mb-1">Platform (optional)</label>
+              <input
+                type="text"
+                value={platform}
+                onChange={e => setPlatform(e.target.value)}
+                placeholder="slack, telegram, email, sms…"
+                className="w-full rounded-lg px-3 py-2 text-sm"
+                style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid var(--surface-border)', color: 'inherit' }}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-400 mb-1">Reason</label>
+              <select
+                value={reason}
+                onChange={e => setReason(e.target.value as Reason)}
+                className="rounded-lg px-3 py-2 text-sm"
+                style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid var(--surface-border)', color: 'inherit' }}
+              >
+                <option value="manual">Manual</option>
+                <option value="unsubscribe">Unsubscribed</option>
+                <option value="bounce">Hard bounce</option>
+                <option value="stop">STOP reply</option>
+              </select>
+            </div>
+            {error && <p className="text-xs text-red-400">{error}</p>}
+            <button
+              onClick={handleAdd}
+              disabled={saving || !identifier.trim()}
+              className="text-sm px-4 py-2 rounded-lg font-medium disabled:opacity-50 transition-colors"
+              style={{ background: '#1d4ed8', color: '#fff' }}
+            >
+              {saving ? 'Adding…' : 'Add to suppression list'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Table */}
+      {loading ? (
+        <p className="text-slate-500 text-sm">Loading…</p>
+      ) : items.length === 0 ? (
+        <div style={{ ...card, padding: 48, textAlign: 'center' }}>
+          <p className="text-slate-400 text-sm">No suppressed identifiers.</p>
+          <p className="text-slate-600 text-xs mt-1">Entries removed from sends will appear here.</p>
+        </div>
+      ) : (
+        <div style={card}>
+          <table className="w-full text-sm">
+            <thead>
+              <tr style={{ borderBottom: '1px solid var(--surface-border)' }}>
+                {['Identifier', 'Platform', 'Reason', 'Added', ''].map(h => (
+                  <th key={h} className="text-left px-4 py-3 text-xs font-medium text-slate-500 uppercase tracking-wide">
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {items.map(item => {
+                const r = item.reason ?? 'manual';
+                return (
+                  <tr key={item.id} style={{ borderBottom: '1px solid var(--surface-border)' }}>
+                    <td className="px-4 py-3 font-mono text-sm">{item.identifier}</td>
+                    <td className="px-4 py-3 text-slate-400 text-sm">{item.platform ?? '—'}</td>
+                    <td className="px-4 py-3">
+                      <span
+                        className="text-xs px-2 py-0.5 rounded-full font-medium"
+                        style={{ background: `${REASON_COLORS[r as Reason]}22`, color: REASON_COLORS[r as Reason] }}
+                      >
+                        {REASON_LABELS[r as Reason] ?? r}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-slate-400 text-xs">
+                      {new Date(item.createdAt).toLocaleDateString()}
+                    </td>
+                    <td className="px-4 py-3">
+                      <button
+                        onClick={() => handleRemove(item.id)}
+                        disabled={removingId === item.id}
+                        className="text-xs text-red-400 hover:text-red-300 transition-colors disabled:opacity-50"
+                      >
+                        {removingId === item.id ? 'Removing…' : 'Remove'}
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}

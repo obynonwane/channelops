@@ -1,0 +1,91 @@
+import { Hono } from 'hono';
+import { zValidator } from '@hono/zod-validator';
+import { z } from 'zod';
+import crypto from 'node:crypto';
+import { getDb } from '../../database.js';
+import { orgContext } from '../../middleware/org-context.js';
+import { connectViberBot } from '../../services/viber-connector.js';
+import { getPlatformConnectionsByOrg } from '../../repositories/platform-connections.js';
+import { platformConnections } from '../../db/index.js';
+import { eq } from 'drizzle-orm';
+import { decryptSecret } from '../../db/index.js';
+import { ingestMessage } from '../../services/monitoring.js';
+import type { HonoEnv } from '../../hono-types.js';
+
+export const viberRoute = new Hono<HonoEnv>();
+
+const connectSchema = z.object({
+  botToken: z.string().min(1),
+  botName: z.string().min(1),
+});
+
+viberRoute.post('/connect', orgContext, zValidator('json', connectSchema), async c => {
+  const orgId = c.get('orgId');
+  const { botToken, botName } = c.req.valid('json');
+  const db = getDb();
+  try {
+    const result = await connectViberBot(db, { orgId, botToken, botName });
+    return c.json(result, 201);
+  } catch (err) {
+    return c.json({ error: String(err) }, 400);
+  }
+});
+
+viberRoute.get('/connections', orgContext, async c => {
+  const orgId = c.get('orgId');
+  const db = getDb();
+  const connections = await getPlatformConnectionsByOrg(db, orgId, 'viber');
+  return c.json({ connections });
+});
+
+// Viber webhook — public, no auth
+viberRoute.post('/webhook', async c => {
+  const rawBody = await c.req.text();
+  const sig = c.req.header('x-viber-content-signature') ?? '';
+
+  const payload = JSON.parse(rawBody) as Record<string, unknown>;
+  if (payload['event'] !== 'message') return c.json({ ok: true });
+
+  const sender = payload['sender'] as Record<string, unknown> | undefined;
+  const msg = payload['message'] as Record<string, unknown> | undefined;
+  if (msg?.['type'] !== 'text') return c.json({ ok: true });
+
+  const text = String(msg?.['text'] ?? '');
+  const senderId = String(sender?.['id'] ?? '');
+  const senderName = String(sender?.['name'] ?? '');
+  const msgToken = String(payload['message_token'] ?? '');
+
+  const db = getDb();
+  const allConns = await db.query.platformConnections.findMany({
+    where: eq(platformConnections.platform, 'viber'),
+  });
+
+  for (const conn of allConns) {
+    const meta = conn.meta as Record<string, string> | null;
+    if (!meta?.['token']) continue;
+
+    // Verify signature with this connection's bot token
+    try {
+      const token = decryptSecret(meta['token']);
+      const expected = crypto.createHmac('sha256', token).update(rawBody).digest('hex');
+      const sigBuf = Buffer.from(sig);
+      const expBuf = Buffer.from(expected);
+      if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) continue;
+    } catch {
+      continue;
+    }
+
+    await ingestMessage(db, {
+      orgId: conn.orgId,
+      platform: 'viber',
+      externalChannelId: senderId,
+      externalMsgId: msgToken,
+      senderId,
+      senderName,
+      body: text,
+    });
+    break;
+  }
+
+  return c.json({ ok: true });
+});

@@ -1,0 +1,95 @@
+import { eq, and, inArray } from 'drizzle-orm';
+import { channels, channelHealth, channelSpaceAssignments } from '../db/index.js';
+import type { Db } from '../db/index.js';
+import type { Platform, ChannelEnv } from '../types/index.js';
+
+export type NewChannel = {
+  orgId: string;
+  platformConnectionId: string;
+  platform: Platform;
+  externalId: string;
+  name: string;
+  env?: ChannelEnv;
+  partnerId?: string;
+};
+
+export async function upsertChannel(db: Db, data: NewChannel) {
+  const [row] = await db
+    .insert(channels)
+    .values(data)
+    .onConflictDoUpdate({
+      target: [channels.orgId, channels.platform, channels.externalId],
+      set: { name: data.name },
+    })
+    .returning();
+  if (!row) throw new Error('upsert returned no rows');
+  return row;
+}
+
+export async function assignChannelToSpace(
+  db: Db,
+  channelId: string,
+  spaceId: string,
+  assignedBy: string,
+  isPrimary = true
+) {
+  const [row] = await db
+    .insert(channelSpaceAssignments)
+    .values({ channelId, spaceId, assignedBy, isPrimary })
+    .onConflictDoUpdate({
+      target: [channelSpaceAssignments.channelId, channelSpaceAssignments.spaceId],
+      set: { isPrimary },
+    })
+    .returning();
+  return row;
+}
+
+export async function getChannelsBySpace(
+  db: Db,
+  spaceId: string,
+  orgId: string,
+  env?: ChannelEnv
+) {
+  const assignments = await db.query.channelSpaceAssignments.findMany({
+    where: eq(channelSpaceAssignments.spaceId, spaceId),
+    with: { channel: true } as never,
+  });
+  const rows = assignments
+    .map(a => (a as unknown as { channel: typeof channels.$inferSelect }).channel)
+    .filter(Boolean);
+
+  return env ? rows.filter(ch => ch.env === env) : rows;
+}
+
+export async function getChannelsByOrg(db: Db, orgId: string) {
+  return db.query.channels.findMany({
+    where: eq(channels.orgId, orgId),
+  });
+}
+
+export async function getChannelsByPlatformConnection(
+  db: Db,
+  platformConnectionId: string
+) {
+  return db.query.channels.findMany({
+    where: eq(channels.platformConnectionId, platformConnectionId),
+  });
+}
+
+export async function upsertChannelHealth(
+  db: Db,
+  channelId: string,
+  status: string
+) {
+  await db
+    .insert(channelHealth)
+    .values({ channelId, status, lastCheckedAt: new Date() })
+    .onConflictDoUpdate({
+      target: channelHealth.channelId,
+      set: {
+        status,
+        lastCheckedAt: new Date(),
+        disconnectedAt: status === 'disconnected' ? new Date() : undefined,
+      },
+    });
+}

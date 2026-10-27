@@ -1,0 +1,13 @@
+/**
+ * BullMQ queue handles used by the API to enqueue jobs.
+ * The worker (apps/worker) processes these same queues.
+ * Both connect to the same Redis instance.
+ */
+
+import { Queue } from 'bullmq';
+
+const connection = { url: process.env['REDIS_URL'] ?? 'redis://localhost:6379' };
+
+export const announcementQueue = new Queue('announcements', { connection });
+
+export const reminderQueue = new Queue('reminders', { connection });

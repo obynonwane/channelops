@@ -1,0 +1,21 @@
+export async function sendRocketchatMessage(
+  webhookUrl: string,
+  payload: { title: string; text: string }
+): Promise<{ messageId: string }> {
+  const text = payload.title
+    ? `**${payload.title}**\n\n${payload.text}`
+    : payload.text;
+
+  const res = await fetch(webhookUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text, username: 'ChannelOps' }),
+  });
+
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Rocket.Chat send error ${res.status}: ${body}`);
+  }
+
+  return { messageId: `rc-${Date.now()}` };
+}

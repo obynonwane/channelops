@@ -1,0 +1,137 @@
+import { eq, and, isNull, gt } from 'drizzle-orm';
+import { users, orgs, spaces, orgInvites, orgInviteSpaces, spaceMembers } from '../db/index.js';
+import type { Db } from '../db/index.js';
+
+export async function listOrgMembers(db: Db, orgId: string) {
+  return db.query.users.findMany({
+    where: and(eq(users.orgId, orgId), isNull(users.deactivatedAt)),
+    columns: {
+      id: true,
+      name: true,
+      email: true,
+      orgRole: true,
+      createdAt: true,
+    },
+  });
+}
+
+export async function listPendingInvites(db: Db, orgId: string) {
+  const now = new Date();
+  return db
+    .select({
+      id: orgInvites.id,
+      email: orgInvites.email,
+      orgRole: orgInvites.orgRole,
+      invitedBy: orgInvites.invitedBy,
+      expiresAt: orgInvites.expiresAt,
+      createdAt: orgInvites.createdAt,
+    })
+    .from(orgInvites)
+    .where(
+      and(
+        eq(orgInvites.orgId, orgId),
+        isNull(orgInvites.acceptedAt),
+        gt(orgInvites.expiresAt, now),
+      )
+    );
+}
+
+export async function getInviteByToken(db: Db, token: string) {
+  const invite = await db.query.orgInvites.findFirst({
+    where: eq(orgInvites.token, token),
+  });
+  if (!invite) return null;
+
+  const inviteSpaces = await db
+    .select({
+      spaceId: orgInviteSpaces.spaceId,
+      role: orgInviteSpaces.role,
+      name: spaces.name,
+    })
+    .from(orgInviteSpaces)
+    .innerJoin(spaces, eq(orgInviteSpaces.spaceId, spaces.id))
+    .where(eq(orgInviteSpaces.inviteId, invite.id));
+
+  const org = await db.query.orgs.findFirst({ where: eq(orgs.id, invite.orgId) });
+  const inviter = await db.query.users.findFirst({
+    where: eq(users.id, invite.invitedBy),
+    columns: { name: true },
+  });
+
+  return { invite, inviteSpaces, org, inviter };
+}
+
+export async function createInvite(
+  db: Db,
+  data: {
+    orgId: string;
+    email: string;
+    orgRole: string | null;
+    invitedBy: string;
+    token: string;
+    spaceAssignments: Array<{ spaceId: string; role: string }>;
+  }
+) {
+  return db.transaction(async tx => {
+    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    const [invite] = await tx
+      .insert(orgInvites)
+      .values({
+        orgId: data.orgId,
+        email: data.email,
+        orgRole: data.orgRole,
+        invitedBy: data.invitedBy,
+        token: data.token,
+        expiresAt,
+      })
+      .returning();
+
+    if (!invite) throw new Error('failed to create invite');
+
+    if (data.spaceAssignments.length > 0) {
+      await tx.insert(orgInviteSpaces).values(
+        data.spaceAssignments.map(sa => ({
+          inviteId: invite.id,
+          spaceId: sa.spaceId,
+          role: sa.role,
+        }))
+      );
+    }
+
+    return invite;
+  });
+}
+
+export async function revokeInvite(db: Db, inviteId: string, orgId: string) {
+  await db
+    .delete(orgInvites)
+    .where(and(eq(orgInvites.id, inviteId), eq(orgInvites.orgId, orgId)));
+}
+
+export async function acceptInvite(
+  db: Db,
+  data: {
+    inviteId: string;
+    userId: string;
+    spaceAssignments: Array<{ spaceId: string; role: string }>;
+  }
+) {
+  await db.transaction(async tx => {
+    await tx
+      .update(orgInvites)
+      .set({ acceptedAt: new Date() })
+      .where(eq(orgInvites.id, data.inviteId));
+
+    for (const sa of data.spaceAssignments) {
+      await tx
+        .insert(spaceMembers)
+        .values({
+          spaceId: sa.spaceId,
+          userId: data.userId,
+          role: sa.role,
+          addedBy: data.userId,
+        })
+        .onConflictDoNothing();
+    }
+  });
+}

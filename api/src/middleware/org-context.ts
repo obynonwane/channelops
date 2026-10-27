@@ -1,0 +1,29 @@
+import type { MiddlewareHandler } from 'hono';
+import { eq } from 'drizzle-orm';
+import { users } from '../db/index.js';
+import { getAuth } from '../auth.js';
+import { getDb } from '../database.js';
+import type { HonoEnv } from '../hono-types.js';
+
+/**
+ * Verifies the Better Auth session and attaches userId + orgId to context.
+ * Use this on all routes that require authentication.
+ */
+export const orgContext: MiddlewareHandler<HonoEnv> = async (c, next) => {
+  const auth = getAuth();
+  const session = await auth.api.getSession({ headers: c.req.raw.headers });
+  if (!session) return c.json({ error: 'Unauthorized' }, 401);
+
+  const db = getDb();
+  const user = await db.query.users.findFirst({
+    where: eq(users.id, session.user.id),
+  });
+
+  if (!user) return c.json({ error: 'User not found' }, 404);
+  if (!user.orgId) return c.json({ error: 'No organisation found' }, 403);
+
+  c.set('userId', user.id);
+  c.set('orgId', user.orgId);
+
+  await next();
+};

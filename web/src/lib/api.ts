@@ -1,0 +1,823 @@
+/**
+ * Typed API client for the ChannelOps API.
+ * All requests go to NEXT_PUBLIC_API_URL (defaults to localhost:3001 in dev).
+ */
+
+const BASE = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
+
+async function req<T>(
+  path: string,
+  init?: RequestInit
+): Promise<T> {
+  const res = await fetch(`${BASE}${path}`, {
+    ...init,
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(init?.headers ?? {}),
+    },
+  });
+
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({ error: res.statusText }));
+    throw new Error((body as { error?: string }).error ?? `HTTP ${res.status}`);
+  }
+
+  return res.json() as Promise<T>;
+}
+
+// ─── Auth ──────────────────────────────────────────────────────────────────
+
+export const auth = {
+  signUp: (name: string, email: string, password: string) =>
+    req('/api/auth/sign-up/email', {
+      method: 'POST',
+      body: JSON.stringify({ name, email, password }),
+    }),
+
+  signIn: (email: string, password: string) =>
+    req('/api/auth/sign-in/email', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    }),
+
+  signOut: () =>
+    req('/api/auth/sign-out', { method: 'POST' }),
+
+  session: () =>
+    req<{ user?: { id: string; name: string; email: string } }>(
+      '/api/auth/get-session'
+    ),
+};
+
+// ─── Announcements ─────────────────────────────────────────────────────────
+
+export type Announcement = {
+  id: string;
+  title: string;
+  source: string;
+  status: string;
+  spaceId: string;
+  createdAt: string;
+  sendAt: string | null;
+};
+
+export type Variant = {
+  id: string;
+  announcementId: string;
+  platform: string;
+  payload: { title: string; text: string };
+};
+
+export const announcements = {
+  list: (spaceId?: string) =>
+    req<{ announcements: Announcement[] }>(
+      `/api/announcements${spaceId ? `?spaceId=${spaceId}` : ''}`
+    ),
+
+  get: (id: string) =>
+    req<{ announcement: Announcement }>(
+      `/api/announcements/${id}`
+    ),
+
+  create: (body: { spaceId: string; title: string; source: string; sendAt?: string }) =>
+    req<{ announcement: Announcement }>('/api/announcements', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
+  update: (id: string, body: { sendAt?: string | null }) =>
+    req<{ announcement: Announcement }>(`/api/announcements/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    }),
+
+  format: (id: string) =>
+    req<{ platforms: string[] }>(`/api/announcements/${id}/format`, {
+      method: 'POST',
+    }),
+
+  variants: (id: string) =>
+    req<{ variants: Variant[] }>(`/api/announcements/${id}/variants`),
+
+  test: (id: string) =>
+    req<{ jobId: string }>(`/api/announcements/${id}/test`, {
+      method: 'POST',
+    }),
+
+  submit: (id: string, opts?: { sendAt?: string }) =>
+    req<{ status: string }>(`/api/announcements/${id}/submit`, {
+      method: 'POST',
+      body: JSON.stringify(opts ?? {}),
+    }),
+
+  approve: (id: string) =>
+    req<{ status: string }>(`/api/announcements/${id}/approve`, {
+      method: 'POST',
+    }),
+
+  reject: (id: string) =>
+    req<{ status: string }>(`/api/announcements/${id}/reject`, {
+      method: 'POST',
+    }),
+
+  cancel: (id: string) =>
+    req<{ status: string }>(`/api/announcements/${id}/cancel`, {
+      method: 'POST',
+    }),
+
+  delivery: (id: string) =>
+    req<{ delivery: DeliveryRow[] }>(`/api/announcements/${id}/delivery`),
+};
+
+// ─── Channels ──────────────────────────────────────────────────────────────
+
+export type Channel = {
+  id: string;
+  name: string;
+  platform: string;
+  env: string;
+  externalId: string;
+};
+
+export type DeliveryRow = {
+  id: string;
+  announcementId: string;
+  channelId: string;
+  status: 'pending' | 'sent' | 'failed' | 'skipped';
+  sentAt: string | null;
+  messageId: string | null;
+  error: string | null;
+  attemptCount: number;
+  channel: Channel;
+};
+
+export const channels = {
+  list: (spaceId?: string) =>
+    req<{ channels: Channel[] }>(
+      `/api/channels${spaceId ? `?spaceId=${spaceId}` : ''}`
+    ),
+
+  assign: (channelId: string, spaceId: string) =>
+    req(`/api/channels/${channelId}/assign`, {
+      method: 'POST',
+      body: JSON.stringify({ spaceId }),
+    }),
+
+  update: (channelId: string, body: {
+    name?: string;
+    env?: 'live' | 'test';
+    monitor?: boolean;
+    sendOnly?: boolean;
+    noiseThreshold?: 'strict' | 'balanced' | 'permissive';
+    partnerId?: string | null;
+  }) =>
+    req<{ channel: Channel }>(`/api/channels/${channelId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    }),
+
+  delete: (channelId: string) =>
+    req(`/api/channels/${channelId}`, { method: 'DELETE' }),
+};
+
+// ─── Connectors ────────────────────────────────────────────────────────────
+
+export const connectors = {
+  slack: {
+    connections: () =>
+      req<{ connections: unknown[] }>('/api/connectors/slack/connections'),
+    sync: (connectionId: string) =>
+      req(`/api/connectors/slack/connections/${connectionId}/sync`, {
+        method: 'POST',
+      }),
+  },
+  telegram: {
+    connect: (botToken: string) =>
+      req<{ connectionId: string }>('/api/connectors/telegram/connect', {
+        method: 'POST',
+        body: JSON.stringify({ botToken }),
+      }),
+  },
+  discord: {
+    connections: () =>
+      req<{ connections: unknown[] }>('/api/connectors/discord/connections'),
+    sync: (connectionId: string) =>
+      req(`/api/connectors/discord/connections/${connectionId}/sync`, {
+        method: 'POST',
+      }),
+  },
+  email: {
+    connections: () =>
+      req<{ connections: unknown[] }>('/api/connectors/email/connections'),
+    connect: (body: { domain: string; fromName: string; fromEmail: string }) =>
+      req<{ connectionId: string }>('/api/connectors/email/connect', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+    dns: (connectionId: string) =>
+      req<{ records: { type: string; name: string; value: string; purpose: string; verified: boolean }[] }>(
+        `/api/connectors/email/connections/${connectionId}/dns`
+      ),
+    verify: (connectionId: string) =>
+      req<{ verified: boolean; message: string }>(`/api/connectors/email/connections/${connectionId}/verify`, {
+        method: 'POST',
+      }),
+  },
+  whatsapp: {
+    connect: (body: { accountSid: string; authToken: string }) =>
+      req<{ connectionId: string; webhookUrl: string }>('/api/connectors/whatsapp/connect', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+    connections: () =>
+      req<{ connections: unknown[] }>('/api/connectors/whatsapp/connections'),
+  },
+};
+
+// ─── Conversations ─────────────────────────────────────────────────────────
+
+export type Conversation = {
+  id: string;
+  orgId: string;
+  channelId: string;
+  channelName: string;
+  platform: string;
+  partnerName: string;
+  subject: string;
+  type: 'question' | 'incident' | 'status' | 'noise';
+  status: 'open' | 'resolved' | 'snoozed';
+  priority: 'urgent' | 'normal' | 'low';
+  assigneeId: string | null;
+  messageCount: number;
+  lastMessageAt: string;
+  createdAt: string;
+};
+
+export const conversations = {
+  list: (params?: { status?: string; type?: string }) => {
+    const qs = params
+      ? '?' + new URLSearchParams(
+          Object.fromEntries(
+            Object.entries(params).filter(([, v]) => v !== undefined) as [string, string][]
+          )
+        ).toString()
+      : '';
+    return req<{ conversations: Conversation[] }>(`/api/conversations${qs}`);
+  },
+  get: (id: string) =>
+    req<{ conversation: Conversation & { messages: unknown[] } }>(`/api/conversations/${id}`),
+  update: (id: string, body: { status?: Conversation['status']; assigneeId?: string | null; priority?: Conversation['priority'] }) =>
+    req<{ conversation: Conversation }>(`/api/conversations/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    }),
+  reply: (id: string, message: string) =>
+    req<{ ok: boolean }>(`/api/conversations/${id}/reply`, {
+      method: 'POST',
+      body: JSON.stringify({ message }),
+    }),
+  reclassify: (id: string, classification: string, reason?: string) =>
+    req<{ conversation: Conversation }>(`/api/conversations/${id}/reclassify`, {
+      method: 'POST',
+      body: JSON.stringify({ classification, reason }),
+    }),
+  addInternalNote: (id: string, note: string) =>
+    req<{ conversation: Conversation; note: unknown }>(`/api/conversations/${id}/internal-note`, {
+      method: 'POST',
+      body: JSON.stringify({ note }),
+    }),
+};
+
+// ─── Partners ──────────────────────────────────────────────────────────────
+
+export type Partner = {
+  id: string;
+  name: string;
+  description: string | null;
+  contactName: string | null;
+  contactEmail: string | null;
+  website: string | null;
+  tags: string[];
+  channelCount: number;
+  createdAt: string;
+};
+
+export const partners = {
+  list: () => req<{ partners: Partner[] }>('/api/partners'),
+  get: (id: string) => req<{ partner: Partner & { channels: { id: string; name: string; platform: string; env: string }[] } }>(`/api/partners/${id}`),
+  create: (body: { name: string; description?: string; contactName?: string; contactEmail?: string; website?: string; tags?: string[] }) =>
+    req<{ partner: Partner }>('/api/partners', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  update: (id: string, body: Partial<{ name: string; description: string; contactName: string; contactEmail: string; website: string; tags: string[] }>) =>
+    req<{ partner: Partner }>(`/api/partners/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    }),
+  delete: (id: string) => req(`/api/partners/${id}`, { method: 'DELETE' }),
+};
+
+// ─── Spaces ────────────────────────────────────────────────────────────────
+
+export type Space = {
+  id: string;
+  name: string;
+  description: string | null;
+  status: string;
+  approvalMode: boolean;
+  createdAt: string;
+};
+
+export const spaces = {
+  list: () => req<{ spaces: Space[] }>('/api/spaces'),
+  get: (id: string) => req<{ space: Space }>(`/api/spaces/${id}`),
+  create: (body: { name: string; description?: string }) =>
+    req<{ space: Space }>('/api/spaces', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  update: (id: string, body: { name?: string; description?: string | null; approvalMode?: boolean; status?: 'active' | 'archived' }) =>
+    req<{ space: Space }>(`/api/spaces/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    }),
+};
+
+// ─── Reminders ─────────────────────────────────────────────────────────────
+
+export type ReminderConfig = {
+  id: string;
+  spaceId: string;
+  title: string;
+  message: string;
+  status: 'active' | 'paused' | 'ended';
+  intervalHours: number;
+  deadlineAt: string | null;
+  maxSends: number;
+  createdAt: string;
+};
+
+export type ReminderTarget = {
+  id: string;
+  reminderId: string;
+  channelId: string;
+  status: 'pending' | 'acknowledged' | 'opted_out';
+  sendCount: number;
+  lastSentAt: string | null;
+  acknowledgedAt: string | null;
+  channel: Channel;
+};
+
+export const reminders = {
+  list: (spaceId?: string) =>
+    req<{ reminders: ReminderConfig[] }>(
+      `/api/reminders${spaceId ? `?spaceId=${spaceId}` : ''}`
+    ),
+  get: (id: string) =>
+    req<{ reminder: ReminderConfig; targets: ReminderTarget[] }>(`/api/reminders/${id}`),
+  create: (body: {
+    spaceId: string;
+    title: string;
+    message: string;
+    intervalHours?: number;
+    deadlineAt?: string;
+    maxSends?: number;
+    channelIds: string[];
+  }) =>
+    req<{ reminder: ReminderConfig }>('/api/reminders', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  pause: (id: string) =>
+    req(`/api/reminders/${id}/pause`, { method: 'POST' }),
+  resume: (id: string) =>
+    req(`/api/reminders/${id}/resume`, { method: 'POST' }),
+  end: (id: string) =>
+    req(`/api/reminders/${id}/end`, { method: 'POST' }),
+};
+
+// ─── Team ──────────────────────────────────────────────────────────────────
+
+export type OrgMember = {
+  id: string;
+  name: string;
+  email: string;
+  orgRole: string | null;
+  createdAt: string;
+};
+
+export type PendingInvite = {
+  id: string;
+  email: string;
+  orgRole: string | null;
+  invitedBy: string;
+  expiresAt: string;
+  createdAt: string;
+};
+
+export type InviteDetails = {
+  invite: { id: string; email: string; orgRole: string | null; expiresAt: string };
+  org: { name: string };
+  inviter: { name: string };
+  spaces: Array<{ spaceId: string; name: string; role: string }>;
+};
+
+export const team = {
+  members: () => req<{ members: OrgMember[] }>('/api/team'),
+
+  invites: () => req<{ invites: PendingInvite[] }>('/api/team/invites'),
+
+  invite: (body: {
+    email: string;
+    orgRole?: 'org_admin' | null;
+    spaces: Array<{ spaceId: string; role: string }>;
+  }) =>
+    req<{ invite: PendingInvite }>('/api/team/invite', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
+  revokeInvite: (id: string) =>
+    req<{ ok: boolean }>(`/api/team/invites/${id}`, { method: 'DELETE' }),
+
+  resendInvite: (id: string) =>
+    req<{ ok: boolean }>(`/api/team/invites/${id}/resend`, { method: 'POST' }),
+};
+
+export const invites = {
+  get: (token: string) => req<InviteDetails>(`/api/invite/${token}`),
+
+  accept: (token: string, body: { name: string; password: string }) =>
+    req<{ ok: boolean }>(`/api/invite/${token}/accept`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+};
+
+// ─── Security ──────────────────────────────────────────────────────────────
+
+export type SsoConfig = {
+  id: string;
+  provider: string;
+  idpEntityId: string | null;
+  idpMetadataUrl: string | null;
+  idpSsoUrl: string | null;
+  emailDomain: string | null;
+  hasIdpMetadataXml: boolean;
+  hasIdpCertificate: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type ScimToken = {
+  id: string;
+  name: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+};
+
+export const security = {
+  getMfaEnforcement: () =>
+    req<{ mfaRequired: boolean; ssoOnly: boolean }>('/api/security/mfa-enforcement'),
+
+  setMfaEnforcement: (mfaRequired: boolean) =>
+    req<{ mfaRequired: boolean }>('/api/security/mfa-enforcement', {
+      method: 'PATCH',
+      body: JSON.stringify({ mfaRequired }),
+    }),
+
+  getSso: () =>
+    req<{ config: SsoConfig | null }>('/api/security/sso'),
+
+  getSpMetadata: () =>
+    fetch(`${BASE}/api/security/sso/sp-metadata`, { credentials: 'include' }).then(r => r.text()),
+
+  saveSso: (body: {
+    idpMetadataUrl?: string;
+    idpMetadataXml?: string;
+    idpEntityId?: string;
+    idpSsoUrl?: string;
+    idpCertificate?: string;
+    emailDomain?: string;
+  }) =>
+    req<{ ok: boolean }>('/api/security/sso', {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    }),
+
+  deleteSso: () =>
+    req<{ ok: boolean }>('/api/security/sso', { method: 'DELETE' }),
+
+  setSsoOnly: (ssoOnly: boolean) =>
+    req<{ ssoOnly: boolean }>('/api/security/sso/sso-only', {
+      method: 'PATCH',
+      body: JSON.stringify({ ssoOnly }),
+    }),
+
+  generateBackupCodes: () =>
+    req<{ codes: string[] }>('/api/security/backup-codes/generate', { method: 'POST' }),
+
+  viewBackupCodes: () =>
+    req<{ codes: string[] }>('/api/security/backup-codes/view'),
+
+  listScimTokens: () =>
+    req<{ tokens: ScimToken[] }>('/api/security/scim/tokens'),
+
+  createScimToken: (name: string) =>
+    req<{ token: ScimToken & { rawToken: string } }>('/api/security/scim/tokens', {
+      method: 'POST',
+      body: JSON.stringify({ name }),
+    }),
+
+  deleteScimToken: (id: string) =>
+    req<{ ok: boolean }>(`/api/security/scim/tokens/${id}`, { method: 'DELETE' }),
+};
+
+// ─── Agent Triggers ────────────────────────────────────────────────────────
+
+export type AgentTrigger = {
+  id: string;
+  orgId: string;
+  name: string;
+  source: string;
+  spaceId: string;
+  webhookUrl: string;
+  webhookSecret: string;
+  autoApprove: boolean;
+  lastFiredAt: string | null;
+  createdAt: string;
+};
+
+export const agentTriggers = {
+  list: () => req<{ triggers: AgentTrigger[] }>('/api/agent-triggers'),
+  create: (body: { name: string; source: string; spaceId: string; autoApprove: boolean; targetChannels?: string[] }) =>
+    req<{ trigger: AgentTrigger; webhookUrl: string }>('/api/agent-triggers', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  update: (id: string, body: { name?: string; autoApprove?: boolean }) =>
+    req<{ trigger: AgentTrigger }>(`/api/agent-triggers/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    }),
+  delete: (id: string) => req(`/api/agent-triggers/${id}`, { method: 'DELETE' }),
+  test: (id: string) => req<{ ok: boolean; message: string }>(`/api/agent-triggers/${id}/test`, { method: 'POST' }),
+};
+
+// ─── Outbound Webhooks ─────────────────────────────────────────────────────
+
+export type OutboundWebhook = {
+  id: string;
+  name: string;
+  url: string;
+  events: string[];
+  secret: string;
+  lastTriggeredAt: string | null;
+  createdAt: string;
+};
+
+export const outboundWebhooks = {
+  list: () => req<{ webhooks: OutboundWebhook[] }>('/api/webhooks'),
+  create: (body: { name: string; url: string; events: string[]; secret?: string }) =>
+    req<{ webhook: OutboundWebhook }>('/api/webhooks', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  delete: (id: string) => req(`/api/webhooks/${id}`, { method: 'DELETE' }),
+  test: (id: string) => req<{ ok: boolean; message: string }>(`/api/webhooks/${id}/test`, { method: 'POST' }),
+};
+
+// ─── Suppression ───────────────────────────────────────────────────────────
+
+export type BlockItem = {
+  id: string;
+  orgId: string;
+  identifier: string;
+  platform: string | null;
+  reason: string | null;
+  createdAt: string;
+};
+
+export const suppression = {
+  list: () => req<{ items: BlockItem[] }>('/api/suppression'),
+  add: (body: { identifier: string; platform?: string; reason?: string }) =>
+    req<{ item: BlockItem }>('/api/suppression', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  remove: (id: string) => req(`/api/suppression/${id}`, { method: 'DELETE' }),
+};
+
+// ─── Audit Log ─────────────────────────────────────────────────────────────
+
+export type AuditEntry = {
+  id: string;
+  action: string;
+  targetType: string | null;
+  targetId: string | null;
+  metadata: unknown;
+  createdAt: string;
+  actorId: string;
+  spaceId: string | null;
+  actorName: string | null;
+  actorEmail: string | null;
+};
+
+export const audit = {
+  list: (params?: { from?: string; to?: string; search?: string; limit?: number; offset?: number }) => {
+    const qs = params
+      ? '?' + new URLSearchParams(
+          Object.fromEntries(
+            Object.entries(params)
+              .filter(([, v]) => v !== undefined)
+              .map(([k, v]) => [k, String(v)])
+          )
+        ).toString()
+      : '';
+    return req<{ entries: AuditEntry[]; limit: number; offset: number }>(`/api/audit${qs}`);
+  },
+};
+
+// ─── Stats ─────────────────────────────────────────────────────────────────
+
+export type DashboardStats = {
+  announcementsSent: number;
+  channelsConnected: number;
+  activeReminders: number;
+};
+
+export const stats = {
+  dashboard: () => req<DashboardStats>('/api/stats'),
+};
+
+// ─── Labels ────────────────────────────────────────────────────────────────
+
+export type Label = { id: string; name: string; color: string | null; createdAt: string };
+
+export const labels = {
+  list: () => req<{ labels: Label[] }>('/api/labels'),
+  create: (name: string, color?: string) =>
+    req<{ label: Label }>('/api/labels', {
+      method: 'POST',
+      body: JSON.stringify({ name, color }),
+    }),
+  update: (id: string, body: { name?: string; color?: string }) =>
+    req<{ label: Label }>(`/api/labels/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    }),
+  delete: (id: string) =>
+    req<{ deleted: boolean }>(`/api/labels/${id}`, { method: 'DELETE' }),
+};
+
+// ─── Routing Rules ─────────────────────────────────────────────────────────
+
+export type RoutingRule = {
+  id: string;
+  name: string;
+  conditions: Array<{ field: string; operator: string; value: unknown }>;
+  destinations: Array<Record<string, unknown>>;
+  sortOrder: number;
+  enabled: boolean;
+  createdAt: string;
+};
+
+export const routingRules = {
+  list: () => req<{ routingRules: RoutingRule[] }>('/api/routing-rules'),
+  create: (body: Partial<RoutingRule> & { name: string; destinations: RoutingRule['destinations'] }) =>
+    req<{ routingRule: RoutingRule }>('/api/routing-rules', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  update: (id: string, body: Partial<RoutingRule>) =>
+    req<{ routingRule: RoutingRule }>(`/api/routing-rules/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    }),
+  delete: (id: string) =>
+    req<{ deleted: boolean }>(`/api/routing-rules/${id}`, { method: 'DELETE' }),
+  applyDefaults: () =>
+    req<{ created: number }>('/api/routing-rules/apply-defaults', { method: 'POST' }),
+};
+
+// ─── Notification Preferences ──────────────────────────────────────────────
+
+export const notificationPreferences = {
+  get: () =>
+    req<{ preferences: { emailOn: string[]; slackOn: string[] }; validEvents: string[] }>(
+      '/api/notification-preferences'
+    ),
+  update: (body: { emailOn?: string[]; slackOn?: string[] }) =>
+    req<{ preferences: { emailOn: string[]; slackOn: string[] } }>(
+      '/api/notification-preferences',
+      { method: 'PATCH', body: JSON.stringify(body) }
+    ),
+};
+
+// ─── Endpoint Monitors ─────────────────────────────────────────────────────
+
+export type EndpointMonitor = {
+  id: string;
+  name: string;
+  url: string;
+  method: 'GET' | 'HEAD' | 'POST';
+  intervalSeconds: number;
+  timeoutMs: number;
+  expectedStatus: number;
+  status: 'up' | 'down' | 'paused' | 'pending';
+  lastCheckedAt: string | null;
+  lastStatusCode: number | null;
+  lastResponseMs: number | null;
+  alertContacts: string[];
+  alertOnRecovery: boolean;
+  failThreshold: number;
+  createdAt: string;
+};
+
+export type MonitorResult = {
+  id: string;
+  monitorId: string;
+  status: 'up' | 'down';
+  statusCode: number | null;
+  responseMs: number | null;
+  errorMessage: string | null;
+  checkedAt: string;
+};
+
+export const endpointMonitors = {
+  list: () => req<{ monitors: EndpointMonitor[] }>('/api/endpoint-monitors'),
+  get: (id: string) =>
+    req<{ monitor: EndpointMonitor; results: MonitorResult[] }>(`/api/endpoint-monitors/${id}`),
+  create: (body: {
+    name: string;
+    url: string;
+    method?: 'GET' | 'HEAD' | 'POST';
+    intervalSeconds?: number;
+    timeoutMs?: number;
+    expectedStatus?: number;
+    headers?: Record<string, string>;
+    body?: string;
+    alertContacts?: string[];
+    alertOnRecovery?: boolean;
+    failThreshold?: number;
+  }) => req<{ monitor: EndpointMonitor }>('/api/endpoint-monitors', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  }),
+  update: (id: string, body: Partial<{
+    name: string; url: string; method: 'GET' | 'HEAD' | 'POST';
+    intervalSeconds: number; timeoutMs: number; expectedStatus: number;
+    headers: Record<string, string>; body: string;
+    alertContacts: string[]; alertOnRecovery: boolean; failThreshold: number;
+  }>) =>
+    req<{ monitor: EndpointMonitor }>(`/api/endpoint-monitors/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    }),
+  delete: (id: string) => req(`/api/endpoint-monitors/${id}`, { method: 'DELETE' }),
+  pause: (id: string) => req<{ monitor: EndpointMonitor }>(`/api/endpoint-monitors/${id}/pause`, { method: 'POST' }),
+  resume: (id: string) => req<{ monitor: EndpointMonitor }>(`/api/endpoint-monitors/${id}/resume`, { method: 'POST' }),
+  history: (id: string, params?: { from?: string; to?: string }) => {
+    const qs = params
+      ? '?' + new URLSearchParams(Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined) as [string, string][])).toString()
+      : '';
+    return req<{ results: MonitorResult[]; uptime: number; p95Ms: number | null }>(`/api/endpoint-monitors/${id}/history${qs}`);
+  },
+  incidents: (id: string) =>
+    req<{ incidents: Array<{ id: string; startedAt: string; resolvedAt: string | null; duration: number | null }> }>(
+      `/api/endpoint-monitors/${id}/incidents`
+    ),
+  addMaintenanceWindow: (id: string, body: { label?: string; startsAt: string; endsAt: string }) =>
+    req<{ window: { id: string; label: string | null; startsAt: string; endsAt: string } }>(
+      `/api/endpoint-monitors/${id}/maintenance`,
+      { method: 'POST', body: JSON.stringify(body) }
+    ),
+  deleteMaintenanceWindow: (id: string, windowId: string) =>
+    req(`/api/endpoint-monitors/${id}/maintenance/${windowId}`, { method: 'DELETE' }),
+  test: (id: string) =>
+    req<{ status: 'up' | 'down'; statusCode: number | null; responseMs: number | null; errorMessage: string | null }>(
+      `/api/endpoint-monitors/${id}/test`,
+      { method: 'POST' }
+    ),
+};
+
+// ─── Link Unfurl ───────────────────────────────────────────────────────────
+
+export const unfurl = {
+  preview: (url: string) =>
+    req<{
+      preview: {
+        url: string;
+        title: string | null;
+        description: string | null;
+        image: string | null;
+        siteName: string | null;
+      } | null;
+      reason?: string;
+    }>('/api/announcements/unfurl', {
+      method: 'POST',
+      body: JSON.stringify({ url }),
+    }),
+};

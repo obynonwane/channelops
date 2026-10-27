@@ -1,0 +1,188 @@
+/**
+ * SAML 2.0 Service Provider endpoints.
+ *
+ * GET  /api/auth/saml/login/:orgId      — initiate login (redirect to IdP)
+ * POST /api/auth/saml/callback/:orgId   — receive assertion, create BA session
+ * GET  /api/auth/saml/metadata/:orgId   — SP metadata XML (public)
+ */
+
+import { Hono } from 'hono';
+import { eq } from 'drizzle-orm';
+import { SAML, type Profile } from '@node-saml/node-saml';
+import { getDb } from '../database.js';
+import { ssoConfigs, users, orgs, spaces, spaceMembers, baUser, baSession } from '../db/index.js';
+import { randomBytes } from 'crypto';
+import { getAuth } from '../auth.js';
+
+export const samlRoute = new Hono();
+
+const APP_URL = process.env['APP_URL'] ?? 'http://localhost:3000';
+const BASE_URL = process.env['BETTER_AUTH_URL'] ?? 'http://localhost:3001';
+
+function getSaml(orgId: string, config: typeof ssoConfigs.$inferSelect): SAML {
+  return new SAML({
+    callbackUrl: `${BASE_URL}/api/auth/saml/callback/${orgId}`,
+    entryPoint: config.idpSsoUrl ?? '',
+    issuer: `${BASE_URL}/api/auth/saml/metadata/${orgId}`,
+    idpCert: config.idpCertificate ?? '',
+    wantAssertionsSigned: true,
+    signatureAlgorithm: 'sha256',
+  });
+}
+
+// GET /api/auth/saml/discover?email=user@company.com — find org SSO by email domain
+samlRoute.get('/discover', async c => {
+  const email = c.req.query('email') ?? '';
+  const domain = email.split('@')[1]?.toLowerCase();
+  if (!domain) return c.json({ error: 'Invalid email' }, 400);
+
+  const db = getDb();
+  const config = await db.query.ssoConfigs.findFirst({
+    where: eq(ssoConfigs.emailDomain, domain),
+  });
+
+  if (!config?.idpSsoUrl || !config.idpCertificate) {
+    return c.json({ error: 'No SSO configured for this domain' }, 404);
+  }
+
+  return c.json({ orgId: config.orgId, loginUrl: `/api/auth/saml/login/${config.orgId}` });
+});
+
+// GET /api/auth/saml/metadata/:orgId — SP metadata XML
+samlRoute.get('/metadata/:orgId', async c => {
+  const orgId = c.req.param('orgId');
+  const acsUrl = `${BASE_URL}/api/auth/saml/callback/${orgId}`;
+  const entityId = `${BASE_URL}/api/auth/saml/metadata/${orgId}`;
+
+  const xml = `<?xml version="1.0"?>
+<EntityDescriptor xmlns="urn:oasis:names:tc:SAML:2.0:metadata" entityID="${entityId}">
+  <SPSSODescriptor
+    AuthnRequestsSigned="false"
+    WantAssertionsSigned="true"
+    protocolSupportEnumeration="urn:oasis:names:tc:SAML:2.0:protocol">
+    <AssertionConsumerService
+      Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST"
+      Location="${acsUrl}"
+      index="1"/>
+    <NameIDFormat>urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress</NameIDFormat>
+  </SPSSODescriptor>
+</EntityDescriptor>`;
+
+  return c.body(xml, 200, { 'Content-Type': 'application/xml' });
+});
+
+// GET /api/auth/saml/login/:orgId — redirect user to IdP
+samlRoute.get('/login/:orgId', async c => {
+  const orgId = c.req.param('orgId');
+  const db = getDb();
+
+  const config = await db.query.ssoConfigs.findFirst({
+    where: eq(ssoConfigs.orgId, orgId),
+  });
+
+  if (!config?.idpSsoUrl || !config.idpCertificate) {
+    return c.json({ error: 'SAML SSO is not configured for this organisation' }, 400);
+  }
+
+  const saml = getSaml(orgId, config);
+  const url = await saml.getAuthorizeUrlAsync('', undefined);
+  return c.redirect(url);
+});
+
+// POST /api/auth/saml/callback/:orgId — handle IdP assertion
+samlRoute.post('/callback/:orgId', async c => {
+  const orgId = c.req.param('orgId');
+  const db = getDb();
+
+  const config = await db.query.ssoConfigs.findFirst({
+    where: eq(ssoConfigs.orgId, orgId),
+  });
+
+  if (!config?.idpSsoUrl || !config.idpCertificate) {
+    return c.redirect(`${APP_URL}/sign-in?error=saml_not_configured`);
+  }
+
+  let profile: Profile | null = null;
+
+  try {
+    const body = await c.req.parseBody();
+    const samlResponse = body['SAMLResponse'];
+    if (typeof samlResponse !== 'string') throw new Error('No SAMLResponse in body');
+
+    const saml = getSaml(orgId, config);
+    const result = await saml.validatePostResponseAsync({ SAMLResponse: samlResponse });
+    profile = result.profile;
+  } catch (err) {
+    console.error('[saml] assertion validation failed:', err);
+    return c.redirect(`${APP_URL}/sign-in?error=saml_invalid`);
+  }
+
+  const email = profile?.nameID ?? profile?.email;
+  if (!email) return c.redirect(`${APP_URL}/sign-in?error=saml_no_email`);
+
+  // Find or create the user
+  let existingBaUser = await db.query.baUser.findFirst({
+    where: eq(baUser.email, email),
+  });
+
+  const auth = getAuth();
+
+  if (!existingBaUser) {
+    // First-time SAML login — check if a placeholder user was provisioned via SCIM
+    const scimUser = await db.query.users.findFirst({
+      where: eq(users.email, email),
+    });
+
+    if (scimUser && scimUser.orgId !== orgId) {
+      return c.redirect(`${APP_URL}/sign-in?error=org_mismatch`);
+    }
+
+    // Create BA user (password-less; SAML is the credential)
+    const userId = scimUser?.id ?? randomBytes(16).toString('hex');
+    const displayName = (profile?.['displayName'] as string | undefined) ?? email.split('@')[0] ?? 'User';
+
+    await db.insert(baUser).values({
+      id: userId,
+      name: displayName,
+      email,
+      emailVerified: true,
+    });
+
+    if (!scimUser) {
+      // Not SCIM-provisioned — create app user and bootstrap org membership
+      await db.insert(users).values({
+        id: userId,
+        email,
+        name: displayName,
+        orgId,
+        orgRole: null,
+      });
+    }
+
+    existingBaUser = { id: userId, name: displayName, email, emailVerified: true, image: null, createdAt: new Date(), updatedAt: new Date() };
+  } else {
+    // Verify they belong to this org
+    const appUser = await db.query.users.findFirst({ where: eq(users.id, existingBaUser.id) });
+    if (appUser && appUser.orgId !== orgId) {
+      return c.redirect(`${APP_URL}/sign-in?error=org_mismatch`);
+    }
+  }
+
+  // Create a BA session manually
+  const sessionToken = randomBytes(32).toString('hex');
+  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
+
+  await db.insert(baSession).values({
+    id: randomBytes(16).toString('hex'),
+    token: sessionToken,
+    userId: existingBaUser.id,
+    expiresAt,
+  });
+
+  // Set session cookie and redirect to app
+  const isSecure = BASE_URL.startsWith('https');
+  const cookieValue = `better-auth.session_token=${sessionToken}; Path=/; HttpOnly; ${isSecure ? 'Secure; SameSite=None' : 'SameSite=Lax'}; Expires=${expiresAt.toUTCString()}`;
+
+  c.header('Set-Cookie', cookieValue);
+  return c.redirect(`${APP_URL}/dashboard`, 302);
+});

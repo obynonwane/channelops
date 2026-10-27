@@ -1,0 +1,152 @@
+/**
+ * Claude-powered message formatter.
+ * Converts operator-authored Markdown to platform-native formats.
+ *
+ * Models per CLAUDE.md:
+ *   - haiku (claude-haiku-4-5-20251001) for fast classification
+ *   - sonnet (claude-sonnet-4-6) for composition / formatting
+ */
+
+import Anthropic from '@anthropic-ai/sdk';
+import type { Platform } from '../types/index.js';
+
+const client = new Anthropic({ apiKey: process.env['ANTHROPIC_API_KEY'] });
+
+const PLATFORM_RULES: Record<string, string> = {
+  slack: `
+Format for Slack (mrkdwn):
+- Bold: *text*
+- Italic: _text_
+- Inline code: \`code\`
+- Code block: \`\`\`code\`\`\`
+- Link: <URL|label>
+- Bullet list: start lines with •
+- Do NOT use # headings — use *bold* instead
+- Preserve paragraph breaks with blank lines`,
+
+  telegram: `
+Format for Telegram (HTML parse_mode):
+- Bold: <b>text</b>
+- Italic: <i>text</i>
+- Code: <code>text</code>
+- Pre: <pre>text</pre>
+- Link: <a href="URL">label</a>
+- Bullet list: start lines with •
+- Do NOT include raw Markdown syntax`,
+
+  discord: `
+Format for Discord (Markdown):
+- Bold: **text**
+- Italic: *text*
+- Inline code: \`code\`
+- Code block: \`\`\`code\`\`\`
+- Link: [label](URL)
+- Bullet list: start lines with -
+- Headings: ## or ###`,
+
+  email: `
+Format for email (plain text with light structure):
+- Use ALL CAPS for section headings
+- Bullet lists with -
+- Links as plain URLs
+- Separate sections with blank lines`,
+
+  teams: `
+Format for Microsoft Teams (Markdown subset):
+- Bold: **text**
+- Italic: *text*
+- Code: \`code\`
+- Bullet: -`,
+
+  whatsapp: `
+Format for WhatsApp:
+- Bold: *text*
+- Italic: _text_
+- Strikethrough: ~text~
+- Monospace: \`\`\`text\`\`\`
+- No markdown links — paste URLs as plain text`,
+};
+
+const FALLBACK_RULES = `
+Format for the target platform using conservative plain text.
+Preserve the meaning and structure of the original message.`;
+
+export type FormatResult = {
+  platform: Platform;
+  text: string;
+  payload: { title: string; text: string };
+};
+
+export async function formatForPlatform(
+  source: string,
+  platform: Platform,
+  title: string
+): Promise<FormatResult> {
+  const rules = PLATFORM_RULES[platform] ?? FALLBACK_RULES;
+
+  const message = await client.messages.create({
+    model: 'claude-sonnet-4-6',
+    max_tokens: 2048,
+    system: `You are a professional B2B messaging formatter.
+Your task is to reformat a message for a specific messaging platform.
+${rules}
+
+Output ONLY the reformatted message text — no explanations, no code fences, no preamble.`,
+    messages: [
+      {
+        role: 'user',
+        content: `Format this message for ${platform}:\n\n${source}`,
+      },
+    ],
+  });
+
+  const textBlock = message.content.find(b => b.type === 'text');
+  const text = textBlock?.type === 'text' ? textBlock.text.trim() : source;
+
+  return {
+    platform,
+    text,
+    payload: { title, text },
+  };
+}
+
+/**
+ * Format a message for all requested platforms in parallel.
+ * Returns a map of platform → result.
+ */
+export async function formatForPlatforms(
+  source: string,
+  title: string,
+  platforms: Platform[]
+): Promise<FormatResult[]> {
+  return Promise.all(
+    platforms.map(p => formatForPlatform(source, p, title))
+  );
+}
+
+/**
+ * Classify the tone and urgency of a message using Haiku (fast + cheap).
+ * Returns: { tone: 'informational'|'urgent'|'action_required', summary: string }
+ */
+export async function classifyMessage(source: string): Promise<{
+  tone: string;
+  summary: string;
+}> {
+  const msg = await client.messages.create({
+    model: 'claude-haiku-4-5-20251001',
+    max_tokens: 256,
+    system:
+      'Classify the message tone and write a one-sentence summary. ' +
+      'Respond with JSON: { "tone": "informational"|"urgent"|"action_required", "summary": "..." }',
+    messages: [{ role: 'user', content: source }],
+  });
+
+  const textBlock = msg.content.find(b => b.type === 'text');
+  const raw = textBlock?.type === 'text' ? textBlock.text.trim() : '{}';
+
+  try {
+    return JSON.parse(raw) as { tone: string; summary: string };
+  } catch {
+    return { tone: 'informational', summary: source.slice(0, 100) };
+  }
+}
