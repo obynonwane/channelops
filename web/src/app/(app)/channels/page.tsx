@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { channels as api, type Channel } from '../../../lib/api';
-import { PLATFORM_COLORS } from '../../../lib/platform';
+import { PLATFORM_COLORS, PLATFORM_LABELS } from '../../../lib/platform';
 import { PageHeader } from '../../../components/PageHeader';
 import { EmptyState } from '../../../components/EmptyState';
 
@@ -76,8 +76,8 @@ export default function ChannelsPage() {
                       <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text)' }}>{ch.name}</span>
                     </div>
                   </td>
-                  <td style={{ padding: '0 16px', fontSize: 13, color: 'var(--color-text-secondary)', textTransform: 'capitalize' }}>
-                    {ch.platform}
+                  <td style={{ padding: '0 16px', fontSize: 13, color: 'var(--color-text-secondary)' }}>
+                    {PLATFORM_LABELS[ch.platform] ?? ch.platform}
                   </td>
                   <td style={{ padding: '0 16px' }}>
                     <span className={`badge ${ch.env === 'test' ? 'badge-test' : 'badge-live'}`}>

@@ -4,18 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { conversations as api, type Conversation } from '../../../../lib/api';
-
-const PLATFORM_ABBR: Record<string, string> = {
-  slack: 'Slack', telegram: 'Telegram', discord: 'Discord',
-  teams: 'Teams', whatsapp: 'WhatsApp', email: 'Email',
-  sms: 'SMS', 'google-chat': 'Google Chat',
-};
-
-const PLATFORM_COLOR: Record<string, string> = {
-  slack: '#E01E5A', telegram: '#29B6F6', discord: '#5865F2',
-  teams: '#6264A7', whatsapp: '#25D366', email: '#C84000',
-  sms: '#6B7280', 'google-chat': '#00AC47',
-};
+import { PLATFORM_COLORS, PLATFORM_LABELS } from '../../../../lib/platform';
 
 const TYPE_META: Record<string, { label: string; color: string; bg: string }> = {
   question: { label: 'Question',      color: '#60A5FA', bg: 'rgba(59,130,246,0.12)' },
@@ -51,8 +40,8 @@ function timeAgo(iso: string) {
 }
 
 function PlatformPill({ platform }: { platform: string }) {
-  const color = PLATFORM_COLOR[platform] ?? '#94A3B8';
-  const label = PLATFORM_ABBR[platform] ?? platform;
+  const color = PLATFORM_COLORS[platform] ?? '#94A3B8';
+  const label = PLATFORM_LABELS[platform] ?? platform;
   return (
     <span style={{
       display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 600,

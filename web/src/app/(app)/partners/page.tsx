@@ -163,12 +163,23 @@ function PartnerCard({ partner }: { partner: Partner }) {
   const initials = partner.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
 
   return (
-    <div style={{
-      background: 'var(--color-surface)',
-      border: '1px solid var(--color-border)',
-      borderRadius: 10, padding: '18px 20px',
-      display: 'flex', flexDirection: 'column', gap: 10,
-    }}>
+    <div
+      style={{
+        background: 'var(--color-surface)',
+        border: '1px solid var(--color-border)',
+        borderRadius: 10, padding: '18px 20px',
+        display: 'flex', flexDirection: 'column', gap: 10,
+        transition: 'border-color 150ms, box-shadow 150ms', cursor: 'default',
+      }}
+      onMouseEnter={e => {
+        (e.currentTarget as HTMLElement).style.borderColor = 'var(--color-brand-border)';
+        (e.currentTarget as HTMLElement).style.boxShadow = '0 2px 8px rgba(200,64,0,0.06)';
+      }}
+      onMouseLeave={e => {
+        (e.currentTarget as HTMLElement).style.borderColor = 'var(--color-border)';
+        (e.currentTarget as HTMLElement).style.boxShadow = 'none';
+      }}
+    >
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
         <div style={{
           width: 38, height: 38, borderRadius: 9,
@@ -245,23 +256,19 @@ export default function PartnersPage() {
 
   return (
     <>
-      <div className="p-8">
-        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 24, gap: 16 }}>
-          <PageHeader
-            title="Partners"
-            description="External stakeholders grouped by company or team."
-          />
-          <button
-            onClick={() => setShowAdd(true)}
-            style={{
-              padding: '9px 16px', borderRadius: 8, fontSize: 13, fontWeight: 600,
-              background: '#C84000', border: 'none', color: '#fff', cursor: 'pointer',
-              whiteSpace: 'nowrap', flexShrink: 0,
-            }}
-          >
-            + Add partner
-          </button>
-        </div>
+      <div style={{ padding: 32, maxWidth: 1040 }}>
+        <PageHeader
+          title="Partners"
+          description="External stakeholders grouped by company or team."
+          action={
+            <button
+              onClick={() => setShowAdd(true)}
+              className="btn btn-primary"
+            >
+              + Add partner
+            </button>
+          }
+        />
 
         {!loading && rows.length > 0 && (
           <div style={{ marginBottom: 20 }}>

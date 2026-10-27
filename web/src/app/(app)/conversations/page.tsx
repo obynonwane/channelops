@@ -3,18 +3,8 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { conversations as api, type Conversation } from '../../../lib/api';
+import { PLATFORM_COLORS, PLATFORM_LABELS } from '../../../lib/platform';
 import { PageHeader } from '../../../components/PageHeader';
-
-const PLATFORM_ABBR: Record<string, string> = {
-  slack: 'S',
-  telegram: '✈',
-  discord: 'D',
-  teams: 'T',
-  whatsapp: 'W',
-  email: '@',
-  sms: '#',
-  'google-chat': 'G',
-};
 
 const TYPE_BADGE: Record<Conversation['type'], { label: string; color: string; bg: string }> = {
   question:  { label: 'Question',       color: '#60A5FA', bg: 'rgba(59,130,246,0.12)' },
@@ -42,15 +32,19 @@ type Tab = 'all' | 'open' | 'resolved';
 type TypeFilter = 'all' | Conversation['type'];
 
 function PlatformBadge({ platform }: { platform: string }) {
+  const color = PLATFORM_COLORS[platform] ?? '#6B7280';
+  const label = PLATFORM_LABELS[platform] ?? platform;
   return (
     <span style={{
-      display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-      width: 28, height: 28, borderRadius: 6, fontSize: 12, fontWeight: 700,
-      background: 'var(--color-surface-subtle)',
-      color: 'var(--color-text-secondary)',
+      display: 'inline-flex', alignItems: 'center', gap: 5,
+      padding: '3px 9px', borderRadius: 20, fontSize: 11, fontWeight: 600,
+      background: `${color}18`,
+      color,
       flexShrink: 0,
+      whiteSpace: 'nowrap',
     }}>
-      {PLATFORM_ABBR[platform] ?? platform[0]?.toUpperCase()}
+      <span style={{ width: 6, height: 6, borderRadius: '50%', background: color, flexShrink: 0 }} />
+      {label}
     </span>
   );
 }
@@ -59,8 +53,8 @@ function ConversationRow({ conv }: { conv: Conversation }) {
   const badge = TYPE_BADGE[conv.type];
   return (
     <div style={{
-      display: 'flex', alignItems: 'center', gap: 14,
-      padding: '14px 20px',
+      display: 'flex', alignItems: 'center', gap: 12,
+      padding: '13px 20px',
       borderBottom: '1px solid var(--color-border)',
       transition: 'background 0.1s',
     }}

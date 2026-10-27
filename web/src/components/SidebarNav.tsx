@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { auth } from '../lib/api';
@@ -143,7 +143,10 @@ function NavLink({ item }: { item: NavItem }) {
 }
 
 function UserBlock() {
+  const router = useRouter();
   const [user, setUser] = useState<{ name: string; email: string } | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
     auth.session()
@@ -151,72 +154,129 @@ function UserBlock() {
       .catch(() => {});
   }, []);
 
+  async function handleSignOut() {
+    setSigningOut(true);
+    try {
+      await auth.signOut();
+      router.push('/sign-in');
+    } catch {
+      setSigningOut(false);
+    }
+  }
+
   const initials = user
     ? user.name.split(' ').map((w: string) => w[0] ?? '').join('').slice(0, 2).toUpperCase()
     : '..';
 
   return (
-    <div
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 10,
-        padding: '10px 12px',
-        borderRadius: 6,
-        cursor: 'default',
-      }}
-    >
-      <div
+    <div style={{ position: 'relative' }}>
+      <button
+        onClick={() => setMenuOpen(v => !v)}
         style={{
-          width: 28,
-          height: 28,
-          borderRadius: 7,
-          background: 'rgba(200,64,0,0.3)',
-          border: '1px solid rgba(200,64,0,0.4)',
           display: 'flex',
           alignItems: 'center',
-          justifyContent: 'center',
-          fontSize: 10,
-          fontWeight: 700,
-          color: '#F4956A',
-          flexShrink: 0,
-          letterSpacing: '0.03em',
+          gap: 10,
+          padding: '8px 12px',
+          borderRadius: 6,
+          cursor: 'pointer',
+          background: menuOpen ? 'rgba(255,255,255,0.07)' : 'transparent',
+          border: 'none',
+          width: '100%',
+          textAlign: 'left',
+          transition: 'background 100ms',
         }}
+        onMouseEnter={e => { if (!menuOpen) (e.currentTarget as HTMLElement).style.background = 'rgba(255,255,255,0.06)'; }}
+        onMouseLeave={e => { if (!menuOpen) (e.currentTarget as HTMLElement).style.background = 'transparent'; }}
       >
-        {initials}
-      </div>
-      <div style={{ minWidth: 0 }}>
-        {user ? (
-          <>
-            <p style={{
-              fontSize: 12,
-              fontWeight: 600,
-              color: 'rgba(255,255,255,0.85)',
-              margin: 0,
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-            }}>
-              {user.name}
-            </p>
-            <p style={{
-              fontSize: 10,
-              color: 'rgba(255,255,255,0.35)',
-              margin: 0,
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-            }}>
-              {user.email}
-            </p>
-          </>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-            <div className="skeleton" style={{ width: 80, height: 11, borderRadius: 3, background: 'rgba(255,255,255,0.08)' }} />
-            <div className="skeleton" style={{ width: 120, height: 9, borderRadius: 3, background: 'rgba(255,255,255,0.05)' }} />
+        <div
+          style={{
+            width: 28, height: 28, borderRadius: 7,
+            background: 'rgba(200,64,0,0.3)',
+            border: '1px solid rgba(200,64,0,0.4)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            fontSize: 10, fontWeight: 700, color: '#F4956A',
+            flexShrink: 0, letterSpacing: '0.03em',
+          }}
+        >
+          {initials}
+        </div>
+        <div style={{ minWidth: 0, flex: 1 }}>
+          {user ? (
+            <>
+              <p style={{ fontSize: 12, fontWeight: 600, color: 'rgba(255,255,255,0.85)', margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {user.name}
+              </p>
+              <p style={{ fontSize: 10, color: 'rgba(255,255,255,0.35)', margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {user.email}
+              </p>
+            </>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+              <div className="skeleton" style={{ width: 80, height: 11, borderRadius: 3, background: 'rgba(255,255,255,0.08)' }} />
+              <div className="skeleton" style={{ width: 120, height: 9, borderRadius: 3, background: 'rgba(255,255,255,0.05)' }} />
+            </div>
+          )}
+        </div>
+        <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="rgba(255,255,255,0.3)" strokeWidth="1.5" strokeLinecap="round" style={{ flexShrink: 0 }}>
+          <path d={menuOpen ? 'M2 7l3-3 3 3' : 'M2 3l3 3 3-3'} />
+        </svg>
+      </button>
+
+      {menuOpen && (
+        <>
+          {/* backdrop */}
+          <div style={{ position: 'fixed', inset: 0, zIndex: 10 }} onClick={() => setMenuOpen(false)} />
+          <div style={{
+            position: 'absolute', bottom: '100%', left: 0, right: 0,
+            marginBottom: 6, zIndex: 20,
+            background: '#1A1B1F',
+            border: '1px solid rgba(255,255,255,0.12)',
+            borderRadius: 8,
+            padding: 4,
+            boxShadow: '0 -4px 20px rgba(0,0,0,0.4)',
+          }}>
+            <Link
+              href="/settings"
+              onClick={() => setMenuOpen(false)}
+              style={{
+                display: 'flex', alignItems: 'center', gap: 8,
+                padding: '8px 10px', borderRadius: 5,
+                fontSize: 13, color: 'rgba(255,255,255,0.7)',
+                textDecoration: 'none',
+                transition: 'background 100ms, color 100ms',
+              }}
+              onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(255,255,255,0.07)'; (e.currentTarget as HTMLElement).style.color = 'rgba(255,255,255,0.9)'; }}
+              onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'transparent'; (e.currentTarget as HTMLElement).style.color = 'rgba(255,255,255,0.7)'; }}
+            >
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+                <circle cx="8" cy="8" r="2.5" />
+                <path d="M8 1.5v1M8 13.5v1M1.5 8h1M13.5 8h1M3.4 3.4l.7.7M11.9 11.9l.7.7M3.4 12.6l.7-.7M11.9 4.1l.7-.7" />
+              </svg>
+              Settings
+            </Link>
+            <div style={{ height: 1, background: 'rgba(255,255,255,0.07)', margin: '4px 0' }} />
+            <button
+              onClick={handleSignOut}
+              disabled={signingOut}
+              style={{
+                display: 'flex', alignItems: 'center', gap: 8,
+                padding: '8px 10px', borderRadius: 5, width: '100%',
+                fontSize: 13, color: '#F87171',
+                background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left',
+                transition: 'background 100ms',
+                opacity: signingOut ? 0.5 : 1,
+              }}
+              onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(239,68,68,0.1)'; }}
+              onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'transparent'; }}
+            >
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M6 2H3a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3M11 11l3-3-3-3M14 8H6" />
+              </svg>
+              {signingOut ? 'Signing out…' : 'Sign out'}
+            </button>
           </div>
-        )}
-      </div>
+        </>
+      )}
     </div>
   );
 }
@@ -254,6 +314,27 @@ export function SidebarNav() {
             ChannelOps
           </span>
         </div>
+      </div>
+
+      {/* Compose button */}
+      <div style={{ padding: '10px 12px 0' }}>
+        <Link
+          href="/announcements/new"
+          style={{
+            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7,
+            padding: '8px 12px', borderRadius: 6, width: '100%',
+            background: '#C84000', color: '#fff',
+            fontSize: 13, fontWeight: 600, textDecoration: 'none',
+            transition: 'background 150ms',
+          }}
+          onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = '#A33500'; }}
+          onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = '#C84000'; }}
+        >
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <path d="M6 1v10M1 6h10" />
+          </svg>
+          New announcement
+        </Link>
       </div>
 
       {/* Primary nav */}

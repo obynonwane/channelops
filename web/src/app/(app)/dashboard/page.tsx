@@ -377,7 +377,7 @@ export default function DashboardPage() {
       )}
 
       {/* Stat cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12, marginBottom: 32 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 12, marginBottom: 32 }}>
         <StatCard
           label="Announcements Sent"
           value={s.announcementsSent}
@@ -495,8 +495,8 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* Explore section (shown when workspace is active) */}
-      {!loading && totalSent > 0 && (
+      {/* Explore section — always visible */}
+      {!loading && (
         <div>
           <h2 style={{ fontSize: 14, fontWeight: 600, color: 'var(--color-text)', marginBottom: 12 }}>
             Explore more
@@ -506,17 +506,36 @@ export default function DashboardPage() {
               {
                 href: '/conversations',
                 title: 'Partner replies',
-                desc: 'See what your partners are saying back to you.',
+                desc: 'See inbound messages from your partner channels.',
+                icon: (
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#60A5FA" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M1 3.5A1.5 1.5 0 0 1 2.5 2h8A1.5 1.5 0 0 1 12 3.5v5A1.5 1.5 0 0 1 10.5 10H8l-3 2.5V10H2.5A1.5 1.5 0 0 1 1 8.5z" />
+                  </svg>
+                ),
+                iconBg: 'rgba(59,130,246,0.1)',
               },
               {
                 href: '/settings/team',
                 title: 'Invite teammates',
                 desc: 'Add operators and viewers to collaborate.',
+                icon: (
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#16A34A" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M11 14v-1.5a3 3 0 0 0-3-3H4a3 3 0 0 0-3 3V14" /><circle cx="6" cy="5.5" r="2.5" />
+                    <path d="M13 7v4M11 9h4" />
+                  </svg>
+                ),
+                iconBg: 'rgba(22,163,74,0.1)',
               },
               {
                 href: '/settings/endpoint-monitors',
                 title: 'Endpoint monitors',
-                desc: 'Get alerted when a critical URL goes down.',
+                desc: 'Get alerted the moment a critical URL goes down.',
+                icon: (
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#DC2626" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M1 11L4 7l3 3 3-4 3 2" /><circle cx="14" cy="8" r="1" />
+                  </svg>
+                ),
+                iconBg: 'rgba(220,38,38,0.08)',
               },
             ].map(item => (
               <Link
@@ -528,19 +547,30 @@ export default function DashboardPage() {
                   borderRadius: 10,
                   padding: '16px 18px',
                   textDecoration: 'none',
-                  display: 'block',
-                  transition: 'border-color 150ms',
+                  display: 'flex', flexDirection: 'column', gap: 10,
+                  transition: 'border-color 150ms, box-shadow 150ms',
                 }}
-                onMouseEnter={e => { (e.currentTarget as HTMLElement).style.borderColor = 'var(--color-brand-border)'; }}
-                onMouseLeave={e => { (e.currentTarget as HTMLElement).style.borderColor = 'var(--color-border)'; }}
+                onMouseEnter={e => {
+                  (e.currentTarget as HTMLElement).style.borderColor = 'var(--color-brand-border)';
+                  (e.currentTarget as HTMLElement).style.boxShadow = '0 2px 8px rgba(200,64,0,0.06)';
+                }}
+                onMouseLeave={e => {
+                  (e.currentTarget as HTMLElement).style.borderColor = 'var(--color-border)';
+                  (e.currentTarget as HTMLElement).style.boxShadow = 'none';
+                }}
               >
-                <p style={{ fontSize: 13, fontWeight: 600, color: 'var(--color-text)', marginBottom: 4 }}>
-                  {item.title}
-                </p>
-                <p style={{ fontSize: 12, color: 'var(--color-text-secondary)', lineHeight: 1.5 }}>
-                  {item.desc}
-                </p>
-                <span style={{ fontSize: 12, color: 'var(--color-brand)', display: 'block', marginTop: 8, fontWeight: 500 }}>
+                <div style={{ width: 30, height: 30, borderRadius: 7, background: item.iconBg, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  {item.icon}
+                </div>
+                <div>
+                  <p style={{ fontSize: 13, fontWeight: 600, color: 'var(--color-text)', marginBottom: 4 }}>
+                    {item.title}
+                  </p>
+                  <p style={{ fontSize: 12, color: 'var(--color-text-secondary)', lineHeight: 1.5 }}>
+                    {item.desc}
+                  </p>
+                </div>
+                <span style={{ fontSize: 12, color: 'var(--color-brand)', fontWeight: 500, marginTop: 'auto' }}>
                   View &rarr;
                 </span>
               </Link>

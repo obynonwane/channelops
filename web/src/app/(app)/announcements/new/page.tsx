@@ -126,20 +126,54 @@ export default function NewAnnouncementPage() {
   return (
     <div style={{ padding: '32px', maxWidth: '720px' }}>
       {/* Page header + stepper */}
-      <div style={{ marginBottom: '28px' }}>
-        <h1 style={{ marginBottom: '8px' }}>New announcement</h1>
-        <div style={{ display: 'flex', gap: 20, fontSize: 13 }}>
-          {(['compose', 'preview', 'confirm'] as Stage[]).map((s, i) => (
-            <span
-              key={s}
-              style={{
-                fontWeight: stage === s ? 600 : 400,
-                color: stage === s ? 'var(--color-brand)' : 'var(--color-text-disabled)',
-              }}
-            >
-              {i + 1}. {s.charAt(0).toUpperCase() + s.slice(1)}
-            </span>
-          ))}
+      <div style={{ marginBottom: '32px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
+          <h1 style={{ margin: 0 }}>New announcement</h1>
+        </div>
+
+        {/* Visual stepper */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 0 }}>
+          {(['compose', 'preview', 'confirm'] as Stage[]).map((s, i) => {
+            const stageIndex = ['compose', 'preview', 'confirm'].indexOf(stage);
+            const isDone = i < stageIndex;
+            const isActive = i === stageIndex;
+            return (
+              <div key={s} style={{ display: 'flex', alignItems: 'center', flex: i < 2 ? 1 : 'none' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <div style={{
+                    width: 26, height: 26, borderRadius: '50%', flexShrink: 0,
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    fontSize: 11, fontWeight: 700,
+                    background: isDone ? '#059669' : isActive ? 'var(--color-brand)' : 'transparent',
+                    border: `2px solid ${isDone ? '#059669' : isActive ? 'var(--color-brand)' : 'var(--color-border)'}`,
+                    color: isDone || isActive ? '#fff' : 'var(--color-text-disabled)',
+                    transition: 'all 200ms',
+                  }}>
+                    {isDone ? (
+                      <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M1.5 5l2.5 2.5 5-5" />
+                      </svg>
+                    ) : i + 1}
+                  </div>
+                  <span style={{
+                    fontSize: 13, fontWeight: isActive ? 600 : 400,
+                    color: isDone ? 'var(--color-text-secondary)' : isActive ? 'var(--color-text)' : 'var(--color-text-disabled)',
+                    whiteSpace: 'nowrap',
+                  }}>
+                    {s.charAt(0).toUpperCase() + s.slice(1)}
+                  </span>
+                </div>
+                {i < 2 && (
+                  <div style={{
+                    flex: 1, height: 2, margin: '0 12px',
+                    background: isDone ? '#059669' : 'var(--color-border)',
+                    borderRadius: 2,
+                    transition: 'background 200ms',
+                  }} />
+                )}
+              </div>
+            );
+          })}
         </div>
       </div>
 
