@@ -5,13 +5,6 @@ import { partners as api, type Partner } from '../../../lib/api';
 import { PageHeader } from '../../../components/PageHeader';
 import { EmptyState } from '../../../components/EmptyState';
 
-const PLATFORM_LABELS: Record<string, string> = {
-  slack: 'Slack', telegram: 'Telegram', discord: 'Discord',
-  teams: 'Teams', whatsapp: 'WhatsApp', email: 'Email',
-  sms: 'SMS', line: 'Line', viber: 'Viber',
-  google_chat: 'Google Chat', mattermost: 'Mattermost',
-};
-
 function AddPartnerModal({ onClose, onCreated }: { onClose: () => void; onCreated: (p: Partner) => void }) {
   const [name, setName] = useState('');
   const [contactName, setContactName] = useState('');

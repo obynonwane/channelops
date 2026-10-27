@@ -130,8 +130,8 @@ const SECTION_LABEL_STYLE: React.CSSProperties = {
 function NavLink({ item }: { item: NavItem }) {
   const pathname = usePathname();
   const isActive =
-    item.href === '/dashboard'
-      ? pathname === '/dashboard'
+    item.href === '/dashboard' || item.href === '/settings'
+      ? pathname === item.href
       : pathname.startsWith(item.href);
 
   return (
