@@ -1,7 +1,5 @@
-// Sends invite emails via Resend.
-// If RESEND_API_KEY is not set, the invite link is logged to stdout (dev mode).
+import { sendEmail } from './mailer.js';
 
-const FROM = process.env['EMAIL_FROM'] ?? 'invites@channelops.io';
 const APP_URL = process.env['APP_URL'] ?? 'http://localhost:3000';
 
 const ROLE_LABELS: Record<string, string> = {
@@ -24,12 +22,6 @@ export async function sendInviteEmail(opts: {
   token: string;
 }) {
   const link = `${APP_URL}/invite/${opts.token}`;
-
-  const apiKey = process.env['RESEND_API_KEY'];
-  if (!apiKey) {
-    console.log(`[invite] no RESEND_API_KEY — invite link for ${opts.to}: ${link}`);
-    return;
-  }
 
   const spaceRows = opts.spaces
     .map(s => `<li><strong>${s.name}</strong> &mdash; ${humanRole(s.role)}</li>`)
@@ -59,23 +51,9 @@ export async function sendInviteEmail(opts: {
 </body>
 </html>`;
 
-  const res = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      from: FROM,
-      to: [opts.to],
-      subject: `You've been invited to join ${opts.orgName} on ChannelOps`,
-      html,
-    }),
+  await sendEmail({
+    to: opts.to,
+    subject: `You've been invited to join ${opts.orgName} on ChannelOps`,
+    html,
   });
-
-  if (!res.ok) {
-    const body = await res.text();
-    console.error('[invite] Resend error:', body);
-    throw new Error('Failed to send invite email');
-  }
 }

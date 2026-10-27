@@ -5,6 +5,7 @@ import {
   endpointMonitorResults,
   endpointMonitorMaintenanceWindows,
 } from '../db/index.js';
+import { sendEmail } from '../services/mailer.js';
 
 export interface EndpointMonitorJob {
   monitorId: string;
@@ -15,15 +16,9 @@ async function sendAlert(
   subject: string,
   text: string
 ): Promise<void> {
-  const apiKey = process.env['RESEND_API_KEY'];
-  const from = process.env['EMAIL_FROM'] ?? 'alerts@channelops.io';
-  if (!apiKey || contacts.length === 0) return;
+  if (contacts.length === 0) return;
   try {
-    await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from, to: contacts, subject, text }),
-    });
+    await sendEmail({ to: contacts, subject, text });
   } catch {
     // Non-fatal — alert delivery failure should not fail the monitor check
   }

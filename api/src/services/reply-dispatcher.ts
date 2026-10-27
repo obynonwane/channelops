@@ -9,6 +9,7 @@ import { WebClient } from '@slack/web-api';
 import { eq, and } from 'drizzle-orm';
 import { channels, platformConnections, monitoredMessages } from '../db/index.js';
 import { decryptSecret } from '../db/index.js';
+import { sendEmail } from './mailer.js';
 import type { Db } from '../db/index.js';
 
 export async function dispatchReply(
@@ -175,20 +176,14 @@ export async function dispatchReply(
       const emailMeta = connection.meta as Record<string, string> | null;
       const fromEmail = emailMeta?.['fromEmail'] ?? '';
       const fromName = emailMeta?.['fromName'] ?? '';
-      const apiKey = process.env['RESEND_API_KEY'];
-      if (!apiKey) throw new Error('RESEND_API_KEY is not set');
       if (!fromEmail) throw new Error('Email connection missing fromEmail');
-      const res = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          from: `${fromName} <${fromEmail}>`,
-          to: [channel.externalId],
-          subject: 'Reply',
-          text: replyText,
-        }),
+      await sendEmail({
+        to: channel.externalId,
+        subject: 'Reply',
+        text: replyText,
+        from: fromEmail,
+        ...(fromName && { fromName }),
       });
-      if (!res.ok) throw new Error(`Resend reply error ${res.status}`);
       break;
     }
 
