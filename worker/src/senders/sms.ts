@@ -5,10 +5,12 @@ export async function sendSmsMessage(
   encryptedAuthToken: string,
   fromNumber: string,
   toNumber: string,
-  payload: { title: string; text: string }
+  payload: { title: string; text: string },
+  orgName?: string
 ): Promise<{ messageId: string }> {
   const authToken = decryptSecret(encryptedAuthToken);
-  const body = [payload.title, payload.text].filter(Boolean).join('\n\n').slice(0, 1600);
+  const prefix = orgName ? `[${orgName}] ` : '';
+  const body = (prefix + [payload.title, payload.text].filter(Boolean).join('\n\n')).slice(0, 1600);
 
   const creds = Buffer.from(`${accountSid}:${authToken}`).toString('base64');
   const res = await fetch(

@@ -14,13 +14,15 @@ export async function sendWhatsAppMessage(
   encryptedToken: string,
   phoneNumberId: string,
   toPhoneNumber: string,
-  payload: { title: string; text: string }
+  payload: { title: string; text: string },
+  orgName?: string
 ): Promise<{ messageId: string }> {
   const token = decryptSecret(encryptedToken);
 
+  const prefix = orgName ? `[${orgName}]\n` : '';
   const body = payload.title
-    ? `*${payload.title}*\n\n${payload.text}`
-    : payload.text;
+    ? `${prefix}*${payload.title}*\n\n${payload.text}`
+    : `${prefix}${payload.text}`;
 
   const res = await fetch(`${META_API_BASE}/${phoneNumberId}/messages`, {
     method: 'POST',

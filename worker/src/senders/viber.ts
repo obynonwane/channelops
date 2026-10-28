@@ -3,7 +3,8 @@ import { decryptSecret } from '../db/index.js';
 export async function sendViberMessage(
   encryptedToken: string,
   userId: string,
-  payload: { title: string; text: string }
+  payload: { title: string; text: string },
+  orgName?: string
 ): Promise<{ messageId: string }> {
   const token = decryptSecret(encryptedToken);
   const text = [payload.title, payload.text].filter(Boolean).join('\n\n');
@@ -18,7 +19,7 @@ export async function sendViberMessage(
       receiver: userId,
       type: 'text',
       text,
-      sender: { name: 'ChannelOps' },
+      sender: { name: orgName ?? 'ChannelOps' },
     }),
   });
 

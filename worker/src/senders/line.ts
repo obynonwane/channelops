@@ -3,10 +3,12 @@ import { decryptSecret } from '../db/index.js';
 export async function sendLineMessage(
   encryptedToken: string,
   chatId: string,
-  payload: { title: string; text: string }
+  payload: { title: string; text: string },
+  orgName?: string
 ): Promise<{ messageId: string }> {
   const token = decryptSecret(encryptedToken);
-  const text = [payload.title, payload.text].filter(Boolean).join('\n\n');
+  const prefix = orgName ? `[${orgName}]\n` : '';
+  const text = prefix + [payload.title, payload.text].filter(Boolean).join('\n\n');
 
   const res = await fetch('https://api.line.me/v2/bot/message/push', {
     method: 'POST',

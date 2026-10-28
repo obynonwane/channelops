@@ -43,13 +43,15 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
   // Load org branding (display name, logo, email from-name).
   const org = await db.query.orgs.findFirst({
     where: eq(orgs.id, announcement.orgId),
-    columns: { displayName: true, logoUrl: true, emailFromName: true },
+    columns: { name: true, displayName: true, logoUrl: true, emailFromName: true },
   });
   const branding = {
     displayName: org?.displayName ?? null,
     logoUrl: org?.logoUrl ?? null,
     emailFromName: org?.emailFromName ?? null,
   };
+  // Effective sender name: custom display name (Growth+) or registered org name.
+  const orgName = org?.displayName || org?.name || 'ChannelOps';
 
   // Get channels for this space + env.
   const assignments = await db.query.channelSpaceAssignments.findMany({
@@ -140,14 +142,15 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
           encryptedToken,
           phoneNumberId,
           channel.externalId,
-          payload
+          payload,
+          orgName
         ));
       } else if (channel.platform === 'sms') {
         const smsMeta = conn.meta as Record<string, string> | null;
         const accountSid = smsMeta?.['accountSid'] ?? '';
         const fromNumber = smsMeta?.['fromNumber'] ?? '';
         if (!accountSid || !fromNumber) throw new Error('SMS connection missing accountSid or fromNumber');
-        ({ messageId } = await sendSmsMessage(accountSid, encryptedToken, fromNumber, channel.externalId, payload));
+        ({ messageId } = await sendSmsMessage(accountSid, encryptedToken, fromNumber, channel.externalId, payload, orgName));
       } else if (channel.platform === 'email') {
         const emailMeta = conn.meta as Record<string, string> | null;
         const fromEmail = emailMeta?.['fromEmail'] ?? '';
@@ -155,9 +158,9 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
         if (!fromEmail) throw new Error('Email connection missing fromEmail');
         ({ messageId } = await sendEmailMessage(fromEmail, fromName, channel.externalId, payload, branding.emailFromName));
       } else if (channel.platform === 'line') {
-        ({ messageId } = await sendLineMessage(encryptedToken, channel.externalId, payload));
+        ({ messageId } = await sendLineMessage(encryptedToken, channel.externalId, payload, orgName));
       } else if (channel.platform === 'viber') {
-        ({ messageId } = await sendViberMessage(encryptedToken, channel.externalId, payload));
+        ({ messageId } = await sendViberMessage(encryptedToken, channel.externalId, payload, orgName));
       } else if (channel.platform === 'google_chat') {
         const { decryptSecret } = await import('../db/index.js');
         const webhookUrl = decryptSecret(encryptedToken);
