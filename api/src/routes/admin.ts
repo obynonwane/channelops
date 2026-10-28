@@ -7,7 +7,7 @@ import { getDb } from '../database.js';
 import {
   orgs, users, planConfigs, adminAuditLog, trialEvents,
   adminUsers, orgOverrideHistory, featureFlags, orgFeatureOverrides,
-  adminApprovalQueue, adminImpersonationSessions,
+  adminApprovalQueue, adminImpersonationSessions, systemSettings,
 } from '../db/index.js';
 
 type AdminVars = { adminRole: 'admin' | 'superadmin' };
@@ -1262,4 +1262,50 @@ adminRoute.delete('/admin-users/:id', async c => {
   });
 
   return c.json({ ok: true });
+});
+
+// ─── SYSTEM SETTINGS ─────────────────────────────────────────────────────────
+
+adminRoute.get('/system-settings', async c => {
+  const db = getDb();
+  const rows = await db.query.systemSettings.findMany({ orderBy: (t, { asc }) => [asc(t.key)] });
+  return c.json({ settings: rows });
+});
+
+const systemSettingPatchSchema = z.object({
+  value: z.string().min(1),
+});
+
+adminRoute.patch('/system-settings/:key', async c => {
+  if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin required' }, 403);
+  const db = getDb();
+  const key = c.req.param('key');
+
+  const existing = await db.query.systemSettings.findFirst({ where: eq(systemSettings.key, key) });
+  if (!existing) return c.json({ error: 'Unknown setting key' }, 404);
+
+  let body: z.infer<typeof systemSettingPatchSchema>;
+  try {
+    body = systemSettingPatchSchema.parse(await c.req.json());
+  } catch {
+    return c.json({ error: 'Invalid request body' }, 400);
+  }
+
+  const actorEmail = getActorEmail(c) ?? 'superadmin';
+  await db
+    .update(systemSettings)
+    .set({ value: body.value, updatedBy: actorEmail, updatedAt: new Date() })
+    .where(eq(systemSettings.key, key));
+
+  await logAction({
+    role: c.get('adminRole'),
+    actorEmail,
+    action: 'system_setting.update',
+    targetType: 'system_setting',
+    targetId: key,
+    targetName: key,
+    afterState: { key, value: body.value },
+  });
+
+  return c.json({ ok: true, key, value: body.value });
 });

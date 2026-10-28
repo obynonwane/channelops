@@ -9,6 +9,7 @@
 
 import Anthropic from '@anthropic-ai/sdk';
 import type { Platform } from '../types/index.js';
+import { getSystemSetting } from '../db/index.js';
 
 const client = new Anthropic({ apiKey: process.env['ANTHROPIC_API_KEY'] });
 
@@ -84,9 +85,15 @@ export async function formatForPlatform(
 ): Promise<FormatResult> {
   const rules = PLATFORM_RULES[platform] ?? FALLBACK_RULES;
 
+  const [formatModel, formatMaxTokensStr] = await Promise.all([
+    getSystemSetting('ai_format_model'),
+    getSystemSetting('ai_format_max_tokens'),
+  ]);
+  const formatMaxTokens = parseInt(formatMaxTokensStr, 10) || 2048;
+
   const message = await client.messages.create({
-    model: 'claude-sonnet-4-6',
-    max_tokens: 2048,
+    model: formatModel,
+    max_tokens: formatMaxTokens,
     system: `You are a professional B2B messaging formatter.
 Your task is to reformat a message for a specific messaging platform.
 ${rules}
@@ -132,9 +139,15 @@ export async function classifyMessage(source: string): Promise<{
   tone: string;
   summary: string;
 }> {
+  const [classifyModel, classifyMaxTokensStr] = await Promise.all([
+    getSystemSetting('ai_classify_model'),
+    getSystemSetting('ai_classify_max_tokens'),
+  ]);
+  const classifyMaxTokens = parseInt(classifyMaxTokensStr, 10) || 256;
+
   const msg = await client.messages.create({
-    model: 'claude-haiku-4-5-20251001',
-    max_tokens: 256,
+    model: classifyModel,
+    max_tokens: classifyMaxTokens,
     system:
       'Classify the message tone and write a one-sentence summary. ' +
       'Respond with JSON: { "tone": "informational"|"urgent"|"action_required", "summary": "..." }',

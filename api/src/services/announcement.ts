@@ -18,7 +18,7 @@ import { getChannelsBySpace } from '../repositories/channels.js';
 import { initDeliveryRows } from '../repositories/delivery.js';
 import { formatForPlatforms } from './formatter.js';
 import { dispatchAnnouncement } from './dispatcher.js';
-import { orgs, frequencyLog, partners, spaces, users, approvalVotes, announcements, announcementAcks } from '../db/index.js';
+import { orgs, frequencyLog, partners, spaces, users, approvalVotes, announcements, announcementAcks, getSystemSetting } from '../db/index.js';
 
 async function notifyAdminsUrgent(db: Db, orgId: string, announcementId: string, title: string) {
   const resendKey = process.env['RESEND_API_KEY'];
@@ -278,7 +278,9 @@ export async function approveAndSend(
   const partnerIds = [...new Set(liveChannels.map(ch => ch.partnerId).filter((p): p is string => p != null))];
 
   const warnings: string[] = [];
-  const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+  const freqWindowDaysStr = await getSystemSetting('freq_cap_window_days');
+  const freqWindowDays = parseInt(freqWindowDaysStr, 10) || 7;
+  const sevenDaysAgo = new Date(Date.now() - freqWindowDays * 24 * 60 * 60 * 1000);
 
   for (const partnerId of partnerIds) {
     const [row] = await db

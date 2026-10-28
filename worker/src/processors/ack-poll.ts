@@ -5,7 +5,7 @@
  */
 
 import { eq, and, lt, isNull } from 'drizzle-orm';
-import { createDb, announcementAcks, announcements, channels, platformConnections, decryptSecret } from '../db/index.js';
+import { createDb, announcementAcks, announcements, channels, platformConnections, decryptSecret, getSystemSetting } from '../db/index.js';
 
 export async function processAckPoll(): Promise<void> {
   const db = createDb(process.env['DATABASE_URL']!);
@@ -66,8 +66,8 @@ export async function processAckPoll(): Promise<void> {
 
       if (!json.ok || !json.message?.reactions) continue;
 
-      // Any checkmark reaction counts as an ack
-      const ackReactions = ['white_check_mark', 'heavy_check_mark', 'check', '+1', 'thumbsup'];
+      const ackReactionsStr = await getSystemSetting('slack_ack_reactions');
+      const ackReactions = ackReactionsStr.split(',').map(s => s.trim()).filter(Boolean);
       const hasAck = json.message.reactions.some(r => ackReactions.includes(r.name));
       if (hasAck) {
         await db

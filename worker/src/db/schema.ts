@@ -552,3 +552,13 @@ export const reminderTargetsRelations = relations(reminderTargets, ({ one }) => 
   reminder: one(reminderConfigs, { fields: [reminderTargets.reminderId], references: [reminderConfigs.id] }),
   channel:  one(channels,        { fields: [reminderTargets.channelId],  references: [channels.id] }),
 }));
+
+// ─── SYSTEM SETTINGS ──────────────────────────────────────────────────────────
+
+export const systemSettings = pgTable('system_settings', {
+  key: text('key').primaryKey(),
+  value: text('value').notNull(),
+  description: text('description').notNull(),
+  updatedBy: text('updated_by'),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});

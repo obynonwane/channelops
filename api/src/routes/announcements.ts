@@ -3,7 +3,7 @@ import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { eq, and, desc, max } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { spaces, announcementVersions, correctionLog, linkClicks, approvalVotes, users, announcementAcks, partners } from '../db/index.js';
+import { spaces, announcementVersions, correctionLog, linkClicks, approvalVotes, users, announcementAcks, partners, getSystemSetting } from '../db/index.js';
 import { orgContext } from '../middleware/org-context.js';
 import {
   createDraft,
@@ -455,8 +455,10 @@ announcementsRoute.post('/unfurl', async c => {
   }
 
   try {
+    const timeoutMsStr = await getSystemSetting('link_preview_timeout_ms');
+    const timeoutMs = parseInt(timeoutMsStr, 10) || 5000;
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 5000);
+    const timeout = setTimeout(() => controller.abort(), timeoutMs);
 
     const res = await fetch(parsed.toString(), {
       signal: controller.signal,

@@ -81,6 +81,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
             {isSuper && <a href="/admin-users" style={{ color: '#ccc', fontSize: 14, textDecoration: 'none' }}>Admins</a>}
             <a href="/analytics" style={{ color: '#ccc', fontSize: 14, textDecoration: 'none' }}>Analytics</a>
             <a href="/audit-log" style={{ color: '#ccc', fontSize: 14, textDecoration: 'none' }}>Audit log</a>
+            {isSuper && <a href="/system-settings" style={{ color: '#ccc', fontSize: 14, textDecoration: 'none' }}>Settings</a>}
             <span style={{ flex: 1 }} />
             {/* Role badge */}
             <span style={{

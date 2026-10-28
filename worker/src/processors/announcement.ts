@@ -21,14 +21,15 @@ import {
   announcementAcks,
 } from '../db/index.js';
 import { channelDispatchQueue } from '../queues/index.js';
+import { getSystemSetting } from '../db/index.js';
 
-function getDelayToNineAm(timezone: string, now: Date): number {
+function getDelayToTargetHour(timezone: string, now: Date, targetHour: number): number {
   try {
     const hour = parseInt(
       new Intl.DateTimeFormat('en-US', { timeZone: timezone, hour: 'numeric', hour12: false }).format(now)
     );
-    const hoursUntil9 = hour < 9 ? 9 - hour : 24 - hour + 9;
-    return hoursUntil9 * 60 * 60 * 1000;
+    const hoursUntil = hour < targetHour ? targetHour - hour : 24 - hour + targetHour;
+    return hoursUntil * 60 * 60 * 1000;
   } catch {
     return 0;
   }
@@ -104,12 +105,15 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
   // Local-time scheduling: fan out to per-channel delayed jobs instead of sending now.
   if (announcement.localTimeSend && env === 'live') {
     const now = new Date();
+    const sendHourStr = await getSystemSetting('local_time_send_hour');
+    const sendHour = parseInt(sendHourStr, 10);
+    const targetHour = Number.isFinite(sendHour) && sendHour >= 0 && sendHour <= 23 ? sendHour : 9;
     for (const channel of filteredChannels) {
       const partner = channel.partnerId
         ? await db.query.partners.findFirst({ where: eq(partners.id, channel.partnerId), columns: { timezone: true } })
         : null;
       const tz = partner?.timezone ?? 'UTC';
-      const delay = getDelayToNineAm(tz, now);
+      const delay = getDelayToTargetHour(tz, now, targetHour);
       await channelDispatchQueue.add(
         'channel-dispatch',
         { announcementId, channelId: channel.id, env },
