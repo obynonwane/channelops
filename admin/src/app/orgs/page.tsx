@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { adminFetch, isSuperAdmin } from '@/lib/admin-fetch';
+import { FLAG_LABELS } from '@/lib/constants';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -75,16 +76,6 @@ const PLAN_BADGES: Record<string, { bg: string; label: string }> = {
   growth:     { bg: '#10b981', label: 'Growth' },
   scale:      { bg: '#f59e0b', label: 'Scale' },
   enterprise: { bg: '#C84000', label: 'Enterprise' },
-};
-
-const FLAG_LABELS: Record<string, string> = {
-  saml_sso: 'SAML SSO',
-  scim_provisioning: 'SCIM Provisioning',
-  white_label: 'White-label dashboard',
-  byok_anthropic: 'Bring your own AI key',
-  agent_auto_approve: 'Auto-pilot auto-approve',
-  mcp_server: 'Developer API (MCP)',
-  custom_email_domain: 'Custom email domain',
 };
 
 const PAUSE_TYPES = [
@@ -472,7 +463,7 @@ export default function OrgsPage() {
     setBillingMsg('');
     setBillingError('');
     try {
-      await adminFetch<unknown>(`/admin/orgs/${org.id}/credits`, {
+      await adminFetch<unknown>(`/admin/orgs/${org.id}/billing/add-credits`, {
         method: 'POST',
         body: JSON.stringify({ amountCents: Math.round(dollars * 100), reason: creditReason }),
       });
@@ -492,7 +483,7 @@ export default function OrgsPage() {
     setBillingMsg('');
     setBillingError('');
     try {
-      await adminFetch<unknown>(`/admin/orgs/${org.id}/waive-overages`, {
+      await adminFetch<unknown>(`/admin/orgs/${org.id}/billing/waive-overages`, {
         method: 'POST',
         body: JSON.stringify({ reason: waiveReason }),
       });
@@ -1037,7 +1028,7 @@ export default function OrgsPage() {
                     Stripe: <code style={{ fontSize: 11, background: '#F9F8F6', padding: '1px 5px', borderRadius: 3 }}>{selected.stripeCustomerId}</code>
                     {' '}
                     <a
-                      href={`https://dashboard.stripe.com/customers/${selected.stripeCustomerId}`}
+                      href={`https://dashboard.stripe.com${process.env['NEXT_PUBLIC_STRIPE_MODE'] === 'test' ? '/test' : ''}/customers/${selected.stripeCustomerId}`}
                       target="_blank"
                       rel="noopener noreferrer"
                       style={{ color: '#C84000', fontSize: 11, fontWeight: 700 }}

@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { adminFetch, isSuperAdmin } from '@/lib/admin-fetch';
+import { flagLabel } from '@/lib/constants';
 
 type FlagMatrix = Record<string, Record<string, boolean>>;
 
@@ -10,20 +11,6 @@ type FlagsResponse = {
   tiers: string[];
   flagNames: string[];
 };
-
-const FLAG_LABELS: Record<string, string> = {
-  saml_sso: 'SAML SSO',
-  scim_provisioning: 'SCIM Provisioning',
-  white_label: 'White-label dashboard',
-  byok_anthropic: 'Bring your own AI key',
-  agent_auto_approve: 'Auto-pilot auto-approve',
-  mcp_server: 'Developer API (MCP)',
-  custom_email_domain: 'Custom email domain',
-};
-
-function flagLabel(flag: string): string {
-  return FLAG_LABELS[flag] ?? flag.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
-}
 
 function Toggle({
   checked,

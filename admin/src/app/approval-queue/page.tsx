@@ -65,8 +65,8 @@ export default function ApprovalQueuePage() {
     setLoading(true);
     setError('');
     try {
-      const d = await adminFetch<{ items: ApprovalItem[] }>('/admin/approvals');
-      setItems(d.items);
+      const d = await adminFetch<{ entries: ApprovalItem[] }>('/admin/approval-queue');
+      setItems(d.entries);
     } catch (e) {
       setError(String(e));
     } finally {
@@ -93,20 +93,20 @@ export default function ApprovalQueuePage() {
 
   const handleSubmit = async () => {
     if (!modal) return;
-    if (modal.type === 'decline' && !modalNote.trim()) {
-      setSubmitError('A reason is required to decline.');
+    if (!modalNote.trim()) {
+      setSubmitError(modal.type === 'approve' ? 'A note is required to approve.' : 'A reason is required to decline.');
       return;
     }
     setSubmitting(true);
     setSubmitError('');
     try {
       if (modal.type === 'approve') {
-        await adminFetch<unknown>(`/admin/approvals/${modal.item.id}/approve`, {
+        await adminFetch<unknown>(`/admin/approval-queue/${modal.item.id}/approve`, {
           method: 'POST',
-          body: JSON.stringify({ ...(modalNote.trim() && { reason: modalNote.trim() }) }),
+          body: JSON.stringify({ reason: modalNote.trim() }),
         });
       } else {
-        await adminFetch<unknown>(`/admin/approvals/${modal.item.id}/decline`, {
+        await adminFetch<unknown>(`/admin/approval-queue/${modal.item.id}/reject`, {
           method: 'POST',
           body: JSON.stringify({ reason: modalNote.trim() }),
         });
@@ -142,12 +142,12 @@ export default function ApprovalQueuePage() {
 
             <div style={{ marginBottom: '1rem' }}>
               <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#555', marginBottom: 5 }}>
-                {modal.type === 'approve' ? 'Note (optional)' : 'Reason for declining (required)'}
+                {modal.type === 'approve' ? 'Approval note (required)' : 'Reason for declining (required)'}
               </label>
               <textarea
                 value={modalNote}
                 onChange={e => setModalNote(e.target.value)}
-                placeholder={modal.type === 'approve' ? 'Optional approval note…' : 'Why is this being declined?'}
+                placeholder={modal.type === 'approve' ? 'Reason for approving…' : 'Why is this being declined?'}
                 rows={3}
                 style={{
                   width: '100%', padding: '0.5rem 0.6rem', border: '1px solid #D1CEC9',

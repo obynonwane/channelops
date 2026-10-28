@@ -611,7 +611,53 @@ adminRoute.post('/orgs/:id/trial/resume', async c => {
 adminRoute.get('/feature-flags', async c => {
   const db = getDb();
   const rows = await db.select().from(featureFlags).orderBy(featureFlags.flag, featureFlags.tier);
-  return c.json({ flags: rows });
+  const flagNames = [...new Set(rows.map(r => r.flag))];
+  const tiers = [...new Set(rows.map(r => r.tier))];
+  const flags: Record<string, Record<string, boolean>> = {};
+  for (const row of rows) {
+    if (!flags[row.flag]) flags[row.flag] = {};
+    flags[row.flag]![row.tier] = row.enabled;
+  }
+  return c.json({ flags, tiers, flagNames });
+});
+
+const flagPutBodySchema = z.object({
+  flag: z.string().min(1),
+  tier: z.string().min(1),
+  enabled: z.boolean(),
+  reason: z.string().optional(),
+});
+
+adminRoute.put('/feature-flags', zValidator('json', flagPutBodySchema), async c => {
+  if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
+  const db = getDb();
+  const { flag, tier, enabled, reason } = c.req.valid('json');
+  const actorEmail = getActorEmail(c);
+
+  const current = await db.query.featureFlags.findFirst({
+    where: and(eq(featureFlags.flag, flag), eq(featureFlags.tier, tier)),
+  });
+  if (!current) return c.json({ error: 'Flag/tier not found' }, 404);
+
+  const now = new Date();
+  const [updated] = await db
+    .update(featureFlags)
+    .set({ enabled, updatedBy: actorEmail ?? c.get('adminRole'), updatedAt: now })
+    .where(and(eq(featureFlags.flag, flag), eq(featureFlags.tier, tier)))
+    .returning();
+
+  await logAction({
+    role: c.get('adminRole'),
+    actorEmail,
+    action: 'feature_flag.update',
+    targetType: 'feature_flag',
+    targetId: `${flag}:${tier}`,
+    beforeState: { enabled: current.enabled },
+    afterState: { enabled },
+    ...(reason && { reason }),
+  });
+
+  return c.json({ flag: updated });
 });
 
 const flagPatchSchema = z.object({
@@ -673,6 +719,55 @@ adminRoute.get('/orgs/:id/feature-flags', async c => {
   }));
 
   return c.json({ flags: merged, overrides });
+});
+
+const orgFlagPostSchema = z.object({
+  flag: z.string().min(1),
+  enabled: z.boolean(),
+  reason: z.string().min(1),
+  expiresAt: z.string().datetime().optional(),
+});
+
+adminRoute.post('/orgs/:id/feature-flags', zValidator('json', orgFlagPostSchema), async c => {
+  if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
+  const db = getDb();
+  const orgId = c.req.param('id');
+  const body = c.req.valid('json');
+  const actorEmail = getActorEmail(c) ?? c.get('adminRole');
+
+  const existing = await db.query.orgFeatureOverrides.findFirst({
+    where: and(eq(orgFeatureOverrides.orgId, orgId), eq(orgFeatureOverrides.flag, body.flag)),
+  });
+
+  const values = {
+    orgId,
+    flag: body.flag,
+    enabled: body.enabled,
+    reason: body.reason,
+    actorEmail,
+    ...(body.expiresAt && { expiresAt: new Date(body.expiresAt) }),
+  };
+
+  let override;
+  if (existing) {
+    const [updated] = await db.update(orgFeatureOverrides).set(values).where(eq(orgFeatureOverrides.id, existing.id)).returning();
+    override = updated;
+  } else {
+    const [inserted] = await db.insert(orgFeatureOverrides).values(values).returning();
+    override = inserted;
+  }
+
+  await logAction({
+    role: c.get('adminRole'),
+    actorEmail,
+    action: 'org_feature_override.set',
+    targetType: 'org',
+    targetId: orgId,
+    afterState: { flag: body.flag, enabled: body.enabled, reason: body.reason },
+    reason: body.reason,
+  });
+
+  return c.json({ override });
 });
 
 const orgFlagOverrideSchema = z.object({
@@ -845,7 +940,8 @@ adminRoute.post('/orgs/:id/delete', zValidator('json', orgDeleteSchema), async c
   if (!org) return c.json({ error: 'Not found' }, 404);
   if (org.deleting) return c.json({ error: 'Deletion already queued for this org' }, 409);
 
-  const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
+  const approvalHours = parseInt(process.env['ADMIN_APPROVAL_EXPIRY_HOURS'] ?? '1', 10);
+  const expiresAt = new Date(Date.now() + approvalHours * 60 * 60 * 1000);
 
   const inserted = await db.insert(adminApprovalQueue).values({
     requestedBy: actorEmail,
@@ -878,7 +974,7 @@ adminRoute.post('/orgs/:id/delete', zValidator('json', orgDeleteSchema), async c
 // ── Impersonation ──────────────────────────────────────────── super admin only ──
 
 const impersonateSchema = z.object({
-  userId: z.string().uuid(),
+  userId: z.string().uuid().optional(),
   reason: z.string().min(1),
 });
 
@@ -892,17 +988,32 @@ adminRoute.post('/orgs/:id/impersonate', zValidator('json', impersonateSchema), 
   const org = await db.query.orgs.findFirst({ where: eq(orgs.id, orgId) });
   if (!org) return c.json({ error: 'Org not found' }, 404);
 
-  const user = await db.query.users.findFirst({ where: eq(users.id, userId) });
+  let targetUserId = userId;
+  if (!targetUserId) {
+    const owner = await db.query.users.findFirst({
+      where: and(eq(users.orgId, orgId), eq(users.orgRole, 'org_owner')),
+    });
+    if (!owner) {
+      const anyMember = await db.query.users.findFirst({ where: eq(users.orgId, orgId) });
+      if (!anyMember) return c.json({ error: 'No members in org to impersonate' }, 404);
+      targetUserId = anyMember.id;
+    } else {
+      targetUserId = owner.id;
+    }
+  }
+
+  const user = await db.query.users.findFirst({ where: eq(users.id, targetUserId) });
   if (!user || user.orgId !== orgId) return c.json({ error: 'User not in org' }, 404);
 
   const token = randomBytes(32).toString('hex');
-  const expiresAt = new Date(Date.now() + 30 * 60 * 1000); // 30 minutes
+  const impersonationMinutes = parseInt(process.env['ADMIN_IMPERSONATION_MINUTES'] ?? '30', 10);
+  const expiresAt = new Date(Date.now() + impersonationMinutes * 60 * 1000);
 
   await db.insert(adminImpersonationSessions).values({
     token,
     adminEmail,
     orgId,
-    targetUserId: userId,
+    targetUserId,
     reason,
     expiresAt,
   });
@@ -912,14 +1023,15 @@ adminRoute.post('/orgs/:id/impersonate', zValidator('json', impersonateSchema), 
     actorEmail: adminEmail,
     action: 'org.impersonate',
     targetType: 'user',
-    targetId: userId,
+    targetId: targetUserId,
     targetName: user.email,
     afterState: { orgId, reason, expiresAt },
     reason,
   });
 
   const appUrl = process.env['APP_URL'] ?? 'http://localhost:3000';
-  return c.json({ token, expiresAt, impersonateUrl: `${appUrl}/impersonate?token=${token}` });
+  const url = `${appUrl}/impersonate?token=${token}`;
+  return c.json({ token, expiresAt, url, impersonateUrl: url });
 });
 
 adminRoute.delete('/impersonation/:token', async c => {
@@ -940,14 +1052,18 @@ adminRoute.delete('/impersonation/:token', async c => {
 adminRoute.get('/approval-queue', async c => {
   if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
   const db = getDb();
-  const status = c.req.query('status') ?? 'pending';
+  const status = c.req.query('status');
 
-  const entries = await db
+  let query = db
     .select()
     .from(adminApprovalQueue)
-    .where(eq(adminApprovalQueue.status, status))
-    .orderBy(desc(adminApprovalQueue.createdAt))
-    .limit(100);
+    .$dynamic();
+
+  if (status) {
+    query = query.where(eq(adminApprovalQueue.status, status));
+  }
+
+  const entries = await query.orderBy(desc(adminApprovalQueue.createdAt)).limit(100);
 
   return c.json({ entries });
 });
@@ -1045,7 +1161,7 @@ adminRoute.get('/admin-users', async c => {
     .where(isNull(adminUsers.deactivatedAt))
     .orderBy(desc(adminUsers.createdAt));
 
-  return c.json({ adminUsers: rows });
+  return c.json({ users: rows });
 });
 
 const adminUserCreateSchema = z.object({
@@ -1063,8 +1179,8 @@ adminRoute.post('/admin-users', zValidator('json', adminUserCreateSchema), async
   const existing = await db.query.adminUsers.findFirst({ where: eq(adminUsers.email, body.email) });
   if (existing) return c.json({ error: 'Email already exists' }, 409);
 
-  const { createHash } = await import('crypto');
-  const passwordHash = createHash('sha256').update(body.password).digest('hex');
+  const bcrypt = await import('bcryptjs');
+  const passwordHash = await bcrypt.hash(body.password, 12);
 
   const insertedUser = await db.insert(adminUsers).values({
     email: body.email,
@@ -1092,6 +1208,7 @@ adminRoute.post('/admin-users', zValidator('json', adminUserCreateSchema), async
 const adminUserPatchSchema = z.object({
   role: z.enum(['super_admin', 'support', 'growth']).optional(),
   name: z.string().min(1).optional(),
+  deactivate: z.boolean().optional(),
 });
 
 adminRoute.patch('/admin-users/:id', zValidator('json', adminUserPatchSchema), async c => {
@@ -1106,6 +1223,7 @@ adminRoute.patch('/admin-users/:id', zValidator('json', adminUserPatchSchema), a
   const updates: Record<string, unknown> = {};
   if (body.role !== undefined) updates['role'] = body.role;
   if (body.name !== undefined) updates['name'] = body.name;
+  if (body.deactivate === true) updates['deactivatedAt'] = new Date();
   if (Object.keys(updates).length === 0) return c.json({ error: 'No fields to update' }, 400);
 
   const [updated] = await db.update(adminUsers).set(updates).where(eq(adminUsers.id, id)).returning();
