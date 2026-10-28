@@ -22,7 +22,7 @@ const STATUS_COLOR: Record<string, string> = {
 export default function BrandingPage() {
   const [values, setValues] = useState<OrgBranding>({
     displayName: null, logoUrl: null, emailFromName: null,
-    emailDomain: null, emailDomainVerified: false, customDomain: null,
+    emailDomain: null, emailDomainVerified: false, customDomain: null, plan: null,
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -46,7 +46,7 @@ export default function BrandingPage() {
         if (r.branding.emailDomain) {
           api.getEmailDomainDns()
             .then(d => { setDnsRecords(d.records); setDomainStatus(d.status); })
-            .catch(() => {});
+            .catch(() => { setDomainError('Failed to load DNS records. Try refreshing.'); });
         }
       })
       .catch(() => {})
@@ -174,22 +174,24 @@ export default function BrandingPage() {
         Customise how your organisation appears to partners across every channel.
       </p>
 
-      {/* Plan notice */}
-      <div style={{
-        background: 'rgba(250,204,21,0.06)', border: '1px solid rgba(250,204,21,0.2)',
-        borderRadius: 10, padding: '14px 18px', marginBottom: 24,
-        display: 'flex', gap: 12, alignItems: 'flex-start',
-      }}>
-        <span style={{ fontSize: 16, flexShrink: 0 }}>⭐</span>
-        <div>
-          <p style={{ fontSize: 13, fontWeight: 600, color: '#FDE68A', margin: '0 0 4px' }}>Growth plan and above</p>
-          <p style={{ fontSize: 12, color: '#CA8A04', margin: 0, lineHeight: 1.6 }}>
-            Custom display name, logo, and email domain are available on Growth, Scale, and Enterprise.
-            Messages currently show as sent from <strong>ChannelOps</strong> on shared infrastructure.{' '}
-            <a href="/settings/billing" style={{ color: '#FDE68A' }}>Upgrade →</a>
-          </p>
+      {/* Plan notice — only shown to orgs not yet on a branding-eligible plan */}
+      {!['growth', 'scale', 'enterprise'].includes(values.plan ?? '') && (
+        <div style={{
+          background: 'rgba(250,204,21,0.06)', border: '1px solid rgba(250,204,21,0.2)',
+          borderRadius: 10, padding: '14px 18px', marginBottom: 24,
+          display: 'flex', gap: 12, alignItems: 'flex-start',
+        }}>
+          <span style={{ fontSize: 16, flexShrink: 0 }}>⭐</span>
+          <div>
+            <p style={{ fontSize: 13, fontWeight: 600, color: '#FDE68A', margin: '0 0 4px' }}>Growth plan and above</p>
+            <p style={{ fontSize: 12, color: '#CA8A04', margin: 0, lineHeight: 1.6 }}>
+              Custom display name, logo, and email domain are available on Growth, Scale, and Enterprise.
+              Messages currently show as sent from <strong>ChannelOps</strong> on shared infrastructure.{' '}
+              <a href="/settings/billing" style={{ color: '#FDE68A' }}>Upgrade →</a>
+            </p>
+          </div>
         </div>
-      </div>
+      )}
 
       <form onSubmit={handleSave}>
         {/* Display name */}

@@ -812,6 +812,7 @@ export type OrgBranding = {
   emailDomain: string | null;
   emailDomainVerified: boolean;
   customDomain: string | null;
+  plan?: string | null;
 };
 
 export type DnsRecord = {

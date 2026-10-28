@@ -41,6 +41,7 @@ export function orgBaseUrl(org: {
  */
 export function orgFromEmail(org: {
   slug: string;
+  plan?: string | null;
   emailDomain?: string | null;
   emailDomainVerified?: boolean | null;
 }): string {
@@ -50,10 +51,13 @@ export function orgFromEmail(org: {
 
   const defaultFrom = process.env['EMAIL_FROM'] ?? 'noreply@channelops.io';
 
-  // On Growth+ use the org slug subdomain as the From domain
-  // (matches what's shown in the branding UI as the shared subdomain address)
-  const baseFrom = process.env['CHANNELOPS_BASE_DOMAIN'] ?? 'channelops.io';
-  if (process.env['NODE_ENV'] === 'production') {
+  // On Growth+ use the org slug subdomain as the From domain only for Growth+ plans —
+  // lower plans use the shared platform address to avoid unverified subdomain bounces.
+  if (
+    GROWTH_PLANS.has(org.plan ?? '') &&
+    process.env['NODE_ENV'] === 'production'
+  ) {
+    const baseFrom = process.env['CHANNELOPS_BASE_DOMAIN'] ?? 'channelops.io';
     return `noreply@${org.slug}.${baseFrom}`;
   }
 

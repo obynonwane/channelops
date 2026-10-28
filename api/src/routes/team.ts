@@ -124,8 +124,6 @@ teamRoute.post('/invites/:id/resend', async c => {
   const id = c.req.param('id');
   const db = getDb();
 
-  const result = await getInviteByToken(db, id).catch(() => null);
-  // Fetch by id instead (getInviteByToken uses token; use direct query here)
   const invite = await db.query.orgInvites.findFirst({
     where: (t, { eq, and, isNull }) =>
       and(eq(t.id, id), eq(t.orgId, orgId), isNull(t.acceptedAt)),

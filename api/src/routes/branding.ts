@@ -37,6 +37,7 @@ brandingRoute.get('/', async c => {
       emailDomain: org.emailDomain,
       emailDomainVerified: org.emailDomainVerified,
       customDomain: org.customDomain,
+      plan: org.plan,
     },
   });
 });
@@ -65,7 +66,15 @@ brandingRoute.patch('/', zValidator('json', patchSchema), async c => {
   if (body.displayName !== undefined)  updates['displayName'] = body.displayName;
   if (body.logoUrl !== undefined)       updates['logoUrl'] = body.logoUrl;
   if (body.emailFromName !== undefined) updates['emailFromName'] = body.emailFromName;
-  if (body.customDomain !== undefined)  updates['customDomain'] = body.customDomain;
+  if (body.customDomain !== undefined) {
+    // Custom domain is Enterprise-only — enforce separately from the base branding gate
+    try {
+      await checkFeature(db, orgId, 'custom_domain');
+    } catch (err) {
+      return c.json({ error: err instanceof Error ? err.message : 'Plan limit exceeded' }, 402);
+    }
+    updates['customDomain'] = body.customDomain;
+  }
 
   if (Object.keys(updates).length === 0) {
     return c.json({ error: 'No fields to update' }, 400);
@@ -156,11 +165,12 @@ brandingRoute.post('/email-domain', zValidator('json', emailDomainSchema), async
   });
 
   // Remove existing Resend domain if one was already registered
-  if (org?.emailDomainResendId) {
+  const resendKey = process.env['RESEND_API_KEY'];
+  if (resendKey && org?.emailDomainResendId) {
     try {
       await fetch(`https://api.resend.com/domains/${org.emailDomainResendId}`, {
         method: 'DELETE',
-        headers: { Authorization: `Bearer ${process.env['RESEND_API_KEY']}` },
+        headers: { Authorization: `Bearer ${resendKey}` },
       });
     } catch {
       // Non-fatal — Resend domain may already be gone
@@ -260,11 +270,12 @@ brandingRoute.delete('/email-domain', async c => {
     columns: { emailDomainResendId: true },
   });
 
-  if (org?.emailDomainResendId) {
+  const deleteKey = process.env['RESEND_API_KEY'];
+  if (deleteKey && org?.emailDomainResendId) {
     try {
       await fetch(`https://api.resend.com/domains/${org.emailDomainResendId}`, {
         method: 'DELETE',
-        headers: { Authorization: `Bearer ${process.env['RESEND_API_KEY']}` },
+        headers: { Authorization: `Bearer ${deleteKey}` },
       });
     } catch {
       // Non-fatal
