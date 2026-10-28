@@ -233,6 +233,51 @@ export const connectors = {
     connections: () =>
       req<{ connections: unknown[] }>('/api/connectors/whatsapp/connections'),
   },
+  mattermost: {
+    connect: (body: { webhookUrl: string; channelName: string }) =>
+      req<{ connectionId: string }>('/api/connectors/mattermost/connect', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+    connections: () =>
+      req<{ connections: unknown[] }>('/api/connectors/mattermost/connections'),
+  },
+  teams: {
+    connect: (body: { webhookUrl: string; channelName: string }) =>
+      req<{ connectionId: string }>('/api/connectors/teams/connect', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+    connections: () =>
+      req<{ connections: unknown[] }>('/api/connectors/teams/connections'),
+  },
+  google_chat: {
+    connect: (body: { webhookUrl: string; spaceName: string }) =>
+      req<{ connectionId: string }>('/api/connectors/google-chat/connect', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+    connections: () =>
+      req<{ connections: unknown[] }>('/api/connectors/google-chat/connections'),
+  },
+  line: {
+    connect: (body: { channelAccessToken: string; channelName: string; chatId: string }) =>
+      req<{ connectionId: string }>('/api/connectors/line/connect', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+    connections: () =>
+      req<{ connections: unknown[] }>('/api/connectors/line/connections'),
+  },
+  viber: {
+    connect: (body: { botToken: string; botName: string }) =>
+      req<{ connectionId: string }>('/api/connectors/viber/connect', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+    connections: () =>
+      req<{ connections: unknown[] }>('/api/connectors/viber/connections'),
+  },
 };
 
 // ─── Conversations ─────────────────────────────────────────────────────────
@@ -965,4 +1010,14 @@ export const approvalAvailability = {
   update: (body: { unavailableUntil?: string | null; backupUserId?: string | null }) =>
     req<{ ok: boolean }>('/api/approval-availability', { method: 'PATCH', body: JSON.stringify(body) }),
   orgMembers: () => req<{ members: OrgMember[] }>('/api/approval-availability/org-members'),
+};
+
+// ─── Ask AI ───────────────────────────────────────────────────────────────
+
+export const ask = {
+  query: (question: string, spaceId?: string) =>
+    req<{ answer: string; queryType: string }>('/api/ask', {
+      method: 'POST',
+      body: JSON.stringify({ question, ...(spaceId && { spaceId }) }),
+    }),
 };

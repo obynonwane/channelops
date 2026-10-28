@@ -34,3 +34,6 @@ export const ackPollQueue = new Queue('ack-poll', { connection });
 
 // CRM sync — triggered manually or on schedule, one job per org per provider
 export const crmSyncQueue = new Queue('crm-sync', { connection });
+
+// CRM sync sweep — runs every 6 hours, enqueues a crm-sync job per active connection
+export const crmSyncSweepQueue = new Queue('crm-sync-sweep', { connection });

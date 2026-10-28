@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
+import { ask } from '../../../lib/api';
 
 type Message = {
   id: string;
@@ -10,21 +11,19 @@ type Message = {
 };
 
 const SUGGESTED = [
-  'How many partners have confirmed the last announcement?',
-  'Which channels failed to receive the last send?',
-  'Show me reminder completion rate this month',
-  'Draft an announcement about a maintenance window next Tuesday at 2am UTC',
-  'How many broadcasts have we used this month?',
+  'How many partners confirmed the last announcement?',
+  'Which channels had delivery failures this week?',
+  'Show me partners with unresolved conversations',
+  'What is my delivery rate for the last 5 announcements?',
+  'Which platform has the most channels connected?',
 ];
-
-const BASE = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
 
 export default function AskPage() {
   const [messages, setMessages] = useState<Message[]>([
     {
       id: 'welcome',
       role: 'assistant',
-      content: "Hi! I'm ChannelOps AI. Ask me anything about your partners, announcements, delivery stats, or reminders. I can also help you draft messages.",
+      content: "Hi! Ask me anything about your workspace — announcements, delivery stats, partners, channels, or conversations. I'll look at your live data and answer in plain English.",
       ts: new Date(),
     },
   ]);
@@ -44,28 +43,14 @@ export default function AskPage() {
     setLoading(true);
 
     try {
-      const res = await fetch(`${BASE}/api/ai/chat`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: text }),
-      });
-
-      let reply: string;
-      if (res.ok) {
-        const data = await res.json() as { reply: string };
-        reply = data.reply;
-      } else {
-        reply = "I'm having trouble connecting right now. Try again in a moment.";
-      }
-
-      const assistantMsg: Message = { id: crypto.randomUUID(), role: 'assistant', content: reply, ts: new Date() };
+      const data = await ask.query(text);
+      const assistantMsg: Message = { id: crypto.randomUUID(), role: 'assistant', content: data.answer, ts: new Date() };
       setMessages(prev => [...prev, assistantMsg]);
-    } catch {
+    } catch (err) {
       const assistantMsg: Message = {
         id: crypto.randomUUID(),
         role: 'assistant',
-        content: "I'm having trouble connecting. Make sure the API is running.",
+        content: err instanceof Error ? err.message : "I'm having trouble connecting. Make sure the API is running.",
         ts: new Date(),
       };
       setMessages(prev => [...prev, assistantMsg]);

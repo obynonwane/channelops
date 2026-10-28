@@ -977,6 +977,22 @@ export const adminImpersonationSessions = pgTable('admin_impersonation_sessions'
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
 });
 
+// ─── ASK LOG ─────────────────────────────────────────────────────────────────
+
+export const askLog = pgTable(
+  'ask_log',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id').notNull().references(() => orgs.id),
+    spaceId: uuid('space_id').references(() => spaces.id),
+    userId: uuid('user_id').references(() => users.id),
+    question: text('question').notNull(),
+    answer: text('answer').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [index('ask_log_org_idx').on(t.orgId, t.createdAt)]
+);
+
 // ─── SYSTEM SETTINGS ──────────────────────────────────────────────────────────
 
 export const systemSettings = pgTable('system_settings', {

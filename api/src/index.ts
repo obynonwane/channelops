@@ -55,6 +55,8 @@ import { adminRoute } from './routes/admin.js';
 import { ackRoute } from './routes/ack.js';
 import { portalRoute } from './routes/portal.js';
 import { approvalAvailabilityRoute } from './routes/approval-availability.js';
+import { mcpRoute } from './routes/mcp.js';
+import { askRoute } from './routes/ask.js';
 import { ingestMessage } from './services/monitoring.js';
 import { platformConnections } from './db/index.js';
 import crypto from 'node:crypto';
@@ -256,9 +258,11 @@ app.route('/api/branding', brandingRoute);
 app.route('/api/emergency-stop', emergencyStopRoute);
 app.route('/api/announcement-templates', announcementTemplatesRoute);
 
+app.route('/api/mcp', mcpRoute);
 app.route('/api/billing', billingRoute);
 app.route('/api/crm', crmRoute);
 app.route('/api/approval-availability', approvalAvailabilityRoute);
+app.route('/api/ask', askRoute);
 
 // Public routes (no auth): link tracking, ack confirmation, webhooks, unsubscribe
 app.route('/c', linkTrackingRoute);

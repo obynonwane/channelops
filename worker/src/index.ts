@@ -11,7 +11,8 @@ import { processChannelDispatch, type ChannelDispatchJob } from './processors/ch
 import { processAckPoll } from './processors/ack-poll.js';
 import { processRetry, type RetryJob } from './processors/retry.js';
 import { processCrmSync, type CrmSyncJob } from './processors/crm-sync.js';
-import { crmSyncQueue } from './queues/index.js';
+import { processCrmSyncSweep } from './processors/crm-sync-sweep.js';
+import { crmSyncQueue, crmSyncSweepQueue } from './queues/index.js';
 import type { DispatchJob } from './processors/types.js';
 import type { ReminderJob } from './processors/reminder.js';
 
@@ -55,6 +56,19 @@ const crmSyncWorker = new Worker<CrmSyncJob>(
   },
   { connection, concurrency: 3 }
 );
+
+const crmSyncSweepWorker = new Worker(
+  crmSyncSweepQueue.name,
+  async () => {
+    console.log('[crm-sync-sweep] sweeping active CRM connections');
+    await processCrmSyncSweep();
+  },
+  { connection, concurrency: 1 }
+);
+
+crmSyncSweepWorker.on('failed', (job, err) => {
+  console.error(`[crm-sync-sweep] failed ${job?.id}:`, err.message);
+});
 
 const discordPollWorker = new Worker(
   discordPollQueue.name,
@@ -179,6 +193,13 @@ ackPollQueue.add(
   {},
   { repeat: { every: 30 * 60_000 }, jobId: 'ack-poll-repeatable' }
 ).catch(err => console.error('[ack-poll] failed to schedule repeatable job:', err));
+
+// Schedule CRM sync sweep every 6 hours
+crmSyncSweepQueue.add(
+  'sweep',
+  {},
+  { repeat: { every: 6 * 60 * 60_000 }, jobId: 'crm-sync-sweep-repeatable' }
+).catch(err => console.error('[crm-sync-sweep] failed to schedule repeatable job:', err));
 
 announcementWorker.on('completed', job => {
   console.log(`[announcements] completed ${job.id}`);

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { connectors } from '../../../../lib/api';
 
@@ -62,11 +62,52 @@ export default function IntegrationsPage() {
   const justConnected   = params.get('connected');
   const justConnectedId = params.get('id');
 
-  const [slackConns,   setSlackConns]   = useState<Connection[]>([]);
-  const [discordConns, setDiscordConns] = useState<Connection[]>([]);
-  const [emailConns,   setEmailConns]   = useState<Connection[]>([]);
+  const [slackConns,       setSlackConns]       = useState<Connection[]>([]);
+  const [discordConns,     setDiscordConns]     = useState<Connection[]>([]);
+  const [emailConns,       setEmailConns]       = useState<Connection[]>([]);
+  const [mattermostConns,  setMattermostConns]  = useState<Connection[]>([]);
+  const [teamsConns,       setTeamsConns]       = useState<Connection[]>([]);
+  const [googleChatConns,  setGoogleChatConns]  = useState<Connection[]>([]);
+  const [lineConns,        setLineConns]        = useState<Connection[]>([]);
+  const [viberConns,       setViberConns]       = useState<Connection[]>([]);
   const [syncing,  setSyncing]  = useState<string | null>(null);
   const [syncMsg,  setSyncMsg]  = useState<Record<string, string>>({});
+
+  // Mattermost connect modal
+  const [mmModal,       setMmModal]       = useState(false);
+  const [mmWebhookUrl,  setMmWebhookUrl]  = useState('');
+  const [mmChannelName, setMmChannelName] = useState('');
+  const [mmConnecting,  setMmConnecting]  = useState(false);
+  const [mmError,       setMmError]       = useState('');
+
+  // Teams connect modal
+  const [teamsModal,       setTeamsModal]       = useState(false);
+  const [teamsWebhookUrl,  setTeamsWebhookUrl]  = useState('');
+  const [teamsChannelName, setTeamsChannelName] = useState('');
+  const [teamsConnecting,  setTeamsConnecting]  = useState(false);
+  const [teamsError,       setTeamsError]       = useState('');
+
+  // Google Chat connect modal
+  const [gcModal,        setGcModal]        = useState(false);
+  const [gcWebhookUrl,   setGcWebhookUrl]   = useState('');
+  const [gcSpaceName,    setGcSpaceName]    = useState('');
+  const [gcConnecting,   setGcConnecting]   = useState(false);
+  const [gcError,        setGcError]        = useState('');
+
+  // Line connect modal
+  const [lineModal,       setLineModal]       = useState(false);
+  const [lineToken,       setLineToken]       = useState('');
+  const [lineChannelName, setLineChannelName] = useState('');
+  const [lineChatId,      setLineChatId]      = useState('');
+  const [lineConnecting,  setLineConnecting]  = useState(false);
+  const [lineError,       setLineError]       = useState('');
+
+  // Viber connect modal
+  const [viberModal,      setViberModal]      = useState(false);
+  const [viberToken,      setViberToken]      = useState('');
+  const [viberBotName,    setViberBotName]    = useState('');
+  const [viberConnecting, setViberConnecting] = useState(false);
+  const [viberError,      setViberError]      = useState('');
 
   // Telegram
   const [telegramToken,   setTelegramToken]   = useState('');
@@ -92,11 +133,20 @@ export default function IntegrationsPage() {
   const [waConnecting, setWaConnecting] = useState(false);
   const [waError,    setWaError]    = useState('');
 
-  useEffect(() => {
+  const refreshConnections = useCallback(() => {
     connectors.slack.connections().then(r => setSlackConns(r.connections as Connection[])).catch(() => {});
     connectors.discord.connections().then(r => setDiscordConns(r.connections as Connection[])).catch(() => {});
     connectors.email.connections().then(r => setEmailConns(r.connections as Connection[])).catch(() => {});
+    connectors.mattermost.connections().then(r => setMattermostConns(r.connections as Connection[])).catch(() => {});
+    connectors.teams.connections().then(r => setTeamsConns(r.connections as Connection[])).catch(() => {});
+    connectors.google_chat.connections().then(r => setGoogleChatConns(r.connections as Connection[])).catch(() => {});
+    connectors.line.connections().then(r => setLineConns(r.connections as Connection[])).catch(() => {});
+    connectors.viber.connections().then(r => setViberConns(r.connections as Connection[])).catch(() => {});
   }, []);
+
+  useEffect(() => {
+    refreshConnections();
+  }, [refreshConnections]);
 
   useEffect(() => {
     if (!justConnectedId) return;
@@ -174,6 +224,66 @@ export default function IntegrationsPage() {
     setEmailConnId('');
     setEmailDnsRecords([]);
     setEmailError('');
+  }
+
+  async function connectMattermost() {
+    if (!mmWebhookUrl.trim() || !mmChannelName.trim()) return;
+    setMmConnecting(true); setMmError('');
+    try {
+      await connectors.mattermost.connect({ webhookUrl: mmWebhookUrl.trim(), channelName: mmChannelName.trim() });
+      setMmModal(false); setMmWebhookUrl(''); setMmChannelName('');
+      refreshConnections();
+    } catch (err) {
+      setMmError(err instanceof Error ? err.message : 'Connection failed');
+    } finally { setMmConnecting(false); }
+  }
+
+  async function connectTeams() {
+    if (!teamsWebhookUrl.trim() || !teamsChannelName.trim()) return;
+    setTeamsConnecting(true); setTeamsError('');
+    try {
+      await connectors.teams.connect({ webhookUrl: teamsWebhookUrl.trim(), channelName: teamsChannelName.trim() });
+      setTeamsModal(false); setTeamsWebhookUrl(''); setTeamsChannelName('');
+      refreshConnections();
+    } catch (err) {
+      setTeamsError(err instanceof Error ? err.message : 'Connection failed');
+    } finally { setTeamsConnecting(false); }
+  }
+
+  async function connectGoogleChat() {
+    if (!gcWebhookUrl.trim() || !gcSpaceName.trim()) return;
+    setGcConnecting(true); setGcError('');
+    try {
+      await connectors.google_chat.connect({ webhookUrl: gcWebhookUrl.trim(), spaceName: gcSpaceName.trim() });
+      setGcModal(false); setGcWebhookUrl(''); setGcSpaceName('');
+      refreshConnections();
+    } catch (err) {
+      setGcError(err instanceof Error ? err.message : 'Connection failed');
+    } finally { setGcConnecting(false); }
+  }
+
+  async function connectLine() {
+    if (!lineToken.trim() || !lineChannelName.trim() || !lineChatId.trim()) return;
+    setLineConnecting(true); setLineError('');
+    try {
+      await connectors.line.connect({ channelAccessToken: lineToken.trim(), channelName: lineChannelName.trim(), chatId: lineChatId.trim() });
+      setLineModal(false); setLineToken(''); setLineChannelName(''); setLineChatId('');
+      refreshConnections();
+    } catch (err) {
+      setLineError(err instanceof Error ? err.message : 'Connection failed');
+    } finally { setLineConnecting(false); }
+  }
+
+  async function connectViber() {
+    if (!viberToken.trim() || !viberBotName.trim()) return;
+    setViberConnecting(true); setViberError('');
+    try {
+      await connectors.viber.connect({ botToken: viberToken.trim(), botName: viberBotName.trim() });
+      setViberModal(false); setViberToken(''); setViberBotName('');
+      refreshConnections();
+    } catch (err) {
+      setViberError(err instanceof Error ? err.message : 'Connection failed');
+    } finally { setViberConnecting(false); }
   }
 
   const inputCls = 'w-full px-3 py-2 rounded-lg text-sm bg-black/30 border border-white/10 text-white focus:outline-none focus:border-blue-500 transition-colors';
@@ -314,14 +424,51 @@ export default function IntegrationsPage() {
       </div>
 
       <h2 className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3">More platforms</h2>
+      <div className="space-y-3 mb-3">
+        {/* Microsoft Teams */}
+        <WebhookPlatformCard
+          id="teams"
+          name="Microsoft Teams"
+          desc="Post to Teams channels via incoming webhook."
+          connections={teamsConns}
+          onConnect={() => setTeamsModal(true)}
+        />
+        {/* Google Chat */}
+        <WebhookPlatformCard
+          id="google_chat"
+          name="Google Chat"
+          desc="Send cards to Google Chat spaces via webhook."
+          connections={googleChatConns}
+          onConnect={() => setGcModal(true)}
+        />
+        {/* Mattermost */}
+        <WebhookPlatformCard
+          id="mattermost"
+          name="Mattermost"
+          desc="Self-hosted Mattermost via incoming webhook URL."
+          connections={mattermostConns}
+          onConnect={() => setMmModal(true)}
+        />
+        {/* Line */}
+        <WebhookPlatformCard
+          id="line"
+          name="Line"
+          desc="Reach partners on Line via the Messaging API."
+          connections={lineConns}
+          onConnect={() => setLineModal(true)}
+        />
+        {/* Viber */}
+        <WebhookPlatformCard
+          id="viber"
+          name="Viber"
+          desc="Send via Viber Business Messages."
+          connections={viberConns}
+          onConnect={() => setViberModal(true)}
+        />
+      </div>
       <div className="grid grid-cols-2 gap-3">
         {[
-          { id: 'sms',         name: 'SMS',             desc: 'Text message delivery via Twilio. US 10DLC registration included.' },
-          { id: 'teams',       name: 'Microsoft Teams', desc: 'Post to Teams channels via the Bot Framework.' },
-          { id: 'google_chat', name: 'Google Chat',     desc: 'Send cards to Google Chat spaces.' },
-          { id: 'line',        name: 'Line',            desc: 'Reach partners on Line via the Messaging API.' },
-          { id: 'viber',       name: 'Viber',           desc: 'Send via Viber Business Messages.' },
-          { id: 'mattermost',  name: 'Mattermost',      desc: 'Self-hosted Mattermost via REST API + webhook.' },
+          { id: 'sms', name: 'SMS', desc: 'Text message delivery via Twilio. US 10DLC registration included.' },
         ].map(p => (
           <div
             key={p.id}
@@ -464,6 +611,116 @@ export default function IntegrationsPage() {
         </div>
       )}
 
+      {/* Mattermost connect modal */}
+      {mmModal && (
+        <ConnectModal title="Connect Mattermost" onClose={() => setMmModal(false)}>
+          <p className="text-slate-400 text-sm mb-5">
+            Create an Incoming Webhook in your Mattermost workspace under <strong className="text-white">Integrations → Incoming Webhooks</strong>, then paste the URL here.
+          </p>
+          <div className="space-y-4">
+            <div>
+              <label className="block text-xs font-medium text-slate-400 mb-1.5">Webhook URL</label>
+              <input type="url" value={mmWebhookUrl} onChange={e => setMmWebhookUrl(e.target.value)} placeholder="https://mattermost.example.com/hooks/..." className={inputCls} />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-400 mb-1.5">Channel name (for your reference)</label>
+              <input type="text" value={mmChannelName} onChange={e => setMmChannelName(e.target.value)} placeholder="e.g. #partner-updates" className={inputCls} />
+            </div>
+            {mmError && <p className="text-red-400 text-sm">{mmError}</p>}
+            <ModalActions onCancel={() => setMmModal(false)} onConfirm={connectMattermost} loading={mmConnecting} disabled={!mmWebhookUrl || !mmChannelName} />
+          </div>
+        </ConnectModal>
+      )}
+
+      {/* Teams connect modal */}
+      {teamsModal && (
+        <ConnectModal title="Connect Microsoft Teams" onClose={() => setTeamsModal(false)}>
+          <p className="text-slate-400 text-sm mb-5">
+            Add an Incoming Webhook connector to a Teams channel under <strong className="text-white">channel settings → Connectors → Incoming Webhook</strong>, then paste the URL here.
+          </p>
+          <div className="space-y-4">
+            <div>
+              <label className="block text-xs font-medium text-slate-400 mb-1.5">Webhook URL</label>
+              <input type="url" value={teamsWebhookUrl} onChange={e => setTeamsWebhookUrl(e.target.value)} placeholder="https://outlook.office.com/webhook/..." className={inputCls} />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-400 mb-1.5">Channel name (for your reference)</label>
+              <input type="text" value={teamsChannelName} onChange={e => setTeamsChannelName(e.target.value)} placeholder="e.g. Partner Ops" className={inputCls} />
+            </div>
+            {teamsError && <p className="text-red-400 text-sm">{teamsError}</p>}
+            <ModalActions onCancel={() => setTeamsModal(false)} onConfirm={connectTeams} loading={teamsConnecting} disabled={!teamsWebhookUrl || !teamsChannelName} />
+          </div>
+        </ConnectModal>
+      )}
+
+      {/* Google Chat connect modal */}
+      {gcModal && (
+        <ConnectModal title="Connect Google Chat" onClose={() => setGcModal(false)}>
+          <p className="text-slate-400 text-sm mb-5">
+            Open your Google Chat space, click the space name → <strong className="text-white">Manage webhooks</strong>, create a webhook, and paste the URL here.
+          </p>
+          <div className="space-y-4">
+            <div>
+              <label className="block text-xs font-medium text-slate-400 mb-1.5">Webhook URL</label>
+              <input type="url" value={gcWebhookUrl} onChange={e => setGcWebhookUrl(e.target.value)} placeholder="https://chat.googleapis.com/v1/spaces/.../messages?key=..." className={inputCls} />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-400 mb-1.5">Space name (for your reference)</label>
+              <input type="text" value={gcSpaceName} onChange={e => setGcSpaceName(e.target.value)} placeholder="e.g. Partner Ops Space" className={inputCls} />
+            </div>
+            {gcError && <p className="text-red-400 text-sm">{gcError}</p>}
+            <ModalActions onCancel={() => setGcModal(false)} onConfirm={connectGoogleChat} loading={gcConnecting} disabled={!gcWebhookUrl || !gcSpaceName} />
+          </div>
+        </ConnectModal>
+      )}
+
+      {/* Line connect modal */}
+      {lineModal && (
+        <ConnectModal title="Connect Line" onClose={() => setLineModal(false)}>
+          <p className="text-slate-400 text-sm mb-5">
+            Get your Channel Access Token from the <strong className="text-white">Line Developer Console → Messaging API</strong>. Your Chat ID is the Group ID or Room ID where you want to send messages.
+          </p>
+          <div className="space-y-4">
+            <div>
+              <label className="block text-xs font-medium text-slate-400 mb-1.5">Channel Access Token</label>
+              <input type="password" value={lineToken} onChange={e => setLineToken(e.target.value)} placeholder="Long-lived channel access token" className={inputCls} />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-400 mb-1.5">Channel name (for your reference)</label>
+              <input type="text" value={lineChannelName} onChange={e => setLineChannelName(e.target.value)} placeholder="e.g. Partner Bot" className={inputCls} />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-400 mb-1.5">Group / Room Chat ID</label>
+              <input type="text" value={lineChatId} onChange={e => setLineChatId(e.target.value)} placeholder="C..." className={inputCls} />
+              <p className="text-xs text-slate-500 mt-1">The groupId or roomId from the Line webhook source object.</p>
+            </div>
+            {lineError && <p className="text-red-400 text-sm">{lineError}</p>}
+            <ModalActions onCancel={() => setLineModal(false)} onConfirm={connectLine} loading={lineConnecting} disabled={!lineToken || !lineChannelName || !lineChatId} />
+          </div>
+        </ConnectModal>
+      )}
+
+      {/* Viber connect modal */}
+      {viberModal && (
+        <ConnectModal title="Connect Viber" onClose={() => setViberModal(false)}>
+          <p className="text-slate-400 text-sm mb-5">
+            Get your Auth Token from the <strong className="text-white">Viber Developer Dashboard → My bots</strong>. We will register the webhook automatically on connect.
+          </p>
+          <div className="space-y-4">
+            <div>
+              <label className="block text-xs font-medium text-slate-400 mb-1.5">Auth Token</label>
+              <input type="password" value={viberToken} onChange={e => setViberToken(e.target.value)} placeholder="Viber bot auth token" className={inputCls} />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-400 mb-1.5">Bot name</label>
+              <input type="text" value={viberBotName} onChange={e => setViberBotName(e.target.value)} placeholder="e.g. Partner Updates Bot" className={inputCls} />
+            </div>
+            {viberError && <p className="text-red-400 text-sm">{viberError}</p>}
+            <ModalActions onCancel={() => setViberModal(false)} onConfirm={connectViber} loading={viberConnecting} disabled={!viberToken || !viberBotName} />
+          </div>
+        </ConnectModal>
+      )}
+
       {/* WhatsApp setup modal */}
       {waModal && (
         <div
@@ -577,6 +834,78 @@ export default function IntegrationsPage() {
               </>
             )}
           </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ConnectModal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center"
+      style={{ background: 'rgba(0,0,0,0.7)' }}
+      onClick={e => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <div className="rounded-2xl p-6 w-full max-w-lg" style={{ background: '#1A1D24', border: '1px solid rgba(255,255,255,0.1)' }}>
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-lg font-bold">{title}</h2>
+          <button onClick={onClose} className="text-slate-500 hover:text-white transition-colors text-xl leading-none">✕</button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function ModalActions({ onCancel, onConfirm, loading, disabled }: { onCancel: () => void; onConfirm: () => void; loading: boolean; disabled: boolean }) {
+  return (
+    <div className="flex gap-3 pt-2">
+      <button onClick={onCancel} className="flex-1 py-2 rounded-lg text-sm text-slate-400 border border-white/10 hover:text-white transition-colors">
+        Cancel
+      </button>
+      <button
+        onClick={onConfirm}
+        disabled={loading || disabled}
+        className="flex-1 gradient-btn py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-50"
+      >
+        {loading ? 'Connecting…' : 'Connect'}
+      </button>
+    </div>
+  );
+}
+
+type WebhookPlatformCardProps = {
+  id: string;
+  name: string;
+  desc: string;
+  connections: Connection[];
+  onConnect: () => void;
+};
+
+function WebhookPlatformCard({ id, name, desc, connections, onConnect }: WebhookPlatformCardProps) {
+  return (
+    <div className="rounded-xl p-5" style={{ background: 'var(--surface)', border: '1px solid var(--surface-border)' }}>
+      <div className="flex items-start justify-between gap-4">
+        <div className="flex items-start gap-4">
+          <PlatformDot id={id} />
+          <div>
+            <p className="font-semibold mb-0.5">{name}</p>
+            <p className="text-slate-400 text-sm">{desc}</p>
+          </div>
+        </div>
+        <button onClick={onConnect} className="shrink-0 gradient-btn px-4 py-2 rounded-lg text-sm font-semibold text-white">
+          {connections.length > 0 ? 'Add another' : 'Connect'}
+        </button>
+      </div>
+      {connections.length > 0 && (
+        <div className="mt-4 space-y-2">
+          {connections.map(conn => (
+            <div key={conn.id} className="flex items-center gap-3 text-sm" style={{ borderTop: '1px solid var(--surface-border)', paddingTop: '0.75rem' }}>
+              <span className="w-1.5 h-1.5 rounded-full bg-green-400 shrink-0" />
+              <span className="text-slate-300 flex-1">{conn.displayName ?? conn.name}</span>
+            </div>
+          ))}
         </div>
       )}
     </div>
