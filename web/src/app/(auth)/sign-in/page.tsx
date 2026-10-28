@@ -4,7 +4,7 @@ import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { auth } from '../../../lib/api';
-import { AuthPage, SocialButton, GoogleIcon, MicrosoftIcon, Divider, ErrorBanner, InfoBanner } from '../../../components/AuthShell';
+import { AuthPage, SocialButton, GoogleIcon, MicrosoftIcon, Divider, ErrorBanner, InfoBanner, PasswordInput } from '../../../components/AuthShell';
 
 function SignInForm() {
   const router = useRouter();
@@ -63,13 +63,13 @@ function SignInForm() {
             <label style={{ fontSize: 13, fontWeight: 500, color: '#0F172A' }}>Password</label>
             <Link href="/forgot-password" style={{ fontSize: 12, color: '#475569', textDecoration: 'none' }}>Forgot password?</Link>
           </div>
-          <input type="password" required value={password} onChange={e => setPassword(e.target.value)} className="input" placeholder="••••••••" autoComplete="current-password"/>
+          <PasswordInput value={password} onChange={setPassword} autoComplete="current-password"/>
         </div>
 
         <ErrorBanner message={error}/>
 
         <button type="submit" disabled={loading} className="btn btn-primary" style={{ justifyContent: 'center', padding: '11px 16px', marginTop: 4, fontSize: 14, borderRadius: 8 }}>
-          {loading ? 'Signing in…' : 'Continue →'}
+          {loading ? 'Signing in…' : 'Sign in →'}
         </button>
       </form>
 

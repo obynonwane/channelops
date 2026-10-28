@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { auth } from '../../../lib/api';
-import { AuthPage, SocialButton, GoogleIcon, MicrosoftIcon, Divider, ErrorBanner } from '../../../components/AuthShell';
+import { AuthPage, SocialButton, GoogleIcon, MicrosoftIcon, Divider, ErrorBanner, PasswordInput } from '../../../components/AuthShell';
 
 export default function SignUpPage() {
   const router = useRouter();
@@ -51,7 +51,7 @@ export default function SignUpPage() {
         </div>
         <div>
           <label style={{ display: 'block', fontSize: 13, fontWeight: 500, marginBottom: 5, color: '#0F172A' }}>Password</label>
-          <input type="password" required minLength={8} value={password} onChange={e => setPassword(e.target.value)} className="input" placeholder="At least 8 characters" autoComplete="new-password"/>
+          <PasswordInput value={password} onChange={setPassword} placeholder="At least 8 characters" autoComplete="new-password" minLength={8}/>
         </div>
 
         <ErrorBanner message={error}/>
@@ -59,6 +59,13 @@ export default function SignUpPage() {
         <button type="submit" disabled={loading} className="btn btn-primary" style={{ justifyContent: 'center', padding: '11px 16px', marginTop: 4, fontSize: 14, borderRadius: 8 }}>
           {loading ? 'Creating workspace…' : 'Create workspace →'}
         </button>
+
+        <p style={{ fontSize: 11.5, color: '#94A3B8', textAlign: 'center', margin: '4px 0 0', lineHeight: 1.5 }}>
+          By signing up you agree to our{' '}
+          <Link href="/terms" style={{ color: '#475569', textDecoration: 'underline' }}>Terms of Service</Link>
+          {' '}and{' '}
+          <Link href="/privacy" style={{ color: '#475569', textDecoration: 'underline' }}>Privacy Policy</Link>.
+        </p>
       </form>
 
       <p style={{ textAlign: 'center', fontSize: 13, color: '#475569', marginTop: 24 }}>

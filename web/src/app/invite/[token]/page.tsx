@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { invites, type InviteDetails } from '../../../lib/api';
-import { AuthPage, ErrorBanner } from '../../../components/AuthShell';
+import { AuthPage, ErrorBanner, PasswordInput } from '../../../components/AuthShell';
 
 const ROLE_LABELS: Record<string, string> = {
   space_admin:    'Admin',
@@ -53,7 +53,7 @@ export default function InvitePage() {
   if (loading) {
     return (
       <AuthPage>
-        <p style={{ fontSize: 13, color: 'var(--color-text-secondary)' }}>Loading invite…</p>
+        <p style={{ fontSize: 13, color: '#6B6560' }}>Loading your invite…</p>
       </AuthPage>
     );
   }
@@ -61,10 +61,10 @@ export default function InvitePage() {
   if (loadError) {
     return (
       <AuthPage>
-        <h1 style={{ fontSize: 20, marginBottom: 8 }}>Invite not found</h1>
-        <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', marginBottom: 20 }}>{loadError}</p>
-        <Link href="/sign-in" style={{ fontSize: 13, color: 'var(--color-brand)', textDecoration: 'none', fontWeight: 500 }}>
-          Sign in instead
+        <h1 style={{ fontSize: 20, fontWeight: 700, marginBottom: 8, color: '#0F0E0C' }}>Invite not found</h1>
+        <p style={{ fontSize: 14, color: '#6B6560', marginBottom: 20, lineHeight: 1.55 }}>{loadError}</p>
+        <Link href="/sign-in" style={{ fontSize: 13, color: '#C84000', textDecoration: 'none', fontWeight: 600 }}>
+          Sign in instead →
         </Link>
       </AuthPage>
     );
@@ -75,26 +75,28 @@ export default function InvitePage() {
   return (
     <AuthPage cardWidth={400}>
 
-      <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: '0 0 4px' }}>
-        {details.inviter.name} invited you to join
+      <p style={{ fontSize: 13, color: '#6B6560', margin: '0 0 4px' }}>
+        {details.inviter.name} has invited you to join
       </p>
-      <h1 style={{ margin: '0 0 20px', fontSize: 22 }}>{details.org.name}</h1>
+      <h1 style={{ margin: '0 0 20px', fontSize: 22, fontWeight: 700, color: '#0F0E0C', letterSpacing: '-0.02em' }}>
+        {details.org.name}
+      </h1>
 
       {details.spaces.length > 0 && (
         <div style={{
-          background: 'var(--color-surface)',
-          border: '1px solid var(--color-border)',
+          background: '#F7F6F3',
+          border: '1px solid #E0DDD7',
           borderRadius: 8,
           padding: '12px 16px',
           marginBottom: 24,
         }}>
-          <p style={{ margin: '0 0 8px', fontSize: 11, fontWeight: 600, color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+          <p style={{ margin: '0 0 8px', fontSize: 11, fontWeight: 700, color: '#A09A93', textTransform: 'uppercase', letterSpacing: '0.07em' }}>
             Your access
           </p>
           {details.spaces.map(s => (
             <div key={s.spaceId} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 4 }}>
-              <span style={{ fontWeight: 500 }}>{s.name}</span>
-              <span style={{ color: 'var(--color-text-secondary)' }}>{ROLE_LABELS[s.role] ?? s.role}</span>
+              <span style={{ fontWeight: 600, color: '#0F0E0C' }}>{s.name}</span>
+              <span style={{ color: '#6B6560' }}>{ROLE_LABELS[s.role] ?? s.role}</span>
             </div>
           ))}
         </div>
@@ -102,32 +104,32 @@ export default function InvitePage() {
 
       <form onSubmit={handleAccept} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div>
-          <p style={{ margin: '0 0 2px', fontSize: 14, fontWeight: 600 }}>Create your account</p>
-          <p style={{ margin: '0 0 14px', fontSize: 12, color: 'var(--color-text-secondary)' }}>
-            Joining as <strong>{details.invite.email}</strong>
+          <p style={{ margin: '0 0 2px', fontSize: 14, fontWeight: 600, color: '#0F0E0C' }}>Set up your account</p>
+          <p style={{ margin: '0 0 14px', fontSize: 13, color: '#6B6560' }}>
+            Joining as <strong style={{ color: '#0F0E0C' }}>{details.invite.email}</strong>
           </p>
         </div>
 
         <div>
-          <label style={{ display: 'block', fontSize: 13, fontWeight: 500, marginBottom: 5 }}>Your name</label>
+          <label style={{ display: 'block', fontSize: 13, fontWeight: 500, marginBottom: 5, color: '#0F0E0C' }}>Your name</label>
           <input type="text" required className="input" placeholder="Ada Lovelace" value={name} onChange={e => setName(e.target.value)} autoComplete="name"/>
         </div>
 
         <div>
-          <label style={{ display: 'block', fontSize: 13, fontWeight: 500, marginBottom: 5 }}>Password</label>
-          <input type="password" required minLength={8} className="input" placeholder="At least 8 characters" value={password} onChange={e => setPassword(e.target.value)} autoComplete="new-password"/>
+          <label style={{ display: 'block', fontSize: 13, fontWeight: 500, marginBottom: 5, color: '#0F0E0C' }}>Password</label>
+          <PasswordInput value={password} onChange={setPassword} placeholder="At least 8 characters" autoComplete="new-password" minLength={8}/>
         </div>
 
         <ErrorBanner message={submitError}/>
 
         <button type="submit" disabled={submitting} className="btn btn-primary" style={{ justifyContent: 'center', padding: '10px 14px' }}>
-          {submitting ? 'Creating account…' : 'Accept invite'}
+          {submitting ? 'Creating account…' : 'Accept invite →'}
         </button>
       </form>
 
-      <p style={{ textAlign: 'center', fontSize: 12, color: 'var(--color-text-secondary)', marginTop: 20 }}>
+      <p style={{ textAlign: 'center', fontSize: 12, color: '#A09A93', marginTop: 20 }}>
         Already have an account?{' '}
-        <Link href="/sign-in" style={{ color: 'var(--color-brand)', textDecoration: 'none', fontWeight: 500 }}>
+        <Link href="/sign-in" style={{ color: '#C84000', textDecoration: 'none', fontWeight: 600 }}>
           Sign in
         </Link>
       </p>

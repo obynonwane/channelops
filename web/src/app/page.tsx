@@ -1775,16 +1775,18 @@ function GettingStarted() {
 
 /* ─── FAQ ───────────────────────────────────────────────────────────────── */
 const FAQS = [
+  { q:'Do my partners need to install anything?',
+    a:'No. Partners receive messages in the platforms they already use — Slack, WhatsApp, Telegram, email, and so on. They don\'t sign up for ChannelOps or install any app.' },
   { q:'Which platforms are supported?',
-    a:'Slack, Telegram, WhatsApp Business API, Discord, Microsoft Teams, email, and SMS. Additional platforms are in development.' },
+    a:'Slack, Telegram, WhatsApp Business API, Discord, Microsoft Teams, Google Chat, Line, Viber, Mattermost, email, and SMS — 11 platforms in total. Your partners receive messages in whatever platform they\'re already on.' },
   { q:'How does the native formatting work?',
     a:'You write once in plain language. ChannelOps converts your message into the correct format for each platform automatically. You see a native preview before sending.' },
   { q:'Can recipients reply, and will I see those replies?',
     a:'Yes. Replies from all platforms appear in a single view inside ChannelOps. Where the platform supports it, your response threads back into the original conversation.' },
   { q:'How are confirmations tracked?',
-    a:'For announcements that require confirmation, ChannelOps tracks who has responded and who has not. You set a deadline; follow-up messages re-send automatically until everyone has confirmed or the deadline passes.' },
-  { q:'Is there a trial?',
-    a:'Yes — there is a 14-day trial. No payment details are required to start.' },
+    a:'For announcements that require confirmation, ChannelOps tracks who has responded and who has not. You set a deadline; automated follow-ups re-send to whoever hasn\'t confirmed until everyone is done or the deadline passes.' },
+  { q:'Is there a free trial?',
+    a:'Yes — every plan comes with a 14-day free trial. No payment details required to start.' },
 ];
 function FAQ() {
   const [open, setOpen] = useState<number|null>(null);

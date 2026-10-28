@@ -5,6 +5,18 @@ import { useParams } from 'next/navigation';
 
 const BASE = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
 
+const INTER = "'Inter', system-ui, -apple-system, sans-serif";
+const INK   = '#0F0E0C';
+const SUB   = '#6B6560';
+const DIS   = '#A09A93';
+const BORDER = '#E0DDD7';
+const SURF  = '#FFFFFF';
+const BG    = '#F7F6F3';
+const ACCENT = '#C84000';
+const SUCCESS = '#15803D';
+const SUCCESS_BG = '#F0FDF4';
+const SUCCESS_BORDER = '#BBF7D0';
+
 type PortalAnnouncement = {
   id: string;
   title: string;
@@ -17,6 +29,10 @@ type PortalData = {
   partner: { name: string };
   announcements: PortalAnnouncement[];
 };
+
+function formatDate(iso: string) {
+  return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+}
 
 export default function PartnerPortalPage() {
   const { token } = useParams<{ token: string }>();
@@ -45,17 +61,26 @@ export default function PartnerPortalPage() {
   }
 
   if (loading) return (
-    <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#F7F6F3' }}>
-      <p style={{ color: '#666', fontFamily: 'system-ui' }}>Loading…</p>
+    <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: BG, fontFamily: INTER }}>
+      <p style={{ color: DIS, fontSize: 14 }}>Loading your announcements…</p>
     </div>
   );
 
   if (error) return (
-    <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#F7F6F3' }}>
-      <div style={{ textAlign: 'center', maxWidth: 400, padding: 32 }}>
-        <p style={{ fontSize: 18, color: '#333', fontFamily: 'system-ui' }}>{error}</p>
-        <p style={{ color: '#888', marginTop: 8, fontFamily: 'system-ui', fontSize: 14 }}>
-          Contact your partner manager for a new link.
+    <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: BG, fontFamily: INTER }}>
+      <div style={{ textAlign: 'center', maxWidth: 420, padding: '40px 24px' }}>
+        <div style={{
+          width: 52, height: 52, borderRadius: '50%', background: '#FEF2F2', border: '1px solid #FECACA',
+          display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 20px',
+        }}>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#DC2626" strokeWidth="2" strokeLinecap="round" aria-hidden>
+            <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+          </svg>
+        </div>
+        <h1 style={{ fontSize: 19, fontWeight: 700, color: INK, margin: '0 0 10px' }}>Link not found</h1>
+        <p style={{ fontSize: 15, color: SUB, margin: '0 0 8px', lineHeight: 1.6 }}>{error}</p>
+        <p style={{ fontSize: 13, color: DIS, margin: 0 }}>
+          Contact your account manager to request a new link.
         </p>
       </div>
     </div>
@@ -63,42 +88,91 @@ export default function PartnerPortalPage() {
 
   if (!data) return null;
 
+  const totalPending = data.announcements.filter(a => !acked.has(a.id) && a.status !== 'acked').length;
+  const allDone = data.announcements.length > 0 && totalPending === 0;
+
   return (
-    <div style={{ minHeight: '100vh', background: '#F7F6F3', fontFamily: 'system-ui, -apple-system, sans-serif' }}>
+    <div style={{ minHeight: '100vh', background: BG, fontFamily: INTER }}>
       {/* Header */}
-      <div style={{ background: '#fff', borderBottom: '1px solid #E5E3DF', padding: '16px 24px', display: 'flex', alignItems: 'center', gap: 14 }}>
-        {data.org.logoUrl && (
-          <img src={data.org.logoUrl} alt="" style={{ height: 36, width: 36, objectFit: 'contain', borderRadius: 6 }} />
+      <div style={{ background: SURF, borderBottom: `1px solid ${BORDER}`, padding: '14px 24px', display: 'flex', alignItems: 'center', gap: 14 }}>
+        {data.org.logoUrl ? (
+          <img
+            src={data.org.logoUrl}
+            alt={`${data.org.name} logo`}
+            style={{ height: 36, width: 36, objectFit: 'contain', borderRadius: 6 }}
+          />
+        ) : (
+          <div style={{
+            height: 36, width: 36, borderRadius: 6, background: ACCENT,
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            fontSize: 16, fontWeight: 700, color: '#fff', flexShrink: 0,
+          }}>
+            {data.org.name.charAt(0).toUpperCase()}
+          </div>
         )}
         <div>
-          <p style={{ fontWeight: 700, fontSize: 16, color: '#0F0E0C', margin: 0 }}>{data.org.name}</p>
-          <p style={{ fontSize: 12, color: '#888', margin: 0 }}>Partner portal for {data.partner.name}</p>
+          <p style={{ fontWeight: 700, fontSize: 15, color: INK, margin: 0 }}>{data.org.name}</p>
+          <p style={{ fontSize: 12, color: DIS, margin: 0 }}>Announcements for {data.partner.name}</p>
         </div>
       </div>
 
       {/* Content */}
-      <div style={{ maxWidth: 680, margin: '0 auto', padding: '32px 24px' }}>
-        <h1 style={{ fontSize: 20, fontWeight: 600, color: '#0F0E0C', marginBottom: 6 }}>
+      <div style={{ maxWidth: 680, margin: '0 auto', padding: '36px 20px 80px' }}>
+
+        {/* What is this? — intro for first-time visitors */}
+        <div style={{
+          background: SURF, border: `1px solid ${BORDER}`, borderRadius: 10,
+          padding: '18px 22px', marginBottom: 24,
+          display: 'flex', alignItems: 'flex-start', gap: 14,
+        }}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={ACCENT} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, marginTop: 1 }} aria-hidden>
+            <circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>
+          </svg>
+          <p style={{ fontSize: 13, color: SUB, margin: 0, lineHeight: 1.65 }}>
+            This is your private announcement page from <strong style={{ color: INK }}>{data.org.name}</strong>.
+            When you see a <strong style={{ color: INK }}>Confirm receipt</strong> button, click it to let them know you've received that message.
+            This link is unique to {data.partner.name} — please don't share it.
+          </p>
+        </div>
+
+        {/* All-done success banner */}
+        {allDone && (
+          <div style={{
+            background: SUCCESS_BG, border: `1px solid ${SUCCESS_BORDER}`, borderRadius: 10,
+            padding: '18px 22px', marginBottom: 24,
+            display: 'flex', alignItems: 'center', gap: 14,
+          }}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={SUCCESS} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }} aria-hidden>
+              <circle cx="12" cy="12" r="10"/><polyline points="9 12 11 14 15 10"/>
+            </svg>
+            <p style={{ fontSize: 14, fontWeight: 600, color: SUCCESS, margin: 0 }}>
+              All caught up — you've confirmed everything.
+            </p>
+          </div>
+        )}
+
+        <h1 style={{ fontSize: 18, fontWeight: 700, color: INK, margin: '0 0 4px' }}>
           Recent announcements
         </h1>
-        <p style={{ color: '#666', fontSize: 14, marginBottom: 24 }}>
-          Announcements from {data.org.name} over the past 30 days.
+        <p style={{ color: DIS, fontSize: 13, margin: '0 0 20px' }}>
+          From {data.org.name} · past 30 days
         </p>
 
         {data.announcements.length === 0 ? (
-          <div style={{ background: '#fff', border: '1px solid #E5E3DF', borderRadius: 10, padding: '32px 24px', textAlign: 'center', color: '#888' }}>
-            No recent announcements.
+          <div style={{ background: SURF, border: `1px solid ${BORDER}`, borderRadius: 10, padding: '40px 24px', textAlign: 'center' }}>
+            <p style={{ fontSize: 15, color: SUB, margin: '0 0 6px' }}>No recent announcements</p>
+            <p style={{ fontSize: 13, color: DIS, margin: 0 }}>Check back later — new announcements from {data.org.name} will appear here.</p>
           </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             {data.announcements.map(ann => {
               const isAcked = acked.has(ann.id) || ann.status === 'acked';
               return (
                 <div
                   key={ann.id}
                   style={{
-                    background: '#fff',
-                    border: '1px solid #E5E3DF',
+                    background: SURF,
+                    border: `1px solid ${isAcked ? SUCCESS_BORDER : BORDER}`,
                     borderRadius: 10,
                     padding: '16px 20px',
                     display: 'flex',
@@ -108,32 +182,37 @@ export default function PartnerPortalPage() {
                   }}
                 >
                   <div style={{ flex: 1 }}>
-                    <p style={{ fontWeight: 500, color: '#0F0E0C', margin: 0, fontSize: 15 }}>{ann.title}</p>
+                    <p style={{ fontWeight: 600, color: INK, margin: 0, fontSize: 14 }}>{ann.title}</p>
                     {ann.sentAt && (
-                      <p style={{ fontSize: 12, color: '#888', margin: '4px 0 0' }}>
-                        Sent {new Date(ann.sentAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+                      <p style={{ fontSize: 12, color: DIS, margin: '4px 0 0' }}>
+                        Sent {formatDate(ann.sentAt)}
                       </p>
                     )}
                   </div>
                   {isAcked ? (
-                    <span style={{ fontSize: 13, color: '#16A34A', fontWeight: 500, whiteSpace: 'nowrap' }}>
-                      ✓ Confirmed
-                    </span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}>
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={SUCCESS} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                        <polyline points="20 6 9 17 4 12"/>
+                      </svg>
+                      <span style={{ fontSize: 13, color: SUCCESS, fontWeight: 600 }}>Confirmed</span>
+                    </div>
                   ) : (
                     <button
                       onClick={() => handleAck(ann.id)}
                       disabled={acking.has(ann.id)}
                       style={{
-                        padding: '7px 16px',
+                        padding: '8px 18px',
                         borderRadius: 7,
-                        border: '1px solid #C84000',
-                        background: '#C84000',
+                        border: `1px solid ${ACCENT}`,
+                        background: ACCENT,
                         color: '#fff',
-                        fontWeight: 500,
+                        fontWeight: 600,
                         fontSize: 13,
+                        fontFamily: INTER,
                         cursor: acking.has(ann.id) ? 'not-allowed' : 'pointer',
-                        opacity: acking.has(ann.id) ? 0.6 : 1,
+                        opacity: acking.has(ann.id) ? 0.65 : 1,
                         whiteSpace: 'nowrap',
+                        transition: 'opacity 150ms',
                       }}
                     >
                       {acking.has(ann.id) ? 'Confirming…' : 'Confirm receipt'}
@@ -145,8 +224,8 @@ export default function PartnerPortalPage() {
           </div>
         )}
 
-        <p style={{ marginTop: 32, fontSize: 12, color: '#aaa', textAlign: 'center' }}>
-          Powered by ChannelOps · This link is unique to {data.partner.name}
+        <p style={{ marginTop: 40, fontSize: 11.5, color: DIS, textAlign: 'center', lineHeight: 1.6 }}>
+          Delivered by ChannelOps · This link is private to {data.partner.name}
         </p>
       </div>
     </div>
