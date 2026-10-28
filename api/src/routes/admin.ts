@@ -4,20 +4,32 @@ import { z } from 'zod';
 import { eq, desc } from 'drizzle-orm';
 import { getDb } from '../database.js';
 import { orgs, users, planConfigs } from '../db/index.js';
-import type { HonoEnv } from '../hono-types.js';
 
-export const adminRoute = new Hono<HonoEnv>();
+type AdminVars = { adminRole: 'admin' | 'superadmin' };
 
-// Admin auth — Bearer ADMIN_API_KEY (not user sessions)
+export const adminRoute = new Hono<{ Variables: AdminVars }>();
+
+// Auth — accepts ADMIN_API_KEY (system admin) or SUPER_ADMIN_API_KEY (super admin)
 adminRoute.use('*', async (c, next) => {
-  const key = process.env['ADMIN_API_KEY'];
-  if (!key) return c.json({ error: 'Admin API not configured' }, 503);
+  const adminKey = process.env['ADMIN_API_KEY'];
+  const superKey = process.env['SUPER_ADMIN_API_KEY'];
+  if (!adminKey && !superKey) return c.json({ error: 'Admin API not configured' }, 503);
+
   const auth = c.req.header('Authorization');
-  if (auth !== `Bearer ${key}`) return c.json({ error: 'Unauthorized' }, 401);
-  await next();
+  if (superKey && auth === `Bearer ${superKey}`) {
+    c.set('adminRole', 'superadmin');
+    await next();
+    return;
+  }
+  if (adminKey && auth === `Bearer ${adminKey}`) {
+    c.set('adminRole', 'admin');
+    await next();
+    return;
+  }
+  return c.json({ error: 'Unauthorized' }, 401);
 });
 
-// ── GET /admin/orgs ───────────────────────────────────────────────────────────
+// ── GET /admin/orgs ─────────────────────────────────────────── both roles ──
 
 adminRoute.get('/orgs', async c => {
   const db = getDb();
@@ -34,16 +46,14 @@ adminRoute.get('/orgs', async c => {
     })
     .from(orgs)
     .orderBy(desc(orgs.createdAt));
-  return c.json({ orgs: allOrgs });
+  return c.json({ orgs: allOrgs, adminRole: c.get('adminRole') });
 });
 
-// ── GET /admin/orgs/:id ───────────────────────────────────────────────────────
+// ── GET /admin/orgs/:id ─────────────────────────────────────── both roles ──
 
 adminRoute.get('/orgs/:id', async c => {
   const db = getDb();
-  const org = await db.query.orgs.findFirst({
-    where: eq(orgs.id, c.req.param('id')),
-  });
+  const org = await db.query.orgs.findFirst({ where: eq(orgs.id, c.req.param('id')) });
   if (!org) return c.json({ error: 'Not found' }, 404);
   const members = await db
     .select({ id: users.id, email: users.email, name: users.name, orgRole: users.orgRole, createdAt: users.createdAt })
@@ -52,7 +62,9 @@ adminRoute.get('/orgs/:id', async c => {
   return c.json({ org, members });
 });
 
-// ── PATCH /admin/orgs/:id ─────────────────────────────────────────────────────
+// ── PATCH /admin/orgs/:id ───────────────────────────────── role-gated ──────
+//   plan change   → both roles
+//   limit overrides + emergency stop → super admin only
 
 const orgPatchSchema = z.object({
   plan: z.enum(['trial', 'starter', 'pro', 'growth', 'scale', 'enterprise']).optional(),
@@ -60,11 +72,25 @@ const orgPatchSchema = z.object({
   planOverrideSeats: z.number().int().nullable().optional(),
   planOverrideSpaces: z.number().int().nullable().optional(),
   emergencyStopActive: z.boolean().optional(),
+  suspended: z.boolean().optional(),
 });
 
 adminRoute.patch('/orgs/:id', zValidator('json', orgPatchSchema), async c => {
   const db = getDb();
   const body = c.req.valid('json');
+  const role = c.get('adminRole');
+
+  const superOnly =
+    body.planOverrideChannels !== undefined ||
+    body.planOverrideSeats !== undefined ||
+    body.planOverrideSpaces !== undefined ||
+    body.emergencyStopActive !== undefined ||
+    body.suspended !== undefined;
+
+  if (superOnly && role !== 'superadmin') {
+    return c.json({ error: 'Super admin access required for limit overrides and emergency stop' }, 403);
+  }
+
   const updates: Record<string, unknown> = {};
   if (body.plan !== undefined)                 updates['plan'] = body.plan;
   if (body.planOverrideChannels !== undefined) updates['planOverrideChannels'] = body.planOverrideChannels;
@@ -72,12 +98,13 @@ adminRoute.patch('/orgs/:id', zValidator('json', orgPatchSchema), async c => {
   if (body.planOverrideSpaces !== undefined)   updates['planOverrideSpaces'] = body.planOverrideSpaces;
   if (body.emergencyStopActive !== undefined)  updates['emergencyStopActive'] = body.emergencyStopActive;
   if (Object.keys(updates).length === 0) return c.json({ error: 'No fields to update' }, 400);
+
   const [updated] = await db.update(orgs).set(updates).where(eq(orgs.id, c.req.param('id'))).returning();
   if (!updated) return c.json({ error: 'Not found' }, 404);
   return c.json({ org: updated });
 });
 
-// ── GET /admin/plan-configs ───────────────────────────────────────────────────
+// ── GET /admin/plan-configs ─────────────────────────────────── both roles ──
 
 adminRoute.get('/plan-configs', async c => {
   const db = getDb();
@@ -85,7 +112,7 @@ adminRoute.get('/plan-configs', async c => {
   return c.json({ configs });
 });
 
-// ── PATCH /admin/plan-configs/:plan ──────────────────────────────────────────
+// ── PATCH /admin/plan-configs/:plan ────────────────── super admin only ──────
 
 const planConfigPatchSchema = z.object({
   maxChannels: z.number().int().optional(),
@@ -96,6 +123,9 @@ const planConfigPatchSchema = z.object({
 });
 
 adminRoute.patch('/plan-configs/:plan', zValidator('json', planConfigPatchSchema), async c => {
+  if (c.get('adminRole') !== 'superadmin') {
+    return c.json({ error: 'Super admin access required to edit plan configs' }, 403);
+  }
   const db = getDb();
   const body = c.req.valid('json');
   const updates: Record<string, unknown> = { updatedAt: new Date() };
@@ -113,7 +143,7 @@ adminRoute.patch('/plan-configs/:plan', zValidator('json', planConfigPatchSchema
   return c.json({ config: updated });
 });
 
-// ── GET /admin/users ──────────────────────────────────────────────────────────
+// ── GET /admin/users ────────────────────────────────────────── both roles ──
 
 adminRoute.get('/users', async c => {
   const db = getDb();
