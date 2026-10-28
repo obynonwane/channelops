@@ -951,3 +951,18 @@ export const partnerFrequency = {
       `/api/partners/${partnerId}/frequency`
     ),
 };
+
+// ─── Approval availability (OOO) ──────────────────────────────────────────
+
+export type ApprovalAvailability = {
+  available: boolean;
+  unavailableUntil: string | null;
+  backupUser: { id: string; name: string; email: string } | null;
+};
+
+export const approvalAvailability = {
+  get: () => req<ApprovalAvailability>('/api/approval-availability'),
+  update: (body: { unavailableUntil?: string | null; backupUserId?: string | null }) =>
+    req<{ ok: boolean }>('/api/approval-availability', { method: 'PATCH', body: JSON.stringify(body) }),
+  orgMembers: () => req<{ members: OrgMember[] }>('/api/approval-availability/org-members'),
+};

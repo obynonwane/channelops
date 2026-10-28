@@ -25,3 +25,9 @@ export const sandboxSetupQueue = new Queue('sandbox-setup', { connection });
 
 // Approval escalation — sweep every 15 min for stuck pending_approval announcements
 export const approvalEscalationQueue = new Queue('approval-escalation', { connection });
+
+// Per-channel dispatch — used for local-time scheduling (each channel gets a delayed job)
+export const channelDispatchQueue = new Queue('channel-dispatch', { connection });
+
+// Ack polling — polls Slack reactions + sends overdue nudge emails (every 30 min)
+export const ackPollQueue = new Queue('ack-poll', { connection });

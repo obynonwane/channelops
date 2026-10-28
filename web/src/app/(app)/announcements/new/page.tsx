@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { announcements, channels as channelsApi, reminders as remindersApi, spaces as spacesApi, type Space, type Variant } from '../../../../lib/api';
+import { announcements, spaces as spacesApi, type Space, type Variant } from '../../../../lib/api';
 import { PLATFORM_COLORS, PLATFORM_LABELS } from '../../../../lib/platform';
 
 type Stage = 'compose' | 'preview' | 'confirm';
@@ -25,6 +25,7 @@ export default function NewAnnouncementPage() {
   const [ackDeadline, setAckDeadline] = useState('');
   const [sendAt, setSendAt] = useState('');
   const [trackLinks, setTrackLinks] = useState(false);
+  const [emailSubject, setEmailSubject] = useState('');
 
   useEffect(() => {
     // Pre-fill from template URL params
@@ -79,31 +80,20 @@ export default function NewAnnouncementPage() {
     setLoading(true);
     setError('');
     try {
-      // Persist link tracking preference before submitting
-      if (trackLinks) {
-        await announcements.update(announcementId, { trackLinks: true });
+      // Persist options before submitting
+      const updateFields: Record<string, unknown> = {};
+      if (trackLinks) updateFields['trackLinks'] = true;
+      if (emailSubject.trim()) updateFields['emailSubject'] = emailSubject.trim();
+      if (requestAck) {
+        updateFields['requestAck'] = true;
+        if (ackDeadline) updateFields['ackDeadlineAt'] = new Date(ackDeadline).toISOString();
+      }
+      if (Object.keys(updateFields).length > 0) {
+        await announcements.update(announcementId, updateFields as Parameters<typeof announcements.update>[1]);
       }
       // Convert datetime-local (local time) to UTC ISO string for the API.
       const opts = sendAt !== '' ? { sendAt: new Date(sendAt).toISOString() } : undefined;
       await announcements.submit(announcementId, opts);
-
-      // If acknowledgment was requested, create a companion reminder targeting
-      // all live channels in the space.
-      if (requestAck) {
-        const { channels } = await channelsApi.list(spaceId);
-        const liveChannelIds = channels.filter(c => c.env === 'live').map(c => c.id);
-        if (liveChannelIds.length > 0) {
-          await remindersApi.create({
-            spaceId,
-            title: `Acknowledgment: ${title}`,
-            message: `Please confirm you have read and acted on the following announcement: **${title}**.\n\nReply with "confirmed" or click the confirmation link.`,
-            intervalHours: 24,
-            maxSends: 5,
-            ...(ackDeadline && { deadlineAt: new Date(ackDeadline).toISOString() }),
-            channelIds: liveChannelIds,
-          });
-        }
-      }
 
       router.push('/announcements');
     } catch (err) {

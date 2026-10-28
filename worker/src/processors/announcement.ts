@@ -3,7 +3,8 @@
  * Reads variants from DB, fans out to channels, updates delivery_log.
  */
 
-import { eq, and } from 'drizzle-orm';
+import { randomBytes } from 'crypto';
+import { eq, and, sql } from 'drizzle-orm';
 import {
   createDb,
   announcements,
@@ -15,7 +16,23 @@ import {
   orgs,
   whatsappSessions,
   frequencyLog,
+  linkClicks,
+  partners,
+  announcementAcks,
 } from '../db/index.js';
+import { channelDispatchQueue } from '../queues/index.js';
+
+function getDelayToNineAm(timezone: string, now: Date): number {
+  try {
+    const hour = parseInt(
+      new Intl.DateTimeFormat('en-US', { timeZone: timezone, hour: 'numeric', hour12: false }).format(now)
+    );
+    const hoursUntil9 = hour < 9 ? 9 - hour : 24 - hour + 9;
+    return hoursUntil9 * 60 * 60 * 1000;
+  } catch {
+    return 0;
+  }
+}
 import type { DispatchJob } from './types.js';
 import { sendSlackMessage } from '../senders/slack.js';
 import { sendTelegramMessage } from '../senders/telegram.js';
@@ -84,6 +101,27 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
     channelIds.includes(ch.id)
   );
 
+  // Local-time scheduling: fan out to per-channel delayed jobs instead of sending now.
+  if (announcement.localTimeSend && env === 'live') {
+    const now = new Date();
+    for (const channel of filteredChannels) {
+      const partner = channel.partnerId
+        ? await db.query.partners.findFirst({ where: eq(partners.id, channel.partnerId), columns: { timezone: true } })
+        : null;
+      const tz = partner?.timezone ?? 'UTC';
+      const delay = getDelayToNineAm(tz, now);
+      await channelDispatchQueue.add(
+        'channel-dispatch',
+        { announcementId, channelId: channel.id, env },
+        { delay }
+      );
+    }
+    await db.update(announcements)
+      .set({ status: 'sending', updatedAt: now })
+      .where(eq(announcements.id, announcementId));
+    return;
+  }
+
   // Process each channel.
   for (const channel of filteredChannels) {
     // Find variant for this channel's platform.
@@ -118,7 +156,36 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
     const encryptedToken = meta?.['token'];
     if (!encryptedToken) continue;
 
-    const payload = variant.payload as { title: string; text: string };
+    const rawPayload = variant.payload as { title: string; text: string; subject?: string };
+
+    // Link tracking: rewrite URLs in text with tracked short codes.
+    let trackedText = rawPayload.text;
+    if (announcement.trackLinks) {
+      const urlRegex = /https?:\/\/[^\s\)"']+/g;
+      const urls = [...new Set(rawPayload.text.match(urlRegex) ?? [])];
+      const appUrl = process.env['APP_URL'] ?? 'https://app.channelops.io';
+      for (const url of urls) {
+        const existing = await db.query.linkClicks.findFirst({
+          where: and(eq(linkClicks.announcementId, announcementId), eq(linkClicks.originalUrl, url)),
+        });
+        let shortCode: string;
+        if (existing) {
+          shortCode = existing.shortCode;
+        } else {
+          shortCode = randomBytes(6).toString('base64url');
+          await db.insert(linkClicks).values({
+            announcementId,
+            channelId: channel.id,
+            ...(channel.partnerId && { partnerId: channel.partnerId }),
+            originalUrl: url,
+            shortCode,
+          });
+        }
+        trackedText = trackedText.split(url).join(`${appUrl}/c/${shortCode}`);
+      }
+    }
+
+    const payload = { ...rawPayload, text: trackedText };
 
     try {
       let messageId = '';
@@ -153,6 +220,33 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
           where: eq(whatsappSessions.channelId, channel.id),
         });
         if (session?.sessionExpiresAt && session.sessionExpiresAt < new Date()) {
+          if (session.fallbackTemplateId) {
+            const phoneNumberId = (conn.meta as Record<string, string> | null)?.['phoneNumberId'] ?? '';
+            const res = await fetch(
+              `https://graph.facebook.com/v18.0/${phoneNumberId}/messages`,
+              {
+                method: 'POST',
+                headers: { Authorization: `Bearer ${encryptedToken}`, 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  messaging_product: 'whatsapp',
+                  to: channel.externalId,
+                  type: 'template',
+                  template: {
+                    name: session.fallbackTemplateId,
+                    language: { code: 'en_US' },
+                    components: [{ type: 'body', parameters: [{ type: 'text', text: payload.title }] }],
+                  },
+                }),
+              }
+            );
+            if (!res.ok) throw new Error(`WhatsApp template fallback failed: ${await res.text()}`);
+            const json = await res.json() as { messages?: Array<{ id: string }> };
+            messageId = json.messages?.[0]?.id ?? '';
+            await db.update(deliveryLog)
+              .set({ status: 'sent', sentAt: new Date(), messageId, error: 'Fallback template used (session expired)' })
+              .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channel.id)));
+            continue;
+          }
           await db
             .update(deliveryLog)
             .set({ status: 'failed', error: 'WhatsApp session expired — renew in platform connections' })
@@ -184,7 +278,27 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
           org?.emailDomain && org.emailDomainVerified
             ? `noreply@${org.emailDomain}`
             : connFromEmail;
-        ({ messageId } = await sendEmailMessage(fromEmail, fromName, channel.externalId, payload, branding.emailFromName));
+        // Look up ack token for this partner (if ack tracking enabled)
+        let ackToken: string | null = null;
+        if (announcement.requestAck && channel.partnerId) {
+          const ackRow = await db.query.announcementAcks.findFirst({
+            where: and(
+              eq(announcementAcks.announcementId, announcementId),
+              eq(announcementAcks.partnerId, channel.partnerId)
+            ),
+          });
+          ackToken = ackRow?.ackToken ?? null;
+        }
+        ({ messageId } = await sendEmailMessage(
+          fromEmail,
+          fromName,
+          channel.externalId,
+          { ...payload, ...(announcement.emailSubject != null && { subject: announcement.emailSubject }) },
+          branding.emailFromName,
+          announcement.orgId,
+          branding,
+          ackToken,
+        ));
       } else if (channel.platform === 'line') {
         ({ messageId } = await sendLineMessage(encryptedToken, channel.externalId, payload, orgName));
       } else if (channel.platform === 'viber') {

@@ -58,6 +58,8 @@ export const users = pgTable('users', {
   lastLoginAt: timestamp('last_login_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   deactivatedAt: timestamp('deactivated_at', { withTimezone: true }),
+  approvalUnavailableUntil: timestamp('approval_unavailable_until', { withTimezone: true }),
+  approvalBackupUserId: uuid('approval_backup_user_id'),
 });
 
 // ─── SPACES ──────────────────────────────────────────────────────────────────
@@ -71,6 +73,8 @@ export const spaces = pgTable(
     description: text('description'),
     status: text('status').notNull().default('active'), // 'active' | 'archived'
     approvalMode: boolean('approval_mode').notNull().default(false),
+    approvalQuorum: integer('approval_quorum').notNull().default(1),
+    approvalDesignated: uuid('approval_designated'),
     createdBy: uuid('created_by').notNull().references(() => users.id),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     archivedAt: timestamp('archived_at', { withTimezone: true }),
@@ -213,9 +217,12 @@ export const announcements = pgTable(
     trackLinks: boolean('track_links').notNull().default(false),
     localTimeSend: boolean('local_time_send').notNull().default(false),
     templateId: uuid('template_id'),
+    emailSubject: text('email_subject'),
     urgent: boolean('urgent').notNull().default(false),
     escalationTimeoutHours: integer('escalation_timeout_hours'),
     escalationAction: text('escalation_action').default('expire'),
+    requestAck: boolean('request_ack').notNull().default(false),
+    ackDeadlineAt: timestamp('ack_deadline_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -455,6 +462,25 @@ export const approvalVotes = pgTable(
   ]
 );
 
+// ─── LINK CLICKS ─────────────────────────────────────────────────────────────
+
+export const linkClicks = pgTable(
+  'link_clicks',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    announcementId: uuid('announcement_id').notNull().references(() => announcements.id, { onDelete: 'cascade' }),
+    partnerId: uuid('partner_id').references(() => partners.id, { onDelete: 'set null' }),
+    channelId: uuid('channel_id').references(() => channels.id, { onDelete: 'set null' }),
+    originalUrl: text('original_url').notNull(),
+    shortCode: text('short_code').notNull().unique(),
+    clickCount: integer('click_count').notNull().default(0),
+    firstClickedAt: timestamp('first_clicked_at', { withTimezone: true }),
+    lastClickedAt: timestamp('last_clicked_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [index('link_clicks_ann_idx').on(t.announcementId)]
+);
+
 // ─── FREQUENCY LOG ───────────────────────────────────────────────────────────
 
 export const frequencyLog = pgTable(
@@ -479,6 +505,29 @@ export const whatsappSessions = pgTable('whatsapp_sessions', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+// ─── ANNOUNCEMENT ACKNOWLEDGMENTS ───────────────────────────────────────────
+
+export const announcementAcks = pgTable(
+  'announcement_acks',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    announcementId: uuid('announcement_id').notNull().references(() => announcements.id, { onDelete: 'cascade' }),
+    partnerId: uuid('partner_id').notNull().references(() => partners.id, { onDelete: 'cascade' }),
+    channelId: uuid('channel_id').references(() => channels.id, { onDelete: 'set null' }),
+    status: text('status').notNull().default('pending'),
+    ackToken: text('ack_token').unique(),
+    acknowledgedAt: timestamp('acknowledged_at', { withTimezone: true }),
+    extensionNote: text('extension_note'),
+    platform: text('platform'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [
+    unique().on(t.announcementId, t.partnerId),
+    index('ann_acks_ann_idx').on(t.announcementId),
+    index('ann_acks_partner_idx').on(t.partnerId),
+  ]
+);
 
 // ─── RELATIONS ────────────────────────────────────────────────────────────────
 

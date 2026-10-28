@@ -10,6 +10,7 @@ export type NewAnnouncement = {
   source: string;
   createdBy: string;
   sendAt?: Date;
+  emailSubject?: string;
 };
 
 export async function createAnnouncement(db: Db, data: NewAnnouncement) {
@@ -51,6 +52,9 @@ export async function updateAnnouncement(
     title?: string;
     trackLinks?: boolean;
     localTimeSend?: boolean;
+    emailSubject?: string | null;
+    requestAck?: boolean;
+    ackDeadlineAt?: Date | null;
     updatedAt?: Date;
   }
 ) {

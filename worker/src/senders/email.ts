@@ -1,20 +1,98 @@
 import { sendEmail } from '../services/mailer.js';
 
+function htmlEscape(s: string): string {
+  return s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function buildHtml(opts: {
+  subject: string;
+  text: string;
+  orgDisplayName: string;
+  logoUrl: string | null;
+  unsubUrl: string;
+}): string {
+  const { subject, text, orgDisplayName, logoUrl, unsubUrl } = opts;
+  const headerContent = logoUrl
+    ? `<img class="logo" src="${htmlEscape(logoUrl)}" alt="${htmlEscape(orgDisplayName)}">`
+    : `<span class="org-name">${htmlEscape(orgDisplayName)}</span>`;
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;max-width:600px;margin:0 auto;padding:24px;color:#0F0E0C;background:#fff}
+  .header{border-bottom:1px solid #E5E3DF;padding-bottom:16px;margin-bottom:24px}
+  .logo{height:32px;display:block}
+  .org-name{font-weight:600;font-size:16px}
+  .title{font-size:22px;font-weight:700;margin-bottom:16px;line-height:1.3}
+  .body{line-height:1.7;white-space:pre-wrap;font-size:15px}
+  .footer{border-top:1px solid #E5E3DF;margin-top:32px;padding-top:16px;font-size:12px;color:#888}
+  a{color:#C84000}
+</style>
+</head>
+<body>
+  <div class="header">${headerContent}</div>
+  <div class="title">${htmlEscape(subject)}</div>
+  <div class="body">${htmlEscape(text)}</div>
+  <div class="footer">
+    <p>You received this message from ${htmlEscape(orgDisplayName)}.</p>
+    <p><a href="${htmlEscape(unsubUrl)}">Unsubscribe</a> from these messages.</p>
+  </div>
+</body>
+</html>`;
+}
+
 export async function sendEmailMessage(
   fromEmail: string,
   fromName: string,
   toEmail: string,
-  payload: { title: string; text: string },
-  orgFromName?: string | null
+  payload: { title: string; text: string; subject?: string },
+  orgFromName: string | null | undefined,
+  orgId: string,
+  branding: { displayName: string | null; logoUrl: string | null },
+  ackToken?: string | null
 ): Promise<{ messageId: string }> {
-  // Org-level emailFromName overrides the connection-level fromName.
   const effectiveFromName = orgFromName || fromName;
+  const subject = payload.subject || payload.title || '(no subject)';
+  const orgDisplayName = branding.displayName || orgFromName || fromName || 'ChannelOps';
+
+  const unsubToken = Buffer.from(`${toEmail}:${orgId}`).toString('base64url');
+  const appUrl = process.env['APP_URL'] ?? 'https://app.channelops.io';
+  const unsubUrl = `${appUrl}/unsubscribe/${unsubToken}`;
+
+  const ackSection = ackToken
+    ? `\n\nTo confirm you've received and actioned this message:\n${appUrl}/ack/${ackToken}\n\nNeed more time? ${appUrl}/ack/extend?token=${ackToken}`
+    : '';
+
+  const textWithFooter =
+    `${payload.text}${ackSection}\n\n---\nTo unsubscribe, visit: ${unsubUrl}`;
+
+  const html = buildHtml({
+    subject,
+    text: payload.text + ackSection,
+    orgDisplayName,
+    logoUrl: branding.logoUrl,
+    unsubUrl,
+  });
+
   const messageId = await sendEmail({
     to: toEmail,
-    subject: payload.title || '(no subject)',
-    text: payload.text,
+    subject,
+    text: textWithFooter,
+    html,
     from: fromEmail,
     ...(effectiveFromName && { fromName: effectiveFromName }),
+    headers: {
+      'List-Unsubscribe': `<${unsubUrl}>`,
+      'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+    },
   });
+
   return { messageId };
 }

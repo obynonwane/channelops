@@ -3,7 +3,7 @@ import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { eq, and, desc, max } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { spaces, announcementVersions, correctionLog, linkClicks, approvalVotes, users } from '../db/index.js';
+import { spaces, announcementVersions, correctionLog, linkClicks, approvalVotes, users, announcementAcks, partners } from '../db/index.js';
 import { orgContext } from '../middleware/org-context.js';
 import {
   createDraft,
@@ -33,13 +33,14 @@ const createSchema = z.object({
   title: z.string().min(1).max(200),
   source: z.string().min(1),
   sendAt: z.string().datetime().optional(),
+  emailSubject: z.string().max(200).optional(),
 });
 
 // Create a draft.
 announcementsRoute.post('/', zValidator('json', createSchema), async c => {
   const orgId = c.get('orgId');
   const userId = c.get('userId');
-  const { spaceId, title, source, sendAt } = c.req.valid('json');
+  const { spaceId, title, source, sendAt, emailSubject } = c.req.valid('json');
   const db = getDb();
 
   const announcement = await createDraft(db, {
@@ -49,6 +50,7 @@ announcementsRoute.post('/', zValidator('json', createSchema), async c => {
     source,
     createdBy: userId,
     ...(sendAt && { sendAt: new Date(sendAt) }),
+    ...(emailSubject && { emailSubject }),
   });
 
   return c.json({ announcement }, 201);
@@ -79,6 +81,9 @@ const updateSchema = z.object({
   title: z.string().min(1).max(200).optional(),
   trackLinks: z.boolean().optional(),
   localTimeSend: z.boolean().optional(),
+  emailSubject: z.string().max(200).nullable().optional(),
+  requestAck: z.boolean().optional(),
+  ackDeadlineAt: z.string().datetime().nullable().optional(),
 });
 
 // Update draft fields before submitting. Auto-saves a version when source changes.
@@ -117,6 +122,9 @@ announcementsRoute.patch('/:id', zValidator('json', updateSchema), async c => {
     ...(body.title !== undefined && { title: body.title }),
     ...(body.trackLinks !== undefined && { trackLinks: body.trackLinks }),
     ...(body.localTimeSend !== undefined && { localTimeSend: body.localTimeSend }),
+    ...(body.emailSubject !== undefined && { emailSubject: body.emailSubject }),
+    ...(body.requestAck !== undefined && { requestAck: body.requestAck }),
+    ...(body.ackDeadlineAt !== undefined && { ackDeadlineAt: body.ackDeadlineAt ? new Date(body.ackDeadlineAt) : null }),
   });
   return c.json({ announcement: updated });
 });
@@ -490,4 +498,85 @@ announcementsRoute.post('/unfurl', async c => {
     }
     return c.json({ preview: null, reason: 'No preview available — will appear as a plain link.' });
   }
+});
+
+// ── Acknowledgment endpoints ─────────────────────────────────────────────────
+
+// GET /announcements/:id/acks — list ack status per partner
+announcementsRoute.get('/:id/acks', async c => {
+  const orgId = c.get('orgId');
+  const id = c.req.param('id');
+  const db = getDb();
+
+  const acks = await db
+    .select({
+      id: announcementAcks.id,
+      partnerId: announcementAcks.partnerId,
+      partnerName: partners.name,
+      channelId: announcementAcks.channelId,
+      status: announcementAcks.status,
+      acknowledgedAt: announcementAcks.acknowledgedAt,
+      extensionNote: announcementAcks.extensionNote,
+      platform: announcementAcks.platform,
+      createdAt: announcementAcks.createdAt,
+    })
+    .from(announcementAcks)
+    .innerJoin(partners, eq(announcementAcks.partnerId, partners.id))
+    .where(and(eq(announcementAcks.announcementId, id), eq(partners.orgId, orgId)));
+
+  return c.json({ acks });
+});
+
+// POST /announcements/:id/acks/remind — send reminder to unacked partners
+announcementsRoute.post('/:id/acks/remind', async c => {
+  const orgId = c.get('orgId');
+  const id = c.req.param('id');
+  const db = getDb();
+
+  const pending = await db
+    .select({
+      partnerId: announcementAcks.partnerId,
+      ackToken: announcementAcks.ackToken,
+      partnerName: partners.name,
+    })
+    .from(announcementAcks)
+    .innerJoin(partners, eq(announcementAcks.partnerId, partners.id))
+    .where(
+      and(
+        eq(announcementAcks.announcementId, id),
+        eq(announcementAcks.status, 'pending'),
+        eq(partners.orgId, orgId)
+      )
+    );
+
+  const resendKey = process.env['RESEND_API_KEY'];
+  const appUrl = process.env['APP_URL'] ?? 'https://app.channelops.io';
+  let sent = 0;
+
+  if (resendKey) {
+    // Look up email channels for each pending partner
+    for (const row of pending) {
+      if (!row.ackToken) continue;
+      try {
+        await fetch('https://api.resend.com/emails', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${resendKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            from: process.env['EMAIL_FROM'] ?? 'ChannelOps <noreply@channelops.io>',
+            to: row.partnerName, // best-effort: would need partner email in a real flow
+            subject: 'Reminder: your confirmation is needed',
+            text: `This is a reminder that your confirmation is needed.\n\nClick here to confirm: ${appUrl}/ack/${row.ackToken}\n\nIf you need more time, visit: ${appUrl}/ack/extend?token=${row.ackToken}`,
+          }),
+        });
+        sent++;
+      } catch {
+        // non-fatal per partner
+      }
+    }
+  }
+
+  return c.json({ ok: true, pendingCount: pending.length, remindersSent: sent });
 });

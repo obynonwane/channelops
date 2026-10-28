@@ -1,5 +1,5 @@
 import { Worker } from 'bullmq';
-import { announcementQueue, reminderQueue, retryQueue, discordPollQueue, endpointMonitorQueue, channelHealthQueue, sandboxSetupQueue, approvalEscalationQueue } from './queues/index.js';
+import { announcementQueue, reminderQueue, retryQueue, discordPollQueue, endpointMonitorQueue, channelHealthQueue, sandboxSetupQueue, approvalEscalationQueue, channelDispatchQueue, ackPollQueue } from './queues/index.js';
 import { processAnnouncement } from './processors/announcement.js';
 import { processReminder } from './processors/reminder.js';
 import { pollDiscordChannels } from './processors/discord-monitor.js';
@@ -7,6 +7,8 @@ import { processEndpointMonitorCheck } from './processors/endpoint-monitor.js';
 import { processChannelHealth, scheduleChannelHealthChecks, type ChannelHealthJob } from './processors/channel-health.js';
 import { processSandboxSetup, type SandboxSetupJob } from './processors/sandbox-setup.js';
 import { processApprovalEscalations } from './processors/approval-escalation.js';
+import { processChannelDispatch, type ChannelDispatchJob } from './processors/channel-dispatch.js';
+import { processAckPoll } from './processors/ack-poll.js';
 import type { DispatchJob } from './processors/types.js';
 import type { ReminderJob } from './processors/reminder.js';
 
@@ -98,6 +100,31 @@ const approvalEscalationWorker = new Worker(
   { connection }
 );
 
+const channelDispatchWorker = new Worker<ChannelDispatchJob>(
+  channelDispatchQueue.name,
+  async job => {
+    console.log(`[channel-dispatch] ann=${job.data.announcementId} ch=${job.data.channelId}`);
+    await processChannelDispatch(job.data);
+  },
+  { connection, concurrency: 10 }
+);
+
+channelDispatchWorker.on('failed', (job, err) => {
+  console.error(`[channel-dispatch] failed ${job?.id}:`, err.message);
+});
+
+const ackPollWorker = new Worker(
+  ackPollQueue.name,
+  async () => {
+    await processAckPoll();
+  },
+  { connection, concurrency: 1 }
+);
+
+ackPollWorker.on('failed', (job, err) => {
+  console.error(`[ack-poll] failed ${job?.id}:`, err.message);
+});
+
 approvalEscalationWorker.on('failed', (job, err) => {
   console.error(`[approval-escalation] Job ${job?.id} failed:`, err);
 });
@@ -129,6 +156,13 @@ approvalEscalationQueue.add(
   { repeat: { every: 15 * 60_000 }, jobId: 'approval-escalation-sweep' }
 ).catch(err => console.error('[approval-escalation] failed to schedule repeatable job:', err));
 
+// Schedule ack poll every 30 min
+ackPollQueue.add(
+  'poll',
+  {},
+  { repeat: { every: 30 * 60_000 }, jobId: 'ack-poll-repeatable' }
+).catch(err => console.error('[ack-poll] failed to schedule repeatable job:', err));
+
 announcementWorker.on('completed', job => {
   console.log(`[announcements] completed ${job.id}`);
 });
@@ -156,6 +190,8 @@ function gracefulShutdown(signal: string) {
     channelHealthWorker.close(),
     sandboxSetupWorker.close(),
     approvalEscalationWorker.close(),
+    channelDispatchWorker.close(),
+    ackPollWorker.close(),
   ])
     .then(() => process.exit(0))
     .catch(() => process.exit(1));

@@ -1,0 +1,128 @@
+/**
+ * Ack poll — runs every 30 min via BullMQ repeatable job.
+ * Checks Slack reactions on sent messages to auto-acknowledge.
+ * Also sends reminder nudges to partners who haven't acked past the deadline.
+ */
+
+import { eq, and, lt, isNull } from 'drizzle-orm';
+import { createDb, announcementAcks, announcements, channels, platformConnections, decryptSecret } from '../db/index.js';
+
+export async function processAckPoll(): Promise<void> {
+  const db = createDb(process.env['DATABASE_URL']!);
+  const now = new Date();
+
+  // ── 1. Slack reaction polling ─────────────────────────────────────────────
+  // Find pending acks for Slack channels where we have a messageId in delivery_log
+  const pendingSlack = await db.query.announcementAcks.findMany({
+    where: and(
+      eq(announcementAcks.status, 'pending'),
+      isNull(announcementAcks.acknowledgedAt)
+    ),
+  });
+
+  for (const ack of pendingSlack) {
+    if (!ack.channelId) continue;
+
+    const channel = await db.query.channels.findFirst({
+      where: eq(channels.id, ack.channelId),
+    });
+    if (!channel || channel.platform !== 'slack') continue;
+
+    const conn = await db.query.platformConnections.findFirst({
+      where: eq(platformConnections.id, channel.platformConnectionId),
+    });
+    if (!conn) continue;
+
+    const meta = conn.meta as Record<string, string> | null;
+    const encryptedToken = meta?.['token'];
+    if (!encryptedToken) continue;
+
+    let botToken: string;
+    try {
+      botToken = decryptSecret(encryptedToken);
+    } catch {
+      continue;
+    }
+
+    // Look up the delivery log messageId for this announcement+channel
+    const { deliveryLog } = await import('../db/index.js');
+    const delivery = await db.query.deliveryLog.findFirst({
+      where: and(
+        eq(deliveryLog.announcementId, ack.announcementId),
+        eq(deliveryLog.channelId, ack.channelId)
+      ),
+    });
+    if (!delivery?.messageId) continue;
+
+    try {
+      const res = await fetch(
+        `https://slack.com/api/reactions.get?channel=${encodeURIComponent(channel.externalId)}&timestamp=${encodeURIComponent(delivery.messageId)}`,
+        { headers: { Authorization: `Bearer ${botToken}` } }
+      );
+      const json = await res.json() as {
+        ok: boolean;
+        message?: { reactions?: Array<{ name: string; users: string[] }> };
+      };
+
+      if (!json.ok || !json.message?.reactions) continue;
+
+      // Any checkmark reaction counts as an ack
+      const ackReactions = ['white_check_mark', 'heavy_check_mark', 'check', '+1', 'thumbsup'];
+      const hasAck = json.message.reactions.some(r => ackReactions.includes(r.name));
+      if (hasAck) {
+        await db
+          .update(announcementAcks)
+          .set({ status: 'acknowledged', acknowledgedAt: now, platform: 'slack' })
+          .where(eq(announcementAcks.id, ack.id));
+      }
+    } catch {
+      // Non-fatal — just skip this one
+    }
+  }
+
+  // ── 2. Overdue nudge emails ───────────────────────────────────────────────
+  // Find announcements with a past ack deadline that still have pending acks
+  const overdueAnns = await db.query.announcements.findMany({
+    where: and(
+      eq(announcements.requestAck, true),
+      lt(announcements.ackDeadlineAt!, now)
+    ),
+    columns: { id: true, orgId: true, title: true, ackDeadlineAt: true },
+  });
+
+  const resendKey = process.env['RESEND_API_KEY'];
+  const appUrl = process.env['APP_URL'] ?? 'https://app.channelops.io';
+
+  for (const ann of overdueAnns) {
+    const overdue = await db.query.announcementAcks.findMany({
+      where: and(
+        eq(announcementAcks.announcementId, ann.id),
+        eq(announcementAcks.status, 'pending')
+      ),
+    });
+    if (overdue.length === 0) continue;
+    if (!resendKey) continue;
+
+    // Send a reminder email to each overdue partner's email channel
+    for (const ack of overdue) {
+      if (!ack.channelId || !ack.ackToken) continue;
+      const channel = await db.query.channels.findFirst({
+        where: and(eq(channels.id, ack.channelId), eq(channels.platform, 'email')),
+      });
+      if (!channel) continue;
+
+      await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${resendKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          from: process.env['EMAIL_FROM'] ?? 'ChannelOps <noreply@channelops.io>',
+          to: channel.externalId,
+          subject: `Reminder: action required — "${ann.title}"`,
+          html: `<p>This is a reminder that your acknowledgment is overdue for the message <strong>"${ann.title}"</strong>.</p>
+<p><a href="${appUrl}/ack/${ack.ackToken}">Click here to confirm →</a></p>
+<p>Need more time? <a href="${appUrl}/ack/extend?token=${ack.ackToken}">Request an extension</a></p>`,
+        }),
+      }).catch(() => { /* non-fatal */ });
+    }
+  }
+}

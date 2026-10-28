@@ -19,6 +19,7 @@ export interface EmailPayload {
   text?: string;
   from?: string;
   fromName?: string;
+  headers?: Record<string, string>;
 }
 
 function resolveProvider(): 'resend' | 'mailtrap' {
@@ -45,6 +46,7 @@ async function sendViaResend(payload: EmailPayload): Promise<string> {
       subject: payload.subject,
       ...(payload.html && { html: payload.html }),
       ...(payload.text && { text: payload.text }),
+      ...(payload.headers && { headers: payload.headers }),
     }),
   });
 

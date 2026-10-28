@@ -4,6 +4,7 @@
  */
 
 import { eq, and, gte, count } from 'drizzle-orm';
+import crypto from 'node:crypto';
 import type { Db } from '../db/index.js';
 import type { Platform } from '../types/index.js';
 import {
@@ -17,7 +18,7 @@ import { getChannelsBySpace } from '../repositories/channels.js';
 import { initDeliveryRows } from '../repositories/delivery.js';
 import { formatForPlatforms } from './formatter.js';
 import { dispatchAnnouncement } from './dispatcher.js';
-import { orgs, frequencyLog, partners, spaces, users, approvalVotes, announcements } from '../db/index.js';
+import { orgs, frequencyLog, partners, spaces, users, approvalVotes, announcements, announcementAcks } from '../db/index.js';
 
 async function notifyAdminsUrgent(db: Db, orgId: string, announcementId: string, title: string) {
   const resendKey = process.env['RESEND_API_KEY'];
@@ -60,6 +61,7 @@ export async function createDraft(
     source: string;
     createdBy: string;
     sendAt?: Date;
+    emailSubject?: string;
   }
 ) {
   return createAnnouncement(db, data);
@@ -318,6 +320,23 @@ export async function approveAndSend(
 
   const delayMs = isScheduled ? sendAt!.getTime() - now.getTime() : 0;
   await dispatchAnnouncement(id, 'live', delayMs > 0 ? delayMs : undefined);
+
+  // Seed ack rows if acknowledgment tracking is enabled
+  if (announcement.requestAck) {
+    for (const ch of liveChannels) {
+      if (!ch.partnerId) continue;
+      const ackToken = crypto.randomBytes(16).toString('hex');
+      await db
+        .insert(announcementAcks)
+        .values({
+          announcementId: id,
+          partnerId: ch.partnerId,
+          channelId: ch.id,
+          ackToken,
+        })
+        .onConflictDoNothing(); // one row per partner per announcement
+    }
+  }
 
   return { status: newStatus, ...(warnings.length > 0 && { warnings }) };
 }
