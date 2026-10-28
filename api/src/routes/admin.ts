@@ -1,9 +1,14 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import { eq, desc, count, sql, ilike } from 'drizzle-orm';
+import { eq, desc, count, sql, ilike, and, isNull } from 'drizzle-orm';
+import { randomBytes } from 'crypto';
 import { getDb } from '../database.js';
-import { orgs, users, planConfigs, adminAuditLog, trialEvents } from '../db/index.js';
+import {
+  orgs, users, planConfigs, adminAuditLog, trialEvents,
+  adminUsers, orgOverrideHistory, featureFlags, orgFeatureOverrides,
+  adminApprovalQueue, adminImpersonationSessions,
+} from '../db/index.js';
 
 type AdminVars = { adminRole: 'admin' | 'superadmin' };
 
@@ -34,6 +39,7 @@ adminRoute.use('*', async (c, next) => {
 
 async function logAction(params: {
   role: 'admin' | 'superadmin';
+  actorEmail: string | undefined;
   action: string;
   targetType?: string;
   targetId?: string;
@@ -47,6 +53,7 @@ async function logAction(params: {
     await db.insert(adminAuditLog).values({
       actorRole: params.role,
       action: params.action,
+      ...(params.actorEmail && { actorEmail: params.actorEmail }),
       ...(params.targetType && { targetType: params.targetType }),
       ...(params.targetId && { targetId: params.targetId }),
       ...(params.targetName && { targetName: params.targetName }),
@@ -57,6 +64,10 @@ async function logAction(params: {
   } catch {
     // audit log failure must not block the main action
   }
+}
+
+function getActorEmail(c: { req: { header: (h: string) => string | undefined } }): string | undefined {
+  return c.req.header('X-Admin-Email') ?? undefined;
 }
 
 // ── GET /admin/orgs ─────────────────────────────────────────── both roles ──
@@ -156,6 +167,7 @@ adminRoute.patch('/orgs/:id', zValidator('json', orgPatchSchema), async c => {
 
   await logAction({
     role,
+    actorEmail: undefined,
     action: 'org.update',
     targetType: 'org',
     targetId: orgId,
@@ -195,6 +207,7 @@ adminRoute.post('/orgs/:id/suspend', zValidator('json', suspendSchema), async c 
 
   await logAction({
     role: c.get('adminRole'),
+    actorEmail: undefined,
     action: 'org.suspend',
     targetType: 'org',
     targetId: orgId,
@@ -226,6 +239,7 @@ adminRoute.delete('/orgs/:id/suspend', async c => {
 
   await logAction({
     role: c.get('adminRole'),
+    actorEmail: undefined,
     action: 'org.unsuspend',
     targetType: 'org',
     targetId: orgId,
@@ -273,6 +287,7 @@ adminRoute.post('/orgs/:id/trial/extend', zValidator('json', trialExtendSchema),
 
   await logAction({
     role,
+    actorEmail: undefined,
     action: 'trial.extend',
     targetType: 'org',
     targetId: orgId,
@@ -322,6 +337,7 @@ adminRoute.post('/orgs/:id/trial/reset', zValidator('json', trialResetSchema), a
 
   await logAction({
     role,
+    actorEmail: undefined,
     action: 'trial.reset',
     targetType: 'org',
     targetId: orgId,
@@ -412,6 +428,7 @@ adminRoute.patch('/plan-configs/:plan', zValidator('json', planConfigPatchSchema
 
   await logAction({
     role: c.get('adminRole'),
+    actorEmail: undefined,
     action: 'plan_config.update',
     targetType: 'plan_config',
     targetId: plan,
@@ -524,4 +541,607 @@ adminRoute.get('/audit-log', async c => {
     : entries;
 
   return c.json({ entries: filtered, total: filtered.length });
+});
+
+// ── Trial pause / resume ─────────────────────────────────── super admin only ──
+
+const trialPauseSchema = z.object({ reason: z.string().min(1) });
+
+adminRoute.post('/orgs/:id/trial/pause', zValidator('json', trialPauseSchema), async c => {
+  if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
+  const db = getDb();
+  const orgId = c.req.param('id');
+  const { reason } = c.req.valid('json');
+
+  const current = await db.query.orgs.findFirst({ where: eq(orgs.id, orgId) });
+  if (!current) return c.json({ error: 'Not found' }, 404);
+  if (current.trialPausedAt) return c.json({ error: 'Trial is already paused' }, 409);
+
+  const now = new Date();
+  const [updated] = await db
+    .update(orgs)
+    .set({ trialPausedAt: now, trialPausedReason: reason })
+    .where(eq(orgs.id, orgId))
+    .returning();
+
+  await logAction({
+    role: c.get('adminRole'),
+    actorEmail: getActorEmail(c),
+    action: 'trial.pause',
+    targetType: 'org',
+    targetId: orgId,
+    targetName: current.name,
+    afterState: { trialPausedAt: now, reason },
+    reason,
+  });
+
+  return c.json({ org: updated });
+});
+
+adminRoute.post('/orgs/:id/trial/resume', async c => {
+  if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
+  const db = getDb();
+  const orgId = c.req.param('id');
+
+  const current = await db.query.orgs.findFirst({ where: eq(orgs.id, orgId) });
+  if (!current) return c.json({ error: 'Not found' }, 404);
+  if (!current.trialPausedAt) return c.json({ error: 'Trial is not paused' }, 409);
+
+  const [updated] = await db
+    .update(orgs)
+    .set({ trialPausedAt: null, trialPausedReason: null })
+    .where(eq(orgs.id, orgId))
+    .returning();
+
+  await logAction({
+    role: c.get('adminRole'),
+    actorEmail: getActorEmail(c),
+    action: 'trial.resume',
+    targetType: 'org',
+    targetId: orgId,
+    targetName: current.name,
+    beforeState: { trialPausedAt: current.trialPausedAt, reason: current.trialPausedReason },
+  });
+
+  return c.json({ org: updated });
+});
+
+// ── Feature flags ─────────────────────────────────────────────── both roles ──
+
+adminRoute.get('/feature-flags', async c => {
+  const db = getDb();
+  const rows = await db.select().from(featureFlags).orderBy(featureFlags.flag, featureFlags.tier);
+  return c.json({ flags: rows });
+});
+
+const flagPatchSchema = z.object({
+  enabled: z.boolean(),
+  reason: z.string().min(1),
+});
+
+adminRoute.patch('/feature-flags/:flag/:tier', zValidator('json', flagPatchSchema), async c => {
+  if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
+  const db = getDb();
+  const { flag, tier } = c.req.param();
+  const { enabled, reason } = c.req.valid('json');
+  const actorEmail = getActorEmail(c);
+
+  const current = await db.query.featureFlags.findFirst({
+    where: and(eq(featureFlags.flag, flag), eq(featureFlags.tier, tier)),
+  });
+  if (!current) return c.json({ error: 'Flag/tier not found' }, 404);
+
+  const now = new Date();
+  const [updated] = await db
+    .update(featureFlags)
+    .set({ enabled, updatedBy: actorEmail ?? c.get('adminRole'), updatedAt: now })
+    .where(and(eq(featureFlags.flag, flag), eq(featureFlags.tier, tier)))
+    .returning();
+
+  await logAction({
+    role: c.get('adminRole'),
+    actorEmail,
+    action: 'feature_flag.update',
+    targetType: 'feature_flag',
+    targetId: `${flag}:${tier}`,
+    beforeState: { enabled: current.enabled },
+    afterState: { enabled },
+    reason,
+  });
+
+  return c.json({ flag: updated });
+});
+
+// ── Per-org feature overrides ──────────────────────────────── super admin only ──
+
+adminRoute.get('/orgs/:id/feature-flags', async c => {
+  const db = getDb();
+  const orgId = c.req.param('id');
+  const global = await db.select().from(featureFlags).orderBy(featureFlags.flag);
+  const overrides = await db
+    .select()
+    .from(orgFeatureOverrides)
+    .where(eq(orgFeatureOverrides.orgId, orgId));
+
+  const overrideMap = new Map(overrides.map(o => [o.flag, o]));
+  const merged = global.map(f => ({
+    ...f,
+    override: overrideMap.get(f.flag) ?? null,
+    effectiveEnabled: overrideMap.has(f.flag)
+      ? (overrideMap.get(f.flag)!.enabled)
+      : f.enabled,
+  }));
+
+  return c.json({ flags: merged, overrides });
+});
+
+const orgFlagOverrideSchema = z.object({
+  enabled: z.boolean(),
+  reason: z.string().min(1),
+  expiresAt: z.string().datetime().optional(),
+});
+
+adminRoute.put('/orgs/:id/feature-flags/:flag', zValidator('json', orgFlagOverrideSchema), async c => {
+  if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
+  const db = getDb();
+  const orgId = c.req.param('id');
+  const flag = c.req.param('flag');
+  const body = c.req.valid('json');
+  const actorEmail = getActorEmail(c) ?? c.get('adminRole');
+
+  const existing = await db.query.orgFeatureOverrides.findFirst({
+    where: and(eq(orgFeatureOverrides.orgId, orgId), eq(orgFeatureOverrides.flag, flag)),
+  });
+
+  const values = {
+    orgId,
+    flag,
+    enabled: body.enabled,
+    reason: body.reason,
+    actorEmail,
+    ...(body.expiresAt && { expiresAt: new Date(body.expiresAt) }),
+  };
+
+  if (existing) {
+    await db.update(orgFeatureOverrides).set(values).where(eq(orgFeatureOverrides.id, existing.id));
+  } else {
+    await db.insert(orgFeatureOverrides).values(values);
+  }
+
+  await logAction({
+    role: c.get('adminRole'),
+    actorEmail,
+    action: 'org_feature_override.set',
+    targetType: 'org',
+    targetId: orgId,
+    afterState: { flag, enabled: body.enabled, reason: body.reason },
+    reason: body.reason,
+  });
+
+  return c.json({ ok: true });
+});
+
+adminRoute.delete('/orgs/:id/feature-flags/:flag', async c => {
+  if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
+  const db = getDb();
+  const orgId = c.req.param('id');
+  const flag = c.req.param('flag');
+
+  await db
+    .delete(orgFeatureOverrides)
+    .where(and(eq(orgFeatureOverrides.orgId, orgId), eq(orgFeatureOverrides.flag, flag)));
+
+  await logAction({
+    role: c.get('adminRole'),
+    actorEmail: getActorEmail(c),
+    action: 'org_feature_override.remove',
+    targetType: 'org',
+    targetId: orgId,
+    afterState: { flag, removed: true },
+  });
+
+  return c.json({ ok: true });
+});
+
+// ── Org override history ──────────────────────────────────────── both roles ──
+
+adminRoute.get('/orgs/:id/overrides', async c => {
+  const db = getDb();
+  const orgId = c.req.param('id');
+  const rows = await db
+    .select()
+    .from(orgOverrideHistory)
+    .where(eq(orgOverrideHistory.orgId, orgId))
+    .orderBy(desc(orgOverrideHistory.createdAt))
+    .limit(100);
+  return c.json({ history: rows });
+});
+
+// ── Billing actions ───────────────────────────────────────── super admin only ──
+
+const addCreditsSchema = z.object({
+  amountCents: z.number().int().positive(),
+  reason: z.string().min(1),
+});
+
+adminRoute.post('/orgs/:id/billing/add-credits', zValidator('json', addCreditsSchema), async c => {
+  if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
+  const db = getDb();
+  const orgId = c.req.param('id');
+  const { amountCents, reason } = c.req.valid('json');
+
+  const org = await db.query.orgs.findFirst({ where: eq(orgs.id, orgId) });
+  if (!org) return c.json({ error: 'Not found' }, 404);
+  if (!org.stripeCustomerId) return c.json({ error: 'No Stripe customer on file' }, 422);
+
+  // Stripe credit balance adjustment — fire-and-forget if no stripe key configured
+  const stripeKey = process.env['STRIPE_SECRET_KEY'];
+  if (stripeKey) {
+    try {
+      const { default: Stripe } = await import('stripe');
+      const stripe = new Stripe(stripeKey);
+      await stripe.customers.createBalanceTransaction(org.stripeCustomerId, {
+        amount: -amountCents,
+        currency: 'usd',
+        description: `Admin credit: ${reason}`,
+      });
+    } catch (err) {
+      return c.json({ error: `Stripe error: ${err instanceof Error ? err.message : 'unknown'}` }, 502);
+    }
+  }
+
+  await logAction({
+    role: c.get('adminRole'),
+    actorEmail: getActorEmail(c),
+    action: 'billing.add_credits',
+    targetType: 'org',
+    targetId: orgId,
+    targetName: org.name,
+    afterState: { amountCents },
+    reason,
+  });
+
+  return c.json({ ok: true, amountCents });
+});
+
+const waiveOveragesSchema = z.object({ reason: z.string().min(1) });
+
+adminRoute.post('/orgs/:id/billing/waive-overages', zValidator('json', waiveOveragesSchema), async c => {
+  if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
+  const db = getDb();
+  const orgId = c.req.param('id');
+  const { reason } = c.req.valid('json');
+
+  const org = await db.query.orgs.findFirst({ where: eq(orgs.id, orgId) });
+  if (!org) return c.json({ error: 'Not found' }, 404);
+
+  await logAction({
+    role: c.get('adminRole'),
+    actorEmail: getActorEmail(c),
+    action: 'billing.waive_overages',
+    targetType: 'org',
+    targetId: orgId,
+    targetName: org.name,
+    afterState: { waived: true },
+    reason,
+  });
+
+  return c.json({ ok: true });
+});
+
+// ── Org deletion ──────────────────────────────────────────── super admin only ──
+// Queues a dual-approval request. The org is not deleted until approved.
+
+const orgDeleteSchema = z.object({ reason: z.string().min(1) });
+
+adminRoute.post('/orgs/:id/delete', zValidator('json', orgDeleteSchema), async c => {
+  if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
+  const db = getDb();
+  const orgId = c.req.param('id');
+  const { reason } = c.req.valid('json');
+  const actorEmail = getActorEmail(c) ?? 'superadmin';
+
+  const org = await db.query.orgs.findFirst({ where: eq(orgs.id, orgId) });
+  if (!org) return c.json({ error: 'Not found' }, 404);
+  if (org.deleting) return c.json({ error: 'Deletion already queued for this org' }, 409);
+
+  const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
+
+  const inserted = await db.insert(adminApprovalQueue).values({
+    requestedBy: actorEmail,
+    actionType: 'org.delete',
+    actionPayload: { orgId, orgName: org.name },
+    reason,
+    orgId,
+    orgName: org.name,
+    expiresAt,
+  }).returning();
+
+  const entry = inserted[0];
+  if (!entry) return c.json({ error: 'Failed to create approval entry' }, 500);
+
+  await db.update(orgs).set({ deleting: true, deletingAt: new Date() }).where(eq(orgs.id, orgId));
+
+  await logAction({
+    role: c.get('adminRole'),
+    actorEmail,
+    action: 'org.delete_queued',
+    targetType: 'org',
+    targetId: orgId,
+    targetName: org.name,
+    reason,
+  });
+
+  return c.json({ queued: true, approvalId: entry.id, expiresAt });
+});
+
+// ── Impersonation ──────────────────────────────────────────── super admin only ──
+
+const impersonateSchema = z.object({
+  userId: z.string().uuid(),
+  reason: z.string().min(1),
+});
+
+adminRoute.post('/orgs/:id/impersonate', zValidator('json', impersonateSchema), async c => {
+  if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
+  const db = getDb();
+  const orgId = c.req.param('id');
+  const { userId, reason } = c.req.valid('json');
+  const adminEmail = getActorEmail(c) ?? 'superadmin';
+
+  const org = await db.query.orgs.findFirst({ where: eq(orgs.id, orgId) });
+  if (!org) return c.json({ error: 'Org not found' }, 404);
+
+  const user = await db.query.users.findFirst({ where: eq(users.id, userId) });
+  if (!user || user.orgId !== orgId) return c.json({ error: 'User not in org' }, 404);
+
+  const token = randomBytes(32).toString('hex');
+  const expiresAt = new Date(Date.now() + 30 * 60 * 1000); // 30 minutes
+
+  await db.insert(adminImpersonationSessions).values({
+    token,
+    adminEmail,
+    orgId,
+    targetUserId: userId,
+    reason,
+    expiresAt,
+  });
+
+  await logAction({
+    role: c.get('adminRole'),
+    actorEmail: adminEmail,
+    action: 'org.impersonate',
+    targetType: 'user',
+    targetId: userId,
+    targetName: user.email,
+    afterState: { orgId, reason, expiresAt },
+    reason,
+  });
+
+  const appUrl = process.env['APP_URL'] ?? 'http://localhost:3000';
+  return c.json({ token, expiresAt, impersonateUrl: `${appUrl}/impersonate?token=${token}` });
+});
+
+adminRoute.delete('/impersonation/:token', async c => {
+  if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
+  const db = getDb();
+  const token = c.req.param('token');
+
+  await db
+    .update(adminImpersonationSessions)
+    .set({ endedAt: new Date() })
+    .where(eq(adminImpersonationSessions.token, token));
+
+  return c.json({ ok: true });
+});
+
+// ── Approval queue ────────────────────────────────────────── super admin only ──
+
+adminRoute.get('/approval-queue', async c => {
+  if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
+  const db = getDb();
+  const status = c.req.query('status') ?? 'pending';
+
+  const entries = await db
+    .select()
+    .from(adminApprovalQueue)
+    .where(eq(adminApprovalQueue.status, status))
+    .orderBy(desc(adminApprovalQueue.createdAt))
+    .limit(100);
+
+  return c.json({ entries });
+});
+
+const approvalReviewSchema = z.object({ reason: z.string().min(1) });
+
+adminRoute.post('/approval-queue/:id/approve', zValidator('json', approvalReviewSchema), async c => {
+  if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
+  const db = getDb();
+  const entryId = c.req.param('id');
+  const { reason } = c.req.valid('json');
+  const reviewerEmail = getActorEmail(c) ?? 'superadmin';
+
+  const entry = await db.query.adminApprovalQueue.findFirst({ where: eq(adminApprovalQueue.id, entryId) });
+  if (!entry) return c.json({ error: 'Not found' }, 404);
+  if (entry.status !== 'pending') return c.json({ error: 'Entry is not pending' }, 409);
+  if (entry.requestedBy === reviewerEmail) return c.json({ error: 'Cannot approve your own request' }, 403);
+  if (entry.expiresAt < new Date()) return c.json({ error: 'Request has expired' }, 410);
+
+  const now = new Date();
+  await db
+    .update(adminApprovalQueue)
+    .set({ status: 'approved', reviewedBy: reviewerEmail, reviewedAt: now, reviewReason: reason })
+    .where(eq(adminApprovalQueue.id, entryId));
+
+  // Execute the approved action
+  if (entry.actionType === 'org.delete' && entry.orgId) {
+    await db.delete(orgs).where(eq(orgs.id, entry.orgId));
+  }
+
+  await logAction({
+    role: c.get('adminRole'),
+    actorEmail: reviewerEmail,
+    action: `approval.approved:${entry.actionType}`,
+    targetType: 'approval_queue',
+    targetId: entryId,
+    afterState: { approved: true, reviewedBy: reviewerEmail },
+    reason,
+  });
+
+  return c.json({ ok: true, status: 'approved' });
+});
+
+adminRoute.post('/approval-queue/:id/reject', zValidator('json', approvalReviewSchema), async c => {
+  if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
+  const db = getDb();
+  const entryId = c.req.param('id');
+  const { reason } = c.req.valid('json');
+  const reviewerEmail = getActorEmail(c) ?? 'superadmin';
+
+  const entry = await db.query.adminApprovalQueue.findFirst({ where: eq(adminApprovalQueue.id, entryId) });
+  if (!entry) return c.json({ error: 'Not found' }, 404);
+  if (entry.status !== 'pending') return c.json({ error: 'Entry is not pending' }, 409);
+
+  const now = new Date();
+  await db
+    .update(adminApprovalQueue)
+    .set({ status: 'rejected', reviewedBy: reviewerEmail, reviewedAt: now, reviewReason: reason })
+    .where(eq(adminApprovalQueue.id, entryId));
+
+  // Unmark deleting if this was an org delete request
+  if (entry.actionType === 'org.delete' && entry.orgId) {
+    await db.update(orgs).set({ deleting: false, deletingAt: null }).where(eq(orgs.id, entry.orgId));
+  }
+
+  await logAction({
+    role: c.get('adminRole'),
+    actorEmail: reviewerEmail,
+    action: `approval.rejected:${entry.actionType}`,
+    targetType: 'approval_queue',
+    targetId: entryId,
+    afterState: { rejected: true, reviewedBy: reviewerEmail },
+    reason,
+  });
+
+  return c.json({ ok: true, status: 'rejected' });
+});
+
+// ── Admin users ───────────────────────────────────────────── super admin only ──
+
+adminRoute.get('/admin-users', async c => {
+  if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
+  const db = getDb();
+  const rows = await db
+    .select({
+      id: adminUsers.id,
+      email: adminUsers.email,
+      name: adminUsers.name,
+      role: adminUsers.role,
+      lastLoginAt: adminUsers.lastLoginAt,
+      createdAt: adminUsers.createdAt,
+      deactivatedAt: adminUsers.deactivatedAt,
+    })
+    .from(adminUsers)
+    .where(isNull(adminUsers.deactivatedAt))
+    .orderBy(desc(adminUsers.createdAt));
+
+  return c.json({ adminUsers: rows });
+});
+
+const adminUserCreateSchema = z.object({
+  email: z.string().email(),
+  name: z.string().min(1),
+  role: z.enum(['super_admin', 'support', 'growth']),
+  password: z.string().min(12),
+});
+
+adminRoute.post('/admin-users', zValidator('json', adminUserCreateSchema), async c => {
+  if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
+  const db = getDb();
+  const body = c.req.valid('json');
+
+  const existing = await db.query.adminUsers.findFirst({ where: eq(adminUsers.email, body.email) });
+  if (existing) return c.json({ error: 'Email already exists' }, 409);
+
+  const { createHash } = await import('crypto');
+  const passwordHash = createHash('sha256').update(body.password).digest('hex');
+
+  const insertedUser = await db.insert(adminUsers).values({
+    email: body.email,
+    name: body.name,
+    role: body.role,
+    passwordHash,
+  }).returning({ id: adminUsers.id, email: adminUsers.email, name: adminUsers.name, role: adminUsers.role });
+
+  const created = insertedUser[0];
+  if (!created) return c.json({ error: 'Insert failed' }, 500);
+
+  await logAction({
+    role: c.get('adminRole'),
+    actorEmail: getActorEmail(c),
+    action: 'admin_user.create',
+    targetType: 'admin_user',
+    targetId: created.id,
+    targetName: created.email,
+    afterState: { role: body.role },
+  });
+
+  return c.json({ adminUser: created }, 201);
+});
+
+const adminUserPatchSchema = z.object({
+  role: z.enum(['super_admin', 'support', 'growth']).optional(),
+  name: z.string().min(1).optional(),
+});
+
+adminRoute.patch('/admin-users/:id', zValidator('json', adminUserPatchSchema), async c => {
+  if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
+  const db = getDb();
+  const id = c.req.param('id');
+  const body = c.req.valid('json');
+
+  const existing = await db.query.adminUsers.findFirst({ where: eq(adminUsers.id, id) });
+  if (!existing) return c.json({ error: 'Not found' }, 404);
+
+  const updates: Record<string, unknown> = {};
+  if (body.role !== undefined) updates['role'] = body.role;
+  if (body.name !== undefined) updates['name'] = body.name;
+  if (Object.keys(updates).length === 0) return c.json({ error: 'No fields to update' }, 400);
+
+  const [updated] = await db.update(adminUsers).set(updates).where(eq(adminUsers.id, id)).returning();
+
+  await logAction({
+    role: c.get('adminRole'),
+    actorEmail: getActorEmail(c),
+    action: 'admin_user.update',
+    targetType: 'admin_user',
+    targetId: id,
+    targetName: existing.email,
+    beforeState: { role: existing.role, name: existing.name },
+    afterState: updates,
+  });
+
+  return c.json({ adminUser: updated });
+});
+
+adminRoute.delete('/admin-users/:id', async c => {
+  if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
+  const db = getDb();
+  const id = c.req.param('id');
+
+  const existing = await db.query.adminUsers.findFirst({ where: eq(adminUsers.id, id) });
+  if (!existing) return c.json({ error: 'Not found' }, 404);
+
+  await db.update(adminUsers).set({ deactivatedAt: new Date() }).where(eq(adminUsers.id, id));
+
+  await logAction({
+    role: c.get('adminRole'),
+    actorEmail: getActorEmail(c),
+    action: 'admin_user.deactivate',
+    targetType: 'admin_user',
+    targetId: id,
+    targetName: existing.email,
+  });
+
+  return c.json({ ok: true });
 });

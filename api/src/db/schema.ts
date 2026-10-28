@@ -45,6 +45,12 @@ export const orgs = pgTable('orgs', {
   emergencyStopAt: timestamp('emergency_stop_at', { withTimezone: true }),
   suspendedAt: timestamp('suspended_at', { withTimezone: true }),
   suspendedReason: text('suspended_reason'),
+  deleting: boolean('deleting').notNull().default(false),
+  deletingAt: timestamp('deleting_at', { withTimezone: true }),
+  trialPausedAt: timestamp('trial_paused_at', { withTimezone: true }),
+  trialPausedReason: text('trial_paused_reason'),
+  planOverrideReason: text('plan_override_reason'),
+  planOverrideExpiresAt: timestamp('plan_override_expires_at', { withTimezone: true }),
   freqWarnWeekly: integer('freq_warn_weekly').default(5),
   freqBlockWeekly: integer('freq_block_weekly'),
   stripeCustomerId: text('stripe_customer_id').unique(),
@@ -831,6 +837,7 @@ export const adminAuditLog = pgTable(
     targetType: text('target_type'),           // 'org' | 'plan_config' | 'user'
     targetId: text('target_id'),
     targetName: text('target_name'),
+    actorEmail: text('actor_email'),
     beforeState: jsonb('before_state'),
     afterState: jsonb('after_state'),
     reason: text('reason'),
@@ -868,4 +875,104 @@ export const planConfigs = pgTable('plan_configs', {
   monthlyPriceCents: integer('monthly_price_cents').notNull().default(0),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+// ─── ADMIN USERS ──────────────────────────────────────────────────────────────
+// Named admin panel accounts — separate from customer users.
+
+export const adminUsers = pgTable('admin_users', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  email: text('email').notNull().unique(),
+  name: text('name').notNull(),
+  passwordHash: text('password_hash').notNull(),
+  role: text('role').notNull().default('support'), // 'super_admin' | 'support' | 'growth'
+  lastLoginAt: timestamp('last_login_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  deactivatedAt: timestamp('deactivated_at', { withTimezone: true }),
+});
+
+// ─── ORG OVERRIDE HISTORY ─────────────────────────────────────────────────────
+
+export const orgOverrideHistory = pgTable(
+  'org_override_history',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
+    field: text('field').notNull(),
+    oldValue: text('old_value'),
+    newValue: text('new_value'),
+    reason: text('reason').notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
+    actorEmail: text('actor_email').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [index('org_override_history_org_idx').on(t.orgId, t.createdAt)]
+);
+
+// ─── FEATURE FLAGS ────────────────────────────────────────────────────────────
+
+export const featureFlags = pgTable(
+  'feature_flags',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    flag: text('flag').notNull(),
+    tier: text('tier').notNull(),
+    enabled: boolean('enabled').notNull().default(false),
+    updatedBy: text('updated_by'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [unique().on(t.flag, t.tier)]
+);
+
+// ─── ORG FEATURE OVERRIDES ────────────────────────────────────────────────────
+
+export const orgFeatureOverrides = pgTable(
+  'org_feature_overrides',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
+    flag: text('flag').notNull(),
+    enabled: boolean('enabled').notNull(),
+    reason: text('reason').notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
+    actorEmail: text('actor_email').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [unique().on(t.orgId, t.flag)]
+);
+
+// ─── ADMIN APPROVAL QUEUE ─────────────────────────────────────────────────────
+
+export const adminApprovalQueue = pgTable(
+  'admin_approval_queue',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    requestedBy: text('requested_by').notNull(),
+    actionType: text('action_type').notNull(),
+    actionPayload: jsonb('action_payload').notNull(),
+    reason: text('reason').notNull(),
+    orgId: uuid('org_id').references(() => orgs.id, { onDelete: 'set null' }),
+    orgName: text('org_name'),
+    status: text('status').notNull().default('pending'), // 'pending' | 'approved' | 'rejected' | 'expired'
+    reviewedBy: text('reviewed_by'),
+    reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
+    reviewReason: text('review_reason'),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [index('admin_approval_queue_status_idx').on(t.status, t.expiresAt)]
+);
+
+// ─── ADMIN IMPERSONATION SESSIONS ─────────────────────────────────────────────
+
+export const adminImpersonationSessions = pgTable('admin_impersonation_sessions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  token: text('token').notNull().unique(),
+  adminEmail: text('admin_email').notNull(),
+  orgId: uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
+  targetUserId: uuid('target_user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  reason: text('reason').notNull(),
+  startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+  endedAt: timestamp('ended_at', { withTimezone: true }),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
 });
