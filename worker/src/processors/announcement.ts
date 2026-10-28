@@ -13,6 +13,8 @@ import {
   deliveryLog,
   platformConnections,
   orgs,
+  whatsappSessions,
+  frequencyLog,
 } from '../db/index.js';
 import type { DispatchJob } from './types.js';
 import { sendSlackMessage } from '../senders/slack.js';
@@ -40,11 +42,21 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
   });
   if (!announcement) throw new Error(`Announcement ${announcementId} not found`);
 
-  // Load org branding (display name, logo, email from-name).
+  // Load org branding (display name, logo, email from-name) + safety flags.
   const org = await db.query.orgs.findFirst({
     where: eq(orgs.id, announcement.orgId),
-    columns: { name: true, displayName: true, logoUrl: true, emailFromName: true, emailDomain: true, emailDomainVerified: true },
+    columns: { name: true, displayName: true, logoUrl: true, emailFromName: true, emailDomain: true, emailDomainVerified: true, emergencyStopActive: true },
   });
+
+  // Abort live sends immediately if emergency stop is active.
+  if (org?.emergencyStopActive && env === 'live') {
+    await db
+      .update(announcements)
+      .set({ status: 'scheduled', updatedAt: new Date() })
+      .where(eq(announcements.id, announcementId));
+    throw new Error('Emergency stop is active — send aborted');
+  }
+
   const branding = {
     displayName: org?.displayName ?? null,
     logoUrl: org?.logoUrl ?? null,
@@ -136,6 +148,17 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
         const webhookUrl = decryptSecret(encryptedToken);
         ({ messageId } = await sendTeamsMessage(webhookUrl, payload, branding));
       } else if (channel.platform === 'whatsapp') {
+        // Check session validity before sending
+        const session = await db.query.whatsappSessions.findFirst({
+          where: eq(whatsappSessions.channelId, channel.id),
+        });
+        if (session?.sessionExpiresAt && session.sessionExpiresAt < new Date()) {
+          await db
+            .update(deliveryLog)
+            .set({ status: 'failed', error: 'WhatsApp session expired — renew in platform connections' })
+            .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channel.id)));
+          continue;
+        }
         const phoneNumberId = (conn.meta as Record<string, string> | null)?.['phoneNumberId'] ?? '';
         if (!phoneNumberId) throw new Error('WhatsApp phoneNumberId missing from connection meta');
         ({ messageId } = await sendWhatsAppMessage(
@@ -201,6 +224,16 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
             eq(deliveryLog.channelId, channel.id)
           )
         );
+
+      // Record send in frequency log for partner-level capping
+      if (channel.partnerId) {
+        await db.insert(frequencyLog).values({
+          orgId: announcement.orgId,
+          partnerId: channel.partnerId,
+          announcementId,
+          sentAt: new Date(),
+        });
+      }
     } catch (err) {
       await db
         .update(deliveryLog)

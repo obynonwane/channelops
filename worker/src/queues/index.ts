@@ -16,3 +16,9 @@ export const discordPollQueue = new Queue('discord-poll', { connection });
 
 // Endpoint health monitor checks — one job per monitor per interval
 export const endpointMonitorQueue = new Queue('endpoint-monitor', { connection });
+
+// Channel connectivity health checks — one job per channel per hour
+export const channelHealthQueue = new Queue('channel-health', { connection });
+
+// Sandbox auto-creation — triggered when a platform connection is first created
+export const sandboxSetupQueue = new Queue('sandbox-setup', { connection });

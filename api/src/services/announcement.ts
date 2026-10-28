@@ -3,6 +3,7 @@
  * Routes call this; this calls repositories + formatter + dispatcher.
  */
 
+import { eq, and, gte, count } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
 import type { Platform } from '../types/index.js';
 import {
@@ -16,6 +17,7 @@ import { getChannelsBySpace } from '../repositories/channels.js';
 import { initDeliveryRows } from '../repositories/delivery.js';
 import { formatForPlatforms } from './formatter.js';
 import { dispatchAnnouncement } from './dispatcher.js';
+import { orgs, frequencyLog, partners } from '../db/index.js';
 
 export async function createDraft(
   db: Db,
@@ -128,19 +130,64 @@ export async function submitAnnouncement(
 
 /**
  * Approve a pending announcement and enqueue it for sending.
+ * Returns a status and any frequency warnings.
  */
 export async function approveAndSend(
   db: Db,
   id: string,
   orgId: string,
   approvedBy: string
-): Promise<{ status: string }> {
+): Promise<{ status: string; warnings?: string[] }> {
   const announcement = await getAnnouncement(db, id, orgId);
   if (!announcement) throw new Error('Announcement not found');
 
   const allowedStatuses = ['pending_approval', 'draft'];
   if (!allowedStatuses.includes(announcement.status)) {
     throw new Error(`Cannot approve an announcement with status "${announcement.status}"`);
+  }
+
+  // ── Emergency stop gate ──────────────────────────────────────────────────────
+  const org = await db.query.orgs.findFirst({
+    where: eq(orgs.id, orgId),
+    columns: { emergencyStopActive: true, freqWarnWeekly: true, freqBlockWeekly: true },
+  });
+  if (org?.emergencyStopActive) {
+    throw new Error('All outbound sends are paused. Deactivate the emergency stop before sending.');
+  }
+
+  // ── Frequency capping ────────────────────────────────────────────────────────
+  const liveChannels = await getChannelsBySpace(db, announcement.spaceId, orgId, 'live');
+  const partnerIds = [...new Set(liveChannels.map(ch => ch.partnerId).filter((p): p is string => p != null))];
+
+  const warnings: string[] = [];
+  const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+
+  for (const partnerId of partnerIds) {
+    const [row] = await db
+      .select({ n: count() })
+      .from(frequencyLog)
+      .where(and(eq(frequencyLog.partnerId, partnerId), gte(frequencyLog.sentAt, sevenDaysAgo)));
+    const n = Number(row?.n ?? 0);
+
+    if (org?.freqBlockWeekly != null && n >= org.freqBlockWeekly) {
+      const partner = await db.query.partners.findFirst({
+        where: eq(partners.id, partnerId),
+        columns: { name: true },
+      });
+      throw new Error(
+        `Partner "${partner?.name ?? partnerId}" has reached the weekly send limit (${org.freqBlockWeekly}). Remove them or raise the limit.`
+      );
+    }
+
+    if (org?.freqWarnWeekly != null && n >= org.freqWarnWeekly) {
+      const partner = await db.query.partners.findFirst({
+        where: eq(partners.id, partnerId),
+        columns: { name: true },
+      });
+      warnings.push(
+        `Partner "${partner?.name ?? partnerId}" has received ${n} messages this week (warn threshold: ${org.freqWarnWeekly}).`
+      );
+    }
   }
 
   const now = new Date();
@@ -151,13 +198,12 @@ export async function approveAndSend(
   await updateAnnouncementStatus(db, id, orgId, newStatus, { approvedBy });
 
   // Prepare delivery rows for live channels.
-  const liveChannels = await getChannelsBySpace(db, announcement.spaceId, orgId, 'live');
   await initDeliveryRows(db, id, liveChannels.map(ch => ch.id));
 
   const delayMs = isScheduled ? sendAt!.getTime() - now.getTime() : 0;
   await dispatchAnnouncement(id, 'live', delayMs > 0 ? delayMs : undefined);
 
-  return { status: newStatus };
+  return { status: newStatus, ...(warnings.length > 0 && { warnings }) };
 }
 
 /**

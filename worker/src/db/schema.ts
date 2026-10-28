@@ -34,6 +34,9 @@ export const orgs = pgTable('orgs', {
   emailDomainVerified: boolean('email_domain_verified').notNull().default(false),
   customDomain: text('custom_domain'),
   trialEndsAt: timestamp('trial_ends_at', { withTimezone: true }),
+  emergencyStopActive: boolean('emergency_stop_active').notNull().default(false),
+  freqWarnWeekly: integer('freq_warn_weekly').default(5),
+  freqBlockWeekly: integer('freq_block_weekly'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -114,6 +117,7 @@ export const partners = pgTable('partners', {
   orgId: uuid('org_id').notNull().references(() => orgs.id),
   name: text('name').notNull(),
   meta: jsonb('meta'), // {website, notes, crm_id}
+  timezone: text('timezone'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -206,6 +210,9 @@ export const announcements = pgTable(
     sendAt: timestamp('send_at', { withTimezone: true }), // null = send immediately on approval
     createdBy: uuid('created_by').notNull().references(() => users.id),
     approvedBy: uuid('approved_by').references(() => users.id),
+    trackLinks: boolean('track_links').notNull().default(false),
+    localTimeSend: boolean('local_time_send').notNull().default(false),
+    templateId: uuid('template_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -425,6 +432,31 @@ export const endpointMonitorMaintenanceWindows = pgTable('endpoint_monitor_maint
   endsAt: timestamp('ends_at', { withTimezone: true }).notNull(),
   createdBy: uuid('created_by').notNull().references(() => users.id),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+// ─── FREQUENCY LOG ───────────────────────────────────────────────────────────
+
+export const frequencyLog = pgTable(
+  'frequency_log',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id').notNull().references(() => orgs.id),
+    partnerId: uuid('partner_id').notNull().references(() => partners.id),
+    announcementId: uuid('announcement_id').references(() => announcements.id),
+    sentAt: timestamp('sent_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [index('freq_log_partner_sent_idx').on(t.partnerId, t.sentAt)]
+);
+
+// ─── WHATSAPP SESSIONS ───────────────────────────────────────────────────────
+
+export const whatsappSessions = pgTable('whatsapp_sessions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  channelId: uuid('channel_id').notNull().references(() => channels.id, { onDelete: 'cascade' }).unique(),
+  sessionExpiresAt: timestamp('session_expires_at', { withTimezone: true }),
+  fallbackTemplateId: text('fallback_template_id'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
 // ─── RELATIONS ────────────────────────────────────────────────────────────────

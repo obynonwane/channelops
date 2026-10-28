@@ -45,7 +45,14 @@ export async function updateAnnouncement(
   db: Db,
   id: string,
   orgId: string,
-  fields: { sendAt?: Date | null }
+  fields: {
+    sendAt?: Date | null;
+    source?: string;
+    title?: string;
+    trackLinks?: boolean;
+    localTimeSend?: boolean;
+    updatedAt?: Date;
+  }
 ) {
   const [row] = await db
     .update(announcements)

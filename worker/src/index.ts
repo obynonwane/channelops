@@ -1,9 +1,11 @@
 import { Worker } from 'bullmq';
-import { announcementQueue, reminderQueue, retryQueue, discordPollQueue, endpointMonitorQueue } from './queues/index.js';
+import { announcementQueue, reminderQueue, retryQueue, discordPollQueue, endpointMonitorQueue, channelHealthQueue, sandboxSetupQueue } from './queues/index.js';
 import { processAnnouncement } from './processors/announcement.js';
 import { processReminder } from './processors/reminder.js';
 import { pollDiscordChannels } from './processors/discord-monitor.js';
 import { processEndpointMonitorCheck } from './processors/endpoint-monitor.js';
+import { processChannelHealth, scheduleChannelHealthChecks, type ChannelHealthJob } from './processors/channel-health.js';
+import { processSandboxSetup, type SandboxSetupJob } from './processors/sandbox-setup.js';
 import type { DispatchJob } from './processors/types.js';
 import type { ReminderJob } from './processors/reminder.js';
 
@@ -60,12 +62,53 @@ endpointMonitorWorker.on('failed', (job, err) => {
   console.error(`[endpoint-monitor] failed ${job?.id}:`, err.message);
 });
 
+const channelHealthWorker = new Worker<ChannelHealthJob>(
+  channelHealthQueue.name,
+  async job => {
+    if (job.data.channelId === '__fanout__') {
+      console.log('[channel-health] fanout — enqueuing individual checks');
+      await scheduleChannelHealthChecks(channelHealthQueue);
+    } else {
+      console.log(`[channel-health] checking ${job.data.channelId}`);
+      await processChannelHealth(job.data);
+    }
+  },
+  { connection, concurrency: 20 }
+);
+
+channelHealthWorker.on('failed', (job, err) => {
+  console.error(`[channel-health] failed ${job?.id}:`, err.message);
+});
+
+const sandboxSetupWorker = new Worker<SandboxSetupJob>(
+  sandboxSetupQueue.name,
+  async job => {
+    console.log(`[sandbox-setup] conn=${job.data.platformConnectionId}`);
+    await processSandboxSetup(job.data);
+  },
+  { connection, concurrency: 5 }
+);
+
+sandboxSetupWorker.on('failed', (job, err) => {
+  console.error(`[sandbox-setup] failed ${job?.id}:`, err.message);
+});
+
 // Schedule a repeatable Discord poll every 30 seconds
 discordPollQueue.add(
   'poll',
   {},
   { repeat: { every: 30_000 }, jobId: 'discord-poll-repeatable' }
 ).catch(err => console.error('[discord-poll] failed to schedule repeatable job:', err));
+
+// Schedule channel health fanout every hour
+channelHealthQueue.add(
+  'fanout',
+  { channelId: '__fanout__' },
+  { repeat: { every: 3_600_000 }, jobId: 'channel-health-hourly' }
+).catch(err => console.error('[channel-health] failed to schedule repeatable job:', err));
+
+// The fanout job ID triggers scheduleChannelHealthChecks inside the worker
+// by checking for the special '__fanout__' channelId
 
 announcementWorker.on('completed', job => {
   console.log(`[announcements] completed ${job.id}`);
@@ -91,6 +134,8 @@ function gracefulShutdown(signal: string) {
     retryWorker.close(),
     discordPollWorker.close(),
     endpointMonitorWorker.close(),
+    channelHealthWorker.close(),
+    sandboxSetupWorker.close(),
   ])
     .then(() => process.exit(0))
     .catch(() => process.exit(1));
@@ -99,4 +144,4 @@ function gracefulShutdown(signal: string) {
 process.on('SIGTERM', () => { gracefulShutdown('SIGTERM'); });
 process.on('SIGINT',  () => { gracefulShutdown('SIGINT'); });
 
-console.log('worker started — queues: announcements, reminders, retry, discord-poll, endpoint-monitor');
+console.log('worker started — queues: announcements, reminders, retry, discord-poll, endpoint-monitor, channel-health, sandbox-setup');

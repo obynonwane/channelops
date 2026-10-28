@@ -3,7 +3,7 @@ import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { eq, and } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { channels } from '../db/index.js';
+import { channels, channelSpaceAssignments } from '../db/index.js';
 import { orgContext } from '../middleware/org-context.js';
 import { checkChannelLimit } from '../middleware/plan-limits.js';
 import {
@@ -108,5 +108,75 @@ channelsRoute.delete('/:channelId', async c => {
   if (!existing) return c.json({ error: 'Channel not found' }, 404);
 
   await db.delete(channels).where(and(eq(channels.id, channelId), eq(channels.orgId, orgId)));
+  return c.json({ deleted: true });
+});
+
+// ── Channel-space assignment ──────────────────────────────────────────────────
+
+const channelSpaceSchema = z.object({
+  spaceId: z.string().uuid(),
+  isPrimary: z.boolean().default(false),
+  shareMode: z.enum(['send_enabled', 'view_only']).optional(),
+});
+
+// POST /channels/:id/spaces — assign channel to an additional space
+channelsRoute.post('/:channelId/spaces', zValidator('json', channelSpaceSchema), async c => {
+  const orgId = c.get('orgId');
+  const userId = c.get('userId');
+  const channelId = c.req.param('channelId');
+  const { spaceId, isPrimary, shareMode } = c.req.valid('json');
+  const db = getDb();
+
+  const channel = await db.query.channels.findFirst({
+    where: and(eq(channels.id, channelId), eq(channels.orgId, orgId)),
+  });
+  if (!channel) return c.json({ error: 'Channel not found' }, 404);
+
+  const existing = await db.query.channelSpaceAssignments.findFirst({
+    where: and(
+      eq(channelSpaceAssignments.channelId, channelId),
+      eq(channelSpaceAssignments.spaceId, spaceId),
+    ),
+  });
+  if (existing) return c.json({ error: 'Channel already assigned to this space' }, 409);
+
+  const [assignment] = await db.insert(channelSpaceAssignments).values({
+    channelId,
+    spaceId,
+    isPrimary,
+    ...(shareMode !== undefined && { shareMode }),
+    assignedBy: userId,
+  }).returning();
+
+  return c.json({ assignment }, 201);
+});
+
+// DELETE /channels/:id/spaces/:spaceId — remove assignment
+channelsRoute.delete('/:channelId/spaces/:spaceId', async c => {
+  const orgId = c.get('orgId');
+  const channelId = c.req.param('channelId');
+  const spaceId = c.req.param('spaceId');
+  const db = getDb();
+
+  const channel = await db.query.channels.findFirst({
+    where: and(eq(channels.id, channelId), eq(channels.orgId, orgId)),
+  });
+  if (!channel) return c.json({ error: 'Channel not found' }, 404);
+
+  const existing = await db.query.channelSpaceAssignments.findFirst({
+    where: and(
+      eq(channelSpaceAssignments.channelId, channelId),
+      eq(channelSpaceAssignments.spaceId, spaceId),
+    ),
+  });
+  if (!existing) return c.json({ error: 'Assignment not found' }, 404);
+
+  await db
+    .delete(channelSpaceAssignments)
+    .where(and(
+      eq(channelSpaceAssignments.channelId, channelId),
+      eq(channelSpaceAssignments.spaceId, spaceId),
+    ));
+
   return c.json({ deleted: true });
 });

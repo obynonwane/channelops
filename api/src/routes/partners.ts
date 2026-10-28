@@ -1,10 +1,11 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import { eq, and, sql } from 'drizzle-orm';
+import { eq, and, sql, gte, count } from 'drizzle-orm';
+import { randomBytes } from 'node:crypto';
 import { getDb } from '../database.js';
 import { orgContext } from '../middleware/org-context.js';
-import { partners, channels } from '../db/schema.js';
+import { partners, channels, frequencyLog, partnerPortalTokens } from '../db/schema.js';
 import type { HonoEnv } from '../hono-types.js';
 
 export const partnersRoute = new Hono<HonoEnv>();
@@ -153,6 +154,90 @@ partnersRoute.patch('/:id', zValidator('json', updateSchema), async c => {
     .returning();
 
   return c.json({ partner: updated });
+});
+
+// Get weekly send frequency stats for a partner.
+partnersRoute.get('/:id/frequency', async c => {
+  const orgId = c.get('orgId');
+  const partnerId = c.req.param('id');
+  const db = getDb();
+
+  const partner = await db.query.partners.findFirst({
+    where: and(eq(partners.id, partnerId), eq(partners.orgId, orgId)),
+    columns: { id: true, name: true },
+  });
+  if (!partner) return c.json({ error: 'Partner not found' }, 404);
+
+  const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+  const [row] = await db
+    .select({ n: count() })
+    .from(frequencyLog)
+    .where(and(eq(frequencyLog.partnerId, partnerId), gte(frequencyLog.sentAt, sevenDaysAgo)));
+
+  return c.json({ partnerId, name: partner.name, sendsLastSevenDays: Number(row?.n ?? 0) });
+});
+
+// Get or create a partner portal token.
+partnersRoute.get('/:id/portal-token', async c => {
+  const orgId = c.get('orgId');
+  const partnerId = c.req.param('id');
+  const db = getDb();
+
+  const partner = await db.query.partners.findFirst({
+    where: and(eq(partners.id, partnerId), eq(partners.orgId, orgId)),
+    columns: { id: true },
+  });
+  if (!partner) return c.json({ error: 'Partner not found' }, 404);
+
+  const existing = await db.query.partnerPortalTokens.findFirst({
+    where: eq(partnerPortalTokens.partnerId, partnerId),
+  });
+
+  if (existing) {
+    return c.json({
+      token: existing.token,
+      url: `${process.env['APP_URL'] ?? ''}/portal/${existing.token}`,
+    });
+  }
+
+  const token = randomBytes(32).toString('hex');
+  const [created] = await db
+    .insert(partnerPortalTokens)
+    .values({ orgId, partnerId, token })
+    .returning();
+
+  return c.json({
+    token: created!.token,
+    url: `${process.env['APP_URL'] ?? ''}/portal/${created!.token}`,
+  }, 201);
+});
+
+// Regenerate a partner portal token.
+partnersRoute.post('/:id/portal-token/regenerate', async c => {
+  const orgId = c.get('orgId');
+  const partnerId = c.req.param('id');
+  const db = getDb();
+
+  const partner = await db.query.partners.findFirst({
+    where: and(eq(partners.id, partnerId), eq(partners.orgId, orgId)),
+    columns: { id: true },
+  });
+  if (!partner) return c.json({ error: 'Partner not found' }, 404);
+
+  const newToken = randomBytes(32).toString('hex');
+
+  await db
+    .insert(partnerPortalTokens)
+    .values({ orgId, partnerId, token: newToken })
+    .onConflictDoUpdate({
+      target: partnerPortalTokens.partnerId,
+      set: { token: newToken, createdAt: new Date() },
+    });
+
+  return c.json({
+    token: newToken,
+    url: `${process.env['APP_URL'] ?? ''}/portal/${newToken}`,
+  });
 });
 
 // Delete a partner (only if they have no channels).

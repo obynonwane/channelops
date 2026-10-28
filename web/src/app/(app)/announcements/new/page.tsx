@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { announcements, channels as channelsApi, reminders as remindersApi, spaces as spacesApi, type Space, type Variant } from '../../../../lib/api';
 import { PLATFORM_COLORS, PLATFORM_LABELS } from '../../../../lib/platform';
 
@@ -9,6 +9,7 @@ type Stage = 'compose' | 'preview' | 'confirm';
 
 export default function NewAnnouncementPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [stage, setStage] = useState<Stage>('compose');
   const [title, setTitle] = useState('');
   const [source, setSource] = useState('');
@@ -23,8 +24,15 @@ export default function NewAnnouncementPage() {
   const [requestAck, setRequestAck] = useState(false);
   const [ackDeadline, setAckDeadline] = useState('');
   const [sendAt, setSendAt] = useState('');
+  const [trackLinks, setTrackLinks] = useState(false);
 
   useEffect(() => {
+    // Pre-fill from template URL params
+    const templateSource = searchParams.get('templateSource');
+    const templateName = searchParams.get('templateName');
+    if (templateSource) setSource(decodeURIComponent(templateSource));
+    if (templateName) setTitle(decodeURIComponent(templateName));
+
     spacesApi.list()
       .then(r => {
         setSpaceList(r.spaces);
@@ -33,7 +41,7 @@ export default function NewAnnouncementPage() {
         }
       })
       .catch(() => {});
-  }, []);
+  }, [searchParams]);
 
   async function handleFormat() {
     if (!title.trim() || !source.trim() || !spaceId) return;
@@ -71,6 +79,10 @@ export default function NewAnnouncementPage() {
     setLoading(true);
     setError('');
     try {
+      // Persist link tracking preference before submitting
+      if (trackLinks) {
+        await announcements.update(announcementId, { trackLinks: true });
+      }
       // Convert datetime-local (local time) to UTC ISO string for the API.
       const opts = sendAt !== '' ? { sendAt: new Date(sendAt).toISOString() } : undefined;
       await announcements.submit(announcementId, opts);
@@ -394,6 +406,32 @@ export default function NewAnnouncementPage() {
                 </p>
               </div>
             )}
+          </div>
+
+          {/* Link tracking */}
+          <div
+            style={{
+              padding: 16,
+              borderRadius: 8,
+              border: trackLinks ? '1px solid rgba(59,130,246,0.4)' : '1px solid var(--color-border)',
+              background: trackLinks ? 'rgba(59,130,246,0.06)' : 'transparent',
+              transition: 'all 150ms',
+            }}
+          >
+            <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={trackLinks}
+                onChange={e => setTrackLinks(e.target.checked)}
+                style={{ width: 16, height: 16, cursor: 'pointer', marginTop: 2 }}
+              />
+              <div>
+                <p style={{ fontSize: 14, fontWeight: 500, margin: '0 0 2px' }}>Track link clicks</p>
+                <p style={{ fontSize: 12, color: 'var(--color-text-secondary)', margin: 0 }}>
+                  Links in your message will be replaced with tracked short links. See who clicked what.
+                </p>
+              </div>
+            </label>
           </div>
 
           <p style={{ fontSize: 13, color: 'var(--color-text-secondary)' }}>

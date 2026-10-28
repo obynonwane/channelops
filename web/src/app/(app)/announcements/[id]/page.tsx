@@ -4,8 +4,10 @@ import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import {
   announcements as announcementsApi,
+  announcementVersions,
   type Announcement,
   type DeliveryRow,
+  type AnnouncementVersion,
 } from '../../../../lib/api';
 import { PLATFORM_COLORS } from '../../../../lib/platform';
 import { fmtDatetime } from '../../../../lib/fmt';
@@ -37,6 +39,10 @@ export default function AnnouncementDetailPage() {
   const [cancelling, setCancelling] = useState(false);
   const [approving, setApproving] = useState(false);
   const [rejecting, setRejecting] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
+  const [versions, setVersions] = useState<AnnouncementVersion[]>([]);
+  const [versionsLoading, setVersionsLoading] = useState(false);
+  const [restoringVersion, setRestoringVersion] = useState<number | null>(null);
 
   useEffect(() => {
     if (!id) return;
@@ -91,6 +97,37 @@ export default function AnnouncementDetailPage() {
     }
   }
 
+  async function handleToggleHistory() {
+    if (!id) return;
+    if (!showHistory) {
+      setVersionsLoading(true);
+      try {
+        const { versions: v } = await announcementVersions.list(id);
+        setVersions(v);
+      } catch {
+        /* ignore */
+      } finally {
+        setVersionsLoading(false);
+      }
+    }
+    setShowHistory(s => !s);
+  }
+
+  async function handleRestore(version: number) {
+    if (!id) return;
+    setRestoringVersion(version);
+    try {
+      await announcementVersions.restore(id, version);
+      const { announcement: updated } = await announcementsApi.get(id);
+      setAnn(updated);
+      setShowHistory(false);
+    } catch {
+      /* ignore */
+    } finally {
+      setRestoringVersion(null);
+    }
+  }
+
   if (loading) {
     return (
       <div className="p-8">
@@ -137,6 +174,13 @@ export default function AnnouncementDetailPage() {
           </p>
         </div>
         <div className="flex gap-2 shrink-0">
+          <button
+            onClick={handleToggleHistory}
+            className="text-sm px-3 py-2 rounded-lg transition-colors"
+            style={{ border: '1px solid var(--surface-border)', color: showHistory ? 'var(--color-brand)' : undefined, background: showHistory ? 'var(--color-brand-light)' : undefined }}
+          >
+            History
+          </button>
           {ann.status === 'pending_approval' && (
             <>
               <button
@@ -222,6 +266,42 @@ export default function AnnouncementDetailPage() {
           {ann.source}
         </pre>
       </div>
+
+      {/* Version history panel */}
+      {showHistory && (
+        <div
+          className="rounded-xl p-5 mb-6"
+          style={{ background: 'var(--surface)', border: '1px solid var(--surface-border)' }}
+        >
+          <p className="text-xs text-slate-500 font-medium uppercase tracking-wide mb-3">Version history</p>
+          {versionsLoading ? (
+            <p className="text-sm text-slate-500">Loading…</p>
+          ) : versions.length === 0 ? (
+            <p className="text-sm text-slate-500">No saved versions yet.</p>
+          ) : (
+            <div className="space-y-2">
+              {versions.map(v => (
+                <div
+                  key={v.id}
+                  style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 0', borderBottom: '1px solid var(--surface-border)' }}
+                >
+                  <span className="text-sm font-mono text-slate-400" style={{ minWidth: 32 }}>v{v.version}</span>
+                  <span className="text-xs text-slate-500 capitalize" style={{ minWidth: 56 }}>{v.saveType}</span>
+                  <span className="text-xs text-slate-600 flex-1">{fmtDatetime(v.createdAt)}</span>
+                  <button
+                    onClick={() => handleRestore(v.version)}
+                    disabled={restoringVersion === v.version}
+                    className="text-xs px-3 py-1 rounded transition-colors"
+                    style={{ border: '1px solid var(--surface-border)', color: 'var(--color-brand)' }}
+                  >
+                    {restoringVersion === v.version ? 'Restoring…' : 'Restore'}
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Delivery log */}
       {delivery.length > 0 && (

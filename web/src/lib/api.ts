@@ -86,7 +86,7 @@ export const announcements = {
       body: JSON.stringify(body),
     }),
 
-  update: (id: string, body: { sendAt?: string | null }) =>
+  update: (id: string, body: { sendAt?: string | null; trackLinks?: boolean; localTimeSend?: boolean }) =>
     req<{ announcement: Announcement }>(`/api/announcements/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(body),
@@ -873,4 +873,81 @@ export const unfurl = {
       method: 'POST',
       body: JSON.stringify({ url }),
     }),
+};
+
+// ─── Emergency Stop ────────────────────────────────────────────────────────
+
+export const emergencyStop = {
+  get: () =>
+    req<{ active: boolean; activatedAt: string | null }>('/api/emergency-stop'),
+  activate: () =>
+    req<{ ok: boolean }>('/api/emergency-stop/activate', { method: 'POST' }),
+  deactivate: () =>
+    req<{ ok: boolean }>('/api/emergency-stop/deactivate', { method: 'POST' }),
+};
+
+// ─── Announcement Templates ────────────────────────────────────────────────
+
+export type AnnouncementTemplate = {
+  id: string;
+  name: string;
+  category: string | null;
+  description: string | null;
+  source: string;
+  visibility: 'personal' | 'org';
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export const announcementTemplates = {
+  list: () =>
+    req<{ templates: AnnouncementTemplate[] }>('/api/announcement-templates'),
+  create: (body: { name: string; source: string; category?: string; description?: string; visibility?: string }) =>
+    req<{ template: AnnouncementTemplate }>('/api/announcement-templates', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  update: (id: string, body: Partial<{ name: string; source: string; category: string; description: string; visibility: string }>) =>
+    req<{ template: AnnouncementTemplate }>(`/api/announcement-templates/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    }),
+  delete: (id: string) =>
+    req<{ ok: boolean }>(`/api/announcement-templates/${id}`, { method: 'DELETE' }),
+};
+
+// ─── Announcement Versions ─────────────────────────────────────────────────
+
+export type AnnouncementVersion = {
+  id: string;
+  announcementId: string;
+  version: number;
+  source: string;
+  savedBy: string;
+  saveType: 'manual' | 'auto' | 'ai' | 'submit';
+  createdAt: string;
+};
+
+export const announcementVersions = {
+  list: (announcementId: string) =>
+    req<{ versions: AnnouncementVersion[] }>(`/api/announcements/${announcementId}/versions`),
+  save: (announcementId: string, saveType?: string) =>
+    req<{ version: AnnouncementVersion }>(`/api/announcements/${announcementId}/versions`, {
+      method: 'POST',
+      body: JSON.stringify({ saveType }),
+    }),
+  restore: (announcementId: string, version: number) =>
+    req<{ ok: boolean }>(`/api/announcements/${announcementId}/versions/${version}/restore`, {
+      method: 'POST',
+    }),
+};
+
+// ─── Partner frequency ─────────────────────────────────────────────────────
+
+export const partnerFrequency = {
+  get: (partnerId: string) =>
+    req<{ partnerId: string; name: string; sentThisWeek: number; warnThreshold: number | null; blockThreshold: number | null }>(
+      `/api/partners/${partnerId}/frequency`
+    ),
 };

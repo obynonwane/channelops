@@ -1,9 +1,9 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import { eq } from 'drizzle-orm';
+import { eq, and, desc, max } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { spaces } from '../db/index.js';
+import { spaces, announcementVersions, correctionLog, linkClicks } from '../db/index.js';
 import { orgContext } from '../middleware/org-context.js';
 import {
   createDraft,
@@ -75,13 +75,18 @@ announcementsRoute.get('/:id', async c => {
 
 const updateSchema = z.object({
   sendAt: z.string().datetime().nullable().optional(),
+  source: z.string().min(1).optional(),
+  title: z.string().min(1).max(200).optional(),
+  trackLinks: z.boolean().optional(),
+  localTimeSend: z.boolean().optional(),
 });
 
-// Update draft fields (e.g. sendAt) before submitting.
+// Update draft fields before submitting. Auto-saves a version when source changes.
 announcementsRoute.patch('/:id', zValidator('json', updateSchema), async c => {
   const orgId = c.get('orgId');
+  const userId = c.get('userId');
   const id = c.req.param('id');
-  const { sendAt } = c.req.valid('json');
+  const body = c.req.valid('json');
   const db = getDb();
 
   const announcement = await getAnnouncement(db, id, orgId);
@@ -90,8 +95,28 @@ announcementsRoute.patch('/:id', zValidator('json', updateSchema), async c => {
     return c.json({ error: 'Can only update draft announcements' }, 400);
   }
 
+  // Auto-save version snapshot when source is being changed
+  if (body.source !== undefined && body.source !== announcement.source) {
+    const maxVerRows = await db
+      .select({ maxVer: max(announcementVersions.version) })
+      .from(announcementVersions)
+      .where(eq(announcementVersions.announcementId, id));
+    const maxVer = maxVerRows[0]?.maxVer ?? 0;
+    await db.insert(announcementVersions).values({
+      announcementId: id,
+      version: maxVer + 1,
+      source: announcement.source,
+      savedBy: userId,
+      saveType: 'auto',
+    });
+  }
+
   const updated = await updateAnnouncement(db, id, orgId, {
-    ...(sendAt !== undefined && { sendAt: sendAt ? new Date(sendAt) : null }),
+    ...(body.sendAt !== undefined && { sendAt: body.sendAt ? new Date(body.sendAt) : null }),
+    ...(body.source !== undefined && { source: body.source }),
+    ...(body.title !== undefined && { title: body.title }),
+    ...(body.trackLinks !== undefined && { trackLinks: body.trackLinks }),
+    ...(body.localTimeSend !== undefined && { localTimeSend: body.localTimeSend }),
   });
   return c.json({ announcement: updated });
 });
@@ -230,6 +255,143 @@ announcementsRoute.get('/:id/variants', async c => {
 
   const rows = await getVariants(db, id);
   return c.json({ variants: rows });
+});
+
+// Get link click stats for an announcement.
+announcementsRoute.get('/:id/link-stats', async c => {
+  const orgId = c.get('orgId');
+  const id = c.req.param('id');
+  const db = getDb();
+
+  const announcement = await getAnnouncement(db, id, orgId);
+  if (!announcement) return c.json({ error: 'Not found' }, 404);
+
+  const clicks = await db.query.linkClicks.findMany({
+    where: eq(linkClicks.announcementId, id),
+  });
+  return c.json({ links: clicks });
+});
+
+// ── Version history ──────────────────────────────────────────────────────────
+
+// GET /announcements/:id/versions — list saved draft versions
+announcementsRoute.get('/:id/versions', async c => {
+  const orgId = c.get('orgId');
+  const id = c.req.param('id');
+  const db = getDb();
+
+  const announcement = await getAnnouncement(db, id, orgId);
+  if (!announcement) return c.json({ error: 'Not found' }, 404);
+
+  const versions = await db.query.announcementVersions.findMany({
+    where: eq(announcementVersions.announcementId, id),
+    orderBy: [desc(announcementVersions.version)],
+  });
+
+  return c.json({ versions });
+});
+
+const saveVersionSchema = z.object({
+  saveType: z.enum(['manual', 'auto', 'ai', 'submit']).optional().default('manual'),
+});
+
+// POST /announcements/:id/versions — explicitly save current draft as a new version
+announcementsRoute.post('/:id/versions', zValidator('json', saveVersionSchema), async c => {
+  const orgId = c.get('orgId');
+  const userId = c.get('userId');
+  const id = c.req.param('id');
+  const { saveType } = c.req.valid('json');
+  const db = getDb();
+
+  const announcement = await getAnnouncement(db, id, orgId);
+  if (!announcement) return c.json({ error: 'Not found' }, 404);
+
+  const maxVerRows = await db
+    .select({ maxVer: max(announcementVersions.version) })
+    .from(announcementVersions)
+    .where(eq(announcementVersions.announcementId, id));
+  const maxVer = maxVerRows[0]?.maxVer ?? 0;
+
+  const [version] = await db
+    .insert(announcementVersions)
+    .values({
+      announcementId: id,
+      version: maxVer + 1,
+      source: announcement.source,
+      savedBy: userId,
+      saveType,
+    })
+    .returning();
+
+  return c.json({ version }, 201);
+});
+
+// POST /announcements/:id/versions/:version/restore — restore a version's source
+announcementsRoute.post('/:id/versions/:version/restore', async c => {
+  const orgId = c.get('orgId');
+  const id = c.req.param('id');
+  const versionNum = parseInt(c.req.param('version'), 10);
+  const db = getDb();
+
+  const announcement = await getAnnouncement(db, id, orgId);
+  if (!announcement) return c.json({ error: 'Not found' }, 404);
+  if (announcement.status !== 'draft') {
+    return c.json({ error: 'Can only restore on draft announcements' }, 400);
+  }
+
+  const snap = await db.query.announcementVersions.findFirst({
+    where: and(
+      eq(announcementVersions.announcementId, id),
+      eq(announcementVersions.version, versionNum),
+    ),
+  });
+  if (!snap) return c.json({ error: 'Version not found' }, 404);
+
+  const updated = await updateAnnouncement(db, id, orgId, {
+    source: snap.source,
+    updatedAt: new Date(),
+  });
+
+  return c.json({ announcement: updated });
+});
+
+// ── Message correction ───────────────────────────────────────────────────────
+
+const correctionSchema = z.object({
+  correctedSource: z.string().min(1),
+  correctionType: z.enum(['edit', 'follow_up', 'both']).optional().default('both'),
+});
+
+// POST /announcements/:id/correct — submit a correction for a sent announcement
+announcementsRoute.post('/:id/correct', zValidator('json', correctionSchema), async c => {
+  const orgId = c.get('orgId');
+  const userId = c.get('userId');
+  const id = c.req.param('id');
+  const { correctedSource, correctionType } = c.req.valid('json');
+  const db = getDb();
+
+  const announcement = await getAnnouncement(db, id, orgId);
+  if (!announcement) return c.json({ error: 'Not found' }, 404);
+  if (announcement.status !== 'sent') {
+    return c.json({ error: 'Corrections can only be submitted for sent announcements' }, 400);
+  }
+
+  const rows = await db
+    .insert(correctionLog)
+    .values({
+      announcementId: id,
+      orgId,
+      correctedSource,
+      correctionType,
+      correctedBy: userId,
+      status: 'pending',
+    })
+    .returning({ id: correctionLog.id, status: correctionLog.status });
+
+  const correction = rows[0];
+  if (!correction) return c.json({ error: 'Failed to create correction' }, 500);
+
+  return c.json({ correctionId: correction.id, status: correction.status }, 201);
 });
 
 // Link unfurl — fetch Open Graph metadata for a URL to show a preview in the composer.

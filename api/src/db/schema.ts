@@ -40,6 +40,10 @@ export const orgs = pgTable('orgs', {
   planOverrideChannels: integer('plan_override_channels'),
   planOverrideSeats: integer('plan_override_seats'),
   planOverrideSpaces: integer('plan_override_spaces'),
+  emergencyStopActive: boolean('emergency_stop_active').notNull().default(false),
+  emergencyStopAt: timestamp('emergency_stop_at', { withTimezone: true }),
+  freqWarnWeekly: integer('freq_warn_weekly').default(5),
+  freqBlockWeekly: integer('freq_block_weekly'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -119,6 +123,7 @@ export const partners = pgTable('partners', {
   id: uuid('id').primaryKey().defaultRandom(),
   orgId: uuid('org_id').notNull().references(() => orgs.id),
   name: text('name').notNull(),
+  timezone: text('timezone'), // IANA timezone string e.g. 'Europe/London' — §8.10
   meta: jsonb('meta'), // {website, notes, crm_id}
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
@@ -210,6 +215,9 @@ export const announcements = pgTable(
     status: text('status').notNull().default('draft'),
     // 'draft' | 'pending_approval' | 'scheduled' | 'sending' | 'sent' | 'failed' | 'cancelled'
     sendAt: timestamp('send_at', { withTimezone: true }), // null = send immediately on approval
+    trackLinks: boolean('track_links').notNull().default(false),
+    localTimeSend: boolean('local_time_send').notNull().default(false),
+    templateId: uuid('template_id'), // source template if created from one
     createdBy: uuid('created_by').notNull().references(() => users.id),
     approvedBy: uuid('approved_by').references(() => users.id),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -439,6 +447,122 @@ export const labels = pgTable('labels', {
   orgId: uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
   name: text('name').notNull(),
   color: text('color'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+// ─── ANNOUNCEMENT TEMPLATES (§6.4) ──────────────────────────────────────────
+
+export const announcementTemplates = pgTable('announcement_templates', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  orgId: uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
+  createdBy: uuid('created_by').notNull().references(() => users.id),
+  name: text('name').notNull(),
+  category: text('category'),
+  description: text('description'),
+  source: text('source').notNull(),
+  visibility: text('visibility').notNull().default('org'), // 'personal' | 'org'
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+// ─── ANNOUNCEMENT VERSIONS (§8.11) ──────────────────────────────────────────
+
+export const announcementVersions = pgTable(
+  'announcement_versions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    announcementId: uuid('announcement_id').notNull().references(() => announcements.id, { onDelete: 'cascade' }),
+    version: integer('version').notNull(),
+    source: text('source').notNull(),
+    savedBy: uuid('saved_by').notNull().references(() => users.id),
+    saveType: text('save_type').notNull().default('manual'), // 'manual' | 'auto' | 'ai' | 'submit'
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [unique().on(t.announcementId, t.version), index('ann_versions_ann_idx').on(t.announcementId)]
+);
+
+// ─── LINK CLICKS (§8.8) ─────────────────────────────────────────────────────
+
+export const linkClicks = pgTable(
+  'link_clicks',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    announcementId: uuid('announcement_id').notNull().references(() => announcements.id, { onDelete: 'cascade' }),
+    partnerId: uuid('partner_id').references(() => partners.id, { onDelete: 'set null' }),
+    channelId: uuid('channel_id').references(() => channels.id, { onDelete: 'set null' }),
+    originalUrl: text('original_url').notNull(),
+    shortCode: text('short_code').notNull().unique(),
+    clickCount: integer('click_count').notNull().default(0),
+    firstClickedAt: timestamp('first_clicked_at', { withTimezone: true }),
+    lastClickedAt: timestamp('last_clicked_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [index('link_clicks_ann_idx').on(t.announcementId)]
+);
+
+// ─── FREQUENCY LOG (§6.6) ───────────────────────────────────────────────────
+
+export const frequencyLog = pgTable(
+  'frequency_log',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
+    partnerId: uuid('partner_id').notNull().references(() => partners.id, { onDelete: 'cascade' }),
+    announcementId: uuid('announcement_id').references(() => announcements.id, { onDelete: 'set null' }),
+    sentAt: timestamp('sent_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [index('freq_log_partner_sent_idx').on(t.partnerId, t.sentAt)]
+);
+
+// ─── PARTNER PORTAL TOKENS (§5.16) ──────────────────────────────────────────
+
+export const partnerPortalTokens = pgTable('partner_portal_tokens', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  orgId: uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
+  partnerId: uuid('partner_id').notNull().references(() => partners.id, { onDelete: 'cascade' }).unique(),
+  token: text('token').notNull().unique(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  lastAccessedAt: timestamp('last_accessed_at', { withTimezone: true }),
+});
+
+// ─── EMAIL BOUNCES (§5.10.2) ─────────────────────────────────────────────────
+
+export const emailBounces = pgTable(
+  'email_bounces',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
+    channelId: uuid('channel_id').references(() => channels.id, { onDelete: 'set null' }),
+    email: text('email').notNull(),
+    bounceType: text('bounce_type').notNull(), // 'hard' | 'soft'
+    bounceCode: text('bounce_code'),
+    attemptCount: integer('attempt_count').notNull().default(1),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [index('email_bounces_org_idx').on(t.orgId, t.createdAt)]
+);
+
+// ─── WHATSAPP SESSIONS (§5.5) ────────────────────────────────────────────────
+
+export const whatsappSessions = pgTable('whatsapp_sessions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  channelId: uuid('channel_id').notNull().references(() => channels.id, { onDelete: 'cascade' }).unique(),
+  sessionExpiresAt: timestamp('session_expires_at', { withTimezone: true }),
+  fallbackTemplateId: text('fallback_template_id'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+// ─── CORRECTION LOG (§8.9) ───────────────────────────────────────────────────
+
+export const correctionLog = pgTable('correction_log', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  announcementId: uuid('announcement_id').notNull().references(() => announcements.id, { onDelete: 'cascade' }),
+  orgId: uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
+  correctedSource: text('corrected_source').notNull(),
+  correctionType: text('correction_type').notNull().default('both'), // 'edit' | 'follow_up' | 'both'
+  correctedBy: uuid('corrected_by').notNull().references(() => users.id),
+  status: text('status').notNull().default('pending'), // 'pending' | 'sent' | 'failed'
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 

@@ -63,7 +63,12 @@ export default function AnnouncementsPage() {
       <PageHeader
         title="Announcements"
         description="Messages sent to your partner channels."
-        action={<Link href="/announcements/new" className="btn btn-primary">Compose</Link>}
+        action={
+          <div style={{ display: 'flex', gap: 8 }}>
+            <Link href="/announcements/templates" className="btn">Templates</Link>
+            <Link href="/announcements/new" className="btn btn-primary">Compose</Link>
+          </div>
+        }
       />
 
       <div className="card" style={{ overflow: 'hidden' }}>

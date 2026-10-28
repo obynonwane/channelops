@@ -28,6 +28,7 @@ const NAV: { section: string; items: NavItem[] }[] = [
       { href: '/settings/spaces', label: 'Spaces', icon: ICON('M1 1h6v6H1zM9 1h6v6H9zM1 9h6v6H1zM9 9h6v6H9z') },
       { href: '/settings/branding', label: 'Branding', icon: ICON('M8 1v2M8 13v2M1 8h2M13 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4') },
       { href: '/settings/billing', label: 'Billing', icon: ICON('M1 4h14v8H1zM1 7h14') },
+      { href: '/settings/emergency-stop', label: 'Emergency stop', icon: ICON('M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1zM5 8h6') },
     ],
   },
   {
