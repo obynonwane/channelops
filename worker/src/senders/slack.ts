@@ -4,7 +4,8 @@ import { decryptSecret } from '../db/index.js';
 export async function sendSlackMessage(
   encryptedToken: string,
   channelExternalId: string,
-  payload: { title: string; text: string }
+  payload: { title: string; text: string },
+  branding?: { displayName?: string | null; logoUrl?: string | null }
 ): Promise<{ messageId: string }> {
   const token = decryptSecret(encryptedToken);
   const client = new WebClient(token);
@@ -17,6 +18,8 @@ export async function sendSlackMessage(
     channel: channelExternalId,
     text,
     mrkdwn: true,
+    ...(branding?.displayName && { username: branding.displayName }),
+    ...(branding?.logoUrl && { icon_url: branding.logoUrl }),
   });
 
   if (!result.ok) {

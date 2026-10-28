@@ -3,13 +3,15 @@ import { decryptSecret } from '../db/index.js';
 export async function sendTelegramMessage(
   encryptedToken: string,
   chatId: string,
-  payload: { title: string; text: string }
+  payload: { title: string; text: string },
+  branding?: { displayName?: string | null }
 ): Promise<{ messageId: string }> {
   const token = decryptSecret(encryptedToken);
 
+  const orgPrefix = branding?.displayName ? `<b>${escapeHtml(branding.displayName)}</b>\n` : '';
   const text = payload.title
-    ? `<b>${escapeHtml(payload.title)}</b>\n\n${payload.text}`
-    : payload.text;
+    ? `${orgPrefix}<b>${escapeHtml(payload.title)}</b>\n\n${payload.text}`
+    : `${orgPrefix}${payload.text}`;
 
   const res = await fetch(
     `https://api.telegram.org/bot${token}/sendMessage`,

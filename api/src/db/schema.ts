@@ -29,6 +29,7 @@ export const orgs = pgTable('orgs', {
   plan: text('plan').notNull().default('trial'),
   displayName: text('display_name'),
   logoUrl: text('logo_url'),
+  emailFromName: text('email_from_name'),
   trialEndsAt: timestamp('trial_ends_at', { withTimezone: true }),
   mfaRequired: boolean('mfa_required').notNull().default(false),
   ssoOnly: boolean('sso_only').notNull().default(false),

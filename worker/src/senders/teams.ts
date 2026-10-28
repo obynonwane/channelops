@@ -1,6 +1,7 @@
 export async function sendTeamsMessage(
   webhookUrl: string,
-  payload: { title: string; text: string }
+  payload: { title: string; text: string },
+  branding?: { displayName?: string | null; logoUrl?: string | null }
 ): Promise<{ messageId: string }> {
   const card = {
     '@type': 'MessageCard',
@@ -10,6 +11,10 @@ export async function sendTeamsMessage(
     title: payload.title || undefined,
     sections: [
       {
+        ...(branding?.displayName && {
+          activityTitle: branding.displayName,
+          ...(branding.logoUrl && { activityImage: branding.logoUrl }),
+        }),
         text: payload.text,
       },
     ],

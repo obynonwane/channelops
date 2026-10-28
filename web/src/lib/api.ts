@@ -803,6 +803,25 @@ export const endpointMonitors = {
     ),
 };
 
+// ─── Branding ──────────────────────────────────────────────────────────────
+
+export type OrgBranding = {
+  displayName: string | null;
+  logoUrl: string | null;
+  emailFromName: string | null;
+};
+
+export const branding = {
+  get: () =>
+    req<{ branding: OrgBranding }>('/api/branding'),
+
+  update: (body: Partial<OrgBranding>) =>
+    req<{ branding: OrgBranding }>('/api/branding', {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    }),
+};
+
 // ─── Link Unfurl ───────────────────────────────────────────────────────────
 
 export const unfurl = {

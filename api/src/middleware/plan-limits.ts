@@ -12,6 +12,7 @@ export type PlanFeature =
   | 'approval_workflow'
   | 'multiple_spaces'
   | 'white_label'
+  | 'branding'
   | 'crm_sync'
   | 'sso'
   | 'scim'
@@ -23,7 +24,7 @@ type PlanKey = 'trial' | 'starter' | 'pro' | 'growth' | 'scale' | 'enterprise';
 
 const STARTER_FEATURES: PlanFeature[] = ['api_access'];
 const PRO_FEATURES: PlanFeature[] = [...STARTER_FEATURES, 'approval_workflow', 'multiple_spaces'];
-const GROWTH_FEATURES: PlanFeature[] = [...PRO_FEATURES, 'white_label', 'crm_sync'];
+const GROWTH_FEATURES: PlanFeature[] = [...PRO_FEATURES, 'white_label', 'branding', 'crm_sync'];
 const SCALE_FEATURES: PlanFeature[] = [...GROWTH_FEATURES, 'sso', 'scim', 'agent_triggers'];
 const ALL_FEATURES: PlanFeature[] = [...SCALE_FEATURES, 'custom_domain'];
 
@@ -116,6 +117,7 @@ export async function checkFeature(db: Db, orgId: string, feature: PlanFeature):
     approval_workflow: 'Approval workflow',
     multiple_spaces:   'Multiple spaces',
     white_label:       'White-label branding',
+    branding:          'Custom branding (display name and logo)',
     crm_sync:          'CRM sync',
     sso:               'Single sign-on (SSO)',
     scim:              'SCIM provisioning',

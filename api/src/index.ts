@@ -43,6 +43,7 @@ import { notificationPreferencesRoute } from './routes/notification-preferences.
 import { labelsRoute } from './routes/labels.js';
 import { inboundWebhooksRoute } from './routes/inbound-webhooks.js';
 import { endpointMonitorsRoute } from './routes/endpoint-monitors.js';
+import { brandingRoute } from './routes/branding.js';
 import { ingestMessage } from './services/monitoring.js';
 import { platformConnections } from './db/index.js';
 import crypto from 'node:crypto';
@@ -240,6 +241,7 @@ app.route('/api/notification-preferences', notificationPreferencesRoute);
 app.route('/api/labels', labelsRoute);
 app.route('/api/inbound-webhooks', inboundWebhooksRoute);
 app.route('/api/endpoint-monitors', endpointMonitorsRoute);
+app.route('/api/branding', brandingRoute);
 
 async function start(): Promise<void> {
   const databaseUrl = process.env['DATABASE_URL'];

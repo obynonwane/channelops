@@ -29,6 +29,7 @@ export const orgs = pgTable('orgs', {
   plan: text('plan').notNull().default('trial'),
   displayName: text('display_name'),
   logoUrl: text('logo_url'),
+  emailFromName: text('email_from_name'),
   trialEndsAt: timestamp('trial_ends_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });

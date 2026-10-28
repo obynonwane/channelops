@@ -12,6 +12,7 @@ import {
   variants,
   deliveryLog,
   platformConnections,
+  orgs,
 } from '../db/index.js';
 import type { DispatchJob } from './types.js';
 import { sendSlackMessage } from '../senders/slack.js';
@@ -38,6 +39,17 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
     where: eq(announcements.id, announcementId),
   });
   if (!announcement) throw new Error(`Announcement ${announcementId} not found`);
+
+  // Load org branding (display name, logo, email from-name).
+  const org = await db.query.orgs.findFirst({
+    where: eq(orgs.id, announcement.orgId),
+    columns: { displayName: true, logoUrl: true, emailFromName: true },
+  });
+  const branding = {
+    displayName: org?.displayName ?? null,
+    logoUrl: org?.logoUrl ?? null,
+    emailFromName: org?.emailFromName ?? null,
+  };
 
   // Get channels for this space + env.
   const assignments = await db.query.channelSpaceAssignments.findMany({
@@ -101,13 +113,15 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
         ({ messageId } = await sendSlackMessage(
           encryptedToken,
           channel.externalId,
-          payload
+          payload,
+          branding
         ));
       } else if (channel.platform === 'telegram') {
         ({ messageId } = await sendTelegramMessage(
           encryptedToken,
           channel.externalId,
-          payload
+          payload,
+          branding
         ));
       } else if (channel.platform === 'discord') {
         ({ messageId } = await sendDiscordMessage(
@@ -118,7 +132,7 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
       } else if (channel.platform === 'teams') {
         const { decryptSecret } = await import('../db/index.js');
         const webhookUrl = decryptSecret(encryptedToken);
-        ({ messageId } = await sendTeamsMessage(webhookUrl, payload));
+        ({ messageId } = await sendTeamsMessage(webhookUrl, payload, branding));
       } else if (channel.platform === 'whatsapp') {
         const phoneNumberId = (conn.meta as Record<string, string> | null)?.['phoneNumberId'] ?? '';
         if (!phoneNumberId) throw new Error('WhatsApp phoneNumberId missing from connection meta');
@@ -139,7 +153,7 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
         const fromEmail = emailMeta?.['fromEmail'] ?? '';
         const fromName = emailMeta?.['fromName'] ?? '';
         if (!fromEmail) throw new Error('Email connection missing fromEmail');
-        ({ messageId } = await sendEmailMessage(fromEmail, fromName, channel.externalId, payload));
+        ({ messageId } = await sendEmailMessage(fromEmail, fromName, channel.externalId, payload, branding.emailFromName));
       } else if (channel.platform === 'line') {
         ({ messageId } = await sendLineMessage(encryptedToken, channel.externalId, payload));
       } else if (channel.platform === 'viber') {
