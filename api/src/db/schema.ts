@@ -44,6 +44,9 @@ export const orgs = pgTable('orgs', {
   emergencyStopAt: timestamp('emergency_stop_at', { withTimezone: true }),
   freqWarnWeekly: integer('freq_warn_weekly').default(5),
   freqBlockWeekly: integer('freq_block_weekly'),
+  stripeCustomerId: text('stripe_customer_id').unique(),
+  stripeSubscriptionId: text('stripe_subscription_id').unique(),
+  stripeSubscriptionStatus: text('stripe_subscription_status'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -78,6 +81,9 @@ export const spaces = pgTable(
     description: text('description'),
     status: text('status').notNull().default('active'), // 'active' | 'archived'
     approvalMode: boolean('approval_mode').notNull().default(false),
+    approvalQuorum: integer('approval_quorum').notNull().default(1),
+    approvalDesignated: text('approval_designated'), // JSON array of user IDs; null = any admin
+    approvalBackupApprover: uuid('approval_backup_approver').references(() => users.id),
     createdBy: uuid('created_by').notNull().references(() => users.id),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     archivedAt: timestamp('archived_at', { withTimezone: true }),
@@ -218,6 +224,9 @@ export const announcements = pgTable(
     trackLinks: boolean('track_links').notNull().default(false),
     localTimeSend: boolean('local_time_send').notNull().default(false),
     templateId: uuid('template_id'), // source template if created from one
+    urgent: boolean('urgent').notNull().default(false),
+    escalationTimeoutHours: integer('escalation_timeout_hours'),
+    escalationAction: text('escalation_action').default('expire'), // 'expire' | 'auto_approve' | 'escalate'
     createdBy: uuid('created_by').notNull().references(() => users.id),
     approvedBy: uuid('approved_by').references(() => users.id),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -565,6 +574,40 @@ export const correctionLog = pgTable('correction_log', {
   status: text('status').notNull().default('pending'), // 'pending' | 'sent' | 'failed'
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+// ─── APPROVAL VOTES (§7.3) ───────────────────────────────────────────────────
+
+export const approvalVotes = pgTable(
+  'approval_votes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    announcementId: uuid('announcement_id').notNull().references(() => announcements.id, { onDelete: 'cascade' }),
+    approverId: uuid('approver_id').notNull().references(() => users.id),
+    vote: text('vote').notNull(), // 'approved' | 'rejected'
+    note: text('note'),
+    votedAt: timestamp('voted_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [
+    unique().on(t.announcementId, t.approverId),
+    index('approval_votes_ann_idx').on(t.announcementId),
+  ]
+);
+
+// ─── CRM CONNECTIONS (§14.1) ─────────────────────────────────────────────────
+
+export const crmConnections = pgTable(
+  'crm_connections',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
+    provider: text('provider').notNull(), // 'hubspot' | 'salesforce' | 'pipedrive' | 'attio'
+    status: text('status').notNull().default('pending'), // 'pending' | 'connected' | 'error'
+    meta: jsonb('meta'), // {access_token, refresh_token, portal_id, ...}
+    lastSyncedAt: timestamp('last_synced_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [unique().on(t.orgId, t.provider)]
+);
 
 // ─── RELATIONS ────────────────────────────────────────────────────────────────
 

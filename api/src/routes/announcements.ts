@@ -3,14 +3,14 @@ import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { eq, and, desc, max } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { spaces, announcementVersions, correctionLog, linkClicks } from '../db/index.js';
+import { spaces, announcementVersions, correctionLog, linkClicks, approvalVotes, users } from '../db/index.js';
 import { orgContext } from '../middleware/org-context.js';
 import {
   createDraft,
   formatAnnouncement,
   testSendAnnouncement,
   submitAnnouncement,
-  approveAndSend,
+  castApprovalVote,
   rejectAnnouncement,
   cancelAnnouncement,
 } from '../services/announcement.js';
@@ -150,25 +150,24 @@ announcementsRoute.post('/:id/test', async c => {
 });
 
 // Submit for approval (or send immediately if approval_mode is off).
-// Accepts an optional JSON body: { sendAt?: string (ISO 8601) }
-announcementsRoute.post('/:id/submit', async c => {
+const submitSchema = z.object({
+  sendAt: z.string().datetime().optional(),
+  urgent: z.boolean().optional(),
+  escalationTimeoutHours: z.number().int().min(1).max(720).optional(),
+  escalationAction: z.enum(['expire', 'auto_approve', 'escalate']).optional(),
+});
+
+announcementsRoute.post('/:id/submit', zValidator('json', submitSchema), async c => {
   const orgId = c.get('orgId');
   const id = c.req.param('id');
   const db = getDb();
-
-  // Optional body: caller may pass sendAt to schedule the announcement.
-  let sendAt: Date | undefined;
-  try {
-    const body = await c.req.json<{ sendAt?: string }>();
-    if (body.sendAt) sendAt = new Date(body.sendAt);
-  } catch { /* empty or no body is fine */ }
+  const body = c.req.valid('json');
 
   const announcement = await getAnnouncement(db, id, orgId);
   if (!announcement) return c.json({ error: 'Not found' }, 404);
 
-  // Persist sendAt on the announcement record before submitting.
-  if (sendAt) {
-    await updateAnnouncementStatus(db, id, orgId, 'draft', { sendAt });
+  if (body.sendAt) {
+    await updateAnnouncementStatus(db, id, orgId, 'draft', { sendAt: new Date(body.sendAt) });
   }
 
   const space = await db.query.spaces.findFirst({
@@ -176,19 +175,18 @@ announcementsRoute.post('/:id/submit', async c => {
   });
 
   try {
-    const result = await submitAnnouncement(
-      db,
-      id,
-      orgId,
-      space?.approvalMode ?? false
-    );
+    const submitOpts: { urgent?: boolean; escalationTimeoutHours?: number; escalationAction?: string } = {};
+    if (body.urgent !== undefined) submitOpts.urgent = body.urgent;
+    if (body.escalationTimeoutHours !== undefined) submitOpts.escalationTimeoutHours = body.escalationTimeoutHours;
+    if (body.escalationAction !== undefined) submitOpts.escalationAction = body.escalationAction;
+    const result = await submitAnnouncement(db, id, orgId, space?.approvalMode ?? false, submitOpts);
     return c.json(result);
   } catch (err) {
     return c.json({ error: String(err) }, 400);
   }
 });
 
-// Approve a pending_approval announcement.
+// Approve a pending_approval announcement (quorum-aware).
 announcementsRoute.post('/:id/approve', async c => {
   const orgId = c.get('orgId');
   const userId = c.get('userId');
@@ -196,7 +194,7 @@ announcementsRoute.post('/:id/approve', async c => {
   const db = getDb();
 
   try {
-    const result = await approveAndSend(db, id, orgId, userId);
+    const result = await castApprovalVote(db, id, orgId, userId, 'approved');
     return c.json(result);
   } catch (err) {
     return c.json({ error: String(err) }, 400);
@@ -204,17 +202,47 @@ announcementsRoute.post('/:id/approve', async c => {
 });
 
 // Reject a pending_approval announcement (returns to draft).
-announcementsRoute.post('/:id/reject', async c => {
+const rejectSchema = z.object({ note: z.string().max(2000).optional() });
+
+announcementsRoute.post('/:id/reject', zValidator('json', rejectSchema), async c => {
+  const orgId = c.get('orgId');
+  const userId = c.get('userId');
+  const id = c.req.param('id');
+  const db = getDb();
+  const { note } = c.req.valid('json');
+
+  try {
+    const result = await castApprovalVote(db, id, orgId, userId, 'rejected', note);
+    return c.json(result);
+  } catch (err) {
+    return c.json({ error: String(err) }, 400);
+  }
+});
+
+// List approval votes for an announcement.
+announcementsRoute.get('/:id/votes', async c => {
   const orgId = c.get('orgId');
   const id = c.req.param('id');
   const db = getDb();
 
-  try {
-    await rejectAnnouncement(db, id, orgId);
-    return c.json({ status: 'draft' });
-  } catch (err) {
-    return c.json({ error: String(err) }, 400);
-  }
+  const announcement = await getAnnouncement(db, id, orgId);
+  if (!announcement) return c.json({ error: 'Not found' }, 404);
+
+  const votes = await db
+    .select({
+      id: approvalVotes.id,
+      approverId: approvalVotes.approverId,
+      approverName: users.name,
+      approverEmail: users.email,
+      vote: approvalVotes.vote,
+      note: approvalVotes.note,
+      votedAt: approvalVotes.votedAt,
+    })
+    .from(approvalVotes)
+    .leftJoin(users, eq(approvalVotes.approverId, users.id))
+    .where(eq(approvalVotes.announcementId, id));
+
+  return c.json({ votes });
 });
 
 // Cancel a scheduled announcement.

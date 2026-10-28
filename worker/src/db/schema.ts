@@ -213,6 +213,9 @@ export const announcements = pgTable(
     trackLinks: boolean('track_links').notNull().default(false),
     localTimeSend: boolean('local_time_send').notNull().default(false),
     templateId: uuid('template_id'),
+    urgent: boolean('urgent').notNull().default(false),
+    escalationTimeoutHours: integer('escalation_timeout_hours'),
+    escalationAction: text('escalation_action').default('expire'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -433,6 +436,24 @@ export const endpointMonitorMaintenanceWindows = pgTable('endpoint_monitor_maint
   createdBy: uuid('created_by').notNull().references(() => users.id),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+// ─── APPROVAL VOTES ──────────────────────────────────────────────────────────
+
+export const approvalVotes = pgTable(
+  'approval_votes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    announcementId: uuid('announcement_id').notNull().references(() => announcements.id, { onDelete: 'cascade' }),
+    approverId: uuid('approver_id').notNull().references(() => users.id),
+    vote: text('vote').notNull(), // 'approved' | 'rejected'
+    note: text('note'),
+    votedAt: timestamp('voted_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [
+    unique().on(t.announcementId, t.approverId),
+    index('approval_votes_ann_idx').on(t.announcementId),
+  ]
+);
 
 // ─── FREQUENCY LOG ───────────────────────────────────────────────────────────
 

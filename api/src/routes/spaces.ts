@@ -212,3 +212,70 @@ spacesRoute.delete('/:id/members/:userId', async c => {
 
   return c.json({ deleted: true });
 });
+
+// ── Approval settings ─────────────────────────────────────────────────────────
+
+// GET /spaces/:id/approval-settings
+spacesRoute.get('/:id/approval-settings', async c => {
+  const orgId = c.get('orgId');
+  const spaceId = c.req.param('id');
+  const db = getDb();
+
+  const space = await db.query.spaces.findFirst({
+    where: and(eq(spaces.id, spaceId), eq(spaces.orgId, orgId)),
+    columns: { approvalMode: true, approvalQuorum: true, approvalDesignated: true },
+  });
+  if (!space) return c.json({ error: 'Not found' }, 404);
+
+  const designated = space.approvalDesignated ? (JSON.parse(space.approvalDesignated) as string[]) : null;
+
+  return c.json({
+    approvalMode: space.approvalMode,
+    quorum: space.approvalQuorum,
+    designated,
+  });
+});
+
+// PATCH /spaces/:id/approval-settings
+const approvalSettingsSchema = z.object({
+  approvalMode: z.boolean().optional(),
+  quorum: z.number().int().min(1).max(20).optional(),
+  designated: z.array(z.string().uuid()).nullable().optional(),
+});
+
+spacesRoute.patch('/:id/approval-settings', zValidator('json', approvalSettingsSchema), async c => {
+  const orgId = c.get('orgId');
+  const spaceId = c.req.param('id');
+  const db = getDb();
+  const body = c.req.valid('json');
+
+  const space = await db.query.spaces.findFirst({
+    where: and(eq(spaces.id, spaceId), eq(spaces.orgId, orgId)),
+  });
+  if (!space) return c.json({ error: 'Not found' }, 404);
+
+  const updates: Record<string, unknown> = {};
+  if (body.approvalMode !== undefined) updates['approvalMode'] = body.approvalMode;
+  if (body.quorum !== undefined) updates['approvalQuorum'] = body.quorum;
+  if (body.designated !== undefined) {
+    updates['approvalDesignated'] = body.designated !== null ? JSON.stringify(body.designated) : null;
+  }
+
+  if (Object.keys(updates).length === 0) return c.json({ error: 'Nothing to update' }, 400);
+
+  const [updated] = await db
+    .update(spaces)
+    .set(updates)
+    .where(and(eq(spaces.id, spaceId), eq(spaces.orgId, orgId)))
+    .returning({ approvalMode: spaces.approvalMode, approvalQuorum: spaces.approvalQuorum, approvalDesignated: spaces.approvalDesignated });
+
+  if (!updated) return c.json({ error: 'Update failed' }, 500);
+
+  const designated = updated.approvalDesignated ? (JSON.parse(updated.approvalDesignated) as string[]) : null;
+
+  return c.json({
+    approvalMode: updated.approvalMode,
+    quorum: updated.approvalQuorum,
+    designated,
+  });
+});

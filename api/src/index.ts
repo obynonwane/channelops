@@ -48,6 +48,8 @@ import { emergencyStopRoute } from './routes/emergency-stop.js';
 import { announcementTemplatesRoute } from './routes/announcement-templates.js';
 import { linkTrackingRoute } from './routes/link-tracking.js';
 import { resendWebhookRoute } from './routes/resend-webhook.js';
+import { billingRoute, stripeWebhookRoute } from './routes/billing.js';
+import { crmRoute } from './routes/crm.js';
 import { ingestMessage } from './services/monitoring.js';
 import { platformConnections } from './db/index.js';
 import crypto from 'node:crypto';
@@ -249,9 +251,13 @@ app.route('/api/branding', brandingRoute);
 app.route('/api/emergency-stop', emergencyStopRoute);
 app.route('/api/announcement-templates', announcementTemplatesRoute);
 
-// Public routes (no auth): link tracking redirects + Resend bounce webhook
+app.route('/api/billing', billingRoute);
+app.route('/api/crm', crmRoute);
+
+// Public routes (no auth): link tracking redirects + Resend bounce webhook + Stripe webhook
 app.route('/c', linkTrackingRoute);
 app.route('/webhooks', resendWebhookRoute);
+app.route('/webhooks/stripe', stripeWebhookRoute);
 
 async function start(): Promise<void> {
   const databaseUrl = process.env['DATABASE_URL'];

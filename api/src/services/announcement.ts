@@ -17,7 +17,39 @@ import { getChannelsBySpace } from '../repositories/channels.js';
 import { initDeliveryRows } from '../repositories/delivery.js';
 import { formatForPlatforms } from './formatter.js';
 import { dispatchAnnouncement } from './dispatcher.js';
-import { orgs, frequencyLog, partners } from '../db/index.js';
+import { orgs, frequencyLog, partners, spaces, users, approvalVotes, announcements } from '../db/index.js';
+
+async function notifyAdminsUrgent(db: Db, orgId: string, announcementId: string, title: string) {
+  const resendKey = process.env['RESEND_API_KEY'];
+  if (!resendKey) return;
+
+  const admins = await db.query.users.findMany({
+    where: and(eq(users.orgId, orgId)),
+    columns: { email: true, name: true, orgRole: true },
+  });
+  const targets = admins.filter(u => u.orgRole === 'org_owner' || u.orgRole === 'org_admin');
+  const appUrl = process.env['APP_URL'] ?? 'https://app.channelops.io';
+
+  await Promise.all(
+    targets.map(t =>
+      fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${resendKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          from: process.env['EMAIL_FROM'] ?? 'ChannelOps <noreply@channelops.io>',
+          to: t.email,
+          subject: `🚨 URGENT approval needed — "${title}"`,
+          html: `<p>Hi ${t.name},</p>
+<p>An urgent announcement <strong>"${title}"</strong> is waiting for your immediate approval.</p>
+<p><a href="${appUrl}/announcements/${announcementId}">Review and approve now →</a></p>`,
+        }),
+      }).catch(() => { /* non-fatal */ })
+    )
+  );
+}
 
 export async function createDraft(
   db: Db,
@@ -106,7 +138,8 @@ export async function submitAnnouncement(
   db: Db,
   id: string,
   orgId: string,
-  spaceApprovalMode: boolean
+  spaceApprovalMode: boolean,
+  opts?: { urgent?: boolean; escalationTimeoutHours?: number; escalationAction?: string }
 ): Promise<{ status: string }> {
   const announcement = await getAnnouncement(db, id, orgId);
   if (!announcement) throw new Error('Announcement not found');
@@ -120,12 +153,95 @@ export async function submitAnnouncement(
   }
 
   if (spaceApprovalMode) {
+    // Persist urgent + escalation settings onto the announcement
+    const extra: Record<string, unknown> = {};
+    if (opts?.urgent !== undefined) extra['urgent'] = opts.urgent;
+    if (opts?.escalationTimeoutHours !== undefined) extra['escalationTimeoutHours'] = opts.escalationTimeoutHours;
+    if (opts?.escalationAction !== undefined) extra['escalationAction'] = opts.escalationAction;
+
+    if (Object.keys(extra).length > 0) {
+      await db.update(announcements).set(extra).where(and(eq(announcements.id, id), eq(announcements.orgId, orgId)));
+    }
+
     const updated = await updateAnnouncementStatus(db, id, orgId, 'pending_approval');
+
+    // Urgent flag: notify all org admins immediately instead of waiting for them to check
+    if (opts?.urgent) {
+      await notifyAdminsUrgent(db, orgId, id, announcement.title);
+    }
+
     return { status: updated.status };
   }
 
   // No approval — go straight to send.
   return approveAndSend(db, id, orgId, orgId /* approvedBy = system */);
+}
+
+/**
+ * Cast an approval vote. If quorum is reached, enqueues the announcement for send.
+ * Returns the current vote tally and whether quorum was reached.
+ */
+export async function castApprovalVote(
+  db: Db,
+  id: string,
+  orgId: string,
+  approverId: string,
+  vote: 'approved' | 'rejected',
+  note?: string
+): Promise<{
+  status: string;
+  vote: string;
+  approvedCount: number;
+  quorum: number;
+  warnings?: string[];
+}> {
+  const announcement = await getAnnouncement(db, id, orgId);
+  if (!announcement) throw new Error('Announcement not found');
+  if (announcement.status !== 'pending_approval') {
+    throw new Error(`Cannot vote on an announcement with status "${announcement.status}"`);
+  }
+
+  // Load space quorum config
+  const space = await db.query.spaces.findFirst({
+    where: eq(spaces.id, announcement.spaceId),
+    columns: { approvalQuorum: true, approvalDesignated: true },
+  });
+  const quorum = space?.approvalQuorum ?? 1;
+
+  // Check approver is designated (if a designated list exists)
+  if (space?.approvalDesignated) {
+    const designated = JSON.parse(space.approvalDesignated) as string[];
+    if (!designated.includes(approverId)) {
+      throw new Error('You are not a designated approver for this space');
+    }
+  }
+
+  // Upsert vote (ON CONFLICT replaces prior vote from same approver)
+  await db.insert(approvalVotes)
+    .values({ announcementId: id, approverId, vote, note })
+    .onConflictDoUpdate({
+      target: [approvalVotes.announcementId, approvalVotes.approverId],
+      set: { vote, note, votedAt: new Date() },
+    });
+
+  if (vote === 'rejected') {
+    await updateAnnouncementStatus(db, id, orgId, 'draft');
+    return { status: 'draft', vote: 'rejected', approvedCount: 0, quorum };
+  }
+
+  // Count approved votes
+  const [row] = await db
+    .select({ n: count() })
+    .from(approvalVotes)
+    .where(and(eq(approvalVotes.announcementId, id), eq(approvalVotes.vote, 'approved')));
+  const approvedCount = Number(row?.n ?? 0);
+
+  if (approvedCount >= quorum) {
+    const result = await approveAndSend(db, id, orgId, approverId);
+    return { status: result.status, vote: 'approved', approvedCount, quorum, ...(result.warnings && { warnings: result.warnings }) };
+  }
+
+  return { status: 'pending_quorum', vote: 'approved', approvedCount, quorum };
 }
 
 /**
@@ -208,11 +324,13 @@ export async function approveAndSend(
 
 /**
  * Reject a pending_approval announcement — moves it back to draft.
+ * @deprecated Use castApprovalVote with vote='rejected' for quorum-aware flow.
  */
 export async function rejectAnnouncement(
   db: Db,
   id: string,
-  orgId: string
+  orgId: string,
+  _note?: string
 ): Promise<void> {
   const announcement = await getAnnouncement(db, id, orgId);
   if (!announcement) throw new Error('Announcement not found');

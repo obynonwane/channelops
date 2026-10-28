@@ -22,3 +22,6 @@ export const channelHealthQueue = new Queue('channel-health', { connection });
 
 // Sandbox auto-creation — triggered when a platform connection is first created
 export const sandboxSetupQueue = new Queue('sandbox-setup', { connection });
+
+// Approval escalation — sweep every 15 min for stuck pending_approval announcements
+export const approvalEscalationQueue = new Queue('approval-escalation', { connection });

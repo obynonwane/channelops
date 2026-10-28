@@ -1,11 +1,12 @@
 import { Worker } from 'bullmq';
-import { announcementQueue, reminderQueue, retryQueue, discordPollQueue, endpointMonitorQueue, channelHealthQueue, sandboxSetupQueue } from './queues/index.js';
+import { announcementQueue, reminderQueue, retryQueue, discordPollQueue, endpointMonitorQueue, channelHealthQueue, sandboxSetupQueue, approvalEscalationQueue } from './queues/index.js';
 import { processAnnouncement } from './processors/announcement.js';
 import { processReminder } from './processors/reminder.js';
 import { pollDiscordChannels } from './processors/discord-monitor.js';
 import { processEndpointMonitorCheck } from './processors/endpoint-monitor.js';
 import { processChannelHealth, scheduleChannelHealthChecks, type ChannelHealthJob } from './processors/channel-health.js';
 import { processSandboxSetup, type SandboxSetupJob } from './processors/sandbox-setup.js';
+import { processApprovalEscalations } from './processors/approval-escalation.js';
 import type { DispatchJob } from './processors/types.js';
 import type { ReminderJob } from './processors/reminder.js';
 
@@ -89,6 +90,18 @@ const sandboxSetupWorker = new Worker<SandboxSetupJob>(
   { connection, concurrency: 5 }
 );
 
+const approvalEscalationWorker = new Worker(
+  approvalEscalationQueue.name,
+  async () => {
+    await processApprovalEscalations();
+  },
+  { connection }
+);
+
+approvalEscalationWorker.on('failed', (job, err) => {
+  console.error(`[approval-escalation] Job ${job?.id} failed:`, err);
+});
+
 sandboxSetupWorker.on('failed', (job, err) => {
   console.error(`[sandbox-setup] failed ${job?.id}:`, err.message);
 });
@@ -109,6 +122,12 @@ channelHealthQueue.add(
 
 // The fanout job ID triggers scheduleChannelHealthChecks inside the worker
 // by checking for the special '__fanout__' channelId
+
+approvalEscalationQueue.add(
+  'sweep',
+  {},
+  { repeat: { every: 15 * 60_000 }, jobId: 'approval-escalation-sweep' }
+).catch(err => console.error('[approval-escalation] failed to schedule repeatable job:', err));
 
 announcementWorker.on('completed', job => {
   console.log(`[announcements] completed ${job.id}`);
@@ -136,6 +155,7 @@ function gracefulShutdown(signal: string) {
     endpointMonitorWorker.close(),
     channelHealthWorker.close(),
     sandboxSetupWorker.close(),
+    approvalEscalationWorker.close(),
   ])
     .then(() => process.exit(0))
     .catch(() => process.exit(1));
@@ -144,4 +164,11 @@ function gracefulShutdown(signal: string) {
 process.on('SIGTERM', () => { gracefulShutdown('SIGTERM'); });
 process.on('SIGINT',  () => { gracefulShutdown('SIGINT'); });
 
-console.log('worker started — queues: announcements, reminders, retry, discord-poll, endpoint-monitor, channel-health, sandbox-setup');
+// Approval escalation sweep every 15 minutes
+approvalEscalationQueue.add(
+  'sweep',
+  {},
+  { repeat: { every: 15 * 60 * 1000 }, jobId: 'approval-escalation-sweep' }
+).catch(err => console.error('[approval-escalation] failed to schedule repeatable:', err));
+
+console.log('worker started — queues: announcements, reminders, retry, discord-poll, endpoint-monitor, channel-health, sandbox-setup, approval-escalation');;
