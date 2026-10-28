@@ -12,13 +12,19 @@ export const brandingRoute = new Hono<HonoEnv>();
 
 brandingRoute.use(orgContext);
 
+// ── GET /api/branding ────────────────────────────────────────────────────────
+
 brandingRoute.get('/', async c => {
   const orgId = c.get('orgId');
   const db = getDb();
 
   const org = await db.query.orgs.findFirst({
     where: eq(orgs.id, orgId),
-    columns: { displayName: true, logoUrl: true, emailFromName: true, plan: true },
+    columns: {
+      displayName: true, logoUrl: true, emailFromName: true,
+      emailDomain: true, emailDomainVerified: true, customDomain: true,
+      plan: true,
+    },
   });
 
   if (!org) return c.json({ error: 'Organisation not found' }, 404);
@@ -28,14 +34,20 @@ brandingRoute.get('/', async c => {
       displayName: org.displayName,
       logoUrl: org.logoUrl,
       emailFromName: org.emailFromName,
+      emailDomain: org.emailDomain,
+      emailDomainVerified: org.emailDomainVerified,
+      customDomain: org.customDomain,
     },
   });
 });
 
+// ── PATCH /api/branding ──────────────────────────────────────────────────────
+
 const patchSchema = z.object({
-  displayName: z.string().max(80).nullable().optional(),
-  logoUrl: z.string().url().max(2048).nullable().optional(),
+  displayName:   z.string().max(80).nullable().optional(),
+  logoUrl:       z.string().url().max(2048).nullable().optional(),
   emailFromName: z.string().max(80).nullable().optional(),
+  customDomain:  z.string().max(253).nullable().optional(),
 });
 
 brandingRoute.patch('/', zValidator('json', patchSchema), async c => {
@@ -53,6 +65,7 @@ brandingRoute.patch('/', zValidator('json', patchSchema), async c => {
   if (body.displayName !== undefined)  updates['displayName'] = body.displayName;
   if (body.logoUrl !== undefined)       updates['logoUrl'] = body.logoUrl;
   if (body.emailFromName !== undefined) updates['emailFromName'] = body.emailFromName;
+  if (body.customDomain !== undefined)  updates['customDomain'] = body.customDomain;
 
   if (Object.keys(updates).length === 0) {
     return c.json({ error: 'No fields to update' }, 400);
@@ -66,7 +79,202 @@ brandingRoute.patch('/', zValidator('json', patchSchema), async c => {
       displayName: orgs.displayName,
       logoUrl: orgs.logoUrl,
       emailFromName: orgs.emailFromName,
+      emailDomain: orgs.emailDomain,
+      emailDomainVerified: orgs.emailDomainVerified,
+      customDomain: orgs.customDomain,
     });
 
   return c.json({ branding: updated });
+});
+
+// ── Email domain management ───────────────────────────────────────────────────
+// POST /api/branding/email-domain  — register a sending domain with Resend
+// GET  /api/branding/email-domain/dns — fetch current DNS record status
+// POST /api/branding/email-domain/verify — re-trigger verification check
+// DELETE /api/branding/email-domain — remove domain from Resend + clear DB
+
+type ResendDnsRecord = {
+  record: string;
+  name: string;
+  type: string;
+  value: string;
+  ttl: string;
+  status: string;
+  priority?: number;
+};
+
+type ResendDomainResponse = {
+  id: string;
+  name: string;
+  status: string;
+  records: ResendDnsRecord[];
+};
+
+async function resendDomainRequest(
+  method: string,
+  path: string,
+  body?: unknown
+): Promise<ResendDomainResponse> {
+  const apiKey = process.env['RESEND_API_KEY'];
+  if (!apiKey) throw new Error('RESEND_API_KEY is not configured');
+
+  const res = await fetch(`https://api.resend.com${path}`, {
+    method,
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+    },
+    ...(body !== undefined && { body: JSON.stringify(body) }),
+  });
+
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`Resend API error ${res.status}: ${text}`);
+  }
+
+  return res.json() as Promise<ResendDomainResponse>;
+}
+
+const emailDomainSchema = z.object({
+  domain: z.string().min(3).max(253),
+});
+
+brandingRoute.post('/email-domain', zValidator('json', emailDomainSchema), async c => {
+  const orgId = c.get('orgId');
+  const { domain } = c.req.valid('json');
+  const db = getDb();
+
+  try {
+    await checkFeature(db, orgId, 'branding');
+  } catch (err) {
+    return c.json({ error: err instanceof Error ? err.message : 'Plan limit exceeded' }, 402);
+  }
+
+  const org = await db.query.orgs.findFirst({
+    where: eq(orgs.id, orgId),
+    columns: { emailDomainResendId: true },
+  });
+
+  // Remove existing Resend domain if one was already registered
+  if (org?.emailDomainResendId) {
+    try {
+      await fetch(`https://api.resend.com/domains/${org.emailDomainResendId}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${process.env['RESEND_API_KEY']}` },
+      });
+    } catch {
+      // Non-fatal — Resend domain may already be gone
+    }
+  }
+
+  let resendDomain: ResendDomainResponse;
+  try {
+    resendDomain = await resendDomainRequest('POST', '/domains', { name: domain });
+  } catch (err) {
+    return c.json({ error: err instanceof Error ? err.message : 'Failed to register domain' }, 502);
+  }
+
+  await db
+    .update(orgs)
+    .set({
+      emailDomain: domain,
+      emailDomainVerified: false,
+      emailDomainResendId: resendDomain.id,
+    })
+    .where(eq(orgs.id, orgId));
+
+  return c.json({ domain: resendDomain }, 201);
+});
+
+brandingRoute.get('/email-domain/dns', async c => {
+  const orgId = c.get('orgId');
+  const db = getDb();
+
+  const org = await db.query.orgs.findFirst({
+    where: eq(orgs.id, orgId),
+    columns: { emailDomain: true, emailDomainVerified: true, emailDomainResendId: true },
+  });
+
+  if (!org?.emailDomainResendId) {
+    return c.json({ error: 'No email domain registered' }, 404);
+  }
+
+  let resendDomain: ResendDomainResponse;
+  try {
+    resendDomain = await resendDomainRequest('GET', `/domains/${org.emailDomainResendId}`);
+  } catch (err) {
+    return c.json({ error: err instanceof Error ? err.message : 'Failed to fetch DNS status' }, 502);
+  }
+
+  // Sync verified state to DB
+  const isVerified = resendDomain.status === 'verified';
+  if (isVerified !== org.emailDomainVerified) {
+    await db.update(orgs).set({ emailDomainVerified: isVerified }).where(eq(orgs.id, orgId));
+  }
+
+  return c.json({
+    domain: org.emailDomain,
+    status: resendDomain.status,
+    verified: isVerified,
+    records: resendDomain.records,
+  });
+});
+
+brandingRoute.post('/email-domain/verify', async c => {
+  const orgId = c.get('orgId');
+  const db = getDb();
+
+  const org = await db.query.orgs.findFirst({
+    where: eq(orgs.id, orgId),
+    columns: { emailDomain: true, emailDomainResendId: true },
+  });
+
+  if (!org?.emailDomainResendId) {
+    return c.json({ error: 'No email domain registered' }, 404);
+  }
+
+  let resendDomain: ResendDomainResponse;
+  try {
+    // Trigger re-verification, then fetch updated status
+    await fetch(`https://api.resend.com/domains/${org.emailDomainResendId}/verify`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${process.env['RESEND_API_KEY']}` },
+    });
+    resendDomain = await resendDomainRequest('GET', `/domains/${org.emailDomainResendId}`);
+  } catch (err) {
+    return c.json({ error: err instanceof Error ? err.message : 'Verification check failed' }, 502);
+  }
+
+  const isVerified = resendDomain.status === 'verified';
+  await db.update(orgs).set({ emailDomainVerified: isVerified }).where(eq(orgs.id, orgId));
+
+  return c.json({ domain: org.emailDomain, status: resendDomain.status, verified: isVerified });
+});
+
+brandingRoute.delete('/email-domain', async c => {
+  const orgId = c.get('orgId');
+  const db = getDb();
+
+  const org = await db.query.orgs.findFirst({
+    where: eq(orgs.id, orgId),
+    columns: { emailDomainResendId: true },
+  });
+
+  if (org?.emailDomainResendId) {
+    try {
+      await fetch(`https://api.resend.com/domains/${org.emailDomainResendId}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${process.env['RESEND_API_KEY']}` },
+      });
+    } catch {
+      // Non-fatal
+    }
+  }
+
+  await db
+    .update(orgs)
+    .set({ emailDomain: null, emailDomainVerified: false, emailDomainResendId: null })
+    .where(eq(orgs.id, orgId));
+
+  return c.json({ ok: true });
 });

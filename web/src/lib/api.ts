@@ -809,17 +809,50 @@ export type OrgBranding = {
   displayName: string | null;
   logoUrl: string | null;
   emailFromName: string | null;
+  emailDomain: string | null;
+  emailDomainVerified: boolean;
+  customDomain: string | null;
+};
+
+export type DnsRecord = {
+  record: string;
+  name: string;
+  type: string;
+  value: string;
+  ttl: string;
+  status: string;
+  priority?: number;
 };
 
 export const branding = {
   get: () =>
     req<{ branding: OrgBranding }>('/api/branding'),
 
-  update: (body: Partial<OrgBranding>) =>
+  update: (body: Partial<Pick<OrgBranding, 'displayName' | 'logoUrl' | 'emailFromName' | 'customDomain'>>) =>
     req<{ branding: OrgBranding }>('/api/branding', {
       method: 'PATCH',
       body: JSON.stringify(body),
     }),
+
+  registerEmailDomain: (domain: string) =>
+    req<{ domain: { id: string; name: string; status: string; records: DnsRecord[] } }>(
+      '/api/branding/email-domain',
+      { method: 'POST', body: JSON.stringify({ domain }) }
+    ),
+
+  getEmailDomainDns: () =>
+    req<{ domain: string; status: string; verified: boolean; records: DnsRecord[] }>(
+      '/api/branding/email-domain/dns'
+    ),
+
+  verifyEmailDomain: () =>
+    req<{ domain: string; status: string; verified: boolean }>(
+      '/api/branding/email-domain/verify',
+      { method: 'POST' }
+    ),
+
+  removeEmailDomain: () =>
+    req<{ ok: boolean }>('/api/branding/email-domain', { method: 'DELETE' }),
 };
 
 // ─── Link Unfurl ───────────────────────────────────────────────────────────

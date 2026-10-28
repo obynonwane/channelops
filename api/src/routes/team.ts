@@ -15,6 +15,7 @@ import {
   getInviteByToken,
 } from '../repositories/team.js';
 import { sendInviteEmail } from '../services/invite-email.js';
+import { orgBaseUrl, orgFromEmail } from '../lib/org-url.js';
 import type { HonoEnv } from '../hono-types.js';
 
 export const teamRoute = new Hono<HonoEnv>();
@@ -96,6 +97,9 @@ teamRoute.post('/invite', zValidator('json', inviteSchema), async c => {
       inviterName: inviter?.name ?? 'Your team',
       spaces: spaceDetails,
       token,
+      baseUrl: orgBaseUrl(org),
+      fromEmail: orgFromEmail(org),
+      ...(org.emailFromName && { fromName: org.emailFromName }),
     });
   } catch (err) {
     // Log and continue — invite record is created; user can resend
@@ -150,6 +154,9 @@ teamRoute.post('/invites/:id/resend', async c => {
       inviterName: inviter?.name ?? 'Your team',
       spaces: spaceDetails.map(s => ({ name: s.name, role: s.role })),
       token: invite.token,
+      baseUrl: orgBaseUrl(org),
+      fromEmail: orgFromEmail(org),
+      ...(org.emailFromName && { fromName: org.emailFromName }),
     });
   } catch {
     return c.json({ error: 'Failed to send email' }, 500);

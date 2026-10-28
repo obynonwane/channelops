@@ -1,7 +1,5 @@
 import { sendEmail } from './mailer.js';
 
-const APP_URL = process.env['APP_URL'] ?? 'http://localhost:3000';
-
 const ROLE_LABELS: Record<string, string> = {
   space_admin: 'Admin',
   space_operator: 'Operator',
@@ -20,8 +18,12 @@ export async function sendInviteEmail(opts: {
   inviterName: string;
   spaces: Array<{ name: string; role: string }>;
   token: string;
+  baseUrl?: string;
+  fromEmail?: string;
+  fromName?: string;
 }) {
-  const link = `${APP_URL}/invite/${opts.token}`;
+  const baseUrl = opts.baseUrl ?? process.env['APP_URL'] ?? 'http://localhost:3000';
+  const link = `${baseUrl}/invite/${opts.token}`;
 
   const spaceRows = opts.spaces
     .map(s => `<li><strong>${s.name}</strong> &mdash; ${humanRole(s.role)}</li>`)
@@ -55,5 +57,7 @@ export async function sendInviteEmail(opts: {
     to: opts.to,
     subject: `You've been invited to join ${opts.orgName} on ChannelOps`,
     html,
+    ...(opts.fromEmail && { from: opts.fromEmail }),
+    ...(opts.fromName && { fromName: opts.fromName }),
   });
 }
