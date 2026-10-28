@@ -80,7 +80,7 @@ async function sendViaMailtrap(payload: EmailPayload): Promise<string> {
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      from: { email: fromEmail, name: payload.fromName ?? 'ChannelOps' },
+      from: { email: fromEmail, name: payload.fromName ?? process.env['APP_NAME'] ?? 'ChannelOps' },
       to: (Array.isArray(payload.to) ? payload.to : [payload.to]).map(email => ({ email })),
       subject: payload.subject,
       ...(payload.html && { html: payload.html }),

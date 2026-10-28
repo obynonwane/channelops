@@ -31,3 +31,6 @@ export const channelDispatchQueue = new Queue('channel-dispatch', { connection }
 
 // Ack polling — polls Slack reactions + sends overdue nudge emails (every 30 min)
 export const ackPollQueue = new Queue('ack-poll', { connection });
+
+// CRM sync — triggered manually or on schedule, one job per org per provider
+export const crmSyncQueue = new Queue('crm-sync', { connection });

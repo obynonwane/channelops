@@ -2,10 +2,15 @@ import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { eq, and } from 'drizzle-orm';
+import { Queue } from 'bullmq';
 import { getDb } from '../database.js';
 import { crmConnections } from '../db/index.js';
 import { orgContext } from '../middleware/org-context.js';
 import type { HonoEnv } from '../hono-types.js';
+
+const crmSyncQueue = new Queue('crm-sync', {
+  connection: { url: process.env['REDIS_URL'] ?? 'redis://localhost:6379' },
+});
 
 const PROVIDERS = ['hubspot', 'salesforce', 'pipedrive', 'attio'] as const;
 type Provider = (typeof PROVIDERS)[number];
@@ -217,12 +222,15 @@ crmRoute.post('/sync', async c => {
 
   if (connections.length === 0) return c.json({ error: 'No connected CRMs' }, 400);
 
-  // Update last_synced_at (actual sync logic is a background worker job)
   await Promise.all(
     connections.map(conn =>
-      db.update(crmConnections).set({ lastSyncedAt: new Date() }).where(eq(crmConnections.id, conn.id))
+      crmSyncQueue.add('sync', {
+        orgId,
+        provider: conn.provider,
+        connectionId: conn.id,
+      })
     )
   );
 
-  return c.json({ ok: true, synced: connections.map(c => c.provider) });
+  return c.json({ ok: true, queued: connections.map(c => c.provider) });
 });

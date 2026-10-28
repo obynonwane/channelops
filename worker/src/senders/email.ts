@@ -60,7 +60,7 @@ export async function sendEmailMessage(
 ): Promise<{ messageId: string }> {
   const effectiveFromName = orgFromName || fromName;
   const subject = payload.subject || payload.title || '(no subject)';
-  const orgDisplayName = branding.displayName || orgFromName || fromName || 'ChannelOps';
+  const orgDisplayName = branding.displayName || orgFromName || fromName || process.env['APP_NAME'] || 'ChannelOps';
 
   const unsubToken = Buffer.from(`${toEmail}:${orgId}`).toString('base64url');
   const appUrl = process.env['APP_URL'] ?? 'https://app.channelops.io';

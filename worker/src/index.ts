@@ -9,6 +9,9 @@ import { processSandboxSetup, type SandboxSetupJob } from './processors/sandbox-
 import { processApprovalEscalations } from './processors/approval-escalation.js';
 import { processChannelDispatch, type ChannelDispatchJob } from './processors/channel-dispatch.js';
 import { processAckPoll } from './processors/ack-poll.js';
+import { processRetry, type RetryJob } from './processors/retry.js';
+import { processCrmSync, type CrmSyncJob } from './processors/crm-sync.js';
+import { crmSyncQueue } from './queues/index.js';
 import type { DispatchJob } from './processors/types.js';
 import type { ReminderJob } from './processors/reminder.js';
 
@@ -35,13 +38,22 @@ const reminderWorker = new Worker<ReminderJob>(
   { connection, concurrency: 3 }
 );
 
-const retryWorker = new Worker(
+const retryWorker = new Worker<RetryJob>(
   retryQueue.name,
   async job => {
-    console.log(`[retry] ${job.id}`);
-    // TODO: implement retry processor
+    console.log(`[retry] ${job.id} ann=${job.data.announcementId} attempt=${job.data.attemptNumber}`);
+    await processRetry(job.data);
   },
   { connection }
+);
+
+const crmSyncWorker = new Worker<CrmSyncJob>(
+  crmSyncQueue.name,
+  async job => {
+    console.log(`[crm-sync] org=${job.data.orgId} provider=${job.data.provider}`);
+    await processCrmSync(job.data);
+  },
+  { connection, concurrency: 3 }
 );
 
 const discordPollWorker = new Worker(
@@ -111,6 +123,11 @@ const channelDispatchWorker = new Worker<ChannelDispatchJob>(
 
 channelDispatchWorker.on('failed', (job, err) => {
   console.error(`[channel-dispatch] failed ${job?.id}:`, err.message);
+  if (job?.data) {
+    const { announcementId, channelId, env } = job.data;
+    retryQueue.add('retry', { announcementId, channelId, env, attemptNumber: 1 }, { delay: 5 * 60_000 })
+      .catch(e => console.error('[channel-dispatch] failed to enqueue retry:', e));
+  }
 });
 
 const ackPollWorker = new Worker(
@@ -185,6 +202,7 @@ function gracefulShutdown(signal: string) {
     announcementWorker.close(),
     reminderWorker.close(),
     retryWorker.close(),
+    crmSyncWorker.close(),
     discordPollWorker.close(),
     endpointMonitorWorker.close(),
     channelHealthWorker.close(),
@@ -207,4 +225,12 @@ approvalEscalationQueue.add(
   { repeat: { every: 15 * 60 * 1000 }, jobId: 'approval-escalation-sweep' }
 ).catch(err => console.error('[approval-escalation] failed to schedule repeatable:', err));
 
-console.log('worker started — queues: announcements, reminders, retry, discord-poll, endpoint-monitor, channel-health, sandbox-setup, approval-escalation');;
+crmSyncWorker.on('failed', (job, err) => {
+  console.error(`[crm-sync] failed ${job?.id}:`, err.message);
+});
+
+retryWorker.on('failed', (job, err) => {
+  console.error(`[retry] failed ${job?.id}:`, err.message);
+});
+
+console.log('worker started — queues: announcements, reminders, retry, discord-poll, endpoint-monitor, channel-health, sandbox-setup, approval-escalation, crm-sync');

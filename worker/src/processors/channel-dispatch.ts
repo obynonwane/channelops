@@ -60,7 +60,7 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
     logoUrl: org?.logoUrl ?? null,
     emailFromName: org?.emailFromName ?? null,
   };
-  const orgName = org?.displayName || org?.name || 'ChannelOps';
+  const orgName = org?.displayName || org?.name || process.env['APP_NAME'] || 'ChannelOps';
 
   const channel = await db.query.channels.findFirst({ where: eq(channels.id, channelId) });
   if (!channel || channel.env !== env) return;

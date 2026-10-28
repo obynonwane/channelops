@@ -81,7 +81,7 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
     emailFromName: org?.emailFromName ?? null,
   };
   // Effective sender name: custom display name (Growth+) or registered org name.
-  const orgName = org?.displayName || org?.name || 'ChannelOps';
+  const orgName = org?.displayName || org?.name || process.env['APP_NAME'] || 'ChannelOps';
 
   // Get channels for this space + env.
   const assignments = await db.query.channelSpaceAssignments.findMany({

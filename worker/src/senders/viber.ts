@@ -19,7 +19,7 @@ export async function sendViberMessage(
       receiver: userId,
       type: 'text',
       text,
-      sender: { name: orgName ?? 'ChannelOps' },
+      sender: { name: orgName ?? process.env['APP_NAME'] ?? 'ChannelOps' },
     }),
   });
 

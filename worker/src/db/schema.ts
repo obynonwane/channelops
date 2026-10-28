@@ -553,6 +553,22 @@ export const reminderTargetsRelations = relations(reminderTargets, ({ one }) => 
   channel:  one(channels,        { fields: [reminderTargets.channelId],  references: [channels.id] }),
 }));
 
+// ─── CRM CONNECTIONS ─────────────────────────────────────────────────────────
+
+export const crmConnections = pgTable(
+  'crm_connections',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
+    provider: text('provider').notNull(), // 'hubspot' | 'salesforce' | 'pipedrive' | 'attio'
+    status: text('status').notNull().default('pending'), // 'pending' | 'connected' | 'error'
+    meta: jsonb('meta'), // {access_token, refresh_token, portal_id, ...}
+    lastSyncedAt: timestamp('last_synced_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [unique().on(t.orgId, t.provider)]
+);
+
 // ─── SYSTEM SETTINGS ──────────────────────────────────────────────────────────
 
 export const systemSettings = pgTable('system_settings', {
