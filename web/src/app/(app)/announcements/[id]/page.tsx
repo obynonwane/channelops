@@ -36,6 +36,7 @@ export default function AnnouncementDetailPage() {
   const [ann, setAnn] = useState<Announcement | null>(null);
   const [delivery, setDelivery] = useState<DeliveryRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [actionError, setActionError] = useState('');
   const [cancelling, setCancelling] = useState(false);
   const [approving, setApproving] = useState(false);
   const [rejecting, setRejecting] = useState(false);
@@ -61,11 +62,12 @@ export default function AnnouncementDetailPage() {
   async function handleApprove() {
     if (!id || !ann) return;
     setApproving(true);
+    setActionError('');
     try {
       const { status } = await announcementsApi.approve(id);
       setAnn({ ...ann, status });
-    } catch {
-      /* ignore */
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Could not approve. Please try again.');
     } finally {
       setApproving(false);
     }
@@ -74,11 +76,12 @@ export default function AnnouncementDetailPage() {
   async function handleReject() {
     if (!id || !ann) return;
     setRejecting(true);
+    setActionError('');
     try {
       await announcementsApi.reject(id);
       setAnn({ ...ann, status: 'draft' });
-    } catch {
-      /* ignore */
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Could not reject. Please try again.');
     } finally {
       setRejecting(false);
     }
@@ -87,11 +90,12 @@ export default function AnnouncementDetailPage() {
   async function handleCancel() {
     if (!id || !ann) return;
     setCancelling(true);
+    setActionError('');
     try {
       await announcementsApi.cancel(id);
       setAnn({ ...ann, status: 'cancelled' });
-    } catch {
-      /* ignore */
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Could not cancel. Please try again.');
     } finally {
       setCancelling(false);
     }
@@ -213,6 +217,25 @@ export default function AnnouncementDetailPage() {
           )}
         </div>
       </div>
+
+      {/* Action error */}
+      {actionError && (
+        <div style={{
+          background: 'var(--color-error-light)',
+          border: '1px solid #FECACA',
+          borderRadius: 8,
+          padding: '10px 14px',
+          marginBottom: 16,
+          color: 'var(--color-error)',
+          fontSize: 13,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+        }}>
+          <span>{actionError}</span>
+          <button onClick={() => setActionError('')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-error)', fontSize: 16, lineHeight: 1, padding: '0 2px' }}>×</button>
+        </div>
+      )}
 
       {/* Approval banner */}
       {ann.status === 'pending_approval' && (

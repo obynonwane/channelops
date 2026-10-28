@@ -374,9 +374,9 @@ export default function NewAnnouncementPage() {
                 style={{ width: 16, height: 16, cursor: 'pointer', marginTop: 2 }}
               />
               <div>
-                <p style={{ fontSize: 14, fontWeight: 500, margin: '0 0 2px' }}>Request acknowledgment</p>
+                <p style={{ fontSize: 14, fontWeight: 500, margin: '0 0 2px' }}>Request confirmation</p>
                 <p style={{ fontSize: 12, color: 'var(--color-text-secondary)', margin: 0 }}>
-                  Recipients confirm they've acted on this message. Follow-ups fire automatically until everyone responds.
+                  Recipients confirm they have read or acted on this message. Reminders send automatically until everyone responds.
                 </p>
               </div>
             </label>

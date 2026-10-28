@@ -53,9 +53,9 @@ export default function EmergencyStopPage() {
   }
 
   return (
-    <div style={{ padding: 32, maxWidth: 600 }}>
-      <div style={{ marginBottom: 32 }}>
-        <h1 style={{ fontSize: 20, fontWeight: 700, margin: 0 }}>Emergency stop</h1>
+    <div style={{ padding: '32px 40px', maxWidth: 600 }}>
+      <div style={{ marginBottom: 28 }}>
+        <h1 style={{ fontSize: 20, fontWeight: 700, margin: 0, color: 'var(--color-text)' }}>Emergency stop</h1>
         <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: '4px 0 0' }}>
           Immediately halt all outbound messages across every channel in your workspace.
         </p>
@@ -67,7 +67,7 @@ export default function EmergencyStopPage() {
         <>
           {active && (
             <div style={{
-              background: '#FEF2F2',
+              background: 'var(--color-error-light)',
               border: '1px solid #FECACA',
               borderRadius: 8,
               padding: 20,
@@ -82,30 +82,29 @@ export default function EmergencyStopPage() {
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 flexShrink: 0,
               }}>
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#EF4444" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="var(--color-error)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <circle cx="8" cy="8" r="7"/>
                   <path d="M8 5v3M8 11h.01"/>
                 </svg>
               </div>
               <div style={{ flex: 1 }}>
-                <p style={{ fontSize: 14, fontWeight: 700, color: '#B91C1C', margin: '0 0 4px' }}>
+                <p style={{ fontSize: 14, fontWeight: 700, color: 'var(--color-error)', margin: '0 0 4px' }}>
                   Emergency stop is active
                 </p>
-                <p style={{ fontSize: 13, color: '#DC2626', margin: '0 0 12px' }}>
+                <p style={{ fontSize: 13, color: 'var(--color-error)', margin: '0 0 12px', opacity: 0.85 }}>
                   No new announcements can be sent. Scheduled sends are paused.
                   {activatedAt && ` Activated ${new Date(activatedAt).toLocaleString()}.`}
                 </p>
                 <button
                   onClick={handleDeactivate}
                   disabled={acting}
+                  className="btn"
                   style={{
                     padding: '8px 16px',
-                    borderRadius: 6,
-                    border: '1px solid #EF4444',
-                    background: '#EF4444',
+                    background: 'var(--color-error)',
                     color: '#fff',
+                    border: 'none',
                     fontSize: 13,
-                    fontWeight: 600,
                     cursor: acting ? 'not-allowed' : 'pointer',
                     opacity: acting ? 0.6 : 1,
                   }}
@@ -139,30 +138,29 @@ export default function EmergencyStopPage() {
               {!showConfirm ? (
                 <button
                   onClick={() => setShowConfirm(true)}
+                  className="btn"
                   style={{
                     padding: '8px 16px',
-                    borderRadius: 6,
-                    border: '1px solid #EF4444',
+                    border: '1px solid var(--color-error)',
                     background: 'transparent',
-                    color: '#EF4444',
+                    color: 'var(--color-error)',
                     fontSize: 13,
                     fontWeight: 600,
-                    cursor: 'pointer',
                   }}
                 >
                   Activate emergency stop
                 </button>
               ) : (
                 <div style={{
-                  background: '#FFF7ED',
+                  background: 'var(--color-warning-light)',
                   border: '1px solid #FED7AA',
                   borderRadius: 6,
                   padding: 16,
                 }}>
-                  <p style={{ fontSize: 13, fontWeight: 600, color: '#92400E', margin: '0 0 8px' }}>
+                  <p style={{ fontSize: 13, fontWeight: 600, color: 'var(--color-warning)', margin: '0 0 8px' }}>
                     This will stop all outbound messages immediately.
                   </p>
-                  <p style={{ fontSize: 13, color: '#B45309', margin: '0 0 12px' }}>
+                  <p style={{ fontSize: 13, color: 'var(--color-warning)', margin: '0 0 12px', opacity: 0.85 }}>
                     Type <strong>STOP</strong> below to confirm.
                   </p>
                   <input
@@ -170,27 +168,19 @@ export default function EmergencyStopPage() {
                     value={confirmText}
                     onChange={e => setConfirmText(e.target.value)}
                     placeholder="Type STOP to confirm"
-                    style={{
-                      width: '100%',
-                      padding: '7px 11px',
-                      border: '1px solid #FED7AA',
-                      borderRadius: 4,
-                      fontSize: 13,
-                      background: '#fff',
-                      marginBottom: 10,
-                      boxSizing: 'border-box',
-                    }}
+                    className="input"
+                    style={{ marginBottom: 10 }}
                   />
                   <div style={{ display: 'flex', gap: 8 }}>
                     <button
                       onClick={handleActivate}
                       disabled={acting || confirmText !== 'STOP'}
+                      className="btn"
                       style={{
                         padding: '8px 16px',
-                        borderRadius: 6,
+                        background: confirmText === 'STOP' ? 'var(--color-error)' : 'var(--color-border)',
+                        color: confirmText === 'STOP' ? '#fff' : 'var(--color-text-disabled)',
                         border: 'none',
-                        background: confirmText === 'STOP' ? '#EF4444' : '#D1D5DB',
-                        color: '#fff',
                         fontSize: 13,
                         fontWeight: 600,
                         cursor: confirmText !== 'STOP' || acting ? 'not-allowed' : 'pointer',
@@ -200,14 +190,8 @@ export default function EmergencyStopPage() {
                     </button>
                     <button
                       onClick={() => { setShowConfirm(false); setConfirmText(''); }}
-                      style={{
-                        padding: '8px 14px',
-                        borderRadius: 6,
-                        border: '1px solid var(--color-border)',
-                        background: 'transparent',
-                        fontSize: 13,
-                        cursor: 'pointer',
-                      }}
+                      className="btn btn-secondary"
+                      style={{ padding: '8px 14px', fontSize: 13 }}
                     >
                       Cancel
                     </button>

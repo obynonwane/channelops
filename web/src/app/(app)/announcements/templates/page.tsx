@@ -51,6 +51,7 @@ export default function TemplatesPage() {
   const [form, setForm] = useState<FormData>(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   useEffect(() => {
     load();
@@ -113,6 +114,7 @@ export default function TemplatesPage() {
   }
 
   async function handleDelete(id: string) {
+    setConfirmDeleteId(null);
     setDeleteId(id);
     try {
       await announcementTemplates.delete(id);
@@ -302,19 +304,39 @@ export default function TemplatesPage() {
                   </button>
                   <button
                     onClick={() => openEdit(t)}
-                    className="btn"
+                    className="btn btn-secondary"
                     style={{ fontSize: 12, padding: '4px 10px' }}
                   >
                     Edit
                   </button>
-                  <button
-                    onClick={() => handleDelete(t.id)}
-                    disabled={deleteId === t.id}
-                    className="btn"
-                    style={{ fontSize: 12, padding: '4px 10px', color: 'var(--color-error)' }}
-                  >
-                    {deleteId === t.id ? '…' : 'Delete'}
-                  </button>
+                  {confirmDeleteId === t.id ? (
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <span style={{ fontSize: 12, color: 'var(--color-error)', fontWeight: 500 }}>Delete?</span>
+                      <button
+                        onClick={() => handleDelete(t.id)}
+                        disabled={deleteId === t.id}
+                        className="btn"
+                        style={{ fontSize: 12, padding: '4px 10px', background: 'var(--color-error)', color: '#fff', border: 'none' }}
+                      >
+                        {deleteId === t.id ? '…' : 'Yes, delete'}
+                      </button>
+                      <button
+                        onClick={() => setConfirmDeleteId(null)}
+                        className="btn btn-secondary"
+                        style={{ fontSize: 12, padding: '4px 10px' }}
+                      >
+                        Cancel
+                      </button>
+                    </span>
+                  ) : (
+                    <button
+                      onClick={() => setConfirmDeleteId(t.id)}
+                      className="btn btn-secondary"
+                      style={{ fontSize: 12, padding: '4px 10px', color: 'var(--color-error)' }}
+                    >
+                      Delete
+                    </button>
+                  )}
                 </div>
               </div>
               {t.description && (

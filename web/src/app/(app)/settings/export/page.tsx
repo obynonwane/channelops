@@ -54,7 +54,7 @@ export default function ExportPage() {
           'Announcements & delivery logs',
           'Contact lists (email, phone)',
           'Audit log',
-          'Reminder history & acknowledgments',
+          'Reminder history & confirmation records',
         ],
       };
       setExports(prev => [newExport, ...prev]);
@@ -84,7 +84,7 @@ export default function ExportPage() {
             'All announcements and delivery logs',
             'Contact lists (email addresses, phone numbers)',
             'Audit log (all org activity)',
-            'Reminder history and acknowledgments',
+            'Reminder history and confirmation records',
           ].map(item => (
             <li key={item} className="flex items-center gap-2 text-sm text-slate-300">
               <span className="text-green-400 shrink-0">✓</span>

@@ -49,24 +49,26 @@ export default function ApprovalAvailabilityPage() {
 
   if (loading) {
     return (
-      <div style={{ padding: '2rem', color: '#666', fontSize: 14 }}>Loading…</div>
+      <div style={{ padding: '32px 40px', color: 'var(--color-text-secondary)', fontSize: 14 }}>Loading…</div>
     );
   }
 
   return (
-    <div style={{ maxWidth: 600, padding: '2rem' }}>
-      <h1 style={{ fontSize: 20, fontWeight: 700, marginBottom: 8, color: '#0F0E0C' }}>
-        Approval availability
-      </h1>
-      <p style={{ fontSize: 14, color: '#666', marginBottom: 28, lineHeight: 1.5 }}>
-        Let your team know when you are unavailable to approve announcements and who should cover
-        for you. Pending approvals will be routed to your backup automatically.
-      </p>
+    <div style={{ maxWidth: 600, padding: '32px 40px' }}>
+      <div style={{ marginBottom: 28 }}>
+        <h1 style={{ fontSize: 20, fontWeight: 700, margin: 0, color: 'var(--color-text)' }}>
+          Approval availability
+        </h1>
+        <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: '4px 0 0', lineHeight: 1.5 }}>
+          Let your team know when you are unavailable to approve announcements and who should cover
+          for you. Pending approvals will be routed to your backup automatically.
+        </p>
+      </div>
 
       {error && (
         <div style={{
-          background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 8,
-          padding: '10px 14px', marginBottom: 20, color: '#991B1B', fontSize: 14,
+          background: 'var(--color-error-light)', border: '1px solid #FECACA', borderRadius: 8,
+          padding: '10px 14px', marginBottom: 20, color: 'var(--color-error)', fontSize: 13,
         }}>
           {error}
         </div>
@@ -74,8 +76,8 @@ export default function ApprovalAvailabilityPage() {
 
       {saved && (
         <div style={{
-          background: '#F0FDF4', border: '1px solid #BBF7D0', borderRadius: 8,
-          padding: '10px 14px', marginBottom: 20, color: '#166534', fontSize: 14,
+          background: 'var(--color-success-light)', border: '1px solid #BBF7D0', borderRadius: 8,
+          padding: '10px 14px', marginBottom: 20, color: 'var(--color-success)', fontSize: 13,
         }}>
           Availability saved.
         </div>
@@ -83,10 +85,10 @@ export default function ApprovalAvailabilityPage() {
 
       {/* Available / OOO toggle */}
       <div style={{ marginBottom: 28 }}>
-        <label style={{ fontSize: 13, fontWeight: 600, color: '#374151', display: 'block', marginBottom: 12 }}>
+        <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--color-text)', display: 'block', marginBottom: 12 }}>
           Your status
         </label>
-        <div style={{ display: 'flex', gap: 12 }}>
+        <div style={{ display: 'flex', gap: 10 }}>
           {([true, false] as const).map(val => (
             <button
               key={String(val)}
@@ -94,12 +96,13 @@ export default function ApprovalAvailabilityPage() {
               style={{
                 padding: '8px 20px',
                 borderRadius: 8,
-                border: available === val ? '2px solid #C84000' : '1px solid #D1D5DB',
-                background: available === val ? '#FFF7F5' : '#fff',
-                color: available === val ? '#C84000' : '#374151',
+                border: available === val ? '2px solid var(--color-brand)' : '1px solid var(--color-border)',
+                background: available === val ? 'var(--color-brand-light)' : 'var(--color-surface)',
+                color: available === val ? 'var(--color-brand)' : 'var(--color-text)',
                 fontWeight: available === val ? 700 : 400,
                 fontSize: 14,
                 cursor: 'pointer',
+                transition: 'border-color 120ms, background 120ms',
               }}
             >
               {val ? 'Available' : 'Out of office'}
@@ -112,39 +115,34 @@ export default function ApprovalAvailabilityPage() {
         <>
           {/* Return date */}
           <div style={{ marginBottom: 24 }}>
-            <label style={{ fontSize: 13, fontWeight: 600, color: '#374151', display: 'block', marginBottom: 6 }}>
+            <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--color-text)', display: 'block', marginBottom: 6 }}>
               Available again from
             </label>
             <input
               type="datetime-local"
               value={unavailableUntil}
               onChange={e => setUnavailableUntil(e.target.value)}
-              style={{
-                border: '1px solid #D1D5DB', borderRadius: 8, padding: '8px 12px',
-                fontSize: 14, width: '100%', outline: 'none', boxSizing: 'border-box',
-              }}
+              className="input"
+              style={{ borderRadius: 8, padding: '8px 12px', fontSize: 14 }}
             />
-            <p style={{ fontSize: 12, color: '#9CA3AF', marginTop: 4 }}>
+            <p style={{ fontSize: 12, color: 'var(--color-text-disabled)', marginTop: 4 }}>
               Approvals will route to your backup until this date and time.
             </p>
           </div>
 
           {/* Backup approver */}
           <div style={{ marginBottom: 28 }}>
-            <label style={{ fontSize: 13, fontWeight: 600, color: '#374151', display: 'block', marginBottom: 6 }}>
+            <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--color-text)', display: 'block', marginBottom: 6 }}>
               Backup approver
             </label>
             {members.length === 0 ? (
-              <p style={{ fontSize: 13, color: '#9CA3AF' }}>No other team members found.</p>
+              <p style={{ fontSize: 13, color: 'var(--color-text-disabled)' }}>No other team members found.</p>
             ) : (
               <select
                 value={backupUserId}
                 onChange={e => setBackupUserId(e.target.value)}
-                style={{
-                  border: '1px solid #D1D5DB', borderRadius: 8, padding: '8px 12px',
-                  fontSize: 14, width: '100%', background: '#fff', outline: 'none',
-                  boxSizing: 'border-box',
-                }}
+                className="input"
+                style={{ borderRadius: 8, padding: '8px 12px', fontSize: 14, background: 'var(--color-surface)' }}
               >
                 <option value="">— no backup selected —</option>
                 {members.map(m => (
@@ -154,7 +152,7 @@ export default function ApprovalAvailabilityPage() {
                 ))}
               </select>
             )}
-            <p style={{ fontSize: 12, color: '#9CA3AF', marginTop: 4 }}>
+            <p style={{ fontSize: 12, color: 'var(--color-text-disabled)', marginTop: 4 }}>
               This person will receive approval request emails while you are out.
             </p>
           </div>
@@ -164,14 +162,10 @@ export default function ApprovalAvailabilityPage() {
       <button
         onClick={save}
         disabled={saving}
-        style={{
-          background: '#C84000', color: '#fff', border: 'none',
-          borderRadius: 8, padding: '10px 24px', fontSize: 14,
-          fontWeight: 600, cursor: saving ? 'not-allowed' : 'pointer',
-          opacity: saving ? 0.7 : 1,
-        }}
+        className="btn btn-primary"
+        style={{ padding: '10px 24px', fontSize: 14 }}
       >
-        {saving ? 'Saving…' : 'Save'}
+        {saving ? 'Saving…' : 'Save changes'}
       </button>
     </div>
   );
