@@ -9,7 +9,7 @@ export async function sendRocketchatMessage(
   const res = await fetch(webhookUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text, username: 'ChannelOps' }),
+    body: JSON.stringify({ text, username: process.env['APP_NAME'] ?? 'ChannelOps' }),
   });
 
   if (!res.ok) {

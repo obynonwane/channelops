@@ -201,7 +201,7 @@ export async function dispatchReply(
       const viberRes = await fetch('https://chatapi.viber.com/pa/send_message', {
         method: 'POST',
         headers: { 'X-Viber-Auth-Token': token, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ receiver: channel.externalId, type: 'text', text: replyText, sender: { name: 'ChannelOps' } }),
+        body: JSON.stringify({ receiver: channel.externalId, type: 'text', text: replyText, sender: { name: process.env['APP_NAME'] ?? 'ChannelOps' } }),
       });
       if (!viberRes.ok) throw new Error(`Viber reply error ${viberRes.status}`);
       break;
@@ -216,7 +216,7 @@ export async function dispatchReply(
       const whRes = await fetch(token, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text, username: 'ChannelOps' }),
+        body: JSON.stringify({ text, username: process.env['APP_NAME'] ?? 'ChannelOps' }),
       });
       if (!whRes.ok) {
         const body = await whRes.text();

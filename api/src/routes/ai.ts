@@ -13,8 +13,9 @@ const chatSchema = z.object({
   message: z.string().min(1).max(2000),
 });
 
-const SYSTEM_PROMPT = `You are ChannelOps AI, an assistant embedded in the ChannelOps platform.
-ChannelOps is a B2B communication platform for teams managing partner networks across messaging platforms (Slack, Telegram, Discord, WhatsApp, Teams, Email, SMS, etc.).
+const appName = process.env['APP_NAME'] ?? 'ChannelOps';
+const SYSTEM_PROMPT = `You are ${appName} AI, an assistant embedded in the ${appName} platform.
+${appName} is a B2B communication platform for teams managing partner networks across messaging platforms (Slack, Telegram, Discord, WhatsApp, Teams, Email, SMS, etc.).
 
 You help operators:
 - Understand delivery stats, acknowledgment rates, and reminder progress

@@ -35,7 +35,7 @@ export async function sendInviteEmail(opts: {
 <body style="font-family:system-ui,sans-serif;color:#0F0E0C;padding:32px;max-width:520px;">
   <p style="margin:0 0 20px;">
     <strong>${opts.inviterName}</strong> invited you to join
-    <strong>${opts.orgName}</strong> on ChannelOps.
+    <strong>${opts.orgName}</strong> on ${process.env['APP_NAME'] ?? 'ChannelOps'}.
   </p>
   ${opts.spaces.length > 0 ? `
   <p style="margin:0 0 8px;font-size:14px;color:#6B6560;">You'll have access to:</p>
@@ -55,7 +55,7 @@ export async function sendInviteEmail(opts: {
 
   await sendEmail({
     to: opts.to,
-    subject: `You've been invited to join ${opts.orgName} on ChannelOps`,
+    subject: `You've been invited to join ${opts.orgName} on ${process.env['APP_NAME'] ?? 'ChannelOps'}`,
     html,
     ...(opts.fromEmail && { from: opts.fromEmail }),
     ...(opts.fromName && { fromName: opts.fromName }),

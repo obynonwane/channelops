@@ -62,12 +62,12 @@ function makeAuth() {
             body: JSON.stringify({
               from,
               to: user.email,
-              subject: 'Reset your ChannelOps password',
+              subject: `Reset your ${process.env['APP_NAME'] ?? 'ChannelOps'} password`,
               html: `<p>Hi ${user.name},</p><p>Click the link below to reset your password. It expires in 1 hour.</p><p><a href="${url}">${url}</a></p><p>If you did not request a password reset, ignore this email.</p>`,
             }),
           });
         } else {
-          console.log(`[password-reset] to=${user.email} url=${url}`);
+          console.warn('[password-reset] RESEND_API_KEY not set — reset email not sent (token redacted from logs)');
         }
       },
     },
