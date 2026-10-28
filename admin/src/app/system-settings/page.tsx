@@ -126,6 +126,45 @@ export default function SystemSettingsPage() {
         Platform-wide configuration managed by Super Admin. Changes take effect on the next operation — no restart needed.
       </p>
 
+      {/* Developer API — info-only section */}
+      <div style={{
+        background: '#fff', border: '1px solid #E5E3DF', borderRadius: 8,
+        padding: '1.25rem', marginBottom: '2rem',
+      }}>
+        <h3 style={{ margin: '0 0 0.5rem', fontSize: 13, fontWeight: 700, color: '#555', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+          Developer API — MCP Server
+        </h3>
+        <p style={{ margin: '0 0 0.75rem', fontSize: 13, color: '#444' }}>
+          AI assistants (Claude, Cursor, etc.) can connect to ChannelOps via the Model Context Protocol endpoint below.
+          Authenticate with a per-org API key created in the workspace settings.
+        </p>
+        <div style={{ display: 'grid', rowGap: 8, fontSize: 12, color: '#333' }}>
+          <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+            <span style={{ minWidth: 120, fontWeight: 600, color: '#666' }}>Endpoint</span>
+            <code style={{ background: '#F3F2F0', padding: '2px 8px', borderRadius: 4, fontFamily: 'monospace', wordBreak: 'break-all' }}>
+              {process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001'}/api/mcp
+            </code>
+          </div>
+          <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+            <span style={{ minWidth: 120, fontWeight: 600, color: '#666' }}>Protocol</span>
+            <span>MCP 2024-11-05 (Streamable HTTP / JSON-RPC 2.0)</span>
+          </div>
+          <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+            <span style={{ minWidth: 120, fontWeight: 600, color: '#666' }}>Auth</span>
+            <code style={{ background: '#F3F2F0', padding: '2px 8px', borderRadius: 4, fontFamily: 'monospace' }}>
+              Authorization: Bearer {'<org-api-key>'}
+            </code>
+          </div>
+          <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+            <span style={{ minWidth: 120, fontWeight: 600, color: '#666' }}>Tools</span>
+            <span>list_channels · list_partners · list_announcements · get_delivery_stats · create_announcement · get_conversation_summary</span>
+          </div>
+        </div>
+        <p style={{ margin: '0.75rem 0 0', fontSize: 12, color: '#888' }}>
+          API keys are managed per-org in <strong>Workspace Settings → API Keys</strong>. Keys are never stored in plain text.
+        </p>
+      </div>
+
       {!superAdmin && (
         <div style={{
           background: '#FEF3C7', border: '1px solid #FCD34D', borderRadius: 8,
