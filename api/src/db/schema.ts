@@ -43,6 +43,8 @@ export const orgs = pgTable('orgs', {
   planOverrideSpaces: integer('plan_override_spaces'),
   emergencyStopActive: boolean('emergency_stop_active').notNull().default(false),
   emergencyStopAt: timestamp('emergency_stop_at', { withTimezone: true }),
+  suspendedAt: timestamp('suspended_at', { withTimezone: true }),
+  suspendedReason: text('suspended_reason'),
   freqWarnWeekly: integer('freq_warn_weekly').default(5),
   freqBlockWeekly: integer('freq_block_weekly'),
   stripeCustomerId: text('stripe_customer_id').unique(),
@@ -816,6 +818,42 @@ export const endpointMonitorMaintenanceWindows = pgTable('endpoint_monitor_maint
   createdBy: uuid('created_by').notNull().references(() => users.id),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+// ─── ADMIN AUDIT LOG ─────────────────────────────────────────────────────────
+// Internal audit log — separate from customer audit_log. Append-only.
+
+export const adminAuditLog = pgTable(
+  'admin_audit_log',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    actorRole: text('actor_role').notNull(),   // 'admin' | 'superadmin'
+    action: text('action').notNull(),          // 'org.plan_change' | 'org.suspend' | etc.
+    targetType: text('target_type'),           // 'org' | 'plan_config' | 'user'
+    targetId: text('target_id'),
+    targetName: text('target_name'),
+    beforeState: jsonb('before_state'),
+    afterState: jsonb('after_state'),
+    reason: text('reason'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [index('admin_audit_log_created_idx').on(t.createdAt)]
+);
+
+// ─── TRIAL EVENTS ─────────────────────────────────────────────────────────────
+
+export const trialEvents = pgTable(
+  'trial_events',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id').notNull().references(() => orgs.id),
+    eventType: text('event_type').notNull(), // 'extended' | 'reset' | 'converted' | 'expired'
+    daysAdded: integer('days_added'),
+    actorRole: text('actor_role').notNull(), // 'system' | 'admin' | 'superadmin'
+    reason: text('reason'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [index('trial_events_org_idx').on(t.orgId, t.createdAt)]
+);
 
 // ─── PLAN CONFIGS ─────────────────────────────────────────────────────────────
 // DB-driven plan limits — editable from admin panel without code deploys.
