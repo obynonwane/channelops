@@ -2,7 +2,8 @@ import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 
-export const metadata = { title: 'ChannelOps Admin' };
+const APP_NAME = process.env['APP_NAME'] ?? 'ChannelOps';
+export const metadata = { title: `${APP_NAME} Admin` };
 
 type AuthResult = { ok: false } | { ok: true; role: 'admin' | 'superadmin' | 'growth' };
 
@@ -71,7 +72,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
             zIndex: 100,
           }}>
             <a href="/" style={{ fontWeight: 700, fontSize: 15, color: '#C84000', textDecoration: 'none' }}>
-              ChannelOps Admin
+              {APP_NAME} Admin
             </a>
             <a href="/orgs" style={{ color: '#ccc', fontSize: 14, textDecoration: 'none' }}>Orgs</a>
             <a href="/plan-configs" style={{ color: '#ccc', fontSize: 14, textDecoration: 'none' }}>Plans</a>
