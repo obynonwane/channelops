@@ -5,7 +5,7 @@
  */
 
 import { eq, count, countDistinct } from 'drizzle-orm';
-import { orgs, channels, spaces, users } from '../db/index.js';
+import { orgs, channels, spaces, users, planConfigs } from '../db/index.js';
 import type { Db } from '../db/index.js';
 
 export type PlanFeature =
@@ -54,7 +54,29 @@ async function getOrgPlan(db: Db, orgId: string): Promise<{ config: PlanConfig; 
   if (!org) throw new Error('Organisation not found');
 
   const key = (org.plan in PLAN_LIMITS ? org.plan : 'starter') as PlanKey;
-  return { config: PLAN_LIMITS[key]!, org };
+  const hardcoded = PLAN_LIMITS[key]!;
+
+  // Try to load DB-driven limits; fall back to hardcoded if row missing.
+  const dbConfig = await db.query.planConfigs.findFirst({
+    where: eq(planConfigs.plan, org.plan),
+  }).catch(() => null);
+
+  if (dbConfig) {
+    const dbFeatures = Array.isArray(dbConfig.features)
+      ? (dbConfig.features as string[]).filter((f): f is PlanFeature => f in ({} as Record<PlanFeature, 1>))
+      : hardcoded.features;
+    const config: PlanConfig = {
+      channels: dbConfig.maxChannels === -1 ? Infinity : dbConfig.maxChannels,
+      seats:    dbConfig.maxSeats    === -1 ? Infinity : dbConfig.maxSeats,
+      spaces:   dbConfig.maxSpaces   === -1 ? Infinity : dbConfig.maxSpaces,
+      features: dbFeatures.length > 0 ? dbFeatures : hardcoded.features,
+      label:    hardcoded.label,
+      upgradeTo: hardcoded.upgradeTo,
+    };
+    return { config, org };
+  }
+
+  return { config: hardcoded, org };
 }
 
 export async function checkChannelLimit(db: Db, orgId: string): Promise<void> {

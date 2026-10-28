@@ -10,6 +10,7 @@ import {
   unique,
   primaryKey,
   customType,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 import { relations } from 'drizzle-orm';
 
@@ -66,6 +67,8 @@ export const users = pgTable('users', {
   ssoProvider: text('sso_provider'),
   ssoSubject: text('sso_subject'),
   lastLoginAt: timestamp('last_login_at', { withTimezone: true }),
+  approvalUnavailableUntil: timestamp('approval_unavailable_until', { withTimezone: true }),
+  approvalBackupUserId: uuid('approval_backup_user_id').references((): AnyPgColumn => users.id),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   deactivatedAt: timestamp('deactivated_at', { withTimezone: true }),
 });
@@ -224,9 +227,12 @@ export const announcements = pgTable(
     trackLinks: boolean('track_links').notNull().default(false),
     localTimeSend: boolean('local_time_send').notNull().default(false),
     templateId: uuid('template_id'), // source template if created from one
+    emailSubject: text('email_subject'), // optional email-specific subject line
     urgent: boolean('urgent').notNull().default(false),
     escalationTimeoutHours: integer('escalation_timeout_hours'),
     escalationAction: text('escalation_action').default('expire'), // 'expire' | 'auto_approve' | 'escalate'
+    requestAck: boolean('request_ack').notNull().default(false),
+    ackDeadlineAt: timestamp('ack_deadline_at', { withTimezone: true }),
     createdBy: uuid('created_by').notNull().references(() => users.id),
     approvedBy: uuid('approved_by').references(() => users.id),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -609,6 +615,29 @@ export const crmConnections = pgTable(
   t => [unique().on(t.orgId, t.provider)]
 );
 
+// ─── ANNOUNCEMENT ACKS (§8.6, §19) ──────────────────────────────────────────
+
+export const announcementAcks = pgTable(
+  'announcement_acks',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    announcementId: uuid('announcement_id').notNull().references(() => announcements.id, { onDelete: 'cascade' }),
+    partnerId: uuid('partner_id').notNull().references(() => partners.id, { onDelete: 'cascade' }),
+    channelId: uuid('channel_id').references(() => channels.id, { onDelete: 'set null' }),
+    status: text('status').notNull().default('pending'), // 'pending' | 'acknowledged' | 'extended'
+    ackToken: text('ack_token').unique(),
+    acknowledgedAt: timestamp('acknowledged_at', { withTimezone: true }),
+    extensionNote: text('extension_note'),
+    platform: text('platform'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [
+    unique().on(t.announcementId, t.partnerId),
+    index('ann_acks_ann_idx').on(t.announcementId),
+    index('ann_acks_partner_idx').on(t.partnerId),
+  ]
+);
+
 // ─── RELATIONS ────────────────────────────────────────────────────────────────
 
 export const spacesRelations = relations(spaces, ({ many }) => ({
@@ -786,4 +815,19 @@ export const endpointMonitorMaintenanceWindows = pgTable('endpoint_monitor_maint
   endsAt: timestamp('ends_at', { withTimezone: true }).notNull(),
   createdBy: uuid('created_by').notNull().references(() => users.id),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+// ─── PLAN CONFIGS ─────────────────────────────────────────────────────────────
+// DB-driven plan limits — editable from admin panel without code deploys.
+// -1 = unlimited. Falls back to hardcoded constants if row missing.
+
+export const planConfigs = pgTable('plan_configs', {
+  plan: text('plan').primaryKey(),
+  maxChannels: integer('max_channels').notNull().default(20),
+  maxSeats: integer('max_seats').notNull().default(3),
+  maxSpaces: integer('max_spaces').notNull().default(1),
+  features: jsonb('features').notNull().default([]),
+  monthlyPriceCents: integer('monthly_price_cents').notNull().default(0),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });

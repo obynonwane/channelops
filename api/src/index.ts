@@ -48,8 +48,12 @@ import { emergencyStopRoute } from './routes/emergency-stop.js';
 import { announcementTemplatesRoute } from './routes/announcement-templates.js';
 import { linkTrackingRoute } from './routes/link-tracking.js';
 import { resendWebhookRoute } from './routes/resend-webhook.js';
+import { unsubscribeRoute } from './routes/unsubscribe.js';
 import { billingRoute, stripeWebhookRoute } from './routes/billing.js';
 import { crmRoute } from './routes/crm.js';
+import { adminRoute } from './routes/admin.js';
+import { ackRoute } from './routes/ack.js';
+import { portalRoute } from './routes/portal.js';
 import { ingestMessage } from './services/monitoring.js';
 import { platformConnections } from './db/index.js';
 import crypto from 'node:crypto';
@@ -254,10 +258,14 @@ app.route('/api/announcement-templates', announcementTemplatesRoute);
 app.route('/api/billing', billingRoute);
 app.route('/api/crm', crmRoute);
 
-// Public routes (no auth): link tracking redirects + Resend bounce webhook + Stripe webhook
+// Public routes (no auth): link tracking, ack confirmation, webhooks, unsubscribe
 app.route('/c', linkTrackingRoute);
+app.route('/ack', ackRoute);
+app.route('/api/unsubscribe', unsubscribeRoute);
 app.route('/webhooks', resendWebhookRoute);
 app.route('/webhooks/stripe', stripeWebhookRoute);
+app.route('/admin', adminRoute);
+app.route('/api/portal', portalRoute);  // public — no orgContext
 
 async function start(): Promise<void> {
   const databaseUrl = process.env['DATABASE_URL'];
