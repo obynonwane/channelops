@@ -45,5 +45,4 @@ coverage/
 # Misc scripts (local dev only)
 web/screenshots*.mjs
 
-# admin/ is its own standalone git repository — not tracked here
-admin/
+# admin/ app — tracked in this repo

@@ -1,0 +1,179 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { adminFetch } from '@/lib/admin-fetch';
+
+type PlanCount = { plan: string; count: number };
+
+type AnalyticsData = {
+  orgs: {
+    total: number;
+    paid: number;
+    trial: number;
+    suspended: number;
+    emergencyStop: number;
+    byPlan: PlanCount[];
+  };
+  users: { total: number };
+  recentOrgs: { id: string; name: string; plan: string; createdAt: string }[];
+  recentTrialActivity: {
+    id: string;
+    orgId: string;
+    eventType: string;
+    daysAdded: number | null;
+    actorRole: string;
+    reason: string | null;
+    createdAt: string;
+  }[];
+};
+
+const PLAN_COLORS: Record<string, string> = {
+  trial:      '#9ca3af',
+  starter:    '#3b82f6',
+  pro:        '#8b5cf6',
+  growth:     '#10b981',
+  scale:      '#f59e0b',
+  enterprise: '#C84000',
+};
+
+const PLAN_ORDER = ['trial', 'starter', 'pro', 'growth', 'scale', 'enterprise'];
+
+function StatCard({ label, value, sub, accent }: { label: string; value: number | string; sub?: string; accent?: string }) {
+  return (
+    <div style={{
+      background: '#fff', border: '1px solid #E5E3DF', borderRadius: 8,
+      padding: '1.25rem 1.5rem',
+    }}>
+      <div style={{ fontSize: 12, color: '#888', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 6 }}>
+        {label}
+      </div>
+      <div style={{ fontSize: 32, fontWeight: 800, color: accent ?? '#0F0E0C', lineHeight: 1 }}>
+        {value}
+      </div>
+      {sub && <div style={{ fontSize: 12, color: '#aaa', marginTop: 4 }}>{sub}</div>}
+    </div>
+  );
+}
+
+export default function AnalyticsPage() {
+  const [data, setData] = useState<AnalyticsData | null>(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    adminFetch<AnalyticsData>('/admin/analytics')
+      .then(setData)
+      .catch(e => setError(String(e)));
+  }, []);
+
+  if (error) return <p style={{ color: '#C84000', fontSize: 14 }}>{error}</p>;
+  if (!data) return <p style={{ color: '#666', fontSize: 14 }}>Loading analytics…</p>;
+
+  const sortedPlans = [...data.orgs.byPlan].sort(
+    (a, b) => PLAN_ORDER.indexOf(a.plan) - PLAN_ORDER.indexOf(b.plan)
+  );
+
+  const maxCount = Math.max(...sortedPlans.map(p => p.count), 1);
+
+  return (
+    <div>
+      <h2 style={{ margin: '0 0 1.5rem', fontSize: 18, fontWeight: 700, color: '#0F0E0C' }}>
+        Platform analytics
+        <span style={{ fontSize: 12, fontWeight: 400, color: '#aaa', marginLeft: 10 }}>Read-only · refreshes on load</span>
+      </h2>
+
+      {/* Stat cards */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: '1rem', marginBottom: '2rem' }}>
+        <StatCard label="Total orgs" value={data.orgs.total} />
+        <StatCard label="Paid orgs" value={data.orgs.paid} sub={`${data.orgs.total ? Math.round(data.orgs.paid / data.orgs.total * 100) : 0}% of total`} accent="#059669" />
+        <StatCard label="Trial orgs" value={data.orgs.trial} />
+        <StatCard label="Total users" value={data.users.total} />
+        <StatCard label="Suspended" value={data.orgs.suspended} {...(data.orgs.suspended > 0 && { accent: '#DC2626' })} />
+        <StatCard label="Emergency stop" value={data.orgs.emergencyStop} {...(data.orgs.emergencyStop > 0 && { accent: '#C84000' })} />
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', marginBottom: '2rem' }}>
+        {/* Plan distribution */}
+        <div style={{ background: '#fff', border: '1px solid #E5E3DF', borderRadius: 8, padding: '1.25rem 1.5rem' }}>
+          <h3 style={{ margin: '0 0 1rem', fontSize: 14, fontWeight: 700, color: '#0F0E0C' }}>Orgs by plan</h3>
+          {sortedPlans.length === 0
+            ? <p style={{ fontSize: 13, color: '#aaa', margin: 0 }}>No data yet</p>
+            : sortedPlans.map(p => (
+              <div key={p.plan} style={{ marginBottom: '0.75rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 4 }}>
+                  <span style={{ textTransform: 'capitalize', fontWeight: 600, color: '#0F0E0C' }}>{p.plan}</span>
+                  <span style={{ color: '#666' }}>{p.count}</span>
+                </div>
+                <div style={{ background: '#F1F0ED', borderRadius: 4, height: 8 }}>
+                  <div style={{
+                    width: `${(p.count / maxCount) * 100}%`,
+                    background: PLAN_COLORS[p.plan] ?? '#999',
+                    height: 8, borderRadius: 4, transition: 'width 0.4s',
+                  }} />
+                </div>
+              </div>
+            ))
+          }
+        </div>
+
+        {/* Recent trial activity */}
+        <div style={{ background: '#fff', border: '1px solid #E5E3DF', borderRadius: 8, padding: '1.25rem 1.5rem' }}>
+          <h3 style={{ margin: '0 0 1rem', fontSize: 14, fontWeight: 700, color: '#0F0E0C' }}>Recent trial activity</h3>
+          {data.recentTrialActivity.length === 0
+            ? <p style={{ fontSize: 13, color: '#aaa', margin: 0 }}>No trial events yet</p>
+            : data.recentTrialActivity.map(ev => (
+              <div key={ev.id} style={{ marginBottom: '0.75rem', fontSize: 12, lineHeight: 1.5 }}>
+                <span style={{ fontWeight: 700, textTransform: 'capitalize', color: '#0F0E0C' }}>{ev.eventType}</span>
+                {ev.daysAdded != null && <span style={{ color: '#059669', fontWeight: 600 }}> +{ev.daysAdded}d</span>}
+                {' · '}
+                <span style={{ color: '#888' }}>{new Date(ev.createdAt).toLocaleDateString()} by {ev.actorRole}</span>
+                {ev.reason && <div style={{ color: '#aaa', fontSize: 11 }}>{ev.reason}</div>}
+              </div>
+            ))
+          }
+        </div>
+      </div>
+
+      {/* Recently created orgs */}
+      <div style={{ background: '#fff', border: '1px solid #E5E3DF', borderRadius: 8, overflow: 'hidden' }}>
+        <div style={{ padding: '1rem 1.25rem', borderBottom: '1px solid #E5E3DF' }}>
+          <h3 style={{ margin: 0, fontSize: 14, fontWeight: 700, color: '#0F0E0C' }}>Recently created organisations</h3>
+        </div>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+          <thead>
+            <tr style={{ background: '#F9F8F6', textAlign: 'left' }}>
+              <th style={{ padding: '0.6rem 1.25rem', fontWeight: 600, color: '#555' }}>Name</th>
+              <th style={{ padding: '0.6rem 1.25rem', fontWeight: 600, color: '#555' }}>Plan</th>
+              <th style={{ padding: '0.6rem 1.25rem', fontWeight: 600, color: '#555' }}>Joined</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.recentOrgs.map(org => (
+              <tr key={org.id} style={{ borderTop: '1px solid #E5E3DF' }}>
+                <td style={{ padding: '0.6rem 1.25rem', fontWeight: 600, color: '#0F0E0C' }}>{org.name}</td>
+                <td style={{ padding: '0.6rem 1.25rem' }}>
+                  <span style={{
+                    background: PLAN_COLORS[org.plan] ?? '#999',
+                    color: '#fff', padding: '2px 8px', borderRadius: 20,
+                    fontSize: 11, fontWeight: 700, textTransform: 'capitalize',
+                  }}>
+                    {org.plan}
+                  </span>
+                </td>
+                <td style={{ padding: '0.6rem 1.25rem', color: '#666' }}>
+                  {new Date(org.createdAt).toLocaleDateString()}
+                </td>
+              </tr>
+            ))}
+            {data.recentOrgs.length === 0 && (
+              <tr>
+                <td colSpan={3} style={{ padding: '2rem', textAlign: 'center', color: '#aaa', fontSize: 13 }}>
+                  No organisations yet
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
