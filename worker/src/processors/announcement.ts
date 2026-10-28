@@ -43,7 +43,7 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
   // Load org branding (display name, logo, email from-name).
   const org = await db.query.orgs.findFirst({
     where: eq(orgs.id, announcement.orgId),
-    columns: { name: true, displayName: true, logoUrl: true, emailFromName: true },
+    columns: { name: true, displayName: true, logoUrl: true, emailFromName: true, emailDomain: true, emailDomainVerified: true },
   });
   const branding = {
     displayName: org?.displayName ?? null,
@@ -153,9 +153,14 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
         ({ messageId } = await sendSmsMessage(accountSid, encryptedToken, fromNumber, channel.externalId, payload, orgName));
       } else if (channel.platform === 'email') {
         const emailMeta = conn.meta as Record<string, string> | null;
-        const fromEmail = emailMeta?.['fromEmail'] ?? '';
+        const connFromEmail = emailMeta?.['fromEmail'] ?? '';
         const fromName = emailMeta?.['fromName'] ?? '';
-        if (!fromEmail) throw new Error('Email connection missing fromEmail');
+        if (!connFromEmail) throw new Error('Email connection missing fromEmail');
+        // Org's verified custom sending domain overrides the connection-level From address.
+        const fromEmail =
+          org?.emailDomain && org.emailDomainVerified
+            ? `noreply@${org.emailDomain}`
+            : connFromEmail;
         ({ messageId } = await sendEmailMessage(fromEmail, fromName, channel.externalId, payload, branding.emailFromName));
       } else if (channel.platform === 'line') {
         ({ messageId } = await sendLineMessage(encryptedToken, channel.externalId, payload, orgName));
