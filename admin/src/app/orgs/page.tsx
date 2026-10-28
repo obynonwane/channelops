@@ -541,18 +541,27 @@ export default function OrgsPage() {
     ? orgs.filter(o => o.name.toLowerCase().includes(search.toLowerCase()) || o.slug.includes(search.toLowerCase()))
     : orgs;
 
-  if (loading) return <p style={{ color: '#666', fontSize: 14 }}>Loading organisations…</p>;
+  if (loading) return (
+    <div>
+      <style>{`@keyframes _spin { to { transform: rotate(360deg); } }`}</style>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: '#888', fontSize: 13 }}>
+        <div style={{ width: 18, height: 18, border: '3px solid #E5E3DF', borderTopColor: '#C84000', borderRadius: '50%', animation: '_spin 0.8s linear infinite', flexShrink: 0 }} />
+        Loading organisations…
+      </div>
+    </div>
+  );
   if (error)   return <p style={{ color: '#C84000', fontSize: 14 }}>{error}</p>;
 
   return (
     <div style={{ display: 'flex', gap: '1.5rem', alignItems: 'flex-start' }}>
+      <style>{`@keyframes _spin { to { transform: rotate(360deg); } }`}</style>
 
       {/* ── Org list ─────────────────────────────────────────────────────── */}
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-          <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: '#0F0E0C' }}>
+          <h1 style={{ margin: 0, fontSize: 20, fontWeight: 700, color: '#0F0E0C' }}>
             Organisations <span style={{ color: '#888', fontWeight: 400, fontSize: 14 }}>({filteredOrgs.length})</span>
-          </h2>
+          </h1>
           <input
             type="text"
             placeholder="Search by name or slug…"
