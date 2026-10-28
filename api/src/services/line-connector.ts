@@ -11,7 +11,7 @@ export async function connectLineChannel(
     channelName: string;
     chatId: string;
   }
-): Promise<{ connectionId: string; channelId: string }> {
+): Promise<{ connectionId: string; channelId: string; webhookRegistered: boolean }> {
   // Verify the access token
   const res = await fetch('https://api.line.me/v2/bot/info', {
     headers: { Authorization: `Bearer ${opts.channelAccessToken}` },
@@ -42,5 +42,21 @@ export async function connectLineChannel(
     env: 'live',
   });
 
-  return { connectionId: connection.id, channelId: channel.id };
+  // Register webhook URL with LINE Messaging API
+  const appUrl = process.env['APP_URL'] ?? '';
+  let webhookRegistered = false;
+  if (appUrl) {
+    const webhookUrl = `${appUrl}/api/connectors/line/webhook`;
+    const webhookRes = await fetch('https://api.line.me/v2/bot/channel/webhook/endpoint', {
+      method: 'PUT',
+      headers: {
+        Authorization: `Bearer ${opts.channelAccessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ webhookEndpointUrl: webhookUrl }),
+    });
+    webhookRegistered = webhookRes.ok;
+  }
+
+  return { connectionId: connection.id, channelId: channel.id, webhookRegistered };
 }

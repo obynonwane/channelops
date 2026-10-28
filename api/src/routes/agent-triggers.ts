@@ -147,10 +147,50 @@ agentTriggersRoute.post('/:id/test', async c => {
 
   if (!trigger) return c.json({ error: 'Not found' }, 404);
 
+  // Build a sample payload matching the trigger source format
+  const testPayload: Record<string, unknown> = {
+    source: trigger.source,
+    event: 'test',
+    timestamp: new Date().toISOString(),
+    data: {
+      title: '[Test] Sample alert from ChannelOps',
+      body: 'This is a test trigger event. If autoApprove is on, a draft will be created automatically.',
+      severity: 'info',
+    },
+  };
+
+  let deliveryStatus: 'ok' | 'error' = 'ok';
+  let deliveryError: string | null = null;
+
+  try {
+    const res = await fetch(trigger.webhookUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-ChannelOps-Secret': trigger.webhookSecret,
+        'X-ChannelOps-Source': trigger.source,
+      },
+      body: JSON.stringify(testPayload),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!res.ok) {
+      deliveryStatus = 'error';
+      deliveryError = `Trigger webhook returned ${res.status}`;
+    }
+  } catch (err) {
+    deliveryStatus = 'error';
+    deliveryError = err instanceof Error ? err.message : String(err);
+  }
+
   await db
     .update(agentTriggerRules)
     .set({ lastFiredAt: new Date() })
     .where(eq(agentTriggerRules.id, id));
 
-  return c.json({ ok: true, message: 'Test event fired. An announcement draft will appear shortly.' });
+  return c.json({
+    ok: deliveryStatus === 'ok',
+    status: deliveryStatus,
+    ...(deliveryError && { error: deliveryError }),
+    message: 'Test event fired. An announcement draft will appear shortly if autoApprove is on.',
+  });
 });

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { connectors } from '../../../../lib/api';
 
@@ -432,6 +432,8 @@ export default function IntegrationsPage() {
           desc="Post to Teams channels via incoming webhook."
           connections={teamsConns}
           onConnect={() => setTeamsModal(true)}
+          onDisconnect={connectors.teams.disconnect}
+          onRefresh={refreshConnections}
         />
         {/* Google Chat */}
         <WebhookPlatformCard
@@ -440,6 +442,8 @@ export default function IntegrationsPage() {
           desc="Send cards to Google Chat spaces via webhook."
           connections={googleChatConns}
           onConnect={() => setGcModal(true)}
+          onDisconnect={connectors.google_chat.disconnect}
+          onRefresh={refreshConnections}
         />
         {/* Mattermost */}
         <WebhookPlatformCard
@@ -448,6 +452,8 @@ export default function IntegrationsPage() {
           desc="Self-hosted Mattermost via incoming webhook URL."
           connections={mattermostConns}
           onConnect={() => setMmModal(true)}
+          onDisconnect={connectors.mattermost.disconnect}
+          onRefresh={refreshConnections}
         />
         {/* Line */}
         <WebhookPlatformCard
@@ -456,6 +462,8 @@ export default function IntegrationsPage() {
           desc="Reach partners on Line via the Messaging API."
           connections={lineConns}
           onConnect={() => setLineModal(true)}
+          onDisconnect={connectors.line.disconnect}
+          onRefresh={refreshConnections}
         />
         {/* Viber */}
         <WebhookPlatformCard
@@ -464,6 +472,8 @@ export default function IntegrationsPage() {
           desc="Send via Viber Business Messages."
           connections={viberConns}
           onConnect={() => setViberModal(true)}
+          onDisconnect={connectors.viber.disconnect}
+          onRefresh={refreshConnections}
         />
       </div>
       <div className="grid grid-cols-2 gap-3">
@@ -875,15 +885,35 @@ function ModalActions({ onCancel, onConfirm, loading, disabled }: { onCancel: ()
   );
 }
 
+type DisconnectFn = (id: string) => Promise<{ ok: boolean }>;
+
 type WebhookPlatformCardProps = {
   id: string;
   name: string;
   desc: string;
   connections: Connection[];
   onConnect: () => void;
+  onDisconnect: DisconnectFn;
+  onRefresh: () => void;
 };
 
-function WebhookPlatformCard({ id, name, desc, connections, onConnect }: WebhookPlatformCardProps) {
+function WebhookPlatformCard({ id, name, desc, connections, onConnect, onDisconnect, onRefresh }: WebhookPlatformCardProps) {
+  const [confirmId, setConfirmId] = React.useState<string | null>(null);
+  const [disconnecting, setDisconnecting] = React.useState<string | null>(null);
+
+  async function handleDisconnect(connId: string) {
+    setDisconnecting(connId);
+    try {
+      await onDisconnect(connId);
+      onRefresh();
+    } catch {
+      // silently ignore; refresh will show current state
+    } finally {
+      setDisconnecting(null);
+      setConfirmId(null);
+    }
+  }
+
   return (
     <div className="rounded-xl p-5" style={{ background: 'var(--surface)', border: '1px solid var(--surface-border)' }}>
       <div className="flex items-start justify-between gap-4">
@@ -904,6 +934,31 @@ function WebhookPlatformCard({ id, name, desc, connections, onConnect }: Webhook
             <div key={conn.id} className="flex items-center gap-3 text-sm" style={{ borderTop: '1px solid var(--surface-border)', paddingTop: '0.75rem' }}>
               <span className="w-1.5 h-1.5 rounded-full bg-green-400 shrink-0" />
               <span className="text-slate-300 flex-1">{conn.displayName ?? conn.name}</span>
+              {confirmId === conn.id ? (
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-slate-400">Disconnect?</span>
+                  <button
+                    onClick={() => handleDisconnect(conn.id)}
+                    disabled={disconnecting === conn.id}
+                    className="text-xs px-2 py-1 rounded text-red-400 border border-red-400/30 hover:bg-red-500/10 transition-colors disabled:opacity-40"
+                  >
+                    {disconnecting === conn.id ? 'Removing…' : 'Yes'}
+                  </button>
+                  <button
+                    onClick={() => setConfirmId(null)}
+                    className="text-xs px-2 py-1 rounded text-slate-500 border border-white/10 hover:text-white transition-colors"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              ) : (
+                <button
+                  onClick={() => setConfirmId(conn.id)}
+                  className="text-xs text-slate-500 hover:text-red-400 transition-colors"
+                >
+                  Disconnect
+                </button>
+              )}
             </div>
           ))}
         </div>

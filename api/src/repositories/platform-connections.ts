@@ -81,3 +81,17 @@ export async function setPlatformConnectionStatus(
       and(eq(platformConnections.id, id), eq(platformConnections.orgId, orgId))
     );
 }
+
+export async function deletePlatformConnection(
+  db: Db,
+  id: string,
+  orgId: string
+) {
+  const result = await db
+    .delete(platformConnections)
+    .where(
+      and(eq(platformConnections.id, id), eq(platformConnections.orgId, orgId))
+    )
+    .returning({ id: platformConnections.id });
+  return result.length > 0;
+}

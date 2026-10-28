@@ -1,6 +1,8 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
+
+const APP_NAME = process.env['NEXT_PUBLIC_APP_NAME'] ?? 'ChannelOps';
 import { ask } from '../../../lib/api';
 
 type Message = {
@@ -23,7 +25,7 @@ export default function AskPage() {
     {
       id: 'welcome',
       role: 'assistant',
-      content: "Hi! Ask me anything about your workspace — announcements, delivery stats, partners, channels, or conversations. I'll look at your live data and answer in plain English.",
+      content: `Hi! Ask me anything about your workspace — announcements, delivery stats, partners, channels, or conversations. I'll look at your live data and answer in plain English.`,
       ts: new Date(),
     },
   ]);
@@ -77,7 +79,7 @@ export default function AskPage() {
           ✦
         </div>
         <div>
-          <h1 className="text-sm font-semibold">Ask ChannelOps</h1>
+          <h1 className="text-sm font-semibold">Ask {APP_NAME}</h1>
           <p className="text-xs text-slate-500">AI assistant for your partner network</p>
         </div>
         <div className="ml-auto">

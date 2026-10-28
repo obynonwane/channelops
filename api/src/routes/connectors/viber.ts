@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 import { getDb } from '../../database.js';
 import { orgContext } from '../../middleware/org-context.js';
 import { connectViberBot } from '../../services/viber-connector.js';
-import { getPlatformConnectionsByOrg } from '../../repositories/platform-connections.js';
+import { getPlatformConnectionsByOrg, deletePlatformConnection } from '../../repositories/platform-connections.js';
 import { platformConnections } from '../../db/index.js';
 import { eq } from 'drizzle-orm';
 import { decryptSecret } from '../../db/index.js';
@@ -25,7 +25,13 @@ viberRoute.post('/connect', orgContext, zValidator('json', connectSchema), async
   const db = getDb();
   try {
     const result = await connectViberBot(db, { orgId, botToken, botName });
-    return c.json(result, 201);
+    return c.json({
+      connectionId: result.connectionId,
+      webhookRegistered: result.webhookRegistered,
+      message: result.webhookRegistered
+        ? 'Connected and webhook registered.'
+        : 'Connected. Set APP_URL in the environment to enable auto webhook registration.',
+    }, 201);
   } catch (err) {
     return c.json({ error: String(err) }, 400);
   }
@@ -36,6 +42,15 @@ viberRoute.get('/connections', orgContext, async c => {
   const db = getDb();
   const connections = await getPlatformConnectionsByOrg(db, orgId, 'viber');
   return c.json({ connections });
+});
+
+viberRoute.delete('/connections/:id', orgContext, async c => {
+  const orgId = c.get('orgId');
+  const { id } = c.req.param();
+  const db = getDb();
+  const deleted = await deletePlatformConnection(db, id, orgId);
+  if (!deleted) return c.json({ error: 'Connection not found' }, 404);
+  return c.json({ ok: true });
 });
 
 // Viber webhook — public, no auth

@@ -9,9 +9,9 @@ export async function connectViberBot(
     botToken: string;
     botName: string;
   }
-): Promise<{ connectionId: string }> {
+): Promise<{ connectionId: string; webhookRegistered: boolean }> {
   // Verify the bot token
-  const res = await fetch('https://chatapi.viber.com/pa/get_account_info', {
+  const accountRes = await fetch('https://chatapi.viber.com/pa/get_account_info', {
     method: 'POST',
     headers: {
       'X-Viber-Auth-Token': opts.botToken,
@@ -20,7 +20,7 @@ export async function connectViberBot(
     body: JSON.stringify({}),
   });
 
-  const data = (await res.json()) as Record<string, unknown>;
+  const data = (await accountRes.json()) as Record<string, unknown>;
   if (data['status'] !== 0) {
     throw new Error(`Invalid Viber bot token: ${String(data['status_message'] ?? 'unknown error')}`);
   }
@@ -38,5 +38,27 @@ export async function connectViberBot(
     },
   });
 
-  return { connectionId: connection.id };
+  // Register our webhook URL with Viber so inbound messages are routed to us
+  const appUrl = process.env['APP_URL'] ?? '';
+  let webhookRegistered = false;
+  if (appUrl) {
+    const webhookUrl = `${appUrl}/api/connectors/viber/webhook`;
+    const webhookRes = await fetch('https://chatapi.viber.com/pa/set_webhook', {
+      method: 'POST',
+      headers: {
+        'X-Viber-Auth-Token': opts.botToken,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        url: webhookUrl,
+        event_types: ['message', 'delivered', 'seen'],
+        send_name: true,
+        send_photo: false,
+      }),
+    });
+    const webhookData = (await webhookRes.json()) as Record<string, unknown>;
+    webhookRegistered = webhookData['status'] === 0;
+  }
+
+  return { connectionId: connection.id, webhookRegistered };
 }

@@ -153,10 +153,11 @@ export default function AdminUsersPage() {
 
   return (
     <div>
+      <style>{`@keyframes _spin { to { transform: rotate(360deg); } }`}</style>
       <div style={{ marginBottom: '1.5rem' }}>
-        <h2 style={{ margin: '0 0 4px', fontSize: 18, fontWeight: 700, color: '#0F0E0C' }}>Admin team</h2>
-        <p style={{ margin: 0, fontSize: 13, color: '#666' }}>
-          Manage admin panel accounts. Each person gets their own named account.
+        <h1 style={{ margin: '0 0 4px', fontSize: 22, fontWeight: 700, color: '#0F0E0C' }}>Admin team</h1>
+        <p style={{ margin: 0, fontSize: 13, color: '#6B7280' }}>
+          Manage admin panel accounts. Each person gets their own named login.
         </p>
       </div>
 
@@ -232,7 +233,10 @@ export default function AdminUsersPage() {
 
       {/* Users table */}
       {loading ? (
-        <p style={{ color: '#666', fontSize: 14 }}>Loading team…</p>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: '#888', fontSize: 13 }}>
+          <div style={{ width: 18, height: 18, border: '3px solid #E5E3DF', borderTopColor: '#C84000', borderRadius: '50%', animation: '_spin 0.8s linear infinite', flexShrink: 0 }} />
+          Loading team…
+        </div>
       ) : error ? (
         <p style={{ color: '#C84000', fontSize: 14 }}>{error}</p>
       ) : (

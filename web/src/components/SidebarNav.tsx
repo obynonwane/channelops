@@ -6,6 +6,8 @@ import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { auth } from '../lib/api';
 
+const APP_NAME = process.env['NEXT_PUBLIC_APP_NAME'] ?? 'ChannelOps';
+
 type NavItem = {
   href: string;
   label: string;
@@ -311,7 +313,7 @@ export function SidebarNav() {
             </svg>
           </div>
           <span style={{ fontSize: '14px', fontWeight: 600, color: 'rgba(255,255,255,0.9)', letterSpacing: '-0.01em' }}>
-            ChannelOps
+            {APP_NAME}
           </span>
         </div>
       </div>

@@ -188,8 +188,9 @@ export default function ApprovalQueuePage() {
         </div>
       )}
 
+      <style>{`@keyframes _spin { to { transform: rotate(360deg); } }`}</style>
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.5rem' }}>
-        <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: '#0F0E0C' }}>Approval queue</h2>
+        <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700, color: '#0F0E0C' }}>Approval queue</h1>
         {pendingCount > 0 && (
           <span style={{
             background: '#C84000', color: '#fff', fontSize: 11,
@@ -226,7 +227,10 @@ export default function ApprovalQueuePage() {
       {error && <p style={{ color: '#C84000', fontSize: 13, marginBottom: '1rem' }}>{error}</p>}
 
       {loading ? (
-        <p style={{ color: '#666', fontSize: 14 }}>Loading…</p>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: '#888', fontSize: 13 }}>
+          <div style={{ width: 18, height: 18, border: '3px solid #E5E3DF', borderTopColor: '#C84000', borderRadius: '50%', animation: '_spin 0.8s linear infinite', flexShrink: 0 }} />
+          Loading queue…
+        </div>
       ) : (
         <div style={{ background: '#fff', border: '1px solid #E5E3DF', borderRadius: 8, overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>

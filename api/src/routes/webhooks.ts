@@ -94,10 +94,44 @@ webhooksRoute.post('/:id/test', async c => {
 
   if (!webhook) return c.json({ error: 'Not found' }, 404);
 
+  const testPayload = {
+    event: 'test',
+    timestamp: new Date().toISOString(),
+    data: { message: 'This is a test event from ChannelOps.' },
+  };
+
+  let deliveryStatus: 'ok' | 'error' = 'ok';
+  let deliveryError: string | null = null;
+
+  try {
+    const res = await fetch(webhook.url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-ChannelOps-Signature': webhook.secret,
+        'X-ChannelOps-Event': 'test',
+      },
+      body: JSON.stringify(testPayload),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!res.ok) {
+      deliveryStatus = 'error';
+      deliveryError = `Endpoint returned ${res.status}`;
+    }
+  } catch (err) {
+    deliveryStatus = 'error';
+    deliveryError = err instanceof Error ? err.message : String(err);
+  }
+
   await db
     .update(outboundWebhooks)
     .set({ lastTriggeredAt: new Date() })
     .where(eq(outboundWebhooks.id, id));
 
-  return c.json({ ok: true, message: `Test payload sent to ${webhook.url}` });
+  return c.json({
+    ok: deliveryStatus === 'ok',
+    status: deliveryStatus,
+    ...(deliveryError && { error: deliveryError }),
+    sentTo: webhook.url,
+  });
 });

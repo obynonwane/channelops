@@ -66,7 +66,15 @@ export default function AnalyticsPage() {
   }, []);
 
   if (error) return <p style={{ color: '#C84000', fontSize: 14 }}>{error}</p>;
-  if (!data) return <p style={{ color: '#666', fontSize: 14 }}>Loading analytics…</p>;
+  if (!data) return (
+    <div>
+      <style>{`@keyframes _spin { to { transform: rotate(360deg); } }`}</style>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, color: '#888', fontSize: 13 }}>
+        <div style={{ width: 20, height: 20, border: '3px solid #E5E3DF', borderTopColor: '#C84000', borderRadius: '50%', animation: '_spin 0.8s linear infinite', flexShrink: 0 }} />
+        Loading analytics…
+      </div>
+    </div>
+  );
 
   const sortedPlans = [...data.orgs.byPlan].sort(
     (a, b) => PLAN_ORDER.indexOf(a.plan) - PLAN_ORDER.indexOf(b.plan)
@@ -76,10 +84,11 @@ export default function AnalyticsPage() {
 
   return (
     <div>
-      <h2 style={{ margin: '0 0 1.5rem', fontSize: 18, fontWeight: 700, color: '#0F0E0C' }}>
-        Platform analytics
-        <span style={{ fontSize: 12, fontWeight: 400, color: '#aaa', marginLeft: 10 }}>Read-only · refreshes on load</span>
-      </h2>
+      <style>{`@keyframes _spin { to { transform: rotate(360deg); } }`}</style>
+      <div style={{ marginBottom: '1.5rem' }}>
+        <h1 style={{ margin: '0 0 4px', fontSize: 22, fontWeight: 700, color: '#0F0E0C' }}>Analytics</h1>
+        <p style={{ margin: 0, fontSize: 13, color: '#6B7280' }}>Platform usage overview — read-only, refreshed on load</p>
+      </div>
 
       {/* Stat cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: '1rem', marginBottom: '2rem' }}>

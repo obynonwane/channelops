@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { getDb } from '../../database.js';
 import { orgContext } from '../../middleware/org-context.js';
 import { addGoogleChatWebhook } from '../../services/google-chat-connector.js';
-import { getPlatformConnectionsByOrg } from '../../repositories/platform-connections.js';
+import { getPlatformConnectionsByOrg, deletePlatformConnection } from '../../repositories/platform-connections.js';
 import type { HonoEnv } from '../../hono-types.js';
 
 export const googleChatRoute = new Hono<HonoEnv>();
@@ -32,4 +32,13 @@ googleChatRoute.get('/connections', orgContext, async c => {
   const db = getDb();
   const connections = await getPlatformConnectionsByOrg(db, orgId, 'google_chat');
   return c.json({ connections });
+});
+
+googleChatRoute.delete('/connections/:id', orgContext, async c => {
+  const orgId = c.get('orgId');
+  const { id } = c.req.param();
+  const db = getDb();
+  const deleted = await deletePlatformConnection(db, id, orgId);
+  if (!deleted) return c.json({ error: 'Connection not found' }, 404);
+  return c.json({ ok: true });
 });

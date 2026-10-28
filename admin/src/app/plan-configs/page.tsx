@@ -62,14 +62,23 @@ export default function PlanConfigsPage() {
     (edits[plan]?.[field] ?? fallback) as PlanConfig[K];
 
   if (error) return <p style={{ color: '#C84000', fontSize: 14 }}>{error}</p>;
-  if (!configs.length) return <p style={{ color: '#666', fontSize: 14 }}>Loading plan configs…</p>;
+  if (!configs.length) return (
+    <div>
+      <style>{`@keyframes _spin { to { transform: rotate(360deg); } }`}</style>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: '#888', fontSize: 13 }}>
+        <div style={{ width: 18, height: 18, border: '3px solid #E5E3DF', borderTopColor: '#C84000', borderRadius: '50%', animation: '_spin 0.8s linear infinite', flexShrink: 0 }} />
+        Loading plan configs…
+      </div>
+    </div>
+  );
 
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '0.75rem' }}>
         <div>
-          <h2 style={{ margin: '0 0 4px', fontSize: 18, fontWeight: 700, color: '#0F0E0C' }}>Plan configurations</h2>
-          <p style={{ margin: 0, fontSize: 13, color: '#666' }}>
+          <style>{`@keyframes _spin { to { transform: rotate(360deg); } }`}</style>
+          <h1 style={{ margin: '0 0 4px', fontSize: 22, fontWeight: 700, color: '#0F0E0C' }}>Plan configurations</h1>
+          <p style={{ margin: 0, fontSize: 13, color: '#6B7280' }}>
             {superAdmin
               ? 'Changes take effect immediately — no deploy needed. Use -1 for unlimited.'
               : 'Read-only view. Super Admin access is required to edit plan configs.'}

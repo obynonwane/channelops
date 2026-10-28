@@ -241,6 +241,8 @@ export const connectors = {
       }),
     connections: () =>
       req<{ connections: unknown[] }>('/api/connectors/mattermost/connections'),
+    disconnect: (id: string) =>
+      req<{ ok: boolean }>(`/api/connectors/mattermost/connections/${id}`, { method: 'DELETE' }),
   },
   teams: {
     connect: (body: { webhookUrl: string; channelName: string }) =>
@@ -250,6 +252,8 @@ export const connectors = {
       }),
     connections: () =>
       req<{ connections: unknown[] }>('/api/connectors/teams/connections'),
+    disconnect: (id: string) =>
+      req<{ ok: boolean }>(`/api/connectors/teams/connections/${id}`, { method: 'DELETE' }),
   },
   google_chat: {
     connect: (body: { webhookUrl: string; spaceName: string }) =>
@@ -259,6 +263,8 @@ export const connectors = {
       }),
     connections: () =>
       req<{ connections: unknown[] }>('/api/connectors/google-chat/connections'),
+    disconnect: (id: string) =>
+      req<{ ok: boolean }>(`/api/connectors/google-chat/connections/${id}`, { method: 'DELETE' }),
   },
   line: {
     connect: (body: { channelAccessToken: string; channelName: string; chatId: string }) =>
@@ -268,6 +274,8 @@ export const connectors = {
       }),
     connections: () =>
       req<{ connections: unknown[] }>('/api/connectors/line/connections'),
+    disconnect: (id: string) =>
+      req<{ ok: boolean }>(`/api/connectors/line/connections/${id}`, { method: 'DELETE' }),
   },
   viber: {
     connect: (body: { botToken: string; botName: string }) =>
@@ -277,6 +285,8 @@ export const connectors = {
       }),
     connections: () =>
       req<{ connections: unknown[] }>('/api/connectors/viber/connections'),
+    disconnect: (id: string) =>
+      req<{ ok: boolean }>(`/api/connectors/viber/connections/${id}`, { method: 'DELETE' }),
   },
 };
 

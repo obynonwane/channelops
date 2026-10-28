@@ -108,7 +108,15 @@ export default function FeatureFlagsPage() {
     }
   };
 
-  if (loading) return <p style={{ color: '#666', fontSize: 14 }}>Loading feature flags…</p>;
+  if (loading) return (
+    <div>
+      <style>{`@keyframes _spin { to { transform: rotate(360deg); } }`}</style>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: '#888', fontSize: 13 }}>
+        <div style={{ width: 18, height: 18, border: '3px solid #E5E3DF', borderTopColor: '#C84000', borderRadius: '50%', animation: '_spin 0.8s linear infinite', flexShrink: 0 }} />
+        Loading feature flags…
+      </div>
+    </div>
+  );
   if (error) return <p style={{ color: '#C84000', fontSize: 14 }}>{error}</p>;
   if (!data) return null;
 
@@ -117,8 +125,9 @@ export default function FeatureFlagsPage() {
   return (
     <div>
       <div style={{ marginBottom: '1.5rem' }}>
-        <h2 style={{ margin: '0 0 6px', fontSize: 18, fontWeight: 700, color: '#0F0E0C' }}>Feature flags</h2>
-        <p style={{ margin: 0, fontSize: 13, color: '#666' }}>
+        <style>{`@keyframes _spin { to { transform: rotate(360deg); } }`}</style>
+        <h1 style={{ margin: '0 0 6px', fontSize: 22, fontWeight: 700, color: '#0F0E0C' }}>Feature flags</h1>
+        <p style={{ margin: 0, fontSize: 13, color: '#6B7280' }}>
           Controls which features are available on each plan tier. Changes take effect immediately.
         </p>
       </div>

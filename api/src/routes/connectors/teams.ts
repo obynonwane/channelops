@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { getDb } from '../../database.js';
 import { orgContext } from '../../middleware/org-context.js';
 import { addTeamsChannel } from '../../services/teams-connector.js';
-import { getPlatformConnectionsByOrg } from '../../repositories/platform-connections.js';
+import { getPlatformConnectionsByOrg, deletePlatformConnection } from '../../repositories/platform-connections.js';
 import type { HonoEnv } from '../../hono-types.js';
 
 export const teamsRoute = new Hono<HonoEnv>();
@@ -34,4 +34,13 @@ teamsRoute.get('/connections', orgContext, async c => {
   const db = getDb();
   const connections = await getPlatformConnectionsByOrg(db, orgId, 'teams');
   return c.json({ connections });
+});
+
+teamsRoute.delete('/connections/:id', orgContext, async c => {
+  const orgId = c.get('orgId');
+  const { id } = c.req.param();
+  const db = getDb();
+  const deleted = await deletePlatformConnection(db, id, orgId);
+  if (!deleted) return c.json({ error: 'Connection not found' }, 404);
+  return c.json({ ok: true });
 });
