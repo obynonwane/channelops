@@ -57,6 +57,13 @@ import { portalRoute } from './routes/portal.js';
 import { approvalAvailabilityRoute } from './routes/approval-availability.js';
 import { mcpRoute } from './routes/mcp.js';
 import { askRoute } from './routes/ask.js';
+import { importRoute } from './routes/import.js';
+import { analyticsRoute } from './routes/analytics.js';
+import { searchRoute } from './routes/search.js';
+import { campaignsRoute } from './routes/campaigns.js';
+import { rateLimit } from './middleware/rate-limit.js';
+import { personalizationRoute } from './routes/personalization.js';
+import { onboardingRoute } from './routes/onboarding.js';
 import { ingestMessage } from './services/monitoring.js';
 import { platformConnections } from './db/index.js';
 import crypto from 'node:crypto';
@@ -64,6 +71,7 @@ import crypto from 'node:crypto';
 const app = new Hono();
 
 app.use(logger());
+app.use(rateLimit(120)); // 120 req/min global
 
 // ── SSO-only enforcement ─────────────────────────────────────────────────────
 // Intercept email/password sign-in before BA handles it.
@@ -89,6 +97,10 @@ app.post('/api/auth/sign-in/email', async (c, next) => {
   }
   await next();
 });
+
+// Stricter rate limit on auth endpoints (10 req/min)
+app.use('/api/auth/sign-in/**', rateLimit(10));
+app.use('/api/auth/sign-up/**', rateLimit(10));
 
 // Better Auth — handles /api/auth/* (sign-in, sign-up, session, MFA, etc.)
 app.on(['GET', 'POST'], '/api/auth/**', c => {
@@ -259,10 +271,16 @@ app.route('/api/emergency-stop', emergencyStopRoute);
 app.route('/api/announcement-templates', announcementTemplatesRoute);
 
 app.route('/api/mcp', mcpRoute);
+app.route('/api/analytics', analyticsRoute);
+app.route('/api/search', searchRoute);
+app.route('/api/campaigns', campaignsRoute);
+app.route('/api/personalization', personalizationRoute);
 app.route('/api/billing', billingRoute);
 app.route('/api/crm', crmRoute);
 app.route('/api/approval-availability', approvalAvailabilityRoute);
 app.route('/api/ask', askRoute);
+app.route('/api/import', importRoute);
+app.route('/api/onboarding', onboardingRoute);
 
 // Public routes (no auth): link tracking, ack confirmation, webhooks, unsubscribe
 app.route('/c', linkTrackingRoute);

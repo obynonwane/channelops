@@ -111,9 +111,11 @@ export const announcements = {
       body: JSON.stringify(opts ?? {}),
     }),
 
-  approve: (id: string) =>
+  approve: (id: string, opts?: { force?: boolean }) =>
     req<{ status: string }>(`/api/announcements/${id}/approve`, {
       method: 'POST',
+      body: opts ? JSON.stringify(opts) : undefined,
+      headers: opts ? { 'Content-Type': 'application/json' } : undefined,
     }),
 
   reject: (id: string) =>
@@ -372,6 +374,11 @@ export const partners = {
       body: JSON.stringify(body),
     }),
   delete: (id: string) => req(`/api/partners/${id}`, { method: 'DELETE' }),
+  remove: (id: string, sendFarewell: boolean) =>
+    req<{ ok: boolean; farewellSent: boolean; channelsDeactivated: number }>(`/api/partners/${id}/remove`, {
+      method: 'POST',
+      body: JSON.stringify({ sendFarewell }),
+    }),
 };
 
 // ─── Spaces ────────────────────────────────────────────────────────────────
@@ -499,6 +506,17 @@ export const team = {
 
   resendInvite: (id: string) =>
     req<{ ok: boolean }>(`/api/team/invites/${id}/resend`, { method: 'POST' }),
+
+  transferOwnership: (newOwnerId: string) =>
+    req<{ ok: boolean }>('/api/team/transfer-ownership', {
+      method: 'POST',
+      body: JSON.stringify({ newOwnerId }),
+    }),
+};
+
+export const onboarding = {
+  status: () =>
+    req<{ channelConnected: boolean; testSent: boolean; teammateInvited: boolean; complete: boolean }>('/api/onboarding/status'),
 };
 
 export const invites = {
@@ -1030,4 +1048,204 @@ export const ask = {
       method: 'POST',
       body: JSON.stringify({ question, ...(spaceId && { spaceId }) }),
     }),
+};
+
+// ─── Personalization ──────────────────────────────────────────────────────
+
+export type FieldDefinition = {
+  id: string;
+  spaceId: string;
+  slug: string;
+  label: string;
+  fieldType: 'text' | 'number' | 'date' | 'boolean';
+  required: boolean;
+  createdAt: string;
+};
+
+export type CustomFieldValue = {
+  id: string;
+  fieldDefId: string;
+  value: string | null;
+  slug: string;
+  label: string;
+  fieldType: string;
+  required: boolean;
+};
+
+export type SegmentRule = {
+  field: string;
+  op: 'is' | 'is_not' | 'contains' | 'starts_with' | 'is_set' | 'is_not_set';
+  value?: string;
+};
+
+export type Segment = {
+  id: string;
+  spaceId: string;
+  name: string;
+  rules: SegmentRule[];
+  createdAt: string;
+};
+
+export type DesignatedContact = {
+  id: string;
+  partnerId: string;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  platform: string | null;
+  platformId: string | null;
+  isPrimary: boolean;
+  createdAt: string;
+};
+
+export const fieldDefinitions = {
+  list: (spaceId: string) =>
+    req<{ fieldDefinitions: FieldDefinition[] }>(`/api/personalization/spaces/${spaceId}/field-definitions`),
+  create: (spaceId: string, body: { slug: string; label: string; fieldType: string; required: boolean }) =>
+    req<{ fieldDefinition: FieldDefinition }>(`/api/personalization/spaces/${spaceId}/field-definitions`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  update: (spaceId: string, id: string, body: { label: string; required: boolean }) =>
+    req<{ fieldDefinition: FieldDefinition }>(`/api/personalization/spaces/${spaceId}/field-definitions/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    }),
+  delete: (spaceId: string, id: string) =>
+    req(`/api/personalization/spaces/${spaceId}/field-definitions/${id}`, { method: 'DELETE' }),
+};
+
+export const customFields = {
+  list: (partnerId: string) =>
+    req<{ customFields: CustomFieldValue[] }>(`/api/personalization/partners/${partnerId}/custom-fields`),
+  upsert: (partnerId: string, fieldDefId: string, value: string | null) =>
+    req<{ customField: CustomFieldValue }>(`/api/personalization/partners/${partnerId}/custom-fields/${fieldDefId}`, {
+      method: 'PUT',
+      body: JSON.stringify({ value }),
+    }),
+};
+
+export const segments = {
+  list: (spaceId: string) =>
+    req<{ segments: Segment[] }>(`/api/personalization/spaces/${spaceId}/segments`),
+  create: (spaceId: string, body: { name: string; rules: SegmentRule[] }) =>
+    req<{ segment: Segment }>(`/api/personalization/spaces/${spaceId}/segments`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  update: (spaceId: string, id: string, body: { name: string; rules: SegmentRule[] }) =>
+    req<{ segment: Segment }>(`/api/personalization/spaces/${spaceId}/segments/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    }),
+  delete: (spaceId: string, id: string) =>
+    req(`/api/personalization/spaces/${spaceId}/segments/${id}`, { method: 'DELETE' }),
+  evaluate: (spaceId: string, id: string) =>
+    req<{ partnerIds: string[]; count: number }>(`/api/personalization/spaces/${spaceId}/segments/${id}/partners`),
+};
+
+export const designatedContacts = {
+  list: (partnerId: string) =>
+    req<{ contacts: DesignatedContact[] }>(`/api/personalization/partners/${partnerId}/designated-contacts`),
+  create: (partnerId: string, body: { name: string; email?: string; phone?: string; platform?: string; platformId?: string; isPrimary: boolean }) =>
+    req<{ contact: DesignatedContact }>(`/api/personalization/partners/${partnerId}/designated-contacts`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  update: (partnerId: string, id: string, body: { name: string; email?: string; phone?: string; platform?: string; platformId?: string; isPrimary: boolean }) =>
+    req<{ contact: DesignatedContact }>(`/api/personalization/partners/${partnerId}/designated-contacts/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    }),
+  delete: (partnerId: string, id: string) =>
+    req(`/api/personalization/partners/${partnerId}/designated-contacts/${id}`, { method: 'DELETE' }),
+};
+
+// ─── Analytics ────────────────────────────────────────────────────────────
+
+export const analytics = {
+  delivery: (from?: string, to?: string, spaceId?: string) =>
+    req<{
+      byPlatform: { platform: string; sent: number; delivered: number; failed: number; rate: number }[];
+      trend: { date: string; sent: number; delivered: number }[];
+      totalSent: number; totalDelivered: number; totalFailed: number;
+    }>(`/api/analytics/delivery${new URLSearchParams({ ...(from && { from }), ...(to && { to }), ...(spaceId && { spaceId }) }).toString() ? '?' + new URLSearchParams({ ...(from && { from }), ...(to && { to }), ...(spaceId && { spaceId }) }).toString() : ''}`),
+
+  acknowledgments: (spaceId?: string) =>
+    req<{
+      overall: { requested: number; confirmed: number; rate: number };
+      byPartner: { partnerId: string; name: string; confirmed: number; total: number; rate: number }[];
+      trend: { date: string; rate: number }[];
+    }>(`/api/analytics/acknowledgments${spaceId ? `?spaceId=${spaceId}` : ''}`),
+
+  platforms: () =>
+    req<{
+      platforms: { platform: string; channelCount: number; deliveryRate: number; ackRate: number; avgResponseHours: number }[];
+    }>('/api/analytics/platforms'),
+
+  links: () =>
+    req<{
+      topLinks: { shortCode: string; originalUrl: string; clicks: number; uniquePartners: number }[];
+      totalClicks: number; clickToAckRate: number;
+    }>('/api/analytics/links'),
+};
+
+// ─── Search ───────────────────────────────────────────────────────────────
+
+export const search = {
+  query: (q: string, spaceId?: string) =>
+    req<{
+      announcements: { id: string; title: string; status: string; createdAt: string }[];
+      partners: { id: string; name: string }[];
+      channels: { id: string; name: string; platform: string }[];
+      conversations: { id: string; subject: string; status: string; classification: string | null }[];
+    }>(`/api/search?q=${encodeURIComponent(q)}${spaceId ? `&spaceId=${spaceId}` : ''}`),
+};
+
+// ─── Campaigns ────────────────────────────────────────────────────────────
+
+export const campaigns = {
+  list: (spaceId?: string) =>
+    req<{ campaigns: { id: string; name: string; description: string | null; status: string; spaceId: string; createdAt: string; announcementCount: number }[] }>(
+      `/api/campaigns${spaceId ? `?spaceId=${spaceId}` : ''}`
+    ),
+  get: (id: string) =>
+    req<{
+      campaign: { id: string; name: string; description: string | null; status: string };
+      announcements: { id: string; announcementId: string; sendOrder: number; title: string; status: string; createdAt: string }[];
+    }>(`/api/campaigns/${id}`),
+  create: (name: string, spaceId: string, description?: string) =>
+    req<{ campaign: { id: string } }>('/api/campaigns', { method: 'POST', body: JSON.stringify({ name, spaceId, ...(description && { description }) }) }),
+  update: (id: string, body: { name?: string; description?: string; status?: string }) =>
+    req<{ campaign: { id: string } }>(`/api/campaigns/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  delete: (id: string) =>
+    req(`/api/campaigns/${id}`, { method: 'DELETE' }),
+  addAnnouncement: (campaignId: string, announcementId: string, sendOrder?: number) =>
+    req<{ item: { id: string } }>(`/api/campaigns/${campaignId}/announcements`, { method: 'POST', body: JSON.stringify({ announcementId, ...(sendOrder !== undefined && { sendOrder }) }) }),
+  removeAnnouncement: (campaignId: string, annId: string) =>
+    req(`/api/campaigns/${campaignId}/announcements/${annId}`, { method: 'DELETE' }),
+};
+
+// ─── CSV Import ─────────────────────────────────────────────────────────────
+
+export type ImportResult = { imported: number; skipped: number; errors: string[] };
+
+export const csvImport = {
+  partners: (spaceId: string, file: File) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return req<ImportResult>(`/api/import/${spaceId}/partners`, { method: 'POST', body: fd });
+  },
+  emailChannels: (spaceId: string, file: File) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return req<ImportResult>(`/api/import/${spaceId}/email-channels`, { method: 'POST', body: fd });
+  },
+  smsChannels: (spaceId: string, file: File) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return req<ImportResult>(`/api/import/${spaceId}/sms-channels`, { method: 'POST', body: fd });
+  },
+  templateUrl: (type: 'partners' | 'email-channels' | 'sms-channels') =>
+    `/api/import/templates/${type}`,
 };

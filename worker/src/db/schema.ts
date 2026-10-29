@@ -223,6 +223,7 @@ export const announcements = pgTable(
     escalationAction: text('escalation_action').default('expire'),
     requestAck: boolean('request_ack').notNull().default(false),
     ackDeadlineAt: timestamp('ack_deadline_at', { withTimezone: true }),
+    maxAckFollowUps: integer('max_ack_follow_ups').notNull().default(3),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -519,6 +520,7 @@ export const announcementAcks = pgTable(
     ackToken: text('ack_token').unique(),
     acknowledgedAt: timestamp('acknowledged_at', { withTimezone: true }),
     extensionNote: text('extension_note'),
+    nudgeCount: integer('nudge_count').notNull().default(0),
     platform: text('platform'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -578,3 +580,79 @@ export const systemSettings = pgTable('system_settings', {
   updatedBy: text('updated_by'),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+// ─── OUTBOUND WEBHOOKS ───────────────────────────────────────────────────────
+
+export const outboundWebhooks = pgTable('outbound_webhooks', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  orgId: uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  url: text('url').notNull(),
+  events: text('events').array().notNull().default([]),
+  secret: text('secret').notNull(),
+  lastTriggeredAt: timestamp('last_triggered_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+// ─── AGENT TRIGGER RULES ─────────────────────────────────────────────────────
+
+export const agentTriggerRules = pgTable('agent_trigger_rules', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  orgId: uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
+  spaceId: uuid('space_id').notNull().references(() => spaces.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  source: text('source').notNull(),
+  autoApprove: boolean('auto_approve').notNull().default(false),
+  webhookUrl: text('webhook_url').notNull(),
+  webhookSecret: text('webhook_secret').notNull(),
+  lastFiredAt: timestamp('last_fired_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+// ─── PARTNER FIELD DEFINITIONS ────────────────────────────────────────────────
+
+export const partnerFieldDefinitions = pgTable(
+  'partner_field_definitions',
+  {
+    id:        uuid('id').primaryKey().defaultRandom(),
+    spaceId:   uuid('space_id').notNull().references(() => spaces.id, { onDelete: 'cascade' }),
+    slug:      text('slug').notNull(),
+    label:     text('label').notNull(),
+    fieldType: text('field_type').notNull().default('text'),
+    required:  boolean('required').notNull().default(false),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [index('partner_field_defs_space_idx').on(t.spaceId), unique().on(t.spaceId, t.slug)]
+);
+
+// ─── PARTNER CUSTOM FIELDS ────────────────────────────────────────────────────
+
+export const partnerCustomFields = pgTable(
+  'partner_custom_fields',
+  {
+    id:         uuid('id').primaryKey().defaultRandom(),
+    partnerId:  uuid('partner_id').notNull().references(() => partners.id, { onDelete: 'cascade' }),
+    fieldDefId: uuid('field_def_id').notNull().references(() => partnerFieldDefinitions.id, { onDelete: 'cascade' }),
+    value:      text('value'),
+    updatedAt:  timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [index('partner_custom_fields_partner_idx').on(t.partnerId), unique().on(t.partnerId, t.fieldDefId)]
+);
+
+// ─── DESIGNATED CONTACTS ──────────────────────────────────────────────────────
+
+export const designatedContacts = pgTable(
+  'designated_contacts',
+  {
+    id:         uuid('id').primaryKey().defaultRandom(),
+    partnerId:  uuid('partner_id').notNull().references(() => partners.id, { onDelete: 'cascade' }),
+    name:       text('name').notNull(),
+    email:      text('email'),
+    phone:      text('phone'),
+    platform:   text('platform'),
+    platformId: text('platform_id'),
+    isPrimary:  boolean('is_primary').notNull().default(false),
+    createdAt:  timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [index('designated_contacts_partner_idx').on(t.partnerId)]
+);

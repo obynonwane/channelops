@@ -3,7 +3,7 @@
  * Used for local-time scheduling where each channel gets its own delayed job.
  */
 
-import { eq, and, count } from 'drizzle-orm';
+import { eq, and, count, inArray } from 'drizzle-orm';
 import {
   createDb,
   announcements,
@@ -12,6 +12,11 @@ import {
   deliveryLog,
   platformConnections,
   orgs,
+  spaces,
+  users,
+  partners,
+  partnerFieldDefinitions,
+  partnerCustomFields,
   whatsappSessions,
   frequencyLog,
 } from '../db/index.js';
@@ -27,6 +32,8 @@ import { sendViberMessage } from '../senders/viber.js';
 import { sendGoogleChatMessage } from '../senders/google-chat.js';
 import { sendMattermostMessage } from '../senders/mattermost.js';
 import { sendRocketchatMessage } from '../senders/rocketchat.js';
+import { emitWebhookEvent } from '../lib/emit-webhook.js';
+import { notifyOrgAdmins } from '../lib/notify-org.js';
 
 export type ChannelDispatchJob = {
   announcementId: string;
@@ -85,7 +92,58 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
   const encryptedToken = meta?.['token'];
   if (!encryptedToken) return;
 
-  const payload = variant.payload as { title: string; text: string };
+  // ── Variable substitution ────────────────────────────────────────────────
+  const rawPayload = variant.payload as { title: string; text: string };
+
+  // Gather context for substitution
+  const partner = channel.partnerId
+    ? await db.query.partners.findFirst({ where: eq(partners.id, channel.partnerId) })
+    : null;
+  const space = announcement.spaceId
+    ? await db.query.spaces.findFirst({ where: eq(spaces.id, announcement.spaceId) })
+    : null;
+  const sender = announcement.createdBy
+    ? await db.query.users.findFirst({ where: eq(users.id, announcement.createdBy), columns: { name: true, email: true } })
+    : null;
+
+  const announcementSendAt = announcement.sendAt;
+  async function resolveVariables(text: string): Promise<string> {
+    let resolved = text
+      .replace(/\{\{partner_name\}\}/g, partner?.name ?? '')
+      .replace(/\{\{org_name\}\}/g, orgName)
+      .replace(/\{\{sender_name\}\}/g, sender?.name ?? sender?.email ?? '')
+      .replace(/\{\{space_name\}\}/g, space?.name ?? '')
+      .replace(/\{\{deadline\}\}/g, announcementSendAt
+        ? new Date(announcementSendAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
+        : '');
+
+    // Custom partner fields
+    const remaining = [...resolved.matchAll(/\{\{([a-z0-9_]+)\}\}/g)].map(m => m[1]);
+    if (remaining.length > 0 && partner) {
+      const slugList = remaining as [string, ...string[]];
+      const defs = await db.query.partnerFieldDefinitions.findMany({
+        where: inArray(partnerFieldDefinitions.slug, slugList),
+      });
+      if (defs.length > 0) {
+        const fieldValues = await db.query.partnerCustomFields.findMany({
+          where: and(
+            eq(partnerCustomFields.partnerId, partner.id),
+            inArray(partnerCustomFields.fieldDefId, defs.map(d => d.id))
+          ),
+        });
+        for (const def of defs) {
+          const fv = fieldValues.find(fv => fv.fieldDefId === def.id);
+          resolved = resolved.replace(new RegExp(`\\{\\{${def.slug}\\}\\}`, 'g'), fv?.value ?? '');
+        }
+      }
+    }
+    return resolved;
+  }
+
+  const payload = {
+    title: await resolveVariables(rawPayload.title ?? ''),
+    text: await resolveVariables(rawPayload.text ?? ''),
+  };
 
   try {
     let messageId = '';
@@ -183,7 +241,7 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
     throw err;
   }
 
-  // Check if all delivery_log rows for this announcement are done — if so, mark sent
+  // Check if all delivery_log rows for this announcement are done — if so, mark sent + emit events
   if (env === 'live') {
     const [pending] = await db
       .select({ cnt: count() })
@@ -194,6 +252,45 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
       await db.update(announcements)
         .set({ status: 'sent', updatedAt: new Date() })
         .where(eq(announcements.id, announcementId));
+
+      // Count outcomes for webhook + notification
+      const [sentCount] = await db.select({ cnt: count() }).from(deliveryLog)
+        .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.status, 'sent')));
+      const [failedCount] = await db.select({ cnt: count() }).from(deliveryLog)
+        .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.status, 'failed')));
+
+      const successCount = sentCount?.cnt ?? 0;
+      const failureCount = failedCount?.cnt ?? 0;
+      const total = successCount + failureCount;
+
+      const appUrl = process.env['APP_URL'] ?? 'https://app.channelops.io';
+
+      await emitWebhookEvent({
+        event: 'announcement.sent',
+        orgId: announcement.orgId,
+        payload: { announcementId, successCount, failureCount },
+      }).catch(() => {});
+
+      if (total > 0 && failureCount / total > 0.5) {
+        await emitWebhookEvent({
+          event: 'announcement.delivery_failed',
+          orgId: announcement.orgId,
+          payload: { announcementId, failureCount, total },
+        }).catch(() => {});
+
+        // Fetch failed channel names for the notification email
+        const failedRows = await db
+          .select({ channelId: deliveryLog.channelId })
+          .from(deliveryLog)
+          .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.status, 'failed')));
+
+        const channelNames = failedRows.map(r => r.channelId).join(', ');
+        await notifyOrgAdmins(
+          announcement.orgId,
+          `Delivery alert — ${announcement.title}`,
+          `${failureCount} out of ${total} channels failed to deliver your announcement "${announcement.title}".\n\nFailed channels: ${channelNames}\n\nView details: ${appUrl}/announcements/${announcementId}`,
+        ).catch(() => {});
+      }
     }
   }
 }

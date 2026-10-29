@@ -241,6 +241,7 @@ export const announcements = pgTable(
     escalationAction: text('escalation_action').default('expire'), // 'expire' | 'auto_approve' | 'escalate'
     requestAck: boolean('request_ack').notNull().default(false),
     ackDeadlineAt: timestamp('ack_deadline_at', { withTimezone: true }),
+    maxAckFollowUps: integer('max_ack_follow_ups').notNull().default(3),
     createdBy: uuid('created_by').notNull().references(() => users.id),
     approvedBy: uuid('approved_by').references(() => users.id),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -636,6 +637,7 @@ export const announcementAcks = pgTable(
     ackToken: text('ack_token').unique(),
     acknowledgedAt: timestamp('acknowledged_at', { withTimezone: true }),
     extensionNote: text('extension_note'),
+    nudgeCount: integer('nudge_count').notNull().default(0),
     platform: text('platform'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -644,6 +646,38 @@ export const announcementAcks = pgTable(
     index('ann_acks_ann_idx').on(t.announcementId),
     index('ann_acks_partner_idx').on(t.partnerId),
   ]
+);
+
+// ─── CAMPAIGNS (§27) ─────────────────────────────────────────────────────────
+
+export const campaigns = pgTable(
+  'campaigns',
+  {
+    id:          uuid('id').primaryKey().defaultRandom(),
+    orgId:       uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
+    spaceId:     uuid('space_id').notNull().references(() => spaces.id, { onDelete: 'cascade' }),
+    name:        text('name').notNull(),
+    description: text('description'),
+    status:      text('status').notNull().default('draft'), // draft | active | completed | archived
+    createdBy:   uuid('created_by').references(() => users.id),
+    createdAt:   timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt:   timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [
+    index('campaigns_space_idx').on(t.spaceId),
+    index('campaigns_org_idx').on(t.orgId),
+  ]
+);
+
+export const campaignAnnouncements = pgTable(
+  'campaign_announcements',
+  {
+    id:             uuid('id').primaryKey().defaultRandom(),
+    campaignId:     uuid('campaign_id').notNull().references(() => campaigns.id, { onDelete: 'cascade' }),
+    announcementId: uuid('announcement_id').notNull().references(() => announcements.id, { onDelete: 'cascade' }),
+    sendOrder:      integer('send_order').notNull().default(0),
+  },
+  t => [unique().on(t.campaignId, t.announcementId)]
 );
 
 // ─── RELATIONS ────────────────────────────────────────────────────────────────
@@ -1002,3 +1036,65 @@ export const systemSettings = pgTable('system_settings', {
   updatedBy: text('updated_by'),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+// ─── PARTNER FIELD DEFINITIONS ────────────────────────────────────────────────
+
+export const partnerFieldDefinitions = pgTable(
+  'partner_field_definitions',
+  {
+    id:        uuid('id').primaryKey().defaultRandom(),
+    spaceId:   uuid('space_id').notNull().references(() => spaces.id, { onDelete: 'cascade' }),
+    slug:      text('slug').notNull(),
+    label:     text('label').notNull(),
+    fieldType: text('field_type').notNull().default('text'),
+    required:  boolean('required').notNull().default(false),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [index('partner_field_defs_space_idx').on(t.spaceId), unique().on(t.spaceId, t.slug)]
+);
+
+// ─── PARTNER CUSTOM FIELDS ────────────────────────────────────────────────────
+
+export const partnerCustomFields = pgTable(
+  'partner_custom_fields',
+  {
+    id:         uuid('id').primaryKey().defaultRandom(),
+    partnerId:  uuid('partner_id').notNull().references(() => partners.id, { onDelete: 'cascade' }),
+    fieldDefId: uuid('field_def_id').notNull().references(() => partnerFieldDefinitions.id, { onDelete: 'cascade' }),
+    value:      text('value'),
+    updatedAt:  timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [index('partner_custom_fields_partner_idx').on(t.partnerId), unique().on(t.partnerId, t.fieldDefId)]
+);
+
+// ─── PARTNER SEGMENTS ─────────────────────────────────────────────────────────
+
+export const partnerSegments = pgTable(
+  'partner_segments',
+  {
+    id:        uuid('id').primaryKey().defaultRandom(),
+    spaceId:   uuid('space_id').notNull().references(() => spaces.id, { onDelete: 'cascade' }),
+    name:      text('name').notNull(),
+    rules:     jsonb('rules').notNull().default([]),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [index('partner_segments_space_idx').on(t.spaceId)]
+);
+
+// ─── DESIGNATED CONTACTS ──────────────────────────────────────────────────────
+
+export const designatedContacts = pgTable(
+  'designated_contacts',
+  {
+    id:         uuid('id').primaryKey().defaultRandom(),
+    partnerId:  uuid('partner_id').notNull().references(() => partners.id, { onDelete: 'cascade' }),
+    name:       text('name').notNull(),
+    email:      text('email'),
+    phone:      text('phone'),
+    platform:   text('platform'),
+    platformId: text('platform_id'),
+    isPrimary:  boolean('is_primary').notNull().default(false),
+    createdAt:  timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [index('designated_contacts_partner_idx').on(t.partnerId)]
+);

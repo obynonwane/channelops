@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import { auth } from '../lib/api';
+import { auth, onboarding } from '../lib/api';
 
 const APP_NAME = process.env['NEXT_PUBLIC_APP_NAME'] ?? 'ChannelOps';
 
@@ -83,9 +83,40 @@ const PEOPLE_NAV: NavItem[] = [
       </svg>
     ),
   },
+  {
+    href: '/segments',
+    label: 'Segments',
+    icon: (
+      <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+        <circle cx="8" cy="8" r="6.5" />
+        <path d="M8 1.5v13M1.5 8h13" strokeLinecap="round" />
+        <ellipse cx="8" cy="8" rx="3.5" ry="6.5" />
+      </svg>
+    ),
+  },
 ];
 
 const TOOLS_NAV: NavItem[] = [
+  {
+    href: '/campaigns',
+    label: 'Campaigns',
+    icon: (
+      <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+        <rect x="1" y="2" width="14" height="3" rx="1" />
+        <rect x="1" y="7" width="10" height="3" rx="1" />
+        <rect x="1" y="12" width="7" height="3" rx="1" />
+      </svg>
+    ),
+  },
+  {
+    href: '/analytics',
+    label: 'Analytics',
+    icon: (
+      <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+        <path d="M1 13l4-5 3 3 3-4 4-4" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    ),
+  },
   {
     href: '/ask',
     label: 'Ask AI',
@@ -363,10 +394,66 @@ export function SidebarNav() {
         </div>
       </nav>
 
+      {/* Onboarding checklist */}
+      <OnboardingChecklist />
+
       {/* User info at bottom */}
       <div style={{ borderTop: '1px solid rgba(255,255,255,0.07)', padding: '6px 4px 8px' }}>
         <UserBlock />
       </div>
     </aside>
+  );
+}
+
+function OnboardingChecklist() {
+  const [status, setStatus] = useState<{ channelConnected: boolean; testSent: boolean; teammateInvited: boolean; complete: boolean } | null>(null);
+  const [dismissed, setDismissed] = useState(false);
+
+  useEffect(() => {
+    try {
+      const d = localStorage.getItem('onboarding_checklist_dismissed');
+      if (d === '1') { setDismissed(true); return; }
+    } catch { /* ignore */ }
+    onboarding.status().then(s => setStatus(s)).catch(() => {});
+  }, []);
+
+  if (dismissed || !status || status.complete) return null;
+
+  function dismiss() {
+    try { localStorage.setItem('onboarding_checklist_dismissed', '1'); } catch { /* ignore */ }
+    setDismissed(true);
+  }
+
+  const steps = [
+    { done: status.channelConnected, label: 'Connect a channel', href: '/settings/integrations' },
+    { done: status.testSent,         label: 'Add a test channel', href: '/channels' },
+    { done: status.teammateInvited,  label: 'Invite a teammate', href: '/settings/team' },
+  ];
+
+  const doneCount = steps.filter(s => s.done).length;
+
+  return (
+    <div style={{ margin: '8px 8px 0', padding: '10px 12px', borderRadius: 8, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+        <span style={{ fontSize: 11, fontWeight: 600, color: 'rgba(255,255,255,0.5)', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+          Setup ({doneCount}/3)
+        </span>
+        <button onClick={dismiss} style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.25)', cursor: 'pointer', fontSize: 14, lineHeight: 1, padding: '0 2px' }} title="Dismiss">×</button>
+      </div>
+      {steps.map(step => (
+        <Link
+          key={step.href}
+          href={step.href}
+          style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 0', textDecoration: 'none' }}
+        >
+          <span style={{ fontSize: 13, color: step.done ? '#4ADE80' : 'rgba(255,255,255,0.3)', lineHeight: 1, flexShrink: 0 }}>
+            {step.done ? '✓' : '○'}
+          </span>
+          <span style={{ fontSize: 12, color: step.done ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.65)', textDecoration: step.done ? 'line-through' : 'none' }}>
+            {step.label}
+          </span>
+        </Link>
+      ))}
+    </div>
   );
 }

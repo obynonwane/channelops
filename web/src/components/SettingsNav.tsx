@@ -22,6 +22,12 @@ const NAV: { section: string; items: NavItem[] }[] = [
     ],
   },
   {
+    section: 'Partners',
+    items: [
+      { href: '/settings/custom-fields', label: 'Custom fields', icon: ICON('M3 4h10M3 8h7M3 12h5') },
+    ],
+  },
+  {
     section: 'Workspace',
     items: [
       { href: '/settings/team', label: 'Team', icon: ICON('M11 14v-1.5a3 3 0 0 0-3-3H4a3 3 0 0 0-3 3V14M6 5.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5') },
