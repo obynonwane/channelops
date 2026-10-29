@@ -20,6 +20,7 @@ export default function ReminderDetailPage() {
   const [targets, setTargets] = useState<ReminderTarget[]>([]);
   const [loading, setLoading] = useState(true);
   const [acting, setActing] = useState(false);
+  const [actError, setActError] = useState('');
 
   useEffect(() => {
     if (!id) return;
@@ -31,11 +32,12 @@ export default function ReminderDetailPage() {
 
   async function act(fn: () => Promise<unknown>, newStatus: ReminderConfig['status']) {
     setActing(true);
+    setActError('');
     try {
       await fn();
       setReminder(prev => prev ? { ...prev, status: newStatus } : prev);
     } catch {
-      /* ignore */
+      setActError('Action failed. Please try again.');
     } finally {
       setActing(false);
     }
@@ -65,7 +67,11 @@ export default function ReminderDetailPage() {
             {reminder.deadlineAt ? ` · Deadline ${fmtDatetime(reminder.deadlineAt)}` : ''}
           </p>
         </div>
-        <div className="flex gap-2 shrink-0">
+        <div className="flex flex-col items-end gap-2 shrink-0">
+          {actError && (
+            <p style={{ fontSize: 12, color: '#f87171', margin: 0 }}>{actError}</p>
+          )}
+          <div className="flex gap-2">
           {reminder.status === 'active' && (
             <button
               onClick={() => act(() => remindersApi.pause(id), 'paused')}
@@ -95,6 +101,7 @@ export default function ReminderDetailPage() {
               End
             </button>
           )}
+          </div>
         </div>
       </div>
 

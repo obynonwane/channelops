@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 
 const API = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
@@ -65,22 +66,22 @@ export default function GoogleChatPickPage() {
   return (
     <div style={{ maxWidth: 520, margin: '60px auto', padding: '0 1rem' }}>
       <div style={{ marginBottom: '1.5rem' }}>
-        <a href="/settings/integrations" style={{ color: '#C84000', fontSize: 13, textDecoration: 'none' }}>
+        <Link href="/settings/integrations" style={{ color: '#C84000', fontSize: 13, textDecoration: 'none' }}>
           ← Back to integrations
-        </a>
+        </Link>
       </div>
 
-      <div style={{ background: '#fff', border: '1px solid #E5E3DF', borderRadius: 12, padding: '2rem' }}>
+      <div style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 12, padding: '2rem' }}>
         {/* Header */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: '1.5rem' }}>
           <div style={{ width: 40, height: 40, borderRadius: 8, background: '#0078D4', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontWeight: 700, fontSize: 18 }}>
             G
           </div>
           <div>
-            <h1 style={{ margin: 0, fontSize: 18, fontWeight: 600, color: '#0F0E0C' }}>
+            <h1 style={{ margin: 0, fontSize: 18, fontWeight: 600, color: 'var(--color-text)' }}>
               Select a Google Chat space
             </h1>
-            <p style={{ margin: 0, fontSize: 13, color: '#6B7280' }}>
+            <p style={{ margin: 0, fontSize: 13, color: 'var(--color-text-secondary)' }}>
               Choose which space to connect
             </p>
           </div>
@@ -93,17 +94,17 @@ export default function GoogleChatPickPage() {
         )}
 
         {loading ? (
-          <div style={{ textAlign: 'center', padding: '2rem', color: '#6B7280' }}>
+          <div style={{ textAlign: 'center', padding: '2rem', color: 'var(--color-text-secondary)' }}>
             Loading your Google Chat spaces…
           </div>
         ) : (
           <>
             <div style={{ marginBottom: '1.5rem' }}>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 500, color: '#374151', marginBottom: 6 }}>
+              <label style={{ display: 'block', fontSize: 13, fontWeight: 500, color: 'var(--color-text-secondary)', marginBottom: 6 }}>
                 Spaces
               </label>
               {spaces.length === 0 ? (
-                <div style={{ background: '#F7F6F3', borderRadius: 8, padding: '1rem', color: '#6B7280', fontSize: 14 }}>
+                <div style={{ background: 'var(--color-surface-subtle)', borderRadius: 8, padding: '1rem', color: 'var(--color-text-secondary)', fontSize: 14 }}>
                   No spaces found. Make sure you're a member of at least one Google Chat space (not a direct message).
                 </div>
               ) : (
@@ -114,9 +115,9 @@ export default function GoogleChatPickPage() {
                       onClick={() => setSelected(space)}
                       style={{
                         textAlign: 'left', padding: '0.75rem 1rem', borderRadius: 8,
-                        border: `2px solid ${selected?.name === space.name ? '#C84000' : '#E5E3DF'}`,
-                        background: selected?.name === space.name ? '#FFF8F5' : '#fff',
-                        cursor: 'pointer', fontSize: 14, color: '#0F0E0C',
+                        border: `2px solid ${selected?.name === space.name ? '#C84000' : 'var(--color-border)'}`,
+                        background: selected?.name === space.name ? 'rgba(200,64,0,0.06)' : 'var(--color-surface)',
+                        cursor: 'pointer', fontSize: 14, color: 'var(--color-text)',
                         fontWeight: selected?.name === space.name ? 600 : 400,
                       }}
                     >
