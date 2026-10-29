@@ -1,7 +1,8 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import { eq } from 'drizzle-orm';
+import { eq, and } from 'drizzle-orm';
+import { resolveTxt } from 'node:dns/promises';
 import { getDb } from '../database.js';
 import { orgs } from '../db/index.js';
 import { orgContext } from '../middleware/org-context.js';
@@ -285,6 +286,99 @@ brandingRoute.delete('/email-domain', async c => {
   await db
     .update(orgs)
     .set({ emailDomain: null, emailDomainVerified: false, emailDomainResendId: null })
+    .where(eq(orgs.id, orgId));
+
+  return c.json({ ok: true });
+});
+
+// ── GET /api/branding/custom-domain — get custom domain status + DNS instructions ─
+
+brandingRoute.get('/custom-domain', async c => {
+  const orgId = c.get('orgId');
+  const db = getDb();
+
+  const org = await db.query.orgs.findFirst({
+    where: eq(orgs.id, orgId),
+    columns: { customDomain: true, customDomainVerified: true, customDomainVerifiedAt: true },
+  });
+
+  if (!org) return c.json({ error: 'Organisation not found' }, 404);
+
+  const domain = org.customDomain;
+  const cnameTarget = process.env['CNAME_TARGET'] ?? 'custom.channelops.app';
+
+  const dnsRecords = domain ? [
+    {
+      type: 'CNAME',
+      host: domain,
+      value: cnameTarget,
+      ttl: 3600,
+      purpose: 'Route your domain to ChannelOps',
+    },
+    {
+      type: 'TXT',
+      host: `_channelops.${domain}`,
+      value: `channelops-verify=${orgId}`,
+      ttl: 3600,
+      purpose: 'Verify domain ownership',
+    },
+  ] : [];
+
+  return c.json({
+    domain,
+    verified: org.customDomainVerified,
+    verifiedAt: org.customDomainVerifiedAt,
+    dnsRecords,
+    cnameTarget,
+  });
+});
+
+// ── POST /api/branding/custom-domain/verify — check TXT ownership record ────────
+
+brandingRoute.post('/custom-domain/verify', async c => {
+  const orgId = c.get('orgId');
+  const db = getDb();
+
+  const org = await db.query.orgs.findFirst({
+    where: eq(orgs.id, orgId),
+    columns: { customDomain: true },
+  });
+
+  if (!org?.customDomain) {
+    return c.json({ error: 'No custom domain configured' }, 400);
+  }
+
+  const expectedTxt = `channelops-verify=${orgId}`;
+  const txtHost = `_channelops.${org.customDomain}`;
+
+  let verified = false;
+  let message = 'TXT record not found. DNS changes can take up to 48 hours to propagate.';
+
+  try {
+    const records = await resolveTxt(txtHost);
+    const flat = records.flat();
+    verified = flat.some(r => r === expectedTxt);
+    if (verified) {
+      message = 'Domain verified successfully.';
+      await db.update(orgs)
+        .set({ customDomainVerified: true, customDomainVerifiedAt: new Date() })
+        .where(eq(orgs.id, orgId));
+    }
+  } catch {
+    message = 'Could not look up DNS record. Make sure the TXT record has been added.';
+  }
+
+  return c.json({ verified, message, domain: org.customDomain });
+});
+
+// ── DELETE /api/branding/custom-domain — remove custom domain ───────────────────
+
+brandingRoute.delete('/custom-domain', async c => {
+  const orgId = c.get('orgId');
+  const db = getDb();
+
+  await db.update(orgs)
+    .set({ customDomain: null, customDomainVerified: false, customDomainVerifiedAt: null })
     .where(eq(orgs.id, orgId));
 
   return c.json({ ok: true });

@@ -897,6 +897,14 @@ export type DnsRecord = {
   priority?: number;
 };
 
+export type CnameDnsRecord = {
+  type: string;
+  host: string;
+  value: string;
+  ttl: number;
+  purpose: string;
+};
+
 export const branding = {
   get: () =>
     req<{ branding: OrgBranding }>('/api/branding'),
@@ -926,6 +934,20 @@ export const branding = {
 
   removeEmailDomain: () =>
     req<{ ok: boolean }>('/api/branding/email-domain', { method: 'DELETE' }),
+
+  getCustomDomain: () =>
+    req<{ domain: string | null; verified: boolean; verifiedAt: string | null; dnsRecords: CnameDnsRecord[]; cnameTarget: string }>(
+      '/api/branding/custom-domain'
+    ),
+
+  verifyCustomDomain: () =>
+    req<{ verified: boolean; message: string; domain: string }>(
+      '/api/branding/custom-domain/verify',
+      { method: 'POST' }
+    ),
+
+  removeCustomDomain: () =>
+    req<{ ok: boolean }>('/api/branding/custom-domain', { method: 'DELETE' }),
 };
 
 // ─── Link Unfurl ───────────────────────────────────────────────────────────

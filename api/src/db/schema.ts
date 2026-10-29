@@ -35,6 +35,8 @@ export const orgs = pgTable('orgs', {
   emailDomainVerified: boolean('email_domain_verified').notNull().default(false),
   emailDomainResendId: text('email_domain_resend_id'),
   customDomain: text('custom_domain'),
+  customDomainVerified: boolean('custom_domain_verified').notNull().default(false),
+  customDomainVerifiedAt: timestamp('custom_domain_verified_at', { withTimezone: true }),
   trialEndsAt: timestamp('trial_ends_at', { withTimezone: true }),
   mfaRequired: boolean('mfa_required').notNull().default(false),
   ssoOnly: boolean('sso_only').notNull().default(false),
@@ -1079,6 +1081,32 @@ export const partnerSegments = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   t => [index('partner_segments_space_idx').on(t.spaceId)]
+);
+
+// ─── WHATSAPP TEMPLATES ──────────────────────────────────────────────────────
+
+export const whatsappTemplates = pgTable(
+  'whatsapp_templates',
+  {
+    id:              uuid('id').primaryKey().defaultRandom(),
+    orgId:           uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
+    connectionId:    uuid('connection_id').notNull().references(() => platformConnections.id, { onDelete: 'cascade' }),
+    templateName:    text('template_name').notNull(),
+    templateId:      text('template_id'),
+    language:        text('language').notNull().default('en_US'),
+    category:        text('category').notNull().default('MARKETING'),
+    status:          text('status').notNull().default('PENDING'),
+    headerText:      text('header_text'),
+    bodyText:        text('body_text').notNull(),
+    footerText:      text('footer_text'),
+    rejectionReason: text('rejection_reason'),
+    metaSyncedAt:    timestamp('meta_synced_at', { withTimezone: true }),
+    createdAt:       timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [
+    index('wa_templates_org_idx').on(t.orgId, t.status),
+    index('wa_templates_conn_idx').on(t.connectionId),
+  ]
 );
 
 // ─── DESIGNATED CONTACTS ──────────────────────────────────────────────────────

@@ -64,6 +64,8 @@ import { campaignsRoute } from './routes/campaigns.js';
 import { rateLimit } from './middleware/rate-limit.js';
 import { personalizationRoute } from './routes/personalization.js';
 import { onboardingRoute } from './routes/onboarding.js';
+import { whatsappTemplatesRoute } from './routes/whatsapp-templates.js';
+import { whatsappProfileRoute } from './routes/whatsapp-profile.js';
 import { ingestMessage } from './services/monitoring.js';
 import { platformConnections } from './db/index.js';
 import crypto from 'node:crypto';
@@ -281,6 +283,8 @@ app.route('/api/approval-availability', approvalAvailabilityRoute);
 app.route('/api/ask', askRoute);
 app.route('/api/import', importRoute);
 app.route('/api/onboarding', onboardingRoute);
+app.route('/api/whatsapp', whatsappTemplatesRoute);
+app.route('/api/whatsapp', whatsappProfileRoute);
 
 // Public routes (no auth): link tracking, ack confirmation, webhooks, unsubscribe
 app.route('/c', linkTrackingRoute);
@@ -290,6 +294,31 @@ app.route('/webhooks', resendWebhookRoute);
 app.route('/webhooks/stripe', stripeWebhookRoute);
 app.route('/admin', adminRoute);
 app.route('/api/portal', portalRoute);  // public — no orgContext
+
+// ── Internal: Next.js middleware calls this to resolve a custom domain → org ───
+app.get('/api/internal/org-by-domain', async c => {
+  const domain = c.req.query('domain');
+  if (!domain) return c.json({ error: 'domain required' }, 400);
+
+  const db = getDb();
+  const { orgs } = await import('./db/index.js');
+  const { eq, and } = await import('drizzle-orm');
+
+  const org = await db.query.orgs.findFirst({
+    where: and(eq(orgs.customDomain, domain), eq(orgs.customDomainVerified, true)),
+    columns: { id: true, name: true, displayName: true, logoUrl: true, plan: true },
+  });
+
+  if (!org) return c.json({ error: 'not found' }, 404);
+
+  return c.json({
+    orgId: org.id,
+    branding: {
+      appName: org.displayName ?? org.name,
+      logoUrl: org.logoUrl,
+    },
+  });
+});
 
 async function start(): Promise<void> {
   const databaseUrl = process.env['DATABASE_URL'];
