@@ -1,4 +1,4 @@
-import { eq, or, isNotNull } from 'drizzle-orm';
+import { and, eq, or, isNotNull } from 'drizzle-orm';
 import { createDb, users, orgs } from '../db/index.js';
 import { sendEmail } from '../services/mailer.js';
 

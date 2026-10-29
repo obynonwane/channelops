@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { analytics } from '../../../lib/api';
+import { analytics } from '../../../../lib/api';
 
 type DeliveryData = {
   byPlatform: { platform: string; sent: number; delivered: number; failed: number; rate: number }[];

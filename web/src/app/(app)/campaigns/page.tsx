@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { campaigns as campaignsApi } from '../../lib/api';
+import { campaigns as campaignsApi } from '../../../lib/api';
 
 type Campaign = {
   id: string;
@@ -14,7 +14,7 @@ type Campaign = {
 };
 
 type CampaignDetail = {
-  campaign: Campaign;
+  campaign: { id: string; name: string; description: string | null; status: string };
   announcements: { id: string; announcementId: string; sendOrder: number; title: string; status: string; createdAt: string }[];
 };
 

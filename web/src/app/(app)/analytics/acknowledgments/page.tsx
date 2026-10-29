@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { analytics } from '../../../lib/api';
+import { analytics } from '../../../../lib/api';
 
 type AckData = {
   overall: { requested: number; confirmed: number; rate: number };

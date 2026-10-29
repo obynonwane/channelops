@@ -6,7 +6,7 @@ const APP_NAME = process.env['APP_NAME'] ?? 'ChannelOps';
 const APP_URL = process.env['APP_URL'] ?? 'http://localhost:3000';
 
 export async function processOwnerSuccession(): Promise<void> {
-  const db = createDb();
+  const db = createDb(process.env['DATABASE_URL']!);
   const resend = new Resend(process.env['RESEND_API_KEY'] ?? '');
   const emailFrom = process.env['EMAIL_FROM'] ?? 'noreply@channelops.io';
 

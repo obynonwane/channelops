@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { analytics } from '../../../lib/api';
+import { analytics } from '../../../../lib/api';
 
 type LinksData = {
   topLinks: { shortCode: string; originalUrl: string; clicks: number; uniquePartners: number }[];

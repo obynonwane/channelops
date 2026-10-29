@@ -2,10 +2,150 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { channels as api, type Channel } from '../../../lib/api';
+import { channels as api, spaces as spacesApi, csvImport, type Channel, type ImportResult } from '../../../lib/api';
 import { PLATFORM_COLORS, PLATFORM_LABELS } from '../../../lib/platform';
 import { PageHeader } from '../../../components/PageHeader';
 import { EmptyState } from '../../../components/EmptyState';
+
+type ImportType = 'email-channels' | 'sms-channels';
+
+function ImportChannelsModal({
+  spaceId,
+  onClose,
+  onDone,
+}: {
+  spaceId: string | null;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const [importType, setImportType] = useState<ImportType>('email-channels');
+  const [file, setFile] = useState<File | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [result, setResult] = useState<ImportResult | null>(null);
+  const [error, setError] = useState('');
+
+  async function handleImport() {
+    if (!file) { setError('Choose a CSV file first.'); return; }
+    if (!spaceId) { setError('No space found. Create a space first.'); return; }
+    setUploading(true);
+    setError('');
+    try {
+      const res = importType === 'email-channels'
+        ? await csvImport.emailChannels(spaceId, file)
+        : await csvImport.smsChannels(spaceId, file);
+      setResult(res);
+      if (res.imported > 0) onDone();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Upload failed.');
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  const columns = importType === 'email-channels'
+    ? 'name, email, partner_name'
+    : 'name, phone_number, partner_name';
+
+  return (
+    <div
+      style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+      onClick={e => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <div style={{ width: '100%', maxWidth: 480, borderRadius: 12, background: 'var(--color-surface)', border: '1px solid var(--color-border)', padding: '28px 28px 24px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+          <h2 style={{ fontSize: 16, fontWeight: 600, margin: 0 }}>Import channels from CSV</h2>
+          <button onClick={onClose} style={{ background: 'none', border: 'none', color: 'var(--color-text-secondary)', cursor: 'pointer', fontSize: 18 }}>×</button>
+        </div>
+
+        <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
+          {(['email-channels', 'sms-channels'] as ImportType[]).map(t => (
+            <button
+              key={t}
+              onClick={() => { setImportType(t); setFile(null); setResult(null); setError(''); }}
+              style={{
+                padding: '6px 14px', borderRadius: 6, fontSize: 12, fontWeight: 500, cursor: 'pointer', border: '1px solid',
+                borderColor: importType === t ? '#C84000' : 'var(--color-border)',
+                background: importType === t ? 'rgba(200,64,0,0.08)' : 'none',
+                color: importType === t ? '#C84000' : 'var(--color-text-secondary)',
+              }}
+            >
+              {t === 'email-channels' ? 'Email' : 'SMS'}
+            </button>
+          ))}
+        </div>
+
+        <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: '0 0 12px', lineHeight: 1.5 }}>
+          Upload a CSV with columns: <code style={{ background: 'var(--color-surface-subtle)', padding: '1px 5px', borderRadius: 4, fontSize: 12 }}>{columns}</code>
+        </p>
+
+        <a
+          href={csvImport.templateUrl(importType)}
+          download
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: '#C84000', textDecoration: 'none', marginBottom: 16 }}
+        >
+          <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2"><path d="M8 2v8M5 7l3 3 3-3"/><path d="M2 14h12"/></svg>
+          Download template
+        </a>
+
+        {!result ? (
+          <>
+            <div
+              style={{ border: '2px dashed var(--color-border)', borderRadius: 8, padding: '28px 16px', textAlign: 'center', marginBottom: 16, cursor: 'pointer' }}
+              onClick={() => document.getElementById('csv-channel-file')?.click()}
+            >
+              <input
+                id="csv-channel-file"
+                type="file"
+                accept=".csv,text/csv"
+                hidden
+                onChange={e => { const f = e.target.files?.[0]; if (f) setFile(f); }}
+              />
+              {file
+                ? <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text)' }}>{file.name}</span>
+                : <span style={{ fontSize: 13, color: 'var(--color-text-secondary)' }}>Click to choose a CSV file</span>
+              }
+            </div>
+
+            {error && <p style={{ fontSize: 13, color: '#f87171', margin: '0 0 12px' }}>{error}</p>}
+
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+              <button onClick={onClose} style={{ padding: '8px 16px', borderRadius: 7, fontSize: 13, background: 'none', border: '1px solid var(--color-border)', color: 'var(--color-text-secondary)', cursor: 'pointer' }}>
+                Cancel
+              </button>
+              <button
+                onClick={handleImport}
+                disabled={uploading || !file}
+                style={{ padding: '8px 18px', borderRadius: 7, fontSize: 13, fontWeight: 600, background: '#C84000', border: 'none', color: '#fff', cursor: 'pointer', opacity: (uploading || !file) ? 0.6 : 1 }}
+              >
+                {uploading ? 'Importing…' : 'Import'}
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <div style={{ background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)', borderRadius: 8, padding: '14px 16px', marginBottom: 16 }}>
+              <p style={{ margin: '0 0 4px', fontSize: 14, fontWeight: 600 }}>
+                {result.imported} channel{result.imported !== 1 ? 's' : ''} imported
+              </p>
+              {result.skipped > 0 && <p style={{ margin: '0 0 4px', fontSize: 13, color: 'var(--color-text-secondary)' }}>{result.skipped} skipped</p>}
+              {result.errors.length > 0 && (
+                <ul style={{ margin: '8px 0 0', paddingLeft: 16, fontSize: 12, color: '#f87171' }}>
+                  {result.errors.slice(0, 5).map((e, i) => <li key={i}>{e}</li>)}
+                  {result.errors.length > 5 && <li>…and {result.errors.length - 5} more</li>}
+                </ul>
+              )}
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+              <button onClick={onClose} style={{ padding: '8px 18px', borderRadius: 7, fontSize: 13, fontWeight: 600, background: '#C84000', border: 'none', color: '#fff', cursor: 'pointer' }}>
+                Done
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
 
 const BASE = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
 
@@ -85,21 +225,46 @@ export default function ChannelsPage() {
   const [rows, setRows] = useState<Channel[]>([]);
   const [loading, setLoading] = useState(true);
   const [kitChannelId, setKitChannelId] = useState<string | null>(null);
+  const [showImport, setShowImport] = useState(false);
+  const [defaultSpaceId, setDefaultSpaceId] = useState<string | null>(null);
 
   useEffect(() => {
     api.list()
       .then(r => setRows(r.channels))
       .catch(() => {})
       .finally(() => setLoading(false));
+    spacesApi.list()
+      .then(r => { if (r.spaces[0]) setDefaultSpaceId(r.spaces[0].id); })
+      .catch(() => {});
   }, []);
 
   return (
     <div style={{ padding: 32, maxWidth: 960 }}>
       {kitChannelId && <KitModal channelId={kitChannelId} onClose={() => setKitChannelId(null)} />}
+      {showImport && (
+        <ImportChannelsModal
+          spaceId={defaultSpaceId}
+          onClose={() => setShowImport(false)}
+          onDone={() => {
+            api.list().then(r => setRows(r.channels)).catch(() => {});
+            setShowImport(false);
+          }}
+        />
+      )}
       <PageHeader
         title="Channels"
         description="All connected channels across your workspace."
-        action={<Link href="/settings/integrations" className="btn btn-secondary">Add channel</Link>}
+        action={
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button
+              onClick={() => setShowImport(true)}
+              style={{ padding: '8px 14px', borderRadius: 7, fontSize: 13, fontWeight: 500, background: 'none', border: '1px solid var(--color-border)', color: 'var(--color-text-secondary)', cursor: 'pointer' }}
+            >
+              Import CSV
+            </button>
+            <Link href="/settings/integrations" className="btn btn-secondary">Add channel</Link>
+          </div>
+        }
       />
 
       <div className="card" style={{ overflow: 'hidden' }}>

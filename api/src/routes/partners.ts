@@ -5,7 +5,7 @@ import { eq, and, sql, gte, count } from 'drizzle-orm';
 import { randomBytes } from 'node:crypto';
 import { getDb } from '../database.js';
 import { orgContext } from '../middleware/org-context.js';
-import { partners, channels, frequencyLog, partnerPortalTokens } from '../db/schema.js';
+import { partners, channels, channelHealth, frequencyLog, partnerPortalTokens } from '../db/schema.js';
 import type { HonoEnv } from '../hono-types.js';
 
 export const partnersRoute = new Hono<HonoEnv>();
@@ -289,12 +289,17 @@ partnersRoute.post('/:id/remove', zValidator('json', removeSchema), async c => {
     where: and(eq(channels.partnerId, partnerId), eq(channels.orgId, orgId)),
   });
 
-  // Deactivate all partner channels
+  // Deactivate all partner channels via channelHealth
   if (partnerChannels.length > 0) {
-    await db
-      .update(channels)
-      .set({ status: 'inactive' })
-      .where(and(eq(channels.partnerId, partnerId), eq(channels.orgId, orgId)));
+    for (const ch of partnerChannels) {
+      await db
+        .insert(channelHealth)
+        .values({ channelId: ch.id, status: 'disconnected', disconnectedAt: new Date() })
+        .onConflictDoUpdate({
+          target: channelHealth.channelId,
+          set: { status: 'disconnected', disconnectedAt: new Date() },
+        });
+    }
   }
 
   // Mark partner as suppressed in meta
