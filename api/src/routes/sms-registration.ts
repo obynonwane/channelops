@@ -260,8 +260,12 @@ smsRegistrationRoute.post('/campaign/check', orgContext, async c => {
   const [reg] = await db.select().from(smsRegistrations).where(eq(smsRegistrations.orgId, orgId)).limit(1);
   if (!reg?.campaignSid) return c.json({ error: 'No campaign registration submitted yet' }, 404);
 
+  const messagingServiceSid = process.env['TWILIO_MESSAGING_SERVICE_SID'] ?? '';
+  if (!messagingServiceSid) {
+    return c.json({ error: 'TWILIO_MESSAGING_SERVICE_SID is not configured. Add it to the API environment.' }, 503);
+  }
+
   try {
-    const messagingServiceSid = process.env['TWILIO_MESSAGING_SERVICE_SID'] ?? '';
     const url = `https://messaging.twilio.com/v1/Services/${messagingServiceSid}/Compliance/Usa2p/${reg.campaignSid}`;
     const res = await fetch(url, { headers: { Authorization: twilioAuth() } });
     const result = await twilioJson(res);
