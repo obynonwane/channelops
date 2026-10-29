@@ -2,6 +2,8 @@
 
 import { useState, useEffect } from 'react';
 
+const BASE = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
+
 const CARD: React.CSSProperties = {
   background: 'var(--surface)',
   border: '1px solid var(--surface-border)',
@@ -51,11 +53,15 @@ export default function CrmPage() {
 
   async function loadConnections() {
     try {
-      const res = await fetch('/api/crm', { credentials: 'include' });
+      const res = await fetch(`${BASE}/api/crm`, { credentials: 'include' });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({})) as { error?: string };
+        throw new Error(body.error ?? `Failed to load (${res.status})`);
+      }
       const data = await res.json() as { connections: CrmConnection[] };
       setConnections(data.connections ?? []);
-    } catch {
-      setError('Failed to load CRM connections');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Failed to load CRM connections');
     } finally {
       setLoading(false);
     }
@@ -90,7 +96,7 @@ export default function CrmPage() {
     setActionLoading(platform.id);
     setError(null);
     try {
-      const res = await fetch(`/api/crm/${platform.id}/connect`, {
+      const res = await fetch(`${BASE}/api/crm/${platform.id}/connect`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -117,7 +123,7 @@ export default function CrmPage() {
     setAirtableSaving(true);
     setAirtableError(null);
     try {
-      const res = await fetch('/api/crm/airtable/connect', {
+      const res = await fetch(`${BASE}/api/crm/airtable/connect`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -141,7 +147,7 @@ export default function CrmPage() {
     setActionLoading(provider);
     setError(null);
     try {
-      await fetch(`/api/crm/${provider}/disconnect`, { method: 'POST', credentials: 'include' });
+      await fetch(`${BASE}/api/crm/${provider}/disconnect`, { method: 'POST', credentials: 'include' });
       await loadConnections();
     } catch {
       setError('Failed to disconnect');
@@ -154,7 +160,7 @@ export default function CrmPage() {
     setSyncLoading(true);
     setError(null);
     try {
-      const res = await fetch('/api/crm/sync', { method: 'POST', credentials: 'include' });
+      const res = await fetch(`${BASE}/api/crm/sync`, { method: 'POST', credentials: 'include' });
       const data = await res.json() as { ok?: boolean; error?: string };
       if (data.error) setError(data.error);
       else await loadConnections();

@@ -2,6 +2,8 @@
 
 import { useState, useEffect } from 'react';
 
+const BASE = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
+
 type Credential = { id: string; provider: string; keyHint: string; verified: boolean };
 
 const PROVIDERS = [
@@ -13,15 +15,25 @@ const PROVIDERS = [
 
 export default function BYOKPage() {
   const [credentials, setCredentials] = useState<Credential[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [keyValue, setKeyValue] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    fetch('/api/settings/byok', { credentials: 'include' })
-      .then(r => r.json())
-      .then((d: { credentials: Credential[] }) => setCredentials(d.credentials ?? []));
+    fetch(`${BASE}/api/settings/byok`, { credentials: 'include' })
+      .then(async r => {
+        if (!r.ok) {
+          const body = await r.json().catch(() => ({})) as { error?: string };
+          throw new Error(body.error ?? `Request failed (${r.status})`);
+        }
+        return r.json() as Promise<{ credentials: Credential[] }>;
+      })
+      .then(d => setCredentials(d.credentials ?? []))
+      .catch(e => setLoadError(e instanceof Error ? e.message : 'Failed to load credentials'))
+      .finally(() => setLoading(false));
   }, []);
 
   const credMap = Object.fromEntries(credentials.map(c => [c.provider, c]));
@@ -29,22 +41,49 @@ export default function BYOKPage() {
   async function save(provider: string) {
     setSaving(true); setError('');
     try {
-      const r = await fetch(`/api/settings/byok/${provider}`, {
+      const r = await fetch(`${BASE}/api/settings/byok/${provider}`, {
         method: 'PUT', credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ key: keyValue }),
       });
-      if (!r.ok) { setError('Failed to save. Check the key and try again.'); return; }
+      if (!r.ok) {
+        const body = await r.json().catch(() => ({})) as { error?: string };
+        setError(body.error ?? 'Failed to save. Check the key and try again.');
+        return;
+      }
       const d = await r.json() as { credential: Credential };
       setCredentials(prev => [...prev.filter(c => c.provider !== provider), d.credential]);
       setEditing(null); setKeyValue('');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Failed to save. Please try again.');
     } finally { setSaving(false); }
   }
 
   async function remove(provider: string) {
     if (!confirm('Remove this key?')) return;
-    await fetch(`/api/settings/byok/${provider}`, { method: 'DELETE', credentials: 'include' });
+    await fetch(`${BASE}/api/settings/byok/${provider}`, { method: 'DELETE', credentials: 'include' });
     setCredentials(prev => prev.filter(c => c.provider !== provider));
+  }
+
+  if (loading) {
+    return (
+      <div style={{ padding: '24px', maxWidth: '640px' }}>
+        <p style={{ color: '#6B7280', fontSize: '14px' }}>Loading…</p>
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div style={{ padding: '24px', maxWidth: '640px' }}>
+        <h1 style={{ fontSize: '20px', fontWeight: 700, marginBottom: '8px' }}>Bring Your Own Key</h1>
+        <div style={{ background: '#FEF3C7', border: '1px solid #FCD34D', borderRadius: '8px', padding: '16px' }}>
+          <div style={{ fontWeight: 600, marginBottom: 4 }}>⚠️ Not configured</div>
+          <div style={{ fontSize: '13px', color: '#92400E', marginBottom: 8 }}>{loadError}</div>
+          <div style={{ fontSize: '13px', color: '#92400E' }}>Contact your administrator to set up the BYOK_ENCRYPTION_KEY environment variable.</div>
+        </div>
+      </div>
+    );
   }
 
   return (

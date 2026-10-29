@@ -148,6 +148,7 @@ type CampaignForm = { useCase: string; description: string; sampleMessage1: stri
 export default function SmsRegistrationPage() {
   const [reg, setReg] = useState<SmsRegistration | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [checkingBrand, setCheckingBrand] = useState(false);
   const [checkingCampaign, setCheckingCampaign] = useState(false);
   const [showBrandModal, setShowBrandModal] = useState(false);
@@ -163,8 +164,15 @@ export default function SmsRegistrationPage() {
     try {
       const data = await smsRegistration.get();
       setReg(data);
-    } catch {
-      setReg({ brandStatus: 'unregistered', campaignStatus: 'unregistered' });
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : 'Failed to load';
+      // A 404-style "no registration yet" is handled by the API returning brandStatus: 'unregistered'.
+      // Any other error (503 = credentials not configured, 500 = server error) should be surfaced.
+      if (msg.toLowerCase().includes('not found') || msg.includes('404')) {
+        setReg({ brandStatus: 'unregistered', campaignStatus: 'unregistered' });
+      } else {
+        setLoadError(msg);
+      }
     } finally {
       setLoading(false);
     }
@@ -225,6 +233,19 @@ export default function SmsRegistrationPage() {
   }
 
   if (loading) return <div style={S.page}><p style={S.info}>Loading…</p></div>;
+
+  if (loadError) {
+    return (
+      <div style={S.page}>
+        <h1 style={S.heading}>SMS Registration (US 10DLC)</h1>
+        <div style={{ background: '#FEF3C7', border: '1px solid #FCD34D', borderRadius: 10, padding: '16px 20px' }}>
+          <div style={{ fontWeight: 700, marginBottom: 6 }}>⚠️ Not configured</div>
+          <div style={{ fontSize: 13, color: '#92400E', marginBottom: 8 }}>{loadError}</div>
+          <div style={{ fontSize: 13, color: '#92400E' }}>Contact your administrator to set up the TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN environment variables.</div>
+        </div>
+      </div>
+    );
+  }
 
   const brandStatus = reg?.brandStatus ?? 'unregistered';
   const campaignStatus = reg?.campaignStatus ?? 'unregistered';

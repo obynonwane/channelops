@@ -3,6 +3,8 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 
+const BASE = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
+
 type NotionDatabase = { id: string; name: string };
 
 export default function NotionPickPage() {
@@ -14,13 +16,19 @@ export default function NotionPickPage() {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    fetch('/api/crm/notion/databases', { credentials: 'include' })
-      .then(r => r.json())
-      .then((d: { databases?: NotionDatabase[]; error?: string }) => {
+    fetch(`${BASE}/api/crm/notion/databases`, { credentials: 'include' })
+      .then(async r => {
+        if (!r.ok) {
+          const body = await r.json().catch(() => ({})) as { error?: string };
+          throw new Error(body.error ?? `Failed to load databases (${r.status})`);
+        }
+        return r.json() as Promise<{ databases?: NotionDatabase[]; error?: string }>;
+      })
+      .then((d) => {
         if (d.error) { setError(d.error); return; }
         setDatabases(d.databases ?? []);
       })
-      .catch(() => setError('Failed to load databases'))
+      .catch(e => setError(e instanceof Error ? e.message : 'Failed to load databases'))
       .finally(() => setLoading(false));
   }, []);
 
@@ -29,7 +37,7 @@ export default function NotionPickPage() {
     setSaving(true);
     setError(null);
     try {
-      const res = await fetch('/api/crm/notion/select-database', {
+      const res = await fetch(`${BASE}/api/crm/notion/select-database`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
