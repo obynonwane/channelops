@@ -27,19 +27,27 @@ const updateSchema = createSchema.partial();
 partnersRoute.get('/', async c => {
   const orgId = c.get('orgId');
   const db = getDb();
+  const engagement = c.req.query('engagement'); // 'active' | 'at_risk' | 'inactive'
 
   try {
+    const baseConditions = [eq(partners.orgId, orgId)];
+    if (engagement && ['active', 'at_risk', 'inactive'].includes(engagement)) {
+      baseConditions.push(eq(partners.engagementStatus, engagement));
+    }
+
     const rows = await db
       .select({
         id: partners.id,
         name: partners.name,
         meta: partners.meta,
         createdAt: partners.createdAt,
+        engagementStatus: partners.engagementStatus,
+        lastContactedAt: partners.lastContactedAt,
         channelCount: sql<number>`count(${channels.id})::int`,
       })
       .from(partners)
       .leftJoin(channels, eq(channels.partnerId, partners.id))
-      .where(eq(partners.orgId, orgId))
+      .where(and(...baseConditions))
       .groupBy(partners.id)
       .orderBy(partners.name);
 
@@ -54,6 +62,8 @@ partnersRoute.get('/', async c => {
         website: (meta['website'] as string | undefined) ?? null,
         tags: (meta['tags'] as string[] | undefined) ?? [],
         channelCount: r.channelCount,
+        engagementStatus: r.engagementStatus ?? 'active',
+        lastContactedAt: r.lastContactedAt,
         createdAt: r.createdAt,
       };
     });
