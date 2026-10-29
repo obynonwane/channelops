@@ -431,17 +431,22 @@ export default function ChannelsPage() {
                   </td>
                   <td style={{ padding: '0 16px' }}>
                     {effectScores[ch.id] !== undefined ? (
-                      <span
-                        title={`Effectiveness score: ${effectScores[ch.id]}/100`}
-                        style={{
-                          fontSize: 12, fontWeight: 600, padding: '2px 8px', borderRadius: 10,
-                          background: effectScores[ch.id] >= 70 ? '#dcfce7' : effectScores[ch.id] >= 40 ? '#fef3c7' : '#fee2e2',
-                          color: effectScores[ch.id] >= 70 ? '#166534' : effectScores[ch.id] >= 40 ? '#92400e' : '#991b1b',
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        {effectScores[ch.id]}/100
-                      </span>
+                      (() => {
+                        const score = effectScores[ch.id] as number;
+                        return (
+                          <span
+                            title={`Effectiveness score: ${score}/100`}
+                            style={{
+                              fontSize: 12, fontWeight: 600, padding: '2px 8px', borderRadius: 10,
+                              background: score >= 70 ? '#dcfce7' : score >= 40 ? '#fef3c7' : '#fee2e2',
+                              color: score >= 70 ? '#166534' : score >= 40 ? '#92400e' : '#991b1b',
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            {score}/100
+                          </span>
+                        );
+                      })()
                     ) : <span style={{ color: 'var(--color-text-disabled)', fontSize: 12 }}>—</span>}
                   </td>
                   <td style={{ padding: '0 16px', textAlign: 'right' }}>

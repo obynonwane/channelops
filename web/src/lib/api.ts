@@ -1383,3 +1383,54 @@ export const brandedReach = {
       body: JSON.stringify({ senderId }),
     }),
 };
+
+// ─── Scheduled Reports ────────────────────────────────────────────────────────
+
+export type ScheduledReport = {
+  id: string;
+  orgId: string;
+  spaceId: string | null;
+  name: string;
+  frequency: 'weekly' | 'monthly';
+  format: 'csv' | 'pdf';
+  recipientEmails: string[];
+  nextSendAt: string;
+  lastSentAt: string | null;
+  active: boolean;
+  createdAt: string;
+};
+
+export const scheduledReports = {
+  list: () =>
+    req<{ reports: ScheduledReport[] }>('/api/scheduled-reports'),
+  create: (body: {
+    name: string;
+    frequency: 'weekly' | 'monthly';
+    format?: 'csv' | 'pdf';
+    recipientEmails: string[];
+    spaceId?: string;
+  }) =>
+    req<{ report: ScheduledReport }>('/api/scheduled-reports', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  update: (id: string, body: {
+    name?: string;
+    frequency?: 'weekly' | 'monthly';
+    recipientEmails?: string[];
+    active?: boolean;
+  }) =>
+    req<{ report: ScheduledReport }>(`/api/scheduled-reports/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    }),
+  delete: (id: string) =>
+    req<void>(`/api/scheduled-reports/${id}`, { method: 'DELETE' }),
+};
+
+// ─── Conversations: AI reply suggest ─────────────────────────────────────────
+
+export const conversationAi = {
+  suggestReply: (id: string) =>
+    req<{ draft: string }>(`/api/conversations/${id}/suggest-reply`, { method: 'POST' }),
+};

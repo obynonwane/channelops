@@ -291,6 +291,8 @@ export default function PartnerDetailPage() {
   const [spaceId, setSpaceId] = useState('');
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<Tab>('overview');
+  const [verifying, setVerifying] = useState(false);
+  const [verifyMsg, setVerifyMsg] = useState('');
 
   useEffect(() => {
     Promise.all([
@@ -319,6 +321,21 @@ export default function PartnerDetailPage() {
     fontSize: 14,
     cursor: 'pointer',
   });
+
+  async function handleVerifyContact() {
+    const BASE = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
+    setVerifying(true);
+    setVerifyMsg('');
+    try {
+      const res = await fetch(`${BASE}/api/partners/${partnerId}/verify-contact`, { method: 'POST', credentials: 'include' });
+      const d = await res.json() as { ok?: boolean; error?: string };
+      setVerifyMsg(d.ok ? 'Verification email sent.' : (d.error ?? 'Failed to send.'));
+    } catch {
+      setVerifyMsg('Failed to send verification.');
+    } finally {
+      setVerifying(false);
+    }
+  }
 
   if (loading) {
     return (
@@ -365,6 +382,18 @@ export default function PartnerDetailPage() {
         </div>
       )}
 
+      {tab === 'overview' && partner.contactEmail && (
+        <div style={{ marginTop: 16, display: 'flex', alignItems: 'center', gap: 12 }}>
+          <button
+            onClick={handleVerifyContact}
+            disabled={verifying}
+            style={{ padding: '7px 16px', background: 'none', border: '1px solid #C84000', color: '#C84000', borderRadius: 7, fontSize: 13, fontWeight: 600, cursor: verifying ? 'not-allowed' : 'pointer', opacity: verifying ? 0.65 : 1 }}
+          >
+            {verifying ? 'Sending…' : 'Verify contact email'}
+          </button>
+          {verifyMsg && <span style={{ fontSize: 13, color: verifyMsg.includes('sent') ? '#15803D' : '#DC2626' }}>{verifyMsg}</span>}
+        </div>
+      )}
       {tab === 'custom-fields' && <CustomFieldsTab partnerId={partnerId} spaceId={spaceId} />}
       {tab === 'contacts' && <ContactsTab partnerId={partnerId} />}
     </div>

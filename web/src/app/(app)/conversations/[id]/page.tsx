@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { conversations as api, type Conversation } from '../../../../lib/api';
+import { conversations as api, conversationAi, type Conversation } from '../../../../lib/api';
 import { PLATFORM_COLORS, PLATFORM_LABELS } from '../../../../lib/platform';
 
 const TYPE_META: Record<string, { label: string; color: string; bg: string }> = {
@@ -109,6 +109,8 @@ export default function ConversationDetailPage() {
   const [loading, setLoading] = useState(true);
   const [reply, setReply] = useState('');
   const [replying, setReplying] = useState(false);
+  const [suggesting, setSuggesting] = useState(false);
+  const [suggestError, setSuggestError] = useState('');
   const [statusLoading, setStatusLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -137,6 +139,23 @@ export default function ConversationDetailPage() {
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
+
+  async function suggestReply() {
+    if (!id || suggesting) return;
+    setSuggesting(true);
+    setSuggestError('');
+    try {
+      const { draft } = await conversationAi.suggestReply(id);
+      setReply(draft);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : 'AI suggestion failed';
+      setSuggestError(msg.includes('503') || msg.includes('not configured')
+        ? 'AI replies are not configured for this workspace.'
+        : 'Could not generate a suggestion. Try again.');
+    } finally {
+      setSuggesting(false);
+    }
+  }
 
   async function handleReply(e: React.FormEvent) {
     e.preventDefault();
@@ -358,9 +377,27 @@ export default function ConversationDetailPage() {
               {replying ? 'Sending…' : 'Send reply'}
             </button>
           </form>
-          <p style={{ fontSize: 11, color: 'var(--color-text-disabled)', marginTop: 6 }}>
-            Press Enter to send · Shift+Enter for a new line
-          </p>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 8 }}>
+            <p style={{ fontSize: 11, color: 'var(--color-text-disabled)', margin: 0, flex: 1 }}>
+              Press Enter to send · Shift+Enter for a new line
+            </p>
+            <button
+              type="button"
+              onClick={suggestReply}
+              disabled={suggesting}
+              style={{
+                background: 'none', border: '1px solid var(--color-border)', borderRadius: 6,
+                padding: '4px 10px', fontSize: 12, cursor: suggesting ? 'wait' : 'pointer',
+                color: 'var(--color-text-secondary)', display: 'flex', alignItems: 'center', gap: 4,
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {suggesting ? '⏳' : '✨'} {suggesting ? 'Thinking…' : 'Suggest reply'}
+            </button>
+          </div>
+          {suggestError && (
+            <p style={{ fontSize: 12, color: '#F87171', marginTop: 4 }}>{suggestError}</p>
+          )}
         </div>
       )}
 

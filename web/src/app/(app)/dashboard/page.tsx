@@ -376,6 +376,7 @@ export default function DashboardPage() {
   const [channelItems, setChannelItems] = useState<ChannelHealthItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [dismissed, setDismissed] = useState(false);
+  const [trialPaused, setTrialPaused] = useState<{ reason: string; daysLeft: number } | null>(null);
 
   useEffect(() => {
     Promise.all([
@@ -397,6 +398,18 @@ export default function DashboardPage() {
     } catch {
       // localStorage not available
     }
+
+    // Check if trial is paused
+    const BASE = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
+    fetch(`${BASE}/api/billing/status`, { credentials: 'include' })
+      .then(r => r.json() as Promise<{ trialPausedAt?: string; trialDaysRemainingAtPause?: number; trialPausedReason?: string }>)
+      .then(d => {
+        if (d.trialPausedAt) {
+          const reasonLabel = (d.trialPausedReason ?? '').includes('whatsapp') ? 'WhatsApp Business verification' : '10DLC registration';
+          setTrialPaused({ reason: reasonLabel, daysLeft: d.trialDaysRemainingAtPause ?? 14 });
+        }
+      })
+      .catch(() => {});
   }, []);
 
   function handleDismiss() {
@@ -426,6 +439,23 @@ export default function DashboardPage() {
           Here is what is happening in your workspace.
         </p>
       </div>
+
+      {/* Trial-paused banner */}
+      {trialPaused && (
+        <div style={{
+          background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: 10,
+          padding: '12px 16px', marginBottom: 20,
+          display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap',
+        }}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2563EB" strokeWidth="2" strokeLinecap="round" aria-hidden>
+            <circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>
+          </svg>
+          <span style={{ fontSize: 13, color: '#1D4ED8', flex: 1 }}>
+            <strong>Your trial is paused</strong> while we wait for your {trialPaused.reason} to be approved.
+            You have <strong>{trialPaused.daysLeft} days</strong> remaining — they resume counting once approved.
+          </span>
+        </div>
+      )}
 
       {/* Onboarding checklist */}
       {showChecklist && (
