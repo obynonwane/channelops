@@ -19,6 +19,16 @@ import { crmSyncQueue, crmSyncSweepQueue, ownerSuccessionQueue, autopilotDraftQu
 import type { DispatchJob } from './processors/types.js';
 import type { ReminderJob } from './processors/reminder.js';
 
+// ── Startup env check ────────────────────────────────────────────────────────
+const REQUIRED_ENV = ['DATABASE_URL', 'BETTER_AUTH_SECRET'] as const;
+const missing = REQUIRED_ENV.filter(k => !process.env[k]);
+if (missing.length > 0) {
+  console.error(`[worker] Missing required environment variables: ${missing.join(', ')}`);
+  console.error('[worker] Set them in worker/.env and restart.');
+  process.exit(1);
+}
+// ─────────────────────────────────────────────────────────────────────────────
+
 const connection = { url: process.env['REDIS_URL'] ?? 'redis://localhost:6379' };
 
 const announcementWorker = new Worker<DispatchJob>(

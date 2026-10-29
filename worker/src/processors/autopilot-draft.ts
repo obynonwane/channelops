@@ -35,6 +35,9 @@ export async function processAutopilotDraft(data: AutopilotDraftJob): Promise<vo
   if (!createdById) throw new Error(`No user found for org ${trigger.orgId} to author draft`);
 
   // Generate draft text via Claude
+  if (!process.env['ANTHROPIC_API_KEY']) {
+    throw new Error('ANTHROPIC_API_KEY is not set — autopilot draft generation requires an Anthropic API key in the worker environment.');
+  }
   const client = new Anthropic();
   const appName = process.env['APP_NAME'] ?? 'ChannelOps';
 

@@ -32,7 +32,16 @@ router.put('/:provider', zValidator('json', z.object({
   }
   const { key } = c.req.valid('json');
 
-  const encryptedKey = encryptSecret(key);
+  let encryptedKey: string;
+  try {
+    encryptedKey = encryptSecret(key);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : '';
+    if (msg.includes('BYOK_ENCRYPTION_KEY')) {
+      return c.json({ error: 'BYOK encryption is not configured on this server. Add BYOK_ENCRYPTION_KEY to the API environment.' }, 503);
+    }
+    return c.json({ error: 'Failed to encrypt credential. Please try again.' }, 500);
+  }
   const keyHint = makeKeyHint(key);
 
   let verified = false;
