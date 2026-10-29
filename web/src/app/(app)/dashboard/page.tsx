@@ -369,6 +369,60 @@ function ConnectionHealthStrip({ items }: { items: ChannelHealthItem[] }) {
   );
 }
 
+type PendingItem = { platform: string; label: string; detail: string };
+
+function GettingReadyWidget({ items }: { items: PendingItem[] }) {
+  const [collapsed, setCollapsed] = useState(false);
+  if (items.length === 0) return null;
+  return (
+    <div style={{
+      border: '1px solid rgba(251,191,36,0.4)', borderRadius: 10, marginBottom: 20,
+      background: 'rgba(254,252,232,0.6)', overflow: 'hidden',
+    }}>
+      <button
+        onClick={() => setCollapsed(c => !c)}
+        style={{
+          width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+          padding: '12px 16px', background: 'none', border: 'none', cursor: 'pointer',
+          gap: 10,
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span style={{ fontSize: 15 }}>⏳</span>
+          <span style={{ fontSize: 13, fontWeight: 600, color: '#92400E' }}>
+            Getting ready — {items.length} item{items.length !== 1 ? 's' : ''} pending
+          </span>
+        </div>
+        <span style={{ fontSize: 12, color: '#B45309' }}>{collapsed ? '▼' : '▲'}</span>
+      </button>
+      {!collapsed && (
+        <div style={{ padding: '0 16px 14px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 14 }}>
+            {items.map(item => (
+              <div key={item.platform} style={{ display: 'flex', gap: 10 }}>
+                <span style={{ fontSize: 14 }}>⏳</span>
+                <div>
+                  <p style={{ fontSize: 13, fontWeight: 500, color: '#92400E', margin: '0 0 2px' }}>{item.label}</p>
+                  <p style={{ fontSize: 12, color: '#B45309', margin: 0 }}>{item.detail}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+          <a
+            href="/announcements/new"
+            style={{
+              display: 'inline-flex', alignItems: 'center', gap: 4,
+              fontSize: 12, fontWeight: 500, color: '#92400E', textDecoration: 'none',
+            }}
+          >
+            While you wait: compose your first announcement →
+          </a>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function DashboardPage() {
   const [data, setData] = useState<DashboardStats | null>(null);
   const [partnerCount, setPartnerCount] = useState<number | null>(null);
@@ -377,6 +431,7 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [dismissed, setDismissed] = useState(false);
   const [trialPaused, setTrialPaused] = useState<{ reason: string; daysLeft: number } | null>(null);
+  const [pendingItems, setPendingItems] = useState<PendingItem[]>([]);
 
   useEffect(() => {
     Promise.all([
@@ -399,17 +454,44 @@ export default function DashboardPage() {
       // localStorage not available
     }
 
-    // Check if trial is paused
+    // Check if trial is paused + build getting-ready pending items
     const BASE = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
-    fetch(`${BASE}/api/billing/status`, { credentials: 'include' })
-      .then(r => r.json() as Promise<{ trialPausedAt?: string; trialDaysRemainingAtPause?: number; trialPausedReason?: string }>)
-      .then(d => {
-        if (d.trialPausedAt) {
-          const reasonLabel = (d.trialPausedReason ?? '').includes('whatsapp') ? 'WhatsApp Business verification' : '10DLC registration';
-          setTrialPaused({ reason: reasonLabel, daysLeft: d.trialDaysRemainingAtPause ?? 14 });
+    Promise.all([
+      fetch(`${BASE}/api/billing/status`, { credentials: 'include' })
+        .then(r => r.json() as Promise<{ trialPausedAt?: string; trialDaysRemainingAtPause?: number; trialPausedReason?: string }>)
+        .catch(() => ({})),
+      fetch(`${BASE}/api/sms-registration`, { credentials: 'include' })
+        .then(r => r.json() as Promise<{ status?: string }>)
+        .catch(() => ({})),
+      channelsApi.list().then(r => r.channels).catch(() => [] as ChannelHealthItem[]),
+    ]).then(([billing, smsReg, chans]) => {
+      if ('trialPausedAt' in billing && billing.trialPausedAt) {
+        const reasonLabel = (billing.trialPausedReason ?? '').includes('whatsapp') ? 'WhatsApp Business verification' : '10DLC registration';
+        setTrialPaused({ reason: reasonLabel, daysLeft: billing.trialDaysRemainingAtPause ?? 14 });
+      }
+      const pending: PendingItem[] = [];
+      const PLATFORM_LABELS_LOCAL: Record<string, string> = {
+        whatsapp: 'WhatsApp', teams: 'Teams', google_chat: 'Google Chat',
+      };
+      for (const ch of chans) {
+        if ((ch as { status?: string }).status === 'pending_approval') {
+          const pl = (ch as { platform?: string }).platform ?? '';
+          pending.push({
+            platform: pl,
+            label: `${PLATFORM_LABELS_LOCAL[pl] ?? pl}: pending platform approval`,
+            detail: pl === 'whatsapp' ? 'Meta Business verification typically takes 1–3 days.' : 'Approval typically takes 24–48 hours. We\'ll email you when ready.',
+          });
         }
-      })
-      .catch(() => {});
+      }
+      if ('status' in smsReg && (smsReg.status === 'pending' || smsReg.status === 'in_progress')) {
+        pending.push({
+          platform: 'sms',
+          label: 'SMS: US carrier registration in progress (10DLC)',
+          detail: 'International SMS is available now. US registration typically takes 24–72 hours.',
+        });
+      }
+      setPendingItems(pending);
+    }).catch(() => {});
   }, []);
 
   function handleDismiss() {
@@ -439,6 +521,11 @@ export default function DashboardPage() {
           Here is what is happening in your workspace.
         </p>
       </div>
+
+      {/* Getting ready widget — pending platform approvals */}
+      {!loading && pendingItems.length > 0 && (
+        <GettingReadyWidget items={pendingItems} />
+      )}
 
       {/* Trial-paused banner */}
       {trialPaused && (
