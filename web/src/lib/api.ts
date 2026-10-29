@@ -404,6 +404,15 @@ export const spaces = {
       method: 'PATCH',
       body: JSON.stringify(body),
     }),
+  archive: (id: string) =>
+    req<{ space: Space }>(`/api/spaces/${id}/archive`, { method: 'POST' }),
+  unarchive: (id: string) =>
+    req<{ space: Space }>(`/api/spaces/${id}/unarchive`, { method: 'POST' }),
+  crossSpaceSend: (body: { announcementId: string; sendAt?: string }) =>
+    req<{ spaces: Space[]; announcements: unknown[] }>('/api/spaces/cross-space-send', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
 };
 
 // ─── Reminders ─────────────────────────────────────────────────────────────

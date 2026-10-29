@@ -19,6 +19,8 @@ export default function SpacesSettingsPage() {
   const [description, setDescription] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [archiving, setArchiving] = useState<string | null>(null);
+  const [archiveConfirm, setArchiveConfirm] = useState<string | null>(null);
 
   useEffect(() => {
     spaces.list()
@@ -26,6 +28,31 @@ export default function SpacesSettingsPage() {
       .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
+
+  async function handleArchive(id: string) {
+    setArchiving(id);
+    try {
+      const r = await spaces.archive(id);
+      setList(prev => prev.map(s => s.id === id ? r.space : s));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to archive space');
+    } finally {
+      setArchiving(null);
+      setArchiveConfirm(null);
+    }
+  }
+
+  async function handleUnarchive(id: string) {
+    setArchiving(id);
+    try {
+      const r = await spaces.unarchive(id);
+      setList(prev => prev.map(s => s.id === id ? r.space : s));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to unarchive space');
+    } finally {
+      setArchiving(null);
+    }
+  }
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
@@ -168,16 +195,70 @@ export default function SpacesSettingsPage() {
                   Created {new Date(space.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
                 </p>
               </div>
-              <a
-                href={`/settings/spaces/${space.id}`}
-                style={{
-                  fontSize: 13, color: 'var(--color-brand, #C84000)', textDecoration: 'none',
-                  padding: '6px 14px', borderRadius: 7, border: '1px solid var(--color-brand, #C84000)',
-                  whiteSpace: 'nowrap', flexShrink: 0,
-                }}
-              >
-                Manage →
-              </a>
+              <div style={{ display: 'flex', gap: 8, flexShrink: 0, alignItems: 'center' }}>
+                {space.status === 'archived' ? (
+                  <button
+                    onClick={() => handleUnarchive(space.id)}
+                    disabled={archiving === space.id}
+                    style={{
+                      fontSize: 12, padding: '5px 12px', borderRadius: 7, cursor: 'pointer',
+                      border: '1px solid var(--surface-border, #E0DDD7)', background: 'none',
+                      color: 'var(--color-text-secondary)',
+                      opacity: archiving === space.id ? 0.5 : 1,
+                    }}
+                  >
+                    {archiving === space.id ? 'Working…' : 'Unarchive'}
+                  </button>
+                ) : (
+                  archiveConfirm === space.id ? (
+                    <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                      <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>Archive this space?</span>
+                      <button
+                        onClick={() => handleArchive(space.id)}
+                        disabled={archiving === space.id}
+                        style={{
+                          fontSize: 12, padding: '4px 10px', borderRadius: 6, cursor: 'pointer',
+                          border: '1px solid #DC2626', background: '#DC2626', color: '#fff',
+                          opacity: archiving === space.id ? 0.5 : 1,
+                        }}
+                      >
+                        Confirm
+                      </button>
+                      <button
+                        onClick={() => setArchiveConfirm(null)}
+                        style={{
+                          fontSize: 12, padding: '4px 10px', borderRadius: 6, cursor: 'pointer',
+                          border: '1px solid var(--surface-border)', background: 'none',
+                          color: 'var(--color-text-secondary)',
+                        }}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      onClick={() => setArchiveConfirm(space.id)}
+                      style={{
+                        fontSize: 12, padding: '5px 12px', borderRadius: 7, cursor: 'pointer',
+                        border: '1px solid var(--surface-border, #E0DDD7)', background: 'none',
+                        color: 'var(--color-text-secondary)',
+                      }}
+                    >
+                      Archive
+                    </button>
+                  )
+                )}
+                <a
+                  href={`/settings/spaces/${space.id}`}
+                  style={{
+                    fontSize: 13, color: 'var(--color-brand, #C84000)', textDecoration: 'none',
+                    padding: '6px 14px', borderRadius: 7, border: '1px solid var(--color-brand, #C84000)',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  Manage →
+                </a>
+              </div>
             </div>
           </div>
         ))
