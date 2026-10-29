@@ -1321,20 +1321,22 @@ export const csvImport = {
 
 // ─── Branded Reach ────────────────────────────────────────────────────────────
 
+// When no subscription exists the API returns { isActive: false, hasSubscription: false }
+// — id, orgId and row-level fields are absent. All are optional except isActive.
 export type BrandedReachSubscription = {
-  id: string;
-  orgId: string;
+  id?: string;
+  orgId?: string;
   isActive: boolean;
-  activatedAt: string | null;
-  alphaSenderId: string | null;
-  alphaSenderApproved: boolean;
-  telegramBotUsername: string | null;
-  dedicatedWhatsappNumber: string | null;
-  dedicatedSmsNumber: string | null;
-  whatsappVerified: boolean;
-  showBrandInEmail: boolean;
-  showLogoInEmail: boolean;
-  customEmailFooter: string | null;
+  activatedAt?: string | null;
+  alphaSenderId?: string | null;
+  alphaSenderApproved?: boolean;
+  telegramBotUsername?: string | null;
+  dedicatedWhatsappNumber?: string | null;
+  dedicatedSmsNumber?: string | null;
+  whatsappVerified?: boolean;
+  showBrandInEmail?: boolean;
+  showLogoInEmail?: boolean;
+  customEmailFooter?: string | null;
   hasSubscription: boolean;
 };
 
