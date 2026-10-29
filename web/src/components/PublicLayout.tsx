@@ -55,7 +55,7 @@ const NAV_LINKS: [string, string][] = [
   ['Product',  '/'],
   ['Docs',     '/docs'],
   ['Status',   '/status'],
-  ['Pricing',  '/#pricing'],
+  ['Pricing',  '/pricing'],
 ];
 
 export function PublicNav() {

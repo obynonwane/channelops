@@ -117,7 +117,7 @@ export default function BrandedReachPage() {
           <h2 style={{ fontFamily: FRAUNCES, fontSize: 28, fontWeight: 700, color: '#fff',
             margin: '0 0 12px' }}>Make every message unmistakably yours.</h2>
           <p style={{ fontFamily: INTER, fontSize: 15, color: 'rgba(255,255,255,0.65)',
-            margin: '0 0 28px' }}>$49/month. No long-term contract. Cancel anytime.</p>
+            margin: '0 0 28px' }}>Available as an add-on on Scale & Enterprise plans. See pricing for details.</p>
           <Link href="/pricing" style={{ background: '#fff', color: INK, fontFamily: INTER,
             fontSize: 14, fontWeight: 600, padding: '13px 30px', borderRadius: 6, textDecoration: 'none' }}>
             See Scale & Enterprise plans

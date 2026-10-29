@@ -69,7 +69,7 @@ export default function AnalyticsPage() {
         <section style={{ maxWidth: 1060, margin: '0 auto', padding: '64px 24px 0' }}>
           <p style={{ fontFamily: INTER, fontSize: 12, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: SUB, marginBottom: 20 }}>Related features</p>
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-            {([['Announcements', '/features/announcements'], ['Confirmation tracking', '/features/approvals'], ['Campaigns', '/features/campaigns']] as [string,string][]).map(([l, h]: [string, string]) => (
+            {([['Announcements', '/features/announcements'], ['Approvals', '/features/approvals'], ['Campaigns', '/features/campaigns']] as [string,string][]).map(([l, h]: [string, string]) => (
               <Link key={l} href={h} style={{ fontFamily: INTER, fontSize: 13, fontWeight: 500, color: INK_MED, textDecoration: 'none', padding: '8px 16px', border: `1px solid ${BORDER}`, borderRadius: 6, background: '#fff' }}>{l} →</Link>
             ))}
           </div>
