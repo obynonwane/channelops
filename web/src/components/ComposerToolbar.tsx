@@ -4,10 +4,11 @@ import { useEffect, useState, useRef } from 'react';
 
 const LIMITS: { platform: string; label: string; limit: number | null }[] = [
   { platform: 'sms',       label: 'SMS',       limit: 160 },
-  { platform: 'whatsapp',  label: 'WhatsApp',  limit: 4096 },
+  { platform: 'whatsapp',  label: 'WhatsApp',  limit: 1024 },
   { platform: 'telegram',  label: 'Telegram',  limit: 4096 },
+  { platform: 'discord',   label: 'Discord',   limit: 2000 },
+  { platform: 'slack',     label: 'Slack',     limit: 3000 },
   { platform: 'email',     label: 'Email',     limit: null },
-  { platform: 'slack',     label: 'Slack',     limit: null },
 ];
 
 interface Props {
@@ -16,6 +17,20 @@ interface Props {
   onCleanPaste?: (cleaned: string) => void;
   pastedHadFormatting?: boolean;
   rawPastedText?: string;
+}
+
+function getPlatformWarnings(text: string): string[] {
+  const warnings: string[] = [];
+  if (/__[^_]+__/.test(text) || /<u>/.test(text)) {
+    warnings.push('Underline is not supported on Slack or WhatsApp — it renders as bold.');
+  }
+  if (/\[[^\]]+\]\([^)]+\)/.test(text)) {
+    warnings.push('Hyperlink labels appear as plain URLs on WhatsApp.');
+  }
+  if (/^[-*] /m.test(text)) {
+    warnings.push('Bullet lists appear as dashes on Telegram and WhatsApp.');
+  }
+  return warnings;
 }
 
 export function ComposerToolbar({
@@ -36,12 +51,13 @@ export function ComposerToolbar({
   }, [pastedHadFormatting, rawPastedText]);
 
   const len = text.length;
+  const warnings = text.length > 0 ? getPlatformWarnings(text) : [];
 
   const visible = LIMITS.filter(l =>
     !activePlatforms || activePlatforms.length === 0 || activePlatforms.includes(l.platform)
   ).filter(l => l.limit !== null);
 
-  if (visible.length === 0 && !showPasteBar) return null;
+  if (visible.length === 0 && !showPasteBar && warnings.length === 0) return null;
 
   return (
     <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 8 }}>
