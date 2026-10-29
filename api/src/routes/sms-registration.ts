@@ -191,8 +191,10 @@ smsRegistrationRoute.post('/campaign', orgContext, zValidator('json', campaignSc
       UsAppToPersonUsecase: body.useCase,
       HasEmbeddedLinks: 'false',
       HasEmbeddedPhone: 'false',
-      MessageSamples: JSON.stringify([body.sampleMessage1, body.sampleMessage2]),
     });
+    // Twilio expects repeated params for multiple samples, not a JSON array
+    params.append('MessageSamples', body.sampleMessage1);
+    params.append('MessageSamples', body.sampleMessage2);
 
     const url = `https://messaging.twilio.com/v1/Services/${messagingServiceSid}/Compliance/Usa2p`;
     const res = await fetch(url, {

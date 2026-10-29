@@ -152,7 +152,7 @@ export default function SmsRegistrationPage() {
   const [checkingCampaign, setCheckingCampaign] = useState(false);
   const [showBrandModal, setShowBrandModal] = useState(false);
   const [showCampaignModal, setShowCampaignModal] = useState(false);
-  const [brandForm, setBrandForm] = useState<BrandForm>({ legalName: '', ein: '', brandType: 'STANDARD', vertical: 'Technology', websiteUrl: '' });
+  const [brandForm, setBrandForm] = useState<BrandForm>({ legalName: '', ein: '', brandType: 'STANDARD', vertical: 'TECHNOLOGY', websiteUrl: '' });
   const [campaignForm, setCampaignForm] = useState<CampaignForm>({ useCase: 'MIXED', description: '', sampleMessage1: '', sampleMessage2: '', agreed: false });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -185,12 +185,13 @@ export default function SmsRegistrationPage() {
   }
 
   async function handleCheckBrand() {
+    setError(null);
     setCheckingBrand(true);
     try {
       await smsRegistration.checkBrand();
       await load();
-    } catch {
-      /* ignore */
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not check status. Please try again.');
     } finally {
       setCheckingBrand(false);
     }
@@ -211,12 +212,13 @@ export default function SmsRegistrationPage() {
   }
 
   async function handleCheckCampaign() {
+    setError(null);
     setCheckingCampaign(true);
     try {
       await smsRegistration.checkCampaign();
       await load();
-    } catch {
-      /* ignore */
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not check status. Please try again.');
     } finally {
       setCheckingCampaign(false);
     }
@@ -367,9 +369,12 @@ export default function SmsRegistrationPage() {
 
       {/* Brand Modal */}
       {showBrandModal && (
-        <div style={S.overlay} onClick={() => setShowBrandModal(false)}>
+        <div style={S.overlay} onClick={() => { setShowBrandModal(false); setError(null); }}>
           <div style={S.modal} onClick={e => e.stopPropagation()}>
-            <div style={S.modalTitle}>Register your brand</div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
+              <div style={{ ...S.modalTitle, marginBottom: 0 }}>Register your brand</div>
+              <button onClick={() => { setShowBrandModal(false); setError(null); }} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 20, color: 'var(--color-text-secondary)', lineHeight: 1, padding: '0 4px' }}>×</button>
+            </div>
 
             <div style={S.fieldRow}>
               <label style={S.label}>Legal company name *</label>
@@ -379,7 +384,7 @@ export default function SmsRegistrationPage() {
             <div style={S.fieldRow}>
               <label style={S.label}>EIN / Tax ID *</label>
               <input style={S.input} value={brandForm.ein} onChange={e => setBrandForm(f => ({ ...f, ein: e.target.value }))} placeholder="12-3456789" />
-              <span style={{ fontSize: 11, color: 'var(--color-text-disabled)', marginTop: 4, display: 'block' }}>Format: XX-XXXXXXX</span>
+              <span style={{ fontSize: 11, color: 'var(--color-text-disabled)', marginTop: 4, display: 'block' }}>Format: XX-XXXXXXX. Find it on your IRS documents or company registration paperwork.</span>
             </div>
 
             <div style={S.fieldRow}>
@@ -420,9 +425,12 @@ export default function SmsRegistrationPage() {
 
       {/* Campaign Modal */}
       {showCampaignModal && (
-        <div style={S.overlay} onClick={() => setShowCampaignModal(false)}>
+        <div style={S.overlay} onClick={() => { setShowCampaignModal(false); setError(null); }}>
           <div style={S.modal} onClick={e => e.stopPropagation()}>
-            <div style={S.modalTitle}>Register SMS campaign</div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
+              <div style={{ ...S.modalTitle, marginBottom: 0 }}>Register SMS campaign</div>
+              <button onClick={() => { setShowCampaignModal(false); setError(null); }} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 20, color: 'var(--color-text-secondary)', lineHeight: 1, padding: '0 4px' }}>×</button>
+            </div>
 
             <div style={S.fieldRow}>
               <label style={S.label}>Use case *</label>
