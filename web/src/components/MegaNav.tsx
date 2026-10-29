@@ -323,7 +323,7 @@ export function MegaNav() {
 
   const mobileMenus: Record<string, [string, string][]> = {
     Product:   [['Send announcements','/features/announcements'],['Campaigns','/features/campaigns'],['Partner conversations','/#replies'],['Confirmations & reminders','/features/announcements'],['API health checks','/features/api'],['Approvals & scheduling','/features/approvals'],['Analytics & delivery','/features/analytics'],['AI autopilot','/features/ai'],['CRM sync','/features/crm']],
-    Solutions: [['Coordinate a partner launch','/#demo'],['Communicate a service change','/#demo'],['Manage an upgrade deadline','/#confirmations'],['Answer partner questions','/#replies']],
+    Solutions: [['Coordinate a partner launch','/solutions/partner-launch'],['Communicate a service change','/solutions/service-change'],['Manage an upgrade deadline','/solutions/upgrade-deadline'],['Answer partner questions','/solutions/partner-questions'],['SaaS & developer platforms','/solutions/saas'],['Open-source ecosystems','/solutions/open-source'],['Fintech partner networks','/solutions/fintech'],['Community & event teams','/solutions/community'],['Real-estate partner networks','/solutions/real-estate']],
     Platforms: [['Slack','/docs#slack'],['Microsoft Teams','/docs#teams'],['Google Chat','/docs#google-chat'],['Telegram','/docs#telegram'],['WhatsApp','/docs#whatsapp'],['Discord','/docs#discord'],['Line','/docs#line'],['Viber','/docs#viber'],['Mattermost','/docs#mattermost'],['Rocket.Chat','/docs#rocketchat'],['Email','/docs#email'],['SMS','/docs#sms']],
     Resources: [['Interactive demo','/#demo'],['Get started','/sign-up'],['Documentation','/docs'],['Enterprise','/features/enterprise'],['Branded Reach','/features/branded-reach'],['API Health Checks','/features/api'],['Contact us','mailto:hello@channelops.io']],
   };
@@ -414,19 +414,19 @@ export function MegaNav() {
           <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr 220px', gap:20, padding:'24px 28px' }}>
             <div>
               <p className="mn-col-head">What you need to do</p>
-              <MnItem href="/#demo"          icon={<IcoRocket/>} label="Coordinate a partner launch"  desc="Share a checklist and track confirmations across every channel." onClick={closeAll}/>
-              <MnItem href="/#platforms"     icon={<IcoBell/>}   label="Communicate a service change" desc="Keep partners informed across their existing platforms." onClick={closeAll}/>
-              <MnItem href="/#confirmations" icon={<IcoTarget/>} label="Manage an upgrade deadline"   desc="Follow up with partners who still need to act." onClick={closeAll}/>
-              <MnItem href="/#replies"       icon={<IcoHelp/>}   label="Answer partner questions"     desc="Route important questions and send answers back in-channel." onClick={closeAll}/>
+              <MnItem href="/solutions/partner-launch"   icon={<IcoRocket/>} label="Coordinate a partner launch"  desc="Share a checklist and track confirmations across every channel." onClick={closeAll}/>
+              <MnItem href="/solutions/service-change"   icon={<IcoBell/>}   label="Communicate a service change" desc="Keep partners informed across their existing platforms." onClick={closeAll}/>
+              <MnItem href="/solutions/upgrade-deadline" icon={<IcoTarget/>} label="Manage an upgrade deadline"   desc="Follow up with partners who still need to act." onClick={closeAll}/>
+              <MnItem href="/solutions/partner-questions" icon={<IcoHelp/>}   label="Answer partner questions"     desc="Route important questions and send answers back in-channel." onClick={closeAll}/>
             </div>
             <div>
               <p className="mn-col-head">Who you work with</p>
               {([
-                ['SaaS & developer platforms',  '/#pricing'],
-                ['Open-source ecosystems',       '/#platforms'],
-                ['Fintech partner networks',     '/#confirmations'],
-                ['Community & event teams',      '/#demo'],
-                ['Real-estate partner networks', '/#confirmations'],
+                ['SaaS & developer platforms',  '/solutions/saas'],
+                ['Open-source ecosystems',       '/solutions/open-source'],
+                ['Fintech partner networks',     '/solutions/fintech'],
+                ['Community & event teams',      '/solutions/community'],
+                ['Real-estate partner networks', '/solutions/real-estate'],
               ] as const).map(([label, href]) => (
                 <Link key={label} href={href} className="mn-row" style={{ padding:'9px 10px' }} onClick={closeAll}>
                   <span className="mn-label" style={{ fontWeight:500 }}>{label}</span>
