@@ -425,15 +425,19 @@ announcementsRoute.get('/:id/versions', async c => {
   const id = c.req.param('id');
   const db = getDb();
 
-  const announcement = await getAnnouncement(db, id, orgId);
-  if (!announcement) return c.json({ error: 'Not found' }, 404);
+  try {
+    const announcement = await getAnnouncement(db, id, orgId);
+    if (!announcement) return c.json({ error: 'Not found' }, 404);
 
-  const versions = await db.query.announcementVersions.findMany({
-    where: eq(announcementVersions.announcementId, id),
-    orderBy: [desc(announcementVersions.version)],
-  });
+    const versions = await db.query.announcementVersions.findMany({
+      where: eq(announcementVersions.announcementId, id),
+      orderBy: [desc(announcementVersions.version)],
+    });
 
-  return c.json({ versions });
+    return c.json({ versions });
+  } catch {
+    return c.json({ error: 'Failed to load versions' }, 500);
+  }
 });
 
 const saveVersionSchema = z.object({
@@ -619,23 +623,27 @@ announcementsRoute.get('/:id/acks', async c => {
   const id = c.req.param('id');
   const db = getDb();
 
-  const acks = await db
-    .select({
-      id: announcementAcks.id,
-      partnerId: announcementAcks.partnerId,
-      partnerName: partners.name,
-      channelId: announcementAcks.channelId,
-      status: announcementAcks.status,
-      acknowledgedAt: announcementAcks.acknowledgedAt,
-      extensionNote: announcementAcks.extensionNote,
-      platform: announcementAcks.platform,
-      createdAt: announcementAcks.createdAt,
-    })
-    .from(announcementAcks)
-    .innerJoin(partners, eq(announcementAcks.partnerId, partners.id))
-    .where(and(eq(announcementAcks.announcementId, id), eq(partners.orgId, orgId)));
+  try {
+    const acks = await db
+      .select({
+        id: announcementAcks.id,
+        partnerId: announcementAcks.partnerId,
+        partnerName: partners.name,
+        channelId: announcementAcks.channelId,
+        status: announcementAcks.status,
+        acknowledgedAt: announcementAcks.acknowledgedAt,
+        extensionNote: announcementAcks.extensionNote,
+        platform: announcementAcks.platform,
+        createdAt: announcementAcks.createdAt,
+      })
+      .from(announcementAcks)
+      .innerJoin(partners, eq(announcementAcks.partnerId, partners.id))
+      .where(and(eq(announcementAcks.announcementId, id), eq(partners.orgId, orgId)));
 
-  return c.json({ acks });
+    return c.json({ acks });
+  } catch {
+    return c.json({ error: 'Failed to load acknowledgments' }, 500);
+  }
 });
 
 // POST /announcements/:id/acks/remind — send reminder to unacked partners
