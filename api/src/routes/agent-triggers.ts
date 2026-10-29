@@ -2,18 +2,55 @@ import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { eq, and } from 'drizzle-orm';
-import { randomBytes } from 'crypto';
+import { randomBytes, timingSafeEqual } from 'crypto';
 import { getDb } from '../database.js';
 import { agentTriggerRules } from '../db/index.js';
 import { orgContext } from '../middleware/org-context.js';
 import { checkFeature } from '../middleware/plan-limits.js';
 import type { HonoEnv } from '../hono-types.js';
+import { Queue } from 'bullmq';
 
 export const agentTriggersRoute = new Hono<HonoEnv>();
 
-agentTriggersRoute.use(orgContext);
-
 const APP_URL = process.env['APP_URL'] ?? 'https://app.channelops.io';
+const autopilotQueue = new Queue('autopilot-draft', {
+  connection: { url: process.env['REDIS_URL'] ?? 'redis://localhost:6379' },
+});
+
+// ── Public webhook fire endpoint (no orgContext — identified by trigger ID + secret) ─
+agentTriggersRoute.post('/webhook/:id', async c => {
+  const triggerId = c.req.param('id');
+  const db = getDb();
+
+  const [trigger] = await db.select().from(agentTriggerRules)
+    .where(eq(agentTriggerRules.id, triggerId));
+
+  if (!trigger) return c.json({ error: 'Not found' }, 404);
+
+  // Validate secret via header
+  const incomingSecret = c.req.header('X-ChannelOps-Secret') ?? '';
+  try {
+    const match = timingSafeEqual(
+      Buffer.from(incomingSecret),
+      Buffer.from(trigger.webhookSecret),
+    );
+    if (!match) return c.json({ error: 'Invalid secret' }, 401);
+  } catch {
+    return c.json({ error: 'Invalid secret' }, 401);
+  }
+
+  const payload = await c.req.json().catch(() => ({}));
+
+  const job = await autopilotQueue.add('draft', { triggerId, payload });
+
+  await db.update(agentTriggerRules)
+    .set({ lastFiredAt: new Date() })
+    .where(eq(agentTriggerRules.id, triggerId));
+
+  return c.json({ queued: true, jobId: job.id });
+});
+
+agentTriggersRoute.use(orgContext);
 
 const createSchema = z.object({
   name: z.string().min(1).max(100),

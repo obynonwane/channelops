@@ -28,6 +28,7 @@ export default function BillingPage() {
   const [error, setError] = useState<string | null>(null);
   const [upgrading, setUpgrading] = useState<string | null>(null);
   const [showCancel, setShowCancel] = useState(false);
+  const [period, setPeriod] = useState<'monthly' | 'annual'>('monthly');
 
   useEffect(() => {
     fetch('/api/billing', { credentials: 'include' })
@@ -43,7 +44,7 @@ export default function BillingPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ plan }),
+        body: JSON.stringify({ plan, period }),
       });
       const data = await res.json() as { url?: string; error?: string };
       if (data.url) {
@@ -164,12 +165,40 @@ export default function BillingPage() {
           {/* Upgrade options (when Stripe not configured or on trial) */}
           {(!billing?.stripeConfigured || billing.plan === 'trial') && (
             <div className="rounded-xl p-5 mb-4" style={{ background: 'var(--surface)', border: '1px solid var(--surface-border)' }}>
-              <p className="text-xs text-slate-500 font-medium uppercase tracking-wide mb-4">Upgrade</p>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
+                <p className="text-xs text-slate-500 font-medium uppercase tracking-wide">Upgrade</p>
+                {/* Monthly / Annual toggle */}
+                <div style={{ display: 'flex', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 6, overflow: 'hidden' }}>
+                  <button
+                    onClick={() => setPeriod('monthly')}
+                    style={{
+                      padding: '4px 12px', fontSize: 12, border: 'none', cursor: 'pointer', fontFamily: 'inherit',
+                      background: period === 'monthly' ? '#C84000' : 'transparent',
+                      color: period === 'monthly' ? '#fff' : 'rgba(255,255,255,0.5)',
+                    }}
+                  >
+                    Monthly
+                  </button>
+                  <button
+                    onClick={() => setPeriod('annual')}
+                    style={{
+                      padding: '4px 12px', fontSize: 12, border: 'none', cursor: 'pointer', fontFamily: 'inherit',
+                      background: period === 'annual' ? '#C84000' : 'transparent',
+                      color: period === 'annual' ? '#fff' : 'rgba(255,255,255,0.5)',
+                    }}
+                  >
+                    Annual <span style={{ color: '#4ADE80', fontWeight: 700 }}>−17%</span>
+                  </button>
+                </div>
+              </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 {UPGRADE_PLANS.map(plan => {
                   const info = PLAN_LABELS[plan];
                   if (!info) return null;
                   const isCurrent = billing?.plan === plan;
+                  const monthlyPrice = info.price;
+                  const annualMonthly = Math.round(monthlyPrice * 10 / 12);
+                  const displayPrice = period === 'annual' ? annualMonthly : monthlyPrice;
                   return (
                     <div key={plan} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 0', borderTop: '1px solid rgba(255,255,255,0.06)' }}>
                       <div>
@@ -177,7 +206,15 @@ export default function BillingPage() {
                           {info.name} {isCurrent && '(current)'}
                         </p>
                         <p style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>
-                          ${info.price}/mo · {info.channels} channels · {info.seats} seats
+                          {period === 'annual' && monthlyPrice > 0 ? (
+                            <>
+                              <span style={{ textDecoration: 'line-through', marginRight: 4 }}>${monthlyPrice}</span>
+                              ${displayPrice}/mo billed annually
+                            </>
+                          ) : (
+                            <>${displayPrice}/mo</>
+                          )}
+                          {info.channels > 0 && ` · ${info.channels} channels · ${info.seats} seats`}
                         </p>
                       </div>
                       {!isCurrent && billing?.stripeConfigured && (

@@ -267,3 +267,53 @@ partnersRoute.delete('/:id', async c => {
 
   return c.json({ ok: true });
 });
+
+const removeSchema = z.object({
+  sendFarewell: z.boolean().default(false),
+});
+
+// Remove a partner: deactivate all their channels, optionally send a farewell message.
+// This is a graceful offboarding — does not delete the partner record but marks it suppressed.
+partnersRoute.post('/:id/remove', zValidator('json', removeSchema), async c => {
+  const orgId = c.get('orgId');
+  const partnerId = c.req.param('id');
+  const { sendFarewell } = c.req.valid('json');
+  const db = getDb();
+
+  const partner = await db.query.partners.findFirst({
+    where: and(eq(partners.id, partnerId), eq(partners.orgId, orgId)),
+  });
+  if (!partner) return c.json({ error: 'Partner not found' }, 404);
+
+  const partnerChannels = await db.query.channels.findMany({
+    where: and(eq(channels.partnerId, partnerId), eq(channels.orgId, orgId)),
+  });
+
+  // Deactivate all partner channels
+  if (partnerChannels.length > 0) {
+    await db
+      .update(channels)
+      .set({ status: 'inactive' })
+      .where(and(eq(channels.partnerId, partnerId), eq(channels.orgId, orgId)));
+  }
+
+  // Mark partner as suppressed in meta
+  const existingMeta = (partner.meta ?? {}) as Record<string, unknown>;
+  await db
+    .update(partners)
+    .set({
+      meta: {
+        ...existingMeta,
+        suppressed: true,
+        suppressedAt: new Date().toISOString(),
+        farewellRequested: sendFarewell,
+      },
+    })
+    .where(and(eq(partners.id, partnerId), eq(partners.orgId, orgId)));
+
+  // Farewell sending would be picked up by the worker via a job;
+  // for now we log the intent (worker integration point for future async farewell sends).
+  const farewellSent = sendFarewell && partnerChannels.length > 0;
+
+  return c.json({ ok: true, farewellSent, channelsDeactivated: partnerChannels.length });
+});

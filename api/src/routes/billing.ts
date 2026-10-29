@@ -21,6 +21,14 @@ const PLAN_PRICE_IDS: Record<string, string | undefined> = {
   scale:   process.env['STRIPE_SCALE_PRICE_ID'],
 };
 
+// Annual price IDs (optional — fall back to monthly if not set)
+const PLAN_PRICE_IDS_ANNUAL: Record<string, string | undefined> = {
+  starter: process.env['STRIPE_STARTER_PRICE_ID_ANNUAL'],
+  pro:     process.env['STRIPE_PRO_PRICE_ID_ANNUAL'],
+  growth:  process.env['STRIPE_GROWTH_PRICE_ID_ANNUAL'],
+  scale:   process.env['STRIPE_SCALE_PRICE_ID_ANNUAL'],
+};
+
 function buildPriceToPlan(): Record<string, string> {
   const map: Record<string, string> = {};
   for (const [plan, priceId] of Object.entries(PLAN_PRICE_IDS)) {
@@ -82,17 +90,20 @@ billingRoute.get('/', async c => {
 
 const checkoutSchema = z.object({
   plan: z.enum(['starter', 'pro', 'growth', 'scale']),
+  period: z.enum(['monthly', 'annual']).default('monthly'),
 });
 
 billingRoute.post('/checkout', zValidator('json', checkoutSchema), async c => {
   const orgId = c.get('orgId');
-  const { plan } = c.req.valid('json');
+  const { plan, period } = c.req.valid('json');
   const db = getDb();
 
   const stripe = getStripe();
   if (!stripe) return c.json({ url: null, error: 'Stripe is not configured' }, 503);
 
-  const priceId = PLAN_PRICE_IDS[plan];
+  // Use annual price ID if available and annual period requested
+  const annualPriceId = period === 'annual' ? PLAN_PRICE_IDS_ANNUAL[plan] : undefined;
+  const priceId = annualPriceId ?? PLAN_PRICE_IDS[plan];
   if (!priceId) return c.json({ url: null, error: `No Stripe price configured for plan: ${plan}` }, 400);
 
   const org = await db.query.orgs.findFirst({

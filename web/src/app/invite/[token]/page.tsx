@@ -102,6 +102,22 @@ export default function InvitePage() {
         </div>
       )}
 
+      {/* Platform capability disclosure */}
+      <div style={{
+        background: '#F0FDF4',
+        border: '1px solid #86EFAC',
+        borderRadius: 8,
+        padding: '12px 16px',
+        marginBottom: 20,
+        fontSize: 13,
+        color: '#166534',
+        lineHeight: 1.5,
+      }}>
+        <strong style={{ display: 'block', marginBottom: 4 }}>What you&apos;ll be able to do</strong>
+        Send announcements to your team&apos;s partner channels and track delivery confirmations.
+        Your account does not store or read private messages.
+      </div>
+
       <form onSubmit={handleAccept} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div>
           <p style={{ margin: '0 0 2px', fontSize: 14, fontWeight: 600, color: '#0F0E0C' }}>Set up your account</p>

@@ -118,6 +118,30 @@ teamRoute.delete('/invites/:id', async c => {
   return c.json({ ok: true });
 });
 
+// POST /api/team/transfer-ownership — transfer org ownership to another admin
+teamRoute.post('/transfer-ownership', zValidator('json', z.object({ newOwnerId: z.string().uuid() })), async c => {
+  const orgId = c.get('orgId');
+  const userId = c.get('userId');
+  const { newOwnerId } = c.req.valid('json');
+  const db = getDb();
+
+  if (newOwnerId === userId) return c.json({ error: 'You cannot transfer ownership to yourself.' }, 400);
+
+  const currentUser = await db.query.users.findFirst({ where: eq(users.id, userId) });
+  if (currentUser?.orgId !== orgId || currentUser?.orgRole !== 'org_owner') {
+    return c.json({ error: 'Only the org owner can transfer ownership.' }, 403);
+  }
+
+  const newOwner = await db.query.users.findFirst({ where: eq(users.id, newOwnerId) });
+  if (!newOwner || newOwner.orgId !== orgId) return c.json({ error: 'User not found in this organisation.' }, 404);
+  if (newOwner.orgRole !== 'org_admin') return c.json({ error: 'The new owner must currently be an org admin.' }, 400);
+
+  await db.update(users).set({ orgRole: 'org_admin' }).where(eq(users.id, userId));
+  await db.update(users).set({ orgRole: 'org_owner' }).where(eq(users.id, newOwnerId));
+
+  return c.json({ ok: true });
+});
+
 // POST /api/team/invites/:id/resend — resend invite email
 teamRoute.post('/invites/:id/resend', async c => {
   const orgId = c.get('orgId');

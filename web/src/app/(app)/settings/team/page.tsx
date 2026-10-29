@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { team, spaces, type OrgMember, type PendingInvite, type Space } from '../../../../lib/api';
+import { team, spaces, auth, type OrgMember, type PendingInvite, type Space } from '../../../../lib/api';
 
 const SPACE_ROLES = [
   { value: 'space_operator', label: 'Operator' },
@@ -39,6 +39,8 @@ export default function TeamPage() {
   const [invites, setInvites] = useState<PendingInvite[]>([]);
   const [allSpaces, setAllSpaces] = useState<Space[]>([]);
   const [loading, setLoading] = useState(true);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [currentUserRole, setCurrentUserRole] = useState<string | null>(null);
 
   // Invite form state
   const [showForm, setShowForm] = useState(false);
@@ -49,12 +51,23 @@ export default function TeamPage() {
   const [formError, setFormError] = useState('');
   const [formSuccess, setFormSuccess] = useState('');
 
+  // Transfer ownership state
+  const [transferModal, setTransferModal] = useState(false);
+  const [transferTarget, setTransferTarget] = useState('');
+  const [transferring, setTransferring] = useState(false);
+  const [transferError, setTransferError] = useState('');
+
   useEffect(() => {
-    Promise.all([team.members(), team.invites(), spaces.list()])
-      .then(([m, i, s]) => {
+    Promise.all([team.members(), team.invites(), spaces.list(), auth.session()])
+      .then(([m, i, s, session]) => {
         setMembers(m.members);
         setInvites(i.invites);
         setAllSpaces(s.spaces);
+        if (session.user) {
+          setCurrentUserId(session.user.id);
+          const me = m.members.find((mb: OrgMember) => mb.id === session.user!.id);
+          setCurrentUserRole(me?.orgRole ?? null);
+        }
       })
       .catch(() => {})
       .finally(() => setLoading(false));
@@ -106,6 +119,25 @@ export default function TeamPage() {
 
   async function handleResend(id: string) {
     await team.resendInvite(id).catch(() => {});
+  }
+
+  async function handleTransferOwnership() {
+    if (!transferTarget) return;
+    setTransferring(true);
+    setTransferError('');
+    try {
+      await team.transferOwnership(transferTarget);
+      setTransferModal(false);
+      // Refresh members to reflect new roles
+      const m = await team.members();
+      setMembers(m.members);
+      const me = m.members.find((mb: OrgMember) => mb.id === currentUserId);
+      setCurrentUserRole(me?.orgRole ?? null);
+    } catch (err) {
+      setTransferError(err instanceof Error ? err.message : 'Transfer failed. Please try again.');
+    } finally {
+      setTransferring(false);
+    }
   }
 
   const card: React.CSSProperties = {
@@ -314,6 +346,71 @@ export default function TeamPage() {
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* Transfer ownership section — visible only to org_owner */}
+      {currentUserRole === 'org_owner' && (
+        <div style={{ ...card, padding: 20, marginTop: 8 }}>
+          <p style={{ margin: '0 0 4px', fontSize: 13, fontWeight: 600 }}>Transfer ownership</p>
+          <p style={{ margin: '0 0 14px', fontSize: 13, color: 'var(--color-text-secondary)' }}>
+            Pass org ownership to another admin. You will become an admin.
+          </p>
+          <button
+            onClick={() => { setTransferModal(true); setTransferTarget(''); setTransferError(''); }}
+            style={{ padding: '7px 14px', borderRadius: 7, fontSize: 13, background: 'none', border: '1px solid #FECACA', color: '#DC2626', cursor: 'pointer' }}
+          >
+            Transfer ownership…
+          </button>
+        </div>
+      )}
+
+      {/* Transfer ownership modal */}
+      {transferModal && (
+        <div
+          style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+          onClick={e => { if (e.target === e.currentTarget) setTransferModal(false); }}
+        >
+          <div style={{ width: '100%', maxWidth: 420, background: 'var(--surface, #fff)', border: '1px solid var(--surface-border)', borderRadius: 12, padding: 24 }}>
+            <h2 style={{ margin: '0 0 8px', fontSize: 16, fontWeight: 600 }}>Transfer ownership</h2>
+            <p style={{ margin: '0 0 20px', fontSize: 13, color: 'var(--color-text-secondary)', lineHeight: 1.5 }}>
+              Choose an org admin to become the new owner. You will become an admin.
+            </p>
+            <label style={{ display: 'block', fontSize: 12, fontWeight: 500, marginBottom: 6, color: 'var(--color-text-secondary)' }}>
+              New owner
+            </label>
+            <select
+              value={transferTarget}
+              onChange={e => setTransferTarget(e.target.value)}
+              style={{ width: '100%', padding: '9px 12px', borderRadius: 7, border: '1px solid var(--surface-border)', fontSize: 14, marginBottom: 16, background: 'var(--surface)' }}
+            >
+              <option value="">Select an admin…</option>
+              {members
+                .filter(m => m.orgRole === 'org_admin' && m.id !== currentUserId)
+                .map(m => (
+                  <option key={m.id} value={m.id}>{m.name} ({m.email})</option>
+                ))
+              }
+            </select>
+            {transferError && <p style={{ fontSize: 13, color: '#DC2626', margin: '0 0 12px' }}>{transferError}</p>}
+            {members.filter(m => m.orgRole === 'org_admin' && m.id !== currentUserId).length === 0 && (
+              <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: '0 0 16px' }}>
+                No org admins to transfer to. Invite someone as an admin first.
+              </p>
+            )}
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+              <button onClick={() => setTransferModal(false)} style={{ padding: '8px 16px', borderRadius: 7, fontSize: 13, background: 'none', border: '1px solid var(--surface-border)', cursor: 'pointer', color: 'var(--color-text-secondary)' }}>
+                Cancel
+              </button>
+              <button
+                onClick={handleTransferOwnership}
+                disabled={!transferTarget || transferring}
+                style={{ padding: '8px 18px', borderRadius: 7, fontSize: 13, fontWeight: 600, background: '#DC2626', border: 'none', color: '#fff', cursor: 'pointer', opacity: (!transferTarget || transferring) ? 0.5 : 1 }}
+              >
+                {transferring ? 'Transferring…' : 'Transfer ownership'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

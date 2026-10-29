@@ -1,0 +1,211 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { campaigns as campaignsApi } from '../../lib/api';
+
+type Campaign = {
+  id: string;
+  name: string;
+  description: string | null;
+  status: string;
+  spaceId: string;
+  createdAt: string;
+  announcementCount: number;
+};
+
+type CampaignDetail = {
+  campaign: Campaign;
+  announcements: { id: string; announcementId: string; sendOrder: number; title: string; status: string; createdAt: string }[];
+};
+
+const STATUS_COLORS: Record<string, { bg: string; color: string }> = {
+  draft: { bg: '#F7F6F3', color: '#6B7280' },
+  active: { bg: '#ecfdf5', color: '#059669' },
+  completed: { bg: '#eff6ff', color: '#2563eb' },
+  archived: { bg: '#fef2f2', color: '#9ca3af' },
+};
+
+export default function CampaignsPage() {
+  const [list, setList] = useState<Campaign[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [selected, setSelected] = useState<CampaignDetail | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [showCreate, setShowCreate] = useState(false);
+  const [form, setForm] = useState({ name: '', description: '', spaceId: '' });
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  function load() {
+    setLoading(true);
+    campaignsApi.list().then(r => setList(r.campaigns)).catch(console.error).finally(() => setLoading(false));
+  }
+
+  useEffect(() => { load(); }, []);
+
+  async function openDetail(id: string) {
+    setDetailLoading(true);
+    try {
+      const detail = await campaignsApi.get(id);
+      setSelected(detail);
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setDetailLoading(false);
+    }
+  }
+
+  async function create() {
+    if (!form.name.trim()) { setError('Name is required.'); return; }
+    if (!form.spaceId.trim()) { setError('Space ID is required.'); return; }
+    setSaving(true);
+    setError('');
+    try {
+      await campaignsApi.create(form.name, form.spaceId, form.description || undefined);
+      setShowCreate(false);
+      setForm({ name: '', description: '', spaceId: '' });
+      load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Failed to create campaign.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function moveItem(campaignId: string, annId: string, direction: 'up' | 'down') {
+    if (!selected) return;
+    const idx = selected.announcements.findIndex(a => a.id === annId);
+    const newOrder = direction === 'up' ? idx - 1 : idx + 1;
+    if (newOrder < 0 || newOrder >= selected.announcements.length) return;
+    await campaignsApi.addAnnouncement(campaignId, selected.announcements[idx]!.announcementId, newOrder);
+    openDetail(campaignId);
+  }
+
+  async function removeItem(campaignId: string, annId: string) {
+    await campaignsApi.removeAnnouncement(campaignId, annId);
+    openDetail(campaignId);
+  }
+
+  if (selected) {
+    const { campaign, announcements } = selected;
+    const badge = STATUS_COLORS[campaign.status] ?? STATUS_COLORS['draft']!;
+    return (
+      <div style={{ padding: '2rem', maxWidth: 900, margin: '0 auto' }}>
+        <button onClick={() => setSelected(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6B7280', fontSize: 13, marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: 6, padding: 0 }}>
+          ← Back to campaigns
+        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: '1.5rem' }}>
+          <h1 style={{ fontSize: 22, fontWeight: 700, color: '#0F0E0C', margin: 0 }}>{campaign.name}</h1>
+          <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 10px', borderRadius: 20, background: badge.bg, color: badge.color, textTransform: 'capitalize' }}>{campaign.status}</span>
+        </div>
+        {campaign.description && <p style={{ color: '#6B7280', fontSize: 14, marginBottom: '1.5rem' }}>{campaign.description}</p>}
+
+        <div style={{ background: '#fff', border: '1px solid #E5E3DF', borderRadius: 8, overflow: 'hidden' }}>
+          <div style={{ padding: '1rem 1.5rem', borderBottom: '1px solid #E5E3DF', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <h2 style={{ fontSize: 15, fontWeight: 600, color: '#0F0E0C', margin: 0 }}>Announcements ({announcements.length})</h2>
+          </div>
+          {announcements.length === 0 && (
+            <div style={{ padding: '3rem', textAlign: 'center' }}>
+              <p style={{ fontSize: 14, color: '#6B7280', margin: 0 }}>No announcements in this campaign yet.</p>
+            </div>
+          )}
+          {announcements.map((item, i) => (
+            <div key={item.id} style={{ padding: '12px 16px', display: 'flex', alignItems: 'center', gap: 12, borderBottom: i < announcements.length - 1 ? '1px solid #F0EEE9' : 'none' }}>
+              <span style={{ width: 24, height: 24, borderRadius: 6, background: '#F7F6F3', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700, color: '#6B7280', flexShrink: 0 }}>{i + 1}</span>
+              <div style={{ flex: 1 }}>
+                <p style={{ fontSize: 13, fontWeight: 500, color: '#0F0E0C', margin: '0 0 2px' }}>{item.title}</p>
+                <p style={{ fontSize: 12, color: '#6B7280', margin: 0, textTransform: 'capitalize' }}>{item.status}</p>
+              </div>
+              <div style={{ display: 'flex', gap: 6 }}>
+                <button disabled={i === 0} onClick={() => moveItem(campaign.id, item.id, 'up')} style={{ background: '#F7F6F3', border: '1px solid #E5E3DF', borderRadius: 4, width: 28, height: 28, cursor: 'pointer', fontSize: 13, color: '#6B7280', display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: i === 0 ? 0.4 : 1 }}>↑</button>
+                <button disabled={i === announcements.length - 1} onClick={() => moveItem(campaign.id, item.id, 'down')} style={{ background: '#F7F6F3', border: '1px solid #E5E3DF', borderRadius: 4, width: 28, height: 28, cursor: 'pointer', fontSize: 13, color: '#6B7280', display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: i === announcements.length - 1 ? 0.4 : 1 }}>↓</button>
+                <button onClick={() => removeItem(campaign.id, item.id)} style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 4, width: 28, height: 28, cursor: 'pointer', fontSize: 13, color: '#dc2626', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>×</button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ padding: '2rem', maxWidth: 900, margin: '0 auto' }}>
+      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '1.5rem' }}>
+        <div>
+          <h1 style={{ fontSize: 22, fontWeight: 700, color: '#0F0E0C', margin: '0 0 4px' }}>Campaigns</h1>
+          <p style={{ color: '#6B7280', fontSize: 14, margin: 0 }}>Group announcements into sequences to structure ongoing communication programmes.</p>
+        </div>
+        <button
+          onClick={() => setShowCreate(true)}
+          style={{ background: '#C84000', color: '#fff', border: 'none', borderRadius: 6, padding: '8px 16px', fontSize: 13, fontWeight: 600, cursor: 'pointer', flexShrink: 0 }}
+        >
+          + New campaign
+        </button>
+      </div>
+
+      {/* Create modal */}
+      {showCreate && (
+        <>
+          <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 100 }} onClick={() => setShowCreate(false)} />
+          <div style={{ position: 'fixed', top: '50%', left: '50%', transform: 'translate(-50%,-50%)', background: '#fff', borderRadius: 10, padding: '2rem', width: 460, zIndex: 101, boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }}>
+            <h2 style={{ fontSize: 17, fontWeight: 700, margin: '0 0 1.5rem', color: '#0F0E0C' }}>New Campaign</h2>
+            <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 4 }}>Name *</label>
+            <input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="Q4 Partner Engagement" style={{ width: '100%', padding: '8px 12px', borderRadius: 6, border: '1px solid #E5E3DF', fontSize: 14, marginBottom: '1rem', boxSizing: 'border-box' }} />
+            <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 4 }}>Description</label>
+            <textarea value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} placeholder="Brief description of this campaign's purpose…" rows={3} style={{ width: '100%', padding: '8px 12px', borderRadius: 6, border: '1px solid #E5E3DF', fontSize: 14, resize: 'vertical', marginBottom: '1rem', boxSizing: 'border-box' }} />
+            <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 4 }}>Space ID *</label>
+            <input value={form.spaceId} onChange={e => setForm(f => ({ ...f, spaceId: e.target.value }))} placeholder="Paste your space UUID" style={{ width: '100%', padding: '8px 12px', borderRadius: 6, border: '1px solid #E5E3DF', fontSize: 14, marginBottom: '1rem', fontFamily: 'monospace', boxSizing: 'border-box' }} />
+            {error && <p style={{ fontSize: 13, color: '#dc2626', margin: '0 0 1rem' }}>{error}</p>}
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+              <button onClick={() => setShowCreate(false)} style={{ background: '#fff', border: '1px solid #E5E3DF', borderRadius: 6, padding: '8px 16px', fontSize: 13, cursor: 'pointer', color: '#6B7280' }}>Cancel</button>
+              <button onClick={create} disabled={saving} style={{ background: '#C84000', color: '#fff', border: 'none', borderRadius: 6, padding: '8px 16px', fontSize: 13, fontWeight: 600, cursor: 'pointer', opacity: saving ? 0.7 : 1 }}>{saving ? 'Creating…' : 'Create campaign'}</button>
+            </div>
+          </div>
+        </>
+      )}
+
+      {loading && (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: 200, color: '#6B7280' }}>
+          <span>Loading…</span>
+        </div>
+      )}
+
+      {!loading && list.length === 0 && (
+        <div style={{ textAlign: 'center', padding: '4rem 2rem', background: '#fff', border: '1px solid #E5E3DF', borderRadius: 8 }}>
+          <div style={{ fontSize: 36, marginBottom: 12 }}>📋</div>
+          <h3 style={{ fontSize: 16, fontWeight: 600, color: '#0F0E0C', margin: '0 0 6px' }}>No campaigns yet</h3>
+          <p style={{ fontSize: 14, color: '#6B7280', margin: '0 0 1.5rem' }}>Group announcements into campaigns to organise multi-part communication programmes.</p>
+          <button onClick={() => setShowCreate(true)} style={{ background: '#C84000', color: '#fff', border: 'none', borderRadius: 6, padding: '8px 20px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>Create your first campaign</button>
+        </div>
+      )}
+
+      {!loading && list.length > 0 && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+          {list.map(c => {
+            const badge = STATUS_COLORS[c.status] ?? STATUS_COLORS['draft']!;
+            return (
+              <div
+                key={c.id}
+                onClick={() => openDetail(c.id)}
+                style={{ background: '#fff', border: '1px solid #E5E3DF', borderRadius: 8, padding: '1rem 1.5rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 12, transition: 'border-color 150ms, box-shadow 150ms' }}
+                onMouseEnter={e => { (e.currentTarget as HTMLElement).style.borderColor = '#C84000'; (e.currentTarget as HTMLElement).style.boxShadow = '0 0 0 2px rgba(200,64,0,0.1)'; }}
+                onMouseLeave={e => { (e.currentTarget as HTMLElement).style.borderColor = '#E5E3DF'; (e.currentTarget as HTMLElement).style.boxShadow = 'none'; }}
+              >
+                <div style={{ flex: 1 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                    <span style={{ fontSize: 14, fontWeight: 600, color: '#0F0E0C' }}>{c.name}</span>
+                    <span style={{ fontSize: 11, fontWeight: 700, padding: '1px 8px', borderRadius: 20, background: badge.bg, color: badge.color, textTransform: 'capitalize' }}>{c.status}</span>
+                  </div>
+                  {c.description && <p style={{ fontSize: 13, color: '#6B7280', margin: 0 }}>{c.description}</p>}
+                </div>
+                <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                  <p style={{ fontSize: 13, fontWeight: 600, color: '#0F0E0C', margin: 0 }}>{c.announcementCount}</p>
+                  <p style={{ fontSize: 12, color: '#6B7280', margin: 0 }}>announcement{c.announcementCount !== 1 ? 's' : ''}</p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

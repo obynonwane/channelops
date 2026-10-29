@@ -1,0 +1,244 @@
+import { Hono } from 'hono';
+import { eq, and } from 'drizzle-orm';
+import { getDb } from '../database.js';
+import { partners, channels, platformConnections } from '../db/index.js';
+import { orgContext } from '../middleware/org-context.js';
+import type { HonoEnv } from '../hono-types.js';
+
+export const importRoute = new Hono<HonoEnv>();
+importRoute.use(orgContext);
+
+/** Parse a simple CSV. Returns header array + rows as string arrays. */
+function parseCsv(text: string): { headers: string[]; rows: string[][] } {
+  const lines = text.split(/\r?\n/).filter(l => l.trim());
+  if (lines.length < 2) return { headers: [], rows: [] };
+
+  function splitLine(line: string): string[] {
+    const result: string[] = [];
+    let cur = '';
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"') {
+        inQuotes = !inQuotes;
+      } else if (ch === ',' && !inQuotes) {
+        result.push(cur.trim());
+        cur = '';
+      } else {
+        cur += ch;
+      }
+    }
+    result.push(cur.trim());
+    return result;
+  }
+
+  const headers = splitLine(lines[0]!).map(h => h.toLowerCase());
+  const rows = lines.slice(1).map(splitLine);
+  return { headers, rows };
+}
+
+function col(headers: string[], row: string[], name: string): string {
+  const idx = headers.indexOf(name);
+  return idx >= 0 ? (row[idx] ?? '').trim() : '';
+}
+
+/** Normalise to E.164 (basic — strips non-digits, prepends + if missing) */
+function normalisePhone(phone: string): string | null {
+  const digits = phone.replace(/\D/g, '');
+  if (digits.length < 7) return null;
+  return digits.startsWith('1') || digits.length === 11 ? `+${digits}` : `+1${digits}`;
+}
+
+// ── POST /api/import/:spaceId/partners ───────────────────────────────────────
+// CSV columns: name, email (opt), phone (opt), tags (opt, comma-sep)
+importRoute.post('/:spaceId/partners', async c => {
+  const orgId = c.get('orgId');
+  const spaceId = c.req.param('spaceId');
+
+  const formData = await c.req.formData().catch(() => null);
+  if (!formData) return c.json({ error: 'Expected multipart/form-data with a "file" field' }, 400);
+
+  const file = formData.get('file');
+  if (!file || typeof file === 'string') return c.json({ error: 'No file uploaded' }, 400);
+
+  const text = await (file as File).text();
+  const { headers, rows } = parseCsv(text);
+
+  if (!headers.includes('name')) {
+    return c.json({ error: 'CSV must have a "name" column' }, 422);
+  }
+
+  const db = getDb();
+  let imported = 0;
+  let skipped = 0;
+  const errors: string[] = [];
+
+  for (const [idx, row] of rows.entries()) {
+    const name = col(headers, row, 'name');
+    if (!name) { skipped++; continue; }
+
+    try {
+      await db.insert(partners).values({
+        orgId,
+        name,
+        meta: {
+          ...(col(headers, row, 'email') && { email: col(headers, row, 'email') }),
+          ...(col(headers, row, 'phone') && { phone: col(headers, row, 'phone') }),
+          ...(col(headers, row, 'tags') && { tags: col(headers, row, 'tags').split(';').map(t => t.trim()).filter(Boolean) }),
+        },
+      }).onConflictDoNothing();
+      imported++;
+    } catch (err) {
+      errors.push(`Row ${idx + 2}: ${err instanceof Error ? err.message : String(err)}`);
+      skipped++;
+    }
+  }
+
+  return c.json({ imported, skipped, errors });
+});
+
+// ── POST /api/import/:spaceId/email-channels ─────────────────────────────────
+// CSV columns: name, email, partner_name (opt)
+importRoute.post('/:spaceId/email-channels', async c => {
+  const orgId = c.get('orgId');
+  const spaceId = c.req.param('spaceId');
+
+  const formData = await c.req.formData().catch(() => null);
+  if (!formData) return c.json({ error: 'Expected multipart/form-data with a "file" field' }, 400);
+  const file = formData.get('file');
+  if (!file || typeof file === 'string') return c.json({ error: 'No file uploaded' }, 400);
+
+  const text = await (file as File).text();
+  const { headers, rows } = parseCsv(text);
+
+  if (!headers.includes('email')) return c.json({ error: 'CSV must have an "email" column' }, 422);
+
+  const db = getDb();
+
+  // Find the org's email platform connection
+  const emailConn = await db.select().from(platformConnections)
+    .where(and(eq(platformConnections.orgId, orgId), eq(platformConnections.platform, 'email')))
+    .limit(1)
+    .then(r => r[0]);
+  if (!emailConn) return c.json({ error: 'No email connection found. Connect an email channel first.' }, 400);
+  let imported = 0, skipped = 0;
+  const errors: string[] = [];
+
+  for (const [idx, row] of rows.entries()) {
+    const email = col(headers, row, 'email');
+    const name = col(headers, row, 'name') || email;
+    const partnerName = col(headers, row, 'partner_name') || name;
+    if (!email || !email.includes('@')) { skipped++; continue; }
+
+    try {
+      // Upsert partner
+      const [partner] = await db.insert(partners).values({ orgId, name: partnerName })
+        .onConflictDoNothing().returning();
+      const partnerId = partner?.id;
+
+      await db.insert(channels).values({
+        orgId,
+        platformConnectionId: emailConn.id,
+        ...(partnerId ? { partnerId } : {}),
+        platform: 'email',
+        externalId: email,
+        name,
+        env: 'live',
+      }).onConflictDoNothing();
+      imported++;
+    } catch (err) {
+      errors.push(`Row ${idx + 2}: ${err instanceof Error ? err.message : String(err)}`);
+      skipped++;
+    }
+  }
+
+  return c.json({ imported, skipped, errors });
+});
+
+// ── POST /api/import/:spaceId/sms-channels ───────────────────────────────────
+// CSV columns: name, phone_number, partner_name (opt)
+importRoute.post('/:spaceId/sms-channels', async c => {
+  const orgId = c.get('orgId');
+  const spaceId = c.req.param('spaceId');
+
+  const formData = await c.req.formData().catch(() => null);
+  if (!formData) return c.json({ error: 'Expected multipart/form-data with a "file" field' }, 400);
+  const file = formData.get('file');
+  if (!file || typeof file === 'string') return c.json({ error: 'No file uploaded' }, 400);
+
+  const text = await (file as File).text();
+  const { headers, rows } = parseCsv(text);
+
+  if (!headers.includes('phone_number')) return c.json({ error: 'CSV must have a "phone_number" column' }, 422);
+
+  const db = getDb();
+  const smsConn = await db.select().from(platformConnections)
+    .where(and(eq(platformConnections.orgId, orgId), eq(platformConnections.platform, 'sms')))
+    .limit(1)
+    .then(r => r[0]);
+  if (!smsConn) return c.json({ error: 'No SMS connection found. Connect an SMS channel first.' }, 400);
+
+  let imported = 0, skipped = 0;
+  const errors: string[] = [];
+
+  for (const [idx, row] of rows.entries()) {
+    const rawPhone = col(headers, row, 'phone_number');
+    const phone = normalisePhone(rawPhone);
+    if (!phone) { skipped++; errors.push(`Row ${idx + 2}: invalid phone "${rawPhone}"`); continue; }
+
+    const name = col(headers, row, 'name') || phone;
+    const partnerName = col(headers, row, 'partner_name') || name;
+
+    try {
+      const [partner] = await db.insert(partners).values({ orgId, name: partnerName })
+        .onConflictDoNothing().returning();
+      const partnerId = partner?.id;
+
+      await db.insert(channels).values({
+        orgId,
+        platformConnectionId: smsConn.id,
+        ...(partnerId ? { partnerId } : {}),
+        platform: 'sms',
+        externalId: phone,
+        name,
+        env: 'live',
+      }).onConflictDoNothing();
+      imported++;
+    } catch (err) {
+      errors.push(`Row ${idx + 2}: ${err instanceof Error ? err.message : String(err)}`);
+      skipped++;
+    }
+  }
+
+  return c.json({ imported, skipped, errors });
+});
+
+// ── GET /api/import/templates/:type ──────────────────────────────────────────
+// Returns a CSV template for download
+importRoute.get('/templates/:type', c => {
+  const type = c.req.param('type');
+  const templates: Record<string, { filename: string; content: string }> = {
+    partners: {
+      filename: 'partners-template.csv',
+      content: 'name,email,phone,tags\nAcme Corp,contact@acme.com,+14155550100,enterprise;west-coast\nBeta Ltd,info@beta.io,,',
+    },
+    'email-channels': {
+      filename: 'email-channels-template.csv',
+      content: 'name,email,partner_name\nJohn Smith,john@acme.com,Acme Corp\nJane Doe,jane@beta.io,Beta Ltd',
+    },
+    'sms-channels': {
+      filename: 'sms-channels-template.csv',
+      content: 'name,phone_number,partner_name\nJohn Smith,+14155550100,Acme Corp\nJane Doe,+14155550101,Beta Ltd',
+    },
+  };
+
+  const template = templates[type];
+  if (!template) return c.json({ error: 'Unknown template type' }, 404);
+
+  return new Response(template.content, {
+    headers: {
+      'Content-Type': 'text/csv',
+      'Content-Disposition': `attachment; filename="${template.filename}"`,
+    },
+  });
+});

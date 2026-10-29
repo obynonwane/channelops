@@ -4,8 +4,10 @@
  * Also sends reminder nudges to partners who haven't acked past the deadline.
  */
 
-import { eq, and, lt, isNull } from 'drizzle-orm';
+import { eq, and, lt, isNull, count } from 'drizzle-orm';
 import { createDb, announcementAcks, announcements, channels, platformConnections, decryptSecret, getSystemSetting } from '../db/index.js';
+import { emitWebhookEvent } from '../lib/emit-webhook.js';
+import { notifyOrgAdmins } from '../lib/notify-org.js';
 
 export async function processAckPoll(): Promise<void> {
   const db = createDb(process.env['DATABASE_URL']!);
@@ -74,24 +76,73 @@ export async function processAckPoll(): Promise<void> {
           .update(announcementAcks)
           .set({ status: 'acknowledged', acknowledgedAt: now, platform: 'slack' })
           .where(eq(announcementAcks.id, ack.id));
+
+        // Check if all acks for this announcement are now complete
+        const [remainingPending] = await db.select({ cnt: count() }).from(announcementAcks)
+          .where(and(eq(announcementAcks.announcementId, ack.announcementId), eq(announcementAcks.status, 'pending')));
+        if ((remainingPending?.cnt ?? 0) === 0) {
+          const [confirmedCount] = await db.select({ cnt: count() }).from(announcementAcks)
+            .where(eq(announcementAcks.announcementId, ack.announcementId));
+          const ann = await db.query.announcements.findFirst({
+            where: eq(announcements.id, ack.announcementId),
+            columns: { orgId: true },
+          });
+          if (ann) {
+            await emitWebhookEvent({
+              event: 'ack.completed',
+              orgId: ann.orgId,
+              payload: { announcementId: ack.announcementId, confirmedCount: confirmedCount?.cnt ?? 0 },
+            }).catch(() => {});
+          }
+        }
       }
     } catch {
       // Non-fatal — just skip this one
     }
   }
 
-  // ── 2. Overdue nudge emails ───────────────────────────────────────────────
+  // ── 2. Ack deadline approaching (within 24h) — notify org admins ────────────
+  const twentyFourHoursFromNow = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+  const appUrl = process.env['APP_URL'] ?? 'https://app.channelops.io';
+
+  const approachingDeadlineAnns = await db.query.announcements.findMany({
+    where: and(
+      eq(announcements.requestAck, true),
+      // deadline is in the future but within 24 hours
+      lt(announcements.ackDeadlineAt!, twentyFourHoursFromNow),
+    ),
+    columns: { id: true, orgId: true, title: true, ackDeadlineAt: true },
+  });
+
+  for (const ann of approachingDeadlineAnns) {
+    if (!ann.ackDeadlineAt || ann.ackDeadlineAt <= now) continue;
+    const pendingCount = await db.select({ cnt: count() }).from(announcementAcks)
+      .where(and(eq(announcementAcks.announcementId, ann.id), eq(announcementAcks.status, 'pending')));
+    const totalCount = await db.select({ cnt: count() }).from(announcementAcks)
+      .where(eq(announcementAcks.announcementId, ann.id));
+    const pending = pendingCount[0]?.cnt ?? 0;
+    const total = totalCount[0]?.cnt ?? 0;
+    if (pending === 0) continue;
+
+    const hoursLeft = Math.ceil((ann.ackDeadlineAt.getTime() - now.getTime()) / (60 * 60 * 1000));
+    await notifyOrgAdmins(
+      ann.orgId,
+      `Reminder deadline approaching — ${ann.title}`,
+      `Your announcement "${ann.title}" has a confirmation deadline in ${hoursLeft} hour${hoursLeft === 1 ? '' : 's'}.\n\n${total - pending} of ${total} partners have confirmed. ${pending} still pending.\n\nView status: ${appUrl}/announcements/${ann.id}/acks`,
+    ).catch(() => {});
+  }
+
+  // ── 3. Overdue nudge emails ───────────────────────────────────────────────
   // Find announcements with a past ack deadline that still have pending acks
   const overdueAnns = await db.query.announcements.findMany({
     where: and(
       eq(announcements.requestAck, true),
       lt(announcements.ackDeadlineAt!, now)
     ),
-    columns: { id: true, orgId: true, title: true, ackDeadlineAt: true },
+    columns: { id: true, orgId: true, title: true, ackDeadlineAt: true, maxAckFollowUps: true },
   });
 
   const resendKey = process.env['RESEND_API_KEY'];
-  const appUrl = process.env['APP_URL'] ?? 'https://app.channelops.io';
 
   for (const ann of overdueAnns) {
     const overdue = await db.query.announcementAcks.findMany({
@@ -103,15 +154,20 @@ export async function processAckPoll(): Promise<void> {
     if (overdue.length === 0) continue;
     if (!resendKey) continue;
 
+    const maxNudges = ann.maxAckFollowUps ?? 3;
+
     // Send a reminder email to each overdue partner's email channel
     for (const ack of overdue) {
+      // Stop sending nudges once the cap is reached
+      if (ack.nudgeCount >= maxNudges) continue;
+
       if (!ack.channelId || !ack.ackToken) continue;
       const channel = await db.query.channels.findFirst({
         where: and(eq(channels.id, ack.channelId), eq(channels.platform, 'email')),
       });
       if (!channel) continue;
 
-      await fetch('https://api.resend.com/emails', {
+      const sent = await fetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: { Authorization: `Bearer ${resendKey}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -122,7 +178,15 @@ export async function processAckPoll(): Promise<void> {
 <p><a href="${appUrl}/ack/${ack.ackToken}">Click here to confirm →</a></p>
 <p>Need more time? <a href="${appUrl}/ack/extend?token=${ack.ackToken}">Request an extension</a></p>`,
         }),
-      }).catch(() => { /* non-fatal */ });
+      }).catch(() => null);
+
+      // Increment nudge counter on successful send
+      if (sent?.ok) {
+        await db
+          .update(announcementAcks)
+          .set({ nudgeCount: ack.nudgeCount + 1 })
+          .where(eq(announcementAcks.id, ack.id));
+      }
     }
   }
 }

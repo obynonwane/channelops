@@ -1,9 +1,200 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { partners as api, type Partner } from '../../../lib/api';
+import { partners as api, spaces as spacesApi, csvImport, type Partner, type ImportResult } from '../../../lib/api';
 import { PageHeader } from '../../../components/PageHeader';
 import { EmptyState } from '../../../components/EmptyState';
+
+function ImportCsvModal({
+  spaceId,
+  onClose,
+  onDone,
+}: {
+  spaceId: string | null;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const [file, setFile] = useState<File | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [result, setResult] = useState<ImportResult | null>(null);
+  const [error, setError] = useState('');
+
+  async function handleImport() {
+    if (!file) { setError('Choose a CSV file first.'); return; }
+    if (!spaceId) { setError('No space found. Create a space first.'); return; }
+    setUploading(true);
+    setError('');
+    try {
+      const res = await csvImport.partners(spaceId, file);
+      setResult(res);
+      if (res.imported > 0) onDone();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Upload failed.');
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  return (
+    <div
+      style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+      onClick={e => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <div style={{ width: '100%', maxWidth: 460, borderRadius: 12, background: 'var(--color-surface)', border: '1px solid var(--color-border)', padding: '28px 28px 24px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+          <h2 style={{ fontSize: 16, fontWeight: 600, margin: 0 }}>Import partners from CSV</h2>
+          <button onClick={onClose} style={{ background: 'none', border: 'none', color: 'var(--color-text-secondary)', cursor: 'pointer', fontSize: 18 }}>×</button>
+        </div>
+
+        <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: '0 0 16px', lineHeight: 1.5 }}>
+          Upload a CSV with columns: <code style={{ background: 'var(--color-surface-subtle)', padding: '1px 5px', borderRadius: 4, fontSize: 12 }}>name, email, phone, tags</code>
+        </p>
+
+        <a
+          href={csvImport.templateUrl('partners')}
+          download
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: '#C84000', textDecoration: 'none', marginBottom: 16 }}
+        >
+          <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2"><path d="M8 2v8M5 7l3 3 3-3"/><path d="M2 14h12"/></svg>
+          Download template
+        </a>
+
+        {!result ? (
+          <>
+            <div
+              style={{
+                border: '2px dashed var(--color-border)', borderRadius: 8,
+                padding: '28px 16px', textAlign: 'center', marginBottom: 16,
+                cursor: 'pointer', transition: 'border-color 150ms',
+              }}
+              onClick={() => document.getElementById('csv-partner-file')?.click()}
+            >
+              <input
+                id="csv-partner-file"
+                type="file"
+                accept=".csv,text/csv"
+                hidden
+                onChange={e => { const f = e.target.files?.[0]; if (f) setFile(f); }}
+              />
+              {file ? (
+                <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text)' }}>{file.name}</span>
+              ) : (
+                <span style={{ fontSize: 13, color: 'var(--color-text-secondary)' }}>Click to choose a CSV file</span>
+              )}
+            </div>
+
+            {error && <p style={{ fontSize: 13, color: '#f87171', margin: '0 0 12px' }}>{error}</p>}
+
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+              <button onClick={onClose} style={{ padding: '8px 16px', borderRadius: 7, fontSize: 13, background: 'none', border: '1px solid var(--color-border)', color: 'var(--color-text-secondary)', cursor: 'pointer' }}>
+                Cancel
+              </button>
+              <button
+                onClick={handleImport}
+                disabled={uploading || !file}
+                style={{ padding: '8px 18px', borderRadius: 7, fontSize: 13, fontWeight: 600, background: '#C84000', border: 'none', color: '#fff', cursor: 'pointer', opacity: (uploading || !file) ? 0.6 : 1 }}
+              >
+                {uploading ? 'Importing…' : 'Import'}
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <div style={{ background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)', borderRadius: 8, padding: '14px 16px', marginBottom: 16 }}>
+              <p style={{ margin: '0 0 4px', fontSize: 14, fontWeight: 600, color: 'var(--color-text)' }}>
+                {result.imported} partner{result.imported !== 1 ? 's' : ''} imported
+              </p>
+              {result.skipped > 0 && (
+                <p style={{ margin: '0 0 4px', fontSize: 13, color: 'var(--color-text-secondary)' }}>
+                  {result.skipped} row{result.skipped !== 1 ? 's' : ''} skipped
+                </p>
+              )}
+              {result.errors.length > 0 && (
+                <ul style={{ margin: '8px 0 0', paddingLeft: 16, fontSize: 12, color: '#f87171' }}>
+                  {result.errors.slice(0, 5).map((e, i) => <li key={i}>{e}</li>)}
+                  {result.errors.length > 5 && <li>…and {result.errors.length - 5} more</li>}
+                </ul>
+              )}
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+              <button onClick={onClose} style={{ padding: '8px 18px', borderRadius: 7, fontSize: 13, fontWeight: 600, background: '#C84000', border: 'none', color: '#fff', cursor: 'pointer' }}>
+                Done
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function RemovePartnerModal({
+  partner,
+  onClose,
+  onRemoved,
+}: {
+  partner: Partner;
+  onClose: () => void;
+  onRemoved: () => void;
+}) {
+  const [sendFarewell, setSendFarewell] = useState(true);
+  const [removing, setRemoving] = useState(false);
+  const [error, setError] = useState('');
+
+  async function handleRemove() {
+    setRemoving(true);
+    setError('');
+    try {
+      await api.remove(partner.id, sendFarewell);
+      onRemoved();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to remove partner.');
+      setRemoving(false);
+    }
+  }
+
+  return (
+    <div
+      style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+      onClick={e => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <div style={{ width: '100%', maxWidth: 440, borderRadius: 12, background: 'var(--color-surface)', border: '1px solid var(--color-border)', padding: '28px 28px 24px' }}>
+        <h2 style={{ fontSize: 16, fontWeight: 600, margin: '0 0 8px' }}>Remove {partner.name}?</h2>
+        <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: '0 0 20px', lineHeight: 1.5 }}>
+          This partner will stop receiving all announcements immediately. Their channels will be deactivated.
+        </p>
+
+        <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, cursor: 'pointer', marginBottom: 20 }}>
+          <input
+            type="checkbox"
+            checked={sendFarewell}
+            onChange={e => setSendFarewell(e.target.checked)}
+            style={{ marginTop: 2, width: 14, height: 14, accentColor: '#C84000', cursor: 'pointer' }}
+          />
+          <span style={{ fontSize: 13, lineHeight: 1.5 }}>
+            <strong style={{ color: 'var(--color-text)', display: 'block' }}>Send a farewell message to their channels</strong>
+            <span style={{ color: 'var(--color-text-secondary)', fontSize: 12 }}>Recommended — lets them know they've been removed</span>
+          </span>
+        </label>
+
+        {error && <p style={{ fontSize: 13, color: '#f87171', margin: '0 0 14px' }}>{error}</p>}
+
+        <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+          <button onClick={onClose} style={{ padding: '8px 16px', borderRadius: 7, fontSize: 13, background: 'none', border: '1px solid var(--color-border)', color: 'var(--color-text-secondary)', cursor: 'pointer' }}>
+            Cancel
+          </button>
+          <button
+            onClick={handleRemove}
+            disabled={removing}
+            style={{ padding: '8px 18px', borderRadius: 7, fontSize: 13, fontWeight: 600, background: '#DC2626', border: 'none', color: '#fff', cursor: 'pointer', opacity: removing ? 0.6 : 1 }}
+          >
+            {removing ? 'Removing…' : 'Remove partner'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function AddPartnerModal({ onClose, onCreated }: { onClose: () => void; onCreated: (p: Partner) => void }) {
   const [name, setName] = useState('');
@@ -152,7 +343,7 @@ function AddPartnerModal({ onClose, onCreated }: { onClose: () => void; onCreate
   );
 }
 
-function PartnerCard({ partner }: { partner: Partner }) {
+function PartnerCard({ partner, onRemove }: { partner: Partner; onRemove: (p: Partner) => void }) {
   const initials = partner.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
 
   return (
@@ -224,6 +415,17 @@ function PartnerCard({ partner }: { partner: Partner }) {
           {partner.description}
         </p>
       )}
+
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+        <button
+          onClick={e => { e.stopPropagation(); onRemove(partner); }}
+          style={{ fontSize: 11, color: '#DC2626', background: 'none', border: 'none', cursor: 'pointer', padding: '2px 4px', borderRadius: 4 }}
+          onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(220,38,38,0.08)'; }}
+          onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'none'; }}
+        >
+          Remove
+        </button>
+      </div>
     </div>
   );
 }
@@ -232,13 +434,19 @@ export default function PartnersPage() {
   const [rows, setRows] = useState<Partner[]>([]);
   const [loading, setLoading] = useState(true);
   const [showAdd, setShowAdd] = useState(false);
+  const [showImport, setShowImport] = useState(false);
   const [search, setSearch] = useState('');
+  const [removeTarget, setRemoveTarget] = useState<Partner | null>(null);
+  const [defaultSpaceId, setDefaultSpaceId] = useState<string | null>(null);
 
   useEffect(() => {
     api.list()
       .then(r => setRows(r.partners))
       .catch(() => {})
       .finally(() => setLoading(false));
+    spacesApi.list()
+      .then(r => { if (r.spaces[0]) setDefaultSpaceId(r.spaces[0].id); })
+      .catch(() => {});
   }, []);
 
   const filtered = rows.filter(p =>
@@ -254,12 +462,20 @@ export default function PartnersPage() {
           title="Partners"
           description="External stakeholders grouped by company or team."
           action={
-            <button
-              onClick={() => setShowAdd(true)}
-              className="btn btn-primary"
-            >
-              + Add partner
-            </button>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button
+                onClick={() => setShowImport(true)}
+                style={{ padding: '8px 14px', borderRadius: 7, fontSize: 13, fontWeight: 500, background: 'none', border: '1px solid var(--color-border)', color: 'var(--color-text-secondary)', cursor: 'pointer' }}
+              >
+                Import CSV
+              </button>
+              <button
+                onClick={() => setShowAdd(true)}
+                className="btn btn-primary"
+              >
+                + Add partner
+              </button>
+            </div>
           }
         />
 
@@ -328,11 +544,22 @@ export default function PartnersPage() {
             gap: 14,
           }}>
             {filtered.map(p => (
-              <PartnerCard key={p.id} partner={p} />
+              <PartnerCard key={p.id} partner={p} onRemove={setRemoveTarget} />
             ))}
           </div>
         )}
       </div>
+
+      {showImport && (
+        <ImportCsvModal
+          spaceId={defaultSpaceId}
+          onClose={() => setShowImport(false)}
+          onDone={() => {
+            api.list().then(r => setRows(r.partners)).catch(() => {});
+            setShowImport(false);
+          }}
+        />
+      )}
 
       {showAdd && (
         <AddPartnerModal
@@ -340,6 +567,17 @@ export default function PartnersPage() {
           onCreated={partner => {
             setRows(prev => [partner as Partner, ...prev]);
             setShowAdd(false);
+          }}
+        />
+      )}
+
+      {removeTarget && (
+        <RemovePartnerModal
+          partner={removeTarget}
+          onClose={() => setRemoveTarget(null)}
+          onRemoved={() => {
+            setRows(prev => prev.filter(p => p.id !== removeTarget.id));
+            setRemoveTarget(null);
           }}
         />
       )}

@@ -1,9 +1,9 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import { eq, and, desc, max } from 'drizzle-orm';
+import { eq, and, desc, max, gte, ne } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { spaces, announcementVersions, correctionLog, linkClicks, approvalVotes, users, announcementAcks, partners, getSystemSetting } from '../db/index.js';
+import { spaces, announcementVersions, correctionLog, linkClicks, approvalVotes, users, announcementAcks, partners, getSystemSetting, announcements as announcementsTable } from '../db/index.js';
 import { orgContext } from '../middleware/org-context.js';
 import {
   createDraft,
@@ -165,7 +165,9 @@ const submitSchema = z.object({
   escalationAction: z.enum(['expire', 'auto_approve', 'escalate']).optional(),
 });
 
-announcementsRoute.post('/:id/submit', zValidator('json', submitSchema), async c => {
+const submitSchemaFull = submitSchema.extend({ force: z.boolean().optional() });
+
+announcementsRoute.post('/:id/submit', zValidator('json', submitSchemaFull), async c => {
   const orgId = c.get('orgId');
   const id = c.req.param('id');
   const db = getDb();
@@ -173,6 +175,33 @@ announcementsRoute.post('/:id/submit', zValidator('json', submitSchema), async c
 
   const announcement = await getAnnouncement(db, id, orgId);
   if (!announcement) return c.json({ error: 'Not found' }, 404);
+
+  // Duplicate send guard — warn if same title was sent in the last 30 minutes
+  if (!body.force) {
+    const thirtyMinutesAgo = new Date(Date.now() - 30 * 60 * 1000);
+    const recent = await db
+      .select({ id: announcementsTable.id, title: announcementsTable.title, updatedAt: announcementsTable.updatedAt })
+      .from(announcementsTable)
+      .where(
+        and(
+          eq(announcementsTable.orgId, orgId),
+          eq(announcementsTable.title, announcement.title),
+          gte(announcementsTable.updatedAt, thirtyMinutesAgo),
+          ne(announcementsTable.id, id),
+          eq(announcementsTable.status, 'sent'),
+        )
+      )
+      .limit(1);
+
+    if (recent.length > 0) {
+      const minutesAgo = Math.round((Date.now() - recent[0]!.updatedAt.getTime()) / 60000);
+      return c.json({
+        warning: `An announcement with the same title was sent ${minutesAgo} minute${minutesAgo === 1 ? '' : 's'} ago. Add force: true to send anyway.`,
+        conflictId: recent[0]!.id,
+        requiresConfirmation: true,
+      }, 409);
+    }
+  }
 
   if (body.sendAt) {
     await updateAnnouncementStatus(db, id, orgId, 'draft', { sendAt: new Date(body.sendAt) });

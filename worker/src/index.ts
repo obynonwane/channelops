@@ -12,7 +12,10 @@ import { processAckPoll } from './processors/ack-poll.js';
 import { processRetry, type RetryJob } from './processors/retry.js';
 import { processCrmSync, type CrmSyncJob } from './processors/crm-sync.js';
 import { processCrmSyncSweep } from './processors/crm-sync-sweep.js';
-import { crmSyncQueue, crmSyncSweepQueue } from './queues/index.js';
+import { processOwnerSuccession } from './processors/owner-succession.js';
+import { processAutopilotDraft, type AutopilotDraftJob } from './processors/autopilot-draft.js';
+import { processTrialNotifications } from './processors/trial-notifications.js';
+import { crmSyncQueue, crmSyncSweepQueue, ownerSuccessionQueue, autopilotDraftQueue, trialNotificationsQueue } from './queues/index.js';
 import type { DispatchJob } from './processors/types.js';
 import type { ReminderJob } from './processors/reminder.js';
 
@@ -200,6 +203,57 @@ crmSyncSweepQueue.add(
   {},
   { repeat: { every: 6 * 60 * 60_000 }, jobId: 'crm-sync-sweep-repeatable' }
 ).catch(err => console.error('[crm-sync-sweep] failed to schedule repeatable job:', err));
+
+// Owner succession: check daily for inactive owners
+const ownerSuccessionWorker = new Worker(
+  ownerSuccessionQueue.name,
+  async () => {
+    console.log('[owner-succession] checking inactive owners');
+    await processOwnerSuccession();
+  },
+  { connection, concurrency: 1 }
+);
+
+ownerSuccessionWorker.on('failed', (job, err) => {
+  console.error(`[owner-succession] failed ${job?.id}:`, err.message);
+});
+
+ownerSuccessionQueue.add(
+  'check',
+  {},
+  { repeat: { every: 24 * 60 * 60_000 }, jobId: 'owner-succession-daily' }
+).catch(err => console.error('[owner-succession] failed to schedule repeatable job:', err));
+
+// Autopilot draft — Claude generates announcement draft from inbound trigger payload
+const autopilotDraftWorker = new Worker<AutopilotDraftJob>(
+  autopilotDraftQueue.name,
+  async job => {
+    console.log(`[autopilot-draft] trigger=${job.data.triggerId}`);
+    await processAutopilotDraft(job.data);
+  },
+  { connection, concurrency: 3 }
+);
+autopilotDraftWorker.on('failed', (job, err) => {
+  console.error(`[autopilot-draft] failed ${job?.id}:`, err.message);
+});
+
+// Trial notifications — daily sweep
+const trialNotificationsWorker = new Worker(
+  trialNotificationsQueue.name,
+  async () => {
+    console.log('[trial-notifications] sweeping');
+    await processTrialNotifications();
+  },
+  { connection, concurrency: 1 }
+);
+trialNotificationsWorker.on('failed', (job, err) => {
+  console.error(`[trial-notifications] failed ${job?.id}:`, err.message);
+});
+trialNotificationsQueue.add(
+  'sweep',
+  {},
+  { repeat: { every: 24 * 60 * 60_000 }, jobId: 'trial-notifications-daily' }
+).catch(err => console.error('[trial-notifications] failed to schedule repeatable job:', err));
 
 announcementWorker.on('completed', job => {
   console.log(`[announcements] completed ${job.id}`);

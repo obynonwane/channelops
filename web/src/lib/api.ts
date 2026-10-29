@@ -114,8 +114,7 @@ export const announcements = {
   approve: (id: string, opts?: { force?: boolean }) =>
     req<{ status: string }>(`/api/announcements/${id}/approve`, {
       method: 'POST',
-      body: opts ? JSON.stringify(opts) : undefined,
-      headers: opts ? { 'Content-Type': 'application/json' } : undefined,
+      ...(opts ? { body: JSON.stringify(opts), headers: { 'Content-Type': 'application/json' } } : {}),
     }),
 
   reject: (id: string) =>

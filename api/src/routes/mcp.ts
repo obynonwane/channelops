@@ -10,6 +10,8 @@ import {
   announcements,
   deliveryLog,
   monitoredMessages,
+  spaces,
+  announcementAcks,
 } from '../db/index.js';
 
 export const mcpRoute = new Hono();
@@ -117,6 +119,36 @@ const TOOLS = [
       properties: {
         spaceId: { type: 'string', description: 'Filter by space ID (optional)' },
       },
+    },
+  },
+  {
+    name: 'list_spaces',
+    description: 'List all spaces (operational contexts) in this organisation',
+    inputSchema: {
+      type: 'object',
+      properties: {},
+    },
+  },
+  {
+    name: 'submit_for_approval',
+    description: 'Submit a draft announcement for approval',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        announcementId: { type: 'string', description: 'Announcement ID (UUID)' },
+      },
+      required: ['announcementId'],
+    },
+  },
+  {
+    name: 'check_ack_progress',
+    description: 'Check acknowledgment progress for an announcement',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        announcementId: { type: 'string', description: 'Announcement ID (UUID)' },
+      },
+      required: ['announcementId'],
     },
   },
 ] as const;
@@ -259,6 +291,60 @@ async function toolGetConversationSummary(orgId: string, args: Record<string, un
   return textContent(JSON.stringify({ total, byStatus }, null, 2));
 }
 
+async function toolListSpaces(orgId: string) {
+  const db = getDb();
+  const rows = await db
+    .select({ id: spaces.id, name: spaces.name, createdAt: spaces.createdAt })
+    .from(spaces)
+    .where(eq(spaces.orgId, orgId))
+    .limit(50);
+  return textContent(JSON.stringify({ spaces: rows, count: rows.length }, null, 2));
+}
+
+async function toolSubmitForApproval(orgId: string, args: Record<string, unknown>) {
+  const announcementId = typeof args['announcementId'] === 'string' ? args['announcementId'] : null;
+  if (!announcementId) return textContent(JSON.stringify({ error: 'announcementId is required' }));
+
+  const db = getDb();
+  const ann = await db.query.announcements.findFirst({
+    where: and(eq(announcements.id, announcementId), eq(announcements.orgId, orgId)),
+  });
+  if (!ann) return textContent(JSON.stringify({ error: 'Announcement not found' }));
+  if (ann.status !== 'draft') return textContent(JSON.stringify({ error: `Cannot submit: announcement is already "${ann.status}"` }));
+
+  await db
+    .update(announcements)
+    .set({ status: 'pending_approval' })
+    .where(eq(announcements.id, announcementId));
+
+  return textContent(JSON.stringify({ ok: true, announcementId, status: 'pending_approval' }, null, 2));
+}
+
+async function toolCheckAckProgress(orgId: string, args: Record<string, unknown>) {
+  const announcementId = typeof args['announcementId'] === 'string' ? args['announcementId'] : null;
+  if (!announcementId) return textContent(JSON.stringify({ error: 'announcementId is required' }));
+
+  const db = getDb();
+  const ann = await db.query.announcements.findFirst({
+    where: and(eq(announcements.id, announcementId), eq(announcements.orgId, orgId)),
+    columns: { id: true, title: true },
+  });
+  if (!ann) return textContent(JSON.stringify({ error: 'Announcement not found' }));
+
+  const acks = await db
+    .select({ status: announcementAcks.status })
+    .from(announcementAcks)
+    .where(eq(announcementAcks.announcementId, announcementId));
+
+  const total = acks.length;
+  const confirmed = acks.filter(a => a.status === 'acknowledged').length;
+  const extended = acks.filter(a => a.status === 'extended').length;
+  const pending = total - confirmed - extended;
+  const rate = total > 0 ? Math.round((confirmed / total) * 100) : 0;
+
+  return textContent(JSON.stringify({ announcementId, title: ann.title, total, confirmed, extended, pending, confirmationRate: `${rate}%` }, null, 2));
+}
+
 // ── MCP method handlers ───────────────────────────────────────────────────────
 
 function handleInitialize(id: unknown) {
@@ -303,6 +389,15 @@ async function handleToolsCall(
         break;
       case 'get_conversation_summary':
         content = await toolGetConversationSummary(orgId, args);
+        break;
+      case 'list_spaces':
+        content = await toolListSpaces(orgId);
+        break;
+      case 'submit_for_approval':
+        content = await toolSubmitForApproval(orgId, args);
+        break;
+      case 'check_ack_progress':
+        content = await toolCheckAckProgress(orgId, args);
         break;
       default:
         return rpcErr(id, -32602, `Unknown tool: ${String(name)}`);

@@ -37,3 +37,12 @@ export const crmSyncQueue = new Queue('crm-sync', { connection });
 
 // CRM sync sweep — runs every 6 hours, enqueues a crm-sync job per active connection
 export const crmSyncSweepQueue = new Queue('crm-sync-sweep', { connection });
+
+// Autopilot draft — Claude creates an announcement draft from an inbound trigger payload
+export const autopilotDraftQueue = new Queue('autopilot-draft', { connection });
+
+// Trial notifications — daily sweep for expiring / expired trials
+export const trialNotificationsQueue = new Queue('trial-notifications', { connection });
+
+// Owner succession — runs daily; alerts oldest admin if org owner is inactive for 7+ days
+export const ownerSuccessionQueue = new Queue('owner-succession', { connection });

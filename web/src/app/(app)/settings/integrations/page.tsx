@@ -629,7 +629,7 @@ export default function IntegrationsPage() {
           </p>
           <div className="space-y-4">
             <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1.5">Webhook URL</label>
+              <label className="block text-xs font-medium text-slate-400 mb-1.5">Incoming notification URL</label>
               <input type="url" value={mmWebhookUrl} onChange={e => setMmWebhookUrl(e.target.value)} placeholder="https://mattermost.example.com/hooks/..." className={inputCls} />
             </div>
             <div>
@@ -650,7 +650,7 @@ export default function IntegrationsPage() {
           </p>
           <div className="space-y-4">
             <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1.5">Webhook URL</label>
+              <label className="block text-xs font-medium text-slate-400 mb-1.5">Incoming notification URL</label>
               <input type="url" value={teamsWebhookUrl} onChange={e => setTeamsWebhookUrl(e.target.value)} placeholder="https://outlook.office.com/webhook/..." className={inputCls} />
             </div>
             <div>
@@ -671,7 +671,7 @@ export default function IntegrationsPage() {
           </p>
           <div className="space-y-4">
             <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1.5">Webhook URL</label>
+              <label className="block text-xs font-medium text-slate-400 mb-1.5">Incoming notification URL</label>
               <input type="url" value={gcWebhookUrl} onChange={e => setGcWebhookUrl(e.target.value)} placeholder="https://chat.googleapis.com/v1/spaces/.../messages?key=..." className={inputCls} />
             </div>
             <div>
@@ -688,12 +688,12 @@ export default function IntegrationsPage() {
       {lineModal && (
         <ConnectModal title="Connect Line" onClose={() => setLineModal(false)}>
           <p className="text-slate-400 text-sm mb-5">
-            Get your Channel Access Token from the <strong className="text-white">Line Developer Console → Messaging API</strong>. Your Chat ID is the Group ID or Room ID where you want to send messages.
+            Open the <strong className="text-white">Line Developer Console → Messaging API</strong> and copy your channel access key. Your Chat ID is the group or room ID where messages will be sent.
           </p>
           <div className="space-y-4">
             <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1.5">Channel Access Token</label>
-              <input type="password" value={lineToken} onChange={e => setLineToken(e.target.value)} placeholder="Long-lived channel access token" className={inputCls} />
+              <label className="block text-xs font-medium text-slate-400 mb-1.5">Channel access key</label>
+              <input type="password" value={lineToken} onChange={e => setLineToken(e.target.value)} placeholder="Long-lived channel access key" className={inputCls} />
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-400 mb-1.5">Channel name (for your reference)</label>
@@ -702,7 +702,7 @@ export default function IntegrationsPage() {
             <div>
               <label className="block text-xs font-medium text-slate-400 mb-1.5">Group / Room Chat ID</label>
               <input type="text" value={lineChatId} onChange={e => setLineChatId(e.target.value)} placeholder="C..." className={inputCls} />
-              <p className="text-xs text-slate-500 mt-1">The groupId or roomId from the Line webhook source object.</p>
+              <p className="text-xs text-slate-500 mt-1">Found in the Line Developer Console under your channel's group or room settings.</p>
             </div>
             {lineError && <p className="text-red-400 text-sm">{lineError}</p>}
             <ModalActions onCancel={() => setLineModal(false)} onConfirm={connectLine} loading={lineConnecting} disabled={!lineToken || !lineChannelName || !lineChatId} />
@@ -714,12 +714,12 @@ export default function IntegrationsPage() {
       {viberModal && (
         <ConnectModal title="Connect Viber" onClose={() => setViberModal(false)}>
           <p className="text-slate-400 text-sm mb-5">
-            Get your Auth Token from the <strong className="text-white">Viber Developer Dashboard → My bots</strong>. We will register the webhook automatically on connect.
+            Open the <strong className="text-white">Viber Developer Dashboard → My bots</strong> and copy your bot authentication key. We'll finish the setup automatically when you connect.
           </p>
           <div className="space-y-4">
             <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1.5">Auth Token</label>
-              <input type="password" value={viberToken} onChange={e => setViberToken(e.target.value)} placeholder="Viber bot auth token" className={inputCls} />
+              <label className="block text-xs font-medium text-slate-400 mb-1.5">Bot authentication key</label>
+              <input type="password" value={viberToken} onChange={e => setViberToken(e.target.value)} placeholder="Viber bot authentication key" className={inputCls} />
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-400 mb-1.5">Bot name</label>

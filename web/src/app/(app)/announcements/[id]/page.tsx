@@ -44,6 +44,8 @@ export default function AnnouncementDetailPage() {
   const [versions, setVersions] = useState<AnnouncementVersion[]>([]);
   const [versionsLoading, setVersionsLoading] = useState(false);
   const [restoringVersion, setRestoringVersion] = useState<number | null>(null);
+  const [dupeSendPending, setDupeSendPending] = useState(false);
+  const [confirmDupe, setConfirmDupe] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -59,15 +61,21 @@ export default function AnnouncementDetailPage() {
       .finally(() => setLoading(false));
   }, [id]);
 
-  async function handleApprove() {
+  async function handleApprove(force = false) {
     if (!id || !ann) return;
     setApproving(true);
     setActionError('');
+    setConfirmDupe(false);
     try {
-      const { status } = await announcementsApi.approve(id);
+      const { status } = await announcementsApi.approve(id, force ? { force: true } : undefined);
       setAnn({ ...ann, status });
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Could not approve. Please try again.');
+      const msg = err instanceof Error ? err.message : '';
+      if (msg.includes('409') || msg.toLowerCase().includes('already sent') || msg.toLowerCase().includes('duplicate')) {
+        setDupeSendPending(true);
+      } else {
+        setActionError(msg || 'Could not approve. Please try again.');
+      }
     } finally {
       setApproving(false);
     }
@@ -188,7 +196,7 @@ export default function AnnouncementDetailPage() {
           {ann.status === 'pending_approval' && (
             <>
               <button
-                onClick={handleApprove}
+                onClick={() => handleApprove()}
                 disabled={approving || rejecting}
                 className="text-sm px-4 py-2 rounded-lg font-medium disabled:opacity-50 transition-colors"
                 style={{ background: 'rgba(74,222,128,0.15)', color: '#4ADE80', border: '1px solid rgba(74,222,128,0.3)' }}
@@ -234,6 +242,49 @@ export default function AnnouncementDetailPage() {
         }}>
           <span>{actionError}</span>
           <button onClick={() => setActionError('')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-error)', fontSize: 16, lineHeight: 1, padding: '0 2px' }}>×</button>
+        </div>
+      )}
+
+      {/* Duplicate send guard modal */}
+      {dupeSendPending && (
+        <div style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.6)' }}>
+          <div style={{ background: '#1A1D24', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 12, padding: 24, maxWidth: 420, width: '90%' }}>
+            <h3 style={{ fontSize: 16, fontWeight: 600, marginBottom: 8 }}>This looks like a duplicate</h3>
+            <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.55)', marginBottom: 20, lineHeight: 1.6 }}>
+              A very similar announcement was sent to the same channels recently. Are you sure you want to send it again?
+            </p>
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+              <button
+                onClick={() => setDupeSendPending(false)}
+                style={{ padding: '8px 16px', borderRadius: 6, border: '1px solid rgba(255,255,255,0.12)', background: 'none', color: 'rgba(255,255,255,0.7)', cursor: 'pointer', fontSize: 13 }}
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => { setDupeSendPending(false); handleApprove(true); }}
+                style={{ padding: '8px 16px', borderRadius: 6, border: 'none', background: '#C84000', color: '#fff', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}
+              >
+                Send anyway
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Post-send "what's next" banner */}
+      {ann.status === 'sent' && (
+        <div
+          className="rounded-xl p-4 mb-6 flex items-start gap-3"
+          style={{ background: 'rgba(74,222,128,0.07)', border: '1px solid rgba(74,222,128,0.2)' }}
+        >
+          <span className="text-green-400 text-lg leading-none shrink-0">✓</span>
+          <div>
+            <p className="text-sm font-medium text-green-300">Your announcement was sent</p>
+            <p className="text-xs text-green-600 mt-0.5">
+              Check the delivery table below for per-channel status. You can view partner replies in{' '}
+              <a href="/conversations" style={{ color: '#4ADE80', textDecoration: 'underline' }}>Conversations</a>.
+            </p>
+          </div>
         </div>
       )}
 
