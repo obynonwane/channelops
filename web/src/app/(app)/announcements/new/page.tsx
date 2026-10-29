@@ -211,6 +211,12 @@ export default function NewAnnouncementPage() {
       if (force) opts['force'] = true;
       await announcements.submit(announcementId, opts as Parameters<typeof announcements.submit>[1]);
 
+      if (!requestAck) {
+        try {
+          const prev = parseInt(localStorage.getItem('co_ack_nudge') ?? '0', 10) || 0;
+          localStorage.setItem('co_ack_nudge', String(prev + 1));
+        } catch { /* ignore */ }
+      }
       router.push('/announcements');
     } catch (err) {
       const msg = err instanceof Error ? err.message : '';
@@ -626,6 +632,29 @@ export default function NewAnnouncementPage() {
               />
             )}
           </div>
+
+          {/* Ack nudge — shown when tracking is off */}
+          {!requestAck && (() => {
+            let nudgeCount = 0;
+            try { nudgeCount = parseInt(localStorage.getItem('co_ack_nudge') ?? '0', 10) || 0; } catch { /* ignore */ }
+            if (nudgeCount >= 5) return null;
+            return (
+              <div style={{
+                fontSize: 12, color: '#1D4ED8', background: '#EFF6FF',
+                border: '1px solid #BFDBFE', borderRadius: 7, padding: '8px 12px',
+                display: 'flex', alignItems: 'center', gap: 8,
+              }}>
+                <span>ℹ</span>
+                <span style={{ flex: 1 }}>Enable confirmation tracking to know if partners acted on this.</span>
+                <button
+                  onClick={() => setRequestAck(true)}
+                  style={{ fontSize: 11, fontWeight: 600, color: '#1D4ED8', background: 'none', border: 'none', cursor: 'pointer', textDecoration: 'underline', whiteSpace: 'nowrap' }}
+                >
+                  Enable
+                </button>
+              </div>
+            );
+          })()}
 
           {/* Request acknowledgment */}
           <div
