@@ -133,29 +133,42 @@ askRoute.post(
       },
     };
 
+    const apiKey = process.env['ANTHROPIC_API_KEY'];
+    if (!apiKey) {
+      return c.json(
+        { error: 'AI assistant is not configured on this server. Add ANTHROPIC_API_KEY to the API environment.' },
+        503,
+      );
+    }
+
     const appName = process.env['APP_NAME'] ?? 'ChannelOps';
     const model = process.env['AI_ASK_MODEL'] ?? 'claude-haiku-4-5-20251001';
 
-    const client = new Anthropic();
-    const aiResponse = await client.messages.create({
-      model,
-      max_tokens: 512,
-      system: `You are a data assistant for ${appName}, a B2B communication platform.
+    let answer: string;
+    try {
+      const client = new Anthropic({ apiKey });
+      const aiResponse = await client.messages.create({
+        model,
+        max_tokens: 512,
+        system: `You are a data assistant for ${appName}, a B2B communication platform.
 You have access to the operator's workspace data (provided below) and answer questions about their announcements, delivery performance, partners, and channels.
 Be concise and factual. Format numbers clearly. Use plain text only — no markdown.
 If the data is insufficient to answer the question fully, say so clearly.
 Today's date: ${new Date().toISOString().split('T')[0]}`,
-      messages: [
-        {
-          role: 'user',
-          content: `Workspace data:\n${JSON.stringify(snapshot, null, 2)}\n\nQuestion: ${question}`,
-        },
-      ],
-    });
+        messages: [
+          {
+            role: 'user',
+            content: `Workspace data:\n${JSON.stringify(snapshot, null, 2)}\n\nQuestion: ${question}`,
+          },
+        ],
+      });
 
-    const firstBlock = aiResponse.content[0];
-    const answer =
-      firstBlock && firstBlock.type === 'text' ? firstBlock.text : 'No answer generated.';
+      const firstBlock = aiResponse.content[0];
+      answer = firstBlock && firstBlock.type === 'text' ? firstBlock.text : 'No answer generated.';
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unknown error';
+      return c.json({ error: `AI assistant failed: ${msg}` }, 502);
+    }
 
     await db.insert(askLog).values({
       orgId,

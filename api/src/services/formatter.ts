@@ -11,7 +11,11 @@ import Anthropic from '@anthropic-ai/sdk';
 import type { Platform } from '../types/index.js';
 import { getSystemSetting } from '../db/index.js';
 
-const client = new Anthropic({ apiKey: process.env['ANTHROPIC_API_KEY'] });
+function getClient(): Anthropic {
+  const apiKey = process.env['ANTHROPIC_API_KEY'];
+  if (!apiKey) throw new Error('ANTHROPIC_API_KEY is not configured');
+  return new Anthropic({ apiKey });
+}
 
 const PLATFORM_RULES: Record<string, string> = {
   slack: `
@@ -91,24 +95,30 @@ export async function formatForPlatform(
   ]);
   const formatMaxTokens = parseInt(formatMaxTokensStr, 10) || 2048;
 
-  const message = await client.messages.create({
-    model: formatModel,
-    max_tokens: formatMaxTokens,
-    system: `You are a professional B2B messaging formatter.
+  let text = source;
+  try {
+    const client = getClient();
+    const message = await client.messages.create({
+      model: formatModel,
+      max_tokens: formatMaxTokens,
+      system: `You are a professional B2B messaging formatter.
 Your task is to reformat a message for a specific messaging platform.
 ${rules}
 
 Output ONLY the reformatted message text — no explanations, no code fences, no preamble.`,
-    messages: [
-      {
-        role: 'user',
-        content: `Format this message for ${platform}:\n\n${source}`,
-      },
-    ],
-  });
-
-  const textBlock = message.content.find(b => b.type === 'text');
-  const text = textBlock?.type === 'text' ? textBlock.text.trim() : source;
+      messages: [
+        {
+          role: 'user',
+          content: `Format this message for ${platform}:\n\n${source}`,
+        },
+      ],
+    });
+    const textBlock = message.content.find(b => b.type === 'text');
+    if (textBlock?.type === 'text') text = textBlock.text.trim();
+  } catch (err) {
+    // AI formatting failed — fall back to plain source text rather than crashing.
+    console.error(`[formatter] AI format failed for ${platform}:`, err instanceof Error ? err.message : err);
+  }
 
   return {
     platform,
@@ -145,19 +155,19 @@ export async function classifyMessage(source: string): Promise<{
   ]);
   const classifyMaxTokens = parseInt(classifyMaxTokensStr, 10) || 256;
 
-  const msg = await client.messages.create({
-    model: classifyModel,
-    max_tokens: classifyMaxTokens,
-    system:
-      'Classify the message tone and write a one-sentence summary. ' +
-      'Respond with JSON: { "tone": "informational"|"urgent"|"action_required", "summary": "..." }',
-    messages: [{ role: 'user', content: source }],
-  });
-
-  const textBlock = msg.content.find(b => b.type === 'text');
-  const raw = textBlock?.type === 'text' ? textBlock.text.trim() : '{}';
-
   try {
+    const client = getClient();
+    const msg = await client.messages.create({
+      model: classifyModel,
+      max_tokens: classifyMaxTokens,
+      system:
+        'Classify the message tone and write a one-sentence summary. ' +
+        'Respond with JSON: { "tone": "informational"|"urgent"|"action_required", "summary": "..." }',
+      messages: [{ role: 'user', content: source }],
+    });
+
+    const textBlock = msg.content.find(b => b.type === 'text');
+    const raw = textBlock?.type === 'text' ? textBlock.text.trim() : '{}';
     return JSON.parse(raw) as { tone: string; summary: string };
   } catch {
     return { tone: 'informational', summary: source.slice(0, 100) };

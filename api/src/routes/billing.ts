@@ -169,14 +169,16 @@ stripeWebhookRoute.post('/', async c => {
   const sig = c.req.header('stripe-signature');
   const secret = process.env['STRIPE_WEBHOOK_SECRET'];
 
+  if (!secret) {
+    // Reject unsigned events entirely — never process Stripe webhooks without signature verification.
+    return c.json({ error: 'STRIPE_WEBHOOK_SECRET is not configured. Add it to the API environment.' }, 503);
+  }
+
   let event: Stripe.Event;
   const rawBody = await c.req.text();
   try {
-    if (sig && secret) {
-      event = stripe.webhooks.constructEvent(rawBody, sig, secret);
-    } else {
-      event = JSON.parse(rawBody) as Stripe.Event;
-    }
+    if (!sig) return c.json({ error: 'Missing stripe-signature header' }, 400);
+    event = stripe.webhooks.constructEvent(rawBody, sig, secret);
   } catch {
     return c.json({ error: 'Invalid signature' }, 400);
   }
