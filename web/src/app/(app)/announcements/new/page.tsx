@@ -1,10 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { announcements, spaces as spacesApi, auth, type Space, type Variant } from '../../../../lib/api';
+import { announcements, announcementVersions, spaces as spacesApi, auth, type Space, type Variant } from '../../../../lib/api';
 import { PLATFORM_COLORS, PLATFORM_LABELS } from '../../../../lib/platform';
 import { PresenceAvatars } from '../../../../components/PresenceAvatars';
+import { ComposerToolbar } from '../../../../components/ComposerToolbar';
+import { CostConfirmModal } from '../../../../components/CostConfirmModal';
 
 type Stage = 'compose' | 'preview' | 'confirm';
 
@@ -29,6 +31,17 @@ export default function NewAnnouncementPage() {
   const [emailSubject, setEmailSubject] = useState('');
   const [volumeWarning, setVolumeWarning] = useState<{ currentDayCount: number; dailyAverage: number } | null>(null);
   const [currentUserId, setCurrentUserId] = useState('');
+  const [showCostModal, setShowCostModal] = useState(false);
+  const [pastedHadFormatting, setPastedHadFormatting] = useState(false);
+  const [attachments, setAttachments] = useState<Array<{ name: string; size: number; type: string; url: string }>>([]);
+  const [uploadingFiles, setUploadingFiles] = useState(false);
+  const [uploadError, setUploadError] = useState('');
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [rawPastedText, setRawPastedText] = useState('');
+  const [duplicateWarning, setDuplicateWarning] = useState<{ hoursAgo: number } | null>(null);
+  const [autoSaveStatus, setAutoSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
+  const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastSavedSourceRef = useRef('');
 
   useEffect(() => {
     auth.session().then(s => { if (s.user?.id) setCurrentUserId(s.user.id); }).catch(() => {});
@@ -51,12 +64,33 @@ export default function NewAnnouncementPage() {
       .catch(() => {});
   }, [searchParams]);
 
+  // Auto-save every 2 minutes once an announcement ID exists and source has changed
+  useEffect(() => {
+    if (!announcementId || stage !== 'compose') return;
+    const interval = setInterval(async () => {
+      if (source === lastSavedSourceRef.current || !source.trim()) return;
+      setAutoSaveStatus('saving');
+      try {
+        await announcementVersions.save(announcementId, 'auto');
+        lastSavedSourceRef.current = source;
+        setAutoSaveStatus('saved');
+      } catch {
+        setAutoSaveStatus('idle');
+      }
+    }, 2 * 60 * 1000);
+    autoSaveTimerRef.current = interval as unknown as ReturnType<typeof setTimeout>;
+    return () => clearInterval(interval);
+  }, [announcementId, source, stage]);
+
   async function handleFormat() {
     if (!title.trim() || !source.trim() || !spaceId) return;
     setLoading(true);
     setError('');
     try {
-      const { announcement } = await announcements.create({ spaceId, title, source });
+      const { announcement } = await announcements.create({
+        spaceId, title, source,
+        ...(attachments.length > 0 && { attachmentUrls: attachments.map(a => a.url) }),
+      });
       setAnnouncementId(announcement.id);
       await announcements.format(announcement.id);
       const { variants: v } = await announcements.variants(announcement.id);
@@ -81,6 +115,54 @@ export default function NewAnnouncementPage() {
     } finally {
       setLoading(false);
     }
+  }
+
+  const whatsappChannelCount = variants.filter(v => v.platform === 'whatsapp').length;
+  const smsChannelCount = variants.filter(v => v.platform === 'sms').length;
+  const hasPaidChannels = whatsappChannelCount > 0 || smsChannelCount > 0;
+
+  function handleSendClick() {
+    if (hasPaidChannels && sendAt === '') {
+      setShowCostModal(true);
+      return;
+    }
+    void handleSend();
+  }
+
+  async function checkDuplicate(): Promise<boolean> {
+    try {
+      const recent = await announcements.list();
+      const cutoff = Date.now() - 2 * 60 * 60 * 1000;
+      for (const ann of recent.announcements ?? []) {
+        if (ann.status === 'sent' && ann.source && new Date(ann.sendAt ?? ann.createdAt).getTime() > cutoff) {
+          const similarity = ann.source.length > 0
+            ? 1 - levenshtein(source.trim(), ann.source.trim()) / Math.max(source.length, ann.source.length)
+            : 0;
+          if (similarity > 0.8) {
+            const hoursAgo = Math.round((Date.now() - new Date(ann.sendAt ?? ann.createdAt).getTime()) / 3600_000);
+            setDuplicateWarning({ hoursAgo });
+            return true;
+          }
+        }
+      }
+    } catch { /* non-critical, proceed */ }
+    return false;
+  }
+
+  function levenshtein(a: string, b: string): number {
+    const m = a.length, n = b.length;
+    const dp: number[][] = Array.from({ length: m + 1 }, (_, i) => [i, ...Array(n).fill(0)]);
+    for (let j = 0; j <= n; j++) if (dp[0]) dp[0][j] = j;
+    for (let i = 1; i <= m; i++) {
+      for (let j = 1; j <= n; j++) {
+        if (dp[i] && dp[i-1]) {
+          dp[i]![j] = a[i-1] === b[j-1]
+            ? dp[i-1]![j-1]!
+            : 1 + Math.min(dp[i-1]![j]!, dp[i]![j-1]!, dp[i-1]![j-1]!);
+        }
+      }
+    }
+    return dp[m]?.[n] ?? 0;
   }
 
   async function handleSend(force = false) {
@@ -229,17 +311,137 @@ export default function NewAnnouncementPage() {
           </div>
 
           <div>
-            <label style={labelStyle}>
-              Message{' '}
-              <span style={{ fontWeight: 400, color: 'var(--color-text-secondary)' }}>(Markdown)</span>
-            </label>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+              <label style={{ ...labelStyle, marginBottom: 0 }}>
+                Message{' '}
+                <span style={{ fontWeight: 400, color: 'var(--color-text-secondary)' }}>(Markdown)</span>
+              </label>
+              {autoSaveStatus === 'saving' && <span style={{ fontSize: 11, color: 'var(--color-text-muted)' }}>Saving…</span>}
+              {autoSaveStatus === 'saved' && <span style={{ fontSize: 11, color: '#4ADE80' }}>✓ Draft saved</span>}
+            </div>
             <textarea
               rows={12}
               value={source}
               onChange={e => setSource(e.target.value)}
+              onPaste={e => {
+                const html = e.clipboardData.getData('text/html');
+                const text = e.clipboardData.getData('text/plain');
+                if (html && html !== text && text.length >= 100) {
+                  setRawPastedText(text);
+                  setPastedHadFormatting(true);
+                } else {
+                  setPastedHadFormatting(false);
+                }
+              }}
               style={{ ...inputStyle, fontFamily: 'var(--font-mono, monospace)', resize: 'none' }}
               placeholder="Write your message in Markdown. ChannelOps will format it natively for each platform."
             />
+            <ComposerToolbar
+              text={source}
+              pastedHadFormatting={pastedHadFormatting}
+              rawPastedText={rawPastedText}
+              onCleanPaste={cleaned => { setSource(cleaned); setPastedHadFormatting(false); }}
+            />
+          </div>
+
+          {/* Attachments */}
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
+              <span style={{ ...labelStyle, marginBottom: 0 }}>Attachments</span>
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={uploadingFiles || attachments.length >= 5}
+                style={{
+                  display: 'flex', alignItems: 'center', gap: 5,
+                  padding: '4px 10px', fontSize: 12, fontWeight: 500,
+                  border: '1px solid var(--color-border)', borderRadius: 4,
+                  background: 'transparent', cursor: 'pointer',
+                  color: 'var(--color-text-secondary)',
+                  opacity: (uploadingFiles || attachments.length >= 5) ? 0.5 : 1,
+                }}
+              >
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48" />
+                </svg>
+                {uploadingFiles ? 'Uploading…' : '📎 Attach'}
+              </button>
+              {attachments.length >= 5 && (
+                <span style={{ fontSize: 11, color: 'var(--color-text-muted)' }}>Max 5 files</span>
+              )}
+            </div>
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              accept="image/*,.pdf,.docx,.xlsx,.txt"
+              style={{ display: 'none' }}
+              onChange={async e => {
+                const files = Array.from(e.target.files ?? []);
+                if (!files.length) return;
+                setUploadingFiles(true);
+                setUploadError('');
+                const BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
+                for (const file of files) {
+                  if (attachments.length >= 5) break;
+                  if (file.size > 25 * 1024 * 1024) {
+                    setUploadError(`${file.name} exceeds 25 MB limit`);
+                    continue;
+                  }
+                  const form = new FormData();
+                  form.append('file', file);
+                  try {
+                    const res = await fetch(`${BASE}/api/attachments/upload`, {
+                      method: 'POST',
+                      credentials: 'include',
+                      body: form,
+                    });
+                    if (!res.ok) {
+                      const data = await res.json().catch(() => ({ error: 'Upload failed' })) as { error?: string };
+                      setUploadError(data.error ?? `Failed to upload ${file.name}`);
+                      continue;
+                    }
+                    const data = await res.json() as { url: string; name: string; size: number; type: string };
+                    setAttachments(prev => [...prev, { url: data.url, name: data.name, size: data.size, type: data.type }]);
+                  } catch {
+                    setUploadError(`Failed to upload ${file.name} — check your connection`);
+                  }
+                }
+                setUploadingFiles(false);
+                if (e.target) e.target.value = '';
+              }}
+            />
+            {uploadError && (
+              <div style={{ fontSize: 12, color: 'var(--color-error)', marginBottom: 6 }}>{uploadError}</div>
+            )}
+            {attachments.length > 0 && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                {attachments.map((a, i) => (
+                  <div key={i} style={{
+                    display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                    padding: '6px 10px', border: '1px solid var(--color-border)', borderRadius: 4,
+                    fontSize: 12, background: 'var(--color-surface-subtle)',
+                  }}>
+                    <span style={{ color: 'var(--color-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1, marginRight: 8 }}>
+                      {a.type.startsWith('image/') ? '🖼' : '📄'} {a.name}
+                      <span style={{ color: 'var(--color-text-muted)', marginLeft: 6 }}>
+                        {a.size < 1024 * 1024 ? `${(a.size / 1024).toFixed(0)} KB` : `${(a.size / 1024 / 1024).toFixed(1)} MB`}
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setAttachments(prev => prev.filter((_, j) => j !== i))}
+                      style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-text-muted)', fontSize: 14, padding: '0 4px', flexShrink: 0 }}
+                    >×</button>
+                  </div>
+                ))}
+              </div>
+            )}
+            {attachments.length === 0 && !uploadingFiles && (
+              <div style={{ fontSize: 12, color: 'var(--color-text-muted)' }}>
+                PNG, JPG, GIF, PDF, DOCX, XLSX · Max 25 MB · Up to 5 files
+              </div>
+            )}
           </div>
 
           {error && (
@@ -463,12 +665,51 @@ export default function NewAnnouncementPage() {
               ← Back
             </button>
             <button
-              onClick={() => handleSend()}
+              onClick={handleSendClick}
               disabled={loading}
               className="btn btn-primary"
             >
               {loading ? 'Sending…' : 'Send now'}
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Cost transparency modal — shown when WhatsApp/SMS channels are targeted */}
+      {showCostModal && (
+        <CostConfirmModal
+          whatsappCount={whatsappChannelCount}
+          smsCount={smsChannelCount}
+          onConfirm={() => { setShowCostModal(false); void handleSend(); }}
+          onCancel={() => setShowCostModal(false)}
+        />
+      )}
+
+      {/* Duplicate send warning */}
+      {duplicateWarning && (
+        <div style={{ position: 'fixed', inset: 0, zIndex: 8999, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.5)' }}>
+          <div style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 12, padding: '28px 32px', maxWidth: 440, width: '90%' }}>
+            <h3 style={{ fontSize: 15, fontWeight: 600, color: 'var(--color-text)', marginBottom: 8 }}>
+              ⚠ This looks like a duplicate
+            </h3>
+            <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', marginBottom: 20, lineHeight: 1.5 }}>
+              You sent a very similar message {duplicateWarning.hoursAgo === 0 ? 'just now' : `${duplicateWarning.hoursAgo} hour${duplicateWarning.hoursAgo !== 1 ? 's' : ''} ago`}.
+              Sending again will post a second copy to all matching channels.
+            </p>
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+              <button
+                onClick={() => setDuplicateWarning(null)}
+                style={{ padding: '8px 20px', borderRadius: 7, border: '1px solid var(--color-border)', background: 'none', color: 'var(--color-text)', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => { setDuplicateWarning(null); void handleSend(); }}
+                style={{ padding: '8px 20px', borderRadius: 7, border: 'none', background: 'var(--color-brand)', color: '#fff', cursor: 'pointer', fontSize: 13 }}
+              >
+                Yes, send again
+              </button>
+            </div>
           </div>
         </div>
       )}
