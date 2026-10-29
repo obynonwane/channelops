@@ -5,13 +5,17 @@ export async function sendSmsMessage(
   encryptedAuthToken: string,
   fromNumber: string,
   toNumber: string,
-  payload: { title: string; text: string },
+  payload: { title: string; text: string; attachmentUrls?: string[] },
   orgName?: string,
   alphaSenderId?: string | null
 ): Promise<{ messageId: string }> {
   const authToken = decryptSecret(encryptedAuthToken);
   const prefix = orgName ? `[${orgName}] ` : '';
-  const body = (prefix + [payload.title, payload.text].filter(Boolean).join('\n\n')).slice(0, 1600);
+  // For SMS: append attachment URLs as short links (PRD §8.7)
+  const attachmentText = payload.attachmentUrls && payload.attachmentUrls.length > 0
+    ? '\n\nAttachments:\n' + payload.attachmentUrls.join('\n')
+    : '';
+  const body = (prefix + [payload.title, payload.text].filter(Boolean).join('\n\n') + attachmentText).slice(0, 1600);
 
   // Alphanumeric sender IDs are not supported for US numbers (+1); use dedicated/default number instead.
   const isUSNumber = toNumber.startsWith('+1');

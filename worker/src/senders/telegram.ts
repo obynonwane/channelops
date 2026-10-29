@@ -3,7 +3,7 @@ import { decryptSecret } from '../db/index.js';
 export async function sendTelegramMessage(
   encryptedToken: string,
   chatId: string,
-  payload: { title: string; text: string },
+  payload: { title: string; text: string; attachmentUrls?: string[] },
   branding?: { displayName?: string | null }
 ): Promise<{ messageId: string }> {
   const token = decryptSecret(encryptedToken);
@@ -32,7 +32,27 @@ export async function sendTelegramMessage(
   }
 
   const message = data['result'] as Record<string, unknown>;
-  return { messageId: String(message['message_id']) };
+  const messageId = String(message['message_id']);
+
+  // Send attachments as documents/photos after the text message
+  if (payload.attachmentUrls && payload.attachmentUrls.length > 0) {
+    for (const url of payload.attachmentUrls) {
+      try {
+        const isImage = /\.(jpg|jpeg|png|gif|webp)$/i.test(url);
+        const method = isImage ? 'sendPhoto' : 'sendDocument';
+        const field = isImage ? 'photo' : 'document';
+        await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ chat_id: chatId, [field]: url }),
+        });
+      } catch {
+        // Non-fatal
+      }
+    }
+  }
+
+  return { messageId };
 }
 
 function escapeHtml(str: string): string {

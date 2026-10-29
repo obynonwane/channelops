@@ -1,8 +1,9 @@
 /**
- * Daily sweep: find orgs whose trial expires in exactly 7 or 3 days,
- * or expired today. Sends notification emails to org owners + admins.
+ * Daily sweep:
+ * - Trial expiry warnings (7 days, 3 days, today)
+ * - Annual subscription renewal warnings (30 days, 7 days before renewal)
  */
-import { and, eq, gte, lt } from 'drizzle-orm';
+import { and, eq, gte, lt, isNotNull, ne } from 'drizzle-orm';
 import { createDb, orgs } from '../db/index.js';
 import { notifyOrgAdmins } from '../lib/notify-org.js';
 
@@ -72,6 +73,47 @@ export async function processTrialNotifications(): Promise<void> {
       org.id,
       'Your trial has ended',
       `Your free trial for ${org.name} has ended. Sending announcements has been paused.\n\nUpgrade to restore access and keep your partner network connected: ${appUrl}/settings/billing`,
+    ).catch(() => {});
+  }
+
+  // Annual renewal warnings — PRD §9.2
+  // Notify owners 30 days and 7 days before subscription renews
+
+  const thirtyDay = dayWindow(30);
+  const renewing30 = await db.query.orgs.findMany({
+    where: and(
+      ne(orgs.plan, 'trial'),
+      isNotNull(orgs.subscriptionRenewsAt),
+      gte(orgs.subscriptionRenewsAt!, thirtyDay.start),
+      lt(orgs.subscriptionRenewsAt!, thirtyDay.end),
+    ),
+    columns: { id: true, name: true, plan: true, subscriptionRenewsAt: true },
+  });
+  for (const org of renewing30) {
+    const renewDate = org.subscriptionRenewsAt?.toDateString() ?? '';
+    await notifyOrgAdmins(
+      org.id,
+      `Your ${org.plan} plan renews in 30 days`,
+      `Your ChannelOps ${org.plan} plan for ${org.name} will renew on ${renewDate}.\n\nMake sure your payment method is up to date: ${appUrl}/settings/billing`,
+    ).catch(() => {});
+  }
+
+  const sevenDayRenewal = dayWindow(7);
+  const renewing7 = await db.query.orgs.findMany({
+    where: and(
+      ne(orgs.plan, 'trial'),
+      isNotNull(orgs.subscriptionRenewsAt),
+      gte(orgs.subscriptionRenewsAt!, sevenDayRenewal.start),
+      lt(orgs.subscriptionRenewsAt!, sevenDayRenewal.end),
+    ),
+    columns: { id: true, name: true, plan: true, subscriptionRenewsAt: true },
+  });
+  for (const org of renewing7) {
+    const renewDate = org.subscriptionRenewsAt?.toDateString() ?? '';
+    await notifyOrgAdmins(
+      org.id,
+      `Your ${org.plan} plan renews in 7 days — action required if card expired`,
+      `Your ChannelOps ${org.plan} plan for ${org.name} renews on ${renewDate}.\n\nVerify your payment method is valid to avoid any interruption: ${appUrl}/settings/billing`,
     ).catch(() => {});
   }
 }

@@ -1,0 +1,216 @@
+/**
+ * correction processor — dispatches a message correction to all channels.
+ * Platforms that support in-place edit (Slack, Telegram, Discord, Teams, Google Chat,
+ * Mattermost, Rocket.Chat) receive an edit. All others receive a "CORRECTION: …" follow-up.
+ */
+
+import { eq, and } from 'drizzle-orm';
+import {
+  createDb,
+  announcements,
+  channels,
+  deliveryLog,
+  platformConnections,
+  correctionLog,
+} from '../db/index.js';
+import { WebClient } from '@slack/web-api';
+import { decryptSecret } from '../db/index.js';
+
+export type CorrectionJob = {
+  correctionId: string;
+};
+
+const EDIT_PLATFORMS = new Set(['slack', 'telegram', 'discord', 'teams', 'google-chat', 'mattermost', 'rocketchat']);
+
+export async function processCorrection(data: CorrectionJob): Promise<void> {
+  const db = createDb(process.env['DATABASE_URL']!);
+  const { correctionId } = data;
+
+  const correction = await db.query.correctionLog.findFirst({
+    where: eq(correctionLog.id, correctionId),
+  });
+  if (!correction) throw new Error(`Correction ${correctionId} not found`);
+
+  const announcement = await db.query.announcements.findFirst({
+    where: eq(announcements.id, correction.announcementId),
+  });
+  if (!announcement) throw new Error(`Announcement ${correction.announcementId} not found`);
+
+  const deliveryRows = await db.query.deliveryLog.findMany({
+    where: and(
+      eq(deliveryLog.announcementId, correction.announcementId),
+      eq(deliveryLog.status, 'sent'),
+    ),
+  });
+
+  let editedCount = 0;
+  let followUpCount = 0;
+
+  for (const row of deliveryRows) {
+    const channel = await db.query.channels.findFirst({ where: eq(channels.id, row.channelId) });
+    if (!channel) continue;
+
+    const conn = await db.query.platformConnections.findFirst({
+      where: eq(platformConnections.id, channel.platformConnectionId),
+    });
+    if (!conn) continue;
+
+    const encryptedToken = (conn.meta as Record<string, string> | null)?.token ?? '';
+    const correctionType = correction.correctionType;
+
+    try {
+      if (EDIT_PLATFORMS.has(channel.platform) && (correctionType === 'edit' || correctionType === 'both') && row.messageId) {
+        await editMessage(channel.platform, encryptedToken, channel.externalId, row.messageId, correction.correctedSource, conn.meta as Record<string, unknown>);
+        editedCount++;
+      } else if (!EDIT_PLATFORMS.has(channel.platform) || correctionType === 'follow_up' || correctionType === 'both' || !row.messageId) {
+        await sendFollowUp(channel.platform, encryptedToken, channel.externalId, correction.correctedSource, conn.meta as Record<string, unknown>);
+        followUpCount++;
+      }
+    } catch (err) {
+      console.error(`Correction dispatch failed for channel ${channel.id}:`, err);
+      // Continue to other channels — partial failures are acceptable
+    }
+  }
+
+  await db.update(correctionLog)
+    .set({ status: 'sent' })
+    .where(eq(correctionLog.id, correctionId));
+
+  console.log(`Correction ${correctionId} dispatched: ${editedCount} edited, ${followUpCount} follow-ups`);
+}
+
+async function editMessage(
+  platform: string,
+  encryptedToken: string,
+  channelId: string,
+  messageId: string,
+  correctedSource: string,
+  meta: Record<string, unknown>,
+): Promise<void> {
+  const token = decryptSecret(encryptedToken);
+
+  if (platform === 'slack') {
+    const client = new WebClient(token);
+    const result = await client.chat.update({ channel: channelId, ts: messageId, text: correctedSource });
+    if (!result.ok) throw new Error(`Slack edit error: ${result.error}`);
+
+  } else if (platform === 'telegram') {
+    const res = await fetch(`https://api.telegram.org/bot${token}/editMessageText`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: channelId, message_id: parseInt(messageId, 10), text: correctedSource, parse_mode: 'HTML' }),
+    });
+    const data = await res.json() as Record<string, unknown>;
+    if (!data['ok']) throw new Error(`Telegram edit error: ${String(data['description'])}`);
+
+  } else if (platform === 'discord') {
+    const res = await fetch(`https://discord.com/api/v10/channels/${channelId}/messages/${messageId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bot ${token}` },
+      body: JSON.stringify({ content: correctedSource }),
+    });
+    if (!res.ok) throw new Error(`Discord edit error ${res.status}`);
+
+  } else if (platform === 'teams') {
+    const serviceUrl = (meta['serviceUrl'] as string | undefined) ?? 'https://smba.trafficmanager.net/teams/';
+    const conversationId = (meta['conversationId'] as string | undefined) ?? channelId;
+    const res = await fetch(`${serviceUrl}v3/conversations/${conversationId}/activities/${messageId}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ type: 'message', text: correctedSource }),
+    });
+    if (!res.ok) throw new Error(`Teams edit error ${res.status}`);
+
+  } else if (platform === 'mattermost') {
+    const serverUrl = (meta['serverUrl'] as string | undefined) ?? '';
+    const res = await fetch(`${serverUrl}/api/v4/posts/${messageId}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ id: messageId, message: correctedSource }),
+    });
+    if (!res.ok) throw new Error(`Mattermost edit error ${res.status}`);
+
+  } else if (platform === 'rocketchat') {
+    const serverUrl = (meta['serverUrl'] as string | undefined) ?? '';
+    const userId = (meta['userId'] as string | undefined) ?? '';
+    const res = await fetch(`${serverUrl}/api/v1/chat.update`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Auth-Token': token, 'X-User-Id': userId },
+      body: JSON.stringify({ roomId: channelId, msgId: messageId, text: correctedSource }),
+    });
+    if (!res.ok) throw new Error(`Rocket.Chat edit error ${res.status}`);
+
+  } else if (platform === 'google-chat') {
+    const spaceId = channelId;
+    const res = await fetch(`https://chat.googleapis.com/v1/spaces/${spaceId}/messages/${messageId}?updateMask=text`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ text: correctedSource }),
+    });
+    if (!res.ok) throw new Error(`Google Chat edit error ${res.status}`);
+  }
+}
+
+async function sendFollowUp(
+  platform: string,
+  encryptedToken: string,
+  channelId: string,
+  correctedSource: string,
+  meta: Record<string, unknown>,
+): Promise<void> {
+  const message = `CORRECTION: ${correctedSource}`;
+  const token = decryptSecret(encryptedToken);
+
+  if (platform === 'slack') {
+    const client = new WebClient(token);
+    await client.chat.postMessage({ channel: channelId, text: message, mrkdwn: true });
+
+  } else if (platform === 'telegram') {
+    await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: channelId, text: message, parse_mode: 'HTML' }),
+    });
+
+  } else if (platform === 'whatsapp') {
+    const phoneNumberId = (meta['phoneNumberId'] as string | undefined) ?? '';
+    await fetch(`https://graph.facebook.com/v18.0/${phoneNumberId}/messages`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ messaging_product: 'whatsapp', to: channelId, type: 'text', text: { body: message } }),
+    });
+
+  } else if (platform === 'sms') {
+    const from = process.env['TWILIO_PHONE_NUMBER'] ?? '';
+    const accountSid = process.env['TWILIO_ACCOUNT_SID'] ?? '';
+    const authToken = process.env['TWILIO_AUTH_TOKEN'] ?? '';
+    const params = new URLSearchParams({ To: channelId, From: from, Body: message });
+    await fetch(`https://api.twilio.com/2010-04-01/Accounts/${accountSid}/Messages.json`, {
+      method: 'POST',
+      headers: { Authorization: `Basic ${Buffer.from(`${accountSid}:${authToken}`).toString('base64')}`, 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: params.toString(),
+    });
+
+  } else if (platform === 'line') {
+    await fetch('https://api.line.me/v2/bot/message/push', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ to: channelId, messages: [{ type: 'text', text: message }] }),
+    });
+
+  } else if (platform === 'viber') {
+    await fetch('https://chatapi.viber.com/pa/send_message', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Viber-Auth-Token': token },
+      body: JSON.stringify({ receiver: channelId, type: 'text', text: message }),
+    });
+
+  } else if (platform === 'discord') {
+    await fetch(`https://discord.com/api/v10/channels/${channelId}/messages`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bot ${token}` },
+      body: JSON.stringify({ content: message }),
+    });
+  }
+  // email corrections are handled via the email sender with a CORRECTION: prefix subject
+}

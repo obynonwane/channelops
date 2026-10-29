@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { stats, auth, partners, type DashboardStats } from '../../../lib/api';
+import { stats, auth, partners, channels as channelsApi, type DashboardStats } from '../../../lib/api';
 
 function greeting(): string {
   const h = new Date().getHours();
@@ -312,10 +312,68 @@ function QuickActionCard({
   );
 }
 
+type ChannelHealthItem = { id: string; name: string; platform: string; status?: string };
+
+function ConnectionHealthStrip({ items }: { items: ChannelHealthItem[] }) {
+  if (items.length === 0) return null;
+  const unhealthy = items.filter(c => c.status === 'circuit_open' || c.status === 'failing' || c.status === 'error');
+  const color = unhealthy.length > 0 ? '#DC2626' : '#059669';
+  const bg = unhealthy.length > 0 ? 'rgba(220,38,38,0.06)' : 'rgba(5,150,105,0.05)';
+  const border = unhealthy.length > 0 ? 'rgba(220,38,38,0.2)' : 'rgba(5,150,105,0.15)';
+
+  return (
+    <div style={{
+      marginBottom: 28, padding: '12px 16px', borderRadius: 9,
+      background: bg, border: `1px solid ${border}`,
+      display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap',
+    }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+        <div style={{ width: 8, height: 8, borderRadius: '50%', background: color }} />
+        <span style={{ fontSize: 13, fontWeight: 600, color }}>
+          {unhealthy.length > 0
+            ? `${unhealthy.length} channel${unhealthy.length > 1 ? 's' : ''} need attention`
+            : `All ${items.length} channel${items.length > 1 ? 's' : ''} connected`}
+        </span>
+      </div>
+      {unhealthy.length > 0 && (
+        <Link href="/channels" style={{
+          fontSize: 12, fontWeight: 500, color, textDecoration: 'none',
+          background: 'rgba(220,38,38,0.1)', borderRadius: 5, padding: '3px 10px',
+        }}>
+          Review channels →
+        </Link>
+      )}
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginLeft: 'auto' }}>
+        {items.slice(0, 8).map(c => {
+          const isOk = c.status !== 'circuit_open' && c.status !== 'failing' && c.status !== 'error';
+          return (
+            <span key={c.id} style={{
+              fontSize: 11, padding: '2px 8px', borderRadius: 4,
+              background: isOk ? 'rgba(5,150,105,0.1)' : 'rgba(220,38,38,0.1)',
+              color: isOk ? '#059669' : '#DC2626',
+              border: `1px solid ${isOk ? 'rgba(5,150,105,0.2)' : 'rgba(220,38,38,0.2)'}`,
+              display: 'flex', alignItems: 'center', gap: 4,
+            }}>
+              <span style={{ width: 5, height: 5, borderRadius: '50%', background: isOk ? '#059669' : '#DC2626', flexShrink: 0 }} />
+              {c.name}
+            </span>
+          );
+        })}
+        {items.length > 8 && (
+          <span style={{ fontSize: 11, color: 'var(--color-text-disabled)', padding: '2px 4px' }}>
+            +{items.length - 8} more
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export default function DashboardPage() {
   const [data, setData] = useState<DashboardStats | null>(null);
   const [partnerCount, setPartnerCount] = useState<number | null>(null);
   const [userName, setUserName] = useState<string>('');
+  const [channelItems, setChannelItems] = useState<ChannelHealthItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [dismissed, setDismissed] = useState(false);
 
@@ -324,10 +382,12 @@ export default function DashboardPage() {
       stats.dashboard(),
       partners.list().then(r => r.partners.length).catch(() => 0),
       auth.session().then(s => s.user?.name ?? '').catch(() => ''),
-    ]).then(([s, pCount, name]) => {
+      channelsApi.list().then(r => r.channels as ChannelHealthItem[]).catch(() => [] as ChannelHealthItem[]),
+    ]).then(([s, pCount, name, chans]) => {
       setData(s);
       setPartnerCount(pCount);
       setUserName(name);
+      setChannelItems(chans);
     }).catch(() => {}).finally(() => setLoading(false));
 
     try {
@@ -374,6 +434,11 @@ export default function DashboardPage() {
           totalSent={totalSent}
           onDismiss={handleDismiss}
         />
+      )}
+
+      {/* Connection health strip — shown once channels are loaded */}
+      {!loading && channelItems.length > 0 && (
+        <ConnectionHealthStrip items={channelItems} />
       )}
 
       {/* Stat cards */}

@@ -1,10 +1,11 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import Stripe from 'stripe';
 import { getDb } from '../database.js';
 import { orgs } from '../db/index.js';
+import { sendEmail } from '../services/mailer.js';
 import { orgContext } from '../middleware/org-context.js';
 import type { HonoEnv } from '../hono-types.js';
 
@@ -192,12 +193,18 @@ stripeWebhookRoute.post('/', async c => {
     const priceId = sub.items.data[0]?.price?.id ?? '';
     const plan = priceToPlan[priceId] ?? 'starter';
 
+    const periodEnd = (sub as unknown as { current_period_end?: number }).current_period_end;
+    const renewsAt = periodEnd ? new Date(periodEnd * 1000) : undefined;
+
     const [org] = await db
       .update(orgs)
       .set({
         plan,
         stripeSubscriptionId: sub.id,
         stripeSubscriptionStatus: sub.status,
+        ...(renewsAt !== undefined && { subscriptionRenewsAt: renewsAt }),
+        // Clear read-only if subscription is now active
+        ...(sub.status === 'active' && { readOnlyAt: null, paymentFailedAt: null, paymentFailureCount: 0 }),
       })
       .where(eq(orgs.stripeCustomerId, customerId))
       .returning({ id: orgs.id });
@@ -213,6 +220,54 @@ stripeWebhookRoute.post('/', async c => {
     const sub = event.data.object as Stripe.Subscription;
     const customerId = typeof sub.customer === 'string' ? sub.customer : sub.customer.id;
     await db.update(orgs).set({ plan: 'trial', stripeSubscriptionStatus: 'canceled' }).where(eq(orgs.stripeCustomerId, customerId));
+  } else if (event.type === 'invoice.payment_failed') {
+    // PRD §9.2: retry 3 times over 7 days; on 3rd failure switch to read-only
+    const invoice = event.data.object as Stripe.Invoice;
+    const customerId = typeof invoice.customer === 'string' ? invoice.customer : invoice.customer?.id;
+    if (!customerId) return c.json({ received: true });
+
+    const appUrl = process.env['APP_URL'] ?? 'https://app.channelops.io';
+
+    const [updated] = await db
+      .update(orgs)
+      .set({
+        paymentFailedAt: new Date(),
+        paymentFailureCount: sql`COALESCE(payment_failure_count, 0) + 1`,
+        stripeSubscriptionStatus: 'past_due',
+      })
+      .where(eq(orgs.stripeCustomerId, customerId))
+      .returning({ id: orgs.id, name: orgs.name, paymentFailureCount: orgs.paymentFailureCount });
+
+    if (updated) {
+      const failCount = updated.paymentFailureCount;
+      const isReadOnly = failCount >= 3;
+
+      if (isReadOnly) {
+        // After 3 failures: switch to read-only mode
+        await db
+          .update(orgs)
+          .set({ readOnlyAt: new Date() })
+          .where(eq(orgs.id, updated.id));
+      }
+
+      // Email org owner
+      const owner = await db.query.users.findFirst({
+        where: eq(orgs.id, updated.id),
+        columns: { email: true, name: true },
+      });
+
+      if (owner?.email) {
+        const subject = isReadOnly
+          ? `Action required — ${updated.name} sending paused due to payment failure`
+          : `Payment failed for ${updated.name} (attempt ${failCount} of 3)`;
+
+        const body = isReadOnly
+          ? `Your payment has failed 3 times. Sending announcements has been paused.\n\nUpdate your payment method to restore access: ${appUrl}/settings/billing\n\nAll scheduled sends will fire automatically within 1 hour of payment clearing.`
+          : `A payment for your ${updated.name} account has failed (attempt ${failCount} of 3).\n\nPlease update your payment method to avoid service interruption: ${appUrl}/settings/billing\n\nWe'll retry automatically over the next ${failCount === 1 ? '7 days' : 'few days'}.`;
+
+        await sendEmail({ to: owner.email, subject, text: body }).catch(() => {});
+      }
+    }
   }
 
   return c.json({ received: true });

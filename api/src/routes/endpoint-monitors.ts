@@ -26,6 +26,25 @@ const createMonitorSchema = z.object({
   alertContacts: z.array(z.string().email()).optional(),
   alertOnRecovery: z.boolean().default(true),
   failThreshold: z.number().int().min(1).max(10).default(2),
+  alertCooldownMinutes: z.number().int().min(1).max(1440).default(240),
+  // Check condition
+  checkType: z.enum(['status_code', 'body_contains', 'json_field', 'response_time']).default('status_code'),
+  checkBodyContains: z.string().optional(),
+  checkJsonPath: z.string().optional(),
+  checkJsonOperator: z.enum(['eq', 'ne', 'gt', 'lt', 'gte', 'lte', 'contains']).optional(),
+  checkJsonValue: z.string().optional(),
+  checkResponseTimeMs: z.number().int().min(100).max(60000).optional(),
+  // Auth
+  authType: z.enum(['none', 'bearer', 'api_key', 'basic', 'query']).default('none'),
+  authHeaderName: z.string().optional(),
+  authHeaderValue: z.string().optional(),
+  authUsername: z.string().optional(),
+  authPassword: z.string().optional(),
+  authQueryParam: z.string().optional(),
+  authQueryValue: z.string().optional(),
+  // Alert routing
+  alertChannelIds: z.array(z.string().uuid()).optional(),
+  partnerId: z.string().uuid().optional(),
 });
 
 const updateMonitorSchema = createMonitorSchema.partial();
@@ -68,6 +87,22 @@ endpointMonitorsRoute.post('/', orgContext, zValidator('json', createMonitorSche
       ...(body.alertContacts && { alertContacts: body.alertContacts }),
       alertOnRecovery: body.alertOnRecovery,
       failThreshold: body.failThreshold,
+      alertCooldownMinutes: body.alertCooldownMinutes,
+      checkType: body.checkType,
+      ...(body.checkBodyContains && { checkBodyContains: body.checkBodyContains }),
+      ...(body.checkJsonPath && { checkJsonPath: body.checkJsonPath }),
+      ...(body.checkJsonOperator && { checkJsonOperator: body.checkJsonOperator }),
+      ...(body.checkJsonValue && { checkJsonValue: body.checkJsonValue }),
+      ...(body.checkResponseTimeMs && { checkResponseTimeMs: body.checkResponseTimeMs }),
+      authType: body.authType,
+      ...(body.authHeaderName && { authHeaderName: body.authHeaderName }),
+      ...(body.authHeaderValue && { authHeaderValue: body.authHeaderValue }),
+      ...(body.authUsername && { authUsername: body.authUsername }),
+      ...(body.authPassword && { authPassword: body.authPassword }),
+      ...(body.authQueryParam && { authQueryParam: body.authQueryParam }),
+      ...(body.authQueryValue && { authQueryValue: body.authQueryValue }),
+      ...(body.alertChannelIds && { alertChannelIds: body.alertChannelIds }),
+      ...(body.partnerId && { partnerId: body.partnerId }),
     })
     .returning();
 
@@ -345,6 +380,22 @@ endpointMonitorsRoute.post('/:id/test', orgContext, async c => {
   });
   if (!monitor) return c.json({ error: 'Not found' }, 404);
 
+  // Build headers with auth
+  const baseHeaders = (monitor.headers as Record<string, string> | null) ?? {};
+  const reqHeaders: Record<string, string> = { ...baseHeaders };
+  let finalUrl = monitor.url;
+
+  if (monitor.authType === 'bearer' && monitor.authHeaderValue) {
+    reqHeaders['Authorization'] = `Bearer ${monitor.authHeaderValue}`;
+  } else if (monitor.authType === 'api_key' && monitor.authHeaderName && monitor.authHeaderValue) {
+    reqHeaders[monitor.authHeaderName] = monitor.authHeaderValue;
+  } else if (monitor.authType === 'basic' && monitor.authUsername && monitor.authPassword) {
+    const encoded = Buffer.from(`${monitor.authUsername}:${monitor.authPassword}`).toString('base64');
+    reqHeaders['Authorization'] = `Basic ${encoded}`;
+  } else if (monitor.authType === 'query' && monitor.authQueryParam && monitor.authQueryValue) {
+    finalUrl += (monitor.url.includes('?') ? '&' : '?') + `${monitor.authQueryParam}=${encodeURIComponent(monitor.authQueryValue)}`;
+  }
+
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), monitor.timeoutMs);
   const start = Date.now();
@@ -352,11 +403,13 @@ endpointMonitorsRoute.post('/:id/test', orgContext, async c => {
   let statusCode: number | null = null;
   let isUp = false;
   let error: string | null = null;
-  let responseTimeMs: number | null = null;
+  let responseTimeMs = 0;
+  let responseBody = '';
+  let detectedFormat = 'unknown';
+  const checkResults: Array<{ label: string; pass: boolean; detail: string }> = [];
 
   try {
-    const reqHeaders = (monitor.headers as Record<string, string> | null) ?? {};
-    const res = await fetch(monitor.url, {
+    const res = await fetch(finalUrl, {
       method: monitor.method,
       headers: reqHeaders,
       ...(monitor.body && monitor.method === 'POST' && { body: monitor.body }),
@@ -364,11 +417,51 @@ endpointMonitorsRoute.post('/:id/test', orgContext, async c => {
     });
     responseTimeMs = Date.now() - start;
     statusCode = res.status;
-    isUp = res.status === monitor.expectedStatus;
+    const contentType = res.headers.get('content-type') ?? '';
+    if (contentType.includes('application/json')) detectedFormat = 'JSON';
+    else if (contentType.includes('xml')) detectedFormat = 'XML';
+    else if (contentType.includes('text/')) detectedFormat = 'text';
+    try { responseBody = await res.text(); } catch { responseBody = ''; }
+
+    // Evaluate each check
+    const statusOk = statusCode === monitor.expectedStatus;
+    checkResults.push({ label: `HTTP status (expected ${monitor.expectedStatus})`, pass: statusOk, detail: `Got ${statusCode}` });
+
+    if (monitor.checkType === 'body_contains' && monitor.checkBodyContains) {
+      const pass = responseBody.includes(monitor.checkBodyContains);
+      checkResults.push({ label: `Body contains "${monitor.checkBodyContains}"`, pass, detail: pass ? 'Found' : 'Not found' });
+    }
+
+    if (monitor.checkType === 'json_field' && monitor.checkJsonPath && monitor.checkJsonValue) {
+      try {
+        const parsed = JSON.parse(responseBody) as unknown;
+        const parts = monitor.checkJsonPath.split('.');
+        let cur: unknown = parsed;
+        for (const part of parts) { cur = (cur as Record<string, unknown>)[part]; }
+        const actual = String(cur ?? '');
+        const op = monitor.checkJsonOperator ?? 'eq';
+        const pass = op === 'eq' ? actual === monitor.checkJsonValue
+          : op === 'gt' ? parseFloat(actual) > parseFloat(monitor.checkJsonValue)
+          : op === 'lt' ? parseFloat(actual) < parseFloat(monitor.checkJsonValue)
+          : op === 'contains' ? actual.includes(monitor.checkJsonValue)
+          : actual !== monitor.checkJsonValue;
+        checkResults.push({ label: `${monitor.checkJsonPath} ${op} ${monitor.checkJsonValue}`, pass, detail: `Got: ${actual}` });
+      } catch {
+        checkResults.push({ label: `JSON field: ${monitor.checkJsonPath}`, pass: false, detail: 'Response is not valid JSON' });
+      }
+    }
+
+    if (monitor.checkType === 'response_time' && monitor.checkResponseTimeMs) {
+      const pass = responseTimeMs <= monitor.checkResponseTimeMs;
+      checkResults.push({ label: `Response time < ${monitor.checkResponseTimeMs}ms`, pass, detail: `${responseTimeMs}ms` });
+    }
+
+    isUp = checkResults.every(r => r.pass);
   } catch (err) {
     responseTimeMs = Date.now() - start;
     error = err instanceof Error ? err.message : String(err);
     isUp = false;
+    checkResults.push({ label: 'HTTP request', pass: false, detail: error });
   } finally {
     clearTimeout(timer);
   }
@@ -377,6 +470,9 @@ endpointMonitorsRoute.post('/:id/test', orgContext, async c => {
     isUp,
     statusCode,
     responseTimeMs,
+    detectedFormat,
+    responseBodyPreview: responseBody.slice(0, 4096),
+    checkResults,
     ...(error && { error }),
   });
 });

@@ -1,9 +1,9 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import { eq, and } from 'drizzle-orm';
+import { eq, and, ne, isNull } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { spaces, spaceMembers, users } from '../db/index.js';
+import { spaces, spaceMembers, users, channels, announcements } from '../db/index.js';
 import { orgContext } from '../middleware/org-context.js';
 import { checkSpaceLimit } from '../middleware/plan-limits.js';
 import { listSpacesForUser, createSpace, getSpace } from '../repositories/spaces.js';
@@ -278,4 +278,124 @@ spacesRoute.patch('/:id/approval-settings', zValidator('json', approvalSettingsS
     quorum: updated.approvalQuorum,
     designated,
   });
+});
+
+// ── Archive / Unarchive ───────────────────────────────────────────────────────
+
+// POST /spaces/:id/archive
+spacesRoute.post('/:id/archive', async c => {
+  const orgId = c.get('orgId');
+  const userId = c.get('userId');
+  const spaceId = c.req.param('id');
+  const db = getDb();
+
+  const space = await getSpace(db, spaceId, orgId);
+  if (!space) return c.json({ error: 'Not found' }, 404);
+  if (space.status === 'archived') return c.json({ error: 'Space is already archived' }, 400);
+
+  // Cannot archive the last active space
+  const activeSpaces = await db.query.spaces.findMany({
+    where: and(eq(spaces.orgId, orgId), ne(spaces.status, 'archived')),
+    columns: { id: true },
+  });
+  if (activeSpaces.length <= 1) {
+    return c.json({ error: 'You cannot archive your last active Space. Create another Space first.' }, 400);
+  }
+
+  const [updated] = await db
+    .update(spaces)
+    .set({ status: 'archived', archivedAt: new Date(), archivedBy: userId })
+    .where(and(eq(spaces.id, spaceId), eq(spaces.orgId, orgId)))
+    .returning();
+
+  return c.json({ space: updated });
+});
+
+// POST /spaces/:id/unarchive
+spacesRoute.post('/:id/unarchive', async c => {
+  const orgId = c.get('orgId');
+  const spaceId = c.req.param('id');
+  const db = getDb();
+
+  const space = await getSpace(db, spaceId, orgId);
+  if (!space) return c.json({ error: 'Not found' }, 404);
+  if (space.status !== 'archived') return c.json({ error: 'Space is not archived' }, 400);
+
+  const [updated] = await db
+    .update(spaces)
+    .set({ status: 'active', archivedAt: null, archivedBy: null })
+    .where(and(eq(spaces.id, spaceId), eq(spaces.orgId, orgId)))
+    .returning();
+
+  return c.json({ space: updated });
+});
+
+// ── Cross-Space Send ──────────────────────────────────────────────────────────
+
+const crossSpaceSendSchema = z.object({
+  announcementId: z.string().uuid(),
+});
+
+// POST /spaces/cross-space-send — Org Admin/Owner only
+// Fans out an existing draft announcement to all active Spaces in the org.
+spacesRoute.post('/cross-space-send', zValidator('json', crossSpaceSendSchema), async c => {
+  const orgId = c.get('orgId');
+  const userId = c.get('userId');
+  const { announcementId } = c.req.valid('json');
+  const db = getDb();
+
+  // Only org admins/owners may cross-space send
+  const user = await db.query.users.findFirst({
+    where: and(eq(users.id, userId), eq(users.orgId, orgId)),
+    columns: { orgRole: true },
+  });
+  if (!user?.orgRole || !['org_owner', 'org_admin'].includes(user.orgRole)) {
+    return c.json({ error: 'Only Org Admins and Owners can send to all Spaces' }, 403);
+  }
+
+  // Validate the source announcement belongs to this org
+  const source = await db.query.announcements.findFirst({
+    where: and(eq(announcements.id, announcementId), eq(announcements.orgId, orgId)),
+  });
+  if (!source) return c.json({ error: 'Announcement not found' }, 404);
+  if (!['draft', 'approved'].includes(source.status)) {
+    return c.json({ error: 'Only draft or approved announcements can be cross-space sent' }, 400);
+  }
+
+  // Get all active spaces
+  const activeSpaces = await db.query.spaces.findMany({
+    where: and(eq(spaces.orgId, orgId), ne(spaces.status, 'archived')),
+    columns: { id: true, name: true },
+  });
+
+  if (activeSpaces.length === 0) {
+    return c.json({ error: 'No active Spaces found' }, 400);
+  }
+
+  // Create a copy of the announcement in each space that doesn't already have it
+  const created: string[] = [];
+  for (const sp of activeSpaces) {
+    if (sp.id === source.spaceId) {
+      // The source space — use the original announcement
+      created.push(source.id);
+      continue;
+    }
+    // Insert a copy for this space
+    const [copy] = await db.insert(announcements).values({
+      orgId,
+      spaceId: sp.id,
+      createdBy: userId,
+      title: source.title,
+      source: source.source,
+      status: 'draft',
+      emailSubject: source.emailSubject,
+    }).returning({ id: announcements.id });
+    if (copy) created.push(copy.id);
+  }
+
+  return c.json({
+    spaceCount: activeSpaces.length,
+    announcementIds: created,
+    message: `Announcement queued for ${activeSpaces.length} Space${activeSpaces.length === 1 ? '' : 's'}`,
+  }, 201);
 });

@@ -14,7 +14,7 @@ const ALL_EVENTS: { value: WebhookEvent; label: string; desc: string }[] = [
   { value: 'announcement.sent',      label: 'Announcement sent',      desc: 'When an announcement is delivered to all channels' },
   { value: 'announcement.failed',    label: 'Announcement failed',    desc: 'When one or more channels fail to deliver' },
   { value: 'announcement.approved',  label: 'Announcement approved',  desc: 'When an announcement passes approval' },
-  { value: 'ack.received',           label: 'Acknowledgment received', desc: 'When a partner confirms an announcement' },
+  { value: 'ack.received',           label: 'Confirmation received', desc: 'When a partner confirms an announcement' },
   { value: 'reminder.fired',         label: 'Reminder fired',         desc: 'When a reminder run completes' },
   { value: 'channel.disconnected',   label: 'Channel disconnected',   desc: 'When a channel loses its connection' },
 ];

@@ -11,3 +11,6 @@ const connection = { url: process.env['REDIS_URL'] ?? 'redis://localhost:6379' }
 export const announcementQueue = new Queue('announcements', { connection });
 
 export const reminderQueue = new Queue('reminders', { connection });
+
+// Correction dispatch — enqueued by POST /announcements/:id/correct
+export const correctionQueue = new Queue('correction', { connection });

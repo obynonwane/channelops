@@ -62,7 +62,7 @@ export async function sendEmailMessage(
   fromEmail: string,
   fromName: string,
   toEmail: string,
-  payload: { title: string; text: string; subject?: string },
+  payload: { title: string; text: string; subject?: string; attachmentUrls?: string[] },
   orgFromName: string | null | undefined,
   orgId: string,
   branding: { displayName: string | null; logoUrl: string | null },
@@ -97,6 +97,24 @@ export async function sendEmailMessage(
 
   const byokResendKey = await getOrgCredential(orgId, 'resend').catch(() => null);
 
+  // Build Resend-compatible attachments array
+  type ResendAttachment = { filename: string; content: string; content_type?: string };
+  const attachments: ResendAttachment[] = [];
+  if (payload.attachmentUrls && payload.attachmentUrls.length > 0) {
+    for (const url of payload.attachmentUrls) {
+      try {
+        const fileRes = await fetch(url);
+        if (!fileRes.ok) continue;
+        const buffer = Buffer.from(await fileRes.arrayBuffer());
+        const filename = url.split('/').pop()?.split('?')[0] ?? 'attachment';
+        const contentType = fileRes.headers.get('content-type') ?? 'application/octet-stream';
+        attachments.push({ filename, content: buffer.toString('base64'), content_type: contentType });
+      } catch {
+        // Skip attachment that can't be fetched
+      }
+    }
+  }
+
   const messageId = await sendEmail({
     to: toEmail,
     subject,
@@ -108,6 +126,7 @@ export async function sendEmailMessage(
       'List-Unsubscribe': `<${unsubUrl}>`,
       'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
     },
+    ...(attachments.length > 0 && { attachments }),
   }, byokResendKey ?? undefined);
 
   return { messageId };

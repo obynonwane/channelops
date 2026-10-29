@@ -37,6 +37,9 @@ export const orgs = pgTable('orgs', {
   emergencyStopActive: boolean('emergency_stop_active').notNull().default(false),
   freqWarnWeekly: integer('freq_warn_weekly').default(5),
   freqBlockWeekly: integer('freq_block_weekly'),
+  subscriptionRenewsAt: timestamp('subscription_renews_at', { withTimezone: true }),
+  paymentFailureCount: integer('payment_failure_count').notNull().default(0),
+  readOnlyAt: timestamp('read_only_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -156,6 +159,10 @@ export const channelHealth = pgTable('channel_health', {
   // 'connected' | 'disconnected' | 'pending'
   lastCheckedAt: timestamp('last_checked_at', { withTimezone: true }),
   disconnectedAt: timestamp('disconnected_at', { withTimezone: true }),
+  circuitOpen: boolean('circuit_open').notNull().default(false),
+  circuitOpenAt: timestamp('circuit_open_at', { withTimezone: true }),
+  circuitOpenReason: text('circuit_open_reason'),
+  failureCount24h: integer('failure_count_24h').notNull().default(0),
 });
 
 export const channelSpaceAssignments = pgTable(
@@ -225,6 +232,7 @@ export const announcements = pgTable(
     requestAck: boolean('request_ack').notNull().default(false),
     ackDeadlineAt: timestamp('ack_deadline_at', { withTimezone: true }),
     maxAckFollowUps: integer('max_ack_follow_ups').notNull().default(3),
+    attachmentUrls: jsonb('attachment_urls').$type<string[]>().notNull().default([]),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -419,6 +427,22 @@ export const endpointMonitors = pgTable('endpoint_monitors', {
   lastResponseMs: integer('last_response_ms'),
   currentIncidentStart: timestamp('current_incident_start', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  checkType: text('check_type').notNull().default('status_code'),
+  checkBodyContains: text('check_body_contains'),
+  checkJsonPath: text('check_json_path'),
+  checkJsonOperator: text('check_json_operator').default('eq'),
+  checkJsonValue: text('check_json_value'),
+  checkResponseTimeMs: integer('check_response_time_ms'),
+  authType: text('auth_type').notNull().default('none'),
+  authHeaderName: text('auth_header_name'),
+  authHeaderValue: text('auth_header_value'),
+  authUsername: text('auth_username'),
+  authPassword: text('auth_password'),
+  authQueryParam: text('auth_query_param'),
+  authQueryValue: text('auth_query_value'),
+  alertChannelIds: jsonb('alert_channel_ids'),
+  partnerId: uuid('partner_id'),
+  alertCooldownMinutes: integer('alert_cooldown_minutes').notNull().default(240),
 });
 
 export const endpointMonitorResults = pgTable(
@@ -723,6 +747,19 @@ export const orgByokCredentials = pgTable(
     unique().on(t.orgId, t.provider),
   ]
 );
+
+// ─── CORRECTION LOG (§8.9) ───────────────────────────────────────────────────
+
+export const correctionLog = pgTable('correction_log', {
+  id:               uuid('id').primaryKey().defaultRandom(),
+  announcementId:   uuid('announcement_id').notNull().references(() => announcements.id, { onDelete: 'cascade' }),
+  orgId:            uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
+  correctedSource:  text('corrected_source').notNull(),
+  correctionType:   text('correction_type').notNull().default('both'),
+  correctedBy:      uuid('corrected_by').notNull(),
+  status:           text('status').notNull().default('pending'),
+  createdAt:        timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
 
 // ─── BRANDED REACH SUBSCRIPTIONS (Scale add-on) ───────────────────────────────
 

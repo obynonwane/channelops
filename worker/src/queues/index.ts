@@ -46,3 +46,6 @@ export const trialNotificationsQueue = new Queue('trial-notifications', { connec
 
 // Owner succession — runs daily; alerts oldest admin if org owner is inactive for 7+ days
 export const ownerSuccessionQueue = new Queue('owner-succession', { connection });
+
+// Correction dispatch — one job per correction, fans out to all channels
+export const correctionQueue = new Queue('correction', { connection });

@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 
 const TABS = [
   { href: '/analytics/delivery', label: 'Delivery' },
-  { href: '/analytics/acknowledgments', label: 'Acknowledgments' },
+  { href: '/analytics/acknowledgments', label: 'Confirmations' },
   { href: '/analytics/platforms', label: 'Platform Comparison' },
   { href: '/analytics/links', label: 'Link Clicks' },
 ];
@@ -18,7 +18,7 @@ export default function AnalyticsLayout({ children }: { children: ReactNode }) {
     <div style={{ padding: '2rem', maxWidth: 1100, margin: '0 auto' }}>
       <div style={{ marginBottom: '1.5rem' }}>
         <h1 style={{ fontSize: 22, fontWeight: 700, color: '#0F0E0C', margin: '0 0 4px' }}>Analytics</h1>
-        <p style={{ color: '#6B7280', fontSize: 14, margin: 0 }}>Delivery performance, acknowledgment rates, and engagement across all channels.</p>
+        <p style={{ color: '#6B7280', fontSize: 14, margin: 0 }}>Delivery performance, confirmation rates, and engagement across all channels.</p>
       </div>
 
       {/* Tab bar */}

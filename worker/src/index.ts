@@ -15,7 +15,8 @@ import { processCrmSyncSweep } from './processors/crm-sync-sweep.js';
 import { processOwnerSuccession } from './processors/owner-succession.js';
 import { processAutopilotDraft, type AutopilotDraftJob } from './processors/autopilot-draft.js';
 import { processTrialNotifications } from './processors/trial-notifications.js';
-import { crmSyncQueue, crmSyncSweepQueue, ownerSuccessionQueue, autopilotDraftQueue, trialNotificationsQueue } from './queues/index.js';
+import { crmSyncQueue, crmSyncSweepQueue, ownerSuccessionQueue, autopilotDraftQueue, trialNotificationsQueue, correctionQueue } from './queues/index.js';
+import { processCorrection, type CorrectionJob } from './processors/correction.js';
 import type { DispatchJob } from './processors/types.js';
 import type { ReminderJob } from './processors/reminder.js';
 
@@ -152,7 +153,8 @@ channelDispatchWorker.on('failed', (job, err) => {
   console.error(`[channel-dispatch] failed ${job?.id}:`, err.message);
   if (job?.data) {
     const { announcementId, channelId, env } = job.data;
-    retryQueue.add('retry', { announcementId, channelId, env, attemptNumber: 1 }, { delay: 5 * 60_000 })
+    // PRD §10.6: attempt 2 fires after 2 minutes
+    retryQueue.add('retry', { announcementId, channelId, env, attemptNumber: 1 }, { delay: 2 * 60_000 })
       .catch(e => console.error('[channel-dispatch] failed to enqueue retry:', e));
   }
 });
@@ -318,4 +320,17 @@ retryWorker.on('failed', (job, err) => {
   console.error(`[retry] failed ${job?.id}:`, err.message);
 });
 
-console.log('worker started — queues: announcements, reminders, retry, discord-poll, endpoint-monitor, channel-health, sandbox-setup, approval-escalation, crm-sync');
+// ── Correction dispatch worker ────────────────────────────────────────────────
+const correctionWorker = new Worker<CorrectionJob>(
+  correctionQueue.name,
+  async job => {
+    console.log(`[correction] dispatching correctionId=${job.data.correctionId}`);
+    await processCorrection(job.data);
+  },
+  { connection: { url: process.env['REDIS_URL'] ?? 'redis://localhost:6379' } }
+);
+correctionWorker.on('failed', (job, err) => {
+  console.error(`[correction] failed ${job?.id}:`, err.message);
+});
+
+console.log('worker started — queues: announcements, reminders, retry, discord-poll, endpoint-monitor, channel-health, sandbox-setup, approval-escalation, crm-sync, correction');

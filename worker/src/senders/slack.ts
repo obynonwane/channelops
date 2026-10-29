@@ -4,7 +4,7 @@ import { decryptSecret } from '../db/index.js';
 export async function sendSlackMessage(
   encryptedToken: string,
   channelExternalId: string,
-  payload: { title: string; text: string },
+  payload: { title: string; text: string; attachmentUrls?: string[] },
   branding?: { displayName?: string | null; logoUrl?: string | null }
 ): Promise<{ messageId: string }> {
   const token = decryptSecret(encryptedToken);
@@ -26,5 +26,27 @@ export async function sendSlackMessage(
     throw new Error(`Slack send error: ${result.error}`);
   }
 
-  return { messageId: String(result.ts ?? '') };
+  const messageId = String(result.ts ?? '');
+
+  // Upload files via Slack files API after the message
+  if (payload.attachmentUrls && payload.attachmentUrls.length > 0) {
+    for (const url of payload.attachmentUrls) {
+      try {
+        const fileRes = await fetch(url);
+        if (!fileRes.ok) continue;
+        const buffer = Buffer.from(await fileRes.arrayBuffer());
+        const filename = url.split('/').pop() ?? 'attachment';
+        await client.filesUploadV2({
+          channel_id: channelExternalId,
+          file: buffer,
+          filename,
+          initial_comment: '',
+        });
+      } catch {
+        // File upload failure is non-fatal — message was already sent
+      }
+    }
+  }
+
+  return { messageId };
 }

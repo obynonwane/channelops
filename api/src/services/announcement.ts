@@ -62,6 +62,7 @@ export async function createDraft(
     createdBy: string;
     sendAt?: Date;
     emailSubject?: string;
+    attachmentUrls?: string[];
   }
 ) {
   return createAnnouncement(db, data);

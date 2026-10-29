@@ -11,6 +11,7 @@ export type NewAnnouncement = {
   createdBy: string;
   sendAt?: Date;
   emailSubject?: string;
+  attachmentUrls?: string[];
 };
 
 export async function createAnnouncement(db: Db, data: NewAnnouncement) {

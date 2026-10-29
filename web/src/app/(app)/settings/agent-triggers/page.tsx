@@ -246,7 +246,7 @@ export default function AgentTriggersPage() {
         <div style={card} className="text-center py-12">
           <p className="text-3xl mb-3">🪝</p>
           <p className="text-sm font-medium mb-1">No triggers yet</p>
-          <p className="text-xs text-slate-500">Connect a monitoring tool to auto-draft announcements when alerts fire.</p>
+          <p className="text-xs text-slate-500">Connect an alerting tool to auto-draft announcements when alerts fire.</p>
         </div>
       ) : (
         <div className="flex flex-col gap-3">

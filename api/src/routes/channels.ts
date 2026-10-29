@@ -3,7 +3,7 @@ import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { eq, and } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { channels, channelSpaceAssignments, platformConnections, orgs } from '../db/index.js';
+import { channels, channelSpaceAssignments, channelHealth, platformConnections, orgs } from '../db/index.js';
 import { orgContext } from '../middleware/org-context.js';
 import { checkChannelLimit } from '../middleware/plan-limits.js';
 import {
@@ -246,4 +246,31 @@ channelsRoute.get('/:channelId/onboarding-kit', async c => {
     body,
     ...(deeplink !== undefined && { deeplink }),
   });
+});
+
+
+// POST /channels/:id/reset-circuit — reset a circuit-broken channel so sends resume
+channelsRoute.post('/:id/reset-circuit', async c => {
+  const orgId = c.get('orgId');
+  const channelId = c.req.param('id');
+  const db = getDb();
+
+  const channel = await db.query.channels.findFirst({
+    where: and(eq(channels.id, channelId), eq(channels.orgId, orgId)),
+    columns: { id: true },
+  });
+  if (!channel) return c.json({ error: 'Channel not found' }, 404);
+
+  await db
+    .update(channelHealth)
+    .set({
+      circuitOpen: false,
+      circuitOpenAt: null,
+      circuitOpenReason: null,
+      failureCount24h: 0,
+      status: 'connected',
+    })
+    .where(eq(channelHealth.channelId, channelId));
+
+  return c.json({ reset: true });
 });

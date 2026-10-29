@@ -185,10 +185,10 @@ export default function ConversationsPage() {
         background: 'rgba(59,130,246,0.08)', border: '1px solid rgba(59,130,246,0.2)',
         fontSize: 13, color: 'var(--color-text-secondary)',
       }}>
-        <strong style={{ color: 'var(--color-text)' }}>Enable monitoring</strong> on your channels to see partner messages here.
+        <strong style={{ color: 'var(--color-text)' }}>Enable partner replies</strong> on your channels to see inbound messages here.
         Go to{' '}
         <Link href="/channels" style={{ color: '#60A5FA', textDecoration: 'none' }}>Channels</Link>
-        {' '}→ select a channel → Enable monitoring.
+        {' '}→ select a channel → Enable partner replies.
       </div>
 
       {/* Tabs */}
@@ -256,7 +256,7 @@ export default function ConversationsPage() {
               No conversations yet.
             </p>
             <p style={{ fontSize: 13, color: 'var(--color-text-disabled)', maxWidth: 380, margin: '0 auto 20px' }}>
-              Partner messages from monitored channels will appear here once monitoring is enabled.
+              Partner messages will appear here once you enable partner replies on your channels.
             </p>
             <Link href="/channels" className="btn btn-secondary" style={{ fontSize: 13 }}>
               Go to Channels →

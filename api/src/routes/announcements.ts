@@ -3,6 +3,7 @@ import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { eq, and, desc, max, gte, ne, count, sql } from 'drizzle-orm';
 import { getDb } from '../database.js';
+import { correctionQueue } from '../queues.js';
 import { spaces, announcementVersions, correctionLog, linkClicks, approvalVotes, users, announcementAcks, partners, getSystemSetting, announcements as announcementsTable, deliveryLog } from '../db/index.js';
 import { orgContext } from '../middleware/org-context.js';
 import {
@@ -34,13 +35,14 @@ const createSchema = z.object({
   source: z.string().min(1),
   sendAt: z.string().datetime().optional(),
   emailSubject: z.string().max(200).optional(),
+  attachmentUrls: z.array(z.string().url()).max(5).optional(),
 });
 
 // Create a draft.
 announcementsRoute.post('/', zValidator('json', createSchema), async c => {
   const orgId = c.get('orgId');
   const userId = c.get('userId');
-  const { spaceId, title, source, sendAt, emailSubject } = c.req.valid('json');
+  const { spaceId, title, source, sendAt, emailSubject, attachmentUrls } = c.req.valid('json');
   const db = getDb();
 
   try {
@@ -52,6 +54,7 @@ announcementsRoute.post('/', zValidator('json', createSchema), async c => {
       createdBy: userId,
       ...(sendAt && { sendAt: new Date(sendAt) }),
       ...(emailSubject && { emailSubject }),
+      ...(attachmentUrls && attachmentUrls.length > 0 && { attachmentUrls }),
     });
     return c.json({ announcement }, 201);
   } catch {
@@ -539,6 +542,9 @@ announcementsRoute.post('/:id/correct', zValidator('json', correctionSchema), as
 
   const correction = rows[0];
   if (!correction) return c.json({ error: 'Failed to create correction' }, 500);
+
+  // Enqueue the correction dispatch job — worker fans out to all channels
+  await correctionQueue.add('dispatch', { correctionId: correction.id });
 
   return c.json({ correctionId: correction.id, status: correction.status }, 201);
 });

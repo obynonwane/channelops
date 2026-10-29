@@ -12,6 +12,12 @@
  *   MailTrap:  MAILTRAP_API_TOKEN, MAILTRAP_INBOX_ID, EMAIL_FROM
  */
 
+export interface EmailAttachment {
+  filename: string;
+  content: string; // base64
+  content_type?: string;
+}
+
 export interface EmailPayload {
   to: string | string[];
   subject: string;
@@ -20,6 +26,7 @@ export interface EmailPayload {
   from?: string;
   fromName?: string;
   headers?: Record<string, string>;
+  attachments?: EmailAttachment[];
 }
 
 function resolveProvider(): 'resend' | 'mailtrap' {
@@ -47,6 +54,7 @@ async function sendViaResend(payload: EmailPayload, apiKeyOverride?: string): Pr
       ...(payload.html && { html: payload.html }),
       ...(payload.text && { text: payload.text }),
       ...(payload.headers && { headers: payload.headers }),
+      ...(payload.attachments && payload.attachments.length > 0 && { attachments: payload.attachments }),
     }),
   });
 

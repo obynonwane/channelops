@@ -10,6 +10,7 @@ import {
   channels,
   variants,
   deliveryLog,
+  channelHealth,
   platformConnections,
   orgs,
   spaces,
@@ -75,6 +76,18 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
 
   const channel = await db.query.channels.findFirst({ where: eq(channels.id, channelId) });
   if (!channel || channel.env !== env) return;
+
+  // Circuit breaker check — skip channels that have been tripped open
+  const health = await db.query.channelHealth.findFirst({
+    where: eq(channelHealth.channelId, channelId),
+    columns: { circuitOpen: true },
+  });
+  if (health?.circuitOpen) {
+    await db.update(deliveryLog)
+      .set({ status: 'skipped', error: 'Channel circuit breaker open — paused until operator resets' })
+      .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channelId)));
+    return;
+  }
 
   const variant = await db.query.variants.findFirst({
     where: and(eq(variants.announcementId, announcementId), eq(variants.platform, channel.platform)),
@@ -160,9 +173,12 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
     return resolved;
   }
 
+  const attachmentUrls: string[] = Array.isArray(announcement.attachmentUrls) ? announcement.attachmentUrls : [];
+
   const payload = {
     title: await resolveVariables(rawPayload.title ?? ''),
     text: await resolveVariables(rawPayload.text ?? ''),
+    attachmentUrls,
   };
 
   // Fetch branded reach subscription once — non-critical, fall back gracefully on error
@@ -243,6 +259,23 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
         messageId = json.messages?.[0]?.id ?? '';
       } else {
         ({ messageId } = await sendWhatsAppMessage(encryptedToken ?? '', phoneNumberId, channel.externalId, payload, orgName));
+        // PRD §8.7: send first attachment as media message (image or document)
+        if (attachmentUrls.length > 0 && attachmentUrls[0]) {
+          const firstUrl = attachmentUrls[0];
+          const isImage = /\.(jpg|jpeg|png|gif|webp)$/i.test(firstUrl);
+          try {
+            await fetch(`https://graph.facebook.com/v19.0/${phoneNumberId}/messages`, {
+              method: 'POST',
+              headers: { Authorization: `Bearer ${encryptedToken ?? ''}`, 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                messaging_product: 'whatsapp',
+                to: channel.externalId,
+                type: isImage ? 'image' : 'document',
+                [isImage ? 'image' : 'document']: { link: firstUrl },
+              }),
+            });
+          } catch { /* Non-fatal */ }
+        }
       }
     } else if (channel.platform === 'sms') {
       const accountSid = String(meta?.['accountSid'] ?? '');

@@ -1,6 +1,6 @@
 import { refreshTeamsToken } from '../lib/refresh-oauth-token.js';
 
-type SendPayload = { title: string; text: string };
+type SendPayload = { title: string; text: string; attachmentUrls?: string[] };
 type Branding = { displayName?: string | null; logoUrl?: string | null };
 
 /**
@@ -13,9 +13,12 @@ async function sendViaGraphApi(opts: {
   channelId: string;
   payload: SendPayload;
 }): Promise<{ messageId: string }> {
-  const body = opts.payload.title
+  const attachmentHtml = opts.payload.attachmentUrls && opts.payload.attachmentUrls.length > 0
+    ? '<br><br><b>Attachments:</b><br>' + opts.payload.attachmentUrls.map(u => `<a href="${u}">${u.split('/').pop() ?? u}</a>`).join('<br>')
+    : '';
+  const body = (opts.payload.title
     ? `<b>${opts.payload.title}</b><br>${opts.payload.text}`
-    : opts.payload.text;
+    : opts.payload.text) + attachmentHtml;
 
   const res = await fetch(
     `https://graph.microsoft.com/v1.0/teams/${encodeURIComponent(opts.teamId)}/channels/${encodeURIComponent(opts.channelId)}/messages`,

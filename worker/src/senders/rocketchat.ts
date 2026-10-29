@@ -1,10 +1,13 @@
 export async function sendRocketchatMessage(
   webhookUrl: string,
-  payload: { title: string; text: string }
+  payload: { title: string; text: string; attachmentUrls?: string[] }
 ): Promise<{ messageId: string }> {
-  const text = payload.title
+  const attachmentText = payload.attachmentUrls && payload.attachmentUrls.length > 0
+    ? '\n\nAttachments:\n' + payload.attachmentUrls.join('\n')
+    : '';
+  const text = (payload.title
     ? `**${payload.title}**\n\n${payload.text}`
-    : payload.text;
+    : payload.text) + attachmentText;
 
   const res = await fetch(webhookUrl, {
     method: 'POST',

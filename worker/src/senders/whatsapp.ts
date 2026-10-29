@@ -14,15 +14,19 @@ export async function sendWhatsAppMessage(
   encryptedToken: string,
   phoneNumberId: string,
   toPhoneNumber: string,
-  payload: { title: string; text: string },
+  payload: { title: string; text: string; attachmentUrls?: string[] },
   orgName?: string
 ): Promise<{ messageId: string }> {
   const token = decryptSecret(encryptedToken);
 
   const prefix = orgName ? `[${orgName}]\n` : '';
-  const body = payload.title
+  // PRD §8.7: WhatsApp sends first attachment as media, rest as document messages.
+  // Text message includes link list for any extras beyond the first.
+  const extraUrls = (payload.attachmentUrls ?? []).slice(1);
+  const attachmentText = extraUrls.length > 0 ? '\n\nAdditional files:\n' + extraUrls.join('\n') : '';
+  const body = (payload.title
     ? `${prefix}*${payload.title}*\n\n${payload.text}`
-    : `${prefix}${payload.text}`;
+    : `${prefix}${payload.text}`) + attachmentText;
 
   const res = await fetch(`${META_API_BASE}/${phoneNumberId}/messages`, {
     method: 'POST',

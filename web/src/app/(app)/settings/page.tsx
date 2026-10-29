@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { auth } from '../../../lib/api';
 
 type CardItem = {
@@ -10,6 +11,7 @@ type CardItem = {
   iconBg: string;
   title: string;
   description: string;
+  planBadge?: string; // e.g. "Pro", "Scale", "Growth"
 };
 
 type Section = {
@@ -21,33 +23,7 @@ const ICON_STYLE = { strokeWidth: 1.5, strokeLinecap: 'round' as const, strokeLi
 
 const SECTIONS: Section[] = [
   {
-    label: 'Account',
-    items: [
-      {
-        href: '/settings/security',
-        iconBg: '#FEF2F2',
-        icon: <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#DC2626" {...ICON_STYLE}><path d="M8 2L3 5v4c0 2.8 2.1 5.4 5 6 2.9-.6 5-3.2 5-6V5L8 2z" /><path d="M6 8l1.5 1.5L10.5 6" /></svg>,
-        title: 'Security',
-        description: 'MFA enforcement, SAML SSO, SCIM provisioning.',
-      },
-      {
-        href: '/settings/api-keys',
-        iconBg: '#F5F3FF',
-        icon: <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#7C3AED" {...ICON_STYLE}><path d="M9.5 2.5a4 4 0 1 1 0 8 4 4 0 0 1 0-8z" /><path d="M6 9l-5 5M3 11.5l1.5 1.5" /></svg>,
-        title: 'API Keys',
-        description: 'Programmatic access for integrations and automation.',
-      },
-      {
-        href: '/settings/notifications',
-        iconBg: '#EFF6FF',
-        icon: <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#3B82F6" {...ICON_STYLE}><path d="M8 1a5 5 0 0 1 5 5v2l1.5 2.5h-13L3 8V6a5 5 0 0 1 5-5z" /><path d="M6.5 13.5a1.5 1.5 0 0 0 3 0" /></svg>,
-        title: 'Notifications',
-        description: 'Email and Slack alerts for sends, failures, and approvals.',
-      },
-    ],
-  },
-  {
-    label: 'Workspace',
+    label: 'Team & Access',
     items: [
       {
         href: '/settings/team',
@@ -57,30 +33,55 @@ const SECTIONS: Section[] = [
         description: 'Invite teammates and manage their roles and access.',
       },
       {
+        href: '/settings/security',
+        iconBg: '#FEF2F2',
+        icon: <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#DC2626" {...ICON_STYLE}><path d="M8 2L3 5v4c0 2.8 2.1 5.4 5 6 2.9-.6 5-3.2 5-6V5L8 2z" /><path d="M6 8l1.5 1.5L10.5 6" /></svg>,
+        title: 'Security & SSO',
+        description: 'MFA enforcement, SAML SSO, SCIM provisioning.',
+        planBadge: 'Scale',
+      },
+      {
         href: '/settings/spaces',
         iconBg: '#FFFBEB',
         icon: <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#D97706" {...ICON_STYLE}><rect x="1" y="1" width="6" height="6" rx="1.5" /><rect x="9" y="1" width="6" height="6" rx="1.5" /><rect x="1" y="9" width="6" height="6" rx="1.5" /><rect x="9" y="9" width="6" height="6" rx="1.5" /></svg>,
         title: 'Spaces',
-        description: 'Isolated operational areas for different teams.',
+        description: 'Separate operational areas for different teams.',
+        planBadge: 'Pro',
       },
       {
-        href: '/settings/branding',
-        iconBg: 'var(--color-brand-light)',
-        icon: <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="var(--color-brand)" {...ICON_STYLE}><circle cx="8" cy="8" r="3" /><path d="M8 1v2M8 13v2M1 8h2M13 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4" /></svg>,
-        title: 'Branding',
-        description: 'Display name, logo, and what partners see from you.',
+        href: '/settings/api-keys',
+        iconBg: '#F5F3FF',
+        icon: <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#7C3AED" {...ICON_STYLE}><path d="M9.5 2.5a4 4 0 1 1 0 8 4 4 0 0 1 0-8z" /><path d="M6 9l-5 5M3 11.5l1.5 1.5" /></svg>,
+        title: 'API Keys',
+        description: 'Programmatic access for integrations and automation.',
       },
     ],
   },
   {
-    label: 'Integrations',
+    label: 'Channels & Integrations',
     items: [
       {
         href: '/settings/integrations',
         iconBg: '#EFF6FF',
         icon: <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#3B82F6" {...ICON_STYLE}><circle cx="3" cy="8" r="1.5" /><circle cx="13" cy="4" r="1.5" /><circle cx="13" cy="12" r="1.5" /><path d="M4.5 8L11.5 4.5M4.5 8L11.5 11.5" /></svg>,
-        title: 'Platform connections',
+        title: 'Connected channels',
         description: 'Connect Slack, Telegram, Discord, WhatsApp and more.',
+      },
+      {
+        href: '/settings/crm',
+        iconBg: '#ECFDF5',
+        icon: <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#059669" {...ICON_STYLE}><rect x="1" y="3" width="14" height="10" rx="1.5" /><path d="M1 6h14" /></svg>,
+        title: 'CRM sync',
+        description: 'Import partners from HubSpot, Salesforce, and more.',
+        planBadge: 'Growth',
+      },
+      {
+        href: '/settings/byok',
+        iconBg: '#FDF4FF',
+        icon: <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#9333EA" {...ICON_STYLE}><path d="M13 2L3 12M9.5 2.5a4 4 0 1 1 0 8 4 4 0 0 1 0-8z" /><path d="M3 10l1.5 1.5L6 13" /></svg>,
+        title: 'Bring your own keys',
+        description: 'Use your own Twilio, Meta, or provider credentials.',
+        planBadge: 'Scale',
       },
       {
         href: '/settings/webhooks',
@@ -89,31 +90,81 @@ const SECTIONS: Section[] = [
         title: 'Outbound webhooks',
         description: 'Stream real-time events to your own systems.',
       },
+    ],
+  },
+  {
+    label: 'Communication',
+    items: [
+      {
+        href: '/settings/branding',
+        iconBg: 'var(--color-brand-light)',
+        icon: <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="var(--color-brand)" {...ICON_STYLE}><circle cx="8" cy="8" r="3" /><path d="M8 1v2M8 13v2M1 8h2M13 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4" /></svg>,
+        title: 'Branding',
+        description: 'Display name, logo, and what partners see from you.',
+        planBadge: 'Growth',
+      },
+      {
+        href: '/settings/whatsapp-templates',
+        iconBg: '#ECFDF5',
+        icon: <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#059669" {...ICON_STYLE}><path d="M13.5 9.5a5.5 5.5 0 1 0-5.5 4H12l1.5 2V9.5z" /></svg>,
+        title: 'WhatsApp templates',
+        description: 'Pre-approved message templates for WhatsApp sends.',
+      },
+      {
+        href: '/settings/notifications',
+        iconBg: '#EFF6FF',
+        icon: <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#3B82F6" {...ICON_STYLE}><path d="M8 1a5 5 0 0 1 5 5v2l1.5 2.5h-13L3 8V6a5 5 0 0 1 5-5z" /><path d="M6.5 13.5a1.5 1.5 0 0 0 3 0" /></svg>,
+        title: 'Notifications',
+        description: 'Email and Slack alerts for sends, failures, and approvals.',
+      },
+      {
+        href: '/settings/approval-availability',
+        iconBg: '#FFFBEB',
+        icon: <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#D97706" {...ICON_STYLE}><circle cx="8" cy="8" r="6.5" /><path d="M8 4.5V8l2.5 1.5" /></svg>,
+        title: 'Approval availability',
+        description: 'Set out-of-office status and approval backup.',
+        planBadge: 'Pro',
+      },
+      {
+        href: '/settings/custom-fields',
+        iconBg: '#F1F5F9',
+        icon: <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#64748B" {...ICON_STYLE}><path d="M2 4h12M2 8h8M2 12h5" /><path d="M12 9l2 2-2 2" /></svg>,
+        title: 'Custom fields',
+        description: 'Add custom fields to partner records for targeting and personalization.',
+      },
       {
         href: '/settings/agent-triggers',
         iconBg: '#F5F3FF',
         icon: <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#7C3AED" {...ICON_STYLE}><path d="M8 1L9.5 6.5L15 8L9.5 9.5L8 15L6.5 9.5L1 8L6.5 6.5L8 1Z" /></svg>,
-        title: 'Agent triggers',
+        title: 'Autopilot triggers',
         description: 'Auto-draft announcements from PagerDuty, Datadog and more.',
-      },
-      {
-        href: '/settings/crm',
-        iconBg: '#ECFDF5',
-        icon: <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#059669" {...ICON_STYLE}><rect x="1" y="3" width="14" height="10" rx="1.5" /><path d="M1 6h14" /></svg>,
-        title: 'CRM sync',
-        description: 'Import partners from HubSpot, Salesforce, and more.',
+        planBadge: 'Scale',
       },
     ],
   },
   {
-    label: 'Data & Monitoring',
+    label: 'Account & Billing',
     items: [
       {
-        href: '/settings/endpoint-monitors',
-        iconBg: '#FEF2F2',
-        icon: <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#DC2626" {...ICON_STYLE}><path d="M1 11L4 7l3 3 3-4 3 2" /><circle cx="14" cy="8" r="1" /></svg>,
-        title: 'Endpoint monitors',
-        description: 'Track uptime and get alerted when a URL goes down.',
+        href: '/settings/billing',
+        iconBg: '#FFFBEB',
+        icon: <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#D97706" {...ICON_STYLE}><rect x="1" y="3" width="14" height="10" rx="1.5" /><path d="M1 7h14" /><path d="M4 11h2M9 11h3" /></svg>,
+        title: 'Billing & plan',
+        description: 'Manage your subscription, payment method, and invoices.',
+      },
+      {
+        href: '/settings/usage',
+        iconBg: '#EFF6FF',
+        icon: <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#3B82F6" {...ICON_STYLE}><path d="M2 14V8l3-2 3 3 3-5 3 4v6H2z" /></svg>,
+        title: 'Usage',
+        description: 'Track channels, announcements, and plan limits.',
+      },
+      {
+        href: '/settings/export',
+        iconBg: '#F0F9FF',
+        icon: <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#0284C7" {...ICON_STYLE}><path d="M8 1v9M5 7l3 3 3-3" /><path d="M2 12h12" /></svg>,
+        title: 'Export data',
+        description: 'Download your announcements, channels, and partners as CSV.',
       },
       {
         href: '/settings/audit',
@@ -123,18 +174,34 @@ const SECTIONS: Section[] = [
         description: 'A full record of every action taken in your workspace.',
       },
       {
-        href: '/settings/usage',
-        iconBg: '#FFFBEB',
-        icon: <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#D97706" {...ICON_STYLE}><path d="M2 14V8l3-2 3 3 3-5 3 4v6H2z" /></svg>,
-        title: 'Usage',
-        description: 'Monitor channels, broadcasts, and AI quota consumption.',
+        href: '/settings/endpoint-monitors',
+        iconBg: '#FEF2F2',
+        icon: <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#DC2626" {...ICON_STYLE}><path d="M1 11L4 7l3 3 3-4 3 2" /><circle cx="14" cy="8" r="1" /></svg>,
+        title: 'API health checks',
+        description: 'Monitor partner API endpoints and alert on downtime.',
       },
       {
-        href: '/settings/export',
-        iconBg: '#F0F9FF',
-        icon: <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#0284C7" {...ICON_STYLE}><path d="M8 1v9M5 7l3 3 3-3" /><path d="M2 12h12" /></svg>,
-        title: 'Export data',
-        description: 'Download your announcements, channels, and partners as CSV.',
+        href: '/settings/emergency-stop',
+        iconBg: '#FEF2F2',
+        icon: <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#DC2626" {...ICON_STYLE}><circle cx="8" cy="8" r="6.5" /><path d="M8 5v3M8 10.5v.5" /></svg>,
+        title: 'Emergency stop',
+        description: 'Immediately halt all outbound sends in an emergency.',
+      },
+      {
+        href: '/settings/sms-registration',
+        iconBg: '#F5F3FF',
+        icon: <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#7C3AED" {...ICON_STYLE}><rect x="3" y="1" width="10" height="14" rx="2" /><path d="M6 12h4" /></svg>,
+        title: 'SMS registration',
+        description: '10DLC brand and campaign registration for US SMS.',
+        planBadge: 'Scale',
+      },
+      {
+        href: '/settings/branded-reach',
+        iconBg: 'var(--color-brand-light)',
+        icon: <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="var(--color-brand)" {...ICON_STYLE}><path d="M2 8h2l2-5 4 10 2-5h2" /></svg>,
+        title: 'Branded Reach',
+        description: 'Alphanumeric sender IDs, enhanced email branding, and RCS.',
+        planBadge: 'Scale',
       },
     ],
   },
@@ -142,7 +209,7 @@ const SECTIONS: Section[] = [
 
 function SettingsCard({ item }: { item: CardItem }) {
   return (
-    <a
+    <Link
       href={item.href}
       style={{
         background: 'var(--color-surface)',
@@ -172,13 +239,24 @@ function SettingsCard({ item }: { item: CardItem }) {
         {item.icon}
       </div>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <p style={{ fontSize: 13, fontWeight: 600, color: 'var(--color-text)', marginBottom: 3 }}>{item.title}</p>
-        <p style={{ fontSize: 12, color: 'var(--color-text-secondary)', lineHeight: 1.4 }}>{item.description}</p>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 3 }}>
+          <p style={{ fontSize: 13, fontWeight: 600, color: 'var(--color-text)', margin: 0 }}>{item.title}</p>
+          {item.planBadge && (
+            <span style={{
+              fontSize: 10, fontWeight: 600, padding: '1px 6px', borderRadius: 4,
+              background: 'var(--color-brand-light)', color: 'var(--color-brand)',
+              border: '1px solid var(--color-brand-border)', whiteSpace: 'nowrap',
+            }}>
+              {item.planBadge}+
+            </span>
+          )}
+        </div>
+        <p style={{ fontSize: 12, color: 'var(--color-text-secondary)', lineHeight: 1.4, margin: 0 }}>{item.description}</p>
       </div>
       <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="var(--color-text-disabled)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, marginTop: 3 }}>
         <path d="M2 6h8M6 2l4 4-4 4" />
       </svg>
-    </a>
+    </Link>
   );
 }
 

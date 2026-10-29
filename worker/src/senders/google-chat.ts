@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { refreshGoogleToken } from '../lib/refresh-oauth-token.js';
 
-type SendPayload = { title: string; text: string };
+type SendPayload = { title: string; text: string; attachmentUrls?: string[] };
 
 /**
  * Send via Google Chat API (OAuth connection).
@@ -11,9 +11,12 @@ async function sendViaChatApi(opts: {
   spaceName: string;  // e.g. "spaces/AAABBB"
   payload: SendPayload;
 }): Promise<{ messageId: string }> {
-  const text = opts.payload.title
+  const attachmentText = opts.payload.attachmentUrls && opts.payload.attachmentUrls.length > 0
+    ? '\n\nAttachments:\n' + opts.payload.attachmentUrls.join('\n')
+    : '';
+  const text = (opts.payload.title
     ? `*${opts.payload.title}*\n\n${opts.payload.text}`
-    : opts.payload.text;
+    : opts.payload.text) + attachmentText;
 
   const res = await fetch(
     `https://chat.googleapis.com/v1/${opts.spaceName}/messages`,

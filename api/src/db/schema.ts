@@ -58,6 +58,10 @@ export const orgs = pgTable('orgs', {
   stripeCustomerId: text('stripe_customer_id').unique(),
   stripeSubscriptionId: text('stripe_subscription_id').unique(),
   stripeSubscriptionStatus: text('stripe_subscription_status'),
+  paymentFailedAt: timestamp('payment_failed_at', { withTimezone: true }),
+  paymentFailureCount: integer('payment_failure_count').notNull().default(0),
+  readOnlyAt: timestamp('read_only_at', { withTimezone: true }),
+  subscriptionRenewsAt: timestamp('subscription_renews_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -100,6 +104,7 @@ export const spaces = pgTable(
     createdBy: uuid('created_by').notNull().references(() => users.id),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     archivedAt: timestamp('archived_at', { withTimezone: true }),
+    archivedBy: uuid('archived_by').references(() => users.id),
   },
   t => [unique().on(t.orgId, t.name)]
 );
@@ -178,6 +183,10 @@ export const channelHealth = pgTable('channel_health', {
   // 'connected' | 'disconnected' | 'pending'
   lastCheckedAt: timestamp('last_checked_at', { withTimezone: true }),
   disconnectedAt: timestamp('disconnected_at', { withTimezone: true }),
+  circuitOpen: boolean('circuit_open').notNull().default(false),
+  circuitOpenAt: timestamp('circuit_open_at', { withTimezone: true }),
+  circuitOpenReason: text('circuit_open_reason'),
+  failureCount24h: integer('failure_count_24h').notNull().default(0),
 });
 
 export const channelSpaceAssignments = pgTable(
@@ -245,6 +254,7 @@ export const announcements = pgTable(
     requestAck: boolean('request_ack').notNull().default(false),
     ackDeadlineAt: timestamp('ack_deadline_at', { withTimezone: true }),
     maxAckFollowUps: integer('max_ack_follow_ups').notNull().default(3),
+    attachmentUrls: jsonb('attachment_urls').$type<string[]>().notNull().default([]),
     createdBy: uuid('created_by').notNull().references(() => users.id),
     approvedBy: uuid('approved_by').references(() => users.id),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -835,6 +845,25 @@ export const endpointMonitors = pgTable('endpoint_monitors', {
   lastResponseMs: integer('last_response_ms'),
   currentIncidentStart: timestamp('current_incident_start', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  // Check condition fields (migration 0036)
+  checkType: text('check_type').notNull().default('status_code'),
+  checkBodyContains: text('check_body_contains'),
+  checkJsonPath: text('check_json_path'),
+  checkJsonOperator: text('check_json_operator').default('eq'),
+  checkJsonValue: text('check_json_value'),
+  checkResponseTimeMs: integer('check_response_time_ms'),
+  // Auth fields
+  authType: text('auth_type').notNull().default('none'),
+  authHeaderName: text('auth_header_name'),
+  authHeaderValue: text('auth_header_value'),
+  authUsername: text('auth_username'),
+  authPassword: text('auth_password'),
+  authQueryParam: text('auth_query_param'),
+  authQueryValue: text('auth_query_value'),
+  // Alert routing to platform channels
+  alertChannelIds: jsonb('alert_channel_ids'),
+  partnerId: uuid('partner_id'),
+  alertCooldownMinutes: integer('alert_cooldown_minutes').notNull().default(240),
 });
 
 export const endpointMonitorResults = pgTable(

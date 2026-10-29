@@ -11,16 +11,122 @@ export interface EndpointMonitorJob {
   monitorId: string;
 }
 
-async function sendAlert(
-  contacts: string[],
-  subject: string,
-  text: string
-): Promise<void> {
+async function sendAlert(contacts: string[], subject: string, text: string): Promise<void> {
   if (contacts.length === 0) return;
   try {
     await sendEmail({ to: contacts, subject, text });
   } catch {
-    // Non-fatal — alert delivery failure should not fail the monitor check
+    // non-fatal
+  }
+}
+
+function resolveDotPath(obj: unknown, path: string): unknown {
+  const parts = path.split('.');
+  let cur: unknown = obj;
+  for (const part of parts) {
+    if (cur === null || cur === undefined || typeof cur !== 'object') return undefined;
+    const arrMatch = part.match(/^(.+)\[(\d+)\]$/);
+    if (arrMatch) {
+      const key = arrMatch[1]!;
+      const idx = parseInt(arrMatch[2]!, 10);
+      cur = (cur as Record<string, unknown>)[key];
+      if (Array.isArray(cur)) cur = cur[idx];
+      else return undefined;
+    } else {
+      cur = (cur as Record<string, unknown>)[part];
+    }
+  }
+  return cur;
+}
+
+function compareValue(actual: unknown, operator: string, expected: string): boolean {
+  const actualStr = String(actual ?? '');
+  const actualNum = parseFloat(actualStr);
+  const expectedNum = parseFloat(expected);
+  switch (operator) {
+    case 'eq':       return actualStr === expected;
+    case 'ne':       return actualStr !== expected;
+    case 'contains': return actualStr.includes(expected);
+    case 'gt':       return !isNaN(actualNum) && !isNaN(expectedNum) && actualNum > expectedNum;
+    case 'lt':       return !isNaN(actualNum) && !isNaN(expectedNum) && actualNum < expectedNum;
+    case 'gte':      return !isNaN(actualNum) && !isNaN(expectedNum) && actualNum >= expectedNum;
+    case 'lte':      return !isNaN(actualNum) && !isNaN(expectedNum) && actualNum <= expectedNum;
+    default:         return actualStr === expected;
+  }
+}
+
+function buildRequestHeaders(monitor: {
+  headers: unknown;
+  authType: string;
+  authHeaderName: string | null;
+  authHeaderValue: string | null;
+  authUsername: string | null;
+  authPassword: string | null;
+  authQueryParam: string | null;
+  authQueryValue: string | null;
+}): { headers: Record<string, string>; urlSuffix: string } {
+  const base = (monitor.headers as Record<string, string> | null) ?? {};
+  const headers = { ...base };
+  let urlSuffix = '';
+
+  switch (monitor.authType) {
+    case 'bearer':
+      if (monitor.authHeaderValue) headers['Authorization'] = `Bearer ${monitor.authHeaderValue}`;
+      break;
+    case 'api_key':
+      if (monitor.authHeaderName && monitor.authHeaderValue)
+        headers[monitor.authHeaderName] = monitor.authHeaderValue;
+      break;
+    case 'basic':
+      if (monitor.authUsername && monitor.authPassword) {
+        const encoded = Buffer.from(`${monitor.authUsername}:${monitor.authPassword}`).toString('base64');
+        headers['Authorization'] = `Basic ${encoded}`;
+      }
+      break;
+    case 'query':
+      if (monitor.authQueryParam && monitor.authQueryValue)
+        urlSuffix = `${monitor.authQueryParam}=${encodeURIComponent(monitor.authQueryValue)}`;
+      break;
+  }
+
+  return { headers, urlSuffix };
+}
+
+function evaluateCheck(
+  monitor: {
+    checkType: string;
+    expectedStatus: number;
+    checkBodyContains: string | null;
+    checkJsonPath: string | null;
+    checkJsonOperator: string | null;
+    checkJsonValue: string | null;
+    checkResponseTimeMs: number | null;
+  },
+  statusCode: number,
+  responseTimeMs: number,
+  body: string,
+): boolean {
+  switch (monitor.checkType) {
+    case 'status_code':
+      return statusCode === monitor.expectedStatus;
+    case 'body_contains':
+      return monitor.checkBodyContains ? body.includes(monitor.checkBodyContains) : true;
+    case 'json_field': {
+      if (!monitor.checkJsonPath || !monitor.checkJsonValue) return true;
+      try {
+        const parsed = JSON.parse(body) as unknown;
+        const value = resolveDotPath(parsed, monitor.checkJsonPath);
+        return compareValue(value, monitor.checkJsonOperator ?? 'eq', monitor.checkJsonValue);
+      } catch {
+        return false;
+      }
+    }
+    case 'response_time':
+      return monitor.checkResponseTimeMs != null
+        ? responseTimeMs <= monitor.checkResponseTimeMs
+        : true;
+    default:
+      return statusCode === monitor.expectedStatus;
   }
 }
 
@@ -33,8 +139,9 @@ export async function processEndpointMonitorCheck(data: EndpointMonitorJob): Pro
   });
   if (!monitor || monitor.paused) return;
 
-  // Check for active maintenance window
   const now = new Date();
+
+  // Skip during maintenance window
   const activeWindow = await db.query.endpointMonitorMaintenanceWindows.findFirst({
     where: and(
       eq(endpointMonitorMaintenanceWindows.monitorId, monitorId),
@@ -42,17 +149,18 @@ export async function processEndpointMonitorCheck(data: EndpointMonitorJob): Pro
       gte(endpointMonitorMaintenanceWindows.endsAt, now)
     ),
   });
-
   if (activeWindow) {
-    await db.insert(endpointMonitorResults).values({
-      monitorId,
-      isUp: true,
-      resultType: 'maintenance',
-    });
+    await db.insert(endpointMonitorResults).values({ monitorId, isUp: true, resultType: 'maintenance' });
     return;
   }
 
-  // Perform the HTTP check
+  // Build request
+  const { headers, urlSuffix } = buildRequestHeaders(monitor);
+  let finalUrl = monitor.url;
+  if (urlSuffix) {
+    finalUrl += (monitor.url.includes('?') ? '&' : '?') + urlSuffix;
+  }
+
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), monitor.timeoutMs);
   const start = Date.now();
@@ -61,18 +169,19 @@ export async function processEndpointMonitorCheck(data: EndpointMonitorJob): Pro
   let isUp = false;
   let error: string | null = null;
   let responseTimeMs = 0;
+  let responseBody = '';
 
   try {
-    const reqHeaders = (monitor.headers as Record<string, string> | null) ?? {};
-    const res = await fetch(monitor.url, {
+    const res = await fetch(finalUrl, {
       method: monitor.method,
-      headers: reqHeaders,
+      headers,
       ...(monitor.body && monitor.method === 'POST' && { body: monitor.body }),
       signal: controller.signal,
     });
     responseTimeMs = Date.now() - start;
     statusCode = res.status;
-    isUp = res.status === monitor.expectedStatus;
+    try { responseBody = await res.text(); } catch { responseBody = ''; }
+    isUp = evaluateCheck(monitor, statusCode, responseTimeMs, responseBody);
   } catch (err) {
     responseTimeMs = Date.now() - start;
     error = err instanceof Error ? err.message : String(err);
@@ -81,7 +190,6 @@ export async function processEndpointMonitorCheck(data: EndpointMonitorJob): Pro
     clearTimeout(timer);
   }
 
-  // Record result
   await db.insert(endpointMonitorResults).values({
     monitorId,
     ...(statusCode !== null && { statusCode }),
@@ -91,18 +199,16 @@ export async function processEndpointMonitorCheck(data: EndpointMonitorJob): Pro
     resultType: 'check',
   });
 
-  // Get the previous result to detect state changes
   const prevResult = await db.query.endpointMonitorResults.findFirst({
     where: and(
       eq(endpointMonitorResults.monitorId, monitorId),
       eq(endpointMonitorResults.resultType, 'check')
     ),
     orderBy: [desc(endpointMonitorResults.checkedAt)],
-    offset: 1, // skip the one we just inserted
+    offset: 1,
   });
 
-  const wasUp = prevResult?.isUp ?? true; // assume up if no history
-
+  const wasUp = prevResult?.isUp ?? true;
   const alertContacts = (monitor.alertContacts as string[] | null) ?? [];
 
   if (!isUp) {
@@ -125,7 +231,7 @@ export async function processEndpointMonitorCheck(data: EndpointMonitorJob): Pro
       await sendAlert(
         alertContacts,
         `🔴 ${monitor.name} is DOWN`,
-        `Your endpoint ${monitor.url} is DOWN.\n\nError: ${errorDetail}\nTime: ${now.toISOString()}\n\nMonitored by ChannelOps.`
+        `Your endpoint ${monitor.url} is DOWN.\n\nError: ${errorDetail}\nResponse time: ${responseTimeMs}ms\nTime: ${now.toISOString()}\n\nMonitored by ChannelOps.`,
       );
     }
   } else {
@@ -146,13 +252,11 @@ export async function processEndpointMonitorCheck(data: EndpointMonitorJob): Pro
       const downtimeMs = monitor.currentIncidentStart
         ? now.getTime() - monitor.currentIncidentStart.getTime()
         : null;
-      const downtimeStr = downtimeMs
-        ? `Downtime: ${Math.round(downtimeMs / 1000)}s`
-        : '';
+      const downtimeStr = downtimeMs ? `Downtime: ${Math.round(downtimeMs / 1000)}s` : '';
       await sendAlert(
         alertContacts,
         `✅ ${monitor.name} recovered`,
-        `Your endpoint ${monitor.url} is back UP.\nResponse time: ${responseTimeMs}ms\n${downtimeStr}\nTime: ${now.toISOString()}\n\nMonitored by ChannelOps.`
+        `Your endpoint ${monitor.url} is back UP.\nResponse time: ${responseTimeMs}ms\n${downtimeStr}\nTime: ${now.toISOString()}\n\nMonitored by ChannelOps.`,
       );
     }
   }
