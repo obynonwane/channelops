@@ -5,12 +5,14 @@ import { useParams, useRouter } from 'next/navigation';
 import {
   announcements as announcementsApi,
   announcementVersions,
+  auth,
   type Announcement,
   type DeliveryRow,
   type AnnouncementVersion,
 } from '../../../../lib/api';
 import { PLATFORM_COLORS } from '../../../../lib/platform';
 import { fmtDatetime } from '../../../../lib/fmt';
+import { PresenceAvatars } from '../../../../components/PresenceAvatars';
 
 const STATUS_BADGE: Record<string, { bg: string; text: string }> = {
   pending: { bg: 'rgba(100,116,139,0.15)', text: '#64748B' },
@@ -46,6 +48,11 @@ export default function AnnouncementDetailPage() {
   const [restoringVersion, setRestoringVersion] = useState<number | null>(null);
   const [dupeSendPending, setDupeSendPending] = useState(false);
   const [confirmDupe, setConfirmDupe] = useState(false);
+  const [currentUserId, setCurrentUserId] = useState('');
+
+  useEffect(() => {
+    auth.session().then(s => { if (s.user?.id) setCurrentUserId(s.user.id); }).catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (!id) return;
@@ -185,6 +192,9 @@ export default function AnnouncementDetailPage() {
             {ann.sendAt ? ` · Scheduled for ${fmtDatetime(ann.sendAt)}` : ''}
           </p>
         </div>
+        {ann.status === 'draft' && id && currentUserId && (
+          <PresenceAvatars announcementId={id} currentUserId={currentUserId} />
+        )}
         <div className="flex gap-2 shrink-0">
           <button
             onClick={handleToggleHistory}

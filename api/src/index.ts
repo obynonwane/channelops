@@ -68,6 +68,9 @@ import { whatsappTemplatesRoute } from './routes/whatsapp-templates.js';
 import { whatsappProfileRoute } from './routes/whatsapp-profile.js';
 import { langVariantsRouter, partnerLanguageRouter } from './routes/lang-variants.js';
 import { byokRouter } from './routes/byok.js';
+import { brandedReachRoute } from './routes/branded-reach.js';
+import { smsRegistrationRoute } from './routes/sms-registration.js';
+import { presenceRoute } from './routes/presence.js';
 import { ingestMessage } from './services/monitoring.js';
 import { platformConnections } from './db/index.js';
 import crypto from 'node:crypto';
@@ -290,6 +293,9 @@ app.route('/api/whatsapp', whatsappProfileRoute);
 app.route('/api/announcements', langVariantsRouter);
 app.route('/api/partners', partnerLanguageRouter);
 app.route('/api/settings/byok', byokRouter);
+app.route('/api/settings/branded-reach', brandedReachRoute);
+app.route('/api/sms/registration', smsRegistrationRoute);
+app.route('/api/presence', presenceRoute);
 
 // Public routes (no auth): link tracking, ack confirmation, webhooks, unsubscribe
 app.route('/c', linkTrackingRoute);

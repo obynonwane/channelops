@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { announcements, spaces as spacesApi, type Space, type Variant } from '../../../../lib/api';
+import { announcements, spaces as spacesApi, auth, type Space, type Variant } from '../../../../lib/api';
 import { PLATFORM_COLORS, PLATFORM_LABELS } from '../../../../lib/platform';
+import { PresenceAvatars } from '../../../../components/PresenceAvatars';
 
 type Stage = 'compose' | 'preview' | 'confirm';
 
@@ -27,6 +28,11 @@ export default function NewAnnouncementPage() {
   const [trackLinks, setTrackLinks] = useState(false);
   const [emailSubject, setEmailSubject] = useState('');
   const [volumeWarning, setVolumeWarning] = useState<{ currentDayCount: number; dailyAverage: number } | null>(null);
+  const [currentUserId, setCurrentUserId] = useState('');
+
+  useEffect(() => {
+    auth.session().then(s => { if (s.user?.id) setCurrentUserId(s.user.id); }).catch(() => {});
+  }, []);
 
   useEffect(() => {
     // Pre-fill from template URL params
@@ -143,6 +149,9 @@ export default function NewAnnouncementPage() {
       <div style={{ marginBottom: '32px' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
           <h1 style={{ margin: 0 }}>New announcement</h1>
+          {announcementId && currentUserId && (
+            <PresenceAvatars announcementId={announcementId} currentUserId={currentUserId} />
+          )}
         </div>
 
         {/* Visual stepper */}
