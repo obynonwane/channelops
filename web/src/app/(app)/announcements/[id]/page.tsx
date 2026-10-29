@@ -287,14 +287,14 @@ export default function AnnouncementDetailPage() {
                 </button>
               </>
             )}
-            {ann.status === 'scheduled' && (
+            {ann.status === 'approved' && (
               <button
                 onClick={handleCancel}
                 disabled={cancelling}
                 className="text-sm px-4 py-2 rounded-lg text-red-400 hover:text-red-300 transition-colors disabled:opacity-50"
                 style={{ border: '1px solid rgba(248,113,113,0.3)' }}
               >
-                {cancelling ? 'Cancelling…' : 'Cancel'}
+                {cancelling ? 'Cancelling…' : 'Cancel scheduled'}
               </button>
             )}
             {ann.status === 'sent' && (
