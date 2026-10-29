@@ -190,16 +190,17 @@ smsRegistrationRoute.post('/campaign', orgContext, zValidator('json', campaignSc
   const body = c.req.valid('json');
   const db = getDb();
 
+  const credErr = checkTwilioCredentials();
+  if (credErr) return c.json({ error: credErr }, 503);
+
+  const messagingServiceSid = process.env['TWILIO_MESSAGING_SERVICE_SID'] ?? '';
+  if (!messagingServiceSid) {
+    return c.json({ error: 'TWILIO_MESSAGING_SERVICE_SID not configured' }, 503);
+  }
+
   const [reg] = await db.select().from(smsRegistrations).where(eq(smsRegistrations.orgId, orgId)).limit(1);
   if (!reg?.brandSid) return c.json({ error: 'Complete brand registration first' }, 400);
   if (reg.brandStatus !== 'approved') return c.json({ error: 'Brand registration must be approved before submitting a campaign' }, 400);
-
-  const accountSid = process.env['TWILIO_ACCOUNT_SID'] ?? '';
-  const messagingServiceSid = process.env['TWILIO_MESSAGING_SERVICE_SID'] ?? '';
-
-  if (!accountSid || !messagingServiceSid) {
-    return c.json({ error: 'Twilio credentials not configured' }, 503);
-  }
 
   try {
     const params = new URLSearchParams({
@@ -210,23 +211,21 @@ smsRegistrationRoute.post('/campaign', orgContext, zValidator('json', campaignSc
       HasEmbeddedLinks: 'false',
       HasEmbeddedPhone: 'false',
     });
-    // Twilio expects repeated params for multiple samples, not a JSON array
+    // Twilio requires repeated params for multiple samples (not a JSON array)
     params.append('MessageSamples', body.sampleMessage1);
     params.append('MessageSamples', body.sampleMessage2);
 
     const url = `https://messaging.twilio.com/v1/Services/${messagingServiceSid}/Compliance/Usa2p`;
     const res = await fetch(url, {
       method: 'POST',
-      headers: {
-        Authorization: twilioAuth(),
-        'Content-Type': 'application/x-www-form-urlencoded',
-      },
+      headers: { Authorization: twilioAuth(), 'Content-Type': 'application/x-www-form-urlencoded' },
       body: params.toString(),
     });
 
-    const data = await res.json() as Record<string, unknown>;
-    const campaignSid = (data['sid'] as string | undefined) ?? null;
+    const result = await twilioJson(res);
+    if (!result.ok) return c.json({ error: result.message }, 422);
 
+    const campaignSid = (result.data['sid'] as string | undefined) ?? null;
     const now = new Date();
     await db
       .update(smsRegistrations)
@@ -244,7 +243,8 @@ smsRegistrationRoute.post('/campaign', orgContext, zValidator('json', campaignSc
 
     return c.json({ ok: true, campaignSid });
   } catch (err) {
-    return c.json({ error: String(err) }, 500);
+    console.error('[sms-registration] /campaign error:', err);
+    return c.json({ error: 'Failed to submit campaign registration. Please try again.' }, 500);
   }
 });
 
@@ -254,16 +254,18 @@ smsRegistrationRoute.post('/campaign/check', orgContext, async c => {
   const orgId = c.get('orgId');
   const db = getDb();
 
+  const credErr = checkTwilioCredentials();
+  if (credErr) return c.json({ error: credErr }, 503);
+
   const [reg] = await db.select().from(smsRegistrations).where(eq(smsRegistrations.orgId, orgId)).limit(1);
-  if (!reg?.campaignSid) return c.json({ error: 'No campaign registration found' }, 404);
+  if (!reg?.campaignSid) return c.json({ error: 'No campaign registration submitted yet' }, 404);
 
   try {
     const messagingServiceSid = process.env['TWILIO_MESSAGING_SERVICE_SID'] ?? '';
     const url = `https://messaging.twilio.com/v1/Services/${messagingServiceSid}/Compliance/Usa2p/${reg.campaignSid}`;
-    const res = await fetch(url, {
-      headers: { Authorization: twilioAuth() },
-    });
-    const data = await res.json() as Record<string, unknown>;
+    const res = await fetch(url, { headers: { Authorization: twilioAuth() } });
+    const result = await twilioJson(res);
+    if (!result.ok) return c.json({ error: result.message }, 422);
 
     const statusMap: Record<string, string> = {
       pending: 'pending',
@@ -272,10 +274,10 @@ smsRegistrationRoute.post('/campaign/check', orgContext, async c => {
       failed: 'failed',
     };
 
-    const rawStatus = (data['campaign_status'] as string | undefined) ?? 'pending';
+    const rawStatus = (result.data['campaign_status'] as string | undefined) ?? 'pending';
     const campaignStatus = statusMap[rawStatus.toLowerCase()] ?? 'pending';
     const campaignFailureReason = campaignStatus === 'failed'
-      ? ((data['errors'] as Array<{ message: string }> | undefined)?.[0]?.message ?? 'Campaign registration failed')
+      ? ((result.data['errors'] as Array<{ message: string }> | undefined)?.[0]?.message ?? 'Campaign registration failed')
       : null;
 
     await db
@@ -285,6 +287,7 @@ smsRegistrationRoute.post('/campaign/check', orgContext, async c => {
 
     return c.json({ campaignStatus, campaignFailureReason });
   } catch (err) {
-    return c.json({ error: String(err) }, 500);
+    console.error('[sms-registration] /campaign/check error:', err);
+    return c.json({ error: 'Could not check campaign status. Please try again.' }, 500);
   }
 });

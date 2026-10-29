@@ -15,11 +15,19 @@ function buildHtml(opts: {
   orgDisplayName: string;
   logoUrl: string | null;
   unsubUrl: string;
+  showLogo?: boolean;
+  showHeader?: boolean;
+  customFooter?: string | null;
 }): string {
-  const { subject, text, orgDisplayName, logoUrl, unsubUrl } = opts;
-  const headerContent = logoUrl
-    ? `<img class="logo" src="${htmlEscape(logoUrl)}" alt="${htmlEscape(orgDisplayName)}">`
+  const { subject, text, orgDisplayName, logoUrl, unsubUrl, showLogo = true, showHeader = true, customFooter } = opts;
+  const effectiveLogo = showLogo ? logoUrl : null;
+  const headerContent = effectiveLogo
+    ? `<img class="logo" src="${htmlEscape(effectiveLogo)}" alt="${htmlEscape(orgDisplayName)}">`
     : `<span class="org-name">${htmlEscape(orgDisplayName)}</span>`;
+
+  const customFooterHtml = customFooter
+    ? `<p style="margin-top:12px;padding-top:12px;border-top:1px solid #E5E3DF">${htmlEscape(customFooter)}</p>`
+    : '';
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -38,10 +46,11 @@ function buildHtml(opts: {
 </style>
 </head>
 <body>
-  <div class="header">${headerContent}</div>
+  ${showHeader ? `<div class="header">${headerContent}</div>` : ''}
   <div class="title">${htmlEscape(subject)}</div>
   <div class="body">${htmlEscape(text)}</div>
   <div class="footer">
+    ${customFooterHtml}
     <p>You received this message from ${htmlEscape(orgDisplayName)}.</p>
     <p><a href="${htmlEscape(unsubUrl)}">Unsubscribe</a> from these messages.</p>
   </div>
@@ -57,7 +66,8 @@ export async function sendEmailMessage(
   orgFromName: string | null | undefined,
   orgId: string,
   branding: { displayName: string | null; logoUrl: string | null },
-  ackToken?: string | null
+  ackToken?: string | null,
+  brandedReach?: { showLogoInEmail: boolean; showBrandInEmail: boolean; customEmailFooter: string | null } | null
 ): Promise<{ messageId: string }> {
   const effectiveFromName = orgFromName || fromName;
   const subject = payload.subject || payload.title || '(no subject)';
@@ -80,6 +90,9 @@ export async function sendEmailMessage(
     orgDisplayName,
     logoUrl: branding.logoUrl,
     unsubUrl,
+    showLogo: brandedReach?.showLogoInEmail ?? true,
+    showHeader: brandedReach?.showBrandInEmail ?? true,
+    customFooter: brandedReach?.customEmailFooter ?? null,
   });
 
   const byokResendKey = await getOrgCredential(orgId, 'resend').catch(() => null);

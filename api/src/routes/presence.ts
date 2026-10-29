@@ -40,16 +40,21 @@ function broadcastPresence(announcementId: string): void {
   const room = presenceStore.get(announcementId);
   const connections = sseStreams.get(announcementId);
   if (!connections) return;
-  const users = room
+  const presenceUsers = room
     ? [...room.values()].map(u => ({ userId: u.userId, name: u.name, initials: u.initials, color: u.color }))
     : [];
-  const payload = JSON.stringify({ type: 'presence', users });
-  for (const { stream } of connections) {
-    stream.writeSSE({ data: payload }).catch(() => {/* closed */});
+  const payload = JSON.stringify({ type: 'presence', users: presenceUsers });
+  for (const entry of connections) {
+    entry.stream.writeSSE({ data: payload }).catch(() => {
+      // Write failed — connection is dead; prune it now
+      connections.delete(entry);
+      presenceStore.get(announcementId)?.delete(entry.userId);
+    });
   }
+  if (connections.size === 0) sseStreams.delete(announcementId);
 }
 
-// Evict users who haven't sent a heartbeat in 45 seconds
+// Evict users who haven't sent a heartbeat in 45 seconds; prune empty maps
 setInterval(() => {
   const cutoff = Date.now() - 45_000;
   for (const [announcementId, room] of presenceStore.entries()) {
@@ -62,6 +67,10 @@ setInterval(() => {
     }
     if (changed) broadcastPresence(announcementId);
     if (room.size === 0) presenceStore.delete(announcementId);
+  }
+  // Prune sseStreams entries for rooms that no longer exist
+  for (const [announcementId, streams] of sseStreams.entries()) {
+    if (streams.size === 0) sseStreams.delete(announcementId);
   }
 }, 15_000);
 
