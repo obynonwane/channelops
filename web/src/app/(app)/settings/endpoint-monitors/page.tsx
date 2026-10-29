@@ -370,6 +370,7 @@ export default function EndpointMonitorsPage() {
   const [monitors, setMonitors] = useState<Monitor[]>([]);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState('');
+  const [actionError, setActionError] = useState('');
   const [showForm, setShowForm] = useState(false);
 
   useEffect(() => {
@@ -382,24 +383,27 @@ export default function EndpointMonitorsPage() {
   function onCreated(m: Monitor) { setMonitors(p => [m, ...p]); setShowForm(false); }
 
   async function handleToggle(monitor: Monitor) {
+    setActionError('');
     try {
       const path = monitor.paused ? `/api/endpoint-monitors/${monitor.id}/resume` : `/api/endpoint-monitors/${monitor.id}/pause`;
       const { monitor: updated } = await apiReq<{ monitor: Monitor }>(path, { method: 'POST' });
       setMonitors(p => p.map(m => m.id === monitor.id ? updated : m));
-    } catch { /* ignore */ }
+    } catch (e) { setActionError(e instanceof Error ? e.message : 'Action failed'); }
   }
 
   async function handleDelete(id: string) {
     if (!confirm('Delete this monitor?')) return;
+    setActionError('');
     try { await apiReq(`/api/endpoint-monitors/${id}`, { method: 'DELETE' }); setMonitors(p => p.filter(m => m.id !== id)); }
-    catch { /* ignore */ }
+    catch (e) { setActionError(e instanceof Error ? e.message : 'Delete failed'); }
   }
 
   async function handleCheckNow(id: string) {
+    setActionError('');
     try {
       const result = await apiReq<TestResult>(`/api/endpoint-monitors/${id}/test`, { method: 'POST' });
       setMonitors(p => p.map(m => m.id === id ? { ...m, lastStatus: result.isUp ? 'up' : 'down', lastResponseMs: result.responseTimeMs, lastCheckedAt: new Date().toISOString() } : m));
-    } catch { /* ignore */ }
+    } catch (e) { setActionError(e instanceof Error ? e.message : 'Check failed'); }
   }
 
   return (
@@ -415,6 +419,12 @@ export default function EndpointMonitorsPage() {
       />
 
       {showForm && <CreateForm onCreated={onCreated} onCancel={() => setShowForm(false)} />}
+
+      {actionError && (
+        <div style={{ marginBottom: 12, padding: '10px 14px', borderRadius: 6, background: 'rgba(248,113,113,0.08)', border: '1px solid rgba(248,113,113,0.3)', fontSize: 13, color: '#F87171' }}>
+          {actionError}
+        </div>
+      )}
 
       <div style={{ marginBottom: 16, padding: '10px 14px', borderRadius: 6, background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)', fontSize: 12, color: 'var(--color-text-secondary)' }}>
         Checks run every 30 seconds to 1 hour from the worker service. Alerts fire after the configured number of consecutive failures (default: 2) and again on recovery.
