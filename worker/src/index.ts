@@ -295,6 +295,7 @@ function gracefulShutdown(signal: string) {
     reminderWorker.close(),
     retryWorker.close(),
     crmSyncWorker.close(),
+    crmSyncSweepWorker.close(),
     discordPollWorker.close(),
     endpointMonitorWorker.close(),
     channelHealthWorker.close(),
@@ -302,6 +303,14 @@ function gracefulShutdown(signal: string) {
     approvalEscalationWorker.close(),
     channelDispatchWorker.close(),
     ackPollWorker.close(),
+    ownerSuccessionWorker.close(),
+    autopilotDraftWorker.close(),
+    trialNotificationsWorker.close(),
+    correctionWorker.close(),
+    scheduledReportsWorker.close(),
+    firstMonthDigestWorker.close(),
+    partnerEngagementWorker.close(),
+    segmentAlertWorker.close(),
   ])
     .then(() => process.exit(0))
     .catch(() => process.exit(1));
@@ -309,13 +318,6 @@ function gracefulShutdown(signal: string) {
 
 process.on('SIGTERM', () => { gracefulShutdown('SIGTERM'); });
 process.on('SIGINT',  () => { gracefulShutdown('SIGINT'); });
-
-// Approval escalation sweep every 15 minutes
-approvalEscalationQueue.add(
-  'sweep',
-  {},
-  { repeat: { every: 15 * 60 * 1000 }, jobId: 'approval-escalation-sweep' }
-).catch(err => console.error('[approval-escalation] failed to schedule repeatable:', err));
 
 crmSyncWorker.on('failed', (job, err) => {
   console.error(`[crm-sync] failed ${job?.id}:`, err.message);
