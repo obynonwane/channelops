@@ -17,7 +17,12 @@ import type { HonoEnv } from '../../hono-types.js';
 
 export const discordRoute = new Hono<HonoEnv>();
 
+const WEB_URL = () => process.env['NEXT_PUBLIC_APP_URL'] ?? 'http://localhost:3000';
+
 discordRoute.get('/install', orgContext, async c => {
+  if (!process.env['DISCORD_CLIENT_ID'] || !process.env['DISCORD_CLIENT_SECRET']) {
+    return c.json({ error: 'Discord OAuth not configured. Set DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET.' }, 503);
+  }
   const userId = c.get('userId');
   const state = generateOAuthState(userId);
   return c.redirect(buildDiscordInstallUrl(state));
@@ -26,15 +31,15 @@ discordRoute.get('/install', orgContext, async c => {
 discordRoute.get('/callback', async c => {
   const { code, state, error } = c.req.query() as Record<string, string | undefined>;
 
-  if (error) return c.json({ error: `Discord denied: ${error}` }, 400);
-  if (!code || !state) return c.json({ error: 'Missing code or state' }, 400);
+  if (error) return c.redirect(`${WEB_URL()}/settings/integrations?error=discord_denied`);
+  if (!code || !state) return c.redirect(`${WEB_URL()}/settings/integrations?error=discord_invalid`);
 
   const auth = getAuth();
   const session = await auth.api.getSession({ headers: c.req.raw.headers });
-  if (!session) return c.json({ error: 'Unauthorized' }, 401);
+  if (!session) return c.redirect(`${WEB_URL()}/sign-in?redirect=/settings/integrations`);
 
   if (!verifyOAuthState(state, session.user.id)) {
-    return c.json({ error: 'Invalid or expired state' }, 400);
+    return c.redirect(`${WEB_URL()}/settings/integrations?error=discord_state`);
   }
 
   const db = getDb();
@@ -43,17 +48,14 @@ discordRoute.get('/callback', async c => {
   const user = await db.query.users.findFirst({
     where: eq(users.id, session.user.id),
   });
-  if (!user) return c.json({ error: 'User not found' }, 404);
+  if (!user) return c.redirect(`${WEB_URL()}/settings/integrations?error=discord_nouser`);
 
   try {
     const { connectionId } = await exchangeDiscordCode(db, code, user.orgId);
-    const redirectTo =
-      process.env['NEXT_PUBLIC_APP_URL'] ?? 'http://localhost:3000';
-    return c.redirect(
-      `${redirectTo}/settings/integrations?connected=discord&id=${connectionId}`
-    );
+    return c.redirect(`${WEB_URL()}/settings/integrations?connected=discord&id=${connectionId}`);
   } catch (err) {
-    return c.json({ error: String(err) }, 500);
+    console.error('[Discord OAuth] code exchange failed:', err);
+    return c.redirect(`${WEB_URL()}/settings/integrations?error=discord_token`);
   }
 });
 

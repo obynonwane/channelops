@@ -46,7 +46,12 @@ inboundWebhooksRoute.post('/linear', async c => {
     console.warn('[inbound-webhooks/linear] LINEAR_WEBHOOK_SECRET not set — signature verification skipped');
   }
 
-  const payload = JSON.parse(rawBody) as Record<string, unknown>;
+  let payload: Record<string, unknown>;
+  try {
+    payload = JSON.parse(rawBody) as Record<string, unknown>;
+  } catch {
+    return c.json({ error: 'Invalid JSON body' }, 400);
+  }
 
   // Only handle IssueComment actions
   if (payload['type'] !== 'Comment' || payload['action'] !== 'create') {
@@ -102,7 +107,12 @@ inboundWebhooksRoute.post('/jira', async c => {
     console.warn('[inbound-webhooks/jira] JIRA_WEBHOOK_SECRET not set — signature verification skipped');
   }
 
-  const payload = JSON.parse(rawBody) as Record<string, unknown>;
+  let payload: Record<string, unknown>;
+  try {
+    payload = JSON.parse(rawBody) as Record<string, unknown>;
+  } catch {
+    return c.json({ error: 'Invalid JSON body' }, 400);
+  }
 
   // Jira webhook event type for comment creation
   const webhookEvent = String(payload['webhookEvent'] ?? '');

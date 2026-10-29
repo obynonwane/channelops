@@ -77,6 +77,12 @@ import crypto from 'node:crypto';
 
 const app = new Hono();
 
+// Global error handler — catches any unhandled throw in any route
+app.onError((err, c) => {
+  console.error('[ERROR]', c.req.method, c.req.url, err);
+  return c.json({ error: 'Internal server error' }, 500);
+});
+
 app.use(logger());
 app.use(rateLimit(120)); // 120 req/min global
 

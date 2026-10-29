@@ -43,17 +43,20 @@ announcementsRoute.post('/', zValidator('json', createSchema), async c => {
   const { spaceId, title, source, sendAt, emailSubject } = c.req.valid('json');
   const db = getDb();
 
-  const announcement = await createDraft(db, {
-    orgId,
-    spaceId,
-    title,
-    source,
-    createdBy: userId,
-    ...(sendAt && { sendAt: new Date(sendAt) }),
-    ...(emailSubject && { emailSubject }),
-  });
-
-  return c.json({ announcement }, 201);
+  try {
+    const announcement = await createDraft(db, {
+      orgId,
+      spaceId,
+      title,
+      source,
+      createdBy: userId,
+      ...(sendAt && { sendAt: new Date(sendAt) }),
+      ...(emailSubject && { emailSubject }),
+    });
+    return c.json({ announcement }, 201);
+  } catch {
+    return c.json({ error: 'Failed to create announcement' }, 500);
+  }
 });
 
 // List announcements (optionally filtered by spaceId query param).
@@ -61,8 +64,12 @@ announcementsRoute.get('/', async c => {
   const orgId = c.get('orgId');
   const { spaceId } = c.req.query() as { spaceId?: string };
   const db = getDb();
-  const items = await listAnnouncements(db, orgId, spaceId);
-  return c.json({ announcements: items });
+  try {
+    const items = await listAnnouncements(db, orgId, spaceId);
+    return c.json({ announcements: items });
+  } catch {
+    return c.json({ error: 'Failed to load announcements' }, 500);
+  }
 });
 
 // Get one announcement.
@@ -70,9 +77,13 @@ announcementsRoute.get('/:id', async c => {
   const orgId = c.get('orgId');
   const id = c.req.param('id');
   const db = getDb();
-  const announcement = await getAnnouncement(db, id, orgId);
-  if (!announcement) return c.json({ error: 'Not found' }, 404);
-  return c.json({ announcement });
+  try {
+    const announcement = await getAnnouncement(db, id, orgId);
+    if (!announcement) return c.json({ error: 'Not found' }, 404);
+    return c.json({ announcement });
+  } catch {
+    return c.json({ error: 'Failed to load announcement' }, 500);
+  }
 });
 
 const updateSchema = z.object({
@@ -318,24 +329,28 @@ announcementsRoute.get('/:id/votes', async c => {
   const id = c.req.param('id');
   const db = getDb();
 
-  const announcement = await getAnnouncement(db, id, orgId);
-  if (!announcement) return c.json({ error: 'Not found' }, 404);
+  try {
+    const announcement = await getAnnouncement(db, id, orgId);
+    if (!announcement) return c.json({ error: 'Not found' }, 404);
 
-  const votes = await db
-    .select({
-      id: approvalVotes.id,
-      approverId: approvalVotes.approverId,
-      approverName: users.name,
-      approverEmail: users.email,
-      vote: approvalVotes.vote,
-      note: approvalVotes.note,
-      votedAt: approvalVotes.votedAt,
-    })
-    .from(approvalVotes)
-    .leftJoin(users, eq(approvalVotes.approverId, users.id))
-    .where(eq(approvalVotes.announcementId, id));
+    const votes = await db
+      .select({
+        id: approvalVotes.id,
+        approverId: approvalVotes.approverId,
+        approverName: users.name,
+        approverEmail: users.email,
+        vote: approvalVotes.vote,
+        note: approvalVotes.note,
+        votedAt: approvalVotes.votedAt,
+      })
+      .from(approvalVotes)
+      .leftJoin(users, eq(approvalVotes.approverId, users.id))
+      .where(eq(approvalVotes.announcementId, id));
 
-  return c.json({ votes });
+    return c.json({ votes });
+  } catch {
+    return c.json({ error: 'Failed to load votes' }, 500);
+  }
 });
 
 // Cancel a scheduled announcement.
@@ -358,11 +373,14 @@ announcementsRoute.get('/:id/delivery', async c => {
   const id = c.req.param('id');
   const db = getDb();
 
-  const announcement = await getAnnouncement(db, id, orgId);
-  if (!announcement) return c.json({ error: 'Not found' }, 404);
-
-  const rows = await getDeliveryStatus(db, id);
-  return c.json({ delivery: rows });
+  try {
+    const announcement = await getAnnouncement(db, id, orgId);
+    if (!announcement) return c.json({ error: 'Not found' }, 404);
+    const rows = await getDeliveryStatus(db, id);
+    return c.json({ delivery: rows });
+  } catch {
+    return c.json({ error: 'Failed to load delivery status' }, 500);
+  }
 });
 
 // Get formatted variants per platform.
@@ -371,11 +389,14 @@ announcementsRoute.get('/:id/variants', async c => {
   const id = c.req.param('id');
   const db = getDb();
 
-  const announcement = await getAnnouncement(db, id, orgId);
-  if (!announcement) return c.json({ error: 'Not found' }, 404);
-
-  const rows = await getVariants(db, id);
-  return c.json({ variants: rows });
+  try {
+    const announcement = await getAnnouncement(db, id, orgId);
+    if (!announcement) return c.json({ error: 'Not found' }, 404);
+    const rows = await getVariants(db, id);
+    return c.json({ variants: rows });
+  } catch {
+    return c.json({ error: 'Failed to load variants' }, 500);
+  }
 });
 
 // Get link click stats for an announcement.
@@ -384,13 +405,16 @@ announcementsRoute.get('/:id/link-stats', async c => {
   const id = c.req.param('id');
   const db = getDb();
 
-  const announcement = await getAnnouncement(db, id, orgId);
-  if (!announcement) return c.json({ error: 'Not found' }, 404);
-
-  const clicks = await db.query.linkClicks.findMany({
-    where: eq(linkClicks.announcementId, id),
-  });
-  return c.json({ links: clicks });
+  try {
+    const announcement = await getAnnouncement(db, id, orgId);
+    if (!announcement) return c.json({ error: 'Not found' }, 404);
+    const clicks = await db.query.linkClicks.findMany({
+      where: eq(linkClicks.announcementId, id),
+    });
+    return c.json({ links: clicks });
+  } catch {
+    return c.json({ error: 'Failed to load link stats' }, 500);
+  }
 });
 
 // ── Version history ──────────────────────────────────────────────────────────
@@ -641,9 +665,16 @@ announcementsRoute.post('/:id/acks/remind', async c => {
   let sent = 0;
 
   if (resendKey) {
-    // Look up email channels for each pending partner
+    // Look up contact email for each pending partner from their meta field
     for (const row of pending) {
       if (!row.ackToken) continue;
+      const partnerRecord = await db.query.partners.findFirst({
+        where: eq(partners.id, row.partnerId),
+        columns: { meta: true },
+      });
+      const meta = (partnerRecord?.meta ?? {}) as Record<string, unknown>;
+      const contactEmail = typeof meta['contactEmail'] === 'string' ? meta['contactEmail'] : null;
+      if (!contactEmail) continue; // skip partners with no email on file
       try {
         await fetch('https://api.resend.com/emails', {
           method: 'POST',
@@ -653,9 +684,9 @@ announcementsRoute.post('/:id/acks/remind', async c => {
           },
           body: JSON.stringify({
             from: process.env['EMAIL_FROM'] ?? 'ChannelOps <noreply@channelops.io>',
-            to: row.partnerName, // best-effort: would need partner email in a real flow
+            to: contactEmail,
             subject: 'Reminder: your confirmation is needed',
-            text: `This is a reminder that your confirmation is needed.\n\nClick here to confirm: ${appUrl}/ack/${row.ackToken}\n\nIf you need more time, visit: ${appUrl}/ack/extend?token=${row.ackToken}`,
+            text: `Hi ${row.partnerName},\n\nThis is a reminder that your confirmation is needed.\n\nClick here to confirm: ${appUrl}/ack/${row.ackToken}\n\nIf you need more time, visit: ${appUrl}/ack/extend?token=${row.ackToken}`,
           }),
         });
         sent++;

@@ -17,6 +17,7 @@ import { createHash } from 'crypto';
 import { eq, and, isNull, ilike } from 'drizzle-orm';
 import { getDb } from '../database.js';
 import { users, orgs, scimTokens } from '../db/index.js';
+import { checkSeatLimit } from '../middleware/plan-limits.js';
 
 export const scimRoute = new Hono();
 
@@ -153,17 +154,31 @@ scimRoute.post('/', async c => {
   const org = await db.query.orgs.findFirst({ where: eq(orgs.id, orgId) });
   if (!org) return c.json(scimError(404, 'Organisation not found'), 404);
 
+  // Enforce seat limits before creating a new user
+  try {
+    await checkSeatLimit(db, orgId);
+  } catch (err) {
+    return c.json(scimError(403, String(err)), 403);
+  }
+
   // Create a placeholder user record. They'll complete sign-in via SSO.
   // We insert into users with no password (SSO-only) — BA account created on first SSO login.
-  const [newUser] = await db
-    .insert(users)
-    .values({
-      email,
-      name,
-      orgId,
-      orgRole: null, // space-only member by default; org admin can promote
-    })
-    .returning();
+  let newUser: typeof users.$inferSelect | undefined;
+  try {
+    const [row] = await db
+      .insert(users)
+      .values({
+        email,
+        name,
+        orgId,
+        orgRole: null,
+      })
+      .returning();
+    newUser = row;
+  } catch (err) {
+    console.error('[scim] failed to insert user:', err);
+    return c.json(scimError(500, 'Failed to create user'), 500);
+  }
 
   if (!newUser) return c.json(scimError(500, 'Failed to create user'), 500);
 

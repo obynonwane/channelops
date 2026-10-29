@@ -10,20 +10,25 @@ import type { HonoEnv } from '../hono-types.js';
  * Use this on all routes that require authentication.
  */
 export const orgContext: MiddlewareHandler<HonoEnv> = async (c, next) => {
-  const auth = getAuth();
-  const session = await auth.api.getSession({ headers: c.req.raw.headers });
-  if (!session) return c.json({ error: 'Unauthorized' }, 401);
+  try {
+    const auth = getAuth();
+    const session = await auth.api.getSession({ headers: c.req.raw.headers });
+    if (!session) return c.json({ error: 'Unauthorized' }, 401);
 
-  const db = getDb();
-  const user = await db.query.users.findFirst({
-    where: eq(users.id, session.user.id),
-  });
+    const db = getDb();
+    const user = await db.query.users.findFirst({
+      where: eq(users.id, session.user.id),
+    });
 
-  if (!user) return c.json({ error: 'User not found' }, 404);
-  if (!user.orgId) return c.json({ error: 'No organisation found' }, 403);
+    if (!user) return c.json({ error: 'User not found' }, 404);
+    if (!user.orgId) return c.json({ error: 'No organisation found' }, 403);
 
-  c.set('userId', user.id);
-  c.set('orgId', user.orgId);
+    c.set('userId', user.id);
+    c.set('orgId', user.orgId);
 
-  await next();
+    await next();
+  } catch (err) {
+    console.error('[orgContext] error:', err);
+    return c.json({ error: 'Internal server error' }, 500);
+  }
 };

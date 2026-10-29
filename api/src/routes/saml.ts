@@ -172,12 +172,17 @@ samlRoute.post('/callback/:orgId', async c => {
   const sessionToken = randomBytes(32).toString('hex');
   const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
 
-  await db.insert(baSession).values({
-    id: randomBytes(16).toString('hex'),
-    token: sessionToken,
-    userId: existingBaUser.id,
-    expiresAt,
-  });
+  try {
+    await db.insert(baSession).values({
+      id: randomBytes(16).toString('hex'),
+      token: sessionToken,
+      userId: existingBaUser.id,
+      expiresAt,
+    });
+  } catch (err) {
+    console.error('[saml] failed to create session:', err);
+    return c.redirect(`${APP_URL}/sign-in?error=saml_session_failed`);
+  }
 
   // Set session cookie and redirect to app
   const isSecure = BASE_URL.startsWith('https');

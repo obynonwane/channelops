@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { eq, and, gte, desc } from 'drizzle-orm';
+import { eq, and, gte, desc, inArray } from 'drizzle-orm';
 import { getDb } from '../database.js';
 import {
   partnerPortalTokens,
@@ -58,6 +58,7 @@ app.get('/:token', async c => {
     const logs = await db
       .select({
         announcementId: deliveryLog.announcementId,
+        channelId: deliveryLog.channelId,
         sentAt: deliveryLog.sentAt,
         status: deliveryLog.status,
       })
@@ -66,17 +67,15 @@ app.get('/:token', async c => {
       .where(
         and(
           eq(announcements.orgId, portalToken.orgId),
+          inArray(deliveryLog.channelId, channelIds),
           gte(deliveryLog.sentAt, since)
         )
       )
       .orderBy(desc(deliveryLog.sentAt))
       .limit(20);
 
-    // Filter to only logs for this partner's channels
-    const filteredLogs = logs.filter(l =>
-      // deliveryLog.channelId not in select above — need separate approach
-      true
-    );
+    // Filter is already applied in the query via inArray — deduplicate by announcement
+    const filteredLogs = logs;
 
     // Fetch announcement titles
     const annIds = [...new Set(filteredLogs.map(l => l.announcementId))];
