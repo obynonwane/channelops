@@ -192,47 +192,49 @@ export default function AnnouncementDetailPage() {
             {ann.sendAt ? ` · Scheduled for ${fmtDatetime(ann.sendAt)}` : ''}
           </p>
         </div>
-        {ann.status === 'draft' && id && currentUserId && (
-          <PresenceAvatars announcementId={id} currentUserId={currentUserId} />
-        )}
-        <div className="flex gap-2 shrink-0">
-          <button
-            onClick={handleToggleHistory}
-            className="text-sm px-3 py-2 rounded-lg transition-colors"
-            style={{ border: '1px solid var(--surface-border)', color: showHistory ? 'var(--color-brand)' : undefined, background: showHistory ? 'var(--color-brand-light)' : undefined }}
-          >
-            History
-          </button>
-          {ann.status === 'pending_approval' && (
-            <>
+        <div className="flex items-center gap-3 shrink-0">
+          {ann.status === 'draft' && id && currentUserId && (
+            <PresenceAvatars announcementId={id} currentUserId={currentUserId} />
+          )}
+          <div className="flex gap-2">
+            <button
+              onClick={handleToggleHistory}
+              className="text-sm px-3 py-2 rounded-lg transition-colors"
+              style={{ border: '1px solid var(--surface-border)', color: showHistory ? 'var(--color-brand)' : undefined, background: showHistory ? 'var(--color-brand-light)' : undefined }}
+            >
+              History
+            </button>
+            {ann.status === 'pending_approval' && (
+              <>
+                <button
+                  onClick={() => handleApprove()}
+                  disabled={approving || rejecting}
+                  className="text-sm px-4 py-2 rounded-lg font-medium disabled:opacity-50 transition-colors"
+                  style={{ background: 'rgba(74,222,128,0.15)', color: '#4ADE80', border: '1px solid rgba(74,222,128,0.3)' }}
+                >
+                  {approving ? 'Approving…' : 'Approve & send'}
+                </button>
+                <button
+                  onClick={handleReject}
+                  disabled={approving || rejecting}
+                  className="text-sm px-4 py-2 rounded-lg text-red-400 hover:text-red-300 transition-colors disabled:opacity-50"
+                  style={{ border: '1px solid rgba(248,113,113,0.3)' }}
+                >
+                  {rejecting ? 'Rejecting…' : 'Send back'}
+                </button>
+              </>
+            )}
+            {ann.status === 'scheduled' && (
               <button
-                onClick={() => handleApprove()}
-                disabled={approving || rejecting}
-                className="text-sm px-4 py-2 rounded-lg font-medium disabled:opacity-50 transition-colors"
-                style={{ background: 'rgba(74,222,128,0.15)', color: '#4ADE80', border: '1px solid rgba(74,222,128,0.3)' }}
-              >
-                {approving ? 'Approving…' : 'Approve & send'}
-              </button>
-              <button
-                onClick={handleReject}
-                disabled={approving || rejecting}
+                onClick={handleCancel}
+                disabled={cancelling}
                 className="text-sm px-4 py-2 rounded-lg text-red-400 hover:text-red-300 transition-colors disabled:opacity-50"
                 style={{ border: '1px solid rgba(248,113,113,0.3)' }}
               >
-                {rejecting ? 'Rejecting…' : 'Send back'}
+                {cancelling ? 'Cancelling…' : 'Cancel'}
               </button>
-            </>
-          )}
-          {ann.status === 'scheduled' && (
-            <button
-              onClick={handleCancel}
-              disabled={cancelling}
-              className="text-sm px-4 py-2 rounded-lg text-red-400 hover:text-red-300 transition-colors disabled:opacity-50"
-              style={{ border: '1px solid rgba(248,113,113,0.3)' }}
-            >
-              {cancelling ? 'Cancelling…' : 'Cancel'}
-            </button>
-          )}
+            )}
+          </div>
         </div>
       </div>
 

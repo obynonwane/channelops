@@ -137,16 +137,15 @@ presenceRoute.get('/:announcementId/stream', async c => {
       stream.writeSSE({ data: '{"type":"ping"}' }).catch(() => clearInterval(ping));
     }, 20_000);
 
-    (stream as unknown as SseStream).onAbort(() => {
-      clearInterval(ping);
-      sseStreams.get(announcementId)?.delete(entry);
-      presenceStore.get(announcementId)?.delete(userId);
-      broadcastPresence(announcementId);
-    });
-
-    // Hold connection open
+    // Hold connection open; clean up when the client disconnects
     await new Promise<void>(resolve => {
-      (stream as unknown as SseStream).onAbort(resolve);
+      (stream as unknown as SseStream).onAbort(() => {
+        clearInterval(ping);
+        sseStreams.get(announcementId)?.delete(entry);
+        presenceStore.get(announcementId)?.delete(userId);
+        broadcastPresence(announcementId);
+        resolve();
+      });
     });
   });
 });

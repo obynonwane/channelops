@@ -30,6 +30,9 @@ export function PresenceAvatars({
     const es = new EventSource(`/api/presence/${encodeURIComponent(announcementId)}/stream`);
     esRef.current = es;
 
+    // Fail silently if the API is unreachable — don't loop-reconnect
+    es.onerror = () => { es.close(); };
+
     es.onmessage = e => {
       try {
         const msg = JSON.parse(e.data as string) as { type: string; users?: PresenceUser[] };
