@@ -28,36 +28,40 @@ partnersRoute.get('/', async c => {
   const orgId = c.get('orgId');
   const db = getDb();
 
-  const rows = await db
-    .select({
-      id: partners.id,
-      name: partners.name,
-      meta: partners.meta,
-      createdAt: partners.createdAt,
-      channelCount: sql<number>`count(${channels.id})::int`,
-    })
-    .from(partners)
-    .leftJoin(channels, eq(channels.partnerId, partners.id))
-    .where(eq(partners.orgId, orgId))
-    .groupBy(partners.id)
-    .orderBy(partners.name);
+  try {
+    const rows = await db
+      .select({
+        id: partners.id,
+        name: partners.name,
+        meta: partners.meta,
+        createdAt: partners.createdAt,
+        channelCount: sql<number>`count(${channels.id})::int`,
+      })
+      .from(partners)
+      .leftJoin(channels, eq(channels.partnerId, partners.id))
+      .where(eq(partners.orgId, orgId))
+      .groupBy(partners.id)
+      .orderBy(partners.name);
 
-  const result = rows.map(r => {
-    const meta = (r.meta ?? {}) as Record<string, unknown>;
-    return {
-      id: r.id,
-      name: r.name,
-      description: (meta['description'] as string | undefined) ?? null,
-      contactName: (meta['contactName'] as string | undefined) ?? null,
-      contactEmail: (meta['contactEmail'] as string | undefined) ?? null,
-      website: (meta['website'] as string | undefined) ?? null,
-      tags: (meta['tags'] as string[] | undefined) ?? [],
-      channelCount: r.channelCount,
-      createdAt: r.createdAt,
-    };
-  });
+    const result = rows.map(r => {
+      const meta = (r.meta ?? {}) as Record<string, unknown>;
+      return {
+        id: r.id,
+        name: r.name,
+        description: (meta['description'] as string | undefined) ?? null,
+        contactName: (meta['contactName'] as string | undefined) ?? null,
+        contactEmail: (meta['contactEmail'] as string | undefined) ?? null,
+        website: (meta['website'] as string | undefined) ?? null,
+        tags: (meta['tags'] as string[] | undefined) ?? [],
+        channelCount: r.channelCount,
+        createdAt: r.createdAt,
+      };
+    });
 
-  return c.json({ partners: result });
+    return c.json({ partners: result });
+  } catch {
+    return c.json({ error: 'Failed to load partners' }, 500);
+  }
 });
 
 // Get a single partner with its channels.
@@ -66,36 +70,40 @@ partnersRoute.get('/:id', async c => {
   const partnerId = c.req.param('id');
   const db = getDb();
 
-  const partner = await db.query.partners.findFirst({
-    where: and(eq(partners.id, partnerId), eq(partners.orgId, orgId)),
-  });
+  try {
+    const partner = await db.query.partners.findFirst({
+      where: and(eq(partners.id, partnerId), eq(partners.orgId, orgId)),
+    });
 
-  if (!partner) return c.json({ error: 'Partner not found' }, 404);
+    if (!partner) return c.json({ error: 'Partner not found' }, 404);
 
-  const partnerChannels = await db.query.channels.findMany({
-    where: and(eq(channels.partnerId, partnerId), eq(channels.orgId, orgId)),
-  });
+    const partnerChannels = await db.query.channels.findMany({
+      where: and(eq(channels.partnerId, partnerId), eq(channels.orgId, orgId)),
+    });
 
-  const meta = (partner.meta ?? {}) as Record<string, unknown>;
+    const meta = (partner.meta ?? {}) as Record<string, unknown>;
 
-  return c.json({
-    partner: {
-      id: partner.id,
-      name: partner.name,
-      description: (meta['description'] as string | undefined) ?? null,
-      contactName: (meta['contactName'] as string | undefined) ?? null,
-      contactEmail: (meta['contactEmail'] as string | undefined) ?? null,
-      website: (meta['website'] as string | undefined) ?? null,
-      tags: (meta['tags'] as string[] | undefined) ?? [],
-      createdAt: partner.createdAt,
-      channels: partnerChannels.map(ch => ({
-        id: ch.id,
-        name: ch.name,
-        platform: ch.platform,
-        env: ch.env,
-      })),
-    },
-  });
+    return c.json({
+      partner: {
+        id: partner.id,
+        name: partner.name,
+        description: (meta['description'] as string | undefined) ?? null,
+        contactName: (meta['contactName'] as string | undefined) ?? null,
+        contactEmail: (meta['contactEmail'] as string | undefined) ?? null,
+        website: (meta['website'] as string | undefined) ?? null,
+        tags: (meta['tags'] as string[] | undefined) ?? [],
+        createdAt: partner.createdAt,
+        channels: partnerChannels.map(ch => ({
+          id: ch.id,
+          name: ch.name,
+          platform: ch.platform,
+          env: ch.env,
+        })),
+      },
+    });
+  } catch {
+    return c.json({ error: 'Failed to load partner' }, 500);
+  }
 });
 
 // Create a partner.
@@ -104,22 +112,26 @@ partnersRoute.post('/', zValidator('json', createSchema), async c => {
   const body = c.req.valid('json');
   const db = getDb();
 
-  const [created] = await db
-    .insert(partners)
-    .values({
-      orgId,
-      name: body.name,
-      meta: {
-        description: body.description,
-        contactName: body.contactName,
-        contactEmail: body.contactEmail,
-        website: body.website,
-        tags: body.tags ?? [],
-      },
-    })
-    .returning();
+  try {
+    const [created] = await db
+      .insert(partners)
+      .values({
+        orgId,
+        name: body.name,
+        meta: {
+          description: body.description,
+          contactName: body.contactName,
+          contactEmail: body.contactEmail,
+          website: body.website,
+          tags: body.tags ?? [],
+        },
+      })
+      .returning();
 
-  return c.json({ partner: created }, 201);
+    return c.json({ partner: created }, 201);
+  } catch {
+    return c.json({ error: 'Failed to create partner' }, 500);
+  }
 });
 
 // Update a partner.

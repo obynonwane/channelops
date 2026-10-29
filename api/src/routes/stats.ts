@@ -13,24 +13,28 @@ statsRoute.get('/', async c => {
   const orgId = c.get('orgId');
   const db = getDb();
 
-  const [[announcementRow], [channelRow], [reminderRow]] = await Promise.all([
-    db
-      .select({ n: count() })
-      .from(announcements)
-      .where(and(eq(announcements.orgId, orgId), eq(announcements.status, 'sent'))),
-    db
-      .select({ n: count() })
-      .from(channels)
-      .where(eq(channels.orgId, orgId)),
-    db
-      .select({ n: count() })
-      .from(reminderConfigs)
-      .where(and(eq(reminderConfigs.orgId, orgId), eq(reminderConfigs.status, 'active'))),
-  ]);
+  try {
+    const [[announcementRow], [channelRow], [reminderRow]] = await Promise.all([
+      db
+        .select({ n: count() })
+        .from(announcements)
+        .where(and(eq(announcements.orgId, orgId), eq(announcements.status, 'sent'))),
+      db
+        .select({ n: count() })
+        .from(channels)
+        .where(eq(channels.orgId, orgId)),
+      db
+        .select({ n: count() })
+        .from(reminderConfigs)
+        .where(and(eq(reminderConfigs.orgId, orgId), eq(reminderConfigs.status, 'active'))),
+    ]);
 
-  return c.json({
-    announcementsSent: Number(announcementRow?.n ?? 0),
-    channelsConnected: Number(channelRow?.n ?? 0),
-    activeReminders:   Number(reminderRow?.n ?? 0),
-  });
+    return c.json({
+      announcementsSent: Number(announcementRow?.n ?? 0),
+      channelsConnected: Number(channelRow?.n ?? 0),
+      activeReminders:   Number(reminderRow?.n ?? 0),
+    });
+  } catch {
+    return c.json({ error: 'Failed to load stats' }, 500);
+  }
 });

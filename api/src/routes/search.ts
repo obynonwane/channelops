@@ -20,6 +20,7 @@ searchRoute.get('/', zValidator('query', searchSchema), async c => {
   const { q } = c.req.valid('query');
   const db = getDb();
 
+  try {
   const [announcementResults, partnerResults, channelResults, conversationResults] = await Promise.all([
     // Announcements — title + source ILIKE search
     db
@@ -94,4 +95,7 @@ searchRoute.get('/', zValidator('query', searchSchema), async c => {
       classification: m.classification,
     })),
   });
+  } catch {
+    return c.json({ error: 'Search failed' }, 500);
+  }
 });

@@ -24,8 +24,12 @@ remindersRoute.get('/', async c => {
   const orgId = c.get('orgId');
   const { spaceId } = c.req.query() as { spaceId?: string };
   const db = getDb();
-  const items = await listReminderConfigs(db, orgId, spaceId);
-  return c.json({ reminders: items });
+  try {
+    const items = await listReminderConfigs(db, orgId, spaceId);
+    return c.json({ reminders: items });
+  } catch {
+    return c.json({ error: 'Failed to load reminders' }, 500);
+  }
 });
 
 // Get one reminder
@@ -33,10 +37,14 @@ remindersRoute.get('/:id', async c => {
   const orgId = c.get('orgId');
   const id = c.req.param('id');
   const db = getDb();
-  const reminder = await getReminderConfig(db, id, orgId);
-  if (!reminder) return c.json({ error: 'Not found' }, 404);
-  const targets = await listReminderTargets(db, id);
-  return c.json({ reminder, targets });
+  try {
+    const reminder = await getReminderConfig(db, id, orgId);
+    if (!reminder) return c.json({ error: 'Not found' }, 404);
+    const targets = await listReminderTargets(db, id);
+    return c.json({ reminder, targets });
+  } catch {
+    return c.json({ error: 'Failed to load reminder' }, 500);
+  }
 });
 
 const createSchema = z.object({
@@ -114,7 +122,9 @@ remindersRoute.post(
 
       return c.json({ reminder });
     } catch (err) {
-      return c.json({ error: String(err) }, 404);
+      const msg = String(err);
+      const isNotFound = msg.toLowerCase().includes('not found') || msg.includes('404');
+      return c.json({ error: msg }, isNotFound ? 404 : 400);
     }
   }
 );

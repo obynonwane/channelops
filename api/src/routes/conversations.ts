@@ -27,38 +27,42 @@ conversationsRoute.get('/', async c => {
   const { status, type } = c.req.query() as { status?: string; type?: string };
   const db = getDb();
 
-  const rows = await db
-    .select({
-      id: monitoredMessages.id,
-      channelId: monitoredMessages.channelId,
-      channelName: channels.name,
-      channelPlatform: channels.platform,
-      senderId: monitoredMessages.senderId,
-      senderName: monitoredMessages.senderName,
-      body: monitoredMessages.body,
-      classification: monitoredMessages.classification,
-      confidence: monitoredMessages.confidence,
-      status: monitoredMessages.status,
-      priority: monitoredMessages.priority,
-      assigneeId: monitoredMessages.assigneeId,
-      assigneeName: users.name,
-      receivedAt: monitoredMessages.receivedAt,
-      resolvedAt: monitoredMessages.resolvedAt,
-    })
-    .from(monitoredMessages)
-    .leftJoin(channels, eq(channels.id, monitoredMessages.channelId))
-    .leftJoin(users, eq(users.id, monitoredMessages.assigneeId))
-    .where(
-      and(
-        eq(monitoredMessages.orgId, orgId),
-        ...(status && status !== 'all' ? [eq(monitoredMessages.status, status)] : []),
-        ...(type && type !== 'all' ? [eq(monitoredMessages.classification, type)] : []),
+  try {
+    const rows = await db
+      .select({
+        id: monitoredMessages.id,
+        channelId: monitoredMessages.channelId,
+        channelName: channels.name,
+        channelPlatform: channels.platform,
+        senderId: monitoredMessages.senderId,
+        senderName: monitoredMessages.senderName,
+        body: monitoredMessages.body,
+        classification: monitoredMessages.classification,
+        confidence: monitoredMessages.confidence,
+        status: monitoredMessages.status,
+        priority: monitoredMessages.priority,
+        assigneeId: monitoredMessages.assigneeId,
+        assigneeName: users.name,
+        receivedAt: monitoredMessages.receivedAt,
+        resolvedAt: monitoredMessages.resolvedAt,
+      })
+      .from(monitoredMessages)
+      .leftJoin(channels, eq(channels.id, monitoredMessages.channelId))
+      .leftJoin(users, eq(users.id, monitoredMessages.assigneeId))
+      .where(
+        and(
+          eq(monitoredMessages.orgId, orgId),
+          ...(status && status !== 'all' ? [eq(monitoredMessages.status, status)] : []),
+          ...(type && type !== 'all' ? [eq(monitoredMessages.classification, type)] : []),
+        )
       )
-    )
-    .orderBy(desc(monitoredMessages.receivedAt))
-    .limit(100);
+      .orderBy(desc(monitoredMessages.receivedAt))
+      .limit(100);
 
-  return c.json({ conversations: rows, meta: { status: status ?? 'all', type: type ?? 'all' } });
+    return c.json({ conversations: rows, meta: { status: status ?? 'all', type: type ?? 'all' } });
+  } catch {
+    return c.json({ error: 'Failed to load conversations' }, 500);
+  }
 });
 
 conversationsRoute.get('/:id', async c => {
@@ -66,12 +70,16 @@ conversationsRoute.get('/:id', async c => {
   const id = c.req.param('id');
   const db = getDb();
 
-  const row = await db.query.monitoredMessages.findFirst({
-    where: and(eq(monitoredMessages.id, id), eq(monitoredMessages.orgId, orgId)),
-  });
+  try {
+    const row = await db.query.monitoredMessages.findFirst({
+      where: and(eq(monitoredMessages.id, id), eq(monitoredMessages.orgId, orgId)),
+    });
 
-  if (!row) return c.json({ error: 'Conversation not found' }, 404);
-  return c.json({ conversation: row });
+    if (!row) return c.json({ error: 'Conversation not found' }, 404);
+    return c.json({ conversation: row });
+  } catch {
+    return c.json({ error: 'Failed to load conversation' }, 500);
+  }
 });
 
 conversationsRoute.patch('/:id', zValidator('json', patchSchema), async c => {
