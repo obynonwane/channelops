@@ -645,7 +645,23 @@ export default function IntegrationsPage() {
       {/* Teams connect modal */}
       {teamsModal && (
         <ConnectModal title="Connect Microsoft Teams" onClose={() => setTeamsModal(false)}>
-          <p className="text-slate-400 text-sm mb-5">
+          {/* OAuth option — recommended */}
+          <div className="mb-5 rounded-lg p-4" style={{ background: 'rgba(98,100,167,0.12)', border: '1px solid rgba(98,100,167,0.3)' }}>
+            <p className="text-sm font-medium text-white mb-1">Connect with Microsoft (Recommended)</p>
+            <p className="text-xs text-slate-400 mb-3">Sign in with your Microsoft account and pick the exact channel to connect. No webhook setup required.</p>
+            <a
+              href={`${process.env['NEXT_PUBLIC_API_URL'] ?? ''}/api/connectors/teams/oauth/start`}
+              className="inline-flex items-center gap-2 text-sm font-medium px-4 py-2 rounded-lg"
+              style={{ background: '#6264A7', color: '#fff' }}
+            >
+              Sign in with Microsoft
+            </a>
+          </div>
+          <div className="relative my-4">
+            <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-slate-700" /></div>
+            <div className="relative flex justify-center"><span className="px-3 text-xs text-slate-500" style={{ background: 'var(--modal-bg, #1E1E1E)' }}>or connect via webhook</span></div>
+          </div>
+          <p className="text-slate-400 text-sm mb-4">
             Add an Incoming Webhook connector to a Teams channel under <strong className="text-white">channel settings → Connectors → Incoming Webhook</strong>, then paste the URL here.
           </p>
           <div className="space-y-4">
@@ -666,7 +682,23 @@ export default function IntegrationsPage() {
       {/* Google Chat connect modal */}
       {gcModal && (
         <ConnectModal title="Connect Google Chat" onClose={() => setGcModal(false)}>
-          <p className="text-slate-400 text-sm mb-5">
+          {/* OAuth option — recommended */}
+          <div className="mb-5 rounded-lg p-4" style={{ background: 'rgba(0,120,212,0.12)', border: '1px solid rgba(0,120,212,0.3)' }}>
+            <p className="text-sm font-medium text-white mb-1">Connect with Google (Recommended)</p>
+            <p className="text-xs text-slate-400 mb-3">Sign in with your Google account and pick the exact Chat space to connect. No webhook setup required.</p>
+            <a
+              href={`${process.env['NEXT_PUBLIC_API_URL'] ?? ''}/api/connectors/google-chat/oauth/start`}
+              className="inline-flex items-center gap-2 text-sm font-medium px-4 py-2 rounded-lg"
+              style={{ background: '#0078D4', color: '#fff' }}
+            >
+              Sign in with Google
+            </a>
+          </div>
+          <div className="relative my-4">
+            <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-slate-700" /></div>
+            <div className="relative flex justify-center"><span className="px-3 text-xs text-slate-500" style={{ background: 'var(--modal-bg, #1E1E1E)' }}>or connect via webhook</span></div>
+          </div>
+          <p className="text-slate-400 text-sm mb-4">
             Open your Google Chat space, click the space name → <strong className="text-white">Manage webhooks</strong>, create a webhook, and paste the URL here.
           </p>
           <div className="space-y-4">

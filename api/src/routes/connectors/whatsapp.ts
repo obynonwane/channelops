@@ -2,12 +2,12 @@ import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import crypto from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { eq, and } from 'drizzle-orm';
 import { getDb } from '../../database.js';
 import { orgContext } from '../../middleware/org-context.js';
 import { addWhatsAppNumber } from '../../services/whatsapp-connector.js';
 import { getPlatformConnectionsByOrg } from '../../repositories/platform-connections.js';
-import { platformConnections } from '../../db/index.js';
+import { platformConnections, whatsappSessions, whatsappTemplates, channels } from '../../db/index.js';
 import { ingestMessage } from '../../services/monitoring.js';
 import type { HonoEnv } from '../../hono-types.js';
 
@@ -84,8 +84,23 @@ whatsappRoute.post('/webhook', async c => {
     if (!changes?.length) continue;
 
     for (const change of changes) {
+      const field = String(change['field'] ?? '');
       const value = change['value'] as Record<string, unknown> | undefined;
       if (!value) continue;
+
+      // ── Template status update ──────────────────────────────────────────────
+      if (field === 'message_template_status_update') {
+        const metaTemplateId = String(value['message_template_id'] ?? '');
+        const event = String(value['event'] ?? '');
+        const reason = value['reason'] as string | undefined;
+        if (metaTemplateId) {
+          const newStatus = event === 'APPROVED' ? 'APPROVED' : event === 'REJECTED' ? 'REJECTED' : event === 'PAUSED' ? 'PAUSED' : 'PENDING';
+          await db.update(whatsappTemplates)
+            .set({ status: newStatus, ...(reason ? { rejectionReason: reason } : {}), metaSyncedAt: new Date() })
+            .where(eq(whatsappTemplates.templateId, metaTemplateId));
+        }
+        continue;
+      }
 
       const phoneNumberId = String(value['phone_number_id'] ?? '');
       const messages = value['messages'] as Array<Record<string, unknown>> | undefined;
@@ -109,6 +124,24 @@ whatsappRoute.post('/webhook', async c => {
 
         const from = String(msg['from'] ?? '');
         const msgId = String(msg['id'] ?? '');
+
+        // Update WhatsApp session window: 24h from last inbound message
+        const sessionExpiry = new Date(Date.now() + 24 * 60 * 60 * 1000);
+        const channel = await db.query.channels.findFirst({
+          where: and(
+            eq(channels.orgId, conn.orgId),
+            eq(channels.platform, 'whatsapp'),
+            eq(channels.externalId, from)
+          ),
+        });
+        if (channel) {
+          await db.insert(whatsappSessions)
+            .values({ channelId: channel.id, sessionExpiresAt: sessionExpiry })
+            .onConflictDoUpdate({
+              target: whatsappSessions.channelId,
+              set: { sessionExpiresAt: sessionExpiry, updatedAt: new Date() },
+            });
+        }
 
         await ingestMessage(db, {
           orgId: conn.orgId,

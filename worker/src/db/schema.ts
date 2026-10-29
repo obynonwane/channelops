@@ -639,6 +639,32 @@ export const partnerCustomFields = pgTable(
   t => [index('partner_custom_fields_partner_idx').on(t.partnerId), unique().on(t.partnerId, t.fieldDefId)]
 );
 
+// ─── WHATSAPP TEMPLATES ──────────────────────────────────────────────────────
+
+export const whatsappTemplates = pgTable(
+  'whatsapp_templates',
+  {
+    id:              uuid('id').primaryKey().defaultRandom(),
+    orgId:           uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
+    connectionId:    uuid('connection_id').notNull().references(() => platformConnections.id, { onDelete: 'cascade' }),
+    templateName:    text('template_name').notNull(),
+    templateId:      text('template_id'),
+    language:        text('language').notNull().default('en_US'),
+    category:        text('category').notNull().default('MARKETING'),
+    status:          text('status').notNull().default('PENDING'),
+    headerText:      text('header_text'),
+    bodyText:        text('body_text').notNull(),
+    footerText:      text('footer_text'),
+    rejectionReason: text('rejection_reason'),
+    metaSyncedAt:    timestamp('meta_synced_at', { withTimezone: true }),
+    createdAt:       timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [
+    index('wa_templates_org_idx').on(t.orgId, t.status),
+    index('wa_templates_conn_idx').on(t.connectionId),
+  ]
+);
+
 // ─── DESIGNATED CONTACTS ──────────────────────────────────────────────────────
 
 export const designatedContacts = pgTable(

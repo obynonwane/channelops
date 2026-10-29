@@ -18,6 +18,7 @@ import {
   partnerFieldDefinitions,
   partnerCustomFields,
   whatsappSessions,
+  whatsappTemplates,
   frequencyLog,
 } from '../db/index.js';
 import { sendSlackMessage } from '../senders/slack.js';
@@ -88,9 +89,11 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
   });
   if (!conn) return;
 
-  const meta = conn.meta as Record<string, string> | null;
-  const encryptedToken = meta?.['token'];
-  if (!encryptedToken) return;
+  const meta = conn.meta as Record<string, unknown> | null;
+  const isOAuth = meta?.['authType'] === 'oauth';
+  const encryptedToken = meta?.['token'] as string | undefined;
+  // OAuth connections use accessToken/refreshToken in meta — no 'token' field
+  if (!encryptedToken && !isOAuth) return;
 
   // ── Variable substitution ────────────────────────────────────────────────
   const rawPayload = variant.payload as { title: string; text: string };
@@ -149,72 +152,104 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
     let messageId = '';
 
     if (channel.platform === 'slack') {
-      ({ messageId } = await sendSlackMessage(encryptedToken, channel.externalId, payload, branding));
+      ({ messageId } = await sendSlackMessage(encryptedToken ?? '', channel.externalId, payload, branding));
     } else if (channel.platform === 'telegram') {
-      ({ messageId } = await sendTelegramMessage(encryptedToken, channel.externalId, payload, branding));
+      ({ messageId } = await sendTelegramMessage(encryptedToken ?? '', channel.externalId, payload, branding));
     } else if (channel.platform === 'discord') {
-      ({ messageId } = await sendDiscordMessage(encryptedToken, channel.externalId, payload));
+      ({ messageId } = await sendDiscordMessage(encryptedToken ?? '', channel.externalId, payload));
     } else if (channel.platform === 'teams') {
       const { decryptSecret } = await import('../db/index.js');
-      ({ messageId } = await sendTeamsMessage(decryptSecret(encryptedToken), payload, branding));
+      ({ messageId } = await sendTeamsMessage(
+        encryptedToken ? decryptSecret(encryptedToken) : '',
+        payload,
+        branding,
+        {
+          ...(meta != null ? { meta } : {}),
+          decryptFn: decryptSecret,
+          updateMetaFn: async updates => {
+            await db.update(platformConnections).set({ meta: updates }).where(eq(platformConnections.id, conn.id));
+          },
+        }
+      ));
     } else if (channel.platform === 'whatsapp') {
+      const phoneNumberId = String(meta?.['phoneNumberId'] ?? '');
+      if (!phoneNumberId) throw new Error('WhatsApp phoneNumberId missing');
+
       const session = await db.query.whatsappSessions.findFirst({
         where: eq(whatsappSessions.channelId, channel.id),
       });
-      if (session?.sessionExpiresAt && session.sessionExpiresAt < new Date()) {
-        if (session.fallbackTemplateId) {
-          const phoneNumberId = meta?.['phoneNumberId'] ?? '';
-          const res = await fetch(
-            `https://graph.facebook.com/v18.0/${phoneNumberId}/messages`,
-            {
-              method: 'POST',
-              headers: { Authorization: `Bearer ${encryptedToken}`, 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                messaging_product: 'whatsapp',
-                to: channel.externalId,
-                type: 'template',
-                template: {
-                  name: session.fallbackTemplateId,
-                  language: { code: 'en_US' },
-                  components: [{ type: 'body', parameters: [{ type: 'text', text: payload.title }] }],
-                },
-              }),
-            }
-          );
-          const json = await res.json() as { messages?: Array<{ id: string }> };
-          messageId = json.messages?.[0]?.id ?? '';
-        } else {
-          throw new Error('WhatsApp session expired — renew in platform connections');
+      const windowOpen = session?.sessionExpiresAt && session.sessionExpiresAt > new Date();
+
+      if (!windowOpen) {
+        // Session window closed — must use an approved template
+        const approvedTemplate = await db.query.whatsappTemplates.findFirst({
+          where: and(
+            eq(whatsappTemplates.orgId, announcement.orgId),
+            eq(whatsappTemplates.status, 'APPROVED')
+          ),
+        });
+        if (!approvedTemplate) {
+          await db.update(deliveryLog)
+            .set({ status: 'failed', error: 'WhatsApp 24h session window closed and no approved template available. Submit a template in Settings → WhatsApp Templates.' })
+            .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channelId)));
+          return;
         }
+        const res = await fetch(
+          `https://graph.facebook.com/v19.0/${phoneNumberId}/messages`,
+          {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${encryptedToken ?? ''}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              messaging_product: 'whatsapp',
+              to: channel.externalId,
+              type: 'template',
+              template: {
+                name: approvedTemplate.templateName,
+                language: { code: approvedTemplate.language },
+                components: [{ type: 'body', parameters: [{ type: 'text', text: payload.text }] }],
+              },
+            }),
+          }
+        );
+        const json = await res.json() as { messages?: Array<{ id: string }> };
+        messageId = json.messages?.[0]?.id ?? '';
       } else {
-        const phoneNumberId = meta?.['phoneNumberId'] ?? '';
-        if (!phoneNumberId) throw new Error('WhatsApp phoneNumberId missing');
-        ({ messageId } = await sendWhatsAppMessage(encryptedToken, phoneNumberId, channel.externalId, payload, orgName));
+        ({ messageId } = await sendWhatsAppMessage(encryptedToken ?? '', phoneNumberId, channel.externalId, payload, orgName));
       }
     } else if (channel.platform === 'sms') {
-      const accountSid = meta?.['accountSid'] ?? '';
-      const fromNumber = meta?.['fromNumber'] ?? '';
+      const accountSid = String(meta?.['accountSid'] ?? '');
+      const fromNumber = String(meta?.['fromNumber'] ?? '');
       if (!accountSid || !fromNumber) throw new Error('SMS missing accountSid or fromNumber');
-      ({ messageId } = await sendSmsMessage(accountSid, encryptedToken, fromNumber, channel.externalId, payload, orgName));
+      ({ messageId } = await sendSmsMessage(accountSid, encryptedToken ?? '', fromNumber, channel.externalId, payload, orgName));
     } else if (channel.platform === 'email') {
-      const connFromEmail = meta?.['fromEmail'] ?? '';
-      const fromName = meta?.['fromName'] ?? '';
+      const connFromEmail = String(meta?.['fromEmail'] ?? '');
+      const fromName = String(meta?.['fromName'] ?? '');
       if (!connFromEmail) throw new Error('Email missing fromEmail');
       const fromEmail = org?.emailDomain && org.emailDomainVerified ? `noreply@${org.emailDomain}` : connFromEmail;
       ({ messageId } = await sendEmailMessage(fromEmail, fromName, channel.externalId, payload, branding.emailFromName, announcement.orgId, branding));
     } else if (channel.platform === 'line') {
-      ({ messageId } = await sendLineMessage(encryptedToken, channel.externalId, payload, orgName));
+      ({ messageId } = await sendLineMessage(encryptedToken ?? '', channel.externalId, payload, orgName));
     } else if (channel.platform === 'viber') {
-      ({ messageId } = await sendViberMessage(encryptedToken, channel.externalId, payload, orgName));
+      ({ messageId } = await sendViberMessage(encryptedToken ?? '', channel.externalId, payload, orgName));
     } else if (channel.platform === 'google_chat') {
       const { decryptSecret } = await import('../db/index.js');
-      ({ messageId } = await sendGoogleChatMessage(decryptSecret(encryptedToken), payload));
+      ({ messageId } = await sendGoogleChatMessage(
+        encryptedToken ? decryptSecret(encryptedToken) : '',
+        payload,
+        {
+          ...(meta != null ? { meta } : {}),
+          decryptFn: decryptSecret,
+          updateMetaFn: async updates => {
+            await db.update(platformConnections).set({ meta: updates }).where(eq(platformConnections.id, conn.id));
+          },
+        }
+      ));
     } else if (channel.platform === 'mattermost') {
       const { decryptSecret } = await import('../db/index.js');
-      ({ messageId } = await sendMattermostMessage(decryptSecret(encryptedToken), payload));
+      ({ messageId } = await sendMattermostMessage(decryptSecret(encryptedToken ?? ''), payload));
     } else if (channel.platform === 'rocketchat') {
       const { decryptSecret } = await import('../db/index.js');
-      ({ messageId } = await sendRocketchatMessage(decryptSecret(encryptedToken), payload));
+      ({ messageId } = await sendRocketchatMessage(decryptSecret(encryptedToken ?? ''), payload));
     } else {
       await db.update(deliveryLog)
         .set({ status: 'skipped' })

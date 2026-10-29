@@ -1,0 +1,147 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+
+const API = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
+
+type Space = { name: string; displayName: string };
+
+export default function GoogleChatPickPage() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const session = searchParams.get('session') ?? '';
+
+  const [spaces, setSpaces] = useState<Space[]>([]);
+  const [selected, setSelected] = useState<Space | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [connecting, setConnecting] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!session) {
+      setError('Missing session. Please start the connect flow again.');
+      setLoading(false);
+      return;
+    }
+    fetch(`${API}/api/connectors/google-chat/spaces?session=${session}`, { credentials: 'include' })
+      .then(r => r.json())
+      .then((data: { spaces?: Space[]; error?: string }) => {
+        if (data.error) { setError(data.error); return; }
+        setSpaces(data.spaces ?? []);
+      })
+      .catch(() => setError('Failed to load your Google Chat spaces. Please try again.'))
+      .finally(() => setLoading(false));
+  }, [session]);
+
+  async function connect() {
+    if (!selected) return;
+    setConnecting(true);
+    setError('');
+    try {
+      const res = await fetch(`${API}/api/connectors/google-chat/oauth/connect`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          session,
+          spaceName: selected.name,
+          displayName: selected.displayName,
+        }),
+      });
+      const data = await res.json() as { ok?: boolean; error?: string };
+      if (!res.ok || data.error) {
+        setError(data.error ?? 'Connection failed. Please try again.');
+        return;
+      }
+      router.push('/settings/integrations?connected=google_chat');
+    } catch {
+      setError('Connection failed. Please check your connection and try again.');
+    } finally {
+      setConnecting(false);
+    }
+  }
+
+  return (
+    <div style={{ maxWidth: 520, margin: '60px auto', padding: '0 1rem' }}>
+      <div style={{ marginBottom: '1.5rem' }}>
+        <a href="/settings/integrations" style={{ color: '#C84000', fontSize: 13, textDecoration: 'none' }}>
+          ← Back to integrations
+        </a>
+      </div>
+
+      <div style={{ background: '#fff', border: '1px solid #E5E3DF', borderRadius: 12, padding: '2rem' }}>
+        {/* Header */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: '1.5rem' }}>
+          <div style={{ width: 40, height: 40, borderRadius: 8, background: '#0078D4', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontWeight: 700, fontSize: 18 }}>
+            G
+          </div>
+          <div>
+            <h1 style={{ margin: 0, fontSize: 18, fontWeight: 600, color: '#0F0E0C' }}>
+              Select a Google Chat space
+            </h1>
+            <p style={{ margin: 0, fontSize: 13, color: '#6B7280' }}>
+              Choose which space to connect
+            </p>
+          </div>
+        </div>
+
+        {error && (
+          <div style={{ background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 8, padding: '0.75rem 1rem', marginBottom: '1rem', color: '#DC2626', fontSize: 14 }}>
+            {error}
+          </div>
+        )}
+
+        {loading ? (
+          <div style={{ textAlign: 'center', padding: '2rem', color: '#6B7280' }}>
+            Loading your Google Chat spaces…
+          </div>
+        ) : (
+          <>
+            <div style={{ marginBottom: '1.5rem' }}>
+              <label style={{ display: 'block', fontSize: 13, fontWeight: 500, color: '#374151', marginBottom: 6 }}>
+                Spaces
+              </label>
+              {spaces.length === 0 ? (
+                <div style={{ background: '#F7F6F3', borderRadius: 8, padding: '1rem', color: '#6B7280', fontSize: 14 }}>
+                  No spaces found. Make sure you're a member of at least one Google Chat space (not a direct message).
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 320, overflowY: 'auto' }}>
+                  {spaces.map(space => (
+                    <button
+                      key={space.name}
+                      onClick={() => setSelected(space)}
+                      style={{
+                        textAlign: 'left', padding: '0.75rem 1rem', borderRadius: 8,
+                        border: `2px solid ${selected?.name === space.name ? '#C84000' : '#E5E3DF'}`,
+                        background: selected?.name === space.name ? '#FFF8F5' : '#fff',
+                        cursor: 'pointer', fontSize: 14, color: '#0F0E0C',
+                        fontWeight: selected?.name === space.name ? 600 : 400,
+                      }}
+                    >
+                      {space.displayName || space.name}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <button
+              onClick={connect}
+              disabled={!selected || connecting}
+              style={{
+                width: '100%', padding: '0.75rem', borderRadius: 8, border: 'none',
+                background: !selected ? '#E5E3DF' : '#C84000',
+                color: !selected ? '#9CA3AF' : '#fff',
+                fontWeight: 600, fontSize: 15, cursor: !selected ? 'not-allowed' : 'pointer',
+              }}
+            >
+              {connecting ? 'Connecting…' : 'Connect space'}
+            </button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
