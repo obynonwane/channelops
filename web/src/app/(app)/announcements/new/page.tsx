@@ -26,6 +26,7 @@ export default function NewAnnouncementPage() {
   const [sendAt, setSendAt] = useState('');
   const [trackLinks, setTrackLinks] = useState(false);
   const [emailSubject, setEmailSubject] = useState('');
+  const [volumeWarning, setVolumeWarning] = useState<{ currentDayCount: number; dailyAverage: number } | null>(null);
 
   useEffect(() => {
     // Pre-fill from template URL params
@@ -76,9 +77,10 @@ export default function NewAnnouncementPage() {
     }
   }
 
-  async function handleSend() {
+  async function handleSend(force = false) {
     setLoading(true);
     setError('');
+    setVolumeWarning(null);
     try {
       // Persist options before submitting
       const updateFields: Record<string, unknown> = {};
@@ -92,12 +94,22 @@ export default function NewAnnouncementPage() {
         await announcements.update(announcementId, updateFields as Parameters<typeof announcements.update>[1]);
       }
       // Convert datetime-local (local time) to UTC ISO string for the API.
-      const opts = sendAt !== '' ? { sendAt: new Date(sendAt).toISOString() } : undefined;
-      await announcements.submit(announcementId, opts);
+      const opts: Record<string, unknown> = sendAt !== '' ? { sendAt: new Date(sendAt).toISOString() } : {};
+      if (force) opts['force'] = true;
+      await announcements.submit(announcementId, opts as Parameters<typeof announcements.submit>[1]);
 
       router.push('/announcements');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Send failed');
+      const msg = err instanceof Error ? err.message : '';
+      // Parse volume anomaly 409 response
+      try {
+        const parsed = JSON.parse(msg);
+        if (parsed?.volumeAnomaly) {
+          setVolumeWarning({ currentDayCount: parsed.currentDayCount, dailyAverage: parsed.dailyAverage });
+          return;
+        }
+      } catch { /* not JSON */ }
+      setError(msg || 'Send failed');
     } finally {
       setLoading(false);
     }
@@ -442,12 +454,41 @@ export default function NewAnnouncementPage() {
               ← Back
             </button>
             <button
-              onClick={handleSend}
+              onClick={() => handleSend()}
               disabled={loading}
               className="btn btn-primary"
             >
               {loading ? 'Sending…' : 'Send now'}
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Volume anomaly confirmation modal */}
+      {volumeWarning && (
+        <div style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.6)' }}>
+          <div style={{ background: '#1A1D24', border: '1px solid rgba(248,113,113,0.3)', borderRadius: 12, padding: 24, maxWidth: 440, width: '90%' }}>
+            <h3 style={{ fontSize: 16, fontWeight: 600, marginBottom: 8, color: '#F87171' }}>Unusually high send volume</h3>
+            <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.65)', marginBottom: 16, lineHeight: 1.6 }}>
+              Your account has sent to <strong style={{ color: '#fff' }}>{volumeWarning.currentDayCount}</strong> channels today, compared to a daily average of <strong style={{ color: '#fff' }}>{volumeWarning.dailyAverage}</strong>. This is more than 3× your usual volume.
+            </p>
+            <p style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)', marginBottom: 20 }}>
+              If this is intentional (e.g. a new partner cohort was added), you can proceed. Otherwise, review your channel list before sending.
+            </p>
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+              <button
+                onClick={() => setVolumeWarning(null)}
+                style={{ padding: '8px 16px', borderRadius: 6, border: '1px solid rgba(255,255,255,0.12)', background: 'none', color: 'rgba(255,255,255,0.7)', cursor: 'pointer', fontSize: 13 }}
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => { setVolumeWarning(null); handleSend(true); }}
+                style={{ padding: '8px 16px', borderRadius: 6, border: 'none', background: '#C84000', color: '#fff', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}
+              >
+                Send anyway
+              </button>
+            </div>
           </div>
         </div>
       )}

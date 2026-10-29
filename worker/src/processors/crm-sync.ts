@@ -11,7 +11,7 @@ import type { Db } from '../db/client.js';
 
 export type CrmSyncJob = {
   orgId: string;
-  provider: 'hubspot' | 'salesforce' | 'pipedrive' | 'attio';
+  provider: 'hubspot' | 'salesforce' | 'pipedrive' | 'attio' | 'airtable' | 'notion';
   connectionId: string;
 };
 
@@ -101,6 +101,81 @@ async function fetchAttio(accessToken: string): Promise<PartnerRecord[]> {
   });
 }
 
+async function fetchAirtable(meta: Record<string, unknown>): Promise<PartnerRecord[]> {
+  const accessToken = meta['access_token'];
+  const baseId = meta['base_id'];
+  const tableName = meta['table_name'];
+  if (typeof accessToken !== 'string' || typeof baseId !== 'string' || typeof tableName !== 'string') {
+    throw new Error('Airtable connection missing required meta fields');
+  }
+
+  const res = await fetch(
+    `https://api.airtable.com/v0/${encodeURIComponent(baseId)}/${encodeURIComponent(tableName)}?maxRecords=200`,
+    { headers: { Authorization: `Bearer ${accessToken}` } }
+  );
+  if (!res.ok) throw new Error(`Airtable API error: ${res.status}`);
+  const data = await res.json() as { records: Array<{ id: string; fields: Record<string, unknown> }> };
+
+  return (data.records ?? []).map(r => {
+    const f = r.fields;
+    const name =
+      (typeof f['Name'] === 'string' ? f['Name'] : null) ??
+      (typeof f['Full Name'] === 'string' ? f['Full Name'] : null) ??
+      (typeof f['Contact Name'] === 'string' ? f['Contact Name'] : null) ??
+      `Airtable Record ${r.id}`;
+    const email =
+      (typeof f['Email'] === 'string' ? f['Email'] : null) ??
+      (typeof f['email'] === 'string' ? f['email'] : null);
+    const company =
+      (typeof f['Company'] === 'string' ? f['Company'] : null) ??
+      (typeof f['Organization'] === 'string' ? f['Organization'] : null);
+    return { crmId: r.id, name, email, company };
+  });
+}
+
+async function fetchNotion(meta: Record<string, unknown>): Promise<PartnerRecord[]> {
+  const accessToken = meta['access_token'];
+  const databaseId = meta['database_id'];
+  if (typeof accessToken !== 'string' || typeof databaseId !== 'string') {
+    throw new Error('Notion connection missing access_token or database_id');
+  }
+
+  const res = await fetch(`https://api.notion.com/v1/databases/${databaseId}/query`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Notion-Version': '2022-06-28',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ page_size: 200 }),
+  });
+  if (!res.ok) throw new Error(`Notion API error: ${res.status}`);
+
+  type NotionProp = { type: string; title?: Array<{ plain_text?: string }>; email?: string; rich_text?: Array<{ plain_text?: string }> };
+  const data = await res.json() as { results: Array<{ id: string; properties: Record<string, NotionProp> }> };
+
+  return (data.results ?? []).map(page => {
+    const props = page.properties;
+    let name = `Notion Page ${page.id}`;
+    let email: string | null = null;
+    let company: string | null = null;
+
+    for (const [key, prop] of Object.entries(props)) {
+      if (prop.type === 'title' && prop.title?.[0]?.plain_text) {
+        name = prop.title[0].plain_text;
+      }
+      if (prop.type === 'email' && prop.email) {
+        email = prop.email;
+      }
+      const kl = key.toLowerCase();
+      if (prop.type === 'rich_text' && (kl === 'company' || kl === 'organization')) {
+        company = prop.rich_text?.[0]?.plain_text ?? null;
+      }
+    }
+    return { crmId: page.id, name, email, company };
+  });
+}
+
 // ── Upsert partners ───────────────────────────────────────────────────────────
 
 async function syncPartners(db: Db, orgId: string, provider: string, records: PartnerRecord[]): Promise<number> {
@@ -139,8 +214,8 @@ export async function processCrmSync(data: CrmSyncJob): Promise<void> {
     return;
   }
 
-  const meta = conn.meta as Record<string, unknown> | null;
-  const accessToken = meta?.['access_token'];
+  const meta: Record<string, unknown> = (conn.meta as Record<string, unknown> | null) ?? {};
+  const accessToken = meta['access_token'];
   if (typeof accessToken !== 'string') {
     console.error(`[crm-sync] no access_token for connection ${connectionId}`);
     await db.update(crmConnections).set({ status: 'error' }).where(eq(crmConnections.id, connectionId));
@@ -149,10 +224,12 @@ export async function processCrmSync(data: CrmSyncJob): Promise<void> {
 
   let records: PartnerRecord[];
   try {
-    if (provider === 'hubspot')    records = await fetchHubSpot(accessToken);
+    if (provider === 'hubspot')         records = await fetchHubSpot(accessToken);
     else if (provider === 'salesforce') records = await fetchSalesforce(accessToken);
     else if (provider === 'pipedrive')  records = await fetchPipedrive(accessToken);
     else if (provider === 'attio')      records = await fetchAttio(accessToken);
+    else if (provider === 'airtable')   records = await fetchAirtable(meta);
+    else if (provider === 'notion')     records = await fetchNotion(meta);
     else throw new Error(`Unknown provider: ${provider}`);
   } catch (err) {
     console.error(`[crm-sync] fetch failed for ${provider}:`, err);

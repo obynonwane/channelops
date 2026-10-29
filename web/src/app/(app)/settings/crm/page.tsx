@@ -22,14 +22,19 @@ type CrmPlatformDef = {
   name: string;
   logo: string;
   description: string;
+  connectType: 'oauth' | 'pat';
 };
 
 const CRM_DEFS: CrmPlatformDef[] = [
-  { id: 'hubspot',     name: 'HubSpot',    logo: '🟠', description: 'Sync contacts and companies. Auto-tag partners from HubSpot deals.' },
-  { id: 'salesforce',  name: 'Salesforce', logo: '☁️', description: 'Pull partner accounts from Salesforce. Keep partner lists in sync automatically.' },
-  { id: 'pipedrive',   name: 'Pipedrive',  logo: '🎯', description: 'Sync deals and contacts. Map deal stage to partner status.' },
-  { id: 'attio',       name: 'Attio',      logo: '🔷', description: 'Pull workspace members from Attio lists as ChannelOps partners.' },
+  { id: 'hubspot',    name: 'HubSpot',    logo: '🟠', description: 'Sync contacts and companies. Auto-tag partners from HubSpot deals.',              connectType: 'oauth' },
+  { id: 'salesforce', name: 'Salesforce', logo: '☁️', description: 'Pull partner accounts from Salesforce. Keep partner lists in sync automatically.', connectType: 'oauth' },
+  { id: 'pipedrive',  name: 'Pipedrive',  logo: '🎯', description: 'Sync deals and contacts. Map deal stage to partner status.',                      connectType: 'oauth' },
+  { id: 'attio',      name: 'Attio',      logo: '🔷', description: 'Pull workspace members from Attio lists as ChannelOps partners.',                  connectType: 'oauth' },
+  { id: 'notion',     name: 'Notion',     logo: '⬜', description: 'Sync a Notion database of contacts directly as ChannelOps partners.',              connectType: 'oauth' },
+  { id: 'airtable',   name: 'Airtable',   logo: '🟦', description: 'Connect an Airtable base and table. Contacts sync as ChannelOps partners.',        connectType: 'pat' },
 ];
+
+type AirtableForm = { accessToken: string; baseId: string; tableName: string };
 
 export default function CrmPage() {
   const [connections, setConnections] = useState<CrmConnection[]>([]);
@@ -37,6 +42,12 @@ export default function CrmPage() {
   const [error, setError] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [syncLoading, setSyncLoading] = useState(false);
+
+  // Airtable PAT modal
+  const [airtableModal, setAirtableModal] = useState(false);
+  const [airtableForm, setAirtableForm] = useState<AirtableForm>({ accessToken: '', baseId: '', tableName: '' });
+  const [airtableError, setAirtableError] = useState<string | null>(null);
+  const [airtableSaving, setAirtableSaving] = useState(false);
 
   async function loadConnections() {
     try {
@@ -52,15 +63,34 @@ export default function CrmPage() {
 
   useEffect(() => { void loadConnections(); }, []);
 
+  // Check URL for post-OAuth success/error
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const connected = params.get('connected');
+    const err = params.get('error');
+    if (connected || err) {
+      window.history.replaceState({}, '', window.location.pathname);
+      if (err) setError(err === 'oauth_failed' ? 'OAuth connection failed. Please try again.' : 'Connection failed.');
+      else void loadConnections();
+    }
+  }, []);
+
   function getConnection(provider: string): CrmConnection | undefined {
     return connections.find(c => c.provider === provider);
   }
 
-  async function handleConnect(provider: string) {
-    setActionLoading(provider);
+  async function handleConnect(platform: CrmPlatformDef) {
+    if (platform.connectType === 'pat') {
+      setAirtableForm({ accessToken: '', baseId: '', tableName: '' });
+      setAirtableError(null);
+      setAirtableModal(true);
+      return;
+    }
+
+    setActionLoading(platform.id);
     setError(null);
     try {
-      const res = await fetch(`/api/crm/${provider}/connect`, {
+      const res = await fetch(`/api/crm/${platform.id}/connect`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -75,6 +105,35 @@ export default function CrmPage() {
     } catch {
       setError('Failed to start connection');
       setActionLoading(null);
+    }
+  }
+
+  async function handleAirtableSave() {
+    const { accessToken, baseId, tableName } = airtableForm;
+    if (!accessToken.trim() || !baseId.trim() || !tableName.trim()) {
+      setAirtableError('All three fields are required.');
+      return;
+    }
+    setAirtableSaving(true);
+    setAirtableError(null);
+    try {
+      const res = await fetch('/api/crm/airtable/connect', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ accessToken: accessToken.trim(), baseId: baseId.trim(), tableName: tableName.trim() }),
+      });
+      const data = await res.json() as { ok?: boolean; error?: string };
+      if (data.error) {
+        setAirtableError(data.error);
+      } else {
+        setAirtableModal(false);
+        await loadConnections();
+      }
+    } catch {
+      setAirtableError('Connection failed. Check your credentials and try again.');
+    } finally {
+      setAirtableSaving(false);
     }
   }
 
@@ -127,8 +186,8 @@ export default function CrmPage() {
         <div className="flex gap-6 flex-wrap">
           {[
             { step: '1', label: 'Connect', desc: 'Authorise your CRM account' },
-            { step: '2', label: 'Map fields', desc: 'Match CRM contacts to ChannelOps partners' },
-            { step: '3', label: 'Auto-synced', desc: 'Partners stay in sync automatically' },
+            { step: '2', label: 'Sync contacts', desc: 'Contacts import as ChannelOps partners' },
+            { step: '3', label: 'Auto-updated', desc: 'Partners stay in sync automatically' },
           ].map(s => (
             <div key={s.step} className="flex items-start gap-3 flex-1 min-w-[140px]">
               <div
@@ -167,6 +226,7 @@ export default function CrmPage() {
           {CRM_DEFS.map(platform => {
             const conn = getConnection(platform.id);
             const isConnected = conn?.status === 'connected';
+            const isPending = conn?.status === 'pending';
             const lastSynced = conn?.lastSyncedAt ? new Date(conn.lastSyncedAt).toLocaleString() : null;
             const busy = actionLoading === platform.id;
 
@@ -183,16 +243,26 @@ export default function CrmPage() {
                     <span
                       className="text-xs px-1.5 py-0.5 rounded-full"
                       style={{
-                        background: isConnected ? 'rgba(74,222,128,0.12)' : 'rgba(100,116,139,0.15)',
-                        color: isConnected ? '#4ADE80' : '#64748B',
+                        background: isConnected ? 'rgba(74,222,128,0.12)' : isPending ? 'rgba(251,191,36,0.12)' : 'rgba(100,116,139,0.15)',
+                        color: isConnected ? '#4ADE80' : isPending ? '#FCD34D' : '#64748B',
                       }}
                     >
-                      {isConnected ? 'Connected' : 'Not connected'}
+                      {isConnected ? 'Connected' : isPending ? 'Pending setup' : 'Not connected'}
                     </span>
+                    {platform.connectType === 'pat' && (
+                      <span className="text-xs px-1.5 py-0.5 rounded-full" style={{ background: 'rgba(100,116,139,0.15)', color: '#94A3B8' }}>
+                        API key
+                      </span>
+                    )}
                   </div>
                   <p className="text-xs text-slate-500 truncate">{platform.description}</p>
                   {lastSynced && (
                     <p className="text-xs text-slate-600 mt-0.5">Last synced: {lastSynced}</p>
+                  )}
+                  {isPending && platform.id === 'notion' && (
+                    <a href="/settings/crm/notion/pick" className="text-xs text-blue-400 hover:text-blue-300 mt-0.5 block">
+                      Select a Notion database →
+                    </a>
                   )}
                 </div>
                 {isConnected ? (
@@ -204,9 +274,28 @@ export default function CrmPage() {
                   >
                     {busy ? '…' : 'Disconnect'}
                   </button>
+                ) : isPending ? (
+                  <div className="flex gap-2 shrink-0">
+                    {platform.id === 'notion' && (
+                      <a
+                        href="/settings/crm/notion/pick"
+                        className="text-xs font-medium"
+                        style={{ background: '#C84000', color: '#fff', borderRadius: 6, padding: '5px 12px', textDecoration: 'none' }}
+                      >
+                        Pick database
+                      </a>
+                    )}
+                    <button
+                      onClick={() => handleDisconnect(platform.id)}
+                      className="text-xs text-slate-400"
+                      style={{ border: '1px solid rgba(100,116,139,0.3)', borderRadius: 6, padding: '5px 10px', background: 'none', cursor: 'pointer' }}
+                    >
+                      Cancel
+                    </button>
+                  </div>
                 ) : (
                   <button
-                    onClick={() => handleConnect(platform.id)}
+                    onClick={() => handleConnect(platform)}
                     disabled={busy}
                     className="text-xs font-medium transition-colors shrink-0 disabled:opacity-50"
                     style={{ background: '#C84000', color: '#fff', borderRadius: 6, padding: '5px 12px', border: 'none', cursor: 'pointer' }}
@@ -221,9 +310,83 @@ export default function CrmPage() {
       )}
 
       <p className="text-xs text-slate-600 mt-6">
-        More integrations coming: Notion, Airtable, Google Sheets.{' '}
-        <a href="mailto:hello@channelops.io" className="text-blue-400 hover:text-blue-300">Request one →</a>
+        Need a different integration?{' '}
+        <a href="mailto:hello@channelops.io" className="text-blue-400 hover:text-blue-300">Let us know →</a>
       </p>
+
+      {/* Airtable PAT modal */}
+      {airtableModal && (
+        <div
+          style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}
+          onClick={e => { if (e.target === e.currentTarget) setAirtableModal(false); }}
+        >
+          <div style={{ background: 'var(--surface)', border: '1px solid var(--surface-border)', borderRadius: 16, padding: 28, width: '100%', maxWidth: 480 }}>
+            <h2 className="text-lg font-semibold mb-1">Connect Airtable</h2>
+            <p className="text-xs text-slate-500 mb-6">
+              Create a Personal Access Token in your{' '}
+              <span className="text-slate-400">Airtable account → Developer hub → Personal access tokens</span>.
+              Grant it <strong>data.records:read</strong> scope on the base you want to sync.
+            </p>
+
+            {airtableError && (
+              <div style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', borderRadius: 8, padding: '8px 12px', marginBottom: 16, fontSize: 13, color: '#FCA5A5' }}>
+                {airtableError}
+              </div>
+            )}
+
+            <div className="space-y-4">
+              <div>
+                <label className="block text-xs font-medium text-slate-400 mb-1.5">Personal Access Token</label>
+                <input
+                  type="password"
+                  placeholder="pat••••••••••••••••"
+                  value={airtableForm.accessToken}
+                  onChange={e => setAirtableForm(f => ({ ...f, accessToken: e.target.value }))}
+                  style={{ width: '100%', background: 'var(--surface-raised)', border: '1px solid var(--surface-border)', borderRadius: 8, padding: '8px 12px', fontSize: 13, color: 'inherit', outline: 'none', boxSizing: 'border-box' }}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-400 mb-1.5">Base ID</label>
+                <input
+                  type="text"
+                  placeholder="appXXXXXXXXXXXXXX"
+                  value={airtableForm.baseId}
+                  onChange={e => setAirtableForm(f => ({ ...f, baseId: e.target.value }))}
+                  style={{ width: '100%', background: 'var(--surface-raised)', border: '1px solid var(--surface-border)', borderRadius: 8, padding: '8px 12px', fontSize: 13, color: 'inherit', outline: 'none', boxSizing: 'border-box' }}
+                />
+                <p className="text-xs text-slate-600 mt-1">Found in airtable.com/appXXX in your base URL.</p>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-400 mb-1.5">Table name</label>
+                <input
+                  type="text"
+                  placeholder="Contacts"
+                  value={airtableForm.tableName}
+                  onChange={e => setAirtableForm(f => ({ ...f, tableName: e.target.value }))}
+                  style={{ width: '100%', background: 'var(--surface-raised)', border: '1px solid var(--surface-border)', borderRadius: 8, padding: '8px 12px', fontSize: 13, color: 'inherit', outline: 'none', boxSizing: 'border-box' }}
+                />
+                <p className="text-xs text-slate-600 mt-1">The table must have a "Name" or "Full Name" column.</p>
+              </div>
+            </div>
+
+            <div className="flex gap-3 mt-6 justify-end">
+              <button
+                onClick={() => setAirtableModal(false)}
+                style={{ fontSize: 13, color: '#94A3B8', background: 'none', border: '1px solid rgba(100,116,139,0.3)', borderRadius: 8, padding: '8px 16px', cursor: 'pointer' }}
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleAirtableSave}
+                disabled={airtableSaving}
+                style={{ fontSize: 13, fontWeight: 500, background: '#C84000', color: '#fff', border: 'none', borderRadius: 8, padding: '8px 18px', cursor: 'pointer', opacity: airtableSaving ? 0.7 : 1 }}
+              >
+                {airtableSaving ? 'Verifying…' : 'Connect'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
