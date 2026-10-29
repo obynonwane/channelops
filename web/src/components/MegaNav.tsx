@@ -322,10 +322,10 @@ export function MegaNav() {
   const menuKeys: MenuKey[] = ['Product','Solutions','Platforms','Resources'];
 
   const mobileMenus: Record<string, [string, string][]> = {
-    Product:   [['Send announcements','/features/announcements'],['Campaigns','/features/campaigns'],['Partner conversations','/#replies'],['Confirmations & reminders','/features/announcements'],['API health checks','/features/api'],['Approvals & scheduling','/features/approvals'],['Analytics & delivery','/features/analytics'],['AI autopilot','/features/ai'],['CRM sync','/features/crm']],
+    Product:   [['Send announcements','/features/announcements'],['Campaigns','/features/campaigns'],['Partner conversations','/features/conversations'],['Confirmations & reminders','/features/reminders'],['API health checks','/features/api'],['Approvals & scheduling','/features/approvals'],['Analytics & delivery','/features/analytics'],['AI autopilot','/features/ai'],['CRM sync','/features/crm'],['Segments','/features/segments'],['Partner network','/features/partners']],
     Solutions: [['Coordinate a partner launch','/solutions/partner-launch'],['Communicate a service change','/solutions/service-change'],['Manage an upgrade deadline','/solutions/upgrade-deadline'],['Answer partner questions','/solutions/partner-questions'],['SaaS & developer platforms','/solutions/saas'],['Open-source ecosystems','/solutions/open-source'],['Fintech partner networks','/solutions/fintech'],['Community & event teams','/solutions/community'],['Real-estate partner networks','/solutions/real-estate']],
     Platforms: [['Slack','/docs#slack'],['Microsoft Teams','/docs#teams'],['Google Chat','/docs#google-chat'],['Telegram','/docs#telegram'],['WhatsApp','/docs#whatsapp'],['Discord','/docs#discord'],['Line','/docs#line'],['Viber','/docs#viber'],['Mattermost','/docs#mattermost'],['Rocket.Chat','/docs#rocketchat'],['Email','/docs#email'],['SMS','/docs#sms']],
-    Resources: [['Interactive demo','/#demo'],['Get started','/sign-up'],['Documentation','/docs'],['Enterprise','/features/enterprise'],['Branded Reach','/features/branded-reach'],['API Health Checks','/features/api'],['Contact us','mailto:hello@channelops.io']],
+    Resources: [['Interactive demo','/#demo'],['Get started','/sign-up'],['Documentation','/docs'],['REST API & MCP','/docs'],['Enterprise','/features/enterprise'],['Branded Reach','/features/branded-reach'],['API Health Checks','/features/api'],['Contact us','mailto:hello@channelops.io']],
   };
 
   return (
@@ -389,8 +389,8 @@ export function MegaNav() {
             <div>
               <p className="mn-col-head">Communicate</p>
               <MnItem href="/features/announcements" icon={<IcoMegaphone/>} label="Announcements"           desc="Write once and reach partners across all connected platforms." onClick={closeAll}/>
-              <MnItem href="/#replies"               icon={<IcoChat/>}      label="Partner conversations"   desc="Bring important questions and team replies together." onClick={closeAll}/>
-              <MnItem href="/#confirmations"         icon={<IcoCheck/>}     label="Confirmations & reminders" desc="See who confirmed and follow up with those who haven't." onClick={closeAll}/>
+              <MnItem href="/features/conversations"    icon={<IcoChat/>}      label="Partner conversations"   desc="Bring important questions and team replies together in one inbox." onClick={closeAll}/>
+              <MnItem href="/features/reminders"     icon={<IcoCheck/>}     label="Confirmations & reminders" desc="Automated follow-ups until every partner confirms." onClick={closeAll}/>
               <MnItem href="/features/campaigns"     icon={<IcoBell/>}      label="Campaigns"               desc="Sequence related announcements and track the full arc." onClick={closeAll}/>
             </div>
             <div>
@@ -399,6 +399,8 @@ export function MegaNav() {
               <MnItem href="/features/analytics"  icon={<IcoChart/>}     label="Analytics"               desc="Delivery rates, confirmations, link clicks, platform performance." onClick={closeAll}/>
               <MnItem href="/features/ai"         icon={<IcoSignal/>}    label="AI & Autopilot"          desc="Draft from triggers, ask questions, classify inbound messages." onClick={closeAll}/>
               <MnItem href="/features/crm"        icon={<IcoActivity/>}  label="CRM sync"                desc="HubSpot, Salesforce, Pipedrive, Attio, Notion, Airtable." onClick={closeAll}/>
+              <MnItem href="/features/segments"   icon={<IcoTarget/>}    label="Segments"                desc="Filter partners by tier, region, or custom field. Reach exactly the right group." onClick={closeAll}/>
+              <MnItem href="/features/partners"   icon={<IcoLayers/>}    label="Partner network"         desc="CRM-synced partner records with custom fields, preferred language, and full history." onClick={closeAll}/>
             </div>
             <div className="mn-feat">
               <MnProductIllo/>
@@ -510,6 +512,7 @@ export function MegaNav() {
               <p className="mn-col-head">Help & trust</p>
               <MnItem href="mailto:hello@channelops.io" icon={<IcoShield/>} label="Contact us"    desc="Reach the team with questions or feedback." onClick={closeAll}/>
               <MnItem href="/docs"                       icon={<IcoBook/>}   label="Documentation" desc="Guides for setup, platforms, and security." onClick={closeAll}/>
+              <MnItem href="/docs"                       icon={<IcoSignal/>} label="REST API & MCP" desc="Integrate ChannelOps with your tools. Full REST API, webhooks, and MCP server." onClick={closeAll}/>
             </div>
           </div>
         </div>
