@@ -4,8 +4,6 @@ import { useState, useEffect } from 'react';
 import { brandedReach } from '../../../../lib/api';
 import type { BrandedReachSubscription } from '../../../../lib/api';
 
-const BASE_API = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
-
 function Card({ title, children, locked }: { title: string; children: React.ReactNode; locked?: boolean }) {
   return (
     <div style={{
@@ -72,21 +70,27 @@ export default function BrandedReachPage() {
   const [alphaError, setAlphaError] = useState('');
   const [footerDraft, setFooterDraft] = useState('');
   const [toast, setToast] = useState('');
+  const [toastError, setToastError] = useState('');
 
   useEffect(() => {
-    fetch(`${BASE_API}/api/settings/branded-reach`, { credentials: 'include' })
-      .then(r => r.json())
-      .then((d: BrandedReachSubscription) => {
+    brandedReach.get()
+      .then(d => {
         setData(d);
         setAlphaDraft(d.alphaSenderId ?? '');
         setFooterDraft(d.customEmailFooter ?? '');
       })
+      .catch(() => setToastError('Failed to load Branded Reach settings'))
       .finally(() => setLoading(false));
   }, []);
 
   function showToast(msg: string) {
     setToast(msg);
     setTimeout(() => setToast(''), 3000);
+  }
+
+  function showError(msg: string) {
+    setToastError(msg);
+    setTimeout(() => setToastError(''), 4000);
   }
 
   async function handleActivate() {
@@ -96,6 +100,8 @@ export default function BrandedReachPage() {
       const updated = await brandedReach.get();
       setData(updated);
       showToast('Branded Reach activated');
+    } catch {
+      showError('Failed to activate. Please try again.');
     } finally {
       setActivating(false);
     }
@@ -103,9 +109,15 @@ export default function BrandedReachPage() {
 
   async function handleToggle(field: 'showBrandInEmail' | 'showLogoInEmail', value: boolean) {
     if (!data?.isActive) return;
-    setData(prev => prev ? { ...prev, [field]: value } : prev);
-    await brandedReach.update({ [field]: value });
-    showToast('Saved');
+    const prev = data[field];
+    setData(d => d ? { ...d, [field]: value } : d);
+    try {
+      await brandedReach.update({ [field]: value });
+      showToast('Saved');
+    } catch {
+      setData(d => d ? { ...d, [field]: prev } : d);
+      showError('Failed to save. Please try again.');
+    }
   }
 
   async function handleSaveFooter() {
@@ -115,6 +127,8 @@ export default function BrandedReachPage() {
       await brandedReach.update({ customEmailFooter: footerDraft || null });
       setData(prev => prev ? { ...prev, customEmailFooter: footerDraft || null } : prev);
       showToast('Footer saved');
+    } catch {
+      showError('Failed to save footer. Please try again.');
     } finally {
       setSaving(false);
     }
@@ -127,8 +141,8 @@ export default function BrandedReachPage() {
       const r = await brandedReach.submitAlphaSender(alphaDraft.trim());
       setData(prev => prev ? { ...prev, alphaSenderId: alphaDraft.trim(), alphaSenderApproved: true } : prev);
       setAlphaNote(r.note);
-    } catch {
-      setAlphaError('Failed to submit. Please try again.');
+    } catch (err) {
+      setAlphaError(err instanceof Error ? err.message : 'Failed to submit. Please try again.');
     } finally {
       setAlphaSubmitting(false);
     }
@@ -149,6 +163,15 @@ export default function BrandedReachPage() {
           boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
         }}>
           {toast}
+        </div>
+      )}
+      {toastError && (
+        <div style={{
+          position: 'fixed', top: 20, right: 20, background: '#B91C1C', color: '#fff',
+          padding: '10px 16px', borderRadius: 8, fontSize: 13, zIndex: 100,
+          boxShadow: '0 4px 12px rgba(0,0,0,0.2)',
+        }}>
+          {toastError}
         </div>
       )}
 
@@ -176,7 +199,7 @@ export default function BrandedReachPage() {
               background: data?.isActive ? '#22c55e' : 'var(--color-text-disabled)',
             }} />
             <span style={{ fontSize: 14, color: 'var(--color-text)' }}>
-              {data?.isActive ? 'Active — $49/mo' : 'Not activated'}
+              {data?.isActive ? 'Active' : 'Not activated'}
             </span>
             {data?.isActive && data.activatedAt && (
               <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>
