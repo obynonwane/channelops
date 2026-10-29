@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { announcements, announcementVersions, spaces as spacesApi, auth, type Space, type Variant } from '../../../../lib/api';
+import { announcements, announcementVersions, spaces as spacesApi, auth, team, type Space, type Variant } from '../../../../lib/api';
 import { PLATFORM_COLORS, PLATFORM_LABELS } from '../../../../lib/platform';
 import { PresenceAvatars } from '../../../../components/PresenceAvatars';
 import { ComposerToolbar } from '../../../../components/ComposerToolbar';
@@ -42,9 +42,21 @@ export default function NewAnnouncementPage() {
   const [autoSaveStatus, setAutoSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
   const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastSavedSourceRef = useRef('');
+  const [isOrgAdmin, setIsOrgAdmin] = useState(false);
+  const [distributeToAllSpaces, setDistributeToAllSpaces] = useState(false);
 
   useEffect(() => {
-    auth.session().then(s => { if (s.user?.id) setCurrentUserId(s.user.id); }).catch(() => {});
+    auth.session().then(s => {
+      if (s.user?.id) {
+        setCurrentUserId(s.user.id);
+        team.members().then(r => {
+          const me = r.members.find(m => m.id === s.user!.id);
+          if (me?.orgRole === 'org_owner' || me?.orgRole === 'org_admin') {
+            setIsOrgAdmin(true);
+          }
+        }).catch(() => {});
+      }
+    }).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -163,6 +175,19 @@ export default function NewAnnouncementPage() {
       }
     }
     return dp[m]?.[n] ?? 0;
+  }
+
+  async function handleDistribute() {
+    setLoading(true);
+    setError('');
+    try {
+      await spacesApi.crossSpaceSend({ announcementId });
+      router.push('/announcements?distributed=1');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Distribution failed');
+    } finally {
+      setLoading(false);
+    }
   }
 
   async function handleSend(force = false) {
@@ -647,8 +672,37 @@ export default function NewAnnouncementPage() {
             </label>
           </div>
 
+          {isOrgAdmin && spaceList.length > 1 && (
+            <div
+              style={{
+                padding: 16,
+                borderRadius: 8,
+                border: distributeToAllSpaces ? '1px solid rgba(200,64,0,0.4)' : '1px solid var(--color-border)',
+                background: distributeToAllSpaces ? 'rgba(200,64,0,0.05)' : 'transparent',
+                transition: 'all 150ms',
+              }}
+            >
+              <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={distributeToAllSpaces}
+                  onChange={e => setDistributeToAllSpaces(e.target.checked)}
+                  style={{ width: 16, height: 16, cursor: 'pointer', marginTop: 2 }}
+                />
+                <div>
+                  <p style={{ fontSize: 14, fontWeight: 500, margin: '0 0 2px' }}>Distribute to all Spaces</p>
+                  <p style={{ fontSize: 12, color: 'var(--color-text-secondary)', margin: 0 }}>
+                    Copies this announcement as a draft into every active Space. Operators in each Space can review and send.
+                  </p>
+                </div>
+              </label>
+            </div>
+          )}
+
           <p style={{ fontSize: 13, color: 'var(--color-text-secondary)' }}>
-            This will send to all live channels in the space. You cannot undo a send.
+            {distributeToAllSpaces
+              ? `This will create drafts in all ${spaceList.length} active Spaces. You cannot undo a send.`
+              : 'This will send to all live channels in the space. You cannot undo a send.'}
           </p>
 
           {error && (
@@ -664,13 +718,23 @@ export default function NewAnnouncementPage() {
             >
               ← Back
             </button>
-            <button
-              onClick={handleSendClick}
-              disabled={loading}
-              className="btn btn-primary"
-            >
-              {loading ? 'Sending…' : 'Send now'}
-            </button>
+            {distributeToAllSpaces ? (
+              <button
+                onClick={() => void handleDistribute()}
+                disabled={loading}
+                className="btn btn-primary"
+              >
+                {loading ? 'Distributing…' : `Distribute to all Spaces`}
+              </button>
+            ) : (
+              <button
+                onClick={handleSendClick}
+                disabled={loading}
+                className="btn btn-primary"
+              >
+                {loading ? 'Sending…' : 'Send now'}
+              </button>
+            )}
           </div>
         </div>
       )}
