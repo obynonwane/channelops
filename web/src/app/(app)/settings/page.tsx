@@ -220,6 +220,14 @@ const SECTIONS: Section[] = [
         planBadge: 'Scale',
       },
       {
+        href: '/settings/archive',
+        iconBg: '#F5F3FF',
+        icon: <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#7C3AED" {...ICON_STYLE}><rect x="1" y="4" width="14" height="10" rx="1.5" /><path d="M5 4V2.5A1.5 1.5 0 0 1 6.5 1h3A1.5 1.5 0 0 1 11 2.5V4" /><path d="M5.5 9h5" /></svg>,
+        title: 'Message archive',
+        description: 'Tamper-evident archive of every outbound announcement for compliance.',
+        planBadge: 'Scale',
+      },
+      {
         href: '/settings/sla',
         iconBg: '#EFF6FF',
         icon: <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#2563EB" {...ICON_STYLE}><circle cx="8" cy="8" r="6.5" /><path d="M8 4.5V8l2.5 2.5" /></svg>,

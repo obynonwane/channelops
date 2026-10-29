@@ -76,6 +76,7 @@ import { scheduledReportsRoute } from './routes/scheduled-reports.js';
 import { dsarRoute } from './routes/dsar.js';
 import { legalHoldRoute } from './routes/legal-hold.js';
 import { slaRoute } from './routes/sla.js';
+import { archiveRoute } from './routes/archive.js';
 import { ingestMessage } from './services/monitoring.js';
 import { platformConnections } from './db/index.js';
 import crypto from 'node:crypto';
@@ -312,6 +313,7 @@ app.route('/api/scheduled-reports', scheduledReportsRoute);
 app.route('/api/dsar', dsarRoute);
 app.route('/api/legal-holds', legalHoldRoute);
 app.route('/api/sla', slaRoute);
+app.route('/api/archive', archiveRoute);
 
 // Public routes (no auth): link tracking, ack confirmation, webhooks, unsubscribe
 app.route('/c', linkTrackingRoute);

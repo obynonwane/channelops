@@ -20,7 +20,8 @@ import { processCorrection, type CorrectionJob } from './processors/correction.j
 import { processScheduledReports } from './processors/scheduled-reports.js';
 import { processFirstMonthDigest } from './processors/first-month-digest.js';
 import { processPartnerEngagement } from './processors/partner-engagement.js';
-import { scheduledReportsQueue, firstMonthDigestQueue, partnerEngagementQueue } from './queues/index.js';
+import { processSegmentAlerts } from './processors/segment-alert.js';
+import { scheduledReportsQueue, firstMonthDigestQueue, partnerEngagementQueue, segmentAlertQueue } from './queues/index.js';
 import type { DispatchJob } from './processors/types.js';
 import type { ReminderJob } from './processors/reminder.js';
 
@@ -390,5 +391,23 @@ partnerEngagementQueue.add(
   {},
   { repeat: { every: 24 * 60 * 60_000 }, jobId: 'partner-engagement-daily' }
 ).catch(err => console.error('[partner-engagement] failed to schedule repeatable job:', err));
+
+// Segment alerts — sweep every 15 min for membership changes
+const segmentAlertWorker = new Worker(
+  segmentAlertQueue.name,
+  async () => {
+    console.log('[segment-alert] sweeping alert-enabled segments');
+    await processSegmentAlerts();
+  },
+  { connection, concurrency: 1 }
+);
+segmentAlertWorker.on('failed', (job, err) => {
+  console.error(`[segment-alert] failed ${job?.id}:`, err.message);
+});
+segmentAlertQueue.add(
+  'sweep',
+  {},
+  { repeat: { every: 15 * 60_000 }, jobId: 'segment-alert-sweep' }
+).catch(err => console.error('[segment-alert] failed to schedule repeatable job:', err));
 
 console.log('worker started — queues: announcements, reminders, retry, discord-poll, endpoint-monitor, channel-health, sandbox-setup, approval-escalation, crm-sync, correction, scheduled-reports, first-month-digest, partner-engagement');

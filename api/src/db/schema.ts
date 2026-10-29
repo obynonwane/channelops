@@ -68,6 +68,10 @@ export const orgs = pgTable('orgs', {
   readOnlyAt: timestamp('read_only_at', { withTimezone: true }),
   subscriptionRenewsAt: timestamp('subscription_renews_at', { withTimezone: true }),
   firstMonthDigestSentAt: timestamp('first_month_digest_sent_at', { withTimezone: true }),
+  archiveEnabled:        boolean('archive_enabled').notNull().default(false),
+  archiveRetentionYears: integer('archive_retention_years').default(7),
+  archiveS3Bucket:       text('archive_s3_bucket'),
+  archiveS3Prefix:       text('archive_s3_prefix'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -1117,13 +1121,28 @@ export const partnerCustomFields = pgTable(
 export const partnerSegments = pgTable(
   'partner_segments',
   {
-    id:        uuid('id').primaryKey().defaultRandom(),
-    spaceId:   uuid('space_id').notNull().references(() => spaces.id, { onDelete: 'cascade' }),
-    name:      text('name').notNull(),
-    rules:     jsonb('rules').notNull().default([]),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    id:               uuid('id').primaryKey().defaultRandom(),
+    spaceId:          uuid('space_id').notNull().references(() => spaces.id, { onDelete: 'cascade' }),
+    name:             text('name').notNull(),
+    rules:            jsonb('rules').notNull().default([]),
+    alertOnJoin:      boolean('alert_on_join').notNull().default(false),
+    alertDestination: jsonb('alert_destination'),
+    createdAt:        timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   t => [index('partner_segments_space_idx').on(t.spaceId)]
+);
+
+export const partnerSegmentMembers = pgTable(
+  'partner_segment_members',
+  {
+    segmentId: uuid('segment_id').notNull().references(() => partnerSegments.id, { onDelete: 'cascade' }),
+    partnerId: uuid('partner_id').notNull().references(() => partners.id, { onDelete: 'cascade' }),
+    joinedAt:  timestamp('joined_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [
+    index('psm_segment_idx').on(t.segmentId),
+    index('psm_partner_idx').on(t.partnerId),
+  ]
 );
 
 // ─── WHATSAPP TEMPLATES ──────────────────────────────────────────────────────
@@ -1354,4 +1373,22 @@ export const brandedReachSubscriptions = pgTable(
     createdAt:             timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   t => [index('branded_reach_org_idx').on(t.orgId)]
+);
+
+// ─── MESSAGE ARCHIVE ─────────────────────────────────────────────────────────
+export const messageArchive = pgTable(
+  'message_archive',
+  {
+    id:             uuid('id').primaryKey().defaultRandom(),
+    orgId:          uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
+    announcementId: uuid('announcement_id').notNull(),
+    archivedAt:     timestamp('archived_at', { withTimezone: true }).notNull().defaultNow(),
+    s3Key:          text('s3_key'),
+    payload:        jsonb('payload').notNull(),
+    tamperHash:     text('tamper_hash').notNull(),
+  },
+  t => [
+    index('message_archive_org_idx').on(t.orgId),
+    index('message_archive_ann_idx').on(t.announcementId),
+  ]
 );

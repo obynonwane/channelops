@@ -60,11 +60,12 @@ export default function NewAnnouncementPage() {
   }, []);
 
   useEffect(() => {
-    // Pre-fill from template URL params
+    // Pre-fill from template or nudge URL params
     const templateSource = searchParams.get('templateSource');
     const templateName = searchParams.get('templateName');
     if (templateSource) setSource(decodeURIComponent(templateSource));
     if (templateName) setTitle(decodeURIComponent(templateName));
+    if (searchParams.get('enableAck') === 'true') setRequestAck(true);
 
     spacesApi.list()
       .then(r => {

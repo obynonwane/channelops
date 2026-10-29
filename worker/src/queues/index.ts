@@ -58,3 +58,6 @@ export const firstMonthDigestQueue = new Queue('first-month-digest', { connectio
 
 // Partner engagement — daily sweep, detects 60/90-day inactive partners
 export const partnerEngagementQueue = new Queue('partner-engagement', { connection });
+
+// Segment alerts — sweep every 15 min for membership changes in alert-enabled segments
+export const segmentAlertQueue = new Queue('segment-alert', { connection });

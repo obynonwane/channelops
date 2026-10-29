@@ -809,3 +809,30 @@ export const brandedReachSubscriptions = pgTable(
   },
   t => [index('branded_reach_org_idx').on(t.orgId)]
 );
+
+export const partnerSegments = pgTable(
+  'partner_segments',
+  {
+    id:               uuid('id').primaryKey().defaultRandom(),
+    spaceId:          uuid('space_id').notNull().references(() => spaces.id, { onDelete: 'cascade' }),
+    name:             text('name').notNull(),
+    rules:            jsonb('rules').notNull().default([]),
+    alertOnJoin:      boolean('alert_on_join').notNull().default(false),
+    alertDestination: jsonb('alert_destination'),
+    createdAt:        timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [index('partner_segments_space_idx').on(t.spaceId)]
+);
+
+export const partnerSegmentMembers = pgTable(
+  'partner_segment_members',
+  {
+    segmentId: uuid('segment_id').notNull().references(() => partnerSegments.id, { onDelete: 'cascade' }),
+    partnerId: uuid('partner_id').notNull().references(() => partners.id, { onDelete: 'cascade' }),
+    joinedAt:  timestamp('joined_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [
+    index('psm_segment_idx').on(t.segmentId),
+    index('psm_partner_idx').on(t.partnerId),
+  ]
+);
