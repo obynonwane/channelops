@@ -25,17 +25,33 @@ function StatTile({ label, value, sub }: { label: string; value: number; sub?: s
   );
 }
 
+function SkeletonTile() {
+  return (
+    <div style={{ background: '#fff', border: '1px solid #E5E3DF', borderRadius: 8, padding: '1.25rem 1.5rem' }}>
+      <div style={{ height: 12, width: '50%', background: '#F0EEE9', borderRadius: 4, marginBottom: 10 }} />
+      <div style={{ height: 28, width: '40%', background: '#F0EEE9', borderRadius: 4 }} />
+    </div>
+  );
+}
+
 export default function DeliveryPage() {
   const [data, setData] = useState<DeliveryData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [range, setRange] = useState<Range>('30d');
 
-  useEffect(() => {
+  function load(r: Range) {
     setLoading(true);
-    const days = RANGE_DAYS[range];
+    setError('');
+    const days = RANGE_DAYS[r];
     const from = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
-    analytics.delivery(from).then(setData).catch(console.error).finally(() => setLoading(false));
-  }, [range]);
+    analytics.delivery(from)
+      .then(setData)
+      .catch(e => setError(e instanceof Error ? e.message : 'Failed to load delivery data.'))
+      .finally(() => setLoading(false));
+  }
+
+  useEffect(() => { load(range); }, [range]);
 
   const overallRate = data && data.totalSent > 0
     ? Math.round((data.totalDelivered / data.totalSent) * 100)
@@ -44,7 +60,7 @@ export default function DeliveryPage() {
   return (
     <div>
       {/* Range selector */}
-      <div style={{ display: 'flex', gap: 6, marginBottom: '1.5rem' }}>
+      <div style={{ display: 'flex', gap: 6, marginBottom: '1.5rem', flexWrap: 'wrap' }}>
         {(['7d', '30d', '90d'] as Range[]).map(r => (
           <button
             key={r}
@@ -62,15 +78,27 @@ export default function DeliveryPage() {
       </div>
 
       {loading && (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: 200, color: '#6B7280' }}>
-          <span>Loading…</span>
+        <>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
+            <SkeletonTile /><SkeletonTile /><SkeletonTile />
+          </div>
+          <div style={{ height: 180, background: '#fff', border: '1px solid #E5E3DF', borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <span style={{ color: '#9CA3AF', fontSize: 13 }}>Loading delivery data…</span>
+          </div>
+        </>
+      )}
+
+      {!loading && error && (
+        <div style={{ textAlign: 'center', padding: '3rem', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 8 }}>
+          <p style={{ fontSize: 14, color: '#dc2626', margin: '0 0 1rem' }}>{error}</p>
+          <button onClick={() => load(range)} style={{ background: '#C84000', color: '#fff', border: 'none', borderRadius: 6, padding: '8px 20px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>Retry</button>
         </div>
       )}
 
-      {!loading && data && (
+      {!loading && !error && data && (
         <>
           {/* Summary tiles */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1rem', marginBottom: '1.5rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
             <StatTile label="Total Sent" value={data.totalSent} />
             <StatTile label="Delivered" value={data.totalDelivered} sub={`${overallRate}% delivery rate`} />
             <StatTile label="Failed" value={data.totalFailed} />
@@ -79,20 +107,23 @@ export default function DeliveryPage() {
           {/* By platform */}
           <div style={{ background: '#fff', border: '1px solid #E5E3DF', borderRadius: 8, padding: '1.5rem', marginBottom: '1.5rem' }}>
             <h2 style={{ fontSize: 15, fontWeight: 600, color: '#0F0E0C', margin: '0 0 1rem' }}>By Platform</h2>
-            {data.byPlatform.length === 0 && (
-              <p style={{ color: '#6B7280', fontSize: 14, textAlign: 'center', padding: '2rem 0' }}>No delivery data for this period.</p>
+            {data.byPlatform.length === 0 ? (
+              <p style={{ color: '#6B7280', fontSize: 14, textAlign: 'center', padding: '2rem 0', margin: 0 }}>
+                No delivery data for this period. Send an announcement to see results here.
+              </p>
+            ) : (
+              data.byPlatform.map(row => (
+                <div key={row.platform} style={{ marginBottom: 14 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                    <span style={{ fontSize: 13, fontWeight: 500, color: '#0F0E0C', textTransform: 'capitalize' }}>{row.platform}</span>
+                    <span style={{ fontSize: 13, color: '#6B7280' }}>{row.rate}% · {row.sent.toLocaleString()} sent</span>
+                  </div>
+                  <div style={{ height: 6, background: '#F7F6F3', borderRadius: 3, overflow: 'hidden' }}>
+                    <div style={{ height: '100%', width: `${row.rate}%`, background: row.rate >= 90 ? '#10b981' : row.rate >= 70 ? '#f59e0b' : '#ef4444', borderRadius: 3, transition: 'width 400ms' }} />
+                  </div>
+                </div>
+              ))
             )}
-            {data.byPlatform.map(row => (
-              <div key={row.platform} style={{ marginBottom: 12 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                  <span style={{ fontSize: 13, fontWeight: 500, color: '#0F0E0C', textTransform: 'capitalize' }}>{row.platform}</span>
-                  <span style={{ fontSize: 13, color: '#6B7280' }}>{row.rate}% · {row.sent.toLocaleString()} sent</span>
-                </div>
-                <div style={{ height: 6, background: '#F7F6F3', borderRadius: 3, overflow: 'hidden' }}>
-                  <div style={{ height: '100%', width: `${row.rate}%`, background: row.rate >= 90 ? '#10b981' : row.rate >= 70 ? '#f59e0b' : '#ef4444', borderRadius: 3, transition: 'width 400ms' }} />
-                </div>
-              </div>
-            ))}
           </div>
 
           {/* Trend table */}
@@ -101,7 +132,7 @@ export default function DeliveryPage() {
               <h2 style={{ fontSize: 15, fontWeight: 600, color: '#0F0E0C', margin: 0 }}>Daily Trend</h2>
             </div>
             <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 400 }}>
                 <thead>
                   <tr style={{ background: '#F7F6F3' }}>
                     {['Date', 'Sent', 'Delivered', 'Rate'].map(h => (
@@ -110,22 +141,23 @@ export default function DeliveryPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {data.trend.length === 0 && (
-                    <tr><td colSpan={4} style={{ padding: '2rem', textAlign: 'center', color: '#6B7280', fontSize: 14 }}>No data</td></tr>
+                  {data.trend.length === 0 ? (
+                    <tr><td colSpan={4} style={{ padding: '2rem', textAlign: 'center', color: '#6B7280', fontSize: 14 }}>No daily data for this period.</td></tr>
+                  ) : (
+                    data.trend.map((row, i) => {
+                      const rate = row.sent > 0 ? Math.round((row.delivered / row.sent) * 100) : 0;
+                      return (
+                        <tr key={row.date} style={{ background: i % 2 === 1 ? '#FAFAF9' : '#fff' }}>
+                          <td style={{ padding: '10px 16px', fontSize: 13, color: '#0F0E0C', borderBottom: '1px solid #F0EEE9' }}>{row.date}</td>
+                          <td style={{ padding: '10px 16px', fontSize: 13, color: '#0F0E0C', borderBottom: '1px solid #F0EEE9' }}>{row.sent.toLocaleString()}</td>
+                          <td style={{ padding: '10px 16px', fontSize: 13, color: '#0F0E0C', borderBottom: '1px solid #F0EEE9' }}>{row.delivered.toLocaleString()}</td>
+                          <td style={{ padding: '10px 16px', fontSize: 13, borderBottom: '1px solid #F0EEE9' }}>
+                            <span style={{ fontWeight: 600, color: rate >= 90 ? '#059669' : rate >= 70 ? '#d97706' : '#dc2626' }}>{rate}%</span>
+                          </td>
+                        </tr>
+                      );
+                    })
                   )}
-                  {data.trend.map((row, i) => {
-                    const rate = row.sent > 0 ? Math.round((row.delivered / row.sent) * 100) : 0;
-                    return (
-                      <tr key={row.date} style={{ background: i % 2 === 1 ? '#FAFAF9' : '#fff' }}>
-                        <td style={{ padding: '10px 16px', fontSize: 13, color: '#0F0E0C', borderBottom: '1px solid #F0EEE9' }}>{row.date}</td>
-                        <td style={{ padding: '10px 16px', fontSize: 13, color: '#0F0E0C', borderBottom: '1px solid #F0EEE9' }}>{row.sent.toLocaleString()}</td>
-                        <td style={{ padding: '10px 16px', fontSize: 13, color: '#0F0E0C', borderBottom: '1px solid #F0EEE9' }}>{row.delivered.toLocaleString()}</td>
-                        <td style={{ padding: '10px 16px', fontSize: 13, borderBottom: '1px solid #F0EEE9' }}>
-                          <span style={{ fontWeight: 600, color: rate >= 90 ? '#059669' : rate >= 70 ? '#d97706' : '#dc2626' }}>{rate}%</span>
-                        </td>
-                      </tr>
-                    );
-                  })}
                 </tbody>
               </table>
             </div>
