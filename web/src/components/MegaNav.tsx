@@ -190,6 +190,10 @@ const IcoShield    = () => ico('M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z');
 const IcoMail      = () => ico(<><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></>);
 const IcoMessage   = () => ico('M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z');
 const IcoSignal    = () => ico(<><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></>);
+const IcoLayers    = () => ico(<><polygon points="12 2 2 7 12 12 22 7"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></>);
+const IcoBarChart  = () => ico(<><rect x="18" y="3" width="4" height="18"/><rect x="10" y="8" width="4" height="13"/><rect x="2" y="13" width="4" height="8"/></>);
+const IcoCpu       = () => ico(<><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/></>);
+const IcoRefresh   = () => ico(<><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></>);
 const IcoChevron   = ({ open }: { open: boolean }) => (
   <svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2}
     strokeLinecap="round" strokeLinejoin="round" aria-hidden
@@ -318,10 +322,10 @@ export function MegaNav() {
   const menuKeys: MenuKey[] = ['Product','Solutions','Platforms','Resources'];
 
   const mobileMenus: Record<string, [string, string][]> = {
-    Product:   [['Send announcements','/#demo'],['Partner conversations','/#replies'],['Confirmations & reminders','/#confirmations'],['API health checks','/#api-health'],['Approvals & scheduling','/#demo'],['Send history & insights','/#demo']],
+    Product:   [['Send announcements','/features/announcements'],['Campaigns','/features/campaigns'],['Partner conversations','/#replies'],['Confirmations & reminders','/features/announcements'],['API health checks','/features/api'],['Approvals & scheduling','/features/approvals'],['Analytics & delivery','/features/analytics'],['AI autopilot','/features/ai'],['CRM sync','/features/crm']],
     Solutions: [['Coordinate a partner launch','/#demo'],['Communicate a service change','/#demo'],['Manage an upgrade deadline','/#confirmations'],['Answer partner questions','/#replies']],
-    Platforms: [['Slack','/docs#slack'],['Microsoft Teams','/docs#teams'],['Telegram','/docs#telegram'],['WhatsApp','/docs#whatsapp'],['Discord','/docs#discord'],['Email & SMS','/docs#email']],
-    Resources: [['Interactive demo','/#demo'],['Get started','/sign-up'],['Contact us','mailto:hello@channelops.io']],
+    Platforms: [['Slack','/docs#slack'],['Microsoft Teams','/docs#teams'],['Google Chat','/docs#google-chat'],['Telegram','/docs#telegram'],['WhatsApp','/docs#whatsapp'],['Discord','/docs#discord'],['Line','/docs#line'],['Viber','/docs#viber'],['Mattermost','/docs#mattermost'],['Rocket.Chat','/docs#rocketchat'],['Email','/docs#email'],['SMS','/docs#sms']],
+    Resources: [['Interactive demo','/#demo'],['Get started','/sign-up'],['Documentation','/docs'],['Enterprise','/features/enterprise'],['Branded Reach','/features/branded-reach'],['API Health Checks','/features/api'],['Contact us','mailto:hello@channelops.io']],
   };
 
   return (
@@ -349,6 +353,9 @@ export function MegaNav() {
           ))}
           <Link href="/pricing" className="mn-trigger" style={{ textDecoration:'none' }} onClick={closeAll}>
             Pricing
+          </Link>
+          <Link href="/features/enterprise" className="mn-trigger" style={{ textDecoration:'none' }} onClick={closeAll}>
+            Enterprise
           </Link>
         </div>
 
@@ -381,22 +388,23 @@ export function MegaNav() {
           <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr 220px', gap:20, padding:'24px 28px' }}>
             <div>
               <p className="mn-col-head">Communicate</p>
-              <MnItem href="/#demo"           icon={<IcoMegaphone/>} label="Send announcements"      desc="Write once and reach partners across all connected platforms." onClick={closeAll}/>
-              <MnItem href="/#replies"        icon={<IcoChat/>}      label="Partner conversations"   desc="Bring important questions and team replies together." onClick={closeAll}/>
-              <MnItem href="/#confirmations"  icon={<IcoCheck/>}     label="Confirmations & reminders" desc="See who confirmed and follow up with those who haven't." onClick={closeAll}/>
+              <MnItem href="/features/announcements" icon={<IcoMegaphone/>} label="Announcements"           desc="Write once and reach partners across all connected platforms." onClick={closeAll}/>
+              <MnItem href="/#replies"               icon={<IcoChat/>}      label="Partner conversations"   desc="Bring important questions and team replies together." onClick={closeAll}/>
+              <MnItem href="/#confirmations"         icon={<IcoCheck/>}     label="Confirmations & reminders" desc="See who confirmed and follow up with those who haven't." onClick={closeAll}/>
+              <MnItem href="/features/campaigns"     icon={<IcoBell/>}      label="Campaigns"               desc="Sequence related announcements and track the full arc." onClick={closeAll}/>
             </div>
             <div>
               <p className="mn-col-head">Stay in control</p>
-              <MnItem href="/#replies"        icon={<IcoActivity/>}  label="Partner health"          desc="Surface changes in connected partner health sources." onClick={closeAll}/>
-              <MnItem href="/#api-health"     icon={<IcoSignal/>}    label="API health checks"       desc="Check partner APIs and route failures to the right people." onClick={closeAll}/>
-              <MnItem href="/#pricing"        icon={<IcoClock/>}     label="Approvals & scheduling"  desc="Review announcements and choose when they go out." onClick={closeAll}/>
-              <MnItem href="/#confirmations"  icon={<IcoChart/>}     label="Send history & insights" desc="Review send results and partner confirmations." onClick={closeAll}/>
+              <MnItem href="/features/approvals"  icon={<IcoClock/>}     label="Approvals & scheduling"  desc="Multi-approver quorum, escalation, and OOO routing." onClick={closeAll}/>
+              <MnItem href="/features/analytics"  icon={<IcoChart/>}     label="Analytics"               desc="Delivery rates, confirmations, link clicks, platform performance." onClick={closeAll}/>
+              <MnItem href="/features/ai"         icon={<IcoSignal/>}    label="AI & Autopilot"          desc="Draft from triggers, ask questions, classify inbound messages." onClick={closeAll}/>
+              <MnItem href="/features/crm"        icon={<IcoActivity/>}  label="CRM sync"                desc="HubSpot, Salesforce, Pipedrive, Attio, Notion, Airtable." onClick={closeAll}/>
             </div>
             <div className="mn-feat">
               <MnProductIllo/>
               <p className="mn-feat-head">See the full communication loop</p>
               <p className="mn-feat-sub">One announcement out. Every response and confirmation back — across all connected platforms.</p>
-              <Link href="/#demo" className="mn-feat-cta" onClick={closeAll}>Try the interactive demo →</Link>
+              <Link href="/features/announcements" className="mn-feat-cta" onClick={closeAll}>See all features →</Link>
             </div>
           </div>
         </div>
@@ -457,28 +465,35 @@ export function MegaNav() {
         {/* ── Platforms panel ────────────────────────────────────────────── */}
         <div className={`mn-panel${open==='Platforms' ? ' mn-open' : ''}`} role="region" aria-label="Platforms navigation">
           <div style={{ padding:'24px 28px' }}>
-            <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr 1fr', gap:20 }}>
+            <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr 1fr 1fr', gap:20 }}>
               <div>
                 <p className="mn-col-head">Workspaces</p>
-                <MnPlatRow href="/docs#slack"    logo={<SlackLogo s={22}/>}      name="Slack"           badge="avail" onClick={closeAll}/>
-                <MnPlatRow href="/docs#teams"    logo={<TeamsLogo s={22}/>}      name="Microsoft Teams" badge="avail" onClick={closeAll}/>
-                <MnPlatRow href="/docs#platforms" logo={<GoogleChatLogo s={22}/>} name="Google Chat"    badge="plan"  onClick={closeAll}/>
+                <MnPlatRow href="/docs#slack"        logo={<SlackLogo s={22}/>}      name="Slack"           badge="avail" onClick={closeAll}/>
+                <MnPlatRow href="/docs#teams"        logo={<TeamsLogo s={22}/>}      name="Microsoft Teams" badge="avail" onClick={closeAll}/>
+                <MnPlatRow href="/docs#google-chat"  logo={<GoogleChatLogo s={22}/>} name="Google Chat"     badge="avail" onClick={closeAll}/>
               </div>
               <div>
-                <p className="mn-col-head">Messaging & communities</p>
+                <p className="mn-col-head">Messaging</p>
                 <MnPlatRow href="/docs#telegram" logo={<TelegramLogo s={22}/>}  name="Telegram" badge="avail" onClick={closeAll}/>
                 <MnPlatRow href="/docs#whatsapp" logo={<WhatsAppLogo s={22}/>}  name="WhatsApp" badge="avail" onClick={closeAll}/>
                 <MnPlatRow href="/docs#discord"  logo={<DiscordLogo s={22}/>}   name="Discord"  badge="avail" onClick={closeAll}/>
+                <MnPlatRow href="/docs#line"     logo={<span className="mn-icon" style={{ width:22, height:22, background:'#00B900', borderRadius:4, display:'flex', alignItems:'center', justifyContent:'center' }}><span style={{ fontFamily:INTER, fontSize:9, fontWeight:900, color:'#fff' }}>LINE</span></span>} name="Line" badge="avail" onClick={closeAll}/>
+                <MnPlatRow href="/docs#viber"    logo={<span className="mn-icon" style={{ width:22, height:22, background:'#7360F2', borderRadius:'50%', display:'flex', alignItems:'center', justifyContent:'center' }}><span style={{ fontFamily:INTER, fontSize:9, fontWeight:900, color:'#fff' }}>V</span></span>} name="Viber" badge="avail" onClick={closeAll}/>
+              </div>
+              <div>
+                <p className="mn-col-head">Team chat</p>
+                <MnPlatRow href="/docs#mattermost" logo={<span className="mn-icon" style={{ width:22, height:22, background:'#0058CC', borderRadius:4, display:'flex', alignItems:'center', justifyContent:'center' }}><span style={{ fontFamily:INTER, fontSize:8, fontWeight:900, color:'#fff' }}>M</span></span>} name="Mattermost" badge="avail" onClick={closeAll}/>
+                <MnPlatRow href="/docs#rocketchat" logo={<span className="mn-icon" style={{ width:22, height:22, background:'#F5455C', borderRadius:4, display:'flex', alignItems:'center', justifyContent:'center' }}><span style={{ fontFamily:INTER, fontSize:8, fontWeight:900, color:'#fff' }}>R</span></span>} name="Rocket.Chat" badge="avail" onClick={closeAll}/>
               </div>
               <div>
                 <p className="mn-col-head">Email & SMS</p>
-                <MnPlatRow href="/docs#email"    logo={<span className="mn-icon" style={{ width:22, height:22, color:TEXT_SUB }}><IcoMail/></span>}    name="Email" badge="avail" onClick={closeAll}/>
-                <MnPlatRow href="/docs#platforms" logo={<span className="mn-icon" style={{ width:22, height:22, color:TEXT_SUB }}><IcoMessage/></span>}  name="SMS"   badge="avail" onClick={closeAll}/>
+                <MnPlatRow href="/docs#email" logo={<span className="mn-icon" style={{ width:22, height:22, color:TEXT_SUB }}><IcoMail/></span>}    name="Email" badge="avail" onClick={closeAll}/>
+                <MnPlatRow href="/docs#sms"   logo={<span className="mn-icon" style={{ width:22, height:22, color:TEXT_SUB }}><IcoMessage/></span>}  name="SMS"   badge="avail" onClick={closeAll}/>
               </div>
             </div>
             <div className="mn-divider" style={{ marginTop:16, marginBottom:12 }}/>
             <p style={{ fontFamily:INTER, fontSize:11.5, color:TEXT_DIS, paddingLeft:10 }}>
-              Setup and supported features vary by platform.
+              12 platforms supported. Setup and available features vary by platform.
             </p>
           </div>
         </div>

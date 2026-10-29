@@ -42,7 +42,7 @@ const PLANS = [
     cta: 'Start free trial',
     features: [
       '100 announcements / month',
-      'All 11 platforms included',
+      'All 12 platforms included',
       'AI formatting for every platform',
       'Confirmation tracking',
       '1 automation rule',
@@ -69,7 +69,7 @@ const PLANS = [
     cta: 'Start free trial',
     features: [
       '250 announcements / month',
-      'All 11 platforms included',
+      'All 12 platforms included',
       'AI formatting for every platform',
       'Approval workflow',
       'Confirmation tracking & follow-ups',
@@ -98,7 +98,7 @@ const PLANS = [
     cta: 'Start free trial',
     features: [
       '500 announcements / month',
-      'All 11 platforms included',
+      'All 12 platforms included',
       'White-label subdomain',
       'Custom email domain',
       'CRM sync (HubSpot, Salesforce)',
@@ -126,7 +126,7 @@ const PLANS = [
     cta: 'Start free trial',
     features: [
       '2,000 announcements / month',
-      'All 11 platforms included',
+      'All 12 platforms included',
       'SSO / SAML (Okta, Azure AD, Google)',
       'SCIM provisioning',
       'MFA enforcement',
@@ -531,6 +531,37 @@ export default function PricingPage() {
               ))}
             </tbody>
           </table>
+        </div>
+      </div>
+
+      {/* ── Branded Reach Add-on ── */}
+      <div style={{ maxWidth: 960, margin: '0 auto', padding: '72px 40px 0' }}>
+        <div style={{ background: SURF, border: `1px solid ${BORDER}`, borderRadius: 14, padding: '36px 40px', display: 'flex', gap: 40, flexWrap: 'wrap', alignItems: 'flex-start' }}>
+          <div style={{ flex: 1, minWidth: 260 }}>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: ACCENT_L, borderRadius: 99, padding: '4px 12px', marginBottom: 16 }}>
+              <span style={{ fontFamily: INTER, fontSize: 11, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: ACCENT }}>Add-on</span>
+            </div>
+            <h2 style={{ fontFamily: FRAUNCES, fontSize: 24, fontWeight: 700, color: INK, margin: '0 0 10px', letterSpacing: '-0.02em' }}>Branded Reach</h2>
+            <p style={{ fontFamily: INTER, fontSize: 14, color: SUB, lineHeight: 1.65, margin: '0 0 20px', maxWidth: 420 }}>
+              Replace generic sender identities with your own brand on every message. SMS arrives from your name, not a phone number. Emails carry your logo and domain.
+            </p>
+            <Link href="/features/branded-reach" style={{ fontFamily: INTER, fontSize: 13.5, fontWeight: 600, color: ACCENT, textDecoration: 'none' }}>
+              Learn more →
+            </Link>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12, flex: '0 0 auto', minWidth: 220 }}>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
+              <span style={{ fontFamily: FRAUNCES, fontSize: 40, fontWeight: 700, color: INK }}>$49</span>
+              <span style={{ fontFamily: INTER, fontSize: 14, color: SUB }}>/month</span>
+            </div>
+            <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {['Alphanumeric SMS sender ID', 'Custom email logo & domain', 'RCS rich messaging', 'Available on Scale & Enterprise'].map(f => (
+                <li key={f} style={{ display: 'flex', alignItems: 'center', gap: 8, fontFamily: INTER, fontSize: 13, color: INK_MED }}>
+                  <span style={{ color: SUCCESS, fontWeight: 700 }}>✓</span> {f}
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
       </div>
 
