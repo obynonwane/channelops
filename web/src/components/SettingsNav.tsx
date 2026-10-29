@@ -55,9 +55,19 @@ const NAV: { section: string; items: NavItem[] }[] = [
     section: 'Data',
     items: [
       { href: '/settings/endpoint-monitors', label: 'Monitors', icon: ICON('M1 11L4 7l3 3 3-4 3 2') },
+      { href: '/settings/sla', label: 'SLA', icon: ICON('M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1zM8 4v4l3 3') },
+      { href: '/settings/scheduled-reports', label: 'Scheduled reports', icon: ICON('M3 2h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM5 6h6M5 9h4M5 12h3') },
       { href: '/settings/audit', label: 'Audit log', icon: ICON('M3 2h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM5 6h6M5 9h4') },
       { href: '/settings/usage', label: 'Usage', icon: ICON('M2 14V8l3-2 3 3 3-5 3 4v6H2z') },
       { href: '/settings/export', label: 'Export', icon: ICON('M8 1v9M5 7l3 3 3-3M2 12h12') },
+      { href: '/settings/archive', label: 'Message archive', icon: ICON('M2 4h12v2H2zM4 6h8l-1 8H5L4 6z') },
+    ],
+  },
+  {
+    section: 'Compliance',
+    items: [
+      { href: '/settings/dsar', label: 'Data requests (DSAR)', icon: ICON('M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1zM5 8h6M8 5v6') },
+      { href: '/settings/legal-hold', label: 'Legal hold', icon: ICON('M8 2L3 5v4c0 2.8 2.1 5.4 5 6 2.9-.6 5-3.2 5-6V5L8 2z') },
     ],
   },
 ];

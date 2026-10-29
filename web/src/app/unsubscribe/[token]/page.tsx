@@ -71,7 +71,7 @@ export default function UnsubscribePage({ params }: { params: Promise<{ token: s
       const orgId = decoded.slice(colonIdx + 1);
       setEmail(parsedEmail);
 
-      fetch('/api/unsubscribe', {
+      fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/unsubscribe`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: parsedEmail, orgId }),
