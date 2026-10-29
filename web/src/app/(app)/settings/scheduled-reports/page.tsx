@@ -101,7 +101,7 @@ export default function ScheduledReportsPage() {
           frequency: form.frequency,
           format: form.format,
           recipientEmails: form.recipientEmails,
-          spaceId: form.spaceId || undefined,
+          ...(form.spaceId ? { spaceId: form.spaceId } : {}),
         });
         setReports(rs => [report, ...rs]);
       }
