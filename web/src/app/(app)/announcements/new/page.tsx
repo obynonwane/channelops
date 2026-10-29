@@ -134,7 +134,9 @@ export default function NewAnnouncementPage() {
   const smsChannelCount = variants.filter(v => v.platform === 'sms').length;
   const hasPaidChannels = whatsappChannelCount > 0 || smsChannelCount > 0;
 
-  function handleSendClick() {
+  async function handleSendClick() {
+    const isDupe = await checkDuplicate();
+    if (isDupe) return;
     if (hasPaidChannels && sendAt === '') {
       setShowCostModal(true);
       return;

@@ -215,10 +215,16 @@ conversationsRoute.post('/:id/suggest-reply', async c => {
     const org = await db.query.orgs.findFirst({ where: eq(orgs.id, orgId) });
     const orgName = org?.name ?? 'ChannelOps';
 
-    const messages: Array<{ role: string; body: string }> = [];
-    const recent = messages.slice(-10);
-    const thread = recent.map(m => `${m.role === 'operator' ? 'Operator' : 'Partner'}: ${m.body}`).join('\n');
-    const latestMessage = conversation.body;
+    // Build context from available message data
+    const contextParts: string[] = [];
+    if (conversation.senderName) contextParts.push(`From: ${conversation.senderName}`);
+    if (conversation.classification) contextParts.push(`Topic classification: ${conversation.classification}`);
+    if (conversation.priority !== 'normal') contextParts.push(`Priority: ${conversation.priority}`);
+    const notes = conversation.internalNotes ?? [];
+    if (notes.length > 0) {
+      contextParts.push(`Internal notes: ${notes.map(n => n.note).join('; ')}`);
+    }
+    const context = contextParts.length > 0 ? contextParts.join('\n') + '\n\n' : '';
 
     const client = getAnthropicClient();
     const response = await client.messages.create({
@@ -226,7 +232,7 @@ conversationsRoute.post('/:id/suggest-reply', async c => {
       max_tokens: 300,
       messages: [{
         role: 'user',
-        content: `You are a helpful assistant drafting a reply on behalf of the ${orgName} operations team. Keep replies brief, professional, and under 150 words.\n\nConversation thread:\n${thread}\n\nLatest partner message: ${latestMessage}\n\nDraft a concise, helpful reply:`,
+        content: `You are a helpful assistant drafting a reply on behalf of the ${orgName} operations team. Keep replies brief, professional, and under 150 words.\n\n${context}Partner message:\n${conversation.body}\n\nDraft a concise, helpful reply:`,
       }],
     });
 
