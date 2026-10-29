@@ -34,6 +34,7 @@ const NAV: { section: string; items: NavItem[] }[] = [
       { href: '/settings/team', label: 'Team', icon: ICON('M11 14v-1.5a3 3 0 0 0-3-3H4a3 3 0 0 0-3 3V14M6 5.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5') },
       { href: '/settings/spaces', label: 'Spaces', icon: ICON('M1 1h6v6H1zM9 1h6v6H9zM1 9h6v6H1zM9 9h6v6H9z') },
       { href: '/settings/branding', label: 'Branding', icon: ICON('M8 1v2M8 13v2M1 8h2M13 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4') },
+      { href: '/settings/branded-reach', label: 'Branded Reach', icon: ICON('M8 1l1.5 4.5H15l-4.5 3 1.5 4.5L8 11l-4 2.5 1.5-4.5L1 6h5.5L8 1z') },
       { href: '/settings/billing', label: 'Billing', icon: ICON('M1 4h14v8H1zM1 7h14') },
       { href: '/settings/emergency-stop', label: 'Emergency stop', icon: ICON('M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1zM5 8h6') },
       { href: '/settings/approval-availability', label: 'Approval availability', icon: ICON('M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1zM5 8l2 2 4-4') },
@@ -44,6 +45,7 @@ const NAV: { section: string; items: NavItem[] }[] = [
     items: [
       { href: '/settings/integrations', label: 'Channels', icon: ICON('M4.5 8L11.5 4.5M4.5 8L11.5 11.5') },
       { href: '/settings/whatsapp-templates', label: 'WhatsApp templates', icon: ICON('M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1zM5 8h6M5 5.5l3 2.5 3-2.5') },
+      { href: '/settings/sms-registration', label: 'SMS registration', icon: ICON('M4 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM8 6v4M6 8h4') },
       { href: '/settings/webhooks', label: 'Webhooks', icon: ICON('M8 1v9M5 7l3 3 3-3M2 12h12') },
       { href: '/settings/agent-triggers', label: 'Agent triggers', icon: ICON('M8 1L9.5 6.5L15 8L9.5 9.5L8 15L6.5 9.5L1 8L6.5 6.5L8 1Z') },
       { href: '/settings/crm', label: 'CRM sync', icon: ICON('M1 3h14v10H1zM1 6h14') },

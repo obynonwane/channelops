@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { channels as api, spaces as spacesApi, csvImport, type Channel, type ImportResult } from '../../../lib/api';
+import { channels as api, spaces as spacesApi, csvImport, smsRegistration, type Channel, type ImportResult, type SmsRegistration } from '../../../lib/api';
 import { PLATFORM_COLORS, PLATFORM_LABELS } from '../../../lib/platform';
 import { PageHeader } from '../../../components/PageHeader';
 import { EmptyState } from '../../../components/EmptyState';
@@ -221,12 +221,38 @@ function SkeletonRows() {
   );
 }
 
+function SmsBadge({ reg }: { reg: SmsRegistration | null }) {
+  if (!reg) return null;
+  const { brandStatus, campaignStatus } = reg;
+  if (campaignStatus === 'approved') {
+    return (
+      <Link href="/settings/sms-registration" style={{ textDecoration: 'none' }}>
+        <span style={{ fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 10, background: '#dcfce7', color: '#166534', whiteSpace: 'nowrap' }}>🟢 Registered</span>
+      </Link>
+    );
+  }
+  if (brandStatus === 'pending' || campaignStatus === 'pending') {
+    return (
+      <Link href="/settings/sms-registration" style={{ textDecoration: 'none' }}>
+        <span style={{ fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 10, background: '#fef3c7', color: '#92400e', whiteSpace: 'nowrap' }}>🟡 Pending</span>
+      </Link>
+    );
+  }
+  return (
+    <Link href="/settings/sms-registration" style={{ textDecoration: 'none' }}>
+      <span style={{ fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 10, background: '#fee2e2', color: '#991b1b', whiteSpace: 'nowrap' }}>🔴 Action needed</span>
+    </Link>
+  );
+}
+
 export default function ChannelsPage() {
   const [rows, setRows] = useState<Channel[]>([]);
   const [loading, setLoading] = useState(true);
   const [kitChannelId, setKitChannelId] = useState<string | null>(null);
   const [showImport, setShowImport] = useState(false);
   const [defaultSpaceId, setDefaultSpaceId] = useState<string | null>(null);
+  const [smsReg, setSmsReg] = useState<SmsRegistration | null>(null);
+  const hasSms = rows.some(ch => ch.platform === 'sms');
 
   useEffect(() => {
     api.list()
@@ -236,6 +262,7 @@ export default function ChannelsPage() {
     spacesApi.list()
       .then(r => { if (r.spaces[0]) setDefaultSpaceId(r.spaces[0].id); })
       .catch(() => {});
+    smsRegistration.get().then(setSmsReg).catch(() => {});
   }, []);
 
   return (
@@ -267,6 +294,16 @@ export default function ChannelsPage() {
         }
       />
 
+      {hasSms && smsReg && smsReg.campaignStatus !== 'approved' && (
+        <div style={{ background: '#fef3c7', border: '1px solid #fcd34d', borderRadius: 10, padding: '12px 16px', marginBottom: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <span style={{ fontSize: 13, color: '#92400e' }}>
+            ⚠️ SMS channels require <strong>10DLC registration</strong> to deliver messages to US numbers at full throughput.
+          </span>
+          <Link href="/settings/sms-registration" style={{ fontSize: 12, fontWeight: 600, color: '#92400e', textDecoration: 'none', whiteSpace: 'nowrap', marginLeft: 16 }}>
+            Register now →
+          </Link>
+        </div>
+      )}
       <div className="card" style={{ overflow: 'hidden' }}>
         {!loading && rows.length === 0 ? (
           <EmptyState
@@ -307,13 +344,16 @@ export default function ChannelsPage() {
                     </span>
                   </td>
                   <td style={{ padding: '0 16px', textAlign: 'right' }}>
-                    <button
-                      onClick={() => setKitChannelId(ch.id)}
-                      className="btn btn-ghost"
-                      style={{ fontSize: 12, padding: '4px 10px' }}
-                    >
-                      Partner kit
-                    </button>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8 }}>
+                      {ch.platform === 'sms' && <SmsBadge reg={smsReg} />}
+                      <button
+                        onClick={() => setKitChannelId(ch.id)}
+                        className="btn btn-ghost"
+                        style={{ fontSize: 12, padding: '4px 10px' }}
+                      >
+                        Partner kit
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}

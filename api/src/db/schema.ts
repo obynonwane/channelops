@@ -1148,6 +1148,38 @@ export const announcementLangVariants = pgTable(
   ]
 );
 
+// ─── SMS 10DLC REGISTRATION ───────────────────────────────────────────────────
+
+export const smsRegistrations = pgTable(
+  'sms_registrations',
+  {
+    id:                   uuid('id').primaryKey().defaultRandom(),
+    orgId:                uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
+    connectionId:         uuid('connection_id').references(() => platformConnections.id),
+    brandSid:             text('brand_sid'),
+    brandStatus:          text('brand_status').notNull().default('unregistered'),
+    brandFailureReason:   text('brand_failure_reason'),
+    legalName:            text('legal_name'),
+    ein:                  text('ein'),
+    brandType:            text('brand_type').default('STANDARD'),
+    vertical:             text('vertical'),
+    websiteUrl:           text('website_url'),
+    campaignSid:          text('campaign_sid'),
+    campaignStatus:       text('campaign_status').notNull().default('unregistered'),
+    campaignFailureReason: text('campaign_failure_reason'),
+    useCase:              text('use_case'),
+    description:          text('description'),
+    sampleMessage1:       text('sample_message_1'),
+    sampleMessage2:       text('sample_message_2'),
+    brandSubmittedAt:     timestamp('brand_submitted_at', { withTimezone: true }),
+    campaignSubmittedAt:  timestamp('campaign_submitted_at', { withTimezone: true }),
+    lastCheckedAt:        timestamp('last_checked_at', { withTimezone: true }),
+    createdAt:            timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt:            timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [index('sms_registrations_org_idx').on(t.orgId), unique().on(t.orgId)]
+);
+
 // ─── BYOK CREDENTIALS (Enterprise) ───────────────────────────────────────────
 
 export const orgByokCredentials = pgTable(
@@ -1166,4 +1198,27 @@ export const orgByokCredentials = pgTable(
     index('byok_creds_org_idx').on(t.orgId),
     unique().on(t.orgId, t.provider),
   ]
+);
+
+// ─── BRANDED REACH SUBSCRIPTIONS (Scale add-on, $49/mo) ─────────────────────
+
+export const brandedReachSubscriptions = pgTable(
+  'branded_reach_subscriptions',
+  {
+    id:                    uuid('id').primaryKey().defaultRandom(),
+    orgId:                 uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }).unique(),
+    isActive:              boolean('is_active').notNull().default(false),
+    activatedAt:           timestamp('activated_at', { withTimezone: true }),
+    dedicatedWhatsappNumber: text('dedicated_whatsapp_number'),
+    dedicatedSmsNumber:    text('dedicated_sms_number'),
+    alphaSenderId:         text('alpha_sender_id'),
+    alphaSenderApproved:   boolean('alpha_sender_approved').notNull().default(false),
+    telegramBotUsername:   text('telegram_bot_username'),
+    whatsappVerified:      boolean('whatsapp_verified').notNull().default(false),
+    showBrandInEmail:      boolean('show_brand_in_email').notNull().default(true),
+    showLogoInEmail:       boolean('show_logo_in_email').notNull().default(true),
+    customEmailFooter:     text('custom_email_footer'),
+    createdAt:             timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [index('branded_reach_org_idx').on(t.orgId)]
 );

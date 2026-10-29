@@ -1247,6 +1247,54 @@ export const campaigns = {
     req(`/api/campaigns/${campaignId}/announcements/${annId}`, { method: 'DELETE' }),
 };
 
+// ─── SMS 10DLC Registration ──────────────────────────────────────────────────
+
+export type SmsRegistration = {
+  id?: string;
+  orgId?: string;
+  brandSid?: string | null;
+  brandStatus: string;
+  brandFailureReason?: string | null;
+  legalName?: string | null;
+  ein?: string | null;
+  brandType?: string | null;
+  vertical?: string | null;
+  websiteUrl?: string | null;
+  campaignSid?: string | null;
+  campaignStatus: string;
+  campaignFailureReason?: string | null;
+  useCase?: string | null;
+  description?: string | null;
+  sampleMessage1?: string | null;
+  sampleMessage2?: string | null;
+  brandSubmittedAt?: string | null;
+  campaignSubmittedAt?: string | null;
+  lastCheckedAt?: string | null;
+};
+
+export const smsRegistration = {
+  get: () => req<SmsRegistration>('/api/sms/registration'),
+  submitBrand: (body: {
+    legalName: string;
+    ein: string;
+    brandType: 'STANDARD' | 'STARTER';
+    vertical: string;
+    websiteUrl: string;
+  }) => req<{ ok: boolean; brandSid: string | null }>('/api/sms/registration/brand', {
+    method: 'POST', body: JSON.stringify(body),
+  }),
+  checkBrand: () => req<{ brandStatus: string; brandFailureReason: string | null }>('/api/sms/registration/brand/check', { method: 'POST', body: '{}' }),
+  submitCampaign: (body: {
+    useCase: string;
+    description: string;
+    sampleMessage1: string;
+    sampleMessage2: string;
+  }) => req<{ ok: boolean; campaignSid: string | null }>('/api/sms/registration/campaign', {
+    method: 'POST', body: JSON.stringify(body),
+  }),
+  checkCampaign: () => req<{ campaignStatus: string; campaignFailureReason: string | null }>('/api/sms/registration/campaign/check', { method: 'POST', body: '{}' }),
+};
+
 // ─── CSV Import ─────────────────────────────────────────────────────────────
 
 export type ImportResult = { imported: number; skipped: number; errors: string[] };
@@ -1269,4 +1317,47 @@ export const csvImport = {
   },
   templateUrl: (type: 'partners' | 'email-channels' | 'sms-channels') =>
     `/api/import/templates/${type}`,
+};
+
+// ─── Branded Reach ────────────────────────────────────────────────────────────
+
+export type BrandedReachSubscription = {
+  id: string;
+  orgId: string;
+  isActive: boolean;
+  activatedAt: string | null;
+  alphaSenderId: string | null;
+  alphaSenderApproved: boolean;
+  telegramBotUsername: string | null;
+  dedicatedWhatsappNumber: string | null;
+  dedicatedSmsNumber: string | null;
+  whatsappVerified: boolean;
+  showBrandInEmail: boolean;
+  showLogoInEmail: boolean;
+  customEmailFooter: string | null;
+  hasSubscription: boolean;
+};
+
+export const brandedReach = {
+  get: () =>
+    req<BrandedReachSubscription>('/api/settings/branded-reach'),
+  activate: () =>
+    req<{ ok: boolean }>('/api/settings/branded-reach/activate', { method: 'POST' }),
+  deactivate: () =>
+    req<{ ok: boolean }>('/api/settings/branded-reach/deactivate', { method: 'POST' }),
+  update: (body: {
+    showBrandInEmail?: boolean;
+    showLogoInEmail?: boolean;
+    customEmailFooter?: string | null;
+    alphaSenderId?: string | null;
+    telegramBotUsername?: string | null;
+    dedicatedWhatsappNumber?: string | null;
+    dedicatedSmsNumber?: string | null;
+  }) =>
+    req<{ ok: boolean }>('/api/settings/branded-reach', { method: 'PATCH', body: JSON.stringify(body) }),
+  submitAlphaSender: (senderId: string) =>
+    req<{ ok: boolean; note: string }>('/api/settings/branded-reach/alpha-sender/submit', {
+      method: 'POST',
+      body: JSON.stringify({ senderId }),
+    }),
 };

@@ -1,0 +1,270 @@
+import { Hono } from 'hono';
+import { zValidator } from '@hono/zod-validator';
+import { z } from 'zod';
+import { eq } from 'drizzle-orm';
+import { getDb } from '../database.js';
+import { smsRegistrations, orgs } from '../db/index.js';
+import { orgContext } from '../middleware/org-context.js';
+import type { HonoEnv } from '../hono-types.js';
+
+export const smsRegistrationRoute = new Hono<HonoEnv>();
+
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+
+function twilioAuth(): string {
+  const sid = process.env['TWILIO_ACCOUNT_SID'] ?? '';
+  const token = process.env['TWILIO_AUTH_TOKEN'] ?? '';
+  return 'Basic ' + Buffer.from(`${sid}:${token}`).toString('base64');
+}
+
+async function fetchTwilio(path: string, options?: RequestInit) {
+  const sid = process.env['TWILIO_ACCOUNT_SID'] ?? '';
+  const base = path.startsWith('http') ? path : `https://trusthub.twilio.com/v1${path}`;
+  const res = await fetch(base, {
+    ...options,
+    headers: {
+      Authorization: twilioAuth(),
+      'Content-Type': 'application/x-www-form-urlencoded',
+      ...(options?.headers ?? {}),
+    },
+  });
+  return res;
+}
+
+// ─── GET /api/sms/registration ───────────────────────────────────────────────
+
+smsRegistrationRoute.get('/', orgContext, async c => {
+  const orgId = c.get('orgId');
+  const db = getDb();
+
+  const [reg] = await db.select().from(smsRegistrations).where(eq(smsRegistrations.orgId, orgId)).limit(1);
+  if (!reg) {
+    return c.json({ brandStatus: 'unregistered', campaignStatus: 'unregistered' });
+  }
+  return c.json(reg);
+});
+
+// ─── POST /api/sms/registration/brand ────────────────────────────────────────
+
+const brandSchema = z.object({
+  legalName: z.string().min(1),
+  ein: z.string().regex(/^\d{2}-\d{7}$/, 'EIN must be in XX-XXXXXXX format'),
+  brandType: z.enum(['STANDARD', 'STARTER']).default('STANDARD'),
+  vertical: z.string().min(1),
+  websiteUrl: z.string().url(),
+});
+
+smsRegistrationRoute.post('/brand', orgContext, zValidator('json', brandSchema), async c => {
+  const orgId = c.get('orgId');
+  const body = c.req.valid('json');
+  const db = getDb();
+
+  const [org] = await db.select().from(orgs).where(eq(orgs.id, orgId)).limit(1);
+  if (!org) return c.json({ error: 'Org not found' }, 404);
+
+  const accountSid = process.env['TWILIO_ACCOUNT_SID'] ?? '';
+  if (!accountSid) {
+    return c.json({ error: 'Twilio credentials not configured' }, 503);
+  }
+
+  try {
+    const params = new URLSearchParams({
+      FriendlyName: body.legalName,
+      Email: org.slug + '@' + (org.emailDomain ?? 'example.com'),
+      PolicySid: 'RNdfbf3fae0e1107f8aded0e7cead80bf5',
+    });
+
+    const res = await fetchTwilio('/CustomerProfiles', {
+      method: 'POST',
+      body: params.toString(),
+    });
+
+    const data = await res.json() as Record<string, unknown>;
+    const brandSid = (data['sid'] as string | undefined) ?? null;
+
+    const now = new Date();
+
+    await db
+      .insert(smsRegistrations)
+      .values({
+        orgId,
+        brandSid,
+        brandStatus: 'pending',
+        legalName: body.legalName,
+        ein: body.ein,
+        brandType: body.brandType,
+        vertical: body.vertical,
+        websiteUrl: body.websiteUrl,
+        brandSubmittedAt: now,
+        updatedAt: now,
+      })
+      .onConflictDoUpdate({
+        target: smsRegistrations.orgId,
+        set: {
+          brandSid,
+          brandStatus: 'pending',
+          legalName: body.legalName,
+          ein: body.ein,
+          brandType: body.brandType,
+          vertical: body.vertical,
+          websiteUrl: body.websiteUrl,
+          brandSubmittedAt: now,
+          updatedAt: now,
+        },
+      });
+
+    return c.json({ ok: true, brandSid });
+  } catch (err) {
+    return c.json({ error: String(err) }, 500);
+  }
+});
+
+// ─── POST /api/sms/registration/brand/check ──────────────────────────────────
+
+smsRegistrationRoute.post('/brand/check', orgContext, async c => {
+  const orgId = c.get('orgId');
+  const db = getDb();
+
+  const [reg] = await db.select().from(smsRegistrations).where(eq(smsRegistrations.orgId, orgId)).limit(1);
+  if (!reg?.brandSid) return c.json({ error: 'No brand registration found' }, 404);
+
+  try {
+    const res = await fetchTwilio(`/CustomerProfiles/${reg.brandSid}`);
+    const data = await res.json() as Record<string, unknown>;
+
+    const statusMap: Record<string, string> = {
+      draft: 'draft',
+      'pending-review': 'pending',
+      'in-review': 'pending',
+      approved: 'approved',
+      rejected: 'failed',
+      failed: 'failed',
+    };
+
+    const rawStatus = (data['status'] as string | undefined) ?? 'pending';
+    const brandStatus = statusMap[rawStatus] ?? 'pending';
+    const brandFailureReason = brandStatus === 'failed'
+      ? ((data['errors'] as Array<{ message: string }> | undefined)?.[0]?.message ?? 'Registration failed')
+      : null;
+
+    await db
+      .update(smsRegistrations)
+      .set({ brandStatus, brandFailureReason, lastCheckedAt: new Date(), updatedAt: new Date() })
+      .where(eq(smsRegistrations.orgId, orgId));
+
+    return c.json({ brandStatus, brandFailureReason });
+  } catch (err) {
+    return c.json({ error: String(err) }, 500);
+  }
+});
+
+// ─── POST /api/sms/registration/campaign ─────────────────────────────────────
+
+const campaignSchema = z.object({
+  useCase: z.string().min(1),
+  description: z.string().max(4096),
+  sampleMessage1: z.string().min(1),
+  sampleMessage2: z.string().min(1),
+});
+
+smsRegistrationRoute.post('/campaign', orgContext, zValidator('json', campaignSchema), async c => {
+  const orgId = c.get('orgId');
+  const body = c.req.valid('json');
+  const db = getDb();
+
+  const [reg] = await db.select().from(smsRegistrations).where(eq(smsRegistrations.orgId, orgId)).limit(1);
+  if (!reg?.brandSid) return c.json({ error: 'Complete brand registration first' }, 400);
+  if (reg.brandStatus !== 'approved') return c.json({ error: 'Brand registration must be approved before submitting a campaign' }, 400);
+
+  const accountSid = process.env['TWILIO_ACCOUNT_SID'] ?? '';
+  const messagingServiceSid = process.env['TWILIO_MESSAGING_SERVICE_SID'] ?? '';
+
+  if (!accountSid || !messagingServiceSid) {
+    return c.json({ error: 'Twilio credentials not configured' }, 503);
+  }
+
+  try {
+    const params = new URLSearchParams({
+      BrandRegistrationSid: reg.brandSid,
+      Description: body.description,
+      MessageFlow: 'Users opt in through our web platform',
+      UsAppToPersonUsecase: body.useCase,
+      HasEmbeddedLinks: 'false',
+      HasEmbeddedPhone: 'false',
+      MessageSamples: JSON.stringify([body.sampleMessage1, body.sampleMessage2]),
+    });
+
+    const url = `https://messaging.twilio.com/v1/Services/${messagingServiceSid}/Compliance/Usa2p`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        Authorization: twilioAuth(),
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+      body: params.toString(),
+    });
+
+    const data = await res.json() as Record<string, unknown>;
+    const campaignSid = (data['sid'] as string | undefined) ?? null;
+
+    const now = new Date();
+    await db
+      .update(smsRegistrations)
+      .set({
+        campaignSid,
+        campaignStatus: 'pending',
+        useCase: body.useCase,
+        description: body.description,
+        sampleMessage1: body.sampleMessage1,
+        sampleMessage2: body.sampleMessage2,
+        campaignSubmittedAt: now,
+        updatedAt: now,
+      })
+      .where(eq(smsRegistrations.orgId, orgId));
+
+    return c.json({ ok: true, campaignSid });
+  } catch (err) {
+    return c.json({ error: String(err) }, 500);
+  }
+});
+
+// ─── POST /api/sms/registration/campaign/check ───────────────────────────────
+
+smsRegistrationRoute.post('/campaign/check', orgContext, async c => {
+  const orgId = c.get('orgId');
+  const db = getDb();
+
+  const [reg] = await db.select().from(smsRegistrations).where(eq(smsRegistrations.orgId, orgId)).limit(1);
+  if (!reg?.campaignSid) return c.json({ error: 'No campaign registration found' }, 404);
+
+  try {
+    const messagingServiceSid = process.env['TWILIO_MESSAGING_SERVICE_SID'] ?? '';
+    const url = `https://messaging.twilio.com/v1/Services/${messagingServiceSid}/Compliance/Usa2p/${reg.campaignSid}`;
+    const res = await fetch(url, {
+      headers: { Authorization: twilioAuth() },
+    });
+    const data = await res.json() as Record<string, unknown>;
+
+    const statusMap: Record<string, string> = {
+      pending: 'pending',
+      approved: 'approved',
+      rejected: 'failed',
+      failed: 'failed',
+    };
+
+    const rawStatus = (data['campaign_status'] as string | undefined) ?? 'pending';
+    const campaignStatus = statusMap[rawStatus.toLowerCase()] ?? 'pending';
+    const campaignFailureReason = campaignStatus === 'failed'
+      ? ((data['errors'] as Array<{ message: string }> | undefined)?.[0]?.message ?? 'Campaign registration failed')
+      : null;
+
+    await db
+      .update(smsRegistrations)
+      .set({ campaignStatus, campaignFailureReason, lastCheckedAt: new Date(), updatedAt: new Date() })
+      .where(eq(smsRegistrations.orgId, orgId));
+
+    return c.json({ campaignStatus, campaignFailureReason });
+  } catch (err) {
+    return c.json({ error: String(err) }, 500);
+  }
+});
