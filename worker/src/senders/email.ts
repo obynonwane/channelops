@@ -1,4 +1,5 @@
 import { sendEmail } from '../services/mailer.js';
+import { getOrgCredential } from '../lib/get-org-credentials.js';
 
 function htmlEscape(s: string): string {
   return s
@@ -81,6 +82,8 @@ export async function sendEmailMessage(
     unsubUrl,
   });
 
+  const byokResendKey = await getOrgCredential(orgId, 'resend').catch(() => null);
+
   const messageId = await sendEmail({
     to: toEmail,
     subject,
@@ -92,7 +95,7 @@ export async function sendEmailMessage(
       'List-Unsubscribe': `<${unsubUrl}>`,
       'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
     },
-  });
+  }, byokResendKey ?? undefined);
 
   return { messageId };
 }

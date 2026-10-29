@@ -18,6 +18,7 @@ const NAV: { section: string; items: NavItem[] }[] = [
       { href: '/settings', label: 'Overview', icon: ICON('M2 4h12M2 8h8M2 12h5') },
       { href: '/settings/security', label: 'Security', icon: ICON('M8 2L3 5v4c0 2.8 2.1 5.4 5 6 2.9-.6 5-3.2 5-6V5L8 2z') },
       { href: '/settings/api-keys', label: 'API Keys', icon: ICON('M9.5 2.5a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM6 9l-5 5M3 11.5l1.5 1.5') },
+      { href: '/settings/byok', label: 'BYOK credentials', icon: ICON('M8 2L3 5v4c0 2.8 2.1 5.4 5 6 2.9-.6 5-3.2 5-6V5L8 2zM6 8l1.5 1.5L10 6') },
       { href: '/settings/notifications', label: 'Notifications', icon: ICON('M8 1a5 5 0 0 1 5 5v2l1.5 2.5h-13L3 8V6a5 5 0 0 1 5-5zM6.5 13.5a1.5 1.5 0 0 0 3 0') },
     ],
   },

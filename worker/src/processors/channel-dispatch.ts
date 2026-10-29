@@ -21,6 +21,7 @@ import {
   whatsappTemplates,
   frequencyLog,
   blockList,
+  announcementLangVariants,
 } from '../db/index.js';
 import { sendSlackMessage } from '../senders/slack.js';
 import { sendTelegramMessage } from '../senders/telegram.js';
@@ -97,12 +98,26 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
   if (!encryptedToken && !isOAuth) return;
 
   // ── Variable substitution ────────────────────────────────────────────────
-  const rawPayload = variant.payload as { title: string; text: string };
+  const basePayload = variant.payload as { title: string; text: string };
 
   // Gather context for substitution
   const partner = channel.partnerId
     ? await db.query.partners.findFirst({ where: eq(partners.id, channel.partnerId) })
     : null;
+
+  // ── Language variant selection ───────────────────────────────────────────
+  let variantText = basePayload.text ?? '';
+  const partnerPreferredLang = partner?.preferredLanguage;
+  if (partnerPreferredLang && partnerPreferredLang !== 'en') {
+    const langVariant = await db.query.announcementLangVariants.findFirst({
+      where: and(
+        eq(announcementLangVariants.announcementId, announcementId),
+        eq(announcementLangVariants.language, partnerPreferredLang),
+      ),
+    });
+    if (langVariant) variantText = langVariant.source;
+  }
+  const rawPayload = { title: basePayload.title, text: variantText };
   const space = announcement.spaceId
     ? await db.query.spaces.findFirst({ where: eq(spaces.id, announcement.spaceId) })
     : null;

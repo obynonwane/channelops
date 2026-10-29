@@ -28,8 +28,8 @@ function resolveProvider(): 'resend' | 'mailtrap' {
   return process.env['NODE_ENV'] === 'production' ? 'resend' : 'mailtrap';
 }
 
-async function sendViaResend(payload: EmailPayload): Promise<string> {
-  const apiKey = process.env['RESEND_API_KEY'];
+async function sendViaResend(payload: EmailPayload, apiKeyOverride?: string): Promise<string> {
+  const apiKey = apiKeyOverride ?? process.env['RESEND_API_KEY'];
   if (!apiKey) throw new Error('RESEND_API_KEY is required when EMAIL_PROVIDER=resend');
 
   const defaultFrom = process.env['EMAIL_FROM'] ?? 'noreply@channelops.io';
@@ -98,10 +98,10 @@ async function sendViaMailtrap(payload: EmailPayload): Promise<string> {
   return String((Array.isArray(ids) ? ids[0] : undefined) ?? data['id'] ?? '');
 }
 
-export async function sendEmail(payload: EmailPayload): Promise<string> {
+export async function sendEmail(payload: EmailPayload, apiKeyOverride?: string): Promise<string> {
   const provider = resolveProvider();
   if (provider === 'mailtrap') {
     return sendViaMailtrap(payload);
   }
-  return sendViaResend(payload);
+  return sendViaResend(payload, apiKeyOverride);
 }

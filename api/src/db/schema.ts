@@ -143,6 +143,7 @@ export const partners = pgTable('partners', {
   orgId: uuid('org_id').notNull().references(() => orgs.id),
   name: text('name').notNull(),
   timezone: text('timezone'), // IANA timezone string e.g. 'Europe/London' — §8.10
+  preferredLanguage: text('preferred_language').notNull().default('en'),
   meta: jsonb('meta'), // {website, notes, crm_id}
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
@@ -1125,4 +1126,44 @@ export const designatedContacts = pgTable(
     createdAt:  timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   t => [index('designated_contacts_partner_idx').on(t.partnerId)]
+);
+
+// ─── ANNOUNCEMENT LANGUAGE VARIANTS (Growth+) ────────────────────────────────
+
+export const announcementLangVariants = pgTable(
+  'announcement_lang_variants',
+  {
+    id:             uuid('id').primaryKey().defaultRandom(),
+    announcementId: uuid('announcement_id').notNull().references(() => announcements.id, { onDelete: 'cascade' }),
+    language:       text('language').notNull(),
+    source:         text('source').notNull(),
+    status:         text('status').notNull().default('draft'),
+    translatedBy:   text('translated_by').notNull().default('manual'),
+    createdAt:      timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt:      timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [
+    index('lang_variants_announcement_idx').on(t.announcementId),
+    unique().on(t.announcementId, t.language),
+  ]
+);
+
+// ─── BYOK CREDENTIALS (Enterprise) ───────────────────────────────────────────
+
+export const orgByokCredentials = pgTable(
+  'org_byok_credentials',
+  {
+    id:           uuid('id').primaryKey().defaultRandom(),
+    orgId:        uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
+    provider:     text('provider').notNull(),
+    encryptedKey: text('encrypted_key').notNull(),
+    keyHint:      text('key_hint').notNull(),
+    verified:     boolean('verified').notNull().default(false),
+    createdAt:    timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt:    timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [
+    index('byok_creds_org_idx').on(t.orgId),
+    unique().on(t.orgId, t.provider),
+  ]
 );
