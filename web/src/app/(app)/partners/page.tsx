@@ -438,11 +438,12 @@ export default function PartnersPage() {
   const [search, setSearch] = useState('');
   const [removeTarget, setRemoveTarget] = useState<Partner | null>(null);
   const [defaultSpaceId, setDefaultSpaceId] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
     api.list()
       .then(r => setRows(r.partners))
-      .catch(() => {})
+      .catch(() => setLoadError('Could not load partners. Check your connection and refresh.'))
       .finally(() => setLoading(false));
     spacesApi.list()
       .then(r => { if (r.spaces[0]) setDefaultSpaceId(r.spaces[0].id); })
@@ -478,6 +479,12 @@ export default function PartnersPage() {
             </div>
           }
         />
+
+        {loadError && (
+          <div style={{ marginBottom: 16, padding: '12px 16px', borderRadius: 8, background: 'rgba(248,113,113,0.08)', border: '1px solid rgba(248,113,113,0.2)', fontSize: 13, color: '#f87171' }}>
+            {loadError}
+          </div>
+        )}
 
         {!loading && rows.length > 0 && (
           <div style={{ marginBottom: 20 }}>

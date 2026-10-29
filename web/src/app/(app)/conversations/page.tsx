@@ -144,17 +144,19 @@ const TYPE_FILTERS: { key: TypeFilter; label: string }[] = [
 export default function ConversationsPage() {
   const [rows, setRows]       = useState<Conversation[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [tab, setTab]         = useState<Tab>('all');
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
 
   useEffect(() => {
     setLoading(true);
+    setLoadError('');
     api.list({
       ...(tab !== 'all' && { status: tab }),
       ...(typeFilter !== 'all' && { type: typeFilter }),
     })
       .then(r => setRows(r.conversations))
-      .catch(() => {})
+      .catch(() => setLoadError('Could not load conversations. Check your connection and try again.'))
       .finally(() => setLoading(false));
   }, [tab, typeFilter]);
 
@@ -237,8 +239,14 @@ export default function ConversationsPage() {
         ))}
       </div>
 
+      {loadError && (
+        <div style={{ marginBottom: 16, padding: '12px 16px', borderRadius: 8, background: 'rgba(248,113,113,0.08)', border: '1px solid rgba(248,113,113,0.2)', fontSize: 13, color: '#f87171' }}>
+          {loadError}
+        </div>
+      )}
+
       {/* List */}
-      <div className="card" style={{ overflow: 'hidden', padding: 0 }}>
+      {!loadError && <div className="card" style={{ overflow: 'hidden', padding: 0 }}>
         {loading ? (
           <SkeletonRows />
         ) : visible.length === 0 ? (
@@ -257,7 +265,7 @@ export default function ConversationsPage() {
         ) : (
           visible.map(conv => <ConversationRow key={conv.id} conv={conv} />)
         )}
-      </div>
+      </div>}
     </div>
   );
 }

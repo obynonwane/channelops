@@ -34,14 +34,21 @@ function SkeletonRows() {
   );
 }
 
+function fmtInterval(hours: number): string {
+  if (hours % 168 === 0) return `Every ${hours / 168} week${hours / 168 === 1 ? '' : 's'}`;
+  if (hours % 24 === 0) return `Every ${hours / 24} day${hours / 24 === 1 ? '' : 's'}`;
+  return `Every ${hours}h`;
+}
+
 export default function RemindersPage() {
   const [rows, setRows] = useState<ReminderConfig[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
     api.list()
       .then(r => setRows(r.reminders))
-      .catch(() => {})
+      .catch(() => setLoadError('Could not load reminders. Check your connection and refresh.'))
       .finally(() => setLoading(false));
   }, []);
 
@@ -53,8 +60,14 @@ export default function RemindersPage() {
         action={<Link href="/reminders/new" className="btn btn-primary">New reminder</Link>}
       />
 
+      {loadError && (
+        <div style={{ marginBottom: 16, padding: '12px 16px', borderRadius: 8, background: 'rgba(248,113,113,0.08)', border: '1px solid rgba(248,113,113,0.2)', fontSize: 13, color: '#f87171' }}>
+          {loadError}
+        </div>
+      )}
+
       <div className="card" style={{ overflow: 'hidden' }}>
-        {!loading && rows.length === 0 ? (
+        {!loading && rows.length === 0 && !loadError ? (
           <EmptyState
             icon={
               <svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="var(--color-text-disabled)" strokeWidth="1.5">
@@ -86,7 +99,7 @@ export default function RemindersPage() {
                     </span>
                   </td>
                   <td style={{ padding: '0 16px', fontSize: 13, color: 'var(--color-text-secondary)' }}>
-                    Every {r.intervalHours}h
+                    {fmtInterval(r.intervalHours)}
                   </td>
                   <td style={{ padding: '0 16px' }}>
                     <span className={`badge ${STATUS_BADGE[r.status] ?? 'badge-ended'}`}>

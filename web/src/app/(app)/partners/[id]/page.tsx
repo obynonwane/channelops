@@ -79,7 +79,7 @@ function CustomFieldsTab({ partnerId, spaceId }: { partnerId: string; spaceId: s
         const current = editing[def.id] !== undefined ? editing[def.id] : (values[def.id] ?? '');
         const isDirty = editing[def.id] !== undefined;
         return (
-          <div key={def.id} style={{ background: 'white', border: '1px solid var(--color-border)', borderRadius: 8, padding: '14px 16px' }}>
+          <div key={def.id} style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 8, padding: '14px 16px' }}>
             <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--color-text-secondary)', display: 'block', marginBottom: 8 }}>
               {def.label}
               {def.required && <span style={{ color: '#ef4444', marginLeft: 4 }}>*</span>}
@@ -245,7 +245,7 @@ function ContactsTab({ partnerId }: { partnerId: string }) {
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {contacts.map(c => (
-            <div key={c.id} style={{ background: 'white', border: '1px solid var(--color-border)', borderRadius: 8, padding: '14px 16px', display: 'flex', alignItems: 'center', gap: 12, justifyContent: 'space-between' }}>
+            <div key={c.id} style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 8, padding: '14px 16px', display: 'flex', alignItems: 'center', gap: 12, justifyContent: 'space-between' }}>
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <span style={{ fontWeight: 600 }}>{c.name}</span>
@@ -357,7 +357,7 @@ export default function PartnerDetailPage() {
             { label: 'Channels', value: String(partner.channelCount) },
             { label: 'Tags', value: (partner.tags ?? []).join(', ') || '—' },
           ].map(item => (
-            <div key={item.label} style={{ background: 'white', border: '1px solid var(--color-border)', borderRadius: 8, padding: '14px 16px' }}>
+            <div key={item.label} style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 8, padding: '14px 16px' }}>
               <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.05em', textTransform: 'uppercase', color: 'var(--color-text-secondary)', marginBottom: 6 }}>{item.label}</div>
               <div style={{ fontSize: 15, fontWeight: 500 }}>{item.value || '—'}</div>
             </div>

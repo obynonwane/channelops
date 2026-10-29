@@ -163,6 +163,7 @@ export default function SegmentsPage() {
   const [spaceList, setSpaceList] = useState<Space[]>([]);
   const [segmentList, setSegmentList] = useState<Segment[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [modal, setModal] = useState<'new' | Segment | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
 
@@ -171,15 +172,16 @@ export default function SegmentsPage() {
       const list = (res as unknown as { spaces: Space[] }).spaces ?? [];
       setSpaceList(list);
       if (list[0]) setSpaceId(list[0].id);
-    }).catch(() => setLoading(false));
+    }).catch(() => { setLoadError('Could not load spaces.'); setLoading(false); });
   }, []);
 
   useEffect(() => {
     if (!spaceId) return;
     setLoading(true);
+    setLoadError('');
     api.list(spaceId).then(res => {
       setSegmentList((res as unknown as { segments: Segment[] }).segments ?? []);
-    }).catch(() => {}).finally(() => setLoading(false));
+    }).catch(() => setLoadError('Could not load segments. Refresh to try again.')).finally(() => setLoading(false));
   }, [spaceId]);
 
   async function handleDelete(id: string) {
@@ -203,7 +205,7 @@ export default function SegmentsPage() {
   }
 
   return (
-    <div>
+    <div style={{ padding: 32, maxWidth: 960 }}>
       <PageHeader
         title="Segments"
         description="Group partners by shared attributes to target announcements more precisely."
@@ -222,12 +224,18 @@ export default function SegmentsPage() {
         </div>
       )}
 
+      {loadError && (
+        <div style={{ marginBottom: 16, padding: '12px 16px', borderRadius: 8, background: 'rgba(248,113,113,0.08)', border: '1px solid rgba(248,113,113,0.2)', fontSize: 13, color: '#f87171' }}>
+          {loadError}
+        </div>
+      )}
+
       {loading ? (
         <div style={{ display: 'flex', justifyContent: 'center', padding: '3rem' }}>
           <div style={{ width: 24, height: 24, border: '3px solid var(--color-border)', borderTopColor: '#C84000', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
           <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
         </div>
-      ) : segmentList.length === 0 ? (
+      ) : segmentList.length === 0 && !loadError ? (
         <EmptyState
           icon="◎"
           message="Create a segment to filter partners by name or tags, then use it to target announcements."
@@ -236,7 +244,7 @@ export default function SegmentsPage() {
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {segmentList.map(seg => (
-            <div key={seg.id} style={{ background: 'white', border: '1px solid var(--color-border)', borderRadius: 8, padding: '16px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+            <div key={seg.id} style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 8, padding: '16px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
               <div>
                 <div style={{ fontWeight: 600, fontSize: 15 }}>{seg.name}</div>
                 <div style={{ fontSize: 12, color: 'var(--color-text-secondary)', marginTop: 3 }}>
