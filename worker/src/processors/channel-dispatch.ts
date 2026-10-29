@@ -165,6 +165,17 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
     text: await resolveVariables(rawPayload.text ?? ''),
   };
 
+  // Fetch branded reach subscription once — non-critical, fall back gracefully on error
+  let orgBrandedReach: { isActive: boolean; alphaSenderId: string | null; alphaSenderApproved: boolean; showLogoInEmail: boolean; showBrandInEmail: boolean; customEmailFooter: string | null } | null = null;
+  try {
+    orgBrandedReach = await db.query.brandedReachSubscriptions.findFirst({
+      where: and(eq(brandedReachSubscriptions.orgId, announcement.orgId), eq(brandedReachSubscriptions.isActive, true)),
+      columns: { isActive: true, alphaSenderId: true, alphaSenderApproved: true, showLogoInEmail: true, showBrandInEmail: true, customEmailFooter: true },
+    }) ?? null;
+  } catch {
+    // Non-critical — proceed without branded reach features
+  }
+
   try {
     let messageId = '';
 
@@ -253,17 +264,14 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
         return;
       }
 
-      const brandedReach = await db.query.brandedReachSubscriptions.findFirst({
-        where: and(eq(brandedReachSubscriptions.orgId, announcement.orgId), eq(brandedReachSubscriptions.isActive, true)),
-      });
-      const alphaSenderId = brandedReach?.alphaSenderApproved ? brandedReach.alphaSenderId : null;
+      const alphaSenderId = orgBrandedReach?.alphaSenderApproved ? orgBrandedReach.alphaSenderId ?? null : null;
       ({ messageId } = await sendSmsMessage(accountSid, encryptedToken ?? '', fromNumber, channel.externalId, payload, orgName, alphaSenderId));
     } else if (channel.platform === 'email') {
       const connFromEmail = String(meta?.['fromEmail'] ?? '');
       const fromName = String(meta?.['fromName'] ?? '');
       if (!connFromEmail) throw new Error('Email missing fromEmail');
       const fromEmail = org?.emailDomain && org.emailDomainVerified ? `noreply@${org.emailDomain}` : connFromEmail;
-      ({ messageId } = await sendEmailMessage(fromEmail, fromName, channel.externalId, payload, branding.emailFromName, announcement.orgId, branding));
+      ({ messageId } = await sendEmailMessage(fromEmail, fromName, channel.externalId, payload, branding.emailFromName, announcement.orgId, branding, undefined, orgBrandedReach));
     } else if (channel.platform === 'line') {
       ({ messageId } = await sendLineMessage(encryptedToken ?? '', channel.externalId, payload, orgName));
     } else if (channel.platform === 'viber') {

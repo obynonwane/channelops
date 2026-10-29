@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 
+const API_BASE = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
+
 type PresenceUser = { userId: string; name: string; initials: string; color: string };
 
 export function PresenceAvatars({
@@ -18,7 +20,7 @@ export function PresenceAvatars({
     if (!announcementId || !currentUserId) return;
 
     const post = (path: string) =>
-      fetch(`/api/presence${path}`, {
+      fetch(`${API_BASE}/api/presence${path}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ announcementId }),
@@ -27,7 +29,11 @@ export function PresenceAvatars({
 
     post('/join');
 
-    const es = new EventSource(`/api/presence/${encodeURIComponent(announcementId)}/stream`);
+    // withCredentials: true sends cookies cross-origin (needed when API is on a different port/domain)
+    const es = new EventSource(
+      `${API_BASE}/api/presence/${encodeURIComponent(announcementId)}/stream`,
+      { withCredentials: true },
+    );
     esRef.current = es;
 
     // Fail silently if the API is unreachable — don't loop-reconnect

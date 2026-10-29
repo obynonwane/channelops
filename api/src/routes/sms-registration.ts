@@ -17,8 +17,14 @@ function twilioAuth(): string {
   return 'Basic ' + Buffer.from(`${sid}:${token}`).toString('base64');
 }
 
-async function fetchTwilio(path: string, options?: RequestInit) {
+function checkTwilioCredentials(): string | null {
   const sid = process.env['TWILIO_ACCOUNT_SID'] ?? '';
+  const token = process.env['TWILIO_AUTH_TOKEN'] ?? '';
+  if (!sid || !token) return 'Twilio credentials not configured. Add TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN to your environment.';
+  return null;
+}
+
+async function fetchTwilio(path: string, options?: RequestInit) {
   const base = path.startsWith('http') ? path : `https://trusthub.twilio.com/v1${path}`;
   const res = await fetch(base, {
     ...options,
@@ -29,6 +35,17 @@ async function fetchTwilio(path: string, options?: RequestInit) {
     },
   });
   return res;
+}
+
+async function twilioJson(res: Response): Promise<{ ok: true; data: Record<string, unknown> } | { ok: false; message: string }> {
+  const data = await res.json() as Record<string, unknown>;
+  if (!res.ok) {
+    const msg = (data['message'] as string | undefined)
+      ?? ((data['more_info'] as string | undefined))
+      ?? `Twilio error ${res.status}`;
+    return { ok: false, message: msg };
+  }
+  return { ok: true, data };
 }
 
 // ─── GET /api/sms/registration ───────────────────────────────────────────────
@@ -59,13 +76,11 @@ smsRegistrationRoute.post('/brand', orgContext, zValidator('json', brandSchema),
   const body = c.req.valid('json');
   const db = getDb();
 
+  const credErr = checkTwilioCredentials();
+  if (credErr) return c.json({ error: credErr }, 503);
+
   const [org] = await db.select().from(orgs).where(eq(orgs.id, orgId)).limit(1);
   if (!org) return c.json({ error: 'Org not found' }, 404);
-
-  const accountSid = process.env['TWILIO_ACCOUNT_SID'] ?? '';
-  if (!accountSid) {
-    return c.json({ error: 'Twilio credentials not configured' }, 503);
-  }
 
   try {
     const params = new URLSearchParams({
@@ -74,14 +89,11 @@ smsRegistrationRoute.post('/brand', orgContext, zValidator('json', brandSchema),
       PolicySid: 'RNdfbf3fae0e1107f8aded0e7cead80bf5',
     });
 
-    const res = await fetchTwilio('/CustomerProfiles', {
-      method: 'POST',
-      body: params.toString(),
-    });
+    const res = await fetchTwilio('/CustomerProfiles', { method: 'POST', body: params.toString() });
+    const result = await twilioJson(res);
+    if (!result.ok) return c.json({ error: result.message }, 422);
 
-    const data = await res.json() as Record<string, unknown>;
-    const brandSid = (data['sid'] as string | undefined) ?? null;
-
+    const brandSid = (result.data['sid'] as string | undefined) ?? null;
     const now = new Date();
 
     await db
@@ -115,7 +127,8 @@ smsRegistrationRoute.post('/brand', orgContext, zValidator('json', brandSchema),
 
     return c.json({ ok: true, brandSid });
   } catch (err) {
-    return c.json({ error: String(err) }, 500);
+    console.error('[sms-registration] /brand error:', err);
+    return c.json({ error: 'Failed to submit brand registration. Please try again.' }, 500);
   }
 });
 
@@ -125,12 +138,16 @@ smsRegistrationRoute.post('/brand/check', orgContext, async c => {
   const orgId = c.get('orgId');
   const db = getDb();
 
+  const credErr = checkTwilioCredentials();
+  if (credErr) return c.json({ error: credErr }, 503);
+
   const [reg] = await db.select().from(smsRegistrations).where(eq(smsRegistrations.orgId, orgId)).limit(1);
-  if (!reg?.brandSid) return c.json({ error: 'No brand registration found' }, 404);
+  if (!reg?.brandSid) return c.json({ error: 'No brand registration submitted yet' }, 404);
 
   try {
     const res = await fetchTwilio(`/CustomerProfiles/${reg.brandSid}`);
-    const data = await res.json() as Record<string, unknown>;
+    const result = await twilioJson(res);
+    if (!result.ok) return c.json({ error: result.message }, 422);
 
     const statusMap: Record<string, string> = {
       draft: 'draft',
@@ -141,10 +158,10 @@ smsRegistrationRoute.post('/brand/check', orgContext, async c => {
       failed: 'failed',
     };
 
-    const rawStatus = (data['status'] as string | undefined) ?? 'pending';
+    const rawStatus = (result.data['status'] as string | undefined) ?? 'pending';
     const brandStatus = statusMap[rawStatus] ?? 'pending';
     const brandFailureReason = brandStatus === 'failed'
-      ? ((data['errors'] as Array<{ message: string }> | undefined)?.[0]?.message ?? 'Registration failed')
+      ? ((result.data['errors'] as Array<{ message: string }> | undefined)?.[0]?.message ?? 'Registration failed')
       : null;
 
     await db
@@ -154,7 +171,8 @@ smsRegistrationRoute.post('/brand/check', orgContext, async c => {
 
     return c.json({ brandStatus, brandFailureReason });
   } catch (err) {
-    return c.json({ error: String(err) }, 500);
+    console.error('[sms-registration] /brand/check error:', err);
+    return c.json({ error: 'Could not check brand status. Please try again.' }, 500);
   }
 });
 
