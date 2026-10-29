@@ -160,7 +160,7 @@ const SECTION_LABEL_STYLE: React.CSSProperties = {
   display: 'block',
 };
 
-function NavLink({ item }: { item: NavItem }) {
+function NavLink({ item, onClose }: { item: NavItem; onClose?: () => void }) {
   const pathname = usePathname();
   const isActive =
     item.href === '/dashboard' || item.href === '/settings'
@@ -168,7 +168,11 @@ function NavLink({ item }: { item: NavItem }) {
       : pathname.startsWith(item.href);
 
   return (
-    <Link href={item.href} className={`nav-item ${isActive ? 'active' : ''}`}>
+    <Link
+      href={item.href}
+      className={`nav-item ${isActive ? 'active' : ''}`}
+      {...(onClose ? { onClick: onClose } : {})}
+    >
       {item.icon}
       {item.label}
     </Link>
@@ -314,30 +318,27 @@ function UserBlock() {
   );
 }
 
-export function SidebarNav() {
+export function SidebarNav({ onClose }: { onClose?: () => void }) {
   return (
     <aside
       className="flex flex-col shrink-0 h-full"
       style={{
         width: 'var(--sidebar-width)',
+        minHeight: '100vh',
         background: '#0C0D10',
         borderRight: '1px solid rgba(255,255,255,0.07)',
       }}
     >
       {/* Wordmark */}
       <div
-        className="flex items-center px-4 h-14 shrink-0"
+        className="flex items-center justify-between px-4 h-14 shrink-0"
         style={{ borderBottom: '1px solid rgba(255,255,255,0.07)' }}
       >
         <div className="flex items-center gap-2.5">
           <div style={{
-            width: 22,
-            height: 22,
-            borderRadius: 5,
+            width: 22, height: 22, borderRadius: 5,
             background: '#C84000',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
           }}>
             <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round">
               <path d="M1 3h10M1 6h7M1 9h4" />
@@ -347,12 +348,27 @@ export function SidebarNav() {
             {APP_NAME}
           </span>
         </div>
+        {onClose && (
+          <button
+            onClick={onClose}
+            aria-label="Close navigation"
+            style={{
+              background: 'none', border: 'none', cursor: 'pointer',
+              color: 'rgba(255,255,255,0.4)', padding: 4, borderRadius: 4,
+            }}
+          >
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+              <path d="M3 3l10 10M13 3L3 13" />
+            </svg>
+          </button>
+        )}
       </div>
 
       {/* Compose button */}
       <div style={{ padding: '10px 12px 0' }}>
         <Link
           href="/announcements/new"
+          {...(onClose ? { onClick: onClose } : {})}
           style={{
             display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7,
             padding: '8px 12px', borderRadius: 6, width: '100%',
@@ -375,21 +391,21 @@ export function SidebarNav() {
         <span style={SECTION_LABEL_STYLE}>Workspace</span>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 1, marginBottom: 16 }}>
           {WORKSPACE_NAV.map(item => (
-            <NavLink key={item.href} item={item} />
+            <NavLink key={item.href} item={item} {...(onClose ? { onClose } : {})} />
           ))}
         </div>
 
         <span style={SECTION_LABEL_STYLE}>People</span>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 1, marginBottom: 16 }}>
           {PEOPLE_NAV.map(item => (
-            <NavLink key={item.href} item={item} />
+            <NavLink key={item.href} item={item} {...(onClose ? { onClose } : {})} />
           ))}
         </div>
 
         <span style={SECTION_LABEL_STYLE}>Tools</span>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
           {TOOLS_NAV.map(item => (
-            <NavLink key={item.href} item={item} />
+            <NavLink key={item.href} item={item} {...(onClose ? { onClose } : {})} />
           ))}
         </div>
       </nav>

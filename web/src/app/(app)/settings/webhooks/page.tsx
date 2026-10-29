@@ -173,7 +173,7 @@ export default function WebhooksPage() {
             <button
               onClick={() => copy(revealSecret, 'secret')}
               className="text-xs px-3 py-2 rounded shrink-0"
-              style={{ background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.12)' }}
+              style={{ background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)' }}
             >
               {copied === 'secret' ? 'Copied!' : 'Copy'}
             </button>

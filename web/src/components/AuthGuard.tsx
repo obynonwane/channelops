@@ -25,12 +25,11 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
 
   if (!ready) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
+      <div className="min-h-screen flex items-center justify-center" style={{ background: 'var(--color-bg)' }}>
         <span
-          className="w-6 h-6 rounded-full border-2 border-blue-400 border-t-transparent inline-block"
-          style={{ animation: 'spin 0.7s linear infinite' }}
+          className="w-6 h-6 rounded-full border-2 border-t-transparent inline-block"
+          style={{ borderColor: '#C84000', borderTopColor: 'transparent', animation: 'spin 0.7s linear infinite' }}
         />
-        <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
       </div>
     );
   }

@@ -509,7 +509,7 @@ export default function IntegrationsPage() {
         >
           <div
             className="rounded-2xl p-6 w-full max-w-lg"
-            style={{ background: '#1A1D24', border: '1px solid rgba(255,255,255,0.1)' }}
+            style={{ background: '#1A1D24', border: '1px solid rgba(255,255,255,0.1)', color: '#F8FAFC' }}
           >
             <h2 className="text-lg font-bold mb-1">Connect Email</h2>
 
@@ -772,7 +772,7 @@ export default function IntegrationsPage() {
         >
           <div
             className="rounded-2xl p-6 w-full max-w-lg"
-            style={{ background: '#1A1D24', border: '1px solid rgba(255,255,255,0.1)' }}
+            style={{ background: '#1A1D24', border: '1px solid rgba(255,255,255,0.1)', color: '#F8FAFC' }}
           >
             <h2 className="text-lg font-bold mb-1">Connect WhatsApp</h2>
 
@@ -889,7 +889,7 @@ function ConnectModal({ title, onClose, children }: { title: string; onClose: ()
       style={{ background: 'rgba(0,0,0,0.7)' }}
       onClick={e => { if (e.target === e.currentTarget) onClose(); }}
     >
-      <div className="rounded-2xl p-6 w-full max-w-lg" style={{ background: '#1A1D24', border: '1px solid rgba(255,255,255,0.1)' }}>
+      <div className="rounded-2xl p-6 w-full max-w-lg" style={{ background: '#1A1D24', border: '1px solid rgba(255,255,255,0.1)', color: '#F8FAFC' }}>
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-bold">{title}</h2>
           <button onClick={onClose} className="text-slate-500 hover:text-white transition-colors text-xl leading-none">✕</button>

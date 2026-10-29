@@ -181,7 +181,7 @@ export default function CrmPage() {
       </p>
 
       {error && (
-        <div style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', borderRadius: 8, padding: '10px 14px', marginBottom: 16, fontSize: 13, color: '#FCA5A5' }}>
+        <div style={{ background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 8, padding: '10px 14px', marginBottom: 16, fontSize: 13, color: '#DC2626' }}>
           {error}
         </div>
       )}
@@ -226,7 +226,7 @@ export default function CrmPage() {
 
       {/* CRM platforms */}
       {loading ? (
-        <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: 14 }}>Loading…</p>
+        <p style={{ color: 'var(--color-text-secondary)', fontSize: 14 }}>Loading…</p>
       ) : (
         <div className="space-y-3">
           {CRM_DEFS.map(platform => {
@@ -276,7 +276,7 @@ export default function CrmPage() {
                     onClick={() => handleDisconnect(platform.id)}
                     disabled={busy}
                     className="text-xs text-red-400 hover:text-red-300 transition-colors shrink-0"
-                    style={{ border: '1px solid rgba(248,113,113,0.2)', borderRadius: 6, padding: '5px 10px', background: 'none', cursor: 'pointer', opacity: busy ? 0.6 : 1 }}
+                    style={{ border: '1px solid #FECACA', borderRadius: 6, padding: '5px 10px', background: 'none', cursor: 'pointer', opacity: busy ? 0.6 : 1 }}
                   >
                     {busy ? '…' : 'Disconnect'}
                   </button>
@@ -335,7 +335,7 @@ export default function CrmPage() {
             </p>
 
             {airtableError && (
-              <div style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', borderRadius: 8, padding: '8px 12px', marginBottom: 16, fontSize: 13, color: '#FCA5A5' }}>
+              <div style={{ background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 8, padding: '10px 14px', marginBottom: 16, fontSize: 13, color: '#DC2626' }}>
                 {airtableError}
               </div>
             )}

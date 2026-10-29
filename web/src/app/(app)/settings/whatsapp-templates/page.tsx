@@ -2,6 +2,8 @@
 
 import { useState, useEffect } from 'react';
 
+const BASE = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
+
 const VERTICALS = ['AUTOMOTIVE','BEAUTY','CLOTHING','EDUCATION','ENTERTAINMENT','FINANCE',
   'FOOD_AND_GROCERY','GOVERNMENT','HEALTH','HOTEL','NONPROFIT','PROFESSIONAL_SERVICES',
   'RETAIL','TRAVEL','OTHER'];
@@ -61,7 +63,7 @@ export default function WhatsAppTemplatesPage() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    fetch('/api/channels')
+    fetch(`${BASE}/api/channels`)
       .then(r => r.json())
       .then((d: { channels?: Array<{ platformConnectionId: string; platform: string; name: string }> }) => {
         const seen = new Set<string>();
@@ -81,7 +83,7 @@ export default function WhatsAppTemplatesPage() {
   useEffect(() => {
     if (!selectedConn) return;
     setLoading(true);
-    fetch(`/api/whatsapp/${selectedConn}/templates`)
+    fetch(`${BASE}/api/whatsapp/${selectedConn}/templates`)
       .then(r => r.json())
       .then((d: { templates?: Template[] }) => setTemplates(d.templates ?? []))
       .catch(() => {})
@@ -90,7 +92,7 @@ export default function WhatsAppTemplatesPage() {
 
   const loadProfile = () => {
     if (!selectedConn) return;
-    fetch(`/api/whatsapp/${selectedConn}/profile`)
+    fetch(`${BASE}/api/whatsapp/${selectedConn}/profile`)
       .then(r => r.json())
       .then((d: { profile?: Record<string, unknown> }) => {
         const p = d.profile ?? {};
@@ -113,8 +115,8 @@ export default function WhatsAppTemplatesPage() {
 
   const handleSync = async () => {
     setSyncing(true);
-    await fetch(`/api/whatsapp/${selectedConn}/templates/sync`, { method: 'POST' });
-    const d = await (await fetch(`/api/whatsapp/${selectedConn}/templates`)).json() as { templates?: Template[] };
+    await fetch(`${BASE}/api/whatsapp/${selectedConn}/templates/sync`, { method: 'POST' });
+    const d = await (await fetch(`${BASE}/api/whatsapp/${selectedConn}/templates`)).json() as { templates?: Template[] };
     setTemplates(d.templates ?? []);
     setSyncing(false);
   };
@@ -125,7 +127,7 @@ export default function WhatsAppTemplatesPage() {
     if (!/^[a-z0-9_]+$/.test(form.name)) { setError('Name must be lowercase letters, numbers, and underscores only.'); return; }
     setSubmitting(true);
     try {
-      const r = await fetch(`/api/whatsapp/${selectedConn}/templates`, {
+      const r = await fetch(`${BASE}/api/whatsapp/${selectedConn}/templates`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -149,14 +151,14 @@ export default function WhatsAppTemplatesPage() {
 
   const handleDelete = async (id: string) => {
     if (!confirm('Delete this template? It will also be removed from WhatsApp if it has been submitted.')) return;
-    await fetch(`/api/whatsapp/${selectedConn}/templates/${id}`, { method: 'DELETE' });
+    await fetch(`${BASE}/api/whatsapp/${selectedConn}/templates/${id}`, { method: 'DELETE' });
     setTemplates(prev => prev.filter(t => t.id !== id));
   };
 
   const handleProfileSave = async () => {
     setProfileSaving(true);
     const websites = profileForm.websites.filter(Boolean);
-    await fetch(`/api/whatsapp/${selectedConn}/profile`, {
+    await fetch(`${BASE}/api/whatsapp/${selectedConn}/profile`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ...profileForm, websites }),
