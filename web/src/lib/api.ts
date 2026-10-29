@@ -308,10 +308,11 @@ export type Conversation = {
   messageCount: number;
   lastMessageAt: string;
   createdAt: string;
+  confidence: number | null;
 };
 
 export const conversations = {
-  list: (params?: { status?: string; type?: string }) => {
+  list: (params?: { status?: string; type?: string; held?: string }) => {
     const qs = params
       ? '?' + new URLSearchParams(
           Object.fromEntries(

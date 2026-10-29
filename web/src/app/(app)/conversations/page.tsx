@@ -28,7 +28,7 @@ function timeAgo(iso: string): string {
   return `${Math.floor(hrs / 24)}d ago`;
 }
 
-type Tab = 'all' | 'open' | 'resolved';
+type Tab = 'all' | 'open' | 'resolved' | 'held';
 type TypeFilter = 'all' | Conversation['type'];
 
 function PlatformBadge({ platform }: { platform: string }) {
@@ -93,6 +93,22 @@ function ConversationRow({ conv }: { conv: Conversation }) {
             {badge.label}
           </span>
         )}
+        {conv.confidence !== null && conv.confidence !== undefined && conv.confidence >= 50 && conv.confidence < 80 && (
+          <span style={{
+            fontSize: 11, fontWeight: 600, padding: '3px 8px', borderRadius: 4,
+            color: '#D97706', background: 'rgba(217,119,6,0.1)',
+          }} title={`AI confidence: ${conv.confidence}%`}>
+            Low confidence
+          </span>
+        )}
+        {(conv.confidence === null || conv.confidence === undefined || conv.confidence < 50) && conv.type && (
+          <span style={{
+            fontSize: 11, fontWeight: 600, padding: '3px 8px', borderRadius: 4,
+            color: '#9CA3AF', background: 'rgba(156,163,175,0.12)',
+          }} title={conv.confidence !== null ? `AI confidence: ${conv.confidence}%` : 'Classification unavailable'}>
+            {conv.confidence === null ? 'Needs review' : 'Held'}
+          </span>
+        )}
         <span style={{ fontSize: 12, color: 'var(--color-text-disabled)', minWidth: 60, textAlign: 'right' }}>
           {timeAgo(conv.lastMessageAt)}
         </span>
@@ -131,6 +147,7 @@ const TAB_LABELS: { key: Tab; label: string }[] = [
   { key: 'all',      label: 'All' },
   { key: 'open',     label: 'Open' },
   { key: 'resolved', label: 'Resolved' },
+  { key: 'held',     label: 'Held for review' },
 ];
 
 const TYPE_FILTERS: { key: TypeFilter; label: string }[] = [
@@ -151,10 +168,13 @@ export default function ConversationsPage() {
   useEffect(() => {
     setLoading(true);
     setLoadError('');
-    api.list({
-      ...(tab !== 'all' && { status: tab }),
-      ...(typeFilter !== 'all' && { type: typeFilter }),
-    })
+    const params = tab === 'held'
+      ? { held: '1' }
+      : {
+          ...(tab !== 'all' && { status: tab }),
+          ...(typeFilter !== 'all' && { type: typeFilter }),
+        };
+    api.list(params)
       .then(r => setRows(r.conversations))
       .catch(() => setLoadError('Could not load conversations. Check your connection and try again.'))
       .finally(() => setLoading(false));
@@ -164,9 +184,10 @@ export default function ConversationsPage() {
     all:      rows.length,
     open:     rows.filter(r => r.status === 'open').length,
     resolved: rows.filter(r => r.status === 'resolved').length,
+    held:     0, // fetched separately; not pre-counted
   };
 
-  const visible = rows.filter(r => {
+  const visible = tab === 'held' ? rows : rows.filter(r => {
     if (tab !== 'all' && r.status !== tab) return false;
     if (typeFilter !== 'all' && r.type !== typeFilter) return false;
     return true;
@@ -180,16 +201,30 @@ export default function ConversationsPage() {
       />
 
       {/* Info banner */}
-      <div style={{
-        marginBottom: 20, padding: '12px 16px', borderRadius: 8,
-        background: 'rgba(59,130,246,0.08)', border: '1px solid rgba(59,130,246,0.2)',
-        fontSize: 13, color: 'var(--color-text-secondary)',
-      }}>
-        <strong style={{ color: 'var(--color-text)' }}>Enable partner replies</strong> on your channels to see inbound messages here.
-        Go to{' '}
-        <Link href="/channels" style={{ color: '#60A5FA', textDecoration: 'none' }}>Channels</Link>
-        {' '}→ select a channel → Enable partner replies.
-      </div>
+      {tab !== 'held' && (
+        <div style={{
+          marginBottom: 20, padding: '12px 16px', borderRadius: 8,
+          background: 'rgba(59,130,246,0.08)', border: '1px solid rgba(59,130,246,0.2)',
+          fontSize: 13, color: 'var(--color-text-secondary)',
+        }}>
+          <strong style={{ color: 'var(--color-text)' }}>Enable partner replies</strong> on your channels to see inbound messages here.
+          Go to{' '}
+          <Link href="/channels" style={{ color: '#60A5FA', textDecoration: 'none' }}>Channels</Link>
+          {' '}→ select a channel → Enable partner replies.
+        </div>
+      )}
+
+      {tab === 'held' && (
+        <div style={{
+          marginBottom: 20, padding: '12px 16px', borderRadius: 8,
+          background: 'rgba(217,119,6,0.08)', border: '1px solid rgba(217,119,6,0.2)',
+          fontSize: 13, color: 'var(--color-text-secondary)',
+        }}>
+          <strong style={{ color: 'var(--color-text)' }}>Low-confidence classifications.</strong>{' '}
+          These messages were classified by AI with less than 50% confidence, or couldn&apos;t be classified.
+          Click a message to reclassify manually.
+        </div>
+      )}
 
       {/* Tabs */}
       <div style={{ display: 'flex', gap: 4, marginBottom: 16 }}>
@@ -251,16 +286,20 @@ export default function ConversationsPage() {
           <SkeletonRows />
         ) : visible.length === 0 ? (
           <div style={{ padding: '60px 32px', textAlign: 'center' }}>
-            <div style={{ fontSize: 32, marginBottom: 12 }}>💬</div>
+            <div style={{ fontSize: 32, marginBottom: 12 }}>{tab === 'held' ? '✅' : '💬'}</div>
             <p style={{ fontSize: 14, color: 'var(--color-text-secondary)', marginBottom: 8 }}>
-              No conversations yet.
+              {tab === 'held' ? 'Nothing held for review.' : 'No conversations yet.'}
             </p>
             <p style={{ fontSize: 13, color: 'var(--color-text-disabled)', maxWidth: 380, margin: '0 auto 20px' }}>
-              Partner messages will appear here once you enable partner replies on your channels.
+              {tab === 'held'
+                ? 'Messages the AI classified with low confidence appear here for manual review.'
+                : 'Partner messages will appear here once you enable partner replies on your channels.'}
             </p>
-            <Link href="/channels" className="btn btn-secondary" style={{ fontSize: 13 }}>
-              Go to Channels →
-            </Link>
+            {tab !== 'held' && (
+              <Link href="/channels" className="btn btn-secondary" style={{ fontSize: 13 }}>
+                Go to Channels →
+              </Link>
+            )}
           </div>
         ) : (
           visible.map(conv => <ConversationRow key={conv.id} conv={conv} />)

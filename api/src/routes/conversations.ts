@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import { eq, and, desc } from 'drizzle-orm';
+import { eq, and, desc, lt, isNull, or } from 'drizzle-orm';
 import { getDb } from '../database.js';
 import { monitoredMessages, channels, users } from '../db/index.js';
 import { orgContext } from '../middleware/org-context.js';
@@ -24,10 +24,11 @@ const replySchema = z.object({
 
 conversationsRoute.get('/', async c => {
   const orgId = c.get('orgId');
-  const { status, type } = c.req.query() as { status?: string; type?: string };
+  const { status, type, held } = c.req.query() as { status?: string; type?: string; held?: string };
   const db = getDb();
 
   try {
+    const isHeld = held === '1' || held === 'true';
     const rows = await db
       .select({
         id: monitoredMessages.id,
@@ -52,14 +53,20 @@ conversationsRoute.get('/', async c => {
       .where(
         and(
           eq(monitoredMessages.orgId, orgId),
-          ...(status && status !== 'all' ? [eq(monitoredMessages.status, status)] : []),
-          ...(type && type !== 'all' ? [eq(monitoredMessages.classification, type)] : []),
+          // Held queue: confidence < 50 OR classification null (pending manual review)
+          ...(isHeld
+            ? [or(lt(monitoredMessages.confidence, 50), isNull(monitoredMessages.classification))]
+            : [
+                ...(status && status !== 'all' ? [eq(monitoredMessages.status, status)] : []),
+                ...(type && type !== 'all' ? [eq(monitoredMessages.classification, type)] : []),
+              ]
+          ),
         )
       )
       .orderBy(desc(monitoredMessages.receivedAt))
       .limit(100);
 
-    return c.json({ conversations: rows, meta: { status: status ?? 'all', type: type ?? 'all' } });
+    return c.json({ conversations: rows, meta: { status: status ?? 'all', type: type ?? 'all', held: isHeld } });
   } catch {
     return c.json({ error: 'Failed to load conversations' }, 500);
   }
