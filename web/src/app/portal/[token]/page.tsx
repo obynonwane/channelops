@@ -41,6 +41,9 @@ export default function PartnerPortalPage() {
   const [loading, setLoading] = useState(true);
   const [acking, setAcking] = useState<Set<string>>(new Set());
   const [acked, setAcked] = useState<Set<string>>(new Set());
+  const [prefLang, setPrefLang] = useState('');
+  const [savingPrefs, setSavingPrefs] = useState(false);
+  const [prefSaved, setPrefSaved] = useState(false);
 
   useEffect(() => {
     fetch(`${BASE}/api/portal/${token}`)
@@ -49,6 +52,22 @@ export default function PartnerPortalPage() {
       .catch(() => setError('This portal link is invalid or has expired.'))
       .finally(() => setLoading(false));
   }, [token]);
+
+  async function handleSavePrefs() {
+    if (!prefLang) return;
+    setSavingPrefs(true);
+    try {
+      await fetch(`${BASE}/api/portal/${token}/preferences`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ preferredLanguage: prefLang }),
+      });
+      setPrefSaved(true);
+      setTimeout(() => setPrefSaved(false), 3000);
+    } finally {
+      setSavingPrefs(false);
+    }
+  }
 
   async function handleAck(announcementId: string) {
     setAcking(prev => new Set(prev).add(announcementId));
@@ -223,6 +242,50 @@ export default function PartnerPortalPage() {
             })}
           </div>
         )}
+
+        {/* My preferences */}
+        <div style={{ marginTop: 36, background: SURF, border: `1px solid ${BORDER}`, borderRadius: 10, padding: '20px 22px' }}>
+          <h2 style={{ fontSize: 15, fontWeight: 700, color: INK, margin: '0 0 4px' }}>My preferences</h2>
+          <p style={{ fontSize: 13, color: SUB, margin: '0 0 16px', lineHeight: 1.5 }}>
+            Choose your preferred language for announcements. We'll translate messages for you when possible.
+          </p>
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+            <select
+              value={prefLang}
+              onChange={e => setPrefLang(e.target.value)}
+              style={{
+                flex: '1 1 180px', padding: '8px 12px', borderRadius: 7,
+                border: `1px solid ${BORDER}`, background: BG, color: INK,
+                fontSize: 13, fontFamily: INTER,
+              }}
+            >
+              <option value="">English (default)</option>
+              <option value="es">Spanish</option>
+              <option value="fr">French</option>
+              <option value="de">German</option>
+              <option value="pt">Portuguese</option>
+              <option value="ar">Arabic</option>
+              <option value="zh">Chinese (Simplified)</option>
+              <option value="ja">Japanese</option>
+              <option value="ko">Korean</option>
+              <option value="hi">Hindi</option>
+            </select>
+            <button
+              onClick={handleSavePrefs}
+              disabled={savingPrefs || !prefLang}
+              style={{
+                padding: '8px 18px', borderRadius: 7,
+                border: `1px solid ${ACCENT}`, background: ACCENT, color: '#fff',
+                fontWeight: 600, fontSize: 13, fontFamily: INTER,
+                cursor: (savingPrefs || !prefLang) ? 'not-allowed' : 'pointer',
+                opacity: (savingPrefs || !prefLang) ? 0.65 : 1,
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {savingPrefs ? 'Saving…' : prefSaved ? '✓ Saved' : 'Save preference'}
+            </button>
+          </div>
+        </div>
 
         <p style={{ marginTop: 40, fontSize: 11.5, color: DIS, textAlign: 'center', lineHeight: 1.6 }}>
           Delivered by ChannelOps · This link is private to {data.partner.name}

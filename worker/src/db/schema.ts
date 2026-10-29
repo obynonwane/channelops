@@ -40,6 +40,7 @@ export const orgs = pgTable('orgs', {
   subscriptionRenewsAt: timestamp('subscription_renews_at', { withTimezone: true }),
   paymentFailureCount: integer('payment_failure_count').notNull().default(0),
   readOnlyAt: timestamp('read_only_at', { withTimezone: true }),
+  firstMonthDigestSentAt: timestamp('first_month_digest_sent_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -126,6 +127,8 @@ export const partners = pgTable('partners', {
   meta: jsonb('meta'), // {website, notes, crm_id}
   timezone: text('timezone'),
   preferredLanguage: text('preferred_language').notNull().default('en'),
+  lastContactedAt: timestamp('last_contacted_at', { withTimezone: true }),
+  engagementStatus: text('engagement_status').notNull().default('active'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -760,6 +763,29 @@ export const correctionLog = pgTable('correction_log', {
   status:           text('status').notNull().default('pending'),
   createdAt:        timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+// ─── SCHEDULED REPORTS ───────────────────────────────────────────────────────
+
+export const scheduledReports = pgTable(
+  'scheduled_reports',
+  {
+    id:              uuid('id').primaryKey().defaultRandom(),
+    orgId:           uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
+    spaceId:         uuid('space_id').references(() => spaces.id, { onDelete: 'set null' }),
+    name:            text('name').notNull(),
+    frequency:       text('frequency').notNull(),
+    format:          text('format').notNull().default('csv'),
+    recipientEmails: jsonb('recipient_emails').notNull().default([]),
+    nextSendAt:      timestamp('next_send_at', { withTimezone: true }).notNull(),
+    lastSentAt:      timestamp('last_sent_at', { withTimezone: true }),
+    active:          boolean('active').notNull().default(true),
+    createdAt:       timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [
+    index('scheduled_reports_org_idx').on(t.orgId),
+    index('scheduled_reports_next_send_idx').on(t.nextSendAt),
+  ]
+);
 
 // ─── BRANDED REACH SUBSCRIPTIONS (Scale add-on) ───────────────────────────────
 

@@ -1,9 +1,9 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import { eq, and } from 'drizzle-orm';
+import { eq, and, sql, count } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { channels, channelSpaceAssignments, channelHealth, platformConnections, orgs } from '../db/index.js';
+import { channels, channelSpaceAssignments, channelHealth, platformConnections, orgs, deliveryLog, announcementAcks } from '../db/index.js';
 import { orgContext } from '../middleware/org-context.js';
 import { checkChannelLimit } from '../middleware/plan-limits.js';
 import {
@@ -248,6 +248,48 @@ channelsRoute.get('/:channelId/onboarding-kit', async c => {
   });
 });
 
+
+// GET /channels/:id/effectiveness — effectiveness score (0–100) based on delivery + confirmation + response time
+channelsRoute.get('/:id/effectiveness', async c => {
+  const orgId = c.get('orgId');
+  const channelId = c.req.param('id');
+  const db = getDb();
+
+  const channel = await db.query.channels.findFirst({
+    where: and(eq(channels.id, channelId), eq(channels.orgId, orgId)),
+    columns: { id: true },
+  });
+  if (!channel) return c.json({ error: 'Channel not found' }, 404);
+
+  try {
+    const [stats] = await db
+      .select({
+        total: count(deliveryLog.id),
+        delivered: sql<number>`sum(case when ${deliveryLog.status} = 'sent' then 1 else 0 end)`,
+        failed: sql<number>`sum(case when ${deliveryLog.status} in ('failed','permanently_failed') then 1 else 0 end)`,
+      })
+      .from(deliveryLog)
+      .where(eq(deliveryLog.channelId, channelId));
+
+    const total = Number(stats?.total ?? 0);
+    const delivered = Number(stats?.delivered ?? 0);
+    const deliveredRate = total > 0 ? delivered / total : 1;
+
+    const [ackStats] = await db
+      .select({ confirmed: count(announcementAcks.id) })
+      .from(announcementAcks)
+      .where(and(eq(announcementAcks.channelId, channelId), sql`${announcementAcks.status} = 'acknowledged'`));
+
+    const confirmed = Number(ackStats?.confirmed ?? 0);
+    const confirmationRate = delivered > 0 ? Math.min(confirmed / delivered, 1) : 0;
+
+    const score = Math.round(deliveredRate * 60 + confirmationRate * 40);
+
+    return c.json({ score, deliveredRate, confirmationRate, total, delivered, confirmed });
+  } catch {
+    return c.json({ error: 'Failed to compute effectiveness' }, 500);
+  }
+});
 
 // POST /channels/:id/reset-circuit — reset a circuit-broken channel so sends resume
 channelsRoute.post('/:id/reset-circuit', async c => {

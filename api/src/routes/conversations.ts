@@ -2,11 +2,19 @@ import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { eq, and, desc, lt, isNull, or } from 'drizzle-orm';
+import Anthropic from '@anthropic-ai/sdk';
 import { getDb } from '../database.js';
-import { monitoredMessages, channels, users } from '../db/index.js';
+import { monitoredMessages, channels, users, orgs } from '../db/index.js';
 import { orgContext } from '../middleware/org-context.js';
 import { dispatchReply } from '../services/reply-dispatcher.js';
 import type { HonoEnv } from '../hono-types.js';
+
+function getAnthropicClient(): Anthropic {
+  if (!process.env['ANTHROPIC_API_KEY']) {
+    throw new Error('ANTHROPIC_API_KEY not configured');
+  }
+  return new Anthropic({ apiKey: process.env['ANTHROPIC_API_KEY'] });
+}
 
 export const conversationsRoute = new Hono<HonoEnv>();
 
@@ -187,4 +195,48 @@ conversationsRoute.post('/:id/internal-note', zValidator('json', internalNoteSch
     .returning();
 
   return c.json({ conversation: updated, note: newNote });
+});
+
+// ── AI-suggested reply draft ──────────────────────────────────────────────────
+conversationsRoute.post('/:id/suggest-reply', async c => {
+  if (!process.env['ANTHROPIC_API_KEY']) {
+    return c.json({ error: 'AI reply suggestions require ANTHROPIC_API_KEY — contact your administrator.' }, 503);
+  }
+  const orgId = c.get('orgId');
+  const id = c.req.param('id');
+  const db = getDb();
+
+  try {
+    const conversation = await db.query.monitoredMessages.findFirst({
+      where: and(eq(monitoredMessages.id, id), eq(monitoredMessages.orgId, orgId)),
+    });
+    if (!conversation) return c.json({ error: 'Conversation not found' }, 404);
+
+    const org = await db.query.orgs.findFirst({ where: eq(orgs.id, orgId) });
+    const orgName = org?.name ?? 'ChannelOps';
+
+    const messages: Array<{ role: string; body: string }> = [];
+    const recent = messages.slice(-10);
+    const thread = recent.map(m => `${m.role === 'operator' ? 'Operator' : 'Partner'}: ${m.body}`).join('\n');
+    const latestMessage = conversation.body;
+
+    const client = getAnthropicClient();
+    const response = await client.messages.create({
+      model: 'claude-haiku-4-5',
+      max_tokens: 300,
+      messages: [{
+        role: 'user',
+        content: `You are a helpful assistant drafting a reply on behalf of the ${orgName} operations team. Keep replies brief, professional, and under 150 words.\n\nConversation thread:\n${thread}\n\nLatest partner message: ${latestMessage}\n\nDraft a concise, helpful reply:`,
+      }],
+    });
+
+    const draft = response.content[0]?.type === 'text' ? response.content[0].text.trim() : '';
+    return c.json({ draft });
+  } catch (err) {
+    if (err instanceof Error && err.message.includes('ANTHROPIC_API_KEY')) {
+      return c.json({ error: 'AI unavailable — write your reply manually.' }, 503);
+    }
+    console.error('[suggest-reply]', err);
+    return c.json({ error: 'AI unavailable — write your reply manually.' }, 502);
+  }
 });

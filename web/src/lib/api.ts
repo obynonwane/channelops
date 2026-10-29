@@ -60,6 +60,8 @@ export type Announcement = {
   spaceId: string;
   createdAt: string;
   sendAt: string | null;
+  deliveredCount?: number;
+  confirmedCount?: number;
 };
 
 export type Variant = {

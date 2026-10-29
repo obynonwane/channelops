@@ -5,6 +5,7 @@ import { eq } from 'drizzle-orm';
 import { getDb } from '../database.js';
 import { smsRegistrations, orgs } from '../db/index.js';
 import { orgContext } from '../middleware/org-context.js';
+import { pauseTrial } from '../lib/trial-pause.js';
 import type { HonoEnv } from '../hono-types.js';
 
 export const smsRegistrationRoute = new Hono<HonoEnv>();
@@ -95,6 +96,9 @@ smsRegistrationRoute.post('/brand', orgContext, zValidator('json', brandSchema),
 
     const brandSid = (result.data['sid'] as string | undefined) ?? null;
     const now = new Date();
+
+    // Pause trial while 10DLC registration is pending
+    await pauseTrial(db, orgId, '10dlc_registration_pending').catch(() => {});
 
     await db
       .insert(smsRegistrations)

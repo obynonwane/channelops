@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { partners as api, spaces as spacesApi, csvImport, type Partner, type ImportResult } from '../../../lib/api';
 import { PageHeader } from '../../../components/PageHeader';
 import { EmptyState } from '../../../components/EmptyState';
+import { DiscoveryBanner } from '../../../components/DiscoveryBanner';
 
 function ImportCsvModal({
   spaceId,
@@ -459,6 +460,14 @@ export default function PartnersPage() {
   return (
     <>
       <div style={{ padding: 32, maxWidth: 1040 }}>
+        <DiscoveryBanner
+          id="discovery-segments"
+          icon="🎯"
+          title="Send to exactly the right partners"
+          description="Create segments to group partners by tag, platform, or activity — then target them in a single announcement."
+          ctaLabel="Create a segment"
+          ctaHref="/segments/new"
+        />
         <PageHeader
           title="Partners"
           description="External stakeholders grouped by company or team."

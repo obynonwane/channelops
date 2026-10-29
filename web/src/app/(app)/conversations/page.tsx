@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { conversations as api, type Conversation } from '../../../lib/api';
 import { PLATFORM_COLORS, PLATFORM_LABELS } from '../../../lib/platform';
 import { PageHeader } from '../../../components/PageHeader';
+import { DiscoveryBanner } from '../../../components/DiscoveryBanner';
 
 const TYPE_BADGE: Record<Conversation['type'], { label: string; color: string; bg: string }> = {
   question:  { label: 'Question',       color: '#60A5FA', bg: 'rgba(59,130,246,0.12)' },
@@ -195,6 +196,14 @@ export default function ConversationsPage() {
 
   return (
     <div style={{ padding: 32, maxWidth: 1000 }}>
+      <DiscoveryBanner
+        id="discovery-routing-rules"
+        icon="🔀"
+        title="Auto-assign conversations to the right person"
+        description="Set up routing rules to automatically label and assign partner messages based on keywords, platform, or partner."
+        ctaLabel="Set up routing rules"
+        ctaHref="/settings/routing"
+      />
       <PageHeader
         title="Conversations"
         description="Inbound messages from your partner channels."

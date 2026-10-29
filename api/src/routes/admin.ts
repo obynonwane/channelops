@@ -25,15 +25,23 @@ adminRoute.use('*', async (c, next) => {
   const auth = c.req.header('Authorization');
   if (superKey && auth === `Bearer ${superKey}`) {
     c.set('adminRole', 'superadmin');
-    await next();
-    return;
-  }
-  if (adminKey && auth === `Bearer ${adminKey}`) {
+  } else if (adminKey && auth === `Bearer ${adminKey}`) {
     c.set('adminRole', 'admin');
-    await next();
-    return;
+  } else {
+    return c.json({ error: 'Unauthorized' }, 401);
   }
-  return c.json({ error: 'Unauthorized' }, 401);
+
+  // Bypass RLS for admin routes — admin accesses cross-org data by design
+  const db = getDb();
+  try {
+    await db.execute(sql`SELECT set_config('app.admin_bypass', 'true', false)`);
+  } catch { /* non-fatal */ }
+
+  await next();
+
+  try {
+    await db.execute(sql`SELECT set_config('app.admin_bypass', 'false', false)`);
+  } catch { /* non-fatal */ }
 });
 
 // ── Helper: write audit log entry ───────────────────────────────────────────

@@ -11,6 +11,7 @@ import {
   announcementAcks,
   partners,
   linkClicks,
+  monitoredMessages,
 } from '../db/schema.js';
 
 export const analyticsRoute = new Hono<HonoEnv>();
@@ -237,4 +238,50 @@ analyticsRoute.get('/links', async c => {
   }));
 
   return c.json({ topLinks, totalClicks, clickToAckRate: 0 });
+});
+
+// GET /api/analytics/classification — classification accuracy per channel
+analyticsRoute.get('/classification', zValidator('query', z.object({ spaceId: z.string().uuid().optional() })), async c => {
+  const orgId = c.get('orgId');
+  const db = getDb();
+
+  try {
+    const rows = await db
+      .select({
+        channelId: monitoredMessages.channelId,
+        channelName: channels.name,
+        platform: channels.platform,
+        total: count(monitoredMessages.id),
+        urgent: sql<number>`sum(case when ${monitoredMessages.classification} = 'urgent' then 1 else 0 end)`,
+        followUp: sql<number>`sum(case when ${monitoredMessages.classification} = 'follow_up' then 1 else 0 end)`,
+        noise: sql<number>`sum(case when ${monitoredMessages.classification} = 'noise' then 1 else 0 end)`,
+        confirmation: sql<number>`sum(case when ${monitoredMessages.classification} = 'confirmation' then 1 else 0 end)`,
+        reclassified: sql<number>`sum(case when ${monitoredMessages.reclassifiedAt} is not null then 1 else 0 end)`,
+      })
+      .from(monitoredMessages)
+      .innerJoin(channels, eq(monitoredMessages.channelId, channels.id))
+      .where(eq(monitoredMessages.orgId, orgId))
+      .groupBy(monitoredMessages.channelId, channels.name, channels.platform);
+
+    const data = rows.map(r => {
+      const total = Number(r.total);
+      const reclassified = Number(r.reclassified);
+      return {
+        channelId: r.channelId,
+        channelName: r.channelName,
+        platform: r.platform,
+        total,
+        urgent: Number(r.urgent),
+        followUp: Number(r.followUp),
+        noise: Number(r.noise),
+        confirmation: Number(r.confirmation),
+        reclassified,
+        accuracyPct: total > 0 ? Math.round((1 - reclassified / total) * 100) : null,
+      };
+    });
+
+    return c.json({ data });
+  } catch {
+    return c.json({ error: 'Failed to load classification stats' }, 500);
+  }
 });

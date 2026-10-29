@@ -9,6 +9,7 @@ import { addWhatsAppNumber } from '../../services/whatsapp-connector.js';
 import { getPlatformConnectionsByOrg } from '../../repositories/platform-connections.js';
 import { platformConnections, whatsappSessions, whatsappTemplates, channels } from '../../db/index.js';
 import { ingestMessage } from '../../services/monitoring.js';
+import { pauseTrial } from '../../lib/trial-pause.js';
 import type { HonoEnv } from '../../hono-types.js';
 
 export const whatsappRoute = new Hono<HonoEnv>();
@@ -27,6 +28,8 @@ whatsappRoute.post('/connect', orgContext, zValidator('json', connectSchema), as
 
   try {
     const result = await addWhatsAppNumber(db, { orgId, phoneNumberId, accessToken, phoneNumber });
+    // Pause trial while WhatsApp Business verification is pending
+    await pauseTrial(db, orgId, 'whatsapp_approval_pending').catch(() => {});
     return c.json(result, 201);
   } catch (err) {
     return c.json({ error: String(err) }, 400);

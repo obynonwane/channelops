@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { eq, and, gte, desc, inArray } from 'drizzle-orm';
+import { eq, and, gte, desc, inArray, sql } from 'drizzle-orm';
 import { getDb } from '../database.js';
 import {
   partnerPortalTokens,
@@ -21,6 +21,9 @@ app.get('/:token', async c => {
     where: eq(partnerPortalTokens.token, token),
   });
   if (!portalToken) return c.json({ error: 'Portal link not found' }, 404);
+
+  // Set RLS context from token's org
+  try { await db.execute(sql`SELECT set_config('app.org_id', ${portalToken.orgId}, false)`); } catch { /* non-fatal */ }
 
   // Update lastAccessedAt
   await db
@@ -135,6 +138,49 @@ app.post('/:token/ack/:announcementId', async c => {
   }
 
   return c.json({ ok: true });
+});
+
+// PATCH /api/portal/:token/preferences — partner updates preferred channel + language
+app.patch('/:token/preferences', async c => {
+  const { token } = c.req.param();
+  const db = getDb();
+
+  const portalToken = await db.query.partnerPortalTokens.findFirst({
+    where: eq(partnerPortalTokens.token, token),
+  });
+  if (!portalToken) return c.json({ error: 'Portal link not found' }, 404);
+
+  let body: { preferredChannelId?: string; preferredLanguage?: string };
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: 'Invalid JSON' }, 400);
+  }
+
+  const updates: Record<string, unknown> = {};
+  if (body.preferredLanguage && typeof body.preferredLanguage === 'string') {
+    updates['preferredLanguage'] = body.preferredLanguage;
+  }
+  if (body.preferredChannelId && typeof body.preferredChannelId === 'string') {
+    // Verify the channel belongs to this partner
+    const ch = await db.query.channels.findFirst({
+      where: and(eq(channels.id, body.preferredChannelId), eq(channels.orgId, portalToken.orgId)),
+      columns: { id: true, partnerId: true },
+    });
+    if (!ch || ch.partnerId !== portalToken.partnerId) {
+      return c.json({ error: 'Channel not found for this partner' }, 400);
+    }
+    updates['preferredChannelId'] = body.preferredChannelId;
+  }
+
+  if (Object.keys(updates).length === 0) return c.json({ error: 'Nothing to update' }, 400);
+
+  try {
+    await db.update(partners).set(updates).where(eq(partners.id, portalToken.partnerId));
+    return c.json({ ok: true });
+  } catch {
+    return c.json({ error: 'Failed to save preferences' }, 500);
+  }
 });
 
 export { app as portalRoute };

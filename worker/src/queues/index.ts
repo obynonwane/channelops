@@ -49,3 +49,12 @@ export const ownerSuccessionQueue = new Queue('owner-succession', { connection }
 
 // Correction dispatch — one job per correction, fans out to all channels
 export const correctionQueue = new Queue('correction', { connection });
+
+// Scheduled reports — daily sweep, emails CSV/PDF to configured recipients
+export const scheduledReportsQueue = new Queue('scheduled-reports', { connection });
+
+// First-month digest — daily sweep, sends 30-day summary email to new org owners
+export const firstMonthDigestQueue = new Queue('first-month-digest', { connection });
+
+// Partner engagement — daily sweep, detects 60/90-day inactive partners
+export const partnerEngagementQueue = new Queue('partner-engagement', { connection });

@@ -51,10 +51,15 @@ export const orgs = pgTable('orgs', {
   deletingAt: timestamp('deleting_at', { withTimezone: true }),
   trialPausedAt: timestamp('trial_paused_at', { withTimezone: true }),
   trialPausedReason: text('trial_paused_reason'),
+  trialDaysRemainingAtPause: integer('trial_days_remaining_at_pause'),
   planOverrideReason: text('plan_override_reason'),
   planOverrideExpiresAt: timestamp('plan_override_expires_at', { withTimezone: true }),
   freqWarnWeekly: integer('freq_warn_weekly').default(5),
   freqBlockWeekly: integer('freq_block_weekly'),
+  whatsappMsgsThisMonth: integer('whatsapp_msgs_this_month').notNull().default(0),
+  smsMsgsThisMonth: integer('sms_msgs_this_month').notNull().default(0),
+  aiClassificationsThisMonth: integer('ai_classifications_this_month').notNull().default(0),
+  usageResetAt: timestamp('usage_reset_at', { withTimezone: true }).notNull().defaultNow(),
   stripeCustomerId: text('stripe_customer_id').unique(),
   stripeSubscriptionId: text('stripe_subscription_id').unique(),
   stripeSubscriptionStatus: text('stripe_subscription_status'),
@@ -62,6 +67,7 @@ export const orgs = pgTable('orgs', {
   paymentFailureCount: integer('payment_failure_count').notNull().default(0),
   readOnlyAt: timestamp('read_only_at', { withTimezone: true }),
   subscriptionRenewsAt: timestamp('subscription_renews_at', { withTimezone: true }),
+  firstMonthDigestSentAt: timestamp('first_month_digest_sent_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -149,7 +155,12 @@ export const partners = pgTable('partners', {
   name: text('name').notNull(),
   timezone: text('timezone'), // IANA timezone string e.g. 'Europe/London' — §8.10
   preferredLanguage: text('preferred_language').notNull().default('en'),
+  preferredChannelId: uuid('preferred_channel_id'),
+  contactVerifiedAt: timestamp('contact_verified_at', { withTimezone: true }),
+  contactVerificationSentAt: timestamp('contact_verification_sent_at', { withTimezone: true }),
   meta: jsonb('meta'), // {website, notes, crm_id}
+  lastContactedAt: timestamp('last_contacted_at', { withTimezone: true }),
+  engagementStatus: text('engagement_status').notNull().default('active'), // 'active' | 'at_risk' | 'inactive'
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -218,6 +229,8 @@ export const orgInvites = pgTable('org_invites', {
   token: text('token').notNull().unique(),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   acceptedAt: timestamp('accepted_at', { withTimezone: true }),
+  declinedAt: timestamp('declined_at', { withTimezone: true }),
+  declineReason: text('decline_reason'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -1230,6 +1243,97 @@ export const orgByokCredentials = pgTable(
 );
 
 // ─── BRANDED REACH SUBSCRIPTIONS (Scale add-on, $49/mo) ─────────────────────
+
+// ─── SCHEDULED DELIVERY REPORTS ─────────────────────────────────────────────
+
+export const scheduledReports = pgTable(
+  'scheduled_reports',
+  {
+    id:              uuid('id').primaryKey().defaultRandom(),
+    orgId:           uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
+    spaceId:         uuid('space_id').references(() => spaces.id, { onDelete: 'set null' }),
+    name:            text('name').notNull(),
+    frequency:       text('frequency').notNull(), // 'weekly' | 'monthly'
+    format:          text('format').notNull().default('csv'), // 'csv' | 'pdf'
+    recipientEmails: jsonb('recipient_emails').notNull().default([]),
+    nextSendAt:      timestamp('next_send_at', { withTimezone: true }).notNull(),
+    lastSentAt:      timestamp('last_sent_at', { withTimezone: true }),
+    active:          boolean('active').notNull().default(true),
+    createdAt:       timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [
+    index('scheduled_reports_org_idx').on(t.orgId),
+    index('scheduled_reports_next_send_idx').on(t.nextSendAt),
+  ]
+);
+
+// ─── BRANDED REACH SUBSCRIPTIONS (Scale add-on, $49/mo) ─────────────────────
+
+// ─── COMPLIANCE: DSAR ───────────────────────────────────────────────────────
+
+export const dsarRequests = pgTable('dsar_requests', {
+  id:           uuid('id').primaryKey().defaultRandom(),
+  orgId:        uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
+  requestedBy:  uuid('requested_by').references(() => users.id, { onDelete: 'set null' }),
+  subjectEmail: text('subject_email').notNull(),
+  requestType:  text('request_type').notNull(), // 'export' | 'delete'
+  status:       text('status').notNull().default('pending'), // 'pending'|'processing'|'completed'|'failed'
+  downloadUrl:  text('download_url'),
+  expiresAt:    timestamp('expires_at', { withTimezone: true }),
+  completedAt:  timestamp('completed_at', { withTimezone: true }),
+  errorMessage: text('error_message'),
+  createdAt:    timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+// ─── COMPLIANCE: LEGAL HOLDS ─────────────────────────────────────────────────
+
+export const legalHolds = pgTable('legal_holds', {
+  id:          uuid('id').primaryKey().defaultRandom(),
+  orgId:       uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
+  name:        text('name').notNull(),
+  description: text('description'),
+  holdFrom:    timestamp('hold_from', { withTimezone: true }),
+  holdTo:      timestamp('hold_to', { withTimezone: true }),
+  createdBy:   uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+  active:      boolean('active').notNull().default(true),
+  recordCount: integer('record_count').notNull().default(0),
+  createdAt:   timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  releasedAt:  timestamp('released_at', { withTimezone: true }),
+  releasedBy:  uuid('released_by').references(() => users.id, { onDelete: 'set null' }),
+});
+
+export const legalHoldItems = pgTable('legal_hold_items', {
+  id:        uuid('id').primaryKey().defaultRandom(),
+  holdId:    uuid('hold_id').notNull().references(() => legalHolds.id, { onDelete: 'cascade' }),
+  itemType:  text('item_type').notNull(), // 'announcement'|'conversation'|'partner'
+  itemId:    uuid('item_id').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+// ─── COMPLIANCE: SLA ─────────────────────────────────────────────────────────
+
+export const slaConfigs = pgTable('sla_configs', {
+  id:                   uuid('id').primaryKey().defaultRandom(),
+  orgId:                uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
+  spaceId:              uuid('space_id').references(() => spaces.id, { onDelete: 'cascade' }),
+  name:                 text('name').notNull(),
+  responseTimeMinutes:  integer('response_time_minutes').notNull().default(60),
+  priority:             text('priority').notNull().default('urgent'), // 'urgent'|'normal'|'low'|'all'
+  breachAlertChannelIds: jsonb('breach_alert_channel_ids').notNull().default([]),
+  active:               boolean('active').notNull().default(true),
+  createdAt:            timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const slaBreaches = pgTable('sla_breaches', {
+  id:                   uuid('id').primaryKey().defaultRandom(),
+  orgId:                uuid('org_id').notNull(),
+  configId:             uuid('config_id').references(() => slaConfigs.id, { onDelete: 'set null' }),
+  conversationId:       uuid('conversation_id').references(() => monitoredMessages.id, { onDelete: 'cascade' }),
+  breachedAt:           timestamp('breached_at', { withTimezone: true }).notNull().defaultNow(),
+  resolvedAt:           timestamp('resolved_at', { withTimezone: true }),
+  responseTimeMinutes:  integer('response_time_minutes'),
+  alertSent:            boolean('alert_sent').notNull().default(false),
+});
 
 export const brandedReachSubscriptions = pgTable(
   'branded_reach_subscriptions',

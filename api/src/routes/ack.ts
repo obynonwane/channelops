@@ -1,11 +1,19 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { getDb } from '../database.js';
 import { announcementAcks } from '../db/index.js';
 
 export const ackRoute = new Hono();
+
+// Ack routes are public token-validated endpoints — bypass RLS (app-level token validation is the gate)
+ackRoute.use('*', async (c, next) => {
+  const db = getDb();
+  try { await db.execute(sql`SELECT set_config('app.admin_bypass', 'true', false)`); } catch { /* non-fatal */ }
+  await next();
+  try { await db.execute(sql`SELECT set_config('app.admin_bypass', 'false', false)`); } catch { /* non-fatal */ }
+});
 
 // GET /ack/:token — one-click email ack
 ackRoute.get('/:token', async c => {

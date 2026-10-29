@@ -72,6 +72,10 @@ import { brandedReachRoute } from './routes/branded-reach.js';
 import { smsRegistrationRoute } from './routes/sms-registration.js';
 import { presenceRoute } from './routes/presence.js';
 import { attachmentsRoute } from './routes/attachments.js';
+import { scheduledReportsRoute } from './routes/scheduled-reports.js';
+import { dsarRoute } from './routes/dsar.js';
+import { legalHoldRoute } from './routes/legal-hold.js';
+import { slaRoute } from './routes/sla.js';
 import { ingestMessage } from './services/monitoring.js';
 import { platformConnections } from './db/index.js';
 import crypto from 'node:crypto';
@@ -304,6 +308,10 @@ app.route('/api/settings/branded-reach', brandedReachRoute);
 app.route('/api/sms/registration', smsRegistrationRoute);
 app.route('/api/presence', presenceRoute);
 app.route('/api/attachments', attachmentsRoute);
+app.route('/api/scheduled-reports', scheduledReportsRoute);
+app.route('/api/dsar', dsarRoute);
+app.route('/api/legal-holds', legalHoldRoute);
+app.route('/api/sla', slaRoute);
 
 // Public routes (no auth): link tracking, ack confirmation, webhooks, unsubscribe
 app.route('/c', linkTrackingRoute);

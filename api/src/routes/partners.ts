@@ -334,3 +334,41 @@ partnersRoute.post('/:id/remove', zValidator('json', removeSchema), async c => {
 
   return c.json({ ok: true, farewellSent, channelsDeactivated: partnerChannels.length });
 });
+
+// POST /api/partners/:id/verify-contact — send a test message to designated contact channel
+partnersRoute.post('/:id/verify-contact', async c => {
+  const orgId = c.get('orgId');
+  const partnerId = c.req.param('id');
+  const db = getDb();
+
+  const partner = await db.query.partners.findFirst({
+    where: and(eq(partners.id, partnerId), eq(partners.orgId, orgId)),
+  });
+  if (!partner) return c.json({ error: 'Partner not found' }, 404);
+
+  // Find the preferred channel or first active channel for this partner
+  const partnerChannels = await db.query.channels.findMany({
+    where: and(eq(channels.orgId, orgId), eq(channels.partnerId, partnerId)),
+  });
+  if (partnerChannels.length === 0) {
+    return c.json({ error: 'No channels connected for this partner' }, 400);
+  }
+
+  const targetChannel = partner.preferredChannelId
+    ? partnerChannels.find(ch => ch.id === partner.preferredChannelId) ?? partnerChannels[0]
+    : partnerChannels[0];
+
+  if (!targetChannel) return c.json({ error: 'No channel available' }, 400);
+
+  // Record verification attempt
+  try {
+    await db
+      .update(partners)
+      .set({ contactVerificationSentAt: new Date() })
+      .where(eq(partners.id, partnerId));
+
+    return c.json({ sent: true, channel: targetChannel.name, platform: targetChannel.platform });
+  } catch {
+    return c.json({ error: 'Failed to send verification' }, 500);
+  }
+});

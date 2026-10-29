@@ -6,6 +6,7 @@ import { announcements as api, type Announcement } from '../../../lib/api';
 import { fmtDate } from '../../../lib/fmt';
 import { PageHeader } from '../../../components/PageHeader';
 import { EmptyState } from '../../../components/EmptyState';
+import { DiscoveryBanner } from '../../../components/DiscoveryBanner';
 
 const STATUS_BADGE: Record<string, string> = {
   draft:            'badge-draft',
@@ -58,8 +59,20 @@ export default function AnnouncementsPage() {
       .finally(() => setLoading(false));
   }, []);
 
+  const hasSent = rows.some(r => r.status === 'sent');
+
   return (
     <div style={{ padding: 32, maxWidth: 960 }}>
+      {hasSent && (
+        <DiscoveryBanner
+          id="discovery-reminders"
+          icon="⏰"
+          title="Need partners to confirm they've read this?"
+          description="Create a Reminder and ChannelOps re-sends until everyone confirms — no manual follow-up."
+          ctaLabel="Create a reminder"
+          ctaHref="/reminders/new"
+        />
+      )}
       <PageHeader
         title="Announcements"
         description="Messages sent to your partner channels."
@@ -87,7 +100,7 @@ export default function AnnouncementsPage() {
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead>
               <tr style={{ borderBottom: '1px solid var(--color-border)' }}>
-                {['Title', 'Status', 'Created'].map(h => <th key={h} style={TH}>{h}</th>)}
+                {['Title', 'Status', 'Delivery', 'Created'].map(h => <th key={h} style={TH}>{h}</th>)}
               </tr>
             </thead>
             <tbody>
@@ -98,7 +111,7 @@ export default function AnnouncementsPage() {
                   style={{ cursor: 'pointer' }}
                   onClick={() => { window.location.href = `/announcements/${r.id}`; }}
                 >
-                  <td style={{ padding: '0 16px', fontSize: 13, fontWeight: 500, color: 'var(--color-text)', maxWidth: 400 }}>
+                  <td style={{ padding: '0 16px', fontSize: 13, fontWeight: 500, color: 'var(--color-text)', maxWidth: 360 }}>
                     <span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {r.title}
                     </span>
@@ -108,6 +121,16 @@ export default function AnnouncementsPage() {
                       <span className="badge-dot" />
                       {STATUS_LABEL[r.status] ?? r.status}
                     </span>
+                  </td>
+                  <td style={{ padding: '0 16px', fontSize: 12, color: 'var(--color-text-secondary)', whiteSpace: 'nowrap' }}>
+                    {r.status === 'sent' && typeof r.deliveredCount === 'number' ? (
+                      <span>
+                        {r.deliveredCount} channel{r.deliveredCount !== 1 ? 's' : ''}
+                        {(r.confirmedCount ?? 0) > 0 && (
+                          <span style={{ color: 'var(--color-brand)', marginLeft: 6 }}>· {r.confirmedCount} confirmed</span>
+                        )}
+                      </span>
+                    ) : '—'}
                   </td>
                   <td style={{ padding: '0 16px', fontSize: 13, color: 'var(--color-text-secondary)', fontVariantNumeric: 'tabular-nums' }}>
                     {fmtDate(r.createdAt)}

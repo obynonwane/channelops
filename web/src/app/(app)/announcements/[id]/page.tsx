@@ -196,6 +196,28 @@ export default function AnnouncementDetailPage() {
   const failedCount = delivery.filter(d => d.status === 'failed').length;
   const totalCount  = delivery.length;
 
+  // Post-send ack nudge: show for first 5 sent announcements when ack tracking is off
+  const isSent = ann.status === 'sent';
+  const hasAck = (ann as unknown as Record<string, unknown>).requestAck === true;
+  const showAckNudge = (() => {
+    if (!isSent || hasAck) return false;
+    try {
+      const n = parseInt(localStorage.getItem('channelops_sent_count') ?? '0', 10);
+      return n < 5;
+    } catch { return false; }
+  })();
+  // Increment sent count once per unique announcement view
+  if (isSent) {
+    try {
+      const key = `channelops_seen_sent_${id}`;
+      if (!localStorage.getItem(key)) {
+        localStorage.setItem(key, '1');
+        const n = parseInt(localStorage.getItem('channelops_sent_count') ?? '0', 10);
+        localStorage.setItem('channelops_sent_count', String(n + 1));
+      }
+    } catch { /* ignore */ }
+  }
+
   return (
     <div className="p-8 max-w-3xl">
       {/* Back */}
@@ -205,6 +227,24 @@ export default function AnnouncementDetailPage() {
       >
         ← Announcements
       </button>
+
+      {/* Post-send ack nudge */}
+      {showAckNudge && sentCount > 0 && (
+        <div style={{ marginBottom: 20, padding: '16px 18px', borderRadius: 10, background: 'rgba(74,222,128,0.07)', border: '1px solid rgba(74,222,128,0.2)' }}>
+          <p style={{ margin: '0 0 4px', fontSize: 15, fontWeight: 600, color: 'var(--color-text)' }}>
+            🎉 Sent to {sentCount} channel{sentCount !== 1 ? 's' : ''}
+          </p>
+          <p style={{ margin: '0 0 12px', fontSize: 13, color: 'var(--color-text-secondary)' }}>
+            Partners are seeing your message. You won&apos;t know if they acted on it without confirmation tracking.
+          </p>
+          <a
+            href="/reminders/new"
+            style={{ fontSize: 13, fontWeight: 600, color: 'var(--color-brand)', textDecoration: 'none' }}
+          >
+            Enable confirmation tracking on your next announcement →
+          </a>
+        </div>
+      )}
 
       {/* Header */}
       <div className="flex items-start justify-between gap-4 mb-8">

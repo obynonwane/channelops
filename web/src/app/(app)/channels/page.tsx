@@ -245,6 +245,9 @@ function SmsBadge({ reg }: { reg: SmsRegistration | null }) {
   );
 }
 
+type ClassificationStat = { channelId: string; platform: string; total: number; correct: number; accuracy: number };
+type EffectivenessScore = { channelId: string; score: number };
+
 export default function ChannelsPage() {
   const [rows, setRows] = useState<Channel[]>([]);
   const [loading, setLoading] = useState(true);
@@ -252,17 +255,33 @@ export default function ChannelsPage() {
   const [showImport, setShowImport] = useState(false);
   const [defaultSpaceId, setDefaultSpaceId] = useState<string | null>(null);
   const [smsReg, setSmsReg] = useState<SmsRegistration | null>(null);
+  const [activeTab, setActiveTab] = useState<'channels' | 'activity'>('channels');
+  const [classStats, setClassStats] = useState<ClassificationStat[]>([]);
+  const [effectScores, setEffectScores] = useState<Record<string, number>>({});
   const hasSms = rows.some(ch => ch.platform === 'sms');
 
   useEffect(() => {
     api.list()
-      .then(r => setRows(r.channels))
+      .then(r => {
+        setRows(r.channels);
+        // fetch effectiveness scores for all channels
+        r.channels.forEach(ch => {
+          fetch(`${BASE}/api/channels/${ch.id}/effectiveness`, { credentials: 'include' })
+            .then(res => res.json() as Promise<{ score: number }>)
+            .then(d => setEffectScores(prev => ({ ...prev, [ch.id]: d.score })))
+            .catch(() => {});
+        });
+      })
       .catch(() => {})
       .finally(() => setLoading(false));
     spacesApi.list()
       .then(r => { if (r.spaces[0]) setDefaultSpaceId(r.spaces[0].id); })
       .catch(() => {});
     smsRegistration.get().then(setSmsReg).catch(() => {});
+    fetch(`${BASE}/api/analytics/classification`, { credentials: 'include' })
+      .then(r => r.json() as Promise<{ stats: ClassificationStat[] }>)
+      .then(d => setClassStats(d.stats ?? []))
+      .catch(() => {});
   }, []);
 
   return (
@@ -294,7 +313,74 @@ export default function ChannelsPage() {
         }
       />
 
-      {hasSms && smsReg && smsReg.campaignStatus !== 'approved' && (
+      {/* Tabs */}
+      <div style={{ display: 'flex', gap: 0, borderBottom: '1px solid var(--color-border)', marginBottom: 20 }}>
+        {(['channels', 'activity'] as const).map(tab => (
+          <button
+            key={tab}
+            onClick={() => setActiveTab(tab)}
+            style={{
+              padding: '8px 18px',
+              background: 'none',
+              border: 'none',
+              borderBottom: activeTab === tab ? '2px solid #C84000' : '2px solid transparent',
+              color: activeTab === tab ? '#C84000' : 'var(--color-text-secondary)',
+              fontWeight: activeTab === tab ? 600 : 400,
+              fontSize: 13,
+              cursor: 'pointer',
+              marginBottom: -1,
+              textTransform: 'capitalize',
+            }}
+          >
+            {tab === 'activity' ? 'Activity' : 'Channels'}
+          </button>
+        ))}
+      </div>
+
+      {activeTab === 'activity' && (
+        <div className="card" style={{ overflow: 'hidden' }}>
+          <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--color-border)' }}>
+            <p style={{ margin: 0, fontSize: 13, fontWeight: 600 }}>AI classification accuracy</p>
+            <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--color-text-secondary)' }}>How accurately the AI is categorising partner responses per channel.</p>
+          </div>
+          {classStats.length === 0 ? (
+            <div style={{ padding: '32px 20px', textAlign: 'center', color: 'var(--color-text-secondary)', fontSize: 13 }}>
+              No monitored messages yet. Classification data appears once partners reply.
+            </div>
+          ) : (
+            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+              <thead>
+                <tr style={{ borderBottom: '1px solid var(--color-border)' }}>
+                  {['Platform', 'Messages reviewed', 'Correctly classified', 'Accuracy'].map(h => (
+                    <th key={h} style={TH}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {classStats.map((s, i) => (
+                  <tr key={i} className="table-row">
+                    <td style={{ padding: '0 16px', fontSize: 13, fontWeight: 500 }}>{PLATFORM_LABELS[s.platform] ?? s.platform}</td>
+                    <td style={{ padding: '0 16px', fontSize: 13, color: 'var(--color-text-secondary)' }}>{s.total}</td>
+                    <td style={{ padding: '0 16px', fontSize: 13, color: 'var(--color-text-secondary)' }}>{s.correct}</td>
+                    <td style={{ padding: '0 16px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <div style={{ flex: 1, maxWidth: 80, height: 6, borderRadius: 3, background: 'var(--color-border)', overflow: 'hidden' }}>
+                          <div style={{ height: '100%', width: `${s.accuracy}%`, background: s.accuracy >= 80 ? '#16a34a' : s.accuracy >= 60 ? '#d97706' : '#dc2626', borderRadius: 3 }} />
+                        </div>
+                        <span style={{ fontSize: 13, fontWeight: 600, color: s.accuracy >= 80 ? '#16a34a' : s.accuracy >= 60 ? '#d97706' : '#dc2626', minWidth: 36 }}>
+                          {s.accuracy}%
+                        </span>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      )}
+
+      {activeTab === 'channels' && hasSms && smsReg && smsReg.campaignStatus !== 'approved' && (
         <div style={{ background: '#fef3c7', border: '1px solid #fcd34d', borderRadius: 10, padding: '12px 16px', marginBottom: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <span style={{ fontSize: 13, color: '#92400e' }}>
             ⚠️ SMS channels require <strong>10DLC registration</strong> to deliver messages to US numbers at full throughput.
@@ -304,7 +390,7 @@ export default function ChannelsPage() {
           </Link>
         </div>
       )}
-      <div className="card" style={{ overflow: 'hidden' }}>
+      {activeTab === 'channels' && <div className="card" style={{ overflow: 'hidden' }}>
         {!loading && rows.length === 0 ? (
           <EmptyState
             icon={
@@ -322,7 +408,7 @@ export default function ChannelsPage() {
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead>
               <tr style={{ borderBottom: '1px solid var(--color-border)' }}>
-                {['Channel', 'Platform', 'Type', ''].map(h => <th key={h} style={TH}>{h}</th>)}
+                {['Channel', 'Platform', 'Type', 'Score', ''].map(h => <th key={h} style={TH}>{h}</th>)}
               </tr>
             </thead>
             <tbody>
@@ -343,6 +429,21 @@ export default function ChannelsPage() {
                       {ch.env === 'test' ? 'Test' : 'Live'}
                     </span>
                   </td>
+                  <td style={{ padding: '0 16px' }}>
+                    {effectScores[ch.id] !== undefined ? (
+                      <span
+                        title={`Effectiveness score: ${effectScores[ch.id]}/100`}
+                        style={{
+                          fontSize: 12, fontWeight: 600, padding: '2px 8px', borderRadius: 10,
+                          background: effectScores[ch.id] >= 70 ? '#dcfce7' : effectScores[ch.id] >= 40 ? '#fef3c7' : '#fee2e2',
+                          color: effectScores[ch.id] >= 70 ? '#166534' : effectScores[ch.id] >= 40 ? '#92400e' : '#991b1b',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {effectScores[ch.id]}/100
+                      </span>
+                    ) : <span style={{ color: 'var(--color-text-disabled)', fontSize: 12 }}>—</span>}
+                  </td>
                   <td style={{ padding: '0 16px', textAlign: 'right' }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8 }}>
                       {ch.platform === 'sms' && <SmsBadge reg={smsReg} />}
@@ -360,7 +461,7 @@ export default function ChannelsPage() {
             </tbody>
           </table>
         )}
-      </div>
+      </div>}
     </div>
   );
 }

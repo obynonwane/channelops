@@ -3,7 +3,7 @@ import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { eq } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { users, baUser } from '../db/index.js';
+import { users, baUser, orgInvites } from '../db/index.js';
 import { getInviteByToken, acceptInvite } from '../repositories/team.js';
 import { getAuth, markInviteAccept } from '../auth.js';
 
@@ -127,3 +127,33 @@ inviteRoute.post('/:token/accept', zValidator('json', acceptSchema), async c => 
 
   return c.json({ ok: true });
 });
+
+// POST /api/invite/:token/decline — partner declines team invite
+inviteRoute.post(
+  '/:token/decline',
+  zValidator('json', z.object({ reason: z.string().max(500).optional() })),
+  async c => {
+    const token = c.req.param('token');
+    const { reason } = c.req.valid('json');
+    const db = getDb();
+
+    const result = await getInviteByToken(db, token);
+    if (!result) return c.json({ error: 'Invite not found or has already been used' }, 404);
+
+    const { invite } = result;
+    if (invite.acceptedAt) return c.json({ error: 'This invite has already been accepted' }, 410);
+    if (invite.declinedAt) return c.json({ error: 'This invite has already been declined' }, 410);
+    if (invite.expiresAt < new Date()) return c.json({ error: 'This invite has expired' }, 410);
+
+    try {
+      await db
+        .update(orgInvites)
+        .set({ declinedAt: new Date(), declineReason: reason ?? null })
+        .where(eq(orgInvites.id, invite.id));
+
+      return c.json({ ok: true });
+    } catch {
+      return c.json({ error: 'Failed to record decline' }, 500);
+    }
+  }
+);

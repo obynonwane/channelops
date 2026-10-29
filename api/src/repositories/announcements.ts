@@ -1,5 +1,5 @@
-import { eq, and, desc } from 'drizzle-orm';
-import { announcements, variants } from '../db/index.js';
+import { eq, and, desc, inArray, count } from 'drizzle-orm';
+import { announcements, variants, deliveryLog, announcementAcks } from '../db/index.js';
 import type { Db } from '../db/index.js';
 import type { AnnouncementStatus, Platform } from '../types/index.js';
 
@@ -32,15 +32,40 @@ export async function listAnnouncements(
   orgId: string,
   spaceId?: string
 ) {
-  return db.query.announcements.findMany({
+  const rows = await db.query.announcements.findMany({
     where: spaceId
-      ? and(
-          eq(announcements.orgId, orgId),
-          eq(announcements.spaceId, spaceId)
-        )
+      ? and(eq(announcements.orgId, orgId), eq(announcements.spaceId, spaceId))
       : eq(announcements.orgId, orgId),
     orderBy: [desc(announcements.createdAt)],
   });
+
+  if (rows.length === 0) return rows.map(r => ({ ...r, deliveredCount: 0, confirmedCount: 0 }));
+
+  const ids = rows.map(r => r.id);
+
+  const [dlRows, ackRows] = await Promise.all([
+    db
+      .select({ announcementId: deliveryLog.announcementId, cnt: count() })
+      .from(deliveryLog)
+      .where(and(inArray(deliveryLog.announcementId, ids), eq(deliveryLog.status, 'sent')))
+      .groupBy(deliveryLog.announcementId),
+    db
+      .select({ announcementId: announcementAcks.announcementId, cnt: count() })
+      .from(announcementAcks)
+      .where(and(inArray(announcementAcks.announcementId, ids)))
+      .groupBy(announcementAcks.announcementId),
+  ]).catch(() => [[], []] as const);
+
+  const dlMap = new Map<string, number>();
+  const ackMap = new Map<string, number>();
+  for (const r of dlRows) dlMap.set(r.announcementId ?? '', r.cnt);
+  for (const r of ackRows) ackMap.set(r.announcementId ?? '', r.cnt);
+
+  return rows.map(r => ({
+    ...r,
+    deliveredCount: dlMap.get(r.id) ?? 0,
+    confirmedCount: ackMap.get(r.id) ?? 0,
+  }));
 }
 
 export async function updateAnnouncement(

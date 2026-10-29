@@ -17,6 +17,10 @@ import { processAutopilotDraft, type AutopilotDraftJob } from './processors/auto
 import { processTrialNotifications } from './processors/trial-notifications.js';
 import { crmSyncQueue, crmSyncSweepQueue, ownerSuccessionQueue, autopilotDraftQueue, trialNotificationsQueue, correctionQueue } from './queues/index.js';
 import { processCorrection, type CorrectionJob } from './processors/correction.js';
+import { processScheduledReports } from './processors/scheduled-reports.js';
+import { processFirstMonthDigest } from './processors/first-month-digest.js';
+import { processPartnerEngagement } from './processors/partner-engagement.js';
+import { scheduledReportsQueue, firstMonthDigestQueue, partnerEngagementQueue } from './queues/index.js';
 import type { DispatchJob } from './processors/types.js';
 import type { ReminderJob } from './processors/reminder.js';
 
@@ -333,4 +337,58 @@ correctionWorker.on('failed', (job, err) => {
   console.error(`[correction] failed ${job?.id}:`, err.message);
 });
 
-console.log('worker started — queues: announcements, reminders, retry, discord-poll, endpoint-monitor, channel-health, sandbox-setup, approval-escalation, crm-sync, correction');
+// Scheduled reports — daily sweep
+const scheduledReportsWorker = new Worker(
+  scheduledReportsQueue.name,
+  async () => {
+    console.log('[scheduled-reports] sweeping due reports');
+    await processScheduledReports();
+  },
+  { connection, concurrency: 1 }
+);
+scheduledReportsWorker.on('failed', (job, err) => {
+  console.error(`[scheduled-reports] failed ${job?.id}:`, err.message);
+});
+scheduledReportsQueue.add(
+  'sweep',
+  {},
+  { repeat: { every: 24 * 60 * 60_000 }, jobId: 'scheduled-reports-daily' }
+).catch(err => console.error('[scheduled-reports] failed to schedule repeatable job:', err));
+
+// First-month digest — daily sweep
+const firstMonthDigestWorker = new Worker(
+  firstMonthDigestQueue.name,
+  async () => {
+    console.log('[first-month-digest] sweeping new orgs');
+    await processFirstMonthDigest();
+  },
+  { connection, concurrency: 1 }
+);
+firstMonthDigestWorker.on('failed', (job, err) => {
+  console.error(`[first-month-digest] failed ${job?.id}:`, err.message);
+});
+firstMonthDigestQueue.add(
+  'sweep',
+  {},
+  { repeat: { every: 24 * 60 * 60_000 }, jobId: 'first-month-digest-daily' }
+).catch(err => console.error('[first-month-digest] failed to schedule repeatable job:', err));
+
+// Partner engagement — daily sweep
+const partnerEngagementWorker = new Worker(
+  partnerEngagementQueue.name,
+  async () => {
+    console.log('[partner-engagement] sweeping partner statuses');
+    await processPartnerEngagement();
+  },
+  { connection, concurrency: 1 }
+);
+partnerEngagementWorker.on('failed', (job, err) => {
+  console.error(`[partner-engagement] failed ${job?.id}:`, err.message);
+});
+partnerEngagementQueue.add(
+  'sweep',
+  {},
+  { repeat: { every: 24 * 60 * 60_000 }, jobId: 'partner-engagement-daily' }
+).catch(err => console.error('[partner-engagement] failed to schedule repeatable job:', err));
+
+console.log('worker started — queues: announcements, reminders, retry, discord-poll, endpoint-monitor, channel-health, sandbox-setup, approval-escalation, crm-sync, correction, scheduled-reports, first-month-digest, partner-engagement');

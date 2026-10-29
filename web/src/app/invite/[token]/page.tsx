@@ -26,6 +26,8 @@ export default function InvitePage() {
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
+  const [declining, setDeclining] = useState(false);
+  const [declined, setDeclined] = useState(false);
 
   useEffect(() => {
     if (!token) return;
@@ -35,6 +37,21 @@ export default function InvitePage() {
       .catch(err => setLoadError(err instanceof Error ? err.message : 'Invalid or expired invite'))
       .finally(() => setLoading(false));
   }, [token]);
+
+  async function handleDecline() {
+    setDeclining(true);
+    try {
+      const BASE = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
+      await fetch(`${BASE}/api/invite/${token}/decline`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      });
+      setDeclined(true);
+    } finally {
+      setDeclining(false);
+    }
+  }
 
   async function handleAccept(e: React.FormEvent) {
     e.preventDefault();
@@ -143,12 +160,28 @@ export default function InvitePage() {
         </button>
       </form>
 
-      <p style={{ textAlign: 'center', fontSize: 12, color: '#A09A93', marginTop: 20 }}>
-        Already have an account?{' '}
-        <Link href="/sign-in" style={{ color: '#C84000', textDecoration: 'none', fontWeight: 600 }}>
-          Sign in
-        </Link>
-      </p>
+      {declined ? (
+        <div style={{ textAlign: 'center', padding: '8px 0 4px', borderTop: '1px solid #E0DDD7', marginTop: 4 }}>
+          <p style={{ fontSize: 13, color: '#6B6560', margin: 0 }}>Invite declined. You can close this page.</p>
+        </div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, marginTop: 16 }}>
+          <p style={{ textAlign: 'center', fontSize: 12, color: '#A09A93', margin: 0 }}>
+            Already have an account?{' '}
+            <Link href="/sign-in" style={{ color: '#C84000', textDecoration: 'none', fontWeight: 600 }}>
+              Sign in
+            </Link>
+          </p>
+          <button
+            type="button"
+            onClick={handleDecline}
+            disabled={declining}
+            style={{ background: 'none', border: 'none', fontSize: 12, color: '#A09A93', cursor: 'pointer', padding: 0, marginTop: 2 }}
+          >
+            {declining ? 'Declining…' : 'Decline this invite'}
+          </button>
+        </div>
+      )}
     </AuthPage>
   );
 }

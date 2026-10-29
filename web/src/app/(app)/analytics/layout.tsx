@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
+import { DiscoveryBanner } from '../../../components/DiscoveryBanner';
 
 const TABS = [
   { href: '/analytics/delivery', label: 'Delivery' },
@@ -16,6 +17,14 @@ export default function AnalyticsLayout({ children }: { children: ReactNode }) {
 
   return (
     <div style={{ padding: '2rem', maxWidth: 1100, margin: '0 auto' }}>
+      <DiscoveryBanner
+        id="discovery-scheduled-reports"
+        icon="📊"
+        title="Get weekly reports in your inbox"
+        description="Schedule PDF or CSV delivery reports sent automatically to your team — no login required."
+        ctaLabel="Set up scheduled reports"
+        ctaHref="/settings/scheduled-reports"
+      />
       <div style={{ marginBottom: '1.5rem' }}>
         <h1 style={{ fontSize: 22, fontWeight: 700, color: '#0F0E0C', margin: '0 0 4px' }}>Analytics</h1>
         <p style={{ color: '#6B7280', fontSize: 14, margin: 0 }}>Delivery performance, confirmation rates, and engagement across all channels.</p>
