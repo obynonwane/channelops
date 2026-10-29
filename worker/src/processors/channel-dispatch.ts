@@ -3,7 +3,7 @@
  * Used for local-time scheduling where each channel gets its own delayed job.
  */
 
-import { eq, and, count, inArray } from 'drizzle-orm';
+import { eq, and, count, inArray, or, isNull } from 'drizzle-orm';
 import {
   createDb,
   announcements,
@@ -20,6 +20,7 @@ import {
   whatsappSessions,
   whatsappTemplates,
   frequencyLog,
+  blockList,
 } from '../db/index.js';
 import { sendSlackMessage } from '../senders/slack.js';
 import { sendTelegramMessage } from '../senders/telegram.js';
@@ -220,6 +221,22 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
       const accountSid = String(meta?.['accountSid'] ?? '');
       const fromNumber = String(meta?.['fromNumber'] ?? '');
       if (!accountSid || !fromNumber) throw new Error('SMS missing accountSid or fromNumber');
+
+      // Check suppression list before sending
+      const suppressed = await db.query.blockList.findFirst({
+        where: and(
+          eq(blockList.orgId, announcement.orgId),
+          eq(blockList.identifier, channel.externalId),
+          or(eq(blockList.platform, 'sms'), isNull(blockList.platform)),
+        ),
+      });
+      if (suppressed) {
+        await db.update(deliveryLog)
+          .set({ status: 'skipped', error: `Suppressed: ${suppressed.reason ?? 'manual'}` })
+          .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channelId)));
+        return;
+      }
+
       ({ messageId } = await sendSmsMessage(accountSid, encryptedToken ?? '', fromNumber, channel.externalId, payload, orgName));
     } else if (channel.platform === 'email') {
       const connFromEmail = String(meta?.['fromEmail'] ?? '');

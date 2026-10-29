@@ -1,13 +1,14 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import { eq, desc, count, sql, ilike, and, isNull } from 'drizzle-orm';
+import { eq, desc, count, sql, ilike, and, isNull, gte } from 'drizzle-orm';
 import { randomBytes } from 'crypto';
 import { getDb } from '../database.js';
 import {
   orgs, users, planConfigs, adminAuditLog, trialEvents,
   adminUsers, orgOverrideHistory, featureFlags, orgFeatureOverrides,
   adminApprovalQueue, adminImpersonationSessions, systemSettings,
+  blockList, announcements as announcementsTable, deliveryLog,
 } from '../db/index.js';
 
 type AdminVars = { adminRole: 'admin' | 'superadmin' };
@@ -1308,4 +1309,67 @@ adminRoute.patch('/system-settings/:key', async c => {
   });
 
   return c.json({ ok: true, key, value: body.value });
+});
+
+// ── Moderation signals ────────────────────────────────────────────────────────
+
+// GET /admin/moderation/signals — suppression events + per-org volume signals
+adminRoute.get('/moderation/signals', async c => {
+  const db = getDb();
+  const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+
+  // Recent STOP/bounce/unsubscribe events
+  const suppressionEvents = await db
+    .select({
+      id: blockList.id,
+      orgId: blockList.orgId,
+      identifier: blockList.identifier,
+      platform: blockList.platform,
+      reason: blockList.reason,
+      createdAt: blockList.createdAt,
+    })
+    .from(blockList)
+    .where(gte(blockList.createdAt, since))
+    .orderBy(desc(blockList.createdAt))
+    .limit(200);
+
+  // Per-org delivery counts last 24h vs last 30-day average (for volume anomaly flags)
+  const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+
+  const last24h = await db
+    .select({ orgId: announcementsTable.orgId, total: count() })
+    .from(deliveryLog)
+    .innerJoin(announcementsTable, eq(deliveryLog.announcementId, announcementsTable.id))
+    .where(gte(deliveryLog.sentAt, oneDayAgo))
+    .groupBy(announcementsTable.orgId);
+
+  const last30d = await db
+    .select({ orgId: announcementsTable.orgId, total: count() })
+    .from(deliveryLog)
+    .innerJoin(announcementsTable, eq(deliveryLog.announcementId, announcementsTable.id))
+    .where(gte(deliveryLog.sentAt, thirtyDaysAgo))
+    .groupBy(announcementsTable.orgId);
+
+  const avgByOrg = new Map(last30d.map(r => [r.orgId, r.total / 30]));
+
+  const volumeFlags = last24h
+    .map(r => ({
+      orgId: r.orgId,
+      last24hDeliveries: r.total,
+      dailyAvg: Math.round(avgByOrg.get(r.orgId) ?? 0),
+      anomaly: r.total > (avgByOrg.get(r.orgId) ?? 0) * 3 && (avgByOrg.get(r.orgId) ?? 0) > 0,
+    }))
+    .filter(r => r.anomaly);
+
+  return c.json({ suppressionEvents, volumeFlags });
+});
+
+// DELETE /admin/moderation/suppression/:id — remove a suppression entry
+adminRoute.delete('/moderation/suppression/:id', async c => {
+  const db = getDb();
+  const id = c.req.param('id');
+  const deleted = await db.delete(blockList).where(eq(blockList.id, id)).returning();
+  if (!deleted.length) return c.json({ error: 'Not found' }, 404);
+  return c.json({ removed: true });
 });

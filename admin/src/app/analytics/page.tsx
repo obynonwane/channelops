@@ -27,6 +27,23 @@ type AnalyticsData = {
   }[];
 };
 
+type ModerationData = {
+  suppressionEvents: {
+    id: string;
+    orgId: string;
+    identifier: string;
+    platform: string | null;
+    reason: string | null;
+    createdAt: string;
+  }[];
+  volumeFlags: {
+    orgId: string;
+    last24hDeliveries: number;
+    dailyAvg: number;
+    anomaly: boolean;
+  }[];
+};
+
 const PLAN_COLORS: Record<string, string> = {
   trial:      '#9ca3af',
   starter:    '#3b82f6',
@@ -57,11 +74,15 @@ function StatCard({ label, value, sub, accent }: { label: string; value: number 
 
 export default function AnalyticsPage() {
   const [data, setData] = useState<AnalyticsData | null>(null);
+  const [modData, setModData] = useState<ModerationData | null>(null);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    adminFetch<AnalyticsData>('/admin/analytics')
-      .then(setData)
+    Promise.all([
+      adminFetch<AnalyticsData>('/admin/analytics'),
+      adminFetch<ModerationData>('/admin/moderation/signals'),
+    ])
+      .then(([a, m]) => { setData(a); setModData(m); })
       .catch(e => setError(String(e)));
   }, []);
 
@@ -183,6 +204,67 @@ export default function AnalyticsPage() {
           </tbody>
         </table>
       </div>
+
+      {/* Moderation signals */}
+      {modData && (
+        <div style={{ marginTop: '2rem' }}>
+          <h2 style={{ margin: '0 0 1rem', fontSize: 16, fontWeight: 700, color: '#0F0E0C' }}>Moderation signals — last 7 days</h2>
+
+          {modData.volumeFlags.length > 0 && (
+            <div style={{ background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 8, padding: '1rem 1.25rem', marginBottom: '1.25rem' }}>
+              <h3 style={{ margin: '0 0 0.75rem', fontSize: 14, fontWeight: 700, color: '#DC2626' }}>Volume anomalies</h3>
+              {modData.volumeFlags.map(f => (
+                <div key={f.orgId} style={{ fontSize: 13, color: '#7F1D1D', marginBottom: 4 }}>
+                  Org <code style={{ fontFamily: 'monospace', background: '#FEE2E2', padding: '0 4px', borderRadius: 3 }}>{f.orgId.slice(0, 8)}…</code>
+                  {' '}sent to <strong>{f.last24hDeliveries}</strong> channels today (avg {f.dailyAvg}/day)
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div style={{ background: '#fff', border: '1px solid #E5E3DF', borderRadius: 8, overflow: 'hidden' }}>
+            <div style={{ padding: '1rem 1.25rem', borderBottom: '1px solid #E5E3DF' }}>
+              <h3 style={{ margin: 0, fontSize: 14, fontWeight: 700, color: '#0F0E0C' }}>
+                Recent suppressions ({modData.suppressionEvents.length})
+              </h3>
+            </div>
+            {modData.suppressionEvents.length === 0 ? (
+              <p style={{ padding: '1.5rem', margin: 0, fontSize: 13, color: '#aaa', textAlign: 'center' }}>No suppression events this week</p>
+            ) : (
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+                <thead>
+                  <tr style={{ background: '#F9F8F6', textAlign: 'left' }}>
+                    <th style={{ padding: '0.6rem 1.25rem', fontWeight: 600, color: '#555' }}>Identifier</th>
+                    <th style={{ padding: '0.6rem 1.25rem', fontWeight: 600, color: '#555' }}>Platform</th>
+                    <th style={{ padding: '0.6rem 1.25rem', fontWeight: 600, color: '#555' }}>Reason</th>
+                    <th style={{ padding: '0.6rem 1.25rem', fontWeight: 600, color: '#555' }}>When</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {modData.suppressionEvents.slice(0, 50).map(e => (
+                    <tr key={e.id} style={{ borderTop: '1px solid #E5E3DF' }}>
+                      <td style={{ padding: '0.6rem 1.25rem', fontFamily: 'monospace', fontSize: 12 }}>{e.identifier}</td>
+                      <td style={{ padding: '0.6rem 1.25rem', color: '#666' }}>{e.platform ?? 'all'}</td>
+                      <td style={{ padding: '0.6rem 1.25rem' }}>
+                        <span style={{
+                          background: e.reason === 'stop' ? '#FEF2F2' : e.reason === 'bounce' ? '#FFF7ED' : '#F0FDF4',
+                          color: e.reason === 'stop' ? '#DC2626' : e.reason === 'bounce' ? '#C2410C' : '#166534',
+                          padding: '2px 8px', borderRadius: 20, fontSize: 11, fontWeight: 600,
+                        }}>
+                          {e.reason ?? 'manual'}
+                        </span>
+                      </td>
+                      <td style={{ padding: '0.6rem 1.25rem', color: '#888', fontSize: 12 }}>
+                        {new Date(e.createdAt).toLocaleString()}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

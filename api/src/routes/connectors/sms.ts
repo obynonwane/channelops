@@ -4,7 +4,7 @@ import { z } from 'zod';
 import crypto from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { getDb } from '../../database.js';
-import { platformConnections, decryptSecret } from '../../db/index.js';
+import { platformConnections, blockList, decryptSecret } from '../../db/index.js';
 import { orgContext } from '../../middleware/org-context.js';
 import { addSmsNumber } from '../../services/sms-connector.js';
 import { getPlatformConnectionsByOrg } from '../../repositories/platform-connections.js';
@@ -90,14 +90,23 @@ smsRoute.post('/webhook', async c => {
         }
       }
 
-      await ingestMessage(db, {
-        orgId: match.orgId,
-        platform: 'sms',
-        externalChannelId: from,
-        externalMsgId: msgSid,
-        senderName: from,
-        body: msgBody,
-      });
+      // STOP reply detection — add sender to block list
+      const stopWords = /^\s*(STOP|STOPALL|UNSUBSCRIBE|CANCEL|END|QUIT)\s*$/i;
+      if (stopWords.test(msgBody)) {
+        await db
+          .insert(blockList)
+          .values({ orgId: match.orgId, identifier: from, platform: 'sms', reason: 'stop' })
+          .onConflictDoNothing();
+      } else {
+        await ingestMessage(db, {
+          orgId: match.orgId,
+          platform: 'sms',
+          externalChannelId: from,
+          externalMsgId: msgSid,
+          senderName: from,
+          body: msgBody,
+        });
+      }
     }
   }
 

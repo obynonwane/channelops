@@ -1,9 +1,9 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import { eq, and, desc, max, gte, ne } from 'drizzle-orm';
+import { eq, and, desc, max, gte, ne, count, sql } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { spaces, announcementVersions, correctionLog, linkClicks, approvalVotes, users, announcementAcks, partners, getSystemSetting, announcements as announcementsTable } from '../db/index.js';
+import { spaces, announcementVersions, correctionLog, linkClicks, approvalVotes, users, announcementAcks, partners, getSystemSetting, announcements as announcementsTable, deliveryLog } from '../db/index.js';
 import { orgContext } from '../middleware/org-context.js';
 import {
   createDraft,
@@ -203,6 +203,38 @@ announcementsRoute.post('/:id/submit', zValidator('json', submitSchemaFull), asy
     }
   }
 
+  // Volume anomaly detection — warn if this send is 3× the 30-day rolling daily average
+  if (!body.force) {
+    const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+
+    const [thirtyDayResult] = await db
+      .select({ total: count() })
+      .from(deliveryLog)
+      .innerJoin(announcementsTable, eq(deliveryLog.announcementId, announcementsTable.id))
+      .where(and(eq(announcementsTable.orgId, orgId), gte(deliveryLog.sentAt, thirtyDaysAgo)));
+
+    const [dayResult] = await db
+      .select({ total: count() })
+      .from(deliveryLog)
+      .innerJoin(announcementsTable, eq(deliveryLog.announcementId, announcementsTable.id))
+      .where(and(eq(announcementsTable.orgId, orgId), gte(deliveryLog.sentAt, oneDayAgo)));
+
+    const thirtyDayTotal = thirtyDayResult?.total ?? 0;
+    const dayTotal = dayResult?.total ?? 0;
+    const dailyAvg = thirtyDayTotal / 30;
+
+    if (dailyAvg > 0 && dayTotal > dailyAvg * 3) {
+      return c.json({
+        warning: `This announcement would send to significantly more channels than your 30-day daily average (${dayTotal} vs ~${Math.round(dailyAvg)} avg/day). Add force: true to send anyway.`,
+        volumeAnomaly: true,
+        currentDayCount: dayTotal,
+        dailyAverage: Math.round(dailyAvg),
+        requiresConfirmation: true,
+      }, 409);
+    }
+  }
+
   if (body.sendAt) {
     await updateAnnouncementStatus(db, id, orgId, 'draft', { sendAt: new Date(body.sendAt) });
   }
@@ -210,6 +242,30 @@ announcementsRoute.post('/:id/submit', zValidator('json', submitSchemaFull), asy
   const space = await db.query.spaces.findFirst({
     where: eq(spaces.id, announcement.spaceId),
   });
+
+  // Optional AI content moderation — gated by CONTENT_MODERATION_ENABLED env var
+  // Returns a 422 with a flag if content looks like spam/phishing/abuse
+  if (process.env['CONTENT_MODERATION_ENABLED'] === 'true' && !body.force) {
+    try {
+      const Anthropic = (await import('@anthropic-ai/sdk')).default;
+      const ai = new Anthropic({ apiKey: process.env['ANTHROPIC_API_KEY'] });
+      const resp = await ai.messages.create({
+        model: 'claude-haiku-4-5',
+        max_tokens: 128,
+        messages: [{
+          role: 'user',
+          content: `Is the following business announcement message spam, phishing, or abusive? Reply with JSON: {"flagged": boolean, "reason": string}.\n\nMessage:\n${announcement.source.slice(0, 2000)}`,
+        }],
+      });
+      const raw = resp.content[0]?.type === 'text' ? resp.content[0].text : '';
+      const parsed = JSON.parse(raw.match(/\{[\s\S]*\}/)?.[0] ?? '{}') as { flagged?: boolean; reason?: string };
+      if (parsed.flagged) {
+        return c.json({ error: `Content flagged by moderation: ${parsed.reason ?? 'policy violation'}`, contentFlagged: true }, 422);
+      }
+    } catch {
+      // Moderation failure is non-blocking — continue with send
+    }
+  }
 
   try {
     const submitOpts: { urgent?: boolean; escalationTimeoutHours?: number; escalationAction?: string } = {};
