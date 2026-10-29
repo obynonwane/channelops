@@ -409,6 +409,16 @@ function PartnerCard({ partner, onRemove }: { partner: Partner; onRemove: (p: Pa
             {tag}
           </span>
         ))}
+        {partner.engagementStatus === 'at_risk' && (
+          <span style={{ background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: 20, padding: '2px 8px', fontSize: 11, color: '#D97706', fontWeight: 600 }}>
+            At risk
+          </span>
+        )}
+        {partner.engagementStatus === 'inactive' && (
+          <span style={{ background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 20, padding: '2px 8px', fontSize: 11, color: '#DC2626', fontWeight: 600 }}>
+            Inactive
+          </span>
+        )}
       </div>
 
       {partner.description && (
@@ -437,6 +447,7 @@ export default function PartnersPage() {
   const [showAdd, setShowAdd] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const [search, setSearch] = useState('');
+  const [engagementFilter, setEngagementFilter] = useState<'all' | 'active' | 'at_risk' | 'inactive'>('all');
   const [removeTarget, setRemoveTarget] = useState<Partner | null>(null);
   const [defaultSpaceId, setDefaultSpaceId] = useState<string | null>(null);
   const [loadError, setLoadError] = useState('');
@@ -451,11 +462,13 @@ export default function PartnersPage() {
       .catch(() => {});
   }, []);
 
-  const filtered = rows.filter(p =>
-    p.name.toLowerCase().includes(search.toLowerCase()) ||
-    (p.contactName ?? '').toLowerCase().includes(search.toLowerCase()) ||
-    (p.contactEmail ?? '').toLowerCase().includes(search.toLowerCase())
-  );
+  const filtered = rows.filter(p => {
+    const matchesSearch = p.name.toLowerCase().includes(search.toLowerCase()) ||
+      (p.contactName ?? '').toLowerCase().includes(search.toLowerCase()) ||
+      (p.contactEmail ?? '').toLowerCase().includes(search.toLowerCase());
+    const matchesEngagement = engagementFilter === 'all' || p.engagementStatus === engagementFilter;
+    return matchesSearch && matchesEngagement;
+  });
 
   return (
     <>
@@ -496,7 +509,7 @@ export default function PartnersPage() {
         )}
 
         {!loading && rows.length > 0 && (
-          <div style={{ marginBottom: 20 }}>
+          <div style={{ marginBottom: 20, display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
             <input
               value={search}
               onChange={e => setSearch(e.target.value)}
@@ -507,6 +520,24 @@ export default function PartnersPage() {
                 color: 'var(--color-text)', fontSize: 13, outline: 'none',
               }}
             />
+            <div style={{ display: 'flex', gap: 6 }}>
+              {(['all', 'active', 'at_risk', 'inactive'] as const).map(tab => (
+                <button
+                  key={tab}
+                  onClick={() => setEngagementFilter(tab)}
+                  style={{
+                    padding: '5px 12px', borderRadius: 20, fontSize: 12, fontWeight: 600,
+                    border: '1px solid',
+                    borderColor: engagementFilter === tab ? 'var(--color-accent)' : 'var(--color-border)',
+                    background: engagementFilter === tab ? 'var(--color-accent)' : 'var(--color-surface)',
+                    color: engagementFilter === tab ? '#fff' : 'var(--color-text-secondary)',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {tab === 'all' ? 'All' : tab === 'at_risk' ? 'At risk' : tab.charAt(0).toUpperCase() + tab.slice(1)}
+                </button>
+              ))}
+            </div>
           </div>
         )}
 

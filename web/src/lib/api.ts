@@ -359,11 +359,14 @@ export type Partner = {
   website: string | null;
   tags: string[];
   channelCount: number;
+  engagementStatus: 'active' | 'at_risk' | 'inactive';
+  lastContactedAt: string | null;
   createdAt: string;
 };
 
 export const partners = {
-  list: () => req<{ partners: Partner[] }>('/api/partners'),
+  list: (engagement?: 'active' | 'at_risk' | 'inactive') =>
+    req<{ partners: Partner[] }>(engagement ? `/api/partners?engagement=${engagement}` : '/api/partners'),
   get: (id: string) => req<{ partner: Partner & { channels: { id: string; name: string; platform: string; env: string }[] } }>(`/api/partners/${id}`),
   create: (body: { name: string; description?: string; contactName?: string; contactEmail?: string; website?: string; tags?: string[] }) =>
     req<{ partner: Partner }>('/api/partners', {
