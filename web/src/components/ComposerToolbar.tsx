@@ -109,7 +109,7 @@ export function ComposerToolbar({
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           {visible.map(({ platform, label, limit }) => {
             const over = limit !== null && len > limit;
-            const near = limit !== null && len > limit * 0.9 && !over;
+            const near = limit !== null && len > limit * 0.8 && !over;
             const color = over ? '#DC2626' : near ? '#D97706' : 'var(--color-text-disabled)';
             const bg = over ? 'rgba(220,38,38,0.08)' : near ? 'rgba(217,119,6,0.08)' : 'transparent';
             const border = over ? 'rgba(220,38,38,0.2)' : near ? 'rgba(217,119,6,0.2)' : 'var(--color-border)';
@@ -129,9 +129,28 @@ export function ComposerToolbar({
                 {platform === 'sms' && limit !== null && len > limit && (
                   <span style={{ fontWeight: 600 }}>({Math.ceil(len / 153)} parts)</span>
                 )}
+                {over && <span>✗</span>}
+                {near && <span>⚠</span>}
               </span>
             );
           })}
+        </div>
+      )}
+
+      {/* Platform formatting warnings */}
+      {warnings.length > 0 && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          {warnings.map(w => (
+            <div key={w} style={{
+              fontSize: 11, color: '#92400E',
+              background: 'rgba(251,191,36,0.1)',
+              border: '1px solid rgba(251,191,36,0.3)',
+              borderRadius: 5, padding: '4px 10px',
+              display: 'flex', alignItems: 'center', gap: 6,
+            }}>
+              <span>⚠</span>{w}
+            </div>
+          ))}
         </div>
       )}
     </div>

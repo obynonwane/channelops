@@ -230,6 +230,14 @@ export default function NewAnnouncementPage() {
 
   const activeText = variants.find(v => v.platform === activeVariant)?.payload.text ?? '';
 
+  const PREVIEW_CHAR_LIMITS: Record<string, number> = {
+    telegram: 4096, slack: 3000, discord: 2000, whatsapp: 1024, sms: 160,
+  };
+  const previewLimit = PREVIEW_CHAR_LIMITS[activeVariant] ?? null;
+  const previewLen = activeText.length;
+  const previewOver = previewLimit !== null && previewLen > previewLimit;
+  const previewNear = previewLimit !== null && previewLen > previewLimit * 0.8 && !previewOver;
+
   const inputStyle: React.CSSProperties = {
     width: '100%',
     padding: '7px 11px',
@@ -519,9 +527,24 @@ export default function NewAnnouncementPage() {
 
           {/* Formatted text preview */}
           <div className="card" style={{ padding: 16 }}>
-            <p style={{ fontSize: 11, fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--color-text-secondary)', marginBottom: 10 }}>
-              {PLATFORM_LABELS[activeVariant] ?? activeVariant} preview
-            </p>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+              <p style={{ fontSize: 11, fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--color-text-secondary)', margin: 0 }}>
+                {PLATFORM_LABELS[activeVariant] ?? activeVariant} preview
+              </p>
+              {previewLimit !== null && (
+                <span style={{
+                  fontSize: 11, padding: '2px 8px', borderRadius: 4, whiteSpace: 'nowrap',
+                  color: previewOver ? '#DC2626' : previewNear ? '#D97706' : 'var(--color-text-disabled)',
+                  background: previewOver ? 'rgba(220,38,38,0.08)' : previewNear ? 'rgba(217,119,6,0.08)' : 'transparent',
+                  border: `1px solid ${previewOver ? 'rgba(220,38,38,0.2)' : previewNear ? 'rgba(217,119,6,0.2)' : 'var(--color-border)'}`,
+                }}>
+                  {previewLen.toLocaleString()} / {previewLimit.toLocaleString()}
+                  {previewOver && ' ✗ truncated'}
+                  {previewNear && ' ⚠'}
+                  {activeVariant === 'sms' && previewLen > 0 && ` · ${Math.ceil(previewLen / 153)} part${Math.ceil(previewLen / 153) !== 1 ? 's' : ''}`}
+                </span>
+              )}
+            </div>
             <pre style={{ fontSize: 13, color: 'var(--color-text)', fontFamily: 'var(--font-mono, monospace)', whiteSpace: 'pre-wrap', lineHeight: 1.6, margin: 0 }}>
               {activeText}
             </pre>
