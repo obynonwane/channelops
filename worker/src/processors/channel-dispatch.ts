@@ -22,6 +22,7 @@ import {
   frequencyLog,
   blockList,
   announcementLangVariants,
+  brandedReachSubscriptions,
 } from '../db/index.js';
 import { sendSlackMessage } from '../senders/slack.js';
 import { sendTelegramMessage } from '../senders/telegram.js';
@@ -252,7 +253,11 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
         return;
       }
 
-      ({ messageId } = await sendSmsMessage(accountSid, encryptedToken ?? '', fromNumber, channel.externalId, payload, orgName));
+      const brandedReach = await db.query.brandedReachSubscriptions.findFirst({
+        where: and(eq(brandedReachSubscriptions.orgId, announcement.orgId), eq(brandedReachSubscriptions.isActive, true)),
+      });
+      const alphaSenderId = brandedReach?.alphaSenderApproved ? brandedReach.alphaSenderId : null;
+      ({ messageId } = await sendSmsMessage(accountSid, encryptedToken ?? '', fromNumber, channel.externalId, payload, orgName, alphaSenderId));
     } else if (channel.platform === 'email') {
       const connFromEmail = String(meta?.['fromEmail'] ?? '');
       const fromName = String(meta?.['fromName'] ?? '');

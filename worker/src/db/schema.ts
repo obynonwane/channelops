@@ -723,3 +723,26 @@ export const orgByokCredentials = pgTable(
     unique().on(t.orgId, t.provider),
   ]
 );
+
+// ─── BRANDED REACH SUBSCRIPTIONS (Scale add-on) ───────────────────────────────
+
+export const brandedReachSubscriptions = pgTable(
+  'branded_reach_subscriptions',
+  {
+    id:                    uuid('id').primaryKey().defaultRandom(),
+    orgId:                 uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }).unique(),
+    isActive:              boolean('is_active').notNull().default(false),
+    activatedAt:           timestamp('activated_at', { withTimezone: true }),
+    dedicatedWhatsappNumber: text('dedicated_whatsapp_number'),
+    dedicatedSmsNumber:    text('dedicated_sms_number'),
+    alphaSenderId:         text('alpha_sender_id'),
+    alphaSenderApproved:   boolean('alpha_sender_approved').notNull().default(false),
+    telegramBotUsername:   text('telegram_bot_username'),
+    whatsappVerified:      boolean('whatsapp_verified').notNull().default(false),
+    showBrandInEmail:      boolean('show_brand_in_email').notNull().default(true),
+    showLogoInEmail:       boolean('show_logo_in_email').notNull().default(true),
+    customEmailFooter:     text('custom_email_footer'),
+    createdAt:             timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [index('branded_reach_org_idx').on(t.orgId)]
+);

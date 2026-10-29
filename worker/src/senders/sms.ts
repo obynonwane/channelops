@@ -6,11 +6,16 @@ export async function sendSmsMessage(
   fromNumber: string,
   toNumber: string,
   payload: { title: string; text: string },
-  orgName?: string
+  orgName?: string,
+  alphaSenderId?: string | null
 ): Promise<{ messageId: string }> {
   const authToken = decryptSecret(encryptedAuthToken);
   const prefix = orgName ? `[${orgName}] ` : '';
   const body = (prefix + [payload.title, payload.text].filter(Boolean).join('\n\n')).slice(0, 1600);
+
+  // Alphanumeric sender IDs are not supported for US numbers (+1); use dedicated/default number instead.
+  const isUSNumber = toNumber.startsWith('+1');
+  const from = (!isUSNumber && alphaSenderId) ? alphaSenderId : fromNumber;
 
   const creds = Buffer.from(`${accountSid}:${authToken}`).toString('base64');
   const res = await fetch(
@@ -21,7 +26,7 @@ export async function sendSmsMessage(
         Authorization: `Basic ${creds}`,
         'Content-Type': 'application/x-www-form-urlencoded',
       },
-      body: new URLSearchParams({ From: fromNumber, To: toNumber, Body: body }).toString(),
+      body: new URLSearchParams({ From: from, To: toNumber, Body: body }).toString(),
     }
   );
 
