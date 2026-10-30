@@ -702,6 +702,28 @@ export const announcementAcks = pgTable(
   ]
 );
 
+// ─── ACK CONFIGS (§19.8) ─────────────────────────────────────────────────────
+
+export const announcementAckConfigs = pgTable(
+  'announcement_ack_configs',
+  {
+    id:             uuid('id').primaryKey().defaultRandom(),
+    announcementId: uuid('announcement_id').notNull().references(() => announcements.id, { onDelete: 'cascade' }),
+    orgId:          uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
+    intervalHours:  integer('interval_hours').notNull().default(24),
+    deadlineAt:     timestamp('deadline_at', { withTimezone: true }).notNull(),
+    maxReminders:   integer('max_reminders').notNull().default(3),
+    allowExtension: boolean('allow_extension').notNull().default(true),
+    status:         text('status').notNull().default('active'),
+    createdAt:      timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt:      timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [
+    unique('ack_cfg_ann_unique').on(t.announcementId),
+    index('ack_configs_org_idx').on(t.orgId),
+  ]
+);
+
 // ─── CAMPAIGNS (§27) ─────────────────────────────────────────────────────────
 
 export const campaigns = pgTable(
@@ -931,6 +953,26 @@ export const endpointMonitorMaintenanceWindows = pgTable('endpoint_monitor_maint
   createdBy: uuid('created_by').notNull().references(() => users.id),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+// ─── ENDPOINT MONITOR PARTNER MAPPINGS (§11.9) ───────────────────────────────
+
+export const endpointMonitorPartnerMappings = pgTable(
+  'endpoint_monitor_partner_mappings',
+  {
+    id:         uuid('id').primaryKey().defaultRandom(),
+    monitorId:  uuid('monitor_id').notNull().references(() => endpointMonitors.id, { onDelete: 'cascade' }),
+    arrayPath:  text('array_path').notNull(),
+    idField:    text('id_field').notNull(),
+    fieldValue: text('field_value').notNull(),
+    partnerId:  uuid('partner_id').notNull().references(() => partners.id, { onDelete: 'cascade' }),
+    createdAt:  timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [
+    unique('emp_unique').on(t.monitorId, t.arrayPath, t.idField, t.fieldValue),
+    index('emp_monitor_idx').on(t.monitorId),
+    index('emp_partner_idx').on(t.partnerId),
+  ]
+);
 
 // ─── ENDPOINT MONITOR ROUTING RULES (§11.9) ──────────────────────────────────
 

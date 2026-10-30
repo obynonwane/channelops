@@ -81,6 +81,8 @@ import { pushRoute } from './routes/push.js';
 import { statusRoute } from './routes/status.js';
 import { monitorRulesRoute } from './routes/monitor-rules.js';
 import { ackEscalationRoute } from './routes/ack-escalation.js';
+import { ackConfigRoute } from './routes/ack-config.js';
+import { monitorPartnerMappingsRoute } from './routes/monitor-partner-mappings.js';
 import { ingestMessage } from './services/monitoring.js';
 import { platformConnections } from './db/index.js';
 import crypto from 'node:crypto';
@@ -320,7 +322,9 @@ app.route('/api/sla', slaRoute);
 app.route('/api/archive', archiveRoute);
 app.route('/api/push', pushRoute);
 app.route('/api/monitors', monitorRulesRoute);
+app.route('/api/monitors', monitorPartnerMappingsRoute);
 app.route('/api/announcements', ackEscalationRoute);
+app.route('/api/announcements', ackConfigRoute);
 
 // Public status endpoint (no auth required)
 app.route('/api/status', statusRoute);
