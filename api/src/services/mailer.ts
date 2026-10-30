@@ -3,16 +3,21 @@
  *
  * EMAIL_PROVIDER controls which backend is used:
  *   resend    → Resend REST API (production)
- *   mailtrap  → MailTrap sandbox API (development / staging)
+ *   smtp      → SMTP via nodemailer (dev — uses DEV_SMTP_* vars)
+ *   mailtrap  → MailTrap sandbox REST API (legacy dev)
  *
- * If EMAIL_PROVIDER is unset, defaults to:
- *   - 'mailtrap' when NODE_ENV !== 'production'
- *   - 'resend'   when NODE_ENV === 'production'
+ * Auto-detection (EMAIL_PROVIDER unset):
+ *   production              → resend
+ *   dev + DEV_SMTP_HOST set → smtp
+ *   dev + no SMTP           → mailtrap (stdout fallback if no token)
  *
  * Required env vars:
- *   Resend:    RESEND_API_KEY, EMAIL_FROM
- *   MailTrap:  MAILTRAP_API_TOKEN, MAILTRAP_INBOX_ID, EMAIL_FROM
+ *   Resend:  RESEND_API_KEY, EMAIL_FROM
+ *   SMTP:    DEV_SMTP_HOST, DEV_SMTP_PORT, DEV_SMTP_USERNAME, DEV_SMTP_PASSWORD, EMAIL_FROM
+ *   Mailtrap REST: MAILTRAP_API_TOKEN, MAILTRAP_INBOX_ID, EMAIL_FROM
  */
+
+import nodemailer from 'nodemailer';
 
 export interface EmailPayload {
   to: string | string[];
@@ -23,10 +28,45 @@ export interface EmailPayload {
   fromName?: string;
 }
 
-function resolveProvider(): 'resend' | 'mailtrap' {
+function resolveProvider(): 'resend' | 'smtp' | 'mailtrap' {
   const explicit = process.env['EMAIL_PROVIDER'];
-  if (explicit === 'resend' || explicit === 'mailtrap') return explicit;
-  return process.env['NODE_ENV'] === 'production' ? 'resend' : 'mailtrap';
+  if (explicit === 'resend' || explicit === 'smtp' || explicit === 'mailtrap') return explicit;
+  if (process.env['NODE_ENV'] === 'production') return 'resend';
+  if (process.env['DEV_SMTP_HOST']) return 'smtp';
+  return 'mailtrap';
+}
+
+async function sendViaSmtp(payload: EmailPayload): Promise<string> {
+  const host = process.env['DEV_SMTP_HOST'];
+  const port = parseInt(process.env['DEV_SMTP_PORT'] ?? '587', 10);
+  const user = process.env['DEV_SMTP_USERNAME'];
+  const pass = process.env['DEV_SMTP_PASSWORD'];
+
+  if (!host || !user || !pass) {
+    throw new Error('DEV_SMTP_HOST, DEV_SMTP_USERNAME, and DEV_SMTP_PASSWORD are required for SMTP transport');
+  }
+
+  const transporter = nodemailer.createTransport({
+    host,
+    port,
+    secure: port === 465,
+    auth: { user, pass },
+  });
+
+  const defaultFrom = process.env['EMAIL_FROM'] ?? 'noreply@channelops.io';
+  const from = payload.fromName
+    ? `"${payload.fromName}" <${payload.from ?? defaultFrom}>`
+    : (payload.from ?? defaultFrom);
+
+  const info = await transporter.sendMail({
+    from,
+    to: Array.isArray(payload.to) ? payload.to.join(', ') : payload.to,
+    subject: payload.subject,
+    ...(payload.html && { html: payload.html }),
+    ...(payload.text && { text: payload.text }),
+  });
+
+  return String(info.messageId ?? '');
 }
 
 async function sendViaResend(payload: EmailPayload): Promise<string> {
@@ -101,8 +141,7 @@ async function sendViaMailtrap(payload: EmailPayload): Promise<string> {
 
 export async function sendEmail(payload: EmailPayload): Promise<string> {
   const provider = resolveProvider();
-  if (provider === 'mailtrap') {
-    return sendViaMailtrap(payload);
-  }
+  if (provider === 'smtp') return sendViaSmtp(payload);
+  if (provider === 'mailtrap') return sendViaMailtrap(payload);
   return sendViaResend(payload);
 }
