@@ -1,5 +1,6 @@
 import { serve } from '@hono/node-server';
 import { Hono } from 'hono';
+import { cors } from 'hono/cors';
 import { logger } from 'hono/logger';
 import { eq } from 'drizzle-orm';
 import { runMigrations } from './db/index.js';
@@ -95,6 +96,16 @@ app.onError((err, c) => {
   return c.json({ error: 'Internal server error' }, 500);
 });
 
+app.use(cors({
+  origin: [
+    process.env['APP_URL'] ?? 'http://localhost:3000',
+    'http://localhost:3000',
+    'http://localhost:3001',
+  ],
+  allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowHeaders: ['Content-Type', 'Authorization', 'x-api-key'],
+  credentials: true,
+}));
 app.use(logger());
 app.use(rateLimit(120)); // 120 req/min global
 
