@@ -24,9 +24,17 @@ type PortalAnnouncement = {
   status: string;
 };
 
+type PortalChannel = {
+  id: string;
+  platform: string;
+  name: string;
+  pausedAt: string | null;
+};
+
 type PortalData = {
   org: { name: string; logoUrl: string | null };
-  partner: { name: string };
+  partner: { name: string; preferredLanguage: string; preferredChannelId: string | null };
+  channels: PortalChannel[];
   announcements: PortalAnnouncement[];
 };
 
@@ -44,29 +52,63 @@ export default function PartnerPortalPage() {
   const [prefLang, setPrefLang] = useState('');
   const [savingPrefs, setSavingPrefs] = useState(false);
   const [prefSaved, setPrefSaved] = useState(false);
+  const [togglingChannel, setTogglingChannel] = useState<string | null>(null);
+  const [channelPauses, setChannelPauses] = useState<Record<string, string | null>>({});
+  const [preferredChannelId, setPreferredChannelId] = useState<string | null>(null);
 
   useEffect(() => {
     fetch(`${BASE}/api/portal/${token}`)
       .then(r => r.ok ? r.json() as Promise<PortalData> : Promise.reject('Not found'))
-      .then(setData)
+      .then(d => {
+        setData(d);
+        setPrefLang(d.partner.preferredLanguage ?? '');
+        setPreferredChannelId(d.partner.preferredChannelId ?? null);
+        const pauses: Record<string, string | null> = {};
+        for (const ch of d.channels ?? []) pauses[ch.id] = ch.pausedAt;
+        setChannelPauses(pauses);
+      })
       .catch(() => setError('This portal link is invalid or has expired.'))
       .finally(() => setLoading(false));
   }, [token]);
 
+  async function patchPrefs(body: Record<string, unknown>) {
+    return fetch(`${BASE}/api/portal/${token}/preferences`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  }
+
   async function handleSavePrefs() {
-    if (!prefLang) return;
     setSavingPrefs(true);
     try {
-      await fetch(`${BASE}/api/portal/${token}/preferences`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ preferredLanguage: prefLang }),
-      });
+      await patchPrefs({ preferredLanguage: prefLang || 'en' });
       setPrefSaved(true);
       setTimeout(() => setPrefSaved(false), 3000);
     } finally {
       setSavingPrefs(false);
     }
+  }
+
+  async function handleTogglePause(channelId: string) {
+    const isPaused = channelPauses[channelId] !== null && channelPauses[channelId] !== undefined;
+    setTogglingChannel(channelId);
+    try {
+      await patchPrefs(isPaused ? { unpauseChannelId: channelId } : { pauseChannelId: channelId });
+      setChannelPauses(prev => ({
+        ...prev,
+        [channelId]: isPaused ? null : new Date().toISOString(),
+      }));
+    } finally {
+      setTogglingChannel(null);
+    }
+  }
+
+  async function handleSetPreferred(channelId: string) {
+    try {
+      await patchPrefs({ preferredChannelId: channelId });
+      setPreferredChannelId(channelId);
+    } catch { /* non-fatal */ }
   }
 
   async function handleAck(announcementId: string) {
@@ -246,10 +288,12 @@ export default function PartnerPortalPage() {
         {/* My preferences */}
         <div style={{ marginTop: 36, background: SURF, border: `1px solid ${BORDER}`, borderRadius: 10, padding: '20px 22px' }}>
           <h2 style={{ fontSize: 15, fontWeight: 700, color: INK, margin: '0 0 4px' }}>My preferences</h2>
-          <p style={{ fontSize: 13, color: SUB, margin: '0 0 16px', lineHeight: 1.5 }}>
-            Choose your preferred language for announcements. We'll translate messages for you when possible.
+
+          {/* Language preference */}
+          <p style={{ fontSize: 13, color: SUB, margin: '0 0 12px', lineHeight: 1.5 }}>
+            Choose your preferred language for announcements.
           </p>
-          <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: (data?.channels ?? []).length > 0 ? 24 : 0 }}>
             <select
               value={prefLang}
               onChange={e => setPrefLang(e.target.value)}
@@ -272,19 +316,101 @@ export default function PartnerPortalPage() {
             </select>
             <button
               onClick={handleSavePrefs}
-              disabled={savingPrefs || !prefLang}
+              disabled={savingPrefs}
               style={{
                 padding: '8px 18px', borderRadius: 7,
                 border: `1px solid ${ACCENT}`, background: ACCENT, color: '#fff',
                 fontWeight: 600, fontSize: 13, fontFamily: INTER,
-                cursor: (savingPrefs || !prefLang) ? 'not-allowed' : 'pointer',
-                opacity: (savingPrefs || !prefLang) ? 0.65 : 1,
+                cursor: savingPrefs ? 'not-allowed' : 'pointer',
+                opacity: savingPrefs ? 0.65 : 1,
                 whiteSpace: 'nowrap',
               }}
             >
-              {savingPrefs ? 'Saving…' : prefSaved ? '✓ Saved' : 'Save preference'}
+              {savingPrefs ? 'Saving…' : prefSaved ? '✓ Saved' : 'Save language'}
             </button>
           </div>
+
+          {/* Channel preferences */}
+          {(data?.channels ?? []).length > 0 && (
+            <>
+              <div style={{ borderTop: `1px solid ${BORDER}`, paddingTop: 20 }}>
+                <p style={{ fontSize: 13, fontWeight: 600, color: INK, margin: '0 0 4px' }}>
+                  Channel preferences
+                </p>
+                <p style={{ fontSize: 13, color: SUB, margin: '0 0 14px', lineHeight: 1.5 }}>
+                  Star your preferred channel or pause ones you don't want announcements on.
+                </p>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {(data?.channels ?? []).map(ch => {
+                    const isPaused = channelPauses[ch.id] !== null && channelPauses[ch.id] !== undefined;
+                    const isPreferred = preferredChannelId === ch.id;
+                    const isToggling = togglingChannel === ch.id;
+                    return (
+                      <div
+                        key={ch.id}
+                        style={{
+                          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                          padding: '10px 14px', borderRadius: 8, gap: 12,
+                          border: `1px solid ${isPaused ? BORDER : isPreferred ? SUCCESS_BORDER : BORDER}`,
+                          background: isPaused ? '#FAFAF9' : isPreferred ? SUCCESS_BG : SURF,
+                          opacity: isPaused ? 0.75 : 1,
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1 }}>
+                          <span style={{
+                            fontSize: 11, fontWeight: 700, padding: '2px 7px', borderRadius: 4,
+                            background: '#F0EDE8', color: '#6B6560', textTransform: 'uppercase',
+                            letterSpacing: '0.05em',
+                          }}>
+                            {ch.platform}
+                          </span>
+                          <span style={{ fontSize: 14, fontWeight: 500, color: isPaused ? DIS : INK }}>
+                            {ch.name}
+                          </span>
+                          {isPreferred && (
+                            <span style={{ fontSize: 12, color: SUCCESS, fontWeight: 600 }}>★ Preferred</span>
+                          )}
+                          {isPaused && channelPauses[ch.id] && (
+                            <span style={{ fontSize: 12, color: DIS }}>
+                              Paused {new Date(channelPauses[ch.id]!).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
+                            </span>
+                          )}
+                        </div>
+                        <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                          {!isPreferred && !isPaused && (
+                            <button
+                              onClick={() => handleSetPreferred(ch.id)}
+                              style={{
+                                padding: '5px 10px', borderRadius: 6, fontSize: 12, fontWeight: 500,
+                                border: `1px solid ${BORDER}`, background: SURF, color: SUB,
+                                cursor: 'pointer', fontFamily: INTER,
+                              }}
+                            >
+                              ★ Set preferred
+                            </button>
+                          )}
+                          <button
+                            onClick={() => handleTogglePause(ch.id)}
+                            disabled={isToggling}
+                            style={{
+                              padding: '5px 10px', borderRadius: 6, fontSize: 12, fontWeight: 500,
+                              border: `1px solid ${isPaused ? SUCCESS_BORDER : BORDER}`,
+                              background: isPaused ? SUCCESS_BG : SURF,
+                              color: isPaused ? SUCCESS : SUB,
+                              cursor: isToggling ? 'not-allowed' : 'pointer',
+                              opacity: isToggling ? 0.6 : 1, fontFamily: INTER,
+                            }}
+                          >
+                            {isToggling ? '…' : isPaused ? 'Resume' : 'Pause'}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </>
+          )}
         </div>
 
         <p style={{ marginTop: 40, fontSize: 11.5, color: DIS, textAlign: 'center', lineHeight: 1.6 }}>

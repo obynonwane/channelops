@@ -8,6 +8,7 @@ import {
   channels,
   announcements,
   deliveryLog,
+  partnerChannelPauses,
 } from '../db/index.js';
 
 const app = new Hono();
@@ -41,12 +42,24 @@ app.get('/:token', async c => {
     columns: { name: true, displayName: true, logoUrl: true },
   });
 
-  // Load partner's channels
+  // Load partner's channels with platform info
   const partnerChannels = await db.query.channels.findMany({
     where: and(eq(channels.orgId, portalToken.orgId), eq(channels.partnerId, partner.id)),
-    columns: { id: true },
+    columns: { id: true, platform: true, name: true },
   });
   const channelIds = partnerChannels.map(ch => ch.id);
+
+  // Load channel pauses for this partner
+  const pauses = channelIds.length > 0
+    ? await db
+        .select({ channelId: partnerChannelPauses.channelId, pausedAt: partnerChannelPauses.pausedAt })
+        .from(partnerChannelPauses)
+        .where(and(
+          eq(partnerChannelPauses.partnerId, partner.id),
+          inArray(partnerChannelPauses.channelId, channelIds),
+        ))
+    : [];
+  const pauseMap = new Map(pauses.map(p => [p.channelId, p.pausedAt]));
 
   // Load recent sent announcements delivered to these channels (last 30 days)
   const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
@@ -104,7 +117,17 @@ app.get('/:token', async c => {
       name: org?.displayName ?? org?.name ?? 'Your partner',
       logoUrl: org?.logoUrl ?? null,
     },
-    partner: { name: partner.name },
+    partner: {
+      name: partner.name,
+      preferredLanguage: partner.preferredLanguage ?? 'en',
+      preferredChannelId: partner.preferredChannelId ?? null,
+    },
+    channels: partnerChannels.map(ch => ({
+      id: ch.id,
+      platform: ch.platform,
+      name: ch.name,
+      pausedAt: pauseMap.get(ch.id)?.toISOString() ?? null,
+    })),
     announcements: recentAnnouncements,
   });
 });
@@ -150,11 +173,51 @@ app.patch('/:token/preferences', async c => {
   });
   if (!portalToken) return c.json({ error: 'Portal link not found' }, 404);
 
-  let body: { preferredChannelId?: string; preferredLanguage?: string };
+  let body: {
+    preferredChannelId?: string;
+    preferredLanguage?: string;
+    pauseChannelId?: string;
+    unpauseChannelId?: string;
+  };
   try {
     body = await c.req.json();
   } catch {
     return c.json({ error: 'Invalid JSON' }, 400);
+  }
+
+  const partnerId = portalToken.partnerId;
+  const orgId = portalToken.orgId;
+
+  // Handle channel pause
+  if (body.pauseChannelId && typeof body.pauseChannelId === 'string') {
+    const ch = await db.query.channels.findFirst({
+      where: and(eq(channels.id, body.pauseChannelId), eq(channels.orgId, orgId)),
+      columns: { id: true, partnerId: true },
+    });
+    if (!ch || ch.partnerId !== partnerId) return c.json({ error: 'Channel not found for this partner' }, 400);
+
+    await db
+      .insert(partnerChannelPauses)
+      .values({ partnerId, channelId: body.pauseChannelId })
+      .onConflictDoNothing();
+    return c.json({ ok: true });
+  }
+
+  // Handle channel unpause
+  if (body.unpauseChannelId && typeof body.unpauseChannelId === 'string') {
+    const ch = await db.query.channels.findFirst({
+      where: and(eq(channels.id, body.unpauseChannelId), eq(channels.orgId, orgId)),
+      columns: { id: true, partnerId: true },
+    });
+    if (!ch || ch.partnerId !== partnerId) return c.json({ error: 'Channel not found for this partner' }, 400);
+
+    await db
+      .delete(partnerChannelPauses)
+      .where(and(
+        eq(partnerChannelPauses.partnerId, partnerId),
+        eq(partnerChannelPauses.channelId, body.unpauseChannelId),
+      ));
+    return c.json({ ok: true });
   }
 
   const updates: Record<string, unknown> = {};
@@ -162,21 +225,18 @@ app.patch('/:token/preferences', async c => {
     updates['preferredLanguage'] = body.preferredLanguage;
   }
   if (body.preferredChannelId && typeof body.preferredChannelId === 'string') {
-    // Verify the channel belongs to this partner
     const ch = await db.query.channels.findFirst({
-      where: and(eq(channels.id, body.preferredChannelId), eq(channels.orgId, portalToken.orgId)),
+      where: and(eq(channels.id, body.preferredChannelId), eq(channels.orgId, orgId)),
       columns: { id: true, partnerId: true },
     });
-    if (!ch || ch.partnerId !== portalToken.partnerId) {
-      return c.json({ error: 'Channel not found for this partner' }, 400);
-    }
+    if (!ch || ch.partnerId !== partnerId) return c.json({ error: 'Channel not found for this partner' }, 400);
     updates['preferredChannelId'] = body.preferredChannelId;
   }
 
   if (Object.keys(updates).length === 0) return c.json({ error: 'Nothing to update' }, 400);
 
   try {
-    await db.update(partners).set(updates).where(eq(partners.id, portalToken.partnerId));
+    await db.update(partners).set(updates).where(eq(partners.id, partnerId));
     return c.json({ ok: true });
   } catch {
     return c.json({ error: 'Failed to save preferences' }, 500);

@@ -1578,6 +1578,21 @@ export const brandedReachSubscriptions = pgTable(
   t => [index('branded_reach_org_idx').on(t.orgId)]
 );
 
+// ─── PARTNER CHANNEL PAUSES ──────────────────────────────────────────────────
+export const partnerChannelPauses = pgTable(
+  'partner_channel_pauses',
+  {
+    id:        uuid('id').primaryKey().defaultRandom(),
+    partnerId: uuid('partner_id').notNull().references(() => partners.id, { onDelete: 'cascade' }),
+    channelId: uuid('channel_id').notNull().references(() => channels.id, { onDelete: 'cascade' }),
+    pausedAt:  timestamp('paused_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [
+    unique().on(t.partnerId, t.channelId),
+    index('partner_channel_pauses_partner_idx').on(t.partnerId),
+  ]
+);
+
 // ─── MESSAGE ARCHIVE ─────────────────────────────────────────────────────────
 export const messageArchive = pgTable(
   'message_archive',

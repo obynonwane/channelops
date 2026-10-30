@@ -351,7 +351,10 @@ function MonitorRow({ monitor, onToggle, onDelete, onCheckNow }: {
         <p style={{ fontSize: 12, color: 'var(--color-text-secondary)', margin: '0 0 1px' }}>{monitor.lastResponseMs != null ? `${monitor.lastResponseMs}ms` : '—'}</p>
         <p style={{ fontSize: 11, color: 'var(--color-text-disabled)', margin: 0 }}>Every {intervalLabel(monitor.intervalSeconds)}</p>
       </div>
-      <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+      <div style={{ display: 'flex', gap: 6, flexShrink: 0, alignItems: 'center' }}>
+        <Link href={`/settings/endpoint-monitors/${monitor.id}/rules`} style={{ fontSize: 12, padding: '4px 10px', borderRadius: 5, textDecoration: 'none', background: 'transparent', border: '1px solid var(--color-border)', color: 'var(--color-text-secondary)', display: 'inline-block' }}>
+          Rules
+        </Link>
         <button onClick={handleCheckNow} disabled={checkingNow} style={{ fontSize: 12, padding: '4px 10px', borderRadius: 5, cursor: 'pointer', background: 'transparent', border: '1px solid var(--color-border)', color: 'var(--color-text-secondary)' }}>
           {checkingNow ? '…' : 'Check now'}
         </button>
