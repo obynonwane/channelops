@@ -10,7 +10,9 @@
     "typecheck": "tsc --noEmit",
     "migrate": "tsx --env-file=.env src/db/migrate.ts up",
     "migrate:down": "tsx --env-file=.env src/db/migrate.ts down",
-    "migrate:down:all": "tsx --env-file=.env src/db/migrate.ts down --steps 999"
+    "migrate:down:all": "tsx --env-file=.env src/db/migrate.ts down --steps 999",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.51.0",
@@ -38,6 +40,7 @@
     "@types/web-push": "^3.6.4",
     "drizzle-kit": "^0.31.0",
     "tsx": "^4.19.0",
-    "typescript": "^5.7.0"
+    "typescript": "^5.7.0",
+    "vitest": "^5.0.5"
   }
 }
