@@ -63,7 +63,7 @@ CREATE TABLE sla_breaches (
   id                    UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   org_id                UUID NOT NULL,
   config_id             UUID REFERENCES sla_configs(id) ON DELETE SET NULL,
-  conversation_id       UUID REFERENCES conversations(id) ON DELETE CASCADE,
+  conversation_id       UUID REFERENCES monitored_messages(id) ON DELETE CASCADE,
   breached_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
   resolved_at           TIMESTAMPTZ,
   response_time_minutes INT,

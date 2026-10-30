@@ -69,6 +69,7 @@ export async function runMigrations(
           await tx`
             INSERT INTO schema_migrations (version, applied_by)
             VALUES (${version}, 'runner')
+            ON CONFLICT (version) DO NOTHING
           `;
         });
 

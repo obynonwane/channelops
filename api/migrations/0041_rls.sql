@@ -107,7 +107,10 @@ CREATE POLICY email_bounces_isolation ON email_bounces
 
 ALTER TABLE whatsapp_sessions ENABLE ROW LEVEL SECURITY;
 CREATE POLICY whatsapp_sessions_isolation ON whatsapp_sessions
-  USING (org_id = current_org_id() OR is_admin_bypass());
+  USING (
+    channel_id IN (SELECT id FROM channels WHERE org_id = current_org_id())
+    OR is_admin_bypass()
+  );
 
 ALTER TABLE correction_log ENABLE ROW LEVEL SECURITY;
 CREATE POLICY correction_log_isolation ON correction_log
@@ -119,7 +122,10 @@ CREATE POLICY crm_connections_isolation ON crm_connections
 
 ALTER TABLE announcement_acks ENABLE ROW LEVEL SECURITY;
 CREATE POLICY announcement_acks_isolation ON announcement_acks
-  USING (org_id = current_org_id() OR is_admin_bypass());
+  USING (
+    announcement_id IN (SELECT id FROM announcements WHERE org_id = current_org_id())
+    OR is_admin_bypass()
+  );
 
 ALTER TABLE campaigns ENABLE ROW LEVEL SECURITY;
 CREATE POLICY campaigns_isolation ON campaigns
@@ -147,11 +153,17 @@ CREATE POLICY ask_log_isolation ON ask_log
 
 ALTER TABLE partner_field_definitions ENABLE ROW LEVEL SECURITY;
 CREATE POLICY partner_field_definitions_isolation ON partner_field_definitions
-  USING (org_id = current_org_id() OR is_admin_bypass());
+  USING (
+    space_id IN (SELECT id FROM spaces WHERE org_id = current_org_id())
+    OR is_admin_bypass()
+  );
 
 ALTER TABLE partner_segments ENABLE ROW LEVEL SECURITY;
 CREATE POLICY partner_segments_isolation ON partner_segments
-  USING (org_id = current_org_id() OR is_admin_bypass());
+  USING (
+    space_id IN (SELECT id FROM spaces WHERE org_id = current_org_id())
+    OR is_admin_bypass()
+  );
 
 ALTER TABLE whatsapp_templates ENABLE ROW LEVEL SECURITY;
 CREATE POLICY whatsapp_templates_isolation ON whatsapp_templates
