@@ -28,15 +28,23 @@ function getApiKey(role: AdminRole): string {
 
 const API_URL = process.env['NEXT_PUBLIC_API_URL'] ?? '';
 
+function getAdminEmail(): string | null {
+  if (typeof document === 'undefined') return null;
+  const match = document.cookie.match(/(?:^|;\s*)admin_email=([^;]+)/);
+  return match?.[1] ? decodeURIComponent(match[1]) : null;
+}
+
 export async function adminFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const role = getAdminRole();
   const jwt = getJwtToken();
   const authHeader = jwt ? `Bearer ${jwt}` : `Bearer ${getApiKey(role)}`;
+  const email = getAdminEmail();
   const res = await fetch(`${API_URL}${path}`, {
     ...init,
     headers: {
       Authorization: authHeader,
       'Content-Type': 'application/json',
+      ...(email && { 'X-Admin-Email': email }),
       ...init?.headers,
     },
   });

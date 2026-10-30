@@ -1,14 +1,47 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { createHmac, timingSafeEqual } from 'crypto';
+
+function adminJwtSecret(): string {
+  return process.env['ADMIN_JWT_SECRET'] ?? process.env['SUPER_ADMIN_PASSWORD'] ?? 'change-in-production';
+}
+
+function signAdminToken(payload: Record<string, unknown>): string {
+  const sessionHours = parseInt(process.env['ADMIN_SESSION_HOURS'] ?? '8', 10);
+  const full = { ...payload, iat: Date.now(), exp: Date.now() + sessionHours * 3600 * 1000 };
+  const data = Buffer.from(JSON.stringify(full)).toString('base64url');
+  const sig = createHmac('sha256', adminJwtSecret()).update(data).digest('base64url');
+  return `${data}.${sig}`;
+}
+
+export function verifyAdminToken(token: string): { role: 'admin' | 'superadmin' | 'growth'; email: string } | null {
+  const dot = token.indexOf('.');
+  if (dot === -1) return null;
+  const data = token.slice(0, dot);
+  const sig = token.slice(dot + 1);
+  const expected = createHmac('sha256', adminJwtSecret()).update(data).digest('base64url');
+  try {
+    const a = Buffer.from(sig);
+    const b = Buffer.from(expected);
+    if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
+  } catch { return null; }
+  let payload: { role?: string; exp?: number; email?: string };
+  try { payload = JSON.parse(Buffer.from(data, 'base64url').toString()) as typeof payload; }
+  catch { return null; }
+  if (typeof payload.exp === 'number' && Date.now() > payload.exp) return null;
+  const role = payload.role;
+  if (role !== 'admin' && role !== 'superadmin' && role !== 'growth') return null;
+  return { role, email: payload.email ?? '' };
+}
 
 export async function POST(req: NextRequest) {
-  let body: { password?: string; _action?: string } = {};
+  let body: { email?: string; password?: string; _action?: string } = {};
   const ct = req.headers.get('content-type') ?? '';
   if (ct.includes('application/x-www-form-urlencoded') || ct.includes('multipart/form-data')) {
     const fd = await req.formData();
     const action = fd.get('_action');
     body = { ...(typeof action === 'string' && { _action: action }) };
   } else {
-    body = await req.json() as { password?: string; _action?: string };
+    body = await req.json() as typeof body;
   }
 
   // Sign-out
@@ -16,53 +49,62 @@ export async function POST(req: NextRequest) {
     const res = NextResponse.redirect(new URL('/login', req.url));
     res.cookies.delete('admin_session');
     res.cookies.delete('admin_role');
+    res.cookies.delete('admin_token');
+    res.cookies.delete('admin_email');
     return res;
-  }
-
-  const adminPassword = process.env['ADMIN_PASSWORD'];
-  const superPassword = process.env['SUPER_ADMIN_PASSWORD'];
-
-  if (!adminPassword && !superPassword) {
-    return NextResponse.json({ error: 'Admin panel not configured' }, { status: 503 });
-  }
-
-  let role: 'admin' | 'superadmin' | null = null;
-  let sessionValue = '';
-
-  if (superPassword && body.password === superPassword) {
-    role = 'superadmin';
-    sessionValue = superPassword;
-  } else if (adminPassword && body.password === adminPassword) {
-    role = 'admin';
-    sessionValue = adminPassword;
-  }
-
-  if (!role) {
-    return NextResponse.json({ error: 'Invalid password' }, { status: 401 });
   }
 
   const isProd = process.env['NODE_ENV'] === 'production';
   const sessionHours = parseInt(process.env['ADMIN_SESSION_HOURS'] ?? '8', 10);
   const maxAge = sessionHours * 3600;
+
+  function setCookies(res: NextResponse, token: string, role: string, email?: string) {
+    res.cookies.set('admin_session', token, { httpOnly: true, secure: isProd, sameSite: 'lax', maxAge, path: '/' });
+    res.cookies.set('admin_role', role, { httpOnly: false, secure: isProd, sameSite: 'lax', maxAge, path: '/' });
+    res.cookies.set('admin_token', token, { httpOnly: false, secure: isProd, sameSite: 'lax', maxAge, path: '/' });
+    if (email) res.cookies.set('admin_email', email, { httpOnly: false, secure: isProd, sameSite: 'lax', maxAge, path: '/' });
+  }
+
+  // ── Named user login (email + password → API) ────────────────────────────
+  if (body.email?.trim()) {
+    const apiUrl = process.env['NEXT_PUBLIC_API_URL'] ?? process.env['API_URL'] ?? '';
+    if (!apiUrl) return NextResponse.json({ error: 'API URL not configured' }, { status: 503 });
+
+    const apiRes = await fetch(`${apiUrl}/admin/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: body.email.trim(), password: body.password }),
+    });
+
+    if (!apiRes.ok) {
+      const data = await apiRes.json() as { error?: string };
+      return NextResponse.json({ error: data.error ?? 'Invalid credentials' }, { status: 401 });
+    }
+
+    const data = await apiRes.json() as { token: string; role: string; email: string };
+    const res = NextResponse.json({ ok: true, role: data.role });
+    setCookies(res, data.token, data.role, data.email);
+    return res;
+  }
+
+  // ── Shared password login (env vars) ─────────────────────────────────────
+  const adminPassword = process.env['ADMIN_PASSWORD'];
+  const superPassword = process.env['SUPER_ADMIN_PASSWORD'];
+  const growthPassword = process.env['GROWTH_ADMIN_PASSWORD'];
+
+  if (!adminPassword && !superPassword && !growthPassword) {
+    return NextResponse.json({ error: 'Admin panel not configured' }, { status: 503 });
+  }
+
+  let role: 'admin' | 'superadmin' | 'growth' | null = null;
+  if (superPassword && body.password === superPassword) role = 'superadmin';
+  else if (growthPassword && body.password === growthPassword) role = 'growth';
+  else if (adminPassword && body.password === adminPassword) role = 'admin';
+
+  if (!role) return NextResponse.json({ error: 'Invalid password' }, { status: 401 });
+
+  const token = signAdminToken({ role });
   const res = NextResponse.json({ ok: true, role });
-
-  // httpOnly session cookie — used by the server layout to verify auth
-  res.cookies.set('admin_session', sessionValue, {
-    httpOnly: true,
-    secure: isProd,
-    sameSite: 'lax',
-    maxAge,
-    path: '/',
-  });
-
-  // Readable role cookie — used by client components to gate UI
-  res.cookies.set('admin_role', role, {
-    httpOnly: false,
-    secure: isProd,
-    sameSite: 'lax',
-    maxAge,
-    path: '/',
-  });
-
+  setCookies(res, token, role);
   return res;
 }

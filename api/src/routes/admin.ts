@@ -1,8 +1,9 @@
 import { Hono } from 'hono';
+import type { Context } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { eq, desc, count, sql, ilike, and, isNull, gte } from 'drizzle-orm';
-import { randomBytes } from 'crypto';
+import { randomBytes, createHmac, timingSafeEqual } from 'crypto';
 import { getDb } from '../database.js';
 import {
   orgs, users, planConfigs, adminAuditLog, trialEvents,
@@ -13,6 +14,77 @@ import {
 
 type AdminVars = { adminRole: 'admin' | 'superadmin' };
 
+// ── JWT helpers ──────────────────────────────────────────────────────────────
+
+function adminJwtSecret(): string {
+  return process.env['ADMIN_JWT_SECRET'] ?? process.env['SUPER_ADMIN_PASSWORD'] ?? 'change-in-production';
+}
+
+function signAdminToken(payload: Record<string, unknown>): string {
+  const sessionHours = parseInt(process.env['ADMIN_SESSION_HOURS'] ?? '8', 10);
+  const full = { ...payload, iat: Date.now(), exp: Date.now() + sessionHours * 3600 * 1000 };
+  const data = Buffer.from(JSON.stringify(full)).toString('base64url');
+  const sig = createHmac('sha256', adminJwtSecret()).update(data).digest('base64url');
+  return `${data}.${sig}`;
+}
+
+export function verifyAdminToken(token: string): { userId: string; email: string; role: 'admin' | 'superadmin' | 'growth' } | null {
+  const dot = token.indexOf('.');
+  if (dot === -1) return null;
+  const data = token.slice(0, dot);
+  const sig = token.slice(dot + 1);
+  const expected = createHmac('sha256', adminJwtSecret()).update(data).digest('base64url');
+  try {
+    const a = Buffer.from(sig);
+    const b = Buffer.from(expected);
+    if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
+  } catch { return null; }
+  let payload: { role?: string; exp?: number; userId?: string; email?: string };
+  try { payload = JSON.parse(Buffer.from(data, 'base64url').toString()) as typeof payload; }
+  catch { return null; }
+  if (typeof payload.exp === 'number' && Date.now() > payload.exp) return null;
+  const role = payload.role;
+  if (role !== 'admin' && role !== 'superadmin' && role !== 'growth') return null;
+  return { userId: payload.userId ?? '', email: payload.email ?? '', role };
+}
+
+// ── Public: POST /admin/auth/login ───────────────────────────────────────────
+
+export async function handleAdminAuthLogin(c: Context) {
+  let body: { email?: string; password?: string };
+  try { body = await c.req.json() as { email?: string; password?: string }; }
+  catch { return c.json({ error: 'Invalid request body' }, 400); }
+
+  if (!body.email?.trim() || !body.password) {
+    return c.json({ error: 'Email and password required' }, 400);
+  }
+
+  const db = getDb();
+  const user = await db.query.adminUsers.findFirst({
+    where: and(eq(adminUsers.email, body.email.trim().toLowerCase()), isNull(adminUsers.deactivatedAt)),
+    columns: { id: true, email: true, name: true, role: true, passwordHash: true },
+  });
+
+  // Always bcrypt-compare to prevent timing-based user enumeration
+  const dummyHash = '$2b$12$invalidsaltinvalidsaltinvalidsa.invalidhashpadding0123456';
+  const bcrypt = await import('bcryptjs');
+  const valid = await bcrypt.compare(body.password, user?.passwordHash ?? dummyHash);
+
+  if (!user || !valid) return c.json({ error: 'Invalid credentials' }, 401);
+
+  const roleMap: Record<string, 'superadmin' | 'admin' | 'growth'> = {
+    super_admin: 'superadmin',
+    growth: 'growth',
+    support: 'admin',
+  };
+  const role = roleMap[user.role] ?? 'admin';
+  const token = signAdminToken({ userId: user.id, email: user.email, role });
+
+  await db.update(adminUsers).set({ lastLoginAt: new Date() }).where(eq(adminUsers.id, user.id));
+
+  return c.json({ token, role, email: user.email, name: user.name });
+}
+
 export const adminRoute = new Hono<{ Variables: AdminVars }>();
 
 // ── Auth ────────────────────────────────────────────────────────────────────
@@ -20,15 +92,20 @@ export const adminRoute = new Hono<{ Variables: AdminVars }>();
 adminRoute.use('*', async (c, next) => {
   const adminKey = process.env['ADMIN_API_KEY'];
   const superKey = process.env['SUPER_ADMIN_API_KEY'];
-  if (!adminKey && !superKey) return c.json({ error: 'Admin API not configured' }, 503);
 
   const auth = c.req.header('Authorization');
-  if (superKey && auth === `Bearer ${superKey}`) {
+  if (!auth?.startsWith('Bearer ')) return c.json({ error: 'Unauthorized' }, 401);
+  const bearer = auth.slice(7);
+
+  if (superKey && bearer === superKey) {
     c.set('adminRole', 'superadmin');
-  } else if (adminKey && auth === `Bearer ${adminKey}`) {
+  } else if (adminKey && bearer === adminKey) {
     c.set('adminRole', 'admin');
   } else {
-    return c.json({ error: 'Unauthorized' }, 401);
+    const payload = verifyAdminToken(bearer);
+    if (!payload) return c.json({ error: 'Unauthorized' }, 401);
+    // growth maps to admin at the API level; frontend gates growth-specific UI
+    c.set('adminRole', payload.role === 'superadmin' ? 'superadmin' : 'admin');
   }
 
   // Bypass RLS for admin routes — admin accesses cross-org data by design

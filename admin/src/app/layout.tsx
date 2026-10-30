@@ -1,24 +1,54 @@
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
+import { createHmac, timingSafeEqual } from 'crypto';
 
 const APP_NAME = process.env['APP_NAME'] ?? 'ChannelOps';
 export const metadata = { title: `${APP_NAME} Admin` };
 
 type AuthResult = { ok: false } | { ok: true; role: 'admin' | 'superadmin' | 'growth' };
 
+function adminJwtSecret(): string {
+  return process.env['ADMIN_JWT_SECRET'] ?? process.env['SUPER_ADMIN_PASSWORD'] ?? 'change-in-production';
+}
+
+function verifyToken(token: string): 'admin' | 'superadmin' | 'growth' | null {
+  const dot = token.indexOf('.');
+  if (dot === -1) return null;
+  const data = token.slice(0, dot);
+  const sig = token.slice(dot + 1);
+  const expected = createHmac('sha256', adminJwtSecret()).update(data).digest('base64url');
+  try {
+    const a = Buffer.from(sig);
+    const b = Buffer.from(expected);
+    if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
+  } catch { return null; }
+  let payload: { role?: string; exp?: number };
+  try { payload = JSON.parse(Buffer.from(data, 'base64url').toString()) as typeof payload; }
+  catch { return null; }
+  if (typeof payload.exp === 'number' && Date.now() > payload.exp) return null;
+  const role = payload.role;
+  if (role === 'superadmin' || role === 'admin' || role === 'growth') return role;
+  return null;
+}
+
 async function checkAuth(): Promise<AuthResult> {
   const store = await cookies();
   const session = store.get('admin_session')?.value;
   if (!session) return { ok: false };
 
+  // Try signed token first (named users + new shared-password sessions)
+  const tokenRole = verifyToken(session);
+  if (tokenRole) return { ok: true, role: tokenRole };
+
+  // Backward compat: raw password sessions (old sessions before this update)
   const adminPassword = process.env['ADMIN_PASSWORD'];
   const superPassword = process.env['SUPER_ADMIN_PASSWORD'];
-
-  if (superPassword && session === superPassword) return { ok: true, role: 'superadmin' };
-  if (adminPassword && session === adminPassword) return { ok: true, role: 'admin' };
   const growthPassword = process.env['GROWTH_ADMIN_PASSWORD'];
+  if (superPassword && session === superPassword) return { ok: true, role: 'superadmin' };
   if (growthPassword && session === growthPassword) return { ok: true, role: 'growth' };
+  if (adminPassword && session === adminPassword) return { ok: true, role: 'admin' };
+
   return { ok: false };
 }
 
