@@ -4,13 +4,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx watch src/index.ts",
+    "dev": "tsx watch --env-file=.env src/index.ts",
     "build": "tsc",
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit",
-    "migrate": "tsx src/db/migrate.ts up",
-    "migrate:down": "tsx src/db/migrate.ts down",
-    "migrate:down:all": "tsx src/db/migrate.ts down --steps 999"
+    "migrate": "tsx --env-file=.env src/db/migrate.ts up",
+    "migrate:down": "tsx --env-file=.env src/db/migrate.ts down",
+    "migrate:down:all": "tsx --env-file=.env src/db/migrate.ts down --steps 999"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.51.0",
