@@ -44,13 +44,9 @@ async function checkAuth(): Promise<AuthResult> {
   const verified = verifyToken(session);
   if (verified) return { ok: true, role: verified.role, isBootstrap: verified.bootstrap };
 
-  // Backward compat: raw password sessions created before the JWT update
-  const adminPassword = process.env['ADMIN_PASSWORD'];
+  // Backward compat: raw SUPER_ADMIN_PASSWORD sessions from before the JWT update
   const superPassword = process.env['SUPER_ADMIN_PASSWORD'];
-  const growthPassword = process.env['GROWTH_ADMIN_PASSWORD'];
   if (superPassword && session === superPassword) return { ok: true, role: 'superadmin', isBootstrap: true };
-  if (growthPassword && session === growthPassword) return { ok: true, role: 'growth', isBootstrap: true };
-  if (adminPassword && session === adminPassword) return { ok: true, role: 'admin', isBootstrap: true };
 
   return { ok: false };
 }
@@ -150,14 +146,15 @@ export default async function AdminLayout({ children }: { children: ReactNode })
             fontSize: 13,
             display: 'flex',
             alignItems: 'center',
-            gap: '0.75rem',
+            gap: '0.5rem',
+            flexWrap: 'wrap',
           }}>
             <span style={{ fontWeight: 700 }}>Bootstrap mode.</span>
-            You are signed in with a shared env-var credential.
-            {isSuper
-              ? <> Go to <a href="/admin-users" style={{ color: '#FDE68A', fontWeight: 600 }}>Admin team</a> to create your personal account, then remove <code style={{ background: 'rgba(0,0,0,0.2)', padding: '1px 5px', borderRadius: 3 }}>SUPER_ADMIN_PASSWORD</code> from your environment.</>
-              : <> Ask a Super Admin to create a named account for you.</>
-            }
+            Go to{' '}
+            <a href="/admin-users" style={{ color: '#FDE68A', fontWeight: 600 }}>Admin team</a>
+            {' '}to create your personal superadmin account, then remove{' '}
+            <code style={{ background: 'rgba(0,0,0,0.25)', padding: '1px 6px', borderRadius: 3, fontFamily: 'monospace' }}>SUPER_ADMIN_PASSWORD</code>
+            {' '}from your environment.
           </div>
         )}
         <main style={{ padding: isLoginPage ? 0 : '2rem' }}>

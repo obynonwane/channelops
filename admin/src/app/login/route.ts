@@ -103,16 +103,16 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(data);
   }
 
-  // ── Shared password login (env vars — bootstrap only) ────────────────────
-  const adminPassword = process.env['ADMIN_PASSWORD'];
+  // ── Bootstrap login (SUPER_ADMIN_PASSWORD only) ───────────────────────────
+  // Only used on first deployment to create the initial superadmin account.
+  // Once any named admin exists, this path is blocked permanently.
   const superPassword = process.env['SUPER_ADMIN_PASSWORD'];
-  const growthPassword = process.env['GROWTH_ADMIN_PASSWORD'];
 
-  if (!adminPassword && !superPassword && !growthPassword) {
-    return NextResponse.json({ error: 'Admin panel not configured' }, { status: 503 });
+  if (!superPassword) {
+    return NextResponse.json({ error: 'No bootstrap credential configured and no email provided.' }, { status: 503 });
   }
 
-  // Block shared-password login once named accounts exist — it's bootstrap only
+  // Block once named accounts exist
   if (apiUrl) {
     try {
       const statusRes = await fetch(`${apiUrl}/admin/auth/status`);
@@ -125,19 +125,15 @@ export async function POST(req: NextRequest) {
           );
         }
       }
-    } catch { /* if status check fails during bootstrap, allow login */ }
+    } catch { /* if status check fails, allow bootstrap to proceed */ }
   }
 
-  let role: 'admin' | 'superadmin' | 'growth' | null = null;
-  if (superPassword && body.password === superPassword) role = 'superadmin';
-  else if (growthPassword && body.password === growthPassword) role = 'growth';
-  else if (adminPassword && body.password === adminPassword) role = 'admin';
+  if (body.password !== superPassword) {
+    return NextResponse.json({ error: 'Invalid password' }, { status: 401 });
+  }
 
-  if (!role) return NextResponse.json({ error: 'Invalid password' }, { status: 401 });
-
-  // bootstrap: no email in token — layout detects this and shows the warning banner
-  const token = signAdminToken({ role, bootstrap: true });
-  const res = NextResponse.json({ ok: true, role });
-  setCookies(res, token, role);
+  const token = signAdminToken({ role: 'superadmin', bootstrap: true });
+  const res = NextResponse.json({ ok: true, role: 'superadmin' });
+  setCookies(res, token, 'superadmin');
   return res;
 }
