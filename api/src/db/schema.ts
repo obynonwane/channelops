@@ -908,6 +908,111 @@ export const endpointMonitorMaintenanceWindows = pgTable('endpoint_monitor_maint
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+// ─── ENDPOINT MONITOR ROUTING RULES (§11.9) ──────────────────────────────────
+
+export const endpointMonitorRules = pgTable(
+  'endpoint_monitor_rules',
+  {
+    id:              uuid('id').primaryKey().defaultRandom(),
+    monitorId:       uuid('monitor_id').notNull().references(() => endpointMonitors.id, { onDelete: 'cascade' }),
+    orgId:           uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
+    name:            text('name').notNull(),
+    enabled:         boolean('enabled').notNull().default(true),
+    stopOnMatch:     boolean('stop_on_match').notNull().default(false),
+    cooldownMinutes: integer('cooldown_minutes').notNull().default(60),
+    lastFiredAt:     timestamp('last_fired_at', { withTimezone: true }),
+    createdAt:       timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [
+    index('monitor_rules_monitor_idx').on(t.monitorId),
+    index('monitor_rules_org_idx').on(t.orgId),
+  ]
+);
+
+export const endpointMonitorRuleConditions = pgTable(
+  'endpoint_monitor_rule_conditions',
+  {
+    id:       uuid('id').primaryKey().defaultRandom(),
+    ruleId:   uuid('rule_id').notNull().references(() => endpointMonitorRules.id, { onDelete: 'cascade' }),
+    field:    text('field').notNull(),    // 'status_code' | 'response_time_ms' | 'body_contains' | 'consecutive_failures'
+    operator: text('operator').notNull(), // 'eq' | 'neq' | 'gt' | 'lt' | 'contains' | 'not_contains'
+    value:    text('value').notNull(),
+  },
+  t => [index('monitor_rule_conditions_rule_idx').on(t.ruleId)]
+);
+
+export const endpointMonitorRuleDestinations = pgTable(
+  'endpoint_monitor_rule_destinations',
+  {
+    id:     uuid('id').primaryKey().defaultRandom(),
+    ruleId: uuid('rule_id').notNull().references(() => endpointMonitorRules.id, { onDelete: 'cascade' }),
+    type:   text('type').notNull(),   // 'announce_partner' | 'announce_channel' | 'create_ticket' | 'email'
+    config: jsonb('config').notNull().default({}),
+  },
+  t => [index('monitor_rule_destinations_rule_idx').on(t.ruleId)]
+);
+
+export const endpointMonitorRulePartnerCooldowns = pgTable(
+  'endpoint_monitor_rule_partner_cooldowns',
+  {
+    ruleId:      uuid('rule_id').notNull().references(() => endpointMonitorRules.id, { onDelete: 'cascade' }),
+    partnerId:   uuid('partner_id').notNull().references(() => partners.id, { onDelete: 'cascade' }),
+    lastFiredAt: timestamp('last_fired_at', { withTimezone: true }).notNull(),
+  },
+  t => [primaryKey({ columns: [t.ruleId, t.partnerId] })]
+);
+
+// ─── ACK ESCALATION (§19.9) ──────────────────────────────────────────────────
+
+export const ackEscalationConfigs = pgTable(
+  'ack_escalation_configs',
+  {
+    id:             uuid('id').primaryKey().defaultRandom(),
+    announcementId: uuid('announcement_id').notNull().references(() => announcements.id, { onDelete: 'cascade' }),
+    orgId:          uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
+    delayHours:     integer('delay_hours').notNull().default(24),
+    createTicket:   boolean('create_ticket').notNull().default(false),
+    ticketProvider: text('ticket_provider'),   // 'linear' | 'jira'
+    ticketProject:  text('ticket_project'),
+    emailSubject:   text('email_subject'),
+    emailBody:      text('email_body'),
+    firedAt:        timestamp('fired_at', { withTimezone: true }),
+    createdAt:      timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [
+    unique('ack_escl_ann_unique').on(t.announcementId),
+    index('ack_escalation_configs_ann_idx').on(t.announcementId),
+  ]
+);
+
+export const ackEscalationContacts = pgTable(
+  'ack_escalation_contacts',
+  {
+    id:        uuid('id').primaryKey().defaultRandom(),
+    configId:  uuid('config_id').notNull().references(() => ackEscalationConfigs.id, { onDelete: 'cascade' }),
+    name:      text('name').notNull(),
+    email:     text('email').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [index('ack_escalation_contacts_cfg_idx').on(t.configId)]
+);
+
+export const ackEscalationEvents = pgTable(
+  'ack_escalation_events',
+  {
+    id:          uuid('id').primaryKey().defaultRandom(),
+    configId:    uuid('config_id').notNull().references(() => ackEscalationConfigs.id, { onDelete: 'cascade' }),
+    partnerId:   uuid('partner_id').notNull().references(() => partners.id, { onDelete: 'cascade' }),
+    escalatedAt: timestamp('escalated_at', { withTimezone: true }).notNull().defaultNow(),
+    ticketUrl:   text('ticket_url'),
+    emailSent:   boolean('email_sent').notNull().default(false),
+  },
+  t => [
+    index('ack_escalation_events_cfg_idx').on(t.configId),
+    index('ack_escalation_events_partner_idx').on(t.partnerId),
+  ]
+);
+
 // ─── ADMIN AUDIT LOG ─────────────────────────────────────────────────────────
 // Internal audit log — separate from customer audit_log. Append-only.
 
@@ -1424,3 +1529,34 @@ export const messageArchive = pgTable(
     index('message_archive_ann_idx').on(t.announcementId),
   ]
 );
+
+// ─── RELATIONS FOR MONITOR ROUTING RULES ────────────────────────────────────
+
+export const endpointMonitorRulesRelations = relations(endpointMonitorRules, ({ many }) => ({
+  conditions:   many(endpointMonitorRuleConditions),
+  destinations: many(endpointMonitorRuleDestinations),
+}));
+
+export const endpointMonitorRuleConditionsRelations = relations(endpointMonitorRuleConditions, ({ one }) => ({
+  rule: one(endpointMonitorRules, { fields: [endpointMonitorRuleConditions.ruleId], references: [endpointMonitorRules.id] }),
+}));
+
+export const endpointMonitorRuleDestinationsRelations = relations(endpointMonitorRuleDestinations, ({ one }) => ({
+  rule: one(endpointMonitorRules, { fields: [endpointMonitorRuleDestinations.ruleId], references: [endpointMonitorRules.id] }),
+}));
+
+// ─── RELATIONS FOR ACK ESCALATION ───────────────────────────────────────────
+
+export const ackEscalationConfigsRelations = relations(ackEscalationConfigs, ({ many }) => ({
+  contacts: many(ackEscalationContacts),
+  events:   many(ackEscalationEvents),
+}));
+
+export const ackEscalationContactsRelations = relations(ackEscalationContacts, ({ one }) => ({
+  config: one(ackEscalationConfigs, { fields: [ackEscalationContacts.configId], references: [ackEscalationConfigs.id] }),
+}));
+
+export const ackEscalationEventsRelations = relations(ackEscalationEvents, ({ one }) => ({
+  config:  one(ackEscalationConfigs, { fields: [ackEscalationEvents.configId], references: [ackEscalationConfigs.id] }),
+  partner: one(partners,             { fields: [ackEscalationEvents.partnerId], references: [partners.id] }),
+}));

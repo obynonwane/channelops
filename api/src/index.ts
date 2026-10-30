@@ -79,6 +79,8 @@ import { slaRoute } from './routes/sla.js';
 import { archiveRoute } from './routes/archive.js';
 import { pushRoute } from './routes/push.js';
 import { statusRoute } from './routes/status.js';
+import { monitorRulesRoute } from './routes/monitor-rules.js';
+import { ackEscalationRoute } from './routes/ack-escalation.js';
 import { ingestMessage } from './services/monitoring.js';
 import { platformConnections } from './db/index.js';
 import crypto from 'node:crypto';
@@ -317,6 +319,8 @@ app.route('/api/legal-holds', legalHoldRoute);
 app.route('/api/sla', slaRoute);
 app.route('/api/archive', archiveRoute);
 app.route('/api/push', pushRoute);
+app.route('/api/monitors', monitorRulesRoute);
+app.route('/api/announcements', ackEscalationRoute);
 
 // Public status endpoint (no auth required)
 app.route('/api/status', statusRoute);

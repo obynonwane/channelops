@@ -1,4 +1,4 @@
-import { Worker } from 'bullmq';
+import { Worker, Queue as BullQueue } from 'bullmq';
 import { announcementQueue, reminderQueue, retryQueue, discordPollQueue, endpointMonitorQueue, channelHealthQueue, sandboxSetupQueue, approvalEscalationQueue, channelDispatchQueue, ackPollQueue } from './queues/index.js';
 import { processAnnouncement } from './processors/announcement.js';
 import { processReminder } from './processors/reminder.js';
@@ -21,6 +21,7 @@ import { processScheduledReports } from './processors/scheduled-reports.js';
 import { processFirstMonthDigest } from './processors/first-month-digest.js';
 import { processPartnerEngagement } from './processors/partner-engagement.js';
 import { processSegmentAlerts } from './processors/segment-alert.js';
+import { processAckEscalation } from './processors/ack-escalation.js';
 import { scheduledReportsQueue, firstMonthDigestQueue, partnerEngagementQueue, segmentAlertQueue } from './queues/index.js';
 import type { DispatchJob } from './processors/types.js';
 import type { ReminderJob } from './processors/reminder.js';
@@ -311,6 +312,7 @@ function gracefulShutdown(signal: string) {
     firstMonthDigestWorker.close(),
     partnerEngagementWorker.close(),
     segmentAlertWorker.close(),
+    ackEscalationWorker.close(),
   ])
     .then(() => process.exit(0))
     .catch(() => process.exit(1));
@@ -412,4 +414,20 @@ segmentAlertQueue.add(
   { repeat: { every: 15 * 60_000 }, jobId: 'segment-alert-sweep' }
 ).catch(err => console.error('[segment-alert] failed to schedule repeatable job:', err));
 
-console.log('worker started — queues: announcements, reminders, retry, discord-poll, endpoint-monitor, channel-health, sandbox-setup, approval-escalation, crm-sync, correction, scheduled-reports, first-month-digest, partner-engagement');
+// Ack escalation — sweep every 30 min for passed deadlines
+const ackEscalationBullQueue = new BullQueue('ack-escalation', { connection });
+const ackEscalationWorker = new Worker(
+  'ack-escalation',
+  async () => { await processAckEscalation(); },
+  { connection, concurrency: 1 }
+);
+ackEscalationWorker.on('failed', (job, err) => {
+  console.error(`[ack-escalation] failed ${job?.id}:`, err.message);
+});
+ackEscalationBullQueue.add(
+  'sweep',
+  {},
+  { repeat: { every: 30 * 60_000 }, jobId: 'ack-escalation-sweep' }
+).catch(err => console.error('[ack-escalation] failed to schedule repeatable job:', err));
+
+console.log('worker started — queues: announcements, reminders, retry, discord-poll, endpoint-monitor, channel-health, sandbox-setup, approval-escalation, crm-sync, correction, scheduled-reports, first-month-digest, partner-engagement, ack-escalation');

@@ -6,6 +6,7 @@ import {
   endpointMonitorMaintenanceWindows,
 } from '../db/index.js';
 import { sendEmail } from '../services/mailer.js';
+import { evaluateMonitorRules } from './monitor-rules.js';
 
 export interface EndpointMonitorJob {
   monitorId: string;
@@ -260,4 +261,16 @@ export async function processEndpointMonitorCheck(data: EndpointMonitorJob): Pro
       );
     }
   }
+
+  // Evaluate routing rules after each check
+  await evaluateMonitorRules(db, {
+    monitorId,
+    orgId: monitor.orgId,
+    isUp,
+    statusCode,
+    responseTimeMs,
+    error,
+    consecutiveFailures: monitor.consecutiveFailures + (isUp ? 0 : 1),
+    bodySnippet: responseBody.slice(0, 2000),
+  }).catch(err => console.error('[endpoint-monitor] rule evaluation failed:', err));
 }
