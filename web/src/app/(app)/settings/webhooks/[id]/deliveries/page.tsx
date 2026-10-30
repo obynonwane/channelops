@@ -47,6 +47,7 @@ export default function WebhookDeliveriesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [resending, setResending] = useState<string | null>(null);
+  const [resendError, setResendError] = useState('');
 
   async function load() {
     setLoading(true);
@@ -66,11 +67,12 @@ export default function WebhookDeliveriesPage() {
 
   async function handleResend(deliveryId: string) {
     setResending(deliveryId);
+    setResendError('');
     try {
       await apiReq(`/api/outbound-webhooks/deliveries/${deliveryId}/resend`, { method: 'POST' });
       await load();
     } catch (e) {
-      alert(String(e));
+      setResendError(e instanceof Error ? e.message : 'Resend failed. Please try again.');
     } finally {
       setResending(null);
     }
@@ -88,6 +90,11 @@ export default function WebhookDeliveriesPage() {
 
       {loading && <p style={{ color: '#6B6560' }}>Loading…</p>}
       {error && <p style={{ color: '#DC2626', fontSize: 14 }}>{error}</p>}
+      {resendError && (
+        <p style={{ color: '#DC2626', fontSize: 13, background: 'rgba(220,38,38,0.06)', border: '1px solid rgba(220,38,38,0.15)', borderRadius: 6, padding: '8px 12px', marginBottom: 16 }}>
+          {resendError}
+        </p>
+      )}
 
       {!loading && deliveries.length === 0 && (
         <div style={{ background: '#F7F6F3', borderRadius: 8, padding: '40px 24px', textAlign: 'center', color: '#6B6560', fontSize: 14 }}>
@@ -96,7 +103,8 @@ export default function WebhookDeliveriesPage() {
       )}
 
       {deliveries.length > 0 && (
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+        <div style={{ overflowX: 'auto' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, minWidth: 600 }}>
           <thead>
             <tr style={{ borderBottom: '2px solid #E0DDD7', textAlign: 'left' }}>
               <th style={{ padding: '8px 12px', fontWeight: 600, color: '#6B6560' }}>Event</th>
@@ -171,6 +179,7 @@ export default function WebhookDeliveriesPage() {
             ))}
           </tbody>
         </table>
+        </div>
       )}
     </div>
   );

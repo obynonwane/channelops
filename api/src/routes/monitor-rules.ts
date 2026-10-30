@@ -126,7 +126,12 @@ monitorRulesRoute.patch('/:monitorId/rules/:ruleId', zValidator('json', ruleSche
       .values(body.destinations.map(dest => ({ type: dest.type, config: dest.config, ruleId })));
   }
 
-  return c.json({ rule: updated });
+  // Re-fetch to include updated conditions/destinations (consistent with POST response)
+  const full = await db.query.endpointMonitorRules.findFirst({
+    where: eq(endpointMonitorRules.id, ruleId),
+    with: { conditions: true, destinations: true },
+  });
+  return c.json({ rule: full ?? updated });
 });
 
 // DELETE /api/monitors/:monitorId/rules/:ruleId

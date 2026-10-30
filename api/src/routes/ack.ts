@@ -35,8 +35,8 @@ ackRoute.get('/:token', async c => {
     return c.html(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Already confirmed</title></head><body style="${ACK_STYLE}"><div style="${CARD_STYLE}"><div style="width:52px;height:52px;border-radius:50%;background:#F0FDF4;border:1px solid #BBF7D0;display:flex;align-items:center;justify-content:center;margin:0 auto 16px;font-size:24px">✓</div><h2 style="margin:0 0 8px;color:#0F0E0C">Already confirmed</h2><p style="color:#6B6560;margin:0;font-size:14px">Your confirmation was already recorded. Thank you.</p></div></body></html>`);
   }
 
-  // Show interactive page with Confirm + Need more time buttons
-  const apiBase = process.env['BETTER_AUTH_URL'] ?? '';
+  // Show interactive page with Confirm + Need more time buttons.
+  // Use relative paths so the JS calls back to this same server regardless of env.
   return c.html(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Confirm action</title></head><body style="${ACK_STYLE}">
 <div style="${CARD_STYLE}">
   <div style="width:52px;height:52px;border-radius:50%;background:#FFF7ED;border:1px solid #FED7AA;display:flex;align-items:center;justify-content:center;margin:0 auto 16px;font-size:24px">📋</div>
@@ -57,19 +57,25 @@ ackRoute.get('/:token', async c => {
       Request extension
     </button>
   </div>
-  <p id="done-msg" style="display:none;color:#15803D;font-weight:600;margin-top:16px"></p>
+  <p id="err-msg" style="display:none;color:#DC2626;font-size:13px;margin-top:12px;background:rgba(220,38,38,0.06);border:1px solid rgba(220,38,38,0.15);border-radius:6px;padding:8px 12px"></p>
 </div>
 <script>
 const TOKEN = ${JSON.stringify(token)};
-const API = ${JSON.stringify(apiBase)};
+function showErr(msg) {
+  const el = document.getElementById('err-msg');
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+function hideErr() { document.getElementById('err-msg').style.display='none'; }
 function showExtend() {
   document.getElementById('extend-btn').style.display='none';
   document.getElementById('extend-form').style.display='block';
 }
 async function doConfirm() {
+  hideErr();
   document.getElementById('confirm-btn').disabled=true;
   document.getElementById('confirm-btn').textContent='Confirming…';
-  const r = await fetch(API+'/ack/confirm', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:TOKEN})});
+  const r = await fetch('/ack/confirm', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:TOKEN})});
   if (r.ok) {
     document.getElementById('confirm-btn').textContent='Confirmed ✓';
     document.getElementById('confirm-btn').style.background='#15803D';
@@ -78,19 +84,20 @@ async function doConfirm() {
   } else {
     document.getElementById('confirm-btn').disabled=false;
     document.getElementById('confirm-btn').textContent='Confirm ✓';
-    alert('Could not record confirmation. Please try again.');
+    showErr('Could not record confirmation. Please try again.');
   }
 }
 async function doExtend() {
+  hideErr();
   const note = document.getElementById('extend-note').value;
-  const r = await fetch(API+'/ack/extend', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:TOKEN,note})});
+  const r = await fetch('/ack/extend', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:TOKEN,note})});
   if (r.ok) {
     document.getElementById('extend-form').style.display='none';
     document.getElementById('status-msg').textContent='Extension requested. You will receive a follow-up reminder.';
     document.getElementById('confirm-btn').textContent='Confirm now ✓';
     document.getElementById('confirm-btn').disabled=false;
   } else {
-    alert('Could not record extension. Please try again.');
+    showErr('Could not record your request. Please try again.');
   }
 }
 </script>
