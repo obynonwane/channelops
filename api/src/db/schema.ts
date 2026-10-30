@@ -786,13 +786,14 @@ export const reminderTargetsRelations = relations(reminderTargets, ({ one }) => 
 // BA uses singular table names; our app tables use plural.
 
 export const baUser = pgTable('user', {
-  id:            text('id').primaryKey(),
-  name:          text('name').notNull(),
-  email:         text('email').notNull().unique(),
-  emailVerified: boolean('email_verified').notNull().default(false),
-  image:         text('image'),
-  createdAt:     timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  updatedAt:     timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  id:               text('id').primaryKey(),
+  name:             text('name').notNull(),
+  email:            text('email').notNull().unique(),
+  emailVerified:    boolean('email_verified').notNull().default(false),
+  image:            text('image'),
+  twoFactorEnabled: boolean('two_factor_enabled').default(false),
+  createdAt:        timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt:        timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
 export const baSession = pgTable('session', {
@@ -832,10 +833,13 @@ export const baVerification = pgTable('verification', {
 });
 
 export const baTwoFactor = pgTable('two_factor', {
-  id:          text('id').primaryKey(),
-  secret:      text('secret').notNull(),
-  backupCodes: text('backup_codes').notNull(),
-  userId:      text('user_id').notNull().references(() => baUser.id, { onDelete: 'cascade' }).unique(),
+  id:                      text('id').primaryKey(),
+  secret:                  text('secret').notNull(),
+  backupCodes:             text('backup_codes').notNull(),
+  userId:                  text('user_id').notNull().references(() => baUser.id, { onDelete: 'cascade' }).unique(),
+  verified:                boolean('verified').default(true),
+  failedVerificationCount: integer('failed_verification_count').default(0),
+  lockedUntil:             timestamp('locked_until', { withTimezone: true }),
 });
 
 export const deliveryLogRelations = relations(deliveryLog, ({ one }) => ({

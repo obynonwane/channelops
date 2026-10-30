@@ -159,7 +159,7 @@ samlRoute.post('/callback/:orgId', async c => {
       });
     }
 
-    existingBaUser = { id: userId, name: displayName, email, emailVerified: true, image: null, createdAt: new Date(), updatedAt: new Date() };
+    existingBaUser = { id: userId, name: displayName, email, emailVerified: true, image: null, twoFactorEnabled: false, createdAt: new Date(), updatedAt: new Date() };
   } else {
     // Verify they belong to this org
     const appUser = await db.query.users.findFirst({ where: eq(users.id, existingBaUser.id) });
@@ -171,6 +171,7 @@ samlRoute.post('/callback/:orgId', async c => {
   // Create a BA session manually
   const sessionToken = randomBytes(32).toString('hex');
   const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
+  if (!existingBaUser) return c.redirect(`${APP_URL}/sign-in?error=saml_user_missing`);
 
   try {
     await db.insert(baSession).values({

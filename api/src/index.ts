@@ -135,11 +135,11 @@ app.post('/api/auth/sign-in/email', async (c, next) => {
 });
 
 // Stricter rate limit on auth endpoints (10 req/min)
-app.use('/api/auth/sign-in/**', rateLimit(10));
-app.use('/api/auth/sign-up/**', rateLimit(10));
+app.use('/api/auth/sign-in/*', rateLimit(10));
+app.use('/api/auth/sign-up/*', rateLimit(10));
 
 // Better Auth — handles /api/auth/* (sign-in, sign-up, session, MFA, etc.)
-app.on(['GET', 'POST'], '/api/auth/**', c => {
+app.on(['GET', 'POST'], '/api/auth/*', c => {
   const auth = getAuth();
   return auth.handler(c.req.raw);
 });

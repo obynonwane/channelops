@@ -1,0 +1,17 @@
+-- UP
+ALTER TABLE "user"
+  ADD COLUMN IF NOT EXISTS two_factor_enabled BOOLEAN DEFAULT FALSE;
+
+ALTER TABLE two_factor
+  ADD COLUMN IF NOT EXISTS verified BOOLEAN DEFAULT TRUE,
+  ADD COLUMN IF NOT EXISTS failed_verification_count INTEGER DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS locked_until TIMESTAMPTZ;
+
+-- DOWN
+ALTER TABLE "user"
+  DROP COLUMN IF EXISTS two_factor_enabled;
+
+ALTER TABLE two_factor
+  DROP COLUMN IF EXISTS verified,
+  DROP COLUMN IF EXISTS failed_verification_count,
+  DROP COLUMN IF EXISTS locked_until;
