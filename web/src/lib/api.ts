@@ -1437,3 +1437,14 @@ export const conversationAi = {
   suggestReply: (id: string) =>
     req<{ draft: string }>(`/api/conversations/${id}/suggest-reply`, { method: 'POST' }),
 };
+
+// ─── Push notifications ────────────────────────────────────────────────────────
+
+export const push = {
+  getVapidKey: () =>
+    req<{ publicKey: string }>('/api/push/vapid-public-key'),
+  subscribe: (body: { endpoint: string; keys: { p256dh: string; auth: string } }) =>
+    req<{ ok: boolean }>('/api/push/subscribe', { method: 'POST', body: JSON.stringify(body) }),
+  unsubscribe: (endpoint: string) =>
+    req<{ ok: boolean }>('/api/push/subscribe', { method: 'DELETE', body: JSON.stringify({ endpoint }) }),
+};

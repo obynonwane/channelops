@@ -77,6 +77,8 @@ import { dsarRoute } from './routes/dsar.js';
 import { legalHoldRoute } from './routes/legal-hold.js';
 import { slaRoute } from './routes/sla.js';
 import { archiveRoute } from './routes/archive.js';
+import { pushRoute } from './routes/push.js';
+import { statusRoute } from './routes/status.js';
 import { ingestMessage } from './services/monitoring.js';
 import { platformConnections } from './db/index.js';
 import crypto from 'node:crypto';
@@ -314,6 +316,29 @@ app.route('/api/dsar', dsarRoute);
 app.route('/api/legal-holds', legalHoldRoute);
 app.route('/api/sla', slaRoute);
 app.route('/api/archive', archiveRoute);
+app.route('/api/push', pushRoute);
+
+// Public status endpoint (no auth required)
+app.route('/api/status', statusRoute);
+
+// API versioning — /v1/... mirrors /api/... for external API consumers
+// Webhooks, auth, admin, and internal routes are intentionally excluded from /v1
+app.route('/v1/spaces', spacesRoute);
+app.route('/v1/channels', channelsRoute);
+app.route('/v1/announcements', announcementsRoute);
+app.route('/v1/reminders', remindersRoute);
+app.route('/v1/partners', partnersRoute);
+app.route('/v1/conversations', conversationsRoute);
+app.route('/v1/campaigns', campaignsRoute);
+app.route('/v1/labels', labelsRoute);
+app.route('/v1/routing-rules', routingRulesRoute);
+app.route('/v1/team', teamRoute);
+app.route('/v1/audit', auditRoute);
+app.route('/v1/export', exportRoute);
+app.route('/v1/analytics', analyticsRoute);
+app.route('/v1/announcement-templates', announcementTemplatesRoute);
+app.route('/v1/push', pushRoute);
+app.route('/v1/status', statusRoute);
 
 // Public routes (no auth): link tracking, ack confirmation, webhooks, unsubscribe
 app.route('/c', linkTrackingRoute);

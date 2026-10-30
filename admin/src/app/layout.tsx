@@ -112,6 +112,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
             {isSuper && <a href="/approval-queue" style={{ color: '#ccc', fontSize: 14, textDecoration: 'none' }}>Approvals</a>}
             <a href="/users" style={{ color: '#ccc', fontSize: 14, textDecoration: 'none' }}>Users</a>
             {isSuper && <a href="/admin-users" style={{ color: '#ccc', fontSize: 14, textDecoration: 'none' }}>Admins</a>}
+            {isSuper && <a href="/sessions" style={{ color: '#ccc', fontSize: 14, textDecoration: 'none' }}>Sessions</a>}
             <a href="/analytics" style={{ color: '#ccc', fontSize: 14, textDecoration: 'none' }}>Analytics</a>
             <a href="/audit-log" style={{ color: '#ccc', fontSize: 14, textDecoration: 'none' }}>Audit log</a>
             {isSuper && <a href="/system-settings" style={{ color: '#ccc', fontSize: 14, textDecoration: 'none' }}>Settings</a>}

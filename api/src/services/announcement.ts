@@ -19,6 +19,7 @@ import { initDeliveryRows } from '../repositories/delivery.js';
 import { formatForPlatforms } from './formatter.js';
 import { dispatchAnnouncement } from './dispatcher.js';
 import { orgs, frequencyLog, partners, spaces, users, approvalVotes, announcements, announcementAcks, getSystemSetting } from '../db/index.js';
+import { sendPushToOrg } from '../lib/push-notify.js';
 
 async function notifyAdminsUrgent(db: Db, orgId: string, announcementId: string, title: string) {
   const resendKey = process.env['RESEND_API_KEY'];
@@ -168,7 +169,15 @@ export async function submitAnnouncement(
 
     const updated = await updateAnnouncementStatus(db, id, orgId, 'pending_approval');
 
-    // Urgent flag: notify all org admins immediately instead of waiting for them to check
+    // Push notification to all org members with subscriptions
+    const appUrl = process.env['APP_URL'] ?? 'https://app.channelops.io';
+    sendPushToOrg(orgId, {
+      title: 'Approval needed',
+      body: `"${announcement.title}" is waiting for your review.`,
+      url: `${appUrl}/announcements/${id}`,
+    }).catch(() => {});
+
+    // Urgent flag: notify all org admins immediately via email too
     if (opts?.urgent) {
       await notifyAdminsUrgent(db, orgId, id, announcement.title);
     }

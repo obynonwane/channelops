@@ -1,3 +1,6 @@
+'use client';
+
+import { useEffect, useState } from 'react';
 import { PublicPage } from '../../components/PublicLayout';
 
 const INK    = '#0F0E0C';
@@ -8,19 +11,6 @@ const BORDER = '#E0DDD7';
 const SURF   = '#FFFFFF';
 const SURF2  = '#F7F6F3';
 
-const SERVICES = [
-  { name: 'API',                desc: 'REST API and authentication',                 status: 'operational', uptime: '99.99%' },
-  { name: 'Web app',            desc: 'Dashboard and management console',            status: 'operational', uptime: '99.98%' },
-  { name: 'Message delivery',   desc: 'Announcement and reminder dispatch',          status: 'operational', uptime: '99.97%' },
-  { name: 'Slack connector',    desc: 'OAuth, channel sync, and message delivery',   status: 'operational', uptime: '99.99%' },
-  { name: 'Telegram connector', desc: 'Bot auth, group targeting, and delivery',     status: 'operational', uptime: '99.96%' },
-  { name: 'Discord connector',  desc: 'Bot permissions, server targeting, delivery', status: 'operational', uptime: '99.98%' },
-  { name: 'WhatsApp connector', desc: 'Business API and template message delivery',  status: 'operational', uptime: '99.95%' },
-  { name: 'Email delivery',     desc: 'Transactional and announcement email',        status: 'operational', uptime: '99.99%' },
-  { name: 'Job queue',          desc: 'Scheduled sends and reminder processing',     status: 'operational', uptime: '99.97%' },
-  { name: 'Database',           desc: 'PostgreSQL — reads and writes',               status: 'operational', uptime: '99.99%' },
-];
-
 const STATUS_META: Record<string, { bg: string; text: string; dot: string; label: string; border: string }> = {
   operational: { bg: '#F0FDF4', text: '#15803D', dot: '#16A34A', label: 'Operational', border: '#BBF7D0' },
   degraded:    { bg: '#FFFBEB', text: '#B45309', dot: '#D97706', label: 'Degraded',    border: '#FDE68A' },
@@ -28,21 +18,57 @@ const STATUS_META: Record<string, { bg: string; text: string; dot: string; label
   maintenance: { bg: '#EFF6FF', text: '#2563EB', dot: '#3B82F6', label: 'Maintenance', border: '#BFDBFE' },
 };
 
-const STATS = [
-  { label: 'Uptime (90 days)', value: '99.98%' },
-  { label: 'Avg. response time', value: '48 ms' },
-  { label: 'Messages delivered today', value: '12,480' },
-  { label: 'Incidents (90 days)', value: '0' },
-];
+type StatusData = {
+  uptime: string;
+  avgResponseMs: number;
+  checksTotal: number;
+  checksUp: number;
+  recentFailures: Array<{ monitorId: string; checkedAt: string; statusCode: number | null; error: string | null; responseTimeMs: number | null }>;
+  monitorCount: number;
+  generatedAt: string;
+};
 
-// 90 squares representing 90 days — all green
-const HISTORY = Array.from({ length: 90 }, (_, i) => ({
-  day: i,
-  status: 'operational' as const,
-}));
+type HistoryDay = { day: string; total: number; up: number };
 
 export default function StatusPage() {
-  const allOk = SERVICES.every(s => s.status === 'operational');
+  const [data, setData] = useState<StatusData | null>(null);
+  const [history, setHistory] = useState<HistoryDay[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const apiBase = process.env['NEXT_PUBLIC_API_URL'] ?? '';
+    Promise.all([
+      fetch(`${apiBase}/api/status`).then(r => r.ok ? r.json() as Promise<StatusData> : null),
+      fetch(`${apiBase}/api/status/history?days=90`).then(r => r.ok ? r.json() as Promise<{ history: HistoryDay[] }> : null),
+    ]).then(([status, hist]) => {
+      if (status) setData(status);
+      if (hist) setHistory(hist.history);
+    }).catch(() => {}).finally(() => setLoading(false));
+  }, []);
+
+  const uptime = data?.uptime ?? '—';
+  const avgMs  = data ? `${data.avgResponseMs} ms` : '—';
+  const hasFailures = (data?.recentFailures.length ?? 0) > 0;
+
+  const STATS = [
+    { label: 'Uptime (90 days)', value: uptime },
+    { label: 'Avg. response time', value: avgMs },
+    { label: 'Checks total (90 days)', value: data ? data.checksTotal.toLocaleString() : '—' },
+    { label: 'Recent failures (24h)', value: data ? String(data.recentFailures.length) : '—' },
+  ];
+
+  // Build 90-day grid from history (fill gaps with "no data" = grey)
+  const historyGrid = Array.from({ length: 90 }, (_, i) => {
+    const daysAgo = 89 - i;
+    const d = new Date();
+    d.setDate(d.getDate() - daysAgo);
+    const dayStr = d.toISOString().slice(0, 10);
+    const entry = history.find(h => h.day === dayStr);
+    if (!entry) return { dayStr, color: '#D1CEC9', label: dayStr };
+    const pct = entry.total > 0 ? entry.up / entry.total : 1;
+    const color = pct >= 0.99 ? '#16A34A' : pct >= 0.95 ? '#D97706' : '#EF4444';
+    return { dayStr, color, label: `${dayStr}: ${Math.round(pct * 100)}% up` };
+  });
 
   return (
     <PublicPage>
@@ -52,17 +78,17 @@ export default function StatusPage() {
         <div style={{ maxWidth: 640, margin: '0 auto' }}>
           <div style={{
             display: 'inline-flex', alignItems: 'center', gap: 10,
-            background: allOk ? '#F0FDF4' : '#FEF2F2',
-            border: `1px solid ${allOk ? '#BBF7D0' : '#FECACA'}`,
+            background: hasFailures ? '#FEF2F2' : '#F0FDF4',
+            border: `1px solid ${hasFailures ? '#FECACA' : '#BBF7D0'}`,
             borderRadius: 100, padding: '8px 22px', marginBottom: 28,
           }}>
             <span style={{
               width: 8, height: 8, borderRadius: '50%',
-              background: allOk ? '#16A34A' : '#EF4444',
-              boxShadow: `0 0 0 3px ${allOk ? '#DCFCE7' : '#FEE2E2'}`,
+              background: hasFailures ? '#EF4444' : '#16A34A',
+              boxShadow: `0 0 0 3px ${hasFailures ? '#FEE2E2' : '#DCFCE7'}`,
             }}/>
-            <span style={{ fontSize: 14, fontWeight: 600, color: allOk ? '#15803D' : '#DC2626' }}>
-              {allOk ? 'All systems operational' : 'Incidents in progress'}
+            <span style={{ fontSize: 14, fontWeight: 600, color: hasFailures ? '#DC2626' : '#15803D' }}>
+              {loading ? 'Checking status…' : hasFailures ? 'Incidents in progress' : 'All systems operational'}
             </span>
           </div>
 
@@ -98,16 +124,18 @@ export default function StatusPage() {
         <div style={{ marginBottom: 48 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 16 }}>
             <h2 style={{ fontSize: 16, fontWeight: 700, color: INK, margin: 0 }}>90-day history</h2>
-            <span style={{ fontSize: 13, color: DIS }}>No incidents</span>
+            <span style={{ fontSize: 13, color: DIS }}>
+              {history.length === 0 ? 'No data yet' : hasFailures ? 'Some degraded days' : 'No incidents'}
+            </span>
           </div>
           <div style={{ display: 'flex', gap: 3, flexWrap: 'nowrap', overflowX: 'auto' }}>
-            {HISTORY.map(h => (
+            {historyGrid.map(h => (
               <div
-                key={h.day}
-                title={`Day ${90 - h.day}`}
+                key={h.dayStr}
+                title={h.label}
                 style={{
                   flex: '1 0 6px', height: 28, borderRadius: 3,
-                  background: '#16A34A', opacity: 0.7 + (h.day / 90) * 0.3,
+                  background: h.color,
                   minWidth: 6,
                 }}
               />
@@ -119,53 +147,51 @@ export default function StatusPage() {
           </div>
         </div>
 
-        {/* ── Service list ── */}
-        <h2 style={{ fontSize: 16, fontWeight: 700, color: INK, margin: '0 0 16px' }}>Services</h2>
-        <div style={{ border: `1px solid ${BORDER}`, borderRadius: 10, overflow: 'hidden', background: SURF }}>
-          {SERVICES.map((svc, i) => {
-            const m = STATUS_META[svc.status] ?? STATUS_META['operational']!;
-            return (
-              <div key={svc.name} style={{
-                display: 'flex', alignItems: 'center',
-                padding: '16px 24px', gap: 16,
-                borderTop: i > 0 ? `1px solid ${BORDER}` : undefined,
-              }}>
-                <span style={{ width: 8, height: 8, borderRadius: '50%', background: m.dot, flexShrink: 0 }}/>
-                <div style={{ flex: 1 }}>
-                  <p style={{ fontSize: 14, fontWeight: 600, color: INK, margin: '0 0 2px' }}>{svc.name}</p>
-                  <p style={{ fontSize: 12, color: DIS, margin: 0 }}>{svc.desc}</p>
-                </div>
-                <span style={{ fontSize: 12, color: DIS, marginRight: 16, whiteSpace: 'nowrap' }}>
-                  {svc.uptime} uptime
-                </span>
-                <div style={{
-                  display: 'inline-flex', alignItems: 'center', gap: 6,
-                  background: m.bg, border: `1px solid ${m.border}`,
-                  borderRadius: 6, padding: '4px 12px',
+        {/* ── Recent failures ── */}
+        {hasFailures && (
+          <div style={{ marginBottom: 48 }}>
+            <h2 style={{ fontSize: 16, fontWeight: 700, color: INK, margin: '0 0 16px' }}>Recent failures (last 24h)</h2>
+            <div style={{ border: `1px solid #FECACA`, borderRadius: 10, overflow: 'hidden', background: SURF }}>
+              {data!.recentFailures.map((f, i) => (
+                <div key={i} style={{
+                  display: 'flex', alignItems: 'flex-start', gap: 16,
+                  padding: '14px 24px',
+                  borderTop: i > 0 ? `1px solid ${BORDER}` : undefined,
                 }}>
-                  <span style={{ fontSize: 12, fontWeight: 600, color: m.text, whiteSpace: 'nowrap' }}>{m.label}</span>
+                  <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#EF4444', flexShrink: 0, marginTop: 4 }}/>
+                  <div style={{ flex: 1 }}>
+                    <p style={{ fontSize: 13, fontWeight: 600, color: INK, margin: '0 0 2px' }}>
+                      Monitor {f.monitorId.slice(0, 8)}
+                      {f.statusCode ? ` — HTTP ${f.statusCode}` : ''}
+                    </p>
+                    <p style={{ fontSize: 12, color: DIS, margin: 0 }}>
+                      {f.error ?? 'Check failed'} · {new Date(f.checkedAt).toLocaleString()}
+                    </p>
+                  </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* ── Incident history ── */}
-        <div style={{ marginTop: 48 }}>
-          <h2 style={{ fontSize: 16, fontWeight: 700, color: INK, margin: '0 0 16px' }}>Recent incidents</h2>
-          <div style={{
-            background: SURF, border: `1px solid ${BORDER}`, borderRadius: 10,
-            padding: '48px 24px', textAlign: 'center',
-          }}>
+        {!hasFailures && (
+          <div style={{ marginTop: 0 }}>
+            <h2 style={{ fontSize: 16, fontWeight: 700, color: INK, margin: '0 0 16px' }}>Recent incidents</h2>
             <div style={{
-              width: 48, height: 48, borderRadius: '50%', background: '#F0FDF4', border: '1px solid #BBF7D0',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              margin: '0 auto 16px', fontSize: 22,
-            }}>✓</div>
-            <p style={{ fontSize: 15, fontWeight: 600, color: MED, margin: '0 0 6px' }}>No incidents in the last 90 days</p>
-            <p style={{ fontSize: 13, color: DIS, margin: 0 }}>We'll post updates here if anything changes.</p>
+              background: SURF, border: `1px solid ${BORDER}`, borderRadius: 10,
+              padding: '48px 24px', textAlign: 'center',
+            }}>
+              <div style={{
+                width: 48, height: 48, borderRadius: '50%', background: '#F0FDF4', border: '1px solid #BBF7D0',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                margin: '0 auto 16px', fontSize: 22,
+              }}>✓</div>
+              <p style={{ fontSize: 15, fontWeight: 600, color: MED, margin: '0 0 6px' }}>No incidents in the last 90 days</p>
+              <p style={{ fontSize: 13, color: DIS, margin: 0 }}>We&apos;ll post updates here if anything changes.</p>
+            </div>
           </div>
-        </div>
+        )}
 
         {/* ── Subscribe ── */}
         <p style={{ fontSize: 13, color: DIS, textAlign: 'center', marginTop: 32 }}>

@@ -52,6 +52,7 @@ export default function AdminUsersPage() {
   const [editingRole, setEditingRole] = useState<Record<string, string>>({});
   const [savingRole, setSavingRole] = useState<string | null>(null);
   const [deactivating, setDeactivating] = useState<string | null>(null);
+  const [resending, setResending] = useState<string | null>(null);
 
   useEffect(() => { setSuperAdmin(isSuperAdmin()); }, []);
 
@@ -115,6 +116,18 @@ export default function AdminUsersPage() {
       alert(String(e));
     } finally {
       setSavingRole(null);
+    }
+  };
+
+  const handleResendInvite = async (user: AdminUser) => {
+    setResending(user.id);
+    try {
+      await adminFetch<{ ok: boolean }>(`/admin/admin-users/${user.id}/resend-invite`, { method: 'POST' });
+      alert(`Invite resent to ${user.email}.`);
+    } catch (e) {
+      alert(String(e));
+    } finally {
+      setResending(null);
     }
   };
 
@@ -299,20 +312,37 @@ export default function AdminUsersPage() {
                       )}
                     </td>
                     <td style={{ padding: '0.75rem 1rem' }}>
-                      {superAdmin && !isDeactivated && (
-                        <button
-                          onClick={() => void handleDeactivate(user)}
-                          disabled={deactivating === user.id}
-                          style={{
-                            padding: '0.3rem 0.75rem', background: '#fff',
-                            color: '#DC2626', border: '1px solid #FECACA',
-                            borderRadius: 5, fontSize: 12, fontWeight: 600,
-                            cursor: 'pointer',
-                          }}
-                        >
-                          {deactivating === user.id ? '…' : 'Deactivate'}
-                        </button>
-                      )}
+                      <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                        {superAdmin && !isDeactivated && user.invitePending && (
+                          <button
+                            onClick={() => void handleResendInvite(user)}
+                            disabled={resending === user.id}
+                            style={{
+                              padding: '0.3rem 0.75rem', background: '#fff',
+                              color: '#D97706', border: '1px solid #FDE68A',
+                              borderRadius: 5, fontSize: 12, fontWeight: 600,
+                              cursor: resending === user.id ? 'not-allowed' : 'pointer',
+                              opacity: resending === user.id ? 0.7 : 1,
+                            }}
+                          >
+                            {resending === user.id ? '…' : 'Resend invite'}
+                          </button>
+                        )}
+                        {superAdmin && !isDeactivated && (
+                          <button
+                            onClick={() => void handleDeactivate(user)}
+                            disabled={deactivating === user.id}
+                            style={{
+                              padding: '0.3rem 0.75rem', background: '#fff',
+                              color: '#DC2626', border: '1px solid #FECACA',
+                              borderRadius: 5, fontSize: 12, fontWeight: 600,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            {deactivating === user.id ? '…' : 'Deactivate'}
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 );

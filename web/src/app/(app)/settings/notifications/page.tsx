@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+import { push as pushApi } from '@/lib/api';
 
 type NotifPref = {
   key: string;
@@ -71,6 +72,55 @@ export default function NotificationsPage() {
   const [slackChannel, setSlackChannel] = useState('#channelops-alerts');
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+
+  // Push notifications
+  const [pushSupported, setPushSupported] = useState(false);
+  const [pushEnabled, setPushEnabled] = useState(false);
+  const [pushLoading, setPushLoading] = useState(false);
+  const [pushError, setPushError] = useState('');
+
+  useEffect(() => {
+    setPushSupported('serviceWorker' in navigator && 'PushManager' in window);
+    // Check if already subscribed
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.ready.then(reg => reg.pushManager.getSubscription()).then(sub => {
+        setPushEnabled(!!sub);
+      }).catch(() => {});
+    }
+  }, []);
+
+  const handlePushToggle = useCallback(async () => {
+    setPushLoading(true);
+    setPushError('');
+    try {
+      const reg = await navigator.serviceWorker.register('/sw.js');
+      if (pushEnabled) {
+        const sub = await reg.pushManager.getSubscription();
+        if (sub) {
+          await sub.unsubscribe();
+          await pushApi.unsubscribe(sub.endpoint);
+        }
+        setPushEnabled(false);
+      } else {
+        const keyRes = await pushApi.getVapidKey();
+        const vapidKey = keyRes.publicKey;
+        const sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: vapidKey,
+        });
+        const json = sub.toJSON();
+        await pushApi.subscribe({
+          endpoint: sub.endpoint,
+          keys: { p256dh: json.keys?.['p256dh'] ?? '', auth: json.keys?.['auth'] ?? '' },
+        });
+        setPushEnabled(true);
+      }
+    } catch (e) {
+      setPushError(e instanceof Error ? e.message : 'Failed to update push notification settings');
+    } finally {
+      setPushLoading(false);
+    }
+  }, [pushEnabled]);
 
   function toggle(key: string, val: boolean) {
     setPrefs(prev => ({ ...prev, [key]: val }));
@@ -175,6 +225,37 @@ export default function NotificationsPage() {
             )}
           </div>
         </div>
+
+        {/* Browser push notifications */}
+        {pushSupported && (
+          <div style={card}>
+            <div style={{ padding: '14px 18px', borderBottom: '1px solid var(--surface-border, #E0DDD7)' }}>
+              <p style={{ margin: 0, fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--color-text-secondary)' }}>
+                Browser notifications
+              </p>
+            </div>
+            <div style={{ padding: '14px 18px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <div>
+                  <p style={{ margin: 0, fontSize: 13, fontWeight: 500 }}>Push notifications</p>
+                  <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--color-text-secondary)' }}>
+                    Get notified in this browser even when the app is closed.
+                  </p>
+                  {pushError && <p style={{ margin: '4px 0 0', fontSize: 12, color: '#DC2626' }}>{pushError}</p>}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handlePushToggle()}
+                  disabled={pushLoading}
+                  className={`btn ${pushEnabled ? 'btn-secondary' : 'btn-primary'}`}
+                  style={{ fontSize: 12, padding: '6px 16px', opacity: pushLoading ? 0.7 : 1 }}
+                >
+                  {pushLoading ? '…' : pushEnabled ? 'Disable' : 'Enable'}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         <button
           type="submit"

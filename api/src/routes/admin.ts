@@ -7,7 +7,7 @@ import { randomBytes, createHmac, timingSafeEqual } from 'crypto';
 import { getDb } from '../database.js';
 import {
   orgs, users, planConfigs, adminAuditLog, trialEvents,
-  adminUsers, orgOverrideHistory, featureFlags, orgFeatureOverrides,
+  adminUsers, adminSessions, orgOverrideHistory, featureFlags, orgFeatureOverrides,
   adminApprovalQueue, adminImpersonationSessions, systemSettings,
   blockList, announcements as announcementsTable, deliveryLog,
 } from '../db/index.js';
@@ -27,7 +27,8 @@ function adminJwtSecret(): string {
 }
 
 function signToken(payload: Record<string, unknown>, ttlMs: number): string {
-  const full = { ...payload, iat: Date.now(), exp: Date.now() + ttlMs };
+  const jti = randomBytes(16).toString('hex');
+  const full = { ...payload, jti, iat: Date.now(), exp: Date.now() + ttlMs };
   const data = Buffer.from(JSON.stringify(full)).toString('base64url');
   const sig = createHmac('sha256', adminJwtSecret()).update(data).digest('base64url');
   return `${data}.${sig}`;
@@ -160,6 +161,19 @@ export async function handleAdminAuthVerify(c: Context) {
 
   const db = getDb();
   await db.update(adminUsers).set({ lastLoginAt: new Date() }).where(eq(adminUsers.id, payload.userId));
+
+  // Record session for revocation support
+  type TokenPayload = { jti?: string; exp?: number };
+  const tokenPayload = verifyToken<TokenPayload>(token);
+  if (tokenPayload?.jti) {
+    await db.insert(adminSessions).values({
+      jti: tokenPayload.jti,
+      userId: payload.userId,
+      email: payload.email ?? '',
+      role: role,
+      expiresAt: new Date(tokenPayload.exp ?? Date.now() + sessionHours * 3600 * 1000),
+    }).onConflictDoNothing().catch(() => {});
+  }
 
   return c.json({ token, role, email: payload.email ?? '', name: payload.name ?? '' });
 }
@@ -352,6 +366,23 @@ adminRoute.use('*', async (c, next) => {
   } else {
     const payload = verifyAdminToken(bearer);
     if (!payload) return c.json({ error: 'Unauthorized' }, 401);
+
+    // Check session revocation if JWT carries a jti
+    type JtiPayload = { jti?: string };
+    const raw = verifyToken<JtiPayload>(bearer);
+    if (raw?.jti) {
+      const db2 = getDb();
+      const session = await db2.query.adminSessions.findFirst({
+        where: eq(adminSessions.jti, raw.jti),
+        columns: { revokedAt: true, id: true },
+      });
+      if (session?.revokedAt) return c.json({ error: 'Session has been revoked' }, 401);
+      if (session?.id) {
+        // Update last_seen_at periodically (non-blocking)
+        db2.update(adminSessions).set({ lastSeenAt: new Date() }).where(eq(adminSessions.jti, raw.jti)).catch(() => {});
+      }
+    }
+
     // growth maps to admin at the API level; frontend gates growth-specific UI
     c.set('adminRole', payload.role === 'superadmin' ? 'superadmin' : 'admin');
   }
@@ -1609,6 +1640,44 @@ adminRoute.patch('/admin-users/:id', zValidator('json', adminUserPatchSchema), a
   return c.json({ adminUser: updated });
 });
 
+adminRoute.post('/admin-users/:id/resend-invite', async c => {
+  if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
+  const db = getDb();
+  const id = c.req.param('id');
+  const user = await db.query.adminUsers.findFirst({
+    where: and(eq(adminUsers.id, id), isNull(adminUsers.deactivatedAt)),
+    columns: { id: true, email: true, name: true, role: true, passwordHash: true },
+  });
+  if (!user) return c.json({ error: 'Not found' }, 404);
+  if (user.passwordHash) return c.json({ error: 'Account is already active — no invite to resend' }, 409);
+
+  const inviteToken = randomBytes(36).toString('base64url');
+  const inviteExpiresAt = new Date(Date.now() + 72 * 3600 * 1000);
+  await db.update(adminUsers).set({ inviteToken, inviteExpiresAt }).where(eq(adminUsers.id, id));
+
+  const appUrl = (process.env['ADMIN_APP_URL'] ?? process.env['APP_URL'] ?? '').replace(/\/$/, '');
+  const setupUrl = `${appUrl}/setup?token=${inviteToken}`;
+  try {
+    await sendEmail({
+      to: user.email,
+      subject: 'You\'ve been invited to ChannelOps Admin (resent)',
+      html: `
+        <p>Hi ${user.name},</p>
+        <p>Your invite to join the ChannelOps Admin panel has been resent.</p>
+        <p><a href="${setupUrl}" style="display:inline-block;padding:10px 20px;background:#C84000;color:#fff;text-decoration:none;border-radius:6px;font-weight:700">Set up your account</a></p>
+        <p>This link expires in 72 hours.</p>
+      `,
+      text: `Your ChannelOps Admin invite has been resent.\n\nSet up your account: ${setupUrl}\n\nExpires in 72 hours.`,
+      fromName: 'ChannelOps Admin',
+    });
+  } catch (err) {
+    console.error('[admin-invite] Failed to resend invite email:', err);
+  }
+
+  await logAction({ role: c.get('adminRole'), actorEmail: getActorEmail(c), action: 'admin_user.resend_invite', targetType: 'admin_user', targetId: id, targetName: user.email });
+  return c.json({ ok: true });
+});
+
 adminRoute.delete('/admin-users/:id', async c => {
   if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
   const db = getDb();
@@ -1628,6 +1697,42 @@ adminRoute.delete('/admin-users/:id', async c => {
     targetName: existing.email,
   });
 
+  return c.json({ ok: true });
+});
+
+// ── Admin sessions — view + revoke (super admin only) ────────────────────────
+
+adminRoute.get('/sessions', async c => {
+  if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
+  const db = getDb();
+  const now = new Date();
+  const rows = await db
+    .select({
+      id:          adminSessions.id,
+      jti:         adminSessions.jti,
+      email:       adminSessions.email,
+      role:        adminSessions.role,
+      issuedAt:    adminSessions.issuedAt,
+      expiresAt:   adminSessions.expiresAt,
+      lastSeenAt:  adminSessions.lastSeenAt,
+      userAgent:   adminSessions.userAgent,
+      revokedAt:   adminSessions.revokedAt,
+    })
+    .from(adminSessions)
+    .where(gte(adminSessions.expiresAt, now))
+    .orderBy(desc(adminSessions.issuedAt))
+    .limit(100);
+  return c.json({ sessions: rows });
+});
+
+adminRoute.post('/sessions/:id/revoke', async c => {
+  if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
+  const db = getDb();
+  const id = c.req.param('id');
+  const session = await db.query.adminSessions.findFirst({ where: eq(adminSessions.id, id) });
+  if (!session) return c.json({ error: 'Session not found' }, 404);
+  await db.update(adminSessions).set({ revokedAt: new Date() }).where(eq(adminSessions.id, id));
+  await logAction({ role: c.get('adminRole'), actorEmail: getActorEmail(c), action: 'admin_session.revoke', targetType: 'admin_session', targetId: id, targetName: session.email });
   return c.json({ ok: true });
 });
 

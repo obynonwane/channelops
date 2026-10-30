@@ -978,6 +978,34 @@ export const adminUsers = pgTable('admin_users', {
   deactivatedAt: timestamp('deactivated_at', { withTimezone: true }),
 });
 
+// ─── PUSH SUBSCRIPTIONS ───────────────────────────────────────────────────────
+
+export const pushSubscriptions = pgTable('push_subscriptions', {
+  id:        uuid('id').primaryKey().defaultRandom(),
+  orgId:     uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
+  userId:    uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  endpoint:  text('endpoint').notNull().unique(),
+  p256dh:    text('p256dh').notNull(),
+  auth:      text('auth').notNull(),
+  userAgent: text('user_agent'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+// ─── ADMIN SESSIONS ───────────────────────────────────────────────────────────
+
+export const adminSessions = pgTable('admin_sessions', {
+  id:          uuid('id').primaryKey().defaultRandom(),
+  jti:         text('jti').unique().notNull(),
+  userId:      uuid('user_id').notNull().references(() => adminUsers.id, { onDelete: 'cascade' }),
+  email:       text('email').notNull(),
+  role:        text('role').notNull(),
+  issuedAt:    timestamp('issued_at', { withTimezone: true }).notNull().defaultNow(),
+  expiresAt:   timestamp('expires_at', { withTimezone: true }).notNull(),
+  lastSeenAt:  timestamp('last_seen_at', { withTimezone: true }),
+  userAgent:   text('user_agent'),
+  revokedAt:   timestamp('revoked_at', { withTimezone: true }),
+});
+
 // ─── ORG OVERRIDE HISTORY ─────────────────────────────────────────────────────
 
 export const orgOverrideHistory = pgTable(
