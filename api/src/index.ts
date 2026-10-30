@@ -51,7 +51,7 @@ import { resendWebhookRoute } from './routes/resend-webhook.js';
 import { unsubscribeRoute } from './routes/unsubscribe.js';
 import { billingRoute, stripeWebhookRoute } from './routes/billing.js';
 import { crmRoute } from './routes/crm.js';
-import { adminRoute, handleAdminAuthLogin } from './routes/admin.js';
+import { adminRoute, handleAdminAuthLogin, handleAdminAuthVerify } from './routes/admin.js';
 import { ackRoute } from './routes/ack.js';
 import { portalRoute } from './routes/portal.js';
 import { approvalAvailabilityRoute } from './routes/approval-availability.js';
@@ -322,6 +322,7 @@ app.route('/api/unsubscribe', unsubscribeRoute);
 app.route('/webhooks', resendWebhookRoute);
 app.route('/webhooks/stripe', stripeWebhookRoute);
 app.post('/admin/auth/login', handleAdminAuthLogin);
+app.post('/admin/auth/verify', handleAdminAuthVerify);
 app.route('/admin', adminRoute);
 app.route('/api/portal', portalRoute);  // public — no orgContext
 

@@ -2,7 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createHmac, timingSafeEqual } from 'crypto';
 
 function adminJwtSecret(): string {
-  return process.env['ADMIN_JWT_SECRET'] ?? process.env['SUPER_ADMIN_PASSWORD'] ?? 'change-in-production';
+  const secret = process.env['ADMIN_JWT_SECRET'];
+  if (!secret) throw new Error('ADMIN_JWT_SECRET is not set');
+  return secret;
 }
 
 function signAdminToken(payload: Record<string, unknown>): string {
@@ -34,7 +36,7 @@ export function verifyAdminToken(token: string): { role: 'admin' | 'superadmin' 
 }
 
 export async function POST(req: NextRequest) {
-  let body: { email?: string; password?: string; _action?: string } = {};
+  let body: { email?: string; password?: string; _action?: string; pendingToken?: string; code?: string } = {};
   const ct = req.headers.get('content-type') ?? '';
   if (ct.includes('application/x-www-form-urlencoded') || ct.includes('multipart/form-data')) {
     const fd = await req.formData();
@@ -57,6 +59,7 @@ export async function POST(req: NextRequest) {
   const isProd = process.env['NODE_ENV'] === 'production';
   const sessionHours = parseInt(process.env['ADMIN_SESSION_HOURS'] ?? '8', 10);
   const maxAge = sessionHours * 3600;
+  const apiUrl = process.env['NEXT_PUBLIC_API_URL'] ?? process.env['API_URL'] ?? '';
 
   function setCookies(res: NextResponse, token: string, role: string, email?: string) {
     res.cookies.set('admin_session', token, { httpOnly: true, secure: isProd, sameSite: 'lax', maxAge, path: '/' });
@@ -65,29 +68,42 @@ export async function POST(req: NextRequest) {
     if (email) res.cookies.set('admin_email', email, { httpOnly: false, secure: isProd, sameSite: 'lax', maxAge, path: '/' });
   }
 
-  // ── Named user login (email + password → API) ────────────────────────────
-  if (body.email?.trim()) {
-    const apiUrl = process.env['NEXT_PUBLIC_API_URL'] ?? process.env['API_URL'] ?? '';
+  // ── OTP verify step (pendingToken + code → full session) ─────────────────
+  if ('pendingToken' in body && body.pendingToken) {
     if (!apiUrl) return NextResponse.json({ error: 'API URL not configured' }, { status: 503 });
-
-    const apiRes = await fetch(`${apiUrl}/admin/auth/login`, {
+    const apiRes = await fetch(`${apiUrl}/admin/auth/verify`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: body.email.trim(), password: body.password }),
+      body: JSON.stringify({ pendingToken: body.pendingToken, code: body.code }),
     });
-
     if (!apiRes.ok) {
       const data = await apiRes.json() as { error?: string };
-      return NextResponse.json({ error: data.error ?? 'Invalid credentials' }, { status: 401 });
+      return NextResponse.json({ error: data.error ?? 'Invalid code' }, { status: 401 });
     }
-
     const data = await apiRes.json() as { token: string; role: string; email: string };
     const res = NextResponse.json({ ok: true, role: data.role });
     setCookies(res, data.token, data.role, data.email);
     return res;
   }
 
-  // ── Shared password login (env vars) ─────────────────────────────────────
+  // ── Named user login (email + password → API → OTP challenge) ────────────
+  if (body.email?.trim()) {
+    if (!apiUrl) return NextResponse.json({ error: 'API URL not configured' }, { status: 503 });
+    const apiRes = await fetch(`${apiUrl}/admin/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: body.email.trim(), password: body.password }),
+    });
+    if (!apiRes.ok) {
+      const data = await apiRes.json() as { error?: string };
+      return NextResponse.json({ error: data.error ?? 'Invalid credentials' }, { status: 401 });
+    }
+    // Forward the pending token to the client for the OTP step
+    const data = await apiRes.json() as { step: string; pendingToken: string };
+    return NextResponse.json(data);
+  }
+
+  // ── Shared password login (env vars — no 2FA, treat as high-entropy key) ─
   const adminPassword = process.env['ADMIN_PASSWORD'];
   const superPassword = process.env['SUPER_ADMIN_PASSWORD'];
   const growthPassword = process.env['GROWTH_ADMIN_PASSWORD'];

@@ -11,24 +11,29 @@ import {
   adminApprovalQueue, adminImpersonationSessions, systemSettings,
   blockList, announcements as announcementsTable, deliveryLog,
 } from '../db/index.js';
+import { sendEmail } from '../services/mailer.js';
 
 type AdminVars = { adminRole: 'admin' | 'superadmin' };
 
 // ── JWT helpers ──────────────────────────────────────────────────────────────
+// ADMIN_JWT_SECRET must be set to a random secret (e.g. openssl rand -base64 32).
+// It is intentionally separate from ADMIN_PASSWORD / SUPER_ADMIN_PASSWORD so
+// that credential rotation does not invalidate sessions, and vice versa.
 
 function adminJwtSecret(): string {
-  return process.env['ADMIN_JWT_SECRET'] ?? process.env['SUPER_ADMIN_PASSWORD'] ?? 'change-in-production';
+  const secret = process.env['ADMIN_JWT_SECRET'];
+  if (!secret) throw new Error('ADMIN_JWT_SECRET is not set. Generate one with: openssl rand -base64 32');
+  return secret;
 }
 
-function signAdminToken(payload: Record<string, unknown>): string {
-  const sessionHours = parseInt(process.env['ADMIN_SESSION_HOURS'] ?? '8', 10);
-  const full = { ...payload, iat: Date.now(), exp: Date.now() + sessionHours * 3600 * 1000 };
+function signToken(payload: Record<string, unknown>, ttlMs: number): string {
+  const full = { ...payload, iat: Date.now(), exp: Date.now() + ttlMs };
   const data = Buffer.from(JSON.stringify(full)).toString('base64url');
   const sig = createHmac('sha256', adminJwtSecret()).update(data).digest('base64url');
   return `${data}.${sig}`;
 }
 
-export function verifyAdminToken(token: string): { userId: string; email: string; role: 'admin' | 'superadmin' | 'growth' } | null {
+function verifyToken<T extends Record<string, unknown>>(token: string): T | null {
   const dot = token.indexOf('.');
   if (dot === -1) return null;
   const data = token.slice(0, dot);
@@ -39,16 +44,31 @@ export function verifyAdminToken(token: string): { userId: string; email: string
     const b = Buffer.from(expected);
     if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
   } catch { return null; }
-  let payload: { role?: string; exp?: number; userId?: string; email?: string };
-  try { payload = JSON.parse(Buffer.from(data, 'base64url').toString()) as typeof payload; }
+  let payload: T & { exp?: number };
+  try { payload = JSON.parse(Buffer.from(data, 'base64url').toString()) as T & { exp?: number }; }
   catch { return null; }
   if (typeof payload.exp === 'number' && Date.now() > payload.exp) return null;
+  return payload;
+}
+
+export function verifyAdminToken(token: string): { userId: string; email: string; role: 'admin' | 'superadmin' | 'growth' } | null {
+  type P = { role?: string; userId?: string; email?: string };
+  const payload = verifyToken<P>(token);
+  if (!payload) return null;
   const role = payload.role;
   if (role !== 'admin' && role !== 'superadmin' && role !== 'growth') return null;
   return { userId: payload.userId ?? '', email: payload.email ?? '', role };
 }
 
+const ROLE_MAP: Record<string, 'superadmin' | 'admin' | 'growth'> = {
+  super_admin: 'superadmin',
+  growth: 'growth',
+  support: 'admin',
+};
+
 // ── Public: POST /admin/auth/login ───────────────────────────────────────────
+// Step 1: verify credentials → send OTP email → return pending token.
+// Named-user logins always require a second factor (OTP sent to their email).
 
 export async function handleAdminAuthLogin(c: Context) {
   let body: { email?: string; password?: string };
@@ -69,20 +89,79 @@ export async function handleAdminAuthLogin(c: Context) {
   const dummyHash = '$2b$12$invalidsaltinvalidsaltinvalidsa.invalidhashpadding0123456';
   const bcrypt = await import('bcryptjs');
   const valid = await bcrypt.compare(body.password, user?.passwordHash ?? dummyHash);
-
   if (!user || !valid) return c.json({ error: 'Invalid credentials' }, 401);
 
-  const roleMap: Record<string, 'superadmin' | 'admin' | 'growth'> = {
-    super_admin: 'superadmin',
-    growth: 'growth',
-    support: 'admin',
-  };
-  const role = roleMap[user.role] ?? 'admin';
-  const token = signAdminToken({ userId: user.id, email: user.email, role });
+  // Generate 6-digit OTP and hash it (bcrypt cost 8) so it can't be extracted
+  // from the pending token even if it's captured in transit
+  const otp = String(Math.floor(100000 + Math.random() * 900000));
+  const otpHash = await bcrypt.hash(otp, 8);
+  const role = ROLE_MAP[user.role] ?? 'admin';
 
-  await db.update(adminUsers).set({ lastLoginAt: new Date() }).where(eq(adminUsers.id, user.id));
+  const pendingToken = signToken(
+    { kind: 'otp_challenge', userId: user.id, email: user.email, name: user.name, role, otpHash },
+    10 * 60 * 1000, // 10 minutes
+  );
 
-  return c.json({ token, role, email: user.email, name: user.name });
+  // Send OTP email — non-fatal: log and still return token so login isn't broken
+  // if email provider is down during dev
+  try {
+    await sendEmail({
+      to: user.email,
+      subject: 'ChannelOps Admin — verification code',
+      html: `
+        <p>Hi ${user.name},</p>
+        <p>Your admin verification code is:</p>
+        <p style="font-size:32px;font-weight:700;letter-spacing:8px;color:#C84000">${otp}</p>
+        <p>This code expires in 10 minutes. If you did not attempt to sign in, contact your team immediately.</p>
+      `,
+      text: `Your ChannelOps Admin verification code is: ${otp}\n\nExpires in 10 minutes.`,
+      fromName: 'ChannelOps Admin',
+    });
+  } catch (err) {
+    console.error('[admin-auth] Failed to send OTP email:', err);
+  }
+
+  return c.json({ step: 'verify', pendingToken });
+}
+
+// ── Public: POST /admin/auth/verify ──────────────────────────────────────────
+// Step 2: submit OTP code + pending token → receive full session token.
+
+export async function handleAdminAuthVerify(c: Context) {
+  let body: { pendingToken?: string; code?: string };
+  try { body = await c.req.json() as { pendingToken?: string; code?: string }; }
+  catch { return c.json({ error: 'Invalid request body' }, 400); }
+
+  if (!body.pendingToken || !body.code) {
+    return c.json({ error: 'Pending token and code are required' }, 400);
+  }
+
+  type OtpPayload = { kind?: string; userId?: string; email?: string; name?: string; role?: string; otpHash?: string };
+  const payload = verifyToken<OtpPayload>(body.pendingToken);
+
+  if (!payload || payload.kind !== 'otp_challenge' || !payload.otpHash || !payload.userId) {
+    return c.json({ error: 'Invalid or expired verification token' }, 401);
+  }
+
+  const bcrypt = await import('bcryptjs');
+  const codeValid = await bcrypt.compare(body.code.trim(), payload.otpHash);
+  if (!codeValid) return c.json({ error: 'Invalid code' }, 401);
+
+  const role = payload.role;
+  if (role !== 'admin' && role !== 'superadmin' && role !== 'growth') {
+    return c.json({ error: 'Invalid role in token' }, 401);
+  }
+
+  const sessionHours = parseInt(process.env['ADMIN_SESSION_HOURS'] ?? '8', 10);
+  const token = signToken(
+    { userId: payload.userId, email: payload.email ?? '', role },
+    sessionHours * 3600 * 1000,
+  );
+
+  const db = getDb();
+  await db.update(adminUsers).set({ lastLoginAt: new Date() }).where(eq(adminUsers.id, payload.userId));
+
+  return c.json({ token, role, email: payload.email ?? '', name: payload.name ?? '' });
 }
 
 export const adminRoute = new Hono<{ Variables: AdminVars }>();
