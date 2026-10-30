@@ -49,6 +49,11 @@ function makeAuth() {
     secret,
     baseURL: process.env['BETTER_AUTH_URL'] ?? 'http://localhost:3001',
     basePath: '/api/auth',
+    trustedOrigins: [
+      process.env['APP_URL'] ?? 'http://localhost:3000',
+      'http://localhost:3000',
+      'http://localhost:3001',
+    ],
 
     emailAndPassword: {
       enabled: true,
