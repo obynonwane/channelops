@@ -128,7 +128,10 @@ export async function POST(req: NextRequest) {
     } catch { /* if status check fails, allow bootstrap to proceed */ }
   }
 
-  if (body.password !== superPassword) {
+  const a = Buffer.from(body.password ?? '');
+  const b = Buffer.from(superPassword);
+  const match = a.length === b.length && timingSafeEqual(a, b);
+  if (!match) {
     return NextResponse.json({ error: 'Invalid password' }, { status: 401 });
   }
 

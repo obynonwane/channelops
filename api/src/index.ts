@@ -51,7 +51,7 @@ import { resendWebhookRoute } from './routes/resend-webhook.js';
 import { unsubscribeRoute } from './routes/unsubscribe.js';
 import { billingRoute, stripeWebhookRoute } from './routes/billing.js';
 import { crmRoute } from './routes/crm.js';
-import { adminRoute, handleAdminAuthLogin, handleAdminAuthVerify, handleAdminAuthStatus } from './routes/admin.js';
+import { adminRoute, handleAdminAuthLogin, handleAdminAuthVerify, handleAdminAuthStatus, handleAdminAuthSetupGet, handleAdminAuthSetupPost, handleAdminAuthForgot, handleAdminAuthResetGet, handleAdminAuthResetPost } from './routes/admin.js';
 import { ackRoute } from './routes/ack.js';
 import { portalRoute } from './routes/portal.js';
 import { approvalAvailabilityRoute } from './routes/approval-availability.js';
@@ -322,8 +322,13 @@ app.route('/api/unsubscribe', unsubscribeRoute);
 app.route('/webhooks', resendWebhookRoute);
 app.route('/webhooks/stripe', stripeWebhookRoute);
 app.get('/admin/auth/status', handleAdminAuthStatus);
+app.get('/admin/auth/setup', handleAdminAuthSetupGet);
+app.post('/admin/auth/setup', handleAdminAuthSetupPost);
 app.post('/admin/auth/login', handleAdminAuthLogin);
 app.post('/admin/auth/verify', handleAdminAuthVerify);
+app.post('/admin/auth/forgot', handleAdminAuthForgot);
+app.get('/admin/auth/reset', handleAdminAuthResetGet);
+app.post('/admin/auth/reset', handleAdminAuthResetPost);
 app.route('/admin', adminRoute);
 app.route('/api/portal', portalRoute);  // public — no orgContext
 

@@ -177,6 +177,162 @@ export async function handleAdminAuthStatus(c: Context) {
   return c.json({ bootstrapOnly: !anyAdmin });
 }
 
+// ── Public: GET /admin/auth/setup?token=... ───────────────────────────────────
+// Returns the invitee's name + email so the setup page can greet them.
+
+export async function handleAdminAuthSetupGet(c: Context) {
+  const token = c.req.query('token');
+  if (!token) return c.json({ error: 'Token required' }, 400);
+
+  const db = getDb();
+  const user = await db.query.adminUsers.findFirst({
+    where: eq(adminUsers.inviteToken, token),
+    columns: { name: true, email: true, role: true, inviteExpiresAt: true, passwordHash: true },
+  });
+
+  if (!user) return c.json({ error: 'Invalid or expired invite link' }, 404);
+  if (user.passwordHash) return c.json({ error: 'Account already set up. Sign in instead.' }, 409);
+  if (user.inviteExpiresAt && new Date() > user.inviteExpiresAt) {
+    return c.json({ error: 'Invite link has expired. Ask a Super Admin to resend your invite.' }, 410);
+  }
+
+  return c.json({ name: user.name, email: user.email, role: user.role });
+}
+
+// ── Public: POST /admin/auth/setup ────────────────────────────────────────────
+// Invitee sets their password, activating their account.
+
+export async function handleAdminAuthSetupPost(c: Context) {
+  let body: { token?: string; password?: string };
+  try { body = await c.req.json() as { token?: string; password?: string }; }
+  catch { return c.json({ error: 'Invalid request body' }, 400); }
+
+  if (!body.token || !body.password) return c.json({ error: 'Token and password are required' }, 400);
+  if (body.password.length < 12) return c.json({ error: 'Password must be at least 12 characters' }, 400);
+
+  const db = getDb();
+  const user = await db.query.adminUsers.findFirst({
+    where: and(eq(adminUsers.inviteToken, body.token), isNull(adminUsers.deactivatedAt)),
+    columns: { id: true, email: true, name: true, role: true, inviteExpiresAt: true, passwordHash: true },
+  });
+
+  if (!user) return c.json({ error: 'Invalid or expired invite link' }, 404);
+  if (user.passwordHash) return c.json({ error: 'Account already set up. Sign in instead.' }, 409);
+  if (user.inviteExpiresAt && new Date() > user.inviteExpiresAt) {
+    return c.json({ error: 'Invite link has expired. Ask a Super Admin to resend your invite.' }, 410);
+  }
+
+  const bcrypt = await import('bcryptjs');
+  const passwordHash = await bcrypt.hash(body.password, 12);
+
+  await db.update(adminUsers)
+    .set({ passwordHash, inviteToken: null, inviteExpiresAt: null, lastLoginAt: new Date() })
+    .where(eq(adminUsers.id, user.id));
+
+  return c.json({ ok: true, email: user.email });
+}
+
+// ── Public: POST /admin/auth/forgot ──────────────────────────────────────────
+// Sends a password-reset email. Always returns 200 to avoid user enumeration.
+
+export async function handleAdminAuthForgot(c: Context) {
+  let body: { email?: string };
+  try { body = await c.req.json() as { email?: string }; }
+  catch { return c.json({ ok: true }); }
+
+  const email = (body.email ?? '').trim().toLowerCase();
+  if (!email) return c.json({ ok: true });
+
+  const db = getDb();
+  const user = await db.query.adminUsers.findFirst({
+    where: and(eq(adminUsers.email, email), isNull(adminUsers.deactivatedAt)),
+    columns: { id: true, name: true, email: true, passwordHash: true },
+  });
+
+  if (!user || !user.passwordHash) return c.json({ ok: true }); // no account or invite not accepted
+
+  const resetToken = randomBytes(36).toString('base64url');
+  const resetTokenExpiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
+
+  await db.update(adminUsers)
+    .set({ resetToken, resetTokenExpiresAt })
+    .where(eq(adminUsers.id, user.id));
+
+  const appUrl = (process.env['ADMIN_APP_URL'] ?? process.env['APP_URL'] ?? '').replace(/\/$/, '');
+  const resetUrl = `${appUrl}/reset-password?token=${resetToken}`;
+
+  try {
+    await sendEmail({
+      to: user.email,
+      subject: 'Reset your ChannelOps admin password',
+      html: `
+        <p>Hi ${user.name},</p>
+        <p>Someone requested a password reset for your ChannelOps admin account.</p>
+        <p><a href="${resetUrl}">Reset password</a></p>
+        <p>This link expires in 1 hour. If you didn't request this, you can ignore this email.</p>
+      `,
+      text: `Reset your password: ${resetUrl}\n\nThis link expires in 1 hour.`,
+    });
+  } catch {
+    // Don't leak email-send failures — token is already saved so admin can retry
+  }
+
+  return c.json({ ok: true });
+}
+
+// ── Public: GET /admin/auth/reset ─────────────────────────────────────────────
+// Verifies a reset token before showing the form.
+
+export async function handleAdminAuthResetGet(c: Context) {
+  const token = c.req.query('token');
+  if (!token) return c.json({ error: 'Token required' }, 400);
+
+  const db = getDb();
+  const user = await db.query.adminUsers.findFirst({
+    where: eq(adminUsers.resetToken, token),
+    columns: { name: true, email: true, resetTokenExpiresAt: true },
+  });
+
+  if (!user) return c.json({ error: 'Invalid or expired reset link' }, 404);
+  if (user.resetTokenExpiresAt && new Date() > user.resetTokenExpiresAt) {
+    return c.json({ error: 'Reset link has expired. Request a new one.' }, 410);
+  }
+
+  return c.json({ name: user.name, email: user.email });
+}
+
+// ── Public: POST /admin/auth/reset ────────────────────────────────────────────
+// Sets a new password, clears the reset token.
+
+export async function handleAdminAuthResetPost(c: Context) {
+  let body: { token?: string; password?: string };
+  try { body = await c.req.json() as { token?: string; password?: string }; }
+  catch { return c.json({ error: 'Invalid request body' }, 400); }
+
+  if (!body.token || !body.password) return c.json({ error: 'Token and password are required' }, 400);
+  if (body.password.length < 12) return c.json({ error: 'Password must be at least 12 characters' }, 400);
+
+  const db = getDb();
+  const user = await db.query.adminUsers.findFirst({
+    where: and(eq(adminUsers.resetToken, body.token), isNull(adminUsers.deactivatedAt)),
+    columns: { id: true, email: true, resetTokenExpiresAt: true },
+  });
+
+  if (!user) return c.json({ error: 'Invalid or expired reset link' }, 404);
+  if (user.resetTokenExpiresAt && new Date() > user.resetTokenExpiresAt) {
+    return c.json({ error: 'Reset link has expired. Request a new one.' }, 410);
+  }
+
+  const bcrypt = await import('bcryptjs');
+  const passwordHash = await bcrypt.hash(body.password, 12);
+
+  await db.update(adminUsers)
+    .set({ passwordHash, resetToken: null, resetTokenExpiresAt: null })
+    .where(eq(adminUsers.id, user.id));
+
+  return c.json({ ok: true });
+}
+
 export const adminRoute = new Hono<{ Variables: AdminVars }>();
 
 // ── Auth ────────────────────────────────────────────────────────────────────
@@ -1334,6 +1490,7 @@ adminRoute.get('/admin-users', async c => {
       lastLoginAt: adminUsers.lastLoginAt,
       createdAt: adminUsers.createdAt,
       deactivatedAt: adminUsers.deactivatedAt,
+      invitePending: sql<boolean>`(${adminUsers.inviteToken} IS NOT NULL)`,
     })
     .from(adminUsers)
     .where(isNull(adminUsers.deactivatedAt))
@@ -1346,7 +1503,6 @@ const adminUserCreateSchema = z.object({
   email: z.string().email(),
   name: z.string().min(1),
   role: z.enum(['super_admin', 'support', 'growth']),
-  password: z.string().min(12),
 });
 
 adminRoute.post('/admin-users', zValidator('json', adminUserCreateSchema), async c => {
@@ -1357,23 +1513,45 @@ adminRoute.post('/admin-users', zValidator('json', adminUserCreateSchema), async
   const existing = await db.query.adminUsers.findFirst({ where: eq(adminUsers.email, body.email) });
   if (existing) return c.json({ error: 'Email already exists' }, 409);
 
-  const bcrypt = await import('bcryptjs');
-  const passwordHash = await bcrypt.hash(body.password, 12);
+  // Generate a 48-char URL-safe invite token (expires in 72 hours)
+  const inviteToken = randomBytes(36).toString('base64url');
+  const inviteExpiresAt = new Date(Date.now() + 72 * 3600 * 1000);
 
   const insertedUser = await db.insert(adminUsers).values({
     email: body.email,
     name: body.name,
     role: body.role,
-    passwordHash,
+    inviteToken,
+    inviteExpiresAt,
   }).returning({ id: adminUsers.id, email: adminUsers.email, name: adminUsers.name, role: adminUsers.role });
 
   const created = insertedUser[0];
   if (!created) return c.json({ error: 'Insert failed' }, 500);
 
+  // Send invite email
+  const appUrl = (process.env['ADMIN_APP_URL'] ?? process.env['APP_URL'] ?? '').replace(/\/$/, '');
+  const setupUrl = `${appUrl}/setup?token=${inviteToken}`;
+  try {
+    await sendEmail({
+      to: body.email,
+      subject: 'You\'ve been invited to ChannelOps Admin',
+      html: `
+        <p>Hi ${body.name},</p>
+        <p>You have been invited to join the ChannelOps Admin panel as <strong>${body.role.replace('_', ' ')}</strong>.</p>
+        <p><a href="${setupUrl}" style="display:inline-block;padding:10px 20px;background:#C84000;color:#fff;text-decoration:none;border-radius:6px;font-weight:700">Set up your account</a></p>
+        <p>This link expires in 72 hours. If you did not expect this invitation, you can ignore this email.</p>
+      `,
+      text: `You've been invited to ChannelOps Admin as ${body.role}.\n\nSet up your account: ${setupUrl}\n\nThis link expires in 72 hours.`,
+      fromName: 'ChannelOps Admin',
+    });
+  } catch (err) {
+    console.error('[admin-invite] Failed to send invite email:', err);
+  }
+
   await logAction({
     role: c.get('adminRole'),
     actorEmail: getActorEmail(c),
-    action: 'admin_user.create',
+    action: 'admin_user.invite',
     targetType: 'admin_user',
     targetId: created.id,
     targetName: created.email,
@@ -1404,7 +1582,18 @@ adminRoute.patch('/admin-users/:id', zValidator('json', adminUserPatchSchema), a
   if (body.deactivate === true) updates['deactivatedAt'] = new Date();
   if (Object.keys(updates).length === 0) return c.json({ error: 'No fields to update' }, 400);
 
-  const [updated] = await db.update(adminUsers).set(updates).where(eq(adminUsers.id, id)).returning();
+  const [updated] = await db.update(adminUsers)
+    .set(updates)
+    .where(eq(adminUsers.id, id))
+    .returning({
+      id: adminUsers.id,
+      email: adminUsers.email,
+      name: adminUsers.name,
+      role: adminUsers.role,
+      lastLoginAt: adminUsers.lastLoginAt,
+      createdAt: adminUsers.createdAt,
+      deactivatedAt: adminUsers.deactivatedAt,
+    });
 
   await logAction({
     role: c.get('adminRole'),

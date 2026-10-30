@@ -11,6 +11,7 @@ type AdminUser = {
   lastLoginAt: string | null;
   createdAt: string;
   deactivatedAt: string | null;
+  invitePending: boolean;
 };
 
 const ROLE_CONFIG: Record<string, { label: string; bg: string }> = {
@@ -43,7 +44,6 @@ export default function AdminUsersPage() {
   const [addEmail, setAddEmail] = useState('');
   const [addName, setAddName] = useState('');
   const [addRole, setAddRole] = useState('support');
-  const [addPassword, setAddPassword] = useState('');
   const [adding, setAdding] = useState(false);
   const [addError, setAddError] = useState('');
   const [addSuccess, setAddSuccess] = useState('');
@@ -72,23 +72,22 @@ export default function AdminUsersPage() {
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!addEmail.trim() || !addName.trim() || !addPassword.trim()) {
-      setAddError('All fields are required.');
+    if (!addEmail.trim() || !addName.trim()) {
+      setAddError('Name and email are required.');
       return;
     }
     setAdding(true);
     setAddError('');
     setAddSuccess('');
     try {
-      await adminFetch<{ user: AdminUser }>('/admin/admin-users', {
+      await adminFetch<{ adminUser: AdminUser }>('/admin/admin-users', {
         method: 'POST',
-        body: JSON.stringify({ email: addEmail.trim(), name: addName.trim(), role: addRole, password: addPassword }),
+        body: JSON.stringify({ email: addEmail.trim(), name: addName.trim(), role: addRole }),
       });
       setAddEmail('');
       setAddName('');
       setAddRole('support');
-      setAddPassword('');
-      setAddSuccess('Team member added successfully.');
+      setAddSuccess(`Invite sent to ${addEmail.trim()}. They will receive an email to set up their account.`);
       await load();
     } catch (e) {
       setAddError(String(e));
@@ -166,19 +165,9 @@ export default function AdminUsersPage() {
         background: '#fff', border: '1px solid #E5E3DF', borderRadius: 8,
         padding: '1.25rem 1.5rem', marginBottom: '1.5rem',
       }}>
-        <div style={{ fontSize: 13, fontWeight: 700, color: '#0F0E0C', marginBottom: '1rem' }}>Add team member</div>
+        <div style={{ fontSize: 13, fontWeight: 700, color: '#0F0E0C', marginBottom: '0.25rem' }}>Invite team member</div>
+        <div style={{ fontSize: 12, color: '#888', marginBottom: '1rem' }}>An email will be sent with a link to set up their account and choose their own password.</div>
         <form onSubmit={e => void handleAdd(e)} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
-          <div>
-            <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: '#555', marginBottom: 4 }}>Email</label>
-            <input
-              type="email"
-              required
-              value={addEmail}
-              onChange={e => setAddEmail(e.target.value)}
-              placeholder="admin@example.com"
-              style={{ width: '100%', padding: '0.45rem 0.6rem', border: '1px solid #D1CEC9', borderRadius: 6, fontSize: 13, boxSizing: 'border-box' }}
-            />
-          </div>
           <div>
             <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: '#555', marginBottom: 4 }}>Full name</label>
             <input
@@ -191,27 +180,27 @@ export default function AdminUsersPage() {
             />
           </div>
           <div>
+            <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: '#555', marginBottom: 4 }}>Email</label>
+            <input
+              type="email"
+              required
+              value={addEmail}
+              onChange={e => setAddEmail(e.target.value)}
+              placeholder="admin@example.com"
+              style={{ width: '100%', padding: '0.45rem 0.6rem', border: '1px solid #D1CEC9', borderRadius: 6, fontSize: 13, boxSizing: 'border-box' }}
+            />
+          </div>
+          <div style={{ gridColumn: '1 / -1' }}>
             <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: '#555', marginBottom: 4 }}>Role</label>
             <select
               value={addRole}
               onChange={e => setAddRole(e.target.value)}
               style={{ width: '100%', padding: '0.45rem 0.6rem', border: '1px solid #D1CEC9', borderRadius: 6, fontSize: 13 }}
             >
-              <option value="support">Support</option>
-              <option value="growth">Growth</option>
-              <option value="super_admin">Super Admin</option>
+              <option value="support">Support — can view and act on orgs</option>
+              <option value="growth">Growth — growth views only</option>
+              <option value="super_admin">Super Admin — full access, can manage team</option>
             </select>
-          </div>
-          <div>
-            <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: '#555', marginBottom: 4 }}>Password</label>
-            <input
-              type="password"
-              required
-              value={addPassword}
-              onChange={e => setAddPassword(e.target.value)}
-              placeholder="Temporary password"
-              style={{ width: '100%', padding: '0.45rem 0.6rem', border: '1px solid #D1CEC9', borderRadius: 6, fontSize: 13, boxSizing: 'border-box' }}
-            />
           </div>
           <div style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', gap: '1rem' }}>
             <button
@@ -223,7 +212,7 @@ export default function AdminUsersPage() {
                 cursor: adding ? 'not-allowed' : 'pointer', opacity: adding ? 0.7 : 1,
               }}
             >
-              {adding ? 'Adding…' : 'Add member'}
+              {adding ? 'Sending invite…' : 'Send invite'}
             </button>
             {addSuccess && <span style={{ fontSize: 13, color: '#059669' }}>✓ {addSuccess}</span>}
             {addError && <span style={{ fontSize: 13, color: '#DC2626' }}>✗ {addError}</span>}
@@ -303,6 +292,8 @@ export default function AdminUsersPage() {
                     <td style={{ padding: '0.75rem 1rem', fontSize: 12 }}>
                       {isDeactivated ? (
                         <span style={{ color: '#9ca3af', fontWeight: 600 }}>Deactivated</span>
+                      ) : user.invitePending ? (
+                        <span style={{ color: '#D97706', fontWeight: 600 }}>Invite sent</span>
                       ) : (
                         <span style={{ color: '#059669', fontWeight: 600 }}>Active</span>
                       )}

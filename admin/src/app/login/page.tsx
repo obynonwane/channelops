@@ -105,6 +105,13 @@ export default function LoginPage() {
             <button type="submit" disabled={loading} style={{ ...BTN, cursor: loading ? 'not-allowed' : 'pointer', opacity: loading ? 0.7 : 1 }}>
               {loading ? 'Signing in…' : 'Sign in'}
             </button>
+            {email.trim() && (
+              <div style={{ marginTop: '0.75rem', textAlign: 'center' }}>
+                <a href="/forgot-password" style={{ fontSize: 12, color: '#888', textDecoration: 'none' }}>
+                  Forgot password?
+                </a>
+              </div>
+            )}
           </form>
         ) : (
           <form onSubmit={e => void handleOtp(e)}>

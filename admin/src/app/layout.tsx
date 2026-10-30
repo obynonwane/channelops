@@ -66,7 +66,8 @@ const ROLE_BADGE_COLORS: Record<string, string> = {
 export default async function AdminLayout({ children }: { children: ReactNode }) {
   const headerList = await headers();
   const pathname = headerList.get('x-pathname') ?? '';
-  const isLoginPage = pathname === '/login' || pathname.startsWith('/login');
+  const PUBLIC_PATHS = ['/login', '/setup', '/forgot-password', '/reset-password'];
+  const isLoginPage = PUBLIC_PATHS.some(p => pathname === p || pathname.startsWith(p + '/'));
 
   let role: 'admin' | 'superadmin' | 'growth' = 'admin';
   let isBootstrap = false;
