@@ -727,6 +727,30 @@ export const outboundWebhooks = pgTable('outbound_webhooks', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const outboundWebhookDeliveries = pgTable(
+  'outbound_webhook_deliveries',
+  {
+    id:             uuid('id').primaryKey().defaultRandom(),
+    webhookId:      uuid('webhook_id').notNull().references(() => outboundWebhooks.id, { onDelete: 'cascade' }),
+    orgId:          uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
+    eventType:      text('event_type').notNull(),
+    payload:        jsonb('payload').notNull(),
+    status:         text('status').notNull().default('pending'),
+    attemptCount:   integer('attempt_count').notNull().default(0),
+    nextAttemptAt:  timestamp('next_attempt_at', { withTimezone: true }),
+    responseStatus: integer('response_status'),
+    responseMs:     integer('response_ms'),
+    error:          text('error'),
+    createdAt:      timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    deliveredAt:    timestamp('delivered_at', { withTimezone: true }),
+  },
+  t => [
+    index('owdel_webhook_idx').on(t.webhookId),
+    index('owdel_org_idx').on(t.orgId),
+    index('owdel_created_idx').on(t.createdAt),
+  ]
+);
+
 // ─── AGENT TRIGGER RULES ─────────────────────────────────────────────────────
 
 export const agentTriggerRules = pgTable('agent_trigger_rules', {

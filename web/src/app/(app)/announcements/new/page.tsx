@@ -44,6 +44,10 @@ export default function NewAnnouncementPage() {
   const lastSavedSourceRef = useRef('');
   const [isOrgAdmin, setIsOrgAdmin] = useState(false);
   const [distributeToAllSpaces, setDistributeToAllSpaces] = useState(false);
+  const [aiSuggestions, setAiSuggestions] = useState<Array<{ type: string; field: string; message: string }>>([]);
+  const [aiSuggestionsLoading, setAiSuggestionsLoading] = useState(false);
+  const [aiSuggestionsDismissed, setAiSuggestionsDismissed] = useState(false);
+  const [smartSchedule, setSmartSchedule] = useState<{ recommendedLabel: string; confidence: string; note: string } | null>(null);
 
   useEffect(() => {
     auth.session().then(s => {
@@ -110,6 +114,19 @@ export default function NewAnnouncementPage() {
       setVariants(v);
       if (v.length > 0 && v[0]) setActiveVariant(v[0].platform);
       setStage('preview');
+      // Fetch AI composition review + smart schedule in background
+      setAiSuggestionsLoading(true);
+      const base = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
+      Promise.all([
+        fetch(`${base}/api/ai/announcements/${announcement.id}/review`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' } })
+          .then(r => r.json() as Promise<{ suggestions?: Array<{ type: string; field: string; message: string }> }>)
+          .then(d => { setAiSuggestions(d.suggestions ?? []); })
+          .catch(() => { /* non-blocking */ }),
+        fetch(`${base}/api/ai/announcements/${announcement.id}/smart-schedule`, { credentials: 'include' })
+          .then(r => r.json() as Promise<{ recommendedLabel?: string; confidence?: string; note?: string }>)
+          .then(d => { if (d.recommendedLabel) setSmartSchedule({ recommendedLabel: d.recommendedLabel, confidence: d.confidence ?? 'low', note: d.note ?? '' }); })
+          .catch(() => { /* non-blocking */ }),
+      ]).finally(() => setAiSuggestionsLoading(false));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Formatting failed');
     } finally {
@@ -505,6 +522,37 @@ export default function NewAnnouncementPage() {
 
       {stage === 'preview' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          {/* AI composition review panel */}
+          {!aiSuggestionsDismissed && (aiSuggestionsLoading || aiSuggestions.length > 0 || smartSchedule) && (
+            <div style={{ background: '#F0F9FF', border: '1px solid #BAE6FD', borderRadius: 8, padding: '12px 16px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                <span style={{ fontSize: 13, fontWeight: 600, color: '#0369A1' }}>✦ AI Review</span>
+                <button onClick={() => setAiSuggestionsDismissed(true)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748B', fontSize: 18, lineHeight: 1, padding: 0 }}>×</button>
+              </div>
+              {aiSuggestionsLoading && (
+                <p style={{ fontSize: 13, color: '#64748B', margin: 0 }}>Reviewing…</p>
+              )}
+              {!aiSuggestionsLoading && aiSuggestions.length === 0 && !smartSchedule && (
+                <p style={{ fontSize: 13, color: '#15803D', margin: 0 }}>✓ Looks good — no suggestions.</p>
+              )}
+              {aiSuggestions.map((s, i) => (
+                <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', marginBottom: 6 }}>
+                  <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 6px', borderRadius: 4, background: s.type === 'warning' ? '#FEF3C7' : '#EFF6FF', color: s.type === 'warning' ? '#92400E' : '#1D4ED8', flexShrink: 0 }}>
+                    {s.type === 'warning' ? '⚠' : 'ℹ'} {s.field}
+                  </span>
+                  <span style={{ fontSize: 13, color: '#0F172A' }}>{s.message}</span>
+                </div>
+              ))}
+              {smartSchedule && (
+                <div style={{ marginTop: aiSuggestions.length > 0 ? 8 : 0, paddingTop: aiSuggestions.length > 0 ? 8 : 0, borderTop: aiSuggestions.length > 0 ? '1px solid #BAE6FD' : 'none', fontSize: 13, color: '#0369A1' }}>
+                  <strong>Best send time:</strong> {smartSchedule.recommendedLabel}
+                  <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 600, padding: '1px 5px', borderRadius: 3, background: '#E0F2FE', color: '#0369A1', textTransform: 'uppercase' }}>{smartSchedule.confidence} confidence</span>
+                  <p style={{ margin: '4px 0 0', color: '#64748B', fontSize: 12 }}>{smartSchedule.note}</p>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Platform tabs */}
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             {variants.map(v => (

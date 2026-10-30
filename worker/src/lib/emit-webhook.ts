@@ -1,6 +1,6 @@
-import { createHmac } from 'crypto';
-import { eq, and } from 'drizzle-orm';
-import { createDb, outboundWebhooks } from '../db/index.js';
+import { eq } from 'drizzle-orm';
+import { createDb, outboundWebhooks, outboundWebhookDeliveries } from '../db/index.js';
+import { webhookDeliveryQueue } from '../queues/index.js';
 
 export type WebhookEvent = {
   event: string;
@@ -17,31 +17,28 @@ export async function emitWebhookEvent(event: WebhookEvent): Promise<void> {
     eq(outboundWebhooks.orgId, event.orgId)
   );
 
-  const body = JSON.stringify({ ...event, timestamp });
-
-  await Promise.allSettled(
-    configs
-      .filter(cfg => cfg.events.length === 0 || cfg.events.includes(event.event))
-      .map(async cfg => {
-        const sig = createHmac('sha256', cfg.secret).update(body).digest('hex');
-        try {
-          await fetch(cfg.url, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'X-ChannelOps-Event': event.event,
-              'X-ChannelOps-Signature': `sha256=${sig}`,
-              'X-ChannelOps-Timestamp': timestamp,
-            },
-            body,
-            signal: AbortSignal.timeout(5000),
-          });
-          await db.update(outboundWebhooks)
-            .set({ lastTriggeredAt: new Date() })
-            .where(eq(outboundWebhooks.id, cfg.id));
-        } catch {
-          // Fire-and-forget — don't let webhook failures break the main flow
-        }
-      })
+  const matched = configs.filter(
+    cfg => cfg.events.length === 0 || (cfg.events as string[]).includes(event.event)
   );
+
+  for (const cfg of matched) {
+    const fullPayload = { ...event, payload: event.payload, timestamp };
+
+    const [delivery] = await db.insert(outboundWebhookDeliveries).values({
+      webhookId:  cfg.id,
+      orgId:      event.orgId,
+      eventType:  event.event,
+      payload:    fullPayload as Record<string, unknown>,
+      status:     'pending',
+      attemptCount: 0,
+    }).returning({ id: outboundWebhookDeliveries.id });
+
+    if (delivery) {
+      await webhookDeliveryQueue.add(
+        'deliver',
+        { deliveryId: delivery.id },
+        { jobId: `${delivery.id}-attempt-1` }
+      );
+    }
+  }
 }

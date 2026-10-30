@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 
 type WebhookEvent =
   | 'announcement.sent'
@@ -264,6 +265,13 @@ export default function WebhooksPage() {
                   <p className="text-xs text-slate-500 truncate">{wh.url}</p>
                 </div>
                 <div className="flex gap-2 shrink-0">
+                  <Link
+                    href={`/settings/webhooks/${wh.id}/deliveries`}
+                    className="text-xs px-2 py-1 rounded"
+                    style={{ border: '1px solid var(--surface-border)', color: 'inherit', textDecoration: 'none' }}
+                  >
+                    Delivery log
+                  </Link>
                   <button
                     onClick={() => handleTest(wh.id)}
                     className="text-xs px-2 py-1 rounded"

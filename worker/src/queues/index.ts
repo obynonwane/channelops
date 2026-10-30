@@ -61,3 +61,6 @@ export const partnerEngagementQueue = new Queue('partner-engagement', { connecti
 
 // Segment alerts — sweep every 15 min for membership changes in alert-enabled segments
 export const segmentAlertQueue = new Queue('segment-alert', { connection });
+
+// Outbound webhook delivery — BullMQ-backed retry (immediate → 10 min → 1 hr → 6 hr)
+export const webhookDeliveryQueue = new Queue('webhook-delivery', { connection });

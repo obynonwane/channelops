@@ -2,6 +2,9 @@ import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import Anthropic from '@anthropic-ai/sdk';
+import { eq, and } from 'drizzle-orm';
+import { getDb } from '../database.js';
+import { announcements, announcementAcks } from '../db/index.js';
 import { orgContext } from '../middleware/org-context.js';
 import type { HonoEnv } from '../hono-types.js';
 
@@ -27,6 +30,112 @@ Keep answers concise and actionable. If asked to draft a message, write it in pl
 If asked for data you don't have access to, explain what the operator can find and where in the UI.
 Do not make up statistics — acknowledge when you'd need to query the database to answer precisely.
 Use plain language: say "partners" not "targets", "channels" not "webhooks", "confirmation" not "acknowledgment".`;
+
+// POST /api/ai/announcements/:id/review — composition checks (§43.5)
+aiRoute.post('/announcements/:id/review', async c => {
+  const orgId = c.get('orgId') as string;
+  const id = c.req.param('id');
+  const apiKey = process.env['ANTHROPIC_API_KEY'];
+  if (!apiKey) return c.json({ suggestions: [] });
+
+  const db = getDb();
+  const ann = await db.query.announcements.findFirst({
+    where: and(eq(announcements.id, id), eq(announcements.orgId, orgId)),
+  });
+  if (!ann) return c.json({ error: 'Not found' }, 404);
+
+  // (ack history used for context — not currently referenced in the prompt but available)
+
+  const client = new Anthropic({ apiKey });
+  const model = process.env['AI_REVIEW_MODEL'] ?? 'claude-haiku-4-5-20251001';
+
+  const prompt = `You are reviewing a B2B announcement for quality. Return a JSON array of suggestions.
+
+ANNOUNCEMENT SOURCE:
+${ann.source ?? '(empty)'}
+
+EMAIL SUBJECT (if applicable): ${ann.emailSubject ?? '(none)'}
+
+RULES — check each:
+1. Has a clear deadline or date? If not, suggest adding one if context implies urgency.
+2. Tone professional but not jargon-heavy?
+3. Contains a call to action (what should the partner DO)?
+4. Any ambiguous pronouns or references?
+5. Missing link where one is implied (e.g. "see the document" with no link)?
+6. Is the message too long for a channel announcement (>300 words)?
+
+Return ONLY valid JSON: an array of objects, each with:
+- "type": "warning" | "info"
+- "field": which aspect ("deadline", "tone", "cta", "clarity", "link", "length")
+- "message": plain-language suggestion (max 120 chars)
+- "fixable": boolean (can be auto-applied)
+
+If the announcement is good, return [].`;
+
+  try {
+    const resp = await client.messages.create({
+      model,
+      max_tokens: 512,
+      messages: [{ role: 'user', content: prompt }],
+    });
+    const raw = resp.content[0]?.type === 'text' ? resp.content[0].text : '[]';
+    const jsonMatch = raw.match(/\[[\s\S]*\]/);
+    const suggestions = jsonMatch ? JSON.parse(jsonMatch[0]) as unknown[] : [];
+    return c.json({ suggestions });
+  } catch {
+    return c.json({ suggestions: [] });
+  }
+});
+
+// GET /api/ai/announcements/:id/smart-schedule — best send-time recommendation (§43.5)
+aiRoute.get('/announcements/:id/smart-schedule', async c => {
+  const orgId = c.get('orgId') as string;
+  const id = c.req.param('id');
+  const db = getDb();
+
+  const ann = await db.query.announcements.findFirst({
+    where: and(eq(announcements.id, id), eq(announcements.orgId, orgId)),
+  });
+  if (!ann) return c.json({ error: 'Not found' }, 404);
+
+  // Join through announcements to filter by org
+  const recentAcks = await db
+    .select({ acknowledgedAt: announcementAcks.acknowledgedAt })
+    .from(announcementAcks)
+    .innerJoin(announcements, eq(announcements.id, announcementAcks.announcementId))
+    .where(eq(announcements.orgId, orgId))
+    .limit(500);
+
+  // Bucket acks by hour-of-day (UTC)
+  const hourCounts: Record<number, number> = {};
+  for (const ack of recentAcks) {
+    if (!ack.acknowledgedAt) continue;
+    const hour = ack.acknowledgedAt.getUTCHours();
+    hourCounts[hour] = (hourCounts[hour] ?? 0) + 1;
+  }
+
+  // Find best hour (most acks = partners are most active)
+  let bestHour = 9; // default 09:00 UTC
+  let bestCount = 0;
+  for (const [h, count] of Object.entries(hourCounts)) {
+    if (count > bestCount) { bestCount = count; bestHour = Number(h); }
+  }
+
+  const hasData = Object.keys(hourCounts).length > 0;
+  const confidence = hasData
+    ? (bestCount >= 10 ? 'high' : bestCount >= 3 ? 'medium' : 'low')
+    : 'none';
+
+  return c.json({
+    recommendedHourUtc: bestHour,
+    recommendedLabel:   `${String(bestHour).padStart(2, '0')}:00 UTC`,
+    confidence,
+    basedOnAcks:        bestCount,
+    note: hasData
+      ? `Based on when your partners typically confirm — ${bestCount} acknowledgments at this hour.`
+      : 'Not enough ack history yet. Defaulting to 09:00 UTC.',
+  });
+});
 
 aiRoute.post('/chat', zValidator('json', chatSchema), async c => {
   const { message } = c.req.valid('json');

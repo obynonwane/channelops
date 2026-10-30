@@ -1,12 +1,17 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import { eq, and } from 'drizzle-orm';
+import { eq, and, desc } from 'drizzle-orm';
 import { randomBytes } from 'crypto';
+import { Queue } from 'bullmq';
 import { getDb } from '../database.js';
-import { outboundWebhooks } from '../db/index.js';
+import { outboundWebhooks, outboundWebhookDeliveries } from '../db/index.js';
 import { orgContext } from '../middleware/org-context.js';
 import type { HonoEnv } from '../hono-types.js';
+
+const webhookDeliveryQueue = new Queue('webhook-delivery', {
+  connection: { url: process.env['REDIS_URL'] ?? 'redis://localhost:6379' },
+});
 
 export const webhooksRoute = new Hono<HonoEnv>();
 
@@ -134,4 +139,80 @@ webhooksRoute.post('/:id/test', async c => {
     ...(deliveryError && { error: deliveryError }),
     sentTo: webhook.url,
   });
+});
+
+// GET /:id/deliveries — delivery log with pagination
+webhooksRoute.get('/:id/deliveries', async c => {
+  const orgId = c.get('orgId') as string;
+  const id = c.req.param('id');
+  const limit = Math.min(Number(c.req.query('limit') ?? 50), 200);
+  const offset = Number(c.req.query('offset') ?? 0);
+  const db = getDb();
+
+  const [webhook] = await db
+    .select({ id: outboundWebhooks.id })
+    .from(outboundWebhooks)
+    .where(and(eq(outboundWebhooks.id, id), eq(outboundWebhooks.orgId, orgId)));
+
+  if (!webhook) return c.json({ error: 'Not found' }, 404);
+
+  const deliveries = await db
+    .select()
+    .from(outboundWebhookDeliveries)
+    .where(eq(outboundWebhookDeliveries.webhookId, id))
+    .orderBy(desc(outboundWebhookDeliveries.createdAt))
+    .limit(limit)
+    .offset(offset);
+
+  return c.json({
+    deliveries: deliveries.map(d => ({
+      id:             d.id,
+      eventType:      d.eventType,
+      status:         d.status,
+      attemptCount:   d.attemptCount,
+      responseStatus: d.responseStatus,
+      responseMs:     d.responseMs,
+      error:          d.error,
+      createdAt:      d.createdAt.toISOString(),
+      deliveredAt:    d.deliveredAt?.toISOString() ?? null,
+      nextAttemptAt:  d.nextAttemptAt?.toISOString() ?? null,
+    })),
+  });
+});
+
+// POST /deliveries/:deliveryId/resend — replay a delivery
+webhooksRoute.post('/deliveries/:deliveryId/resend', async c => {
+  const orgId = c.get('orgId') as string;
+  const deliveryId = c.req.param('deliveryId');
+  const db = getDb();
+
+  const [delivery] = await db
+    .select()
+    .from(outboundWebhookDeliveries)
+    .where(and(
+      eq(outboundWebhookDeliveries.id, deliveryId),
+      eq(outboundWebhookDeliveries.orgId, orgId),
+    ));
+
+  if (!delivery) return c.json({ error: 'Not found' }, 404);
+
+  // Reset and re-enqueue as a new delivery record
+  const [fresh] = await db.insert(outboundWebhookDeliveries).values({
+    webhookId:    delivery.webhookId,
+    orgId,
+    eventType:    delivery.eventType,
+    payload:      delivery.payload as Record<string, unknown>,
+    status:       'pending',
+    attemptCount: 0,
+  }).returning({ id: outboundWebhookDeliveries.id });
+
+  if (!fresh) return c.json({ error: 'Failed to create delivery' }, 500);
+
+  await webhookDeliveryQueue.add(
+    'deliver',
+    { deliveryId: fresh.id },
+    { jobId: `${fresh.id}-attempt-1` }
+  );
+
+  return c.json({ ok: true, newDeliveryId: fresh.id }, 202);
 });
