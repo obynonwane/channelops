@@ -164,6 +164,19 @@ export async function handleAdminAuthVerify(c: Context) {
   return c.json({ token, role, email: payload.email ?? '', name: payload.name ?? '' });
 }
 
+// ── Public: GET /admin/auth/status ───────────────────────────────────────────
+// Returns whether the system is in bootstrap mode (no named admin accounts yet).
+// Bootstrap mode is the only time shared env-var passwords are accepted at login.
+
+export async function handleAdminAuthStatus(c: Context) {
+  const db = getDb();
+  const anyAdmin = await db.query.adminUsers.findFirst({
+    where: isNull(adminUsers.deactivatedAt),
+    columns: { id: true },
+  });
+  return c.json({ bootstrapOnly: !anyAdmin });
+}
+
 export const adminRoute = new Hono<{ Variables: AdminVars }>();
 
 // ── Auth ────────────────────────────────────────────────────────────────────

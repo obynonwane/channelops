@@ -103,13 +103,29 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(data);
   }
 
-  // ── Shared password login (env vars — no 2FA, treat as high-entropy key) ─
+  // ── Shared password login (env vars — bootstrap only) ────────────────────
   const adminPassword = process.env['ADMIN_PASSWORD'];
   const superPassword = process.env['SUPER_ADMIN_PASSWORD'];
   const growthPassword = process.env['GROWTH_ADMIN_PASSWORD'];
 
   if (!adminPassword && !superPassword && !growthPassword) {
     return NextResponse.json({ error: 'Admin panel not configured' }, { status: 503 });
+  }
+
+  // Block shared-password login once named accounts exist — it's bootstrap only
+  if (apiUrl) {
+    try {
+      const statusRes = await fetch(`${apiUrl}/admin/auth/status`);
+      if (statusRes.ok) {
+        const status = await statusRes.json() as { bootstrapOnly: boolean };
+        if (!status.bootstrapOnly) {
+          return NextResponse.json(
+            { error: 'Named admin accounts exist. Sign in with your email and password instead.' },
+            { status: 403 },
+          );
+        }
+      }
+    } catch { /* if status check fails during bootstrap, allow login */ }
   }
 
   let role: 'admin' | 'superadmin' | 'growth' | null = null;
@@ -119,7 +135,8 @@ export async function POST(req: NextRequest) {
 
   if (!role) return NextResponse.json({ error: 'Invalid password' }, { status: 401 });
 
-  const token = signAdminToken({ role });
+  // bootstrap: no email in token — layout detects this and shows the warning banner
+  const token = signAdminToken({ role, bootstrap: true });
   const res = NextResponse.json({ ok: true, role });
   setCookies(res, token, role);
   return res;

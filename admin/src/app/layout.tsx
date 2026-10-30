@@ -6,13 +6,15 @@ import { createHmac, timingSafeEqual } from 'crypto';
 const APP_NAME = process.env['APP_NAME'] ?? 'ChannelOps';
 export const metadata = { title: `${APP_NAME} Admin` };
 
-type AuthResult = { ok: false } | { ok: true; role: 'admin' | 'superadmin' | 'growth' };
+type AuthResult = { ok: false } | { ok: true; role: 'admin' | 'superadmin' | 'growth'; isBootstrap: boolean };
 
 function adminJwtSecret(): string {
-  return process.env['ADMIN_JWT_SECRET'] ?? process.env['SUPER_ADMIN_PASSWORD'] ?? 'change-in-production';
+  const secret = process.env['ADMIN_JWT_SECRET'];
+  if (!secret) throw new Error('ADMIN_JWT_SECRET is not set');
+  return secret;
 }
 
-function verifyToken(token: string): 'admin' | 'superadmin' | 'growth' | null {
+function verifyToken(token: string): { role: 'admin' | 'superadmin' | 'growth'; bootstrap: boolean } | null {
   const dot = token.indexOf('.');
   if (dot === -1) return null;
   const data = token.slice(0, dot);
@@ -23,12 +25,14 @@ function verifyToken(token: string): 'admin' | 'superadmin' | 'growth' | null {
     const b = Buffer.from(expected);
     if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
   } catch { return null; }
-  let payload: { role?: string; exp?: number };
+  let payload: { role?: string; exp?: number; bootstrap?: boolean };
   try { payload = JSON.parse(Buffer.from(data, 'base64url').toString()) as typeof payload; }
   catch { return null; }
   if (typeof payload.exp === 'number' && Date.now() > payload.exp) return null;
   const role = payload.role;
-  if (role === 'superadmin' || role === 'admin' || role === 'growth') return role;
+  if (role === 'superadmin' || role === 'admin' || role === 'growth') {
+    return { role, bootstrap: payload.bootstrap === true };
+  }
   return null;
 }
 
@@ -37,17 +41,16 @@ async function checkAuth(): Promise<AuthResult> {
   const session = store.get('admin_session')?.value;
   if (!session) return { ok: false };
 
-  // Try signed token first (named users + new shared-password sessions)
-  const tokenRole = verifyToken(session);
-  if (tokenRole) return { ok: true, role: tokenRole };
+  const verified = verifyToken(session);
+  if (verified) return { ok: true, role: verified.role, isBootstrap: verified.bootstrap };
 
-  // Backward compat: raw password sessions (old sessions before this update)
+  // Backward compat: raw password sessions created before the JWT update
   const adminPassword = process.env['ADMIN_PASSWORD'];
   const superPassword = process.env['SUPER_ADMIN_PASSWORD'];
   const growthPassword = process.env['GROWTH_ADMIN_PASSWORD'];
-  if (superPassword && session === superPassword) return { ok: true, role: 'superadmin' };
-  if (growthPassword && session === growthPassword) return { ok: true, role: 'growth' };
-  if (adminPassword && session === adminPassword) return { ok: true, role: 'admin' };
+  if (superPassword && session === superPassword) return { ok: true, role: 'superadmin', isBootstrap: true };
+  if (growthPassword && session === growthPassword) return { ok: true, role: 'growth', isBootstrap: true };
+  if (adminPassword && session === adminPassword) return { ok: true, role: 'admin', isBootstrap: true };
 
   return { ok: false };
 }
@@ -70,11 +73,13 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   const isLoginPage = pathname === '/login' || pathname.startsWith('/login');
 
   let role: 'admin' | 'superadmin' | 'growth' = 'admin';
+  let isBootstrap = false;
 
   if (!isLoginPage) {
     const auth = await checkAuth();
     if (!auth.ok) redirect('/login');
     role = auth.role;
+    isBootstrap = auth.isBootstrap;
   }
 
   const roleLabel = ROLE_LABELS[role] ?? 'Admin';
@@ -136,6 +141,24 @@ export default async function AdminLayout({ children }: { children: ReactNode })
               </button>
             </form>
           </nav>
+        )}
+        {isBootstrap && !isLoginPage && (
+          <div style={{
+            background: '#78350F',
+            color: '#FDE68A',
+            padding: '0.65rem 1.5rem',
+            fontSize: 13,
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.75rem',
+          }}>
+            <span style={{ fontWeight: 700 }}>Bootstrap mode.</span>
+            You are signed in with a shared env-var credential.
+            {isSuper
+              ? <> Go to <a href="/admin-users" style={{ color: '#FDE68A', fontWeight: 600 }}>Admin team</a> to create your personal account, then remove <code style={{ background: 'rgba(0,0,0,0.2)', padding: '1px 5px', borderRadius: 3 }}>SUPER_ADMIN_PASSWORD</code> from your environment.</>
+              : <> Ask a Super Admin to create a named account for you.</>
+            }
+          </div>
         )}
         <main style={{ padding: isLoginPage ? 0 : '2rem' }}>
           {children}
