@@ -235,6 +235,31 @@ channelsRoute.get('/:channelId/onboarding-kit', async c => {
     case 'teams':
       body = `Hi,\n\nWe've connected to your Teams channel "${channel.name}". ${orgName} will post announcements there.\n\nNo action required.`;
       break;
+    case 'line': {
+      const lineOfficialAccountId = connMeta?.['officialAccountId'] ?? '';
+      deeplink = lineOfficialAccountId ? `https://line.me/R/ti/p/${lineOfficialAccountId}` : undefined;
+      body = `Hi,\n\nTo receive updates from ${orgName} on LINE:\n\n` +
+        `1. Add our Official Account as a friend${deeplink ? `: ${deeplink}` : '.'}\n` +
+        `2. If you're a group admin, add the account to the group by tapping the ＋ icon inside the group and searching for "${orgName}".\n\n` +
+        `Once added, you'll receive announcements directly in your group or DMs.`;
+      break;
+    }
+    case 'viber': {
+      const viberUri = connMeta?.['botUri'] ?? '';
+      deeplink = viberUri ? `viber://pa?chatURI=${viberUri}` : undefined;
+      body = `Hi,\n\nTo receive updates from ${orgName} on Viber:\n\n` +
+        `1. Open Viber and search for "${channel.name}".\n` +
+        (deeplink ? `   Or tap this link to add us directly: ${deeplink}\n` : '') +
+        `2. Tap Subscribe or Send Message to start the connection.\n\n` +
+        `You'll receive announcements directly in Viber.`;
+      break;
+    }
+    case 'mattermost':
+      body = `Hi,\n\nWe've connected to your "${channel.name}" Mattermost channel. ${orgName} will post announcements there.\n\nNo action required.`;
+      break;
+    case 'rocketchat':
+      body = `Hi,\n\nWe've connected to your "${channel.name}" Rocket.Chat channel. ${orgName} will post announcements there.\n\nNo action required.`;
+      break;
     default:
       body = `Hi,\n\nYou'll receive messages from ${orgName} via ${channel.platform} in "${channel.name}".\n\nNo action required.`;
   }

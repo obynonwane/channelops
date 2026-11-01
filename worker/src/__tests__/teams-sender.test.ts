@@ -49,12 +49,12 @@ describe('Teams sender — Adaptive Card format', () => {
     const [url, init] = mockFetch.mock.calls[0] as [string, RequestInit];
     expect(url).toContain('/messages');
     const body = JSON.parse(init.body as string) as {
-      attachments?: Array<{ contentType: string; content: { type: string; version: string } }>;
+      attachments: Array<{ contentType: string; content: { type: string; version: string } }>;
     };
     expect(body.attachments).toBeDefined();
-    expect(body.attachments![0].contentType).toBe('application/vnd.microsoft.card.adaptive');
-    expect(body.attachments![0].content.type).toBe('AdaptiveCard');
-    expect(body.attachments![0].content.version).toBe('1.4');
+    expect(body.attachments[0]!.contentType).toBe('application/vnd.microsoft.card.adaptive');
+    expect(body.attachments[0]!.content.type).toBe('AdaptiveCard');
+    expect(body.attachments[0]!.content.version).toBe('1.4');
   });
 
   it('includes title as TextBlock Bolder in card body', async () => {
@@ -79,10 +79,10 @@ describe('Teams sender — Adaptive Card format', () => {
     const body = JSON.parse(init.body as string) as {
       attachments: Array<{ content: { body: Array<{ type: string; weight?: string; text: string }> } }>;
     };
-    const cardBody = body.attachments[0].content.body;
+    const cardBody = body.attachments[0]!.content.body;
     const titleBlock = cardBody.find(b => b.weight === 'Bolder');
     expect(titleBlock).toBeDefined();
-    expect(titleBlock!.text).toBe('Partner update');
+    expect(titleBlock?.text).toBe('Partner update');
   });
 
   it('includes attachment ActionSet items in card body', async () => {

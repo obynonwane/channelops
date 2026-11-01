@@ -307,19 +307,18 @@ app.post('/webhooks/teams', async c => {
     const externalChannelId = teamsChannelId ||
       (meta?.['teamId'] && meta['channelId'] ? `${meta['teamId']}:${meta['channelId']}` : '');
     if (externalChannelId) {
-      const teamsMsg: Parameters<typeof ingestMessage>[1] = {
+      const teamsActivityId = activity['id'] as string | undefined;
+      const teamsFromId = from?.['id'] as string | undefined;
+      const teamsFromName = from?.['name'] as string | undefined;
+      await ingestMessage(db, {
         orgId: match.orgId,
         platform: 'teams',
         externalChannelId,
         body: text,
-      };
-      const teamsActivityId = activity['id'] as string | undefined;
-      if (teamsActivityId) teamsMsg.externalMsgId = teamsActivityId;
-      const teamsFromId = from?.['id'];
-      if (teamsFromId) teamsMsg.senderId = teamsFromId;
-      const teamsFromName = from?.['name'];
-      if (teamsFromName) teamsMsg.senderName = teamsFromName;
-      await ingestMessage(db, teamsMsg);
+        ...(teamsActivityId ? { externalMsgId: teamsActivityId } : {}),
+        ...(teamsFromId ? { senderId: teamsFromId } : {}),
+        ...(teamsFromName ? { senderName: teamsFromName } : {}),
+      });
     }
   }
 
@@ -380,19 +379,18 @@ app.post('/webhooks/gchat', async c => {
   if (match) {
     // Convert spaceName to the externalId (SHA-256 hash, same as connector)
     const externalChannelId = crypto.createHash('sha256').update(spaceName).digest('hex').slice(0, 40);
-    const gchatMsg: Parameters<typeof ingestMessage>[1] = {
+    const gchatMsgId = message?.['name'] as string | undefined;
+    const gchatSenderId = sender?.['name'] as string | undefined;
+    const gchatSenderName = sender?.['displayName'] as string | undefined;
+    await ingestMessage(db, {
       orgId: match.orgId,
       platform: 'google_chat',
       externalChannelId,
       body: text,
-    };
-    const gchatMsgId = message?.['name'] as string | undefined;
-    if (gchatMsgId) gchatMsg.externalMsgId = gchatMsgId;
-    const gchatSenderId = sender?.['name'] as string | undefined;
-    if (gchatSenderId) gchatMsg.senderId = gchatSenderId;
-    const gchatSenderName = sender?.['displayName'] as string | undefined;
-    if (gchatSenderName) gchatMsg.senderName = gchatSenderName;
-    await ingestMessage(db, gchatMsg);
+      ...(gchatMsgId ? { externalMsgId: gchatMsgId } : {}),
+      ...(gchatSenderId ? { senderId: gchatSenderId } : {}),
+      ...(gchatSenderName ? { senderName: gchatSenderName } : {}),
+    });
   }
 
   return c.json({ ok: true });
