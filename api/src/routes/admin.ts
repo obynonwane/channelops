@@ -486,6 +486,7 @@ const orgPatchSchema = z.object({
   planOverrideChannels: z.number().int().nullable().optional(),
   planOverrideSeats: z.number().int().nullable().optional(),
   planOverrideSpaces: z.number().int().nullable().optional(),
+  planOverrideEmailMonthlyCap: z.number().int().nullable().optional(),
   emergencyStopActive: z.boolean().optional(),
   reason: z.string().optional(),
 });
@@ -500,6 +501,7 @@ adminRoute.patch('/orgs/:id', zValidator('json', orgPatchSchema), async c => {
     body.planOverrideChannels !== undefined ||
     body.planOverrideSeats !== undefined ||
     body.planOverrideSpaces !== undefined ||
+    body.planOverrideEmailMonthlyCap !== undefined ||
     body.emergencyStopActive !== undefined;
 
   if (superOnly && role !== 'superadmin') {
@@ -511,9 +513,10 @@ adminRoute.patch('/orgs/:id', zValidator('json', orgPatchSchema), async c => {
 
   const updates: Record<string, unknown> = {};
   if (body.plan !== undefined)                 updates['plan'] = body.plan;
-  if (body.planOverrideChannels !== undefined) updates['planOverrideChannels'] = body.planOverrideChannels;
-  if (body.planOverrideSeats !== undefined)    updates['planOverrideSeats'] = body.planOverrideSeats;
-  if (body.planOverrideSpaces !== undefined)   updates['planOverrideSpaces'] = body.planOverrideSpaces;
+  if (body.planOverrideChannels !== undefined)         updates['planOverrideChannels'] = body.planOverrideChannels;
+  if (body.planOverrideSeats !== undefined)            updates['planOverrideSeats'] = body.planOverrideSeats;
+  if (body.planOverrideSpaces !== undefined)           updates['planOverrideSpaces'] = body.planOverrideSpaces;
+  if (body.planOverrideEmailMonthlyCap !== undefined)  updates['planOverrideEmailMonthlyCap'] = body.planOverrideEmailMonthlyCap;
   if (body.emergencyStopActive !== undefined) {
     updates['emergencyStopActive'] = body.emergencyStopActive;
     updates['emergencyStopAt'] = body.emergencyStopActive ? new Date() : null;
