@@ -252,3 +252,78 @@ in Phase 2.
 - All dates stored and compared in UTC
 - Error messages are plain English — no stack traces, no HTTP codes in customer-facing surfaces
 - Each app runs independently: `npm run dev` from its own directory
+
+---
+
+## SDLC — Definition of Done
+
+Every feature, connector, or PRD item is **not done** until all of the following pass.
+Do not commit, do not report completion, do not move on until every box is checked.
+
+### 1. Read the PRD first
+Before writing any code for a feature, read the relevant PRD section (`SAAS_PRD.md`).
+If the spec is ambiguous, use the most conservative interpretation and note it in the commit message.
+
+### 2. Implementation
+- Code written in the correct layer: routes handle HTTP only, services hold logic, repositories hold queries
+- No hardcoded secrets — all tokens and credentials from environment variables
+- Zod validation on every external input (API routes, webhook payloads, env vars)
+- No `any` types
+
+### 3. Tests — mandatory, written in the same task as the implementation
+Every new service, connector, or sender gets a test file. No exceptions.
+
+| What changed | Test file required |
+|---|---|
+| `api/src/routes/connectors/<platform>.ts` | `api/src/__tests__/<platform>-connector.test.ts` |
+| `api/src/services/<platform>-connector.ts` | same file as above |
+| `worker/src/senders/<platform>.ts` | `worker/src/__tests__/<platform>-sender.test.ts` |
+| New API route (non-connector) | `api/src/__tests__/<feature>.test.ts` |
+| Webhook inbound handler | tested inside the connector test file |
+
+Minimum coverage per test file:
+- Happy path: connection succeeds, message sends
+- Error path: upstream API fails, missing credentials
+- Edge cases specific to the platform (e.g. rate limits, 24-hour window, signature verification)
+- For inbound webhooks: valid payload accepted, invalid signature rejected
+
+Use `vi.stubGlobal('fetch', mockFetch)` to mock external HTTP. Never hit live APIs in tests.
+Use `vi.mock('../db/index.js', ...)` for DB. Use `vi.stubEnv` for env vars.
+
+### 4. Typecheck
+All three apps must pass before commit:
+```
+cd api    && npm run typecheck
+cd web    && npm run typecheck
+cd worker && npm run typecheck
+```
+Zero errors. Do not suppress errors with `as any` or `@ts-ignore`.
+
+### 5. Tests pass
+```
+cd api    && npm test
+cd worker && npm test
+```
+All tests green. If a pre-existing test breaks, fix it — do not skip or comment it out.
+
+### 6. UI changes (web only)
+If any page or component changed:
+- Start `cd web && npm run dev`
+- Open the page in the browser and verify the golden path works
+- Check for visual regressions on adjacent pages
+- Confirm dark mode and light mode both render correctly (no hardcoded `rgba` or undefined CSS vars)
+
+### 7. Commit
+Commit message format:
+```
+<type>: <short summary>
+
+- Bullet list of what changed
+- Include test file names
+
+Co-Authored-By: Claude Sonnet 4.6 <noreply@anthropic.com>
+```
+Types: `feat`, `fix`, `refactor`, `test`, `docs`
+
+### 8. Push
+`git push` immediately after the commit. Never leave committed changes un-pushed.
