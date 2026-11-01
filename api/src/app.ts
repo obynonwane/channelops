@@ -69,6 +69,7 @@ import { langVariantsRouter, partnerLanguageRouter } from './routes/lang-variant
 import { byokRouter } from './routes/byok.js';
 import { brandedReachRoute } from './routes/branded-reach.js';
 import { smsRegistrationRoute } from './routes/sms-registration.js';
+import { smsCreditRoute, smsNumberRoute } from './routes/sms-credits.js';
 import { presenceRoute } from './routes/presence.js';
 import { attachmentsRoute } from './routes/attachments.js';
 import { scheduledReportsRoute } from './routes/scheduled-reports.js';
@@ -443,6 +444,8 @@ app.route('/api/partners', partnerLanguageRouter);
 app.route('/api/settings/byok', byokRouter);
 app.route('/api/settings/branded-reach', brandedReachRoute);
 app.route('/api/sms/registration', smsRegistrationRoute);
+app.route('/api/sms/credits', smsCreditRoute);
+app.route('/api/sms/number', smsNumberRoute);
 app.route('/api/presence', presenceRoute);
 app.route('/api/attachments', attachmentsRoute);
 app.route('/api/scheduled-reports', scheduledReportsRoute);

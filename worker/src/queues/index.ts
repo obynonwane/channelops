@@ -64,3 +64,6 @@ export const segmentAlertQueue = new Queue('segment-alert', { connection });
 
 // Outbound webhook delivery — BullMQ-backed retry (immediate → 10 min → 1 hr → 6 hr)
 export const webhookDeliveryQueue = new Queue('webhook-delivery', { connection });
+
+// SMS number expiry — daily sweep, releases expired dedicated numbers via Twilio
+export const smsNumberExpiryQueue = new Queue('sms-number-expiry', { connection });

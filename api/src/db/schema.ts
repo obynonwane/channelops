@@ -1448,6 +1448,52 @@ export const smsRegistrations = pgTable(
   t => [index('sms_registrations_org_idx').on(t.orgId), unique().on(t.orgId)]
 );
 
+// ─── SMS CREDITS ─────────────────────────────────────────────────────────────
+
+export const smsCreditAccounts = pgTable(
+  'sms_credit_accounts',
+  {
+    id:        uuid('id').primaryKey().defaultRandom(),
+    orgId:     uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
+    balance:   integer('balance').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [unique().on(t.orgId)]
+);
+
+export const smsCreditTransactions = pgTable(
+  'sms_credit_transactions',
+  {
+    id:           uuid('id').primaryKey().defaultRandom(),
+    orgId:        uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
+    type:         text('type').notNull(),
+    amount:       integer('amount').notNull(),
+    balanceAfter: integer('balance_after').notNull(),
+    description:  text('description').notNull(),
+    referenceId:  text('reference_id'),
+    createdAt:    timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [index('sms_credit_txn_org_idx').on(t.orgId)]
+);
+
+export const smsNumbers = pgTable(
+  'sms_numbers',
+  {
+    id:              uuid('id').primaryKey().defaultRandom(),
+    orgId:           uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
+    twilioNumberSid: text('twilio_number_sid').notNull(),
+    phoneNumber:     text('phone_number').notNull(),
+    status:          text('status').notNull().default('active'),
+    provisionedAt:   timestamp('provisioned_at', { withTimezone: true }).notNull().defaultNow(),
+    expiresAt:       timestamp('expires_at', { withTimezone: true }).notNull(),
+    releasedAt:      timestamp('released_at', { withTimezone: true }),
+    createdAt:       timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt:       timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [index('sms_numbers_org_idx').on(t.orgId)]
+);
+
 // ─── BYOK CREDENTIALS (Enterprise) ───────────────────────────────────────────
 
 export const orgByokCredentials = pgTable(

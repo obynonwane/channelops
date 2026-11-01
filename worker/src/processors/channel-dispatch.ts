@@ -24,6 +24,9 @@ import {
   blockList,
   announcementLangVariants,
   brandedReachSubscriptions,
+  smsNumbers,
+  smsCreditAccounts,
+  smsCreditTransactions,
 } from '../db/index.js';
 import { sendSlackMessage } from '../senders/slack.js';
 import { sendTelegramMessage } from '../senders/telegram.js';
@@ -281,9 +284,8 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
     } else if (channel.platform === 'sms') {
       const accountSid = String(meta?.['accountSid'] ?? '');
       const fromNumber = String(meta?.['fromNumber'] ?? '');
-      if (!accountSid || !fromNumber) throw new Error('SMS missing accountSid or fromNumber');
 
-      // Check suppression list before sending
+      // Suppression check (shared by both paths)
       const suppressed = await db.query.blockList.findFirst({
         where: and(
           eq(blockList.orgId, announcement.orgId),
@@ -298,8 +300,66 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
         return;
       }
 
-      const alphaSenderId = orgBrandedReach?.alphaSenderApproved ? orgBrandedReach.alphaSenderId ?? null : null;
-      ({ messageId } = await sendSmsMessage(accountSid, encryptedToken ?? '', fromNumber, channel.externalId, payload, orgName, alphaSenderId));
+      if (accountSid && fromNumber) {
+        // BYOK path — customer provided their own Twilio credentials
+        const alphaSenderId = orgBrandedReach?.alphaSenderApproved ? orgBrandedReach.alphaSenderId ?? null : null;
+        ({ messageId } = await sendSmsMessage(accountSid, encryptedToken ?? '', fromNumber, channel.externalId, payload, orgName, alphaSenderId));
+      } else {
+        // Credits path — ChannelOps-managed Twilio + dedicated number
+        const smsNum = await db.query.smsNumbers.findFirst({
+          where: and(eq(smsNumbers.orgId, announcement.orgId), eq(smsNumbers.status, 'active')),
+        });
+        if (!smsNum) throw new Error('No active SMS number. Activate SMS in Settings → SMS.');
+
+        const creditAcct = await db.query.smsCreditAccounts.findFirst({
+          where: eq(smsCreditAccounts.orgId, announcement.orgId),
+        });
+        if (!creditAcct || creditAcct.balance < 1) {
+          throw new Error('Insufficient SMS credits. Top up in Settings → SMS.');
+        }
+
+        const platformSid = process.env['TWILIO_ACCOUNT_SID'] ?? '';
+        const platformToken = process.env['TWILIO_AUTH_TOKEN'] ?? '';
+        const alphaSenderId = orgBrandedReach?.alphaSenderApproved ? orgBrandedReach.alphaSenderId ?? null : null;
+        const prefix = orgName ? `[${orgName}] ` : '';
+        const attachmentText = payload.attachmentUrls && payload.attachmentUrls.length > 0
+          ? '\n\nAttachments:\n' + payload.attachmentUrls.join('\n')
+          : '';
+        const smsBody = (prefix + [payload.title, payload.text].filter(Boolean).join('\n\n') + attachmentText).slice(0, 1600);
+        const isUSNumber = channel.externalId.startsWith('+1');
+        const from = (!isUSNumber && alphaSenderId) ? alphaSenderId : smsNum.phoneNumber;
+        const creds = Buffer.from(`${platformSid}:${platformToken}`).toString('base64');
+
+        const smsRes = await fetch(
+          `https://api.twilio.com/2010-04-01/Accounts/${platformSid}/Messages.json`,
+          {
+            method: 'POST',
+            headers: { Authorization: `Basic ${creds}`, 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: new URLSearchParams({ From: from, To: channel.externalId, Body: smsBody }).toString(),
+          }
+        );
+        if (!smsRes.ok) {
+          const errData = await smsRes.json().catch(() => ({})) as Record<string, unknown>;
+          throw new Error(`Twilio SMS error ${smsRes.status}: ${String(errData['message'] ?? smsRes.statusText)}`);
+        }
+        const smsData = await smsRes.json() as Record<string, unknown>;
+        messageId = String(smsData['sid'] ?? '');
+
+        // Deduct 1 credit atomically (optimistic: balance checked above, re-check inside tx)
+        await db.transaction(async tx => {
+          await tx.update(smsCreditAccounts)
+            .set({ balance: creditAcct.balance - 1, updatedAt: new Date() })
+            .where(and(eq(smsCreditAccounts.orgId, announcement.orgId), eq(smsCreditAccounts.balance, creditAcct.balance)));
+          await tx.insert(smsCreditTransactions).values({
+            orgId: announcement.orgId,
+            type: 'send',
+            amount: -1,
+            balanceAfter: creditAcct.balance - 1,
+            description: `SMS sent to ${channel.externalId}`,
+            referenceId: announcementId,
+          });
+        });
+      }
     } else if (channel.platform === 'email') {
       const connFromEmail = String(meta?.['fromEmail'] ?? '');
       const fromName = String(meta?.['fromName'] ?? '');

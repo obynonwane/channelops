@@ -15,6 +15,7 @@ import { processCrmSyncSweep } from './processors/crm-sync-sweep.js';
 import { processOwnerSuccession } from './processors/owner-succession.js';
 import { processAutopilotDraft, type AutopilotDraftJob } from './processors/autopilot-draft.js';
 import { processTrialNotifications } from './processors/trial-notifications.js';
+import { processSmsNumberExpiry } from './processors/sms-number-expiry.js';
 import { crmSyncQueue, crmSyncSweepQueue, ownerSuccessionQueue, autopilotDraftQueue, trialNotificationsQueue, correctionQueue } from './queues/index.js';
 import { processCorrection, type CorrectionJob } from './processors/correction.js';
 import { processScheduledReports } from './processors/scheduled-reports.js';
@@ -23,7 +24,7 @@ import { processPartnerEngagement } from './processors/partner-engagement.js';
 import { processSegmentAlerts } from './processors/segment-alert.js';
 import { processAckEscalation } from './processors/ack-escalation.js';
 import { processWebhookDelivery, type WebhookDeliveryJob } from './processors/webhook-delivery.js';
-import { scheduledReportsQueue, firstMonthDigestQueue, partnerEngagementQueue, segmentAlertQueue, webhookDeliveryQueue } from './queues/index.js';
+import { scheduledReportsQueue, firstMonthDigestQueue, partnerEngagementQueue, segmentAlertQueue, webhookDeliveryQueue, smsNumberExpiryQueue } from './queues/index.js';
 import type { DispatchJob } from './processors/types.js';
 import type { ReminderJob } from './processors/reminder.js';
 
@@ -274,6 +275,24 @@ trialNotificationsQueue.add(
   { repeat: { every: 24 * 60 * 60_000 }, jobId: 'trial-notifications-daily' }
 ).catch(err => console.error('[trial-notifications] failed to schedule repeatable job:', err));
 
+// SMS number expiry — daily sweep, releases expired dedicated numbers via Twilio
+const smsNumberExpiryWorker = new Worker(
+  smsNumberExpiryQueue.name,
+  async () => {
+    console.log('[sms-number-expiry] sweeping expired numbers');
+    await processSmsNumberExpiry();
+  },
+  { connection, concurrency: 1 }
+);
+smsNumberExpiryWorker.on('failed', (job, err) => {
+  console.error(`[sms-number-expiry] failed ${job?.id}:`, err.message);
+});
+smsNumberExpiryQueue.add(
+  'sweep',
+  {},
+  { repeat: { every: 24 * 60 * 60_000 }, jobId: 'sms-number-expiry-daily' }
+).catch(err => console.error('[sms-number-expiry] failed to schedule repeatable job:', err));
+
 announcementWorker.on('completed', job => {
   console.log(`[announcements] completed ${job.id}`);
 });
@@ -315,6 +334,7 @@ function gracefulShutdown(signal: string) {
     segmentAlertWorker.close(),
     ackEscalationWorker.close(),
     webhookDeliveryWorker.close(),
+    smsNumberExpiryWorker.close(),
   ])
     .then(() => process.exit(0))
     .catch(() => process.exit(1));
