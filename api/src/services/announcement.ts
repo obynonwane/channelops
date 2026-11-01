@@ -18,8 +18,10 @@ import { getChannelsBySpace } from '../repositories/channels.js';
 import { initDeliveryRows } from '../repositories/delivery.js';
 import { formatForPlatforms } from './formatter.js';
 import { dispatchAnnouncement } from './dispatcher.js';
-import { orgs, frequencyLog, partners, spaces, users, approvalVotes, announcements, announcementAcks, platformConnections, smsCreditAccounts, getSystemSetting } from '../db/index.js';
+import { orgs, frequencyLog, partners, spaces, users, approvalVotes, announcements, announcementAcks, platformConnections, smsCreditAccounts, variants, getSystemSetting } from '../db/index.js';
 import { sendPushToOrg } from '../lib/push-notify.js';
+import { checkWaCredits } from './wa-credits.js';
+import type { WaCategory } from './wa-credits.js';
 
 async function notifyAdminsUrgent(db: Db, orgId: string, announcementId: string, title: string) {
   const resendKey = process.env['RESEND_API_KEY'];
@@ -363,6 +365,17 @@ export async function approveAndSend(
         );
       }
     }
+  }
+
+  // ── WhatsApp credit pre-flight gate ─────────────────────────────────────────
+  const waChannels = liveChannels.filter(ch => ch.platform === 'whatsapp');
+  if (waChannels.length > 0) {
+    const waVariant = await db.query.variants.findFirst({
+      where: and(eq(variants.announcementId, id), eq(variants.platform, 'whatsapp')),
+      columns: { waCategory: true },
+    });
+    const waCategory = ((waVariant?.waCategory ?? 'marketing') as WaCategory);
+    await checkWaCredits(db, orgId, waChannels, waCategory);
   }
 
   // Prepare delivery rows for live channels.

@@ -1370,6 +1370,37 @@ export const smsCredits = {
     }),
 };
 
+export type WaCreditTransaction = {
+  id: string;
+  type: string;
+  amount: number;
+  balanceAfter: number;
+  description: string;
+  referenceId: string | null;
+  createdAt: string;
+};
+
+export type WaCategory = 'marketing' | 'utility' | 'authentication';
+
+export const waCredits = {
+  get: () => req<{ balance: number; transactions: WaCreditTransaction[] }>('/api/whatsapp-credits'),
+  purchase: (block: 'starter' | 'standard' | 'pro' | 'volume') =>
+    req<{ balance: number; added: number }>('/api/whatsapp-credits/purchase', {
+      method: 'POST',
+      body: JSON.stringify({ block }),
+    }),
+  classify: (text: string) =>
+    req<{ category: WaCategory; confidence: 'high' | 'medium' | 'low'; reason: string }>(
+      '/api/whatsapp-credits/classify',
+      { method: 'POST', body: JSON.stringify({ text }) }
+    ),
+  estimate: (announcementId: string) =>
+    req<{ category: WaCategory; totalCredits: number; channelCount: number; currentBalance: number }>(
+      '/api/whatsapp-credits/estimate',
+      { method: 'POST', body: JSON.stringify({ announcementId }) }
+    ),
+};
+
 export const smsNumber = {
   get: () => req<SmsNumber | { status: 'none' }>('/api/sms/number'),
   activate: (months: 3 | 6 | 12) =>
