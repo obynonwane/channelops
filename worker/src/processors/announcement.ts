@@ -158,7 +158,14 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
 
     const meta = conn.meta as Record<string, string> | null;
     const encryptedToken = meta?.['token'];
-    if (!encryptedToken) continue;
+    if (!encryptedToken) {
+      // SMS credits-path channels have no stored token — hand off to channel-dispatch
+      // where the credits check and platform Twilio send happen.
+      if (channel.platform === 'sms') {
+        await channelDispatchQueue.add('channel-dispatch', { announcementId, channelId: channel.id, env });
+      }
+      continue;
+    }
 
     const rawPayload = variant.payload as { title: string; text: string; subject?: string };
 

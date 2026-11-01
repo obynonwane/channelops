@@ -14,3 +14,6 @@ export const reminderQueue = new Queue('reminders', { connection });
 
 // Correction dispatch — enqueued by POST /announcements/:id/correct
 export const correctionQueue = new Queue('correction', { connection });
+
+// Per-channel send jobs — enqueued by the retry endpoint and the worker
+export const channelDispatchQueue = new Queue('channel-dispatch', { connection });

@@ -18,7 +18,7 @@ import { getChannelsBySpace } from '../repositories/channels.js';
 import { initDeliveryRows } from '../repositories/delivery.js';
 import { formatForPlatforms } from './formatter.js';
 import { dispatchAnnouncement } from './dispatcher.js';
-import { orgs, frequencyLog, partners, spaces, users, approvalVotes, announcements, announcementAcks, getSystemSetting } from '../db/index.js';
+import { orgs, frequencyLog, partners, spaces, users, approvalVotes, announcements, announcementAcks, platformConnections, smsCreditAccounts, getSystemSetting } from '../db/index.js';
 import { sendPushToOrg } from '../lib/push-notify.js';
 
 async function notifyAdminsUrgent(db: Db, orgId: string, announcementId: string, title: string) {
@@ -335,6 +335,35 @@ export async function approveAndSend(
 
   const newStatus = isScheduled ? 'scheduled' : 'sending';
   await updateAnnouncementStatus(db, id, orgId, newStatus, { approvedBy });
+
+  // ── SMS credit pre-flight gate ───────────────────────────────────────────────
+  // Count credits-path SMS channels (no BYOK accountSid). Must have enough credits
+  // before queuing — otherwise the send fan-out would partially succeed and leave
+  // a mix of sent + failed rows with no clean recovery path.
+  const smsChannels = liveChannels.filter(ch => ch.platform === 'sms');
+  if (smsChannels.length > 0) {
+    let creditsNeeded = 0;
+    for (const ch of smsChannels) {
+      const conn = await db.query.platformConnections.findFirst({
+        where: eq(platformConnections.id, ch.platformConnectionId),
+        columns: { meta: true },
+      });
+      const meta = conn?.meta as Record<string, unknown> | null;
+      if (!meta?.['accountSid']) creditsNeeded++;
+    }
+    if (creditsNeeded > 0) {
+      const acct = await db.query.smsCreditAccounts.findFirst({
+        where: eq(smsCreditAccounts.orgId, orgId),
+        columns: { balance: true },
+      });
+      const balance = acct?.balance ?? 0;
+      if (balance < creditsNeeded) {
+        throw new Error(
+          `Insufficient SMS credits. You need ${creditsNeeded} credit${creditsNeeded !== 1 ? 's' : ''} to reach all ${creditsNeeded} SMS contact${creditsNeeded !== 1 ? 's' : ''}, but your balance is ${balance}. Top up in Settings → SMS Credits.`
+        );
+      }
+    }
+  }
 
   // Prepare delivery rows for live channels.
   await initDeliveryRows(db, id, liveChannels.map(ch => ch.id));

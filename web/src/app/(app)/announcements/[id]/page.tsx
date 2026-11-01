@@ -56,6 +56,9 @@ export default function AnnouncementDetailPage() {
   const [sendingCorrection, setSendingCorrection] = useState(false);
   const [correctionError, setCorrectionError] = useState('');
   const [correctionSuccess, setCorrectionSuccess] = useState('');
+  const [retryingSms, setRetryingSms] = useState(false);
+  const [retryError, setRetryError] = useState('');
+  const [retrySuccess, setRetrySuccess] = useState('');
 
   useEffect(() => {
     auth.session().then(s => { if (s.user?.id) setCurrentUserId(s.user.id); }).catch(() => {});
@@ -170,6 +173,24 @@ export default function AnnouncementDetailPage() {
     }
   }
 
+  async function handleRetrySms() {
+    if (!id) return;
+    setRetryingSms(true);
+    setRetryError('');
+    setRetrySuccess('');
+    try {
+      const { retried } = await announcementsApi.retrySmsFailedSends(id);
+      setRetrySuccess(`${retried} SMS send${retried !== 1 ? 's' : ''} re-queued. Status will update shortly.`);
+      // Refresh delivery rows so the 'pending' reset is visible
+      const { delivery: fresh } = await announcementsApi.delivery(id);
+      setDelivery(fresh);
+    } catch (err) {
+      setRetryError(err instanceof Error ? err.message : 'Retry failed. Try again.');
+    } finally {
+      setRetryingSms(false);
+    }
+  }
+
   if (loading) {
     return (
       <div className="p-8">
@@ -192,9 +213,11 @@ export default function AnnouncementDetailPage() {
     );
   }
 
-  const sentCount   = delivery.filter(d => d.status === 'sent').length;
-  const failedCount = delivery.filter(d => d.status === 'failed').length;
-  const totalCount  = delivery.length;
+  const sentCount        = delivery.filter(d => d.status === 'sent').length;
+  const failedCount      = delivery.filter(d => d.status === 'failed').length;
+  const totalCount       = delivery.length;
+  const failedSmsCount   = delivery.filter(d => d.status === 'failed' && d.channel?.platform === 'sms').length;
+  const showSmsRetry     = failedSmsCount > 0 && (ann.status === 'sent' || ann.status === 'sending');
 
   // Post-send ack nudge: show for first 5 sent announcements when ack tracking is off
   const isSent = ann.status === 'sent';
@@ -406,6 +429,31 @@ export default function AnnouncementDetailPage() {
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Failed SMS sends — retry banner */}
+      {showSmsRetry && (
+        <div style={{ background: 'rgba(248,113,113,0.08)', border: '1px solid rgba(248,113,113,0.25)', borderRadius: 10, padding: '14px 18px', marginBottom: 20 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+            <div>
+              <p style={{ margin: '0 0 4px', fontSize: 14, fontWeight: 600, color: '#F87171' }}>
+                {failedSmsCount} SMS send{failedSmsCount !== 1 ? 's' : ''} failed
+              </p>
+              <p style={{ margin: 0, fontSize: 13, color: 'var(--color-text-secondary)' }}>
+                Top up your SMS credits, then retry to re-queue the failed contacts.
+              </p>
+            </div>
+            <button
+              onClick={handleRetrySms}
+              disabled={retryingSms}
+              style={{ padding: '8px 16px', borderRadius: 8, border: '1.5px solid rgba(248,113,113,0.4)', background: 'transparent', color: '#F87171', fontSize: 13, fontWeight: 600, cursor: retryingSms ? 'not-allowed' : 'pointer', opacity: retryingSms ? 0.6 : 1, whiteSpace: 'nowrap' }}
+            >
+              {retryingSms ? 'Retrying…' : `Retry ${failedSmsCount} send${failedSmsCount !== 1 ? 's' : ''}`}
+            </button>
+          </div>
+          {retryError && <p style={{ margin: '10px 0 0', fontSize: 13, color: '#F87171' }}>{retryError}</p>}
+          {retrySuccess && <p style={{ margin: '10px 0 0', fontSize: 13, color: '#4ADE80' }}>{retrySuccess}</p>}
         </div>
       )}
 

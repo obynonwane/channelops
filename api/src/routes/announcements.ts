@@ -3,8 +3,8 @@ import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { eq, and, desc, max, gte, ne, count, sql } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { correctionQueue } from '../queues.js';
-import { spaces, announcementVersions, correctionLog, linkClicks, approvalVotes, users, announcementAcks, partners, getSystemSetting, announcements as announcementsTable, deliveryLog } from '../db/index.js';
+import { correctionQueue, channelDispatchQueue } from '../queues.js';
+import { spaces, announcementVersions, correctionLog, linkClicks, approvalVotes, users, announcementAcks, partners, platformConnections, smsCreditAccounts, getSystemSetting, announcements as announcementsTable, deliveryLog } from '../db/index.js';
 import { orgContext } from '../middleware/org-context.js';
 import {
   createDraft,
@@ -711,4 +711,59 @@ announcementsRoute.post('/:id/acks/remind', async c => {
   }
 
   return c.json({ ok: true, pendingCount: pending.length, remindersSent: sent });
+});
+
+// Retry failed SMS sends for an announcement.
+// Re-queues credits-path SMS channels that have status='failed' in delivery_log.
+// Blocks if the org's credit balance is insufficient for all failed rows.
+announcementsRoute.post('/:id/retry-sms-failed', async c => {
+  const orgId = c.get('orgId');
+  const id = c.req.param('id');
+  const db = getDb();
+
+  const announcement = await getAnnouncement(db, id, orgId);
+  if (!announcement) return c.json({ error: 'Not found' }, 404);
+
+  // Get all failed delivery rows with channel info
+  const failedRows = await db.query.deliveryLog.findMany({
+    where: and(eq(deliveryLog.announcementId, id), eq(deliveryLog.status, 'failed')),
+    with: { channel: true },
+  });
+
+  // Filter to SMS channels using the credits path (no BYOK accountSid)
+  const toRetry: Array<{ channelId: string; platformConnectionId: string }> = [];
+  for (const row of failedRows) {
+    const ch = (row as unknown as { channel: { platform: string; platformConnectionId: string } }).channel;
+    if (ch?.platform !== 'sms') continue;
+    const conn = await db.query.platformConnections.findFirst({
+      where: eq(platformConnections.id, ch.platformConnectionId),
+      columns: { meta: true },
+    });
+    const meta = conn?.meta as Record<string, unknown> | null;
+    if (!meta?.['accountSid']) toRetry.push({ channelId: row.channelId, platformConnectionId: ch.platformConnectionId });
+  }
+
+  if (toRetry.length === 0) return c.json({ retried: 0 });
+
+  // Credit check
+  const acct = await db.query.smsCreditAccounts.findFirst({
+    where: eq(smsCreditAccounts.orgId, orgId),
+    columns: { balance: true },
+  });
+  const balance = acct?.balance ?? 0;
+  if (balance < toRetry.length) {
+    return c.json({
+      error: `Insufficient SMS credits. Need ${toRetry.length} credit${toRetry.length !== 1 ? 's' : ''} to retry all failed sends, but balance is ${balance}. Top up in Settings → SMS Credits.`,
+    }, 402);
+  }
+
+  // Re-queue each failed channel and reset its delivery status
+  for (const { channelId } of toRetry) {
+    await channelDispatchQueue.add('channel-dispatch', { announcementId: id, channelId, env: 'live' });
+    await db.update(deliveryLog)
+      .set({ status: 'pending', error: null })
+      .where(and(eq(deliveryLog.announcementId, id), eq(deliveryLog.channelId, channelId)));
+  }
+
+  return c.json({ retried: toRetry.length });
 });

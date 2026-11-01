@@ -131,6 +131,9 @@ export const announcements = {
 
   delivery: (id: string) =>
     req<{ delivery: DeliveryRow[] }>(`/api/announcements/${id}/delivery`),
+
+  retrySmsFailedSends: (id: string) =>
+    req<{ retried: number }>(`/api/announcements/${id}/retry-sms-failed`, { method: 'POST' }),
 };
 
 // ─── Channels ──────────────────────────────────────────────────────────────
