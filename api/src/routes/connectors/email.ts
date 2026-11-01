@@ -1,12 +1,14 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
+import dns from 'node:dns/promises';
 import { getDb } from '../../database.js';
 import { orgContext } from '../../middleware/org-context.js';
 import {
   createPlatformConnection,
   getPlatformConnection,
   getPlatformConnectionsByOrg,
+  updatePlatformConnectionMeta,
 } from '../../repositories/platform-connections.js';
 import type { HonoEnv } from '../../hono-types.js';
 
@@ -96,14 +98,68 @@ emailRoute.post('/connections/:id/verify', async c => {
   const connection = await getPlatformConnection(db, id, orgId);
   if (!connection) return c.json({ error: 'Not found' }, 404);
 
-  return c.json({
-    verified: false,
-    message: 'DNS changes can take up to 48 hours to propagate. Check again shortly.',
-    records: [
-      { type: 'TXT', name: 'resend._domainkey', verified: false },
+  const meta = connection.meta as Record<string, string | boolean> | null;
+  const domain = String(meta?.['domain'] ?? '');
+
+  // Attempt real DNS checks for each required record
+  type DnsRecord = { type: string; name: string; verified: boolean };
+  const records: DnsRecord[] = [];
+  let allVerified = false;
+
+  if (domain) {
+    // SPF — TXT record at @
+    let spfVerified = false;
+    try {
+      const txtRecords = await dns.resolveTxt(domain);
+      spfVerified = txtRecords.some(r => r.join('').includes('include:_spf.resend.com'));
+    } catch { /* DNS lookup failed — record not found */ }
+    records.push({ type: 'TXT', name: '@', verified: spfVerified });
+
+    // DKIM — TXT record at resend._domainkey
+    let dkimVerified = false;
+    try {
+      await dns.resolveTxt(`resend._domainkey.${domain}`);
+      dkimVerified = true;
+    } catch { /* not found */ }
+    records.push({ type: 'TXT', name: 'resend._domainkey', verified: dkimVerified });
+
+    // DMARC — TXT record at _dmarc
+    let dmarcVerified = false;
+    try {
+      const dmarcRecords = await dns.resolveTxt(`_dmarc.${domain}`);
+      dmarcVerified = dmarcRecords.some(r => r.join('').includes('v=DMARC1'));
+    } catch { /* not found */ }
+    records.push({ type: 'TXT', name: '_dmarc', verified: dmarcVerified });
+
+    // MX — feedback-smtp.resend.com
+    let mxVerified = false;
+    try {
+      const mxRecords = await dns.resolveMx(domain);
+      mxVerified = mxRecords.some(r => r.exchange.includes('resend.com'));
+    } catch { /* not found */ }
+    records.push({ type: 'MX', name: '@', verified: mxVerified });
+
+    allVerified = records.every(r => r.verified);
+
+    if (allVerified && !meta?.['dnsVerified']) {
+      // Persist the verified state so sends can proceed
+      const updatedMeta = { ...(meta as Record<string, unknown>), dnsVerified: true };
+      await updatePlatformConnectionMeta(db, id, orgId, updatedMeta);
+    }
+  } else {
+    records.push(
       { type: 'TXT', name: '@', verified: false },
+      { type: 'TXT', name: 'resend._domainkey', verified: false },
       { type: 'TXT', name: '_dmarc', verified: false },
-      { type: 'MX',  name: '@', verified: false },
-    ],
+      { type: 'MX', name: '@', verified: false },
+    );
+  }
+
+  return c.json({
+    verified: allVerified,
+    message: allVerified
+      ? 'All DNS records verified. Custom domain sends are enabled.'
+      : 'Some DNS records are missing or not yet propagated. Check again in a few minutes.',
+    records,
   });
 });

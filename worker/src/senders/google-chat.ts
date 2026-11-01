@@ -4,19 +4,57 @@ import { refreshGoogleToken } from '../lib/refresh-oauth-token.js';
 type SendPayload = { title: string; text: string; attachmentUrls?: string[] };
 
 /**
+ * Build a Google Chat Card v2 payload.
+ */
+function buildCard(payload: SendPayload): object {
+  const widgets: object[] = [];
+
+  if (payload.title) {
+    widgets.push({
+      decoratedText: {
+        text: `<b>${payload.title}</b>`,
+      },
+    });
+  }
+
+  widgets.push({
+    textParagraph: { text: payload.text },
+  });
+
+  if (payload.attachmentUrls && payload.attachmentUrls.length > 0) {
+    widgets.push({
+      buttonList: {
+        buttons: payload.attachmentUrls.map(url => ({
+          text: url.split('/').pop() ?? 'Attachment',
+          onClick: { openLink: { url } },
+        })),
+      },
+    });
+  }
+
+  return {
+    cardsV2: [
+      {
+        cardId: `msg-${Date.now()}`,
+        card: {
+          header: payload.title ? { title: payload.title } : undefined,
+          sections: [{ widgets }],
+        },
+      },
+    ],
+  };
+}
+
+/**
  * Send via Google Chat API (OAuth connection).
+ * Uses Card v2 format for rich rendering.
  */
 async function sendViaChatApi(opts: {
   accessToken: string;
   spaceName: string;  // e.g. "spaces/AAABBB"
   payload: SendPayload;
 }): Promise<{ messageId: string }> {
-  const attachmentText = opts.payload.attachmentUrls && opts.payload.attachmentUrls.length > 0
-    ? '\n\nAttachments:\n' + opts.payload.attachmentUrls.join('\n')
-    : '';
-  const text = (opts.payload.title
-    ? `*${opts.payload.title}*\n\n${opts.payload.text}`
-    : opts.payload.text) + attachmentText;
+  const card = buildCard(opts.payload);
 
   const res = await fetch(
     `https://chat.googleapis.com/v1/${opts.spaceName}/messages`,
@@ -26,7 +64,7 @@ async function sendViaChatApi(opts: {
         Authorization: `Bearer ${opts.accessToken}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ text }),
+      body: JSON.stringify(card),
     }
   );
 

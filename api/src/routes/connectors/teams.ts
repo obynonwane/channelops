@@ -70,12 +70,36 @@ teamsRoute.get('/oauth/start', orgContext, async c => {
   );
 });
 
+// ── Admin consent URL ─────────────────────────────────────────────────────────
+
+teamsRoute.get('/admin-consent-url', orgContext, async c => {
+  if (!CLIENT_ID()) {
+    return c.json({ error: 'Teams OAuth not configured.' }, 501);
+  }
+  const params = new URLSearchParams({
+    client_id: CLIENT_ID(),
+    redirect_uri: REDIRECT_URI(),
+    scope: SCOPES,
+  });
+  const url = `https://login.microsoftonline.com/${TENANT_ID()}/adminconsent?${params}`;
+  return c.json({ url });
+});
+
 // ── OAuth: callback ───────────────────────────────────────────────────────────
 
 teamsRoute.get('/oauth/callback', async c => {
-  const { code, state, error: oauthErr } = c.req.query() as Record<string, string | undefined>;
+  const { code, state, error: oauthErr, admin_consent } = c.req.query() as Record<string, string | undefined>;
+
+  // IT admin completed admin consent — redirect back with success notice
+  if (admin_consent === 'True' && !code) {
+    return c.redirect(`${WEB_URL()}/settings/integrations?teams_admin_consent=done`);
+  }
 
   if (oauthErr) {
+    // Azure AD requires admin consent before users can authorize
+    if (oauthErr === 'access_denied' || oauthErr === 'admin_consent_required') {
+      return c.redirect(`${WEB_URL()}/settings/integrations?error=teams_admin_required`);
+    }
     return c.redirect(`${WEB_URL()}/settings/integrations?error=teams_denied`);
   }
   if (!code || !state) {
@@ -277,4 +301,69 @@ teamsRoute.delete('/connections/:id', orgContext, async c => {
   const deleted = await deletePlatformConnection(db, id, orgId);
   if (!deleted) return c.json({ error: 'Connection not found' }, 404);
   return c.json({ ok: true });
+});
+
+// ── IT admin approval request ─────────────────────────────────────────────────
+// Sends an email to the IT admin with a link to approve the Teams app in the
+// Teams Admin Center. Used when a customer's org-level approval is required.
+
+const adminApprovalSchema = z.object({
+  adminEmail: z.string().email(),
+  orgName: z.string().min(1).max(200),
+});
+
+teamsRoute.post('/admin-approval', orgContext, zValidator('json', adminApprovalSchema), async c => {
+  const { adminEmail, orgName } = c.req.valid('json');
+  const resendKey = process.env['RESEND_API_KEY'];
+  const emailFrom = process.env['EMAIL_FROM'] ?? 'noreply@channelops.io';
+  const appUrl = process.env['NEXT_PUBLIC_APP_URL'] ?? 'https://app.channelops.io';
+  const teamsAdminUrl = 'https://admin.teams.microsoft.com/policies/app-permission';
+
+  if (!resendKey) {
+    return c.json({ error: 'Email not configured' }, 501);
+  }
+
+  const body = `Hi,
+
+${orgName} is trying to connect Microsoft Teams to ChannelOps to send partner announcements.
+
+Before they can do this, a Teams administrator needs to allow the ChannelOps app in your organisation's Teams Admin Center.
+
+This is a one-time step that typically takes:
+  • Small companies (< 100 people): same day
+  • Mid-size (100–1,000): 1–5 business days
+  • Enterprise (1,000+): 1–4 weeks (security review)
+
+To approve:
+1. Go to the Teams Admin Center: ${teamsAdminUrl}
+2. Find "ChannelOps" in the list of third-party apps
+3. Set it to "Allowed" for your organisation
+
+Once approved, your team can immediately connect their Teams channels.
+
+Questions? Reply to this email or visit ${appUrl}/help.
+
+— The ChannelOps team`;
+
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${resendKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      from: emailFrom,
+      to: adminEmail,
+      subject: `⚠ Action needed — Approve ChannelOps in Teams Admin Center (${orgName})`,
+      text: body,
+    }),
+  });
+
+  if (!res.ok) {
+    const text = await res.text();
+    console.error('[Teams admin approval] email failed:', text);
+    return c.json({ error: 'Failed to send approval request email' }, 502);
+  }
+
+  return c.json({ ok: true, message: `Approval request sent to ${adminEmail}` });
 });

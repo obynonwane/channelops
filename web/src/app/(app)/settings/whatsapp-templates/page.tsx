@@ -51,7 +51,7 @@ export default function WhatsAppTemplatesPage() {
   const [syncing, setSyncing] = useState(false);
 
   // Profile state
-  const [profileTab, setProfileTab] = useState<'templates' | 'profile'>('templates');
+  const [profileTab, setProfileTab] = useState<'templates' | 'profile' | 'migration'>('templates');
   const [profile, setProfile] = useState<Record<string, unknown> | null>(null);
   const [profileForm, setProfileForm] = useState({ about: '', description: '', email: '', address: '', websites: ['', ''], vertical: '' });
   const [profileSaving, setProfileSaving] = useState(false);
@@ -204,10 +204,10 @@ export default function WhatsAppTemplatesPage() {
 
       {/* Tabs */}
       <div style={{ display: 'flex', gap: 0, border: '1px solid #E5E3DF', borderRadius: 6, overflow: 'hidden', marginBottom: '1.5rem', width: 'fit-content' }}>
-        {(['templates', 'profile'] as const).map(tab => (
+        {(['templates', 'profile', 'migration'] as const).map(tab => (
           <button key={tab} onClick={() => setProfileTab(tab)}
             style={{ padding: '7px 20px', background: profileTab === tab ? '#0F0E0C' : '#fff', color: profileTab === tab ? '#fff' : '#374151', border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 500 }}>
-            {tab === 'templates' ? 'Message Templates' : 'Business Profile'}
+            {tab === 'templates' ? 'Message Templates' : tab === 'profile' ? 'Business Profile' : 'Number Migration'}
           </button>
         ))}
       </div>
@@ -326,6 +326,64 @@ export default function WhatsAppTemplatesPage() {
             style={{ padding: '8px 20px', background: '#C84000', color: '#fff', border: 'none', borderRadius: 6, fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
             {profileSaving ? 'Saving…' : 'Save profile'}
           </button>
+        </div>
+      )}
+
+      {profileTab === 'migration' && (
+        <div style={card}>
+          <h2 style={{ fontSize: 16, fontWeight: 600, color: '#0F0E0C', margin: '0 0 0.5rem' }}>Number Migration Guide</h2>
+          <p style={{ fontSize: 13, color: '#6B7280', margin: '0 0 1.5rem' }}>
+            Migrating a WhatsApp Business number to ChannelOps requires coordination with Meta and takes 5–15 days.
+          </p>
+
+          {[
+            {
+              step: '1',
+              title: 'Verify you own the number',
+              body: 'The phone number must be under your control. Numbers registered with another WhatsApp Business API provider need to be released first.',
+            },
+            {
+              step: '2',
+              title: 'Export your message history (optional)',
+              body: 'WhatsApp does not transfer message history between providers. Download a backup from your current provider before migrating.',
+            },
+            {
+              step: '3',
+              title: 'Delete the number from your current provider',
+              body: "Log in to your current BSP's dashboard and remove the WhatsApp number. The number enters a cooldown period of up to 30 days — you cannot reuse it immediately on another provider.",
+            },
+            {
+              step: '4',
+              title: 'Register with Meta via ChannelOps',
+              body: 'Once the cooldown expires, go to Settings → Integrations and click Connect WhatsApp. Enter your Twilio credentials and your phone number. Meta will verify ownership via OTP.',
+            },
+            {
+              step: '5',
+              title: 'Notify your partners',
+              body: 'Send an announcement via another channel (email or Telegram) telling partners your WhatsApp number is the same but may need to be saved again as a new contact.',
+            },
+            {
+              step: '6',
+              title: 'Resubmit templates',
+              body: 'Message templates are not transferred. Recreate and resubmit them on the Message Templates tab. Allow 24–48 hours for Meta approval.',
+            },
+          ].map(({ step, title, body }) => (
+            <div key={step} style={{ display: 'flex', gap: 16, marginBottom: '1.25rem' }}>
+              <div style={{ width: 28, height: 28, borderRadius: '50%', background: '#0F0E0C', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 700, flexShrink: 0 }}>{step}</div>
+              <div>
+                <p style={{ fontSize: 14, fontWeight: 600, color: '#0F0E0C', margin: '2px 0 4px' }}>{title}</p>
+                <p style={{ fontSize: 13, color: '#6B7280', margin: 0 }}>{body}</p>
+              </div>
+            </div>
+          ))}
+
+          <div style={{ background: '#FEF3C7', border: '1px solid #FCD34D', borderRadius: 8, padding: '12px 16px', marginTop: '0.5rem' }}>
+            <p style={{ fontSize: 13, color: '#92400E', margin: 0 }}>
+              <strong>Need help?</strong> Number migration is complex. Contact your account manager or{' '}
+              <a href="mailto:support@channelops.io" style={{ color: '#C84000' }}>support@channelops.io</a>{' '}
+              and we'll walk you through it step by step.
+            </p>
+          </div>
         </div>
       )}
 

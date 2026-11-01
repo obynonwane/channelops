@@ -179,15 +179,15 @@ describe('syncSlackChannels - auto-invite', () => {
 
   beforeEach(() => {
     mockJoin.mockResolvedValue({});
-    vi.mocked(WebClient).mockImplementation(function (this: Record<string, unknown>) {
-      this['conversations'] = { list: mockConversationsList, join: mockJoin };
-    });
+    vi.mocked(WebClient).mockImplementation(function (this: WebClient) {
+      (this as unknown as Record<string, unknown>)['conversations'] = { list: mockConversationsList, join: mockJoin };
+    } as unknown as typeof WebClient);
   });
 
   afterEach(() => {
-    vi.mocked(WebClient).mockImplementation(function (this: Record<string, unknown>) {
-      this['conversations'] = { list: mockConversationsList };
-    });
+    vi.mocked(WebClient).mockImplementation(function (this: WebClient) {
+      (this as unknown as Record<string, unknown>)['conversations'] = { list: mockConversationsList };
+    } as unknown as typeof WebClient);
     vi.clearAllMocks();
   });
 

@@ -4,6 +4,59 @@ type SendPayload = { title: string; text: string; attachmentUrls?: string[] };
 type Branding = { displayName?: string | null; logoUrl?: string | null };
 
 /**
+ * Build an Adaptive Card body for Teams Graph API messages.
+ */
+function buildAdaptiveCard(payload: SendPayload): object {
+  const bodyItems: object[] = [];
+
+  if (payload.title) {
+    bodyItems.push({
+      type: 'TextBlock',
+      text: payload.title,
+      weight: 'Bolder',
+      size: 'Medium',
+      wrap: true,
+    });
+  }
+
+  bodyItems.push({
+    type: 'TextBlock',
+    text: payload.text,
+    wrap: true,
+  });
+
+  if (payload.attachmentUrls && payload.attachmentUrls.length > 0) {
+    bodyItems.push({
+      type: 'TextBlock',
+      text: 'Attachments:',
+      weight: 'Bolder',
+      wrap: true,
+    });
+    for (const url of payload.attachmentUrls) {
+      const name = url.split('/').pop() ?? url;
+      bodyItems.push({
+        type: 'ActionSet',
+        actions: [{ type: 'Action.OpenUrl', title: name, url }],
+      });
+    }
+  }
+
+  return {
+    type: 'message',
+    attachments: [
+      {
+        contentType: 'application/vnd.microsoft.card.adaptive',
+        content: {
+          type: 'AdaptiveCard',
+          version: '1.4',
+          body: bodyItems,
+        },
+      },
+    ],
+  };
+}
+
+/**
  * Send via Microsoft Graph API (OAuth connection).
  * Uses Adaptive Card format for rich rendering.
  */
@@ -13,12 +66,7 @@ async function sendViaGraphApi(opts: {
   channelId: string;
   payload: SendPayload;
 }): Promise<{ messageId: string }> {
-  const attachmentHtml = opts.payload.attachmentUrls && opts.payload.attachmentUrls.length > 0
-    ? '<br><br><b>Attachments:</b><br>' + opts.payload.attachmentUrls.map(u => `<a href="${u}">${u.split('/').pop() ?? u}</a>`).join('<br>')
-    : '';
-  const body = (opts.payload.title
-    ? `<b>${opts.payload.title}</b><br>${opts.payload.text}`
-    : opts.payload.text) + attachmentHtml;
+  const card = buildAdaptiveCard(opts.payload);
 
   const res = await fetch(
     `https://graph.microsoft.com/v1.0/teams/${encodeURIComponent(opts.teamId)}/channels/${encodeURIComponent(opts.channelId)}/messages`,
@@ -28,9 +76,7 @@ async function sendViaGraphApi(opts: {
         Authorization: `Bearer ${opts.accessToken}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({
-        body: { contentType: 'html', content: body },
-      }),
+      body: JSON.stringify(card),
     }
   );
 

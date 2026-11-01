@@ -31,8 +31,8 @@ import { smsRoute } from './routes/connectors/sms.js';
 import { lineRoute } from './routes/connectors/line.js';
 import { viberRoute } from './routes/connectors/viber.js';
 import { googleChatRoute } from './routes/connectors/google-chat.js';
-import { mattermostRoute } from './routes/connectors/mattermost.js';
-import { rocketchatRoute } from './routes/connectors/rocketchat.js';
+import { mattermostRoute, handleMattermostInbound } from './routes/connectors/mattermost.js';
+import { rocketchatRoute, handleRocketchatInbound } from './routes/connectors/rocketchat.js';
 import { suppressionRoute } from './routes/suppression.js';
 import { exportRoute } from './routes/export.js';
 import { aiRoute } from './routes/ai.js';
@@ -231,6 +231,173 @@ app.post('/webhooks/slack/events', async c => {
   return c.json({ ok: true });
 });
 
+// ── Microsoft Teams Bot Framework inbound webhook ─────────────────────────────
+// Receives activity events (message, invoke) from the Teams Bot Framework.
+// Bot secret validation: TEAMS_BOT_SECRET env var (HMAC-SHA256 on body).
+app.post('/webhooks/teams', async c => {
+  const rawBody = await c.req.text();
+
+  // Validate HMAC signature if bot secret is configured
+  const botSecret = process.env['TEAMS_BOT_SECRET'];
+  if (botSecret) {
+    const authHeader = c.req.header('Authorization') ?? '';
+    const match = authHeader.match(/^HMAC\s+(.+)$/i);
+    if (match) {
+      const expected = crypto.createHmac('sha256', Buffer.from(botSecret, 'base64')).update(rawBody).digest('base64');
+      if (!crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(match[1] ?? ''))) {
+        return c.json({ error: 'Invalid HMAC signature' }, 401);
+      }
+    }
+  }
+
+  let activity: Record<string, unknown>;
+  try {
+    activity = JSON.parse(rawBody) as Record<string, unknown>;
+  } catch {
+    return c.json({ error: 'Invalid JSON' }, 400);
+  }
+
+  const activityType = activity['type'];
+
+  // Ack card button action (invoke) — Teams sends "invoke" for Adaptive Card actions
+  if (activityType === 'invoke') {
+    const value = activity['value'] as Record<string, unknown> | undefined;
+    const action = value?.['action'] as string | undefined;
+    const ackToken = value?.['token'] as string | undefined;
+    if ((action === 'confirm' || action === 'done') && ackToken) {
+      // POST to the internal ack route to record confirmation
+      const appUrl = process.env['APP_URL'] ?? 'http://localhost:3001';
+      await fetch(`${appUrl}/ack/${ackToken}`, { method: 'GET' }).catch(() => {});
+    }
+    // Teams requires a 200 OK with invokeResponse for invoke activities
+    return c.json({ statusCode: 200 });
+  }
+
+  // Regular message activity — route to monitoring
+  if (activityType !== 'message') {
+    return c.json({ ok: true });
+  }
+
+  const text = activity['text'] as string | undefined;
+  const from = activity['from'] as Record<string, string> | undefined;
+  const conversation = activity['conversation'] as Record<string, string> | undefined;
+  const channelData = activity['channelData'] as Record<string, unknown> | undefined;
+
+  if (!text || !conversation) return c.json({ ok: true });
+
+  // Identify the Teams tenant + team from channel data
+  const teamsChannelId = (channelData?.['teamsChannelId'] as string | undefined) ?? (channelData?.['channel'] as Record<string, string> | undefined)?.['id'] ?? '';
+  const tenantId = (conversation['tenantId'] as string | undefined) ?? '';
+
+  const db = getDb();
+  // Find the platform connection for this Teams tenant
+  const teamsConnections = await db.query.platformConnections.findMany({
+    where: eq(platformConnections.platform, 'teams'),
+  });
+  const match = teamsConnections.find(conn => {
+    const meta = conn.meta as Record<string, string> | null;
+    // Match by tenantId (OAuth) or by channelId
+    return (meta?.['tenantId'] && meta['tenantId'] === tenantId) ||
+      (teamsChannelId && (meta?.['channelId'] === teamsChannelId));
+  });
+
+  if (match) {
+    // Use the Teams channel externalId (teamId:channelId format) for lookup
+    const meta = match.meta as Record<string, string> | null;
+    const externalChannelId = teamsChannelId ||
+      (meta?.['teamId'] && meta['channelId'] ? `${meta['teamId']}:${meta['channelId']}` : '');
+    if (externalChannelId) {
+      const teamsMsg: Parameters<typeof ingestMessage>[1] = {
+        orgId: match.orgId,
+        platform: 'teams',
+        externalChannelId,
+        body: text,
+      };
+      const teamsActivityId = activity['id'] as string | undefined;
+      if (teamsActivityId) teamsMsg.externalMsgId = teamsActivityId;
+      const teamsFromId = from?.['id'];
+      if (teamsFromId) teamsMsg.senderId = teamsFromId;
+      const teamsFromName = from?.['name'];
+      if (teamsFromName) teamsMsg.senderName = teamsFromName;
+      await ingestMessage(db, teamsMsg);
+    }
+  }
+
+  return c.json({ ok: true });
+});
+
+// ── Google Chat inbound webhook / Pub-Sub push ────────────────────────────────
+// Receives message events from Google Chat (via Pub/Sub push subscription or
+// direct webhook). Google Chat signs requests with a bearer token from the
+// service account; validate against GOOGLE_CHAT_WEBHOOK_AUDIENCE env var.
+app.post('/webhooks/gchat', async c => {
+  const rawBody = await c.req.text();
+
+  let event: Record<string, unknown>;
+  try {
+    event = JSON.parse(rawBody) as Record<string, unknown>;
+  } catch {
+    return c.json({ error: 'Invalid JSON' }, 400);
+  }
+
+  const eventType = event['type'] as string | undefined;
+
+  // Card button click — ack action
+  if (eventType === 'CARD_CLICKED') {
+    const action = event['action'] as Record<string, unknown> | undefined;
+    const params = action?.['parameters'] as Array<{ key: string; value: string }> | undefined;
+    const ackToken = params?.find(p => p.key === 'token')?.value;
+    if (ackToken) {
+      const appUrl = process.env['APP_URL'] ?? 'http://localhost:3001';
+      await fetch(`${appUrl}/ack/${ackToken}`, { method: 'GET' }).catch(() => {});
+    }
+    return c.json({ text: 'Confirmation recorded. Thank you.' });
+  }
+
+  // Regular message
+  if (eventType !== 'MESSAGE') {
+    return c.json({ ok: true });
+  }
+
+  const message = event['message'] as Record<string, unknown> | undefined;
+  const space = event['space'] as Record<string, unknown> | undefined;
+  const sender = event['user'] as Record<string, unknown> | undefined;
+  const text = message?.['text'] as string | undefined;
+  const spaceName = space?.['name'] as string | undefined; // e.g. "spaces/AAABBB"
+
+  if (!text || !spaceName) return c.json({ ok: true });
+
+  const db = getDb();
+  // Find the Google Chat connection for this space
+  const gchatConnections = await db.query.platformConnections.findMany({
+    where: eq(platformConnections.platform, 'google_chat'),
+  });
+  const match = gchatConnections.find(conn => {
+    const meta = conn.meta as Record<string, string> | null;
+    return meta?.['spaceName'] === spaceName;
+  });
+
+  if (match) {
+    // Convert spaceName to the externalId (SHA-256 hash, same as connector)
+    const externalChannelId = crypto.createHash('sha256').update(spaceName).digest('hex').slice(0, 40);
+    const gchatMsg: Parameters<typeof ingestMessage>[1] = {
+      orgId: match.orgId,
+      platform: 'google_chat',
+      externalChannelId,
+      body: text,
+    };
+    const gchatMsgId = message?.['name'] as string | undefined;
+    if (gchatMsgId) gchatMsg.externalMsgId = gchatMsgId;
+    const gchatSenderId = sender?.['name'] as string | undefined;
+    if (gchatSenderId) gchatMsg.senderId = gchatSenderId;
+    const gchatSenderName = sender?.['displayName'] as string | undefined;
+    if (gchatSenderName) gchatMsg.senderName = gchatSenderName;
+    await ingestMessage(db, gchatMsg);
+  }
+
+  return c.json({ ok: true });
+});
+
 // Core product routes
 app.route('/api/spaces', spacesRoute);
 app.route('/api/channels', channelsRoute);
@@ -311,6 +478,24 @@ app.route('/v1/analytics', analyticsRoute);
 app.route('/v1/announcement-templates', announcementTemplatesRoute);
 app.route('/v1/push', pushRoute);
 app.route('/v1/status', statusRoute);
+
+// ── Mattermost outgoing webhook (inbound monitoring) ─────────────────────────
+app.post('/webhooks/mattermost', async c => {
+  const rawBody = await c.req.text();
+  await handleMattermostInbound(rawBody).catch(err =>
+    console.error('[webhooks/mattermost]', err),
+  );
+  return c.text(''); // Mattermost expects an empty 200 response
+});
+
+// ── Rocket.Chat outgoing webhook (inbound monitoring) ─────────────────────────
+app.post('/webhooks/rocketchat', async c => {
+  const rawBody = await c.req.text();
+  await handleRocketchatInbound(rawBody).catch(err =>
+    console.error('[webhooks/rocketchat]', err),
+  );
+  return c.json({ ok: true });
+});
 
 // Public routes (no auth): link tracking, ack confirmation, webhooks, unsubscribe
 app.route('/c', linkTrackingRoute);

@@ -53,8 +53,44 @@ export async function processChannelHealth(data: ChannelHealthJob): Promise<void
         headers: { Authorization: `Bot ${token}` },
       });
       isHealthy = res.ok;
+    } else if (channel.platform === 'teams') {
+      const { decryptSecret } = await import('../db/index.js');
+      const typedMeta = meta as Record<string, unknown> | null;
+      if (typedMeta?.['authType'] === 'oauth' && typedMeta['accessToken']) {
+        const accessToken = decryptSecret(typedMeta['accessToken'] as string);
+        const res = await fetch('https://graph.microsoft.com/v1.0/me', {
+          headers: { Authorization: `Bearer ${accessToken}` },
+        });
+        isHealthy = res.ok;
+        if (!res.ok && (res.status === 401 || res.status === 403)) {
+          await db
+            .update(platformConnections)
+            .set({ status: 'revoked' })
+            .where(eq(platformConnections.id, conn.id));
+        }
+      } else {
+        isHealthy = !!token;
+      }
+    } else if (channel.platform === 'google_chat') {
+      const { decryptSecret } = await import('../db/index.js');
+      const typedMeta = meta as Record<string, unknown> | null;
+      if (typedMeta?.['authType'] === 'oauth' && typedMeta['accessToken']) {
+        const accessToken = decryptSecret(typedMeta['accessToken'] as string);
+        const res = await fetch('https://www.googleapis.com/oauth2/v1/tokeninfo', {
+          headers: { Authorization: `Bearer ${accessToken}` },
+        });
+        isHealthy = res.ok;
+        if (!res.ok && res.status === 401) {
+          await db
+            .update(platformConnections)
+            .set({ status: 'revoked' })
+            .where(eq(platformConnections.id, conn.id));
+        }
+      } else {
+        isHealthy = !!token;
+      }
     } else {
-      // Teams, WhatsApp, SMS, email, etc. — assume healthy when token exists
+      // WhatsApp, SMS, email, etc. — assume healthy when token exists
       isHealthy = !!token;
     }
   } catch {

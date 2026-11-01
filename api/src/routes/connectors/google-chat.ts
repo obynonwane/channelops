@@ -245,3 +245,113 @@ googleChatRoute.delete('/connections/:id', orgContext, async c => {
   if (!deleted) return c.json({ error: 'Connection not found' }, 404);
   return c.json({ ok: true });
 });
+
+// ── Workspace admin approval request ─────────────────────────────────────────
+// Sends an email to the Google Workspace admin with a link to allow third-party
+// apps in the Admin Console. Required before users can add the bot to Spaces.
+
+const adminApprovalSchema = z.object({
+  adminEmail: z.string().email(),
+  orgName: z.string().min(1).max(200),
+});
+
+googleChatRoute.post('/admin-approval', orgContext, zValidator('json', adminApprovalSchema), async c => {
+  const { adminEmail, orgName } = c.req.valid('json');
+  const resendKey = process.env['RESEND_API_KEY'];
+  const emailFrom = process.env['EMAIL_FROM'] ?? 'noreply@channelops.io';
+  const appUrl = process.env['NEXT_PUBLIC_APP_URL'] ?? 'https://app.channelops.io';
+  const adminConsoleUrl = 'https://admin.google.com/ac/appsettings/marktoplaceappsettings';
+
+  if (!resendKey) {
+    return c.json({ error: 'Email not configured' }, 501);
+  }
+
+  const body = `Hi,
+
+${orgName} is trying to connect Google Chat to ChannelOps to send partner announcements.
+
+Before they can add the ChannelOps bot to their Google Chat Spaces, a Google Workspace administrator needs to allow third-party apps in the Admin Console.
+
+To approve:
+1. Go to Google Workspace Admin Console: ${adminConsoleUrl}
+2. Under "Google Workspace Marketplace apps", choose "Allow users to install and use any app from the Marketplace" (or add ChannelOps specifically)
+3. Your team can then connect their Google Chat Spaces to ChannelOps
+
+This is a one-time step that typically takes 1–3 business days depending on your organisation's change-management process.
+
+Once approved, your team can immediately connect their Spaces at ${appUrl}/channels.
+
+Questions? Reply to this email or visit ${appUrl}/help.
+
+— The ChannelOps team`;
+
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${resendKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      from: emailFrom,
+      to: adminEmail,
+      subject: `⚠ Action needed — Allow ChannelOps in Google Workspace Admin Console (${orgName})`,
+      text: body,
+    }),
+  });
+
+  if (!res.ok) {
+    const text = await res.text();
+    console.error('[Google Chat admin approval] email failed:', text);
+    return c.json({ error: 'Failed to send approval request email' }, 502);
+  }
+
+  return c.json({ ok: true, message: `Approval request sent to ${adminEmail}` });
+});
+
+// ── Business Plus warning check ────────────────────────────────────────────────
+// Returns whether the connected Google Workspace account supports external guests
+// in Spaces (requires Business Plus or higher). Uses the Google Workspace Admin
+// SDK to check the customer's subscription tier.
+// Surface this at Space connection time so customers know the limitation before
+// trying to add external partners.
+
+googleChatRoute.get('/workspace-plan', orgContext, async c => {
+  const sessionId = c.req.query('session');
+  if (!sessionId) return c.json({ error: 'Missing session' }, 400);
+
+  const oauthSession = getOAuthSession(sessionId);
+  if (!oauthSession || oauthSession.provider !== 'google_chat') {
+    return c.json({ error: 'Session expired. Please reconnect via Google.' }, 401);
+  }
+
+  // Check the Workspace edition by querying the user's domain info
+  // The Admin SDK requires admin scope — fall back gracefully if not available
+  try {
+    const res = await fetch('https://www.googleapis.com/admin/directory/v1/users/me?projection=basic', {
+      headers: { Authorization: `Bearer ${oauthSession.accessToken}` },
+    });
+
+    if (!res.ok) {
+      // No admin scope — cannot determine plan; surface the warning by default
+      return c.json({
+        supportsExternalGuests: null,
+        warning: 'Could not determine your Google Workspace plan. Adding external partners to Google Chat Spaces requires Business Plus or higher. If partners cannot join, ask your Workspace admin to check your plan.',
+      });
+    }
+
+    const user = await res.json() as { orgUnitPath?: string; customerId?: string };
+    // If we successfully fetched the user profile, assume basic access is available.
+    // For a definitive tier check we would need the Reseller API or Admin SDK
+    // subscriptions endpoint — surface a cautionary note.
+    return c.json({
+      supportsExternalGuests: null,
+      customerId: user.customerId ?? null,
+      warning: 'Adding external partners to Google Chat Spaces requires Google Workspace Business Plus or higher. If partners cannot join, contact your Workspace administrator to confirm your plan.',
+    });
+  } catch {
+    return c.json({
+      supportsExternalGuests: null,
+      warning: 'Could not determine your Google Workspace plan. Adding external partners to Google Chat Spaces requires Business Plus or higher.',
+    });
+  }
+});

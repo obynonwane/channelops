@@ -59,9 +59,10 @@ const PLATFORM_COLOR: Record<string, string> = {
 
 export default function IntegrationsPage() {
   const params = useSearchParams();
-  const justConnected   = params.get('connected');
-  const justConnectedId = params.get('id');
-  const oauthError      = params.get('error');
+  const justConnected      = params.get('connected');
+  const justConnectedId    = params.get('id');
+  const oauthError         = params.get('error');
+  const teamsAdminConsent  = params.get('teams_admin_consent');
 
   const [slackConns,       setSlackConns]       = useState<Connection[]>([]);
   const [discordConns,     setDiscordConns]     = useState<Connection[]>([]);
@@ -160,7 +161,7 @@ export default function IntegrationsPage() {
   const [waModal,    setWaModal]    = useState(false);
   const [waSid,      setWaSid]      = useState('');
   const [waToken,    setWaToken]    = useState('');
-  const [waStep,     setWaStep]     = useState(1);
+  const [waStep,     setWaStep]     = useState(0);
   const [waConnecting, setWaConnecting] = useState(false);
   const [waError,    setWaError]    = useState('');
 
@@ -756,7 +757,7 @@ export default function IntegrationsPage() {
               </div>
             </div>
             <button
-              onClick={() => { setWaModal(true); setWaStep(1); }}
+              onClick={() => { setWaModal(true); setWaStep(0); }}
               className="shrink-0 gradient-btn px-4 py-2 rounded-lg text-sm font-semibold text-white"
             >
               Connect
@@ -771,21 +772,23 @@ export default function IntegrationsPage() {
         <WebhookPlatformCard
           id="teams"
           name="Microsoft Teams"
-          desc="Post to Teams channels via incoming webhook."
+          desc="Post to Teams channels via Microsoft Graph or incoming webhook."
           connections={teamsConns}
           onConnect={() => setTeamsModal(true)}
           onDisconnect={connectors.teams.disconnect}
           onRefresh={refreshConnections}
+          oauthReconnectUrl={`${API_URL}/api/connectors/teams/oauth/start`}
         />
         {/* Google Chat */}
         <WebhookPlatformCard
           id="google_chat"
           name="Google Chat"
-          desc="Send cards to Google Chat spaces via webhook."
+          desc="Send cards to Google Chat spaces via Google Chat API or webhook."
           connections={googleChatConns}
           onConnect={() => setGcModal(true)}
           onDisconnect={connectors.google_chat.disconnect}
           onRefresh={refreshConnections}
+          oauthReconnectUrl={`${API_URL}/api/connectors/google-chat/oauth/start`}
         />
         {/* Mattermost */}
         <WebhookPlatformCard
@@ -984,13 +987,46 @@ export default function IntegrationsPage() {
         </ConnectModal>
       )}
 
+      {/* Teams admin consent success banner */}
+      {teamsAdminConsent === 'done' && (
+        <div className="mb-4 rounded-lg px-4 py-3 flex items-center gap-3" style={{ background: 'rgba(34,197,94,0.12)', border: '1px solid rgba(34,197,94,0.3)' }}>
+          <span style={{ color: '#22c55e' }}>✓</span>
+          <p className="text-sm" style={{ color: '#22c55e' }}>Microsoft admin consent granted. You can now connect Teams channels.</p>
+        </div>
+      )}
+
+      {/* Teams admin-consent-required error banner */}
+      {oauthError === 'teams_admin_required' && (
+        <div className="mb-4 rounded-lg px-4 py-3" style={{ background: 'rgba(251,191,36,0.1)', border: '1px solid rgba(251,191,36,0.3)' }}>
+          <p className="text-sm font-medium mb-1" style={{ color: '#fbbf24' }}>Microsoft IT admin approval required</p>
+          <p className="text-xs text-slate-400 mb-3">Your Azure AD tenant requires an administrator to grant consent before users can connect third-party apps. Share the link below with your IT admin.</p>
+          <button
+            onClick={async () => {
+              const r = await fetch(`${API_URL}/api/connectors/teams/admin-consent-url`, { credentials: 'include' });
+              if (r.ok) {
+                const { url } = await r.json() as { url: string };
+                navigator.clipboard.writeText(url).then(() => alert('Admin consent URL copied to clipboard.')).catch(() => {});
+              }
+            }}
+            className="text-xs font-medium px-3 py-1.5 rounded-lg"
+            style={{ background: 'rgba(251,191,36,0.2)', color: '#fbbf24' }}
+          >
+            Copy admin consent URL
+          </button>
+          <p className="text-xs text-slate-500 mt-3">In the meantime, you can connect via incoming webhook below, or use <strong className="text-slate-400">Telegram or Slack</strong> which don't require IT approval.</p>
+        </div>
+      )}
+
       {/* Teams connect modal */}
       {teamsModal && (
         <ConnectModal title="Connect Microsoft Teams" onClose={() => setTeamsModal(false)}>
           {/* OAuth option — recommended */}
           <div className="mb-5 rounded-lg p-4" style={{ background: 'rgba(98,100,167,0.12)', border: '1px solid rgba(98,100,167,0.3)' }}>
             <p className="text-sm font-medium text-white mb-1">Connect with Microsoft (Recommended)</p>
-            <p className="text-xs text-slate-400 mb-3">Sign in with your Microsoft account and pick the exact channel to connect. No webhook setup required.</p>
+            <p className="text-xs text-slate-400 mb-2">Sign in with your Microsoft account and pick the exact channel to connect. No webhook setup required.</p>
+            <p className="text-xs mb-3" style={{ color: 'rgba(251,191,36,0.8)' }}>
+              Note: If your Azure AD tenant requires admin consent, you may need to ask your IT admin to approve the app first.
+            </p>
             <a
               href={`${process.env['NEXT_PUBLIC_API_URL'] ?? ''}/api/connectors/teams/oauth/start`}
               className="inline-flex items-center gap-2 text-sm font-medium px-4 py-2 rounded-lg"
@@ -999,20 +1035,26 @@ export default function IntegrationsPage() {
               Sign in with Microsoft
             </a>
           </div>
-          <div className="relative my-4">
-            <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-slate-700" /></div>
-            <div className="relative flex justify-center"><span className="px-3 text-xs text-slate-500" style={{ background: 'var(--modal-bg, #1E1E1E)' }}>or connect via webhook</span></div>
+          {/* Cross-tenant notice */}
+          <div className="mb-5 rounded-lg px-3 py-2" style={{ background: 'rgba(100,116,139,0.1)', border: '1px solid var(--color-border)' }}>
+            <p className="text-xs" style={{ color: 'var(--color-text-secondary)' }}>
+              <strong className="text-white">Cross-tenant channels require Teams Premium.</strong> You can only connect channels within your own Azure AD tenant without Teams Premium. If your partners are on a different tenant, use the webhook option below or connect via a shared channel (Teams Premium required).
+            </p>
           </div>
-          <p className="text-slate-400 text-sm mb-4">
+          <div className="relative my-4">
+            <div className="absolute inset-0 flex items-center"><div className="w-full" style={{ borderTop: '1px solid var(--color-border)' }} /></div>
+            <div className="relative flex justify-center"><span className="px-3 text-xs" style={{ color: 'var(--color-text-secondary)', background: 'var(--color-surface)' }}>or connect via webhook</span></div>
+          </div>
+          <p className="text-sm mb-4" style={{ color: 'var(--color-text-secondary)' }}>
             Add an Incoming Webhook connector to a Teams channel under <strong className="text-white">channel settings → Connectors → Incoming Webhook</strong>, then paste the URL here.
           </p>
           <div className="space-y-4">
             <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1.5">Incoming notification URL</label>
+              <label className="block text-xs font-medium mb-1.5" style={{ color: 'var(--color-text-secondary)' }}>Incoming notification URL</label>
               <input type="url" value={teamsWebhookUrl} onChange={e => setTeamsWebhookUrl(e.target.value)} placeholder="https://outlook.office.com/webhook/..." className={inputCls} />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1.5">Channel name (for your reference)</label>
+              <label className="block text-xs font-medium mb-1.5" style={{ color: 'var(--color-text-secondary)' }}>Channel name (for your reference)</label>
               <input type="text" value={teamsChannelName} onChange={e => setTeamsChannelName(e.target.value)} placeholder="e.g. Partner Ops" className={inputCls} />
             </div>
             {teamsError && <p className="text-red-400 text-sm">{teamsError}</p>}
@@ -1024,23 +1066,29 @@ export default function IntegrationsPage() {
       {/* Google Chat connect modal */}
       {gcModal && (
         <ConnectModal title="Connect Google Chat" onClose={() => setGcModal(false)}>
+          {/* Business Plus prerequisite notice */}
+          <div className="mb-5 rounded-lg px-3 py-2" style={{ background: 'rgba(66,133,244,0.1)', border: '1px solid rgba(66,133,244,0.3)' }}>
+            <p className="text-xs" style={{ color: 'rgba(147,197,253,1)' }}>
+              <strong>Google Workspace Business Plus or higher required</strong> to invite external guests to Chat spaces. If your partners are on different Workspace domains, they need to be added as external guests — which requires Business Plus. For partners outside Google Workspace entirely, the webhook option works without restrictions.
+            </p>
+          </div>
           {/* OAuth option — recommended */}
           <div className="mb-5 rounded-lg p-4" style={{ background: 'rgba(0,120,212,0.12)', border: '1px solid rgba(0,120,212,0.3)' }}>
             <p className="text-sm font-medium text-white mb-1">Connect with Google (Recommended)</p>
-            <p className="text-xs text-slate-400 mb-3">Sign in with your Google account and pick the exact Chat space to connect. No webhook setup required.</p>
+            <p className="text-xs mb-3" style={{ color: 'var(--color-text-secondary)' }}>Sign in with your Google Workspace account and pick the exact Chat space to connect. Requires your Google Workspace admin to allow third-party app access.</p>
             <a
               href={`${process.env['NEXT_PUBLIC_API_URL'] ?? ''}/api/connectors/google-chat/oauth/start`}
               className="inline-flex items-center gap-2 text-sm font-medium px-4 py-2 rounded-lg"
-              style={{ background: '#0078D4', color: '#fff' }}
+              style={{ background: '#4285F4', color: '#fff' }}
             >
               Sign in with Google
             </a>
           </div>
           <div className="relative my-4">
-            <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-slate-700" /></div>
-            <div className="relative flex justify-center"><span className="px-3 text-xs text-slate-500" style={{ background: 'var(--modal-bg, #1E1E1E)' }}>or connect via webhook</span></div>
+            <div className="absolute inset-0 flex items-center"><div className="w-full" style={{ borderTop: '1px solid var(--color-border)' }} /></div>
+            <div className="relative flex justify-center"><span className="px-3 text-xs" style={{ color: 'var(--color-text-secondary)', background: 'var(--color-surface)' }}>or connect via webhook</span></div>
           </div>
-          <p className="text-slate-400 text-sm mb-4">
+          <p className="text-sm mb-4" style={{ color: 'var(--color-text-secondary)' }}>
             Open your Google Chat space, click the space name → <strong className="text-white">Manage webhooks</strong>, create a webhook, and paste the URL here.
           </p>
           <div className="space-y-4">
@@ -1116,12 +1164,59 @@ export default function IntegrationsPage() {
             className="rounded-2xl p-6 w-full max-w-lg"
             style={{ background: '#1A1D24', border: '1px solid rgba(255,255,255,0.1)', color: '#F8FAFC' }}
           >
-            <h2 className="text-lg font-bold mb-1">Connect WhatsApp</h2>
+            <h2 className="text-lg font-bold mb-1">
+              {waStep === 0 ? 'WhatsApp — how it works' : 'Connect WhatsApp'}
+            </h2>
+
+            {waStep === 0 && (
+              <>
+                <p className="text-slate-400 text-sm mb-4">
+                  Before connecting, there&apos;s one important difference between WhatsApp and Telegram or Discord.
+                </p>
+                <div
+                  className="rounded-xl p-4 mb-5"
+                  style={{ background: 'rgba(251,191,36,0.08)', border: '1px solid rgba(251,191,36,0.3)' }}
+                >
+                  <p className="text-sm font-semibold text-yellow-300 mb-2">⚠ WhatsApp Business API sends as a broadcast, not a group chat</p>
+                  <p className="text-xs text-slate-300 mb-2">
+                    Each partner receives your message <strong>privately</strong> — they cannot see other recipients and cannot reply to each other.
+                    This is great for announcements and confirmations, but not for discussion threads.
+                  </p>
+                  <p className="text-xs text-slate-300">
+                    <strong>Need group discussion?</strong> Telegram is a better fit — partners see each other and can reply in the same channel.
+                  </p>
+                </div>
+                <div
+                  className="rounded-xl p-3 mb-5 text-xs text-slate-400"
+                  style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid var(--color-border)' }}
+                >
+                  <p className="font-medium text-slate-300 mb-1">WhatsApp message inclusions per plan</p>
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-0.5">
+                    <span>Starter</span><span className="text-slate-300">1,000 conversations/mo</span>
+                    <span>Pro</span><span className="text-slate-300">3,000 conversations/mo</span>
+                    <span>Growth</span><span className="text-slate-300">10,000 conversations/mo</span>
+                    <span>Scale</span><span className="text-slate-300">30,000 conversations/mo</span>
+                  </div>
+                  <p className="mt-2">Overage: $0.20 per conversation above plan limit.</p>
+                </div>
+                <div className="flex gap-3">
+                  <button onClick={() => setWaModal(false)} className="flex-1 py-2 rounded-lg text-sm text-slate-400 border border-white/10 hover:text-white transition-colors">
+                    Cancel
+                  </button>
+                  <button
+                    onClick={() => setWaStep(1)}
+                    className="flex-1 gradient-btn py-2 rounded-lg text-sm font-semibold text-white"
+                  >
+                    I understand — Connect WhatsApp →
+                  </button>
+                </div>
+              </>
+            )}
 
             {waStep === 1 && (
               <>
                 <p className="text-slate-400 text-sm mb-5">
-                  WhatsApp Business API via Twilio. You'll need a Twilio account with WhatsApp enabled.
+                  WhatsApp Business API via Twilio. You&apos;ll need a Twilio account with WhatsApp enabled.
                 </p>
                 <div className="space-y-4">
                   <div>
@@ -1153,8 +1248,8 @@ export default function IntegrationsPage() {
                   </div>
                   {waError && <p className="text-red-400 text-sm">{waError}</p>}
                   <div className="flex gap-3 pt-2">
-                    <button onClick={() => setWaModal(false)} className="flex-1 py-2 rounded-lg text-sm text-slate-400 border border-white/10 hover:text-white transition-colors">
-                      Cancel
+                    <button onClick={() => setWaStep(0)} className="flex-1 py-2 rounded-lg text-sm text-slate-400 border border-white/10 hover:text-white transition-colors">
+                      ← Back
                     </button>
                     <button
                       onClick={async () => {
@@ -1348,9 +1443,10 @@ type WebhookPlatformCardProps = {
   onConnect: () => void;
   onDisconnect: DisconnectFn;
   onRefresh: () => void;
+  oauthReconnectUrl?: string;
 };
 
-function WebhookPlatformCard({ id, name, desc, connections, onConnect, onDisconnect, onRefresh }: WebhookPlatformCardProps) {
+function WebhookPlatformCard({ id, name, desc, connections, onConnect, onDisconnect, onRefresh, oauthReconnectUrl }: WebhookPlatformCardProps) {
   const [confirmId, setConfirmId] = React.useState<string | null>(null);
   const [disconnecting, setDisconnecting] = React.useState<string | null>(null);
 
@@ -1385,8 +1481,22 @@ function WebhookPlatformCard({ id, name, desc, connections, onConnect, onDisconn
         <div className="mt-4 space-y-2">
           {connections.map(conn => (
             <div key={conn.id} className="flex items-center gap-3 text-sm" style={{ borderTop: '1px solid var(--surface-border)', paddingTop: '0.75rem' }}>
-              <span className="w-1.5 h-1.5 rounded-full bg-green-400 shrink-0" />
+              <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${conn.status === 'revoked' ? 'bg-red-400' : 'bg-green-400'}`} />
               <span className="text-slate-300 flex-1">{conn.displayName ?? conn.name}</span>
+              {conn.status === 'revoked' && (
+                <span className="text-xs px-2 py-0.5 rounded-full font-medium" style={{ background: 'rgba(239,68,68,0.15)', color: '#f87171' }}>
+                  Token revoked
+                </span>
+              )}
+              {conn.status === 'revoked' && oauthReconnectUrl && (
+                <a
+                  href={oauthReconnectUrl}
+                  className="text-xs font-medium hover:underline"
+                  style={{ color: '#C84000' }}
+                >
+                  Reconnect →
+                </a>
+              )}
               {confirmId === conn.id ? (
                 <div className="flex items-center gap-2">
                   <span className="text-xs text-slate-400">Disconnect?</span>

@@ -325,10 +325,25 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
       ));
     } else if (channel.platform === 'mattermost') {
       const { decryptSecret } = await import('../db/index.js');
-      ({ messageId } = await sendMattermostMessage(decryptSecret(encryptedToken ?? ''), payload));
+      ({ messageId } = await sendMattermostMessage(
+        decryptSecret(encryptedToken ?? ''),
+        payload,
+        {
+          serverUrl: String(meta?.['serverUrl'] ?? ''),
+          channelId: channel.externalId,
+        },
+      ));
     } else if (channel.platform === 'rocketchat') {
       const { decryptSecret } = await import('../db/index.js');
-      ({ messageId } = await sendRocketchatMessage(decryptSecret(encryptedToken ?? ''), payload));
+      ({ messageId } = await sendRocketchatMessage(
+        decryptSecret(encryptedToken ?? ''),
+        payload,
+        {
+          serverUrl: String(meta?.['serverUrl'] ?? ''),
+          channelId: channel.externalId,
+          userId: String(meta?.['userId'] ?? ''),
+        },
+      ));
     } else {
       await db.update(deliveryLog)
         .set({ status: 'skipped' })

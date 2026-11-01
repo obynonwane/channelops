@@ -1218,6 +1218,11 @@ export const designatedContacts = {
     }),
   delete: (partnerId: string, id: string) =>
     req(`/api/personalization/partners/${partnerId}/designated-contacts/${id}`, { method: 'DELETE' }),
+  sendVerificationPing: (partnerId: string, id: string) =>
+    req<{ ok: boolean; method?: string; to?: string; error?: string }>(
+      `/api/personalization/partners/${partnerId}/designated-contacts/${id}/verify`,
+      { method: 'POST' }
+    ),
 };
 
 // ─── Analytics ────────────────────────────────────────────────────────────

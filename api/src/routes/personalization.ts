@@ -344,3 +344,77 @@ personalizationRoute.delete('/partners/:partnerId/designated-contacts/:id', asyn
     .where(and(eq(designatedContacts.id, id), eq(designatedContacts.partnerId, partnerId)));
   return c.json({ ok: true });
 });
+
+// POST /api/personalization/partners/:partnerId/designated-contacts/:id/verify
+// Sends a platform-specific verification ping to the designated contact.
+personalizationRoute.post('/partners/:partnerId/designated-contacts/:id/verify', async c => {
+  const session = getSession(c);
+  if (!session) return c.json({ error: 'Unauthorized' }, 401);
+  const db = getDb();
+  const { partnerId, id } = c.req.param();
+
+  const partner = await db.query.partners.findFirst({ where: eq(partners.id, partnerId) });
+  if (!partner || partner.orgId !== session.orgId) return c.json({ error: 'Not found' }, 404);
+
+  const contact = await db.query.designatedContacts.findFirst({
+    where: and(eq(designatedContacts.id, id), eq(designatedContacts.partnerId, partnerId)),
+  });
+  if (!contact) return c.json({ error: 'Contact not found' }, 404);
+
+  const platform = contact.platform;
+
+  if (platform === 'whatsapp' && contact.phone) {
+    const waToken = process.env['WHATSAPP_VERIFICATION_BOT_TOKEN'];
+    const phoneNumberId = process.env['WHATSAPP_VERIFICATION_PHONE_NUMBER_ID'];
+    if (waToken && phoneNumberId) {
+      const body = `ChannelOps verification: You have been set as the designated contact for ${partner.name ?? 'your partner'}. Reply "CONFIRM" to verify.`;
+      await fetch(`https://graph.facebook.com/v19.0/${phoneNumberId}/messages`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${waToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          messaging_product: 'whatsapp',
+          to: contact.phone,
+          type: 'text',
+          text: { body },
+        }),
+      });
+    }
+    return c.json({ ok: true, method: 'whatsapp_sms', to: contact.phone });
+  }
+
+  if (platform === 'sms' && contact.phone) {
+    const accountSid = process.env['TWILIO_ACCOUNT_SID'];
+    const authToken = process.env['TWILIO_AUTH_TOKEN'];
+    const fromNumber = process.env['TWILIO_FROM_NUMBER'];
+    if (accountSid && authToken && fromNumber) {
+      const body = `[ChannelOps] You have been set as the designated contact for ${partner.name ?? 'your partner'}. Reply CONFIRM to verify.`;
+      const creds = Buffer.from(`${accountSid}:${authToken}`).toString('base64');
+      await fetch(`https://api.twilio.com/2010-04-01/Accounts/${accountSid}/Messages.json`, {
+        method: 'POST',
+        headers: { Authorization: `Basic ${creds}`, 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ From: fromNumber, To: contact.phone, Body: body }).toString(),
+      });
+    }
+    return c.json({ ok: true, method: 'sms', to: contact.phone });
+  }
+
+  if (platform === 'email' && contact.email) {
+    const resendKey = process.env['RESEND_API_KEY'];
+    const emailFrom = process.env['EMAIL_FROM'] ?? 'no-reply@channelops.io';
+    if (resendKey) {
+      await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${resendKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          from: emailFrom,
+          to: contact.email,
+          subject: 'ChannelOps — Verify as designated contact',
+          html: `<p>You have been set as the designated contact for <strong>${partner.name ?? 'a partner'}</strong> in ChannelOps.</p><p>This means you will receive confirmation requests and escalations on their behalf.</p><p>If this is correct, no action is needed. If you believe this is an error, contact your account manager.</p>`,
+        }),
+      });
+    }
+    return c.json({ ok: true, method: 'email', to: contact.email });
+  }
+
+  return c.json({ ok: false, error: 'No suitable verification method for this contact (no email/phone or unsupported platform)' }, 400);
+});

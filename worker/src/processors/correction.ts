@@ -20,7 +20,7 @@ export type CorrectionJob = {
   correctionId: string;
 };
 
-const EDIT_PLATFORMS = new Set(['slack', 'telegram', 'discord', 'teams', 'google-chat', 'mattermost', 'rocketchat']);
+const EDIT_PLATFORMS = new Set(['slack', 'telegram', 'discord', 'teams', 'google-chat', 'google_chat', 'mattermost', 'rocketchat']);
 
 export async function processCorrection(data: CorrectionJob): Promise<void> {
   const db = createDb(process.env['DATABASE_URL']!);
@@ -113,14 +113,31 @@ async function editMessage(
     if (!res.ok) throw new Error(`Discord edit error ${res.status}`);
 
   } else if (platform === 'teams') {
-    const serviceUrl = (meta['serviceUrl'] as string | undefined) ?? 'https://smba.trafficmanager.net/teams/';
-    const conversationId = (meta['conversationId'] as string | undefined) ?? channelId;
-    const res = await fetch(`${serviceUrl}v3/conversations/${conversationId}/activities/${messageId}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ type: 'message', text: correctedSource }),
-    });
-    if (!res.ok) throw new Error(`Teams edit error ${res.status}`);
+    if (meta['authType'] === 'oauth' && meta['teamId'] && meta['channelId']) {
+      // OAuth / Graph API path: update the message via Graph API
+      const accessToken = meta['accessToken'] ? decryptSecret(meta['accessToken'] as string) : token;
+      const teamId = meta['teamId'] as string;
+      const teamChannelId = meta['channelId'] as string;
+      const res = await fetch(
+        `https://graph.microsoft.com/v1.0/teams/${encodeURIComponent(teamId)}/channels/${encodeURIComponent(teamChannelId)}/messages/${encodeURIComponent(messageId)}`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+          body: JSON.stringify({ body: { contentType: 'text', content: correctedSource } }),
+        }
+      );
+      if (!res.ok) throw new Error(`Teams Graph API edit error ${res.status}`);
+    } else {
+      // Bot Framework webhook path — use the serviceUrl activity update endpoint
+      const serviceUrl = (meta['serviceUrl'] as string | undefined) ?? 'https://smba.trafficmanager.net/teams/';
+      const conversationId = (meta['conversationId'] as string | undefined) ?? channelId;
+      const res = await fetch(`${serviceUrl}v3/conversations/${conversationId}/activities/${messageId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ type: 'message', text: correctedSource }),
+      });
+      if (!res.ok) throw new Error(`Teams edit error ${res.status}`);
+    }
 
   } else if (platform === 'mattermost') {
     const serverUrl = (meta['serverUrl'] as string | undefined) ?? '';
@@ -141,11 +158,16 @@ async function editMessage(
     });
     if (!res.ok) throw new Error(`Rocket.Chat edit error ${res.status}`);
 
-  } else if (platform === 'google-chat') {
-    const spaceId = channelId;
-    const res = await fetch(`https://chat.googleapis.com/v1/spaces/${spaceId}/messages/${messageId}?updateMask=text`, {
+  } else if (platform === 'google-chat' || platform === 'google_chat') {
+    // OAuth mode: use the stored access token (may need refresh but correction is best-effort)
+    const accessToken = (meta['authType'] === 'oauth' && meta['accessToken'])
+      ? decryptSecret(meta['accessToken'] as string)
+      : token;
+    // spaceName from meta (OAuth) or derive from the channelId
+    const spaceName = (meta['spaceName'] as string | undefined) ?? `spaces/${channelId}`;
+    const res = await fetch(`https://chat.googleapis.com/v1/${spaceName}/messages/${messageId}?updateMask=text`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
       body: JSON.stringify({ text: correctedSource }),
     });
     if (!res.ok) throw new Error(`Google Chat edit error ${res.status}`);

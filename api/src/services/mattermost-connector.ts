@@ -1,31 +1,65 @@
-import crypto from 'node:crypto';
 import { encryptSecret } from '../db/index.js';
 import { createPlatformConnection } from '../repositories/platform-connections.js';
 import { upsertChannel } from '../repositories/channels.js';
 import type { Db } from '../db/index.js';
 
-export async function addMattermostWebhook(
+const MIN_MATTERMOST_VERSION = '7.0.0';
+
+function versionAtLeast(actual: string, min: string): boolean {
+  const parse = (v: string) => v.split('.').map(n => parseInt(n, 10));
+  const [aMaj, aMin, aPatch] = parse(actual);
+  const [mMaj, mMin, mPatch] = parse(min);
+  if ((aMaj ?? 0) !== (mMaj ?? 0)) return (aMaj ?? 0) > (mMaj ?? 0);
+  if ((aMin ?? 0) !== (mMin ?? 0)) return (aMin ?? 0) > (mMin ?? 0);
+  return (aPatch ?? 0) >= (mPatch ?? 0);
+}
+
+export async function connectMattermostServer(
   db: Db,
   opts: {
     orgId: string;
-    webhookUrl: string;
+    serverUrl: string;
+    botToken: string;
+    channelId: string;
     channelName: string;
   }
-): Promise<{ connectionId: string; channelId: string }> {
-  if (!opts.webhookUrl.startsWith('http://') && !opts.webhookUrl.startsWith('https://')) {
-    throw new Error('Webhook URL must start with http:// or https://');
+): Promise<{ connectionId: string; channelId: string; serverVersion: string }> {
+  const base = opts.serverUrl.replace(/\/$/, '');
+
+  // Verify bot token and retrieve server version
+  const configRes = await fetch(`${base}/api/v4/config/client?format=old`, {
+    headers: { Authorization: `Bearer ${opts.botToken}` },
+  });
+  if (!configRes.ok) {
+    throw new Error('Could not connect to Mattermost — check the server URL and bot token.');
+  }
+  const configData = (await configRes.json()) as Record<string, unknown>;
+  const serverVersion = String(configData['Version'] ?? '0.0.0');
+
+  if (!versionAtLeast(serverVersion, MIN_MATTERMOST_VERSION)) {
+    throw new Error(
+      `Mattermost server version ${serverVersion} is not supported. ChannelOps requires version ${MIN_MATTERMOST_VERSION} or higher. Please ask your IT team to upgrade.`,
+    );
   }
 
-  const externalId = crypto.createHash('sha256').update(opts.webhookUrl).digest('hex').slice(0, 40);
+  // Verify the bot can access the channel
+  const channelRes = await fetch(`${base}/api/v4/channels/${opts.channelId}`, {
+    headers: { Authorization: `Bearer ${opts.botToken}` },
+  });
+  const resolvedChannelName = channelRes.ok
+    ? String((await channelRes.json() as Record<string, unknown>)['display_name'] ?? opts.channelName)
+    : opts.channelName;
 
   const connection = await createPlatformConnection(db, {
     orgId: opts.orgId,
     platform: 'mattermost',
-    name: opts.channelName,
+    name: resolvedChannelName,
     status: 'active',
     meta: {
-      channelName: opts.channelName,
-      token: encryptSecret(opts.webhookUrl),
+      serverUrl: base,
+      serverVersion,
+      channelName: resolvedChannelName,
+      token: encryptSecret(opts.botToken),
     },
   });
 
@@ -33,10 +67,10 @@ export async function addMattermostWebhook(
     orgId: opts.orgId,
     platformConnectionId: connection.id,
     platform: 'mattermost',
-    externalId,
-    name: opts.channelName,
+    externalId: opts.channelId,
+    name: resolvedChannelName,
     env: 'live',
   });
 
-  return { connectionId: connection.id, channelId: channel.id };
+  return { connectionId: connection.id, channelId: channel.id, serverVersion };
 }

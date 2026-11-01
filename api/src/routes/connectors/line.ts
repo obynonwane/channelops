@@ -80,27 +80,44 @@ lineRoute.post('/webhook', async c => {
   });
 
   for (const event of events) {
-    if (event['type'] !== 'message') continue;
-    const msg = event['message'] as Record<string, unknown> | undefined;
-    if (msg?.['type'] !== 'text') continue;
-    const text = String(msg?.['text'] ?? '');
     const source = event['source'] as Record<string, unknown> | undefined;
     const chatId = String(source?.['groupId'] ?? source?.['roomId'] ?? source?.['userId'] ?? '');
     const userId = String(source?.['userId'] ?? '');
     const msgId = String(event['webhookEventId'] ?? '');
 
-    // Find connection that owns this chat
-    for (const conn of allConns) {
-      // Match any connection for this org — Line webhook is per-bot so all events belong to that bot's org
-      await ingestMessage(db, {
-        orgId: conn.orgId,
-        platform: 'line',
-        externalChannelId: chatId,
-        externalMsgId: msgId,
-        senderId: userId,
-        body: text,
-      });
-      break;
+    if (event['type'] === 'message') {
+      const msg = event['message'] as Record<string, unknown> | undefined;
+      if (msg?.['type'] !== 'text') continue;
+      const text = String(msg?.['text'] ?? '');
+
+      for (const conn of allConns) {
+        await ingestMessage(db, {
+          orgId: conn.orgId,
+          platform: 'line',
+          externalChannelId: chatId,
+          externalMsgId: msgId,
+          senderId: userId,
+          body: text,
+        });
+        break;
+      }
+    } else if (event['type'] === 'postback') {
+      // Postback events from ack buttons — route to monitoring as a confirmation signal
+      const postback = event['postback'] as Record<string, unknown> | undefined;
+      const data = String(postback?.['data'] ?? '');
+      if (!data) continue;
+
+      for (const conn of allConns) {
+        await ingestMessage(db, {
+          orgId: conn.orgId,
+          platform: 'line',
+          externalChannelId: chatId,
+          externalMsgId: msgId,
+          senderId: userId,
+          body: `[postback] ${data}`,
+        });
+        break;
+      }
     }
   }
 

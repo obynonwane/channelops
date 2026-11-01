@@ -33,10 +33,13 @@ export async function dispatchReply(
   });
   if (!connection) throw new Error('Platform connection not found');
 
-  const meta = connection.meta as Record<string, string> | null;
-  if (!meta?.['token']) throw new Error('No token on connection');
+  const meta = connection.meta as Record<string, unknown> | null;
+  // OAuth connections (Teams, Google Chat) store tokens in meta.accessToken rather than meta.token.
+  // Webhook connections store the URL/token in meta.token.
+  const isOAuthConnection = meta?.['authType'] === 'oauth';
+  if (!meta?.['token'] && !isOAuthConnection) throw new Error('No token on connection');
 
-  const token = decryptSecret(meta['token']);
+  const token = meta?.['token'] ? decryptSecret(meta['token'] as string) : '';
 
   switch (channel.platform) {
     case 'slack': {
@@ -98,20 +101,52 @@ export async function dispatchReply(
     }
 
     case 'teams': {
-      const card = {
-        '@type': 'MessageCard',
-        '@context': 'http://schema.org/extensions',
-        summary: replyText.slice(0, 100),
-        sections: [{ text: replyText }],
-      };
-      const res = await fetch(token, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(card),
-      });
-      if (!res.ok) {
-        const body = await res.text();
-        throw new Error(`Teams reply error ${res.status}: ${body}`);
+      const teamsMeta = connection.meta as Record<string, unknown> | null;
+      if (teamsMeta?.['authType'] === 'oauth' && teamsMeta['teamId'] && teamsMeta['channelId']) {
+        // OAuth connection: reply via Graph API
+        const oauthToken = teamsMeta['accessToken'] ? decryptSecret(teamsMeta['accessToken'] as string) : token;
+        const teamId = teamsMeta['teamId'] as string;
+        const channelId = teamsMeta['channelId'] as string;
+        const card = {
+          type: 'message',
+          attachments: [{
+            contentType: 'application/vnd.microsoft.card.adaptive',
+            content: {
+              type: 'AdaptiveCard',
+              version: '1.4',
+              body: [{ type: 'TextBlock', text: replyText, wrap: true }],
+            },
+          }],
+        };
+        const res = await fetch(
+          `https://graph.microsoft.com/v1.0/teams/${encodeURIComponent(teamId)}/channels/${encodeURIComponent(channelId)}/messages`,
+          {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${oauthToken}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify(card),
+          }
+        );
+        if (!res.ok) {
+          const body = await res.text();
+          throw new Error(`Teams reply error ${res.status}: ${body}`);
+        }
+      } else {
+        // Webhook mode: post MessageCard to the webhook URL (token holds the URL)
+        const card = {
+          '@type': 'MessageCard',
+          '@context': 'http://schema.org/extensions',
+          summary: replyText.slice(0, 100),
+          sections: [{ text: replyText }],
+        };
+        const res = await fetch(token, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(card),
+        });
+        if (!res.ok) {
+          const body = await res.text();
+          throw new Error(`Teams reply error ${res.status}: ${body}`);
+        }
       }
       break;
     }
@@ -207,7 +242,36 @@ export async function dispatchReply(
       break;
     }
 
-    case 'google_chat':
+    case 'google_chat': {
+      const gcMeta = connection.meta as Record<string, unknown> | null;
+      if (gcMeta?.['authType'] === 'oauth' && gcMeta['spaceName']) {
+        // OAuth connection: reply via Google Chat API
+        const oauthToken = gcMeta['accessToken'] ? decryptSecret(gcMeta['accessToken'] as string) : token;
+        const spaceName = gcMeta['spaceName'] as string;
+        const gcRes = await fetch(`https://chat.googleapis.com/v1/${spaceName}/messages`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${oauthToken}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: replyText }),
+        });
+        if (!gcRes.ok) {
+          const body = await gcRes.text();
+          throw new Error(`Google Chat reply error ${gcRes.status}: ${body}`);
+        }
+      } else {
+        // Webhook mode: post to the webhook URL
+        const gcRes = await fetch(token, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: `**Reply**\n\n${replyText}`, username: process.env['APP_NAME'] ?? 'ChannelOps' }),
+        });
+        if (!gcRes.ok) {
+          const body = await gcRes.text();
+          throw new Error(`Google Chat reply error ${gcRes.status}: ${body}`);
+        }
+      }
+      break;
+    }
+
     case 'mattermost':
     case 'rocketchat': {
       const text = channel.platform === 'mattermost'
