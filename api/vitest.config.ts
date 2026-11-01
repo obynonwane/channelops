@@ -8,5 +8,6 @@ export default defineConfig({
     hookTimeout: 30_000,
     sequence: { concurrent: false },
     include: ['src/__tests__/**/*.test.ts'],
+    setupFiles: ['./src/__tests__/setup.ts'],
   },
 });

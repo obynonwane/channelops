@@ -1,0 +1,177 @@
+/**
+ * Unit tests for the Telegram connector service.
+ * All external fetch calls and DB queries are mocked.
+ */
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+
+const mockFetch = vi.fn();
+vi.stubGlobal('fetch', mockFetch);
+
+vi.mock('../db/index.js', () => ({
+  platformConnections: {},
+  channels: {},
+  orgs: {},
+  eq: vi.fn(),
+  and: vi.fn(),
+}));
+vi.mock('../repositories/platform-connections.js', () => ({
+  createPlatformConnection: vi.fn().mockResolvedValue({ id: 'conn-123' }),
+}));
+vi.mock('../repositories/channels.js', () => ({
+  upsertChannel: vi.fn().mockResolvedValue({ id: 'chan-456', name: 'Test Group' }),
+}));
+vi.mock('../repositories/plan-limits.js', () => ({
+  assertChannelLimit: vi.fn().mockResolvedValue(undefined),
+  getOrgPlan: vi.fn().mockResolvedValue('starter'),
+  getChannelLimit: vi.fn().mockResolvedValue(20),
+  countOrgChannels: vi.fn().mockResolvedValue(0),
+}));
+
+import {
+  getSharedBotToken,
+  createInviteSession,
+  getInviteSession,
+  markSessionDetected,
+  telegramApi,
+  getSharedBotInfo,
+  handleStartCommand,
+} from '../services/telegram-connector.js';
+import type { Db } from '../db/index.js';
+
+const mockDb = {
+  query: {
+    platformConnections: { findFirst: vi.fn().mockResolvedValue(null) },
+    channels: { findFirst: vi.fn().mockResolvedValue(null) },
+    orgs: { findFirst: vi.fn().mockResolvedValue({ plan: 'starter' }) },
+  },
+  select: vi.fn().mockReturnThis(),
+  from: vi.fn().mockReturnThis(),
+  where: vi.fn().mockResolvedValue([]),
+} as unknown as Db;
+
+describe('getSharedBotToken', () => {
+  it('returns token when env var is set', () => {
+    process.env['TELEGRAM_BOT_TOKEN'] = 'tok-test';
+    expect(getSharedBotToken()).toBe('tok-test');
+  });
+
+  it('throws when env var is missing', () => {
+    delete process.env['TELEGRAM_BOT_TOKEN'];
+    expect(() => getSharedBotToken()).toThrow('TELEGRAM_BOT_TOKEN');
+  });
+});
+
+describe('createInviteSession / getInviteSession', () => {
+  afterEach(() => vi.clearAllMocks());
+
+  it('creates a session with 24h TTL', () => {
+    const before = Date.now();
+    const code = createInviteSession('org-1', null);
+    expect(typeof code).toBe('string');
+    expect(code.length).toBeGreaterThan(0);
+    const session = getInviteSession(code);
+    expect(session).toBeDefined();
+    expect(session!.orgId).toBe('org-1');
+    expect(session!.spaceId).toBeNull();
+    const expectedExpiry = before + 24 * 60 * 60_000;
+    expect(session!.expiresAt).toBeGreaterThanOrEqual(expectedExpiry - 2000);
+    expect(session!.expiresAt).toBeLessThanOrEqual(expectedExpiry + 2000);
+  });
+
+  it('stores spaceId when provided', () => {
+    const code = createInviteSession('org-2', 'space-abc');
+    expect(getInviteSession(code)!.spaceId).toBe('space-abc');
+  });
+
+  it('returns undefined for unknown code', () => {
+    expect(getInviteSession('no-such-code')).toBeUndefined();
+  });
+});
+
+describe('markSessionDetected', () => {
+  it('marks a session with a channelId', () => {
+    const code = createInviteSession('org-3', null);
+    markSessionDetected(code, 'chan-789');
+    expect(getInviteSession(code)!.detectedChannelId).toBe('chan-789');
+  });
+
+  it('no-ops for unknown code', () => {
+    expect(() => markSessionDetected('ghost', 'chan-x')).not.toThrow();
+  });
+});
+
+describe('telegramApi', () => {
+  beforeEach(() => {
+    process.env['TELEGRAM_BOT_TOKEN'] = 'test-token';
+    mockFetch.mockResolvedValue({
+      json: () => Promise.resolve({ ok: true, result: { id: 1, username: 'Bot' } }),
+    });
+  });
+  afterEach(() => {
+    delete process.env['TELEGRAM_BOT_TOKEN'];
+    vi.clearAllMocks();
+  });
+
+  it('calls correct Telegram URL', async () => {
+    await telegramApi('getMe');
+    expect(mockFetch).toHaveBeenCalledWith(
+      'https://api.telegram.org/bottest-token/getMe',
+      expect.any(Object),
+    );
+  });
+
+  it('POSTs body as JSON', async () => {
+    await telegramApi('sendMessage', { chat_id: '-100', text: 'hi' });
+    const call = mockFetch.mock.calls[0] as [string, RequestInit];
+    expect(call[1].method).toBe('POST');
+    expect(JSON.parse(call[1].body as string)).toEqual({ chat_id: '-100', text: 'hi' });
+  });
+});
+
+describe('getSharedBotInfo', () => {
+  afterEach(() => vi.clearAllMocks());
+
+  it('returns id and username', async () => {
+    process.env['TELEGRAM_BOT_TOKEN'] = 'test-token';
+    mockFetch.mockResolvedValue({
+      json: () => Promise.resolve({ ok: true, result: { id: 42, username: 'ChannelOpsBot' } }),
+    });
+    const info = await getSharedBotInfo();
+    expect(info).toEqual({ id: '42', username: 'ChannelOpsBot' });
+    delete process.env['TELEGRAM_BOT_TOKEN'];
+  });
+
+  it('throws when ok is false', async () => {
+    process.env['TELEGRAM_BOT_TOKEN'] = 'test-token';
+    mockFetch.mockResolvedValue({
+      json: () => Promise.resolve({ ok: false, description: 'Not Found' }),
+    });
+    await expect(getSharedBotInfo()).rejects.toThrow();
+    delete process.env['TELEGRAM_BOT_TOKEN'];
+  });
+});
+
+describe('handleStartCommand', () => {
+  beforeEach(() => {
+    process.env['TELEGRAM_BOT_TOKEN'] = 'test-token';
+    mockFetch.mockResolvedValue({
+      json: () => Promise.resolve({ ok: true, result: { id: 1, username: 'TestBot' } }),
+    });
+  });
+  afterEach(() => {
+    delete process.env['TELEGRAM_BOT_TOKEN'];
+    vi.clearAllMocks();
+  });
+
+  it('returns null for unknown session code', async () => {
+    const result = await handleStartCommand(mockDb, 'bad-code-xyz', '-1001', 'Group');
+    expect(result).toBeNull();
+  });
+
+  it('registers channel for valid session code', async () => {
+    const code = createInviteSession('org-reg', null);
+    const result = await handleStartCommand(mockDb, code, '-2001', 'FastCo Group');
+    expect(result).not.toBeNull();
+    expect(result?.channelId).toBeTruthy();
+  });
+});

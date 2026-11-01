@@ -61,6 +61,7 @@ export default function IntegrationsPage() {
   const params = useSearchParams();
   const justConnected   = params.get('connected');
   const justConnectedId = params.get('id');
+  const oauthError      = params.get('error');
 
   const [slackConns,       setSlackConns]       = useState<Connection[]>([]);
   const [discordConns,     setDiscordConns]     = useState<Connection[]>([]);
@@ -72,6 +73,19 @@ export default function IntegrationsPage() {
   const [viberConns,       setViberConns]       = useState<Connection[]>([]);
   const [syncing,  setSyncing]  = useState<string | null>(null);
   const [syncMsg,  setSyncMsg]  = useState<Record<string, string>>({});
+
+  // Discord webhook (send-only) connect modal
+  const [discordWebhookModal,       setDiscordWebhookModal]       = useState(false);
+  const [discordWebhookUrl,         setDiscordWebhookUrl]         = useState('');
+  const [discordWebhookConnecting,  setDiscordWebhookConnecting]  = useState(false);
+  const [discordWebhookError,       setDiscordWebhookError]       = useState('');
+
+  // Slack admin install request
+  const [slackAdminOpen,    setSlackAdminOpen]    = useState(false);
+  const [slackAdminEmail,   setSlackAdminEmail]   = useState('');
+  const [slackWorkspaceName, setSlackWorkspaceName] = useState('');
+  const [slackAdminSending, setSlackAdminSending] = useState(false);
+  const [slackAdminMsg,     setSlackAdminMsg]     = useState('');
 
   // Mattermost connect modal
   const [mmModal,       setMmModal]       = useState(false);
@@ -109,11 +123,28 @@ export default function IntegrationsPage() {
   const [viberConnecting, setViberConnecting] = useState(false);
   const [viberError,      setViberError]      = useState('');
 
-  // Telegram
-  const [telegramToken,   setTelegramToken]   = useState('');
-  const [telegramLoading, setTelegramLoading] = useState(false);
-  const [telegramError,   setTelegramError]   = useState('');
-  const [telegramSuccess, setTelegramSuccess] = useState(false);
+  // Telegram — shared-bot model
+  const [tgBotUsername,    setTgBotUsername]    = useState('');
+  const [tgStartgroupLink, setTgStartgroupLink] = useState('');
+  const [tgInviteCode,     setTgInviteCode]     = useState('');   // active invite session
+  const [tgPolling,        setTgPolling]        = useState(false);
+  const [tgDetected,       setTgDetected]       = useState<{ id: string; name: string } | null>(null);
+  const [tgInviteLoading,  setTgInviteLoading]  = useState(false);
+  const [tgInviteError,    setTgInviteError]    = useState('');
+  const [tgConns,          setTgConns]          = useState<{ id: string; name: string; channels: { id: string; name: string; env: string }[] }[]>([]);
+  const [tgStep,           setTgStep]           = useState<'idle' | 'waiting' | 'done'>('idle');
+  const [tgWaitSeconds,    setTgWaitSeconds]    = useState(0);
+
+  // Slack channel picker (shown after OAuth callback)
+  const [slackPickerConn,      setSlackPickerConn]      = useState<string | null>(null);
+  const [slackPickerChannels,  setSlackPickerChannels]  = useState<Array<{ id: string; name: string; is_member: boolean; is_private: boolean; is_ext_shared: boolean }>>([]);
+  const [slackPickerSelected,  setSlackPickerSelected]  = useState<Set<string>>(new Set());
+  const [slackPickerLoading,   setSlackPickerLoading]   = useState(false);
+  const [slackPickerImporting, setSlackPickerImporting] = useState(false);
+  const [slackPickerMsg,       setSlackPickerMsg]       = useState('');
+
+  // Slack scope checks (re-auth prompts)
+  const [slackScopeChecks, setSlackScopeChecks] = useState<Record<string, { needsMonitoringReauth: boolean }>>({});
 
   // Email setup modal
   const [emailModal,       setEmailModal]       = useState<ModalStep>('idle');
@@ -134,7 +165,18 @@ export default function IntegrationsPage() {
   const [waError,    setWaError]    = useState('');
 
   const refreshConnections = useCallback(() => {
-    connectors.slack.connections().then(r => setSlackConns(r.connections as Connection[])).catch(() => {});
+    connectors.slack.connections().then(r => {
+      const conns = r.connections as Connection[];
+      setSlackConns(conns);
+      conns.forEach(conn => {
+        fetch(`${API_URL}/api/connectors/slack/connections/${conn.id}/scope-check`, { credentials: 'include' })
+          .then(res => res.ok ? res.json() as Promise<{ hasMonitoring: boolean; hasAck: boolean }> : null)
+          .then(d => {
+            if (d) setSlackScopeChecks(prev => ({ ...prev, [conn.id]: { needsMonitoringReauth: !d.hasMonitoring } }));
+          })
+          .catch(() => {});
+      });
+    }).catch(() => {});
     connectors.discord.connections().then(r => setDiscordConns(r.connections as Connection[])).catch(() => {});
     connectors.email.connections().then(r => setEmailConns(r.connections as Connection[])).catch(() => {});
     connectors.mattermost.connections().then(r => setMattermostConns(r.connections as Connection[])).catch(() => {});
@@ -142,28 +184,45 @@ export default function IntegrationsPage() {
     connectors.google_chat.connections().then(r => setGoogleChatConns(r.connections as Connection[])).catch(() => {});
     connectors.line.connections().then(r => setLineConns(r.connections as Connection[])).catch(() => {});
     connectors.viber.connections().then(r => setViberConns(r.connections as Connection[])).catch(() => {});
+    connectors.telegram.connections().then(r => setTgConns(r.connections)).catch(() => {});
+    connectors.telegram.botInfo().then(r => {
+      setTgBotUsername(r.botUsername);
+      setTgStartgroupLink(r.startgroupBase);
+    }).catch(() => {});
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
     refreshConnections();
   }, [refreshConnections]);
 
+  // After Discord OAuth callback — auto-sync channels
   useEffect(() => {
-    if (!justConnectedId) return;
-    if (justConnected !== 'slack' && justConnected !== 'discord') return;
+    if (!justConnectedId || justConnected !== 'discord') return;
     setSyncing(justConnectedId);
-    const syncFn = justConnected === 'slack' ? connectors.slack.sync : connectors.discord.sync;
-    syncFn(justConnectedId)
+    connectors.discord.sync(justConnectedId)
       .then(() => {
         setSyncMsg(prev => ({ ...prev, [justConnectedId]: 'Channels synced' }));
-        if (justConnected === 'slack') {
-          connectors.slack.connections().then(r => setSlackConns(r.connections as Connection[])).catch(() => {});
-        } else {
-          connectors.discord.connections().then(r => setDiscordConns(r.connections as Connection[])).catch(() => {});
-        }
+        connectors.discord.connections().then(r => setDiscordConns(r.connections as Connection[])).catch(() => {});
       })
       .catch(err => setSyncMsg(prev => ({ ...prev, [justConnectedId]: String(err) })))
       .finally(() => setSyncing(null));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [justConnectedId]);
+
+  // After Slack OAuth callback — open channel picker instead of auto-syncing
+  useEffect(() => {
+    if (!justConnectedId || justConnected !== 'slack') return;
+    setSlackPickerConn(justConnectedId);
+    setSlackPickerLoading(true);
+    fetch(`${API_URL}/api/connectors/slack/connections/${justConnectedId}/channels`, { credentials: 'include' })
+      .then(r => r.json() as Promise<{ channels: typeof slackPickerChannels }>)
+      .then(d => {
+        setSlackPickerChannels(d.channels);
+        setSlackPickerSelected(new Set(d.channels.filter(c => c.is_member).map(c => c.id)));
+      })
+      .catch(() => {})
+      .finally(() => setSlackPickerLoading(false));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [justConnectedId]);
 
@@ -180,20 +239,52 @@ export default function IntegrationsPage() {
     }
   }
 
-  async function connectTelegram() {
-    if (!telegramToken.trim()) return;
-    setTelegramLoading(true);
-    setTelegramError('');
+  const tgPollRef = React.useRef<ReturnType<typeof setInterval> | null>(null);
+
+  function stopTgPolling() {
+    if (tgPollRef.current) { clearInterval(tgPollRef.current); tgPollRef.current = null; }
+    setTgPolling(false);
+    setTgWaitSeconds(0);
+  }
+
+  async function startTelegramInvite() {
+    setTgInviteLoading(true);
+    setTgInviteError('');
+    setTgDetected(null);
+    setTgWaitSeconds(0);
     try {
-      await connectors.telegram.connect(telegramToken.trim());
-      setTelegramSuccess(true);
-      setTelegramToken('');
+      const { code, botUsername, startgroupLink } = await connectors.telegram.invite();
+      setTgInviteCode(code);
+      setTgBotUsername(botUsername);
+      setTgStartgroupLink(startgroupLink);
+      setTgStep('waiting');
+
+      // Poll every 3 s for detection
+      setTgPolling(true);
+      tgPollRef.current = setInterval(async () => {
+        setTgWaitSeconds(s => s + 3);
+        try {
+          const res = await connectors.telegram.pollPending(code);
+          if (res.detected && res.channel) {
+            stopTgPolling();
+            setTgDetected(res.channel);
+            setTgStep('done');
+            connectors.telegram.connections().then(r => setTgConns(r.connections)).catch(() => {});
+          } else if (res.expired) {
+            stopTgPolling();
+            setTgInviteError('Session expired. Click "Add another group" to try again.');
+            setTgStep('idle');
+          }
+        } catch { /* ignore transient errors */ }
+      }, 3000);
     } catch (err) {
-      setTelegramError(err instanceof Error ? err.message : 'Connection failed');
+      setTgInviteError(err instanceof Error ? err.message : 'Failed to create invite link');
     } finally {
-      setTelegramLoading(false);
+      setTgInviteLoading(false);
     }
   }
+
+  React.useEffect(() => () => stopTgPolling(), []);
 
   async function connectEmail() {
     if (!emailDomain.trim() || !emailFromName.trim() || !emailFromEmail.trim()) return;
@@ -224,6 +315,31 @@ export default function IntegrationsPage() {
     setEmailConnId('');
     setEmailDnsRecords([]);
     setEmailError('');
+  }
+
+  async function connectDiscordWebhookOnly() {
+    if (!discordWebhookUrl.trim()) return;
+    if (!discordWebhookUrl.startsWith('https://discord.com/api/webhooks/')) {
+      setDiscordWebhookError('Paste a Discord webhook URL (starts with https://discord.com/api/webhooks/)');
+      return;
+    }
+    setDiscordWebhookConnecting(true); setDiscordWebhookError('');
+    try {
+      const res = await fetch(`${API_URL}/api/connectors/discord/webhook-connect`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ webhookUrl: discordWebhookUrl.trim() }),
+      });
+      if (!res.ok) {
+        const body = await res.json() as { error?: string };
+        throw new Error(body.error ?? 'Connection failed');
+      }
+      setDiscordWebhookModal(false); setDiscordWebhookUrl(''); setDiscordWebhookError('');
+      refreshConnections();
+    } catch (err) {
+      setDiscordWebhookError(err instanceof Error ? err.message : 'Connection failed');
+    } finally { setDiscordWebhookConnecting(false); }
   }
 
   async function connectMattermost() {
@@ -289,7 +405,7 @@ export default function IntegrationsPage() {
   const inputCls = 'w-full px-3 py-2 rounded-lg text-sm bg-black/30 border border-white/10 text-white focus:outline-none focus:border-blue-500 transition-colors';
 
   return (
-    <div className="p-8 max-w-3xl">
+    <div className="max-w-3xl">
       <h1 className="text-2xl font-bold mb-2">Integrations</h1>
       <p className="text-slate-400 mb-8 text-sm">
         Connect messaging platforms and services to your workspace.
@@ -301,6 +417,47 @@ export default function IntegrationsPage() {
           style={{ background: 'rgba(74,222,128,0.08)', border: '1px solid rgba(74,222,128,0.2)' }}
         >
           {justConnected.charAt(0).toUpperCase() + justConnected.slice(1)} connected. Syncing channels…
+        </div>
+      )}
+
+      {oauthError && (
+        <div
+          className="rounded-xl px-4 py-3 mb-6 text-sm"
+          style={{ background: 'rgba(200,64,0,0.08)', border: '1px solid rgba(200,64,0,0.25)', color: '#C84000' }}
+        >
+          {oauthError === 'discord_server_limit' && (
+            <>
+              <strong>Discord connection temporarily unavailable.</strong>
+              <br />
+              We're resolving a platform issue — usually fixed within 24 hours. In the meantime, you can{' '}
+              <button
+                className="underline font-semibold"
+                style={{ color: '#C84000', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
+                onClick={() => setDiscordWebhookModal(true)}
+              >
+                connect a send-only webhook
+              </button>{' '}
+              instead.
+            </>
+          )}
+          {oauthError === 'discord_missing_permissions' && (
+            <>
+              <strong>You need "Manage Server" permission to install the ChannelOps bot.</strong>
+              <br />
+              Ask the server owner to connect ChannelOps, or{' '}
+              <button
+                className="underline font-semibold"
+                style={{ color: '#C84000', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
+                onClick={() => setDiscordWebhookModal(true)}
+              >
+                use a webhook instead
+              </button>{' '}
+              (send-only, no acknowledgement tracking).
+            </>
+          )}
+          {oauthError === 'discord_denied' && 'Discord authorisation was cancelled.'}
+          {oauthError === 'discord_token' && 'Discord connection failed. Please try again.'}
+          {!['discord_server_limit', 'discord_missing_permissions', 'discord_denied', 'discord_token'].includes(oauthError) && `Connection error: ${oauthError}`}
         </div>
       )}
 
@@ -317,19 +474,125 @@ export default function IntegrationsPage() {
           onSync={(id) => handleSync('slack', id)}
           syncing={syncing}
           syncMsg={syncMsg}
+          scopeChecks={slackScopeChecks}
         />
+        {/* Slack admin install request */}
+        <div className="rounded-xl" style={{ background: 'var(--surface)', border: '1px solid var(--surface-border)', marginTop: -8, borderTop: 'none', borderRadius: '0 0 12px 12px', padding: '0 20px 4px' }}>
+          <button
+            className="text-xs text-slate-500 hover:text-slate-300 transition-colors py-2"
+            onClick={() => setSlackAdminOpen(o => !o)}
+          >
+            {slackAdminOpen ? '▾' : '▸'} Can't install? Send a request to your Slack workspace admin
+          </button>
+          {slackAdminOpen && (
+            <div className="pb-4 space-y-3">
+              <input
+                className="w-full text-sm rounded-lg px-3 py-2"
+                style={{ background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)', color: 'var(--color-text)' }}
+                placeholder="Admin's email address"
+                type="email"
+                value={slackAdminEmail}
+                onChange={e => setSlackAdminEmail(e.target.value)}
+              />
+              <input
+                className="w-full text-sm rounded-lg px-3 py-2"
+                style={{ background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)', color: 'var(--color-text)' }}
+                placeholder="Workspace name (optional)"
+                value={slackWorkspaceName}
+                onChange={e => setSlackWorkspaceName(e.target.value)}
+              />
+              <div className="flex items-center gap-3">
+                <button
+                  className="gradient-btn px-4 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-40"
+                  disabled={slackAdminSending || !slackAdminEmail}
+                  onClick={async () => {
+                    setSlackAdminSending(true); setSlackAdminMsg('');
+                    try {
+                      await fetch(`${API_URL}/api/connectors/slack/install-request`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        credentials: 'include',
+                        body: JSON.stringify({ adminEmail: slackAdminEmail, workspaceName: slackWorkspaceName || undefined }),
+                      });
+                      setSlackAdminMsg('Request sent!');
+                    } catch { setSlackAdminMsg('Failed to send'); }
+                    setSlackAdminSending(false);
+                  }}
+                >
+                  {slackAdminSending ? 'Sending…' : 'Send request'}
+                </button>
+                {slackAdminMsg && (
+                  <span className={`text-xs ${slackAdminMsg === 'Request sent!' ? 'text-green-400' : 'text-red-400'}`}>
+                    {slackAdminMsg}
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
 
         {/* Discord */}
         <PlatformCard
           id="discord"
           name="Discord"
-          desc="Add the bot to a server to post in text channels."
+          desc="Add the bot to a server to post in text channels. Includes reaction-based acknowledgement tracking."
           connections={discordConns}
           connectHref={`${API_URL}/api/connectors/discord/install`}
           onSync={(id) => handleSync('discord', id)}
           syncing={syncing}
           syncMsg={syncMsg}
         />
+        {/* Discord send-only fallback */}
+        <div className="rounded-xl" style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', marginTop: -8, borderTop: 'none', borderRadius: '0 0 12px 12px', padding: '0 20px 4px' }}>
+          <button
+            className="text-xs py-2 transition-colors"
+            style={{ color: 'var(--color-text-secondary)' }}
+            onClick={() => setDiscordWebhookModal(true)}
+          >
+            ▸ No Manage Server permission? Connect a send-only webhook instead
+          </button>
+        </div>
+
+        {/* Discord webhook-only modal */}
+        {discordWebhookModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center" style={{ background: 'rgba(0,0,0,0.6)' }}>
+            <div className="rounded-2xl p-8 w-full max-w-md" style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}>
+              <h2 className="text-lg font-bold mb-1">Connect Discord (send-only)</h2>
+              <p className="text-sm mb-4" style={{ color: 'var(--color-text-secondary)' }}>
+                Paste a Discord webhook URL. Messages will be sent to this channel — but acknowledgement tracking and monitoring are not available in send-only mode.
+              </p>
+              <p className="text-xs mb-3" style={{ color: 'var(--color-text-secondary)' }}>
+                To create a webhook: Discord channel Settings → Integrations → Webhooks → New Webhook → Copy URL.
+              </p>
+              <input
+                className="w-full text-sm rounded-lg px-3 py-2 mb-4"
+                style={{ background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)', color: 'var(--color-text)' }}
+                placeholder="https://discord.com/api/webhooks/..."
+                value={discordWebhookUrl}
+                onChange={e => setDiscordWebhookUrl(e.target.value)}
+              />
+              {discordWebhookError && (
+                <p className="text-xs mb-3" style={{ color: '#C84000' }}>{discordWebhookError}</p>
+              )}
+              <div className="flex gap-3">
+                <button
+                  className="gradient-btn px-5 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-40"
+                  disabled={discordWebhookConnecting || !discordWebhookUrl.trim()}
+                  onClick={connectDiscordWebhookOnly}
+                >
+                  {discordWebhookConnecting ? 'Connecting…' : 'Connect'}
+                </button>
+                <button
+                  className="px-5 py-2 rounded-lg text-sm"
+                  style={{ background: 'var(--color-surface-subtle)', color: 'var(--color-text-secondary)' }}
+                  onClick={() => { setDiscordWebhookModal(false); setDiscordWebhookUrl(''); setDiscordWebhookError(''); }}
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Telegram */}
         <div
@@ -340,29 +603,108 @@ export default function IntegrationsPage() {
             <PlatformDot id="telegram" />
             <div className="flex-1">
               <p className="font-semibold mb-0.5">Telegram</p>
-              <p className="text-slate-400 text-sm">Paste your bot token from BotFather.</p>
-              {telegramSuccess ? (
-                <p className="text-green-400 text-sm mt-3">Bot connected successfully.</p>
-              ) : (
-                <div className="flex gap-2 mt-3">
-                  <input
-                    type="text"
-                    value={telegramToken}
-                    onChange={e => setTelegramToken(e.target.value)}
-                    placeholder="123456:ABC-DEF..."
-                    className={inputCls}
-                    style={{ maxWidth: 320 }}
-                  />
+
+              {/* Already-connected groups */}
+              {tgConns.flatMap(c => c.channels).length > 0 && (
+                <div className="mb-3 space-y-1">
+                  {tgConns.flatMap(c => c.channels).map(ch => (
+                    <p key={ch.id} className="text-sm text-slate-300">
+                      ✓ {ch.name}
+                      <span className="ml-2 text-xs text-slate-500">{ch.env}</span>
+                    </p>
+                  ))}
+                </div>
+              )}
+
+              {/* Step idle — first CTA */}
+              {tgStep === 'idle' && (
+                <>
+                  <p className="text-slate-400 text-sm mb-3">
+                    Add the ChannelOps bot{tgBotUsername ? ` (@${tgBotUsername})` : ''} to your Telegram group as an admin.
+                    We detect the group automatically — no chat ID needed.
+                  </p>
                   <button
-                    onClick={connectTelegram}
-                    disabled={telegramLoading || !telegramToken.trim()}
+                    onClick={startTelegramInvite}
+                    disabled={tgInviteLoading}
                     className="gradient-btn px-4 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-50"
                   >
-                    {telegramLoading ? '…' : 'Connect'}
+                    {tgInviteLoading ? '…' : tgConns.flatMap(c => c.channels).length > 0 ? 'Add another group' : 'Add a Telegram group'}
+                  </button>
+                  {tgInviteError && <p className="text-red-400 text-sm mt-2">{tgInviteError}</p>}
+                </>
+              )}
+
+              {/* Step waiting — deep link shown, polling */}
+              {tgStep === 'waiting' && (
+                <div className="mt-2">
+                  <div className="rounded-lg p-4 text-sm space-y-3" style={{ background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)' }}>
+                    <p className="font-medium">Follow these steps on your phone:</p>
+                    <ol className="text-slate-400 space-y-2 list-decimal list-inside leading-relaxed">
+                      <li>
+                        <a
+                          href={tgStartgroupLink}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-[#C84000] underline underline-offset-2"
+                        >
+                          Open Telegram → Add @{tgBotUsername} to a group
+                        </a>
+                      </li>
+                      <li>Make the bot an <strong className="text-slate-300">admin</strong> in that group.</li>
+                      <li>Come back here — the group appears automatically.</li>
+                    </ol>
+                  </div>
+                  <div className="flex items-center gap-2 mt-3">
+                    <span className="inline-block w-3 h-3 rounded-full bg-[#C84000] animate-pulse" />
+                    <p className="text-slate-400 text-sm">Waiting for group to be detected…</p>
+                  </div>
+                  <button
+                    onClick={() => { stopTgPolling(); setTgStep('idle'); setTgInviteCode(''); }}
+                    className="text-slate-500 text-xs mt-3 underline underline-offset-2"
+                  >
+                    Cancel
+                  </button>
+                  {tgWaitSeconds >= 20 && (
+                    <div
+                      className="mt-3 rounded-lg p-3 text-xs space-y-1.5"
+                      style={{ background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)' }}
+                    >
+                      <p className="text-slate-400 font-medium">Still not detected?</p>
+                      <ul className="text-slate-500 space-y-1 list-disc list-inside leading-relaxed">
+                        <li>Make sure you added the bot as <strong className="text-slate-400">admin</strong> — not just a member</li>
+                        <li>Some corporate Telegram accounts block bots by policy — check with your IT team</li>
+                        <li>If the bot was already in the group, type <code className="text-slate-300">/connect</code> in the group</li>
+                      </ul>
+                      <div className="flex items-center gap-3 pt-1">
+                        <button
+                          onClick={() => { stopTgPolling(); setTgStep('idle'); setTgInviteCode(''); }}
+                          className="text-[#C84000] text-xs font-medium hover:underline"
+                        >
+                          Retry →
+                        </button>
+                        <a href="mailto:support@channelops.io" className="text-slate-500 text-xs hover:text-slate-300">
+                          Talk to support
+                        </a>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Step done — group detected */}
+              {tgStep === 'done' && tgDetected && (
+                <div className="mt-2">
+                  <p className="text-green-400 text-sm mb-3">
+                    ✓ <strong>{tgDetected.name}</strong> connected successfully.
+                  </p>
+                  <button
+                    onClick={() => { setTgStep('idle'); setTgDetected(null); setTgInviteCode(''); }}
+                    className="gradient-btn px-4 py-2 rounded-lg text-sm font-semibold text-white"
+                  >
+                    Add another group
                   </button>
                 </div>
               )}
-              {telegramError && <p className="text-red-400 text-sm mt-2">{telegramError}</p>}
             </div>
           </div>
         </div>
@@ -878,6 +1220,85 @@ export default function IntegrationsPage() {
           </div>
         </div>
       )}
+
+      {/* Slack channel picker modal — shown after OAuth callback */}
+      {slackPickerConn && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
+          <div style={{ background: 'var(--surface, #1A1D24)', border: '1px solid var(--surface-border, rgba(255,255,255,0.1))', borderRadius: 16, width: '100%', maxWidth: 480, maxHeight: '80vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+            <div style={{ padding: '20px 24px 16px', borderBottom: '1px solid var(--surface-border, rgba(255,255,255,0.1))' }}>
+              <h3 style={{ fontSize: 16, fontWeight: 600, marginBottom: 4 }}>Select channels to import</h3>
+              <p style={{ fontSize: 13, color: 'var(--color-text-secondary)' }}>
+                Only channels you select will be imported toward your plan limit.
+              </p>
+            </div>
+            <div style={{ flex: 1, overflowY: 'auto', padding: '8px 24px' }}>
+              {slackPickerLoading ? (
+                <p style={{ color: 'var(--color-text-secondary)', fontSize: 13, padding: '16px 0' }}>Loading channels…</p>
+              ) : slackPickerChannels.length === 0 ? (
+                <p style={{ color: 'var(--color-text-secondary)', fontSize: 13, padding: '16px 0' }}>No channels found in this workspace.</p>
+              ) : slackPickerChannels.map(ch => (
+                <label key={ch.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', cursor: 'pointer', borderBottom: '1px solid var(--color-border)' }}>
+                  <input
+                    type="checkbox"
+                    checked={slackPickerSelected.has(ch.id)}
+                    onChange={e => {
+                      setSlackPickerSelected(prev => {
+                        const next = new Set(prev);
+                        if (e.target.checked) next.add(ch.id); else next.delete(ch.id);
+                        return next;
+                      });
+                    }}
+                  />
+                  <span style={{ fontSize: 13, flex: 1 }}>#{ch.name}</span>
+                  {ch.is_private && <span style={{ fontSize: 11, color: '#94A3B8' }}>private</span>}
+                  {ch.is_ext_shared && (
+                    <span title="Slack Connect channel — the bot may need to be manually invited by the workspace owner" style={{ fontSize: 11, color: '#F59E0B', background: 'rgba(245,158,11,0.1)', padding: '1px 6px', borderRadius: 4 }}>
+                      ⚠ Slack Connect
+                    </span>
+                  )}
+                </label>
+              ))}
+            </div>
+            <div style={{ padding: '16px 24px', borderTop: '1px solid var(--surface-border, rgba(255,255,255,0.1))', display: 'flex', alignItems: 'center', gap: 12 }}>
+              <button
+                disabled={slackPickerImporting || slackPickerSelected.size === 0}
+                onClick={async () => {
+                  setSlackPickerImporting(true);
+                  setSlackPickerMsg('');
+                  try {
+                    const res = await fetch(`${API_URL}/api/connectors/slack/connections/${slackPickerConn}/channels`, {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      credentials: 'include',
+                      body: JSON.stringify({ channelIds: [...slackPickerSelected] }),
+                    });
+                    const data = await res.json() as { imported?: number; skipped?: number; error?: string };
+                    if (data.error) { setSlackPickerMsg(data.error); }
+                    else {
+                      setSlackPickerConn(null);
+                      setSlackPickerChannels([]);
+                      setSlackPickerSelected(new Set());
+                      refreshConnections();
+                    }
+                  } catch (err) {
+                    setSlackPickerMsg(err instanceof Error ? err.message : 'Import failed');
+                  } finally { setSlackPickerImporting(false); }
+                }}
+                className="gradient-btn px-4 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-40"
+              >
+                {slackPickerImporting ? 'Importing…' : `Import ${slackPickerSelected.size} channel${slackPickerSelected.size === 1 ? '' : 's'}`}
+              </button>
+              <button
+                onClick={() => { setSlackPickerConn(null); setSlackPickerChannels([]); setSlackPickerSelected(new Set()); refreshConnections(); }}
+                style={{ fontSize: 13, color: 'var(--color-text-secondary)', background: 'none', border: 'none', cursor: 'pointer' }}
+              >
+                Skip for now
+              </button>
+              {slackPickerMsg && <span style={{ fontSize: 12, color: '#F87171' }}>{slackPickerMsg}</span>}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -1024,9 +1445,10 @@ type PlatformCardProps = {
   onSync: (id: string) => void;
   syncing: string | null;
   syncMsg: Record<string, string>;
+  scopeChecks?: Record<string, { needsMonitoringReauth: boolean }>;
 };
 
-function PlatformCard({ id, name, desc, connections, connectHref, onSync, syncing, syncMsg }: PlatformCardProps) {
+function PlatformCard({ id, name, desc, connections, connectHref, onSync, syncing, syncMsg, scopeChecks }: PlatformCardProps) {
   return (
     <div
       className="rounded-xl p-5"
@@ -1052,19 +1474,55 @@ function PlatformCard({ id, name, desc, connections, connectHref, onSync, syncin
           {connections.map(conn => (
             <div
               key={conn.id}
-              className="flex items-center gap-3 text-sm"
               style={{ borderTop: '1px solid var(--surface-border)', paddingTop: '0.75rem' }}
             >
-              <span className="w-1.5 h-1.5 rounded-full bg-green-400 shrink-0" />
-              <span className="text-slate-300 flex-1">{conn.displayName ?? conn.name}</span>
-              {syncMsg[conn.id] && <span className="text-xs text-slate-500">{syncMsg[conn.id]}</span>}
-              <button
-                onClick={() => onSync(conn.id)}
-                disabled={syncing === conn.id}
-                className="text-xs text-slate-500 hover:text-white transition-colors disabled:opacity-40"
-              >
-                {syncing === conn.id ? 'Syncing…' : 'Sync channels'}
-              </button>
+              <div className="flex items-center gap-3 text-sm">
+                {conn.status === 'revoked'
+                  ? <span className="w-1.5 h-1.5 rounded-full bg-red-400 shrink-0" />
+                  : <span className="w-1.5 h-1.5 rounded-full bg-green-400 shrink-0" />
+                }
+                <span className="text-slate-300 flex-1">{conn.displayName ?? conn.name}</span>
+                {conn.status === 'revoked' && (
+                  <span className="text-xs text-red-400 font-medium px-1.5 py-0.5 rounded" style={{ background: 'rgba(248,113,113,0.12)' }}>
+                    Token revoked
+                  </span>
+                )}
+                {syncMsg[conn.id] && <span className="text-xs text-slate-500">{syncMsg[conn.id]}</span>}
+                {conn.status === 'revoked'
+                  ? (
+                    <a
+                      href={connectHref}
+                      className="text-xs text-orange-400 hover:text-orange-300 transition-colors font-medium"
+                    >
+                      Reconnect →
+                    </a>
+                  )
+                  : (
+                    <button
+                      onClick={() => onSync(conn.id)}
+                      disabled={syncing === conn.id}
+                      className="text-xs text-slate-500 hover:text-white transition-colors disabled:opacity-40"
+                    >
+                      {syncing === conn.id ? 'Syncing…' : 'Sync channels'}
+                    </button>
+                  )
+                }
+              </div>
+              {scopeChecks?.[conn.id]?.needsMonitoringReauth && conn.status !== 'revoked' && (
+                <div style={{ fontSize: 12, color: '#F59E0B', marginTop: 6, display: 'flex', alignItems: 'center', gap: 6 }}>
+                  ⚠ Monitoring needs extra permissions
+                  <button
+                    style={{ color: '#C84000', fontWeight: 600, background: 'none', border: 'none', cursor: 'pointer', padding: 0, fontSize: 12 }}
+                    onClick={async () => {
+                      const res = await fetch(`${API_URL}/api/connectors/slack/connections/${conn.id}/reauth?feature=monitoring`, { credentials: 'include' });
+                      const d = await res.json() as { url?: string };
+                      if (d.url) window.location.href = d.url;
+                    }}
+                  >
+                    Re-authorize →
+                  </button>
+                </div>
+              )}
             </div>
           ))}
         </div>

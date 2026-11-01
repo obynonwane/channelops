@@ -277,10 +277,19 @@ export async function approveAndSend(
   // ── Emergency stop gate ──────────────────────────────────────────────────────
   const org = await db.query.orgs.findFirst({
     where: eq(orgs.id, orgId),
-    columns: { emergencyStopActive: true, freqWarnWeekly: true, freqBlockWeekly: true },
+    columns: { emergencyStopActive: true, freqWarnWeekly: true, freqBlockWeekly: true, plan: true, trialEndsAt: true, stripeSubscriptionStatus: true },
   });
   if (org?.emergencyStopActive) {
     throw new Error('All outbound sends are paused. Deactivate the emergency stop before sending.');
+  }
+
+  // ── Trial expiry gate ────────────────────────────────────────────────────────
+  if (org?.plan === 'trial') {
+    const activeSubscription = org.stripeSubscriptionStatus === 'active' || org.stripeSubscriptionStatus === 'trialing';
+    const trialExpired = org.trialEndsAt != null && org.trialEndsAt < new Date();
+    if (trialExpired && !activeSubscription) {
+      throw new Error('Your 14-day trial has ended. Subscribe to a plan to continue sending.');
+    }
   }
 
   // ── Frequency capping ────────────────────────────────────────────────────────

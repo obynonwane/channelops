@@ -109,7 +109,7 @@ export default function SlaPage() {
   }
 
   return (
-    <div style={{ maxWidth: 760, margin: '0 auto', padding: '32px 16px' }}>
+    <div style={{ maxWidth: 760 }}>
       <h1 style={{ fontSize: 24, fontWeight: 700, marginBottom: 8 }}>SLA Tracking</h1>
       <p style={{ color: '#6b7280', marginBottom: 32 }}>
         Set response-time targets for partner conversations. When a conversation breaches

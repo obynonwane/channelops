@@ -76,17 +76,18 @@ export async function processReminder(data: ReminderJob): Promise<void> {
     });
     if (!conn) continue;
 
-    const meta = conn.meta as Record<string, string> | null;
-    const encryptedToken = meta?.['token'];
-    if (!encryptedToken) continue;
+    const meta = conn.meta as Record<string, unknown> | null;
+    const encryptedToken = meta?.['token'] as string | undefined;
+    const isSharedBot = meta?.['sharedBot'] === true;
+    if (!encryptedToken && !isSharedBot) continue;
 
     try {
       if (ch.platform === 'slack') {
-        await sendSlackMessage(encryptedToken, ch.externalId, payload);
+        await sendSlackMessage(encryptedToken ?? '', ch.externalId, payload);
       } else if (ch.platform === 'telegram') {
         await sendTelegramMessage(encryptedToken, ch.externalId, payload);
       } else if (ch.platform === 'discord') {
-        await sendDiscordMessage(encryptedToken, ch.externalId, payload);
+        await sendDiscordMessage(encryptedToken ?? '', ch.externalId, payload);
       } else {
         // Unsupported platform — skip silently.
         continue;

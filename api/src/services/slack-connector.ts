@@ -12,9 +12,8 @@ import {
 import { upsertChannel } from '../repositories/channels.js';
 import type { Db } from '../db/index.js';
 
-const SLACK_CLIENT_ID = process.env['SLACK_CLIENT_ID']!;
-const SLACK_CLIENT_SECRET = process.env['SLACK_CLIENT_SECRET']!;
-const SLACK_REDIRECT_URI = `${process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001'}/api/connectors/slack/callback`;
+const SLACK_REDIRECT_URI = () =>
+  `${process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001'}/api/connectors/slack/callback`;
 
 // Progressive scopes — Phase 1
 const SCOPES = [
@@ -25,11 +24,12 @@ const SCOPES = [
   'users:read',
 ].join(',');
 
-export function buildSlackInstallUrl(state: string): string {
+export function buildSlackInstallUrl(state: string, extraScopes?: string[]): string {
+  const scope = extraScopes ? [SCOPES, ...extraScopes].join(',') : SCOPES;
   const params = new URLSearchParams({
-    client_id: SLACK_CLIENT_ID,
-    scope: SCOPES,
-    redirect_uri: SLACK_REDIRECT_URI,
+    client_id: process.env['SLACK_CLIENT_ID'] ?? '',
+    scope,
+    redirect_uri: SLACK_REDIRECT_URI(),
     state,
   });
   return `https://slack.com/oauth/v2/authorize?${params.toString()}`;
@@ -44,10 +44,10 @@ export async function exchangeSlackCode(
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
-      client_id: SLACK_CLIENT_ID,
-      client_secret: SLACK_CLIENT_SECRET,
+      client_id: process.env['SLACK_CLIENT_ID'] ?? '',
+      client_secret: process.env['SLACK_CLIENT_SECRET'] ?? '',
       code,
-      redirect_uri: SLACK_REDIRECT_URI,
+      redirect_uri: SLACK_REDIRECT_URI(),
     }),
   });
 
@@ -61,6 +61,9 @@ export async function exchangeSlackCode(
   const teamId = String((data['team'] as Record<string, unknown>)?.['id'] ?? '');
   const teamName = String((data['team'] as Record<string, unknown>)?.['name'] ?? '');
   const botUserId = String((data['bot_user_id'] ?? ''));
+  const grantedScopes = String(
+    (data['scope'] as string | undefined) ?? SCOPES,
+  ).split(',').filter(Boolean);
 
   const connection = await createPlatformConnection(db, {
     orgId,
@@ -71,6 +74,7 @@ export async function exchangeSlackCode(
       teamId,
       teamName,
       botUserId,
+      grantedScopes,
       // Token is encrypted at rest.
       token: encryptSecret(accessToken),
     },
@@ -79,19 +83,54 @@ export async function exchangeSlackCode(
   return { connectionId: connection.id };
 }
 
+/** List channels in a Slack workspace without writing to DB (for plan-limited selection UI). */
+export async function listSlackChannels(
+  token: string,
+): Promise<Array<{ id: string; name: string; is_member: boolean; is_private: boolean; is_ext_shared: boolean }>> {
+  const client = new WebClient(token);
+  const result: Array<{ id: string; name: string; is_member: boolean; is_private: boolean; is_ext_shared: boolean }> = [];
+  let cursor: string | undefined;
+
+  do {
+    const response = await client.conversations.list({
+      types: 'public_channel,private_channel',
+      exclude_archived: true,
+      limit: 200,
+      ...(cursor && { cursor }),
+    });
+    for (const ch of response.channels ?? []) {
+      if (!ch.id || !ch.name) continue;
+      result.push({
+        id: ch.id,
+        name: ch.name,
+        is_member: ch.is_member ?? false,
+        is_private: ch.is_private ?? false,
+        is_ext_shared: (ch as Record<string, unknown>)['is_ext_shared'] === true,
+      });
+    }
+    cursor = response.response_metadata?.next_cursor ?? undefined;
+  } while (cursor);
+
+  return result;
+}
+
 /** Fetch Slack channels and upsert them into our DB. */
 export async function syncSlackChannels(
   db: Db,
   connectionId: string,
   orgId: string,
-  encryptedToken: string
-): Promise<{ imported: number }> {
+  encryptedToken: string,
+  options?: { channelIds?: string[]; limit?: number },
+): Promise<{ imported: number; skipped: number }> {
   const { decryptSecret } = await import('../db/index.js');
   const token = decryptSecret(encryptedToken);
   const client = new WebClient(token);
 
   let cursor: string | undefined;
   let imported = 0;
+  let skipped = 0;
+  const max = options?.limit ?? Infinity;
+  const filter = options?.channelIds ? new Set(options.channelIds) : null;
 
   do {
     const response = await client.conversations.list({
@@ -103,8 +142,8 @@ export async function syncSlackChannels(
 
     for (const ch of response.channels ?? []) {
       if (!ch.id || !ch.name) continue;
-      // Only import channels the bot has been added to (is_member = true)
-      // or all discoverable channels and let the user pick.
+      if (filter && !filter.has(ch.id)) { skipped++; continue; }
+      if (imported >= max) { skipped++; continue; }
       await upsertChannel(db, {
         orgId,
         platformConnectionId: connectionId,
@@ -113,11 +152,15 @@ export async function syncSlackChannels(
         name: ch.name,
         env: 'live',
       });
+      // Auto-join public channels so the bot can read and post
+      if (!ch.is_private) {
+        try { await client.conversations.join({ channel: ch.id }); } catch { /* already member or restricted */ }
+      }
       imported++;
     }
 
     cursor = response.response_metadata?.next_cursor ?? undefined;
   } while (cursor);
 
-  return { imported };
+  return { imported, skipped };
 }

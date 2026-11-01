@@ -67,7 +67,7 @@ export default function BYOKPage() {
 
   if (loading) {
     return (
-      <div style={{ padding: '24px', maxWidth: '640px' }}>
+      <div style={{ maxWidth: '640px' }}>
         <p style={{ color: '#6B7280', fontSize: '14px' }}>Loading…</p>
       </div>
     );
@@ -75,7 +75,7 @@ export default function BYOKPage() {
 
   if (loadError) {
     return (
-      <div style={{ padding: '24px', maxWidth: '640px' }}>
+      <div style={{ maxWidth: '640px' }}>
         <h1 style={{ fontSize: '20px', fontWeight: 700, marginBottom: '8px' }}>Bring Your Own Key</h1>
         <div style={{ background: '#FEF3C7', border: '1px solid #FCD34D', borderRadius: '8px', padding: '16px' }}>
           <div style={{ fontWeight: 600, marginBottom: 4 }}>⚠️ Not configured</div>
@@ -87,7 +87,7 @@ export default function BYOKPage() {
   }
 
   return (
-    <div style={{ padding: '24px', maxWidth: '640px' }}>
+    <div style={{ maxWidth: '640px' }}>
       <h1 style={{ fontSize: '20px', fontWeight: 700, marginBottom: '8px' }}>Bring Your Own Key</h1>
       <p style={{ color: '#6B7280', fontSize: '14px', marginBottom: '24px' }}>
         Enterprise plan. Supply your own API keys so traffic uses your accounts for these providers.

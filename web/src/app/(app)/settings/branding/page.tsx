@@ -3,6 +3,87 @@
 import { useEffect, useState } from 'react';
 import { branding as api, type OrgBranding, type DnsRecord, type CnameDnsRecord } from '../../../../lib/api';
 
+function TelegramBrandingSection({ plan }: { plan?: string | null }) {
+  const growthPlans = ['growth', 'scale', 'enterprise'];
+  const [displayName, setDisplayName] = useState('');
+  const [aboutText, setAboutText] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [msg, setMsg] = useState('');
+
+  useEffect(() => {
+    if (!plan || !growthPlans.includes(plan)) return;
+    fetch('/api/connectors/telegram/branding', { credentials: 'include' })
+      .then(r => r.json() as Promise<{ displayName?: string; aboutText?: string }>)
+      .then(d => { setDisplayName(d.displayName ?? ''); setAboutText(d.aboutText ?? ''); })
+      .catch(() => {});
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plan]);
+
+  if (!plan || !growthPlans.includes(plan)) return (
+    <div style={{ marginTop: 24, padding: '20px 24px', borderRadius: 10, border: '1px solid var(--color-border)', background: 'var(--color-surface)' }}>
+      <p style={{ fontWeight: 600, fontSize: 14, margin: '0 0 4px' }}>Telegram bot display name <span style={{ fontSize: 11, fontWeight: 500, color: '#C84000', background: 'rgba(200,64,0,0.08)', padding: '2px 7px', borderRadius: 4, marginLeft: 6 }}>Growth+</span></p>
+      <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: '0 0 12px' }}>
+        Customise the bot's display name and About text shown in Telegram groups.
+      </p>
+      <a
+        href="/settings/billing"
+        style={{ fontSize: 13, color: '#C84000', fontWeight: 600, textDecoration: 'none' }}
+      >
+        Upgrade to Growth →
+      </a>
+    </div>
+  );
+
+  const save = async () => {
+    setSaving(true); setMsg('');
+    try {
+      await fetch('/api/connectors/telegram/branding', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ displayName, aboutText }),
+      });
+      setMsg('Saved');
+    } catch { setMsg('Failed to save'); }
+    setSaving(false);
+  };
+
+  return (
+    <div style={{ marginTop: 24, padding: '20px 24px', borderRadius: 10, border: '1px solid var(--color-border)', background: 'var(--color-surface)' }}>
+      <p style={{ fontWeight: 600, fontSize: 14, margin: '0 0 4px' }}>Telegram bot display name</p>
+      <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: '0 0 16px' }}>
+        Shown as the bot name in Telegram groups. Growth+ feature.
+      </p>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <input
+          style={{ padding: '8px 12px', border: '1px solid var(--color-border)', borderRadius: 6, fontSize: 14, background: 'var(--color-surface-subtle)', color: 'var(--color-text)' }}
+          placeholder="Display name (max 64 chars)"
+          maxLength={64}
+          value={displayName}
+          onChange={e => setDisplayName(e.target.value)}
+        />
+        <input
+          style={{ padding: '8px 12px', border: '1px solid var(--color-border)', borderRadius: 6, fontSize: 14, background: 'var(--color-surface-subtle)', color: 'var(--color-text)' }}
+          placeholder="About text (max 120 chars)"
+          maxLength={120}
+          value={aboutText}
+          onChange={e => setAboutText(e.target.value)}
+        />
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <button
+            onClick={save}
+            disabled={saving}
+            style={{ padding: '8px 18px', background: '#C84000', color: '#fff', border: 'none', borderRadius: 6, fontSize: 13, cursor: saving ? 'not-allowed' : 'pointer' }}
+          >
+            {saving ? 'Saving…' : 'Save bot name'}
+          </button>
+          {msg && <span style={{ fontSize: 13, color: msg === 'Saved' ? '#4ADE80' : '#F87171' }}>{msg}</span>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 const PLATFORM_ROWS = [
   { platform: 'Slack',    current: 'ChannelOps app',           upgraded: 'Display name in messages' },
   { platform: 'Telegram', current: '@ChannelOpsBot',            upgraded: 'Display name prefixed in messages' },
@@ -168,7 +249,7 @@ export default function BrandingPage() {
 
   if (loading) {
     return (
-      <div style={{ padding: 32, maxWidth: 680 }}>
+      <div style={{ maxWidth: 680 }}>
         {[1, 2, 3].map(i => (
           <div key={i} className="skeleton" style={{ height: 120, borderRadius: 10, marginBottom: 16 }} />
         ))}
@@ -177,7 +258,7 @@ export default function BrandingPage() {
   }
 
   return (
-    <div style={{ padding: 32, maxWidth: 680 }}>
+    <div style={{ maxWidth: 680 }}>
       <h1 style={{ fontSize: 20, fontWeight: 700, margin: '0 0 6px', color: 'var(--color-text)' }}>
         Branding
       </h1>
@@ -520,6 +601,8 @@ export default function BrandingPage() {
           </div>
         )}
       </div>
+
+      <TelegramBrandingSection plan={values.plan ?? null} />
 
       {/* What partners see */}
       <div style={card}>

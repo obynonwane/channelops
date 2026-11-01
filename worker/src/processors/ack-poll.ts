@@ -1,34 +1,65 @@
 /**
- * Ack poll — runs every 30 min via BullMQ repeatable job.
- * Checks Slack reactions on sent messages to auto-acknowledge.
+ * Ack poll — runs every 2.5 min via BullMQ repeatable job.
+ * Checks Slack and Discord reactions on sent messages to auto-acknowledge.
  * Also sends reminder nudges to partners who haven't acked past the deadline.
  */
 
 import { eq, and, lt, isNull, count } from 'drizzle-orm';
-import { createDb, announcementAcks, announcements, channels, platformConnections, decryptSecret, getSystemSetting } from '../db/index.js';
+import { createDb, announcementAcks, announcements, channels, platformConnections, deliveryLog, decryptSecret, getSystemSetting } from '../db/index.js';
 import { emitWebhookEvent } from '../lib/emit-webhook.js';
 import { notifyOrgAdmins } from '../lib/notify-org.js';
+import { pollDiscordReactions } from '../senders/discord.js';
+
+async function markAcknowledged(
+  db: ReturnType<typeof createDb>,
+  ackId: string,
+  announcementId: string,
+  platform: string,
+  now: Date
+): Promise<void> {
+  await db
+    .update(announcementAcks)
+    .set({ status: 'acknowledged', acknowledgedAt: now, platform })
+    .where(eq(announcementAcks.id, ackId));
+
+  const [remainingPending] = await db.select({ cnt: count() }).from(announcementAcks)
+    .where(and(eq(announcementAcks.announcementId, announcementId), eq(announcementAcks.status, 'pending')));
+  if ((remainingPending?.cnt ?? 0) === 0) {
+    const [confirmedCount] = await db.select({ cnt: count() }).from(announcementAcks)
+      .where(eq(announcementAcks.announcementId, announcementId));
+    const ann = await db.query.announcements.findFirst({
+      where: eq(announcements.id, announcementId),
+      columns: { orgId: true },
+    });
+    if (ann) {
+      await emitWebhookEvent({
+        event: 'ack.completed',
+        orgId: ann.orgId,
+        payload: { announcementId, confirmedCount: confirmedCount?.cnt ?? 0 },
+      }).catch(() => {});
+    }
+  }
+}
 
 export async function processAckPoll(): Promise<void> {
   const db = createDb(process.env['DATABASE_URL']!);
   const now = new Date();
 
-  // ── 1. Slack reaction polling ─────────────────────────────────────────────
-  // Find pending acks for Slack channels where we have a messageId in delivery_log
-  const pendingSlack = await db.query.announcementAcks.findMany({
+  // ── 1. Slack + Discord reaction polling ──────────────────────────────────
+  const pendingAcks = await db.query.announcementAcks.findMany({
     where: and(
       eq(announcementAcks.status, 'pending'),
       isNull(announcementAcks.acknowledgedAt)
     ),
   });
 
-  for (const ack of pendingSlack) {
+  for (const ack of pendingAcks) {
     if (!ack.channelId) continue;
 
     const channel = await db.query.channels.findFirst({
       where: eq(channels.id, ack.channelId),
     });
-    if (!channel || channel.platform !== 'slack') continue;
+    if (!channel || (channel.platform !== 'slack' && channel.platform !== 'discord')) continue;
 
     const conn = await db.query.platformConnections.findFirst({
       where: eq(platformConnections.id, channel.platformConnectionId),
@@ -46,8 +77,6 @@ export async function processAckPoll(): Promise<void> {
       continue;
     }
 
-    // Look up the delivery log messageId for this announcement+channel
-    const { deliveryLog } = await import('../db/index.js');
     const delivery = await db.query.deliveryLog.findFirst({
       where: and(
         eq(deliveryLog.announcementId, ack.announcementId),
@@ -57,43 +86,31 @@ export async function processAckPoll(): Promise<void> {
     if (!delivery?.messageId) continue;
 
     try {
-      const res = await fetch(
-        `https://slack.com/api/reactions.get?channel=${encodeURIComponent(channel.externalId)}&timestamp=${encodeURIComponent(delivery.messageId)}`,
-        { headers: { Authorization: `Bearer ${botToken}` } }
-      );
-      const json = await res.json() as {
-        ok: boolean;
-        message?: { reactions?: Array<{ name: string; users: string[] }> };
-      };
+      if (channel.platform === 'slack') {
+        const res = await fetch(
+          `https://slack.com/api/reactions.get?channel=${encodeURIComponent(channel.externalId)}&timestamp=${encodeURIComponent(delivery.messageId)}`,
+          { headers: { Authorization: `Bearer ${botToken}` } }
+        );
+        const json = await res.json() as {
+          ok: boolean;
+          message?: { reactions?: Array<{ name: string; users: string[] }> };
+        };
 
-      if (!json.ok || !json.message?.reactions) continue;
+        if (!json.ok || !json.message?.reactions) continue;
 
-      const ackReactionsStr = await getSystemSetting('slack_ack_reactions');
-      const ackReactions = ackReactionsStr.split(',').map(s => s.trim()).filter(Boolean);
-      const hasAck = json.message.reactions.some(r => ackReactions.includes(r.name));
-      if (hasAck) {
-        await db
-          .update(announcementAcks)
-          .set({ status: 'acknowledged', acknowledgedAt: now, platform: 'slack' })
-          .where(eq(announcementAcks.id, ack.id));
+        const ackReactionsStr = await getSystemSetting('slack_ack_reactions');
+        const ackReactions = ackReactionsStr.split(',').map(s => s.trim()).filter(Boolean);
+        const hasAck = json.message.reactions.some(r => ackReactions.includes(r.name));
+        if (hasAck) {
+          await markAcknowledged(db, ack.id, ack.announcementId, 'slack', now);
+        }
+      } else if (channel.platform === 'discord') {
+        // Skip webhook-mode connections — they can't post reactions
+        if ((meta as Record<string, string> | null)?.['mode'] === 'webhook') continue;
 
-        // Check if all acks for this announcement are now complete
-        const [remainingPending] = await db.select({ cnt: count() }).from(announcementAcks)
-          .where(and(eq(announcementAcks.announcementId, ack.announcementId), eq(announcementAcks.status, 'pending')));
-        if ((remainingPending?.cnt ?? 0) === 0) {
-          const [confirmedCount] = await db.select({ cnt: count() }).from(announcementAcks)
-            .where(eq(announcementAcks.announcementId, ack.announcementId));
-          const ann = await db.query.announcements.findFirst({
-            where: eq(announcements.id, ack.announcementId),
-            columns: { orgId: true },
-          });
-          if (ann) {
-            await emitWebhookEvent({
-              event: 'ack.completed',
-              orgId: ann.orgId,
-              payload: { announcementId: ack.announcementId, confirmedCount: confirmedCount?.cnt ?? 0 },
-            }).catch(() => {});
-          }
+        const { hasAck } = await pollDiscordReactions(botToken, channel.externalId, delivery.messageId);
+        if (hasAck) {
+          await markAcknowledged(db, ack.id, ack.announcementId, 'discord', now);
         }
       }
     } catch {

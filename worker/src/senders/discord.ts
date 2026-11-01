@@ -1,49 +1,92 @@
 import { decryptSecret } from '../db/index.js';
 
+// ChannelOps brand colour as Discord embed colour (burnt orange #C84000 → decimal)
+const EMBED_COLOR = 0xC84000;
+// Ack reaction emoji — white check mark (✅)
+const ACK_REACTION = '%E2%9C%85';
+
 export async function sendDiscordMessage(
-  encryptedToken: string,
+  encryptedTokenOrWebhookUrl: string,
   channelExternalId: string,
-  payload: { title: string; text: string; attachmentUrls?: string[] }
+  payload: {
+    title: string;
+    text: string;
+    attachmentUrls?: string[];
+    requestAck?: boolean;
+    isWebhookMode?: boolean;
+  }
 ): Promise<{ messageId: string }> {
-  const token = decryptSecret(encryptedToken);
-
-  const content = payload.title
-    ? `**${payload.title}**\n\n${payload.text}`
-    : payload.text;
-
+  const secret = decryptSecret(encryptedTokenOrWebhookUrl);
   const attachments = payload.attachmentUrls ?? [];
 
+  // Build Discord embed object (PRD §11.1: Discord destination = Embed)
+  const embed: Record<string, unknown> = {
+    color: EMBED_COLOR,
+    description: payload.text,
+  };
+  if (payload.title) embed['title'] = payload.title;
+
   let res: Response;
-  if (attachments.length > 0) {
-    // Send with file attachments using multipart
-    const form = new FormData();
-    form.append('payload_json', JSON.stringify({ content }));
-    let idx = 0;
-    for (const url of attachments) {
-      try {
-        const fileRes = await fetch(url);
-        if (!fileRes.ok) continue;
-        const blob = await fileRes.blob();
-        const filename = url.split('/').pop() ?? `attachment_${idx}`;
-        form.append(`files[${idx}]`, blob, filename);
-        idx++;
-      } catch {
-        // Skip failed downloads
+
+  if (payload.isWebhookMode) {
+    // Webhook mode: POST to the webhook URL directly (send-only, no bot token)
+    if (attachments.length > 0) {
+      const form = new FormData();
+      form.append('payload_json', JSON.stringify({ embeds: [embed] }));
+      let idx = 0;
+      for (const url of attachments) {
+        try {
+          const fileRes = await fetch(url);
+          if (!fileRes.ok) continue;
+          const blob = await fileRes.blob();
+          const filename = url.split('/').pop() ?? `attachment_${idx}`;
+          form.append(`files[${idx}]`, blob, filename);
+          idx++;
+        } catch {
+          // Skip failed downloads
+        }
       }
-    }
-    res = await fetch(
-      `https://discord.com/api/v10/channels/${channelExternalId}/messages`,
-      { method: 'POST', headers: { Authorization: `Bot ${token}` }, body: form }
-    );
-  } else {
-    res = await fetch(
-      `https://discord.com/api/v10/channels/${channelExternalId}/messages`,
-      {
+      res = await fetch(secret, { method: 'POST', body: form });
+    } else {
+      res = await fetch(secret, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bot ${token}` },
-        body: JSON.stringify({ content }),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ embeds: [embed], wait: true }),
+      });
+    }
+  } else {
+    // Full bot mode: POST to channel via bot token
+    const botToken = secret;
+    if (attachments.length > 0) {
+      const form = new FormData();
+      form.append('payload_json', JSON.stringify({ embeds: [embed] }));
+      let idx = 0;
+      for (const url of attachments) {
+        try {
+          const fileRes = await fetch(url);
+          if (!fileRes.ok) continue;
+          const blob = await fileRes.blob();
+          const filename = url.split('/').pop() ?? `attachment_${idx}`;
+          form.append(`files[${idx}]`, blob, filename);
+          idx++;
+        } catch {
+          // Skip failed downloads
+        }
       }
-    );
+      res = await fetch(
+        `https://discord.com/api/v10/channels/${channelExternalId}/messages`,
+        { method: 'POST', headers: { Authorization: `Bot ${botToken}` }, body: form }
+      );
+    } else {
+      res = await fetch(
+        `https://discord.com/api/v10/channels/${channelExternalId}/messages`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bot ${botToken}` },
+          body: JSON.stringify({ embeds: [embed] }),
+        }
+      );
+    }
   }
 
   if (!res.ok) {
@@ -52,5 +95,42 @@ export async function sendDiscordMessage(
   }
 
   const data = (await res.json()) as Record<string, unknown>;
-  return { messageId: String(data['id'] ?? '') };
+  const messageId = String(data['id'] ?? '');
+
+  // Post ✅ reaction on the message so partners can ack by clicking it (bot mode only)
+  if (payload.requestAck && !payload.isWebhookMode && messageId && channelExternalId) {
+    const botToken = secret;
+    await fetch(
+      `https://discord.com/api/v10/channels/${channelExternalId}/messages/${messageId}/reactions/${ACK_REACTION}/@me`,
+      { method: 'PUT', headers: { Authorization: `Bot ${botToken}` } }
+    ).catch(() => {
+      // Non-fatal — ack reaction is best-effort
+    });
+  }
+
+  return { messageId };
+}
+
+/**
+ * Poll Discord message reactions to check if anyone has added ✅.
+ * Called by the ack-poll processor every 2.5 min.
+ */
+export async function pollDiscordReactions(
+  botToken: string,
+  channelExternalId: string,
+  messageId: string
+): Promise<{ hasAck: boolean; reactorIds: string[] }> {
+  const res = await fetch(
+    `https://discord.com/api/v10/channels/${channelExternalId}/messages/${messageId}/reactions/${ACK_REACTION}`,
+    { headers: { Authorization: `Bot ${botToken}` } }
+  );
+
+  if (!res.ok) return { hasAck: false, reactorIds: [] };
+
+  const users = (await res.json()) as Array<{ id: string; bot?: boolean }>;
+  if (!Array.isArray(users)) return { hasAck: false, reactorIds: [] };
+
+  // Exclude the bot's own reaction (we placed it as instruction)
+  const nonBotReactors = users.filter(u => !u.bot);
+  return { hasAck: nonBotReactors.length > 0, reactorIds: nonBotReactors.map(u => u.id) };
 }

@@ -1,5 +1,16 @@
 import { Hono } from 'hono';
-import { generateOAuthState, verifyOAuthState } from '../../db/index.js';
+import { zValidator } from '@hono/zod-validator';
+import { z } from 'zod';
+import { eq, and } from 'drizzle-orm';
+import { createHmac, timingSafeEqual as cryptoTimingSafeEqual } from 'crypto';
+
+function timingSafeEqual(a: string, b: string): boolean {
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  if (bufA.length !== bufB.length) return false;
+  return cryptoTimingSafeEqual(bufA, bufB);
+}
+import { generateOAuthState, verifyOAuthState, channels, platformConnections, users } from '../../db/index.js';
 import { getDb } from '../../database.js';
 import { getAuth } from '../../auth.js';
 import { orgContext } from '../../middleware/org-context.js';
@@ -7,12 +18,17 @@ import {
   buildSlackInstallUrl,
   exchangeSlackCode,
   syncSlackChannels,
+  listSlackChannels,
 } from '../../services/slack-connector.js';
 import {
   getPlatformConnectionsByOrg,
   getPlatformConnection,
 } from '../../repositories/platform-connections.js';
+import { assertChannelLimit, countOrgChannels, getOrgPlan, getChannelLimit } from '../../repositories/plan-limits.js';
 import type { HonoEnv } from '../../hono-types.js';
+
+const MONITORING_SCOPES = ['channels:history', 'groups:history'];
+const ACK_SCOPES = ['reactions:read'];
 
 export const slackRoute = new Hono<HonoEnv>();
 
@@ -81,6 +97,202 @@ slackRoute.post('/connections/:id/sync', orgContext, async c => {
   const meta = connection.meta as Record<string, string> | null;
   if (!meta?.['token']) return c.json({ error: 'No token on connection' }, 400);
 
-  const result = await syncSlackChannels(db, connectionId, orgId, meta['token']);
+  // Compute how many slots remain within the plan limit.
+  const plan = await getOrgPlan(db, orgId);
+  const limit = await getChannelLimit(db, plan);
+  const current = await countOrgChannels(db, orgId);
+  const remaining = limit === -1 ? undefined : Math.max(0, limit - current);
+
+  const result = await syncSlackChannels(
+    db, connectionId, orgId, meta['token'],
+    remaining !== undefined ? { limit: remaining } : undefined,
+  );
   return c.json(result);
+});
+
+// List available channels in a workspace (for plan-limited selection UI).
+slackRoute.get('/connections/:id/channels', orgContext, async c => {
+  const orgId = c.get('orgId');
+  const connectionId = c.req.param('id');
+  const db = getDb();
+
+  const connection = await getPlatformConnection(db, connectionId, orgId);
+  if (!connection) return c.json({ error: 'Connection not found' }, 404);
+
+  const meta = connection.meta as Record<string, string> | null;
+  if (!meta?.['token']) return c.json({ error: 'No token on connection' }, 400);
+
+  const { decryptSecret } = await import('../../db/index.js');
+  const token = decryptSecret(meta['token']);
+  const slackChannels = await listSlackChannels(token);
+  return c.json({ channels: slackChannels });
+});
+
+// Import specific selected channels (for plan-limited flow).
+slackRoute.post(
+  '/connections/:id/channels',
+  orgContext,
+  zValidator('json', z.object({ channelIds: z.array(z.string().min(1)).min(1) })),
+  async c => {
+    const orgId = c.get('orgId');
+    const connectionId = c.req.param('id');
+    const { channelIds } = c.req.valid('json');
+    const db = getDb();
+
+    try {
+      await assertChannelLimit(db, orgId, channelIds.length);
+    } catch (err) {
+      return c.json({ error: String(err) }, 402);
+    }
+
+    const connection = await getPlatformConnection(db, connectionId, orgId);
+    if (!connection) return c.json({ error: 'Connection not found' }, 404);
+
+    const meta = connection.meta as Record<string, string> | null;
+    if (!meta?.['token']) return c.json({ error: 'No token on connection' }, 400);
+
+    const result = await syncSlackChannels(db, connectionId, orgId, meta['token'], { channelIds });
+    return c.json(result);
+  },
+);
+
+// Check which optional scopes the connection has vs. what features need.
+slackRoute.get('/connections/:id/scope-check', orgContext, async c => {
+  const orgId = c.get('orgId');
+  const connectionId = c.req.param('id');
+  const db = getDb();
+
+  const connection = await getPlatformConnection(db, connectionId, orgId);
+  if (!connection) return c.json({ error: 'Connection not found' }, 404);
+
+  const meta = (connection.meta ?? {}) as Record<string, unknown>;
+  const granted = Array.isArray(meta['grantedScopes']) ? (meta['grantedScopes'] as string[]) : [];
+  const grantedSet = new Set(granted);
+
+  const hasMonitoring = MONITORING_SCOPES.every(s => grantedSet.has(s));
+  const hasAck = ACK_SCOPES.every(s => grantedSet.has(s));
+
+  return c.json({ hasMonitoring, hasAck, grantedScopes: granted });
+});
+
+// Build a reauth URL requesting additional scopes.
+slackRoute.get('/connections/:id/reauth', orgContext, async c => {
+  const orgId = c.get('orgId');
+  const connectionId = c.req.param('id');
+  const feature = c.req.query('feature'); // 'monitoring' | 'ack'
+  const db = getDb();
+
+  const connection = await getPlatformConnection(db, connectionId, orgId);
+  if (!connection) return c.json({ error: 'Connection not found' }, 404);
+
+  const userId = c.get('userId');
+  const state = generateOAuthState(userId);
+  const extraScopes = feature === 'ack' ? ACK_SCOPES : MONITORING_SCOPES;
+  const url = buildSlackInstallUrl(state, extraScopes);
+
+  return c.json({ url });
+});
+
+// Send an email to the workspace admin asking them to install the Slack app.
+slackRoute.post(
+  '/install-request',
+  orgContext,
+  zValidator('json', z.object({ adminEmail: z.string().email(), workspaceName: z.string().optional() })),
+  async c => {
+    const orgId = c.get('orgId');
+    const userId = c.get('userId');
+    const { adminEmail, workspaceName } = c.req.valid('json');
+    const db = getDb();
+
+    const user = await db.query.users.findFirst({ where: eq(users.id, userId), columns: { email: true, name: true } });
+    const senderName = (user as { name?: string } | undefined)?.name ?? user?.email ?? 'A team member';
+
+    const apiKey = process.env['RESEND_API_KEY'];
+    if (!apiKey) return c.json({ error: 'Email not configured' }, 503);
+
+    const state = generateOAuthState(userId);
+    const installUrl = buildSlackInstallUrl(state);
+    void orgId;
+
+    await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        from: process.env['EMAIL_FROM'] ?? 'ChannelOps <noreply@channelops.io>',
+        to: adminEmail,
+        subject: `${senderName} wants to connect ChannelOps to ${workspaceName ?? 'your Slack workspace'}`,
+        html: `<p>Hi,</p><p><strong>${senderName}</strong> is requesting you install the ChannelOps app in${workspaceName ? ` <strong>${workspaceName}</strong>` : ' your Slack workspace'}.</p><p><a href="${installUrl}" style="background:#C84000;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none;display:inline-block">Install ChannelOps for Slack →</a></p><p>Only a Slack workspace admin can complete this step.</p>`,
+      }),
+    }).catch(() => { /* non-fatal */ });
+
+    return c.json({ ok: true });
+  },
+);
+
+// POST /events — Slack Events API (no auth — called by Slack directly).
+slackRoute.post('/events', async c => {
+  const signingSecret = process.env['SLACK_SIGNING_SECRET'];
+  const rawBody = await c.req.text();
+
+  if (signingSecret) {
+    const timestamp = c.req.header('x-slack-request-timestamp') ?? '';
+    const slackSig = c.req.header('x-slack-signature') ?? '';
+
+    if (Math.abs(Date.now() / 1000 - Number(timestamp)) > 300) {
+      return c.json({ error: 'Request too old' }, 400);
+    }
+
+    const baseString = `v0:${timestamp}:${rawBody}`;
+    const expected = 'v0=' + createHmac('sha256', signingSecret).update(baseString).digest('hex');
+    if (!timingSafeEqual(slackSig, expected)) {
+      return c.json({ error: 'Invalid signature' }, 403);
+    }
+  }
+
+  const body = JSON.parse(rawBody) as Record<string, unknown>;
+
+  // URL verification challenge
+  if (body['type'] === 'url_verification') {
+    return c.json({ challenge: body['challenge'] });
+  }
+
+  if (body['type'] === 'event_callback') {
+    const event = body['event'] as Record<string, unknown> | undefined;
+    if (!event) return c.json({ ok: true });
+
+    const eventType = String(event['type'] ?? '');
+    if (eventType === 'message' && !event['bot_id']) {
+      const channelId = String(event['channel'] ?? '');
+      const userId = String(event['user'] ?? '');
+      const text = String(event['text'] ?? '');
+      const ts = String(event['ts'] ?? '');
+
+      if (channelId && text.trim()) {
+        const db = getDb();
+        const chan = await db.query.channels.findFirst({
+          where: and(eq(channels.externalId, channelId), eq(channels.platform, 'slack')),
+        });
+
+        if (chan?.monitor) {
+          const conn = await db.query.platformConnections.findFirst({
+            where: eq(platformConnections.id, chan.platformConnectionId),
+          });
+          if (conn) {
+            const { ingestMessage } = await import('../../services/monitoring.js');
+            await ingestMessage(db, {
+              orgId: conn.orgId,
+              platform: 'slack',
+              externalChannelId: channelId,
+              externalMsgId: ts,
+              senderId: userId,
+              senderName: userId,
+              body: text,
+            });
+          }
+        }
+      }
+    }
+  }
+
+  return c.json({ ok: true });
 });

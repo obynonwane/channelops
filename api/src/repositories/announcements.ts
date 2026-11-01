@@ -23,7 +23,6 @@ export async function createAnnouncement(db: Db, data: NewAnnouncement) {
 export async function getAnnouncement(db: Db, id: string, orgId: string) {
   return db.query.announcements.findFirst({
     where: and(eq(announcements.id, id), eq(announcements.orgId, orgId)),
-    with: { variants: true } as never,
   });
 }
 

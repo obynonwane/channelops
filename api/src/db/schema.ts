@@ -1645,3 +1645,22 @@ export const ackEscalationEventsRelations = relations(ackEscalationEvents, ({ on
   config:  one(ackEscalationConfigs, { fields: [ackEscalationEvents.configId], references: [ackEscalationConfigs.id] }),
   partner: one(partners,             { fields: [ackEscalationEvents.partnerId], references: [partners.id] }),
 }));
+
+// ─── BILLING TRANSACTIONS (simulated billing) ────────────────────────────────
+
+export const billingTransactions = pgTable(
+  'billing_transactions',
+  {
+    id:                uuid('id').primaryKey().defaultRandom(),
+    orgId:             uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
+    plan:              text('plan').notNull(),
+    period:            text('period').notNull().default('monthly'),
+    amountCents:       integer('amount_cents').notNull(),
+    status:            text('status').notNull().default('paid'),
+    simSubscriptionId: text('sim_subscription_id'),
+    periodStart:       timestamp('period_start', { withTimezone: true }).notNull(),
+    periodEnd:         timestamp('period_end', { withTimezone: true }).notNull(),
+    createdAt:         timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [index('billing_transactions_org_idx').on(t.orgId, t.createdAt)]
+);

@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, type ReactNode } from 'react';
 import { SidebarNav } from './SidebarNav';
 import { Toaster } from './Toaster';
+import { TrialBanner } from './TrialBanner';
 
 export function AppShell({ children }: { children: ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -53,6 +54,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* Main content */}
       <main className="flex-1 overflow-y-auto min-w-0">
+        <TrialBanner />
         {/* Mobile top bar */}
         <div
           className="flex md:hidden items-center gap-3 px-4 h-12 shrink-0 border-b sticky top-0 z-20"

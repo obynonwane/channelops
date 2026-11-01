@@ -1,0 +1,220 @@
+/**
+ * Unit tests for the Slack connector service.
+ */
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+
+// vi.hoisted runs before vi.mock factories so the variable is available in the factory closure.
+const { mockConversationsList } = vi.hoisted(() => ({
+  mockConversationsList: vi.fn(),
+}));
+
+vi.mock('@slack/web-api', () => ({
+  WebClient: vi.fn(function (this: Record<string, unknown>) {
+    this['conversations'] = { list: mockConversationsList };
+  }),
+}));
+
+vi.mock('../db/index.js', () => ({
+  encryptSecret: (s: string) => `enc:${s}`,
+  decryptSecret: (s: string) => s.replace(/^enc:/, ''),
+}));
+
+vi.mock('../repositories/platform-connections.js', () => ({
+  createPlatformConnection: vi.fn().mockResolvedValue({ id: 'conn-slack-1' }),
+  updatePlatformConnectionMeta: vi.fn(),
+}));
+
+vi.mock('../repositories/channels.js', () => ({
+  upsertChannel: vi.fn().mockResolvedValue({ id: 'chan-s-1' }),
+}));
+
+import { buildSlackInstallUrl, syncSlackChannels, listSlackChannels } from '../services/slack-connector.js';
+import { WebClient } from '@slack/web-api';
+import type { Db } from '../db/index.js';
+
+const mockDb = {} as Db;
+
+describe('buildSlackInstallUrl', () => {
+  beforeEach(() => {
+    process.env['SLACK_CLIENT_ID'] = 'test-client-id';
+    process.env['SLACK_CLIENT_SECRET'] = 'test-secret';
+  });
+  afterEach(() => {
+    delete process.env['SLACK_CLIENT_ID'];
+    delete process.env['SLACK_CLIENT_SECRET'];
+  });
+
+  it('returns Slack OAuth URL', () => {
+    const url = buildSlackInstallUrl('state123');
+    expect(url).toContain('https://slack.com/oauth/v2/authorize');
+    expect(url).toContain('state=state123');
+    expect(url).toContain('client_id=test-client-id');
+  });
+
+  it('includes required scopes', () => {
+    const url = buildSlackInstallUrl('s');
+    expect(url).toContain('channels%3Aread');
+    expect(url).toContain('chat%3Awrite');
+  });
+});
+
+describe('listSlackChannels', () => {
+  afterEach(() => vi.clearAllMocks());
+
+  it('returns channels', async () => {
+    mockConversationsList.mockResolvedValue({
+      channels: [
+        { id: 'C001', name: 'general', is_member: true, is_private: false },
+        { id: 'C002', name: 'partners', is_member: false, is_private: false },
+      ],
+      response_metadata: { next_cursor: '' },
+    });
+    const channelList = await listSlackChannels('enc:token');
+    expect(channelList).toHaveLength(2);
+    expect(channelList[0]).toMatchObject({ id: 'C001', name: 'general' });
+  });
+
+  it('paginates through multiple pages', async () => {
+    mockConversationsList
+      .mockResolvedValueOnce({
+        channels: [{ id: 'C001', name: 'ch1', is_member: true, is_private: false }],
+        response_metadata: { next_cursor: 'cursor2' },
+      })
+      .mockResolvedValueOnce({
+        channels: [{ id: 'C002', name: 'ch2', is_member: true, is_private: false }],
+        response_metadata: { next_cursor: '' },
+      });
+    const channelList = await listSlackChannels('enc:token');
+    expect(channelList).toHaveLength(2);
+    expect(mockConversationsList).toHaveBeenCalledTimes(2);
+  });
+
+  it('skips channels with missing id or name', async () => {
+    mockConversationsList.mockResolvedValue({
+      channels: [
+        { id: 'C001', name: 'good', is_member: true, is_private: false },
+        { id: '', name: 'no-id', is_member: false, is_private: false },
+        { id: 'C003', name: '', is_member: false, is_private: false },
+      ],
+      response_metadata: { next_cursor: '' },
+    });
+    const channelList = await listSlackChannels('enc:token');
+    expect(channelList).toHaveLength(1);
+    expect(channelList[0]!.id).toBe('C001');
+  });
+});
+
+describe('syncSlackChannels', () => {
+  afterEach(() => vi.clearAllMocks());
+
+  it('imports all channels with no options', async () => {
+    mockConversationsList.mockResolvedValue({
+      channels: [
+        { id: 'C001', name: 'ch1', is_member: true },
+        { id: 'C002', name: 'ch2', is_member: true },
+        { id: 'C003', name: 'ch3', is_member: true },
+      ],
+      response_metadata: { next_cursor: '' },
+    });
+    const result = await syncSlackChannels(mockDb, 'conn-1', 'org-1', 'enc:token');
+    expect(result.imported).toBe(3);
+    expect(result.skipped).toBe(0);
+  });
+
+  it('respects the limit option', async () => {
+    mockConversationsList.mockResolvedValue({
+      channels: [
+        { id: 'C001', name: 'ch1', is_member: true },
+        { id: 'C002', name: 'ch2', is_member: true },
+        { id: 'C003', name: 'ch3', is_member: true },
+      ],
+      response_metadata: { next_cursor: '' },
+    });
+    const result = await syncSlackChannels(mockDb, 'conn-1', 'org-1', 'enc:token', { limit: 2 });
+    expect(result.imported).toBe(2);
+    expect(result.skipped).toBe(1);
+  });
+
+  it('filters to specific channelIds', async () => {
+    mockConversationsList.mockResolvedValue({
+      channels: [
+        { id: 'C001', name: 'ch1', is_member: true },
+        { id: 'C002', name: 'ch2', is_member: true },
+        { id: 'C003', name: 'ch3', is_member: true },
+      ],
+      response_metadata: { next_cursor: '' },
+    });
+    const result = await syncSlackChannels(mockDb, 'conn-1', 'org-1', 'enc:token', {
+      channelIds: ['C001', 'C003'],
+    });
+    expect(result.imported).toBe(2);
+    expect(result.skipped).toBe(1);
+  });
+});
+
+describe('listSlackChannels - is_ext_shared', () => {
+  afterEach(() => vi.clearAllMocks());
+
+  it('returns is_ext_shared: true for Slack Connect channels', async () => {
+    mockConversationsList.mockResolvedValue({
+      channels: [{ id: 'C010', name: 'acme-shared', is_member: true, is_private: false, is_ext_shared: true }],
+      response_metadata: { next_cursor: '' },
+    });
+    const channelList = await listSlackChannels('tok');
+    expect(channelList[0]).toMatchObject({ id: 'C010', is_ext_shared: true });
+  });
+
+  it('returns is_ext_shared: false for normal channels', async () => {
+    mockConversationsList.mockResolvedValue({
+      channels: [{ id: 'C011', name: 'general', is_member: true, is_private: false }],
+      response_metadata: { next_cursor: '' },
+    });
+    const channelList = await listSlackChannels('tok');
+    expect(channelList[0]).toMatchObject({ id: 'C011', is_ext_shared: false });
+  });
+});
+
+describe('syncSlackChannels - auto-invite', () => {
+  const mockJoin = vi.fn();
+
+  beforeEach(() => {
+    mockJoin.mockResolvedValue({});
+    vi.mocked(WebClient).mockImplementation(function (this: Record<string, unknown>) {
+      this['conversations'] = { list: mockConversationsList, join: mockJoin };
+    });
+  });
+
+  afterEach(() => {
+    vi.mocked(WebClient).mockImplementation(function (this: Record<string, unknown>) {
+      this['conversations'] = { list: mockConversationsList };
+    });
+    vi.clearAllMocks();
+  });
+
+  it('calls conversations.join for non-private channels', async () => {
+    mockConversationsList.mockResolvedValue({
+      channels: [{ id: 'C020', name: 'announcements', is_member: false, is_private: false }],
+      response_metadata: { next_cursor: '' },
+    });
+    await syncSlackChannels(mockDb, 'conn-1', 'org-1', 'enc:token');
+    expect(mockJoin).toHaveBeenCalledWith({ channel: 'C020' });
+  });
+
+  it('does not call conversations.join for private channels', async () => {
+    mockConversationsList.mockResolvedValue({
+      channels: [{ id: 'C021', name: 'private-team', is_member: false, is_private: true }],
+      response_metadata: { next_cursor: '' },
+    });
+    await syncSlackChannels(mockDb, 'conn-1', 'org-1', 'enc:token');
+    expect(mockJoin).not.toHaveBeenCalled();
+  });
+
+  it('does not throw if conversations.join fails', async () => {
+    mockConversationsList.mockResolvedValue({
+      channels: [{ id: 'C022', name: 'restricted', is_member: false, is_private: false }],
+      response_metadata: { next_cursor: '' },
+    });
+    mockJoin.mockRejectedValue(new Error('channel_not_found'));
+    await expect(syncSlackChannels(mockDb, 'conn-1', 'org-1', 'enc:token')).resolves.toMatchObject({ imported: 1 });
+  });
+});

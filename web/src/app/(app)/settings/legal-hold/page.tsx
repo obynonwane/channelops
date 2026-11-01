@@ -81,7 +81,7 @@ export default function LegalHoldPage() {
   }
 
   return (
-    <div style={{ maxWidth: 760, margin: '0 auto', padding: '32px 16px' }}>
+    <div style={{ maxWidth: 760 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 24 }}>
         <div>
           <h1 style={{ fontSize: 24, fontWeight: 700, marginBottom: 8 }}>Legal Holds</h1>

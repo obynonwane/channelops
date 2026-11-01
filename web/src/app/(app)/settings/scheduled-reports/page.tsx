@@ -133,11 +133,11 @@ export default function ScheduledReportsPage() {
   }
 
   if (loading) {
-    return <div style={{ padding: '32px 40px', color: 'var(--color-text-secondary)', fontSize: 14 }}>Loading…</div>;
+    return <div style={{ color: 'var(--color-text-secondary)', fontSize: 14 }}>Loading…</div>;
   }
 
   return (
-    <div style={{ maxWidth: 700, padding: '32px 40px' }}>
+    <div style={{ maxWidth: 700 }}>
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 28 }}>
         <div>
           <h1 style={{ fontSize: 20, fontWeight: 700, margin: 0, color: 'var(--color-text)' }}>

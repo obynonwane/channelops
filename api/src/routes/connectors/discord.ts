@@ -1,4 +1,6 @@
 import { Hono } from 'hono';
+import { z } from 'zod';
+import { zValidator } from '@hono/zod-validator';
 import { generateOAuthState, verifyOAuthState } from '../../db/index.js';
 import { getDb } from '../../database.js';
 import { getAuth } from '../../auth.js';
@@ -7,6 +9,7 @@ import {
   buildDiscordInstallUrl,
   exchangeDiscordCode,
   syncDiscordChannels,
+  connectDiscordWebhook,
 } from '../../services/discord-connector.js';
 import {
   getPlatformConnectionsByOrg,
@@ -54,6 +57,13 @@ discordRoute.get('/callback', async c => {
     const { connectionId } = await exchangeDiscordCode(db, code, user.orgId);
     return c.redirect(`${WEB_URL()}/settings/integrations?connected=discord&id=${connectionId}`);
   } catch (err) {
+    const msg = err instanceof Error ? err.message : '';
+    if (msg === 'SERVER_LIMIT') {
+      return c.redirect(`${WEB_URL()}/settings/integrations?error=discord_server_limit`);
+    }
+    if (msg === 'MISSING_PERMISSIONS') {
+      return c.redirect(`${WEB_URL()}/settings/integrations?error=discord_missing_permissions`);
+    }
     console.error('[Discord OAuth] code exchange failed:', err);
     return c.redirect(`${WEB_URL()}/settings/integrations?error=discord_token`);
   }
@@ -88,4 +98,73 @@ discordRoute.post('/connections/:id/sync', orgContext, async c => {
     botToken
   );
   return c.json(result);
+});
+
+// Send-only webhook connect — paste Discord webhook URL, no bot install required
+discordRoute.post(
+  '/webhook-connect',
+  orgContext,
+  zValidator('json', z.object({ webhookUrl: z.string().url() })),
+  async c => {
+    const orgId = c.get('orgId');
+    const { webhookUrl } = c.req.valid('json');
+
+    if (!webhookUrl.startsWith('https://discord.com/api/webhooks/')) {
+      return c.json({ error: 'Invalid Discord webhook URL format' }, 400);
+    }
+
+    const db = getDb();
+    try {
+      const result = await connectDiscordWebhook(db, webhookUrl, orgId);
+      return c.json({ ...result, mode: 'webhook', limitation: 'send-only — ack and monitoring not available' });
+    } catch (err) {
+      return c.json({ error: err instanceof Error ? err.message : 'Failed to connect webhook' }, 400);
+    }
+  }
+);
+
+// Get masked webhook URL for a send-only connection (last 5 chars visible)
+discordRoute.get('/connections/:id/webhook', orgContext, async c => {
+  const orgId = c.get('orgId');
+  const connectionId = c.req.param('id');
+  const db = getDb();
+
+  const connection = await getPlatformConnection(db, connectionId, orgId);
+  if (!connection) return c.json({ error: 'Connection not found' }, 404);
+
+  const meta = connection.meta as Record<string, string> | null;
+  if (!meta?.['webhookUrl']) {
+    return c.json({ error: 'Not a webhook-mode connection' }, 400);
+  }
+
+  const fullUrl = decryptSecret(meta['webhookUrl']);
+  // Show only last 5 chars; mask everything between the prefix and the end
+  const suffix = fullUrl.slice(-5);
+  const masked = `discord-webhook/••••••••••••••••••••${suffix}`;
+
+  return c.json({ masked });
+});
+
+// Show full webhook URL — requires re-authentication (basic check: must be org owner/admin)
+discordRoute.post('/connections/:id/webhook/reveal', orgContext, async c => {
+  const orgId = c.get('orgId');
+  const orgRole = c.get('orgRole');
+  const connectionId = c.req.param('id');
+
+  // Only org owners and admins can reveal the full webhook URL
+  if (orgRole !== 'org_owner' && orgRole !== 'org_admin') {
+    return c.json({ error: 'Only org owners and admins can reveal webhook URLs' }, 403);
+  }
+
+  const db = getDb();
+  const connection = await getPlatformConnection(db, connectionId, orgId);
+  if (!connection) return c.json({ error: 'Connection not found' }, 404);
+
+  const meta = connection.meta as Record<string, string> | null;
+  if (!meta?.['webhookUrl']) {
+    return c.json({ error: 'Not a webhook-mode connection' }, 400);
+  }
+
+  const fullUrl = decryptSecret(meta['webhookUrl']);
+  return c.json({ webhookUrl: fullUrl });
 });

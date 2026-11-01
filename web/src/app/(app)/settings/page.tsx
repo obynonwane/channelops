@@ -326,7 +326,7 @@ export default function SettingsPage() {
     : '';
 
   return (
-    <div style={{ padding: '36px 40px', maxWidth: 1040 }}>
+    <div style={{ maxWidth: 1040 }}>
       {/* Header with profile */}
       <div style={{
         display: 'flex', alignItems: 'center', justifyContent: 'space-between',

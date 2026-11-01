@@ -127,7 +127,7 @@ export default function CustomFieldsPage() {
   const TYPE_LABELS: Record<string, string> = { text: 'Text', number: 'Number', date: 'Date', boolean: 'Yes / No' };
 
   return (
-    <div style={{ padding: '2rem', maxWidth: 700 }}>
+    <div style={{ maxWidth: 700 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 24 }}>
         <div>
           <h1 style={{ fontSize: 20, fontWeight: 700, margin: 0 }}>Custom fields</h1>

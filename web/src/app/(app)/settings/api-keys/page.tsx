@@ -122,7 +122,7 @@ export default function ApiKeysPage() {
   }
 
   return (
-    <div style={{ padding: '32px', maxWidth: 680 }}>
+    <div style={{ maxWidth: 680 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
         <div>
           <h1 style={{ margin: 0, marginBottom: 4 }}>API Keys</h1>

@@ -49,12 +49,12 @@ export default function ApprovalAvailabilityPage() {
 
   if (loading) {
     return (
-      <div style={{ padding: '32px 40px', color: 'var(--color-text-secondary)', fontSize: 14 }}>Loading…</div>
+      <div style={{ color: 'var(--color-text-secondary)', fontSize: 14 }}>Loading…</div>
     );
   }
 
   return (
-    <div style={{ maxWidth: 600, padding: '32px 40px' }}>
+    <div style={{ maxWidth: 600 }}>
       <div style={{ marginBottom: 28 }}>
         <h1 style={{ fontSize: 20, fontWeight: 700, margin: 0, color: 'var(--color-text)' }}>
           Approval availability

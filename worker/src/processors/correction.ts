@@ -55,7 +55,8 @@ export async function processCorrection(data: CorrectionJob): Promise<void> {
     });
     if (!conn) continue;
 
-    const encryptedToken = (conn.meta as Record<string, string> | null)?.token ?? '';
+    const connMeta = conn.meta as Record<string, unknown> | null;
+    const encryptedToken = (connMeta?.['token'] as string | undefined) ?? '';
     const correctionType = correction.correctionType;
 
     try {
@@ -87,7 +88,7 @@ async function editMessage(
   correctedSource: string,
   meta: Record<string, unknown>,
 ): Promise<void> {
-  const token = decryptSecret(encryptedToken);
+  const token = encryptedToken ? decryptSecret(encryptedToken) : (process.env['TELEGRAM_BOT_TOKEN'] ?? '');
 
   if (platform === 'slack') {
     const client = new WebClient(token);
@@ -159,7 +160,7 @@ async function sendFollowUp(
   meta: Record<string, unknown>,
 ): Promise<void> {
   const message = `CORRECTION: ${correctedSource}`;
-  const token = decryptSecret(encryptedToken);
+  const token = encryptedToken ? decryptSecret(encryptedToken) : (process.env['TELEGRAM_BOT_TOKEN'] ?? '');
 
   if (platform === 'slack') {
     const client = new WebClient(token);

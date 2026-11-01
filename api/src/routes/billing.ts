@@ -1,94 +1,114 @@
+/**
+ * Billing — simulated mode.
+ *
+ * No Stripe API calls are made. Checkout sessions are held in memory (30-min
+ * TTL). Confirming a session writes subscription data to the DB exactly as the
+ * real Stripe webhook would. The data model (stripeCustomerId,
+ * stripeSubscriptionId, stripeSubscriptionStatus, plan, subscriptionRenewsAt)
+ * is preserved so switching to real Stripe later only requires wiring up the
+ * webhook handler and removing this simulator.
+ */
+
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import { eq, sql } from 'drizzle-orm';
-import Stripe from 'stripe';
+import { eq, desc } from 'drizzle-orm';
+import { randomBytes } from 'crypto';
 import { getDb } from '../database.js';
-import { orgs } from '../db/index.js';
-import { sendEmail } from '../services/mailer.js';
+import { orgs, billingTransactions } from '../db/index.js';
 import { orgContext } from '../middleware/org-context.js';
 import type { HonoEnv } from '../hono-types.js';
 
-function getStripe(): Stripe | null {
-  const key = process.env['STRIPE_SECRET_KEY'];
-  if (!key) return null;
-  return new Stripe(key, { apiVersion: '2026-09-30.endive' });
+// ─── Plan catalogue ───────────────────────────────────────────────────────────
+
+const PLAN_PRICES_MONTHLY: Record<string, number> = {
+  starter: 9900,   // $99
+  pro:     19900,  // $199
+  growth:  39900,  // $399
+  scale:   79900,  // $799
+};
+
+// Annual = 10 months for the price of 12
+const PLAN_PRICES_ANNUAL: Record<string, number> = {
+  starter: Math.round(PLAN_PRICES_MONTHLY['starter']! * 10),
+  pro:     Math.round(PLAN_PRICES_MONTHLY['pro']!     * 10),
+  growth:  Math.round(PLAN_PRICES_MONTHLY['growth']!  * 10),
+  scale:   Math.round(PLAN_PRICES_MONTHLY['scale']!   * 10),
+};
+
+// ─── In-memory checkout sessions (30-min TTL) ─────────────────────────────────
+
+interface CheckoutSession {
+  orgId: string;
+  plan: string;
+  period: 'monthly' | 'annual';
+  expiresAt: number;
 }
 
-const PLAN_PRICE_IDS: Record<string, string | undefined> = {
-  starter: process.env['STRIPE_STARTER_PRICE_ID'],
-  pro:     process.env['STRIPE_PRO_PRICE_ID'],
-  growth:  process.env['STRIPE_GROWTH_PRICE_ID'],
-  scale:   process.env['STRIPE_SCALE_PRICE_ID'],
-};
+const pendingSessions = new Map<string, CheckoutSession>();
 
-// Annual price IDs (optional — fall back to monthly if not set)
-const PLAN_PRICE_IDS_ANNUAL: Record<string, string | undefined> = {
-  starter: process.env['STRIPE_STARTER_PRICE_ID_ANNUAL'],
-  pro:     process.env['STRIPE_PRO_PRICE_ID_ANNUAL'],
-  growth:  process.env['STRIPE_GROWTH_PRICE_ID_ANNUAL'],
-  scale:   process.env['STRIPE_SCALE_PRICE_ID_ANNUAL'],
-};
-
-function buildPriceToPlan(): Record<string, string> {
-  const map: Record<string, string> = {};
-  for (const [plan, priceId] of Object.entries(PLAN_PRICE_IDS)) {
-    if (priceId) map[priceId] = plan;
+setInterval(() => {
+  const now = Date.now();
+  for (const [code, s] of pendingSessions) {
+    if (now > s.expiresAt) pendingSessions.delete(code);
   }
-  return map;
+}, 5 * 60_000);
+
+function createCheckoutSession(orgId: string, plan: string, period: 'monthly' | 'annual'): string {
+  const code = randomBytes(16).toString('hex');
+  pendingSessions.set(code, { orgId, plan, period, expiresAt: Date.now() + 30 * 60_000 });
+  return code;
 }
+
+// ─── Simulated ID generators ─────────────────────────────────────────────────
+
+function simCustomerId(orgId: string): string {
+  return `sim_cus_${orgId.replace(/-/g, '').slice(0, 12)}`;
+}
+
+function simSubscriptionId(): string {
+  return `sim_sub_${Date.now()}_${randomBytes(4).toString('hex')}`;
+}
+
+// ─── Routes ──────────────────────────────────────────────────────────────────
 
 export const billingRoute = new Hono<HonoEnv>();
 
 billingRoute.use(orgContext);
 
-// ── GET /api/billing ─────────────────────────────────────────────────────────
-
+// GET /api/billing — current subscription state
 billingRoute.get('/', async c => {
   const orgId = c.get('orgId');
   const db = getDb();
 
   const org = await db.query.orgs.findFirst({
     where: eq(orgs.id, orgId),
-    columns: { plan: true, stripeSubscriptionId: true, stripeSubscriptionStatus: true },
+    columns: {
+      plan: true,
+      stripeSubscriptionId: true,
+      stripeSubscriptionStatus: true,
+      stripeCustomerId: true,
+      trialEndsAt: true,
+      subscriptionRenewsAt: true,
+    },
   });
   if (!org) return c.json({ error: 'Organisation not found' }, 404);
 
-  const stripe = getStripe();
-  if (!stripe || !org.stripeSubscriptionId) {
-    return c.json({
-      plan: org.plan,
-      status: org.stripeSubscriptionStatus ?? 'active',
-      currentPeriodEnd: null,
-      cancelAtPeriodEnd: false,
-      stripeConfigured: !!stripe,
-    });
-  }
+  const hasSubscription = !!org.stripeSubscriptionId;
+  const renewsAt = org.subscriptionRenewsAt;
+  const cancelAtPeriodEnd = org.stripeSubscriptionStatus === 'cancel_at_period_end';
 
-  try {
-    const sub = await stripe.subscriptions.retrieve(org.stripeSubscriptionId);
-    // Use billing_cycle_anchor as a proxy for period end (Stripe v23 removed current_period_end)
-    const periodEndTs = (sub as unknown as { billing_cycle_anchor: number }).billing_cycle_anchor;
-    return c.json({
-      plan: org.plan,
-      status: sub.status,
-      currentPeriodEnd: periodEndTs ? new Date(periodEndTs * 1000).toISOString() : null,
-      cancelAtPeriodEnd: sub.cancel_at_period_end,
-      stripeConfigured: true,
-    });
-  } catch {
-    return c.json({
-      plan: org.plan,
-      status: org.stripeSubscriptionStatus ?? 'active',
-      currentPeriodEnd: null,
-      cancelAtPeriodEnd: false,
-      stripeConfigured: true,
-    });
-  }
+  return c.json({
+    plan: org.plan,
+    status: org.stripeSubscriptionStatus ?? (hasSubscription ? 'active' : 'trialing'),
+    currentPeriodEnd: renewsAt ? renewsAt.toISOString() : null,
+    cancelAtPeriodEnd,
+    simulated: true,
+    trialEndsAt: org.trialEndsAt ? org.trialEndsAt.toISOString() : null,
+  });
 });
 
-// ── POST /api/billing/checkout ───────────────────────────────────────────────
-
+// POST /api/billing/checkout — create a pending session, return confirm URL
 const checkoutSchema = z.object({
   plan: z.enum(['starter', 'pro', 'growth', 'scale']),
   period: z.enum(['monthly', 'annual']).default('monthly'),
@@ -97,178 +117,134 @@ const checkoutSchema = z.object({
 billingRoute.post('/checkout', zValidator('json', checkoutSchema), async c => {
   const orgId = c.get('orgId');
   const { plan, period } = c.req.valid('json');
-  const db = getDb();
 
-  const stripe = getStripe();
-  if (!stripe) return c.json({ url: null, error: 'Stripe is not configured' }, 503);
+  const code = createCheckoutSession(orgId, plan, period);
+  // WEB_APP_URL points to the Next.js frontend; APP_URL is the API itself
+  const webUrl = process.env['WEB_APP_URL'] ?? process.env['NEXT_PUBLIC_APP_URL'] ?? 'http://localhost:3000';
 
-  // Use annual price ID if available and annual period requested
-  const annualPriceId = period === 'annual' ? PLAN_PRICE_IDS_ANNUAL[plan] : undefined;
-  const priceId = annualPriceId ?? PLAN_PRICE_IDS[plan];
-  if (!priceId) return c.json({ url: null, error: `No Stripe price configured for plan: ${plan}` }, 400);
-
-  const org = await db.query.orgs.findFirst({
-    where: eq(orgs.id, orgId),
-    columns: { name: true, stripeCustomerId: true },
-  });
-  if (!org) return c.json({ error: 'Organisation not found' }, 404);
-
-  let customerId = org.stripeCustomerId;
-  if (!customerId) {
-    const customer = await stripe.customers.create({ name: org.name, metadata: { orgId } });
-    customerId = customer.id;
-    await db.update(orgs).set({ stripeCustomerId: customerId }).where(eq(orgs.id, orgId));
-  }
-
-  const appUrl = process.env['APP_URL'] ?? 'http://localhost:3000';
-  const session = await stripe.checkout.sessions.create({
-    customer: customerId,
-    mode: 'subscription',
-    line_items: [{ price: priceId, quantity: 1 }],
-    success_url: `${appUrl}/settings/billing?checkout=success`,
-    cancel_url: `${appUrl}/settings/billing?checkout=cancelled`,
-    metadata: { orgId, plan },
-  });
-
-  return c.json({ url: session.url });
+  return c.json({ url: `${webUrl}/checkout/confirm?session=${code}` });
 });
 
-// ── POST /api/billing/portal ─────────────────────────────────────────────────
+// GET /api/billing/checkout/session/:code — validate a session for the confirm page
+billingRoute.get('/checkout/session/:code', async c => {
+  const code = c.req.param('code');
+  const session = pendingSessions.get(code);
+  if (!session || Date.now() > session.expiresAt) {
+    return c.json({ error: 'Session expired or not found' }, 404);
+  }
+  const price = session.period === 'annual'
+    ? PLAN_PRICES_ANNUAL[session.plan] ?? 0
+    : PLAN_PRICES_MONTHLY[session.plan] ?? 0;
+  return c.json({ plan: session.plan, period: session.period, amountCents: price });
+});
 
-billingRoute.post('/portal', async c => {
+// POST /api/billing/checkout/confirm — activate the simulated subscription
+const confirmSchema = z.object({ code: z.string().min(1) });
+
+billingRoute.post('/checkout/confirm', zValidator('json', confirmSchema), async c => {
+  const orgId = c.get('orgId');
+  const { code } = c.req.valid('json');
+  const db = getDb();
+
+  const session = pendingSessions.get(code);
+  if (!session || Date.now() > session.expiresAt) {
+    return c.json({ error: 'Checkout session expired. Please start again.' }, 400);
+  }
+  if (session.orgId !== orgId) {
+    return c.json({ error: 'Session does not belong to this organisation' }, 403);
+  }
+
+  pendingSessions.delete(code);
+
+  const { plan, period } = session;
+  const amountCents = period === 'annual'
+    ? PLAN_PRICES_ANNUAL[plan] ?? 0
+    : PLAN_PRICES_MONTHLY[plan] ?? 0;
+
+  // Subscription dates
+  const periodStart = new Date();
+  const periodEnd = new Date(periodStart);
+  if (period === 'annual') {
+    periodEnd.setFullYear(periodEnd.getFullYear() + 1);
+  } else {
+    periodEnd.setMonth(periodEnd.getMonth() + 1);
+  }
+
+  const customerId = simCustomerId(orgId);
+  const subscriptionId = simSubscriptionId();
+
+  await db.update(orgs).set({
+    plan,
+    stripeCustomerId: customerId,
+    stripeSubscriptionId: subscriptionId,
+    stripeSubscriptionStatus: 'active',
+    subscriptionRenewsAt: periodEnd,
+  }).where(eq(orgs.id, orgId));
+
+  await db.insert(billingTransactions).values({
+    orgId,
+    plan,
+    period,
+    amountCents,
+    status: 'paid',
+    simSubscriptionId: subscriptionId,
+    periodStart,
+    periodEnd,
+  });
+
+  return c.json({ success: true });
+});
+
+// POST /api/billing/cancel — cancel the current subscription
+billingRoute.post('/cancel', async c => {
   const orgId = c.get('orgId');
   const db = getDb();
 
-  const stripe = getStripe();
-  if (!stripe) return c.json({ url: null, error: 'Stripe is not configured' }, 503);
-
   const org = await db.query.orgs.findFirst({
     where: eq(orgs.id, orgId),
-    columns: { stripeCustomerId: true },
+    columns: { stripeSubscriptionId: true, stripeSubscriptionStatus: true },
   });
-  if (!org?.stripeCustomerId) {
-    return c.json({ url: null, error: 'No billing account found. Subscribe first.' }, 404);
+  if (!org?.stripeSubscriptionId) {
+    return c.json({ error: 'No active subscription to cancel' }, 400);
   }
 
-  const appUrl = process.env['APP_URL'] ?? 'http://localhost:3000';
-  const session = await stripe.billingPortal.sessions.create({
-    customer: org.stripeCustomerId,
-    return_url: `${appUrl}/settings/billing`,
-  });
+  await db.update(orgs).set({
+    plan: 'trial',
+    stripeCustomerId: null,
+    stripeSubscriptionId: null,
+    stripeSubscriptionStatus: 'canceled',
+    subscriptionRenewsAt: null,
+  }).where(eq(orgs.id, orgId));
 
-  return c.json({ url: session.url });
+  return c.json({ success: true });
 });
 
-// ── POST /webhooks/stripe (registered in index.ts as public) ─────────────────
+// POST /api/billing/portal — in sim mode, just redirect to billing settings
+billingRoute.post('/portal', async c => {
+  const webUrl = process.env['WEB_APP_URL'] ?? process.env['NEXT_PUBLIC_APP_URL'] ?? 'http://localhost:3000';
+  return c.json({ url: `${webUrl}/settings/billing` });
+});
+
+// GET /api/billing/invoices — list simulated billing transactions
+billingRoute.get('/invoices', async c => {
+  const orgId = c.get('orgId');
+  const db = getDb();
+
+  const rows = await db.query.billingTransactions.findMany({
+    where: eq(billingTransactions.orgId, orgId),
+    orderBy: [desc(billingTransactions.createdAt)],
+    limit: 50,
+  });
+
+  return c.json({ invoices: rows });
+});
+
+// ── Stripe webhook stub (no-op in sim mode) ───────────────────────────────────
 
 export const stripeWebhookRoute = new Hono();
 
 stripeWebhookRoute.post('/', async c => {
-  const stripe = getStripe();
-  if (!stripe) return c.json({ received: true }); // no-op if not configured
-
-  const sig = c.req.header('stripe-signature');
-  const secret = process.env['STRIPE_WEBHOOK_SECRET'];
-
-  if (!secret) {
-    // Reject unsigned events entirely — never process Stripe webhooks without signature verification.
-    return c.json({ error: 'STRIPE_WEBHOOK_SECRET is not configured. Add it to the API environment.' }, 503);
-  }
-
-  let event: Stripe.Event;
-  const rawBody = await c.req.text();
-  try {
-    if (!sig) return c.json({ error: 'Missing stripe-signature header' }, 400);
-    event = stripe.webhooks.constructEvent(rawBody, sig, secret);
-  } catch {
-    return c.json({ error: 'Invalid signature' }, 400);
-  }
-
-  const db = getDb();
-  const priceToPlan = buildPriceToPlan();
-
-  if (event.type === 'customer.subscription.created' || event.type === 'customer.subscription.updated') {
-    const sub = event.data.object as Stripe.Subscription;
-    const customerId = typeof sub.customer === 'string' ? sub.customer : sub.customer.id;
-    const priceId = sub.items.data[0]?.price?.id ?? '';
-    const plan = priceToPlan[priceId] ?? 'starter';
-
-    const periodEnd = (sub as unknown as { current_period_end?: number }).current_period_end;
-    const renewsAt = periodEnd ? new Date(periodEnd * 1000) : undefined;
-
-    const [org] = await db
-      .update(orgs)
-      .set({
-        plan,
-        stripeSubscriptionId: sub.id,
-        stripeSubscriptionStatus: sub.status,
-        ...(renewsAt !== undefined && { subscriptionRenewsAt: renewsAt }),
-        // Clear read-only if subscription is now active
-        ...(sub.status === 'active' && { readOnlyAt: null, paymentFailedAt: null, paymentFailureCount: 0 }),
-      })
-      .where(eq(orgs.stripeCustomerId, customerId))
-      .returning({ id: orgs.id });
-
-    if (!org) {
-      // Try matching by metadata.orgId
-      const orgId = sub.metadata?.['orgId'];
-      if (orgId) {
-        await db.update(orgs).set({ plan, stripeSubscriptionId: sub.id, stripeSubscriptionStatus: sub.status }).where(eq(orgs.id, orgId));
-      }
-    }
-  } else if (event.type === 'customer.subscription.deleted') {
-    const sub = event.data.object as Stripe.Subscription;
-    const customerId = typeof sub.customer === 'string' ? sub.customer : sub.customer.id;
-    await db.update(orgs).set({ plan: 'trial', stripeSubscriptionStatus: 'canceled' }).where(eq(orgs.stripeCustomerId, customerId));
-  } else if (event.type === 'invoice.payment_failed') {
-    // PRD §9.2: retry 3 times over 7 days; on 3rd failure switch to read-only
-    const invoice = event.data.object as Stripe.Invoice;
-    const customerId = typeof invoice.customer === 'string' ? invoice.customer : invoice.customer?.id;
-    if (!customerId) return c.json({ received: true });
-
-    const appUrl = process.env['APP_URL'] ?? 'https://app.channelops.io';
-
-    const [updated] = await db
-      .update(orgs)
-      .set({
-        paymentFailedAt: new Date(),
-        paymentFailureCount: sql`COALESCE(payment_failure_count, 0) + 1`,
-        stripeSubscriptionStatus: 'past_due',
-      })
-      .where(eq(orgs.stripeCustomerId, customerId))
-      .returning({ id: orgs.id, name: orgs.name, paymentFailureCount: orgs.paymentFailureCount });
-
-    if (updated) {
-      const failCount = updated.paymentFailureCount;
-      const isReadOnly = failCount >= 3;
-
-      if (isReadOnly) {
-        // After 3 failures: switch to read-only mode
-        await db
-          .update(orgs)
-          .set({ readOnlyAt: new Date() })
-          .where(eq(orgs.id, updated.id));
-      }
-
-      // Email org owner
-      const owner = await db.query.users.findFirst({
-        where: eq(orgs.id, updated.id),
-        columns: { email: true, name: true },
-      });
-
-      if (owner?.email) {
-        const subject = isReadOnly
-          ? `Action required — ${updated.name} sending paused due to payment failure`
-          : `Payment failed for ${updated.name} (attempt ${failCount} of 3)`;
-
-        const body = isReadOnly
-          ? `Your payment has failed 3 times. Sending announcements has been paused.\n\nUpdate your payment method to restore access: ${appUrl}/settings/billing\n\nAll scheduled sends will fire automatically within 1 hour of payment clearing.`
-          : `A payment for your ${updated.name} account has failed (attempt ${failCount} of 3).\n\nPlease update your payment method to avoid service interruption: ${appUrl}/settings/billing\n\nWe'll retry automatically over the next ${failCount === 1 ? '7 days' : 'few days'}.`;
-
-        await sendEmail({ to: owner.email, subject, text: body }).catch(() => {});
-      }
-    }
-  }
-
+  // Billing is simulated — the webhook endpoint is kept so the route binding
+  // in app.ts stays valid. Real Stripe events are ignored here.
   return c.json({ received: true });
 });

@@ -53,7 +53,7 @@ export default function EmergencyStopPage() {
   }
 
   return (
-    <div style={{ padding: '32px 40px', maxWidth: 600 }}>
+    <div style={{ maxWidth: 600 }}>
       <div style={{ marginBottom: 28 }}>
         <h1 style={{ fontSize: 20, fontWeight: 700, margin: 0, color: 'var(--color-text)' }}>Emergency stop</h1>
         <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: '4px 0 0' }}>

@@ -410,7 +410,7 @@ export default function EndpointMonitorsPage() {
   }
 
   return (
-    <div style={{ padding: 32, maxWidth: 880 }}>
+    <div style={{ maxWidth: 880 }}>
       <PageHeader
         title="Endpoint Monitors"
         description="Watch any HTTP endpoint. Get alerted when it goes down — before your partners notice."

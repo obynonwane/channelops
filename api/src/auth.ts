@@ -1,6 +1,7 @@
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { twoFactor } from 'better-auth/plugins';
+import { randomUUID } from 'crypto';
 import {
   orgs, users, spaces, spaceMembers,
   baUser, baSession, baAccount, baVerification, baTwoFactor,
@@ -49,6 +50,13 @@ function makeAuth() {
     secret,
     baseURL: process.env['BETTER_AUTH_URL'] ?? 'http://localhost:3001',
     basePath: '/api/auth',
+    advanced: {
+      database: {
+        // BA's default generateId produces non-UUID strings; our users.id column
+        // is uuid type, so we must generate proper UUIDs here.
+        generateId: () => randomUUID(),
+      },
+    },
     trustedOrigins: [
       process.env['APP_URL'] ?? 'http://localhost:3000',
       'http://localhost:3000',
@@ -121,11 +129,15 @@ function makeAuth() {
             if (consumeInviteAccept(user.email)) return;
 
             await db.transaction(async tx => {
+              const trialEndsAt = new Date();
+              trialEndsAt.setDate(trialEndsAt.getDate() + 14);
+
               const [org] = await tx
                 .insert(orgs)
                 .values({
                   slug: slugify(user.email, user.id),
                   name: `${user.name}'s workspace`,
+                  trialEndsAt,
                 })
                 .returning();
 

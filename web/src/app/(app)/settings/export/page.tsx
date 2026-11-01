@@ -79,7 +79,7 @@ export default function ExportPage() {
   };
 
   return (
-    <div style={{ padding: '32px 40px', maxWidth: 640 }}>
+    <div style={{ maxWidth: 640 }}>
       <div style={{ marginBottom: 28 }}>
         <h1 style={{ fontSize: 20, fontWeight: 700, color: 'var(--color-text)', marginBottom: 4 }}>Export data</h1>
         <p style={{ fontSize: 13, color: 'var(--color-text-secondary)' }}>Download all your ChannelOps data as CSV files.</p>

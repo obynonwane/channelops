@@ -1,12 +1,13 @@
 import { decryptSecret } from '../db/index.js';
 
 export async function sendTelegramMessage(
-  encryptedToken: string,
+  encryptedToken: string | undefined,
   chatId: string,
   payload: { title: string; text: string; attachmentUrls?: string[] },
   branding?: { displayName?: string | null }
 ): Promise<{ messageId: string }> {
-  const token = decryptSecret(encryptedToken);
+  // Shared-bot model: no per-org encrypted token — use the server env var.
+  const token = encryptedToken ? decryptSecret(encryptedToken) : (process.env['TELEGRAM_BOT_TOKEN'] ?? '');
 
   const orgPrefix = branding?.displayName ? `<b>${escapeHtml(branding.displayName)}</b>\n` : '';
   const text = payload.title

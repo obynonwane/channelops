@@ -37,7 +37,7 @@ function statusBadge(status: string): React.CSSProperties {
 }
 
 const S: Record<string, React.CSSProperties> = {
-  page: { maxWidth: 720, margin: '0 auto', padding: '32px 24px' },
+  page: { maxWidth: 720 },
   heading: { fontSize: 22, fontWeight: 700, color: 'var(--color-text)', marginBottom: 4 },
   sub: { fontSize: 13, color: 'var(--color-text-secondary)', marginBottom: 32 },
   card: {

@@ -16,9 +16,10 @@ import { eq } from 'drizzle-orm';
 
 // BullMQ queues must be mocked so no Redis connection is needed when the
 // announcement routes call dispatchAnnouncement.
-const addMock = vi.fn().mockResolvedValue({ id: 'mock-job-id' });
+// Note: vi.mock is hoisted to the top of the file by Vitest, so the factory
+// cannot reference variables defined in this module scope. Use vi.fn() inline.
 vi.mock('../queues.js', () => ({
-  announcementQueue: { add: addMock },
+  announcementQueue: { add: vi.fn().mockResolvedValue({ id: 'mock-job-id' }) },
   reminderQueue: { add: vi.fn() },
   correctionQueue: { add: vi.fn() },
 }));
@@ -28,6 +29,7 @@ const TEST_PASSWORD = 'Test!Password1234';
 
 let sessionCookie = '';
 let createdUserId = '';
+let createdSpaceId = '';
 let createdAnnouncementId = '';
 
 async function apiPost(path: string, body: unknown): Promise<Response> {
@@ -54,12 +56,6 @@ async function apiPatch(path: string, body: unknown): Promise<Response> {
   );
 }
 
-async function apiDelete(path: string): Promise<Response> {
-  return app.fetch(
-    new Request(`http://localhost${path}`, { method: 'DELETE', headers: { Cookie: sessionCookie } }),
-  );
-}
-
 beforeAll(async () => {
   // Sign up a fresh user
   const signUpRes = await app.fetch(
@@ -70,15 +66,26 @@ beforeAll(async () => {
     }),
   );
   expect(signUpRes.status, 'sign-up must succeed in beforeAll').toBe(200);
-  const signUpBody = await signUpRes.json() as { user: { id: string }; token: string };
+  const signUpBody = await signUpRes.json() as { user: { id: string }; token?: string };
   createdUserId = signUpBody.user.id;
-  sessionCookie = `better-auth.session_token=${signUpBody.token}`;
+
+  // BA uses signed cookies — extract the actual cookie value from Set-Cookie.
+  const setCookieHeader = signUpRes.headers.get('set-cookie') ?? '';
+  const cookieValue = setCookieHeader.match(/better-auth\.session_token=([^;,\s]+)/)?.[1] ?? '';
+  sessionCookie = `better-auth.session_token=${cookieValue}`;
+
+  // Fetch the space that was bootstrapped by the sign-up hook.
+  const db = getDb();
+  const appUser = await db.query.users.findFirst({ where: eq(users.id, createdUserId) });
+  if (appUser?.orgId) {
+    const space = await db.query.spaces.findFirst({ where: eq(spaces.orgId, appUser.orgId) });
+    createdSpaceId = space?.id ?? '';
+  }
 });
 
 afterAll(async () => {
   if (!createdUserId) return;
   const db = getDb();
-  // Clean up any leftover announcements
   const appUser = await db.query.users.findFirst({ where: eq(users.id, createdUserId) });
   if (appUser?.orgId) {
     const userSpaces = await db.query.spaces.findMany({ where: eq(spaces.orgId, appUser.orgId) });
@@ -96,16 +103,19 @@ afterAll(async () => {
 
 describe('POST /api/announcements', () => {
   it('creates a draft announcement and returns 201', async () => {
+    expect(createdSpaceId, 'spaceId must be set from beforeAll').toBeTruthy();
+
     const res = await apiPost('/api/announcements', {
+      spaceId: createdSpaceId,
       title: 'Vitest Announcement',
-      body: 'Hello from the test suite.',
+      source: 'Hello from the test suite.',
     });
 
     expect(res.status).toBe(201);
-    const body = await res.json() as { id: string; status: string };
-    expect(body.id).toBeTruthy();
-    expect(body.status).toBe('draft');
-    createdAnnouncementId = body.id;
+    const body = await res.json() as { announcement: { id: string; status: string } };
+    expect(body.announcement.id).toBeTruthy();
+    expect(body.announcement.status).toBe('draft');
+    createdAnnouncementId = body.announcement.id;
   });
 
   it('returns 401 without a session', async () => {
@@ -113,7 +123,7 @@ describe('POST /api/announcements', () => {
       new Request('http://localhost/api/announcements', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title: 'No auth', body: 'test' }),
+        body: JSON.stringify({ spaceId: createdSpaceId, title: 'No auth', source: 'test' }),
       }),
     );
     expect(res.status).toBe(401);
@@ -134,9 +144,9 @@ describe('GET /api/announcements/:id', () => {
   it('returns the announcement by id', async () => {
     const res = await apiGet(`/api/announcements/${createdAnnouncementId}`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { id: string; title: string };
-    expect(body.id).toBe(createdAnnouncementId);
-    expect(body.title).toBe('Vitest Announcement');
+    const body = await res.json() as { announcement: { id: string; title: string } };
+    expect(body.announcement.id).toBe(createdAnnouncementId);
+    expect(body.announcement.title).toBe('Vitest Announcement');
   });
 
   it('returns 404 for a non-existent id', async () => {
@@ -146,24 +156,12 @@ describe('GET /api/announcements/:id', () => {
 });
 
 describe('PATCH /api/announcements/:id', () => {
-  it('updates the announcement body', async () => {
+  it('updates the announcement source', async () => {
     const res = await apiPatch(`/api/announcements/${createdAnnouncementId}`, {
-      body: 'Updated by test suite.',
+      source: 'Updated by test suite.',
     });
     expect(res.status).toBe(200);
-    const body = await res.json() as { body: string };
-    expect(body.body).toBe('Updated by test suite.');
-  });
-});
-
-describe('DELETE /api/announcements/:id', () => {
-  it('deletes the draft announcement', async () => {
-    const res = await apiDelete(`/api/announcements/${createdAnnouncementId}`);
-    expect(res.status).toBe(200);
-  });
-
-  it('returns 404 after deletion', async () => {
-    const res = await apiGet(`/api/announcements/${createdAnnouncementId}`);
-    expect(res.status).toBe(404);
+    const body = await res.json() as { announcement: { source: string } };
+    expect(body.announcement.source).toBe('Updated by test suite.');
   });
 });

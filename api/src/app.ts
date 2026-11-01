@@ -4,7 +4,7 @@ import { logger } from 'hono/logger';
 import { eq } from 'drizzle-orm';
 import { getAuth } from './auth.js';
 import { getDb } from './database.js';
-import { users, orgs, decryptSecret } from './db/index.js';
+import { users, orgs } from './db/index.js';
 import { healthRoute } from './routes/health.js';
 import { slackRoute } from './routes/connectors/slack.js';
 import { telegramRoute } from './routes/connectors/telegram.js';
@@ -110,7 +110,9 @@ app.use(rateLimit(120)); // 120 req/min global
 // ── SSO-only enforcement ─────────────────────────────────────────────────────
 app.post('/api/auth/sign-in/email', async (c, next) => {
   try {
-    const body = await c.req.json<{ email?: string }>();
+    // Clone the raw request before reading the body so the original stream
+    // remains unconsumed for BA's better-call router (which calls request.clone()).
+    const body = await c.req.raw.clone().json() as { email?: string };
     if (body.email) {
       const db = getDb();
       const user = await db.query.users.findFirst({ where: eq(users.email, body.email) });
@@ -157,48 +159,13 @@ app.route('/api/connectors/google-chat', googleChatRoute);
 app.route('/api/connectors/mattermost', mattermostRoute);
 app.route('/api/connectors/rocketchat', rocketchatRoute);
 
-// ── Telegram inbound webhook ────────────────────────────────────────────────
-app.post('/webhooks/telegram/:token', async c => {
-  const botToken = c.req.param('token');
-  const update = await c.req.json() as Record<string, unknown>;
-  const db = getDb();
-
-  const message = update['message'] as Record<string, unknown> | undefined;
-  if (!message || typeof message['text'] !== 'string') return c.json({ ok: true });
-
-  const text = message['text'] as string;
-  const chat = message['chat'] as Record<string, unknown> | undefined;
-  const from = message['from'] as Record<string, unknown> | undefined;
-  const chatId = String(chat?.['id'] ?? '');
-  const msgId = String(message['message_id'] ?? '');
-
-  const allConnections = await db.query.platformConnections.findMany({
-    where: eq(platformConnections.platform, 'telegram'),
-  });
-
-  for (const conn of allConnections) {
-    const meta = conn.meta as Record<string, string> | null;
-    if (!meta?.['token']) continue;
-    try {
-      const decrypted = decryptSecret(meta['token']);
-      if (decrypted !== botToken) continue;
-    } catch {
-      continue;
-    }
-
-    await ingestMessage(db, {
-      orgId: conn.orgId,
-      platform: 'telegram',
-      externalChannelId: chatId,
-      externalMsgId: msgId,
-      senderId: String(from?.['id'] ?? ''),
-      senderName: [from?.['first_name'], from?.['last_name']].filter(Boolean).join(' ') || String(from?.['username'] ?? ''),
-      body: text,
-    });
-    break;
-  }
-
-  return c.json({ ok: true });
+// ── Telegram inbound webhook — single shared bot, handled in telegramRoute ───
+// Read body as text first — passing a ReadableStream requires duplex:'half' in Node.js undici.
+app.post('/webhooks/telegram', async c => {
+  const rawBody = await c.req.text();
+  return telegramRoute.fetch(
+    new Request('http://localhost/webhook', { method: 'POST', body: rawBody, headers: c.req.raw.headers }),
+  );
 });
 
 // ── Slack Events API ─────────────────────────────────────────────────────────

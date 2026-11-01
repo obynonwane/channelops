@@ -113,42 +113,46 @@ describe('POST /api/auth/sign-in/email', () => {
     expect(body.token).toBeTruthy();
   });
 
-  it('returns 422 for wrong password', async () => {
+  it('returns 401 for wrong password', async () => {
     const res = await post('/api/auth/sign-in/email', {
       email: TEST_EMAIL,
       password: 'wrong-password',
     });
-    expect(res.status).toBe(422);
+    expect(res.status).toBe(401);
   });
 
-  it('returns 422 for unknown email', async () => {
+  it('returns 401 for unknown email', async () => {
     const res = await post('/api/auth/sign-in/email', {
       email: 'nobody@example.com',
       password: TEST_PASSWORD,
     });
-    expect(res.status).toBe(422);
+    expect(res.status).toBe(401);
   });
 });
 
 describe('GET /api/auth/get-session', () => {
-  it('returns null session when no cookie present', async () => {
+  it('returns null when no cookie present', async () => {
     const res = await get('/api/auth/get-session');
     expect(res.status).toBe(200);
-    const body = await res.json() as { session: unknown };
-    expect(body.session).toBeNull();
+    const body = await res.json();
+    // Better Auth returns null directly (not wrapped) when there is no session.
+    expect(body).toBeNull();
   });
 
   it('returns an active session when valid token cookie is provided', async () => {
-    // Sign in to get a token
+    // BA uses signed cookies — extract the actual cookie value from Set-Cookie,
+    // not the raw token from the response body.
     const signInRes = await post('/api/auth/sign-in/email', {
       email: TEST_EMAIL,
       password: TEST_PASSWORD,
     });
-    const { token } = await signInRes.json() as { token: string };
+    const setCookieHeader = signInRes.headers.get('set-cookie') ?? '';
+    const cookieValue = setCookieHeader.match(/better-auth\.session_token=([^;,\s]+)/)?.[1] ?? '';
 
-    const res = await get('/api/auth/get-session', `better-auth.session_token=${token}`);
+    const res = await get('/api/auth/get-session', `better-auth.session_token=${cookieValue}`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { session: { userId: string } | null };
-    expect(body.session?.userId).toBe(createdUserId);
+    // BA returns { session: {...}, user: {...} }; the user.id is the reliable id field.
+    const body = await res.json() as { session: unknown; user: { id: string } | null };
+    expect(body?.user?.id).toBe(createdUserId);
   });
 });

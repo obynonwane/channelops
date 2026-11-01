@@ -136,7 +136,7 @@ export default function NotificationsPage() {
   }
 
   return (
-    <div style={{ padding: '32px', maxWidth: 560 }}>
+    <div style={{ maxWidth: 560 }}>
       {/* Toast */}
       {saved && (
         <div style={{

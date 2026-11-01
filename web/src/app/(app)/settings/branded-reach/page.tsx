@@ -149,13 +149,13 @@ export default function BrandedReachPage() {
   }
 
   if (loading) {
-    return <div style={{ padding: 32, color: 'var(--color-text-secondary)', fontSize: 14 }}>Loading…</div>;
+    return <div style={{ color: 'var(--color-text-secondary)', fontSize: 14 }}>Loading…</div>;
   }
 
   const locked = !data?.isActive;
 
   return (
-    <div style={{ maxWidth: 680, padding: '32px 32px 64px' }}>
+    <div style={{ maxWidth: 680 }}>
       {toast && (
         <div style={{
           position: 'fixed', top: 20, right: 20, background: '#0F0E0C', color: '#fff',

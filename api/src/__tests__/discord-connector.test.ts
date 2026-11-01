@@ -1,0 +1,280 @@
+/**
+ * Unit tests for the Discord connector service and routes.
+ */
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+
+// ─── Mock db/index helpers ────────────────────────────────────────────────────
+vi.mock('../db/index.js', () => ({
+  encryptSecret: (s: string) => `enc:${s}`,
+  decryptSecret: (s: string) => s.replace(/^enc:/, ''),
+  generateOAuthState: vi.fn(() => 'mock-state'),
+  verifyOAuthState: vi.fn(() => true),
+}));
+
+vi.mock('../repositories/platform-connections.js', () => ({
+  createPlatformConnection: vi.fn().mockResolvedValue({ id: 'conn-discord-1' }),
+  getPlatformConnectionsByOrg: vi.fn().mockResolvedValue([]),
+  getPlatformConnection: vi.fn(),
+  updatePlatformConnectionMeta: vi.fn(),
+}));
+
+vi.mock('../repositories/channels.js', () => ({
+  upsertChannel: vi.fn().mockResolvedValue({ id: 'chan-d-1' }),
+}));
+
+import {
+  buildDiscordInstallUrl,
+  exchangeDiscordCode,
+  syncDiscordChannels,
+  connectDiscordWebhook,
+} from '../services/discord-connector.js';
+import { createPlatformConnection } from '../repositories/platform-connections.js';
+import { upsertChannel } from '../repositories/channels.js';
+import type { Db } from '../db/index.js';
+
+const mockDb = {} as Db;
+
+// ─── buildDiscordInstallUrl ───────────────────────────────────────────────────
+
+describe('buildDiscordInstallUrl', () => {
+  beforeEach(() => {
+    process.env['DISCORD_CLIENT_ID'] = 'test-client-id';
+    process.env['DISCORD_CLIENT_SECRET'] = 'test-secret';
+    process.env['NEXT_PUBLIC_API_URL'] = 'http://localhost:3001';
+  });
+  afterEach(() => {
+    delete process.env['DISCORD_CLIENT_ID'];
+    delete process.env['DISCORD_CLIENT_SECRET'];
+    delete process.env['NEXT_PUBLIC_API_URL'];
+  });
+
+  it('returns a Discord OAuth authorize URL', () => {
+    const url = buildDiscordInstallUrl('state-abc');
+    expect(url).toContain('https://discord.com/api/oauth2/authorize');
+    expect(url).toContain('state=state-abc');
+    expect(url).toContain('client_id=test-client-id');
+  });
+
+  it('includes bot scope', () => {
+    const url = buildDiscordInstallUrl('s');
+    expect(url).toContain('scope=bot');
+  });
+
+  it('includes ADD_REACTIONS permission in bot permissions integer', () => {
+    const url = buildDiscordInstallUrl('s');
+    const params = new URLSearchParams(url.split('?')[1]);
+    const perms = Number(params.get('permissions'));
+    // ADD_REACTIONS = 0x40 = 64
+    expect(perms & 64).toBe(64);
+  });
+
+  it('includes VIEW_CHANNEL permission', () => {
+    const url = buildDiscordInstallUrl('s');
+    const params = new URLSearchParams(url.split('?')[1]);
+    const perms = Number(params.get('permissions'));
+    // VIEW_CHANNEL = 0x400 = 1024
+    expect(perms & 1024).toBe(1024);
+  });
+
+  it('includes Send Messages permission', () => {
+    const url = buildDiscordInstallUrl('s');
+    const params = new URLSearchParams(url.split('?')[1]);
+    const perms = Number(params.get('permissions'));
+    // Send Messages = 0x800 = 2048
+    expect(perms & 2048).toBe(2048);
+  });
+
+  it('includes Read Message History permission', () => {
+    const url = buildDiscordInstallUrl('s');
+    const params = new URLSearchParams(url.split('?')[1]);
+    const perms = Number(params.get('permissions'));
+    // Read Message History = 0x10000 = 65536
+    expect(perms & 65536).toBe(65536);
+  });
+});
+
+// ─── exchangeDiscordCode ──────────────────────────────────────────────────────
+
+describe('exchangeDiscordCode', () => {
+  beforeEach(() => {
+    process.env['DISCORD_CLIENT_ID'] = 'test-client-id';
+    process.env['DISCORD_CLIENT_SECRET'] = 'test-secret';
+    process.env['NEXT_PUBLIC_API_URL'] = 'http://localhost:3001';
+    vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    delete process.env['DISCORD_CLIENT_ID'];
+    delete process.env['DISCORD_CLIENT_SECRET'];
+    delete process.env['NEXT_PUBLIC_API_URL'];
+    vi.restoreAllMocks();
+  });
+
+  it('creates a platform connection on success', async () => {
+    const tokenPayload = {
+      access_token: 'bot-tok',
+      guild: { id: 'g1', name: 'Test Server' },
+    };
+    const fetchMock = vi
+      .spyOn(global, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(tokenPayload), { status: 200 })
+      )
+      // Guild channel permission check
+      .mockResolvedValueOnce(new Response(JSON.stringify([]), { status: 200 }));
+
+    const result = await exchangeDiscordCode(mockDb, 'code-xyz', 'org-1');
+
+    expect(result).toEqual({ connectionId: 'conn-discord-1' });
+    expect(createPlatformConnection).toHaveBeenCalledWith(
+      mockDb,
+      expect.objectContaining({
+        platform: 'discord',
+        orgId: 'org-1',
+      })
+    );
+    fetchMock.mockRestore();
+  });
+
+  it('throws SERVER_LIMIT when Discord returns 100-server limit error', async () => {
+    const fetchMock = vi.spyOn(global, 'fetch').mockResolvedValueOnce(
+      new Response('Maximum number of guilds reached', { status: 400 })
+    );
+
+    await expect(exchangeDiscordCode(mockDb, 'code-xyz', 'org-1')).rejects.toThrow(
+      'SERVER_LIMIT'
+    );
+    fetchMock.mockRestore();
+  });
+
+  it('throws MISSING_PERMISSIONS when guild channel list returns 403', async () => {
+    const tokenPayload = {
+      access_token: 'bot-tok',
+      guild: { id: 'g1', name: 'Test Server' },
+    };
+    const fetchMock = vi
+      .spyOn(global, 'fetch')
+      .mockResolvedValueOnce(new Response(JSON.stringify(tokenPayload), { status: 200 }))
+      // Permission check returns 403 (bot lacks Manage Server)
+      .mockResolvedValueOnce(new Response('Forbidden', { status: 403 }));
+
+    await expect(exchangeDiscordCode(mockDb, 'code-xyz', 'org-1')).rejects.toThrow(
+      'MISSING_PERMISSIONS'
+    );
+    fetchMock.mockRestore();
+  });
+
+  it('stores mode=bot in connection meta', async () => {
+    const tokenPayload = { access_token: 'tok', guild: { id: 'g1', name: 'Server' } };
+    const fetchMock = vi
+      .spyOn(global, 'fetch')
+      .mockResolvedValueOnce(new Response(JSON.stringify(tokenPayload), { status: 200 }))
+      .mockResolvedValueOnce(new Response('[]', { status: 200 }));
+
+    await exchangeDiscordCode(mockDb, 'code', 'org-1');
+
+    expect(createPlatformConnection).toHaveBeenCalledWith(
+      mockDb,
+      expect.objectContaining({ meta: expect.objectContaining({ mode: 'bot' }) })
+    );
+    fetchMock.mockRestore();
+  });
+});
+
+// ─── syncDiscordChannels ──────────────────────────────────────────────────────
+
+describe('syncDiscordChannels', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('imports text channels (type 0) and ignores others', async () => {
+    const mockChannels = [
+      { id: 'c1', name: 'general', type: 0 },
+      { id: 'c2', name: 'voice', type: 2 },
+      { id: 'c3', name: 'announcements', type: 0 },
+    ];
+    vi.spyOn(global, 'fetch').mockResolvedValueOnce(
+      new Response(JSON.stringify(mockChannels), { status: 200 })
+    );
+
+    const result = await syncDiscordChannels(mockDb, 'conn-1', 'org-1', 'guild-1', 'bot-token');
+
+    expect(result.imported).toBe(2);
+    expect(upsertChannel).toHaveBeenCalledTimes(2);
+  });
+
+  it('returns imported=0 when no text channels', async () => {
+    vi.spyOn(global, 'fetch').mockResolvedValueOnce(
+      new Response(JSON.stringify([{ id: 'c1', name: 'voice', type: 2 }]), { status: 200 })
+    );
+
+    const result = await syncDiscordChannels(mockDb, 'conn-1', 'org-1', 'guild-1', 'bot-token');
+    expect(result.imported).toBe(0);
+  });
+
+  it('throws on Discord API error', async () => {
+    vi.spyOn(global, 'fetch').mockResolvedValueOnce(
+      new Response('Unauthorized', { status: 401 })
+    );
+
+    await expect(
+      syncDiscordChannels(mockDb, 'conn-1', 'org-1', 'guild-1', 'bad-token')
+    ).rejects.toThrow('Discord API error 401');
+  });
+});
+
+// ─── connectDiscordWebhook ────────────────────────────────────────────────────
+
+describe('connectDiscordWebhook', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('creates a webhook-mode connection', async () => {
+    const webhookMeta = {
+      id: 'wh-1',
+      channel_id: 'ch-123',
+      guild_id: 'guild-1',
+      name: 'ChannelOps',
+    };
+    vi.spyOn(global, 'fetch').mockResolvedValueOnce(
+      new Response(JSON.stringify(webhookMeta), { status: 200 })
+    );
+
+    const result = await connectDiscordWebhook(
+      mockDb,
+      'https://discord.com/api/webhooks/123/token',
+      'org-1'
+    );
+
+    expect(result.connectionId).toBe('conn-discord-1');
+    expect(createPlatformConnection).toHaveBeenCalledWith(
+      mockDb,
+      expect.objectContaining({
+        meta: expect.objectContaining({ mode: 'webhook' }),
+      })
+    );
+  });
+
+  it('rejects an invalid webhook URL', async () => {
+    vi.spyOn(global, 'fetch').mockResolvedValueOnce(new Response('Not found', { status: 404 }));
+
+    await expect(
+      connectDiscordWebhook(mockDb, 'https://discord.com/api/webhooks/bad/token', 'org-1')
+    ).rejects.toThrow('Invalid webhook URL');
+  });
+
+  it('encrypts the webhook URL in meta', async () => {
+    const webhookMeta = { id: 'wh-2', channel_id: 'ch-2', guild_id: 'guild-2', name: 'hook' };
+    vi.spyOn(global, 'fetch').mockResolvedValueOnce(
+      new Response(JSON.stringify(webhookMeta), { status: 200 })
+    );
+
+    const webhookUrl = 'https://discord.com/api/webhooks/456/secret-token';
+    await connectDiscordWebhook(mockDb, webhookUrl, 'org-1');
+
+    expect(createPlatformConnection).toHaveBeenCalledWith(
+      mockDb,
+      expect.objectContaining({
+        meta: expect.objectContaining({ webhookUrl: `enc:${webhookUrl}` }),
+      })
+    );
+  });
+});

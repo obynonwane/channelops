@@ -30,11 +30,20 @@ export async function processChannelHealth(data: ChannelHealthJob): Promise<void
 
   try {
     if (channel.platform === 'slack') {
+      const { decryptSecret } = await import('../db/index.js');
+      const decrypted = token ? decryptSecret(token) : '';
       const res = await fetch('https://slack.com/api/auth.test', {
-        headers: { Authorization: `Bearer ${token}` },
+        headers: { Authorization: `Bearer ${decrypted}` },
       });
-      const body = await res.json() as { ok: boolean };
+      const body = await res.json() as { ok: boolean; error?: string };
       isHealthy = body.ok;
+      // Token was revoked — mark the platform connection as revoked so the UI shows a reconnect banner.
+      if (!body.ok && (body.error === 'invalid_auth' || body.error === 'token_revoked')) {
+        await db
+          .update(platformConnections)
+          .set({ status: 'revoked' })
+          .where(eq(platformConnections.id, conn.id));
+      }
     } else if (channel.platform === 'telegram') {
       const res = await fetch(`https://api.telegram.org/bot${token}/getMe`);
       const body = await res.json() as { ok: boolean };

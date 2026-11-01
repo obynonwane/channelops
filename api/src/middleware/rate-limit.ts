@@ -7,17 +7,16 @@ interface Bucket {
   resetAt: number;
 }
 
-const store = new Map<string, Bucket>();
-
-// Prune old buckets every 5 minutes to prevent unbounded growth
-setInterval(() => {
-  const now = Date.now();
-  for (const [key, bucket] of store) {
-    if (now > bucket.resetAt) store.delete(key);
-  }
-}, 5 * 60_000);
-
 export function rateLimit(limit = 60) {
+  // Each limiter gets its own store so different rate limits don't share counts.
+  const store = new Map<string, Bucket>();
+  setInterval(() => {
+    const now = Date.now();
+    for (const [key, bucket] of store) {
+      if (now > bucket.resetAt) store.delete(key);
+    }
+  }, 5 * 60_000);
+
   return async (c: Context, next: Next): Promise<Response | void> => {
     const key = (c.req.header('x-forwarded-for') ?? c.req.header('cf-connecting-ip') ?? 'local')
       .split(',')[0]!

@@ -196,10 +196,25 @@ export const connectors = {
       }),
   },
   telegram: {
-    connect: (botToken: string) =>
-      req<{ connectionId: string }>('/api/connectors/telegram/connect', {
+    botInfo: () =>
+      req<{ botUsername: string; startgroupBase: string }>('/api/connectors/telegram/bot-info'),
+    invite: (spaceId?: string) =>
+      req<{ code: string; botUsername: string; startgroupLink: string }>('/api/connectors/telegram/invite', {
         method: 'POST',
-        body: JSON.stringify({ botToken }),
+        body: JSON.stringify({ spaceId }),
+      }),
+    pollPending: (code: string) =>
+      req<{ detected: boolean; expired: boolean; channel?: { id: string; name: string } }>(
+        `/api/connectors/telegram/pending/${code}`
+      ),
+    connections: () =>
+      req<{ connections: { id: string; name: string; channels: { id: string; name: string; env: string }[] }[] }>(
+        '/api/connectors/telegram/connections'
+      ),
+    addChannel: (body: { chatId: string; chatName: string; env: 'live' | 'test' }) =>
+      req<{ channel: { id: string; name: string } }>('/api/connectors/telegram/channels', {
+        method: 'POST',
+        body: JSON.stringify(body),
       }),
   },
   discord: {

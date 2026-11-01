@@ -107,9 +107,10 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
 
   const meta = conn.meta as Record<string, unknown> | null;
   const isOAuth = meta?.['authType'] === 'oauth';
+  const isSharedBot = meta?.['sharedBot'] === true; // Telegram shared-bot model
   const encryptedToken = meta?.['token'] as string | undefined;
-  // OAuth connections use accessToken/refreshToken in meta — no 'token' field
-  if (!encryptedToken && !isOAuth) return;
+  // OAuth and shared-bot connections have no stored token — both are valid.
+  if (!encryptedToken && !isOAuth && !isSharedBot) return;
 
   // ── Variable substitution ────────────────────────────────────────────────
   const basePayload = variant.payload as { title: string; text: string };

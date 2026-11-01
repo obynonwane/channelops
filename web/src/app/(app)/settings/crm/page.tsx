@@ -174,7 +174,7 @@ export default function CrmPage() {
   const hasConnected = connections.some(c => c.status === 'connected');
 
   return (
-    <div className="p-8 max-w-2xl">
+    <div className="max-w-2xl">
       <h1 className="text-2xl font-bold mb-2">CRM Integration</h1>
       <p className="text-slate-400 text-sm mb-8">
         Connect your CRM to keep partner lists in sync automatically.

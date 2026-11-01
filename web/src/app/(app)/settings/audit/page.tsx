@@ -76,7 +76,7 @@ export default function AuditLogPage() {
   };
 
   return (
-    <div style={{ padding: 32, maxWidth: 900 }}>
+    <div style={{ maxWidth: 900 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
         <div>
           <h1 style={{ margin: 0, marginBottom: 4 }}>Audit Log</h1>
