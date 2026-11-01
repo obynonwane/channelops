@@ -9,6 +9,173 @@ import { EmptyState } from '../../../components/EmptyState';
 
 type ImportType = 'email-channels' | 'sms-channels';
 
+type ContactRow = { email: string; name: string; partnerName: string };
+
+function AddEmailContactsModal({
+  spaceId,
+  onClose,
+  onDone,
+}: {
+  spaceId: string | null;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const [rows, setRows] = useState<ContactRow[]>([{ email: '', name: '', partnerName: '' }]);
+  const [submitting, setSubmitting] = useState(false);
+  const [result, setResult] = useState<{ imported: number; skipped: number; errors: string[] } | null>(null);
+  const [error, setError] = useState('');
+
+  function addRow() {
+    setRows(prev => [...prev, { email: '', name: '', partnerName: '' }]);
+  }
+
+  function removeRow(idx: number) {
+    setRows(prev => prev.filter((_, i) => i !== idx));
+  }
+
+  function updateRow(idx: number, field: keyof ContactRow, value: string) {
+    setRows(prev => prev.map((r, i) => i === idx ? { ...r, [field]: value } : r));
+  }
+
+  async function handleSubmit() {
+    if (!spaceId) { setError('No space found. Create a space first.'); return; }
+    const valid = rows.filter(r => r.email.trim() && r.email.includes('@'));
+    if (valid.length === 0) { setError('Add at least one valid email address.'); return; }
+    setSubmitting(true);
+    setError('');
+    try {
+      const contacts = valid.map(r => ({
+        email: r.email.trim(),
+        ...(r.name.trim() ? { name: r.name.trim() } : {}),
+        ...(r.partnerName.trim() ? { partnerName: r.partnerName.trim() } : {}),
+      }));
+      const res = await csvImport.addEmailContacts(spaceId, contacts);
+      setResult(res);
+      if (res.imported > 0) onDone();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to add contacts.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  const inputStyle: React.CSSProperties = {
+    width: '100%', padding: '6px 10px', borderRadius: 6, fontSize: 13,
+    border: '1px solid var(--color-border)', background: 'var(--color-surface)',
+    color: 'var(--color-text)', boxSizing: 'border-box',
+  };
+
+  return (
+    <div
+      style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}
+      onClick={e => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <div style={{ width: '100%', maxWidth: 680, borderRadius: 12, background: 'var(--color-surface)', border: '1px solid var(--color-border)', padding: '28px 28px 24px', maxHeight: '90vh', display: 'flex', flexDirection: 'column' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+          <h2 style={{ fontSize: 16, fontWeight: 600, margin: 0 }}>Add email contacts</h2>
+          <button onClick={onClose} style={{ background: 'none', border: 'none', color: 'var(--color-text-secondary)', cursor: 'pointer', fontSize: 18 }}>×</button>
+        </div>
+
+        {!result ? (
+          <>
+            <div style={{ overflowY: 'auto', flex: 1 }}>
+              {/* Column headers */}
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 28px', gap: 8, marginBottom: 8 }}>
+                {['Email *', 'Display name', 'Partner / company', ''].map((h, i) => (
+                  <span key={i} style={{ fontSize: 11, fontWeight: 600, color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>{h}</span>
+                ))}
+              </div>
+
+              {/* Data rows */}
+              {rows.map((row, idx) => (
+                <div key={idx} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 28px', gap: 8, marginBottom: 8, alignItems: 'center' }}>
+                  <input
+                    type="email"
+                    placeholder="jane@acme.com"
+                    value={row.email}
+                    onChange={e => updateRow(idx, 'email', e.target.value)}
+                    style={inputStyle}
+                    autoFocus={idx === rows.length - 1 && idx > 0}
+                  />
+                  <input
+                    type="text"
+                    placeholder="Jane Doe"
+                    value={row.name}
+                    onChange={e => updateRow(idx, 'name', e.target.value)}
+                    style={inputStyle}
+                  />
+                  <input
+                    type="text"
+                    placeholder="Acme Corp"
+                    value={row.partnerName}
+                    onChange={e => updateRow(idx, 'partnerName', e.target.value)}
+                    style={inputStyle}
+                  />
+                  <button
+                    onClick={() => removeRow(idx)}
+                    disabled={rows.length === 1}
+                    style={{ background: 'none', border: 'none', color: rows.length === 1 ? 'var(--color-text-disabled)' : 'var(--color-text-secondary)', cursor: rows.length === 1 ? 'default' : 'pointer', fontSize: 16, lineHeight: 1, padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                    title="Remove row"
+                  >
+                    ×
+                  </button>
+                </div>
+              ))}
+
+              <button
+                onClick={addRow}
+                style={{ marginTop: 4, background: 'none', border: '1px dashed var(--color-border)', borderRadius: 7, padding: '6px 14px', fontSize: 13, color: 'var(--color-text-secondary)', cursor: 'pointer', width: '100%' }}
+              >
+                + Add row
+              </button>
+            </div>
+
+            {error && <p style={{ fontSize: 13, color: '#f87171', margin: '12px 0 0' }}>{error}</p>}
+
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'space-between', marginTop: 20, alignItems: 'center' }}>
+              <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>
+                {rows.filter(r => r.email.trim() && r.email.includes('@')).length} valid contact{rows.filter(r => r.email.trim() && r.email.includes('@')).length !== 1 ? 's' : ''} ready
+              </span>
+              <div style={{ display: 'flex', gap: 10 }}>
+                <button onClick={onClose} style={{ padding: '8px 16px', borderRadius: 7, fontSize: 13, background: 'none', border: '1px solid var(--color-border)', color: 'var(--color-text-secondary)', cursor: 'pointer' }}>
+                  Cancel
+                </button>
+                <button
+                  onClick={handleSubmit}
+                  disabled={submitting}
+                  style={{ padding: '8px 18px', borderRadius: 7, fontSize: 13, fontWeight: 600, background: '#C84000', border: 'none', color: '#fff', cursor: 'pointer', opacity: submitting ? 0.6 : 1 }}
+                >
+                  {submitting ? 'Adding…' : 'Add contacts'}
+                </button>
+              </div>
+            </div>
+          </>
+        ) : (
+          <>
+            <div style={{ background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)', borderRadius: 8, padding: '14px 16px', marginBottom: 16 }}>
+              <p style={{ margin: '0 0 4px', fontSize: 14, fontWeight: 600 }}>
+                {result.imported} contact{result.imported !== 1 ? 's' : ''} added
+              </p>
+              {result.skipped > 0 && <p style={{ margin: '0 0 4px', fontSize: 13, color: 'var(--color-text-secondary)' }}>{result.skipped} skipped</p>}
+              {result.errors.length > 0 && (
+                <ul style={{ margin: '8px 0 0', paddingLeft: 16, fontSize: 12, color: '#f87171' }}>
+                  {result.errors.slice(0, 5).map((e, i) => <li key={i}>{e}</li>)}
+                  {result.errors.length > 5 && <li>…and {result.errors.length - 5} more</li>}
+                </ul>
+              )}
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+              <button onClick={onClose} style={{ padding: '8px 18px', borderRadius: 7, fontSize: 13, fontWeight: 600, background: '#C84000', border: 'none', color: '#fff', cursor: 'pointer' }}>
+                Done
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function ImportChannelsModal({
   spaceId,
   onClose,
@@ -253,6 +420,7 @@ export default function ChannelsPage() {
   const [loading, setLoading] = useState(true);
   const [kitChannelId, setKitChannelId] = useState<string | null>(null);
   const [showImport, setShowImport] = useState(false);
+  const [showAddContacts, setShowAddContacts] = useState(false);
   const [defaultSpaceId, setDefaultSpaceId] = useState<string | null>(null);
   const [smsReg, setSmsReg] = useState<SmsRegistration | null>(null);
   const [activeTab, setActiveTab] = useState<'channels' | 'activity'>('channels');
@@ -297,6 +465,15 @@ export default function ChannelsPage() {
           }}
         />
       )}
+      {showAddContacts && (
+        <AddEmailContactsModal
+          spaceId={defaultSpaceId}
+          onClose={() => setShowAddContacts(false)}
+          onDone={() => {
+            api.list().then(r => setRows(r.channels)).catch(() => {});
+          }}
+        />
+      )}
       <PageHeader
         title="Channels"
         description="All connected channels across your workspace."
@@ -307,6 +484,12 @@ export default function ChannelsPage() {
               style={{ padding: '8px 14px', borderRadius: 7, fontSize: 13, fontWeight: 500, background: 'none', border: '1px solid var(--color-border)', color: 'var(--color-text-secondary)', cursor: 'pointer' }}
             >
               Import CSV
+            </button>
+            <button
+              onClick={() => setShowAddContacts(true)}
+              style={{ padding: '8px 14px', borderRadius: 7, fontSize: 13, fontWeight: 500, background: 'none', border: '1px solid var(--color-border)', color: 'var(--color-text-secondary)', cursor: 'pointer' }}
+            >
+              Add email contacts
             </button>
             <Link href="/settings/integrations" className="btn btn-secondary">Add channel</Link>
           </div>

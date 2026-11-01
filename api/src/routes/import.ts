@@ -1,4 +1,6 @@
 import { Hono } from 'hono';
+import { zValidator } from '@hono/zod-validator';
+import { z } from 'zod';
 import { eq, and, count } from 'drizzle-orm';
 import { getDb } from '../database.js';
 import { partners, channels, platformConnections } from '../db/index.js';
@@ -228,6 +230,70 @@ importRoute.post('/:spaceId/sms-channels', async c => {
 
   return c.json({ imported, skipped, errors });
 });
+
+// ── POST /api/import/:spaceId/email-contacts ─────────────────────────────────
+// JSON body: { contacts: [{ email, name?, partnerName? }] }
+const emailContactsSchema = z.object({
+  contacts: z.array(z.object({
+    email: z.string().email('Invalid email address'),
+    name: z.string().optional(),
+    partnerName: z.string().optional(),
+  })).min(1, 'At least one contact is required').max(500, 'Maximum 500 contacts per request'),
+});
+
+importRoute.post(
+  '/:spaceId/email-contacts',
+  zValidator('json', emailContactsSchema),
+  async c => {
+    const orgId = c.get('orgId');
+    const { contacts } = c.req.valid('json');
+
+    const db = getDb();
+
+    const emailConn = await db.select().from(platformConnections)
+      .where(and(eq(platformConnections.orgId, orgId), eq(platformConnections.platform, 'email')))
+      .limit(1)
+      .then(r => r[0]);
+    if (!emailConn) return c.json({ error: 'No email connection found. Connect an email channel first.' }, 400);
+
+    try {
+      await checkEmailContactLimit(db, orgId);
+    } catch (err) {
+      return c.json({ error: err instanceof Error ? err.message : String(err) }, 402);
+    }
+
+    let imported = 0, skipped = 0;
+    const errors: string[] = [];
+
+    for (const [idx, contact] of contacts.entries()) {
+      const email = contact.email.trim().toLowerCase();
+      const name = (contact.name?.trim()) || email.split('@')[0] || email;
+      const partnerName = (contact.partnerName?.trim()) || name;
+
+      try {
+        const [partner] = await db.insert(partners).values({ orgId, name: partnerName })
+          .onConflictDoNothing().returning();
+        const partnerId = partner?.id;
+
+        await db.insert(channels).values({
+          orgId,
+          platformConnectionId: emailConn.id,
+          ...(partnerId ? { partnerId } : {}),
+          platform: 'email',
+          externalId: email,
+          name,
+          env: 'live',
+        }).onConflictDoNothing();
+        imported++;
+      } catch (err) {
+        errors.push(`Contact ${idx + 1} (${contact.email}): ${err instanceof Error ? err.message : String(err)}`);
+        skipped++;
+      }
+    }
+
+    return c.json({ imported, skipped, errors });
+  }
+);
 
 // ── GET /api/import/templates/:type ──────────────────────────────────────────
 // Returns a CSV template for download

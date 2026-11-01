@@ -1405,6 +1405,12 @@ export const csvImport = {
     fd.append('file', file);
     return req<ImportResult>(`/api/import/${spaceId}/sms-channels`, { method: 'POST', body: fd });
   },
+  addEmailContacts: (spaceId: string, contacts: { email: string; name?: string; partnerName?: string }[]) =>
+    req<ImportResult>(`/api/import/${spaceId}/email-contacts`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contacts }),
+    }),
   templateUrl: (type: 'partners' | 'email-channels' | 'sms-channels') =>
     `/api/import/templates/${type}`,
 };
