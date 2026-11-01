@@ -46,6 +46,7 @@ const NAV: { section: string; items: NavItem[] }[] = [
       { href: '/settings/integrations', label: 'Channels', icon: ICON('M4.5 8L11.5 4.5M4.5 8L11.5 11.5') },
       { href: '/settings/whatsapp-templates', label: 'WhatsApp templates', icon: ICON('M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1zM5 8h6M5 5.5l3 2.5 3-2.5') },
       { href: '/settings/sms-registration', label: 'SMS registration', icon: ICON('M4 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM8 6v4M6 8h4') },
+      { href: '/settings/sms', label: 'SMS credits', icon: ICON('M3 4h10a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM1 8h14M5 4v8M11 4v8') },
       { href: '/settings/webhooks', label: 'Webhooks', icon: ICON('M8 1v9M5 7l3 3 3-3M2 12h12') },
       { href: '/settings/agent-triggers', label: 'Agent triggers', icon: ICON('M8 1L9.5 6.5L15 8L9.5 9.5L8 15L6.5 9.5L1 8L6.5 6.5L8 1Z') },
       { href: '/settings/crm', label: 'CRM sync', icon: ICON('M1 3h14v10H1zM1 6h14') },

@@ -1338,6 +1338,50 @@ export const smsRegistration = {
   checkCampaign: () => req<{ campaignStatus: string; campaignFailureReason: string | null }>('/api/sms/registration/campaign/check', { method: 'POST', body: '{}' }),
 };
 
+// ─── SMS Credits ─────────────────────────────────────────────────────────────
+
+export type SmsNumber = {
+  id: string;
+  phoneNumber: string;
+  status: 'active' | 'releasing' | 'released';
+  expiresAt: string;
+  daysRemaining: number;
+};
+
+export type SmsCreditTransaction = {
+  id: string;
+  type: string;
+  amount: number;
+  balanceAfter: number;
+  description: string;
+  referenceId: string | null;
+  createdAt: string;
+};
+
+export const smsCredits = {
+  getBalance: () => req<{ balance: number; transactions: SmsCreditTransaction[] }>('/api/sms/credits'),
+  purchase: (block: 'starter' | 'standard' | 'pro' | 'volume') =>
+    req<{ balance: number; added: number }>('/api/sms/credits/purchase', {
+      method: 'POST',
+      body: JSON.stringify({ block }),
+    }),
+};
+
+export const smsNumber = {
+  get: () => req<SmsNumber | { status: 'none' }>('/api/sms/number'),
+  activate: (months: 3 | 6 | 12) =>
+    req<{ phoneNumber: string; expiresAt: string; balance: number }>('/api/sms/number/activate', {
+      method: 'POST',
+      body: JSON.stringify({ months }),
+    }),
+  renew: (months: 3 | 6 | 12) =>
+    req<{ phoneNumber: string; expiresAt: string; balance: number }>('/api/sms/number/renew', {
+      method: 'POST',
+      body: JSON.stringify({ months }),
+    }),
+  release: () => req<{ ok: boolean }>('/api/sms/number', { method: 'DELETE' }),
+};
+
 // ─── CSV Import ─────────────────────────────────────────────────────────────
 
 export type ImportResult = { imported: number; skipped: number; errors: string[] };
