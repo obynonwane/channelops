@@ -222,6 +222,86 @@ describe('POST /api/sms/number/activate', () => {
     expect(data.error).toContain('Insufficient');
   });
 
+  it('returns 400 for invalid months value', async () => {
+    const res = await callNumber('POST', '/activate', { months: 7 });
+    expect(res.status).toBe(400);
+  });
+
+  it('returns 503 when Twilio env creds are missing', async () => {
+    vi.stubEnv('TWILIO_ACCOUNT_SID', '');
+    vi.stubEnv('TWILIO_AUTH_TOKEN', '');
+
+    let selectCallCount = 0;
+    mockSelect.mockImplementation(() => ({
+      from: vi.fn().mockReturnValue({
+        where: vi.fn().mockReturnValue({
+          limit: vi.fn().mockResolvedValue(
+            selectCallCount++ === 0 ? [] : [{ balance: 200 }]
+          ),
+        }),
+      }),
+    }));
+
+    const res = await callNumber('POST', '/activate', { months: 12 });
+    expect(res.status).toBe(503);
+    const data = await res.json() as { error: string };
+    expect(data.error).toContain('not configured');
+  });
+
+  it('returns 502 when Twilio API fails', async () => {
+    let selectCallCount = 0;
+    mockSelect.mockImplementation(() => ({
+      from: vi.fn().mockReturnValue({
+        where: vi.fn().mockReturnValue({
+          limit: vi.fn().mockResolvedValue(
+            selectCallCount++ === 0 ? [] : [{ balance: 200 }]
+          ),
+        }),
+      }),
+    }));
+
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: false,
+      json: () => Promise.resolve({ message: 'No numbers available' }),
+    }));
+
+    const res = await callNumber('POST', '/activate', { months: 12 });
+    expect(res.status).toBe(502);
+    const data = await res.json() as { error: string };
+    expect(data.error).toContain('No numbers available');
+  });
+
+  it('provisions number for 3 months and deducts 45 credits', async () => {
+    let selectCallCount = 0;
+    mockSelect.mockImplementation(() => ({
+      from: vi.fn().mockReturnValue({
+        where: vi.fn().mockReturnValue({
+          limit: vi.fn().mockResolvedValue(
+            selectCallCount++ === 0 ? [] : [{ balance: 100 }]
+          ),
+        }),
+      }),
+    }));
+
+    mockTx.mockImplementation(async (fn: (tx: unknown) => Promise<void>) => {
+      const tx = {
+        update: vi.fn(() => ({ set: vi.fn(() => ({ where: vi.fn().mockResolvedValue([]) })) })),
+        insert: vi.fn(() => ({ values: vi.fn().mockResolvedValue([]) })),
+      };
+      await fn(tx);
+    });
+
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({ sid: 'PNxxx', phone_number: '+14155550200' }),
+    }));
+
+    const res = await callNumber('POST', '/activate', { months: 3 });
+    expect(res.status).toBe(200);
+    const data = await res.json() as { balance: number };
+    expect(data.balance).toBe(55); // 100 - 45
+  });
+
   it('provisions number and deducts credits on success', async () => {
     let selectCallCount = 0;
     mockSelect.mockImplementation(() => ({
@@ -275,6 +355,26 @@ describe('POST /api/sms/number/renew', () => {
 
     const res = await callNumber('POST', '/renew', { months: 6 });
     expect(res.status).toBe(404);
+  });
+
+  it('returns 402 when insufficient credits for renewal', async () => {
+    let selectCallCount = 0;
+    mockSelect.mockImplementation(() => ({
+      from: vi.fn().mockReturnValue({
+        where: vi.fn().mockReturnValue({
+          limit: vi.fn().mockResolvedValue(
+            selectCallCount++ === 0
+              ? [{ id: 'num-1', phoneNumber: '+14155550123', status: 'active', expiresAt: new Date('2027-01-01T00:00:00Z') }]
+              : [{ balance: 10 }]
+          ),
+        }),
+      }),
+    }));
+
+    const res = await callNumber('POST', '/renew', { months: 6 });
+    expect(res.status).toBe(402);
+    const data = await res.json() as { error: string };
+    expect(data.error).toContain('Insufficient');
   });
 
   it('extends expiresAt from current expiry and deducts credits', async () => {
@@ -356,5 +456,29 @@ describe('DELETE /api/sms/number', () => {
       expect.stringContaining('PNabc'),
       expect.objectContaining({ method: 'DELETE' })
     );
+  });
+
+  it('still marks number released when Twilio DELETE throws (fire-and-forget)', async () => {
+    mockSelect.mockImplementation(() => ({
+      from: vi.fn().mockReturnValue({
+        where: vi.fn().mockReturnValue({
+          limit: vi.fn().mockResolvedValue([{ id: 'num-2', twilioNumberSid: 'PNerr', phoneNumber: '+14155550124', status: 'active' }]),
+        }),
+      }),
+    }));
+
+    mockUpdate.mockImplementation(() => ({
+      set: vi.fn(() => ({ where: vi.fn().mockResolvedValue([]) })),
+    }));
+
+    const mockFetch = vi.fn().mockRejectedValue(new Error('network timeout'));
+    vi.stubGlobal('fetch', mockFetch);
+
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const res = await callNumber('DELETE', '/');
+    expect(res.status).toBe(200);
+    expect(mockUpdate).toHaveBeenCalledOnce();
+    consoleSpy.mockRestore();
   });
 });

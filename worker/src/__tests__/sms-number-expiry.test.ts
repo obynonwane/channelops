@@ -107,6 +107,33 @@ describe('processSmsNumberExpiry', () => {
     consoleSpy.mockRestore();
   });
 
+  it('processes multiple expired numbers, updating db for each success', async () => {
+    const nums = [
+      { id: 'num-a', orgId: 'org-a', phoneNumber: '+14155550110', twilioNumberSid: 'PNa1', status: 'active', expiresAt: new Date('2026-10-01') },
+      { id: 'num-b', orgId: 'org-b', phoneNumber: '+14155550111', twilioNumberSid: 'PNb2', status: 'active', expiresAt: new Date('2026-10-01') },
+    ];
+
+    mockSelect.mockReturnValue({
+      from: vi.fn().mockReturnValue({
+        where: vi.fn().mockResolvedValue(nums),
+      }),
+    });
+
+    mockUpdate.mockReturnValue({
+      set: vi.fn().mockReturnValue({
+        where: vi.fn().mockResolvedValue([]),
+      }),
+    });
+
+    const mockFetch = vi.fn().mockResolvedValue({ ok: true, status: 204 });
+    vi.stubGlobal('fetch', mockFetch);
+
+    await processSmsNumberExpiry();
+
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(mockUpdate).toHaveBeenCalledTimes(2);
+  });
+
   it('skips db update when fetch throws, continues to next number', async () => {
     const nums = [
       { id: 'num-3', orgId: 'org-3', phoneNumber: '+14155550102', twilioNumberSid: 'PNerr', status: 'active', expiresAt: new Date('2026-10-01') },

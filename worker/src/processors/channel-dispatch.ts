@@ -113,7 +113,8 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
   const isSharedBot = meta?.['sharedBot'] === true; // Telegram shared-bot model
   const encryptedToken = meta?.['token'] as string | undefined;
   // OAuth and shared-bot connections have no stored token — both are valid.
-  if (!encryptedToken && !isOAuth && !isSharedBot) return;
+  // SMS credits-path connections also have no token (they use platform-level Twilio env creds).
+  if (!encryptedToken && !isOAuth && !isSharedBot && channel.platform !== 'sms') return;
 
   // ── Variable substitution ────────────────────────────────────────────────
   const basePayload = variant.payload as { title: string; text: string };
