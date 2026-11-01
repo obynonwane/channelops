@@ -1302,7 +1302,7 @@ discovering it after paying causes churn.
 | **Slack**                            | Bot name: `@ChannelOpsBot` · "Acme Corp" display name + logo in messages | Same                                                         | Same                                                         | Own bot name: `@AcmeBot` (own Slack app registration) |
 | **Telegram**                         | Bot: `@ChannelOpsBot` · "Acme Corp" display name · custom About text from Growth | Custom About text + display name in header                   | Same + Branded Reach add-on: own `@username`                 | Own bot: `@AcmeCorpBot`                               |
 | **WhatsApp**                         | Shared Twilio number · "[Acme Corp]" text prefix             | Shared number + display name                                 | Same + Branded Reach add-on: dedicated number registered to org name | Own WhatsApp Business number                          |
-| **SMS**                              | Shared Twilio number · "[Acme Corp]" text prefix             | Same (dedicated number $5/mo add-on)                         | Same (dedicated included)                                    | Own short code or long code                           |
+| **SMS**                              | Dedicated Twilio long code (credit-funded) · "[Acme Corp]" text prefix | Same                                                         | Same + alphanumeric sender ID (non-US)                       | Own short code or long code                           |
 | **Email**                            | From: "Acme Corp Comms" `<noreply@acmecorp.channelops.io>`   | From: "Acme Corp Comms" `<noreply@acmecorp.com>` (custom domain) | Same as Growth                                               | Same as Growth                                        |
 | **Teams**                            | Messages posted as "ChannelOps" app                          | Same + custom display name in card                           | Same                                                         | Own Azure bot registration                            |
 | **Discord**                          | Bot: `@ChannelOpsBot` · ChannelOps logo · shared bot (max 100 servers total) | Same + custom display name and avatar                        | Same                                                         | Own Discord app (own bot, own branding)               |
@@ -1325,7 +1325,8 @@ Your partners will see messages posted by @ChannelOpsBot with "Acme Corp" in the
 Most partners quickly learn to associate the bot with your organisation.
 
 If you want messages to appear entirely under your own brand:
-  → Dedicated number for WhatsApp/SMS: available as add-on ($2–5/mo)
+  → Dedicated number for WhatsApp: available as add-on ($2–5/mo)
+  → SMS dedicated number: included via SMS credits (see Settings → SMS)
   → Fully branded bot on all platforms: available on Enterprise
   [Learn more →]
 ```
@@ -1353,8 +1354,10 @@ still need the username changed should upgrade to Enterprise.
 
 Scale customers can optionally purchase a "Branded Reach" add-on for $49/mo that includes:
 - Dedicated WhatsApp number (Meta-registered to org name)
-- Dedicated SMS number (US 10DLC registered to org)
 - Custom Telegram bot username (`@YourOrgBot`) provisioned under our service account
+
+Note: SMS dedicated numbers are provisioned for all customers via the credit system (see §5.11).
+The Branded Reach add-on does not apply to SMS — every customer already gets their own number.
 
 This is not the same as Enterprise (the customer doesn't own the bot). But it
 closes the gap between "shared everything" and "contact sales." Self-serve, activates
@@ -1825,33 +1828,121 @@ reminder messages are blocked for suppressed partners.
 
 Time-critical alerts only. Not for rich content or monitoring.
 
-**Connection flow:**
+#### SMS Credits
+
+SMS runs on a separate credit system, independent of the subscription tier.
+Credits are purchased in blocks and cover two things:
+
+1. **Number reservation** — a dedicated Twilio long code provisioned exclusively
+   for the customer's org. Charged upfront in credits for the chosen duration.
+2. **Message sends** — each outbound SMS burns 1 credit.
+
+Credits never expire. The number does — on the date chosen at activation.
+
+**Credit pricing (indicative):**
+
+| Block       | Credits | Approx. value |
+|-------------|---------|---------------|
+| Starter     | 500     | $5            |
+| Standard    | 2,000   | $18           |
+| Pro         | 5,000   | $40           |
+| Volume      | 15,000  | $100          |
+
+**Number reservation cost (deducted from credits at activation):**
+
+| Duration   | Credits | Notes                        |
+|------------|---------|------------------------------|
+| 3 months   | 45      | ~$0.50/mo equivalent         |
+| 6 months   | 80      | ~$0.44/mo equivalent         |
+| 12 months  | 150     | ~$0.41/mo equivalent ← default |
+
+#### Activation flow
+
+When the customer first enables SMS, they choose a number duration and confirm
+the credit cost before any number is provisioned:
+
+```
+Activate SMS
+────────────────────────────────────────────────────
+You'll get a dedicated phone number for your org.
+Partners will see: [Acme Corp] Your message here.
+
+Reserve your number for:
+  ○ 3 months   — 45 credits
+  ○ 6 months   — 80 credits
+  ● 12 months  — 150 credits  ← Best value
+
+Your number will be released on 1 Nov 2027.
+After that date you can reactivate with a new number.
+
+Credits remaining: 2,000
+After activation:  1,850 credits
+
+[Activate SMS →]
+```
+
+The number is provisioned instantly after confirmation. Credits are deducted
+immediately. No monthly billing, no recurring charges.
+
+**Number expiry:**
+When the reservation period ends, the number is released automatically with no
+grace period and no hold. The customer can reactivate at any time — they will
+receive a new number. Recipients who relied on the old number for identification
+will see a different number after reactivation. This is communicated clearly
+at activation and again in a reminder email 30 days before expiry.
+
+**Renewal:**
+Before the number expires, the customer can extend it from the SMS settings page.
+Extension costs the same credit rate as the original activation. Renewal credits
+are deducted at the time of renewal, not monthly.
+
+```
+Your SMS number expires in 30 days (1 Nov 2027).
+────────────────────────────────────────────────────
+Extend to keep +1 (415) 555-0192:
+  ○ 3 months   — 45 credits
+  ○ 6 months   — 80 credits
+  ● 12 months  — 150 credits
+
+Credits remaining: 800
+
+[Extend number →]   [Let it expire]
+```
+
+If the customer lets the number expire and later reactivates, the flow is
+identical to first activation — new number, new duration, same credit cost.
+
+#### Connection flow (after SMS is activated)
 
 ```
 [Add SMS list ▶]
 
 List name:     [ Emergency Contacts      ]
-Sender:        Shared number (included)
-               [Get dedicated number for $5/mo →]
+Sender:        +1 (415) 555-0192  (your dedicated number)
+               Expires: 1 Nov 2027
 
 Recipients:    [+44 7700 900000    ] [Add]
                or [Upload CSV]
 
+SMS credits remaining: 1,850   [Buy more →]
+
 [Save list →]
 ```
 
-**US 10DLC registration (A2P compliance):**
-US carriers require all business SMS senders to register with The Campaign Registry
-(TCR) before messages can be delivered reliably. Without registration, messages are
-blocked by major carriers.
+#### US 10DLC registration (A2P compliance)
 
-We register the shared number on the customer's behalf when they create their first
-US SMS list. This takes 1–2 business days.
+US carriers require all business SMS senders to register with The Campaign
+Registry (TCR) before messages can be delivered reliably. Without registration,
+messages are blocked by major carriers.
+
+On activation, we register the customer's dedicated number under a shared
+ChannelOps A2P brand. This covers the customer without requiring them to
+complete their own TCR application. Registration takes 1–2 business days.
 
 ```
 SMS — Pending US carrier registration
 ────────────────────────────────────────────────────
-We're registering your sender with US carriers (required by law).
+We're registering your number with US carriers (required by law).
 This takes 1–2 business days.
 
 ✓ You can use SMS for international numbers immediately.
@@ -1860,18 +1951,27 @@ This takes 1–2 business days.
 We'll email you when US SMS is live.
 ```
 
-**STOP compliance:**
+#### Alphanumeric sender ID (non-US only)
+
+In supported countries (UK, EU, Australia, Canada, Singapore), customers can
+display a text name instead of a phone number — e.g. "AcmeCorp" instead of
+`+44 7700 900000`. This is toggled per-list in the SMS settings. Not available
+in the US (US carriers do not support alphanumeric sender ID for A2P traffic).
+Alphanumeric sender IDs do not support inbound replies.
+
+#### STOP compliance
+
 Every first SMS to a new number includes "Reply STOP to opt out." Twilio handles
 inbound STOP automatically — the number is suppressed and never messaged again.
 The list health shows: "47 active | 2 opted out."
 
-**Org name enforcement:**
-SMS messages ALWAYS begin with `[Org Name]` — enforced by the formatter, not optional.
-Partners must know who is texting them. A message without this looks like spam.
+#### Org name enforcement
 
-**International deliverability:**
-SMS deliverability varies significantly by country. Some carriers block messages
-from foreign numbers. We surface a warning when the customer adds international numbers:
+SMS messages ALWAYS begin with `[Org Name]` — enforced by the formatter, not
+optional. Partners must know who is texting them. A message without this looks
+like spam.
+
+#### International deliverability
 
 ```
 ℹ International SMS delivery varies by country.
