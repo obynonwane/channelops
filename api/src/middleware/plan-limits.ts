@@ -4,7 +4,7 @@
  * Callers catch and return 402.
  */
 
-import { eq, count, countDistinct } from 'drizzle-orm';
+import { eq, count, countDistinct, ne, and } from 'drizzle-orm';
 import { orgs, channels, spaces, users, planConfigs } from '../db/index.js';
 import type { Db } from '../db/index.js';
 
@@ -29,7 +29,8 @@ const SCALE_FEATURES: PlanFeature[] = [...GROWTH_FEATURES, 'sso', 'scim', 'agent
 const ALL_FEATURES: PlanFeature[] = [...SCALE_FEATURES, 'custom_domain'];
 
 type PlanConfig = {
-  channels: number;
+  channels: number;       // non-email channels
+  emailContacts: number;  // email channels (counted separately)
   seats: number;
   spaces: number;
   features: PlanFeature[] | 'all';
@@ -38,18 +39,26 @@ type PlanConfig = {
 };
 
 const PLAN_LIMITS: Record<PlanKey, PlanConfig> = {
-  trial:      { channels: 5,        seats: 3,        spaces: 1,        features: STARTER_FEATURES, label: 'Trial',      upgradeTo: 'Starter' },
-  starter:    { channels: 20,       seats: 3,        spaces: 1,        features: STARTER_FEATURES, label: 'Starter',    upgradeTo: 'Pro' },
-  pro:        { channels: 75,       seats: 10,       spaces: 3,        features: PRO_FEATURES,     label: 'Pro',        upgradeTo: 'Growth' },
-  growth:     { channels: 250,      seats: 25,       spaces: 10,       features: GROWTH_FEATURES,  label: 'Growth',     upgradeTo: 'Scale' },
-  scale:      { channels: 750,      seats: 75,       spaces: Infinity, features: SCALE_FEATURES,   label: 'Scale',      upgradeTo: 'Enterprise' },
-  enterprise: { channels: Infinity, seats: Infinity, spaces: Infinity, features: 'all',            label: 'Enterprise', upgradeTo: null },
+  trial:      { channels: 5,        emailContacts: 500,   seats: 3,        spaces: 1,        features: STARTER_FEATURES, label: 'Trial',      upgradeTo: 'Starter' },
+  starter:    { channels: 20,       emailContacts: 500,   seats: 3,        spaces: 1,        features: STARTER_FEATURES, label: 'Starter',    upgradeTo: 'Pro' },
+  pro:        { channels: 75,       emailContacts: 2000,  seats: 10,       spaces: 3,        features: PRO_FEATURES,     label: 'Pro',        upgradeTo: 'Growth' },
+  growth:     { channels: 250,      emailContacts: 10000, seats: 25,       spaces: 10,       features: GROWTH_FEATURES,  label: 'Growth',     upgradeTo: 'Scale' },
+  scale:      { channels: 750,      emailContacts: 50000, seats: 75,       spaces: Infinity, features: SCALE_FEATURES,   label: 'Scale',      upgradeTo: 'Enterprise' },
+  enterprise: { channels: Infinity, emailContacts: Infinity, seats: Infinity, spaces: Infinity, features: 'all',         label: 'Enterprise', upgradeTo: null },
 };
 
-async function getOrgPlan(db: Db, orgId: string): Promise<{ config: PlanConfig; org: { plan: string; planOverrideChannels: number | null; planOverrideSeats: number | null; planOverrideSpaces: number | null } }> {
+type OrgOverrides = {
+  plan: string;
+  planOverrideChannels: number | null;
+  planOverrideSeats: number | null;
+  planOverrideSpaces: number | null;
+  planOverrideEmailContacts: number | null;
+};
+
+async function getOrgPlan(db: Db, orgId: string): Promise<{ config: PlanConfig; org: OrgOverrides }> {
   const org = await db.query.orgs.findFirst({
     where: eq(orgs.id, orgId),
-    columns: { plan: true, planOverrideChannels: true, planOverrideSeats: true, planOverrideSpaces: true },
+    columns: { plan: true, planOverrideChannels: true, planOverrideSeats: true, planOverrideSpaces: true, planOverrideEmailContacts: true },
   });
   if (!org) throw new Error('Organisation not found');
 
@@ -66,12 +75,13 @@ async function getOrgPlan(db: Db, orgId: string): Promise<{ config: PlanConfig; 
       ? (dbConfig.features as string[]).filter((f): f is PlanFeature => f in ({} as Record<PlanFeature, 1>))
       : hardcoded.features;
     const config: PlanConfig = {
-      channels: dbConfig.maxChannels === -1 ? Infinity : dbConfig.maxChannels,
-      seats:    dbConfig.maxSeats    === -1 ? Infinity : dbConfig.maxSeats,
-      spaces:   dbConfig.maxSpaces   === -1 ? Infinity : dbConfig.maxSpaces,
-      features: dbFeatures.length > 0 ? dbFeatures : hardcoded.features,
-      label:    hardcoded.label,
-      upgradeTo: hardcoded.upgradeTo,
+      channels:      dbConfig.maxChannels      === -1 ? Infinity : dbConfig.maxChannels,
+      emailContacts: dbConfig.maxEmailContacts === -1 ? Infinity : dbConfig.maxEmailContacts,
+      seats:         dbConfig.maxSeats         === -1 ? Infinity : dbConfig.maxSeats,
+      spaces:        dbConfig.maxSpaces        === -1 ? Infinity : dbConfig.maxSpaces,
+      features:      dbFeatures.length > 0 ? dbFeatures : hardcoded.features,
+      label:         hardcoded.label,
+      upgradeTo:     hardcoded.upgradeTo,
     };
     return { config, org };
   }
@@ -84,15 +94,33 @@ export async function checkChannelLimit(db: Db, orgId: string): Promise<void> {
   const cap = org.planOverrideChannels ?? config.channels;
   if (cap === Infinity) return;
 
+  // Email contacts are counted separately — only non-email channels count here.
   const [row] = await db
     .select({ n: count() })
     .from(channels)
-    .where(eq(channels.orgId, orgId));
+    .where(and(eq(channels.orgId, orgId), ne(channels.platform, 'email')));
 
   const current = row?.n ?? 0;
   if (current >= cap) {
     const next = config.upgradeTo ? ` Upgrade to ${config.upgradeTo} to connect more.` : '';
     throw new Error(`Your ${config.label} plan allows ${cap} channels.${next}`);
+  }
+}
+
+export async function checkEmailContactLimit(db: Db, orgId: string): Promise<void> {
+  const { config, org } = await getOrgPlan(db, orgId);
+  const cap = org.planOverrideEmailContacts ?? config.emailContacts;
+  if (cap === Infinity) return;
+
+  const [row] = await db
+    .select({ n: count() })
+    .from(channels)
+    .where(and(eq(channels.orgId, orgId), eq(channels.platform, 'email')));
+
+  const current = row?.n ?? 0;
+  if (current >= cap) {
+    const next = config.upgradeTo ? ` Upgrade to ${config.upgradeTo} to add more email contacts.` : '';
+    throw new Error(`Your ${config.label} plan allows ${cap.toLocaleString()} email contacts.${next}`);
   }
 }
 

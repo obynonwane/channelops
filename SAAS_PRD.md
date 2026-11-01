@@ -324,8 +324,16 @@ does not change as new adapters are added.
 | **Community**       | Discord                                            | Markdown embeds               | Reaction (requires full bot, not webhook) |
 | **Universal reach** | Email, SMS                                         | HTML / plain text             | Link click / keyword reply                |
 
-A "channel" is platform-agnostic. Customers on Growth (75 channels) mix freely:
-30 Slack + 20 WhatsApp + 15 Teams + 10 Telegram = 75 channels.
+A "channel" is platform-agnostic. The channel limit covers all platforms **except email**.
+Email contacts are counted separately and have their own limit per plan.
+
+Customers on Growth (250 channels + 10,000 email contacts) mix freely:
+30 Slack + 20 WhatsApp + 15 Teams + 10 Telegram = 75 of 250 channels.
+500 email contacts = 500 of 10,000 email limit.
+
+**Why email is separate:** A team with 400 email partners would burn through a 250-channel cap
+on email alone, leaving nothing for Slack, Telegram, or WhatsApp. Email contacts and
+messaging channels serve different mental models and scale differently.
 
 **Bot identity and branding — set expectations before setup:**
 
@@ -6712,7 +6720,8 @@ rules, WhatsApp caps) are managed via the internal admin panel (§44) and can be
 adjusted for individual orgs or globally per tier without a code deployment.
 Per-org overrides take precedence over tier defaults.
 
-Channels are platform-agnostic. Mix freely across all 11 platforms within your limit.
+The channel limit covers all platforms except email. Email contacts have their own
+separate limit. Mix freely across all non-email platforms within your channel limit.
 
 **"Broadcast" defined:** One broadcast = one announcement send event, regardless of
 how many channels it goes to. Sending one announcement to 50 channels = 1 broadcast
@@ -6720,13 +6729,13 @@ consumed, not 50. Reminder sends are counted separately (1 per reminder fire eve
 
 **Channel count examples (shown on pricing page to set expectations):**
 
-| Tier       | Channel limit | Example configuration                                        |
-| ---------- | ------------- | ------------------------------------------------------------ |
-| Starter    | 20            | 10 partners × 2 platforms (Slack + Telegram)                 |
-| Pro        | 40            | 20 partners × 2 platforms, or 10 partners × 4 platforms      |
-| Growth     | 75            | 25 partners × 3 platforms, or mix of internal + partner channels |
-| Scale      | 250           | 50 partners × 5 platforms, multiple internal alert channels  |
-| Enterprise | Unlimited     | No limit — large partner networks, regional channel splits   |
+| Tier       | Channel limit (non-email) | Email contact limit | Example configuration                                        |
+| ---------- | ------------------------- | ------------------- | ------------------------------------------------------------ |
+| Starter    | 20                        | 500                 | 10 partners × 2 platforms + up to 500 email contacts         |
+| Pro        | 75                        | 2,000               | 25 partners × 3 platforms + up to 2,000 email contacts       |
+| Growth     | 250                       | 10,000              | 50 partners × 5 platforms + up to 10,000 email contacts      |
+| Scale      | 750                       | 50,000              | 150 partners × 5 platforms + up to 50,000 email contacts     |
+| Enterprise | Unlimited                 | Unlimited           | No limit — large partner networks, regional channel splits   |
 
 These examples are shown on the pricing page with an interactive estimator:
 "How many partners do you have? [  ] × How many platforms? [  ] = [N channels needed]
@@ -6737,14 +6746,14 @@ The usage dashboard and tier limits always display both numbers side-by-side so 
 metric is intuitive: "12 partners / 38 channels" rather than a raw channel count
 that has no obvious meaning to a new operator.
 
-| Tier           | Monthly  | Annual (2 mo free) | Channels  | Partners (est.) | Spaces    | Seats     | Broadcasts/mo | AI classifications/mo | Branded sender                                               |
-| -------------- | -------- | ------------------ | --------- | --------------- | --------- | --------- | ------------- | --------------------- | ------------------------------------------------------------ |
-| **Free Trial** | $0 / 14d | —                  | 20        | ~10             | 1         | 3         | 100           | 10,000                | Shared                                                       |
-| **Starter**    | $99      | $990/yr            | 20        | ~10             | 1         | 3         | 100           | 10,000                | Shared + display name                                        |
-| **Pro**        | $169     | $1,690/yr          | 40        | ~20             | 2         | 8         | 250           | 30,000                | Shared + display name                                        |
-| **Growth**     | $299     | $2,990/yr          | 75        | ~25–30          | 5         | 20        | 500           | 75,000                | Shared + display name + custom email domain                  |
-| **Scale**      | $799     | $7,990/yr          | 250       | ~50–100         | 15        | 60        | 2,000         | 300,000               | Shared + display name + custom email domain + Branded Add-on eligible |
-| **Enterprise** | Custom   | Custom             | Unlimited | Unlimited       | Unlimited | Unlimited | Unlimited     | Unlimited             | Fully branded bot/number/domain on all platforms             |
+| Tier           | Monthly  | Annual (2 mo free) | Channels (non-email) | Email contacts | Spaces    | Seats     | Broadcasts/mo | AI classifications/mo | Branded sender                                               |
+| -------------- | -------- | ------------------ | -------------------- | -------------- | --------- | --------- | ------------- | --------------------- | ------------------------------------------------------------ |
+| **Free Trial** | $0 / 14d | —                  | 20                   | 500            | 1         | 3         | 100           | 10,000                | Shared                                                       |
+| **Starter**    | $99      | $990/yr            | 20                   | 500            | 1         | 3         | 100           | 10,000                | Shared + display name                                        |
+| **Pro**        | $169     | $1,690/yr          | 75                   | 2,000          | 3         | 10        | 250           | 30,000                | Shared + display name                                        |
+| **Growth**     | $299     | $2,990/yr          | 250                  | 10,000         | 10        | 25        | 500           | 75,000                | Shared + display name + custom email domain                  |
+| **Scale**      | $799     | $7,990/yr          | 750                  | 50,000         | Unlimited | 75        | 2,000         | 300,000               | Shared + display name + custom email domain + Branded Add-on eligible |
+| **Enterprise** | Custom   | Custom             | Unlimited            | Unlimited      | Unlimited | Unlimited | Unlimited     | Unlimited             | Fully branded bot/number/domain on all platforms             |
 
 Overages (Starter–Scale): $0.02/classification, $4/channel above limit.
 

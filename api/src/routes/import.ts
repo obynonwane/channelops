@@ -1,8 +1,9 @@
 import { Hono } from 'hono';
-import { eq, and } from 'drizzle-orm';
+import { eq, and, count } from 'drizzle-orm';
 import { getDb } from '../database.js';
 import { partners, channels, platformConnections } from '../db/index.js';
 import { orgContext } from '../middleware/org-context.js';
+import { checkEmailContactLimit } from '../middleware/plan-limits.js';
 import type { HonoEnv } from '../hono-types.js';
 
 export const importRoute = new Hono<HonoEnv>();
@@ -121,6 +122,21 @@ importRoute.post('/:spaceId/email-channels', async c => {
     .limit(1)
     .then(r => r[0]);
   if (!emailConn) return c.json({ error: 'No email connection found. Connect an email channel first.' }, 400);
+
+  // Gate: check email contact limit before bulk insert
+  try {
+    await checkEmailContactLimit(db, orgId);
+  } catch (err) {
+    return c.json({ error: String(err) }, 402);
+  }
+
+  // Count remaining email contact capacity so we can stop at the cap
+  const [capRow] = await db
+    .select({ n: count() })
+    .from(channels)
+    .where(and(eq(channels.orgId, orgId), eq(channels.platform, 'email')));
+  const existingEmailCount = capRow?.n ?? 0;
+
   let imported = 0, skipped = 0;
   const errors: string[] = [];
 
