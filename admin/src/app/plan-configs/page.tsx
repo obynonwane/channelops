@@ -6,6 +6,7 @@ import { adminFetch, isSuperAdmin } from '@/lib/admin-fetch';
 type PlanConfig = {
   plan: string;
   maxChannels: number;
+  maxEmailContacts: number;
   maxSeats: number;
   maxSpaces: number;
   features: string[];
@@ -104,6 +105,7 @@ export default function PlanConfigsPage() {
             <tr style={{ background: '#F9F8F6', borderBottom: '1px solid #E5E3DF', textAlign: 'left' }}>
               <th style={{ padding: '0.65rem 1rem', fontWeight: 600, color: '#555' }}>Plan</th>
               <th style={{ padding: '0.65rem 1rem', fontWeight: 600, color: '#555' }}>Channels</th>
+              <th style={{ padding: '0.65rem 1rem', fontWeight: 600, color: '#555' }}>Email contacts</th>
               <th style={{ padding: '0.65rem 1rem', fontWeight: 600, color: '#555' }}>Seats</th>
               <th style={{ padding: '0.65rem 1rem', fontWeight: 600, color: '#555' }}>Spaces</th>
               <th style={{ padding: '0.65rem 1rem', fontWeight: 600, color: '#555' }}>Price / mo (¢)</th>
@@ -119,7 +121,7 @@ export default function PlanConfigsPage() {
                   <td style={{ padding: '0.65rem 1rem', fontWeight: 700, color: '#0F0E0C', textTransform: 'capitalize' }}>
                     {cfg.plan}
                   </td>
-                  {(['maxChannels', 'maxSeats', 'maxSpaces', 'monthlyPriceCents'] as const).map(f => (
+                  {(['maxChannels', 'maxEmailContacts', 'maxSeats', 'maxSpaces', 'monthlyPriceCents'] as const).map(f => (
                     <td key={f} style={{ padding: '0.65rem 1rem' }}>
                       {superAdmin ? (
                         <input

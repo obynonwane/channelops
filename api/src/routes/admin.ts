@@ -757,6 +757,7 @@ adminRoute.get('/plan-configs', async c => {
 
 const planConfigPatchSchema = z.object({
   maxChannels: z.number().int().optional(),
+  maxEmailContacts: z.number().int().optional(),
   maxSeats: z.number().int().optional(),
   maxSpaces: z.number().int().optional(),
   features: z.array(z.string()).optional(),
@@ -776,6 +777,7 @@ adminRoute.patch('/plan-configs/:plan', zValidator('json', planConfigPatchSchema
 
   const updates: Record<string, unknown> = { updatedAt: new Date() };
   if (body.maxChannels !== undefined)       updates['maxChannels'] = body.maxChannels;
+  if (body.maxEmailContacts !== undefined)  updates['maxEmailContacts'] = body.maxEmailContacts;
   if (body.maxSeats !== undefined)          updates['maxSeats'] = body.maxSeats;
   if (body.maxSpaces !== undefined)         updates['maxSpaces'] = body.maxSpaces;
   if (body.features !== undefined)          updates['features'] = body.features;
