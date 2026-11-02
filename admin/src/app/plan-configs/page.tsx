@@ -9,6 +9,7 @@ type PlanConfig = {
   maxEmailContacts: number;
   maxSeats: number;
   maxSpaces: number;
+  emailMonthlyCap: number;
   features: string[];
   monthlyPriceCents: number;
   updatedAt: string;
@@ -108,6 +109,7 @@ export default function PlanConfigsPage() {
               <th style={{ padding: '0.65rem 1rem', fontWeight: 600, color: '#555' }}>Email contacts</th>
               <th style={{ padding: '0.65rem 1rem', fontWeight: 600, color: '#555' }}>Seats</th>
               <th style={{ padding: '0.65rem 1rem', fontWeight: 600, color: '#555' }}>Spaces</th>
+              <th style={{ padding: '0.65rem 1rem', fontWeight: 600, color: '#555' }}>Email sends / mo</th>
               <th style={{ padding: '0.65rem 1rem', fontWeight: 600, color: '#555' }}>Price / mo (¢)</th>
               <th style={{ padding: '0.65rem 1rem', fontWeight: 600, color: '#555', minWidth: 260 }}>Features</th>
               {superAdmin && <th style={{ padding: '0.65rem 1rem' }}></th>}
@@ -121,7 +123,7 @@ export default function PlanConfigsPage() {
                   <td style={{ padding: '0.65rem 1rem', fontWeight: 700, color: '#0F0E0C', textTransform: 'capitalize' }}>
                     {cfg.plan}
                   </td>
-                  {(['maxChannels', 'maxEmailContacts', 'maxSeats', 'maxSpaces', 'monthlyPriceCents'] as const).map(f => (
+                  {(['maxChannels', 'maxEmailContacts', 'maxSeats', 'maxSpaces', 'emailMonthlyCap', 'monthlyPriceCents'] as const).map(f => (
                     <td key={f} style={{ padding: '0.65rem 1rem' }}>
                       {superAdmin ? (
                         <input

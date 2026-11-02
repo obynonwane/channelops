@@ -762,6 +762,7 @@ const planConfigPatchSchema = z.object({
   maxSpaces: z.number().int().optional(),
   features: z.array(z.string()).optional(),
   monthlyPriceCents: z.number().int().optional(),
+  emailMonthlyCap: z.number().int().min(0).optional(),
 });
 
 adminRoute.patch('/plan-configs/:plan', zValidator('json', planConfigPatchSchema), async c => {
@@ -782,6 +783,7 @@ adminRoute.patch('/plan-configs/:plan', zValidator('json', planConfigPatchSchema
   if (body.maxSpaces !== undefined)         updates['maxSpaces'] = body.maxSpaces;
   if (body.features !== undefined)          updates['features'] = body.features;
   if (body.monthlyPriceCents !== undefined) updates['monthlyPriceCents'] = body.monthlyPriceCents;
+  if (body.emailMonthlyCap !== undefined)   updates['emailMonthlyCap'] = body.emailMonthlyCap;
 
   const [updated] = await db
     .update(planConfigs)
