@@ -34,6 +34,7 @@ const NAV: { section: string; items: NavItem[] }[] = [
       { href: '/settings/team', label: 'Team', icon: ICON('M11 14v-1.5a3 3 0 0 0-3-3H4a3 3 0 0 0-3 3V14M6 5.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5') },
       { href: '/settings/spaces', label: 'Spaces', icon: ICON('M1 1h6v6H1zM9 1h6v6H9zM1 9h6v6H1zM9 9h6v6H9z') },
       { href: '/settings/branding', label: 'Branding', icon: ICON('M8 1v2M8 13v2M1 8h2M13 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4') },
+      { href: '/settings/email-domains', label: 'Email domains', icon: ICON('M1 4h14v8a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V4zm0 0l7 5 7-5') },
       { href: '/settings/branded-reach', label: 'Branded Reach', icon: ICON('M8 1l1.5 4.5H15l-4.5 3 1.5 4.5L8 11l-4 2.5 1.5-4.5L1 6h5.5L8 1z') },
       { href: '/settings/billing', label: 'Billing', icon: ICON('M1 4h14v8H1zM1 7h14') },
       { href: '/settings/emergency-stop', label: 'Emergency stop', icon: ICON('M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1zM5 8h6') },

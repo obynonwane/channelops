@@ -1849,3 +1849,27 @@ export const billingTransactions = pgTable(
   },
   t => [index('billing_transactions_org_idx').on(t.orgId, t.createdAt)]
 );
+
+// ── org_email_domains ─────────────────────────────────────────────────────────
+// One row per sending domain per org. The first registered becomes primary.
+
+export const orgEmailDomains = pgTable(
+  'org_email_domains',
+  {
+    id:             uuid('id').primaryKey().defaultRandom(),
+    orgId:          uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
+    domain:         text('domain').notNull(),
+    resendDomainId: text('resend_domain_id'),
+    status:         text('status').notNull().default('pending'),
+    fromName:       text('from_name').notNull().default(''),
+    fromAddress:    text('from_address').notNull().default(''),
+    dnsRecords:     jsonb('dns_records'),
+    isPrimary:      boolean('is_primary').notNull().default(false),
+    createdAt:      timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt:      timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [
+    unique('org_email_domains_org_domain_uniq').on(t.orgId, t.domain),
+    index('org_email_domains_org_idx').on(t.orgId, t.createdAt),
+  ]
+);

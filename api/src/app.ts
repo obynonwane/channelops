@@ -43,6 +43,7 @@ import { labelsRoute } from './routes/labels.js';
 import { inboundWebhooksRoute } from './routes/inbound-webhooks.js';
 import { endpointMonitorsRoute } from './routes/endpoint-monitors.js';
 import { brandingRoute } from './routes/branding.js';
+import { emailDomainsRoute } from './routes/email-domains.js';
 import { emergencyStopRoute } from './routes/emergency-stop.js';
 import { announcementTemplatesRoute } from './routes/announcement-templates.js';
 import { linkTrackingRoute } from './routes/link-tracking.js';
@@ -429,6 +430,7 @@ app.route('/api/labels', labelsRoute);
 app.route('/api/inbound-webhooks', inboundWebhooksRoute);
 app.route('/api/endpoint-monitors', endpointMonitorsRoute);
 app.route('/api/branding', brandingRoute);
+app.route('/api/email-domains', emailDomainsRoute);
 app.route('/api/emergency-stop', emergencyStopRoute);
 app.route('/api/announcement-templates', announcementTemplatesRoute);
 

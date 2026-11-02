@@ -1615,6 +1615,43 @@ export const aiCompose = {
     }),
 };
 
+// ─── Email domains ────────────────────────────────────────────────────────────
+
+export type EmailDomain = {
+  id: string;
+  orgId: string;
+  domain: string;
+  resendDomainId: string | null;
+  status: string;
+  fromName: string;
+  fromAddress: string;
+  dnsRecords: DnsRecord[] | null;
+  isPrimary: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export const emailDomains = {
+  list: () =>
+    req<{ domains: EmailDomain[] }>('/api/email-domains'),
+  add: (body: { domain: string; fromName?: string; fromAddress?: string }) =>
+    req<{ domain: EmailDomain }>('/api/email-domains', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  dns: (id: string) =>
+    req<{ id: string; domain: string; status: string; verified: boolean; records: DnsRecord[] }>(`/api/email-domains/${id}/dns`),
+  verify: (id: string) =>
+    req<{ id: string; domain: string; status: string; verified: boolean }>(`/api/email-domains/${id}/verify`, { method: 'POST' }),
+  update: (id: string, body: { fromName?: string; fromAddress?: string; isPrimary?: boolean }) =>
+    req<{ domain: EmailDomain }>(`/api/email-domains/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    }),
+  remove: (id: string) =>
+    req<{ ok: boolean }>(`/api/email-domains/${id}`, { method: 'DELETE' }),
+};
+
 // ─── Push notifications ────────────────────────────────────────────────────────
 
 export const push = {
