@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { announcements, announcementVersions, spaces as spacesApi, channels as channelsApi, auth, team, aiCompose, type Space, type Variant } from '../../../../lib/api';
+import { announcements, announcementVersions, spaces as spacesApi, channels as channelsApi, auth, team, aiCompose, emailDomains as emailDomainsApi, type Space, type Variant, type EmailDomain } from '../../../../lib/api';
 import { PLATFORM_COLORS, PLATFORM_LABELS } from '../../../../lib/platform';
 import { PresenceAvatars } from '../../../../components/PresenceAvatars';
 import { CostConfirmModal } from '../../../../components/CostConfirmModal';
@@ -144,6 +144,10 @@ export default function NewAnnouncementPage() {
   const [aiSuggestion, setAiSuggestion] = useState('');
   const [aiError, setAiError] = useState('');
   const [emailSubject, setEmailSubject] = useState('');
+  const [emailDomainId, setEmailDomainId] = useState('');
+  const [emailDomainOverride, setEmailDomainOverride] = useState(false);
+  const [orgDomains, setOrgDomains] = useState<EmailDomain[]>([]);
+  const [emailFromPrefix, setEmailFromPrefix] = useState('');
   const [cursorPos, setCursorPos] = useState(0);
   const [textareaFocused, setTextareaFocused] = useState(false);
   const [confettiParticles, setConfettiParticles] = useState<Array<{ id: number; x: number; color: string; delay: number; dur: number; size: number; shape: string }>>([]);
@@ -196,8 +200,10 @@ export default function NewAnnouncementPage() {
         const live = r.channels.filter(c => c.env === 'live');
         const unique = [...new Set(live.map(c => c.platform))];
         setConnectedPlatforms(unique);
-        // If current preview platform isn't connected, switch to first connected one
         setPreviewPlatform(prev => unique.includes(prev) ? prev : (unique[0] ?? prev));
+        if (unique.includes('email')) {
+          emailDomainsApi.list().then(d => setOrgDomains(d.domains)).catch(() => {});
+        }
       })
       .catch(() => {})
       .finally(() => setChannelsLoading(false));
@@ -237,6 +243,7 @@ export default function NewAnnouncementPage() {
       const { announcement } = await announcements.create({
         spaceId, title, source,
         ...(emailSubject.trim() && { emailSubject: emailSubject.trim() }),
+        ...(emailDomainId && { emailDomainId }),
         ...(attachments.length > 0 && { attachmentUrls: attachments.map(a => a.url) }),
       });
       setAnnouncementId(announcement.id);
@@ -595,6 +602,64 @@ export default function NewAnnouncementPage() {
                 </p>
               </div>
             )}
+
+            {/* Email sender display + override */}
+            {connectedPlatforms.includes('email') && (() => {
+              const verifiedDomains = orgDomains.filter(d => d.status === 'verified');
+              const selectedDomain = verifiedDomains.find(d => d.id === emailDomainId) ?? verifiedDomains[0] ?? null;
+              const effectiveAddr = selectedDomain
+                ? `${emailFromPrefix.trim() || selectedDomain.fromAddress || 'noreply'}@${selectedDomain.domain}`
+                : null;
+              return (
+                <div style={{ marginBottom: 24, opacity: textareaFocused ? 0.55 : 1, transition: 'opacity 300ms ease' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: emailDomainOverride ? 10 : 0 }}>
+                    <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.07em', textTransform: 'uppercase', color: 'var(--color-text-secondary)' }}>Sending from</span>
+                    <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>
+                      {effectiveAddr ?? 'platform default'}
+                    </span>
+                    {verifiedDomains.length > 0 && (
+                      <button
+                        onClick={() => setEmailDomainOverride(v => !v)}
+                        style={{ fontSize: 11, color: '#C84000', background: 'none', border: 'none', cursor: 'pointer', padding: '0 4px', textDecoration: 'underline' }}
+                      >
+                        {emailDomainOverride ? 'hide' : 'change'}
+                      </button>
+                    )}
+                  </div>
+                  {emailDomainOverride && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '12px', borderRadius: 8, border: '1px solid var(--color-border)', background: 'var(--color-surface-subtle)' }}>
+                      <div>
+                        <label style={{ display: 'block', fontSize: 11, fontWeight: 600, marginBottom: 4, color: 'var(--color-text-secondary)' }}>Domain</label>
+                        <select
+                          value={emailDomainId}
+                          onChange={e => setEmailDomainId(e.target.value)}
+                          style={{ width: '100%', padding: '7px 10px', borderRadius: 6, border: '1px solid var(--color-border)', fontSize: 13, background: 'var(--color-surface)', color: 'var(--color-text)' }}
+                        >
+                          <option value="">Space / org default</option>
+                          {verifiedDomains.map(d => (
+                            <option key={d.id} value={d.id}>{d.domain}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label style={{ display: 'block', fontSize: 11, fontWeight: 600, marginBottom: 4, color: 'var(--color-text-secondary)' }}>From prefix (optional)</label>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <input
+                            value={emailFromPrefix}
+                            onChange={e => setEmailFromPrefix(e.target.value)}
+                            placeholder={selectedDomain?.fromAddress || 'noreply'}
+                            style={{ flex: 1, padding: '7px 10px', borderRadius: 6, border: '1px solid var(--color-border)', fontSize: 13, background: 'var(--color-surface)', color: 'var(--color-text)' }}
+                          />
+                          {selectedDomain && (
+                            <span style={{ fontSize: 12, color: 'var(--color-text-secondary)', whiteSpace: 'nowrap' }}>@{selectedDomain.domain}</span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
 
             {/* Message editor */}
             <div style={{ marginBottom: 20 }}>

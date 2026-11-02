@@ -119,6 +119,9 @@ export const spaces = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     archivedAt: timestamp('archived_at', { withTimezone: true }),
     archivedBy: uuid('archived_by').references(() => users.id),
+    emailDomainId:    uuid('email_domain_id').references(() => orgEmailDomains.id, { onDelete: 'set null' }),
+    emailFromAddress: text('email_from_address').notNull().default(''),
+    emailFromName:    text('email_from_name').notNull().default(''),
   },
   t => [unique().on(t.orgId, t.name)]
 );
@@ -268,7 +271,8 @@ export const announcements = pgTable(
     trackLinks: boolean('track_links').notNull().default(false),
     localTimeSend: boolean('local_time_send').notNull().default(false),
     templateId: uuid('template_id'), // source template if created from one
-    emailSubject: text('email_subject'), // optional email-specific subject line
+    emailSubject:  text('email_subject'),
+    emailDomainId: uuid('email_domain_id').references(() => orgEmailDomains.id, { onDelete: 'set null' }),
     urgent: boolean('urgent').notNull().default(false),
     escalationTimeoutHours: integer('escalation_timeout_hours'),
     escalationAction: text('escalation_action').default('expire'), // 'expire' | 'auto_approve' | 'escalate'

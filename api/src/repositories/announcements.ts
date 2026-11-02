@@ -11,6 +11,7 @@ export type NewAnnouncement = {
   createdBy: string;
   sendAt?: Date;
   emailSubject?: string;
+  emailDomainId?: string;
   attachmentUrls?: string[];
 };
 

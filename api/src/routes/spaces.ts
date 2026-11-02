@@ -3,7 +3,7 @@ import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { eq, and, ne, isNull } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { spaces, spaceMembers, users, channels, announcements } from '../db/index.js';
+import { spaces, spaceMembers, users, channels, announcements, orgEmailDomains } from '../db/index.js';
 import { orgContext } from '../middleware/org-context.js';
 import { checkSpaceLimit } from '../middleware/plan-limits.js';
 import { listSpacesForUser, createSpace, getSpace } from '../repositories/spaces.js';
@@ -398,4 +398,43 @@ spacesRoute.post('/cross-space-send', zValidator('json', crossSpaceSendSchema), 
     announcementIds: created,
     message: `Announcement queued for ${activeSpaces.length} Space${activeSpaces.length === 1 ? '' : 's'}`,
   }, 201);
+});
+
+// ── PATCH /spaces/:id/email-sender — configure per-space email sender ─────────
+
+const emailSenderSchema = z.object({
+  emailDomainId:    z.string().uuid().nullable().optional(),
+  emailFromAddress: z.string().max(80).optional(),
+  emailFromName:    z.string().max(80).optional(),
+});
+
+spacesRoute.patch('/:id/email-sender', zValidator('json', emailSenderSchema), async c => {
+  const orgId = c.get('orgId');
+  const id = c.req.param('id');
+  const body = c.req.valid('json');
+  const db = getDb();
+
+  const space = await getSpace(db, id, orgId);
+  if (!space) return c.json({ error: 'Not found' }, 404);
+
+  // If a domain ID is given, verify it belongs to this org
+  if (body.emailDomainId) {
+    const domain = await db.query.orgEmailDomains.findFirst({
+      where: and(eq(orgEmailDomains.id, body.emailDomainId), eq(orgEmailDomains.orgId, orgId)),
+    });
+    if (!domain) return c.json({ error: 'Domain not found in this organisation' }, 404);
+  }
+
+  const updates: Partial<typeof spaces.$inferInsert> = {};
+  if ('emailDomainId'    in body) updates.emailDomainId    = body.emailDomainId ?? null;
+  if ('emailFromAddress' in body) updates.emailFromAddress = body.emailFromAddress ?? '';
+  if ('emailFromName'    in body) updates.emailFromName    = body.emailFromName ?? '';
+
+  const [updated] = await db
+    .update(spaces)
+    .set(updates)
+    .where(and(eq(spaces.id, id), eq(spaces.orgId, orgId)))
+    .returning();
+
+  return c.json({ space: updated });
 });

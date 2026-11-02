@@ -44,6 +44,27 @@ export const orgs = pgTable('orgs', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const orgEmailDomains = pgTable(
+  'org_email_domains',
+  {
+    id:             uuid('id').primaryKey().defaultRandom(),
+    orgId:          uuid('org_id').notNull(),
+    domain:         text('domain').notNull(),
+    resendDomainId: text('resend_domain_id'),
+    status:         text('status').notNull().default('pending'),
+    fromName:       text('from_name').notNull().default(''),
+    fromAddress:    text('from_address').notNull().default(''),
+    dnsRecords:     jsonb('dns_records'),
+    isPrimary:      boolean('is_primary').notNull().default(false),
+    createdAt:      timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt:      timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [
+    unique('org_email_domains_org_domain_uniq_w').on(t.orgId, t.domain),
+    index('org_email_domains_org_idx_w').on(t.orgId, t.createdAt),
+  ]
+);
+
 // ─── USERS ──────────────────────────────────────────────────────────────────
 // NOTE: the one_owner_per_org EXCLUDE constraint is enforced at the DB level
 // (migration 0001) using btree_gist — not representable in Drizzle schema.
@@ -82,6 +103,9 @@ export const spaces = pgTable(
     createdBy: uuid('created_by').notNull().references(() => users.id),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     archivedAt: timestamp('archived_at', { withTimezone: true }),
+    emailDomainId:    uuid('email_domain_id'),
+    emailFromAddress: text('email_from_address').notNull().default(''),
+    emailFromName:    text('email_from_name').notNull().default(''),
   },
   t => [unique().on(t.orgId, t.name)]
 );
@@ -228,7 +252,8 @@ export const announcements = pgTable(
     trackLinks: boolean('track_links').notNull().default(false),
     localTimeSend: boolean('local_time_send').notNull().default(false),
     templateId: uuid('template_id'),
-    emailSubject: text('email_subject'),
+    emailSubject:  text('email_subject'),
+    emailDomainId: uuid('email_domain_id'),
     urgent: boolean('urgent').notNull().default(false),
     escalationTimeoutHours: integer('escalation_timeout_hours'),
     escalationAction: text('escalation_action').default('expire'),

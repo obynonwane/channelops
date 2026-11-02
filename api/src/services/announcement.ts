@@ -69,6 +69,7 @@ export async function createDraft(
     createdBy: string;
     sendAt?: Date;
     emailSubject?: string;
+    emailDomainId?: string;
     attachmentUrls?: string[];
   }
 ) {

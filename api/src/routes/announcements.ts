@@ -35,6 +35,7 @@ const createSchema = z.object({
   source: z.string().min(1),
   sendAt: z.string().datetime().optional(),
   emailSubject: z.string().max(200).optional(),
+  emailDomainId: z.string().uuid().optional(),
   attachmentUrls: z.array(z.string().url()).max(5).optional(),
 });
 
@@ -42,7 +43,7 @@ const createSchema = z.object({
 announcementsRoute.post('/', zValidator('json', createSchema), async c => {
   const orgId = c.get('orgId');
   const userId = c.get('userId');
-  const { spaceId, title, source, sendAt, emailSubject, attachmentUrls } = c.req.valid('json');
+  const { spaceId, title, source, sendAt, emailSubject, emailDomainId, attachmentUrls } = c.req.valid('json');
   const db = getDb();
 
   try {
@@ -54,6 +55,7 @@ announcementsRoute.post('/', zValidator('json', createSchema), async c => {
       createdBy: userId,
       ...(sendAt && { sendAt: new Date(sendAt) }),
       ...(emailSubject && { emailSubject }),
+      ...(emailDomainId && { emailDomainId }),
       ...(attachmentUrls && attachmentUrls.length > 0 && { attachmentUrls }),
     });
     return c.json({ announcement }, 201);

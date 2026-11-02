@@ -19,6 +19,8 @@ import {
   linkClicks,
   partners,
   announcementAcks,
+  spaces,
+  orgEmailDomains,
 } from '../db/index.js';
 import { channelDispatchQueue } from '../queues/index.js';
 import { getSystemSetting } from '../db/index.js';
@@ -82,6 +84,16 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
   };
   // Effective sender name: custom display name (Growth+) or registered org name.
   const orgName = org?.displayName || org?.name || process.env['APP_NAME'] || 'ChannelOps';
+
+  // Load space email sender config + org primary domain (used in email dispatch below).
+  const space = await db.query.spaces.findFirst({
+    where: eq(spaces.id, announcement.spaceId),
+    columns: { emailDomainId: true, emailFromAddress: true, emailFromName: true },
+  });
+
+  const orgPrimaryDomain = await db.query.orgEmailDomains.findFirst({
+    where: and(eq(orgEmailDomains.orgId, announcement.orgId), eq(orgEmailDomains.isPrimary, true)),
+  });
 
   // Get channels for this space + env.
   const assignments = await db.query.channelSpaceAssignments.findMany({
@@ -280,15 +292,37 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
         if (!accountSid || !fromNumber) throw new Error('SMS connection missing accountSid or fromNumber');
         ({ messageId } = await sendSmsMessage(accountSid, encryptedToken, fromNumber, channel.externalId, payload, orgName));
       } else if (channel.platform === 'email') {
+        // Resolve sender: announcement override → space config → org primary domain → connection fallback
         const emailMeta = conn.meta as Record<string, string> | null;
         const connFromEmail = emailMeta?.['fromEmail'] ?? '';
-        const fromName = emailMeta?.['fromName'] ?? '';
+        const connFromName  = emailMeta?.['fromName']  ?? '';
         if (!connFromEmail) throw new Error('Email connection missing fromEmail');
-        // Org's verified custom sending domain overrides the connection-level From address.
-        const fromEmail =
-          org?.emailDomain && org.emailDomainVerified
-            ? `noreply@${org.emailDomain}`
-            : connFromEmail;
+
+        // Pick effective domain: announcement-level override → space config → org primary
+        let effectiveDomain: typeof orgEmailDomains.$inferSelect | null = null;
+        if (announcement.emailDomainId) {
+          effectiveDomain = await db.query.orgEmailDomains.findFirst({
+            where: and(eq(orgEmailDomains.id, announcement.emailDomainId), eq(orgEmailDomains.orgId, announcement.orgId)),
+          }) ?? null;
+        }
+        if (!effectiveDomain && space?.emailDomainId) {
+          effectiveDomain = await db.query.orgEmailDomains.findFirst({
+            where: and(eq(orgEmailDomains.id, space.emailDomainId), eq(orgEmailDomains.orgId, announcement.orgId)),
+          }) ?? null;
+        }
+        if (!effectiveDomain) effectiveDomain = orgPrimaryDomain ?? null;
+
+        let fromEmail: string;
+        let fromName: string;
+        if (effectiveDomain?.status === 'verified') {
+          const localPart = space?.emailFromAddress?.trim() || effectiveDomain.fromAddress?.trim() || 'noreply';
+          fromEmail = `${localPart}@${effectiveDomain.domain}`;
+          fromName  = space?.emailFromName?.trim() || effectiveDomain.fromName?.trim() || connFromName;
+        } else {
+          fromEmail = connFromEmail;
+          fromName  = connFromName;
+        }
+
         // Look up ack token for this partner (if ack tracking enabled)
         let ackToken: string | null = null;
         if (announcement.requestAck && channel.partnerId) {

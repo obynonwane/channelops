@@ -82,7 +82,7 @@ export const announcements = {
       `/api/announcements/${id}`
     ),
 
-  create: (body: { spaceId: string; title: string; source: string; sendAt?: string }) =>
+  create: (body: { spaceId: string; title: string; source: string; sendAt?: string; emailSubject?: string; emailDomainId?: string }) =>
     req<{ announcement: Announcement }>('/api/announcements', {
       method: 'POST',
       body: JSON.stringify(body),
@@ -413,6 +413,9 @@ export type Space = {
   status: string;
   approvalMode: boolean;
   createdAt: string;
+  emailDomainId: string | null;
+  emailFromAddress: string;
+  emailFromName: string;
 };
 
 export const spaces = {
@@ -435,6 +438,11 @@ export const spaces = {
   crossSpaceSend: (body: { announcementId: string; sendAt?: string }) =>
     req<{ spaces: Space[]; announcements: unknown[] }>('/api/spaces/cross-space-send', {
       method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  patchEmailSender: (spaceId: string, body: { emailDomainId?: string | null; emailFromAddress?: string; emailFromName?: string }) =>
+    req<{ space: Space }>(`/api/spaces/${spaceId}/email-sender`, {
+      method: 'PATCH',
       body: JSON.stringify(body),
     }),
 };
