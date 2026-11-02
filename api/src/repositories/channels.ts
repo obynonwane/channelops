@@ -50,15 +50,19 @@ export async function getChannelsBySpace(
   orgId: string,
   env?: ChannelEnv
 ) {
-  const assignments = await db.query.channelSpaceAssignments.findMany({
-    where: eq(channelSpaceAssignments.spaceId, spaceId),
-    with: { channel: true } as never,
-  });
-  const rows = assignments
-    .map(a => (a as unknown as { channel: typeof channels.$inferSelect }).channel)
-    .filter(Boolean);
+  const conditions = [
+    eq(channelSpaceAssignments.spaceId, spaceId),
+    eq(channels.orgId, orgId),
+    ...(env ? [eq(channels.env, env)] : []),
+  ];
 
-  return env ? rows.filter(ch => ch.env === env) : rows;
+  const rows = await db
+    .select({ channel: channels })
+    .from(channelSpaceAssignments)
+    .innerJoin(channels, eq(channelSpaceAssignments.channelId, channels.id))
+    .where(and(...conditions));
+
+  return rows.map(r => r.channel);
 }
 
 export async function getChannelsByOrg(db: Db, orgId: string) {
