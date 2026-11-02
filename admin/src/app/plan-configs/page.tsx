@@ -6,7 +6,6 @@ import { adminFetch, isSuperAdmin } from '@/lib/admin-fetch';
 type PlanConfig = {
   plan: string;
   maxChannels: number;
-  maxEmailContacts: number;
   maxSeats: number;
   maxSpaces: number;
   emailMonthlyCap: number;
@@ -28,7 +27,6 @@ const PLAN_META: Record<string, { label: string; bg: string; text: string; borde
 
 const FIELD_LABELS: Record<string, string> = {
   maxChannels: 'Channels',
-  maxEmailContacts: 'Email contacts',
   maxSeats: 'Seats',
   maxSpaces: 'Spaces',
   emailMonthlyCap: 'Email sends / mo',
@@ -216,7 +214,7 @@ export default function PlanConfigsPage() {
           const isEditing = editingRows.has(cfg.plan);
           const isSaving = saving === cfg.plan;
           const wasSaved = saved === cfg.plan;
-          const numFields = ['maxChannels', 'maxEmailContacts', 'maxSeats', 'maxSpaces', 'emailMonthlyCap'] as const;
+          const numFields = ['maxChannels', 'maxSeats', 'maxSpaces', 'emailMonthlyCap'] as const;
 
           const featuresValue = (edits[cfg.plan]?.features ?? cfg.features) as string[];
           const priceValue = val(cfg.plan, 'monthlyPriceCents', cfg.monthlyPriceCents) as number;

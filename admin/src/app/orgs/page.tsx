@@ -147,7 +147,7 @@ export default function OrgsPage() {
 
   // Overview tab state
   const [patchPlan, setPatchPlan] = useState('');
-  const [overrides, setOverrides] = useState({ channels: '', seats: '', spaces: '', emailContacts: '' });
+  const [overrides, setOverrides] = useState({ channels: '', seats: '', spaces: '' });
   const [overrideReason, setOverrideReason] = useState('');
   const [overrideExpiry, setOverrideExpiry] = useState('');
   const [reason, setReason] = useState('');
@@ -218,7 +218,7 @@ export default function OrgsPage() {
     ]);
     setSelected({ ...d.org, members: d.members });
     setPatchPlan(d.org.plan);
-    setOverrides({ channels: '', seats: '', spaces: '', emailContacts: '' });
+    setOverrides({ channels: '', seats: '', spaces: '' });
     setOverrideReason('');
     setOverrideExpiry('');
     setReason('');
@@ -284,7 +284,6 @@ export default function OrgsPage() {
         if (overrides.channels !== '')        body['planOverrideChannels']        = Number(overrides.channels)        || null;
         if (overrides.seats !== '')           body['planOverrideSeats']           = Number(overrides.seats)           || null;
         if (overrides.spaces !== '')          body['planOverrideSpaces']          = Number(overrides.spaces)          || null;
-        if (overrides.emailContacts !== '')   body['planOverrideEmailContacts']   = Number(overrides.emailContacts)   || null;
         if (overrideReason)            body['planOverrideReason']   = overrideReason;
         if (overrideExpiry)            body['planOverrideExpiresAt'] = overrideExpiry;
       }
@@ -708,7 +707,6 @@ export default function OrgsPage() {
                     { label: 'Channel limit',         key: 'channels'        as const, placeholder: 'e.g. 500' },
                     { label: 'Seat limit',            key: 'seats'           as const, placeholder: 'e.g. 50' },
                     { label: 'Space limit',           key: 'spaces'          as const, placeholder: 'e.g. 20' },
-                    { label: 'Email contact limit',   key: 'emailContacts'   as const, placeholder: 'e.g. 25000' },
                   ] as const).map(({ label, key, placeholder }) => (
                     <div key={key} style={{ marginBottom: '0.55rem' }}>
                       <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: '#666', marginBottom: 3 }}>

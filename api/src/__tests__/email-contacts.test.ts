@@ -7,10 +7,9 @@ import { Hono } from 'hono';
 
 // ─── Hoisted mocks ────────────────────────────────────────────────────────────
 
-const { mockInsert, mockSelect, mockCheckEmailLimit } = vi.hoisted(() => ({
+const { mockInsert, mockSelect } = vi.hoisted(() => ({
   mockInsert: vi.fn(),
   mockSelect: vi.fn(),
-  mockCheckEmailLimit: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock('drizzle-orm', () => ({
@@ -34,7 +33,6 @@ vi.mock('../database.js', () => ({
 }));
 
 vi.mock('../middleware/plan-limits.js', () => ({
-  checkEmailContactLimit: mockCheckEmailLimit,
   checkChannelLimit: vi.fn().mockResolvedValue(undefined),
 }));
 
@@ -61,7 +59,6 @@ function makeOCD(rows: unknown[]) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mockCheckEmailLimit.mockResolvedValue(undefined);
 
   // Default: email connection found
   mockSelect.mockReturnValue({
@@ -119,20 +116,6 @@ describe('POST /api/import/:spaceId/email-contacts', () => {
     expect(res.status).toBe(400);
     const body = await res.json() as { error: string };
     expect(body.error).toMatch(/email connection/i);
-  });
-
-  it('returns 402 when plan email contact limit is exceeded', async () => {
-    mockCheckEmailLimit.mockRejectedValue(new Error('Your Pro plan allows 2,000 email contacts. Upgrade to Growth to add more.'));
-
-    const res = await app.request('/api/import/sp-1/email-contacts', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ contacts: [{ email: 'test@example.com' }] }),
-    });
-
-    expect(res.status).toBe(402);
-    const body = await res.json() as { error: string };
-    expect(body.error).toContain('2,000 email contacts');
   });
 
   it('returns 400 for invalid email in contacts', async () => {

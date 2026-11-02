@@ -486,7 +486,6 @@ const orgPatchSchema = z.object({
   planOverrideChannels: z.number().int().nullable().optional(),
   planOverrideSeats: z.number().int().nullable().optional(),
   planOverrideSpaces: z.number().int().nullable().optional(),
-  planOverrideEmailContacts: z.number().int().nullable().optional(),
   emergencyStopActive: z.boolean().optional(),
   reason: z.string().optional(),
 });
@@ -501,7 +500,6 @@ adminRoute.patch('/orgs/:id', zValidator('json', orgPatchSchema), async c => {
     body.planOverrideChannels !== undefined ||
     body.planOverrideSeats !== undefined ||
     body.planOverrideSpaces !== undefined ||
-    body.planOverrideEmailContacts !== undefined ||
     body.emergencyStopActive !== undefined;
 
   if (superOnly && role !== 'superadmin') {
@@ -515,8 +513,7 @@ adminRoute.patch('/orgs/:id', zValidator('json', orgPatchSchema), async c => {
   if (body.plan !== undefined)                 updates['plan'] = body.plan;
   if (body.planOverrideChannels !== undefined)         updates['planOverrideChannels'] = body.planOverrideChannels;
   if (body.planOverrideSeats !== undefined)            updates['planOverrideSeats'] = body.planOverrideSeats;
-  if (body.planOverrideSpaces !== undefined)           updates['planOverrideSpaces'] = body.planOverrideSpaces;
-  if (body.planOverrideEmailContacts !== undefined)    updates['planOverrideEmailContacts'] = body.planOverrideEmailContacts;
+  if (body.planOverrideSpaces !== undefined)   updates['planOverrideSpaces'] = body.planOverrideSpaces;
   if (body.emergencyStopActive !== undefined) {
     updates['emergencyStopActive'] = body.emergencyStopActive;
     updates['emergencyStopAt'] = body.emergencyStopActive ? new Date() : null;
@@ -757,7 +754,6 @@ adminRoute.get('/plan-configs', async c => {
 
 const planConfigPatchSchema = z.object({
   maxChannels: z.number().int().optional(),
-  maxEmailContacts: z.number().int().optional(),
   maxSeats: z.number().int().optional(),
   maxSpaces: z.number().int().optional(),
   features: z.array(z.string()).optional(),
@@ -777,9 +773,8 @@ adminRoute.patch('/plan-configs/:plan', zValidator('json', planConfigPatchSchema
   if (!current) return c.json({ error: 'Plan not found' }, 404);
 
   const updates: Record<string, unknown> = { updatedAt: new Date() };
-  if (body.maxChannels !== undefined)       updates['maxChannels'] = body.maxChannels;
-  if (body.maxEmailContacts !== undefined)  updates['maxEmailContacts'] = body.maxEmailContacts;
-  if (body.maxSeats !== undefined)          updates['maxSeats'] = body.maxSeats;
+  if (body.maxChannels !== undefined) updates['maxChannels'] = body.maxChannels;
+  if (body.maxSeats !== undefined)    updates['maxSeats'] = body.maxSeats;
   if (body.maxSpaces !== undefined)         updates['maxSpaces'] = body.maxSpaces;
   if (body.features !== undefined)          updates['features'] = body.features;
   if (body.monthlyPriceCents !== undefined) updates['monthlyPriceCents'] = body.monthlyPriceCents;
