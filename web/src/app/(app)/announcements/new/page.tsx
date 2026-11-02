@@ -2,13 +2,69 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import Link from 'next/link';
 import { announcements, announcementVersions, spaces as spacesApi, auth, team, type Space, type Variant } from '../../../../lib/api';
 import { PLATFORM_COLORS, PLATFORM_LABELS } from '../../../../lib/platform';
 import { PresenceAvatars } from '../../../../components/PresenceAvatars';
-import { ComposerToolbar } from '../../../../components/ComposerToolbar';
 import { CostConfirmModal } from '../../../../components/CostConfirmModal';
 
 type Stage = 'compose' | 'preview' | 'confirm';
+
+const CHAR_LIMITS: Record<string, number | null> = {
+  sms: 160, whatsapp: 1024, discord: 2000, slack: 3000, telegram: 4096, email: null,
+};
+
+const PREVIEW_CHAR_LIMITS: Record<string, number> = {
+  telegram: 4096, slack: 3000, discord: 2000, whatsapp: 1024, sms: 160,
+};
+
+const PREVIEW_PLATFORMS = ['slack', 'telegram', 'discord', 'whatsapp', 'sms'] as const;
+
+const STEPS = [
+  { key: 'compose' as Stage, label: 'Compose' },
+  { key: 'preview' as Stage, label: 'Preview' },
+  { key: 'confirm' as Stage, label: 'Confirm & send' },
+];
+
+function getPlatformWarnings(text: string): string[] {
+  const w: string[] = [];
+  if (/__[^_]+__/.test(text) || /<u>/.test(text))
+    w.push('Underline renders as bold on Slack and WhatsApp.');
+  if (/\[[^\]]+\]\([^)]+\)/.test(text))
+    w.push('Linked text appears as plain URLs on WhatsApp.');
+  if (/^[-*] /m.test(text))
+    w.push('Bullet lists appear as dashes on Telegram and WhatsApp.');
+  return w;
+}
+
+function renderMarkdownPreview(md: string): string {
+  return md
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*(.+?)\*/g, '<em>$1</em>')
+    .replace(/`(.+?)`/g, '<code style="background:rgba(0,0,0,0.06);padding:1px 5px;border-radius:3px;font-size:0.9em;font-family:monospace">$1</code>')
+    .replace(/^#{1,3} (.+)$/gm, '<strong>$1</strong>')
+    .replace(/^[-*] (.+)$/gm, '&bull; $1')
+    .replace(/^\d+\. (.+)$/gm, '$1')
+    .replace(/\n\n/g, '<br><br>')
+    .replace(/\n/g, '<br>');
+}
+
+function levenshtein(a: string, b: string): number {
+  const m = a.length, n = b.length;
+  const dp: number[][] = Array.from({ length: m + 1 }, (_, i) => [i, ...Array(n).fill(0)]);
+  for (let j = 0; j <= n; j++) if (dp[0]) dp[0][j] = j;
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      if (dp[i] && dp[i - 1]) {
+        dp[i]![j] = a[i - 1] === b[j - 1]
+          ? dp[i - 1]![j - 1]!
+          : 1 + Math.min(dp[i - 1]![j]!, dp[i]![j - 1]!, dp[i - 1]![j - 1]!);
+      }
+    }
+  }
+  return dp[m]?.[n] ?? 0;
+}
 
 export default function NewAnnouncementPage() {
   const router = useRouter();
@@ -28,7 +84,6 @@ export default function NewAnnouncementPage() {
   const [ackDeadline, setAckDeadline] = useState('');
   const [sendAt, setSendAt] = useState('');
   const [trackLinks, setTrackLinks] = useState(false);
-  const [emailSubject, setEmailSubject] = useState('');
   const [volumeWarning, setVolumeWarning] = useState<{ currentDayCount: number; dailyAverage: number } | null>(null);
   const [currentUserId, setCurrentUserId] = useState('');
   const [showCostModal, setShowCostModal] = useState(false);
@@ -37,10 +92,10 @@ export default function NewAnnouncementPage() {
   const [uploadingFiles, setUploadingFiles] = useState(false);
   const [uploadError, setUploadError] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [rawPastedText, setRawPastedText] = useState('');
   const [duplicateWarning, setDuplicateWarning] = useState<{ hoursAgo: number } | null>(null);
   const [autoSaveStatus, setAutoSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
-  const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastSavedSourceRef = useRef('');
   const [isOrgAdmin, setIsOrgAdmin] = useState(false);
   const [distributeToAllSpaces, setDistributeToAllSpaces] = useState(false);
@@ -48,6 +103,7 @@ export default function NewAnnouncementPage() {
   const [aiSuggestionsLoading, setAiSuggestionsLoading] = useState(false);
   const [aiSuggestionsDismissed, setAiSuggestionsDismissed] = useState(false);
   const [smartSchedule, setSmartSchedule] = useState<{ recommendedLabel: string; confidence: string; note: string } | null>(null);
+  const [previewPlatform, setPreviewPlatform] = useState<string>('slack');
 
   useEffect(() => {
     auth.session().then(s => {
@@ -55,33 +111,24 @@ export default function NewAnnouncementPage() {
         setCurrentUserId(s.user.id);
         team.members().then(r => {
           const me = r.members.find(m => m.id === s.user!.id);
-          if (me?.orgRole === 'org_owner' || me?.orgRole === 'org_admin') {
-            setIsOrgAdmin(true);
-          }
+          if (me?.orgRole === 'org_owner' || me?.orgRole === 'org_admin') setIsOrgAdmin(true);
         }).catch(() => {});
       }
     }).catch(() => {});
   }, []);
 
   useEffect(() => {
-    // Pre-fill from template or nudge URL params
     const templateSource = searchParams.get('templateSource');
     const templateName = searchParams.get('templateName');
     if (templateSource) setSource(decodeURIComponent(templateSource));
     if (templateName) setTitle(decodeURIComponent(templateName));
     if (searchParams.get('enableAck') === 'true') setRequestAck(true);
-
-    spacesApi.list()
-      .then(r => {
-        setSpaceList(r.spaces);
-        if (r.spaces.length > 0 && r.spaces[0]) {
-          setSpaceId(r.spaces[0].id);
-        }
-      })
-      .catch(() => {});
+    spacesApi.list().then(r => {
+      setSpaceList(r.spaces);
+      if (r.spaces.length > 0 && r.spaces[0]) setSpaceId(r.spaces[0].id);
+    }).catch(() => {});
   }, [searchParams]);
 
-  // Auto-save every 2 minutes once an announcement ID exists and source has changed
   useEffect(() => {
     if (!announcementId || stage !== 'compose') return;
     const interval = setInterval(async () => {
@@ -91,18 +138,32 @@ export default function NewAnnouncementPage() {
         await announcementVersions.save(announcementId, 'auto');
         lastSavedSourceRef.current = source;
         setAutoSaveStatus('saved');
-      } catch {
-        setAutoSaveStatus('idle');
-      }
+      } catch { setAutoSaveStatus('idle'); }
     }, 2 * 60 * 1000);
-    autoSaveTimerRef.current = interval as unknown as ReturnType<typeof setTimeout>;
     return () => clearInterval(interval);
   }, [announcementId, source, stage]);
 
+  // ── Markdown toolbar helpers ──
+  function wrap(before: string, after = before) {
+    const el = textareaRef.current;
+    if (!el) return;
+    const s = el.selectionStart, e = el.selectionEnd;
+    const sel = source.slice(s, e) || 'text';
+    setSource(source.slice(0, s) + before + sel + after + source.slice(e));
+    setTimeout(() => { el.focus(); el.setSelectionRange(s + before.length, s + before.length + sel.length); }, 0);
+  }
+  function linePrefix(prefix: string) {
+    const el = textareaRef.current;
+    if (!el) return;
+    const pos = el.selectionStart;
+    const ls = source.lastIndexOf('\n', pos - 1) + 1;
+    setSource(source.slice(0, ls) + prefix + source.slice(ls));
+    setTimeout(() => { el.focus(); el.setSelectionRange(ls + prefix.length, ls + prefix.length); }, 0);
+  }
+
   async function handleFormat() {
     if (!title.trim() || !source.trim() || !spaceId) return;
-    setLoading(true);
-    setError('');
+    setLoading(true); setError('');
     try {
       const { announcement } = await announcements.create({
         spaceId, title, source,
@@ -114,37 +175,26 @@ export default function NewAnnouncementPage() {
       setVariants(v);
       if (v.length > 0 && v[0]) setActiveVariant(v[0].platform);
       setStage('preview');
-      // Fetch AI composition review + smart schedule in background
       setAiSuggestionsLoading(true);
       const base = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
       Promise.all([
         fetch(`${base}/api/ai/announcements/${announcement.id}/review`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' } })
           .then(r => r.json() as Promise<{ suggestions?: Array<{ type: string; field: string; message: string }> }>)
-          .then(d => { setAiSuggestions(d.suggestions ?? []); })
-          .catch(() => { /* non-blocking */ }),
+          .then(d => { setAiSuggestions(d.suggestions ?? []); }).catch(() => {}),
         fetch(`${base}/api/ai/announcements/${announcement.id}/smart-schedule`, { credentials: 'include' })
           .then(r => r.json() as Promise<{ recommendedLabel?: string; confidence?: string; note?: string }>)
-          .then(d => { if (d.recommendedLabel) setSmartSchedule({ recommendedLabel: d.recommendedLabel, confidence: d.confidence ?? 'low', note: d.note ?? '' }); })
-          .catch(() => { /* non-blocking */ }),
+          .then(d => { if (d.recommendedLabel) setSmartSchedule({ recommendedLabel: d.recommendedLabel, confidence: d.confidence ?? 'low', note: d.note ?? '' }); }).catch(() => {}),
       ]).finally(() => setAiSuggestionsLoading(false));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Formatting failed');
-    } finally {
-      setLoading(false);
-    }
+    } finally { setLoading(false); }
   }
 
   async function handleTestSend() {
-    setLoading(true);
-    setError('');
-    try {
-      await announcements.test(announcementId);
-      setTestSent(true);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Test send failed');
-    } finally {
-      setLoading(false);
-    }
+    setLoading(true); setError('');
+    try { await announcements.test(announcementId); setTestSent(true); }
+    catch (err) { setError(err instanceof Error ? err.message : 'Test send failed'); }
+    finally { setLoading(false); }
   }
 
   const whatsappChannelCount = variants.filter(v => v.platform === 'whatsapp').length;
@@ -154,10 +204,7 @@ export default function NewAnnouncementPage() {
   async function handleSendClick() {
     const isDupe = await checkDuplicate();
     if (isDupe) return;
-    if (hasPaidChannels && sendAt === '') {
-      setShowCostModal(true);
-      return;
-    }
+    if (hasPaidChannels && sendAt === '') { setShowCostModal(true); return; }
     void handleSend();
   }
 
@@ -168,8 +215,7 @@ export default function NewAnnouncementPage() {
       for (const ann of recent.announcements ?? []) {
         if (ann.status === 'sent' && ann.source && new Date(ann.sendAt ?? ann.createdAt).getTime() > cutoff) {
           const similarity = ann.source.length > 0
-            ? 1 - levenshtein(source.trim(), ann.source.trim()) / Math.max(source.length, ann.source.length)
-            : 0;
+            ? 1 - levenshtein(source.trim(), ann.source.trim()) / Math.max(source.length, ann.source.length) : 0;
           if (similarity > 0.8) {
             const hoursAgo = Math.round((Date.now() - new Date(ann.sendAt ?? ann.createdAt).getTime()) / 3600_000);
             setDuplicateWarning({ hoursAgo });
@@ -177,48 +223,22 @@ export default function NewAnnouncementPage() {
           }
         }
       }
-    } catch { /* non-critical, proceed */ }
+    } catch { /* non-critical */ }
     return false;
   }
 
-  function levenshtein(a: string, b: string): number {
-    const m = a.length, n = b.length;
-    const dp: number[][] = Array.from({ length: m + 1 }, (_, i) => [i, ...Array(n).fill(0)]);
-    for (let j = 0; j <= n; j++) if (dp[0]) dp[0][j] = j;
-    for (let i = 1; i <= m; i++) {
-      for (let j = 1; j <= n; j++) {
-        if (dp[i] && dp[i-1]) {
-          dp[i]![j] = a[i-1] === b[j-1]
-            ? dp[i-1]![j-1]!
-            : 1 + Math.min(dp[i-1]![j]!, dp[i]![j-1]!, dp[i-1]![j-1]!);
-        }
-      }
-    }
-    return dp[m]?.[n] ?? 0;
-  }
-
   async function handleDistribute() {
-    setLoading(true);
-    setError('');
-    try {
-      await spacesApi.crossSpaceSend({ announcementId });
-      router.push('/announcements?distributed=1');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Distribution failed');
-    } finally {
-      setLoading(false);
-    }
+    setLoading(true); setError('');
+    try { await spacesApi.crossSpaceSend({ announcementId }); router.push('/announcements?distributed=1'); }
+    catch (err) { setError(err instanceof Error ? err.message : 'Distribution failed'); }
+    finally { setLoading(false); }
   }
 
   async function handleSend(force = false) {
-    setLoading(true);
-    setError('');
-    setVolumeWarning(null);
+    setLoading(true); setError(''); setVolumeWarning(null);
     try {
-      // Persist options before submitting
       const updateFields: Record<string, unknown> = {};
       if (trackLinks) updateFields['trackLinks'] = true;
-      if (emailSubject.trim()) updateFields['emailSubject'] = emailSubject.trim();
       if (requestAck) {
         updateFields['requestAck'] = true;
         if (ackDeadline) updateFields['ackDeadlineAt'] = new Date(ackDeadline).toISOString();
@@ -226,312 +246,535 @@ export default function NewAnnouncementPage() {
       if (Object.keys(updateFields).length > 0) {
         await announcements.update(announcementId, updateFields as Parameters<typeof announcements.update>[1]);
       }
-      // Convert datetime-local (local time) to UTC ISO string for the API.
       const opts: Record<string, unknown> = sendAt !== '' ? { sendAt: new Date(sendAt).toISOString() } : {};
       if (force) opts['force'] = true;
       await announcements.submit(announcementId, opts as Parameters<typeof announcements.submit>[1]);
-
       if (!requestAck) {
-        try {
-          const prev = parseInt(localStorage.getItem('co_ack_nudge') ?? '0', 10) || 0;
-          localStorage.setItem('co_ack_nudge', String(prev + 1));
-        } catch { /* ignore */ }
+        try { const prev = parseInt(localStorage.getItem('co_ack_nudge') ?? '0', 10) || 0; localStorage.setItem('co_ack_nudge', String(prev + 1)); } catch { /* ignore */ }
       }
       router.push('/announcements');
     } catch (err) {
       const msg = err instanceof Error ? err.message : '';
-      // Parse volume anomaly 409 response
       try {
         const parsed = JSON.parse(msg);
-        if (parsed?.volumeAnomaly) {
-          setVolumeWarning({ currentDayCount: parsed.currentDayCount, dailyAverage: parsed.dailyAverage });
-          return;
-        }
+        if (parsed?.volumeAnomaly) { setVolumeWarning({ currentDayCount: parsed.currentDayCount, dailyAverage: parsed.dailyAverage }); return; }
       } catch { /* not JSON */ }
       setError(msg || 'Send failed');
-    } finally {
-      setLoading(false);
-    }
+    } finally { setLoading(false); }
+  }
+
+  const stageIdx = STEPS.findIndex(s => s.key === stage);
+  const len = source.length;
+  const warnings = source.length > 0 ? getPlatformWarnings(source) : [];
+  const canFormat = !loading && title.trim().length > 0 && source.trim().length > 0 && spaceId.length > 0;
+
+  function ToolBtn({ title: t, onClick, children }: { title: string; onClick: () => void; children: React.ReactNode }) {
+    return (
+      <button
+        type="button"
+        title={t}
+        onClick={onClick}
+        style={{
+          padding: '4px 8px', borderRadius: 5, border: '1px solid transparent',
+          background: 'none', cursor: 'pointer', color: 'var(--color-text-secondary)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          transition: 'all 100ms',
+        }}
+        onMouseEnter={e => { const b = e.currentTarget; b.style.background = 'var(--color-surface-subtle)'; b.style.borderColor = 'var(--color-border)'; }}
+        onMouseLeave={e => { const b = e.currentTarget; b.style.background = 'none'; b.style.borderColor = 'transparent'; }}
+      >
+        {children}
+      </button>
+    );
   }
 
   const activeText = variants.find(v => v.platform === activeVariant)?.payload.text ?? '';
-
-  const PREVIEW_CHAR_LIMITS: Record<string, number> = {
-    telegram: 4096, slack: 3000, discord: 2000, whatsapp: 1024, sms: 160,
-  };
   const previewLimit = PREVIEW_CHAR_LIMITS[activeVariant] ?? null;
   const previewLen = activeText.length;
   const previewOver = previewLimit !== null && previewLen > previewLimit;
   const previewNear = previewLimit !== null && previewLen > previewLimit * 0.8 && !previewOver;
 
-  const inputStyle: React.CSSProperties = {
-    width: '100%',
-    padding: '7px 11px',
-    border: '1px solid var(--color-border)',
-    borderRadius: 4,
-    fontSize: 13,
-    background: '#fff',
-    color: 'var(--color-text)',
-    outline: 'none',
-    fontFamily: 'inherit',
-  };
-
-  const labelStyle: React.CSSProperties = {
-    display: 'block',
-    fontSize: 13,
-    fontWeight: 500,
-    marginBottom: 5,
-    color: 'var(--color-text)',
-  };
-
   return (
-    <div style={{ padding: '32px', maxWidth: '720px' }}>
-      {/* Page header + stepper */}
-      <div style={{ marginBottom: '32px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
-          <h1 style={{ margin: 0 }}>New announcement</h1>
-          {announcementId && currentUserId && (
-            <PresenceAvatars announcementId={announcementId} currentUserId={currentUserId} />
-          )}
-        </div>
+    <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100%' }}>
+      {/* ── Sticky header strip ── */}
+      <div style={{
+        position: 'sticky', top: 0, zIndex: 20,
+        background: 'var(--color-surface)',
+        borderBottom: '1px solid var(--color-border)',
+        padding: '0 24px',
+        height: 52,
+        display: 'flex', alignItems: 'center', gap: 16,
+        flexShrink: 0,
+      }}>
+        {/* Back link */}
+        <Link href="/announcements" style={{
+          display: 'flex', alignItems: 'center', gap: 5,
+          fontSize: 13, color: 'var(--color-text-secondary)',
+          textDecoration: 'none', whiteSpace: 'nowrap', flexShrink: 0,
+        }}>
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M9 11L5 7l4-4" />
+          </svg>
+          Announcements
+        </Link>
 
-        {/* Visual stepper */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 0 }}>
-          {(['compose', 'preview', 'confirm'] as Stage[]).map((s, i) => {
-            const stageIndex = ['compose', 'preview', 'confirm'].indexOf(stage);
-            const isDone = i < stageIndex;
-            const isActive = i === stageIndex;
+        <div style={{ width: 1, height: 18, background: 'var(--color-border)', flexShrink: 0 }} />
+
+        {/* Stepper */}
+        <div style={{ display: 'flex', alignItems: 'center', flex: 1, maxWidth: 440 }}>
+          {STEPS.map((step, i) => {
+            const done = i < stageIdx;
+            const active = i === stageIdx;
             return (
-              <div key={s} style={{ display: 'flex', alignItems: 'center', flex: i < 2 ? 1 : 'none' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <div key={step.key} style={{ display: 'flex', alignItems: 'center', flex: i < STEPS.length - 1 ? 1 : 'none' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexShrink: 0 }}>
                   <div style={{
-                    width: 26, height: 26, borderRadius: '50%', flexShrink: 0,
+                    width: 22, height: 22, borderRadius: '50%',
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    fontSize: 11, fontWeight: 700,
-                    background: isDone ? '#059669' : isActive ? 'var(--color-brand)' : 'transparent',
-                    border: `2px solid ${isDone ? '#059669' : isActive ? 'var(--color-brand)' : 'var(--color-border)'}`,
-                    color: isDone || isActive ? '#fff' : 'var(--color-text-disabled)',
-                    transition: 'all 200ms',
+                    fontSize: 10, fontWeight: 700,
+                    background: done ? '#059669' : active ? '#C84000' : 'transparent',
+                    border: `2px solid ${done ? '#059669' : active ? '#C84000' : 'var(--color-border)'}`,
+                    color: done || active ? '#fff' : 'var(--color-text-disabled)',
+                    transition: 'all 200ms', flexShrink: 0,
                   }}>
-                    {isDone ? (
-                      <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M1.5 5l2.5 2.5 5-5" />
+                    {done ? (
+                      <svg width="9" height="9" viewBox="0 0 9 9" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M1.5 4.5l2 2 4-4" />
                       </svg>
                     ) : i + 1}
                   </div>
                   <span style={{
-                    fontSize: 13, fontWeight: isActive ? 600 : 400,
-                    color: isDone ? 'var(--color-text-secondary)' : isActive ? 'var(--color-text)' : 'var(--color-text-disabled)',
-                    whiteSpace: 'nowrap',
+                    fontSize: 12, fontWeight: active ? 600 : 400, whiteSpace: 'nowrap',
+                    color: done ? 'var(--color-text-secondary)' : active ? 'var(--color-text)' : 'var(--color-text-disabled)',
                   }}>
-                    {s.charAt(0).toUpperCase() + s.slice(1)}
+                    {step.label}
                   </span>
                 </div>
-                {i < 2 && (
+                {i < STEPS.length - 1 && (
                   <div style={{
-                    flex: 1, height: 2, margin: '0 12px',
-                    background: isDone ? '#059669' : 'var(--color-border)',
-                    borderRadius: 2,
-                    transition: 'background 200ms',
+                    flex: 1, height: 1.5, margin: '0 10px',
+                    background: done ? '#059669' : 'var(--color-border)',
+                    borderRadius: 2, transition: 'background 300ms',
                   }} />
                 )}
               </div>
             );
           })}
         </div>
+
+        {/* Right: autosave + presence */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginLeft: 'auto', flexShrink: 0 }}>
+          {autoSaveStatus === 'saving' && <span style={{ fontSize: 11, color: 'var(--color-text-muted)' }}>Saving…</span>}
+          {autoSaveStatus === 'saved' && <span style={{ fontSize: 11, color: '#059669' }}>✓ Saved</span>}
+          {announcementId && currentUserId && (
+            <PresenceAvatars announcementId={announcementId} currentUserId={currentUserId} />
+          )}
+        </div>
       </div>
 
+      {/* ── Compose stage ── */}
       {stage === 'compose' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          {spaceList.length > 1 && (
-            <div>
-              <label style={labelStyle}>Space</label>
-              <select
-                value={spaceId}
-                onChange={e => setSpaceId(e.target.value)}
-                style={inputStyle}
-              >
-                {spaceList.map(s => (
-                  <option key={s.id} value={s.id}>{s.name}</option>
-                ))}
-              </select>
-            </div>
-          )}
+        <div style={{ display: 'flex', alignItems: 'flex-start', flex: 1 }}>
+          {/* Left: editor panel */}
+          <div style={{ flex: 1, minWidth: 0, padding: '36px 40px 56px' }}>
+            <h1 style={{ margin: '0 0 28px', fontSize: 22, fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--color-text)' }}>
+              New announcement
+            </h1>
 
-          <div>
-            <label style={labelStyle}>Title</label>
-            <input
-              type="text"
-              value={title}
-              onChange={e => setTitle(e.target.value)}
-              style={inputStyle}
-              placeholder="Quarterly infrastructure update"
-            />
-          </div>
+            {/* Space selector */}
+            {spaceList.length > 1 && (
+              <div style={{ marginBottom: 22 }}>
+                <label style={{ display: 'block', fontSize: 11, fontWeight: 700, letterSpacing: '0.07em', textTransform: 'uppercase', color: 'var(--color-text-secondary)', marginBottom: 6 }}>Space</label>
+                <select value={spaceId} onChange={e => setSpaceId(e.target.value)} style={{
+                  padding: '8px 12px', border: '1.5px solid var(--color-border)', borderRadius: 8,
+                  fontSize: 13, background: 'var(--color-surface)', color: 'var(--color-text)',
+                  outline: 'none', cursor: 'pointer', fontFamily: 'inherit',
+                }}>
+                  {spaceList.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+                </select>
+              </div>
+            )}
 
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-              <label style={{ ...labelStyle, marginBottom: 0 }}>
-                Message{' '}
-                <span style={{ fontWeight: 400, color: 'var(--color-text-secondary)' }}>(Markdown)</span>
-              </label>
-              {autoSaveStatus === 'saving' && <span style={{ fontSize: 11, color: 'var(--color-text-muted)' }}>Saving…</span>}
-              {autoSaveStatus === 'saved' && <span style={{ fontSize: 11, color: '#4ADE80' }}>✓ Draft saved</span>}
-            </div>
-            <textarea
-              rows={12}
-              value={source}
-              onChange={e => setSource(e.target.value)}
-              onPaste={e => {
-                const html = e.clipboardData.getData('text/html');
-                const text = e.clipboardData.getData('text/plain');
-                if (html && html !== text && text.length >= 100) {
-                  setRawPastedText(text);
-                  setPastedHadFormatting(true);
-                } else {
-                  setPastedHadFormatting(false);
-                }
-              }}
-              style={{ ...inputStyle, fontFamily: 'var(--font-mono, monospace)', resize: 'none' }}
-              placeholder="Write your message in Markdown. ChannelOps will format it natively for each platform."
-            />
-            <ComposerToolbar
-              text={source}
-              pastedHadFormatting={pastedHadFormatting}
-              rawPastedText={rawPastedText}
-              onCleanPaste={cleaned => { setSource(cleaned); setPastedHadFormatting(false); }}
-            />
-          </div>
-
-          {/* Attachments */}
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-              <span style={{ ...labelStyle, marginBottom: 0 }}>Attachments</span>
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                disabled={uploadingFiles || attachments.length >= 5}
+            {/* Title */}
+            <div style={{ marginBottom: 24 }}>
+              <label style={{ display: 'block', fontSize: 11, fontWeight: 700, letterSpacing: '0.07em', textTransform: 'uppercase', color: 'var(--color-text-secondary)', marginBottom: 6 }}>Title</label>
+              <input
+                type="text"
+                value={title}
+                onChange={e => setTitle(e.target.value)}
+                placeholder="e.g. Q4 infrastructure update"
                 style={{
-                  display: 'flex', alignItems: 'center', gap: 5,
-                  padding: '4px 10px', fontSize: 12, fontWeight: 500,
-                  border: '1px solid var(--color-border)', borderRadius: 4,
-                  background: 'transparent', cursor: 'pointer',
-                  color: 'var(--color-text-secondary)',
-                  opacity: (uploadingFiles || attachments.length >= 5) ? 0.5 : 1,
+                  width: '100%', padding: '11px 14px', boxSizing: 'border-box',
+                  border: '1.5px solid var(--color-border)', borderRadius: 9,
+                  fontSize: 15, fontWeight: 500, color: 'var(--color-text)',
+                  background: 'var(--color-surface)', outline: 'none',
+                  transition: 'border-color 150ms', fontFamily: 'inherit',
                 }}
+                onFocus={e => (e.currentTarget.style.borderColor = '#C84000')}
+                onBlur={e => (e.currentTarget.style.borderColor = 'var(--color-border)')}
+              />
+            </div>
+
+            {/* Message editor */}
+            <div style={{ marginBottom: 20 }}>
+              <label style={{ display: 'block', fontSize: 11, fontWeight: 700, letterSpacing: '0.07em', textTransform: 'uppercase', color: 'var(--color-text-secondary)', marginBottom: 6 }}>Message</label>
+
+              {/* Editor chrome wrapper */}
+              <div
+                style={{
+                  border: '1.5px solid var(--color-border)', borderRadius: 9,
+                  background: 'var(--color-surface)', overflow: 'hidden',
+                  transition: 'border-color 150ms',
+                }}
+                onFocusCapture={e => { if (e.target !== e.currentTarget) (e.currentTarget as HTMLDivElement).style.borderColor = '#C84000'; }}
+                onBlurCapture={e => { (e.currentTarget as HTMLDivElement).style.borderColor = 'var(--color-border)'; }}
               >
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48" />
-                </svg>
-                {uploadingFiles ? 'Uploading…' : '📎 Attach'}
-              </button>
-              {attachments.length >= 5 && (
-                <span style={{ fontSize: 11, color: 'var(--color-text-muted)' }}>Max 5 files</span>
+                {/* Toolbar row */}
+                <div style={{
+                  display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap',
+                  padding: '6px 10px', borderBottom: '1px solid var(--color-border)',
+                  background: 'var(--color-bg)',
+                }}>
+                  <ToolBtn title="Bold" onClick={() => wrap('**', '**')}>
+                    <span style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 14, lineHeight: 1 }}>B</span>
+                  </ToolBtn>
+                  <ToolBtn title="Italic" onClick={() => wrap('*', '*')}>
+                    <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: 14, lineHeight: 1 }}>I</span>
+                  </ToolBtn>
+                  <ToolBtn title="Inline code" onClick={() => wrap('`', '`')}>
+                    <span style={{ fontFamily: 'monospace', fontSize: 12 }}>{`<>`}</span>
+                  </ToolBtn>
+                  <ToolBtn title="Link" onClick={() => wrap('[', '](url)')}>
+                    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M5.5 8.5a3.5 3.5 0 005 0l1.5-1.5a3.5 3.5 0 00-5-5L5.5 3.5" />
+                      <path d="M8.5 5.5a3.5 3.5 0 00-5 0L2 7a3.5 3.5 0 005 5l1.5-1.5" />
+                    </svg>
+                  </ToolBtn>
+
+                  <div style={{ width: 1, height: 16, background: 'var(--color-border)', margin: '0 3px', flexShrink: 0 }} />
+
+                  <ToolBtn title="Bullet list" onClick={() => linePrefix('- ')}>
+                    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
+                      <circle cx="2" cy="4" r="1" fill="currentColor" stroke="none" />
+                      <path d="M5 4h7" />
+                      <circle cx="2" cy="8" r="1" fill="currentColor" stroke="none" />
+                      <path d="M5 8h7" />
+                      <circle cx="2" cy="12" r="1" fill="currentColor" stroke="none" />
+                      <path d="M5 12h5" />
+                    </svg>
+                  </ToolBtn>
+                  <ToolBtn title="Numbered list" onClick={() => linePrefix('1. ')}>
+                    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+                      <text x="1" y="6" fontSize="5" fontWeight="bold" fill="currentColor" stroke="none">1.</text>
+                      <text x="1" y="11" fontSize="5" fontWeight="bold" fill="currentColor" stroke="none">2.</text>
+                      <path d="M7 4h5" strokeWidth="1.7" />
+                      <path d="M7 9h5" strokeWidth="1.7" />
+                    </svg>
+                  </ToolBtn>
+                  <ToolBtn title="Heading" onClick={() => linePrefix('## ')}>
+                    <span style={{ fontSize: 12, fontWeight: 800, letterSpacing: '-0.04em', lineHeight: 1 }}>H</span>
+                  </ToolBtn>
+
+                  {/* Paste-and-clean */}
+                  {pastedHadFormatting && rawPastedText && (
+                    <>
+                      <div style={{ flex: 1 }} />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const cleaned = rawPastedText
+                            .replace(/<[^>]*>/g, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n')
+                            .replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
+                          setSource(cleaned);
+                          setPastedHadFormatting(false);
+                        }}
+                        style={{
+                          fontSize: 11, padding: '3px 10px', borderRadius: 5,
+                          background: 'rgba(59,130,246,0.1)', border: '1px solid rgba(59,130,246,0.25)',
+                          color: '#2563EB', cursor: 'pointer', fontWeight: 500, whiteSpace: 'nowrap',
+                        }}
+                      >
+                        Clean paste ✦
+                      </button>
+                    </>
+                  )}
+                </div>
+
+                {/* Textarea */}
+                <textarea
+                  ref={textareaRef}
+                  rows={18}
+                  value={source}
+                  onChange={e => setSource(e.target.value)}
+                  onPaste={e => {
+                    const html = e.clipboardData.getData('text/html');
+                    const text = e.clipboardData.getData('text/plain');
+                    if (html && html !== text && text.length >= 100) {
+                      setRawPastedText(text); setPastedHadFormatting(true);
+                    } else { setPastedHadFormatting(false); }
+                  }}
+                  placeholder={"Write your message in Markdown.\n\nChannelOps formats it natively for each platform — Slack mrkdwn, Telegram HTML, WhatsApp template, and more."}
+                  style={{
+                    width: '100%', padding: '16px 18px', boxSizing: 'border-box',
+                    border: 'none', outline: 'none', resize: 'vertical',
+                    fontSize: 14, lineHeight: 1.75,
+                    fontFamily: '"JetBrains Mono", "Fira Code", "Cascadia Code", ui-monospace, monospace',
+                    color: 'var(--color-text)', background: 'var(--color-surface)',
+                    minHeight: 340,
+                  }}
+                />
+              </div>
+
+              {/* Platform warnings */}
+              {warnings.length > 0 && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 8 }}>
+                  {warnings.map(w => (
+                    <div key={w} style={{
+                      fontSize: 11, color: '#92400E',
+                      background: 'rgba(251,191,36,0.08)', border: '1px solid rgba(251,191,36,0.25)',
+                      borderRadius: 6, padding: '5px 12px',
+                      display: 'flex', alignItems: 'center', gap: 6,
+                    }}>
+                      <span>⚠</span>{w}
+                    </div>
+                  ))}
+                </div>
               )}
             </div>
-            <input
-              ref={fileInputRef}
-              type="file"
-              multiple
-              accept="image/*,.pdf,.docx,.xlsx,.txt"
-              style={{ display: 'none' }}
-              onChange={async e => {
-                const files = Array.from(e.target.files ?? []);
-                if (!files.length) return;
-                setUploadingFiles(true);
-                setUploadError('');
-                const BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
-                for (const file of files) {
-                  if (attachments.length >= 5) break;
-                  if (file.size > 25 * 1024 * 1024) {
-                    setUploadError(`${file.name} exceeds 25 MB limit`);
-                    continue;
+
+            {/* Attachments */}
+            <div style={{ marginBottom: 32 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.07em', textTransform: 'uppercase', color: 'var(--color-text-secondary)' }}>Attachments</span>
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={uploadingFiles || attachments.length >= 5}
+                  style={{
+                    display: 'flex', alignItems: 'center', gap: 5,
+                    padding: '4px 10px', fontSize: 12, fontWeight: 500,
+                    border: '1px solid var(--color-border)', borderRadius: 6,
+                    background: 'transparent', cursor: uploadingFiles || attachments.length >= 5 ? 'not-allowed' : 'pointer',
+                    color: 'var(--color-text-secondary)',
+                    opacity: uploadingFiles || attachments.length >= 5 ? 0.5 : 1,
+                  }}
+                >
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48" />
+                  </svg>
+                  {uploadingFiles ? 'Uploading…' : 'Attach file'}
+                </button>
+                {attachments.length >= 5 && <span style={{ fontSize: 11, color: 'var(--color-text-muted)' }}>Max 5</span>}
+              </div>
+              <input
+                ref={fileInputRef} type="file" multiple
+                accept="image/*,.pdf,.docx,.xlsx,.txt" style={{ display: 'none' }}
+                onChange={async e => {
+                  const files = Array.from(e.target.files ?? []);
+                  if (!files.length) return;
+                  setUploadingFiles(true); setUploadError('');
+                  const BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
+                  for (const file of files) {
+                    if (attachments.length >= 5) break;
+                    if (file.size > 25 * 1024 * 1024) { setUploadError(`${file.name} exceeds 25 MB`); continue; }
+                    const form = new FormData(); form.append('file', file);
+                    try {
+                      const res = await fetch(`${BASE}/api/attachments/upload`, { method: 'POST', credentials: 'include', body: form });
+                      if (!res.ok) { const d = await res.json().catch(() => ({ error: 'Upload failed' })) as { error?: string }; setUploadError(d.error ?? `Failed to upload ${file.name}`); continue; }
+                      const d = await res.json() as { url: string; name: string; size: number; type: string };
+                      setAttachments(prev => [...prev, { url: d.url, name: d.name, size: d.size, type: d.type }]);
+                    } catch { setUploadError(`Failed to upload ${file.name} — check your connection`); }
                   }
-                  const form = new FormData();
-                  form.append('file', file);
-                  try {
-                    const res = await fetch(`${BASE}/api/attachments/upload`, {
-                      method: 'POST',
-                      credentials: 'include',
-                      body: form,
-                    });
-                    if (!res.ok) {
-                      const data = await res.json().catch(() => ({ error: 'Upload failed' })) as { error?: string };
-                      setUploadError(data.error ?? `Failed to upload ${file.name}`);
-                      continue;
-                    }
-                    const data = await res.json() as { url: string; name: string; size: number; type: string };
-                    setAttachments(prev => [...prev, { url: data.url, name: data.name, size: data.size, type: data.type }]);
-                  } catch {
-                    setUploadError(`Failed to upload ${file.name} — check your connection`);
-                  }
-                }
-                setUploadingFiles(false);
-                if (e.target) e.target.value = '';
-              }}
-            />
-            {uploadError && (
-              <div style={{ fontSize: 12, color: 'var(--color-error)', marginBottom: 6 }}>{uploadError}</div>
-            )}
-            {attachments.length > 0 && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                {attachments.map((a, i) => (
-                  <div key={i} style={{
-                    display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                    padding: '6px 10px', border: '1px solid var(--color-border)', borderRadius: 4,
-                    fontSize: 12, background: 'var(--color-surface-subtle)',
-                  }}>
-                    <span style={{ color: 'var(--color-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1, marginRight: 8 }}>
-                      {a.type.startsWith('image/') ? '🖼' : '📄'} {a.name}
-                      <span style={{ color: 'var(--color-text-muted)', marginLeft: 6 }}>
-                        {a.size < 1024 * 1024 ? `${(a.size / 1024).toFixed(0)} KB` : `${(a.size / 1024 / 1024).toFixed(1)} MB`}
+                  setUploadingFiles(false);
+                  if (e.target) e.target.value = '';
+                }}
+              />
+              {uploadError && <div style={{ fontSize: 12, color: 'var(--color-error)', marginBottom: 6 }}>{uploadError}</div>}
+              {attachments.length > 0 ? (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  {attachments.map((a, i) => (
+                    <div key={i} style={{
+                      display: 'flex', alignItems: 'center', gap: 6,
+                      padding: '5px 10px', border: '1px solid var(--color-border)', borderRadius: 7,
+                      fontSize: 12, background: 'var(--color-bg)',
+                    }}>
+                      <span>{a.type.startsWith('image/') ? '🖼' : '📄'}</span>
+                      <span style={{ color: 'var(--color-text)' }}>{a.name}</span>
+                      <span style={{ color: 'var(--color-text-muted)' }}>
+                        {a.size < 1048576 ? `${(a.size / 1024).toFixed(0)}KB` : `${(a.size / 1048576).toFixed(1)}MB`}
                       </span>
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setAttachments(prev => prev.filter((_, j) => j !== i))}
-                      style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-text-muted)', fontSize: 14, padding: '0 4px', flexShrink: 0 }}
-                    >×</button>
-                  </div>
-                ))}
+                      <button type="button" onClick={() => setAttachments(prev => prev.filter((_, j) => j !== i))}
+                        style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-text-muted)', fontSize: 16, padding: '0 2px', lineHeight: 1 }}>×</button>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                !uploadingFiles && <p style={{ fontSize: 12, color: 'var(--color-text-muted)', margin: 0 }}>PNG, JPG, GIF, PDF, DOCX, XLSX · Max 25 MB · Up to 5 files</p>
+              )}
+            </div>
+
+            {error && (
+              <div style={{ padding: '10px 14px', background: 'var(--color-error-light)', border: '1px solid #FECACA', borderRadius: 8, fontSize: 13, color: 'var(--color-error)', marginBottom: 20 }}>
+                {error}
               </div>
             )}
-            {attachments.length === 0 && !uploadingFiles && (
-              <div style={{ fontSize: 12, color: 'var(--color-text-muted)' }}>
-                PNG, JPG, GIF, PDF, DOCX, XLSX · Max 25 MB · Up to 5 files
-              </div>
-            )}
+
+            {/* Format CTA */}
+            <button
+              onClick={() => void handleFormat()}
+              disabled={!canFormat}
+              style={{
+                display: 'inline-flex', alignItems: 'center', gap: 10,
+                padding: '13px 28px',
+                background: canFormat ? '#C84000' : 'var(--color-border)',
+                color: canFormat ? '#fff' : 'var(--color-text-disabled)',
+                border: 'none', borderRadius: 10,
+                cursor: canFormat ? 'pointer' : 'not-allowed',
+                fontSize: 14, fontWeight: 700, letterSpacing: '-0.01em',
+                transition: 'all 150ms',
+                boxShadow: canFormat ? '0 2px 10px rgba(200,64,0,0.3)' : 'none',
+              }}
+            >
+              {loading ? (
+                <>
+                  <span style={{ width: 14, height: 14, borderRadius: '50%', border: '2px solid rgba(255,255,255,0.3)', borderTopColor: '#fff', display: 'inline-block', flexShrink: 0, animation: 'spin 0.7s linear infinite' }} />
+                  Formatting…
+                </>
+              ) : (
+                <>
+                  Format for all channels
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M3 8h10M9 4l4 4-4 4" />
+                  </svg>
+                </>
+              )}
+            </button>
           </div>
 
-          {error && (
-            <div style={{ padding: '10px 12px', background: 'var(--color-error-light)', border: '1px solid #FECACA', borderRadius: 4, fontSize: 13, color: 'var(--color-error)' }}>
-              {error}
+          {/* Right: live preview panel */}
+          <div style={{
+            width: 340, flexShrink: 0,
+            borderLeft: '1px solid var(--color-border)',
+            position: 'sticky', top: 52,
+            height: 'calc(100vh - 52px)',
+            overflowY: 'auto',
+            background: 'var(--color-bg)',
+            display: 'flex', flexDirection: 'column',
+          }}>
+            {/* Panel header */}
+            <div style={{ padding: '20px 20px 14px', borderBottom: '1px solid var(--color-border)', flexShrink: 0 }}>
+              <p style={{ margin: '0 0 10px', fontSize: 11, fontWeight: 700, letterSpacing: '0.07em', textTransform: 'uppercase', color: 'var(--color-text-secondary)' }}>
+                Live preview
+              </p>
+              <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                {PREVIEW_PLATFORMS.map(p => (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => setPreviewPlatform(p)}
+                    style={{
+                      display: 'flex', alignItems: 'center', gap: 5,
+                      padding: '4px 9px', borderRadius: 5, fontSize: 11, fontWeight: 600,
+                      cursor: 'pointer', border: 'none', transition: 'all 100ms',
+                      background: previewPlatform === p ? '#C84000' : 'var(--color-surface)',
+                      color: previewPlatform === p ? '#fff' : 'var(--color-text-secondary)',
+                    }}
+                  >
+                    <span style={{ width: 5, height: 5, borderRadius: '50%', background: previewPlatform === p ? 'rgba(255,255,255,0.7)' : (PLATFORM_COLORS[p] ?? '#6B7280'), flexShrink: 0 }} />
+                    {PLATFORM_LABELS[p] ?? p}
+                  </button>
+                ))}
+              </div>
             </div>
-          )}
 
-          <button
-            onClick={handleFormat}
-            disabled={loading || !title.trim() || !source.trim() || !spaceId}
-            className="btn btn-primary"
-            style={{ justifyContent: 'center', padding: '10px 20px', alignSelf: 'flex-start' }}
-          >
-            {loading ? 'Formatting…' : 'Format for all channels →'}
-          </button>
+            {/* Preview content */}
+            <div style={{ flex: 1, padding: '16px 20px', overflowY: 'auto' }}>
+              {source.trim() ? (
+                <div style={{
+                  background: 'var(--color-surface)',
+                  border: '1px solid var(--color-border)',
+                  borderRadius: 10, overflow: 'hidden',
+                }}>
+                  <div style={{ padding: '10px 14px', borderBottom: '1px solid var(--color-border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'var(--color-bg)' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <span style={{ width: 7, height: 7, borderRadius: '50%', background: PLATFORM_COLORS[previewPlatform] ?? '#6B7280', flexShrink: 0 }} />
+                      <span style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--color-text-secondary)' }}>
+                        {PLATFORM_LABELS[previewPlatform] ?? previewPlatform}
+                      </span>
+                    </div>
+                    {CHAR_LIMITS[previewPlatform] !== null && CHAR_LIMITS[previewPlatform] !== undefined && (
+                      <span style={{
+                        fontSize: 10, padding: '1px 7px', borderRadius: 4, fontWeight: 600,
+                        background: len > (CHAR_LIMITS[previewPlatform] ?? 0) ? 'rgba(220,38,38,0.1)' : len > (CHAR_LIMITS[previewPlatform] ?? 0) * 0.8 ? 'rgba(217,119,6,0.1)' : 'var(--color-surface-subtle)',
+                        color: len > (CHAR_LIMITS[previewPlatform] ?? 0) ? '#DC2626' : len > (CHAR_LIMITS[previewPlatform] ?? 0) * 0.8 ? '#D97706' : 'var(--color-text-disabled)',
+                        border: `1px solid ${len > (CHAR_LIMITS[previewPlatform] ?? 0) ? 'rgba(220,38,38,0.3)' : len > (CHAR_LIMITS[previewPlatform] ?? 0) * 0.8 ? 'rgba(217,119,6,0.3)' : 'var(--color-border)'}`,
+                      }}>
+                        {len}/{CHAR_LIMITS[previewPlatform]}
+                        {previewPlatform === 'sms' && len > 0 && ` · ${Math.ceil(len / 153)}pt`}
+                      </span>
+                    )}
+                  </div>
+                  <div
+                    style={{ padding: '14px', fontSize: 13, lineHeight: 1.65, color: 'var(--color-text)', wordBreak: 'break-word' }}
+                    dangerouslySetInnerHTML={{ __html: renderMarkdownPreview(source) }}
+                  />
+                </div>
+              ) : (
+                <div style={{
+                  border: '1.5px dashed var(--color-border)', borderRadius: 10,
+                  padding: '40px 20px', textAlign: 'center', color: 'var(--color-text-muted)',
+                }}>
+                  <div style={{ fontSize: 28, marginBottom: 10, opacity: 0.3 }}>✉</div>
+                  <p style={{ fontSize: 12, margin: 0, lineHeight: 1.6 }}>
+                    Start typing to see a live preview on {PLATFORM_LABELS[previewPlatform] ?? previewPlatform}.
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {/* Character limit bars */}
+            <div style={{ padding: '14px 20px 20px', borderTop: '1px solid var(--color-border)', flexShrink: 0 }}>
+              <p style={{ margin: '0 0 10px', fontSize: 11, fontWeight: 700, letterSpacing: '0.07em', textTransform: 'uppercase', color: 'var(--color-text-secondary)' }}>
+                Platform limits
+              </p>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+                {(['sms', 'whatsapp', 'discord', 'slack', 'telegram'] as const).map(p => {
+                  const lim = CHAR_LIMITS[p] as number;
+                  const pct = Math.min(len / lim, 1);
+                  const over = len > lim;
+                  const near = len > lim * 0.8 && !over;
+                  const bar = over ? '#DC2626' : near ? '#D97706' : '#059669';
+                  return (
+                    <div key={p}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 3 }}>
+                        <span style={{ fontSize: 11, color: 'var(--color-text-secondary)', fontWeight: 500 }}>{PLATFORM_LABELS[p]}</span>
+                        <span style={{ fontSize: 11, color: over ? '#DC2626' : 'var(--color-text-muted)', fontWeight: over ? 700 : 400 }}>
+                          {len}/{lim}{p === 'sms' && len > 0 ? ` (${Math.ceil(len / 153)}x)` : ''}{over ? ' ✗' : ''}
+                        </span>
+                      </div>
+                      <div style={{ height: 3, background: 'var(--color-border)', borderRadius: 2, overflow: 'hidden' }}>
+                        <div style={{ height: '100%', width: `${pct * 100}%`, background: bar, borderRadius: 2, transition: 'width 120ms, background 120ms' }} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
         </div>
       )}
 
+      {/* ── Preview stage ── */}
       {stage === 'preview' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          {/* AI composition review panel */}
+        <div style={{ maxWidth: 860, margin: '0 auto', padding: '36px 32px 56px', width: '100%', boxSizing: 'border-box' }}>
+          {/* AI Review */}
           {!aiSuggestionsDismissed && (aiSuggestionsLoading || aiSuggestions.length > 0 || smartSchedule) && (
-            <div style={{ background: '#F0F9FF', border: '1px solid #BAE6FD', borderRadius: 8, padding: '12px 16px' }}>
+            <div style={{ background: '#F0F9FF', border: '1px solid #BAE6FD', borderRadius: 10, padding: '14px 18px', marginBottom: 24 }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
                 <span style={{ fontSize: 13, fontWeight: 600, color: '#0369A1' }}>✦ AI Review</span>
-                <button onClick={() => setAiSuggestionsDismissed(true)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748B', fontSize: 18, lineHeight: 1, padding: 0 }}>×</button>
+                <button onClick={() => setAiSuggestionsDismissed(true)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748B', fontSize: 20, lineHeight: 1, padding: 0 }}>×</button>
               </div>
-              {aiSuggestionsLoading && (
-                <p style={{ fontSize: 13, color: '#64748B', margin: 0 }}>Reviewing…</p>
-              )}
+              {aiSuggestionsLoading && <p style={{ fontSize: 13, color: '#64748B', margin: 0 }}>Reviewing your message…</p>}
               {!aiSuggestionsLoading && aiSuggestions.length === 0 && !smartSchedule && (
                 <p style={{ fontSize: 13, color: '#15803D', margin: 0 }}>✓ Looks good — no suggestions.</p>
               )}
@@ -553,44 +796,68 @@ export default function NewAnnouncementPage() {
             </div>
           )}
 
+          {/* Title + actions row */}
+          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16, marginBottom: 24, flexWrap: 'wrap' }}>
+            <div>
+              <h2 style={{ margin: '0 0 4px', fontSize: 20, fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--color-text)' }}>{title}</h2>
+              <p style={{ margin: 0, fontSize: 13, color: 'var(--color-text-secondary)' }}>
+                {variants.length} platform{variants.length !== 1 ? 's' : ''} — review how it looks on each before sending
+              </p>
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
+              <button onClick={() => void handleTestSend()} disabled={loading} className="btn btn-secondary" style={{ fontSize: 13 }}>
+                {loading ? 'Sending…' : testSent ? '↺ Send test again' : 'Send test'}
+              </button>
+              <button onClick={() => setStage('confirm')} disabled={loading} className="btn btn-primary" style={{ fontSize: 13 }}>
+                Review & send →
+              </button>
+            </div>
+          </div>
+
+          {testSent && (
+            <div style={{ padding: '10px 14px', background: 'var(--color-success-light)', border: '1px solid #A7F3D0', borderRadius: 8, fontSize: 13, color: 'var(--color-success)', marginBottom: 16 }}>
+              ✓ Test sent to your test channels.
+            </div>
+          )}
+          {error && (
+            <div style={{ padding: '10px 14px', background: 'var(--color-error-light)', border: '1px solid #FECACA', borderRadius: 8, fontSize: 13, color: 'var(--color-error)', marginBottom: 16 }}>
+              {error}
+            </div>
+          )}
+
           {/* Platform tabs */}
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 20 }}>
             {variants.map(v => (
               <button
                 key={v.platform}
                 onClick={() => setActiveVariant(v.platform)}
                 style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 7,
-                  padding: '5px 12px',
-                  borderRadius: 4,
-                  fontSize: 13,
-                  fontWeight: 500,
-                  cursor: 'pointer',
-                  background: activeVariant === v.platform ? 'var(--color-brand-light)' : 'transparent',
-                  border: `1px solid ${activeVariant === v.platform ? 'var(--color-brand-border)' : 'var(--color-border)'}`,
-                  color: activeVariant === v.platform ? 'var(--color-brand)' : 'var(--color-text-secondary)',
-                  transition: 'all 100ms',
+                  display: 'flex', alignItems: 'center', gap: 7,
+                  padding: '8px 16px', borderRadius: 8, fontSize: 13, fontWeight: 500,
+                  cursor: 'pointer', transition: 'all 100ms',
+                  background: activeVariant === v.platform ? '#C84000' : 'var(--color-surface)',
+                  border: `1.5px solid ${activeVariant === v.platform ? '#C84000' : 'var(--color-border)'}`,
+                  color: activeVariant === v.platform ? '#fff' : 'var(--color-text-secondary)',
                 }}
               >
-                <span
-                  style={{ width: 7, height: 7, borderRadius: '50%', background: PLATFORM_COLORS[v.platform] ?? '#6B7280', flexShrink: 0 }}
-                />
+                <span style={{ width: 7, height: 7, borderRadius: '50%', background: activeVariant === v.platform ? 'rgba(255,255,255,0.7)' : (PLATFORM_COLORS[v.platform] ?? '#6B7280'), flexShrink: 0 }} />
                 {PLATFORM_LABELS[v.platform] ?? v.platform}
               </button>
             ))}
           </div>
 
-          {/* Formatted text preview */}
-          <div className="card" style={{ padding: 16 }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-              <p style={{ fontSize: 11, fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--color-text-secondary)', margin: 0 }}>
-                {PLATFORM_LABELS[activeVariant] ?? activeVariant} preview
-              </p>
+          {/* Formatted output preview */}
+          <div style={{ background: 'var(--color-surface)', border: '1.5px solid var(--color-border)', borderRadius: 12, overflow: 'hidden' }}>
+            <div style={{ padding: '12px 20px', borderBottom: '1px solid var(--color-border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'var(--color-bg)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span style={{ width: 8, height: 8, borderRadius: '50%', background: PLATFORM_COLORS[activeVariant] ?? '#6B7280', flexShrink: 0 }} />
+                <span style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--color-text-secondary)' }}>
+                  {PLATFORM_LABELS[activeVariant] ?? activeVariant} — formatted output
+                </span>
+              </div>
               {previewLimit !== null && (
                 <span style={{
-                  fontSize: 11, padding: '2px 8px', borderRadius: 4, whiteSpace: 'nowrap',
+                  fontSize: 11, padding: '2px 10px', borderRadius: 5, fontWeight: 500,
                   color: previewOver ? '#DC2626' : previewNear ? '#D97706' : 'var(--color-text-disabled)',
                   background: previewOver ? 'rgba(220,38,38,0.08)' : previewNear ? 'rgba(217,119,6,0.08)' : 'transparent',
                   border: `1px solid ${previewOver ? 'rgba(220,38,38,0.2)' : previewNear ? 'rgba(217,119,6,0.2)' : 'var(--color-border)'}`,
@@ -602,247 +869,155 @@ export default function NewAnnouncementPage() {
                 </span>
               )}
             </div>
-            <pre style={{ fontSize: 13, color: 'var(--color-text)', fontFamily: 'var(--font-mono, monospace)', whiteSpace: 'pre-wrap', lineHeight: 1.6, margin: 0 }}>
+            <pre style={{ fontSize: 13, color: 'var(--color-text)', fontFamily: 'var(--font-mono, monospace)', whiteSpace: 'pre-wrap', lineHeight: 1.75, margin: 0, padding: '22px 24px' }}>
               {activeText}
             </pre>
-          </div>
-
-          {testSent && (
-            <div style={{ padding: '10px 12px', background: 'var(--color-success-light)', border: '1px solid #A7F3D0', borderRadius: 4, fontSize: 13, color: 'var(--color-success)' }}>
-              Test sent to your test channels.
-            </div>
-          )}
-
-          {error && (
-            <div style={{ padding: '10px 12px', background: 'var(--color-error-light)', border: '1px solid #FECACA', borderRadius: 4, fontSize: 13, color: 'var(--color-error)' }}>
-              {error}
-            </div>
-          )}
-
-          <div style={{ display: 'flex', gap: 10 }}>
-            <button
-              onClick={handleTestSend}
-              disabled={loading}
-              className="btn btn-secondary"
-            >
-              {loading ? 'Sending…' : testSent ? 'Send test again' : 'Send test'}
-            </button>
-            <button
-              onClick={() => setStage('confirm')}
-              disabled={loading}
-              className="btn btn-primary"
-            >
-              Review & send →
-            </button>
           </div>
         </div>
       )}
 
+      {/* ── Confirm stage ── */}
       {stage === 'confirm' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-          <div className="card" style={{ padding: 20 }}>
-            <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', marginBottom: 4 }}>Title</p>
-            <p style={{ fontSize: 14, fontWeight: 600, marginBottom: 16 }}>{title}</p>
-            <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', marginBottom: 8 }}>Platforms</p>
+        <div style={{ maxWidth: 580, margin: '0 auto', padding: '36px 32px 56px', width: '100%', boxSizing: 'border-box' }}>
+          <button
+            onClick={() => setStage('preview')}
+            style={{ display: 'flex', alignItems: 'center', gap: 6, background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-text-secondary)', fontSize: 13, padding: 0, marginBottom: 28 }}
+          >
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 11L5 7l4-4" /></svg>
+            Back to preview
+          </button>
+
+          {/* Summary */}
+          <div style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 12, padding: '20px 24px', marginBottom: 20 }}>
+            <h3 style={{ margin: '0 0 4px', fontSize: 16, fontWeight: 700, color: 'var(--color-text)', letterSpacing: '-0.01em' }}>{title}</h3>
+            <p style={{ margin: '0 0 14px', fontSize: 13, color: 'var(--color-text-secondary)' }}>
+              Sending to {variants.length} platform{variants.length !== 1 ? 's' : ''}
+            </p>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
               {variants.map(v => (
-                <span
-                  key={v.platform}
-                  className="badge"
-                  style={{ background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)', color: 'var(--color-text)' }}
-                >
-                  <span style={{ width: 6, height: 6, borderRadius: '50%', background: PLATFORM_COLORS[v.platform] ?? '#6B7280' }} />
+                <span key={v.platform} style={{
+                  display: 'inline-flex', alignItems: 'center', gap: 5,
+                  padding: '3px 10px', borderRadius: 6, fontSize: 12, fontWeight: 500,
+                  background: 'var(--color-bg)', border: '1px solid var(--color-border)', color: 'var(--color-text)',
+                }}>
+                  <span style={{ width: 6, height: 6, borderRadius: '50%', background: PLATFORM_COLORS[v.platform] ?? '#6B7280', flexShrink: 0 }} />
                   {PLATFORM_LABELS[v.platform] ?? v.platform}
                 </span>
               ))}
             </div>
           </div>
 
-          {/* Schedule option */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', fontSize: 14 }}>
-              <input
-                type="checkbox"
-                checked={sendAt !== ''}
-                onChange={e => setSendAt(e.target.checked ? new Date(Date.now() + 3600_000).toISOString().slice(0, 16) : '')}
-                style={{ width: 16, height: 16, cursor: 'pointer' }}
-              />
-              <span>Schedule for later</span>
-            </label>
-            {sendAt === '' && (
-              <p style={{ fontSize: 12, color: 'var(--color-text-secondary)', marginLeft: 26 }}>
-                Leave unchecked to send immediately.
-              </p>
-            )}
+          {/* Schedule */}
+          <div style={{ marginBottom: 12 }}>
+            <div style={{
+              padding: '14px 18px', background: 'var(--color-surface)',
+              border: '1px solid var(--color-border)', borderRadius: sendAt !== '' ? '10px 10px 0 0' : 10,
+            }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}>
+                <input type="checkbox" checked={sendAt !== ''} onChange={e => setSendAt(e.target.checked ? new Date(Date.now() + 3600_000).toISOString().slice(0, 16) : '')}
+                  style={{ width: 16, height: 16, cursor: 'pointer', accentColor: '#C84000' }} />
+                <div>
+                  <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--color-text)' }}>Schedule for later</div>
+                  {sendAt === '' && <div style={{ fontSize: 12, color: 'var(--color-text-secondary)', marginTop: 1 }}>Leave unchecked to send immediately</div>}
+                </div>
+              </label>
+            </div>
             {sendAt !== '' && (
-              <input
-                type="datetime-local"
-                value={sendAt}
-                onChange={e => setSendAt(e.target.value)}
-                style={{ ...inputStyle, marginLeft: 26, width: 'auto' }}
-              />
+              <div style={{ padding: '12px 18px', background: 'var(--color-bg)', border: '1px solid var(--color-border)', borderTop: 'none', borderRadius: '0 0 10px 10px' }}>
+                <input type="datetime-local" value={sendAt} onChange={e => setSendAt(e.target.value)}
+                  style={{ padding: '8px 12px', border: '1.5px solid var(--color-border)', borderRadius: 7, fontSize: 13, background: 'var(--color-surface)', color: 'var(--color-text)', outline: 'none', fontFamily: 'inherit' }} />
+              </div>
             )}
           </div>
 
-          {/* Ack nudge — shown when tracking is off */}
+          {/* Ack nudge */}
           {!requestAck && (() => {
             let nudgeCount = 0;
             try { nudgeCount = parseInt(localStorage.getItem('co_ack_nudge') ?? '0', 10) || 0; } catch { /* ignore */ }
             if (nudgeCount >= 5) return null;
             return (
-              <div style={{
-                fontSize: 12, color: '#1D4ED8', background: '#EFF6FF',
-                border: '1px solid #BFDBFE', borderRadius: 7, padding: '8px 12px',
-                display: 'flex', alignItems: 'center', gap: 8,
-              }}>
+              <div style={{ fontSize: 12, color: '#1D4ED8', background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: 8, padding: '10px 14px', display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
                 <span>ℹ</span>
                 <span style={{ flex: 1 }}>Enable confirmation tracking to know if partners acted on this.</span>
-                <button
-                  onClick={() => setRequestAck(true)}
-                  style={{ fontSize: 11, fontWeight: 600, color: '#1D4ED8', background: 'none', border: 'none', cursor: 'pointer', textDecoration: 'underline', whiteSpace: 'nowrap' }}
-                >
-                  Enable
-                </button>
+                <button onClick={() => setRequestAck(true)} style={{ fontSize: 11, fontWeight: 600, color: '#1D4ED8', background: 'none', border: 'none', cursor: 'pointer', textDecoration: 'underline', whiteSpace: 'nowrap' }}>Enable</button>
               </div>
             );
           })()}
 
-          {/* Request acknowledgment */}
-          <div
-            style={{
-              padding: 16,
-              borderRadius: 8,
-              border: requestAck ? '1px solid rgba(59,130,246,0.4)' : '1px solid var(--color-border)',
-              background: requestAck ? 'rgba(59,130,246,0.06)' : 'transparent',
-              transition: 'all 150ms',
-            }}
-          >
+          {/* Request ack */}
+          <div style={{ padding: '14px 18px', borderRadius: 10, border: requestAck ? '1.5px solid rgba(59,130,246,0.4)' : '1px solid var(--color-border)', background: requestAck ? 'rgba(59,130,246,0.04)' : 'var(--color-surface)', marginBottom: 12, transition: 'all 150ms' }}>
             <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, cursor: 'pointer' }}>
-              <input
-                type="checkbox"
-                checked={requestAck}
-                onChange={e => setRequestAck(e.target.checked)}
-                style={{ width: 16, height: 16, cursor: 'pointer', marginTop: 2 }}
-              />
+              <input type="checkbox" checked={requestAck} onChange={e => setRequestAck(e.target.checked)} style={{ width: 16, height: 16, cursor: 'pointer', marginTop: 2, accentColor: '#C84000' }} />
               <div>
-                <p style={{ fontSize: 14, fontWeight: 500, margin: '0 0 2px' }}>Request confirmation</p>
-                <p style={{ fontSize: 12, color: 'var(--color-text-secondary)', margin: 0 }}>
-                  Recipients confirm they have read or acted on this message. Reminders send automatically until everyone responds.
+                <p style={{ fontSize: 14, fontWeight: 500, margin: '0 0 2px', color: 'var(--color-text)' }}>Request confirmation</p>
+                <p style={{ fontSize: 12, color: 'var(--color-text-secondary)', margin: 0, lineHeight: 1.5 }}>
+                  Recipients confirm they read or acted on this. Reminders send automatically until everyone responds.
                 </p>
               </div>
             </label>
             {requestAck && (
               <div style={{ marginTop: 12, marginLeft: 26 }}>
-                <label style={{ fontSize: 12, fontWeight: 500, display: 'block', marginBottom: 4 }}>
-                  Deadline (optional)
-                </label>
-                <input
-                  type="datetime-local"
-                  value={ackDeadline}
-                  onChange={e => setAckDeadline(e.target.value)}
-                  style={{ ...inputStyle, width: 'auto' }}
-                />
+                <label style={{ fontSize: 12, fontWeight: 500, display: 'block', marginBottom: 4, color: 'var(--color-text)' }}>Deadline (optional)</label>
+                <input type="datetime-local" value={ackDeadline} onChange={e => setAckDeadline(e.target.value)}
+                  style={{ padding: '8px 12px', border: '1.5px solid var(--color-border)', borderRadius: 7, fontSize: 13, background: 'var(--color-surface)', color: 'var(--color-text)', outline: 'none', fontFamily: 'inherit' }} />
                 <p style={{ fontSize: 11, color: 'var(--color-text-secondary)', marginTop: 6 }}>
-                  ChannelOps will follow up every 24 h until all targets confirm or this deadline passes.
+                  ChannelOps follows up every 24 h until all targets confirm or the deadline passes.
                 </p>
               </div>
             )}
           </div>
 
           {/* Link tracking */}
-          <div
-            style={{
-              padding: 16,
-              borderRadius: 8,
-              border: trackLinks ? '1px solid rgba(59,130,246,0.4)' : '1px solid var(--color-border)',
-              background: trackLinks ? 'rgba(59,130,246,0.06)' : 'transparent',
-              transition: 'all 150ms',
-            }}
-          >
+          <div style={{ padding: '14px 18px', borderRadius: 10, border: trackLinks ? '1.5px solid rgba(59,130,246,0.4)' : '1px solid var(--color-border)', background: trackLinks ? 'rgba(59,130,246,0.04)' : 'var(--color-surface)', marginBottom: 12, transition: 'all 150ms' }}>
             <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, cursor: 'pointer' }}>
-              <input
-                type="checkbox"
-                checked={trackLinks}
-                onChange={e => setTrackLinks(e.target.checked)}
-                style={{ width: 16, height: 16, cursor: 'pointer', marginTop: 2 }}
-              />
+              <input type="checkbox" checked={trackLinks} onChange={e => setTrackLinks(e.target.checked)} style={{ width: 16, height: 16, cursor: 'pointer', marginTop: 2, accentColor: '#C84000' }} />
               <div>
-                <p style={{ fontSize: 14, fontWeight: 500, margin: '0 0 2px' }}>Track link clicks</p>
-                <p style={{ fontSize: 12, color: 'var(--color-text-secondary)', margin: 0 }}>
-                  Links in your message will be replaced with tracked short links. See who clicked what.
-                </p>
+                <p style={{ fontSize: 14, fontWeight: 500, margin: '0 0 2px', color: 'var(--color-text)' }}>Track link clicks</p>
+                <p style={{ fontSize: 12, color: 'var(--color-text-secondary)', margin: 0 }}>Links will be replaced with tracked short links. See who clicked what.</p>
               </div>
             </label>
           </div>
 
+          {/* Distribute to all spaces */}
           {isOrgAdmin && spaceList.length > 1 && (
-            <div
-              style={{
-                padding: 16,
-                borderRadius: 8,
-                border: distributeToAllSpaces ? '1px solid rgba(200,64,0,0.4)' : '1px solid var(--color-border)',
-                background: distributeToAllSpaces ? 'rgba(200,64,0,0.05)' : 'transparent',
-                transition: 'all 150ms',
-              }}
-            >
+            <div style={{ padding: '14px 18px', borderRadius: 10, border: distributeToAllSpaces ? '1.5px solid rgba(200,64,0,0.4)' : '1px solid var(--color-border)', background: distributeToAllSpaces ? 'rgba(200,64,0,0.04)' : 'var(--color-surface)', marginBottom: 20, transition: 'all 150ms' }}>
               <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, cursor: 'pointer' }}>
-                <input
-                  type="checkbox"
-                  checked={distributeToAllSpaces}
-                  onChange={e => setDistributeToAllSpaces(e.target.checked)}
-                  style={{ width: 16, height: 16, cursor: 'pointer', marginTop: 2 }}
-                />
+                <input type="checkbox" checked={distributeToAllSpaces} onChange={e => setDistributeToAllSpaces(e.target.checked)} style={{ width: 16, height: 16, cursor: 'pointer', marginTop: 2, accentColor: '#C84000' }} />
                 <div>
-                  <p style={{ fontSize: 14, fontWeight: 500, margin: '0 0 2px' }}>Distribute to all Spaces</p>
-                  <p style={{ fontSize: 12, color: 'var(--color-text-secondary)', margin: 0 }}>
-                    Copies this announcement as a draft into every active Space. Operators in each Space can review and send.
-                  </p>
+                  <p style={{ fontSize: 14, fontWeight: 500, margin: '0 0 2px', color: 'var(--color-text)' }}>Distribute to all Spaces</p>
+                  <p style={{ fontSize: 12, color: 'var(--color-text-secondary)', margin: 0 }}>Copies this announcement as a draft into every active Space. Operators in each Space can review and send.</p>
                 </div>
               </label>
             </div>
           )}
 
-          <p style={{ fontSize: 13, color: 'var(--color-text-secondary)' }}>
+          <p style={{ fontSize: 12, color: 'var(--color-text-secondary)', marginBottom: 20, lineHeight: 1.5 }}>
             {distributeToAllSpaces
               ? `This will create drafts in all ${spaceList.length} active Spaces. You cannot undo a send.`
               : 'This will send to all live channels in the space. You cannot undo a send.'}
           </p>
 
           {error && (
-            <div style={{ padding: '10px 12px', background: 'var(--color-error-light)', border: '1px solid #FECACA', borderRadius: 4, fontSize: 13, color: 'var(--color-error)' }}>
+            <div style={{ padding: '10px 14px', background: 'var(--color-error-light)', border: '1px solid #FECACA', borderRadius: 8, fontSize: 13, color: 'var(--color-error)', marginBottom: 20 }}>
               {error}
             </div>
           )}
 
-          <div style={{ display: 'flex', gap: 10 }}>
-            <button
-              onClick={() => setStage('preview')}
-              className="btn btn-secondary"
-            >
-              ← Back
+          {distributeToAllSpaces ? (
+            <button onClick={() => void handleDistribute()} disabled={loading}
+              style={{ width: '100%', padding: '13px', background: loading ? 'var(--color-border)' : '#C84000', color: loading ? 'var(--color-text-disabled)' : '#fff', border: 'none', borderRadius: 10, cursor: loading ? 'not-allowed' : 'pointer', fontSize: 14, fontWeight: 700, transition: 'all 150ms', boxShadow: !loading ? '0 2px 10px rgba(200,64,0,0.3)' : 'none' }}>
+              {loading ? 'Distributing…' : `Distribute to all ${spaceList.length} Spaces`}
             </button>
-            {distributeToAllSpaces ? (
-              <button
-                onClick={() => void handleDistribute()}
-                disabled={loading}
-                className="btn btn-primary"
-              >
-                {loading ? 'Distributing…' : `Distribute to all Spaces`}
-              </button>
-            ) : (
-              <button
-                onClick={handleSendClick}
-                disabled={loading}
-                className="btn btn-primary"
-              >
-                {loading ? 'Sending…' : 'Send now'}
-              </button>
-            )}
-          </div>
+          ) : (
+            <button onClick={() => void handleSendClick()} disabled={loading}
+              style={{ width: '100%', padding: '13px', background: loading ? 'var(--color-border)' : '#C84000', color: loading ? 'var(--color-text-disabled)' : '#fff', border: 'none', borderRadius: 10, cursor: loading ? 'not-allowed' : 'pointer', fontSize: 14, fontWeight: 700, letterSpacing: '-0.01em', transition: 'all 150ms', boxShadow: !loading ? '0 2px 10px rgba(200,64,0,0.3)' : 'none' }}>
+              {loading ? 'Sending…' : sendAt ? `Schedule send` : 'Send now'}
+            </button>
+          )}
         </div>
       )}
 
-      {/* Cost transparency modal — shown when WhatsApp/SMS channels are targeted */}
+      {/* Cost transparency modal */}
       {showCostModal && (
         <CostConfirmModal
           whatsappCount={whatsappChannelCount}
@@ -852,28 +1027,20 @@ export default function NewAnnouncementPage() {
         />
       )}
 
-      {/* Duplicate send warning */}
+      {/* Duplicate warning */}
       {duplicateWarning && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 8999, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.5)' }}>
-          <div style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 12, padding: '28px 32px', maxWidth: 440, width: '90%' }}>
-            <h3 style={{ fontSize: 15, fontWeight: 600, color: 'var(--color-text)', marginBottom: 8 }}>
-              ⚠ This looks like a duplicate
-            </h3>
-            <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', marginBottom: 20, lineHeight: 1.5 }}>
+          <div style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 14, padding: '28px 32px', maxWidth: 440, width: '90%', boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }}>
+            <h3 style={{ fontSize: 15, fontWeight: 700, color: 'var(--color-text)', marginBottom: 10 }}>⚠ This looks like a duplicate</h3>
+            <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', marginBottom: 22, lineHeight: 1.6 }}>
               You sent a very similar message {duplicateWarning.hoursAgo === 0 ? 'just now' : `${duplicateWarning.hoursAgo} hour${duplicateWarning.hoursAgo !== 1 ? 's' : ''} ago`}.
               Sending again will post a second copy to all matching channels.
             </p>
             <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
-              <button
-                onClick={() => setDuplicateWarning(null)}
-                style={{ padding: '8px 20px', borderRadius: 7, border: '1px solid var(--color-border)', background: 'none', color: 'var(--color-text)', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}
-              >
+              <button onClick={() => setDuplicateWarning(null)} style={{ padding: '8px 20px', borderRadius: 8, border: '1px solid var(--color-border)', background: 'none', color: 'var(--color-text)', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
                 Cancel
               </button>
-              <button
-                onClick={() => { setDuplicateWarning(null); void handleSend(); }}
-                style={{ padding: '8px 20px', borderRadius: 7, border: 'none', background: 'var(--color-brand)', color: '#fff', cursor: 'pointer', fontSize: 13 }}
-              >
+              <button onClick={() => { setDuplicateWarning(null); void handleSend(); }} style={{ padding: '8px 20px', borderRadius: 8, border: 'none', background: '#C84000', color: '#fff', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
                 Yes, send again
               </button>
             </div>
@@ -881,28 +1048,22 @@ export default function NewAnnouncementPage() {
         </div>
       )}
 
-      {/* Volume anomaly confirmation modal */}
+      {/* Volume anomaly */}
       {volumeWarning && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.6)' }}>
-          <div style={{ background: '#1A1D24', border: '1px solid rgba(248,113,113,0.3)', borderRadius: 12, padding: 24, maxWidth: 440, width: '90%' }}>
-            <h3 style={{ fontSize: 16, fontWeight: 600, marginBottom: 8, color: '#F87171' }}>Unusually high send volume</h3>
+          <div style={{ background: '#1A1D24', border: '1px solid rgba(248,113,113,0.3)', borderRadius: 14, padding: 28, maxWidth: 440, width: '90%', boxShadow: '0 20px 60px rgba(0,0,0,0.4)' }}>
+            <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 10, color: '#F87171' }}>Unusually high send volume</h3>
             <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.65)', marginBottom: 16, lineHeight: 1.6 }}>
               Your account has sent to <strong style={{ color: '#fff' }}>{volumeWarning.currentDayCount}</strong> channels today, compared to a daily average of <strong style={{ color: '#fff' }}>{volumeWarning.dailyAverage}</strong>. This is more than 3× your usual volume.
             </p>
-            <p style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)', marginBottom: 20 }}>
+            <p style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)', marginBottom: 22 }}>
               If this is intentional (e.g. a new partner cohort was added), you can proceed. Otherwise, review your channel list before sending.
             </p>
             <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-              <button
-                onClick={() => setVolumeWarning(null)}
-                style={{ padding: '8px 16px', borderRadius: 6, border: '1px solid rgba(255,255,255,0.12)', background: 'none', color: 'rgba(255,255,255,0.7)', cursor: 'pointer', fontSize: 13 }}
-              >
+              <button onClick={() => setVolumeWarning(null)} style={{ padding: '8px 18px', borderRadius: 7, border: '1px solid rgba(255,255,255,0.12)', background: 'none', color: 'rgba(255,255,255,0.7)', cursor: 'pointer', fontSize: 13 }}>
                 Cancel
               </button>
-              <button
-                onClick={() => { setVolumeWarning(null); handleSend(true); }}
-                style={{ padding: '8px 16px', borderRadius: 6, border: 'none', background: '#C84000', color: '#fff', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}
-              >
+              <button onClick={() => { setVolumeWarning(null); void handleSend(true); }} style={{ padding: '8px 18px', borderRadius: 7, border: 'none', background: '#C84000', color: '#fff', cursor: 'pointer', fontSize: 13, fontWeight: 700 }}>
                 Send anyway
               </button>
             </div>
