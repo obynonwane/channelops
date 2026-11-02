@@ -38,16 +38,43 @@ function getPlatformWarnings(text: string): string[] {
 }
 
 function renderMarkdownPreview(md: string): string {
-  return md
+  // Pull out fenced code blocks first to protect them from other transforms
+  const blocks: string[] = [];
+  let s = md.replace(/```(\w*)\n?([\s\S]*?)```/g, (_m, lang: string, code: string) => {
+    const esc = code.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const label = lang ? `<span style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:rgba(0,0,0,0.4);margin-bottom:6px;display:block">${lang}</span>` : '';
+    blocks.push(`<pre style="background:rgba(0,0,0,0.05);border:1px solid rgba(0,0,0,0.08);border-radius:7px;padding:12px 14px;font-family:monospace;font-size:12px;line-height:1.6;overflow-x:auto;margin:8px 0;white-space:pre">${label}${esc}</pre>`);
+    return `\x00BLOCK${blocks.length - 1}\x00`;
+  });
+
+  s = s
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    // Blockquotes (must come before inline transforms)
+    .replace(/^&gt; (.+)$/gm, '<div style="border-left:3px solid #C84000;padding:4px 12px;color:rgba(0,0,0,0.55);font-style:italic;margin:4px 0">$1</div>')
+    // Headings
+    .replace(/^### (.+)$/gm, '<strong style="font-size:1em">$1</strong>')
+    .replace(/^## (.+)$/gm, '<strong style="font-size:1.1em">$1</strong>')
+    .replace(/^# (.+)$/gm, '<strong style="font-size:1.2em">$1</strong>')
+    // Bold + italic (order matters)
+    .replace(/\*\*\*(.+?)\*\*\*/g, '<strong><em>$1</em></strong>')
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
     .replace(/\*(.+?)\*/g, '<em>$1</em>')
-    .replace(/`(.+?)`/g, '<code style="background:rgba(0,0,0,0.06);padding:1px 5px;border-radius:3px;font-size:0.9em;font-family:monospace">$1</code>')
-    .replace(/^#{1,3} (.+)$/gm, '<strong>$1</strong>')
-    .replace(/^[-*] (.+)$/gm, '&bull; $1')
-    .replace(/^\d+\. (.+)$/gm, '$1')
+    // Strikethrough
+    .replace(/~~(.+?)~~/g, '<span style="text-decoration:line-through;opacity:0.6">$1</span>')
+    // Inline code (single backtick, not touching triple-backtick placeholders)
+    .replace(/`([^`]+)`/g, '<code style="background:rgba(0,0,0,0.06);padding:1px 5px;border-radius:3px;font-size:0.88em;font-family:monospace">$1</code>')
+    // Links
+    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="#" style="color:#C84000;text-decoration:underline">$1</a>')
+    // Bullet lists
+    .replace(/^[-*] (.+)$/gm, '<div style="padding-left:4px">&bull;&nbsp;$1</div>')
+    // Numbered lists
+    .replace(/^\d+\. (.+)$/gm, '<div style="padding-left:4px">$1</div>')
+    // Paragraphs
     .replace(/\n\n/g, '<br><br>')
     .replace(/\n/g, '<br>');
+
+  // Restore code blocks
+  return s.replace(/\x00BLOCK(\d+)\x00/g, (_m, i: string) => blocks[parseInt(i)] ?? '');
 }
 
 function levenshtein(a: string, b: string): number {
@@ -473,6 +500,36 @@ export default function NewAnnouncementPage() {
                   </ToolBtn>
                   <ToolBtn title="Heading" onClick={() => linePrefix('## ')}>
                     <span style={{ fontSize: 12, fontWeight: 800, letterSpacing: '-0.04em', lineHeight: 1 }}>H</span>
+                  </ToolBtn>
+
+                  <div style={{ width: 1, height: 16, background: 'var(--color-border)', margin: '0 3px', flexShrink: 0 }} />
+
+                  <ToolBtn title="Code block" onClick={() => {
+                    const el = textareaRef.current;
+                    if (!el) return;
+                    const s = el.selectionStart, e = el.selectionEnd;
+                    const sel = source.slice(s, e);
+                    const block = sel ? `\`\`\`\n${sel}\n\`\`\`` : '```\ncode here\n```';
+                    const prefix = s > 0 && source[s - 1] !== '\n' ? '\n' : '';
+                    setSource(source.slice(0, s) + prefix + block + source.slice(e));
+                    setTimeout(() => { el.focus(); el.setSelectionRange(s + prefix.length + 4, s + prefix.length + 4 + (sel || 'code here').length); }, 0);
+                  }}>
+                    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M4.5 4L1.5 7l3 3" />
+                      <path d="M9.5 4l3 3-3 3" />
+                      <path d="M8 2l-2 10" strokeWidth="1.4" />
+                    </svg>
+                  </ToolBtn>
+                  <ToolBtn title="Blockquote" onClick={() => linePrefix('> ')}>
+                    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M2 3h10" />
+                      <path d="M2 7h8" />
+                      <path d="M2 11h6" />
+                      <path d="M0.5 4v6" strokeWidth="2.5" strokeLinecap="round" />
+                    </svg>
+                  </ToolBtn>
+                  <ToolBtn title="Strikethrough" onClick={() => wrap('~~', '~~')}>
+                    <span style={{ fontSize: 13, textDecoration: 'line-through', lineHeight: 1, fontWeight: 500 }}>S</span>
                   </ToolBtn>
 
                   {/* Paste-and-clean */}
