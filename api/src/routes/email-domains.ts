@@ -49,7 +49,17 @@ async function resendRequest(
 
   if (!res.ok) {
     const text = await res.text();
-    throw new Error(`Resend API error ${res.status}: ${text}`);
+    let humanMsg: string;
+    try {
+      const body = JSON.parse(text) as { message?: string };
+      humanMsg = body.message ?? text;
+    } catch {
+      humanMsg = text;
+    }
+    if (res.status === 401 || res.status === 403) {
+      humanMsg = 'Resend API key is not configured or is invalid. Add RESEND_API_KEY to your environment.';
+    }
+    throw new Error(humanMsg);
   }
 
   return res.json() as Promise<ResendDomainResponse>;
