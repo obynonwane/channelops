@@ -129,7 +129,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
             }}>
               {roleLabel}
             </span>
-            <form action="/login" method="post">
+            <form action="/api/login" method="post">
               <input type="hidden" name="_action" value="logout" />
               <button
                 type="submit"

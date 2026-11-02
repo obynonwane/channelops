@@ -32,7 +32,7 @@ export default function LoginPage() {
     setLoading(true);
     try {
       const body = email.trim() ? { email: email.trim(), password } : { password };
-      const res = await fetch('/login', {
+      const res = await fetch('/api/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
@@ -59,7 +59,7 @@ export default function LoginPage() {
     setError('');
     setLoading(true);
     try {
-      const res = await fetch('/login', {
+      const res = await fetch('/api/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ pendingToken, code: code.trim() }),

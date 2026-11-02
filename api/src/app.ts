@@ -102,8 +102,10 @@ app.onError((err, c) => {
 app.use(cors({
   origin: [
     process.env['APP_URL'] ?? 'http://localhost:3000',
+    process.env['ADMIN_APP_URL'] ?? 'http://localhost:3002',
     'http://localhost:3000',
     'http://localhost:3001',
+    'http://localhost:3002',
   ],
   allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowHeaders: ['Content-Type', 'Authorization', 'x-api-key'],
