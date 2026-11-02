@@ -23,6 +23,8 @@ import { sendPushToOrg } from '../lib/push-notify.js';
 import { checkWaCredits } from './wa-credits.js';
 import type { WaCategory } from './wa-credits.js';
 import { checkLineCredits } from './line-credits.js';
+import { checkViberCredits } from './viber-credits.js';
+import type { ViberCategory } from './viber-classifier.js';
 
 async function notifyAdminsUrgent(db: Db, orgId: string, announcementId: string, title: string) {
   const resendKey = process.env['RESEND_API_KEY'];
@@ -377,6 +379,17 @@ export async function approveAndSend(
     });
     const waCategory = ((waVariant?.waCategory ?? 'marketing') as WaCategory);
     await checkWaCredits(db, orgId, waChannels, waCategory);
+  }
+
+  // ── Viber credit pre-flight gate ─────────────────────────────────────────────
+  const viberChannels = liveChannels.filter(ch => ch.platform === 'viber');
+  if (viberChannels.length > 0) {
+    const viberVariant = await db.query.variants.findFirst({
+      where: and(eq(variants.announcementId, id), eq(variants.platform, 'viber')),
+      columns: { viberCategory: true },
+    });
+    const viberCategory = ((viberVariant?.viberCategory ?? 'promotional') as ViberCategory);
+    await checkViberCredits(db, orgId, viberChannels, viberCategory);
   }
 
   // ── LINE credit pre-flight gate ──────────────────────────────────────────────

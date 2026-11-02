@@ -295,7 +295,8 @@ export const variants = pgTable(
       .references(() => announcements.id, { onDelete: 'cascade' }),
     platform: text('platform').notNull(),
     payload: jsonb('payload').notNull(), // {title, text} or platform-specific structure
-    waCategory: text('wa_category'), // 'marketing' | 'utility' | 'authentication' — set by AI classifier
+    waCategory:    text('wa_category'),    // 'marketing' | 'utility' | 'authentication' — set by AI classifier
+    viberCategory: text('viber_category'), // 'promotional' | 'transactional' — set by AI classifier
   },
   t => [unique().on(t.announcementId, t.platform)]
 );
@@ -315,7 +316,8 @@ export const deliveryLog = pgTable(
     error: text('error'),
     messageId: text('message_id'), // platform message ID (for threading, ack tracking)
     attemptCount: integer('attempt_count').notNull().default(0),
-    waCreditsCharged: integer('wa_credits_charged'), // credits deducted for this WA delivery
+    waCreditsCharged:    integer('wa_credits_charged'),    // credits deducted for this WA delivery
+    viberCreditsCharged: integer('viber_credits_charged'), // credits deducted for this Viber delivery
   },
   t => [
     unique().on(t.announcementId, t.channelId),
@@ -1583,6 +1585,49 @@ export const lineMonthlyUsage = pgTable(
     updatedAt:    timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   t => [primaryKey({ columns: [t.orgId, t.yearMonth] })]
+);
+
+// ─── VIBER CREDITS ────────────────────────────────────────────────────────────
+
+export const viberCreditAccounts = pgTable(
+  'viber_credit_accounts',
+  {
+    id:        uuid('id').primaryKey().defaultRandom(),
+    orgId:     uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
+    balance:   integer('balance').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [unique().on(t.orgId)]
+);
+
+export const viberCreditTransactions = pgTable(
+  'viber_credit_transactions',
+  {
+    id:           uuid('id').primaryKey().defaultRandom(),
+    orgId:        uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
+    type:         text('type').notNull(),
+    amount:       integer('amount').notNull(),
+    balanceAfter: integer('balance_after').notNull(),
+    description:  text('description').notNull(),
+    referenceId:  text('reference_id'),
+    createdAt:    timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [
+    index('viber_credit_txn_org_idx').on(t.orgId),
+    index('viber_credit_txn_created_idx').on(t.createdAt),
+  ]
+);
+
+export const viberCountryRates = pgTable(
+  'viber_country_rates',
+  {
+    countryCode: text('country_code').notNull(),
+    category:    text('category').notNull(),
+    credits:     integer('credits').notNull(),
+    updatedAt:   timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [primaryKey({ columns: [t.countryCode, t.category] })]
 );
 
 // ─── BYOK CREDENTIALS (Enterprise) ───────────────────────────────────────────

@@ -1392,6 +1392,30 @@ export type LineCreditTransaction = {
   createdAt: string;
 };
 
+export type ViberCreditTransaction = {
+  id: string;
+  type: string;
+  amount: number;
+  balanceAfter: number;
+  description: string;
+  referenceId: string | null;
+  createdAt: string;
+};
+
+export const viberCredits = {
+  get: () => req<{ balance: number; transactions: ViberCreditTransaction[] }>('/api/viber-credits'),
+  purchase: (block: 'starter' | 'standard' | 'pro' | 'volume') =>
+    req<{ balance: number; added: number }>('/api/viber-credits/purchase', {
+      method: 'POST',
+      body: JSON.stringify({ block }),
+    }),
+  classify: (text: string) =>
+    req<{ category: 'promotional' | 'transactional'; confidence: string; reason: string }>(
+      '/api/viber-credits/classify',
+      { method: 'POST', body: JSON.stringify({ text }) }
+    ),
+};
+
 export const lineCredits = {
   get: () => req<{
     balance: number;
