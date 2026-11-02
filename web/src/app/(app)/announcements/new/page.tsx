@@ -18,6 +18,8 @@ const PREVIEW_CHAR_LIMITS: Record<string, number> = {
   telegram: 4096, slack: 3000, discord: 2000, whatsapp: 1024, sms: 160,
 };
 
+const DEFAULT_PREVIEW_PLATFORMS = ['slack', 'telegram', 'discord', 'whatsapp'];
+
 const STEPS = [
   { key: 'compose' as Stage, label: 'Compose' },
   { key: 'preview' as Stage, label: 'Preview' },
@@ -141,6 +143,10 @@ export default function NewAnnouncementPage() {
   const [aiLoading, setAiLoading] = useState(false);
   const [aiSuggestion, setAiSuggestion] = useState('');
   const [aiError, setAiError] = useState('');
+  const [cursorPos, setCursorPos] = useState(0);
+  const [textareaFocused, setTextareaFocused] = useState(false);
+  const [confettiParticles, setConfettiParticles] = useState<Array<{ id: number; x: number; color: string; delay: number; dur: number; size: number; shape: string }>>([]);
+  const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     auth.session().then(s => {
@@ -195,6 +201,15 @@ export default function NewAnnouncementPage() {
       .catch(() => {})
       .finally(() => setChannelsLoading(false));
   }, [spaceId]);
+
+  // Auto-clear the autosave indicator after 3s
+  useEffect(() => {
+    if (autoSaveStatus === 'saved') {
+      if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
+      autoSaveTimerRef.current = setTimeout(() => setAutoSaveStatus('idle'), 3000);
+    }
+    return () => { if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current); };
+  }, [autoSaveStatus]);
 
   // ── Markdown toolbar helpers ──
   function wrap(before: string, after = before) {
@@ -305,6 +320,8 @@ export default function NewAnnouncementPage() {
       if (!requestAck) {
         try { const prev = parseInt(localStorage.getItem('co_ack_nudge') ?? '0', 10) || 0; localStorage.setItem('co_ack_nudge', String(prev + 1)); } catch { /* ignore */ }
       }
+      spawnConfetti();
+      await new Promise(r => setTimeout(r, 600));
       router.push('/announcements');
     } catch (err) {
       const msg = err instanceof Error ? err.message : '';
@@ -321,20 +338,75 @@ export default function NewAnnouncementPage() {
   const warnings = source.length > 0 ? getPlatformWarnings(source) : [];
   const canFormat = !loading && title.trim().length > 0 && source.trim().length > 0 && spaceId.length > 0;
 
-  function ToolBtn({ title: t, onClick, children }: { title: string; onClick: () => void; children: React.ReactNode }) {
+  const tightestLimit = connectedPlatforms
+    .map(p => CHAR_LIMITS[p])
+    .filter((l): l is number => l !== null && l !== undefined)
+    .sort((a, b) => a - b)[0] ?? null;
+
+  const counterColor = tightestLimit
+    ? len > tightestLimit ? '#DC2626' : len > tightestLimit * 0.8 ? '#D97706' : 'var(--color-text-muted)'
+    : 'var(--color-text-muted)';
+
+  const previewPlatforms = connectedPlatforms.length > 0 ? connectedPlatforms : DEFAULT_PREVIEW_PLATFORMS;
+
+  function isInsideMarker(text: string, pos: number, marker: string): boolean {
+    const esc = marker.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const count = (text.slice(0, pos).match(new RegExp(esc, 'g')) ?? []).length;
+    return count % 2 === 1;
+  }
+  const fmtBold = isInsideMarker(source, cursorPos, '**');
+  const fmtItalic = !fmtBold && isInsideMarker(source, cursorPos, '*');
+  const fmtCode = isInsideMarker(source, cursorPos, '`');
+  const fmtStrike = isInsideMarker(source, cursorPos, '~~');
+
+  function spawnConfetti() {
+    const colors = ['#C84000', '#F59E0B', '#10B981', '#3B82F6', '#8B5CF6', '#EC4899', '#F97316'];
+    const particles = Array.from({ length: 55 }, (_, i) => ({
+      id: i,
+      x: 10 + Math.random() * 80,
+      color: colors[i % colors.length]!,
+      delay: Math.random() * 0.5,
+      dur: 0.8 + Math.random() * 0.7,
+      size: 6 + Math.random() * 6,
+      shape: Math.random() > 0.5 ? 'circle' : 'rect',
+    }));
+    setConfettiParticles(particles);
+    setTimeout(() => setConfettiParticles([]), 2500);
+  }
+
+  function Ring({ pct, color, size = 30 }: { pct: number; color: string; size?: number }) {
+    const r = (size - 5) / 2;
+    const circ = 2 * Math.PI * r;
+    return (
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ flexShrink: 0 }}>
+        <circle cx={size/2} cy={size/2} r={r} fill="none" stroke="var(--color-border)" strokeWidth="3.5" />
+        <circle cx={size/2} cy={size/2} r={r} fill="none" stroke={color} strokeWidth="3.5"
+          strokeDasharray={`${circ * Math.min(pct, 1)} ${circ}`}
+          strokeLinecap="round"
+          transform={`rotate(-90 ${size/2} ${size/2})`}
+          style={{ transition: 'stroke-dasharray 150ms ease, stroke 150ms ease' }}
+        />
+      </svg>
+    );
+  }
+
+  function ToolBtn({ title: t, onClick, children, active }: { title: string; onClick: () => void; children: React.ReactNode; active?: boolean }) {
     return (
       <button
         type="button"
         title={t}
         onClick={onClick}
         style={{
-          padding: '4px 8px', borderRadius: 5, border: '1px solid transparent',
-          background: 'none', cursor: 'pointer', color: 'var(--color-text-secondary)',
+          padding: '4px 8px', borderRadius: 5,
+          border: `1px solid ${active ? 'rgba(200,64,0,0.25)' : 'transparent'}`,
+          background: active ? 'rgba(200,64,0,0.08)' : 'none',
+          cursor: 'pointer',
+          color: active ? '#C84000' : 'var(--color-text-secondary)',
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           transition: 'all 100ms',
         }}
-        onMouseEnter={e => { const b = e.currentTarget; b.style.background = 'var(--color-surface-subtle)'; b.style.borderColor = 'var(--color-border)'; }}
-        onMouseLeave={e => { const b = e.currentTarget; b.style.background = 'none'; b.style.borderColor = 'transparent'; }}
+        onMouseEnter={e => { if (!active) { e.currentTarget.style.background = 'var(--color-surface-subtle)'; e.currentTarget.style.borderColor = 'var(--color-border)'; }}}
+        onMouseLeave={e => { if (!active) { e.currentTarget.style.background = 'none'; e.currentTarget.style.borderColor = 'transparent'; }}}
       >
         {children}
       </button>
@@ -349,6 +421,25 @@ export default function NewAnnouncementPage() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100%' }}>
+      {/* ── Confetti overlay ── */}
+      {confettiParticles.length > 0 && (
+        <div style={{ position: 'fixed', inset: 0, pointerEvents: 'none', zIndex: 9999, overflow: 'hidden' }}>
+          {confettiParticles.map(p => (
+            <div
+              key={p.id}
+              style={{
+                position: 'absolute', top: -16,
+                left: `${p.x}%`,
+                width: p.size, height: p.size,
+                borderRadius: p.shape === 'circle' ? '50%' : '2px',
+                background: p.color,
+                animation: `confetti-fall ${p.dur}s ease-in ${p.delay}s forwards`,
+              }}
+            />
+          ))}
+        </div>
+      )}
+
       {/* ── Sticky header strip ── */}
       <div style={{
         position: 'sticky', top: 0, zIndex: 20,
@@ -418,7 +509,12 @@ export default function NewAnnouncementPage() {
         {/* Right: autosave + presence */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginLeft: 'auto', flexShrink: 0 }}>
           {autoSaveStatus === 'saving' && <span style={{ fontSize: 11, color: 'var(--color-text-muted)' }}>Saving…</span>}
-          {autoSaveStatus === 'saved' && <span style={{ fontSize: 11, color: '#059669' }}>✓ Saved</span>}
+          {autoSaveStatus === 'saved' && (
+            <span key="saved" className="fade-up-in" style={{ fontSize: 11, color: '#059669', display: 'flex', alignItems: 'center', gap: 4 }}>
+              <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="#059669" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M1.5 5l2.5 2.5 5-5"/></svg>
+              Saved
+            </span>
+          )}
           {announcementId && currentUserId && (
             <PresenceAvatars announcementId={announcementId} currentUserId={currentUserId} />
           )}
@@ -430,13 +526,13 @@ export default function NewAnnouncementPage() {
         <div style={{ display: 'flex', alignItems: 'flex-start', flex: 1 }}>
           {/* Left: editor panel */}
           <div style={{ flex: 1, minWidth: 0, padding: '36px 40px 56px' }}>
-            <h1 style={{ margin: '0 0 28px', fontSize: 22, fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--color-text)' }}>
+            <h1 style={{ margin: '0 0 28px', fontSize: 22, fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--color-text)', opacity: textareaFocused ? 0.55 : 1, transition: 'opacity 300ms ease' }}>
               New announcement
             </h1>
 
             {/* Space selector */}
             {spaceList.length > 1 && (
-              <div style={{ marginBottom: 22 }}>
+              <div style={{ marginBottom: 22, opacity: textareaFocused ? 0.55 : 1, transition: 'opacity 300ms ease' }}>
                 <label style={{ display: 'block', fontSize: 11, fontWeight: 700, letterSpacing: '0.07em', textTransform: 'uppercase', color: 'var(--color-text-secondary)', marginBottom: 6 }}>Space</label>
                 <select value={spaceId} onChange={e => setSpaceId(e.target.value)} style={{
                   padding: '8px 12px', border: '1.5px solid var(--color-border)', borderRadius: 8,
@@ -449,7 +545,7 @@ export default function NewAnnouncementPage() {
             )}
 
             {/* Title */}
-            <div style={{ marginBottom: 24 }}>
+            <div style={{ marginBottom: 24, opacity: textareaFocused ? 0.55 : 1, transition: 'opacity 300ms ease' }}>
               <label style={{ display: 'block', fontSize: 11, fontWeight: 700, letterSpacing: '0.07em', textTransform: 'uppercase', color: 'var(--color-text-secondary)', marginBottom: 6 }}>Title</label>
               <input
                 type="text"
@@ -488,13 +584,13 @@ export default function NewAnnouncementPage() {
                   padding: '6px 10px', borderBottom: '1px solid var(--color-border)',
                   background: 'var(--color-bg)',
                 }}>
-                  <ToolBtn title="Bold" onClick={() => wrap('**', '**')}>
+                  <ToolBtn title="Bold" onClick={() => wrap('**', '**')} active={fmtBold}>
                     <span style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 14, lineHeight: 1 }}>B</span>
                   </ToolBtn>
-                  <ToolBtn title="Italic" onClick={() => wrap('*', '*')}>
+                  <ToolBtn title="Italic" onClick={() => wrap('*', '*')} active={fmtItalic}>
                     <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: 14, lineHeight: 1 }}>I</span>
                   </ToolBtn>
-                  <ToolBtn title="Inline code" onClick={() => wrap('`', '`')}>
+                  <ToolBtn title="Inline code" onClick={() => wrap('`', '`')} active={fmtCode}>
                     <span style={{ fontFamily: 'monospace', fontSize: 12 }}>{`<>`}</span>
                   </ToolBtn>
                   <ToolBtn title="Link" onClick={() => wrap('[', '](url)')}>
@@ -554,7 +650,7 @@ export default function NewAnnouncementPage() {
                       <path d="M0.5 4v6" strokeWidth="2.5" strokeLinecap="round" />
                     </svg>
                   </ToolBtn>
-                  <ToolBtn title="Strikethrough" onClick={() => wrap('~~', '~~')}>
+                  <ToolBtn title="Strikethrough" onClick={() => wrap('~~', '~~')} active={fmtStrike}>
                     <span style={{ fontSize: 13, textDecoration: 'line-through', lineHeight: 1, fontWeight: 500 }}>S</span>
                   </ToolBtn>
 
@@ -583,6 +679,7 @@ export default function NewAnnouncementPage() {
                   <div style={{ flex: 1 }} />
                   <button
                     type="button"
+                    className={!source.trim() && !aiPanelOpen ? 'ai-btn-pulse' : undefined}
                     onClick={() => {
                       setAiPanelOpen(p => !p);
                       setAiSuggestion('');
@@ -768,6 +865,11 @@ export default function NewAnnouncementPage() {
                       setRawPastedText(text); setPastedHadFormatting(true);
                     } else { setPastedHadFormatting(false); }
                   }}
+                  onFocus={() => setTextareaFocused(true)}
+                  onBlur={() => setTextareaFocused(false)}
+                  onKeyUp={e => setCursorPos(e.currentTarget.selectionStart)}
+                  onMouseUp={e => setCursorPos(e.currentTarget.selectionStart)}
+                  onClick={e => setCursorPos(e.currentTarget.selectionStart)}
                   placeholder={"Write your message in Markdown.\n\nChannelOps formats it natively for each platform — Slack mrkdwn, Telegram HTML, WhatsApp template, and more."}
                   style={{
                     width: '100%', padding: '16px 18px', boxSizing: 'border-box',
@@ -793,6 +895,16 @@ export default function NewAnnouncementPage() {
                       <span>⚠</span>{w}
                     </div>
                   ))}
+                </div>
+              )}
+
+              {/* Character counter */}
+              {len > 0 && (
+                <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 4 }}>
+                  <span style={{ fontSize: 11, color: counterColor, fontVariantNumeric: 'tabular-nums', transition: 'color 150ms' }}>
+                    {len.toLocaleString()} chars{tightestLimit ? ` / ${tightestLimit.toLocaleString()} limit` : ''}
+                    {tightestLimit && len > tightestLimit ? ' — over limit' : ''}
+                  </span>
                 </div>
               )}
             </div>
@@ -972,11 +1084,9 @@ export default function NewAnnouncementPage() {
                   <span style={{ width: 12, height: 12, borderRadius: '50%', border: '2px solid var(--color-border)', borderTopColor: '#C84000', display: 'inline-block', animation: 'spin 0.7s linear infinite' }} />
                   <span style={{ fontSize: 11, color: 'var(--color-text-muted)' }}>Loading channels…</span>
                 </div>
-              ) : connectedPlatforms.length === 0 ? (
-                <p style={{ fontSize: 11, color: 'var(--color-text-muted)', margin: 0 }}>No live channels connected yet.</p>
               ) : (
                 <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                  {connectedPlatforms.map(p => (
+                  {previewPlatforms.map(p => (
                     <button
                       key={p}
                       type="button"
@@ -1049,15 +1159,13 @@ export default function NewAnnouncementPage() {
               </p>
               {channelsLoading ? (
                 <div style={{ color: 'var(--color-text-muted)', fontSize: 12 }}>Loading…</div>
-              ) : connectedPlatforms.filter(p => CHAR_LIMITS[p] !== null && CHAR_LIMITS[p] !== undefined).length === 0 ? (
+              ) : previewPlatforms.filter(p => CHAR_LIMITS[p] !== null && CHAR_LIMITS[p] !== undefined).length === 0 ? (
                 <p style={{ fontSize: 11, color: 'var(--color-text-muted)', margin: 0, lineHeight: 1.5 }}>
-                  {connectedPlatforms.length === 0
-                    ? 'Connect channels to see platform limits here.'
-                    : 'No character limits apply to your connected platforms (e.g. Email).'}
+                  No character limits apply to your connected platforms (e.g. Email).
                 </p>
               ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-                  {connectedPlatforms
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+                  {previewPlatforms
                     .filter(p => CHAR_LIMITS[p] !== null && CHAR_LIMITS[p] !== undefined)
                     .map(p => {
                       const lim = CHAR_LIMITS[p] as number;
@@ -1067,20 +1175,18 @@ export default function NewAnnouncementPage() {
                       const bar = over ? '#DC2626' : near ? '#D97706' : '#059669';
                       const isSms = p === 'sms';
                       return (
-                        <div key={p}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 3, alignItems: 'baseline', gap: 4 }}>
-                            <span style={{ fontSize: 11, color: 'var(--color-text-secondary)', fontWeight: 500, flexShrink: 0 }}>
-                              {PLATFORM_LABELS[p] ?? p}
-                              {isSms && <span style={{ fontSize: 10, color: 'var(--color-text-muted)', fontWeight: 400, marginLeft: 4 }}>(per segment)</span>}
-                            </span>
-                            <span style={{ fontSize: 11, color: over ? '#DC2626' : 'var(--color-text-muted)', fontWeight: over ? 700 : 400, whiteSpace: 'nowrap' }}>
-                              {len}/{lim}
-                              {isSms && len > 0 && ` · ${Math.ceil(len / 153)} seg`}
-                              {over && ' ✗'}
-                            </span>
-                          </div>
-                          <div style={{ height: 3, background: 'var(--color-border)', borderRadius: 2, overflow: 'hidden' }}>
-                            <div style={{ height: '100%', width: `${pct * 100}%`, background: bar, borderRadius: 2, transition: 'width 120ms, background 120ms' }} />
+                        <div key={p} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          <Ring pct={pct} color={bar} />
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+                              <span style={{ fontSize: 11, color: 'var(--color-text-secondary)', fontWeight: 500 }}>
+                                {PLATFORM_LABELS[p] ?? p}
+                                {isSms && <span style={{ fontSize: 10, color: 'var(--color-text-muted)', marginLeft: 4 }}>(per seg)</span>}
+                              </span>
+                              <span style={{ fontSize: 11, color: over ? '#DC2626' : 'var(--color-text-muted)', fontWeight: over ? 700 : 400, whiteSpace: 'nowrap' }}>
+                                {len}/{lim}{isSms && len > 0 ? ` · ${Math.ceil(len / 153)}` : ''}{over ? ' ✗' : ''}
+                              </span>
+                            </div>
                           </div>
                         </div>
                       );
