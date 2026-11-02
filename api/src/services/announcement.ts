@@ -25,6 +25,7 @@ import type { WaCategory } from './wa-credits.js';
 import { checkLineCredits } from './line-credits.js';
 import { checkViberCredits } from './viber-credits.js';
 import type { ViberCategory } from './viber-classifier.js';
+import { checkEmailQuota, recordEmailSends } from './email-quota.js';
 
 async function notifyAdminsUrgent(db: Db, orgId: string, announcementId: string, title: string) {
   const resendKey = process.env['RESEND_API_KEY'];
@@ -398,11 +399,22 @@ export async function approveAndSend(
     await checkLineCredits(db, orgId, lineChannels.length);
   }
 
+  // ── Email quota pre-flight gate ───────────────────────────────────────────────
+  const emailChannels = liveChannels.filter(ch => ch.platform === 'email');
+  if (emailChannels.length > 0) {
+    await checkEmailQuota(db, orgId, emailChannels.length);
+  }
+
   // Prepare delivery rows for live channels.
   await initDeliveryRows(db, id, liveChannels.map(ch => ch.id));
 
   const delayMs = isScheduled ? sendAt!.getTime() - now.getTime() : 0;
   await dispatchAnnouncement(id, 'live', delayMs > 0 ? delayMs : undefined);
+
+  // Record email sends against the org's monthly quota (fire-and-forget on error)
+  if (emailChannels.length > 0) {
+    recordEmailSends(db, orgId, emailChannels.length).catch(() => void 0);
+  }
 
   // Seed ack rows if acknowledgment tracking is enabled
   if (announcement.requestAck) {

@@ -25,6 +25,13 @@ type Invoice = {
   createdAt: string;
 };
 
+type EmailUsage = {
+  used: number;
+  cap: number;
+  remaining: number;
+  overageRatePerThousandCents: number;
+};
+
 const PLAN_LABELS: Record<string, { name: string; price: number; channels: number; seats: number }> = {
   trial:      { name: 'Trial',      price: 0,   channels: 5,   seats: 2  },
   starter:    { name: 'Starter',    price: 99,  channels: 20,  seats: 3  },
@@ -57,20 +64,24 @@ function BillingPageInner() {
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
   const [period, setPeriod] = useState<'monthly' | 'annual'>('monthly');
   const [success, setSuccess] = useState(checkoutResult === 'success');
+  const [emailUsage, setEmailUsage] = useState<EmailUsage | null>(null);
 
   const loadBilling = useCallback(async () => {
     try {
-      const [billingRes, invoicesRes] = await Promise.all([
+      const [billingRes, invoicesRes, emailRes] = await Promise.all([
         fetch(`${BASE}/api/billing`, { credentials: 'include' }),
         fetch(`${BASE}/api/billing/invoices`, { credentials: 'include' }),
+        fetch(`${BASE}/api/email-usage`, { credentials: 'include' }),
       ]);
       if (!billingRes.ok) throw new Error(`HTTP ${billingRes.status}`);
-      const [billingData, invoicesData] = await Promise.all([
+      const [billingData, invoicesData, emailData] = await Promise.all([
         billingRes.json() as Promise<BillingInfo>,
         invoicesRes.ok ? (invoicesRes.json() as Promise<{ invoices: Invoice[] }>) : Promise.resolve({ invoices: [] }),
+        emailRes.ok ? (emailRes.json() as Promise<EmailUsage>) : Promise.resolve(null),
       ]);
       setBilling(billingData);
       setInvoices(invoicesData.invoices);
+      setEmailUsage(emailData);
       setLoading(false);
     } catch {
       setError('Failed to load billing info');
@@ -225,6 +236,40 @@ function BillingPageInner() {
               </div>
             </div>
           </div>
+
+          {/* Email usage meter */}
+          {emailUsage && (
+            <div style={card}>
+              <p style={{ fontSize: 11, fontWeight: 700, color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 14 }}>
+                Email sends this month
+              </p>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 8 }}>
+                <span style={{ fontSize: 13, color: 'var(--color-text)' }}>
+                  {emailUsage.used.toLocaleString()} / {emailUsage.cap.toLocaleString()} sends used
+                </span>
+                <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>
+                  {Math.round((emailUsage.used / Math.max(emailUsage.cap, 1)) * 100)}%
+                </span>
+              </div>
+              <div style={{ height: 6, background: 'var(--color-border)', borderRadius: 3, overflow: 'hidden', marginBottom: 8 }}>
+                <div style={{
+                  height: '100%',
+                  width: `${Math.min(100, Math.round((emailUsage.used / Math.max(emailUsage.cap, 1)) * 100))}%`,
+                  background: emailUsage.used >= emailUsage.cap ? '#DC2626' : emailUsage.used / emailUsage.cap > 0.8 ? '#D97706' : 'var(--color-brand)',
+                  borderRadius: 3,
+                  transition: 'width 0.3s ease',
+                }} />
+              </div>
+              <p style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>
+                {emailUsage.remaining.toLocaleString()} sends remaining
+                {emailUsage.used >= emailUsage.cap && (
+                  <span style={{ color: '#DC2626', marginLeft: 6 }}>
+                    · Overage at ${(emailUsage.overageRatePerThousandCents / 100).toFixed(2)}/1,000
+                  </span>
+                )}
+              </p>
+            </div>
+          )}
 
           {/* Upgrade / plan selection */}
           {!hasPaidPlan && (

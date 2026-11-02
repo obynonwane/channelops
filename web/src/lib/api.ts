@@ -1450,6 +1450,15 @@ export const waCredits = {
     ),
 };
 
+export const emailUsage = {
+  get: () => req<{
+    used: number;
+    cap: number;
+    remaining: number;
+    overageRatePerThousandCents: number;
+  }>('/api/email-usage'),
+};
+
 export const smsNumber = {
   get: () => req<SmsNumber | { status: 'none' }>('/api/sms/number'),
   activate: (months: 3 | 6 | 12) =>
