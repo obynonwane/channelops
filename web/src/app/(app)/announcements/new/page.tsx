@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { announcements, announcementVersions, spaces as spacesApi, channels as channelsApi, auth, team, type Space, type Variant } from '../../../../lib/api';
+import { announcements, announcementVersions, spaces as spacesApi, channels as channelsApi, auth, team, aiCompose, type Space, type Variant } from '../../../../lib/api';
 import { PLATFORM_COLORS, PLATFORM_LABELS } from '../../../../lib/platform';
 import { PresenceAvatars } from '../../../../components/PresenceAvatars';
 import { CostConfirmModal } from '../../../../components/CostConfirmModal';
@@ -131,6 +131,12 @@ export default function NewAnnouncementPage() {
   const [previewPlatform, setPreviewPlatform] = useState<string>('slack');
   const [connectedPlatforms, setConnectedPlatforms] = useState<string[]>([]);
   const [channelsLoading, setChannelsLoading] = useState(false);
+  const [aiPanelOpen, setAiPanelOpen] = useState(false);
+  const [aiMode, setAiMode] = useState<'draft' | 'improve'>('draft');
+  const [aiBrief, setAiBrief] = useState('');
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiSuggestion, setAiSuggestion] = useState('');
+  const [aiError, setAiError] = useState('');
 
   useEffect(() => {
     auth.session().then(s => {
@@ -550,28 +556,200 @@ export default function NewAnnouncementPage() {
 
                   {/* Paste-and-clean */}
                   {pastedHadFormatting && rawPastedText && (
-                    <>
-                      <div style={{ flex: 1 }} />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const cleaned = rawPastedText
-                            .replace(/<[^>]*>/g, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n')
-                            .replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
-                          setSource(cleaned);
-                          setPastedHadFormatting(false);
-                        }}
-                        style={{
-                          fontSize: 11, padding: '3px 10px', borderRadius: 5,
-                          background: 'rgba(59,130,246,0.1)', border: '1px solid rgba(59,130,246,0.25)',
-                          color: '#2563EB', cursor: 'pointer', fontWeight: 500, whiteSpace: 'nowrap',
-                        }}
-                      >
-                        Clean paste ✦
-                      </button>
-                    </>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const cleaned = rawPastedText
+                          .replace(/<[^>]*>/g, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n')
+                          .replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
+                        setSource(cleaned);
+                        setPastedHadFormatting(false);
+                      }}
+                      style={{
+                        fontSize: 11, padding: '3px 10px', borderRadius: 5,
+                        background: 'rgba(59,130,246,0.1)', border: '1px solid rgba(59,130,246,0.25)',
+                        color: '#2563EB', cursor: 'pointer', fontWeight: 500, whiteSpace: 'nowrap',
+                      }}
+                    >
+                      Clean paste ✦
+                    </button>
                   )}
+
+                  {/* AI Assist button — right side */}
+                  <div style={{ flex: 1 }} />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAiPanelOpen(p => !p);
+                      setAiSuggestion('');
+                      setAiError('');
+                      setAiMode(source.trim() ? 'improve' : 'draft');
+                    }}
+                    style={{
+                      display: 'flex', alignItems: 'center', gap: 5,
+                      fontSize: 12, padding: '4px 10px', borderRadius: 6,
+                      background: aiPanelOpen ? '#C84000' : 'rgba(200,64,0,0.08)',
+                      border: '1px solid rgba(200,64,0,0.2)',
+                      color: aiPanelOpen ? '#fff' : '#C84000',
+                      cursor: 'pointer', fontWeight: 600, whiteSpace: 'nowrap',
+                      transition: 'background 0.15s, color 0.15s',
+                    }}
+                  >
+                    <span style={{ fontSize: 13 }}>✦</span> AI Write
+                  </button>
                 </div>
+
+                {/* AI Assist panel */}
+                {aiPanelOpen && (
+                  <div style={{
+                    padding: '14px 16px', borderBottom: '1px solid var(--color-border)',
+                    background: 'rgba(200,64,0,0.03)',
+                  }}>
+                    {/* Mode tabs */}
+                    <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
+                      {(['draft', 'improve'] as const).map(m => (
+                        <button
+                          key={m}
+                          type="button"
+                          onClick={() => { setAiMode(m); setAiSuggestion(''); setAiError(''); }}
+                          style={{
+                            fontSize: 12, padding: '3px 12px', borderRadius: 5,
+                            background: aiMode === m ? '#C84000' : 'transparent',
+                            border: `1px solid ${aiMode === m ? '#C84000' : 'var(--color-border)'}`,
+                            color: aiMode === m ? '#fff' : 'var(--color-text-secondary)',
+                            cursor: 'pointer', fontWeight: 600,
+                          }}
+                        >
+                          {m === 'draft' ? 'Draft for me' : 'Improve this'}
+                        </button>
+                      ))}
+                    </div>
+
+                    {aiMode === 'draft' ? (
+                      <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
+                        <div style={{ flex: 1 }}>
+                          <textarea
+                            rows={2}
+                            value={aiBrief}
+                            onChange={e => setAiBrief(e.target.value)}
+                            placeholder="Describe your announcement in a sentence or two — e.g. 'Maintenance window Nov 15, 2hr downtime, partners need to update their config by Dec 1.'"
+                            style={{
+                              width: '100%', padding: '8px 10px', boxSizing: 'border-box',
+                              border: '1px solid var(--color-border)', borderRadius: 6,
+                              fontSize: 13, lineHeight: 1.5, resize: 'none',
+                              color: 'var(--color-text)', background: 'var(--color-surface)', outline: 'none',
+                            }}
+                            onFocus={e => { e.currentTarget.style.borderColor = '#C84000'; }}
+                            onBlur={e => { e.currentTarget.style.borderColor = 'var(--color-border)'; }}
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          disabled={aiLoading || !aiBrief.trim()}
+                          onClick={async () => {
+                            setAiLoading(true); setAiError(''); setAiSuggestion('');
+                            try {
+                              const r = await aiCompose.draft(aiBrief);
+                              setAiSuggestion(r.content);
+                            } catch (e) { setAiError(e instanceof Error ? e.message : 'AI error'); }
+                            finally { setAiLoading(false); }
+                          }}
+                          style={{
+                            padding: '8px 16px', borderRadius: 6, flexShrink: 0,
+                            background: aiLoading || !aiBrief.trim() ? '#E5E3DF' : '#C84000',
+                            color: aiLoading || !aiBrief.trim() ? '#9CA3AF' : '#fff',
+                            border: 'none', cursor: aiLoading || !aiBrief.trim() ? 'not-allowed' : 'pointer',
+                            fontSize: 13, fontWeight: 600,
+                          }}
+                        >
+                          {aiLoading ? 'Writing…' : 'Generate →'}
+                        </button>
+                      </div>
+                    ) : (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                        <p style={{ margin: 0, fontSize: 13, color: 'var(--color-text-secondary)', flex: 1 }}>
+                          AI will rewrite your current message — clearer, more direct, same intent.
+                        </p>
+                        <button
+                          type="button"
+                          disabled={aiLoading || !source.trim()}
+                          onClick={async () => {
+                            setAiLoading(true); setAiError(''); setAiSuggestion('');
+                            try {
+                              const r = await aiCompose.improve(source);
+                              setAiSuggestion(r.content);
+                            } catch (e) { setAiError(e instanceof Error ? e.message : 'AI error'); }
+                            finally { setAiLoading(false); }
+                          }}
+                          style={{
+                            padding: '8px 16px', borderRadius: 6, flexShrink: 0,
+                            background: aiLoading || !source.trim() ? '#E5E3DF' : '#C84000',
+                            color: aiLoading || !source.trim() ? '#9CA3AF' : '#fff',
+                            border: 'none', cursor: aiLoading || !source.trim() ? 'not-allowed' : 'pointer',
+                            fontSize: 13, fontWeight: 600,
+                          }}
+                        >
+                          {aiLoading ? 'Improving…' : 'Improve →'}
+                        </button>
+                      </div>
+                    )}
+
+                    {aiError && (
+                      <p style={{ margin: '8px 0 0', fontSize: 12, color: '#DC2626' }}>{aiError}</p>
+                    )}
+
+                    {/* Suggestion preview + accept/discard */}
+                    {aiSuggestion && (
+                      <div style={{
+                        marginTop: 12, border: '1px solid rgba(200,64,0,0.2)', borderRadius: 8,
+                        background: 'var(--color-surface)', overflow: 'hidden',
+                      }}>
+                        <div style={{
+                          padding: '8px 12px', borderBottom: '1px solid var(--color-border)',
+                          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                        }}>
+                          <span style={{ fontSize: 11, fontWeight: 600, color: '#C84000', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                            ✦ AI suggestion
+                          </span>
+                          <div style={{ display: 'flex', gap: 6 }}>
+                            <button
+                              type="button"
+                              onClick={() => { setSource(aiSuggestion); setAiSuggestion(''); setAiPanelOpen(false); }}
+                              style={{
+                                fontSize: 12, padding: '3px 12px', borderRadius: 5,
+                                background: '#C84000', color: '#fff', border: 'none',
+                                cursor: 'pointer', fontWeight: 600,
+                              }}
+                            >
+                              Use this
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setAiSuggestion('')}
+                              style={{
+                                fontSize: 12, padding: '3px 12px', borderRadius: 5,
+                                background: 'transparent', color: 'var(--color-text-secondary)',
+                                border: '1px solid var(--color-border)', cursor: 'pointer',
+                              }}
+                            >
+                              Discard
+                            </button>
+                          </div>
+                        </div>
+                        <div
+                          style={{
+                            padding: '12px 14px', fontSize: 13, lineHeight: 1.65,
+                            maxHeight: 220, overflowY: 'auto', whiteSpace: 'pre-wrap',
+                            fontFamily: '"JetBrains Mono", ui-monospace, monospace',
+                            color: 'var(--color-text)',
+                          }}
+                        >
+                          {aiSuggestion}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {/* Textarea */}
                 <textarea

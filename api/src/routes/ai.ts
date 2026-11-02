@@ -162,3 +162,64 @@ aiRoute.post('/chat', zValidator('json', chatSchema), async c => {
     return c.json({ reply: `AI error: ${String(err)}` }, 500);
   }
 });
+
+// POST /api/ai/compose — draft or improve an announcement
+const composeSchema = z.object({
+  mode: z.enum(['draft', 'improve']),
+  brief: z.string().max(500).optional(),
+  existingContent: z.string().max(8000).optional(),
+});
+
+aiRoute.post('/compose', zValidator('json', composeSchema), async c => {
+  const apiKey = process.env['ANTHROPIC_API_KEY'];
+  if (!apiKey) return c.json({ error: 'AI not configured' }, 503);
+
+  const { mode, brief, existingContent } = c.req.valid('json');
+  const client = new Anthropic({ apiKey });
+  const model = process.env['AI_HAIKU_MODEL'] ?? 'claude-haiku-4-5-20251001';
+
+  let prompt: string;
+
+  if (mode === 'draft') {
+    if (!brief?.trim()) return c.json({ error: 'brief is required for draft mode' }, 400);
+    prompt = `You are a B2B communications writer. Write a clear, professional announcement in Markdown based on this brief.
+
+BRIEF: ${brief}
+
+RULES:
+- Use ## for the subject/title line (one line only)
+- Write in plain, direct language — no corporate jargon
+- Include a specific call to action if implied by the brief
+- Keep it under 300 words
+- Use Markdown for structure (bold for key terms, bullet lists if there are multiple items)
+- Do NOT include an email subject line, greeting like "Hi team", or sign-off — just the body
+- Return ONLY the Markdown announcement content, nothing else`;
+  } else {
+    if (!existingContent?.trim()) return c.json({ error: 'existingContent is required for improve mode' }, 400);
+    prompt = `You are a B2B communications editor. Improve the announcement below: make it clearer, more direct, and more professional. Keep the same intent and all key facts.
+
+ORIGINAL:
+${existingContent}
+
+RULES:
+- Preserve all dates, numbers, URLs, and technical details exactly
+- Keep the same Markdown structure (headings, bullets, bold) unless restructuring improves clarity
+- Remove filler phrases and passive voice
+- Keep it under 300 words if possible
+- Return ONLY the improved Markdown content, nothing else`;
+  }
+
+  try {
+    const resp = await client.messages.create({
+      model,
+      max_tokens: 1024,
+      messages: [{ role: 'user', content: prompt }],
+    });
+    const block = resp.content[0];
+    const content = block?.type === 'text' ? block.text.trim() : '';
+    if (!content) return c.json({ error: 'No content generated' }, 500);
+    return c.json({ content });
+  } catch (err) {
+    return c.json({ error: `AI error: ${String(err)}` }, 500);
+  }
+});

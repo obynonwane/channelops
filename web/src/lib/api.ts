@@ -1600,6 +1600,21 @@ export const conversationAi = {
     req<{ draft: string }>(`/api/conversations/${id}/suggest-reply`, { method: 'POST' }),
 };
 
+// ─── AI compose ───────────────────────────────────────────────────────────────
+
+export const aiCompose = {
+  draft: (brief: string) =>
+    req<{ content: string }>('/api/ai/compose', {
+      method: 'POST',
+      body: JSON.stringify({ mode: 'draft', brief }),
+    }),
+  improve: (existingContent: string) =>
+    req<{ content: string }>('/api/ai/compose', {
+      method: 'POST',
+      body: JSON.stringify({ mode: 'improve', existingContent }),
+    }),
+};
+
 // ─── Push notifications ────────────────────────────────────────────────────────
 
 export const push = {
