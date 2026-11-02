@@ -75,6 +75,7 @@ export const orgs = pgTable('orgs', {
   archiveRetentionYears: integer('archive_retention_years').default(7),
   archiveS3Bucket:       text('archive_s3_bucket'),
   archiveS3Prefix:       text('archive_s3_prefix'),
+  onboardingCompletedAt: timestamp('onboarding_completed_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 

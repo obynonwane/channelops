@@ -1,27 +1,44 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import { auth } from '../lib/api';
+
+const BASE = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
 
 export function AuthGuard({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
     auth
       .session()
-      .then(s => {
-        if (s.user) {
-          setReady(true);
-        } else {
-          router.replace('/sign-in');
-        }
+      .then(async s => {
+        if (!s.user) { router.replace('/sign-in'); return; }
+
+        // Check if the org setup step has been completed.
+        // Invited users join an existing org that's already set up, so this
+        // only gates users who signed up directly and haven't named their org yet.
+        try {
+          const res = await fetch(`${BASE}/api/onboarding/status`, {
+            credentials: 'include',
+          });
+          if (res.ok) {
+            const data = await res.json() as { orgSetupComplete: boolean };
+            if (!data.orgSetupComplete && pathname !== '/setup') {
+              router.replace('/setup');
+              return;
+            }
+          }
+        } catch { /* non-fatal — let them through if check fails */ }
+
+        setReady(true);
       })
       .catch(() => {
         router.replace('/sign-in');
       });
-  }, [router]);
+  }, [router, pathname]);
 
   if (!ready) {
     return (
