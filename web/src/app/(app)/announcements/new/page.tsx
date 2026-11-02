@@ -626,44 +626,44 @@ export default function NewAnnouncementPage() {
                     </div>
 
                     {aiMode === 'draft' ? (
-                      <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
-                        <div style={{ flex: 1 }}>
-                          <textarea
-                            rows={2}
-                            value={aiBrief}
-                            onChange={e => setAiBrief(e.target.value)}
-                            placeholder="Describe your announcement in a sentence or two — e.g. 'Maintenance window Nov 15, 2hr downtime, partners need to update their config by Dec 1.'"
-                            style={{
-                              width: '100%', padding: '8px 10px', boxSizing: 'border-box',
-                              border: '1px solid var(--color-border)', borderRadius: 6,
-                              fontSize: 13, lineHeight: 1.5, resize: 'none',
-                              color: 'var(--color-text)', background: 'var(--color-surface)', outline: 'none',
-                            }}
-                            onFocus={e => { e.currentTarget.style.borderColor = '#C84000'; }}
-                            onBlur={e => { e.currentTarget.style.borderColor = 'var(--color-border)'; }}
-                          />
-                        </div>
-                        <button
-                          type="button"
-                          disabled={aiLoading || !aiBrief.trim()}
-                          onClick={async () => {
-                            setAiLoading(true); setAiError(''); setAiSuggestion('');
-                            try {
-                              const r = await aiCompose.draft(aiBrief);
-                              setAiSuggestion(r.content);
-                            } catch (e) { setAiError(e instanceof Error ? e.message : 'AI error'); }
-                            finally { setAiLoading(false); }
-                          }}
+                      <div>
+                        <textarea
+                          rows={2}
+                          value={aiBrief}
+                          onChange={e => setAiBrief(e.target.value)}
+                          placeholder="Describe your announcement in a sentence or two — e.g. 'Maintenance window Nov 15, 2hr downtime, partners need to update their config by Dec 1.'"
                           style={{
-                            padding: '8px 16px', borderRadius: 6, flexShrink: 0,
-                            background: aiLoading || !aiBrief.trim() ? '#E5E3DF' : '#C84000',
-                            color: aiLoading || !aiBrief.trim() ? '#9CA3AF' : '#fff',
-                            border: 'none', cursor: aiLoading || !aiBrief.trim() ? 'not-allowed' : 'pointer',
-                            fontSize: 13, fontWeight: 600,
+                            width: '100%', padding: '8px 10px', boxSizing: 'border-box',
+                            border: '1px solid var(--color-border)', borderRadius: 6,
+                            fontSize: 13, lineHeight: 1.5, resize: 'none', marginBottom: 8,
+                            color: 'var(--color-text)', background: 'var(--color-surface)', outline: 'none',
                           }}
-                        >
-                          {aiLoading ? 'Writing…' : 'Generate →'}
-                        </button>
+                          onFocus={e => { e.currentTarget.style.borderColor = '#C84000'; }}
+                          onBlur={e => { e.currentTarget.style.borderColor = 'var(--color-border)'; }}
+                        />
+                        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                          <button
+                            type="button"
+                            disabled={aiLoading || !aiBrief.trim()}
+                            onClick={async () => {
+                              setAiLoading(true); setAiError(''); setAiSuggestion('');
+                              try {
+                                const r = await aiCompose.draft(aiBrief);
+                                setAiSuggestion(r.content);
+                              } catch (e) { setAiError(e instanceof Error ? e.message : 'AI error'); }
+                              finally { setAiLoading(false); }
+                            }}
+                            style={{
+                              padding: '7px 18px', borderRadius: 6,
+                              background: aiLoading || !aiBrief.trim() ? '#E5E3DF' : '#C84000',
+                              color: aiLoading || !aiBrief.trim() ? '#9CA3AF' : '#fff',
+                              border: 'none', cursor: aiLoading || !aiBrief.trim() ? 'not-allowed' : 'pointer',
+                              fontSize: 13, fontWeight: 600,
+                            }}
+                          >
+                            {aiLoading ? 'Writing…' : 'Generate →'}
+                          </button>
+                        </div>
                       </div>
                     ) : (
                       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
