@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { announcements, announcementVersions, spaces as spacesApi, auth, team, type Space, type Variant } from '../../../../lib/api';
+import { announcements, announcementVersions, spaces as spacesApi, channels as channelsApi, auth, team, type Space, type Variant } from '../../../../lib/api';
 import { PLATFORM_COLORS, PLATFORM_LABELS } from '../../../../lib/platform';
 import { PresenceAvatars } from '../../../../components/PresenceAvatars';
 import { CostConfirmModal } from '../../../../components/CostConfirmModal';
@@ -17,8 +17,6 @@ const CHAR_LIMITS: Record<string, number | null> = {
 const PREVIEW_CHAR_LIMITS: Record<string, number> = {
   telegram: 4096, slack: 3000, discord: 2000, whatsapp: 1024, sms: 160,
 };
-
-const PREVIEW_PLATFORMS = ['slack', 'telegram', 'discord', 'whatsapp', 'sms'] as const;
 
 const STEPS = [
   { key: 'compose' as Stage, label: 'Compose' },
@@ -131,6 +129,8 @@ export default function NewAnnouncementPage() {
   const [aiSuggestionsDismissed, setAiSuggestionsDismissed] = useState(false);
   const [smartSchedule, setSmartSchedule] = useState<{ recommendedLabel: string; confidence: string; note: string } | null>(null);
   const [previewPlatform, setPreviewPlatform] = useState<string>('slack');
+  const [connectedPlatforms, setConnectedPlatforms] = useState<string[]>([]);
+  const [channelsLoading, setChannelsLoading] = useState(false);
 
   useEffect(() => {
     auth.session().then(s => {
@@ -169,6 +169,22 @@ export default function NewAnnouncementPage() {
     }, 2 * 60 * 1000);
     return () => clearInterval(interval);
   }, [announcementId, source, stage]);
+
+  // Fetch connected live channels for the selected space, derive unique platforms
+  useEffect(() => {
+    if (!spaceId) return;
+    setChannelsLoading(true);
+    channelsApi.list(spaceId)
+      .then(r => {
+        const live = r.channels.filter(c => c.env === 'live');
+        const unique = [...new Set(live.map(c => c.platform))];
+        setConnectedPlatforms(unique);
+        // If current preview platform isn't connected, switch to first connected one
+        setPreviewPlatform(prev => unique.includes(prev) ? prev : (unique[0] ?? prev));
+      })
+      .catch(() => {})
+      .finally(() => setChannelsLoading(false));
+  }, [spaceId]);
 
   // ── Markdown toolbar helpers ──
   function wrap(before: string, after = before) {
@@ -723,25 +739,34 @@ export default function NewAnnouncementPage() {
               <p style={{ margin: '0 0 10px', fontSize: 11, fontWeight: 700, letterSpacing: '0.07em', textTransform: 'uppercase', color: 'var(--color-text-secondary)' }}>
                 Live preview
               </p>
-              <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                {PREVIEW_PLATFORMS.map(p => (
-                  <button
-                    key={p}
-                    type="button"
-                    onClick={() => setPreviewPlatform(p)}
-                    style={{
-                      display: 'flex', alignItems: 'center', gap: 5,
-                      padding: '4px 9px', borderRadius: 5, fontSize: 11, fontWeight: 600,
-                      cursor: 'pointer', border: 'none', transition: 'all 100ms',
-                      background: previewPlatform === p ? '#C84000' : 'var(--color-surface)',
-                      color: previewPlatform === p ? '#fff' : 'var(--color-text-secondary)',
-                    }}
-                  >
-                    <span style={{ width: 5, height: 5, borderRadius: '50%', background: previewPlatform === p ? 'rgba(255,255,255,0.7)' : (PLATFORM_COLORS[p] ?? '#6B7280'), flexShrink: 0 }} />
-                    {PLATFORM_LABELS[p] ?? p}
-                  </button>
-                ))}
-              </div>
+              {channelsLoading ? (
+                <div style={{ height: 28, display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <span style={{ width: 12, height: 12, borderRadius: '50%', border: '2px solid var(--color-border)', borderTopColor: '#C84000', display: 'inline-block', animation: 'spin 0.7s linear infinite' }} />
+                  <span style={{ fontSize: 11, color: 'var(--color-text-muted)' }}>Loading channels…</span>
+                </div>
+              ) : connectedPlatforms.length === 0 ? (
+                <p style={{ fontSize: 11, color: 'var(--color-text-muted)', margin: 0 }}>No live channels connected yet.</p>
+              ) : (
+                <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                  {connectedPlatforms.map(p => (
+                    <button
+                      key={p}
+                      type="button"
+                      onClick={() => setPreviewPlatform(p)}
+                      style={{
+                        display: 'flex', alignItems: 'center', gap: 5,
+                        padding: '4px 9px', borderRadius: 5, fontSize: 11, fontWeight: 600,
+                        cursor: 'pointer', border: 'none', transition: 'all 100ms',
+                        background: previewPlatform === p ? '#C84000' : 'var(--color-surface)',
+                        color: previewPlatform === p ? '#fff' : 'var(--color-text-secondary)',
+                      }}
+                    >
+                      <span style={{ width: 5, height: 5, borderRadius: '50%', background: previewPlatform === p ? 'rgba(255,255,255,0.7)' : (PLATFORM_COLORS[p] ?? '#6B7280'), flexShrink: 0 }} />
+                      {PLATFORM_LABELS[p] ?? p}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Preview content */}
@@ -794,28 +819,46 @@ export default function NewAnnouncementPage() {
               <p style={{ margin: '0 0 10px', fontSize: 11, fontWeight: 700, letterSpacing: '0.07em', textTransform: 'uppercase', color: 'var(--color-text-secondary)' }}>
                 Platform limits
               </p>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-                {(['sms', 'whatsapp', 'discord', 'slack', 'telegram'] as const).map(p => {
-                  const lim = CHAR_LIMITS[p] as number;
-                  const pct = Math.min(len / lim, 1);
-                  const over = len > lim;
-                  const near = len > lim * 0.8 && !over;
-                  const bar = over ? '#DC2626' : near ? '#D97706' : '#059669';
-                  return (
-                    <div key={p}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 3 }}>
-                        <span style={{ fontSize: 11, color: 'var(--color-text-secondary)', fontWeight: 500 }}>{PLATFORM_LABELS[p]}</span>
-                        <span style={{ fontSize: 11, color: over ? '#DC2626' : 'var(--color-text-muted)', fontWeight: over ? 700 : 400 }}>
-                          {len}/{lim}{p === 'sms' && len > 0 ? ` (${Math.ceil(len / 153)}x)` : ''}{over ? ' ✗' : ''}
-                        </span>
-                      </div>
-                      <div style={{ height: 3, background: 'var(--color-border)', borderRadius: 2, overflow: 'hidden' }}>
-                        <div style={{ height: '100%', width: `${pct * 100}%`, background: bar, borderRadius: 2, transition: 'width 120ms, background 120ms' }} />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+              {channelsLoading ? (
+                <div style={{ color: 'var(--color-text-muted)', fontSize: 12 }}>Loading…</div>
+              ) : connectedPlatforms.filter(p => CHAR_LIMITS[p] !== null && CHAR_LIMITS[p] !== undefined).length === 0 ? (
+                <p style={{ fontSize: 11, color: 'var(--color-text-muted)', margin: 0, lineHeight: 1.5 }}>
+                  {connectedPlatforms.length === 0
+                    ? 'Connect channels to see platform limits here.'
+                    : 'No character limits apply to your connected platforms (e.g. Email).'}
+                </p>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+                  {connectedPlatforms
+                    .filter(p => CHAR_LIMITS[p] !== null && CHAR_LIMITS[p] !== undefined)
+                    .map(p => {
+                      const lim = CHAR_LIMITS[p] as number;
+                      const pct = Math.min(len / lim, 1);
+                      const over = len > lim;
+                      const near = len > lim * 0.8 && !over;
+                      const bar = over ? '#DC2626' : near ? '#D97706' : '#059669';
+                      const isSms = p === 'sms';
+                      return (
+                        <div key={p}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 3, alignItems: 'baseline', gap: 4 }}>
+                            <span style={{ fontSize: 11, color: 'var(--color-text-secondary)', fontWeight: 500, flexShrink: 0 }}>
+                              {PLATFORM_LABELS[p] ?? p}
+                              {isSms && <span style={{ fontSize: 10, color: 'var(--color-text-muted)', fontWeight: 400, marginLeft: 4 }}>(per segment)</span>}
+                            </span>
+                            <span style={{ fontSize: 11, color: over ? '#DC2626' : 'var(--color-text-muted)', fontWeight: over ? 700 : 400, whiteSpace: 'nowrap' }}>
+                              {len}/{lim}
+                              {isSms && len > 0 && ` · ${Math.ceil(len / 153)} seg`}
+                              {over && ' ✗'}
+                            </span>
+                          </div>
+                          <div style={{ height: 3, background: 'var(--color-border)', borderRadius: 2, overflow: 'hidden' }}>
+                            <div style={{ height: '100%', width: `${pct * 100}%`, background: bar, borderRadius: 2, transition: 'width 120ms, background 120ms' }} />
+                          </div>
+                        </div>
+                      );
+                    })}
+                </div>
+              )}
             </div>
           </div>
         </div>
