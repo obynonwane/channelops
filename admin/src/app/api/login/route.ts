@@ -15,7 +15,7 @@ function signAdminToken(payload: Record<string, unknown>): string {
   return `${data}.${sig}`;
 }
 
-export function verifyAdminToken(token: string): { role: 'admin' | 'superadmin' | 'growth'; email: string } | null {
+function verifyAdminToken(token: string): { role: 'admin' | 'superadmin' | 'growth'; email: string } | null {
   const dot = token.indexOf('.');
   if (dot === -1) return null;
   const data = token.slice(0, dot);

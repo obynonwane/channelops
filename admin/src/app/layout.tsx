@@ -40,14 +40,10 @@ async function checkAuth(): Promise<AuthResult> {
   const store = await cookies();
   const session = store.get('admin_session')?.value;
   if (!session) return { ok: false };
-
   const verified = verifyToken(session);
   if (verified) return { ok: true, role: verified.role, isBootstrap: verified.bootstrap };
-
-  // Backward compat: raw SUPER_ADMIN_PASSWORD sessions from before the JWT update
   const superPassword = process.env['SUPER_ADMIN_PASSWORD'];
   if (superPassword && session === superPassword) return { ok: true, role: 'superadmin', isBootstrap: true };
-
   return { ok: false };
 }
 
@@ -57,11 +53,54 @@ const ROLE_LABELS: Record<string, string> = {
   growth: 'Growth',
 };
 
-const ROLE_BADGE_COLORS: Record<string, string> = {
-  admin: '#374151',
-  superadmin: '#C84000',
-  growth: '#10b981',
+const ROLE_COLORS: Record<string, { bg: string; text: string }> = {
+  admin:      { bg: '#1e293b', text: '#94a3b8' },
+  superadmin: { bg: '#431407', text: '#fb923c' },
+  growth:     { bg: '#052e16', text: '#4ade80' },
 };
+
+type NavItem = { href: string; label: string; icon: string };
+type NavGroup = { title: string; items: NavItem[] };
+
+function buildNav(isSuper: boolean, isGrowth: boolean): NavGroup[] {
+  return [
+    {
+      title: 'Data',
+      items: [
+        { href: '/orgs',  label: 'Organisations', icon: '🏢' },
+        { href: '/users', label: 'Users',          icon: '👤' },
+      ],
+    },
+    {
+      title: 'Platform',
+      items: [
+        { href: '/plan-configs',  label: 'Plans',        icon: '📋' },
+        { href: '/feature-flags', label: 'Feature flags', icon: '🚩' },
+        ...(isSuper ? [{ href: '/approval-queue', label: 'Approvals', icon: '✅' }] : []),
+      ],
+    },
+    ...(isSuper ? [{
+      title: 'Access',
+      items: [
+        { href: '/admin-users', label: 'Admin team', icon: '🛡️' },
+        { href: '/sessions',    label: 'Sessions',   icon: '🔑' },
+      ],
+    }] : []),
+    {
+      title: 'Reports',
+      items: [
+        { href: '/analytics', label: 'Analytics', icon: '📊' },
+        { href: '/audit-log', label: 'Audit log',  icon: '📜' },
+      ],
+    },
+    ...(isSuper ? [{
+      title: 'System',
+      items: [
+        { href: '/system-settings', label: 'Settings', icon: '⚙️' },
+      ],
+    }] : []),
+  ];
+}
 
 export default async function AdminLayout({ children }: { children: ReactNode }) {
   const headerList = await headers();
@@ -79,89 +118,188 @@ export default async function AdminLayout({ children }: { children: ReactNode })
     isBootstrap = auth.isBootstrap;
   }
 
-  const roleLabel = ROLE_LABELS[role] ?? 'Admin';
   const isSuper = role === 'superadmin';
-  const badgeColor = ROLE_BADGE_COLORS[role] ?? '#374151';
+  const isGrowth = role === 'growth';
+  const roleLabel = ROLE_LABELS[role] ?? 'Admin';
+  const roleStyle = ROLE_COLORS[role] ?? ROLE_COLORS['admin']!;
+  const navGroups = buildNav(isSuper, isGrowth);
+
+  if (isLoginPage) {
+    return (
+      <html lang="en">
+        <head>
+          <meta charSet="utf-8" />
+          <meta name="viewport" content="width=device-width, initial-scale=1" />
+        </head>
+        <body style={{ margin: 0, fontFamily: 'system-ui, -apple-system, sans-serif', background: '#F7F6F3' }}>
+          {children}
+        </body>
+      </html>
+    );
+  }
 
   return (
     <html lang="en">
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <style>{`
+          * { box-sizing: border-box; }
+          body { margin: 0; }
+          .nav-link {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 14px;
+            border-radius: 7px;
+            font-size: 13.5px;
+            font-weight: 500;
+            color: #9ca3af;
+            text-decoration: none;
+            transition: background 0.15s, color 0.15s;
+            cursor: pointer;
+          }
+          .nav-link:hover {
+            background: rgba(255,255,255,0.07);
+            color: #f9fafb;
+          }
+          .nav-link.active {
+            background: rgba(200,64,0,0.18);
+            color: #fb923c;
+          }
+          .nav-icon {
+            font-size: 15px;
+            width: 20px;
+            text-align: center;
+            flex-shrink: 0;
+          }
+        `}</style>
       </head>
-      <body style={{ margin: 0, fontFamily: 'system-ui, -apple-system, sans-serif', background: '#F7F6F3' }}>
-        {!isLoginPage && (
-          <nav style={{
-            background: '#0F0E0C',
-            color: '#fff',
-            padding: '0 1.5rem',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '2rem',
-            height: 52,
-            position: 'sticky',
-            top: 0,
-            zIndex: 100,
-          }}>
-            <a href="/" style={{ fontWeight: 700, fontSize: 15, color: '#C84000', textDecoration: 'none' }}>
-              {APP_NAME} Admin
+      <body style={{ margin: 0, fontFamily: 'system-ui, -apple-system, sans-serif', background: '#f1f0ee', display: 'flex', minHeight: '100vh' }}>
+
+        {/* ── Sidebar ── */}
+        <aside style={{
+          width: 232,
+          minWidth: 232,
+          background: '#111110',
+          display: 'flex',
+          flexDirection: 'column',
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          bottom: 0,
+          zIndex: 50,
+          overflowY: 'auto',
+        }}>
+          {/* Logo */}
+          <div style={{ padding: '20px 18px 16px', borderBottom: '1px solid rgba(255,255,255,0.07)' }}>
+            <a href="/" style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 10 }}>
+              <div style={{
+                width: 32, height: 32, borderRadius: 8,
+                background: '#C84000',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                fontSize: 15, fontWeight: 800, color: '#fff', flexShrink: 0,
+              }}>C</div>
+              <div>
+                <div style={{ fontSize: 14, fontWeight: 700, color: '#f9fafb', lineHeight: 1.2 }}>{APP_NAME}</div>
+                <div style={{ fontSize: 10, color: '#6b7280', letterSpacing: '0.06em', textTransform: 'uppercase' }}>Admin</div>
+              </div>
             </a>
-            <a href="/orgs" style={{ color: '#ccc', fontSize: 14, textDecoration: 'none' }}>Orgs</a>
-            <a href="/plan-configs" style={{ color: '#ccc', fontSize: 14, textDecoration: 'none' }}>Plans</a>
-            <a href="/feature-flags" style={{ color: '#ccc', fontSize: 14, textDecoration: 'none' }}>Flags</a>
-            {isSuper && <a href="/approval-queue" style={{ color: '#ccc', fontSize: 14, textDecoration: 'none' }}>Approvals</a>}
-            <a href="/users" style={{ color: '#ccc', fontSize: 14, textDecoration: 'none' }}>Users</a>
-            {isSuper && <a href="/admin-users" style={{ color: '#ccc', fontSize: 14, textDecoration: 'none' }}>Admins</a>}
-            {isSuper && <a href="/sessions" style={{ color: '#ccc', fontSize: 14, textDecoration: 'none' }}>Sessions</a>}
-            <a href="/analytics" style={{ color: '#ccc', fontSize: 14, textDecoration: 'none' }}>Analytics</a>
-            <a href="/audit-log" style={{ color: '#ccc', fontSize: 14, textDecoration: 'none' }}>Audit log</a>
-            {isSuper && <a href="/system-settings" style={{ color: '#ccc', fontSize: 14, textDecoration: 'none' }}>Settings</a>}
-            <span style={{ flex: 1 }} />
-            {/* Role badge */}
-            <span style={{
-              fontSize: 11,
-              fontWeight: 700,
-              letterSpacing: '0.05em',
-              padding: '3px 10px',
-              borderRadius: 20,
-              background: badgeColor,
-              color: '#fff',
+          </div>
+
+          {/* Nav groups */}
+          <nav style={{ flex: 1, padding: '12px 10px' }}>
+            {navGroups.map(group => (
+              <div key={group.title} style={{ marginBottom: 24 }}>
+                <div style={{
+                  fontSize: 10.5, fontWeight: 700, color: '#4b5563',
+                  letterSpacing: '0.08em', textTransform: 'uppercase',
+                  padding: '0 10px', marginBottom: 4,
+                }}>
+                  {group.title}
+                </div>
+                {group.items.map(item => {
+                  const isActive = pathname === item.href || pathname.startsWith(item.href + '/');
+                  return (
+                    <a
+                      key={item.href}
+                      href={item.href}
+                      className={`nav-link${isActive ? ' active' : ''}`}
+                    >
+                      <span className="nav-icon">{item.icon}</span>
+                      {item.label}
+                    </a>
+                  );
+                })}
+              </div>
+            ))}
+          </nav>
+
+          {/* Bottom: role + sign out */}
+          <div style={{ padding: '12px 10px', borderTop: '1px solid rgba(255,255,255,0.07)' }}>
+            <div style={{
+              display: 'flex', alignItems: 'center', gap: 10,
+              padding: '8px 10px', borderRadius: 8,
+              background: roleStyle.bg,
+              marginBottom: 6,
             }}>
-              {roleLabel}
-            </span>
+              <div style={{
+                width: 28, height: 28, borderRadius: '50%',
+                background: '#C84000',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                fontSize: 12, fontWeight: 700, color: '#fff', flexShrink: 0,
+              }}>
+                {roleLabel[0]}
+              </div>
+              <div>
+                <div style={{ fontSize: 12, fontWeight: 600, color: roleStyle.text, lineHeight: 1.3 }}>{roleLabel}</div>
+                <div style={{ fontSize: 10.5, color: '#4b5563' }}>Signed in</div>
+              </div>
+            </div>
             <form action="/api/login" method="post">
               <input type="hidden" name="_action" value="logout" />
-              <button
-                type="submit"
-                style={{ background: 'none', border: 'none', color: '#888', fontSize: 13, cursor: 'pointer' }}
-              >
+              <button type="submit" className="nav-link" style={{
+                width: '100%', border: 'none', background: 'none',
+                fontFamily: 'inherit', textAlign: 'left',
+              }}>
+                <span className="nav-icon">↩</span>
                 Sign out
               </button>
             </form>
-          </nav>
-        )}
-        {isBootstrap && !isLoginPage && (
-          <div style={{
-            background: '#78350F',
-            color: '#FDE68A',
-            padding: '0.65rem 1.5rem',
-            fontSize: 13,
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.5rem',
-            flexWrap: 'wrap',
-          }}>
-            <span style={{ fontWeight: 700 }}>Bootstrap mode.</span>
-            Go to{' '}
-            <a href="/admin-users" style={{ color: '#FDE68A', fontWeight: 600 }}>Admin team</a>
-            {' '}to create your personal superadmin account, then remove{' '}
-            <code style={{ background: 'rgba(0,0,0,0.25)', padding: '1px 6px', borderRadius: 3, fontFamily: 'monospace' }}>SUPER_ADMIN_PASSWORD</code>
-            {' '}from your environment.
           </div>
-        )}
-        <main style={{ padding: isLoginPage ? 0 : '2rem' }}>
-          {children}
-        </main>
+        </aside>
+
+        {/* ── Main area ── */}
+        <div style={{ flex: 1, marginLeft: 232, display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
+
+          {/* Bootstrap banner */}
+          {isBootstrap && (
+            <div style={{
+              background: '#7c2d12',
+              color: '#fed7aa',
+              padding: '10px 28px',
+              fontSize: 13,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              flexWrap: 'wrap',
+            }}>
+              <span style={{ fontSize: 15 }}>⚠️</span>
+              <span style={{ fontWeight: 700 }}>Bootstrap mode.</span>
+              <span>Go to</span>
+              <a href="/admin-users" style={{ color: '#fdba74', fontWeight: 600 }}>Admin team</a>
+              <span>to create a named superadmin account, then remove</span>
+              <code style={{ background: 'rgba(0,0,0,0.3)', padding: '1px 7px', borderRadius: 4, fontFamily: 'monospace', fontSize: 12 }}>SUPER_ADMIN_PASSWORD</code>
+              <span>from your environment.</span>
+            </div>
+          )}
+
+          {/* Page content */}
+          <main style={{ flex: 1, padding: '32px 36px', maxWidth: 1280 }}>
+            {children}
+          </main>
+        </div>
+
       </body>
     </html>
   );
