@@ -132,6 +132,10 @@ export default function NewAnnouncementPage() {
   const [connectedPlatforms, setConnectedPlatforms] = useState<string[]>([]);
   const [channelsLoading, setChannelsLoading] = useState(false);
   const [aiPanelOpen, setAiPanelOpen] = useState(false);
+  const [previewWidth, setPreviewWidth] = useState(340);
+  const isDraggingRef = useRef(false);
+  const dragStartXRef = useRef(0);
+  const dragStartWidthRef = useRef(340);
   const [aiMode, setAiMode] = useState<'draft' | 'improve'>('draft');
   const [aiBrief, setAiBrief] = useState('');
   const [aiLoading, setAiLoading] = useState(false);
@@ -902,10 +906,56 @@ export default function NewAnnouncementPage() {
             </button>
           </div>
 
+          {/* Drag handle */}
+          <div
+            style={{
+              width: 12, flexShrink: 0, cursor: 'col-resize',
+              position: 'sticky', top: 52, height: 'calc(100vh - 52px)',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              background: 'transparent',
+              transition: 'background 0.15s',
+              zIndex: 10,
+            }}
+            onMouseEnter={e => { e.currentTarget.style.background = 'rgba(200,64,0,0.06)'; }}
+            onMouseLeave={e => { if (!isDraggingRef.current) e.currentTarget.style.background = 'transparent'; }}
+            onMouseDown={e => {
+              e.preventDefault();
+              isDraggingRef.current = true;
+              dragStartXRef.current = e.clientX;
+              dragStartWidthRef.current = previewWidth;
+              document.body.style.cursor = 'col-resize';
+              document.body.style.userSelect = 'none';
+
+              const onMove = (ev: MouseEvent) => {
+                if (!isDraggingRef.current) return;
+                const delta = dragStartXRef.current - ev.clientX;
+                const next = Math.min(700, Math.max(220, dragStartWidthRef.current + delta));
+                setPreviewWidth(next);
+              };
+              const onUp = () => {
+                isDraggingRef.current = false;
+                document.body.style.cursor = '';
+                document.body.style.userSelect = '';
+                document.removeEventListener('mousemove', onMove);
+                document.removeEventListener('mouseup', onUp);
+              };
+              document.addEventListener('mousemove', onMove);
+              document.addEventListener('mouseup', onUp);
+            }}
+          >
+            {/* Grip indicator — 1px line with dots */}
+            <div style={{ position: 'relative', width: 1, height: '100%', background: 'var(--color-border)', pointerEvents: 'none' }}>
+              <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%,-50%)', display: 'flex', flexDirection: 'column', gap: 3 }}>
+                {[0,1,2,3].map(i => (
+                  <div key={i} style={{ width: 3, height: 3, borderRadius: '50%', background: 'var(--color-text-secondary)', opacity: 0.4 }} />
+                ))}
+              </div>
+            </div>
+          </div>
+
           {/* Right: live preview panel */}
           <div style={{
-            width: 340, flexShrink: 0,
-            borderLeft: '1px solid var(--color-border)',
+            width: previewWidth, flexShrink: 0,
             position: 'sticky', top: 52,
             height: 'calc(100vh - 52px)',
             overflowY: 'auto',
