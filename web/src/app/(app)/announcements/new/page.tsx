@@ -143,6 +143,7 @@ export default function NewAnnouncementPage() {
   const [aiLoading, setAiLoading] = useState(false);
   const [aiSuggestion, setAiSuggestion] = useState('');
   const [aiError, setAiError] = useState('');
+  const [emailSubject, setEmailSubject] = useState('');
   const [cursorPos, setCursorPos] = useState(0);
   const [textareaFocused, setTextareaFocused] = useState(false);
   const [confettiParticles, setConfettiParticles] = useState<Array<{ id: number; x: number; color: string; delay: number; dur: number; size: number; shape: string }>>([]);
@@ -235,6 +236,7 @@ export default function NewAnnouncementPage() {
     try {
       const { announcement } = await announcements.create({
         spaceId, title, source,
+        ...(emailSubject.trim() && { emailSubject: emailSubject.trim() }),
         ...(attachments.length > 0 && { attachmentUrls: attachments.map(a => a.url) }),
       });
       setAnnouncementId(announcement.id);
@@ -563,6 +565,36 @@ export default function NewAnnouncementPage() {
                 onBlur={e => (e.currentTarget.style.borderColor = 'var(--color-border)')}
               />
             </div>
+
+            {/* Email subject — only when email channel is connected */}
+            {connectedPlatforms.includes('email') && (
+              <div style={{ marginBottom: 24, opacity: textareaFocused ? 0.55 : 1, transition: 'opacity 300ms ease' }}>
+                <label style={{ display: 'block', fontSize: 11, fontWeight: 700, letterSpacing: '0.07em', textTransform: 'uppercase', color: 'var(--color-text-secondary)', marginBottom: 6 }}>
+                  Email subject
+                  <span style={{ marginLeft: 6, fontSize: 10, fontWeight: 400, textTransform: 'none', color: 'var(--color-text-muted)', letterSpacing: 0 }}>
+                    overrides title for email delivery
+                  </span>
+                </label>
+                <input
+                  type="text"
+                  value={emailSubject}
+                  onChange={e => setEmailSubject(e.target.value)}
+                  placeholder={title || 'e.g. Action required: update your config by Dec 1'}
+                  style={{
+                    width: '100%', padding: '11px 14px', boxSizing: 'border-box',
+                    border: '1.5px solid var(--color-border)', borderRadius: 9,
+                    fontSize: 14, color: 'var(--color-text)',
+                    background: 'var(--color-surface)', outline: 'none',
+                    transition: 'border-color 150ms', fontFamily: 'inherit',
+                  }}
+                  onFocus={e => (e.currentTarget.style.borderColor = '#C84000')}
+                  onBlur={e => (e.currentTarget.style.borderColor = 'var(--color-border)')}
+                />
+                <p style={{ margin: '5px 0 0', fontSize: 11, color: 'var(--color-text-muted)', lineHeight: 1.5 }}>
+                  Leave blank to use the title as the subject line.
+                </p>
+              </div>
+            )}
 
             {/* Message editor */}
             <div style={{ marginBottom: 20 }}>
