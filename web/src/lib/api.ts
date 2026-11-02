@@ -370,6 +370,7 @@ export const conversations = {
 
 export type Partner = {
   id: string;
+  spaceId: string;
   name: string;
   description: string | null;
   contactName: string | null;
@@ -383,10 +384,12 @@ export type Partner = {
 };
 
 export const partners = {
-  list: (engagement?: 'active' | 'at_risk' | 'inactive') =>
-    req<{ partners: Partner[] }>(engagement ? `/api/partners?engagement=${engagement}` : '/api/partners'),
+  list: (spaceId: string, engagement?: 'active' | 'at_risk' | 'inactive') =>
+    req<{ partners: Partner[] }>(
+      `/api/partners?spaceId=${spaceId}${engagement ? `&engagement=${engagement}` : ''}`
+    ),
   get: (id: string) => req<{ partner: Partner & { channels: { id: string; name: string; platform: string; env: string }[] } }>(`/api/partners/${id}`),
-  create: (body: { name: string; description?: string; contactName?: string; contactEmail?: string; website?: string; tags?: string[] }) =>
+  create: (body: { spaceId: string; name: string; description?: string; contactName?: string; contactEmail?: string; website?: string; tags?: string[] }) =>
     req<{ partner: Partner }>('/api/partners', {
       method: 'POST',
       body: JSON.stringify(body),

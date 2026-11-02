@@ -5,7 +5,7 @@ import { eq, and, sql, gte, count } from 'drizzle-orm';
 import { randomBytes } from 'node:crypto';
 import { getDb } from '../database.js';
 import { orgContext } from '../middleware/org-context.js';
-import { partners, channels, channelHealth, frequencyLog, partnerPortalTokens } from '../db/schema.js';
+import { partners, channels, channelHealth, frequencyLog, partnerPortalTokens, spaces } from '../db/schema.js';
 import type { HonoEnv } from '../hono-types.js';
 
 export const partnersRoute = new Hono<HonoEnv>();
@@ -13,6 +13,7 @@ export const partnersRoute = new Hono<HonoEnv>();
 partnersRoute.use(orgContext);
 
 const createSchema = z.object({
+  spaceId: z.string().uuid(),
   name: z.string().min(1).max(200),
   description: z.string().max(1000).optional(),
   contactName: z.string().max(200).optional(),
@@ -28,9 +29,15 @@ partnersRoute.get('/', async c => {
   const orgId = c.get('orgId');
   const db = getDb();
   const engagement = c.req.query('engagement'); // 'active' | 'at_risk' | 'inactive'
+  const spaceId = c.req.query('spaceId');
+  if (!spaceId) return c.json({ error: 'spaceId query param is required' }, 400);
+
+  // Verify space belongs to this org
+  const space = await db.query.spaces.findFirst({ where: and(eq(spaces.id, spaceId), eq(spaces.orgId, orgId)) });
+  if (!space) return c.json({ error: 'Space not found' }, 404);
 
   try {
-    const baseConditions = [eq(partners.orgId, orgId)];
+    const baseConditions = [eq(partners.orgId, orgId), eq(partners.spaceId, spaceId)];
     if (engagement && ['active', 'at_risk', 'inactive'].includes(engagement)) {
       baseConditions.push(eq(partners.engagementStatus, engagement));
     }
@@ -122,11 +129,16 @@ partnersRoute.post('/', zValidator('json', createSchema), async c => {
   const body = c.req.valid('json');
   const db = getDb();
 
+  // Verify space belongs to this org
+  const space = await db.query.spaces.findFirst({ where: and(eq(spaces.id, body.spaceId), eq(spaces.orgId, orgId)) });
+  if (!space) return c.json({ error: 'Space not found' }, 404);
+
   try {
     const [created] = await db
       .insert(partners)
       .values({
         orgId,
+        spaceId: body.spaceId,
         name: body.name,
         meta: {
           description: body.description,

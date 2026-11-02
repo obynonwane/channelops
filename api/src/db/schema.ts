@@ -163,6 +163,7 @@ export const platformConnections = pgTable('platform_connections', {
 export const partners = pgTable('partners', {
   id: uuid('id').primaryKey().defaultRandom(),
   orgId: uuid('org_id').notNull().references(() => orgs.id),
+  spaceId: uuid('space_id').notNull().references(() => spaces.id, { onDelete: 'cascade' }),
   name: text('name').notNull(),
   timezone: text('timezone'), // IANA timezone string e.g. 'Europe/London' — §8.10
   preferredLanguage: text('preferred_language').notNull().default('en'),

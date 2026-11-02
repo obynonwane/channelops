@@ -82,6 +82,7 @@ importRoute.post('/:spaceId/partners', async c => {
     try {
       await db.insert(partners).values({
         orgId,
+        spaceId,
         name,
         meta: {
           ...(col(headers, row, 'email') && { email: col(headers, row, 'email') }),
@@ -135,7 +136,7 @@ importRoute.post('/:spaceId/email-channels', async c => {
 
     try {
       // Upsert partner
-      const [partner] = await db.insert(partners).values({ orgId, name: partnerName })
+      const [partner] = await db.insert(partners).values({ orgId, spaceId, name: partnerName })
         .onConflictDoNothing().returning();
       const partnerId = partner?.id;
 
@@ -193,7 +194,7 @@ importRoute.post('/:spaceId/sms-channels', async c => {
     const partnerName = col(headers, row, 'partner_name') || name;
 
     try {
-      const [partner] = await db.insert(partners).values({ orgId, name: partnerName })
+      const [partner] = await db.insert(partners).values({ orgId, spaceId, name: partnerName })
         .onConflictDoNothing().returning();
       const partnerId = partner?.id;
 
@@ -231,6 +232,7 @@ importRoute.post(
   zValidator('json', emailContactsSchema),
   async c => {
     const orgId = c.get('orgId');
+    const spaceId = c.req.param('spaceId');
     const { contacts } = c.req.valid('json');
 
     const db = getDb();
@@ -250,7 +252,7 @@ importRoute.post(
       const partnerName = (contact.partnerName?.trim()) || name;
 
       try {
-        const [partner] = await db.insert(partners).values({ orgId, name: partnerName })
+        const [partner] = await db.insert(partners).values({ orgId, spaceId, name: partnerName })
           .onConflictDoNothing().returning();
         const partnerId = partner?.id;
 

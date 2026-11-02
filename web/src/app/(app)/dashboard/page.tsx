@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { stats, auth, partners, channels as channelsApi, type DashboardStats } from '../../../lib/api';
+import { stats, auth, partners, spaces as spacesApi, channels as channelsApi, type DashboardStats } from '../../../lib/api';
 
 function greeting(): string {
   const h = new Date().getHours();
@@ -436,7 +436,7 @@ export default function DashboardPage() {
   useEffect(() => {
     Promise.all([
       stats.dashboard(),
-      partners.list().then(r => r.partners.length).catch(() => 0),
+      spacesApi.list().then(r => r.spaces[0] ? partners.list(r.spaces[0].id).then(p => p.partners.length) : 0).catch(() => 0),
       auth.session().then(s => s.user?.name ?? '').catch(() => ''),
       channelsApi.list().then(r => r.channels as ChannelHealthItem[]).catch(() => [] as ChannelHealthItem[]),
     ]).then(([s, pCount, name, chans]) => {

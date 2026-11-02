@@ -197,7 +197,7 @@ function RemovePartnerModal({
   );
 }
 
-function AddPartnerModal({ onClose, onCreated }: { onClose: () => void; onCreated: (p: Partner) => void }) {
+function AddPartnerModal({ spaceId, onClose, onCreated }: { spaceId: string; onClose: () => void; onCreated: (p: Partner) => void }) {
   const [name, setName] = useState('');
   const [contactName, setContactName] = useState('');
   const [contactEmail, setContactEmail] = useState('');
@@ -212,6 +212,7 @@ function AddPartnerModal({ onClose, onCreated }: { onClose: () => void; onCreate
     setError('');
     try {
       const res = await api.create({
+        spaceId,
         name: name.trim(),
         ...(contactName.trim() && { contactName: contactName.trim() }),
         ...(contactEmail.trim() && { contactEmail: contactEmail.trim() }),
@@ -449,18 +450,28 @@ export default function PartnersPage() {
   const [search, setSearch] = useState('');
   const [engagementFilter, setEngagementFilter] = useState<'all' | 'active' | 'at_risk' | 'inactive'>('all');
   const [removeTarget, setRemoveTarget] = useState<Partner | null>(null);
-  const [defaultSpaceId, setDefaultSpaceId] = useState<string | null>(null);
+  const [spaceList, setSpaceList] = useState<{ id: string; name: string }[]>([]);
+  const [selectedSpaceId, setSelectedSpaceId] = useState<string | null>(null);
   const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
-    api.list()
+    spacesApi.list()
+      .then(r => {
+        setSpaceList(r.spaces);
+        if (r.spaces[0]) setSelectedSpaceId(r.spaces[0].id);
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!selectedSpaceId) return;
+    setLoading(true);
+    setLoadError('');
+    api.list(selectedSpaceId)
       .then(r => setRows(r.partners))
       .catch(() => setLoadError('Could not load partners. Check your connection and refresh.'))
       .finally(() => setLoading(false));
-    spacesApi.list()
-      .then(r => { if (r.spaces[0]) setDefaultSpaceId(r.spaces[0].id); })
-      .catch(() => {});
-  }, []);
+  }, [selectedSpaceId]);
 
   const filtered = rows.filter(p => {
     const matchesSearch = p.name.toLowerCase().includes(search.toLowerCase()) ||
@@ -505,6 +516,27 @@ export default function PartnersPage() {
         {loadError && (
           <div style={{ marginBottom: 16, padding: '12px 16px', borderRadius: 8, background: 'rgba(248,113,113,0.08)', border: '1px solid rgba(248,113,113,0.2)', fontSize: 13, color: '#f87171' }}>
             {loadError}
+          </div>
+        )}
+
+        {spaceList.length > 1 && (
+          <div style={{ marginBottom: 16, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {spaceList.map(s => (
+              <button
+                key={s.id}
+                onClick={() => setSelectedSpaceId(s.id)}
+                style={{
+                  padding: '5px 14px', borderRadius: 20, fontSize: 12, fontWeight: 600,
+                  border: '1px solid',
+                  borderColor: selectedSpaceId === s.id ? '#C84000' : 'var(--color-border)',
+                  background: selectedSpaceId === s.id ? 'rgba(200,64,0,0.08)' : 'var(--color-surface)',
+                  color: selectedSpaceId === s.id ? '#C84000' : 'var(--color-text-secondary)',
+                  cursor: 'pointer',
+                }}
+              >
+                {s.name}
+              </button>
+            ))}
           </div>
         )}
 
@@ -599,17 +631,18 @@ export default function PartnersPage() {
 
       {showImport && (
         <ImportCsvModal
-          spaceId={defaultSpaceId}
+          spaceId={selectedSpaceId}
           onClose={() => setShowImport(false)}
           onDone={() => {
-            api.list().then(r => setRows(r.partners)).catch(() => {});
+            if (selectedSpaceId) api.list(selectedSpaceId).then(r => setRows(r.partners)).catch(() => {});
             setShowImport(false);
           }}
         />
       )}
 
-      {showAdd && (
+      {showAdd && selectedSpaceId && (
         <AddPartnerModal
+          spaceId={selectedSpaceId}
           onClose={() => setShowAdd(false)}
           onCreated={partner => {
             setRows(prev => [partner as Partner, ...prev]);
