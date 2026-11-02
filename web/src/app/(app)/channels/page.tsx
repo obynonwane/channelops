@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { channels as api, spaces as spacesApi, csvImport, smsRegistration, type Channel, type ImportResult, type SmsRegistration } from '../../../lib/api';
+import { channels as api, csvImport, smsRegistration, type Channel, type ImportResult, type SmsRegistration } from '../../../lib/api';
+import { useSpace } from '../../../contexts/SpaceContext';
 import { PLATFORM_COLORS, PLATFORM_LABELS } from '../../../lib/platform';
 import { PageHeader } from '../../../components/PageHeader';
 import { EmptyState } from '../../../components/EmptyState';
@@ -421,7 +422,7 @@ export default function ChannelsPage() {
   const [kitChannelId, setKitChannelId] = useState<string | null>(null);
   const [showImport, setShowImport] = useState(false);
   const [showAddContacts, setShowAddContacts] = useState(false);
-  const [defaultSpaceId, setDefaultSpaceId] = useState<string | null>(null);
+  const { activeSpaceId: defaultSpaceId } = useSpace();
   const [smsReg, setSmsReg] = useState<SmsRegistration | null>(null);
   const [activeTab, setActiveTab] = useState<'channels' | 'activity'>('channels');
   const [classStats, setClassStats] = useState<ClassificationStat[]>([]);
@@ -442,9 +443,6 @@ export default function ChannelsPage() {
       })
       .catch(() => {})
       .finally(() => setLoading(false));
-    spacesApi.list()
-      .then(r => { if (r.spaces[0]) setDefaultSpaceId(r.spaces[0].id); })
-      .catch(() => {});
     smsRegistration.get().then(setSmsReg).catch(() => {});
     fetch(`${BASE}/api/analytics/classification`, { credentials: 'include' })
       .then(r => r.json() as Promise<{ stats: ClassificationStat[] }>)

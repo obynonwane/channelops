@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import { eq, and, ne, isNull } from 'drizzle-orm';
+import { eq, and, ne, isNull, asc } from 'drizzle-orm';
 import { getDb } from '../database.js';
 import { spaces, spaceMembers, users, channels, announcements, orgEmailDomains } from '../db/index.js';
 import { orgContext } from '../middleware/org-context.js';
@@ -18,6 +18,29 @@ spacesRoute.get('/', async c => {
   const db = getDb();
   const items = await listSpacesForUser(db, userId, orgId);
   return c.json({ spaces: items });
+});
+
+// ── GET /spaces/directory — all org spaces with caller's membership status ────
+
+spacesRoute.get('/directory', async c => {
+  const orgId = c.get('orgId');
+  const userId = c.get('userId');
+  const db = getDb();
+
+  const allSpaces = await db.query.spaces.findMany({
+    where: and(eq(spaces.orgId, orgId), eq(spaces.status, 'active')),
+    orderBy: asc(spaces.createdAt),
+  });
+
+  const memberships = await db.query.spaceMembers.findMany({
+    where: eq(spaceMembers.userId, userId),
+    columns: { spaceId: true },
+  });
+  const memberSet = new Set(memberships.map(m => m.spaceId));
+
+  return c.json({
+    spaces: allSpaces.map(s => ({ ...s, isMember: memberSet.has(s.id) })),
+  });
 });
 
 spacesRoute.get('/:id', async c => {
@@ -87,6 +110,45 @@ spacesRoute.patch('/:id', zValidator('json', updateSpaceSchema), async c => {
     .returning();
 
   return c.json({ space: updated });
+});
+
+// ── POST /spaces/:id/join — self-service join as operator ─────────────────────
+
+spacesRoute.post('/:id/join', async c => {
+  const orgId = c.get('orgId');
+  const userId = c.get('userId');
+  const id = c.req.param('id');
+  const db = getDb();
+
+  const space = await db.query.spaces.findFirst({
+    where: and(eq(spaces.id, id), eq(spaces.orgId, orgId), eq(spaces.status, 'active')),
+  });
+  if (!space) return c.json({ error: 'Space not found' }, 404);
+
+  await db.insert(spaceMembers)
+    .values({ spaceId: id, userId, role: 'space_operator', addedBy: userId })
+    .onConflictDoNothing();
+
+  return c.json({ ok: true });
+});
+
+// ── POST /spaces/:id/leave — self-service leave ────────────────────────────────
+
+spacesRoute.post('/:id/leave', async c => {
+  const orgId = c.get('orgId');
+  const userId = c.get('userId');
+  const id = c.req.param('id');
+  const db = getDb();
+
+  const space = await db.query.spaces.findFirst({
+    where: and(eq(spaces.id, id), eq(spaces.orgId, orgId)),
+  });
+  if (!space) return c.json({ error: 'Space not found' }, 404);
+
+  await db.delete(spaceMembers)
+    .where(and(eq(spaceMembers.spaceId, id), eq(spaceMembers.userId, userId)));
+
+  return c.json({ ok: true });
 });
 
 // ── Space member management ────────────────────────────────────────────────────

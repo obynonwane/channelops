@@ -448,6 +448,12 @@ export const spaces = {
       method: 'PATCH',
       body: JSON.stringify(body),
     }),
+  directory: () =>
+    req<{ spaces: (Space & { isMember: boolean })[] }>('/api/spaces/directory'),
+  join: (id: string) =>
+    req<{ ok: boolean }>(`/api/spaces/${id}/join`, { method: 'POST' }),
+  leave: (id: string) =>
+    req<{ ok: boolean }>(`/api/spaces/${id}/leave`, { method: 'POST' }),
 };
 
 // ─── Reminders ─────────────────────────────────────────────────────────────

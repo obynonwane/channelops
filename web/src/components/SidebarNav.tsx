@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { auth, onboarding } from '../lib/api';
+import { useSpace } from '../contexts/SpaceContext';
 
 const APP_NAME = process.env['NEXT_PUBLIC_APP_NAME'] ?? 'ChannelOps';
 
@@ -24,6 +25,17 @@ const WORKSPACE_NAV: NavItem[] = [
         <rect x="9" y="1" width="6" height="6" rx="1.5" />
         <rect x="1" y="9" width="6" height="6" rx="1.5" />
         <rect x="9" y="9" width="6" height="6" rx="1.5" />
+      </svg>
+    ),
+  },
+  {
+    href: '/spaces',
+    label: 'Spaces',
+    icon: (
+      <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+        <rect x="1" y="1" width="6" height="6" rx="1.5" />
+        <rect x="9" y="1" width="6" height="4" rx="1.5" />
+        <rect x="1" y="9" width="14" height="6" rx="1.5" />
       </svg>
     ),
   },
@@ -319,6 +331,8 @@ function UserBlock() {
 }
 
 export function SidebarNav({ onClose }: { onClose?: () => void }) {
+  const { activeSpace, joinedSpaces, setActiveSpaceId } = useSpace();
+
   return (
     <aside
       className="flex flex-col shrink-0 h-full"
@@ -385,6 +399,29 @@ export function SidebarNav({ onClose }: { onClose?: () => void }) {
           New announcement
         </Link>
       </div>
+
+      {/* Space switcher */}
+      {joinedSpaces.length > 0 && (
+        <div style={{ padding: '8px 12px', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
+          <p style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.08em', color: 'rgba(255,255,255,0.35)', margin: '0 0 4px', textTransform: 'uppercase' }}>Space</p>
+          <select
+            value={activeSpace?.id ?? ''}
+            onChange={e => setActiveSpaceId(e.target.value)}
+            style={{
+              width: '100%', padding: '5px 8px', borderRadius: 6, fontSize: 13, fontWeight: 600,
+              background: 'rgba(255,255,255,0.08)', color: '#fff', border: '1px solid rgba(255,255,255,0.15)',
+              cursor: 'pointer',
+            }}
+          >
+            {joinedSpaces.map(s => (
+              <option key={s.id} value={s.id} style={{ background: '#1a1a1a' }}>{s.name}</option>
+            ))}
+          </select>
+          <Link href="/spaces" style={{ display: 'block', fontSize: 11, color: 'rgba(255,255,255,0.4)', marginTop: 4, textDecoration: 'none' }}>
+            Browse spaces →
+          </Link>
+        </div>
+      )}
 
       {/* Primary nav */}
       <nav className="flex flex-col p-3 flex-1 overflow-y-auto" style={{ gap: 0 }}>

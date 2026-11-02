@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { partners as api, spaces as spacesApi, csvImport, type Partner, type ImportResult } from '../../../lib/api';
+import { partners as api, csvImport, type Partner, type ImportResult } from '../../../lib/api';
+import { useSpace } from '../../../contexts/SpaceContext';
 import { PageHeader } from '../../../components/PageHeader';
 import { EmptyState } from '../../../components/EmptyState';
 import { DiscoveryBanner } from '../../../components/DiscoveryBanner';
@@ -450,18 +451,11 @@ export default function PartnersPage() {
   const [search, setSearch] = useState('');
   const [engagementFilter, setEngagementFilter] = useState<'all' | 'active' | 'at_risk' | 'inactive'>('all');
   const [removeTarget, setRemoveTarget] = useState<Partner | null>(null);
-  const [spaceList, setSpaceList] = useState<{ id: string; name: string }[]>([]);
-  const [selectedSpaceId, setSelectedSpaceId] = useState<string | null>(null);
+  const { joinedSpaces, activeSpaceId, setActiveSpaceId } = useSpace();
+  const spaceList = joinedSpaces;
+  const selectedSpaceId = activeSpaceId;
+  const setSelectedSpaceId = setActiveSpaceId;
   const [loadError, setLoadError] = useState('');
-
-  useEffect(() => {
-    spacesApi.list()
-      .then(r => {
-        setSpaceList(r.spaces);
-        if (r.spaces[0]) setSelectedSpaceId(r.spaces[0].id);
-      })
-      .catch(() => {});
-  }, []);
 
   useEffect(() => {
     if (!selectedSpaceId) return;
