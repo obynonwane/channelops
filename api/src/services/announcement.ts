@@ -22,6 +22,7 @@ import { orgs, frequencyLog, partners, spaces, users, approvalVotes, announcemen
 import { sendPushToOrg } from '../lib/push-notify.js';
 import { checkWaCredits } from './wa-credits.js';
 import type { WaCategory } from './wa-credits.js';
+import { checkLineCredits } from './line-credits.js';
 
 async function notifyAdminsUrgent(db: Db, orgId: string, announcementId: string, title: string) {
   const resendKey = process.env['RESEND_API_KEY'];
@@ -376,6 +377,12 @@ export async function approveAndSend(
     });
     const waCategory = ((waVariant?.waCategory ?? 'marketing') as WaCategory);
     await checkWaCredits(db, orgId, waChannels, waCategory);
+  }
+
+  // ── LINE credit pre-flight gate ──────────────────────────────────────────────
+  const lineChannels = liveChannels.filter(ch => ch.platform === 'line');
+  if (lineChannels.length > 0) {
+    await checkLineCredits(db, orgId, lineChannels.length);
   }
 
   // Prepare delivery rows for live channels.

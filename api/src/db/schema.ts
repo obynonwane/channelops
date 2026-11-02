@@ -1542,6 +1542,49 @@ export const waCountryRates = pgTable(
   t => [primaryKey({ columns: [t.countryCode, t.category] })]
 );
 
+// ─── LINE CREDITS ─────────────────────────────────────────────────────────────
+
+export const lineCreditAccounts = pgTable(
+  'line_credit_accounts',
+  {
+    id:        uuid('id').primaryKey().defaultRandom(),
+    orgId:     uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
+    balance:   integer('balance').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [unique().on(t.orgId)]
+);
+
+export const lineCreditTransactions = pgTable(
+  'line_credit_transactions',
+  {
+    id:           uuid('id').primaryKey().defaultRandom(),
+    orgId:        uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
+    type:         text('type').notNull(),
+    amount:       integer('amount').notNull(),
+    balanceAfter: integer('balance_after').notNull(),
+    description:  text('description').notNull(),
+    referenceId:  text('reference_id'),
+    createdAt:    timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [
+    index('line_credit_txn_org_idx').on(t.orgId),
+    index('line_credit_txn_created_idx').on(t.createdAt),
+  ]
+);
+
+export const lineMonthlyUsage = pgTable(
+  'line_monthly_usage',
+  {
+    orgId:        uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
+    yearMonth:    text('year_month').notNull(),
+    messagesSent: integer('messages_sent').notNull().default(0),
+    updatedAt:    timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [primaryKey({ columns: [t.orgId, t.yearMonth] })]
+);
+
 // ─── BYOK CREDENTIALS (Enterprise) ───────────────────────────────────────────
 
 export const orgByokCredentials = pgTable(

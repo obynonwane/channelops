@@ -1382,6 +1382,31 @@ export type WaCreditTransaction = {
 
 export type WaCategory = 'marketing' | 'utility' | 'authentication';
 
+export type LineCreditTransaction = {
+  id: string;
+  type: string;
+  amount: number;
+  balanceAfter: number;
+  description: string;
+  referenceId: string | null;
+  createdAt: string;
+};
+
+export const lineCredits = {
+  get: () => req<{
+    balance: number;
+    transactions: LineCreditTransaction[];
+    monthlyUsed: number;
+    monthlyQuota: number;
+    creditRate: number;
+  }>('/api/line-credits'),
+  purchase: (block: 'starter' | 'standard' | 'pro' | 'volume') =>
+    req<{ balance: number; added: number }>('/api/line-credits/purchase', {
+      method: 'POST',
+      body: JSON.stringify({ block }),
+    }),
+};
+
 export const waCredits = {
   get: () => req<{ balance: number; transactions: WaCreditTransaction[] }>('/api/whatsapp-credits'),
   purchase: (block: 'starter' | 'standard' | 'pro' | 'volume') =>
