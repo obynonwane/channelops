@@ -424,6 +424,14 @@ export type Space = {
   emailFromName: string;
 };
 
+export type SpaceMember = {
+  userId: string;
+  role: string;
+  addedAt: string | null;
+  name: string;
+  email: string;
+};
+
 export const spaces = {
   list: () => req<{ spaces: Space[] }>('/api/spaces'),
   get: (id: string) => req<{ space: Space }>(`/api/spaces/${id}`),
@@ -457,6 +465,8 @@ export const spaces = {
     req<{ ok: boolean }>(`/api/spaces/${id}/join`, { method: 'POST' }),
   leave: (id: string) =>
     req<{ ok: boolean }>(`/api/spaces/${id}/leave`, { method: 'POST' }),
+  members: (id: string) =>
+    req<{ members: SpaceMember[] }>(`/api/spaces/${id}/members`),
 };
 
 // ─── Reminders ─────────────────────────────────────────────────────────────
@@ -751,7 +761,7 @@ export type AuditEntry = {
 };
 
 export const audit = {
-  list: (params?: { from?: string; to?: string; search?: string; limit?: number; offset?: number }) => {
+  list: (params?: { from?: string; to?: string; search?: string; limit?: number; offset?: number; spaceId?: string }) => {
     const qs = params
       ? '?' + new URLSearchParams(
           Object.fromEntries(

@@ -5,6 +5,7 @@ import { eq, and, sql, gte, count } from 'drizzle-orm';
 import { randomBytes } from 'node:crypto';
 import { getDb } from '../database.js';
 import { orgContext } from '../middleware/org-context.js';
+import { logActivity } from '../services/activity.js';
 import { partners, channels, channelHealth, frequencyLog, partnerPortalTokens, spaces } from '../db/schema.js';
 import type { HonoEnv } from '../hono-types.js';
 
@@ -134,6 +135,7 @@ partnersRoute.post('/', zValidator('json', createSchema), async c => {
   if (!space) return c.json({ error: 'Space not found' }, 404);
 
   try {
+    const userId = c.get('userId');
     const [created] = await db
       .insert(partners)
       .values({
@@ -150,6 +152,7 @@ partnersRoute.post('/', zValidator('json', createSchema), async c => {
       })
       .returning();
 
+    await logActivity(db, { orgId, actorId: userId, action: 'partner.created', spaceId: body.spaceId, targetType: 'partner', targetId: created!.id, metadata: { name: body.name } });
     return c.json({ partner: created }, 201);
   } catch {
     return c.json({ error: 'Failed to create partner' }, 500);
@@ -178,6 +181,7 @@ partnersRoute.patch('/:id', zValidator('json', updateSchema), async c => {
     ...(body.tags !== undefined && { tags: body.tags }),
   };
 
+  const userId = c.get('userId');
   const [updated] = await db
     .update(partners)
     .set({
@@ -187,6 +191,7 @@ partnersRoute.patch('/:id', zValidator('json', updateSchema), async c => {
     .where(and(eq(partners.id, partnerId), eq(partners.orgId, orgId)))
     .returning();
 
+  await logActivity(db, { orgId, actorId: userId, action: 'partner.updated', spaceId: existing.spaceId, targetType: 'partner', targetId: partnerId, metadata: { name: existing.name } });
   return c.json({ partner: updated });
 });
 
@@ -295,10 +300,12 @@ partnersRoute.delete('/:id', async c => {
     );
   }
 
+  const userId = c.get('userId');
   await db.delete(partners).where(
     and(eq(partners.id, partnerId), eq(partners.orgId, orgId))
   );
 
+  await logActivity(db, { orgId, actorId: userId, action: 'partner.deleted', spaceId: existing.spaceId, targetType: 'partner', targetId: partnerId, metadata: { name: existing.name } });
   return c.json({ ok: true });
 });
 

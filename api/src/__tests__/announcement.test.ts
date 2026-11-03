@@ -11,7 +11,7 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { app } from '../app.js';
 import { getDb } from '../database.js';
-import { baUser, baSession, users, orgs, spaces, spaceMembers, announcements } from '../db/index.js';
+import { baUser, baSession, users, orgs, spaces, spaceMembers, announcements, auditLog } from '../db/index.js';
 import { eq } from 'drizzle-orm';
 
 // BullMQ queues must be mocked so no Redis connection is needed when the
@@ -91,7 +91,9 @@ afterAll(async () => {
     const userSpaces = await db.query.spaces.findMany({ where: eq(spaces.orgId, appUser.orgId) });
     for (const s of userSpaces) {
       await db.delete(announcements).where(eq(announcements.spaceId, s.id));
+      await db.delete(auditLog).where(eq(auditLog.spaceId, s.id));
     }
+    await db.delete(auditLog).where(eq(auditLog.orgId, appUser.orgId));
     await db.delete(spaceMembers).where(eq(spaceMembers.userId, createdUserId));
     await db.delete(spaces).where(eq(spaces.orgId, appUser.orgId));
     await db.delete(users).where(eq(users.orgId, appUser.orgId));

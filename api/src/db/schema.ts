@@ -368,7 +368,7 @@ export const auditLog = pgTable(
   {
     id: uuid('id').primaryKey().defaultRandom(),
     orgId: uuid('org_id').notNull().references(() => orgs.id),
-    spaceId: uuid('space_id').references(() => spaces.id), // null for org-level actions
+    spaceId: uuid('space_id').references(() => spaces.id, { onDelete: 'set null' }), // null for org-level actions
     actorId: uuid('actor_id').notNull().references(() => users.id),
     action: text('action').notNull(), // 'announcement.sent' | 'member.invited' | etc.
     targetType: text('target_type'), // 'announcement' | 'member' | 'space' | 'channel' | etc.

@@ -11,6 +11,7 @@ import {
   spaces,
 } from '../db/index.js';
 import { orgContext } from '../middleware/org-context.js';
+import { logActivity } from '../services/activity.js';
 import type { HonoEnv } from '../hono-types.js';
 
 export const personalizationRoute = new Hono<HonoEnv>();
@@ -40,6 +41,7 @@ personalizationRoute.get('/spaces/:spaceId/field-definitions', async c => {
 
 personalizationRoute.post('/spaces/:spaceId/field-definitions', async c => {
   const orgId = c.get('orgId');
+  const userId = c.get('userId');
   const db = getDb();
   const { spaceId } = c.req.param();
   const space = await db.query.spaces.findFirst({ where: eq(spaces.id, spaceId) });
@@ -54,6 +56,7 @@ personalizationRoute.post('/spaces/:spaceId/field-definitions', async c => {
       fieldType: parsed.data.fieldType,
       required: parsed.data.required,
     }).returning();
+    await logActivity(db, { orgId, actorId: userId, action: 'custom_field.created', spaceId, targetType: 'custom_field', targetId: def!.id, metadata: { label: parsed.data.label, slug: parsed.data.slug } });
     return c.json({ fieldDefinition: def }, 201);
   } catch {
     return c.json({ error: 'A field with that slug already exists in this space' }, 409);
@@ -78,12 +81,15 @@ personalizationRoute.put('/spaces/:spaceId/field-definitions/:id', async c => {
 
 personalizationRoute.delete('/spaces/:spaceId/field-definitions/:id', async c => {
   const orgId = c.get('orgId');
+  const userId = c.get('userId');
   const db = getDb();
   const { spaceId, id } = c.req.param();
   const space = await db.query.spaces.findFirst({ where: eq(spaces.id, spaceId) });
   if (!space || space.orgId !== orgId) return c.json({ error: 'Not found' }, 404);
+  const def = await db.query.partnerFieldDefinitions.findFirst({ where: and(eq(partnerFieldDefinitions.id, id), eq(partnerFieldDefinitions.spaceId, spaceId)) });
   await db.delete(partnerFieldDefinitions)
     .where(and(eq(partnerFieldDefinitions.id, id), eq(partnerFieldDefinitions.spaceId, spaceId)));
+  await logActivity(db, { orgId, actorId: userId, action: 'custom_field.deleted', spaceId, targetType: 'custom_field', targetId: id, metadata: { label: def?.label, slug: def?.slug } });
   return c.json({ ok: true });
 });
 
@@ -158,6 +164,7 @@ personalizationRoute.get('/spaces/:spaceId/segments', async c => {
 
 personalizationRoute.post('/spaces/:spaceId/segments', async c => {
   const orgId = c.get('orgId');
+  const userId = c.get('userId');
   const db = getDb();
   const { spaceId } = c.req.param();
   const space = await db.query.spaces.findFirst({ where: eq(spaces.id, spaceId) });
@@ -169,6 +176,7 @@ personalizationRoute.post('/spaces/:spaceId/segments', async c => {
     name: parsed.data.name,
     rules: parsed.data.rules,
   }).returning();
+  await logActivity(db, { orgId, actorId: userId, action: 'segment.created', spaceId, targetType: 'segment', targetId: seg!.id, metadata: { name: parsed.data.name } });
   return c.json({ segment: seg }, 201);
 });
 
@@ -190,11 +198,14 @@ personalizationRoute.put('/spaces/:spaceId/segments/:id', async c => {
 
 personalizationRoute.delete('/spaces/:spaceId/segments/:id', async c => {
   const orgId = c.get('orgId');
+  const userId = c.get('userId');
   const db = getDb();
   const { spaceId, id } = c.req.param();
   const space = await db.query.spaces.findFirst({ where: eq(spaces.id, spaceId) });
   if (!space || space.orgId !== orgId) return c.json({ error: 'Not found' }, 404);
+  const seg = await db.query.partnerSegments.findFirst({ where: and(eq(partnerSegments.id, id), eq(partnerSegments.spaceId, spaceId)) });
   await db.delete(partnerSegments).where(and(eq(partnerSegments.id, id), eq(partnerSegments.spaceId, spaceId)));
+  await logActivity(db, { orgId, actorId: userId, action: 'segment.deleted', spaceId, targetType: 'segment', targetId: id, metadata: { name: seg?.name } });
   return c.json({ ok: true });
 });
 

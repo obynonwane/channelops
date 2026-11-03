@@ -6,6 +6,7 @@ import { getDb } from '../database.js';
 import { correctionQueue, channelDispatchQueue } from '../queues.js';
 import { spaces, announcementVersions, correctionLog, linkClicks, approvalVotes, users, announcementAcks, partners, platformConnections, smsCreditAccounts, getSystemSetting, announcements as announcementsTable, deliveryLog } from '../db/index.js';
 import { orgContext } from '../middleware/org-context.js';
+import { logActivity } from '../services/activity.js';
 import {
   createDraft,
   formatAnnouncement,
@@ -58,6 +59,7 @@ announcementsRoute.post('/', zValidator('json', createSchema), async c => {
       ...(emailDomainId && { emailDomainId }),
       ...(attachmentUrls && attachmentUrls.length > 0 && { attachmentUrls }),
     });
+    await logActivity(db, { orgId, actorId: userId, action: 'announcement.created', spaceId, targetType: 'announcement', targetId: announcement.id, metadata: { title } });
     return c.json({ announcement }, 201);
   } catch {
     return c.json({ error: 'Failed to create announcement' }, 500);
@@ -142,6 +144,7 @@ announcementsRoute.patch('/:id', zValidator('json', updateSchema), async c => {
     ...(body.requestAck !== undefined && { requestAck: body.requestAck }),
     ...(body.ackDeadlineAt !== undefined && { ackDeadlineAt: body.ackDeadlineAt ? new Date(body.ackDeadlineAt) : null }),
   });
+  await logActivity(db, { orgId, actorId: userId, action: 'announcement.updated', spaceId: announcement.spaceId, targetType: 'announcement', targetId: id, metadata: { title: announcement.title } });
   return c.json({ announcement: updated });
 });
 
@@ -289,6 +292,8 @@ announcementsRoute.post('/:id/submit', zValidator('json', submitSchemaFull), asy
     if (body.escalationTimeoutHours !== undefined) submitOpts.escalationTimeoutHours = body.escalationTimeoutHours;
     if (body.escalationAction !== undefined) submitOpts.escalationAction = body.escalationAction;
     const result = await submitAnnouncement(db, id, orgId, space?.approvalMode ?? false, submitOpts);
+    const userId = c.get('userId');
+    await logActivity(db, { orgId, actorId: userId, action: 'announcement.submitted', spaceId: announcement.spaceId, targetType: 'announcement', targetId: id, metadata: { title: announcement.title } });
     return c.json(result);
   } catch (err) {
     return c.json({ error: String(err) }, 400);
@@ -304,6 +309,8 @@ announcementsRoute.post('/:id/approve', async c => {
 
   try {
     const result = await castApprovalVote(db, id, orgId, userId, 'approved');
+    const ann = await getAnnouncement(db, id, orgId);
+    await logActivity(db, { orgId, actorId: userId, action: 'announcement.approved', spaceId: ann?.spaceId, targetType: 'announcement', targetId: id, metadata: { title: ann?.title } });
     return c.json(result);
   } catch (err) {
     return c.json({ error: String(err) }, 400);
@@ -322,6 +329,8 @@ announcementsRoute.post('/:id/reject', zValidator('json', rejectSchema), async c
 
   try {
     const result = await castApprovalVote(db, id, orgId, userId, 'rejected', note);
+    const ann = await getAnnouncement(db, id, orgId);
+    await logActivity(db, { orgId, actorId: userId, action: 'announcement.rejected', spaceId: ann?.spaceId, targetType: 'announcement', targetId: id, metadata: { title: ann?.title, note } });
     return c.json(result);
   } catch (err) {
     return c.json({ error: String(err) }, 400);
@@ -361,11 +370,14 @@ announcementsRoute.get('/:id/votes', async c => {
 // Cancel a scheduled announcement.
 announcementsRoute.post('/:id/cancel', async c => {
   const orgId = c.get('orgId');
+  const userId = c.get('userId');
   const id = c.req.param('id');
   const db = getDb();
 
   try {
+    const ann = await getAnnouncement(db, id, orgId);
     await cancelAnnouncement(db, id, orgId);
+    await logActivity(db, { orgId, actorId: userId, action: 'announcement.cancelled', spaceId: ann?.spaceId, targetType: 'announcement', targetId: id, metadata: { title: ann?.title } });
     return c.json({ status: 'cancelled' });
   } catch (err) {
     return c.json({ error: String(err) }, 400);

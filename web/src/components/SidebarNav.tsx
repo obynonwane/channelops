@@ -110,6 +110,15 @@ const PEOPLE_NAV: NavItem[] = [
       </svg>
     ),
   },
+  {
+    href: '/activity',
+    label: 'Activity',
+    icon: (
+      <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+        <path d="M1 8h2.5l2-5 3 10 2-7 1.5 4H15" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    ),
+  },
 ];
 
 const TOOLS_NAV: NavItem[] = [

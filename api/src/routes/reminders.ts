@@ -13,6 +13,7 @@ import {
   acknowledgeTarget,
 } from '../repositories/reminders.js';
 import { reminderQueue } from '../queues.js';
+import { logActivity } from '../services/activity.js';
 import type { HonoEnv } from '../hono-types.js';
 
 export const remindersRoute = new Hono<HonoEnv>();
@@ -88,6 +89,7 @@ remindersRoute.post('/', zValidator('json', createSchema), async c => {
     }
   );
 
+  await logActivity(db, { orgId, actorId: userId, action: 'reminder.created', spaceId: body.spaceId, targetType: 'reminder', targetId: reminder.id, metadata: { title: body.title } });
   return c.json({ reminder, targets }, 201);
 });
 
@@ -109,6 +111,7 @@ remindersRoute.post(
     if (!status) return c.json({ error: 'Unknown action' }, 400);
 
     try {
+      const userId = c.get('userId');
       const reminder = await updateReminderStatus(db, id, orgId, status);
 
       // Manage the BullMQ repeating job.
@@ -120,6 +123,8 @@ remindersRoute.post(
         await reminderQueue.removeRepeatable(`reminder:${id}`, { every: reminder.intervalHours * 3600000 });
       }
 
+      const actionMap: Record<string, string> = { paused: 'reminder.paused', active: 'reminder.resumed', ended: 'reminder.ended' };
+      await logActivity(db, { orgId, actorId: userId, action: actionMap[status] ?? `reminder.${status}`, spaceId: reminder.spaceId, targetType: 'reminder', targetId: id, metadata: { title: reminder.title } });
       return c.json({ reminder });
     } catch (err) {
       const msg = String(err);

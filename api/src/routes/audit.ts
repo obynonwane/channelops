@@ -13,18 +13,20 @@ auditRoute.get('/', async c => {
   const orgId = c.get('orgId');
   const db = getDb();
 
-  const { from, to, search, limit: limitStr, offset: offsetStr } = c.req.query() as {
+  const { from, to, search, limit: limitStr, offset: offsetStr, spaceId } = c.req.query() as {
     from?: string;
     to?: string;
     search?: string;
     limit?: string;
     offset?: string;
+    spaceId?: string;
   };
 
   const limit = Math.min(Number(limitStr ?? 50), 200);
   const offset = Number(offsetStr ?? 0);
 
   const conditions = [eq(auditLog.orgId, orgId)];
+  if (spaceId) conditions.push(eq(auditLog.spaceId, spaceId));
   if (from) conditions.push(gte(auditLog.createdAt, new Date(from)));
   if (to) conditions.push(lte(auditLog.createdAt, new Date(to)));
   if (search) {

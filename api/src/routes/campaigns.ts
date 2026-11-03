@@ -4,6 +4,7 @@ import { zValidator } from '@hono/zod-validator';
 import { and, eq, asc, count } from 'drizzle-orm';
 import { getDb } from '../database.js';
 import { orgContext } from '../middleware/org-context.js';
+import { logActivity } from '../services/activity.js';
 import type { HonoEnv } from '../hono-types.js';
 import { campaigns, campaignAnnouncements, announcements } from '../db/schema.js';
 
@@ -74,6 +75,7 @@ campaignsRoute.post('/', zValidator('json', createSchema), async c => {
     })
     .returning();
 
+  await logActivity(db, { orgId, actorId: userId, action: 'campaign.created', spaceId, targetType: 'campaign', targetId: campaign!.id, metadata: { name } });
   return c.json({ campaign }, 201);
 });
 
@@ -108,6 +110,7 @@ campaignsRoute.get('/:id', async c => {
 // PUT /api/campaigns/:id
 campaignsRoute.put('/:id', zValidator('json', updateSchema), async c => {
   const orgId = c.get('orgId');
+  const userId = c.get('userId');
   const id = c.req.param('id');
   const body = c.req.valid('json');
   const db = getDb();
@@ -123,12 +126,14 @@ campaignsRoute.put('/:id', zValidator('json', updateSchema), async c => {
     .where(and(eq(campaigns.id, id), eq(campaigns.orgId, orgId)))
     .returning();
 
+  await logActivity(db, { orgId, actorId: userId, action: 'campaign.updated', spaceId: existing.spaceId, targetType: 'campaign', targetId: id, metadata: { name: existing.name } });
   return c.json({ campaign: updated });
 });
 
 // DELETE /api/campaigns/:id
 campaignsRoute.delete('/:id', async c => {
   const orgId = c.get('orgId');
+  const userId = c.get('userId');
   const id = c.req.param('id');
   const db = getDb();
 
@@ -138,6 +143,7 @@ campaignsRoute.delete('/:id', async c => {
   if (!existing) return c.json({ error: 'Not found' }, 404);
 
   await db.delete(campaigns).where(and(eq(campaigns.id, id), eq(campaigns.orgId, orgId)));
+  await logActivity(db, { orgId, actorId: userId, action: 'campaign.deleted', spaceId: existing.spaceId, targetType: 'campaign', targetId: id, metadata: { name: existing.name } });
   return c.json({ ok: true });
 });
 
