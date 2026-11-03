@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { campaigns as campaignsApi, spaces as spacesApi, type Space } from '../../../lib/api';
+import { campaigns as campaignsApi } from '../../../lib/api';
+import { useSpace } from '../../../contexts/SpaceContext';
 
 type Campaign = {
   id: string;
@@ -38,6 +39,7 @@ function SkeletonRow() {
 }
 
 export default function CampaignsPage() {
+  const { activeSpaceId } = useSpace();
   const [list, setList] = useState<Campaign[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -47,33 +49,22 @@ export default function CampaignsPage() {
   const [form, setForm] = useState({ name: '', description: '', spaceId: '' });
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
-  const [spacesList, setSpacesList] = useState<Space[]>([]);
-  const [spacesLoading, setSpacesLoading] = useState(false);
 
-  function load() {
+  function load(spaceId?: string) {
     setLoading(true);
     setLoadError('');
-    campaignsApi.list()
+    campaignsApi.list(spaceId)
       .then(r => setList(r.campaigns))
       .catch(e => setLoadError(e instanceof Error ? e.message : 'Failed to load campaigns.'))
       .finally(() => setLoading(false));
   }
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(activeSpaceId ?? undefined); }, [activeSpaceId]);
 
   function openCreateModal() {
     setShowCreate(true);
     setFormError('');
-    setSpacesLoading(true);
-    spacesApi.list()
-      .then(r => {
-        setSpacesList(r.spaces);
-        if (r.spaces.length === 1 && r.spaces[0]) {
-          setForm(f => ({ ...f, spaceId: r.spaces[0]!.id }));
-        }
-      })
-      .catch(console.error)
-      .finally(() => setSpacesLoading(false));
+    setForm(f => ({ ...f, spaceId: activeSpaceId ?? '' }));
   }
 
   async function openDetail(id: string) {
@@ -96,8 +87,8 @@ export default function CampaignsPage() {
     try {
       await campaignsApi.create(form.name, form.spaceId, form.description || undefined);
       setShowCreate(false);
-      setForm({ name: '', description: '', spaceId: '' });
-      load();
+      setForm({ name: '', description: '', spaceId: activeSpaceId ?? '' });
+      load(activeSpaceId ?? undefined);
     } catch (e) {
       setFormError(e instanceof Error ? e.message : 'Failed to create campaign.');
     } finally {
@@ -202,29 +193,10 @@ export default function CampaignsPage() {
               rows={2}
               style={{ width: '100%', padding: '8px 12px', borderRadius: 6, border: '1px solid #E5E3DF', fontSize: 14, resize: 'vertical', marginBottom: '1rem', boxSizing: 'border-box' }}
             />
-            <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 4 }}>Space *</label>
-            {spacesLoading ? (
-              <div style={{ height: 38, background: '#F7F6F3', borderRadius: 6, marginBottom: '1rem', display: 'flex', alignItems: 'center', paddingLeft: 12 }}>
-                <span style={{ fontSize: 13, color: '#9CA3AF' }}>Loading spaces…</span>
-              </div>
-            ) : spacesList.length === 0 ? (
-              <p style={{ fontSize: 13, color: '#dc2626', marginBottom: '1rem' }}>No spaces found. Ask your admin to create a space first.</p>
-            ) : (
-              <select
-                value={form.spaceId}
-                onChange={e => setForm(f => ({ ...f, spaceId: e.target.value }))}
-                style={{ width: '100%', padding: '8px 12px', borderRadius: 6, border: '1px solid #E5E3DF', fontSize: 14, marginBottom: '1rem', boxSizing: 'border-box', background: '#fff', cursor: 'pointer' }}
-              >
-                <option value="">Select a space…</option>
-                {spacesList.map(s => (
-                  <option key={s.id} value={s.id}>{s.name}</option>
-                ))}
-              </select>
-            )}
             {formError && <p style={{ fontSize: 13, color: '#dc2626', margin: '0 0 1rem' }}>{formError}</p>}
             <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
               <button onClick={() => setShowCreate(false)} style={{ background: '#fff', border: '1px solid #E5E3DF', borderRadius: 6, padding: '8px 16px', fontSize: 13, cursor: 'pointer', color: '#6B7280' }}>Cancel</button>
-              <button onClick={create} disabled={saving || spacesLoading} style={{ background: '#C84000', color: '#fff', border: 'none', borderRadius: 6, padding: '8px 16px', fontSize: 13, fontWeight: 600, cursor: 'pointer', opacity: saving ? 0.7 : 1 }}>
+              <button onClick={create} disabled={saving} style={{ background: '#C84000', color: '#fff', border: 'none', borderRadius: 6, padding: '8px 16px', fontSize: 13, fontWeight: 600, cursor: 'pointer', opacity: saving ? 0.7 : 1 }}>
                 {saving ? 'Creating…' : 'Create campaign'}
               </button>
             </div>
@@ -241,7 +213,7 @@ export default function CampaignsPage() {
       {!loading && loadError && (
         <div style={{ textAlign: 'center', padding: '3rem', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 8 }}>
           <p style={{ fontSize: 14, color: '#dc2626', margin: '0 0 1rem' }}>{loadError}</p>
-          <button onClick={load} style={{ background: '#C84000', color: '#fff', border: 'none', borderRadius: 6, padding: '8px 20px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>Retry</button>
+          <button onClick={() => load(activeSpaceId ?? undefined)} style={{ background: '#C84000', color: '#fff', border: 'none', borderRadius: 6, padding: '8px 20px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>Retry</button>
         </div>
       )}
 

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { fieldDefinitions as api, spaces as spacesApi, type FieldDefinition, type Space } from '../../../../lib/api';
+import { useSpace } from '../../../../contexts/SpaceContext';
 
 const FIELD_TYPES = [
   { value: 'text', label: 'Text' },
@@ -92,34 +93,26 @@ function AddFieldModal({ spaceId, onClose, onCreated }: { spaceId: string; onClo
 }
 
 export default function CustomFieldsPage() {
-  const [spaceId, setSpaceId] = useState('');
-  const [spaceList, setSpaceList] = useState<Space[]>([]);
+  const { activeSpaceId } = useSpace();
   const [defs, setDefs] = useState<FieldDefinition[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [deleting, setDeleting] = useState<string | null>(null);
 
   useEffect(() => {
-    spacesApi.list().then(res => {
-      const list = (res as unknown as { spaces: Space[] }).spaces ?? [];
-      setSpaceList(list);
-      if (list[0]) setSpaceId(list[0].id);
-    }).catch(() => setLoading(false));
-  }, []);
-
-  useEffect(() => {
-    if (!spaceId) return;
+    if (!activeSpaceId) return;
     setLoading(true);
-    api.list(spaceId).then(res => {
+    api.list(activeSpaceId).then(res => {
       setDefs((res as unknown as { fieldDefinitions: FieldDefinition[] }).fieldDefinitions ?? []);
     }).catch(() => {}).finally(() => setLoading(false));
-  }, [spaceId]);
+  }, [activeSpaceId]);
 
   async function handleDelete(id: string, label: string) {
+    if (!activeSpaceId) return;
     if (!confirm(`Delete the "${label}" field? This will remove all partner values for this field.`)) return;
     setDeleting(id);
     try {
-      await api.delete(spaceId, id);
+      await api.delete(activeSpaceId, id);
       setDefs(prev => prev.filter(d => d.id !== id));
     } finally { setDeleting(null); }
   }
@@ -135,20 +128,12 @@ export default function CustomFieldsPage() {
             Define partner-specific data fields. Use <code style={{ background: 'var(--color-bg)', padding: '1px 5px', borderRadius: 3, fontSize: 12 }}>{'{{field_slug}}'}</code> in announcements to personalise each message.
           </p>
         </div>
-        {spaceId && (
+        {activeSpaceId && (
           <button onClick={() => setShowModal(true)} style={{ padding: '8px 16px', background: '#C84000', color: 'white', border: 'none', borderRadius: 6, fontSize: 14, cursor: 'pointer', whiteSpace: 'nowrap' }}>
             Add field
           </button>
         )}
       </div>
-
-      {spaceList.length > 1 && (
-        <div style={{ marginBottom: 16 }}>
-          <select value={spaceId} onChange={e => setSpaceId(e.target.value)} style={{ padding: '6px 12px', border: '1px solid var(--color-border)', borderRadius: 6, fontSize: 13, background: 'var(--color-surface)', color: 'var(--color-text)' }}>
-            {spaceList.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-          </select>
-        </div>
-      )}
 
       {loading ? (
         <div style={{ display: 'flex', justifyContent: 'center', padding: '3rem' }}>
@@ -160,7 +145,7 @@ export default function CustomFieldsPage() {
           <div style={{ fontSize: 36, marginBottom: 12 }}>𝄜</div>
           <p style={{ fontWeight: 600, margin: 0, fontSize: 16 }}>No custom fields yet</p>
           <p style={{ margin: '8px 0 20px', color: 'var(--color-text-secondary)', fontSize: 14 }}>Add a field to track partner-specific data like contract value, region, or tier.</p>
-          {spaceId && <button onClick={() => setShowModal(true)} style={{ padding: '8px 18px', background: '#C84000', color: 'white', border: 'none', borderRadius: 6, fontSize: 14, cursor: 'pointer' }}>Add first field</button>}
+          {activeSpaceId && <button onClick={() => setShowModal(true)} style={{ padding: '8px 18px', background: '#C84000', color: 'white', border: 'none', borderRadius: 6, fontSize: 14, cursor: 'pointer' }}>Add first field</button>}
         </div>
       ) : (
         <div style={{ background: 'white', border: '1px solid var(--color-border)', borderRadius: 8, overflow: 'hidden' }}>
@@ -197,9 +182,9 @@ export default function CustomFieldsPage() {
         </div>
       )}
 
-      {showModal && spaceId && (
+      {showModal && activeSpaceId && (
         <AddFieldModal
-          spaceId={spaceId}
+          spaceId={activeSpaceId}
           onClose={() => setShowModal(false)}
           onCreated={def => { setDefs(prev => [...prev, def]); setShowModal(false); }}
         />

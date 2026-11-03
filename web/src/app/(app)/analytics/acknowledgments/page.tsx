@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { analytics } from '../../../../lib/api';
+import { useSpace } from '../../../../contexts/SpaceContext';
 
 type AckData = {
   overall: { requested: number; confirmed: number; rate: number };
@@ -19,20 +20,20 @@ function SkeletonTile() {
 }
 
 export default function AcknowledgmentsPage() {
+  const { activeSpaceId } = useSpace();
   const [data, setData] = useState<AckData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  function load() {
+  useEffect(() => {
+    if (!activeSpaceId) return;
     setLoading(true);
     setError('');
-    analytics.acknowledgments()
+    analytics.acknowledgments(activeSpaceId)
       .then(setData)
       .catch(e => setError(e instanceof Error ? e.message : 'Failed to load confirmation data.'))
       .finally(() => setLoading(false));
-  }
-
-  useEffect(() => { load(); }, []);
+  }, [activeSpaceId]);
 
   return (
     <div>
@@ -50,7 +51,7 @@ export default function AcknowledgmentsPage() {
       {!loading && error && (
         <div style={{ textAlign: 'center', padding: '3rem', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 8 }}>
           <p style={{ fontSize: 14, color: '#dc2626', margin: '0 0 1rem' }}>{error}</p>
-          <button onClick={load} style={{ background: '#C84000', color: '#fff', border: 'none', borderRadius: 6, padding: '8px 20px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>Retry</button>
+          <button onClick={() => { if (activeSpaceId) { setLoading(true); setError(''); analytics.acknowledgments(activeSpaceId).then(setData).catch(e => setError(e instanceof Error ? e.message : 'Failed to load confirmation data.')).finally(() => setLoading(false)); } }} style={{ background: '#C84000', color: '#fff', border: 'none', borderRadius: 6, padding: '8px 20px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>Retry</button>
         </div>
       )}
 

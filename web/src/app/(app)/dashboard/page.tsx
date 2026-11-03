@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { stats, auth, partners, spaces as spacesApi, channels as channelsApi, type DashboardStats } from '../../../lib/api';
+import { stats, auth, partners, channels as channelsApi, type DashboardStats } from '../../../lib/api';
+import { useSpace } from '../../../contexts/SpaceContext';
 
 function greeting(): string {
   const h = new Date().getHours();
@@ -424,6 +425,7 @@ function GettingReadyWidget({ items }: { items: PendingItem[] }) {
 }
 
 export default function DashboardPage() {
+  const { activeSpaceId } = useSpace();
   const [data, setData] = useState<DashboardStats | null>(null);
   const [partnerCount, setPartnerCount] = useState<number | null>(null);
   const [userName, setUserName] = useState<string>('');
@@ -434,11 +436,12 @@ export default function DashboardPage() {
   const [pendingItems, setPendingItems] = useState<PendingItem[]>([]);
 
   useEffect(() => {
+    if (!activeSpaceId) return;
     Promise.all([
-      stats.dashboard(),
-      spacesApi.list().then(r => r.spaces[0] ? partners.list(r.spaces[0].id).then(p => p.partners.length) : 0).catch(() => 0),
+      stats.dashboard(activeSpaceId),
+      partners.list(activeSpaceId).then(p => p.partners.length).catch(() => 0),
       auth.session().then(s => s.user?.name ?? '').catch(() => ''),
-      channelsApi.list().then(r => r.channels as ChannelHealthItem[]).catch(() => [] as ChannelHealthItem[]),
+      channelsApi.list(activeSpaceId).then(r => r.channels as ChannelHealthItem[]).catch(() => [] as ChannelHealthItem[]),
     ]).then(([s, pCount, name, chans]) => {
       setData(s);
       setPartnerCount(pCount);
@@ -463,7 +466,7 @@ export default function DashboardPage() {
       fetch(`${BASE}/api/sms-registration`, { credentials: 'include' })
         .then(r => r.json() as Promise<{ status?: string }>)
         .catch(() => ({})),
-      channelsApi.list().then(r => r.channels).catch(() => [] as ChannelHealthItem[]),
+      channelsApi.list(activeSpaceId).then(r => r.channels).catch(() => [] as ChannelHealthItem[]),
     ]).then(([billing, smsReg, chans]) => {
       if ('trialPausedAt' in billing && billing.trialPausedAt) {
         const reasonLabel = (billing.trialPausedReason ?? '').includes('whatsapp') ? 'WhatsApp Business verification' : '10DLC registration';
@@ -492,7 +495,7 @@ export default function DashboardPage() {
       }
       setPendingItems(pending);
     }).catch(() => {});
-  }, []);
+  }, [activeSpaceId]);
 
   function handleDismiss() {
     setDismissed(true);

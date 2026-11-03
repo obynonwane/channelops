@@ -41,14 +41,18 @@ const patchSchema = z.object({
   active: z.boolean().optional(),
 });
 
-scheduledReportsRoute.get('/', async c => {
+scheduledReportsRoute.get('/', zValidator('query', z.object({ spaceId: z.string().uuid().optional() })), async c => {
   const orgId = c.get('orgId');
+  const { spaceId } = c.req.valid('query');
   const db = getDb();
   try {
     const rows = await db
       .select()
       .from(scheduledReports)
-      .where(eq(scheduledReports.orgId, orgId))
+      .where(and(
+        eq(scheduledReports.orgId, orgId),
+        ...(spaceId ? [eq(scheduledReports.spaceId, spaceId)] : []),
+      ))
       .orderBy(desc(scheduledReports.createdAt));
     return c.json({ reports: rows });
   } catch {

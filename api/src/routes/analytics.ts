@@ -1,13 +1,14 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { zValidator } from '@hono/zod-validator';
-import { and, eq, gte, lte, sql, count, sum } from 'drizzle-orm';
+import { and, eq, gte, lte, sql, count, sum, inArray } from 'drizzle-orm';
 import { getDb } from '../database.js';
 import { orgContext } from '../middleware/org-context.js';
 import type { HonoEnv } from '../hono-types.js';
 import {
   deliveryLog,
   channels,
+  channelSpaceAssignments,
   announcementAcks,
   partners,
   linkClicks,
@@ -26,11 +27,15 @@ const rangeSchema = z.object({
 // GET /api/analytics/delivery
 analyticsRoute.get('/delivery', zValidator('query', rangeSchema), async c => {
   const orgId = c.get('orgId');
-  const { from, to } = c.req.valid('query');
+  const { from, to, spaceId } = c.req.valid('query');
   const db = getDb();
 
   const fromDate = from ? new Date(from) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
   const toDate = to ? new Date(to) : new Date();
+
+  const channelSubquery = spaceId
+    ? db.select({ id: channelSpaceAssignments.channelId }).from(channelSpaceAssignments).where(eq(channelSpaceAssignments.spaceId, spaceId))
+    : null;
 
   // Aggregate by platform
   const byPlatformRaw = await db
@@ -47,6 +52,7 @@ analyticsRoute.get('/delivery', zValidator('query', rangeSchema), async c => {
         eq(channels.orgId, orgId),
         gte(deliveryLog.sentAt, fromDate),
         lte(deliveryLog.sentAt, toDate),
+        ...(channelSubquery ? [inArray(channels.id, channelSubquery)] : []),
       )
     )
     .groupBy(channels.platform);
@@ -73,6 +79,7 @@ analyticsRoute.get('/delivery', zValidator('query', rangeSchema), async c => {
         eq(channels.orgId, orgId),
         gte(deliveryLog.sentAt, fromDate),
         lte(deliveryLog.sentAt, toDate),
+        ...(channelSubquery ? [inArray(channels.id, channelSubquery)] : []),
       )
     )
     .groupBy(sql`date_trunc('day', ${deliveryLog.sentAt})::date`)
@@ -94,7 +101,13 @@ analyticsRoute.get('/delivery', zValidator('query', rangeSchema), async c => {
 // GET /api/analytics/acknowledgments
 analyticsRoute.get('/acknowledgments', zValidator('query', rangeSchema), async c => {
   const orgId = c.get('orgId');
+  const { spaceId } = c.req.valid('query');
   const db = getDb();
+
+  const partnerFilter = and(
+    eq(partners.orgId, orgId),
+    ...(spaceId ? [eq(partners.spaceId, spaceId)] : []),
+  );
 
   const totalRow = await db
     .select({
@@ -103,7 +116,7 @@ analyticsRoute.get('/acknowledgments', zValidator('query', rangeSchema), async c
     })
     .from(announcementAcks)
     .innerJoin(partners, eq(announcementAcks.partnerId, partners.id))
-    .where(eq(partners.orgId, orgId));
+    .where(partnerFilter);
 
   const requested = Number(totalRow[0]?.requested ?? 0);
   const confirmed = Number(totalRow[0]?.confirmed ?? 0);
@@ -117,7 +130,7 @@ analyticsRoute.get('/acknowledgments', zValidator('query', rangeSchema), async c
     })
     .from(announcementAcks)
     .innerJoin(partners, eq(announcementAcks.partnerId, partners.id))
-    .where(eq(partners.orgId, orgId))
+    .where(partnerFilter)
     .groupBy(announcementAcks.partnerId, partners.name)
     .orderBy(sql`sum(case when ${announcementAcks.status} = 'acknowledged' then 1 else 0 end) desc`)
     .limit(50);
@@ -140,7 +153,7 @@ analyticsRoute.get('/acknowledgments', zValidator('query', rangeSchema), async c
     })
     .from(announcementAcks)
     .innerJoin(partners, eq(announcementAcks.partnerId, partners.id))
-    .where(and(eq(partners.orgId, orgId), gte(announcementAcks.createdAt, twelveWeeksAgo)))
+    .where(and(partnerFilter, gte(announcementAcks.createdAt, twelveWeeksAgo)))
     .groupBy(sql`date_trunc('week', ${announcementAcks.createdAt})::date`)
     .orderBy(sql`date_trunc('week', ${announcementAcks.createdAt})::date`);
 
@@ -157,9 +170,14 @@ analyticsRoute.get('/acknowledgments', zValidator('query', rangeSchema), async c
 });
 
 // GET /api/analytics/platforms
-analyticsRoute.get('/platforms', async c => {
+analyticsRoute.get('/platforms', zValidator('query', z.object({ spaceId: z.string().uuid().optional() })), async c => {
   const orgId = c.get('orgId');
+  const { spaceId } = c.req.valid('query');
   const db = getDb();
+
+  const channelSubquery = spaceId
+    ? db.select({ id: channelSpaceAssignments.channelId }).from(channelSpaceAssignments).where(eq(channelSpaceAssignments.spaceId, spaceId))
+    : null;
 
   const deliveryRaw = await db
     .select({
@@ -171,7 +189,10 @@ analyticsRoute.get('/platforms', async c => {
     })
     .from(channels)
     .leftJoin(deliveryLog, eq(deliveryLog.channelId, channels.id))
-    .where(eq(channels.orgId, orgId))
+    .where(and(
+      eq(channels.orgId, orgId),
+      ...(channelSubquery ? [inArray(channels.id, channelSubquery)] : []),
+    ))
     .groupBy(channels.platform);
 
   const ackRaw = await db
@@ -182,7 +203,11 @@ analyticsRoute.get('/platforms', async c => {
     })
     .from(announcementAcks)
     .innerJoin(partners, eq(announcementAcks.partnerId, partners.id))
-    .where(and(eq(partners.orgId, orgId), sql`${announcementAcks.platform} is not null`))
+    .where(and(
+      eq(partners.orgId, orgId),
+      sql`${announcementAcks.platform} is not null`,
+      ...(spaceId ? [eq(partners.spaceId, spaceId)] : []),
+    ))
     .groupBy(announcementAcks.platform);
 
   const ackByPlatform = new Map(ackRaw.map(r => [r.platform, r]));
@@ -204,9 +229,19 @@ analyticsRoute.get('/platforms', async c => {
 });
 
 // GET /api/analytics/links
-analyticsRoute.get('/links', async c => {
+analyticsRoute.get('/links', zValidator('query', z.object({ spaceId: z.string().uuid().optional() })), async c => {
   const orgId = c.get('orgId');
+  const { spaceId } = c.req.valid('query');
   const db = getDb();
+
+  const channelSubquery = spaceId
+    ? db.select({ id: channelSpaceAssignments.channelId }).from(channelSpaceAssignments).where(eq(channelSpaceAssignments.spaceId, spaceId))
+    : null;
+
+  const channelFilter = and(
+    eq(channels.orgId, orgId),
+    ...(channelSubquery ? [inArray(channels.id, channelSubquery)] : []),
+  );
 
   const topLinksRaw = await db
     .select({
@@ -217,7 +252,7 @@ analyticsRoute.get('/links', async c => {
     })
     .from(linkClicks)
     .innerJoin(channels, eq(linkClicks.channelId, channels.id))
-    .where(eq(channels.orgId, orgId))
+    .where(channelFilter)
     .groupBy(linkClicks.shortCode, linkClicks.originalUrl)
     .orderBy(sql`sum(${linkClicks.clickCount}) desc`)
     .limit(20);
@@ -226,7 +261,7 @@ analyticsRoute.get('/links', async c => {
     .select({ total: sum(linkClicks.clickCount) })
     .from(linkClicks)
     .innerJoin(channels, eq(linkClicks.channelId, channels.id))
-    .where(eq(channels.orgId, orgId));
+    .where(channelFilter);
 
   const totalClicks = Number(totalClicksRaw[0]?.total ?? 0);
 

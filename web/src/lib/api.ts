@@ -774,7 +774,7 @@ export type DashboardStats = {
 };
 
 export const stats = {
-  dashboard: () => req<DashboardStats>('/api/stats'),
+  dashboard: (spaceId?: string) => req<DashboardStats>(`/api/stats${spaceId ? `?spaceId=${spaceId}` : ''}`),
 };
 
 // ─── Labels ────────────────────────────────────────────────────────────────
@@ -1265,16 +1265,16 @@ export const analytics = {
       trend: { date: string; rate: number }[];
     }>(`/api/analytics/acknowledgments${spaceId ? `?spaceId=${spaceId}` : ''}`),
 
-  platforms: () =>
+  platforms: (spaceId?: string) =>
     req<{
       platforms: { platform: string; channelCount: number; deliveryRate: number; ackRate: number; avgResponseHours: number }[];
-    }>('/api/analytics/platforms'),
+    }>(`/api/analytics/platforms${spaceId ? `?spaceId=${spaceId}` : ''}`),
 
-  links: () =>
+  links: (spaceId?: string) =>
     req<{
       topLinks: { shortCode: string; originalUrl: string; clicks: number; uniquePartners: number }[];
       totalClicks: number; clickToAckRate: number;
-    }>('/api/analytics/links'),
+    }>(`/api/analytics/links${spaceId ? `?spaceId=${spaceId}` : ''}`),
 };
 
 // ─── Search ───────────────────────────────────────────────────────────────
@@ -1592,8 +1592,8 @@ export type ScheduledReport = {
 };
 
 export const scheduledReports = {
-  list: () =>
-    req<{ reports: ScheduledReport[] }>('/api/scheduled-reports'),
+  list: (spaceId?: string) =>
+    req<{ reports: ScheduledReport[] }>(`/api/scheduled-reports${spaceId ? `?spaceId=${spaceId}` : ''}`),
   create: (body: {
     name: string;
     frequency: 'weekly' | 'monthly';

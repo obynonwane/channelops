@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { scheduledReports, type ScheduledReport, spaces as spacesApi, type Space } from '../../../../lib/api';
+import { scheduledReports, type ScheduledReport } from '../../../../lib/api';
+import { useSpace } from '../../../../contexts/SpaceContext';
 
 type FormState = {
   name: string;
@@ -26,8 +27,8 @@ function formatDate(iso: string) {
 }
 
 export default function ScheduledReportsPage() {
+  const { activeSpaceId } = useSpace();
   const [reports, setReports] = useState<ScheduledReport[]>([]);
-  const [spaceList, setSpaceList] = useState<Space[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [showForm, setShowForm] = useState(false);
@@ -37,17 +38,17 @@ export default function ScheduledReportsPage() {
   const [formError, setFormError] = useState('');
 
   useEffect(() => {
-    Promise.all([scheduledReports.list(), spacesApi.list()])
-      .then(([{ reports: r }, { spaces: s }]) => {
+    if (!activeSpaceId) return;
+    scheduledReports.list(activeSpaceId)
+      .then(({ reports: r }) => {
         setReports(r);
-        setSpaceList(s);
       })
       .catch(() => setError('Failed to load scheduled reports'))
       .finally(() => setLoading(false));
-  }, []);
+  }, [activeSpaceId]);
 
   function openNew() {
-    setForm(emptyForm());
+    setForm({ ...emptyForm(), spaceId: activeSpaceId ?? '' });
     setEditingId(null);
     setFormError('');
     setShowForm(true);
@@ -294,27 +295,6 @@ export default function ScheduledReportsPage() {
               </select>
             </label>
 
-            {!editingId && spaceList.length > 0 && (
-              <label style={{ display: 'block', marginBottom: 16 }}>
-                <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--color-text-secondary)', marginBottom: 6 }}>
-                  Space (optional — leave blank for all spaces)
-                </div>
-                <select
-                  value={form.spaceId}
-                  onChange={e => setForm(f => ({ ...f, spaceId: e.target.value }))}
-                  style={{
-                    width: '100%', padding: '9px 12px', borderRadius: 8,
-                    border: '1px solid var(--color-border)', background: 'var(--color-input)',
-                    color: 'var(--color-text)', fontSize: 14,
-                  }}
-                >
-                  <option value="">All spaces</option>
-                  {spaceList.map(s => (
-                    <option key={s.id} value={s.id}>{s.name}</option>
-                  ))}
-                </select>
-              </label>
-            )}
 
             <div style={{ marginBottom: 16 }}>
               <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--color-text-secondary)', marginBottom: 6 }}>

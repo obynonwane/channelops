@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { analytics } from '../../../../lib/api';
+import { useSpace } from '../../../../contexts/SpaceContext';
 
 type DeliveryData = {
   byPlatform: { platform: string; sent: number; delivered: number; failed: number; rate: number }[];
@@ -35,23 +36,24 @@ function SkeletonTile() {
 }
 
 export default function DeliveryPage() {
+  const { activeSpaceId } = useSpace();
   const [data, setData] = useState<DeliveryData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [range, setRange] = useState<Range>('30d');
 
-  function load(r: Range) {
+  function load(r: Range, spaceId: string) {
     setLoading(true);
     setError('');
     const days = RANGE_DAYS[r];
     const from = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
-    analytics.delivery(from)
+    analytics.delivery(from, undefined, spaceId)
       .then(setData)
       .catch(e => setError(e instanceof Error ? e.message : 'Failed to load delivery data.'))
       .finally(() => setLoading(false));
   }
 
-  useEffect(() => { load(range); }, [range]);
+  useEffect(() => { if (activeSpaceId) load(range, activeSpaceId); }, [range, activeSpaceId]);
 
   const overallRate = data && data.totalSent > 0
     ? Math.round((data.totalDelivered / data.totalSent) * 100)
@@ -91,7 +93,7 @@ export default function DeliveryPage() {
       {!loading && error && (
         <div style={{ textAlign: 'center', padding: '3rem', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 8 }}>
           <p style={{ fontSize: 14, color: '#dc2626', margin: '0 0 1rem' }}>{error}</p>
-          <button onClick={() => load(range)} style={{ background: '#C84000', color: '#fff', border: 'none', borderRadius: 6, padding: '8px 20px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>Retry</button>
+          <button onClick={() => { if (activeSpaceId) load(range, activeSpaceId); }} style={{ background: '#C84000', color: '#fff', border: 'none', borderRadius: 6, padding: '8px 20px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>Retry</button>
         </div>
       )}
 
