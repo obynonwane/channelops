@@ -5,11 +5,14 @@ import { eq, and } from 'drizzle-orm';
 import { orgByokCredentials } from '../db/index.js';
 import { getDb } from '../database.js';
 import { encryptSecret, makeKeyHint } from '../lib/encrypt.js';
+import { orgContext } from '../middleware/org-context.js';
 import type { HonoEnv } from '../hono-types.js';
 
 const PROVIDERS = ['anthropic', 'twilio', 'resend', 'slack'] as const;
 
 const router = new Hono<HonoEnv>();
+
+router.use(orgContext);
 
 router.get('/', async c => {
   const db = getDb();
