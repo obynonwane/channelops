@@ -88,6 +88,7 @@ import { monitorRulesRoute } from './routes/monitor-rules.js';
 import { ackEscalationRoute } from './routes/ack-escalation.js';
 import { ackConfigRoute } from './routes/ack-config.js';
 import { monitorPartnerMappingsRoute } from './routes/monitor-partner-mappings.js';
+import { meRoute } from './routes/me.js';
 import { ingestMessage } from './services/monitoring.js';
 import { platformConnections } from './db/index.js';
 import crypto from 'node:crypto';
@@ -405,6 +406,7 @@ app.post('/webhooks/gchat', async c => {
 });
 
 // Core product routes
+app.route('/api/me', meRoute);
 app.route('/api/spaces', spacesRoute);
 app.route('/api/channels', channelsRoute);
 app.route('/api/announcements', announcementsRoute);

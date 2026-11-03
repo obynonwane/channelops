@@ -7,6 +7,10 @@ import type { ReactNode } from 'react';
 import { auth, onboarding } from '../lib/api';
 import { useSpace } from '../contexts/SpaceContext';
 
+function isAdminRole(role: string | null | undefined): boolean {
+  return role === 'org_admin' || role === 'org_owner';
+}
+
 const APP_NAME = process.env['NEXT_PUBLIC_APP_NAME'] ?? 'ChannelOps';
 
 type NavItem = {
@@ -139,6 +143,19 @@ const TOOLS_NAV: NavItem[] = [
     ),
   },
   {
+    href: '/templates',
+    label: 'Templates',
+    icon: (
+      <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+        <rect x="1" y="1" width="14" height="10" rx="1.5" />
+        <path d="M4 13h8M6 15h4" strokeLinecap="round" />
+      </svg>
+    ),
+  },
+];
+
+const ADMIN_TOOLS_NAV: NavItem[] = [
+  {
     href: '/settings/integrations',
     label: 'Integrations',
     icon: (
@@ -196,11 +213,15 @@ function UserBlock() {
   const [user, setUser] = useState<{ name: string; email: string } | null>(null);
   const [signingOut, setSigningOut] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [userOrgRole, setUserOrgRole] = useState<string | null | undefined>(undefined);
 
   useEffect(() => {
     auth.session()
       .then(s => { if (s.user) setUser(s.user); })
       .catch(() => {});
+    auth.me()
+      .then(r => setUserOrgRole(r.orgRole))
+      .catch(() => setUserOrgRole(null));
   }, []);
 
   async function handleSignOut() {
@@ -284,26 +305,30 @@ function UserBlock() {
             padding: 4,
             boxShadow: '0 -4px 20px rgba(0,0,0,0.4)',
           }}>
-            <Link
-              href="/settings"
-              onClick={() => setMenuOpen(false)}
-              style={{
-                display: 'flex', alignItems: 'center', gap: 8,
-                padding: '8px 10px', borderRadius: 5,
-                fontSize: 13, color: 'rgba(255,255,255,0.7)',
-                textDecoration: 'none',
-                transition: 'background 100ms, color 100ms',
-              }}
-              onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(255,255,255,0.07)'; (e.currentTarget as HTMLElement).style.color = 'rgba(255,255,255,0.9)'; }}
-              onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'transparent'; (e.currentTarget as HTMLElement).style.color = 'rgba(255,255,255,0.7)'; }}
-            >
-              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
-                <circle cx="8" cy="8" r="2.5" />
-                <path d="M8 1.5v1M8 13.5v1M1.5 8h1M13.5 8h1M3.4 3.4l.7.7M11.9 11.9l.7.7M3.4 12.6l.7-.7M11.9 4.1l.7-.7" />
-              </svg>
-              Settings
-            </Link>
-            <div style={{ height: 1, background: 'rgba(255,255,255,0.07)', margin: '4px 0' }} />
+            {isAdminRole(userOrgRole) && (
+              <>
+                <Link
+                  href="/settings"
+                  onClick={() => setMenuOpen(false)}
+                  style={{
+                    display: 'flex', alignItems: 'center', gap: 8,
+                    padding: '8px 10px', borderRadius: 5,
+                    fontSize: 13, color: 'rgba(255,255,255,0.7)',
+                    textDecoration: 'none',
+                    transition: 'background 100ms, color 100ms',
+                  }}
+                  onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(255,255,255,0.07)'; (e.currentTarget as HTMLElement).style.color = 'rgba(255,255,255,0.9)'; }}
+                  onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'transparent'; (e.currentTarget as HTMLElement).style.color = 'rgba(255,255,255,0.7)'; }}
+                >
+                  <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+                    <circle cx="8" cy="8" r="2.5" />
+                    <path d="M8 1.5v1M8 13.5v1M1.5 8h1M13.5 8h1M3.4 3.4l.7.7M11.9 11.9l.7.7M3.4 12.6l.7-.7M11.9 4.1l.7-.7" />
+                  </svg>
+                  Settings
+                </Link>
+                <div style={{ height: 1, background: 'rgba(255,255,255,0.07)', margin: '4px 0' }} />
+              </>
+            )}
             <button
               onClick={handleSignOut}
               disabled={signingOut}
@@ -332,6 +357,13 @@ function UserBlock() {
 
 export function SidebarNav({ onClose }: { onClose?: () => void }) {
   const { activeSpace, joinedSpaces, setActiveSpaceId } = useSpace();
+  const [orgRole, setOrgRole] = useState<string | null | undefined>(undefined);
+
+  useEffect(() => {
+    auth.me()
+      .then(r => setOrgRole(r.orgRole))
+      .catch(() => setOrgRole(null));
+  }, []);
 
   return (
     <aside
@@ -444,6 +476,9 @@ export function SidebarNav({ onClose }: { onClose?: () => void }) {
           {TOOLS_NAV.map(item => (
             <NavLink key={item.href} item={item} {...(onClose ? { onClose } : {})} />
           ))}
+          {isAdminRole(orgRole) && ADMIN_TOOLS_NAV.map(item => (
+            <NavLink key={item.href} item={item} {...(onClose ? { onClose } : {})} />
+          ))}
         </div>
       </nav>
 
@@ -461,6 +496,7 @@ export function SidebarNav({ onClose }: { onClose?: () => void }) {
 function OnboardingChecklist() {
   const [status, setStatus] = useState<{ channelConnected: boolean; testSent: boolean; teammateInvited: boolean; complete: boolean } | null>(null);
   const [dismissed, setDismissed] = useState(false);
+  const [checklistOrgRole, setChecklistOrgRole] = useState<string | null | undefined>(undefined);
 
   useEffect(() => {
     try {
@@ -468,6 +504,7 @@ function OnboardingChecklist() {
       if (d === '1') { setDismissed(true); return; }
     } catch { /* ignore */ }
     onboarding.status().then(s => setStatus(s)).catch(() => {});
+    auth.me().then(r => setChecklistOrgRole(r.orgRole)).catch(() => setChecklistOrgRole(null));
   }, []);
 
   if (dismissed || !status || status.complete) return null;
@@ -477,10 +514,11 @@ function OnboardingChecklist() {
     setDismissed(true);
   }
 
+  const isAdmin = isAdminRole(checklistOrgRole);
   const steps = [
-    { done: status.channelConnected, label: 'Connect a channel', href: '/settings/integrations' },
+    ...(isAdmin ? [{ done: status.channelConnected, label: 'Connect a channel', href: '/settings/integrations' }] : []),
     { done: status.testSent,         label: 'Add a test channel', href: '/channels' },
-    { done: status.teammateInvited,  label: 'Invite a teammate', href: '/settings/team' },
+    ...(isAdmin ? [{ done: status.teammateInvited, label: 'Invite a teammate', href: '/settings/team' }] : []),
   ];
 
   const doneCount = steps.filter(s => s.done).length;
@@ -489,7 +527,7 @@ function OnboardingChecklist() {
     <div style={{ margin: '8px 8px 0', padding: '10px 12px', borderRadius: 8, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
         <span style={{ fontSize: 11, fontWeight: 600, color: 'rgba(255,255,255,0.5)', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
-          Setup ({doneCount}/3)
+          Setup ({doneCount}/{steps.length})
         </span>
         <button onClick={dismiss} style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.25)', cursor: 'pointer', fontSize: 14, lineHeight: 1, padding: '0 2px' }} title="Dismiss">×</button>
       </div>

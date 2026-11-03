@@ -1,7 +1,30 @@
-import type { ReactNode } from 'react';
+'use client';
+
+import { useEffect, useState, type ReactNode } from 'react';
+import { useRouter } from 'next/navigation';
+import { auth } from '../../../lib/api';
 import { SettingsNav } from '../../../components/SettingsNav';
 
 export default function SettingsLayout({ children }: { children: ReactNode }) {
+  const router = useRouter();
+  const [allowed, setAllowed] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    auth.me()
+      .then(r => {
+        const isAdmin = r.orgRole === 'org_admin' || r.orgRole === 'org_owner';
+        setAllowed(isAdmin);
+        if (!isAdmin) router.replace('/spaces');
+      })
+      .catch(() => {
+        setAllowed(false);
+        router.replace('/spaces');
+      });
+  }, [router]);
+
+  if (allowed === null) return null;
+  if (!allowed) return null;
+
   return (
     <div style={{ display: 'flex', height: '100%', background: 'var(--color-bg)' }}>
       <SettingsNav />

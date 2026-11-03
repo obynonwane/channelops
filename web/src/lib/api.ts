@@ -48,6 +48,9 @@ export const auth = {
     req<{ user?: { id: string; name: string; email: string } }>(
       '/api/auth/get-session'
     ),
+
+  me: () =>
+    req<{ orgRole: string | null }>('/api/me'),
 };
 
 // ─── Announcements ─────────────────────────────────────────────────────────

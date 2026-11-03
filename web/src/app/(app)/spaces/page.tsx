@@ -12,6 +12,13 @@ export default function SpacesDirectoryPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const { refresh, setActiveSpaceId } = useSpace();
 
+  // create form
+  const [showCreate, setShowCreate] = useState(false);
+  const [createName, setCreateName] = useState('');
+  const [createDesc, setCreateDesc] = useState('');
+  const [createError, setCreateError] = useState('');
+  const [creating, setCreating] = useState(false);
+
   const load = async () => {
     setLoading(true);
     try {
@@ -42,12 +49,75 @@ export default function SpacesDirectoryPage() {
     setBusy(null);
   };
 
+  const handleCreate = async () => {
+    if (!createName.trim()) return;
+    setCreating(true);
+    setCreateError('');
+    try {
+      const trimmedDesc = createDesc.trim();
+      const { space } = await api.create({ name: createName.trim(), ...(trimmedDesc ? { description: trimmedDesc } : {}) });
+      await Promise.all([load(), refresh()]);
+      setActiveSpaceId(space.id);
+      setShowCreate(false);
+      setCreateName('');
+      setCreateDesc('');
+    } catch (err) {
+      setCreateError(err instanceof Error ? err.message : 'Failed to create space');
+    }
+    setCreating(false);
+  };
+
   return (
     <div style={{ padding: '32px 40px', maxWidth: 720 }}>
-      <h1 style={{ fontSize: 22, fontWeight: 700, margin: '0 0 6px', color: 'var(--color-text)' }}>Spaces</h1>
-      <p style={{ fontSize: 14, color: 'var(--color-text-secondary)', margin: '0 0 28px' }}>
+      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 6 }}>
+        <h1 style={{ fontSize: 22, fontWeight: 700, margin: 0, color: 'var(--color-text)' }}>Spaces</h1>
+        <button
+          onClick={() => { setShowCreate(v => !v); setCreateError(''); }}
+          style={{ padding: '8px 16px', borderRadius: 6, border: 'none', background: '#C84000', color: '#fff', fontWeight: 600, fontSize: 13, cursor: 'pointer', flexShrink: 0 }}
+        >
+          {showCreate ? 'Cancel' : '+ New Space'}
+        </button>
+      </div>
+      <p style={{ fontSize: 14, color: 'var(--color-text-secondary)', margin: '0 0 20px' }}>
         Join the spaces relevant to your work. Each space has its own channels, contacts, and announcements.
       </p>
+
+      {showCreate && (
+        <div style={{
+          padding: '20px', marginBottom: 16, borderRadius: 10,
+          border: '1px solid var(--color-border)', background: 'var(--color-surface)',
+        }}>
+          <p style={{ fontWeight: 700, fontSize: 14, margin: '0 0 12px', color: 'var(--color-text)' }}>New space</p>
+          <input
+            placeholder="Space name"
+            value={createName}
+            onChange={e => setCreateName(e.target.value)}
+            style={{ width: '100%', padding: '8px 12px', borderRadius: 6, border: '1px solid var(--color-border)', background: 'var(--color-input-bg, var(--color-surface))', color: 'var(--color-text)', fontSize: 14, marginBottom: 8, boxSizing: 'border-box' }}
+          />
+          <input
+            placeholder="Description (optional) — helps teammates know what this space is for"
+            value={createDesc}
+            onChange={e => setCreateDesc(e.target.value)}
+            style={{ width: '100%', padding: '8px 12px', borderRadius: 6, border: '1px solid var(--color-border)', background: 'var(--color-input-bg, var(--color-surface))', color: 'var(--color-text)', fontSize: 14, marginBottom: 8, boxSizing: 'border-box' }}
+          />
+          {createError && <p style={{ color: '#e53e3e', fontSize: 13, margin: '0 0 8px' }}>{createError}</p>}
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button
+              onClick={() => void handleCreate()}
+              disabled={creating || !createName.trim()}
+              style={{ padding: '7px 16px', borderRadius: 6, border: 'none', background: '#C84000', color: '#fff', fontWeight: 600, fontSize: 13, cursor: 'pointer', opacity: (creating || !createName.trim()) ? 0.6 : 1 }}
+            >
+              {creating ? 'Creating…' : 'Create space'}
+            </button>
+            <button
+              onClick={() => { setShowCreate(false); setCreateError(''); setCreateName(''); setCreateDesc(''); }}
+              style={{ padding: '7px 16px', borderRadius: 6, border: '1px solid var(--color-border)', background: 'transparent', color: 'var(--color-text-secondary)', fontWeight: 600, fontSize: 13, cursor: 'pointer' }}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
 
       {loading && <p style={{ fontSize: 14, color: 'var(--color-text-secondary)' }}>Loading…</p>}
 
@@ -92,7 +162,7 @@ export default function SpacesDirectoryPage() {
       ))}
 
       {!loading && list.length === 0 && (
-        <p style={{ fontSize: 14, color: 'var(--color-text-secondary)' }}>No spaces yet. Create one in Settings → Spaces.</p>
+        <p style={{ fontSize: 14, color: 'var(--color-text-secondary)' }}>No spaces yet. Create one with the button above.</p>
       )}
     </div>
   );
