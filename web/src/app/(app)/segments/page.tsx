@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { segments as api, spaces as spacesApi, type Segment, type SegmentRule, type Space } from '../../../lib/api';
+import { segments as api, type Segment, type SegmentRule, type Space } from '../../../lib/api';
+import { useSpace } from '../../../contexts/SpaceContext';
 import { PageHeader } from '../../../components/PageHeader';
 import { EmptyState } from '../../../components/EmptyState';
 
@@ -159,8 +160,8 @@ function SegmentModal({ spaceId, segment, onClose, onSaved }: {
 }
 
 export default function SegmentsPage() {
+  const { activeSpaceId, joinedSpaces } = useSpace();
   const [spaceId, setSpaceId] = useState('');
-  const [spaceList, setSpaceList] = useState<Space[]>([]);
   const [segmentList, setSegmentList] = useState<Segment[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -168,12 +169,9 @@ export default function SegmentsPage() {
   const [deleting, setDeleting] = useState<string | null>(null);
 
   useEffect(() => {
-    spacesApi.list().then(res => {
-      const list = (res as unknown as { spaces: Space[] }).spaces ?? [];
-      setSpaceList(list);
-      if (list[0]) setSpaceId(list[0].id);
-    }).catch(() => { setLoadError('Could not load spaces.'); setLoading(false); });
-  }, []);
+    if (activeSpaceId) setSpaceId(activeSpaceId);
+    else if (joinedSpaces[0]) setSpaceId(joinedSpaces[0].id);
+  }, [activeSpaceId, joinedSpaces]);
 
   useEffect(() => {
     if (!spaceId) return;
@@ -212,14 +210,14 @@ export default function SegmentsPage() {
         action={spaceId ? <button onClick={() => setModal('new')} style={{ padding: '8px 16px', background: '#C84000', color: 'white', border: 'none', borderRadius: 6, fontSize: 14, cursor: 'pointer' }}>New segment</button> : undefined}
       />
 
-      {spaceList.length > 1 && (
+      {joinedSpaces.length > 1 && (
         <div style={{ marginBottom: 16 }}>
           <select
             value={spaceId}
             onChange={e => setSpaceId(e.target.value)}
             style={{ padding: '6px 12px', border: '1px solid var(--color-border)', borderRadius: 6, fontSize: 13, background: 'var(--color-surface)', color: 'var(--color-text)' }}
           >
-            {spaceList.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+            {joinedSpaces.map((s: Space) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
         </div>
       )}

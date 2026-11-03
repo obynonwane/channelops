@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { eq, and, inArray } from 'drizzle-orm';
+import { eq, and } from 'drizzle-orm';
 import { getDb } from '../database.js';
 import {
   partnerFieldDefinitions,
@@ -10,15 +10,11 @@ import {
   partners,
   spaces,
 } from '../db/index.js';
-import type { Context } from 'hono';
+import { orgContext } from '../middleware/org-context.js';
+import type { HonoEnv } from '../hono-types.js';
 
-export const personalizationRoute = new Hono();
-
-// ── Auth helper ──────────────────────────────────────────────────────────────
-
-function getSession(c: Context): { userId: string; orgId: string } | null {
-  return c.get('session') as { userId: string; orgId: string } | null;
-}
+export const personalizationRoute = new Hono<HonoEnv>();
+personalizationRoute.use(orgContext);
 
 // ── Field Definitions ────────────────────────────────────────────────────────
 
@@ -30,12 +26,11 @@ const fieldDefBodySchema = z.object({
 });
 
 personalizationRoute.get('/spaces/:spaceId/field-definitions', async c => {
-  const session = getSession(c);
-  if (!session) return c.json({ error: 'Unauthorized' }, 401);
+  const orgId = c.get('orgId');
   const db = getDb();
   const { spaceId } = c.req.param();
   const space = await db.query.spaces.findFirst({ where: eq(spaces.id, spaceId) });
-  if (!space || space.orgId !== session.orgId) return c.json({ error: 'Not found' }, 404);
+  if (!space || space.orgId !== orgId) return c.json({ error: 'Not found' }, 404);
   const defs = await db.query.partnerFieldDefinitions.findMany({
     where: eq(partnerFieldDefinitions.spaceId, spaceId),
     orderBy: (t, { asc }) => [asc(t.label)],
@@ -44,12 +39,11 @@ personalizationRoute.get('/spaces/:spaceId/field-definitions', async c => {
 });
 
 personalizationRoute.post('/spaces/:spaceId/field-definitions', async c => {
-  const session = getSession(c);
-  if (!session) return c.json({ error: 'Unauthorized' }, 401);
+  const orgId = c.get('orgId');
   const db = getDb();
   const { spaceId } = c.req.param();
   const space = await db.query.spaces.findFirst({ where: eq(spaces.id, spaceId) });
-  if (!space || space.orgId !== session.orgId) return c.json({ error: 'Not found' }, 404);
+  if (!space || space.orgId !== orgId) return c.json({ error: 'Not found' }, 404);
   const parsed = fieldDefBodySchema.safeParse(await c.req.json());
   if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? 'Invalid input' }, 400);
   try {
@@ -67,12 +61,11 @@ personalizationRoute.post('/spaces/:spaceId/field-definitions', async c => {
 });
 
 personalizationRoute.put('/spaces/:spaceId/field-definitions/:id', async c => {
-  const session = getSession(c);
-  if (!session) return c.json({ error: 'Unauthorized' }, 401);
+  const orgId = c.get('orgId');
   const db = getDb();
   const { spaceId, id } = c.req.param();
   const space = await db.query.spaces.findFirst({ where: eq(spaces.id, spaceId) });
-  if (!space || space.orgId !== session.orgId) return c.json({ error: 'Not found' }, 404);
+  if (!space || space.orgId !== orgId) return c.json({ error: 'Not found' }, 404);
   const parsed = z.object({ label: z.string().min(1).max(100), required: z.boolean() }).safeParse(await c.req.json());
   if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? 'Invalid input' }, 400);
   const [updated] = await db.update(partnerFieldDefinitions)
@@ -84,12 +77,11 @@ personalizationRoute.put('/spaces/:spaceId/field-definitions/:id', async c => {
 });
 
 personalizationRoute.delete('/spaces/:spaceId/field-definitions/:id', async c => {
-  const session = getSession(c);
-  if (!session) return c.json({ error: 'Unauthorized' }, 401);
+  const orgId = c.get('orgId');
   const db = getDb();
   const { spaceId, id } = c.req.param();
   const space = await db.query.spaces.findFirst({ where: eq(spaces.id, spaceId) });
-  if (!space || space.orgId !== session.orgId) return c.json({ error: 'Not found' }, 404);
+  if (!space || space.orgId !== orgId) return c.json({ error: 'Not found' }, 404);
   await db.delete(partnerFieldDefinitions)
     .where(and(eq(partnerFieldDefinitions.id, id), eq(partnerFieldDefinitions.spaceId, spaceId)));
   return c.json({ ok: true });
@@ -98,12 +90,11 @@ personalizationRoute.delete('/spaces/:spaceId/field-definitions/:id', async c =>
 // ── Custom Field Values ───────────────────────────────────────────────────────
 
 personalizationRoute.get('/partners/:partnerId/custom-fields', async c => {
-  const session = getSession(c);
-  if (!session) return c.json({ error: 'Unauthorized' }, 401);
+  const orgId = c.get('orgId');
   const db = getDb();
   const { partnerId } = c.req.param();
   const partner = await db.query.partners.findFirst({ where: eq(partners.id, partnerId) });
-  if (!partner || partner.orgId !== session.orgId) return c.json({ error: 'Not found' }, 404);
+  if (!partner || partner.orgId !== orgId) return c.json({ error: 'Not found' }, 404);
   const values = await db
     .select({
       id: partnerCustomFields.id,
@@ -122,12 +113,11 @@ personalizationRoute.get('/partners/:partnerId/custom-fields', async c => {
 });
 
 personalizationRoute.put('/partners/:partnerId/custom-fields/:fieldDefId', async c => {
-  const session = getSession(c);
-  if (!session) return c.json({ error: 'Unauthorized' }, 401);
+  const orgId = c.get('orgId');
   const db = getDb();
   const { partnerId, fieldDefId } = c.req.param();
   const partner = await db.query.partners.findFirst({ where: eq(partners.id, partnerId) });
-  if (!partner || partner.orgId !== session.orgId) return c.json({ error: 'Not found' }, 404);
+  if (!partner || partner.orgId !== orgId) return c.json({ error: 'Not found' }, 404);
   const parsed = z.object({ value: z.string().nullable() }).safeParse(await c.req.json());
   if (!parsed.success) return c.json({ error: 'Invalid input' }, 400);
   const [upserted] = await db.insert(partnerCustomFields)
@@ -154,12 +144,11 @@ const segmentBodySchema = z.object({
 });
 
 personalizationRoute.get('/spaces/:spaceId/segments', async c => {
-  const session = getSession(c);
-  if (!session) return c.json({ error: 'Unauthorized' }, 401);
+  const orgId = c.get('orgId');
   const db = getDb();
   const { spaceId } = c.req.param();
   const space = await db.query.spaces.findFirst({ where: eq(spaces.id, spaceId) });
-  if (!space || space.orgId !== session.orgId) return c.json({ error: 'Not found' }, 404);
+  if (!space || space.orgId !== orgId) return c.json({ error: 'Not found' }, 404);
   const segs = await db.query.partnerSegments.findMany({
     where: eq(partnerSegments.spaceId, spaceId),
     orderBy: (t, { asc }) => [asc(t.name)],
@@ -168,12 +157,11 @@ personalizationRoute.get('/spaces/:spaceId/segments', async c => {
 });
 
 personalizationRoute.post('/spaces/:spaceId/segments', async c => {
-  const session = getSession(c);
-  if (!session) return c.json({ error: 'Unauthorized' }, 401);
+  const orgId = c.get('orgId');
   const db = getDb();
   const { spaceId } = c.req.param();
   const space = await db.query.spaces.findFirst({ where: eq(spaces.id, spaceId) });
-  if (!space || space.orgId !== session.orgId) return c.json({ error: 'Not found' }, 404);
+  if (!space || space.orgId !== orgId) return c.json({ error: 'Not found' }, 404);
   const parsed = segmentBodySchema.safeParse(await c.req.json());
   if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? 'Invalid input' }, 400);
   const [seg] = await db.insert(partnerSegments).values({
@@ -185,12 +173,11 @@ personalizationRoute.post('/spaces/:spaceId/segments', async c => {
 });
 
 personalizationRoute.put('/spaces/:spaceId/segments/:id', async c => {
-  const session = getSession(c);
-  if (!session) return c.json({ error: 'Unauthorized' }, 401);
+  const orgId = c.get('orgId');
   const db = getDb();
   const { spaceId, id } = c.req.param();
   const space = await db.query.spaces.findFirst({ where: eq(spaces.id, spaceId) });
-  if (!space || space.orgId !== session.orgId) return c.json({ error: 'Not found' }, 404);
+  if (!space || space.orgId !== orgId) return c.json({ error: 'Not found' }, 404);
   const parsed = segmentBodySchema.safeParse(await c.req.json());
   if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? 'Invalid input' }, 400);
   const [updated] = await db.update(partnerSegments)
@@ -202,30 +189,28 @@ personalizationRoute.put('/spaces/:spaceId/segments/:id', async c => {
 });
 
 personalizationRoute.delete('/spaces/:spaceId/segments/:id', async c => {
-  const session = getSession(c);
-  if (!session) return c.json({ error: 'Unauthorized' }, 401);
+  const orgId = c.get('orgId');
   const db = getDb();
   const { spaceId, id } = c.req.param();
   const space = await db.query.spaces.findFirst({ where: eq(spaces.id, spaceId) });
-  if (!space || space.orgId !== session.orgId) return c.json({ error: 'Not found' }, 404);
+  if (!space || space.orgId !== orgId) return c.json({ error: 'Not found' }, 404);
   await db.delete(partnerSegments).where(and(eq(partnerSegments.id, id), eq(partnerSegments.spaceId, spaceId)));
   return c.json({ ok: true });
 });
 
 // Evaluate a segment — returns partner IDs that match its rules
 personalizationRoute.get('/spaces/:spaceId/segments/:id/partners', async c => {
-  const session = getSession(c);
-  if (!session) return c.json({ error: 'Unauthorized' }, 401);
+  const orgId = c.get('orgId');
   const db = getDb();
   const { spaceId, id } = c.req.param();
   const space = await db.query.spaces.findFirst({ where: eq(spaces.id, spaceId) });
-  if (!space || space.orgId !== session.orgId) return c.json({ error: 'Not found' }, 404);
+  if (!space || space.orgId !== orgId) return c.json({ error: 'Not found' }, 404);
   const seg = await db.query.partnerSegments.findFirst({
     where: and(eq(partnerSegments.id, id), eq(partnerSegments.spaceId, spaceId)),
   });
   if (!seg) return c.json({ error: 'Not found' }, 404);
 
-  const allPartners = await db.query.partners.findMany({ where: eq(partners.orgId, session.orgId) });
+  const allPartners = await db.query.partners.findMany({ where: eq(partners.orgId, orgId) });
   const rules = seg.rules as Array<{ field: string; op: string; value?: string }>;
 
   const matched = allPartners.filter(p => {
@@ -264,12 +249,11 @@ const contactBodySchema = z.object({
 });
 
 personalizationRoute.get('/partners/:partnerId/designated-contacts', async c => {
-  const session = getSession(c);
-  if (!session) return c.json({ error: 'Unauthorized' }, 401);
+  const orgId = c.get('orgId');
   const db = getDb();
   const { partnerId } = c.req.param();
   const partner = await db.query.partners.findFirst({ where: eq(partners.id, partnerId) });
-  if (!partner || partner.orgId !== session.orgId) return c.json({ error: 'Not found' }, 404);
+  if (!partner || partner.orgId !== orgId) return c.json({ error: 'Not found' }, 404);
   const contacts = await db.query.designatedContacts.findMany({
     where: eq(designatedContacts.partnerId, partnerId),
     orderBy: (t, { desc, asc }) => [desc(t.isPrimary), asc(t.name)],
@@ -278,12 +262,11 @@ personalizationRoute.get('/partners/:partnerId/designated-contacts', async c => 
 });
 
 personalizationRoute.post('/partners/:partnerId/designated-contacts', async c => {
-  const session = getSession(c);
-  if (!session) return c.json({ error: 'Unauthorized' }, 401);
+  const orgId = c.get('orgId');
   const db = getDb();
   const { partnerId } = c.req.param();
   const partner = await db.query.partners.findFirst({ where: eq(partners.id, partnerId) });
-  if (!partner || partner.orgId !== session.orgId) return c.json({ error: 'Not found' }, 404);
+  if (!partner || partner.orgId !== orgId) return c.json({ error: 'Not found' }, 404);
   const parsed = contactBodySchema.safeParse(await c.req.json());
   if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? 'Invalid input' }, 400);
   if (parsed.data.isPrimary) {
@@ -305,12 +288,11 @@ personalizationRoute.post('/partners/:partnerId/designated-contacts', async c =>
 });
 
 personalizationRoute.put('/partners/:partnerId/designated-contacts/:id', async c => {
-  const session = getSession(c);
-  if (!session) return c.json({ error: 'Unauthorized' }, 401);
+  const orgId = c.get('orgId');
   const db = getDb();
   const { partnerId, id } = c.req.param();
   const partner = await db.query.partners.findFirst({ where: eq(partners.id, partnerId) });
-  if (!partner || partner.orgId !== session.orgId) return c.json({ error: 'Not found' }, 404);
+  if (!partner || partner.orgId !== orgId) return c.json({ error: 'Not found' }, 404);
   const parsed = contactBodySchema.safeParse(await c.req.json());
   if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? 'Invalid input' }, 400);
   if (parsed.data.isPrimary) {
@@ -334,12 +316,11 @@ personalizationRoute.put('/partners/:partnerId/designated-contacts/:id', async c
 });
 
 personalizationRoute.delete('/partners/:partnerId/designated-contacts/:id', async c => {
-  const session = getSession(c);
-  if (!session) return c.json({ error: 'Unauthorized' }, 401);
+  const orgId = c.get('orgId');
   const db = getDb();
   const { partnerId, id } = c.req.param();
   const partner = await db.query.partners.findFirst({ where: eq(partners.id, partnerId) });
-  if (!partner || partner.orgId !== session.orgId) return c.json({ error: 'Not found' }, 404);
+  if (!partner || partner.orgId !== orgId) return c.json({ error: 'Not found' }, 404);
   await db.delete(designatedContacts)
     .where(and(eq(designatedContacts.id, id), eq(designatedContacts.partnerId, partnerId)));
   return c.json({ ok: true });
@@ -348,13 +329,12 @@ personalizationRoute.delete('/partners/:partnerId/designated-contacts/:id', asyn
 // POST /api/personalization/partners/:partnerId/designated-contacts/:id/verify
 // Sends a platform-specific verification ping to the designated contact.
 personalizationRoute.post('/partners/:partnerId/designated-contacts/:id/verify', async c => {
-  const session = getSession(c);
-  if (!session) return c.json({ error: 'Unauthorized' }, 401);
+  const orgId = c.get('orgId');
   const db = getDb();
   const { partnerId, id } = c.req.param();
 
   const partner = await db.query.partners.findFirst({ where: eq(partners.id, partnerId) });
-  if (!partner || partner.orgId !== session.orgId) return c.json({ error: 'Not found' }, 404);
+  if (!partner || partner.orgId !== orgId) return c.json({ error: 'Not found' }, 404);
 
   const contact = await db.query.designatedContacts.findFirst({
     where: and(eq(designatedContacts.id, id), eq(designatedContacts.partnerId, partnerId)),
