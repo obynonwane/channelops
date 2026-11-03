@@ -22,7 +22,12 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
       });
   }, [router]);
 
-  if (allowed === null) return null;
+  if (allowed === null) return (
+    <div style={{ display: 'flex', height: '100%', alignItems: 'center', justifyContent: 'center' }}>
+      <div style={{ width: 28, height: 28, border: '2px solid #e5e5e0', borderTopColor: '#C84000', borderRadius: '50%', animation: 'spin 0.7s linear infinite' }} />
+      <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+    </div>
+  );
   if (!allowed) return null;
 
   return (
