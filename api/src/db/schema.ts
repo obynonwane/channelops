@@ -1836,6 +1836,10 @@ export const ackEscalationEventsRelations = relations(ackEscalationEvents, ({ on
   partner: one(partners,             { fields: [ackEscalationEvents.partnerId], references: [partners.id] }),
 }));
 
+export const announcementAcksRelations = relations(announcementAcks, ({ one }) => ({
+  partner: one(partners, { fields: [announcementAcks.partnerId], references: [partners.id] }),
+}));
+
 // ─── BILLING TRANSACTIONS (simulated billing) ────────────────────────────────
 
 export const billingTransactions = pgTable(

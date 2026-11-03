@@ -1,17 +1,22 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 
-// Mock BullMQ before any imports so the module-level Queue in webhooks.ts
-// does not attempt a real Redis connection.
-vi.mock('bullmq', async () => {
-  const actual = await vi.importActual<typeof import('bullmq')>('bullmq');
-  return {
-    ...actual,
-    Queue: vi.fn().mockImplementation(() => ({
+// Mock BullMQ before any imports so module-level Queue() calls in routes
+// do not attempt a real Redis connection. Must use a regular function (not arrow)
+// so the mock can be called with `new`.
+vi.mock('bullmq', () => ({
+  Queue: vi.fn().mockImplementation(function MockQueue() {
+    return {
       add: vi.fn().mockResolvedValue({ id: 'mock-job-id' }),
       close: vi.fn(),
-    })),
-  };
-});
+    };
+  }),
+  Worker: vi.fn().mockImplementation(function MockWorker() {
+    return { close: vi.fn() };
+  }),
+  QueueEvents: vi.fn().mockImplementation(function MockQueueEvents() {
+    return { close: vi.fn() };
+  }),
+}));
 
 vi.mock('../queues.js', () => ({
   announcementQueue: { add: vi.fn() },

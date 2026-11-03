@@ -11,6 +11,7 @@ import {
   reminderConfigs,
   channels,
   platformConnections,
+  auditLog,
 } from '../db/index.js';
 import { eq } from 'drizzle-orm';
 
@@ -95,6 +96,7 @@ afterAll(async () => {
     await db.delete(reminderConfigs).where(eq(reminderConfigs.orgId, appUser.orgId));
     await db.delete(channels).where(eq(channels.orgId, appUser.orgId));
     await db.delete(platformConnections).where(eq(platformConnections.orgId, appUser.orgId));
+    await db.delete(auditLog).where(eq(auditLog.orgId, appUser.orgId));
     await db.delete(spaceMembers).where(eq(spaceMembers.userId, createdUserId));
     await db.delete(spaces).where(eq(spaces.orgId, appUser.orgId));
     await db.delete(users).where(eq(users.orgId, appUser.orgId));
