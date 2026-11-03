@@ -62,7 +62,8 @@ export default function SpacesDirectoryPage() {
       setCreateName('');
       setCreateDesc('');
     } catch (err) {
-      setCreateError(err instanceof Error ? err.message : 'Failed to create space');
+      const msg = err instanceof Error ? err.message : 'Failed to create space';
+      setCreateError(msg.replace(/^Error:\s*/i, ''));
     }
     setCreating(false);
   };
