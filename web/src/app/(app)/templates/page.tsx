@@ -178,7 +178,7 @@ export default function WhatsAppTemplatesPage() {
 
   if (connections.length === 0) {
     return (
-      <div>
+      <div style={{ padding: '32px 40px' }}>
         <h1 style={{ fontSize: 22, fontWeight: 600, color: '#0F0E0C', margin: '0 0 0.5rem' }}>WhatsApp Message Templates</h1>
         <p style={{ color: '#6B7280' }}>No WhatsApp connections found. Connect a WhatsApp number in <a href="/settings/integrations" style={{ color: '#C84000' }}>Integrations</a> first.</p>
       </div>
@@ -186,7 +186,7 @@ export default function WhatsAppTemplatesPage() {
   }
 
   return (
-    <div>
+    <div style={{ padding: '32px 40px' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.5rem', flexWrap: 'wrap', gap: 12 }}>
         <div>
           <h1 style={{ fontSize: 22, fontWeight: 600, color: '#0F0E0C', margin: 0 }}>WhatsApp Templates &amp; Profile</h1>
