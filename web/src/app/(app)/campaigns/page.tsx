@@ -59,7 +59,7 @@ export default function CampaignsPage() {
       .finally(() => setLoading(false));
   }
 
-  useEffect(() => { load(activeSpaceId ?? undefined); }, [activeSpaceId]);
+  useEffect(() => { if (activeSpaceId) load(activeSpaceId); }, [activeSpaceId]);
 
   function openCreateModal() {
     setShowCreate(true);
