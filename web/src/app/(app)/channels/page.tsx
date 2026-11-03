@@ -375,7 +375,9 @@ export default function ChannelsPage() {
   const hasSms = rows.some(ch => ch.platform === 'sms');
 
   useEffect(() => {
-    api.list()
+    if (!defaultSpaceId) return;
+    setLoading(true);
+    api.list(defaultSpaceId)
       .then(r => {
         setRows(r.channels);
         // fetch effectiveness scores for all channels
@@ -393,7 +395,7 @@ export default function ChannelsPage() {
       .then(r => r.json() as Promise<{ stats: ClassificationStat[] }>)
       .then(d => setClassStats(d.stats ?? []))
       .catch(() => {});
-  }, []);
+  }, [defaultSpaceId]);
 
   return (
     <div style={{ padding: 32, maxWidth: 960 }}>
@@ -402,7 +404,7 @@ export default function ChannelsPage() {
         <AddContactsModal
           spaceId={defaultSpaceId}
           onClose={() => setShowAddContacts(false)}
-          onDone={() => { api.list().then(r => setRows(r.channels)).catch(() => {}); }}
+          onDone={() => { api.list(defaultSpaceId ?? undefined).then(r => setRows(r.channels)).catch(() => {}); }}
         />
       )}
       <PageHeader

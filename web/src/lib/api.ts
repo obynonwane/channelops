@@ -335,7 +335,7 @@ export type Conversation = {
 };
 
 export const conversations = {
-  list: (params?: { status?: string; type?: string; held?: string }) => {
+  list: (params?: { status?: string; type?: string; held?: string; spaceId?: string }) => {
     const qs = params
       ? '?' + new URLSearchParams(
           Object.fromEntries(

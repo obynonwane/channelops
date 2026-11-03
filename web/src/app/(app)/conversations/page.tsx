@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { conversations as api, type Conversation } from '../../../lib/api';
 import { PLATFORM_COLORS, PLATFORM_LABELS } from '../../../lib/platform';
+import { useSpace } from '../../../contexts/SpaceContext';
 import { PageHeader } from '../../../components/PageHeader';
 import { DiscoveryBanner } from '../../../components/DiscoveryBanner';
 
@@ -160,6 +161,7 @@ const TYPE_FILTERS: { key: TypeFilter; label: string }[] = [
 ];
 
 export default function ConversationsPage() {
+  const { activeSpaceId } = useSpace();
   const [rows, setRows]       = useState<Conversation[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -167,19 +169,21 @@ export default function ConversationsPage() {
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
 
   useEffect(() => {
+    if (!activeSpaceId) return;
     setLoading(true);
     setLoadError('');
     const params = tab === 'held'
-      ? { held: '1' }
+      ? { held: '1', spaceId: activeSpaceId }
       : {
           ...(tab !== 'all' && { status: tab }),
           ...(typeFilter !== 'all' && { type: typeFilter }),
+          spaceId: activeSpaceId,
         };
     api.list(params)
       .then(r => setRows(r.conversations))
       .catch(() => setLoadError('Could not load conversations. Check your connection and try again.'))
       .finally(() => setLoading(false));
-  }, [tab, typeFilter]);
+  }, [tab, typeFilter, activeSpaceId]);
 
   const tabCounts = {
     all:      rows.length,

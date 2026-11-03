@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { reminders as api, type ReminderConfig } from '../../../lib/api';
 import { fmtDate } from '../../../lib/fmt';
+import { useSpace } from '../../../contexts/SpaceContext';
 import { PageHeader } from '../../../components/PageHeader';
 import { EmptyState } from '../../../components/EmptyState';
 
@@ -41,16 +42,19 @@ function fmtInterval(hours: number): string {
 }
 
 export default function RemindersPage() {
+  const { activeSpaceId } = useSpace();
   const [rows, setRows] = useState<ReminderConfig[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
-    api.list()
+    if (!activeSpaceId) return;
+    setLoading(true);
+    api.list(activeSpaceId)
       .then(r => setRows(r.reminders))
       .catch(() => setLoadError('Could not load reminders. Check your connection and refresh.'))
       .finally(() => setLoading(false));
-  }, []);
+  }, [activeSpaceId]);
 
   return (
     <div style={{ padding: 32, maxWidth: 960 }}>

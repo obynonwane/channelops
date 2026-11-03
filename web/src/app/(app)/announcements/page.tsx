@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { announcements as api, type Announcement } from '../../../lib/api';
 import { fmtDate } from '../../../lib/fmt';
+import { useSpace } from '../../../contexts/SpaceContext';
 import { PageHeader } from '../../../components/PageHeader';
 import { EmptyState } from '../../../components/EmptyState';
 import { DiscoveryBanner } from '../../../components/DiscoveryBanner';
@@ -49,15 +50,18 @@ function SkeletonRows() {
 }
 
 export default function AnnouncementsPage() {
+  const { activeSpaceId } = useSpace();
   const [rows, setRows] = useState<Announcement[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    api.list()
+    if (!activeSpaceId) return;
+    setLoading(true);
+    api.list(activeSpaceId)
       .then(r => setRows(r.announcements))
       .catch(() => {})
       .finally(() => setLoading(false));
-  }, []);
+  }, [activeSpaceId]);
 
   const hasSent = rows.some(r => r.status === 'sent');
 
