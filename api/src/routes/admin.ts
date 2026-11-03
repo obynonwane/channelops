@@ -94,7 +94,7 @@ export async function handleAdminAuthLogin(c: Context) {
 
   // Generate 6-digit OTP and hash it (bcrypt cost 8) so it can't be extracted
   // from the pending token even if it's captured in transit
-  const otp = String(Math.floor(100000 + Math.random() * 900000));
+  const otp = String(100000 + (randomBytes(3).readUIntBE(0, 3) % 900000));
   const otpHash = await bcrypt.hash(otp, 8);
   const role = ROLE_MAP[user.role] ?? 'admin';
 

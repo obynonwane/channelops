@@ -87,7 +87,7 @@ smsRegistrationRoute.post('/brand', orgContext, zValidator('json', brandSchema),
     const params = new URLSearchParams({
       FriendlyName: body.legalName,
       Email: org.slug + '@' + (org.emailDomain ?? 'example.com'),
-      PolicySid: 'RNdfbf3fae0e1107f8aded0e7cead80bf5',
+      PolicySid: process.env['TWILIO_A2P_POLICY_SID'] ?? 'RNdfbf3fae0e1107f8aded0e7cead80bf5',
     });
 
     const res = await fetchTwilio('/CustomerProfiles', { method: 'POST', body: params.toString() });

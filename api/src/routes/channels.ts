@@ -220,8 +220,8 @@ channelsRoute.get('/:channelId/onboarding-kit', async c => {
       break;
     }
     case 'email': {
-      const fromEmail = connMeta?.['fromEmail'] ?? 'updates@example.com';
-      body = `Hi,\n\nYou'll receive announcements from ${orgName}.\n\nSender: ${fromEmail}\n\nAdd this address to your contacts to ensure our messages reach your inbox.`;
+      const fromEmail = connMeta?.['fromEmail'] as string | undefined;
+      body = `Hi,\n\nYou'll receive announcements from ${orgName}.${fromEmail ? `\n\nSender: ${fromEmail}\n\nAdd this address to your contacts to ensure our messages reach your inbox.` : ''}`;
       break;
     }
     case 'sms': {

@@ -52,16 +52,16 @@ async function evaluateSegment(
         if (rule.op === 'contains') return pName.includes(v);
         if (rule.op === 'eq') return pName === v;
       }
-      // TODO: ack_rate_60d, tag, custom_field — requires subqueries
-      return true;
+      // ack_rate_60d, tag, custom_field require subqueries — exclude rather than silently pass
+      console.warn(`[segment-alert] unsupported filter field "${rule.field}" — partner excluded from alert`);
+      return false;
     }))
     .map(p => p.id);
 }
 
 async function sendAlert(destination: AlertDestination, segment: { name: string }, newPartnerIds: string[]): Promise<void> {
   if (destination.type !== 'email') {
-    // Channel delivery would require looking up the channel token — skip for non-email
-    console.log(`[segment-alert] channel delivery not yet implemented for segment="${segment.name}"`);
+    console.error(`[segment-alert] non-email alert destination type "${destination.type}" is not yet implemented — alert NOT sent for segment="${segment.name}"`);
     return;
   }
 
