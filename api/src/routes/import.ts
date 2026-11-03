@@ -276,6 +276,70 @@ importRoute.post(
   }
 );
 
+// ── POST /api/import/:spaceId/sms-contacts ───────────────────────────────────
+// JSON body: { contacts: [{ phone, name?, partnerName? }] }
+const smsContactsSchema = z.object({
+  contacts: z.array(z.object({
+    phone: z.string().min(7, 'Phone number too short'),
+    name: z.string().optional(),
+    partnerName: z.string().optional(),
+  })).min(1, 'At least one contact is required').max(500, 'Maximum 500 contacts per request'),
+});
+
+importRoute.post(
+  '/:spaceId/sms-contacts',
+  zValidator('json', smsContactsSchema),
+  async c => {
+    const orgId = c.get('orgId');
+    const spaceId = c.req.param('spaceId');
+    const { contacts } = c.req.valid('json');
+
+    const db = getDb();
+
+    const smsConn = await db.select().from(platformConnections)
+      .where(and(eq(platformConnections.orgId, orgId), eq(platformConnections.platform, 'sms')))
+      .limit(1)
+      .then(r => r[0]);
+    if (!smsConn) return c.json({ error: 'No SMS connection found. Connect an SMS channel first in Integrations.' }, 400);
+
+    let imported = 0, skipped = 0;
+    const errors: string[] = [];
+
+    for (const [idx, contact] of contacts.entries()) {
+      const phone = normalisePhone(contact.phone);
+      if (!phone) {
+        errors.push(`Contact ${idx + 1}: invalid phone number "${contact.phone}"`);
+        skipped++;
+        continue;
+      }
+      const name = (contact.name?.trim()) || phone;
+      const partnerName = (contact.partnerName?.trim()) || name;
+
+      try {
+        const [partner] = await db.insert(partners).values({ orgId, spaceId, name: partnerName })
+          .onConflictDoNothing().returning();
+        const partnerId = partner?.id;
+
+        await db.insert(channels).values({
+          orgId,
+          platformConnectionId: smsConn.id,
+          ...(partnerId ? { partnerId } : {}),
+          platform: 'sms',
+          externalId: phone,
+          name,
+          env: 'live',
+        }).onConflictDoNothing();
+        imported++;
+      } catch (err) {
+        errors.push(`Contact ${idx + 1} (${contact.phone}): ${err instanceof Error ? err.message : String(err)}`);
+        skipped++;
+      }
+    }
+
+    return c.json({ imported, skipped, errors });
+  }
+);
+
 // ── GET /api/import/templates/:type ──────────────────────────────────────────
 // Returns a CSV template for download
 importRoute.get('/templates/:type', c => {

@@ -8,304 +8,250 @@ import { PLATFORM_COLORS, PLATFORM_LABELS } from '../../../lib/platform';
 import { PageHeader } from '../../../components/PageHeader';
 import { EmptyState } from '../../../components/EmptyState';
 
-type ImportType = 'email-channels' | 'sms-channels';
+type AddContactsTab = 'email' | 'phone' | 'csv';
+type CsvImportType = 'email-channels' | 'sms-channels';
 
-type ContactRow = { email: string; name: string; partnerName: string };
+type EmailRow = { email: string; name: string; partnerName: string };
+type PhoneRow = { phone: string; name: string; partnerName: string };
 
-function AddEmailContactsModal({
-  spaceId,
-  onClose,
-  onDone,
-}: {
-  spaceId: string | null;
-  onClose: () => void;
-  onDone: () => void;
-}) {
-  const [rows, setRows] = useState<ContactRow[]>([{ email: '', name: '', partnerName: '' }]);
-  const [submitting, setSubmitting] = useState(false);
-  const [result, setResult] = useState<{ imported: number; skipped: number; errors: string[] } | null>(null);
-  const [error, setError] = useState('');
+function ResultSummary({ result, noun, onClose }: { result: ImportResult; noun: string; onClose: () => void }) {
+  return (
+    <>
+      <div style={{ background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)', borderRadius: 8, padding: '14px 16px', marginBottom: 16 }}>
+        <p style={{ margin: '0 0 4px', fontSize: 14, fontWeight: 600 }}>
+          {result.imported} {noun}{result.imported !== 1 ? 's' : ''} added
+        </p>
+        {result.skipped > 0 && <p style={{ margin: '0 0 4px', fontSize: 13, color: 'var(--color-text-secondary)' }}>{result.skipped} skipped</p>}
+        {result.errors.length > 0 && (
+          <ul style={{ margin: '8px 0 0', paddingLeft: 16, fontSize: 12, color: '#f87171' }}>
+            {result.errors.slice(0, 5).map((e, i) => <li key={i}>{e}</li>)}
+            {result.errors.length > 5 && <li>…and {result.errors.length - 5} more</li>}
+          </ul>
+        )}
+      </div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+        <button onClick={onClose} style={{ padding: '8px 18px', borderRadius: 7, fontSize: 13, fontWeight: 600, background: '#C84000', border: 'none', color: '#fff', cursor: 'pointer' }}>Done</button>
+      </div>
+    </>
+  );
+}
 
-  function addRow() {
-    setRows(prev => [...prev, { email: '', name: '', partnerName: '' }]);
-  }
+function AddContactsModal({ spaceId, onClose, onDone }: { spaceId: string | null; onClose: () => void; onDone: () => void }) {
+  const [tab, setTab] = useState<AddContactsTab>('email');
+  const [result, setResult] = useState<ImportResult | null>(null);
 
-  function removeRow(idx: number) {
-    setRows(prev => prev.filter((_, i) => i !== idx));
-  }
+  // email tab
+  const [emailRows, setEmailRows] = useState<EmailRow[]>([{ email: '', name: '', partnerName: '' }]);
+  const [emailBusy, setEmailBusy] = useState(false);
+  const [emailErr, setEmailErr] = useState('');
 
-  function updateRow(idx: number, field: keyof ContactRow, value: string) {
-    setRows(prev => prev.map((r, i) => i === idx ? { ...r, [field]: value } : r));
-  }
+  // phone tab
+  const [phoneRows, setPhoneRows] = useState<PhoneRow[]>([{ phone: '', name: '', partnerName: '' }]);
+  const [phoneBusy, setPhoneBusy] = useState(false);
+  const [phoneErr, setPhoneErr] = useState('');
 
-  async function handleSubmit() {
-    if (!spaceId) { setError('No space found. Create a space first.'); return; }
-    const valid = rows.filter(r => r.email.trim() && r.email.includes('@'));
-    if (valid.length === 0) { setError('Add at least one valid email address.'); return; }
-    setSubmitting(true);
-    setError('');
+  // csv tab
+  const [csvType, setCsvType] = useState<CsvImportType>('email-channels');
+  const [csvFile, setCsvFile] = useState<File | null>(null);
+  const [csvBusy, setCsvBusy] = useState(false);
+  const [csvErr, setCsvErr] = useState('');
+
+  function switchTab(t: AddContactsTab) { setTab(t); setResult(null); setEmailErr(''); setPhoneErr(''); setCsvErr(''); }
+
+  // ── Email helpers ────────────────────────────────────────────────────────────
+  function addEmailRow() { setEmailRows(p => [...p, { email: '', name: '', partnerName: '' }]); }
+  function removeEmailRow(i: number) { setEmailRows(p => p.filter((_, j) => j !== i)); }
+  function updateEmailRow(i: number, f: keyof EmailRow, v: string) { setEmailRows(p => p.map((r, j) => j === i ? { ...r, [f]: v } : r)); }
+  const validEmails = emailRows.filter(r => r.email.trim() && r.email.includes('@'));
+
+  async function submitEmails() {
+    if (!spaceId) { setEmailErr('No active space.'); return; }
+    if (validEmails.length === 0) { setEmailErr('Enter at least one valid email address.'); return; }
+    setEmailBusy(true); setEmailErr('');
     try {
-      const contacts = valid.map(r => ({
+      const res = await csvImport.addEmailContacts(spaceId, validEmails.map(r => ({
         email: r.email.trim(),
         ...(r.name.trim() ? { name: r.name.trim() } : {}),
         ...(r.partnerName.trim() ? { partnerName: r.partnerName.trim() } : {}),
-      }));
-      const res = await csvImport.addEmailContacts(spaceId, contacts);
+      })));
       setResult(res);
       if (res.imported > 0) onDone();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to add contacts.');
-    } finally {
-      setSubmitting(false);
-    }
+    } catch (e) { setEmailErr(e instanceof Error ? e.message : 'Failed.'); }
+    finally { setEmailBusy(false); }
   }
 
-  const inputStyle: React.CSSProperties = {
+  // ── Phone helpers ────────────────────────────────────────────────────────────
+  function addPhoneRow() { setPhoneRows(p => [...p, { phone: '', name: '', partnerName: '' }]); }
+  function removePhoneRow(i: number) { setPhoneRows(p => p.filter((_, j) => j !== i)); }
+  function updatePhoneRow(i: number, f: keyof PhoneRow, v: string) { setPhoneRows(p => p.map((r, j) => j === i ? { ...r, [f]: v } : r)); }
+  const validPhones = phoneRows.filter(r => r.phone.trim().replace(/\D/g, '').length >= 7);
+
+  async function submitPhones() {
+    if (!spaceId) { setPhoneErr('No active space.'); return; }
+    if (validPhones.length === 0) { setPhoneErr('Enter at least one phone number (minimum 7 digits).'); return; }
+    setPhoneBusy(true); setPhoneErr('');
+    try {
+      const res = await csvImport.addSmsContacts(spaceId, validPhones.map(r => ({
+        phone: r.phone.trim(),
+        ...(r.name.trim() ? { name: r.name.trim() } : {}),
+        ...(r.partnerName.trim() ? { partnerName: r.partnerName.trim() } : {}),
+      })));
+      setResult(res);
+      if (res.imported > 0) onDone();
+    } catch (e) { setPhoneErr(e instanceof Error ? e.message : 'Failed.'); }
+    finally { setPhoneBusy(false); }
+  }
+
+  // ── CSV helpers ──────────────────────────────────────────────────────────────
+  async function submitCsv() {
+    if (!csvFile) { setCsvErr('Choose a CSV file first.'); return; }
+    if (!spaceId) { setCsvErr('No active space.'); return; }
+    setCsvBusy(true); setCsvErr('');
+    try {
+      const res = csvType === 'email-channels'
+        ? await csvImport.emailChannels(spaceId, csvFile)
+        : await csvImport.smsChannels(spaceId, csvFile);
+      setResult(res);
+      if (res.imported > 0) onDone();
+    } catch (e) { setCsvErr(e instanceof Error ? e.message : 'Upload failed.'); }
+    finally { setCsvBusy(false); }
+  }
+
+  const inp: React.CSSProperties = {
     width: '100%', padding: '6px 10px', borderRadius: 6, fontSize: 13,
     border: '1px solid var(--color-border)', background: 'var(--color-surface)',
     color: 'var(--color-text)', boxSizing: 'border-box',
   };
+  const tabStyle = (active: boolean): React.CSSProperties => ({
+    padding: '7px 16px', borderRadius: 6, fontSize: 13, fontWeight: active ? 600 : 400,
+    cursor: 'pointer', border: '1px solid',
+    borderColor: active ? '#C84000' : 'var(--color-border)',
+    background: active ? 'rgba(200,64,0,0.08)' : 'none',
+    color: active ? '#C84000' : 'var(--color-text-secondary)',
+  });
 
   return (
     <div
       style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}
       onClick={e => { if (e.target === e.currentTarget) onClose(); }}
     >
-      <div style={{ width: '100%', maxWidth: 680, borderRadius: 12, background: 'var(--color-surface)', border: '1px solid var(--color-border)', padding: '28px 28px 24px', maxHeight: '90vh', display: 'flex', flexDirection: 'column' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-          <h2 style={{ fontSize: 16, fontWeight: 600, margin: 0 }}>Add email contacts</h2>
+      <div style={{ width: '100%', maxWidth: 700, borderRadius: 12, background: 'var(--color-surface)', border: '1px solid var(--color-border)', padding: '28px 28px 24px', maxHeight: '90vh', display: 'flex', flexDirection: 'column' }}>
+        {/* Header */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+          <h2 style={{ fontSize: 16, fontWeight: 600, margin: 0 }}>Add contacts</h2>
           <button onClick={onClose} style={{ background: 'none', border: 'none', color: 'var(--color-text-secondary)', cursor: 'pointer', fontSize: 18 }}>×</button>
         </div>
 
-        {!result ? (
+        {/* Tabs */}
+        <div style={{ display: 'flex', gap: 8, marginBottom: 20 }}>
+          <button style={tabStyle(tab === 'email')} onClick={() => switchTab('email')}>Email addresses</button>
+          <button style={tabStyle(tab === 'phone')} onClick={() => switchTab('phone')}>Phone numbers</button>
+          <button style={tabStyle(tab === 'csv')} onClick={() => switchTab('csv')}>Import CSV</button>
+        </div>
+
+        {result ? (
+          <ResultSummary result={result} noun={tab === 'csv' ? 'channel' : 'contact'} onClose={onClose} />
+        ) : tab === 'email' ? (
           <>
+            <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: '0 0 14px' }}>
+              Each email becomes a channel contacts can receive announcements on. Requires an email connection in Integrations.
+            </p>
             <div style={{ overflowY: 'auto', flex: 1 }}>
-              {/* Column headers */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 28px', gap: 8, marginBottom: 8 }}>
-                {['Email *', 'Display name', 'Partner / company', ''].map((h, i) => (
+              <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1fr 28px', gap: 8, marginBottom: 8 }}>
+                {['Email address *', 'Display name', 'Partner / company', ''].map((h, i) => (
                   <span key={i} style={{ fontSize: 11, fontWeight: 600, color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>{h}</span>
                 ))}
               </div>
-
-              {/* Data rows */}
-              {rows.map((row, idx) => (
-                <div key={idx} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 28px', gap: 8, marginBottom: 8, alignItems: 'center' }}>
-                  <input
-                    type="email"
-                    placeholder="jane@acme.com"
-                    value={row.email}
-                    onChange={e => updateRow(idx, 'email', e.target.value)}
-                    style={inputStyle}
-                    autoFocus={idx === rows.length - 1 && idx > 0}
-                  />
-                  <input
-                    type="text"
-                    placeholder="Jane Doe"
-                    value={row.name}
-                    onChange={e => updateRow(idx, 'name', e.target.value)}
-                    style={inputStyle}
-                  />
-                  <input
-                    type="text"
-                    placeholder="Acme Corp"
-                    value={row.partnerName}
-                    onChange={e => updateRow(idx, 'partnerName', e.target.value)}
-                    style={inputStyle}
-                  />
-                  <button
-                    onClick={() => removeRow(idx)}
-                    disabled={rows.length === 1}
-                    style={{ background: 'none', border: 'none', color: rows.length === 1 ? 'var(--color-text-disabled)' : 'var(--color-text-secondary)', cursor: rows.length === 1 ? 'default' : 'pointer', fontSize: 16, lineHeight: 1, padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                    title="Remove row"
-                  >
-                    ×
-                  </button>
+              {emailRows.map((row, idx) => (
+                <div key={idx} style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1fr 28px', gap: 8, marginBottom: 8, alignItems: 'center' }}>
+                  <input type="email" placeholder="jane@acme.com" value={row.email} onChange={e => updateEmailRow(idx, 'email', e.target.value)} style={inp} autoFocus={idx === emailRows.length - 1 && idx > 0} />
+                  <input type="text" placeholder="Jane Doe" value={row.name} onChange={e => updateEmailRow(idx, 'name', e.target.value)} style={inp} />
+                  <input type="text" placeholder="Acme Corp" value={row.partnerName} onChange={e => updateEmailRow(idx, 'partnerName', e.target.value)} style={inp} />
+                  <button onClick={() => removeEmailRow(idx)} disabled={emailRows.length === 1} style={{ background: 'none', border: 'none', color: emailRows.length === 1 ? 'var(--color-text-disabled)' : '#f87171', cursor: emailRows.length === 1 ? 'default' : 'pointer', fontSize: 18, lineHeight: 1, padding: 0 }}>×</button>
                 </div>
               ))}
-
-              <button
-                onClick={addRow}
-                style={{ marginTop: 4, background: 'none', border: '1px dashed var(--color-border)', borderRadius: 7, padding: '6px 14px', fontSize: 13, color: 'var(--color-text-secondary)', cursor: 'pointer', width: '100%' }}
-              >
-                + Add row
-              </button>
+              <button onClick={addEmailRow} style={{ marginTop: 4, background: 'none', border: '1px dashed var(--color-border)', borderRadius: 7, padding: '7px 14px', fontSize: 13, color: 'var(--color-text-secondary)', cursor: 'pointer', width: '100%' }}>+ Add row</button>
             </div>
-
-            {error && <p style={{ fontSize: 13, color: '#f87171', margin: '12px 0 0' }}>{error}</p>}
-
+            {emailErr && <p style={{ fontSize: 13, color: '#f87171', margin: '10px 0 0' }}>{emailErr}</p>}
             <div style={{ display: 'flex', gap: 10, justifyContent: 'space-between', marginTop: 20, alignItems: 'center' }}>
-              <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>
-                {rows.filter(r => r.email.trim() && r.email.includes('@')).length} valid contact{rows.filter(r => r.email.trim() && r.email.includes('@')).length !== 1 ? 's' : ''} ready
-              </span>
+              <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>{validEmails.length} valid email{validEmails.length !== 1 ? 's' : ''} ready</span>
               <div style={{ display: 'flex', gap: 10 }}>
-                <button onClick={onClose} style={{ padding: '8px 16px', borderRadius: 7, fontSize: 13, background: 'none', border: '1px solid var(--color-border)', color: 'var(--color-text-secondary)', cursor: 'pointer' }}>
-                  Cancel
+                <button onClick={onClose} style={{ padding: '8px 16px', borderRadius: 7, fontSize: 13, background: 'none', border: '1px solid var(--color-border)', color: 'var(--color-text-secondary)', cursor: 'pointer' }}>Cancel</button>
+                <button onClick={submitEmails} disabled={emailBusy} style={{ padding: '8px 18px', borderRadius: 7, fontSize: 13, fontWeight: 600, background: '#C84000', border: 'none', color: '#fff', cursor: 'pointer', opacity: emailBusy ? 0.6 : 1 }}>
+                  {emailBusy ? 'Adding…' : `Add ${validEmails.length > 0 ? validEmails.length : ''} contact${validEmails.length !== 1 ? 's' : ''}`}
                 </button>
-                <button
-                  onClick={handleSubmit}
-                  disabled={submitting}
-                  style={{ padding: '8px 18px', borderRadius: 7, fontSize: 13, fontWeight: 600, background: '#C84000', border: 'none', color: '#fff', cursor: 'pointer', opacity: submitting ? 0.6 : 1 }}
-                >
-                  {submitting ? 'Adding…' : 'Add contacts'}
+              </div>
+            </div>
+          </>
+        ) : tab === 'phone' ? (
+          <>
+            <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: '0 0 14px' }}>
+              Each number becomes an SMS channel. Any format accepted — we normalise to E.164. Requires an SMS connection (Twilio) in Integrations.
+            </p>
+            <div style={{ overflowY: 'auto', flex: 1 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1fr 28px', gap: 8, marginBottom: 8 }}>
+                {['Phone number *', 'Display name', 'Partner / company', ''].map((h, i) => (
+                  <span key={i} style={{ fontSize: 11, fontWeight: 600, color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>{h}</span>
+                ))}
+              </div>
+              {phoneRows.map((row, idx) => (
+                <div key={idx} style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1fr 28px', gap: 8, marginBottom: 8, alignItems: 'center' }}>
+                  <input type="tel" placeholder="+1 415 555 0100" value={row.phone} onChange={e => updatePhoneRow(idx, 'phone', e.target.value)} style={inp} autoFocus={idx === phoneRows.length - 1 && idx > 0} />
+                  <input type="text" placeholder="John Smith" value={row.name} onChange={e => updatePhoneRow(idx, 'name', e.target.value)} style={inp} />
+                  <input type="text" placeholder="Acme Corp" value={row.partnerName} onChange={e => updatePhoneRow(idx, 'partnerName', e.target.value)} style={inp} />
+                  <button onClick={() => removePhoneRow(idx)} disabled={phoneRows.length === 1} style={{ background: 'none', border: 'none', color: phoneRows.length === 1 ? 'var(--color-text-disabled)' : '#f87171', cursor: phoneRows.length === 1 ? 'default' : 'pointer', fontSize: 18, lineHeight: 1, padding: 0 }}>×</button>
+                </div>
+              ))}
+              <button onClick={addPhoneRow} style={{ marginTop: 4, background: 'none', border: '1px dashed var(--color-border)', borderRadius: 7, padding: '7px 14px', fontSize: 13, color: 'var(--color-text-secondary)', cursor: 'pointer', width: '100%' }}>+ Add row</button>
+            </div>
+            {phoneErr && <p style={{ fontSize: 13, color: '#f87171', margin: '10px 0 0' }}>{phoneErr}</p>}
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'space-between', marginTop: 20, alignItems: 'center' }}>
+              <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>{validPhones.length} valid number{validPhones.length !== 1 ? 's' : ''} ready</span>
+              <div style={{ display: 'flex', gap: 10 }}>
+                <button onClick={onClose} style={{ padding: '8px 16px', borderRadius: 7, fontSize: 13, background: 'none', border: '1px solid var(--color-border)', color: 'var(--color-text-secondary)', cursor: 'pointer' }}>Cancel</button>
+                <button onClick={submitPhones} disabled={phoneBusy} style={{ padding: '8px 18px', borderRadius: 7, fontSize: 13, fontWeight: 600, background: '#C84000', border: 'none', color: '#fff', cursor: 'pointer', opacity: phoneBusy ? 0.6 : 1 }}>
+                  {phoneBusy ? 'Adding…' : `Add ${validPhones.length > 0 ? validPhones.length : ''} number${validPhones.length !== 1 ? 's' : ''}`}
                 </button>
               </div>
             </div>
           </>
         ) : (
           <>
-            <div style={{ background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)', borderRadius: 8, padding: '14px 16px', marginBottom: 16 }}>
-              <p style={{ margin: '0 0 4px', fontSize: 14, fontWeight: 600 }}>
-                {result.imported} contact{result.imported !== 1 ? 's' : ''} added
-              </p>
-              {result.skipped > 0 && <p style={{ margin: '0 0 4px', fontSize: 13, color: 'var(--color-text-secondary)' }}>{result.skipped} skipped</p>}
-              {result.errors.length > 0 && (
-                <ul style={{ margin: '8px 0 0', paddingLeft: 16, fontSize: 12, color: '#f87171' }}>
-                  {result.errors.slice(0, 5).map((e, i) => <li key={i}>{e}</li>)}
-                  {result.errors.length > 5 && <li>…and {result.errors.length - 5} more</li>}
-                </ul>
-              )}
+            <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: '0 0 14px' }}>
+              Upload a spreadsheet exported as CSV. Download a template to see the exact columns needed.
+            </p>
+            <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
+              {(['email-channels', 'sms-channels'] as CsvImportType[]).map(t => (
+                <button key={t} onClick={() => { setCsvType(t); setCsvFile(null); setCsvErr(''); }}
+                  style={{ padding: '6px 14px', borderRadius: 6, fontSize: 12, fontWeight: 500, cursor: 'pointer', border: '1px solid',
+                    borderColor: csvType === t ? '#C84000' : 'var(--color-border)',
+                    background: csvType === t ? 'rgba(200,64,0,0.08)' : 'none',
+                    color: csvType === t ? '#C84000' : 'var(--color-text-secondary)' }}>
+                  {t === 'email-channels' ? 'Email CSV' : 'Phone / SMS CSV'}
+                </button>
+              ))}
             </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-              <button onClick={onClose} style={{ padding: '8px 18px', borderRadius: 7, fontSize: 13, fontWeight: 600, background: '#C84000', border: 'none', color: '#fff', cursor: 'pointer' }}>
-                Done
-              </button>
+            <p style={{ fontSize: 12, color: 'var(--color-text-secondary)', margin: '0 0 6px' }}>
+              Required columns: <code style={{ background: 'var(--color-surface-subtle)', padding: '1px 5px', borderRadius: 4 }}>
+                {csvType === 'email-channels' ? 'name, email, partner_name' : 'name, phone_number, partner_name'}
+              </code>
+            </p>
+            <a href={csvImport.templateUrl(csvType)} download style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: '#C84000', textDecoration: 'none', marginBottom: 16 }}>
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2"><path d="M8 2v8M5 7l3 3 3-3"/><path d="M2 14h12"/></svg>
+              Download template
+            </a>
+            <div style={{ border: '2px dashed var(--color-border)', borderRadius: 8, padding: '28px 16px', textAlign: 'center', marginBottom: 16, cursor: 'pointer' }}
+              onClick={() => document.getElementById('csv-channel-file')?.click()}>
+              <input id="csv-channel-file" type="file" accept=".csv,text/csv" hidden onChange={e => { const f = e.target.files?.[0]; if (f) setCsvFile(f); }} />
+              {csvFile
+                ? <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text)' }}>{csvFile.name}</span>
+                : <><span style={{ fontSize: 13, color: 'var(--color-text-secondary)' }}>Click to choose a CSV file</span></>}
             </div>
-          </>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function ImportChannelsModal({
-  spaceId,
-  onClose,
-  onDone,
-}: {
-  spaceId: string | null;
-  onClose: () => void;
-  onDone: () => void;
-}) {
-  const [importType, setImportType] = useState<ImportType>('email-channels');
-  const [file, setFile] = useState<File | null>(null);
-  const [uploading, setUploading] = useState(false);
-  const [result, setResult] = useState<ImportResult | null>(null);
-  const [error, setError] = useState('');
-
-  async function handleImport() {
-    if (!file) { setError('Choose a CSV file first.'); return; }
-    if (!spaceId) { setError('No space found. Create a space first.'); return; }
-    setUploading(true);
-    setError('');
-    try {
-      const res = importType === 'email-channels'
-        ? await csvImport.emailChannels(spaceId, file)
-        : await csvImport.smsChannels(spaceId, file);
-      setResult(res);
-      if (res.imported > 0) onDone();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Upload failed.');
-    } finally {
-      setUploading(false);
-    }
-  }
-
-  const columns = importType === 'email-channels'
-    ? 'name, email, partner_name'
-    : 'name, phone_number, partner_name';
-
-  return (
-    <div
-      style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-      onClick={e => { if (e.target === e.currentTarget) onClose(); }}
-    >
-      <div style={{ width: '100%', maxWidth: 480, borderRadius: 12, background: 'var(--color-surface)', border: '1px solid var(--color-border)', padding: '28px 28px 24px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-          <h2 style={{ fontSize: 16, fontWeight: 600, margin: 0 }}>Import channels from CSV</h2>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', color: 'var(--color-text-secondary)', cursor: 'pointer', fontSize: 18 }}>×</button>
-        </div>
-
-        <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
-          {(['email-channels', 'sms-channels'] as ImportType[]).map(t => (
-            <button
-              key={t}
-              onClick={() => { setImportType(t); setFile(null); setResult(null); setError(''); }}
-              style={{
-                padding: '6px 14px', borderRadius: 6, fontSize: 12, fontWeight: 500, cursor: 'pointer', border: '1px solid',
-                borderColor: importType === t ? '#C84000' : 'var(--color-border)',
-                background: importType === t ? 'rgba(200,64,0,0.08)' : 'none',
-                color: importType === t ? '#C84000' : 'var(--color-text-secondary)',
-              }}
-            >
-              {t === 'email-channels' ? 'Email' : 'SMS'}
-            </button>
-          ))}
-        </div>
-
-        <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: '0 0 12px', lineHeight: 1.5 }}>
-          Upload a CSV with columns: <code style={{ background: 'var(--color-surface-subtle)', padding: '1px 5px', borderRadius: 4, fontSize: 12 }}>{columns}</code>
-        </p>
-
-        <a
-          href={csvImport.templateUrl(importType)}
-          download
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: '#C84000', textDecoration: 'none', marginBottom: 16 }}
-        >
-          <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2"><path d="M8 2v8M5 7l3 3 3-3"/><path d="M2 14h12"/></svg>
-          Download template
-        </a>
-
-        {!result ? (
-          <>
-            <div
-              style={{ border: '2px dashed var(--color-border)', borderRadius: 8, padding: '28px 16px', textAlign: 'center', marginBottom: 16, cursor: 'pointer' }}
-              onClick={() => document.getElementById('csv-channel-file')?.click()}
-            >
-              <input
-                id="csv-channel-file"
-                type="file"
-                accept=".csv,text/csv"
-                hidden
-                onChange={e => { const f = e.target.files?.[0]; if (f) setFile(f); }}
-              />
-              {file
-                ? <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text)' }}>{file.name}</span>
-                : <span style={{ fontSize: 13, color: 'var(--color-text-secondary)' }}>Click to choose a CSV file</span>
-              }
-            </div>
-
-            {error && <p style={{ fontSize: 13, color: '#f87171', margin: '0 0 12px' }}>{error}</p>}
-
+            {csvErr && <p style={{ fontSize: 13, color: '#f87171', margin: '0 0 12px' }}>{csvErr}</p>}
             <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
-              <button onClick={onClose} style={{ padding: '8px 16px', borderRadius: 7, fontSize: 13, background: 'none', border: '1px solid var(--color-border)', color: 'var(--color-text-secondary)', cursor: 'pointer' }}>
-                Cancel
-              </button>
-              <button
-                onClick={handleImport}
-                disabled={uploading || !file}
-                style={{ padding: '8px 18px', borderRadius: 7, fontSize: 13, fontWeight: 600, background: '#C84000', border: 'none', color: '#fff', cursor: 'pointer', opacity: (uploading || !file) ? 0.6 : 1 }}
-              >
-                {uploading ? 'Importing…' : 'Import'}
-              </button>
-            </div>
-          </>
-        ) : (
-          <>
-            <div style={{ background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)', borderRadius: 8, padding: '14px 16px', marginBottom: 16 }}>
-              <p style={{ margin: '0 0 4px', fontSize: 14, fontWeight: 600 }}>
-                {result.imported} channel{result.imported !== 1 ? 's' : ''} imported
-              </p>
-              {result.skipped > 0 && <p style={{ margin: '0 0 4px', fontSize: 13, color: 'var(--color-text-secondary)' }}>{result.skipped} skipped</p>}
-              {result.errors.length > 0 && (
-                <ul style={{ margin: '8px 0 0', paddingLeft: 16, fontSize: 12, color: '#f87171' }}>
-                  {result.errors.slice(0, 5).map((e, i) => <li key={i}>{e}</li>)}
-                  {result.errors.length > 5 && <li>…and {result.errors.length - 5} more</li>}
-                </ul>
-              )}
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-              <button onClick={onClose} style={{ padding: '8px 18px', borderRadius: 7, fontSize: 13, fontWeight: 600, background: '#C84000', border: 'none', color: '#fff', cursor: 'pointer' }}>
-                Done
+              <button onClick={onClose} style={{ padding: '8px 16px', borderRadius: 7, fontSize: 13, background: 'none', border: '1px solid var(--color-border)', color: 'var(--color-text-secondary)', cursor: 'pointer' }}>Cancel</button>
+              <button onClick={submitCsv} disabled={csvBusy || !csvFile} style={{ padding: '8px 18px', borderRadius: 7, fontSize: 13, fontWeight: 600, background: '#C84000', border: 'none', color: '#fff', cursor: 'pointer', opacity: (csvBusy || !csvFile) ? 0.6 : 1 }}>
+                {csvBusy ? 'Importing…' : 'Import'}
               </button>
             </div>
           </>
@@ -420,7 +366,6 @@ export default function ChannelsPage() {
   const [rows, setRows] = useState<Channel[]>([]);
   const [loading, setLoading] = useState(true);
   const [kitChannelId, setKitChannelId] = useState<string | null>(null);
-  const [showImport, setShowImport] = useState(false);
   const [showAddContacts, setShowAddContacts] = useState(false);
   const { activeSpaceId: defaultSpaceId } = useSpace();
   const [smsReg, setSmsReg] = useState<SmsRegistration | null>(null);
@@ -453,23 +398,11 @@ export default function ChannelsPage() {
   return (
     <div style={{ padding: 32, maxWidth: 960 }}>
       {kitChannelId && <KitModal channelId={kitChannelId} onClose={() => setKitChannelId(null)} />}
-      {showImport && (
-        <ImportChannelsModal
-          spaceId={defaultSpaceId}
-          onClose={() => setShowImport(false)}
-          onDone={() => {
-            api.list().then(r => setRows(r.channels)).catch(() => {});
-            setShowImport(false);
-          }}
-        />
-      )}
       {showAddContacts && (
-        <AddEmailContactsModal
+        <AddContactsModal
           spaceId={defaultSpaceId}
           onClose={() => setShowAddContacts(false)}
-          onDone={() => {
-            api.list().then(r => setRows(r.channels)).catch(() => {});
-          }}
+          onDone={() => { api.list().then(r => setRows(r.channels)).catch(() => {}); }}
         />
       )}
       <PageHeader
@@ -478,18 +411,12 @@ export default function ChannelsPage() {
         action={
           <div style={{ display: 'flex', gap: 8 }}>
             <button
-              onClick={() => setShowImport(true)}
-              style={{ padding: '8px 14px', borderRadius: 7, fontSize: 13, fontWeight: 500, background: 'none', border: '1px solid var(--color-border)', color: 'var(--color-text-secondary)', cursor: 'pointer' }}
-            >
-              Import CSV
-            </button>
-            <button
               onClick={() => setShowAddContacts(true)}
               style={{ padding: '8px 14px', borderRadius: 7, fontSize: 13, fontWeight: 500, background: 'none', border: '1px solid var(--color-border)', color: 'var(--color-text-secondary)', cursor: 'pointer' }}
             >
-              Add email contacts
+              + Add contacts
             </button>
-            <Link href="/settings/integrations" className="btn btn-secondary">Add channel</Link>
+            <Link href="/settings/integrations" className="btn btn-secondary">Connect platform</Link>
           </div>
         }
       />

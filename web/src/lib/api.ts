@@ -1520,6 +1520,12 @@ export const csvImport = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ contacts }),
     }),
+  addSmsContacts: (spaceId: string, contacts: { phone: string; name?: string; partnerName?: string }[]) =>
+    req<ImportResult>(`/api/import/${spaceId}/sms-contacts`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contacts }),
+    }),
   templateUrl: (type: 'partners' | 'email-channels' | 'sms-channels') =>
     `/api/import/templates/${type}`,
 };
