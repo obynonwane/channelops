@@ -188,7 +188,7 @@ export default function ActivityPage() {
   }
 
   return (
-    <div style={{ maxWidth: 900 }}>
+    <div style={{ maxWidth: 960, padding: 32 }}>
 
       {/* ── Header ── */}
       <div style={{ marginBottom: 32 }}>
