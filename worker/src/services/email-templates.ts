@@ -18,6 +18,7 @@ function appUrl(): string {
 
 export interface EmailTemplateOptions {
   appName?: string;
+  logoUrl?: string;
   preheader?: string;
   heading: string;
   body: string;
@@ -36,8 +37,13 @@ function ctaButton(label: string, url: string): string {
 
 export function wrapEmail(opts: EmailTemplateOptions): string {
   const name = opts.appName ?? appName();
+  const logo = opts.logoUrl ?? (process.env['APP_LOGO_URL'] ?? '');
   const url = appUrl();
   const footer = opts.footerText ?? `You received this from ${name}.`;
+
+  const logoHtml = logo
+    ? `<img src="${logo}" alt="${esc(name)}" height="36" style="height:36px;max-width:200px;width:auto;object-fit:contain;display:block;border:0;">`
+    : `<span style="font-size:18px;font-weight:700;color:#0F0E0C;letter-spacing:-0.02em;">${esc(name)}</span>`;
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -54,7 +60,7 @@ export function wrapEmail(opts: EmailTemplateOptions): string {
 
         <tr>
           <td style="padding:28px 36px 22px;border-bottom:3px solid #C84000;">
-            <span style="font-size:18px;font-weight:700;color:#0F0E0C;letter-spacing:-0.02em;">${esc(name)}</span>
+            ${logoHtml}
           </td>
         </tr>
 
@@ -88,10 +94,12 @@ export function deliveryFailureSummaryEmail(opts: {
   totalCount: number;
   dashboardUrl: string;
   appName?: string;
+  logoUrl?: string;
 }): string {
   const pct = Math.round((opts.failedCount / opts.totalCount) * 100);
   return wrapEmail({
     ...(opts.appName !== undefined && { appName: opts.appName }),
+    ...(opts.logoUrl !== undefined && { logoUrl: opts.logoUrl }),
     preheader: `${opts.failedCount} of ${opts.totalCount} channels failed to receive "${opts.announcementTitle}".`,
     heading: 'Delivery failures — action may be needed',
     body: `

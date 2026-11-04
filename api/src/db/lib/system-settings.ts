@@ -4,6 +4,7 @@ import { getDb } from '../../database.js';
 
 const DEFAULTS: Record<string, string> = {
   app_name:                'ChannelOps',
+  logo_url:                '',
   ai_format_model:         'claude-sonnet-4-6',
   ai_format_max_tokens:    '2048',
   ai_classify_model:       'claude-haiku-4-5-20251001',
@@ -57,6 +58,27 @@ export async function getAppName(): Promise<string> {
 export function invalidateAppNameCache(): void {
   _cachedAppName = null;
   _cacheExpiresAt = 0;
+}
+
+// ─── Logo URL cache ──────────────────────────────────────────────────────────
+
+let _cachedLogoUrl: string | null = null;
+let _logoCacheExpiresAt = 0;
+
+export async function getLogoUrl(): Promise<string> {
+  if (_cachedLogoUrl !== null && Date.now() < _logoCacheExpiresAt) {
+    return _cachedLogoUrl;
+  }
+  const val = await getSystemSetting('logo_url');
+  const url = val || (process.env['APP_LOGO_URL'] ?? '');
+  _cachedLogoUrl = url;
+  _logoCacheExpiresAt = Date.now() + 60_000;
+  return url;
+}
+
+export function invalidateLogoUrlCache(): void {
+  _cachedLogoUrl = null;
+  _logoCacheExpiresAt = 0;
 }
 
 export async function getAllSystemSettings(db: ReturnType<typeof getDb>): Promise<Record<string, string>> {

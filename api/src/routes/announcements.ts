@@ -9,7 +9,7 @@ import { orgContext } from '../middleware/org-context.js';
 import { logActivity } from '../services/activity.js';
 import { sendEmail } from '../services/mailer.js';
 import { announcementApprovedEmail, announcementRejectedEmail } from '../services/email-templates.js';
-import { getAppName } from '../db/lib/system-settings.js';
+import { getAppName, getLogoUrl } from '../db/lib/system-settings.js';
 import {
   createDraft,
   formatAnnouncement,
@@ -320,10 +320,10 @@ announcementsRoute.post('/:id/approve', async c => {
         ? await db.query.users.findFirst({ where: eq(users.id, ann.createdBy), columns: { email: true, name: true } })
         : null;
       if (submitter?.email) {
-        getAppName().then(an => sendEmail({
+        Promise.all([getAppName(), getLogoUrl()]).then(([an, logo]) => sendEmail({
           to: submitter.email,
           subject: `Your announcement has been approved`,
-          html: announcementApprovedEmail({ submitterName: submitter.name, announcementTitle: ann.title, dashboardUrl: `${process.env['WEB_APP_URL'] ?? process.env['APP_URL'] ?? ''}/announcements/${id}`, appName: an }),
+          html: announcementApprovedEmail({ submitterName: submitter.name, announcementTitle: ann.title, dashboardUrl: `${process.env['WEB_APP_URL'] ?? process.env['APP_URL'] ?? ''}/announcements/${id}`, appName: an, ...(logo && { logoUrl: logo }) }),
           text: `Hi ${submitter.name},\n\nYour announcement "${ann.title}" has been approved and queued for delivery.`,
         })).catch(err => console.error('[approve] email failed:', err));
       }
@@ -356,10 +356,10 @@ announcementsRoute.post('/:id/reject', zValidator('json', rejectSchema), async c
         db.query.users.findFirst({ where: eq(users.id, userId), columns: { name: true } }),
       ]);
       if (submitter?.email) {
-        getAppName().then(an => sendEmail({
+        Promise.all([getAppName(), getLogoUrl()]).then(([an, logo]) => sendEmail({
           to: submitter.email,
           subject: `Your announcement was returned for revisions`,
-          html: announcementRejectedEmail({ submitterName: submitter.name, announcementTitle: ann.title, reviewerName: reviewer?.name ?? 'A reviewer', note, dashboardUrl: `${process.env['WEB_APP_URL'] ?? process.env['APP_URL'] ?? ''}/announcements/${id}`, appName: an }),
+          html: announcementRejectedEmail({ submitterName: submitter.name, announcementTitle: ann.title, reviewerName: reviewer?.name ?? 'A reviewer', note, dashboardUrl: `${process.env['WEB_APP_URL'] ?? process.env['APP_URL'] ?? ''}/announcements/${id}`, appName: an, ...(logo && { logoUrl: logo }) }),
           text: `Hi ${submitter.name},\n\nYour announcement "${ann.title}" was returned for revisions by ${reviewer?.name ?? 'a reviewer'}.${note ? `\n\nNote: ${note}` : ''}`,
         })).catch(err => console.error('[reject] email failed:', err));
       }

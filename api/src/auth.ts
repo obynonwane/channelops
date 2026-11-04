@@ -8,7 +8,7 @@ import {
   baUser, baSession, baAccount, baVerification, baTwoFactor,
 } from './db/index.js';
 import { getDb } from './database.js';
-import { getAppName, getSystemSetting } from './db/lib/system-settings.js';
+import { getAppName, getLogoUrl, getSystemSetting } from './db/lib/system-settings.js';
 import { sendEmail } from './services/mailer.js';
 import { passwordResetEmail, welcomeEmail, verificationEmail } from './services/email-templates.js';
 
@@ -122,10 +122,10 @@ export async function bootstrapNewUser(
   // Fire welcome email after confirmed successful bootstrap (non-blocking).
   const webUrl = process.env['NEXT_PUBLIC_APP_URL'] ?? process.env['APP_URL'] ?? 'https://app.channelops.io';
   const displayName = firstName || user.name.split(' ')[0] || 'there';
-  getAppName().then(an => sendEmail({
+  Promise.all([getAppName(), getLogoUrl()]).then(([an, logo]) => sendEmail({
     to: user.email,
     subject: `Welcome to ${an}!`,
-    html: welcomeEmail({ name: displayName, dashboardUrl: webUrl, appName: an }),
+    html: welcomeEmail({ name: displayName, dashboardUrl: webUrl, appName: an, logoUrl: logo }),
     text: `Hi ${displayName},\n\nYour workspace is ready. Open the dashboard at ${webUrl}\n\nCheck your inbox for a separate email to verify your address.`,
   })).catch(err => console.error('[auth:bootstrap] welcome email failed:', err));
 }
@@ -183,11 +183,11 @@ function makeAuth() {
     emailAndPassword: {
       enabled: true,
       sendResetPassword: async ({ user, url }) => {
-        const an = await getAppName();
+        const [an, logo] = await Promise.all([getAppName(), getLogoUrl()]);
         await sendEmail({
           to: user.email,
           subject: `Reset your ${an} password`,
-          html: passwordResetEmail({ name: user.name, url, appName: an }),
+          html: passwordResetEmail({ name: user.name, url, appName: an, ...(logo && { logoUrl: logo }) }),
           text: `Hi ${user.name},\n\nReset your password: ${url}\n\nThis link expires in 1 hour. If you did not request a reset, ignore this email.`,
         }).catch(err => console.error('[password-reset] email failed:', err));
       },
@@ -199,11 +199,11 @@ function makeAuth() {
       // flip to true (or use env var REQUIRE_EMAIL_VERIFICATION=true) for production.
       requireEmailVerification: process.env['REQUIRE_EMAIL_VERIFICATION'] === 'true',
       sendVerificationEmail: async ({ user, url }) => {
-        const an = await getAppName();
+        const [an, logo] = await Promise.all([getAppName(), getLogoUrl()]);
         await sendEmail({
           to: user.email,
           subject: `Confirm your ${an} email address`,
-          html: verificationEmail({ name: user.name, url, appName: an }),
+          html: verificationEmail({ name: user.name, url, appName: an, ...(logo && { logoUrl: logo }) }),
           text: `Hi ${user.name},\n\nVerify your email address:\n${url}\n\nThis link expires in 24 hours. If you didn't create an account, ignore this email.`,
         }).catch(err => console.error('[auth:verification] email failed:', err));
       },

@@ -30,17 +30,16 @@ export async function notifyOrgAdmins(
 
   const orgName = org?.displayName ?? org?.name ?? (process.env['APP_NAME'] ?? 'ChannelOps');
   const appName = process.env['APP_NAME'] ?? 'ChannelOps';
+  const logoUrl = process.env['APP_LOGO_URL'] ?? '';
 
   // Use first paragraph as heading (up to first newline), rest as body
   const [firstLine, ...rest] = bodyText.split('\n');
   const heading = firstLine ?? subject;
   const bodyLines = rest.filter(l => l.trim()).join('\n');
-  const bodyHtml = [heading, ...bodyLines ? [bodyLines] : []]
-    .map(line => `<p style="margin:0 0 16px;">${line.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</p>`)
-    .join('');
 
   const html = wrapEmail({
     appName,
+    ...(logoUrl && { logoUrl }),
     heading,
     body: bodyLines
       ? bodyLines.split('\n\n').map(p => `<p style="margin:0 0 16px;">${p.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</p>`).join('')

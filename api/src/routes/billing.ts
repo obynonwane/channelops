@@ -20,7 +20,7 @@ import { orgContext } from '../middleware/org-context.js';
 import type { HonoEnv } from '../hono-types.js';
 import { sendEmail } from '../services/mailer.js';
 import { planChangedEmail, planCancelledEmail } from '../services/email-templates.js';
-import { getAppName } from '../db/lib/system-settings.js';
+import { getAppName, getLogoUrl } from '../db/lib/system-settings.js';
 
 // ─── Plan catalogue ───────────────────────────────────────────────────────────
 
@@ -205,10 +205,10 @@ billingRoute.post('/checkout/confirm', zValidator('json', confirmSchema), async 
     orderBy: (u, { asc }) => [asc(u.createdAt)],
   }).catch(() => null);
   if (owner?.email) {
-    getAppName().then(an => sendEmail({
+    Promise.all([getAppName(), getLogoUrl()]).then(([an, logo]) => sendEmail({
       to: owner.email,
       subject: `You're now on the ${plan.charAt(0).toUpperCase() + plan.slice(1)} plan`,
-      html: planChangedEmail({ recipientName: owner.name, newPlan: plan, period, billingUrl: `${webUrl}/settings/billing`, appName: an }),
+      html: planChangedEmail({ recipientName: owner.name, newPlan: plan, period, billingUrl: `${webUrl}/settings/billing`, appName: an, ...(logo && { logoUrl: logo }) }),
       text: `Hi ${owner.name},\n\nYour subscription to the ${plan} plan (${period}) is now active.`,
     })).catch(err => console.error('[billing:confirm] email failed:', err));
   }
@@ -250,10 +250,10 @@ billingRoute.post('/cancel', async c => {
     orderBy: (u, { asc }) => [asc(u.createdAt)],
   }).catch(() => null);
   if (cancelOwner?.email) {
-    getAppName().then(an => sendEmail({
+    Promise.all([getAppName(), getLogoUrl()]).then(([an, logo]) => sendEmail({
       to: cancelOwner.email,
       subject: 'Your subscription has been cancelled',
-      html: planCancelledEmail({ recipientName: cancelOwner.name, planName: orgRow?.plan ?? 'paid', billingUrl: `${webUrl}/settings/billing`, appName: an }),
+      html: planCancelledEmail({ recipientName: cancelOwner.name, planName: orgRow?.plan ?? 'paid', billingUrl: `${webUrl}/settings/billing`, appName: an, ...(logo && { logoUrl: logo }) }),
       text: `Hi ${cancelOwner.name},\n\nYour subscription has been cancelled. Your account has been moved back to the trial tier.`,
     })).catch(err => console.error('[billing:cancel] email failed:', err));
   }

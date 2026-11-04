@@ -12,7 +12,7 @@ import {
   blockList, announcements as announcementsTable, deliveryLog,
 } from '../db/index.js';
 import { sendEmail } from '../services/mailer.js';
-import { invalidateAppNameCache, getAppName } from '../db/lib/system-settings.js';
+import { invalidateAppNameCache, invalidateLogoUrlCache, getAppName, getLogoUrl } from '../db/lib/system-settings.js';
 import { wrapEmail } from '../services/email-templates.js';
 
 type AdminVars = { adminRole: 'admin' | 'superadmin' };
@@ -108,12 +108,13 @@ export async function handleAdminAuthLogin(c: Context) {
   // Send OTP email — non-fatal: log and still return token so login isn't broken
   // if email provider is down during dev
   try {
-    const an = await getAppName();
+    const [an, logo] = await Promise.all([getAppName(), getLogoUrl()]);
     await sendEmail({
       to: user.email,
       subject: `${an} Admin — verification code`,
       html: wrapEmail({
         appName: `${an} Admin`,
+        ...(logo && { logoUrl: logo }),
         heading: 'Your sign-in verification code',
         body: `
 <p style="margin:0 0 16px;">Hi ${user.name},</p>
@@ -283,12 +284,13 @@ export async function handleAdminAuthForgot(c: Context) {
   const resetUrl = `${appUrl}/reset-password?token=${resetToken}`;
 
   try {
-    const an = await getAppName();
+    const [an, logo] = await Promise.all([getAppName(), getLogoUrl()]);
     await sendEmail({
       to: user.email,
       subject: `Reset your ${an} admin password`,
       html: wrapEmail({
         appName: `${an} Admin`,
+        ...(logo && { logoUrl: logo }),
         heading: 'Reset your admin password',
         body: `
 <p style="margin:0 0 16px;">Hi ${user.name},</p>
@@ -1577,13 +1579,14 @@ adminRoute.post('/admin-users', zValidator('json', adminUserCreateSchema), async
   const appUrl = (process.env['ADMIN_APP_URL'] ?? process.env['APP_URL'] ?? '').replace(/\/$/, '');
   const setupUrl = `${appUrl}/setup?token=${inviteToken}`;
   try {
-    const an = await getAppName();
+    const [an, logo] = await Promise.all([getAppName(), getLogoUrl()]);
     const roleLabel = body.role.replace(/_/g, ' ');
     await sendEmail({
       to: body.email,
       subject: `You've been invited to ${an} Admin`,
       html: wrapEmail({
         appName: `${an} Admin`,
+        ...(logo && { logoUrl: logo }),
         heading: `You're invited to ${an} Admin`,
         body: `
 <p style="margin:0 0 16px;">Hi ${body.name},</p>
@@ -1678,13 +1681,14 @@ adminRoute.post('/admin-users/:id/resend-invite', async c => {
   const appUrl = (process.env['ADMIN_APP_URL'] ?? process.env['APP_URL'] ?? '').replace(/\/$/, '');
   const setupUrl = `${appUrl}/setup?token=${inviteToken}`;
   try {
-    const an = await getAppName();
+    const [an, logo] = await Promise.all([getAppName(), getLogoUrl()]);
     const roleLabel = user.role.replace(/_/g, ' ');
     await sendEmail({
       to: user.email,
       subject: `Your ${an} Admin invite has been resent`,
       html: wrapEmail({
         appName: `${an} Admin`,
+        ...(logo && { logoUrl: logo }),
         heading: `Your invite has been resent`,
         body: `
 <p style="margin:0 0 16px;">Hi ${user.name},</p>
@@ -1796,6 +1800,7 @@ adminRoute.patch('/system-settings/:key', async c => {
     .where(eq(systemSettings.key, key));
 
   if (key === 'app_name') invalidateAppNameCache();
+  if (key === 'logo_url') invalidateLogoUrlCache();
 
   await logAction({
     role: c.get('adminRole'),

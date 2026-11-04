@@ -21,6 +21,8 @@ function appUrl(): string {
 export interface EmailTemplateOptions {
   /** Platform display name — overrides the APP_NAME env var when provided */
   appName?: string;
+  /** Logo image URL — when set, renders an <img> in the header instead of text */
+  logoUrl?: string;
   /** Short preview text shown in inbox before the email is opened */
   preheader?: string;
   /** Bold heading rendered at the top of the card body */
@@ -47,8 +49,13 @@ function ctaButton(label: string, url: string): string {
 
 export function wrapEmail(opts: EmailTemplateOptions): string {
   const name = opts.appName ?? appName();
+  const logo = opts.logoUrl ?? (process.env['APP_LOGO_URL'] ?? '');
   const url = appUrl();
   const footer = opts.footerText ?? `You received this from ${name}.`;
+
+  const logoHtml = logo
+    ? `<img src="${logo}" alt="${esc(name)}" height="36" style="height:36px;max-width:200px;width:auto;object-fit:contain;display:block;border:0;">`
+    : `<span style="font-size:18px;font-weight:700;color:#0F0E0C;letter-spacing:-0.02em;">${esc(name)}</span>`;
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -65,7 +72,7 @@ export function wrapEmail(opts: EmailTemplateOptions): string {
 
         <tr>
           <td style="padding:28px 36px 22px;border-bottom:3px solid #C84000;">
-            <span style="font-size:18px;font-weight:700;color:#0F0E0C;letter-spacing:-0.02em;">${esc(name)}</span>
+            ${logoHtml}
           </td>
         </tr>
 
@@ -94,10 +101,11 @@ export function wrapEmail(opts: EmailTemplateOptions): string {
 
 // ─── Individual templates ────────────────────────────────────────────────────
 
-export function welcomeEmail(opts: { name: string; dashboardUrl: string; appName: string }): string {
+export function welcomeEmail(opts: { name: string; dashboardUrl: string; appName: string; logoUrl?: string }): string {
   const { appName: an } = opts;
   return wrapEmail({
     appName: an,
+    ...(opts.logoUrl !== undefined && { logoUrl: opts.logoUrl }),
     preheader: 'Your workspace is ready — start sending announcements.',
     heading: `Welcome to ${esc(an)}, ${esc(opts.name)}!`,
     body: `
@@ -109,10 +117,11 @@ export function welcomeEmail(opts: { name: string; dashboardUrl: string; appName
   });
 }
 
-export function verificationEmail(opts: { name: string; url: string; appName: string }): string {
+export function verificationEmail(opts: { name: string; url: string; appName: string; logoUrl?: string }): string {
   const { appName: an } = opts;
   return wrapEmail({
     appName: an,
+    ...(opts.logoUrl !== undefined && { logoUrl: opts.logoUrl }),
     preheader: 'Confirm your email to activate your account.',
     heading: 'Confirm your email address',
     body: `
@@ -124,9 +133,10 @@ export function verificationEmail(opts: { name: string; url: string; appName: st
   });
 }
 
-export function passwordResetEmail(opts: { name: string; url: string; appName?: string }): string {
+export function passwordResetEmail(opts: { name: string; url: string; appName?: string; logoUrl?: string }): string {
   return wrapEmail({
     ...(opts.appName !== undefined && { appName: opts.appName }),
+    ...(opts.logoUrl !== undefined && { logoUrl: opts.logoUrl }),
     preheader: 'Reset your password — link expires in 1 hour.',
     heading: 'Reset your password',
     body: `
@@ -144,6 +154,7 @@ export function inviteEmail(opts: {
   spaces: Array<{ name: string; role: string }>;
   inviteUrl: string;
   appName?: string;
+  logoUrl?: string;
 }): string {
   const an = opts.appName ?? appName();
   const roleLabel: Record<string, string> = {
@@ -157,6 +168,7 @@ export function inviteEmail(opts: {
 </ul>` : '';
   return wrapEmail({
     ...(opts.appName !== undefined && { appName: opts.appName }),
+    ...(opts.logoUrl !== undefined && { logoUrl: opts.logoUrl }),
     preheader: `${opts.inviterName} invited you to join ${opts.orgName}.`,
     heading: `You're invited to join ${opts.orgName}`,
     body: `
@@ -287,9 +299,11 @@ export function announcementApprovedEmail(opts: {
   announcementTitle: string;
   dashboardUrl: string;
   appName?: string;
+  logoUrl?: string;
 }): string {
   return wrapEmail({
     ...(opts.appName !== undefined && { appName: opts.appName }),
+    ...(opts.logoUrl !== undefined && { logoUrl: opts.logoUrl }),
     preheader: `"${opts.announcementTitle}" has been approved and queued for delivery.`,
     heading: 'Your announcement has been approved',
     body: `
@@ -308,12 +322,14 @@ export function announcementRejectedEmail(opts: {
   note: string | null | undefined;
   dashboardUrl: string;
   appName?: string;
+  logoUrl?: string;
 }): string {
   const noteBlock = opts.note
     ? `<div style="background:#FFF5F5;border:1px solid #FED7D7;border-radius:8px;padding:16px 20px;margin:0 0 20px;font-size:14px;line-height:1.7;"><strong>Reviewer note:</strong><br>${esc(opts.note)}</div>`
     : '';
   return wrapEmail({
     ...(opts.appName !== undefined && { appName: opts.appName }),
+    ...(opts.logoUrl !== undefined && { logoUrl: opts.logoUrl }),
     preheader: `"${opts.announcementTitle}" needs revisions before it can be sent.`,
     heading: 'Your announcement was returned for revisions',
     body: `
@@ -333,10 +349,12 @@ export function deliveryFailureSummaryEmail(opts: {
   totalCount: number;
   dashboardUrl: string;
   appName?: string;
+  logoUrl?: string;
 }): string {
   const pct = Math.round((opts.failedCount / opts.totalCount) * 100);
   return wrapEmail({
     ...(opts.appName !== undefined && { appName: opts.appName }),
+    ...(opts.logoUrl !== undefined && { logoUrl: opts.logoUrl }),
     preheader: `${opts.failedCount} of ${opts.totalCount} channels failed to receive "${opts.announcementTitle}".`,
     heading: 'Delivery failures — action may be needed',
     body: `
@@ -354,11 +372,13 @@ export function planChangedEmail(opts: {
   period: 'monthly' | 'annual';
   billingUrl: string;
   appName?: string;
+  logoUrl?: string;
 }): string {
   const planLabel = opts.newPlan.charAt(0).toUpperCase() + opts.newPlan.slice(1);
   const periodLabel = opts.period === 'annual' ? 'annual' : 'monthly';
   return wrapEmail({
     ...(opts.appName !== undefined && { appName: opts.appName }),
+    ...(opts.logoUrl !== undefined && { logoUrl: opts.logoUrl }),
     preheader: `You're now on the ${planLabel} plan.`,
     heading: `Welcome to ${planLabel}`,
     body: `
@@ -375,10 +395,12 @@ export function planCancelledEmail(opts: {
   planName: string;
   billingUrl: string;
   appName?: string;
+  logoUrl?: string;
 }): string {
   const planLabel = opts.planName.charAt(0).toUpperCase() + opts.planName.slice(1);
   return wrapEmail({
     ...(opts.appName !== undefined && { appName: opts.appName }),
+    ...(opts.logoUrl !== undefined && { logoUrl: opts.logoUrl }),
     preheader: `Your ${planLabel} subscription has been cancelled.`,
     heading: 'Subscription cancelled',
     body: `

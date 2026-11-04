@@ -439,6 +439,7 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
       if (sender?.email) {
         const appUrl = process.env['APP_URL'] ?? 'https://app.channelops.io';
         const appName = process.env['APP_NAME'] ?? 'ChannelOps';
+        const logoUrl = process.env['APP_LOGO_URL'] ?? '';
         sendEmail({
           to: sender.email,
           subject: `Delivery failures — "${announcement.title}"`,
@@ -449,6 +450,7 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
             totalCount,
             dashboardUrl: `${appUrl}/announcements/${announcementId}`,
             appName,
+            ...(logoUrl && { logoUrl }),
           }),
           text: `Hi ${sender.name},\n\n${failedCount} of ${totalCount} channels failed to receive "${announcement.title}". Open the dashboard to review and retry.`,
         }).catch(err => console.error('[announcement] delivery failure email failed:', err));
