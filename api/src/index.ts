@@ -1,6 +1,7 @@
 import { serve } from '@hono/node-server';
 import { runMigrations } from './db/index.js';
-import { app } from './app.js';
+import { app, setRateLimits } from './app.js';
+import { getSystemSetting } from './db/lib/system-settings.js';
 
 async function start(): Promise<void> {
   const databaseUrl = process.env['DATABASE_URL'];
@@ -18,6 +19,12 @@ async function start(): Promise<void> {
 
   console.log('running migrations...');
   await runMigrations(databaseUrl, 'up');
+
+  const [globalRpmStr, authRpmStr] = await Promise.all([
+    getSystemSetting('rate_limit_global_rpm'),
+    getSystemSetting('rate_limit_auth_rpm'),
+  ]);
+  setRateLimits(parseInt(globalRpmStr) || 120, parseInt(authRpmStr) || 10);
 
   const port = Number(process.env['PORT'] ?? 3001);
   serve({ fetch: app.fetch, port }, () => {

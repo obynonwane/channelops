@@ -7,6 +7,7 @@ import {
   baUser, baSession, baAccount, baVerification, baTwoFactor,
 } from './db/index.js';
 import { getDb } from './database.js';
+import { getSystemSetting } from './db/lib/system-settings.js';
 
 // Emails registered here skip the org-bootstrap hook.
 // The invite-accept route sets this before calling signUpEmail.
@@ -129,8 +130,10 @@ function makeAuth() {
             if (consumeInviteAccept(user.email)) return;
 
             await db.transaction(async tx => {
+              const trialDaysStr = await getSystemSetting('trial_duration_days');
+              const trialDays = parseInt(trialDaysStr, 10) || 14;
               const trialEndsAt = new Date();
-              trialEndsAt.setDate(trialEndsAt.getDate() + 14);
+              trialEndsAt.setDate(trialEndsAt.getDate() + trialDays);
 
               const [org] = await tx
                 .insert(orgs)

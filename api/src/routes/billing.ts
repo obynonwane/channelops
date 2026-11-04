@@ -15,26 +15,28 @@ import { z } from 'zod';
 import { eq, desc } from 'drizzle-orm';
 import { randomBytes } from 'crypto';
 import { getDb } from '../database.js';
-import { orgs, billingTransactions } from '../db/index.js';
+import { orgs, billingTransactions, planConfigs } from '../db/index.js';
 import { orgContext } from '../middleware/org-context.js';
 import type { HonoEnv } from '../hono-types.js';
 
 // ─── Plan catalogue ───────────────────────────────────────────────────────────
 
-const PLAN_PRICES_MONTHLY: Record<string, number> = {
-  starter: 9900,   // $99
-  pro:     19900,  // $199
-  growth:  39900,  // $399
-  scale:   79900,  // $799
-};
-
-// Annual = 10 months for the price of 12
-const PLAN_PRICES_ANNUAL: Record<string, number> = {
-  starter: Math.round(PLAN_PRICES_MONTHLY['starter']! * 10),
-  pro:     Math.round(PLAN_PRICES_MONTHLY['pro']!     * 10),
-  growth:  Math.round(PLAN_PRICES_MONTHLY['growth']!  * 10),
-  scale:   Math.round(PLAN_PRICES_MONTHLY['scale']!   * 10),
-};
+async function getPlanPrices(): Promise<Record<string, { monthly: number; annual: number }>> {
+  const db = getDb();
+  const rows = await db.select({
+    plan: planConfigs.plan,
+    monthly: planConfigs.monthlyPriceCents,
+    annualMonths: planConfigs.annualDiscountMonths,
+  }).from(planConfigs);
+  const result: Record<string, { monthly: number; annual: number }> = {};
+  for (const row of rows) {
+    result[row.plan] = {
+      monthly: row.monthly,
+      annual: Math.round(row.monthly * row.annualMonths),
+    };
+  }
+  return result;
+}
 
 // ─── In-memory checkout sessions (30-min TTL) ─────────────────────────────────
 
@@ -132,9 +134,9 @@ billingRoute.get('/checkout/session/:code', async c => {
   if (!session || Date.now() > session.expiresAt) {
     return c.json({ error: 'Session expired or not found' }, 404);
   }
-  const price = session.period === 'annual'
-    ? PLAN_PRICES_ANNUAL[session.plan] ?? 0
-    : PLAN_PRICES_MONTHLY[session.plan] ?? 0;
+  const prices = await getPlanPrices();
+  const planPrices = prices[session.plan] ?? { monthly: 0, annual: 0 };
+  const price = session.period === 'annual' ? planPrices.annual : planPrices.monthly;
   return c.json({ plan: session.plan, period: session.period, amountCents: price });
 });
 
@@ -157,9 +159,9 @@ billingRoute.post('/checkout/confirm', zValidator('json', confirmSchema), async 
   pendingSessions.delete(code);
 
   const { plan, period } = session;
-  const amountCents = period === 'annual'
-    ? PLAN_PRICES_ANNUAL[plan] ?? 0
-    : PLAN_PRICES_MONTHLY[plan] ?? 0;
+  const prices = await getPlanPrices();
+  const planPrices = prices[plan] ?? { monthly: 0, annual: 0 };
+  const amountCents = period === 'annual' ? planPrices.annual : planPrices.monthly;
 
   // Subscription dates
   const periodStart = new Date();

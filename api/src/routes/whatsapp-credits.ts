@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { zValidator } from '@hono/zod-validator';
 import { eq, and, desc } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { waCreditAccounts, waCreditTransactions, variants, channels } from '../db/index.js';
+import { waCreditAccounts, waCreditTransactions, variants, channels, planConfigs } from '../db/index.js';
 import { orgContext } from '../middleware/org-context.js';
 import { classifyWaMessage } from '../services/wa-classifier.js';
 import { estimateWaCost } from '../services/wa-credits.js';
@@ -12,12 +12,25 @@ import type { WaCategory } from '../services/wa-classifier.js';
 
 export const waCreditRoute = new Hono<HonoEnv>();
 
-const CREDIT_BLOCKS: Record<string, number> = {
+const BLOCK_TO_PLAN: Record<string, string> = {
+  starter:  'starter',
+  standard: 'pro',
+  pro:      'growth',
+  volume:   'scale',
+};
+const CREDIT_BLOCK_DEFAULTS: Record<string, number> = {
   starter:  500,
   standard: 2000,
   pro:      5000,
   volume:   15000,
 };
+
+async function getWaBlockSize(db: ReturnType<typeof getDb>, block: string): Promise<number> {
+  const planName = BLOCK_TO_PLAN[block] ?? 'starter';
+  const [cfg] = await db.select({ credits: planConfigs.whatsappCreditMonthly })
+    .from(planConfigs).where(eq(planConfigs.plan, planName)).limit(1);
+  return cfg?.credits ?? CREDIT_BLOCK_DEFAULTS[block] ?? 500;
+}
 
 // ─── GET /api/whatsapp-credits ────────────────────────────────────────────────
 
@@ -48,7 +61,7 @@ waCreditRoute.post('/purchase', orgContext, zValidator('json', purchaseSchema), 
   const orgId = c.get('orgId');
   const { block } = c.req.valid('json');
   const db = getDb();
-  const added = CREDIT_BLOCKS[block]!;
+  const added = await getWaBlockSize(db, block);
 
   let newBalance = added;
 

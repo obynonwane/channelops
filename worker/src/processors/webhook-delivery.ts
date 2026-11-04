@@ -6,18 +6,27 @@
 
 import { createHmac } from 'crypto';
 import { eq, and } from 'drizzle-orm';
-import { createDb, outboundWebhookDeliveries, outboundWebhooks } from '../db/index.js';
+import { createDb, outboundWebhookDeliveries, outboundWebhooks, getSystemSetting } from '../db/index.js';
 
 export type WebhookDeliveryJob = {
   deliveryId: string;
 };
 
-const RETRY_DELAYS_MS = [
-  0,              // attempt 1: immediate (already fired)
-  10 * 60_000,    // attempt 2: 10 min
-  60 * 60_000,    // attempt 3: 1 hr
-  6 * 60 * 60_000,// attempt 4: 6 hr
-];
+let cachedRetryDelays: number[] | null = null;
+
+async function getRetryDelays(): Promise<number[]> {
+  if (cachedRetryDelays) return cachedRetryDelays;
+  const raw = await getSystemSetting('webhook_retry_delays_ms');
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (Array.isArray(parsed) && parsed.every(x => typeof x === 'number')) {
+      cachedRetryDelays = parsed as number[];
+      return cachedRetryDelays;
+    }
+  } catch { /* fall through to default */ }
+  cachedRetryDelays = [0, 10 * 60_000, 60 * 60_000, 6 * 60 * 60_000];
+  return cachedRetryDelays;
+}
 
 export async function processWebhookDelivery(data: WebhookDeliveryJob): Promise<void> {
   const db = createDb(process.env['DATABASE_URL']!);
@@ -91,7 +100,8 @@ export async function processWebhookDelivery(data: WebhookDeliveryJob): Promise<
   }
 
   // Failure: schedule next retry or mark permanently failed
-  const nextDelayMs = RETRY_DELAYS_MS[attemptCount]; // undefined if no more retries
+  const retryDelays = await getRetryDelays();
+  const nextDelayMs = retryDelays[attemptCount]; // undefined if no more retries
   const hasRetry = nextDelayMs !== undefined;
   const nextAttemptAt = hasRetry ? new Date(Date.now() + nextDelayMs) : null;
 

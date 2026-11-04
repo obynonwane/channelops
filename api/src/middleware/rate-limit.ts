@@ -7,7 +7,8 @@ interface Bucket {
   resetAt: number;
 }
 
-export function rateLimit(limit = 60) {
+export function rateLimit(limitOrGetter: number | (() => number) = 60) {
+  const getLimit = typeof limitOrGetter === 'function' ? limitOrGetter : () => limitOrGetter;
   // Each limiter gets its own store so different rate limits don't share counts.
   const store = new Map<string, Bucket>();
   setInterval(() => {
@@ -18,6 +19,7 @@ export function rateLimit(limit = 60) {
   }, 5 * 60_000);
 
   return async (c: Context, next: Next): Promise<Response | void> => {
+    const limit = getLimit();
     const key = (c.req.header('x-forwarded-for') ?? c.req.header('cf-connecting-ip') ?? 'local')
       .split(',')[0]!
       .trim();

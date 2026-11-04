@@ -15,7 +15,7 @@
  */
 
 import { eq, and, gte, count } from 'drizzle-orm';
-import { createDb, deliveryLog, channelHealth, channels } from '../db/index.js';
+import { createDb, deliveryLog, channelHealth, channels, getSystemSetting } from '../db/index.js';
 import { processChannelDispatch, type ChannelDispatchJob } from './channel-dispatch.js';
 import { retryQueue } from '../queues/index.js';
 import { notifyOrgAdmins } from '../lib/notify-org.js';
@@ -24,12 +24,25 @@ export type RetryJob = ChannelDispatchJob & { attemptNumber: number };
 
 // Delays between retries (for attempts 2–5). Index 0 = delay before attempt 2, etc.
 const DELAYS_MS = [
-  2 * 60_000,   // attempt 2: 2 minutes
-  10 * 60_000,  // attempt 3: 10 minutes
-  60 * 60_000,  // attempt 4: 1 hour
-  6 * 60 * 60_000, // attempt 5: 6 hours
+  2 * 60_000,
+  10 * 60_000,
+  60 * 60_000,
+  6 * 60 * 60_000,
 ];
 const MAX_ATTEMPTS = 5;
+
+async function getRetryConfig(): Promise<{ maxAttempts: number; circuitBreakerFailures: number; circuitBreakerWindowHours: number }> {
+  const [maxStr, failStr, windowStr] = await Promise.all([
+    getSystemSetting('max_announcement_attempts'),
+    getSystemSetting('circuit_breaker_failure_threshold'),
+    getSystemSetting('circuit_breaker_window_hours'),
+  ]);
+  return {
+    maxAttempts: parseInt(maxStr, 10) || MAX_ATTEMPTS,
+    circuitBreakerFailures: parseInt(failStr, 10) || 3,
+    circuitBreakerWindowHours: parseInt(windowStr, 10) || 24,
+  };
+}
 
 // HTTP status codes that indicate retrying is pointless — mark permanently_failed immediately
 const NON_RETRYABLE_STATUS = [401, 403, 404];
@@ -41,9 +54,10 @@ function isNonRetryable(err: unknown): boolean {
 }
 
 async function checkAndTripCircuitBreaker(db: ReturnType<typeof createDb>, channelId: string, orgId: string, reason: string): Promise<void> {
-  const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  const { circuitBreakerFailures, circuitBreakerWindowHours } = await getRetryConfig();
+  const since = new Date(Date.now() - circuitBreakerWindowHours * 60 * 60 * 1000);
 
-  // Count permanently_failed deliveries to this channel in the last 24 hours
+  // Count permanently_failed deliveries to this channel in the configured window
   const [result] = await db
     .select({ cnt: count() })
     .from(deliveryLog)
@@ -57,7 +71,7 @@ async function checkAndTripCircuitBreaker(db: ReturnType<typeof createDb>, chann
 
   const failCount = Number(result?.cnt ?? 0);
 
-  if (failCount >= 3) {
+  if (failCount >= circuitBreakerFailures) {
     // Trip the circuit breaker
     await db
       .insert(channelHealth)
@@ -104,6 +118,7 @@ async function checkAndTripCircuitBreaker(db: ReturnType<typeof createDb>, chann
 export async function processRetry(data: RetryJob): Promise<void> {
   const db = createDb(process.env['DATABASE_URL']!);
   const { announcementId, channelId, env, attemptNumber } = data;
+  const { maxAttempts } = await getRetryConfig();
 
   // Check circuit breaker before attempting
   const health = await db.query.channelHealth.findFirst({
@@ -147,7 +162,7 @@ export async function processRetry(data: RetryJob): Promise<void> {
 
     const nextAttempt = attemptNumber + 1;
 
-    if (nextAttempt > MAX_ATTEMPTS) {
+    if (nextAttempt > maxAttempts) {
       await db.update(deliveryLog)
         .set({ status: 'permanently_failed', error: errStr, attemptCount: attemptNumber })
         .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channelId)));

@@ -62,6 +62,13 @@ import { analyticsRoute } from './routes/analytics.js';
 import { searchRoute } from './routes/search.js';
 import { campaignsRoute } from './routes/campaigns.js';
 import { rateLimit } from './middleware/rate-limit.js';
+
+let _globalRpm = 120;
+let _authRpm = 10;
+export function setRateLimits(globalRpm: number, authRpm: number): void {
+  _globalRpm = globalRpm;
+  _authRpm = authRpm;
+}
 import { personalizationRoute } from './routes/personalization.js';
 import { onboardingRoute } from './routes/onboarding.js';
 import { whatsappTemplatesRoute } from './routes/whatsapp-templates.js';
@@ -114,7 +121,7 @@ app.use(cors({
   credentials: true,
 }));
 app.use(logger());
-app.use(rateLimit(120)); // 120 req/min global
+app.use(rateLimit(() => _globalRpm)); // rpm controlled via system_settings
 
 // ── SSO-only enforcement ─────────────────────────────────────────────────────
 app.post('/api/auth/sign-in/email', async (c, next) => {
@@ -141,9 +148,9 @@ app.post('/api/auth/sign-in/email', async (c, next) => {
   await next();
 });
 
-// Stricter rate limit on auth endpoints (10 req/min)
-app.use('/api/auth/sign-in/*', rateLimit(10));
-app.use('/api/auth/sign-up/*', rateLimit(10));
+// Stricter rate limit on auth endpoints — rpm controlled via system_settings
+app.use('/api/auth/sign-in/*', rateLimit(() => _authRpm));
+app.use('/api/auth/sign-up/*', rateLimit(() => _authRpm));
 
 // Better Auth — handles /api/auth/* (sign-in, sign-up, session, MFA, etc.)
 app.on(['GET', 'POST'], '/api/auth/*', c => {

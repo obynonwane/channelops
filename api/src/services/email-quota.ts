@@ -1,8 +1,17 @@
 import { eq, sql } from 'drizzle-orm';
 import { orgs, planConfigs, type Db } from '../db/index.js';
+import { getSystemSetting } from '../db/lib/system-settings.js';
 
-// Overage rate charged to the customer above their monthly cap.
-// At ~$1.50/1,000 Resend cost, $2.50/1,000 gives 67% gross margin on overage.
+let _cachedOverageRate: number | null = null;
+
+export async function getEmailOverageRate(): Promise<number> {
+  if (_cachedOverageRate !== null) return _cachedOverageRate;
+  const str = await getSystemSetting('email_overage_rate_per_thousand_cents');
+  _cachedOverageRate = parseInt(str, 10) || 250;
+  return _cachedOverageRate;
+}
+
+// Deprecated alias — kept for backward compatibility.
 export const EMAIL_OVERAGE_RATE_PER_THOUSAND_CENTS = 250;
 
 export async function getEmailUsage(db: Db, orgId: string): Promise<number> {
@@ -46,7 +55,8 @@ export async function checkEmailQuota(
 
   if (recipientCount > remaining) {
     const overageCount = recipientCount - remaining;
-    const overageCost = Math.ceil(overageCount / 1000) * (EMAIL_OVERAGE_RATE_PER_THOUSAND_CENTS / 100);
+    const overageRate = await getEmailOverageRate();
+    const overageCost = Math.ceil(overageCount / 1000) * (overageRate / 100);
     throw new Error(
       `Email quota exceeded. You have ${remaining.toLocaleString()} of ${cap.toLocaleString()} ` +
       `sends remaining this month. Sending to ${recipientCount.toLocaleString()} email channels ` +

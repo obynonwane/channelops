@@ -3,27 +3,48 @@ import { z } from 'zod';
 import { zValidator } from '@hono/zod-validator';
 import { eq, and, desc } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { smsCreditAccounts, smsCreditTransactions, smsNumbers } from '../db/index.js';
+import { smsCreditAccounts, smsCreditTransactions, smsNumbers, planConfigs, orgs } from '../db/index.js';
 import { orgContext } from '../middleware/org-context.js';
 import type { HonoEnv } from '../hono-types.js';
 
 export const smsCreditRoute = new Hono<HonoEnv>();
 export const smsNumberRoute = new Hono<HonoEnv>();
 
-// Credit cost per block
-const CREDIT_BLOCKS: Record<string, number> = {
+// Maps purchase block names to plan_configs plan names
+const BLOCK_TO_PLAN: Record<string, string> = {
+  starter:  'starter',
+  standard: 'pro',
+  pro:      'growth',
+  volume:   'scale',
+};
+
+// Fallback credit amounts per block
+const CREDIT_BLOCK_DEFAULTS: Record<string, number> = {
   starter:  500,
   standard: 2000,
   pro:      5000,
   volume:   15000,
 };
 
-// Credit cost per reservation duration
-const RESERVATION_COST: Record<number, number> = {
-  3:  45,
-  6:  80,
-  12: 150,
-};
+async function getSmsBlockSize(db: ReturnType<typeof getDb>, block: string): Promise<number> {
+  const planName = BLOCK_TO_PLAN[block] ?? 'starter';
+  const [cfg] = await db.select({ smsCredits: planConfigs.smsCreditMonthly })
+    .from(planConfigs).where(eq(planConfigs.plan, planName)).limit(1);
+  return cfg?.smsCredits ?? CREDIT_BLOCK_DEFAULTS[block] ?? 500;
+}
+
+async function getSmsReservationCost(db: ReturnType<typeof getDb>, orgId: string, months: number): Promise<number> {
+  const [org] = await db.select({ plan: orgs.plan }).from(orgs).where(eq(orgs.id, orgId)).limit(1);
+  const plan = org?.plan ?? 'starter';
+  const [cfg] = await db.select({
+    cost3mo: planConfigs.smsReservationCost3mo,
+    cost6mo: planConfigs.smsReservationCost6mo,
+    cost12mo: planConfigs.smsReservationCost12mo,
+  }).from(planConfigs).where(eq(planConfigs.plan, plan)).limit(1);
+  if (months === 3) return cfg?.cost3mo ?? 45;
+  if (months === 6) return cfg?.cost6mo ?? 80;
+  return cfg?.cost12mo ?? 150;
+}
 
 function twilioAuth(): string {
   const sid = process.env['TWILIO_ACCOUNT_SID'] ?? '';
@@ -66,7 +87,7 @@ smsCreditRoute.post('/purchase', orgContext, zValidator('json', purchaseSchema),
   const orgId = c.get('orgId');
   const { block } = c.req.valid('json');
   const db = getDb();
-  const added = CREDIT_BLOCKS[block]!;
+  const added = await getSmsBlockSize(db, block);
 
   let newBalance = added;
 
@@ -128,7 +149,7 @@ smsNumberRoute.post('/activate', orgContext, zValidator('json', activateSchema),
     .limit(1);
   if (existing) return c.json({ error: 'Already have an active SMS number' }, 409);
 
-  const cost = RESERVATION_COST[months]!;
+  const cost = await getSmsReservationCost(db, orgId, months);
 
   // Check credits
   const [acct] = await db.select().from(smsCreditAccounts).where(eq(smsCreditAccounts.orgId, orgId)).limit(1);
@@ -210,7 +231,7 @@ smsNumberRoute.post('/renew', orgContext, zValidator('json', renewSchema), async
     .limit(1);
   if (!num) return c.json({ error: 'No active SMS number' }, 404);
 
-  const cost = RESERVATION_COST[months]!;
+  const cost = await getSmsReservationCost(db, orgId, months);
 
   const [acct] = await db.select().from(smsCreditAccounts).where(eq(smsCreditAccounts.orgId, orgId)).limit(1);
   if (!acct || acct.balance < cost) {

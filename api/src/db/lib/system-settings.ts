@@ -9,7 +9,17 @@ const DEFAULTS: Record<string, string> = {
   local_time_send_hour:    '9',
   freq_cap_window_days:    '7',
   link_preview_timeout_ms: '5000',
-  slack_ack_reactions:     'white_check_mark,heavy_check_mark,check,+1,thumbsup',
+  slack_ack_reactions:                   'white_check_mark,heavy_check_mark,check,+1,thumbsup',
+  trial_duration_days:                   '14',
+  rate_limit_global_rpm:                 '120',
+  rate_limit_auth_rpm:                   '10',
+  email_overage_rate_per_thousand_cents: '250',
+  webhook_retry_delays_ms:               '[0,600000,3600000,21600000]',
+  max_announcement_attempts:             '5',
+  circuit_breaker_failure_threshold:     '3',
+  circuit_breaker_window_hours:          '24',
+  line_free_monthly_quota:               '500',
+  line_credit_rate:                      '2',
 };
 
 export async function getSystemSetting(key: string): Promise<string> {
