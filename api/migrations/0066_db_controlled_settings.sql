@@ -36,17 +36,17 @@ UPDATE plan_configs SET
 WHERE plan IN ('scale', 'enterprise');
 
 -- Seed system_settings with operational parameters
-INSERT INTO system_settings (key, value) VALUES
-  ('trial_duration_days',                   '14'),
-  ('rate_limit_global_rpm',                 '120'),
-  ('rate_limit_auth_rpm',                   '10'),
-  ('email_overage_rate_per_thousand_cents', '250'),
-  ('webhook_retry_delays_ms',              '[0,600000,3600000,21600000]'),
-  ('max_announcement_attempts',             '5'),
-  ('circuit_breaker_failure_threshold',     '3'),
-  ('circuit_breaker_window_hours',          '24'),
-  ('line_free_monthly_quota',               '500'),
-  ('line_credit_rate',                      '2')
+INSERT INTO system_settings (key, value, description) VALUES
+  ('trial_duration_days',                   '14',                      'Number of days a new org receives on the free trial'),
+  ('rate_limit_global_rpm',                 '120',                     'Global API rate limit in requests per minute per IP'),
+  ('rate_limit_auth_rpm',                   '10',                      'Auth route rate limit in requests per minute per IP'),
+  ('email_overage_rate_per_thousand_cents', '250',                     'Cost in cents per 1,000 emails sent beyond the monthly plan cap'),
+  ('webhook_retry_delays_ms',              '[0,600000,3600000,21600000]', 'JSON array of retry delay intervals in milliseconds for outbound webhook delivery'),
+  ('max_announcement_attempts',             '5',                       'Maximum delivery attempts per announcement before marking failed'),
+  ('circuit_breaker_failure_threshold',     '3',                       'Number of failures within the window that trips the circuit breaker'),
+  ('circuit_breaker_window_hours',          '24',                      'Rolling window in hours used to count failures for the circuit breaker'),
+  ('line_free_monthly_quota',               '500',                     'Number of LINE messages included free per org per month'),
+  ('line_credit_rate',                      '2',                       'Credits deducted per LINE message sent beyond the free monthly quota')
 ON CONFLICT (key) DO NOTHING;
 
 -- DOWN
