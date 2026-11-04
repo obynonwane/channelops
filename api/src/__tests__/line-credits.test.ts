@@ -17,6 +17,10 @@ vi.mock('../db/index.js', () => ({
   lineCreditAccounts:   {},
   lineCreditTransactions: {},
   lineMonthlyUsage:     {},
+  getSystemSetting: vi.fn().mockImplementation((key: string) => {
+    if (key === 'line_credit_rate') return Promise.resolve('2');
+    return Promise.resolve('500');
+  }),
 }));
 
 const mockQuery = {

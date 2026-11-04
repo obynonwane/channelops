@@ -35,6 +35,8 @@ vi.mock('../db/index.js', () => ({
   smsCreditAccounts: { orgId: 'org_id', balance: 'balance' },
   smsCreditTransactions: {},
   smsNumbers:           { orgId: 'org_id', status: 'status', id: 'id' },
+  planConfigs:          { plan: 'plan', smsCreditMonthly: 'sms_credits_monthly', smsReservationCost3mo: 'sms_reservation_cost_3mo', smsReservationCost6mo: 'sms_reservation_cost_6mo', smsReservationCost12mo: 'sms_reservation_cost_12mo' },
+  orgs:                 { id: 'id', plan: 'plan' },
 }));
 
 import { smsCreditRoute, smsNumberRoute } from '../routes/sms-credits.js';
@@ -108,6 +110,9 @@ describe('POST /api/sms/credits/purchase', () => {
   });
 
   it('adds 500 credits for starter block (no existing account)', async () => {
+    // Plan config lookup for getSmsBlockSize (before transaction)
+    mockSelect.mockReturnValueOnce({ from: vi.fn(() => ({ where: vi.fn(() => ({ limit: vi.fn().mockResolvedValue([{ smsCredits: 500 }]) })) })) });
+
     mockTx.mockImplementation(async (fn: (tx: unknown) => Promise<void>) => {
       const tx = {
         select: vi.fn(() => ({ from: vi.fn(() => ({ where: vi.fn(() => ({ limit: vi.fn().mockResolvedValue([]) })) })) })),
@@ -125,6 +130,9 @@ describe('POST /api/sms/credits/purchase', () => {
   });
 
   it('adds 2000 credits for standard block', async () => {
+    // Plan config lookup for getSmsBlockSize (before transaction)
+    mockSelect.mockReturnValueOnce({ from: vi.fn(() => ({ where: vi.fn(() => ({ limit: vi.fn().mockResolvedValue([{ smsCredits: 2000 }]) })) })) });
+
     mockTx.mockImplementation(async (fn: (tx: unknown) => Promise<void>) => {
       const tx = {
         select: vi.fn(() => ({ from: vi.fn(() => ({ where: vi.fn(() => ({ limit: vi.fn().mockResolvedValue([{ balance: 0 }]) })) })) })),

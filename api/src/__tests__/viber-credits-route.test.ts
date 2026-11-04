@@ -29,6 +29,7 @@ vi.mock('../db/index.js', () => ({
   viberCreditTransactions: {},
   variants: {},
   channels: {},
+  planConfigs: { plan: 'plan', viberCreditMonthly: 'viber_credits_monthly' },
 }));
 
 vi.mock('../database.js', () => ({
@@ -130,6 +131,8 @@ describe('GET /api/viber-credits', () => {
 
 describe('POST /api/viber-credits/purchase', () => {
   it('creates new account with standard block (2000 credits)', async () => {
+    // Plan config lookup for getViberBlockSize (before transaction)
+    mockSelect.mockReturnValueOnce(selectReturning([{ credits: 2000 }]));
     const tx = makeTx(null);
     mockTransaction.mockImplementation(async (fn: (tx: unknown) => Promise<void>) => fn(tx));
 
@@ -147,6 +150,8 @@ describe('POST /api/viber-credits/purchase', () => {
   });
 
   it('adds to existing balance', async () => {
+    // Plan config lookup for getViberBlockSize (before transaction)
+    mockSelect.mockReturnValueOnce(selectReturning([{ credits: 5000 }]));
     const tx = makeTx(500);
     mockTransaction.mockImplementation(async (fn: (tx: unknown) => Promise<void>) => fn(tx));
 
@@ -175,6 +180,8 @@ describe('POST /api/viber-credits/purchase', () => {
   it('returns correct amounts for all four blocks', async () => {
     const expected = { starter: 500, standard: 2000, pro: 5000, volume: 15000 };
     for (const [block, credits] of Object.entries(expected)) {
+      // Plan config lookup for getViberBlockSize (before transaction)
+      mockSelect.mockReturnValueOnce(selectReturning([{ credits }]));
       const tx = makeTx(null);
       mockTransaction.mockImplementation(async (fn: (tx: unknown) => Promise<void>) => fn(tx));
       const res = await app.request('/api/viber-credits/purchase', {
