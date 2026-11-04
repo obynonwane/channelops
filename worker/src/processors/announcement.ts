@@ -172,7 +172,9 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
     if (!conn) continue;
 
     const meta = conn.meta as Record<string, string> | null;
-    const encryptedToken = meta?.['token'];
+    // Discord webhook-mode connections store the secret in webhookUrl, not token.
+    const isDiscordWebhook = channel.platform === 'discord' && !!meta?.['webhookUrl'] && !meta?.['token'];
+    const encryptedToken = isDiscordWebhook ? (meta?.['webhookUrl'] ?? '') : (meta?.['token'] ?? '');
     if (!encryptedToken) {
       // SMS credits-path channels have no stored token — hand off to channel-dispatch
       // where the credits check and platform Twilio send happen.
@@ -234,7 +236,7 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
         ({ messageId } = await sendDiscordMessage(
           encryptedToken,
           channel.externalId,
-          payload
+          { ...payload, ...(isDiscordWebhook && { isWebhookMode: true }) }
         ));
       } else if (channel.platform === 'teams') {
         const { decryptSecret } = await import('../db/index.js');
