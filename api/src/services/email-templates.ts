@@ -281,3 +281,111 @@ export function endpointRecoveredEmail(opts: {
     footerText: 'You received this because you are a contact for this endpoint monitor.',
   });
 }
+
+export function announcementApprovedEmail(opts: {
+  submitterName: string;
+  announcementTitle: string;
+  dashboardUrl: string;
+  appName?: string;
+}): string {
+  return wrapEmail({
+    ...(opts.appName !== undefined && { appName: opts.appName }),
+    preheader: `"${opts.announcementTitle}" has been approved and queued for delivery.`,
+    heading: 'Your announcement has been approved',
+    body: `
+<p style="margin:0 0 16px;">Hi ${esc(opts.submitterName)},</p>
+<p style="margin:0 0 20px;">Your announcement <strong>"${esc(opts.announcementTitle)}"</strong> has been approved and is now queued for delivery to your partner network.</p>
+<p style="margin:0 0 20px;">You'll be able to track delivery status and confirmations from the dashboard.</p>`,
+    cta: { label: 'View announcement →', url: opts.dashboardUrl },
+    footerText: 'You received this because you submitted this announcement for approval.',
+  });
+}
+
+export function announcementRejectedEmail(opts: {
+  submitterName: string;
+  announcementTitle: string;
+  reviewerName: string;
+  note: string | null | undefined;
+  dashboardUrl: string;
+  appName?: string;
+}): string {
+  const noteBlock = opts.note
+    ? `<div style="background:#FFF5F5;border:1px solid #FED7D7;border-radius:8px;padding:16px 20px;margin:0 0 20px;font-size:14px;line-height:1.7;"><strong>Reviewer note:</strong><br>${esc(opts.note)}</div>`
+    : '';
+  return wrapEmail({
+    ...(opts.appName !== undefined && { appName: opts.appName }),
+    preheader: `"${opts.announcementTitle}" needs revisions before it can be sent.`,
+    heading: 'Your announcement was returned for revisions',
+    body: `
+<p style="margin:0 0 16px;">Hi ${esc(opts.submitterName)},</p>
+<p style="margin:0 0 20px;"><strong>${esc(opts.reviewerName)}</strong> reviewed your announcement <strong>"${esc(opts.announcementTitle)}"</strong> and returned it to drafts for revisions.</p>
+${noteBlock}
+<p style="margin:0 0 20px;">Open the dashboard to edit and resubmit when it's ready.</p>`,
+    cta: { label: 'Open draft →', url: opts.dashboardUrl },
+    footerText: 'You received this because you submitted this announcement for approval.',
+  });
+}
+
+export function deliveryFailureSummaryEmail(opts: {
+  submitterName: string;
+  announcementTitle: string;
+  failedCount: number;
+  totalCount: number;
+  dashboardUrl: string;
+  appName?: string;
+}): string {
+  const pct = Math.round((opts.failedCount / opts.totalCount) * 100);
+  return wrapEmail({
+    ...(opts.appName !== undefined && { appName: opts.appName }),
+    preheader: `${opts.failedCount} of ${opts.totalCount} channels failed to receive "${opts.announcementTitle}".`,
+    heading: 'Delivery failures — action may be needed',
+    body: `
+<p style="margin:0 0 16px;">Hi ${esc(opts.submitterName)},</p>
+<p style="margin:0 0 20px;">Your announcement <strong>"${esc(opts.announcementTitle)}"</strong> was delivered, but <strong>${opts.failedCount} of ${opts.totalCount} channels (${pct}%)</strong> reported delivery failures.</p>
+<p style="margin:0 0 20px;">Common causes include expired tokens, rate limits, or platform outages. Open the dashboard to review which channels failed and retry if needed.</p>`,
+    cta: { label: 'Review delivery status →', url: opts.dashboardUrl },
+    footerText: 'You received this because you sent this announcement.',
+  });
+}
+
+export function planChangedEmail(opts: {
+  recipientName: string;
+  newPlan: string;
+  period: 'monthly' | 'annual';
+  billingUrl: string;
+  appName?: string;
+}): string {
+  const planLabel = opts.newPlan.charAt(0).toUpperCase() + opts.newPlan.slice(1);
+  const periodLabel = opts.period === 'annual' ? 'annual' : 'monthly';
+  return wrapEmail({
+    ...(opts.appName !== undefined && { appName: opts.appName }),
+    preheader: `You're now on the ${planLabel} plan.`,
+    heading: `Welcome to ${planLabel}`,
+    body: `
+<p style="margin:0 0 16px;">Hi ${esc(opts.recipientName)},</p>
+<p style="margin:0 0 20px;">Your subscription has been activated. You're now on the <strong>${esc(planLabel)} plan</strong> (${periodLabel} billing).</p>
+<p style="margin:0 0 20px;">Your new limits and features are live immediately — no restart needed.</p>`,
+    cta: { label: 'View billing →', url: opts.billingUrl },
+    footerText: 'You received this because you are the workspace owner.',
+  });
+}
+
+export function planCancelledEmail(opts: {
+  recipientName: string;
+  planName: string;
+  billingUrl: string;
+  appName?: string;
+}): string {
+  const planLabel = opts.planName.charAt(0).toUpperCase() + opts.planName.slice(1);
+  return wrapEmail({
+    ...(opts.appName !== undefined && { appName: opts.appName }),
+    preheader: `Your ${planLabel} subscription has been cancelled.`,
+    heading: 'Subscription cancelled',
+    body: `
+<p style="margin:0 0 16px;">Hi ${esc(opts.recipientName)},</p>
+<p style="margin:0 0 20px;">Your <strong>${esc(planLabel)}</strong> subscription has been cancelled. Your account has been moved back to the trial tier — sending is now paused.</p>
+<p style="margin:0 0 20px;">If this was a mistake, you can resubscribe at any time from billing settings.</p>`,
+    cta: { label: 'View billing →', url: opts.billingUrl },
+    footerText: 'You received this because you are the workspace owner.',
+  });
+}

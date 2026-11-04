@@ -12,7 +12,8 @@ import {
   blockList, announcements as announcementsTable, deliveryLog,
 } from '../db/index.js';
 import { sendEmail } from '../services/mailer.js';
-import { invalidateAppNameCache } from '../db/lib/system-settings.js';
+import { invalidateAppNameCache, getAppName } from '../db/lib/system-settings.js';
+import { wrapEmail } from '../services/email-templates.js';
 
 type AdminVars = { adminRole: 'admin' | 'superadmin' };
 
@@ -107,17 +108,22 @@ export async function handleAdminAuthLogin(c: Context) {
   // Send OTP email — non-fatal: log and still return token so login isn't broken
   // if email provider is down during dev
   try {
+    const an = await getAppName();
     await sendEmail({
       to: user.email,
-      subject: 'ChannelOps Admin — verification code',
-      html: `
-        <p>Hi ${user.name},</p>
-        <p>Your admin verification code is:</p>
-        <p style="font-size:32px;font-weight:700;letter-spacing:8px;color:#C84000">${otp}</p>
-        <p>This code expires in 10 minutes. If you did not attempt to sign in, contact your team immediately.</p>
-      `,
-      text: `Your ChannelOps Admin verification code is: ${otp}\n\nExpires in 10 minutes.`,
-      fromName: 'ChannelOps Admin',
+      subject: `${an} Admin — verification code`,
+      html: wrapEmail({
+        appName: `${an} Admin`,
+        heading: 'Your sign-in verification code',
+        body: `
+<p style="margin:0 0 16px;">Hi ${user.name},</p>
+<p style="margin:0 0 16px;">Your admin verification code is:</p>
+<p style="margin:0 0 20px;font-size:36px;font-weight:700;letter-spacing:10px;color:#C84000;text-align:center;">${otp}</p>
+<p style="margin:0;font-size:13px;color:#6B6560;">This code expires in <strong>10 minutes</strong>. If you did not attempt to sign in, contact your team immediately.</p>`,
+        footerText: `You received this because someone attempted to sign in to the ${an} Admin panel.`,
+      }),
+      text: `Your ${an} Admin verification code is: ${otp}\n\nExpires in 10 minutes.`,
+      fromName: `${an} Admin`,
     });
   } catch (err) {
     console.error('[admin-auth] Failed to send OTP email:', err);
@@ -277,16 +283,21 @@ export async function handleAdminAuthForgot(c: Context) {
   const resetUrl = `${appUrl}/reset-password?token=${resetToken}`;
 
   try {
+    const an = await getAppName();
     await sendEmail({
       to: user.email,
-      subject: 'Reset your ChannelOps admin password',
-      html: `
-        <p>Hi ${user.name},</p>
-        <p>Someone requested a password reset for your ChannelOps admin account.</p>
-        <p><a href="${resetUrl}">Reset password</a></p>
-        <p>This link expires in 1 hour. If you didn't request this, you can ignore this email.</p>
-      `,
-      text: `Reset your password: ${resetUrl}\n\nThis link expires in 1 hour.`,
+      subject: `Reset your ${an} admin password`,
+      html: wrapEmail({
+        appName: `${an} Admin`,
+        heading: 'Reset your admin password',
+        body: `
+<p style="margin:0 0 16px;">Hi ${user.name},</p>
+<p style="margin:0 0 20px;">Someone requested a password reset for your ${an} Admin account. Click the button below to choose a new password. The link expires in <strong>1 hour</strong>.</p>
+<p style="margin:0;font-size:13px;color:#6B6560;">If you didn't request this, you can safely ignore this email.</p>`,
+        cta: { label: 'Reset password →', url: resetUrl },
+        footerText: `You received this because a password reset was requested for your ${an} Admin account.`,
+      }),
+      text: `Reset your ${an} Admin password: ${resetUrl}\n\nThis link expires in 1 hour.`,
     });
   } catch {
     // Don't leak email-send failures — token is already saved so admin can retry
@@ -1566,17 +1577,23 @@ adminRoute.post('/admin-users', zValidator('json', adminUserCreateSchema), async
   const appUrl = (process.env['ADMIN_APP_URL'] ?? process.env['APP_URL'] ?? '').replace(/\/$/, '');
   const setupUrl = `${appUrl}/setup?token=${inviteToken}`;
   try {
+    const an = await getAppName();
+    const roleLabel = body.role.replace(/_/g, ' ');
     await sendEmail({
       to: body.email,
-      subject: 'You\'ve been invited to ChannelOps Admin',
-      html: `
-        <p>Hi ${body.name},</p>
-        <p>You have been invited to join the ChannelOps Admin panel as <strong>${body.role.replace('_', ' ')}</strong>.</p>
-        <p><a href="${setupUrl}" style="display:inline-block;padding:10px 20px;background:#C84000;color:#fff;text-decoration:none;border-radius:6px;font-weight:700">Set up your account</a></p>
-        <p>This link expires in 72 hours. If you did not expect this invitation, you can ignore this email.</p>
-      `,
-      text: `You've been invited to ChannelOps Admin as ${body.role}.\n\nSet up your account: ${setupUrl}\n\nThis link expires in 72 hours.`,
-      fromName: 'ChannelOps Admin',
+      subject: `You've been invited to ${an} Admin`,
+      html: wrapEmail({
+        appName: `${an} Admin`,
+        heading: `You're invited to ${an} Admin`,
+        body: `
+<p style="margin:0 0 16px;">Hi ${body.name},</p>
+<p style="margin:0 0 20px;">You've been invited to join the ${an} Admin panel as <strong>${roleLabel}</strong>.</p>
+<p style="margin:0;font-size:13px;color:#6B6560;">This link expires in 72 hours. If you weren't expecting this, you can safely ignore it.</p>`,
+        cta: { label: 'Set up your account →', url: setupUrl },
+        footerText: `You received this invite to the ${an} Admin panel.`,
+      }),
+      text: `You've been invited to ${an} Admin as ${roleLabel}.\n\nSet up your account: ${setupUrl}\n\nThis link expires in 72 hours.`,
+      fromName: `${an} Admin`,
     });
   } catch (err) {
     console.error('[admin-invite] Failed to send invite email:', err);
@@ -1661,17 +1678,23 @@ adminRoute.post('/admin-users/:id/resend-invite', async c => {
   const appUrl = (process.env['ADMIN_APP_URL'] ?? process.env['APP_URL'] ?? '').replace(/\/$/, '');
   const setupUrl = `${appUrl}/setup?token=${inviteToken}`;
   try {
+    const an = await getAppName();
+    const roleLabel = user.role.replace(/_/g, ' ');
     await sendEmail({
       to: user.email,
-      subject: 'You\'ve been invited to ChannelOps Admin (resent)',
-      html: `
-        <p>Hi ${user.name},</p>
-        <p>Your invite to join the ChannelOps Admin panel has been resent.</p>
-        <p><a href="${setupUrl}" style="display:inline-block;padding:10px 20px;background:#C84000;color:#fff;text-decoration:none;border-radius:6px;font-weight:700">Set up your account</a></p>
-        <p>This link expires in 72 hours.</p>
-      `,
-      text: `Your ChannelOps Admin invite has been resent.\n\nSet up your account: ${setupUrl}\n\nExpires in 72 hours.`,
-      fromName: 'ChannelOps Admin',
+      subject: `Your ${an} Admin invite has been resent`,
+      html: wrapEmail({
+        appName: `${an} Admin`,
+        heading: `Your invite has been resent`,
+        body: `
+<p style="margin:0 0 16px;">Hi ${user.name},</p>
+<p style="margin:0 0 20px;">Your invitation to join the ${an} Admin panel as <strong>${roleLabel}</strong> has been resent with a fresh link.</p>
+<p style="margin:0;font-size:13px;color:#6B6560;">This link expires in 72 hours.</p>`,
+        cta: { label: 'Set up your account →', url: setupUrl },
+        footerText: `You received this invite to the ${an} Admin panel.`,
+      }),
+      text: `Your ${an} Admin invite has been resent.\n\nSet up your account: ${setupUrl}\n\nExpires in 72 hours.`,
+      fromName: `${an} Admin`,
     });
   } catch (err) {
     console.error('[admin-invite] Failed to resend invite email:', err);

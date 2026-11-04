@@ -14,6 +14,7 @@ import {
   deliveryLog,
   platformConnections,
   orgs,
+  users,
   whatsappSessions,
   frequencyLog,
   linkClicks,
@@ -37,6 +38,8 @@ function getDelayToTargetHour(timezone: string, now: Date, targetHour: number): 
   }
 }
 import type { DispatchJob } from './types.js';
+import { sendEmail } from '../services/mailer.js';
+import { deliveryFailureSummaryEmail } from '../services/email-templates.js';
 import { sendSlackMessage } from '../senders/slack.js';
 import { sendTelegramMessage } from '../senders/telegram.js';
 import { sendDiscordMessage } from '../senders/discord.js';
@@ -417,5 +420,39 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
       .update(announcements)
       .set({ status: 'sent', updatedAt: new Date() })
       .where(eq(announcements.id, announcementId));
+
+    // Delivery failure summary — notify the sender if any channels failed permanently.
+    const [failRow, totalRow] = await Promise.all([
+      db.select({ n: sql<number>`count(*)::int` }).from(deliveryLog)
+        .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.status, 'failed'))),
+      db.select({ n: sql<number>`count(*)::int` }).from(deliveryLog)
+        .where(eq(deliveryLog.announcementId, announcementId)),
+    ]);
+    const failedCount = Number(failRow[0]?.n ?? 0);
+    const totalCount = Number(totalRow[0]?.n ?? 0);
+
+    if (failedCount > 0 && totalCount > 0) {
+      const sender = await db.query.users.findFirst({
+        where: eq(users.id, announcement.createdBy),
+        columns: { email: true, name: true },
+      }).catch(() => null);
+      if (sender?.email) {
+        const appUrl = process.env['APP_URL'] ?? 'https://app.channelops.io';
+        const appName = process.env['APP_NAME'] ?? 'ChannelOps';
+        sendEmail({
+          to: sender.email,
+          subject: `Delivery failures — "${announcement.title}"`,
+          html: deliveryFailureSummaryEmail({
+            submitterName: sender.name,
+            announcementTitle: announcement.title,
+            failedCount,
+            totalCount,
+            dashboardUrl: `${appUrl}/announcements/${announcementId}`,
+            appName,
+          }),
+          text: `Hi ${sender.name},\n\n${failedCount} of ${totalCount} channels failed to receive "${announcement.title}". Open the dashboard to review and retry.`,
+        }).catch(err => console.error('[announcement] delivery failure email failed:', err));
+      }
+    }
   }
 }

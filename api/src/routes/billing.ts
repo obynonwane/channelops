@@ -15,9 +15,12 @@ import { z } from 'zod';
 import { eq, desc } from 'drizzle-orm';
 import { randomBytes } from 'crypto';
 import { getDb } from '../database.js';
-import { orgs, billingTransactions, planConfigs } from '../db/index.js';
+import { orgs, billingTransactions, planConfigs, users } from '../db/index.js';
 import { orgContext } from '../middleware/org-context.js';
 import type { HonoEnv } from '../hono-types.js';
+import { sendEmail } from '../services/mailer.js';
+import { planChangedEmail, planCancelledEmail } from '../services/email-templates.js';
+import { getAppName } from '../db/lib/system-settings.js';
 
 // ─── Plan catalogue ───────────────────────────────────────────────────────────
 
@@ -194,6 +197,22 @@ billingRoute.post('/checkout/confirm', zValidator('json', confirmSchema), async 
     periodEnd,
   });
 
+  // Notify org owner — non-blocking
+  const webUrl = process.env['WEB_APP_URL'] ?? process.env['APP_URL'] ?? '';
+  const owner = await db.query.users.findFirst({
+    where: eq(users.orgId, orgId),
+    columns: { email: true, name: true },
+    orderBy: (u, { asc }) => [asc(u.createdAt)],
+  }).catch(() => null);
+  if (owner?.email) {
+    getAppName().then(an => sendEmail({
+      to: owner.email,
+      subject: `You're now on the ${plan.charAt(0).toUpperCase() + plan.slice(1)} plan`,
+      html: planChangedEmail({ recipientName: owner.name, newPlan: plan, period, billingUrl: `${webUrl}/settings/billing`, appName: an }),
+      text: `Hi ${owner.name},\n\nYour subscription to the ${plan} plan (${period}) is now active.`,
+    })).catch(err => console.error('[billing:confirm] email failed:', err));
+  }
+
   return c.json({ success: true });
 });
 
@@ -210,6 +229,11 @@ billingRoute.post('/cancel', async c => {
     return c.json({ error: 'No active subscription to cancel' }, 400);
   }
 
+  const orgRow = await db.query.orgs.findFirst({
+    where: eq(orgs.id, orgId),
+    columns: { plan: true },
+  });
+
   await db.update(orgs).set({
     plan: 'trial',
     stripeCustomerId: null,
@@ -217,6 +241,22 @@ billingRoute.post('/cancel', async c => {
     stripeSubscriptionStatus: 'canceled',
     subscriptionRenewsAt: null,
   }).where(eq(orgs.id, orgId));
+
+  // Notify org owner — non-blocking
+  const webUrl = process.env['WEB_APP_URL'] ?? process.env['APP_URL'] ?? '';
+  const cancelOwner = await db.query.users.findFirst({
+    where: eq(users.orgId, orgId),
+    columns: { email: true, name: true },
+    orderBy: (u, { asc }) => [asc(u.createdAt)],
+  }).catch(() => null);
+  if (cancelOwner?.email) {
+    getAppName().then(an => sendEmail({
+      to: cancelOwner.email,
+      subject: 'Your subscription has been cancelled',
+      html: planCancelledEmail({ recipientName: cancelOwner.name, planName: orgRow?.plan ?? 'paid', billingUrl: `${webUrl}/settings/billing`, appName: an }),
+      text: `Hi ${cancelOwner.name},\n\nYour subscription has been cancelled. Your account has been moved back to the trial tier.`,
+    })).catch(err => console.error('[billing:cancel] email failed:', err));
+  }
 
   return c.json({ success: true });
 });
