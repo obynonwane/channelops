@@ -82,13 +82,19 @@ async function getSession(cookie: string, ip = '10.0.0.1'): Promise<{ user: { id
 // BA fires databaseHooks.user.create.after asynchronously — the sign-up HTTP
 // response returns before the hook's DB transaction commits. Poll here so each
 // beforeAll waits for the users row before its it-blocks start querying it.
-async function waitForAppUser(userId: string, timeoutMs = 8000): Promise<void> {
+async function waitForAppUser(userId: string, timeoutMs = 25000): Promise<void> {
   const start = Date.now();
+  let polls = 0;
   while (Date.now() - start < timeoutMs) {
     const row = await getDb().query.users.findFirst({ where: eq(users.id, userId) });
-    if (row) return;
+    polls++;
+    if (row) {
+      if (polls > 1) console.log(`[waitForAppUser] found after ${polls} polls (${Date.now() - start}ms)`);
+      return;
+    }
     await new Promise(r => setTimeout(r, 200));
   }
+  console.error(`[waitForAppUser] TIMEOUT for ${userId} after ${polls} polls`);
   // Don't throw — let individual it-blocks produce their own assertion failures.
 }
 

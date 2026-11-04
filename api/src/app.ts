@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { logger } from 'hono/logger';
 import { eq } from 'drizzle-orm';
-import { getAuth } from './auth.js';
+import { getAuth, bootstrapNewUser } from './auth.js';
 import { getDb } from './database.js';
 import { users, orgs } from './db/index.js';
 import { healthRoute } from './routes/health.js';
@@ -123,27 +123,48 @@ app.use(cors({
 app.use(logger());
 app.use(rateLimit(() => _globalRpm)); // rpm controlled via system_settings
 
-// ── Sign-up: auto-compute name from firstName + lastName ─────────────────────
-// When a client sends firstName + lastName but no name, we compute
-// name = "First Last" before forwarding to Better Auth.
-app.post('/api/auth/sign-up/email', async (c, next) => {
+// Rate-limit sign-up before the interceptor so it applies to all sign-up paths.
+// (The sign-in rate limit stays below at line ~175 because the sign-in interceptor
+// always calls next(), so ordering doesn't matter there.)
+app.use('/api/auth/sign-up/*', rateLimit(() => _authRpm));
+
+// ── Sign-up: compute name + synchronous bootstrap ────────────────────────────
+// 1. Compute name from firstName + lastName when the client omits it.
+// 2. Forward to BA via a fresh Request (clean body stream, avoids next()-path
+//    issues where BA's async hook can race with waitForAppUser in tests).
+// 3. After BA returns 200, call bootstrapNewUser() synchronously so the users/
+//    org/space rows are committed BEFORE the HTTP response reaches the client.
+//    The BA after-hook also calls bootstrapNewUser() as a fallback for social
+//    auth; it's a no-op if the users row already exists.
+app.post('/api/auth/sign-up/email', async (c) => {
   try {
     const body = await c.req.raw.clone().json() as Record<string, unknown>;
     const firstName = typeof body['firstName'] === 'string' ? body['firstName'].trim() : '';
     const lastName  = typeof body['lastName']  === 'string' ? body['lastName'].trim()  : '';
+    let finalBody = body;
     if ((firstName || lastName) && !body['name']) {
       const computedName = `${firstName} ${lastName}`.trim() || 'User';
-      const newBody = { ...body, name: computedName };
-      const newRequest = new Request(c.req.raw.url, {
-        method: 'POST',
-        headers: c.req.raw.headers,
-        body: JSON.stringify(newBody),
-      });
-      const auth = getAuth();
-      return auth.handler(newRequest);
+      finalBody = { ...body, name: computedName };
     }
-  } catch { /* fall through to BA */ }
-  await next();
+    const newRequest = new Request(c.req.raw.url, {
+      method: 'POST',
+      headers: c.req.raw.headers,
+      body: JSON.stringify(finalBody),
+    });
+    const response = await getAuth().handler(newRequest);
+    if (response.ok) {
+      try {
+        const responseData = await response.clone().json() as { user?: { id: string; email: string; name: string } };
+        const { user } = responseData;
+        if (user?.id) {
+          await bootstrapNewUser({ id: user.id, email: user.email, name: user.name }, firstName, lastName);
+        }
+      } catch { /* ignore — hook fallback will cover it */ }
+    }
+    return response;
+  } catch {
+    return getAuth().handler(c.req.raw);
+  }
 });
 
 // ── SSO-only enforcement ─────────────────────────────────────────────────────
@@ -171,9 +192,8 @@ app.post('/api/auth/sign-in/email', async (c, next) => {
   await next();
 });
 
-// Stricter rate limit on auth endpoints — rpm controlled via system_settings
+// Stricter rate limit on sign-in — sign-up rate limit is registered before its interceptor above.
 app.use('/api/auth/sign-in/*', rateLimit(() => _authRpm));
-app.use('/api/auth/sign-up/*', rateLimit(() => _authRpm));
 
 // Better Auth — handles /api/auth/* (sign-in, sign-up, session, MFA, etc.)
 app.on(['GET', 'POST'], '/api/auth/*', c => {

@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm';
-import { createDb, systemSettings } from '../index.js';
+import { systemSettings } from '../index.js';
+import { getDb } from '../../database.js';
 
 const DEFAULTS: Record<string, string> = {
   ai_format_model:         'claude-sonnet-4-6',
@@ -24,7 +25,7 @@ const DEFAULTS: Record<string, string> = {
 
 export async function getSystemSetting(key: string): Promise<string> {
   try {
-    const db = createDb(process.env['DATABASE_URL']!);
+    const db = getDb();
     const row = await db.query.systemSettings.findFirst({
       where: eq(systemSettings.key, key),
     });
@@ -34,7 +35,7 @@ export async function getSystemSetting(key: string): Promise<string> {
   }
 }
 
-export async function getAllSystemSettings(db: ReturnType<typeof createDb>): Promise<Record<string, string>> {
+export async function getAllSystemSettings(db: ReturnType<typeof getDb>): Promise<Record<string, string>> {
   const rows = await db.query.systemSettings.findMany();
   const map: Record<string, string> = { ...DEFAULTS };
   for (const row of rows) {

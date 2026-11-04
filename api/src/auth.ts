@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm';
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { twoFactor } from 'better-auth/plugins';
@@ -31,6 +32,86 @@ export function consumeInviteAccept(email: string): boolean {
 function slugify(email: string, suffix: string): string {
   const base = email.split('@')[0]!.toLowerCase().replace(/[^a-z0-9]+/g, '-');
   return `${base}-${suffix.slice(0, 6)}`;
+}
+
+// Called from the sign-up interceptor in app.ts (synchronously, before the
+// HTTP response is returned) AND as a fallback from the BA after-hook (for
+// social-auth sign-ups that bypass the interceptor).
+// Guards against double-runs: if the users row already exists, skip.
+export async function bootstrapNewUser(
+  user: { id: string; email: string; name: string },
+  firstName: string,
+  lastName: string,
+): Promise<void> {
+  const db = getDb();
+
+  const existing = await db.query.users.findFirst({ where: eq(users.id, user.id) });
+  if (existing) return;
+
+  const trialDaysStr = await getSystemSetting('trial_duration_days');
+  const trialDays = parseInt(trialDaysStr, 10) || 14;
+
+  const run = async () => {
+    await db.transaction(async tx => {
+      const trialEndsAt = new Date();
+      trialEndsAt.setDate(trialEndsAt.getDate() + trialDays);
+
+      const displayName = firstName || user.name;
+      const [org] = await tx
+        .insert(orgs)
+        .values({
+          slug: slugify(user.email, user.id),
+          name: `${displayName}'s workspace`,
+          trialEndsAt,
+        })
+        .returning();
+
+      if (!org) throw new Error('failed to create org');
+
+      await tx.insert(users).values({
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        firstName,
+        lastName,
+        orgId: org.id,
+        orgRole: 'org_owner',
+      });
+
+      const [space] = await tx
+        .insert(spaces)
+        .values({ orgId: org.id, name: 'Default', createdBy: user.id })
+        .returning();
+
+      if (!space) throw new Error('failed to create space');
+
+      await tx.insert(spaceMembers).values({
+        spaceId: space.id,
+        userId: user.id,
+        role: 'space_admin',
+        addedBy: user.id,
+      });
+    });
+
+    // Verify the row is visible after commit. Under Supabase's PgBouncer,
+    // COMMIT can silently fail on a bad connection; treating missing-after-commit
+    // as a retriable error surfaces this case so the retry loop catches it.
+    const committed = await db.query.users.findFirst({ where: eq(users.id, user.id) });
+    if (!committed) throw new Error('[auth:bootstrap] commit appeared to succeed but row not found — retrying');
+  };
+
+  let lastErr: unknown;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      await run();
+      return;
+    } catch (err) {
+      lastErr = err;
+      console.error(`[auth:bootstrap] attempt ${attempt + 1} failed for ${user.email}:`, err);
+      await new Promise(r => setTimeout(r, 100 * Math.pow(2, attempt)));
+    }
+  }
+  console.error('[auth:bootstrap] org/space creation failed after 3 attempts for', user.email, lastErr);
 }
 
 function makeAuth() {
@@ -132,85 +213,18 @@ function makeAuth() {
     databaseHooks: {
       user: {
         create: {
-          // Bootstrap org + space when a new user signs up.
-          // Runs after BA inserts into "user". Our users.id shares the same UUID.
+          // Fallback bootstrap for social-auth sign-ups (Google, Microsoft) that
+          // bypass the /api/auth/sign-up/email interceptor in app.ts. For email
+          // sign-ups, the interceptor calls bootstrapNewUser() synchronously
+          // before returning the response, so this hook is a no-op (the users
+          // row already exists and bootstrapNewUser guards against double-runs).
           after: async user => {
-            // Skip org bootstrap when accepting an invite — the invite route
-            // will create the users row with the correct orgId instead.
             if (consumeInviteAccept(user.email)) return;
-
-            // BA additionalFields arrive as camelCase on the user object
             const userAny = user as Record<string, unknown>;
             const firstName = (typeof userAny['firstName'] === 'string' ? userAny['firstName'] : '') || '';
             const lastName  = (typeof userAny['lastName']  === 'string' ? userAny['lastName']  : '') || '';
-
-            // Fetch settings before opening the transaction so we don't hold
-            // two DB connections simultaneously (one for the tx, one for the query).
-            const trialDaysStr = await getSystemSetting('trial_duration_days');
-            const trialDays = parseInt(trialDaysStr, 10) || 14;
-
-            const bootstrap = async () => db.transaction(async tx => {
-              const trialEndsAt = new Date();
-              trialEndsAt.setDate(trialEndsAt.getDate() + trialDays);
-
-              const displayName = firstName || user.name;
-              const [org] = await tx
-                .insert(orgs)
-                .values({
-                  slug: slugify(user.email, user.id),
-                  name: `${displayName}'s workspace`,
-                  trialEndsAt,
-                })
-                .returning();
-
-              if (!org) throw new Error('failed to create org');
-
-              await tx.insert(users).values({
-                id: user.id, // same UUID as BA user
-                email: user.email,
-                name: user.name,
-                firstName,
-                lastName,
-                orgId: org.id,
-                orgRole: 'org_owner',
-              });
-
-              const [space] = await tx
-                .insert(spaces)
-                .values({
-                  orgId: org.id,
-                  name: 'Default',
-                  createdBy: user.id,
-                })
-                .returning();
-
-              if (!space) throw new Error('failed to create space');
-
-              await tx.insert(spaceMembers).values({
-                spaceId: space.id,
-                userId: user.id,
-                role: 'space_admin',
-                addedBy: user.id,
-              });
-            });
-
-            // Retry up to 3 times with exponential backoff — transient pool
-            // exhaustion under load should not silently lose the org bootstrap.
-            let lastErr: unknown;
-            for (let attempt = 0; attempt < 3; attempt++) {
-              try {
-                await bootstrap();
-                lastErr = undefined;
-                break;
-              } catch (err) {
-                lastErr = err;
-                console.error(`[auth:bootstrap] attempt ${attempt + 1} failed for ${user.email}:`, err);
-                await new Promise(r => setTimeout(r, 100 * Math.pow(2, attempt)));
-              }
-            }
-            if (lastErr) {
-              console.error('[auth:bootstrap] org/space creation failed after 3 attempts for', user.email);
-            }
+            await bootstrapNewUser({ id: user.id, email: user.email, name: user.name }, firstName, lastName)
+              .catch(err => console.error('[auth:bootstrap] hook fallback failed:', err));
           },
         },
       },
