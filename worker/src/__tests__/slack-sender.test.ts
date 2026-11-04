@@ -32,7 +32,7 @@ describe('Slack sender', () => {
   it('sends a message and returns ts as messageId', async () => {
     const result = await sendSlackMessage('enc:token', 'C123', { title: 'Hello', text: 'World' });
     expect(mockPostMessage).toHaveBeenCalledOnce();
-    const args = mockPostMessage.mock.calls[0][0] as Record<string, unknown>;
+    const args = mockPostMessage.mock.calls[0]![0] as Record<string, unknown>;
     expect(args['channel']).toBe('C123');
     expect(args['text']).toContain('Hello');
     expect(args['text']).toContain('World');
@@ -41,13 +41,13 @@ describe('Slack sender', () => {
 
   it('formats title in bold mrkdwn', async () => {
     await sendSlackMessage('enc:token', 'C123', { title: 'Q4 Update', text: 'Details here' });
-    const args = mockPostMessage.mock.calls[0][0] as Record<string, unknown>;
+    const args = mockPostMessage.mock.calls[0]![0] as Record<string, unknown>;
     expect(args['text']).toContain('*Q4 Update*');
   });
 
   it('sends just the text when no title', async () => {
     await sendSlackMessage('enc:token', 'C123', { title: '', text: 'Plain message' });
-    const args = mockPostMessage.mock.calls[0][0] as Record<string, unknown>;
+    const args = mockPostMessage.mock.calls[0]![0] as Record<string, unknown>;
     expect(args['text']).toBe('Plain message');
   });
 
@@ -56,14 +56,14 @@ describe('Slack sender', () => {
       displayName: 'Acme Corp',
       logoUrl: 'https://cdn.example.com/logo.png',
     });
-    const args = mockPostMessage.mock.calls[0][0] as Record<string, unknown>;
+    const args = mockPostMessage.mock.calls[0]![0] as Record<string, unknown>;
     expect(args['username']).toBe('Acme Corp');
     expect(args['icon_url']).toBe('https://cdn.example.com/logo.png');
   });
 
   it('omits username and icon_url when branding not provided', async () => {
     await sendSlackMessage('enc:token', 'C123', { title: 'Hi', text: 'Body' });
-    const args = mockPostMessage.mock.calls[0][0] as Record<string, unknown>;
+    const args = mockPostMessage.mock.calls[0]![0] as Record<string, unknown>;
     expect(args['username']).toBeUndefined();
     expect(args['icon_url']).toBeUndefined();
   });
@@ -91,7 +91,7 @@ describe('Slack sender', () => {
       attachmentUrls: ['https://r2.example.com/report.pdf'],
     });
     expect(mockFilesUploadV2).toHaveBeenCalledOnce();
-    const uploadArgs = mockFilesUploadV2.mock.calls[0][0] as Record<string, unknown>;
+    const uploadArgs = mockFilesUploadV2.mock.calls[0]![0] as Record<string, unknown>;
     expect(uploadArgs['channel_id']).toBe('C123');
     expect(uploadArgs['filename']).toBe('report.pdf');
   });

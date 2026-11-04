@@ -33,7 +33,7 @@ describe('SMS sender', () => {
   it('uses Basic auth with accountSid:decryptedToken', async () => {
     await sendSmsMessage('AC123', 'enc:MYTOKEN', '+1555', '+1444', { title: '', text: 'Hi' });
     const [, init] = mockFetch.mock.calls[0] as [string, RequestInit];
-    const authHeader = (init.headers as Record<string, string>)['Authorization'];
+    const authHeader = (init.headers as Record<string, string>)['Authorization']!;
     const decoded = Buffer.from(authHeader.replace('Basic ', ''), 'base64').toString();
     expect(decoded).toBe('AC123:MYTOKEN');
   });

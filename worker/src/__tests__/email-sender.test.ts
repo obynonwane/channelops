@@ -38,7 +38,7 @@ describe('Email sender', () => {
       'noreply@example.com', 'Acme', 'partner@external.com',
       { ...BASE_PAYLOAD, subject: 'Custom Subject' }, null, 'org-1', BASE_BRANDING,
     );
-    const args = mockSendEmail.mock.calls[0][0] as Record<string, unknown>;
+    const args = mockSendEmail.mock.calls[0]![0] as Record<string, unknown>;
     expect(args['subject']).toBe('Custom Subject');
   });
 
@@ -47,7 +47,7 @@ describe('Email sender', () => {
       'noreply@example.com', 'Acme', 'partner@external.com',
       BASE_PAYLOAD, null, 'org-1', BASE_BRANDING,
     );
-    const args = mockSendEmail.mock.calls[0][0] as Record<string, unknown>;
+    const args = mockSendEmail.mock.calls[0]![0] as Record<string, unknown>;
     expect(args['subject']).toBe('Q4 Update');
   });
 
@@ -56,7 +56,7 @@ describe('Email sender', () => {
       'noreply@example.com', 'Fallback Name', 'partner@external.com',
       BASE_PAYLOAD, 'Acme Org', 'org-1', BASE_BRANDING,
     );
-    const args = mockSendEmail.mock.calls[0][0] as Record<string, unknown>;
+    const args = mockSendEmail.mock.calls[0]![0] as Record<string, unknown>;
     expect(args['fromName']).toBe('Acme Org');
   });
 
@@ -65,7 +65,7 @@ describe('Email sender', () => {
       'noreply@example.com', 'Acme', 'partner@external.com',
       { title: 'Title', text: 'The body text' }, null, 'org-1', BASE_BRANDING,
     );
-    const args = mockSendEmail.mock.calls[0][0] as Record<string, unknown>;
+    const args = mockSendEmail.mock.calls[0]![0] as Record<string, unknown>;
     expect(args['html']).toContain('The body text');
   });
 
@@ -74,7 +74,7 @@ describe('Email sender', () => {
       'noreply@example.com', 'Acme', 'partner@external.com',
       BASE_PAYLOAD, null, 'org-1', BASE_BRANDING,
     );
-    const args = mockSendEmail.mock.calls[0][0] as Record<string, unknown>;
+    const args = mockSendEmail.mock.calls[0]![0] as Record<string, unknown>;
     expect(args['html']).toContain('unsubscribe');
     expect(args['text']).toContain('unsubscribe');
   });
@@ -84,7 +84,7 @@ describe('Email sender', () => {
       'noreply@example.com', 'Acme', 'partner@external.com',
       BASE_PAYLOAD, null, 'org-1', BASE_BRANDING,
     );
-    const args = mockSendEmail.mock.calls[0][0] as Record<string, unknown>;
+    const args = mockSendEmail.mock.calls[0]![0] as Record<string, unknown>;
     const headers = args['headers'] as Record<string, string>;
     expect(headers['List-Unsubscribe']).toBeDefined();
   });
@@ -94,7 +94,7 @@ describe('Email sender', () => {
       'noreply@example.com', 'Acme', 'partner@external.com',
       BASE_PAYLOAD, null, 'org-1', BASE_BRANDING, 'my-ack-token',
     );
-    const args = mockSendEmail.mock.calls[0][0] as Record<string, unknown>;
+    const args = mockSendEmail.mock.calls[0]![0] as Record<string, unknown>;
     expect(args['text']).toContain('my-ack-token');
     expect(args['text']).toContain('/ack/');
   });
@@ -104,7 +104,7 @@ describe('Email sender', () => {
       'noreply@example.com', 'Acme', 'partner@external.com',
       BASE_PAYLOAD, null, 'org-1', { displayName: 'SpecialCorp', logoUrl: null },
     );
-    const args = mockSendEmail.mock.calls[0][0] as Record<string, unknown>;
+    const args = mockSendEmail.mock.calls[0]![0] as Record<string, unknown>;
     expect(args['html']).toContain('SpecialCorp');
   });
 
@@ -113,7 +113,7 @@ describe('Email sender', () => {
       'noreply@example.com', 'Acme', 'partner@external.com',
       BASE_PAYLOAD, null, 'org-1', { displayName: 'Corp', logoUrl: 'https://cdn.example.com/logo.png' },
     );
-    const args = mockSendEmail.mock.calls[0][0] as Record<string, unknown>;
+    const args = mockSendEmail.mock.calls[0]![0] as Record<string, unknown>;
     expect(args['html']).toContain('https://cdn.example.com/logo.png');
     expect(args['html']).toContain('<img');
   });
@@ -130,7 +130,7 @@ describe('Email sender', () => {
       { ...BASE_PAYLOAD, attachmentUrls: ['https://r2.example.com/report.pdf'] },
       null, 'org-1', BASE_BRANDING,
     );
-    const args = mockSendEmail.mock.calls[0][0] as Record<string, unknown>;
+    const args = mockSendEmail.mock.calls[0]![0] as Record<string, unknown>;
     const attachments = args['attachments'] as Array<{ filename: string }>;
     expect(attachments).toBeDefined();
     expect(attachments[0]!.filename).toBe('report.pdf');

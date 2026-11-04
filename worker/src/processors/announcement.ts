@@ -171,11 +171,16 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
     });
     if (!conn) continue;
 
-    const meta = conn.meta as Record<string, string> | null;
+    const meta = conn.meta as Record<string, unknown> | null;
     // Discord webhook-mode connections store the secret in webhookUrl, not token.
     const isDiscordWebhook = channel.platform === 'discord' && !!meta?.['webhookUrl'] && !meta?.['token'];
-    const encryptedToken = isDiscordWebhook ? (meta?.['webhookUrl'] ?? '') : (meta?.['token'] ?? '');
-    if (!encryptedToken) {
+    const encryptedToken = isDiscordWebhook ? String(meta?.['webhookUrl'] ?? '') : String(meta?.['token'] ?? '');
+    // Teams and Google Chat OAuth connections store tokens in meta.accessToken/refreshToken,
+    // not meta.token — skip the token guard for them so they reach the OAuth dispatch path.
+    const isOAuthConnection =
+      (channel.platform === 'teams' || channel.platform === 'google_chat') &&
+      meta?.['authType'] === 'oauth';
+    if (!encryptedToken && !isOAuthConnection) {
       // SMS credits-path channels have no stored token — hand off to channel-dispatch
       // where the credits check and platform Twilio send happen.
       if (channel.platform === 'sms') {
@@ -240,8 +245,20 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
         ));
       } else if (channel.platform === 'teams') {
         const { decryptSecret } = await import('../db/index.js');
-        const webhookUrl = decryptSecret(encryptedToken);
-        ({ messageId } = await sendTeamsMessage(webhookUrl, payload, branding));
+        if (meta?.['authType'] === 'oauth') {
+          ({ messageId } = await sendTeamsMessage('', payload, branding, {
+            meta: meta as Record<string, unknown>,
+            decryptFn: decryptSecret,
+            updateMetaFn: async (updates: Record<string, unknown>) => {
+              await db.update(platformConnections)
+                .set({ meta: updates })
+                .where(eq(platformConnections.id, conn.id));
+            },
+          }));
+        } else {
+          const webhookUrl = decryptSecret(encryptedToken);
+          ({ messageId } = await sendTeamsMessage(webhookUrl, payload, branding));
+        }
       } else if (channel.platform === 'whatsapp') {
         // Check session validity before sending
         const session = await db.query.whatsappSessions.findFirst({
@@ -355,8 +372,20 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
         ({ messageId } = await sendViberMessage(encryptedToken, channel.externalId, payload, orgName));
       } else if (channel.platform === 'google_chat') {
         const { decryptSecret } = await import('../db/index.js');
-        const webhookUrl = decryptSecret(encryptedToken);
-        ({ messageId } = await sendGoogleChatMessage(webhookUrl, payload));
+        if (meta?.['authType'] === 'oauth') {
+          ({ messageId } = await sendGoogleChatMessage('', payload, {
+            meta: meta as Record<string, unknown>,
+            decryptFn: decryptSecret,
+            updateMetaFn: async (updates: Record<string, unknown>) => {
+              await db.update(platformConnections)
+                .set({ meta: updates })
+                .where(eq(platformConnections.id, conn.id));
+            },
+          }));
+        } else {
+          const webhookUrl = decryptSecret(encryptedToken);
+          ({ messageId } = await sendGoogleChatMessage(webhookUrl, payload));
+        }
       } else if (channel.platform === 'mattermost') {
         const { decryptSecret } = await import('../db/index.js');
         const webhookUrl = decryptSecret(encryptedToken);
