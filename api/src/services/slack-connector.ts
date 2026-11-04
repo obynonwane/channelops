@@ -21,6 +21,7 @@ const SCOPES = [
   'groups:read',
   'chat:write',
   'chat:write.public',
+  'chat:write.customize',  // allows username + icon_url override per message
   'users:read',
 ].join(',');
 
