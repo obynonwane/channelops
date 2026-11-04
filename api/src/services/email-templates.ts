@@ -92,6 +92,34 @@ export function wrapEmail(opts: EmailTemplateOptions): string {
 
 // ─── Individual templates ────────────────────────────────────────────────────
 
+export function welcomeEmail(opts: { name: string; dashboardUrl: string }): string {
+  const name = appName();
+  return wrapEmail({
+    preheader: 'Your workspace is ready — start sending announcements.',
+    heading: `Welcome to ${name}, ${esc(opts.name)}!`,
+    body: `
+<p style="margin:0 0 16px;">Your account and workspace are all set up.</p>
+<p style="margin:0 0 16px;">With ${esc(name)} you can write a message once and deliver it to every partner across Slack, Teams, Telegram, WhatsApp, Email, and more — then track every confirmation from one place.</p>
+<p style="margin:0 0 20px;">Check your inbox for a separate email to verify your address. You can explore the dashboard in the meantime.</p>`,
+    cta: { label: 'Open dashboard →', url: opts.dashboardUrl },
+    footerText: `You received this because you created an account on ${name}.`,
+  });
+}
+
+export function verificationEmail(opts: { name: string; url: string }): string {
+  const name = appName();
+  return wrapEmail({
+    preheader: 'Confirm your email to activate your account.',
+    heading: 'Confirm your email address',
+    body: `
+<p style="margin:0 0 16px;">Hi ${esc(opts.name)},</p>
+<p style="margin:0 0 20px;">Click the button below to verify your email and activate your ${esc(name)} account. This link expires in <strong>24 hours</strong>.</p>
+<p style="margin:20px 0 0;font-size:13px;color:#6B6560;">If you didn't create an account on ${esc(name)}, you can safely ignore this email.</p>`,
+    cta: { label: 'Verify email →', url: opts.url },
+    footerText: `You received this because you signed up for ${name}.`,
+  });
+}
+
 export function passwordResetEmail(opts: { name: string; url: string }): string {
   return wrapEmail({
     preheader: 'Reset your password — link expires in 1 hour.',

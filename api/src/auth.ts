@@ -10,7 +10,7 @@ import {
 import { getDb } from './database.js';
 import { getSystemSetting } from './db/lib/system-settings.js';
 import { sendEmail } from './services/mailer.js';
-import { passwordResetEmail } from './services/email-templates.js';
+import { passwordResetEmail, welcomeEmail, verificationEmail } from './services/email-templates.js';
 
 // Emails registered here skip the org-bootstrap hook.
 // The invite-accept route sets this before calling signUpEmail.
@@ -100,18 +100,34 @@ export async function bootstrapNewUser(
     if (!committed) throw new Error('[auth:bootstrap] commit appeared to succeed but row not found — retrying');
   };
 
+  let succeeded = false;
   let lastErr: unknown;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       await run();
-      return;
+      succeeded = true;
+      break;
     } catch (err) {
       lastErr = err;
       console.error(`[auth:bootstrap] attempt ${attempt + 1} failed for ${user.email}:`, err);
       await new Promise(r => setTimeout(r, 100 * Math.pow(2, attempt)));
     }
   }
-  console.error('[auth:bootstrap] org/space creation failed after 3 attempts for', user.email, lastErr);
+
+  if (!succeeded) {
+    console.error('[auth:bootstrap] org/space creation failed after 3 attempts for', user.email, lastErr);
+    return;
+  }
+
+  // Fire welcome email after confirmed successful bootstrap (non-blocking).
+  const webUrl = process.env['NEXT_PUBLIC_APP_URL'] ?? process.env['APP_URL'] ?? 'https://app.channelops.io';
+  const displayName = firstName || user.name.split(' ')[0] || 'there';
+  sendEmail({
+    to: user.email,
+    subject: `Welcome to ${process.env['APP_NAME'] ?? 'ChannelOps'}!`,
+    html: welcomeEmail({ name: displayName, dashboardUrl: webUrl }),
+    text: `Hi ${displayName},\n\nYour workspace is ready. Open the dashboard at ${webUrl}\n\nCheck your inbox for a separate email to verify your address.`,
+  }).catch(err => console.error('[auth:bootstrap] welcome email failed:', err));
 }
 
 function makeAuth() {
@@ -174,6 +190,22 @@ function makeAuth() {
           html: passwordResetEmail({ name: user.name, url }),
           text: `Hi ${user.name},\n\nReset your password: ${url}\n\nThis link expires in 1 hour. If you did not request a reset, ignore this email.`,
         }).catch(err => console.error('[password-reset] email failed:', err));
+      },
+    },
+
+    emailVerification: {
+      // requireEmailVerification: true blocks sign-in until verified.
+      // Set to false so the dashboard is immediately accessible during development;
+      // flip to true (or use env var REQUIRE_EMAIL_VERIFICATION=true) for production.
+      requireEmailVerification: process.env['REQUIRE_EMAIL_VERIFICATION'] === 'true',
+      sendVerificationEmail: async ({ user, url }) => {
+        const appName = process.env['APP_NAME'] ?? 'ChannelOps';
+        await sendEmail({
+          to: user.email,
+          subject: `Confirm your ${appName} email address`,
+          html: verificationEmail({ name: user.name, url }),
+          text: `Hi ${user.name},\n\nVerify your email address:\n${url}\n\nThis link expires in 24 hours. If you didn't create an account, ignore this email.`,
+        }).catch(err => console.error('[auth:verification] email failed:', err));
       },
     },
 
