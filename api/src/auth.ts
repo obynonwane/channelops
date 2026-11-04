@@ -64,6 +64,23 @@ function makeAuth() {
       'http://localhost:3001',
     ],
 
+    user: {
+      additionalFields: {
+        firstName: {
+          type: 'string' as const,
+          required: false,
+          defaultValue: '',
+          input: true,
+        },
+        lastName: {
+          type: 'string' as const,
+          required: false,
+          defaultValue: '',
+          input: true,
+        },
+      },
+    },
+
     emailAndPassword: {
       enabled: true,
       sendResetPassword: async ({ user, url }) => {
@@ -129,17 +146,23 @@ function makeAuth() {
             // will create the users row with the correct orgId instead.
             if (consumeInviteAccept(user.email)) return;
 
+            // BA additionalFields arrive as camelCase on the user object
+            const userAny = user as Record<string, unknown>;
+            const firstName = (typeof userAny['firstName'] === 'string' ? userAny['firstName'] : '') || '';
+            const lastName  = (typeof userAny['lastName']  === 'string' ? userAny['lastName']  : '') || '';
+
             await db.transaction(async tx => {
               const trialDaysStr = await getSystemSetting('trial_duration_days');
               const trialDays = parseInt(trialDaysStr, 10) || 14;
               const trialEndsAt = new Date();
               trialEndsAt.setDate(trialEndsAt.getDate() + trialDays);
 
+              const displayName = firstName || user.name;
               const [org] = await tx
                 .insert(orgs)
                 .values({
                   slug: slugify(user.email, user.id),
-                  name: `${user.name}'s workspace`,
+                  name: `${displayName}'s workspace`,
                   trialEndsAt,
                 })
                 .returning();
@@ -150,6 +173,8 @@ function makeAuth() {
                 id: user.id, // same UUID as BA user
                 email: user.email,
                 name: user.name,
+                firstName,
+                lastName,
                 orgId: org.id,
                 orgRole: 'org_owner',
               });

@@ -87,6 +87,8 @@ export const users = pgTable('users', {
   id: uuid('id').primaryKey().defaultRandom(),
   email: text('email').notNull().unique(),
   name: text('name').notNull(),
+  firstName: text('first_name').notNull().default(''),
+  lastName: text('last_name').notNull().default(''),
   passwordHash: text('password_hash'),
   orgId: uuid('org_id').notNull().references(() => orgs.id),
   orgRole: text('org_role'), // 'org_owner' | 'org_admin' | null
@@ -801,6 +803,8 @@ export const reminderTargetsRelations = relations(reminderTargets, ({ one }) => 
 export const baUser = pgTable('user', {
   id:               text('id').primaryKey(),
   name:             text('name').notNull(),
+  firstName:        text('first_name').notNull().default(''),
+  lastName:         text('last_name').notNull().default(''),
   email:            text('email').notNull().unique(),
   emailVerified:    boolean('email_verified').notNull().default(false),
   image:            text('image'),

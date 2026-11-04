@@ -159,7 +159,7 @@ samlRoute.post('/callback/:orgId', async c => {
       });
     }
 
-    existingBaUser = { id: userId, name: displayName, email, emailVerified: true, image: null, twoFactorEnabled: false, createdAt: new Date(), updatedAt: new Date() };
+    existingBaUser = { id: userId, name: displayName, firstName: '', lastName: '', email, emailVerified: true, image: null, twoFactorEnabled: false, createdAt: new Date(), updatedAt: new Date() };
   } else {
     // Verify they belong to this org
     const appUser = await db.query.users.findFirst({ where: eq(users.id, existingBaUser.id) });

@@ -123,6 +123,29 @@ app.use(cors({
 app.use(logger());
 app.use(rateLimit(() => _globalRpm)); // rpm controlled via system_settings
 
+// ── Sign-up: auto-compute name from firstName + lastName ─────────────────────
+// When a client sends firstName + lastName but no name, we compute
+// name = "First Last" before forwarding to Better Auth.
+app.post('/api/auth/sign-up/email', async (c, next) => {
+  try {
+    const body = await c.req.raw.clone().json() as Record<string, unknown>;
+    const firstName = typeof body['firstName'] === 'string' ? body['firstName'].trim() : '';
+    const lastName  = typeof body['lastName']  === 'string' ? body['lastName'].trim()  : '';
+    if ((firstName || lastName) && !body['name']) {
+      const computedName = `${firstName} ${lastName}`.trim() || 'User';
+      const newBody = { ...body, name: computedName };
+      const newRequest = new Request(c.req.raw.url, {
+        method: 'POST',
+        headers: c.req.raw.headers,
+        body: JSON.stringify(newBody),
+      });
+      const auth = getAuth();
+      return auth.handler(newRequest);
+    }
+  } catch { /* fall through to BA */ }
+  await next();
+});
+
 // ── SSO-only enforcement ─────────────────────────────────────────────────────
 app.post('/api/auth/sign-in/email', async (c, next) => {
   try {
