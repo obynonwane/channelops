@@ -1,0 +1,155 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+// Mock mailer (Resend client)
+const { mockSendEmail } = vi.hoisted(() => ({
+  mockSendEmail: vi.fn().mockResolvedValue('resend-msg-id'),
+}));
+vi.mock('../services/mailer.js', () => ({ sendEmail: mockSendEmail }));
+
+vi.mock('../lib/get-org-credentials.js', () => ({
+  getOrgCredential: vi.fn().mockResolvedValue(null),
+}));
+
+const mockFetch = vi.fn();
+vi.stubGlobal('fetch', mockFetch);
+
+import { sendEmailMessage } from '../senders/email.js';
+
+const BASE_BRANDING = { displayName: 'Acme Corp', logoUrl: null };
+const BASE_PAYLOAD = { title: 'Q4 Update', text: 'Hello partners.' };
+
+describe('Email sender', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.stubEnv('APP_URL', 'https://app.example.com');
+  });
+
+  it('sends an email and returns messageId from mailer', async () => {
+    const result = await sendEmailMessage(
+      'noreply@example.com', 'Acme', 'partner@external.com',
+      BASE_PAYLOAD, null, 'org-1', BASE_BRANDING,
+    );
+    expect(mockSendEmail).toHaveBeenCalledOnce();
+    expect(result.messageId).toBe('resend-msg-id');
+  });
+
+  it('uses subject from payload.subject when provided', async () => {
+    await sendEmailMessage(
+      'noreply@example.com', 'Acme', 'partner@external.com',
+      { ...BASE_PAYLOAD, subject: 'Custom Subject' }, null, 'org-1', BASE_BRANDING,
+    );
+    const args = mockSendEmail.mock.calls[0][0] as Record<string, unknown>;
+    expect(args['subject']).toBe('Custom Subject');
+  });
+
+  it('falls back to payload.title as subject when no subject given', async () => {
+    await sendEmailMessage(
+      'noreply@example.com', 'Acme', 'partner@external.com',
+      BASE_PAYLOAD, null, 'org-1', BASE_BRANDING,
+    );
+    const args = mockSendEmail.mock.calls[0][0] as Record<string, unknown>;
+    expect(args['subject']).toBe('Q4 Update');
+  });
+
+  it('uses orgFromName as fromName when provided', async () => {
+    await sendEmailMessage(
+      'noreply@example.com', 'Fallback Name', 'partner@external.com',
+      BASE_PAYLOAD, 'Acme Org', 'org-1', BASE_BRANDING,
+    );
+    const args = mockSendEmail.mock.calls[0][0] as Record<string, unknown>;
+    expect(args['fromName']).toBe('Acme Org');
+  });
+
+  it('renders HTML body containing the message text', async () => {
+    await sendEmailMessage(
+      'noreply@example.com', 'Acme', 'partner@external.com',
+      { title: 'Title', text: 'The body text' }, null, 'org-1', BASE_BRANDING,
+    );
+    const args = mockSendEmail.mock.calls[0][0] as Record<string, unknown>;
+    expect(args['html']).toContain('The body text');
+  });
+
+  it('includes unsubscribe URL in HTML and text', async () => {
+    await sendEmailMessage(
+      'noreply@example.com', 'Acme', 'partner@external.com',
+      BASE_PAYLOAD, null, 'org-1', BASE_BRANDING,
+    );
+    const args = mockSendEmail.mock.calls[0][0] as Record<string, unknown>;
+    expect(args['html']).toContain('unsubscribe');
+    expect(args['text']).toContain('unsubscribe');
+  });
+
+  it('adds List-Unsubscribe headers', async () => {
+    await sendEmailMessage(
+      'noreply@example.com', 'Acme', 'partner@external.com',
+      BASE_PAYLOAD, null, 'org-1', BASE_BRANDING,
+    );
+    const args = mockSendEmail.mock.calls[0][0] as Record<string, unknown>;
+    const headers = args['headers'] as Record<string, string>;
+    expect(headers['List-Unsubscribe']).toBeDefined();
+  });
+
+  it('injects ack link in text body when ackToken is provided', async () => {
+    await sendEmailMessage(
+      'noreply@example.com', 'Acme', 'partner@external.com',
+      BASE_PAYLOAD, null, 'org-1', BASE_BRANDING, 'my-ack-token',
+    );
+    const args = mockSendEmail.mock.calls[0][0] as Record<string, unknown>;
+    expect(args['text']).toContain('my-ack-token');
+    expect(args['text']).toContain('/ack/');
+  });
+
+  it('renders org displayName in HTML header', async () => {
+    await sendEmailMessage(
+      'noreply@example.com', 'Acme', 'partner@external.com',
+      BASE_PAYLOAD, null, 'org-1', { displayName: 'SpecialCorp', logoUrl: null },
+    );
+    const args = mockSendEmail.mock.calls[0][0] as Record<string, unknown>;
+    expect(args['html']).toContain('SpecialCorp');
+  });
+
+  it('renders logo img tag when logoUrl is set', async () => {
+    await sendEmailMessage(
+      'noreply@example.com', 'Acme', 'partner@external.com',
+      BASE_PAYLOAD, null, 'org-1', { displayName: 'Corp', logoUrl: 'https://cdn.example.com/logo.png' },
+    );
+    const args = mockSendEmail.mock.calls[0][0] as Record<string, unknown>;
+    expect(args['html']).toContain('https://cdn.example.com/logo.png');
+    expect(args['html']).toContain('<img');
+  });
+
+  it('downloads and attaches files when attachmentUrls provided', async () => {
+    mockFetch.mockResolvedValue({
+      ok: true,
+      arrayBuffer: async () => Buffer.from('pdf-bytes').buffer,
+      headers: { get: () => 'application/pdf' },
+    });
+
+    await sendEmailMessage(
+      'noreply@example.com', 'Acme', 'partner@external.com',
+      { ...BASE_PAYLOAD, attachmentUrls: ['https://r2.example.com/report.pdf'] },
+      null, 'org-1', BASE_BRANDING,
+    );
+    const args = mockSendEmail.mock.calls[0][0] as Record<string, unknown>;
+    const attachments = args['attachments'] as Array<{ filename: string }>;
+    expect(attachments).toBeDefined();
+    expect(attachments[0]!.filename).toBe('report.pdf');
+  });
+
+  it('still sends when attachment fetch fails', async () => {
+    mockFetch.mockRejectedValue(new Error('timeout'));
+    const result = await sendEmailMessage(
+      'noreply@example.com', 'Acme', 'partner@external.com',
+      { ...BASE_PAYLOAD, attachmentUrls: ['https://r2.example.com/broken.pdf'] },
+      null, 'org-1', BASE_BRANDING,
+    );
+    expect(result.messageId).toBe('resend-msg-id');
+  });
+
+  it('throws when mailer rejects', async () => {
+    mockSendEmail.mockRejectedValue(new Error('Resend API error'));
+    await expect(
+      sendEmailMessage('noreply@example.com', 'Acme', 'bad@nowhere', BASE_PAYLOAD, null, 'org-1', BASE_BRANDING)
+    ).rejects.toThrow('Resend API error');
+  });
+});

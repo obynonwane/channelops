@@ -1,0 +1,161 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+vi.mock('../db/index.js', () => ({
+  decryptSecret: (s: string) => s.replace(/^enc:/, ''),
+}));
+
+const mockFetch = vi.fn();
+vi.stubGlobal('fetch', mockFetch);
+
+import { sendDiscordMessage, pollDiscordReactions } from '../senders/discord.js';
+
+function msgResponse(id = 'msg-1') {
+  return { ok: true, json: async () => ({ id }), text: async () => '' };
+}
+
+describe('Discord sender — bot mode', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockFetch.mockResolvedValue(msgResponse());
+  });
+
+  it('sends an embed (not plain text) and returns message id', async () => {
+    const result = await sendDiscordMessage('enc:BOTTOKEN', 'CH1', { title: 'Hello', text: 'World' });
+    expect(mockFetch).toHaveBeenCalledOnce();
+    const [url, init] = mockFetch.mock.calls[0] as [string, RequestInit];
+    expect(url).toContain('/channels/CH1/messages');
+    const body = JSON.parse(init.body as string) as { embeds: Array<Record<string, unknown>> };
+    expect(Array.isArray(body.embeds)).toBe(true);
+    expect(body.embeds[0]!['description']).toBe('World');
+    expect(result.messageId).toBe('msg-1');
+  });
+
+  it('sets embed title when title is provided', async () => {
+    await sendDiscordMessage('enc:BOTTOKEN', 'CH1', { title: 'Q4 Update', text: 'Details' });
+    const [, init] = mockFetch.mock.calls[0] as [string, RequestInit];
+    const body = JSON.parse(init.body as string) as { embeds: Array<Record<string, unknown>> };
+    expect(body.embeds[0]!['title']).toBe('Q4 Update');
+  });
+
+  it('uses burnt-orange embed color (#C84000)', async () => {
+    await sendDiscordMessage('enc:BOTTOKEN', 'CH1', { title: '', text: 'Hi' });
+    const [, init] = mockFetch.mock.calls[0] as [string, RequestInit];
+    const body = JSON.parse(init.body as string) as { embeds: Array<Record<string, unknown>> };
+    expect(body.embeds[0]!['color']).toBe(0xC84000);
+  });
+
+  it('sends Bot authorization header', async () => {
+    await sendDiscordMessage('enc:MYTOKEN', 'CH1', { title: '', text: 'Hi' });
+    const [, init] = mockFetch.mock.calls[0] as [string, RequestInit];
+    expect((init.headers as Record<string, string>)['Authorization']).toBe('Bot MYTOKEN');
+  });
+
+  it('places ✅ reaction when requestAck is true (bot mode)', async () => {
+    // First call → send message, second → put reaction
+    mockFetch
+      .mockResolvedValueOnce(msgResponse('999'))
+      .mockResolvedValueOnce({ ok: true, json: async () => ({}), text: async () => '' });
+
+    await sendDiscordMessage('enc:BOTTOKEN', 'CH1', { title: '', text: 'Hi', requestAck: true });
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    const [reactionUrl, reactionInit] = mockFetch.mock.calls[1] as [string, RequestInit];
+    expect(reactionUrl).toContain('/reactions/');
+    expect(reactionInit.method).toBe('PUT');
+  });
+
+  it('does not place reaction when requestAck is false', async () => {
+    await sendDiscordMessage('enc:BOTTOKEN', 'CH1', { title: '', text: 'Hi', requestAck: false });
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('throws on non-ok HTTP response', async () => {
+    mockFetch.mockResolvedValue({ ok: false, status: 403, text: async () => 'Missing Permissions' });
+    await expect(
+      sendDiscordMessage('enc:BOTTOKEN', 'BADCH', { title: '', text: 'Hi' })
+    ).rejects.toThrow('403');
+  });
+});
+
+describe('Discord sender — webhook mode', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockFetch.mockResolvedValue(msgResponse('wh-msg'));
+  });
+
+  it('POSTs directly to the webhook URL (not channel API)', async () => {
+    const webhookUrl = 'enc:https://discord.com/api/webhooks/123/abc';
+    const result = await sendDiscordMessage(webhookUrl, 'CH1', {
+      title: 'Hello',
+      text: 'World',
+      isWebhookMode: true,
+    });
+    const [url] = mockFetch.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('https://discord.com/api/webhooks/123/abc');
+    expect(result.messageId).toBe('wh-msg');
+  });
+
+  it('still sends embed in webhook mode', async () => {
+    await sendDiscordMessage('enc:https://discord.com/api/webhooks/1/x', 'CH1', {
+      title: 'T',
+      text: 'B',
+      isWebhookMode: true,
+    });
+    const [, init] = mockFetch.mock.calls[0] as [string, RequestInit];
+    const body = JSON.parse(init.body as string) as { embeds: unknown[] };
+    expect(Array.isArray(body.embeds)).toBe(true);
+  });
+
+  it('does not place ack reaction in webhook mode (no bot token)', async () => {
+    await sendDiscordMessage('enc:https://discord.com/api/webhooks/1/x', 'CH1', {
+      title: '',
+      text: 'Hi',
+      requestAck: true,
+      isWebhookMode: true,
+    });
+    // Only one call — the message send, no reaction
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('pollDiscordReactions', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('returns hasAck: true when non-bot user reacted', async () => {
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: async () => [{ id: 'user1', bot: false }],
+    });
+    const result = await pollDiscordReactions('BOT', 'CH1', 'msg1');
+    expect(result.hasAck).toBe(true);
+    expect(result.reactorIds).toContain('user1');
+  });
+
+  it('filters out bot reactions', async () => {
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: async () => [
+        { id: 'bot-self', bot: true },
+        { id: 'user1', bot: false },
+      ],
+    });
+    const result = await pollDiscordReactions('BOT', 'CH1', 'msg1');
+    expect(result.hasAck).toBe(true);
+    expect(result.reactorIds).not.toContain('bot-self');
+  });
+
+  it('returns hasAck: false when only the bot has reacted', async () => {
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: async () => [{ id: 'bot-self', bot: true }],
+    });
+    const result = await pollDiscordReactions('BOT', 'CH1', 'msg1');
+    expect(result.hasAck).toBe(false);
+  });
+
+  it('returns hasAck: false on non-ok response', async () => {
+    mockFetch.mockResolvedValue({ ok: false });
+    const result = await pollDiscordReactions('BOT', 'CH1', 'msg1');
+    expect(result.hasAck).toBe(false);
+    expect(result.reactorIds).toHaveLength(0);
+  });
+});
