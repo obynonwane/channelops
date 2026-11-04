@@ -1698,3 +1698,26 @@ export const push = {
   unsubscribe: (endpoint: string) =>
     req<{ ok: boolean }>('/api/push/subscribe', { method: 'DELETE', body: JSON.stringify({ endpoint }) }),
 };
+
+export type ManagedBotRequest = {
+  id: string;
+  status: 'pending' | 'fulfilled' | 'rejected' | 'cancelled';
+  botDisplayName: string;
+  botUsername: string;
+  notes: string;
+  adminNotes: string;
+  requestedAt: string;
+  fulfilledAt: string | null;
+};
+
+export const managedBots = {
+  submitRequest: (body: { botDisplayName: string; botUsername: string; notes?: string }) =>
+    req<{ ok: boolean; requestId: string }>('/api/managed-bots/request', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  myRequest: () =>
+    req<{ request: ManagedBotRequest | null }>('/api/managed-bots/my-request'),
+  cancelRequest: () =>
+    req<{ ok: boolean }>('/api/managed-bots/my-request', { method: 'DELETE' }),
+};

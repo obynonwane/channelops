@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, useCallback } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { connectors } from '../../../../lib/api';
+import { connectors, managedBots, type ManagedBotRequest } from '../../../../lib/api';
 
 async function connectWhatsApp(accountSid: string, authToken: string): Promise<void> {
   await connectors.whatsapp.connect({ accountSid, authToken });
@@ -136,6 +136,24 @@ export default function IntegrationsPage() {
   const [tgStep,           setTgStep]           = useState<'idle' | 'waiting' | 'done'>('idle');
   const [tgWaitSeconds,    setTgWaitSeconds]    = useState(0);
 
+  // Telegram — custom bot (guided BYOT)
+  const [tgCustomOpen,       setTgCustomOpen]       = useState(false);
+  const [tgCustomStep,       setTgCustomStep]       = useState(0);
+  const [tgCustomToken,      setTgCustomToken]      = useState('');
+  const [tgCustomConnecting, setTgCustomConnecting] = useState(false);
+  const [tgCustomError,      setTgCustomError]      = useState('');
+  const [tgCustomDone,       setTgCustomDone]       = useState('');
+
+  // Telegram — managed bot request
+  const [tgManagedOpen,        setTgManagedOpen]        = useState(false);
+  const [tgManagedRequest,     setTgManagedRequest]     = useState<ManagedBotRequest | null>(null);
+  const [tgManagedDisplayName, setTgManagedDisplayName] = useState('');
+  const [tgManagedUsername,    setTgManagedUsername]    = useState('');
+  const [tgManagedNotes,       setTgManagedNotes]       = useState('');
+  const [tgManagedSubmitting,  setTgManagedSubmitting]  = useState(false);
+  const [tgManagedError,       setTgManagedError]       = useState('');
+  const [tgManagedDone,        setTgManagedDone]        = useState(false);
+
   // Slack channel picker (shown after OAuth callback)
   const [slackPickerConn,      setSlackPickerConn]      = useState<string | null>(null);
   const [slackPickerChannels,  setSlackPickerChannels]  = useState<Array<{ id: string; name: string; is_member: boolean; is_private: boolean; is_ext_shared: boolean }>>([]);
@@ -190,6 +208,7 @@ export default function IntegrationsPage() {
       setTgBotUsername(r.botUsername);
       setTgStartgroupLink(r.startgroupBase);
     }).catch(() => {});
+    managedBots.myRequest().then(r => setTgManagedRequest(r.request)).catch(() => {});
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -286,6 +305,58 @@ export default function IntegrationsPage() {
   }
 
   React.useEffect(() => () => stopTgPolling(), []);
+
+  async function connectCustomBot() {
+    if (!tgCustomToken.trim()) { setTgCustomError('Paste the bot token from BotFather.'); return; }
+    setTgCustomConnecting(true);
+    setTgCustomError('');
+    try {
+      const res = await fetch(`${API_URL}/api/connectors/telegram/connect-custom-bot`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ botToken: tgCustomToken.trim() }),
+      });
+      const data = await res.json() as { botUsername?: string; error?: string };
+      if (!res.ok) { setTgCustomError(data.error ?? 'Connection failed.'); return; }
+      setTgCustomDone(`@${data.botUsername} connected! Now invite it to your Telegram groups.`);
+      setTgCustomToken('');
+      setTgCustomStep(0);
+      connectors.telegram.connections().then(r => setTgConns(r.connections)).catch(() => {});
+    } catch (e) {
+      setTgCustomError(e instanceof Error ? e.message : 'Connection failed.');
+    } finally {
+      setTgCustomConnecting(false);
+    }
+  }
+
+  async function submitManagedRequest() {
+    if (!tgManagedDisplayName.trim()) { setTgManagedError('Enter the bot display name.'); return; }
+    if (!tgManagedUsername.trim()) { setTgManagedError('Enter the desired bot username.'); return; }
+    setTgManagedSubmitting(true);
+    setTgManagedError('');
+    try {
+      await managedBots.submitRequest({
+        botDisplayName: tgManagedDisplayName.trim(),
+        botUsername:    tgManagedUsername.trim().replace(/^@/, ''),
+        notes:          tgManagedNotes.trim(),
+      });
+      setTgManagedDone(true);
+      managedBots.myRequest().then(r => setTgManagedRequest(r.request)).catch(() => {});
+    } catch (e) {
+      setTgManagedError(e instanceof Error ? e.message : 'Could not submit request.');
+    } finally {
+      setTgManagedSubmitting(false);
+    }
+  }
+
+  async function cancelManagedRequest() {
+    try {
+      await managedBots.cancelRequest();
+      setTgManagedRequest(null);
+      setTgManagedDone(false);
+    } catch { /* ignore */ }
+  }
 
   async function connectEmail() {
     if (!emailDomain.trim() || !emailFromName.trim() || !emailFromEmail.trim()) return;
@@ -704,6 +775,197 @@ export default function IntegrationsPage() {
                   >
                     Add another group
                   </button>
+                </div>
+              )}
+
+              {/* Divider */}
+              {tgStep === 'idle' && (
+                <div style={{ borderTop: '1px solid var(--color-border)', margin: '18px 0 14px' }} />
+              )}
+
+              {/* ── Custom / named bot section ─────────────────────────── */}
+              {tgStep === 'idle' && !tgCustomOpen && !tgManagedOpen && (
+                <div className="flex flex-wrap gap-3">
+                  <button
+                    onClick={() => setTgCustomOpen(true)}
+                    className="text-sm text-slate-400 hover:text-slate-200 underline underline-offset-2"
+                  >
+                    Use your own named bot →
+                  </button>
+                  <button
+                    onClick={() => setTgManagedOpen(true)}
+                    className="text-sm text-[#C84000] hover:underline underline-offset-2"
+                  >
+                    Need a custom bot? We'll create it for you →
+                  </button>
+                </div>
+              )}
+
+              {/* ── Guided BYOT wizard ─────────────────────────────────── */}
+              {tgCustomOpen && !tgCustomDone && (
+                <div className="mt-2 rounded-lg p-4 text-sm space-y-4" style={{ background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)' }}>
+                  <div className="flex items-center justify-between">
+                    <p className="font-semibold text-slate-200">Set up your own Telegram bot</p>
+                    <button onClick={() => { setTgCustomOpen(false); setTgCustomStep(0); setTgCustomError(''); }} className="text-slate-500 text-xs hover:text-slate-300">✕ Close</button>
+                  </div>
+
+                  {/* Step indicators */}
+                  <div className="flex gap-2">
+                    {[0,1,2,3,4].map(i => (
+                      <div key={i} style={{ width: 28, height: 28, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 600, background: tgCustomStep >= i ? '#C84000' : 'var(--color-surface)', border: `1px solid ${tgCustomStep >= i ? '#C84000' : 'var(--color-border)'}`, color: tgCustomStep >= i ? '#fff' : 'var(--color-text-secondary)', flexShrink: 0 }}>
+                        {i + 1}
+                      </div>
+                    ))}
+                  </div>
+
+                  {tgCustomStep === 0 && (
+                    <div className="space-y-3">
+                      <p className="text-slate-300">Open Telegram on your phone or desktop and search for <strong className="text-slate-100">@BotFather</strong>.</p>
+                      <p className="text-slate-400 text-xs">BotFather is Telegram&apos;s official bot manager — it&apos;s verified with a blue checkmark.</p>
+                      <button onClick={() => setTgCustomStep(1)} className="gradient-btn px-4 py-1.5 rounded-lg text-sm font-semibold text-white">I found BotFather →</button>
+                    </div>
+                  )}
+
+                  {tgCustomStep === 1 && (
+                    <div className="space-y-3">
+                      <p className="text-slate-300">In the BotFather chat, send this command:</p>
+                      <code className="block bg-slate-800 text-slate-100 rounded px-3 py-2 text-sm font-mono select-all">/newbot</code>
+                      <p className="text-slate-400 text-xs">BotFather will ask you for a name next.</p>
+                      <button onClick={() => setTgCustomStep(2)} className="gradient-btn px-4 py-1.5 rounded-lg text-sm font-semibold text-white">Done →</button>
+                    </div>
+                  )}
+
+                  {tgCustomStep === 2 && (
+                    <div className="space-y-3">
+                      <p className="text-slate-300">BotFather asks: <em className="text-slate-400">&quot;Alright, a new bot. How are we going to call it?&quot;</em></p>
+                      <p className="text-slate-300">Type your bot&apos;s <strong className="text-slate-100">display name</strong> — this is what users see in chats. Example:</p>
+                      <code className="block bg-slate-800 text-slate-100 rounded px-3 py-2 text-sm font-mono">Acme Partner Updates</code>
+                      <button onClick={() => setTgCustomStep(3)} className="gradient-btn px-4 py-1.5 rounded-lg text-sm font-semibold text-white">Done →</button>
+                    </div>
+                  )}
+
+                  {tgCustomStep === 3 && (
+                    <div className="space-y-3">
+                      <p className="text-slate-300">BotFather asks: <em className="text-slate-400">&quot;Now let&apos;s choose a username…&quot;</em></p>
+                      <p className="text-slate-300">Type a <strong className="text-slate-100">@username</strong> that ends in <code className="bg-slate-800 px-1 rounded text-xs">bot</code>. Example:</p>
+                      <code className="block bg-slate-800 text-slate-100 rounded px-3 py-2 text-sm font-mono">AcmePartnersBot</code>
+                      <p className="text-slate-400 text-xs">If that username is taken, try adding your company name or a number.</p>
+                      <button onClick={() => setTgCustomStep(4)} className="gradient-btn px-4 py-1.5 rounded-lg text-sm font-semibold text-white">Done →</button>
+                    </div>
+                  )}
+
+                  {tgCustomStep === 4 && (
+                    <div className="space-y-3">
+                      <p className="text-slate-300">BotFather gives you a <strong className="text-slate-100">token</strong> that looks like:</p>
+                      <code className="block bg-slate-800 text-slate-400 rounded px-3 py-2 text-xs font-mono">1234567890:ABCDefghIJKLmnopQRSTUVwxyz1234567</code>
+                      <p className="text-slate-300">Paste it here:</p>
+                      <input
+                        type="password"
+                        placeholder="Paste bot token"
+                        value={tgCustomToken}
+                        onChange={e => { setTgCustomToken(e.target.value); setTgCustomError(''); }}
+                        style={{ width: '100%', padding: '8px 12px', borderRadius: 7, border: '1px solid var(--color-border)', background: 'var(--color-surface)', color: 'var(--color-text)', fontSize: 13, fontFamily: 'monospace' }}
+                      />
+                      {tgCustomError && <p className="text-red-400 text-xs">{tgCustomError}</p>}
+                      <button
+                        onClick={connectCustomBot}
+                        disabled={tgCustomConnecting || !tgCustomToken.trim()}
+                        className="gradient-btn px-4 py-1.5 rounded-lg text-sm font-semibold text-white disabled:opacity-50"
+                      >
+                        {tgCustomConnecting ? 'Connecting…' : 'Connect bot'}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {tgCustomDone && (
+                <div className="mt-2 rounded-lg p-4 text-sm" style={{ background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)' }}>
+                  <p className="text-green-400 font-semibold mb-1">✓ Bot connected</p>
+                  <p className="text-slate-400">{tgCustomDone}</p>
+                  <button onClick={() => { setTgCustomDone(''); setTgCustomOpen(false); }} className="text-xs text-slate-500 mt-2 underline underline-offset-2">Done</button>
+                </div>
+              )}
+
+              {/* ── Managed bot request ────────────────────────────────── */}
+              {tgManagedOpen && !tgManagedRequest && !tgManagedDone && (
+                <div className="mt-2 rounded-lg p-4 text-sm space-y-4" style={{ background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)' }}>
+                  <div className="flex items-center justify-between">
+                    <p className="font-semibold text-slate-200">Request a custom bot</p>
+                    <button onClick={() => { setTgManagedOpen(false); setTgManagedError(''); }} className="text-slate-500 text-xs hover:text-slate-300">✕ Close</button>
+                  </div>
+                  <p className="text-slate-400 text-xs leading-relaxed">
+                    Our team will create a Telegram bot with your chosen name and handle, then connect it to your account. We&apos;ll email you when it&apos;s ready — usually within one business day.
+                  </p>
+                  <div className="space-y-3">
+                    <div>
+                      <label className="block text-xs font-medium text-slate-400 mb-1">Bot display name <span className="text-slate-500">(what users see)</span></label>
+                      <input
+                        type="text"
+                        placeholder="e.g. Acme Partner Updates"
+                        value={tgManagedDisplayName}
+                        onChange={e => setTgManagedDisplayName(e.target.value)}
+                        style={{ width: '100%', padding: '8px 12px', borderRadius: 7, border: '1px solid var(--color-border)', background: 'var(--color-surface)', color: 'var(--color-text)', fontSize: 13 }}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-400 mb-1">Bot username <span className="text-slate-500">(must end in &quot;bot&quot;)</span></label>
+                      <input
+                        type="text"
+                        placeholder="e.g. AcmePartnersBot"
+                        value={tgManagedUsername}
+                        onChange={e => setTgManagedUsername(e.target.value)}
+                        style={{ width: '100%', padding: '8px 12px', borderRadius: 7, border: '1px solid var(--color-border)', background: 'var(--color-surface)', color: 'var(--color-text)', fontSize: 13 }}
+                      />
+                      <p className="text-slate-500 text-xs mt-1">We&apos;ll try this username exactly. If it&apos;s taken we&apos;ll suggest an alternative.</p>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-400 mb-1">Notes <span className="text-slate-500">(optional)</span></label>
+                      <textarea
+                        placeholder="Any specific requirements or preferences…"
+                        value={tgManagedNotes}
+                        onChange={e => setTgManagedNotes(e.target.value)}
+                        rows={2}
+                        style={{ width: '100%', padding: '8px 12px', borderRadius: 7, border: '1px solid var(--color-border)', background: 'var(--color-surface)', color: 'var(--color-text)', fontSize: 13, resize: 'vertical' }}
+                      />
+                    </div>
+                    {tgManagedError && <p className="text-red-400 text-xs">{tgManagedError}</p>}
+                    <button
+                      onClick={submitManagedRequest}
+                      disabled={tgManagedSubmitting || !tgManagedDisplayName.trim() || !tgManagedUsername.trim()}
+                      className="gradient-btn px-4 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-50"
+                    >
+                      {tgManagedSubmitting ? 'Submitting…' : 'Submit request'}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Managed request submitted — confirmation */}
+              {tgManagedDone && !tgManagedRequest && (
+                <div className="mt-2 rounded-lg p-4 text-sm" style={{ background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)' }}>
+                  <p className="text-green-400 font-semibold mb-1">✓ Request submitted</p>
+                  <p className="text-slate-400">We&apos;ll create your bot and email you when it&apos;s ready — usually within one business day.</p>
+                </div>
+              )}
+
+              {/* Managed request — existing status */}
+              {tgManagedRequest && (
+                <div className="mt-3 rounded-lg p-4 text-sm space-y-2" style={{ background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)' }}>
+                  <p className="font-medium text-slate-200">Custom bot request</p>
+                  <p className="text-slate-400">
+                    <span className="font-mono text-slate-300">@{tgManagedRequest.botUsername}</span>
+                    {' · '}
+                    <span className={tgManagedRequest.status === 'fulfilled' ? 'text-green-400' : tgManagedRequest.status === 'rejected' ? 'text-red-400' : 'text-yellow-400'}>
+                      {tgManagedRequest.status === 'pending' ? '⏳ Pending' : tgManagedRequest.status === 'fulfilled' ? '✓ Ready' : tgManagedRequest.status === 'rejected' ? '✗ Rejected' : 'Cancelled'}
+                    </span>
+                  </p>
+                  {tgManagedRequest.adminNotes && (
+                    <p className="text-slate-400 text-xs">Note from our team: {tgManagedRequest.adminNotes}</p>
+                  )}
+                  {tgManagedRequest.status === 'pending' && (
+                    <button onClick={cancelManagedRequest} className="text-xs text-slate-500 underline underline-offset-2 hover:text-slate-300">Cancel request</button>
+                  )}
                 </div>
               )}
             </div>

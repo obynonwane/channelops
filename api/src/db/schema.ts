@@ -1871,6 +1871,33 @@ export const billingTransactions = pgTable(
   t => [index('billing_transactions_org_idx').on(t.orgId, t.createdAt)]
 );
 
+// ── managed_bot_requests ─────────────────────────────────────────────────────
+// Customer requests for ChannelOps team to create a custom-named Telegram bot.
+
+export const managedBotRequests = pgTable(
+  'managed_bot_requests',
+  {
+    id:             uuid('id').primaryKey().defaultRandom(),
+    orgId:          uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
+    platform:       text('platform').notNull().default('telegram'),
+    botDisplayName: text('bot_display_name').notNull(),
+    botUsername:    text('bot_username').notNull(),
+    notes:          text('notes').notNull().default(''),
+    status:         text('status').notNull().default('pending'),
+    encryptedToken: text('encrypted_token'),
+    channelId:      uuid('channel_id'),
+    adminNotes:     text('admin_notes').notNull().default(''),
+    requestedAt:    timestamp('requested_at', { withTimezone: true }).notNull().defaultNow(),
+    fulfilledAt:    timestamp('fulfilled_at', { withTimezone: true }),
+    createdAt:      timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt:      timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [
+    index('managed_bot_requests_org_idx').on(t.orgId),
+    index('managed_bot_requests_status_idx').on(t.status, t.requestedAt),
+  ]
+);
+
 // ── org_email_domains ─────────────────────────────────────────────────────────
 // One row per sending domain per org. The first registered becomes primary.
 
