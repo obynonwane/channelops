@@ -19,6 +19,8 @@ function appUrl(): string {
 }
 
 export interface EmailTemplateOptions {
+  /** Platform display name — overrides the APP_NAME env var when provided */
+  appName?: string;
   /** Short preview text shown in inbox before the email is opened */
   preheader?: string;
   /** Bold heading rendered at the top of the card body */
@@ -30,7 +32,7 @@ export interface EmailTemplateOptions {
   body: string;
   /** Optional primary CTA button */
   cta?: { label: string; url: string };
-  /** Footer note — defaults to "You received this from ChannelOps." */
+  /** Footer note — defaults to "You received this from <appName>." */
   footerText?: string;
 }
 
@@ -44,7 +46,7 @@ function ctaButton(label: string, url: string): string {
 }
 
 export function wrapEmail(opts: EmailTemplateOptions): string {
-  const name = appName();
+  const name = opts.appName ?? appName();
   const url = appUrl();
   const footer = opts.footerText ?? `You received this from ${name}.`;
 
@@ -92,36 +94,39 @@ export function wrapEmail(opts: EmailTemplateOptions): string {
 
 // ─── Individual templates ────────────────────────────────────────────────────
 
-export function welcomeEmail(opts: { name: string; dashboardUrl: string }): string {
-  const name = appName();
+export function welcomeEmail(opts: { name: string; dashboardUrl: string; appName: string }): string {
+  const { appName: an } = opts;
   return wrapEmail({
+    appName: an,
     preheader: 'Your workspace is ready — start sending announcements.',
-    heading: `Welcome to ${name}, ${esc(opts.name)}!`,
+    heading: `Welcome to ${esc(an)}, ${esc(opts.name)}!`,
     body: `
 <p style="margin:0 0 16px;">Your account and workspace are all set up.</p>
-<p style="margin:0 0 16px;">With ${esc(name)} you can write a message once and deliver it to every partner across Slack, Teams, Telegram, WhatsApp, Email, and more — then track every confirmation from one place.</p>
+<p style="margin:0 0 16px;">With ${esc(an)} you can write a message once and deliver it to every partner across Slack, Teams, Telegram, WhatsApp, Email, and more — then track every confirmation from one place.</p>
 <p style="margin:0 0 20px;">Check your inbox for a separate email to verify your address. You can explore the dashboard in the meantime.</p>`,
     cta: { label: 'Open dashboard →', url: opts.dashboardUrl },
-    footerText: `You received this because you created an account on ${name}.`,
+    footerText: `You received this because you created an account on ${an}.`,
   });
 }
 
-export function verificationEmail(opts: { name: string; url: string }): string {
-  const name = appName();
+export function verificationEmail(opts: { name: string; url: string; appName: string }): string {
+  const { appName: an } = opts;
   return wrapEmail({
+    appName: an,
     preheader: 'Confirm your email to activate your account.',
     heading: 'Confirm your email address',
     body: `
 <p style="margin:0 0 16px;">Hi ${esc(opts.name)},</p>
-<p style="margin:0 0 20px;">Click the button below to verify your email and activate your ${esc(name)} account. This link expires in <strong>24 hours</strong>.</p>
-<p style="margin:20px 0 0;font-size:13px;color:#6B6560;">If you didn't create an account on ${esc(name)}, you can safely ignore this email.</p>`,
+<p style="margin:0 0 20px;">Click the button below to verify your email and activate your ${esc(an)} account. This link expires in <strong>24 hours</strong>.</p>
+<p style="margin:20px 0 0;font-size:13px;color:#6B6560;">If you didn't create an account on ${esc(an)}, you can safely ignore this email.</p>`,
     cta: { label: 'Verify email →', url: opts.url },
-    footerText: `You received this because you signed up for ${name}.`,
+    footerText: `You received this because you signed up for ${an}.`,
   });
 }
 
-export function passwordResetEmail(opts: { name: string; url: string }): string {
+export function passwordResetEmail(opts: { name: string; url: string; appName?: string }): string {
   return wrapEmail({
+    ...(opts.appName !== undefined && { appName: opts.appName }),
     preheader: 'Reset your password — link expires in 1 hour.',
     heading: 'Reset your password',
     body: `
@@ -138,7 +143,9 @@ export function inviteEmail(opts: {
   orgName: string;
   spaces: Array<{ name: string; role: string }>;
   inviteUrl: string;
+  appName?: string;
 }): string {
+  const an = opts.appName ?? appName();
   const roleLabel: Record<string, string> = {
     space_admin: 'Admin', space_operator: 'Operator',
     space_drafter: 'Drafter', space_viewer: 'Viewer', org_admin: 'Org Admin',
@@ -149,14 +156,15 @@ export function inviteEmail(opts: {
   ${opts.spaces.map(s => `<li style="margin-bottom:4px;"><strong>${esc(s.name)}</strong> &mdash; ${esc(roleLabel[s.role] ?? s.role)}</li>`).join('')}
 </ul>` : '';
   return wrapEmail({
+    ...(opts.appName !== undefined && { appName: opts.appName }),
     preheader: `${opts.inviterName} invited you to join ${opts.orgName}.`,
     heading: `You're invited to join ${opts.orgName}`,
     body: `
-<p style="margin:0 0 16px;"><strong>${esc(opts.inviterName)}</strong> has invited you to collaborate on ${esc(appName())}.</p>
+<p style="margin:0 0 16px;"><strong>${esc(opts.inviterName)}</strong> has invited you to collaborate on ${esc(an)}.</p>
 ${spacesBlock}
 <p style="margin:0 0 4px;font-size:13px;color:#6B6560;">This link expires in 7 days. If you weren't expecting this, you can safely ignore it.</p>`,
     cta: { label: 'Accept invite →', url: opts.inviteUrl },
-    footerText: `You received this invite from ${opts.orgName} on ${appName()}.`,
+    footerText: `You received this invite from ${opts.orgName} on ${an}.`,
   });
 }
 

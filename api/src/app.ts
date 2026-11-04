@@ -99,6 +99,7 @@ import { meRoute } from './routes/me.js';
 import { ingestMessage } from './services/monitoring.js';
 import { platformConnections } from './db/index.js';
 import crypto from 'node:crypto';
+import { getAppName } from './db/lib/system-settings.js';
 
 const app = new Hono();
 
@@ -203,6 +204,13 @@ app.on(['GET', 'POST'], '/api/auth/*', c => {
 
 // Health check
 app.route('/health', healthRoute);
+
+// Public branding — returns the platform name so the web app can display it
+// without hardcoding. No auth required; appName is not sensitive.
+app.get('/api/branding', async c => {
+  const appName = await getAppName();
+  return c.json({ appName });
+});
 
 // Connector OAuth flows + channel management
 app.route('/api/connectors/slack', slackRoute);

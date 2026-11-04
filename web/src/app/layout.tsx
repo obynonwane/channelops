@@ -12,16 +12,32 @@ const inter = Inter({
   display: 'swap',
 });
 
-export const metadata: Metadata = {
-  title: 'ChannelOps — Write once. Every channel. Every confirmation.',
-  description:
-    'Multi-tenant B2B communication platform. Write once, deliver everywhere, track every response.',
-  other: {
-    'theme-color': '#C84000',
-    'apple-mobile-web-app-capable': 'yes',
-    'apple-mobile-web-app-title': 'ChannelOps',
-  },
-};
+const API = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
+
+async function fetchAppName(): Promise<string> {
+  try {
+    const res = await fetch(`${API}/api/branding`, { next: { revalidate: 60 } });
+    if (res.ok) {
+      const data = await res.json() as { appName?: string };
+      if (data.appName) return data.appName;
+    }
+  } catch { /* fall through */ }
+  return process.env['NEXT_PUBLIC_APP_NAME'] ?? 'ChannelOps';
+}
+
+export async function generateMetadata(): Promise<Metadata> {
+  const name = await fetchAppName();
+  return {
+    title: `${name} — Write once. Every channel. Every confirmation.`,
+    description:
+      'Multi-tenant B2B communication platform. Write once, deliver everywhere, track every response.',
+    other: {
+      'theme-color': '#C84000',
+      'apple-mobile-web-app-capable': 'yes',
+      'apple-mobile-web-app-title': name,
+    },
+  };
+}
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

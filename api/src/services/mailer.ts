@@ -18,6 +18,7 @@
  */
 
 import nodemailer from 'nodemailer';
+import { getAppName } from '../db/lib/system-settings.js';
 
 export interface EmailPayload {
   to: string | string[];
@@ -140,8 +141,13 @@ async function sendViaMailtrap(payload: EmailPayload): Promise<string> {
 }
 
 export async function sendEmail(payload: EmailPayload): Promise<string> {
+  // Default fromName to the DB-driven platform name so renaming the platform
+  // is reflected in the sender field without changing every call site.
+  const resolved: EmailPayload = payload.fromName
+    ? payload
+    : { ...payload, fromName: await getAppName() };
   const provider = resolveProvider();
-  if (provider === 'smtp') return sendViaSmtp(payload);
-  if (provider === 'mailtrap') return sendViaMailtrap(payload);
-  return sendViaResend(payload);
+  if (provider === 'smtp') return sendViaSmtp(resolved);
+  if (provider === 'mailtrap') return sendViaMailtrap(resolved);
+  return sendViaResend(resolved);
 }

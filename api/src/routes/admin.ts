@@ -12,6 +12,7 @@ import {
   blockList, announcements as announcementsTable, deliveryLog,
 } from '../db/index.js';
 import { sendEmail } from '../services/mailer.js';
+import { invalidateAppNameCache } from '../db/lib/system-settings.js';
 
 type AdminVars = { adminRole: 'admin' | 'superadmin' };
 
@@ -1770,6 +1771,8 @@ adminRoute.patch('/system-settings/:key', async c => {
     .update(systemSettings)
     .set({ value: body.value, updatedBy: actorEmail, updatedAt: new Date() })
     .where(eq(systemSettings.key, key));
+
+  if (key === 'app_name') invalidateAppNameCache();
 
   await logAction({
     role: c.get('adminRole'),

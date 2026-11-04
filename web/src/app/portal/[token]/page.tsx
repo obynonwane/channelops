@@ -47,6 +47,7 @@ export default function PartnerPortalPage() {
   const [data, setData] = useState<PortalData | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [platformName, setPlatformName] = useState(process.env['NEXT_PUBLIC_APP_NAME'] ?? 'ChannelOps');
   const [acking, setAcking] = useState<Set<string>>(new Set());
   const [acked, setAcked] = useState<Set<string>>(new Set());
   const [prefLang, setPrefLang] = useState('');
@@ -55,6 +56,13 @@ export default function PartnerPortalPage() {
   const [togglingChannel, setTogglingChannel] = useState<string | null>(null);
   const [channelPauses, setChannelPauses] = useState<Record<string, string | null>>({});
   const [preferredChannelId, setPreferredChannelId] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch(`${BASE}/api/branding`)
+      .then(r => r.ok ? r.json() as Promise<{ appName?: string }> : null)
+      .then(d => { if (d?.appName) setPlatformName(d.appName); })
+      .catch(() => { /* use default */ });
+  }, []);
 
   useEffect(() => {
     fetch(`${BASE}/api/portal/${token}`)
@@ -414,7 +422,7 @@ export default function PartnerPortalPage() {
         </div>
 
         <p style={{ marginTop: 40, fontSize: 11.5, color: DIS, textAlign: 'center', lineHeight: 1.6 }}>
-          Delivered by ChannelOps · This link is private to {data.partner.name}
+          Delivered by {platformName} · This link is private to {data.partner.name}
         </p>
       </div>
     </div>

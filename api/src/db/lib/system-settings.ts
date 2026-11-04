@@ -3,6 +3,7 @@ import { systemSettings } from '../index.js';
 import { getDb } from '../../database.js';
 
 const DEFAULTS: Record<string, string> = {
+  app_name:                'ChannelOps',
   ai_format_model:         'claude-sonnet-4-6',
   ai_format_max_tokens:    '2048',
   ai_classify_model:       'claude-haiku-4-5-20251001',
@@ -33,6 +34,29 @@ export async function getSystemSetting(key: string): Promise<string> {
   } catch {
     return DEFAULTS[key] ?? '';
   }
+}
+
+// ─── App name cache ──────────────────────────────────────────────────────────
+// 60-second TTL so changing app_name via admin PATCH reflects quickly without
+// hitting the DB on every email or request.
+
+let _cachedAppName: string | null = null;
+let _cacheExpiresAt = 0;
+
+export async function getAppName(): Promise<string> {
+  if (_cachedAppName !== null && Date.now() < _cacheExpiresAt) {
+    return _cachedAppName;
+  }
+  const val = await getSystemSetting('app_name');
+  const name = val || (process.env['APP_NAME'] ?? 'ChannelOps');
+  _cachedAppName = name;
+  _cacheExpiresAt = Date.now() + 60_000;
+  return name;
+}
+
+export function invalidateAppNameCache(): void {
+  _cachedAppName = null;
+  _cacheExpiresAt = 0;
 }
 
 export async function getAllSystemSettings(db: ReturnType<typeof getDb>): Promise<Record<string, string>> {
