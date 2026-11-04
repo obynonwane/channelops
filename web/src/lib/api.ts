@@ -29,10 +29,10 @@ async function req<T>(
 // ─── Auth ──────────────────────────────────────────────────────────────────
 
 export const auth = {
-  signUp: (name: string, email: string, password: string) =>
+  signUp: (firstName: string, lastName: string, email: string, password: string) =>
     req('/api/auth/sign-up/email', {
       method: 'POST',
-      body: JSON.stringify({ name, email, password }),
+      body: JSON.stringify({ firstName, lastName, email, password }),
     }),
 
   signIn: (email: string, password: string) =>
@@ -584,7 +584,7 @@ export const onboarding = {
 export const invites = {
   get: (token: string) => req<InviteDetails>(`/api/invite/${token}`),
 
-  accept: (token: string, body: { name: string; password: string }) =>
+  accept: (token: string, body: { firstName: string; lastName: string; password: string }) =>
     req<{ ok: boolean }>(`/api/invite/${token}/accept`, {
       method: 'POST',
       body: JSON.stringify(body),

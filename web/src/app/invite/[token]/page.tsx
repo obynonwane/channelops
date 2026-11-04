@@ -22,7 +22,8 @@ export default function InvitePage() {
   const [details, setDetails] = useState<InviteDetails | null>(null);
   const [loadError, setLoadError] = useState('');
   const [loading, setLoading] = useState(true);
-  const [name, setName] = useState('');
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
@@ -58,7 +59,7 @@ export default function InvitePage() {
     setSubmitting(true);
     setSubmitError('');
     try {
-      await invites.accept(token, { name, password });
+      await invites.accept(token, { firstName, lastName, password });
       router.push('/sign-in?invited=1');
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : 'Something went wrong');
@@ -143,9 +144,15 @@ export default function InvitePage() {
           </p>
         </div>
 
-        <div>
-          <label style={{ display: 'block', fontSize: 13, fontWeight: 500, marginBottom: 5, color: '#0F0E0C' }}>Your name</label>
-          <input type="text" required className="input" placeholder="Ada Lovelace" value={name} onChange={e => setName(e.target.value)} autoComplete="name"/>
+        <div style={{ display: 'flex', gap: 10 }}>
+          <div style={{ flex: 1 }}>
+            <label style={{ display: 'block', fontSize: 13, fontWeight: 500, marginBottom: 5, color: '#0F0E0C' }}>First name</label>
+            <input type="text" required className="input" placeholder="Ada" value={firstName} onChange={e => setFirstName(e.target.value)} autoComplete="given-name"/>
+          </div>
+          <div style={{ flex: 1 }}>
+            <label style={{ display: 'block', fontSize: 13, fontWeight: 500, marginBottom: 5, color: '#0F0E0C' }}>Last name</label>
+            <input type="text" required className="input" placeholder="Lovelace" value={lastName} onChange={e => setLastName(e.target.value)} autoComplete="family-name"/>
+          </div>
         </div>
 
         <div>

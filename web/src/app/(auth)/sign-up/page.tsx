@@ -8,7 +8,8 @@ import { AuthPage, SocialButton, GoogleIcon, MicrosoftIcon, Divider, ErrorBanner
 
 export default function SignUpPage() {
   const router = useRouter();
-  const [name, setName] = useState('');
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -19,7 +20,7 @@ export default function SignUpPage() {
     setLoading(true);
     setError('');
     try {
-      await auth.signUp(name, email, password);
+      await auth.signUp(firstName, lastName, email, password);
       router.push('/dashboard');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Sign up failed');
@@ -41,9 +42,15 @@ export default function SignUpPage() {
       <Divider label="or"/>
 
       <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <div>
-          <label style={{ display: 'block', fontSize: 13, fontWeight: 500, marginBottom: 5, color: '#0F172A' }}>Your name</label>
-          <input type="text" required value={name} onChange={e => setName(e.target.value)} className="input" placeholder="Ada Lovelace" autoComplete="name"/>
+        <div style={{ display: 'flex', gap: 10 }}>
+          <div style={{ flex: 1 }}>
+            <label style={{ display: 'block', fontSize: 13, fontWeight: 500, marginBottom: 5, color: '#0F172A' }}>First name</label>
+            <input type="text" required value={firstName} onChange={e => setFirstName(e.target.value)} className="input" placeholder="Ada" autoComplete="given-name"/>
+          </div>
+          <div style={{ flex: 1 }}>
+            <label style={{ display: 'block', fontSize: 13, fontWeight: 500, marginBottom: 5, color: '#0F172A' }}>Last name</label>
+            <input type="text" required value={lastName} onChange={e => setLastName(e.target.value)} className="input" placeholder="Lovelace" autoComplete="family-name"/>
+          </div>
         </div>
         <div>
           <label style={{ display: 'block', fontSize: 13, fontWeight: 500, marginBottom: 5, color: '#0F172A' }}>Work email</label>
