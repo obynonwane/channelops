@@ -7,6 +7,8 @@
 
 import { eq, and } from 'drizzle-orm';
 import { createDb, announcements, orgs, users, spaces } from '../db/index.js';
+import { sendEmail } from '../services/mailer.js';
+import { approvalOooBackupEmail, approvalStuckEmail } from '../lib/email-templates.js';
 
 export async function processApprovalEscalations(): Promise<void> {
   const db = createDb(process.env['DATABASE_URL']!);
@@ -38,27 +40,21 @@ export async function processApprovalEscalations(): Promise<void> {
     // We log the reroute — space config is not mutated (backup is per-user, not permanent)
     console.log(`[approval-escalation] OOO reroute: ann=${ann.id} designated=${designated.id} backup=${designated.approvalBackupUserId}`);
 
-    const resendKey = process.env['RESEND_API_KEY'];
     const appUrl = process.env['APP_URL'] ?? 'https://app.channelops.io';
-    if (resendKey) {
-      const backup = await db.query.users.findFirst({
-        where: eq(users.id, designated.approvalBackupUserId),
-        columns: { email: true, name: true },
-      });
-      if (backup) {
-        await fetch('https://api.resend.com/emails', {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${resendKey}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            from: process.env['EMAIL_FROM'] ?? 'ChannelOps <noreply@channelops.io>',
-            to: backup.email,
-            subject: `You have a pending approval (covering for OOO team member)`,
-            html: `<p>Hi ${backup.name},</p>
-<p>You are covering approval duties while your colleague is out. An announcement is waiting for your review.</p>
-<p><a href="${appUrl}/announcements/${ann.id}">Review it now →</a></p>`,
-          }),
-        }).catch(err => console.error(`[approval-escalation] OOO backup email failed:`, err));
-      }
+    const backup = await db.query.users.findFirst({
+      where: eq(users.id, designated.approvalBackupUserId),
+      columns: { email: true, name: true },
+    });
+    if (backup) {
+      await sendEmail({
+        to: backup.email,
+        subject: `You have a pending approval (covering for OOO team member)`,
+        html: approvalOooBackupEmail({
+          backupName: backup.name ?? 'there',
+          announcementUrl: `${appUrl}/announcements/${ann.id}`,
+        }),
+        text: `Hi ${backup.name},\n\nYou are covering approval duties while your colleague is out. An announcement is waiting for your review.\n\n${appUrl}/announcements/${ann.id}`,
+      }).catch(err => console.error('[approval-escalation] OOO backup email failed:', err));
     }
   }
 
@@ -110,30 +106,21 @@ export async function processApprovalEscalations(): Promise<void> {
       });
 
       const escalateTargets = owners.filter(u => u.orgRole === 'org_owner' || u.orgRole === 'org_admin');
-      const resendKey = process.env['RESEND_API_KEY'];
       const appUrl = process.env['APP_URL'] ?? 'https://app.channelops.io';
 
-      if (resendKey && escalateTargets.length > 0) {
-        for (const target of escalateTargets) {
-          await fetch('https://api.resend.com/emails', {
-            method: 'POST',
-            headers: {
-              Authorization: `Bearer ${resendKey}`,
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-              from: process.env['EMAIL_FROM'] ?? 'ChannelOps <noreply@channelops.io>',
-              to: target.email,
-              subject: `⚠ Approval stuck — "${ann.title}" needs attention`,
-              html: `<p>Hi ${target.name},</p>
-<p>The announcement <strong>"${ann.title}"</strong> has been pending approval for over ${ann.escalationTimeoutHours} hours and needs attention.</p>
-<p><a href="${appUrl}/announcements/${ann.id}">Review it now →</a></p>`,
-            }),
-          }).catch(err => {
-            console.error(`[approval-escalation] email failed for ${target.email}:`, err);
-          });
-        }
-      }
+      await Promise.allSettled(escalateTargets.map(target =>
+        sendEmail({
+          to: target.email,
+          subject: `⚠ Approval stuck — "${ann.title}" needs attention`,
+          html: approvalStuckEmail({
+            adminName: target.name ?? 'there',
+            announcementTitle: ann.title,
+            hoursStuck: ann.escalationTimeoutHours ?? 0,
+            announcementUrl: `${appUrl}/announcements/${ann.id}`,
+          }),
+          text: `Hi ${target.name},\n\n"${ann.title}" has been pending approval for over ${ann.escalationTimeoutHours} hours.\n\nReview: ${appUrl}/announcements/${ann.id}`,
+        }).catch(err => console.error(`[approval-escalation] email failed for ${target.email}:`, err))
+      ));
 
       console.log(`[approval-escalation] escalated ${ann.id} "${ann.title}" — notified ${escalateTargets.length} admins`);
     }

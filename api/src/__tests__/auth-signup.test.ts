@@ -79,6 +79,19 @@ async function getSession(cookie: string, ip = '10.0.0.1'): Promise<{ user: { id
   }
 }
 
+// BA fires databaseHooks.user.create.after asynchronously — the sign-up HTTP
+// response returns before the hook's DB transaction commits. Poll here so each
+// beforeAll waits for the users row before its it-blocks start querying it.
+async function waitForAppUser(userId: string, timeoutMs = 8000): Promise<void> {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    const row = await getDb().query.users.findFirst({ where: eq(users.id, userId) });
+    if (row) return;
+    await new Promise(r => setTimeout(r, 200));
+  }
+  // Don't throw — let individual it-blocks produce their own assertion failures.
+}
+
 async function cleanupUser(userId: string): Promise<void> {
   if (!userId) return;
   const db = getDb();
@@ -107,6 +120,7 @@ describe('sign-up with firstName + lastName', () => {
     const body = await res.json() as { user: { id: string; name: string } };
     userId = body.user.id;
     cookie = extractCookie(res);
+    await waitForAppUser(userId);
   });
 
   afterAll(() => cleanupUser(userId));
@@ -161,6 +175,7 @@ describe('sign-up with name only (backwards compat)', () => {
     expect(res.status).toBe(200);
     const body = await res.json() as { user: { id: string } };
     userId = body.user.id;
+    await waitForAppUser(userId);
   });
 
   afterAll(() => cleanupUser(userId));
@@ -196,6 +211,7 @@ describe('sign-up with firstName only (no lastName, no name)', () => {
     const body = await res.json() as { user: { id: string; name: string } };
     userId = body.user.id;
     cookie = extractCookie(res);
+    await waitForAppUser(userId);
   });
 
   afterAll(() => cleanupUser(userId));
@@ -232,6 +248,7 @@ describe('sign-up with firstName, lastName, AND explicit name', () => {
     const body = await res.json() as { user: { id: string } };
     userId = body.user.id;
     cookie = extractCookie(res);
+    await waitForAppUser(userId);
   });
 
   afterAll(() => cleanupUser(userId));
@@ -309,6 +326,7 @@ describe('org + space bootstrap after sign-up', () => {
     expect(res.status).toBe(200);
     const body = await res.json() as { user: { id: string } };
     userId = body.user.id;
+    await waitForAppUser(userId);
   });
 
   afterAll(() => cleanupUser(userId));
@@ -350,6 +368,7 @@ describe('trial duration comes from system_settings', () => {
     expect(res.status).toBe(200);
     const body = await res.json() as { user: { id: string } };
     userId = body.user.id;
+    await waitForAppUser(userId);
   });
 
   afterAll(() => cleanupUser(userId));

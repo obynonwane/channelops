@@ -6,16 +6,17 @@ import {
   endpointMonitorMaintenanceWindows,
 } from '../db/index.js';
 import { sendEmail } from '../services/mailer.js';
+import { endpointDownEmail, endpointRecoveredEmail } from '../lib/email-templates.js';
 import { evaluateMonitorRules } from './monitor-rules.js';
 
 export interface EndpointMonitorJob {
   monitorId: string;
 }
 
-async function sendAlert(contacts: string[], subject: string, text: string): Promise<void> {
+async function sendAlert(contacts: string[], subject: string, text: string, html?: string): Promise<void> {
   if (contacts.length === 0) return;
   try {
-    await sendEmail({ to: contacts, subject, text });
+    await sendEmail({ to: contacts, subject, text, ...(html && { html }) });
   } catch {
     // non-fatal
   }
@@ -232,7 +233,14 @@ export async function processEndpointMonitorCheck(data: EndpointMonitorJob): Pro
       await sendAlert(
         alertContacts,
         `🔴 ${monitor.name} is DOWN`,
-        `Your endpoint ${monitor.url} is DOWN.\n\nError: ${errorDetail}\nResponse time: ${responseTimeMs}ms\nTime: ${now.toISOString()}\n\nMonitored by ChannelOps.`,
+        `Your endpoint ${monitor.url} is DOWN.\n\nError: ${errorDetail}\nTime: ${now.toISOString()}`,
+        endpointDownEmail({
+          monitorName: monitor.name,
+          monitorUrl: `${process.env['APP_URL'] ?? 'https://app.channelops.io'}/endpoint-monitors`,
+          statusCode: statusCode ?? null,
+          errorMessage: error ?? null,
+          checkedAt: now.toISOString(),
+        }),
       );
     }
   } else {
@@ -250,14 +258,16 @@ export async function processEndpointMonitorCheck(data: EndpointMonitorJob): Pro
       .where(eq(endpointMonitors.id, monitorId));
 
     if (recovered && monitor.alertOnRecovery) {
-      const downtimeMs = monitor.currentIncidentStart
-        ? now.getTime() - monitor.currentIncidentStart.getTime()
-        : null;
-      const downtimeStr = downtimeMs ? `Downtime: ${Math.round(downtimeMs / 1000)}s` : '';
       await sendAlert(
         alertContacts,
         `✅ ${monitor.name} recovered`,
-        `Your endpoint ${monitor.url} is back UP.\nResponse time: ${responseTimeMs}ms\n${downtimeStr}\nTime: ${now.toISOString()}\n\nMonitored by ChannelOps.`,
+        `Your endpoint ${monitor.url} is back UP.\nResponse time: ${responseTimeMs}ms\nTime: ${now.toISOString()}`,
+        endpointRecoveredEmail({
+          monitorName: monitor.name,
+          monitorUrl: `${process.env['APP_URL'] ?? 'https://app.channelops.io'}/endpoint-monitors`,
+          responseMs: responseTimeMs,
+          recoveredAt: now.toISOString(),
+        }),
       );
     }
   }

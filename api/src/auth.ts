@@ -8,6 +8,8 @@ import {
 } from './db/index.js';
 import { getDb } from './database.js';
 import { getSystemSetting } from './db/lib/system-settings.js';
+import { sendEmail } from './services/mailer.js';
+import { passwordResetEmail } from './services/email-templates.js';
 
 // Emails registered here skip the org-bootstrap hook.
 // The invite-accept route sets this before calling signUpEmail.
@@ -84,22 +86,13 @@ function makeAuth() {
     emailAndPassword: {
       enabled: true,
       sendResetPassword: async ({ user, url }) => {
-        const from = process.env['EMAIL_FROM'] ?? 'ChannelOps <noreply@channelops.io>';
-        const resendKey = process.env['RESEND_API_KEY'];
-        if (resendKey) {
-          await fetch('https://api.resend.com/emails', {
-            method: 'POST',
-            headers: { Authorization: `Bearer ${resendKey}`, 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              from,
-              to: user.email,
-              subject: `Reset your ${process.env['APP_NAME'] ?? 'ChannelOps'} password`,
-              html: `<p>Hi ${user.name},</p><p>Click the link below to reset your password. It expires in 1 hour.</p><p><a href="${url}">${url}</a></p><p>If you did not request a password reset, ignore this email.</p>`,
-            }),
-          });
-        } else {
-          console.warn('[password-reset] RESEND_API_KEY not set — reset email not sent (token redacted from logs)');
-        }
+        const appName = process.env['APP_NAME'] ?? 'ChannelOps';
+        await sendEmail({
+          to: user.email,
+          subject: `Reset your ${appName} password`,
+          html: passwordResetEmail({ name: user.name, url }),
+          text: `Hi ${user.name},\n\nReset your password: ${url}\n\nThis link expires in 1 hour. If you did not request a reset, ignore this email.`,
+        }).catch(err => console.error('[password-reset] email failed:', err));
       },
     },
 
@@ -151,9 +144,12 @@ function makeAuth() {
             const firstName = (typeof userAny['firstName'] === 'string' ? userAny['firstName'] : '') || '';
             const lastName  = (typeof userAny['lastName']  === 'string' ? userAny['lastName']  : '') || '';
 
-            await db.transaction(async tx => {
-              const trialDaysStr = await getSystemSetting('trial_duration_days');
-              const trialDays = parseInt(trialDaysStr, 10) || 14;
+            // Fetch settings before opening the transaction so we don't hold
+            // two DB connections simultaneously (one for the tx, one for the query).
+            const trialDaysStr = await getSystemSetting('trial_duration_days');
+            const trialDays = parseInt(trialDaysStr, 10) || 14;
+
+            const bootstrap = async () => db.transaction(async tx => {
               const trialEndsAt = new Date();
               trialEndsAt.setDate(trialEndsAt.getDate() + trialDays);
 
@@ -197,6 +193,24 @@ function makeAuth() {
                 addedBy: user.id,
               });
             });
+
+            // Retry up to 3 times with exponential backoff — transient pool
+            // exhaustion under load should not silently lose the org bootstrap.
+            let lastErr: unknown;
+            for (let attempt = 0; attempt < 3; attempt++) {
+              try {
+                await bootstrap();
+                lastErr = undefined;
+                break;
+              } catch (err) {
+                lastErr = err;
+                console.error(`[auth:bootstrap] attempt ${attempt + 1} failed for ${user.email}:`, err);
+                await new Promise(r => setTimeout(r, 100 * Math.pow(2, attempt)));
+              }
+            }
+            if (lastErr) {
+              console.error('[auth:bootstrap] org/space creation failed after 3 attempts for', user.email);
+            }
           },
         },
       },

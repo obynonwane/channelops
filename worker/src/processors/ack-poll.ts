@@ -9,6 +9,8 @@ import { createDb, announcementAcks, announcements, channels, platformConnection
 import { emitWebhookEvent } from '../lib/emit-webhook.js';
 import { notifyOrgAdmins } from '../lib/notify-org.js';
 import { pollDiscordReactions } from '../senders/discord.js';
+import { sendEmail } from '../services/mailer.js';
+import { ackOverdueEmail } from '../lib/email-templates.js';
 
 async function markAcknowledged(
   db: ReturnType<typeof createDb>,
@@ -159,8 +161,6 @@ export async function processAckPoll(): Promise<void> {
     columns: { id: true, orgId: true, title: true, ackDeadlineAt: true, maxAckFollowUps: true },
   });
 
-  const resendKey = process.env['RESEND_API_KEY'];
-
   for (const ann of overdueAnns) {
     const overdue = await db.query.announcementAcks.findMany({
       where: and(
@@ -169,7 +169,6 @@ export async function processAckPoll(): Promise<void> {
       ),
     });
     if (overdue.length === 0) continue;
-    if (!resendKey) continue;
 
     const maxNudges = ann.maxAckFollowUps ?? 3;
 
@@ -184,21 +183,19 @@ export async function processAckPoll(): Promise<void> {
       });
       if (!channel) continue;
 
-      const sent = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${resendKey}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          from: process.env['EMAIL_FROM'] ?? 'ChannelOps <noreply@channelops.io>',
-          to: channel.externalId,
-          subject: `Reminder: action required — "${ann.title}"`,
-          html: `<p>This is a reminder that your acknowledgment is overdue for the message <strong>"${ann.title}"</strong>.</p>
-<p><a href="${appUrl}/ack/${ack.ackToken}">Click here to confirm →</a></p>
-<p>Need more time? <a href="${appUrl}/ack/extend?token=${ack.ackToken}">Request an extension</a></p>`,
+      const sent = await sendEmail({
+        to: channel.externalId,
+        subject: `Reminder: action required — "${ann.title}"`,
+        html: ackOverdueEmail({
+          announcementTitle: ann.title,
+          ackUrl: `${appUrl}/ack/${ack.ackToken}`,
+          extendUrl: `${appUrl}/ack/extend?token=${ack.ackToken}`,
         }),
-      }).catch(() => null);
+        text: `Reminder: your acknowledgment is overdue for "${ann.title}".\n\nConfirm: ${appUrl}/ack/${ack.ackToken}\nRequest extension: ${appUrl}/ack/extend?token=${ack.ackToken}`,
+      }).then(() => true).catch(() => false);
 
       // Increment nudge counter on successful send
-      if (sent?.ok) {
+      if (sent) {
         await db
           .update(announcementAcks)
           .set({ nudgeCount: ack.nudgeCount + 1 })
