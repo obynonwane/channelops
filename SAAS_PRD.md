@@ -14914,3 +14914,563 @@ All design tokens are declared as module-level `const` at the top of `page.tsx`
 string via `<style dangerouslySetInnerHTML={{ __html: GS }}/>`. No external
 CSS files or Tailwind classes are used in the landing page — it is fully
 self-contained with inline styles and the injected global sheet.
+---
+
+## 47. Implemented Features — Specification Reference
+
+This section documents features that were implemented and are live in the codebase
+but were not fully specified in earlier PRD sections. Each subsection provides the
+authoritative spec for its feature. Where an earlier section mentioned the feature
+in passing, the cross-reference is noted.
+
+---
+
+### 47.1 Emergency Stop
+
+> Cross-reference: §7 mentions the Emergency Stop UI concept. This section is the
+> API and behaviour specification.
+
+Emergency Stop lets any org_owner or org_admin instantly halt all outgoing sends.
+Scheduled announcements are held (not cancelled), active reminders are paused, and
+ack follow-ups are suppressed. Already in-flight messages are not recalled.
+
+**API**
+
+```
+GET  /api/emergency-stop
+     → { active: boolean, activatedAt: string | null }
+
+POST /api/emergency-stop/activate
+     body: { reason?: string }
+     → { ok: true, activatedAt: string }
+
+POST /api/emergency-stop/deactivate
+     → { ok: true }
+```
+
+**DB column:** `orgs.emergencyStopActive` (boolean), `orgs.emergencyStopAt` (timestamptz).
+
+**Auth:** session required, any org member can read; activate/deactivate requires
+org_owner or org_admin role.
+
+**Worker behaviour:** the announcement dispatcher and reminder processor both check
+`orgs.emergencyStopActive` before dispatching. If active, the job is re-queued with
+a 60-second delay and continues to hold until deactivated.
+
+---
+
+### 47.2 Link Tracking — Redirect Handler
+
+> Cross-reference: §8.8 describes the operator-facing UX. This section specifies the
+> server-side redirect behaviour.
+
+Short links are generated at announcement send time when link tracking is enabled.
+Each URL in the announcement body is replaced with a short link of the form
+`https://clicks.channelops.io/XXXXXXXX` (8-character alphanumeric code).
+
+**Redirect route** (no auth — public):
+
+```
+GET /l/:shortCode
+    → 302 redirect to the original URL
+      (records click: timestamp, partner_id, announcement_id, platform, channel_id)
+```
+
+**Invalid / expired codes:** returns a styled 404 HTML page — never a JSON error,
+because the recipient is a person in a browser.
+
+**Click data shape (table: `linkClicks`):**
+
+| Column           | Type        | Description                              |
+| ---------------- | ----------- | ---------------------------------------- |
+| shortCode        | text        | 8-char identifier                        |
+| originalUrl      | text        | The destination URL                      |
+| announcementId   | uuid        | FK → announcements                       |
+| orgId            | uuid        | FK → orgs                                |
+| partnerId        | uuid        | FK → partners (nullable if unknown)      |
+| channelId        | uuid        | FK → channels                            |
+| clickedAt        | timestamptz | NULL until first click                   |
+| clickCount       | integer     | Incremented on each click (same code)    |
+
+**Link tracking opt-in** is stored on `announcements.trackLinks` (boolean).
+
+---
+
+### 47.3 Announcement Language Variants
+
+> New feature — not previously documented.
+
+An announcement can have multiple language variants. Each variant stores an
+alternative `source` (the markdown body) for a specific IETF language tag.
+When a channel's preferred language is set, the dispatcher picks the matching
+variant automatically; if none matches, the default announcement source is used.
+
+**API** (all routes require session; announcement must belong to the caller's org):
+
+```
+GET  /api/announcements/:id/lang-variants
+     → { variants: [{ id, language, source, createdAt }] }
+
+POST /api/announcements/:id/lang-variants
+     body: { language: string, source: string }
+     → { variant: { id, language, source } }
+     — 409 if the language already has a variant
+
+POST /api/announcements/:id/lang-variants/translate
+     body: { language: string }
+     → { variant: { id, language, source } }
+     — Calls Anthropic (claude-haiku-5-5) to translate the default source
+       into the requested language. Requires BYOK Anthropic key or org AI quota.
+     — 503 if no Anthropic key is configured.
+
+DELETE /api/announcements/:id/lang-variants/:language
+     → { ok: true }
+```
+
+**Partner preferred language:**
+
+```
+PUT /api/partners/:id/language
+    body: { language: string }
+    → { ok: true }
+```
+
+**DB table:** `announcementLangVariants` — columns: `id`, `announcementId`,
+`orgId`, `language` (unique per announcement), `source`, `createdAt`.
+
+---
+
+### 47.4 Acknowledgment Escalation
+
+> Cross-reference: §19 covers the ack UX. This section specifies the escalation
+> configuration and progress API.
+
+When ack tracking is active on an announcement, an optional escalation policy can
+be attached. If the acknowledgment deadline passes with pending targets remaining,
+the escalation fires: it can create a support ticket, notify designated contacts,
+or both.
+
+**API** (all routes require session):
+
+```
+GET  /api/announcements/:id/ack-escalation
+     → { config: EscalationConfig | null, events: EscalationEvent[] }
+
+PUT  /api/announcements/:id/ack-escalation
+     body: {
+       delayHours: number,       // fire this many hours after deadline
+       createTicket: boolean,    // create a Linear/Jira ticket
+       contacts: [{ name: string, email: string }]
+     }
+     → { config: { id, delayHours, createTicket, contacts: [...] } }
+
+DELETE /api/announcements/:id/ack-escalation
+     → { ok: true }
+
+GET  /api/announcements/:id/ack-progress
+     → {
+         announcementId: string,
+         deadline: string | null,
+         total: number,
+         acknowledged: number,
+         extended: number,
+         pending: number,
+         acks: [{ partnerId, status, ackedAt, extendedAt }]
+       }
+```
+
+**DB tables:** `ackEscalationConfigs`, `ackEscalationContacts`, `ackEscalationEvents`.
+
+---
+
+### 47.5 Browser Push Notifications
+
+> New feature — not previously documented.
+
+Operators can subscribe to Web Push notifications in their browser. When subscribed,
+they receive push notifications for the same events configured in §9 Notification
+Preferences (send failures, approval requests, deadline summaries, etc.).
+
+**API** (all routes require session):
+
+```
+POST /api/push/subscribe
+     body: {
+       endpoint: string,          // browser push endpoint URL
+       keys: { p256dh: string, auth: string }
+     }
+     → { ok: true }
+     — Upserts the subscription for the current user+device.
+       If the same endpoint already exists, it is updated in place.
+
+POST /api/push/unsubscribe
+     body: { endpoint: string }
+     → { ok: true }
+
+GET  /api/push/vapid-public-key
+     → { publicKey: string }     // VAPID public key for client-side subscription
+```
+
+**Environment variables required:** `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`,
+`VAPID_SUBJECT` (e.g. `mailto:support@channelops.io`).
+
+**DB table:** `pushSubscriptions` — columns: `id`, `orgId`, `userId`, `endpoint`,
+`p256dh`, `auth`, `userAgent`, `createdAt`, `updatedAt`.
+
+**Browser support:** Chrome, Edge, Firefox (Safari requires `SAFARI_PUSH_ID`).
+
+---
+
+### 47.6 Operator Presence (Real-time SSE)
+
+> New feature — not previously documented.
+
+When multiple operators have the same announcement or conversation open, their
+avatars are shown in real time ("3 people are viewing this"). This prevents
+duplicate replies and coordinates concurrent approval actions.
+
+**API** (all routes require session):
+
+```
+POST /api/presence/join
+     body: { announcementId: string }
+     → { ok: true }
+
+POST /api/presence/leave
+     body: { announcementId: string }
+     → { ok: true }
+
+POST /api/presence/heartbeat
+     body: { announcementId: string }
+     → { ok: true }
+
+GET  /api/presence/:announcementId/stream
+     → Server-Sent Events stream
+       event data: JSON array of { userId, name, initials, color, lastSeen }
+       Streams updates to all subscribers whenever the viewer list changes.
+       Heartbeat timeout: 30 seconds (clients should POST /heartbeat every 15s).
+```
+
+**Implementation:** in-memory per process — presence is not persisted to DB and
+resets on process restart. Scale-out requires a Redis pub/sub adapter.
+
+**UI:** shown as a row of coloured initials avatars in the announcement detail
+header and the approval panel.
+
+---
+
+### 47.7 Platform Credit Systems
+
+> Cross-reference: §5.6 mentions SMS credits. This section extends the spec to
+> all four platform credit systems.
+
+ChannelOps uses a credit model for platforms whose per-message costs are variable
+or carrier-dependent: **SMS, WhatsApp, Line, and Viber**. Each platform has an
+independent credit account per org.
+
+**Credit API endpoints:**
+
+```
+GET  /api/sms-credits        → { balance, cap, monthlyUsed, reservedNumbers, transactions }
+GET  /api/whatsapp-credits   → { balance, transactions }
+GET  /api/line-credits       → { balance, cap, monthlyUsed, transactions }
+GET  /api/viber-credits      → { balance, transactions }
+```
+
+All four share the same response shape: `balance` (integer credits remaining),
+`transactions` (last 20, most recent first), and platform-specific fields.
+
+**Credit tiers (monthly allocation by plan):**
+
+| Plan     | SMS   | WhatsApp | Line   | Viber  |
+| -------- | ----- | -------- | ------ | ------ |
+| Starter  | 500   | 500      | 500    | 500    |
+| Standard | 2,000 | 2,000    | 2,000  | 2,000  |
+| Pro      | 5,000 | 5,000    | 5,000  | 5,000  |
+| Volume   | 15,000| 15,000   | 15,000 | 15,000 |
+
+Credits reset at billing cycle start. Overages are billed at the platform's
+overage rate. Purchasing additional credits: `POST /api/sms-credits/purchase`,
+`POST /api/whatsapp-credits/purchase`, etc.
+
+**DB tables:** `smsCreditAccounts`, `smsCreditTransactions`, `waCreditAccounts`,
+`waCreditTransactions`, `lineCreditAccounts`, `lineCreditTransactions`,
+`viberCreditAccounts`, `viberCreditTransactions`.
+
+---
+
+### 47.8 Email Usage Tracking
+
+> New feature — not previously documented.
+
+Monthly email send volume is tracked against a plan cap. Operators can see their
+current usage, remaining capacity, and overage rate before they exceed the cap.
+
+**API** (session required):
+
+```
+GET /api/email-usage
+    → {
+        used: number,                            // sends this calendar month
+        cap: number,                             // plan monthly cap
+        remaining: number,                       // max(0, cap - used)
+        overageRatePerThousandCents: number      // cost in cents per 1,000 overage sends
+      }
+```
+
+Overage sends are charged automatically at the end of the billing cycle. No hard
+block is enforced — operators are notified (§9 event: `email_cap_approaching`) when
+usage reaches 80% of cap.
+
+---
+
+### 47.9 Approval Availability (Out-of-Office)
+
+> Cross-reference: §3254 and §21 mention this setting. This section is the
+> implementation spec.
+
+Approvers can mark themselves as unavailable and designate a backup approver.
+When an announcement enters the approval queue and the primary approver is OOO,
+the system routes the approval request to the designated backup.
+
+**API** (all routes require session):
+
+```
+GET  /api/approval-availability
+     → {
+         isUnavailable: boolean,
+         unavailableUntil: string | null,       // ISO date
+         backupUserId: string | null,
+         backupUser: { id, name, email } | null
+       }
+
+PATCH /api/approval-availability
+      body: {
+        unavailableUntil: string | null,         // ISO date; null = clear OOO
+        backupUserId: string | null              // must be a member of the same org
+      }
+      → { ok: true }
+
+GET  /api/approval-availability/org-members
+     → { members: [{ id, name, email }] }       // for the backup-user picker
+```
+
+**DB columns on `users`:** `approvalUnavailableUntil` (timestamptz),
+`approvalBackupUserId` (uuid FK → users).
+
+---
+
+### 47.10 Email Bounce Processing (Resend Webhook)
+
+> New feature — not previously documented.
+
+ChannelOps listens for email bounce and complaint events from Resend and
+automatically adds affected email addresses to the org's suppression list,
+preventing future sends to those addresses.
+
+**Inbound webhook:**
+
+```
+POST /webhooks/resend
+     Content-Type: application/json
+     (Svix signature verification via RESEND_WEBHOOK_SECRET env var)
+
+     Handled events:
+       email.bounced       → adds to blockList with reason 'bounce'
+       email.complained    → adds to blockList with reason 'bounce'
+       (all other events)  → 200 OK, no action
+```
+
+**Registration:** configure this URL in the Resend dashboard under
+"Webhooks". Set `RESEND_WEBHOOK_SECRET` to the signing secret Resend provides.
+
+**DB table:** `blockList` — columns: `id`, `orgId`, `identifier` (email),
+`platform` (`'email'`), `reason` (`'bounce'`), `createdAt`.
+
+---
+
+### 47.11 Data Archive to External Storage
+
+> New feature — not previously documented.
+
+Scale and Enterprise orgs can configure long-term archiving of announcement
+and delivery data to their own S3-compatible bucket (Cloudflare R2, AWS S3,
+MinIO, etc.). Archived data is formatted as newline-delimited JSON.
+
+**API** (session required, Scale/Enterprise plan required):
+
+```
+GET  /api/archive/settings
+     → {
+         enabled: boolean,
+         retentionYears: number,          // 1–10, default 7
+         s3Bucket: string | null,
+         s3Prefix: string | null
+       }
+
+PATCH /api/archive/settings
+      body: {
+        enabled?: boolean,
+        retentionYears?: number,          // 1–10
+        s3Bucket?: string | null,
+        s3Prefix?: string | null
+      }
+      → { ok: true }
+      — 403 if org is not on Scale or Enterprise plan
+
+GET  /api/archive
+     query: ?limit=50&offset=0
+     → { archive: [{ announcementId, archivedAt, s3Key, recordCount }], limit, offset }
+
+GET  /api/archive/:announcementId
+     → { entry: { announcementId, archivedAt, s3Key, recordCount } }
+```
+
+**DB columns on `orgs`:** `archiveEnabled`, `archiveRetentionYears`,
+`archiveS3Bucket`, `archiveS3Prefix`.
+
+**Environment variables required:** `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`,
+`R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`.
+
+---
+
+### 47.12 Branded Reach Add-on API
+
+> Cross-reference: §5 at line 1363 describes the Branded Reach add-on commercially.
+> This section is the management API.
+
+Branded Reach is an optional add-on ($49/month) that enables dedicated platform
+identities: a custom `@username` on Telegram, a dedicated WhatsApp number registered
+under the org's own name, and a custom Line Official Account. It is available on
+Scale and Enterprise plans.
+
+**API** (session required):
+
+```
+GET  /api/settings/branded-reach
+     → {
+         isActive: boolean,
+         hasSubscription: boolean,
+         platforms: [{ platform, status, identifier }],
+         activatedAt: string | null
+       }
+
+POST /api/settings/branded-reach/activate
+     body: { platforms: ['telegram' | 'whatsapp' | 'line'] }
+     → { ok: true, subscription: { ... } }
+     — 402 if org is not on Scale or Enterprise plan
+     — 409 if already active
+
+POST /api/settings/branded-reach/deactivate
+     → { ok: true }
+```
+
+**DB table:** `brandedReachSubscriptions` — columns: `id`, `orgId`, `platforms`
+(text[]), `activatedAt`, `deactivatedAt`, `status`.
+
+---
+
+### 47.13 Agent Trigger Public Webhook
+
+> Cross-reference: §43 describes AI agent triggers. This section specifies the
+> inbound webhook endpoint that external systems use to fire a trigger.
+
+Agent trigger rules can be configured to fire when an external HTTP call arrives.
+This lets any system (a CI pipeline, a cron job, a monitoring alert) initiate an
+AI-drafted announcement or action without an operator being present.
+
+**Public webhook endpoint** (no session auth — authenticated by trigger secret):
+
+```
+POST /api/agent-triggers/webhook/:triggerId
+     Header: X-ChannelOps-Secret: <webhookSecret>
+     body:   any JSON payload (passed to the AI as context)
+     → { queued: true, jobId: string }
+     — 404 if trigger not found
+     — 401 if secret does not match (timing-safe comparison)
+```
+
+**Management API** (session required):
+
+```
+GET  /api/agent-triggers
+     → { triggers: [{ id, name, spaceId, webhookUrl, webhookSecret, active }] }
+
+POST /api/agent-triggers
+     body: {
+       name: string,
+       spaceId: string,
+       promptTemplate: string,          // AI prompt, may reference {{payload.*}}
+       channelIds: string[],
+       approvalRequired: boolean
+     }
+     → { trigger: { id, webhookUrl, webhookSecret } }
+
+PATCH /api/agent-triggers/:id
+      body: { name?, promptTemplate?, channelIds?, approvalRequired?, active? }
+      → { trigger }
+
+DELETE /api/agent-triggers/:id
+       → { deleted: true }
+
+POST /api/agent-triggers/:id/test
+     → { queued: true, jobId: string }   // fires with empty payload
+```
+
+**Webhook secret:** auto-generated (UUID v4) at creation time. Rotate by calling
+`PATCH` with `{ rotateSecret: true }`.
+
+---
+
+### 47.14 MCP Server
+
+> Cross-reference: §43 mentions MCP server as a developer feature. This section
+> is the endpoint and capability specification.
+
+ChannelOps exposes a Model Context Protocol (MCP) server endpoint that lets AI
+agents (Claude, GPT-4o, etc.) read and write ChannelOps data using standardised
+JSON-RPC tool calls. The endpoint is authenticated by an API key with `mcp:*` scope.
+
+**Endpoint:**
+
+```
+POST /mcp/v1
+     Authorization: Bearer <api-key>
+     Content-Type: application/json
+     body: JSON-RPC 2.0 request
+
+     → JSON-RPC 2.0 response
+```
+
+**Authentication:** Bearer token resolved against the `apiKeys` table.
+Invalid or missing token → `{ error: { code: -32000, message: 'Unauthorized' } }`.
+
+**Available tools (exposed via tools/list):**
+
+| Tool name                   | Description                                      |
+| --------------------------- | ------------------------------------------------ |
+| `get_channels`              | List connected channels, optionally filtered by platform or space |
+| `get_partners`              | List partners with connection status             |
+| `list_announcements`        | Recent announcements with delivery summary       |
+| `get_announcement`          | Full detail on one announcement including per-channel delivery |
+| `create_announcement`       | Draft a new announcement (does not send)         |
+| `get_conversations`         | Recent inbound partner messages                  |
+| `get_spaces`                | List spaces the API key has access to            |
+| `get_ack_progress`          | Acknowledgment progress for an announcement      |
+| `get_delivery_log`          | Delivery log entries for an announcement         |
+
+**Resources (exposed via resources/list):**
+
+| Resource URI pattern        | Description                                      |
+| --------------------------- | ------------------------------------------------ |
+| `channelops://channels`     | Live channel roster                              |
+| `channelops://partners`     | Partner list                                     |
+| `channelops://spaces`       | Space list                                       |
+
+**Hosting:** same origin as the API (`/mcp/v1`). No separate subdomain required
+for initial deployment (see Open Question §22 Q18).
+
+**API key scope:** keys must have the `mcp:read` scope to call read-only tools,
+and `mcp:write` for create/update tools. Keys are created in Settings → Developer
+API → API Keys.
+
