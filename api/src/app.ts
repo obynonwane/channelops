@@ -52,7 +52,7 @@ import { unsubscribeRoute } from './routes/unsubscribe.js';
 import { managedBotsRoute } from './routes/managed-bots.js';
 import { billingRoute, stripeWebhookRoute } from './routes/billing.js';
 import { crmRoute } from './routes/crm.js';
-import { adminRoute, handleAdminAuthLogin, handleAdminAuthVerify, handleAdminAuthStatus, handleAdminAuthSetupGet, handleAdminAuthSetupPost, handleAdminAuthForgot, handleAdminAuthResetGet, handleAdminAuthResetPost } from './routes/admin.js';
+import { adminRoute, handleAdminAuthLogin, handleAdminAuthVerify, handleAdminAuthStatus, handleAdminAuthSetupGet, handleAdminAuthSetupPost, handleAdminAuthForgot, handleAdminAuthResetGet, handleAdminAuthResetPost, handleAdminAuthLogout } from './routes/admin.js';
 import { ackRoute } from './routes/ack.js';
 import { portalRoute } from './routes/portal.js';
 import { approvalAvailabilityRoute } from './routes/approval-availability.js';
@@ -585,6 +585,7 @@ app.post('/admin/auth/verify', handleAdminAuthVerify);
 app.post('/admin/auth/forgot', handleAdminAuthForgot);
 app.get('/admin/auth/reset', handleAdminAuthResetGet);
 app.post('/admin/auth/reset', handleAdminAuthResetPost);
+app.post('/admin/auth/logout', handleAdminAuthLogout);
 app.route('/admin', adminRoute);
 app.route('/api/managed-bots', managedBotsRoute);
 app.route('/api/portal', portalRoute);  // public — no orgContext

@@ -361,6 +361,31 @@ export async function handleAdminAuthResetPost(c: Context) {
   return c.json({ ok: true });
 }
 
+// ── Public: POST /admin/auth/logout ──────────────────────────────────────────
+// Revokes the current admin session by setting revokedAt on the adminSessions
+// row. Subsequent requests with the same token are rejected by the middleware.
+
+export async function handleAdminAuthLogout(c: Context) {
+  const auth = c.req.header('Authorization');
+  if (!auth?.startsWith('Bearer ')) return c.json({ ok: true }); // already logged out
+
+  const bearer = auth.slice(7);
+  const payload = verifyAdminToken(bearer);
+  if (!payload) return c.json({ ok: true }); // token already invalid
+
+  type JtiPayload = { jti?: string };
+  const raw = verifyToken<JtiPayload>(bearer);
+  if (raw?.jti) {
+    const db = getDb();
+    await db.update(adminSessions)
+      .set({ revokedAt: new Date() })
+      .where(eq(adminSessions.jti, raw.jti))
+      .catch(() => {});
+  }
+
+  return c.json({ ok: true });
+}
+
 export const adminRoute = new Hono<{ Variables: AdminVars }>();
 
 // ── Auth ────────────────────────────────────────────────────────────────────

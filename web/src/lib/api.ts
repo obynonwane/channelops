@@ -19,6 +19,13 @@ async function req<T>(
   });
 
   if (!res.ok) {
+    // Expired or invalid session — bounce to sign-in, except for auth routes
+    // themselves (wrong password returns 401 and must not cause a redirect loop).
+    if (res.status === 401 && !path.startsWith('/api/auth/') && typeof window !== 'undefined') {
+      window.location.href = '/sign-in';
+      // Return a never-resolving promise so callers don't see a stale error
+      return new Promise(() => {}) as Promise<T>;
+    }
     const body = await res.json().catch(() => ({ error: res.statusText }));
     throw new Error((body as { error?: string }).error ?? `HTTP ${res.status}`);
   }
