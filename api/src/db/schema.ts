@@ -1898,6 +1898,32 @@ export const managedBotRequests = pgTable(
   ]
 );
 
+// ── blog_posts ────────────────────────────────────────────────────────────────
+
+export const blogPosts = pgTable(
+  'blog_posts',
+  {
+    id:               uuid('id').primaryKey().defaultRandom(),
+    title:            text('title').notNull(),
+    slug:             text('slug').notNull().unique(),
+    excerpt:          text('excerpt'),
+    contentHtml:      text('content_html').notNull().default(''),
+    authorName:       text('author_name').notNull().default('ChannelOps Team'),
+    status:           text('status').notNull().default('draft'),
+    featuredImageUrl: text('featured_image_url'),
+    tags:             text('tags').array().notNull().default([]),
+    readTimeMinutes:  integer('read_time_minutes').notNull().default(3),
+    publishedAt:      timestamp('published_at', { withTimezone: true }),
+    createdAt:        timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt:        timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [
+    index('blog_posts_status_published_idx').on(t.status, t.publishedAt),
+  ]
+);
+export type BlogPost = typeof blogPosts.$inferSelect;
+export type NewBlogPost = typeof blogPosts.$inferInsert;
+
 // ── org_email_domains ─────────────────────────────────────────────────────────
 // One row per sending domain per org. The first registered becomes primary.
 

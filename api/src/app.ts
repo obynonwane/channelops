@@ -50,6 +50,7 @@ import { linkTrackingRoute } from './routes/link-tracking.js';
 import { resendWebhookRoute } from './routes/resend-webhook.js';
 import { unsubscribeRoute } from './routes/unsubscribe.js';
 import { managedBotsRoute } from './routes/managed-bots.js';
+import { blogRoute } from './routes/blog.js';
 import { billingRoute, stripeWebhookRoute } from './routes/billing.js';
 import { crmRoute } from './routes/crm.js';
 import { adminRoute, handleAdminAuthLogin, handleAdminAuthVerify, handleAdminAuthStatus, handleAdminAuthSetupGet, handleAdminAuthSetupPost, handleAdminAuthForgot, handleAdminAuthResetGet, handleAdminAuthResetPost, handleAdminAuthLogout } from './routes/admin.js';
@@ -588,6 +589,7 @@ app.post('/admin/auth/reset', handleAdminAuthResetPost);
 app.post('/admin/auth/logout', handleAdminAuthLogout);
 app.route('/admin', adminRoute);
 app.route('/api/managed-bots', managedBotsRoute);
+app.route('/api/blog', blogRoute);
 app.route('/api/portal', portalRoute);  // public — no orgContext
 
 // ── Internal: Next.js middleware calls this to resolve a custom domain → org ───
