@@ -17,6 +17,7 @@ interface Post {
   tags: string[];
   readTimeMinutes: number;
   status: 'draft' | 'published';
+  featured: boolean;
 }
 
 function getToken() {
@@ -62,6 +63,7 @@ export default function EditPostPage() {
         tags: post.tags,
         readTimeMinutes: post.readTimeMinutes,
         status: post.status,
+        featured: post.featured,
       }}/>
     </div>
   );

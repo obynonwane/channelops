@@ -35,6 +35,7 @@ const createSchema = z.object({
   featuredImageUrl: z.union([z.string().url(), z.literal('')]).optional(),
   tags:             z.array(z.string()).optional(),
   readTimeMinutes:  z.number().int().min(1).max(120).optional(),
+  featured:         z.boolean().optional(),
 });
 
 const updateSchema = createSchema.partial();
@@ -42,11 +43,12 @@ const updateSchema = createSchema.partial();
 // ── Public: GET / ─────────────────────────────────────────────────────────────
 
 blogRoute.get('/', async c => {
-  const limitRaw  = parseInt(c.req.query('limit')  ?? '20', 10);
+  const limitRaw  = parseInt(c.req.query('limit')  ?? '12', 10);
   const offsetRaw = parseInt(c.req.query('offset') ?? '0',  10);
-  const limit  = Math.min(isNaN(limitRaw)  || limitRaw  < 1  ? 20 : limitRaw,  50);
+  const limit  = Math.min(isNaN(limitRaw)  || limitRaw  < 1  ? 12 : limitRaw,  50);
   const offset = isNaN(offsetRaw) || offsetRaw < 0 ? 0 : offsetRaw;
-  const result = await listPublishedPosts(limit, offset);
+  const tag = c.req.query('tag') ?? undefined;
+  const result = await listPublishedPosts(limit, offset, tag);
   return c.json(result);
 });
 
@@ -91,6 +93,7 @@ blogRoute.post('/admin/posts', zValidator('json', createSchema), async c => {
     featuredImageUrl: body.featuredImageUrl || null,
     tags:             body.tags ?? [],
     readTimeMinutes:  body.readTimeMinutes ?? 3,
+    featured:         body.featured ?? false,
   });
   return c.json({ post }, 201);
 });
@@ -113,6 +116,7 @@ blogRoute.put('/admin/posts/:id', zValidator('json', updateSchema), async c => {
     ...(body.featuredImageUrl !== undefined ? { featuredImageUrl: body.featuredImageUrl || null } : {}),
     ...(body.tags             !== undefined ? { tags:             body.tags }             : {}),
     ...(body.readTimeMinutes  !== undefined ? { readTimeMinutes:  body.readTimeMinutes }  : {}),
+    ...(body.featured         !== undefined ? { featured:         body.featured }         : {}),
   });
   return c.json({ post });
 });

@@ -29,7 +29,7 @@ async function getPost(slug: string): Promise<BlogPost | null> {
     const res = await fetch(`${apiUrl}/api/blog/${encodeURIComponent(slug)}`, { next: { revalidate: 60 } });
     if (res.status === 404) return null;
     if (!res.ok) return null;
-    return await res.json() as BlogPost;
+    return (await res.json() as { post: BlogPost }).post;
   } catch {
     return null;
   }

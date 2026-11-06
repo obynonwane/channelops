@@ -40,6 +40,7 @@ interface PostFormProps {
     tags: string[];
     readTimeMinutes: number;
     status: 'draft' | 'published';
+    featured: boolean;
   };
 }
 
@@ -54,6 +55,7 @@ export default function PostForm({ initialData }: PostFormProps) {
   const [authorName, setAuthorName] = useState(initialData?.authorName ?? 'ChannelOps Team');
   const [featuredImageUrl, setFeaturedImageUrl] = useState(initialData?.featuredImageUrl ?? '');
   const [tagsRaw, setTagsRaw] = useState(initialData?.tags.join(', ') ?? '');
+  const [featured, setFeatured] = useState(initialData?.featured ?? false);
   const [slugTouched, setSlugTouched] = useState(isEdit);
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
@@ -80,6 +82,7 @@ export default function PostForm({ initialData }: PostFormProps) {
       featuredImageUrl: featuredImageUrl.trim() || undefined,
       tags,
       readTimeMinutes: estimatedReadTime,
+      featured,
     };
 
     if (!body.title) { setError('Title is required'); return; }
@@ -257,6 +260,30 @@ export default function PostForm({ initialData }: PostFormProps) {
               ))}
             </div>
           )}
+        </div>
+
+        {/* Featured */}
+        <div style={{ ...sectionStyle, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <div>
+            <p style={{ fontSize: 12, fontWeight: 600, letterSpacing: '0.05em', textTransform: 'uppercase', color: SUB, margin: '0 0 2px' }}>Featured post</p>
+            <p style={{ fontSize: 11, color: SUB, margin: 0 }}>Pinned to the top of the blog listing</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setFeatured(v => !v)}
+            style={{
+              width: 40, height: 24, borderRadius: 12, border: 'none', cursor: 'pointer', flexShrink: 0,
+              background: featured ? ACCENT : '#D1CCC4',
+              position: 'relative', transition: 'background 0.2s',
+            }}
+            aria-pressed={featured}
+          >
+            <span style={{
+              position: 'absolute', top: 3, left: featured ? 18 : 3,
+              width: 18, height: 18, borderRadius: '50%', background: '#fff',
+              transition: 'left 0.2s', display: 'block',
+            }}/>
+          </button>
         </div>
 
         {/* Featured image */}

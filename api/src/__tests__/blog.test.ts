@@ -11,15 +11,16 @@ const mockPost = {
   contentHtml: '<p>Hello</p>',
   authorName: 'ChannelOps Team',
   status: 'published',
+  featured: false,
   featuredImageUrl: null,
-  tags: [],
+  tags: ['product'],
   readTimeMinutes: 2,
   publishedAt: new Date('2026-11-01'),
   createdAt: new Date('2026-11-01'),
   updatedAt: new Date('2026-11-01'),
 };
 
-const mockDraftPost = { ...mockPost, id: 'post-002', slug: 'draft-post', status: 'draft', publishedAt: null };
+const mockDraftPost = { ...mockPost, id: 'post-002', slug: 'draft-post', status: 'draft', tags: [], publishedAt: null };
 
 vi.mock('../routes/admin.js', () => ({
   verifyAdminToken: (t: string) => t === 'valid-admin-token' ? { role: 'admin' } : null,
@@ -73,7 +74,16 @@ describe('GET /api/blog', () => {
     vi.mocked(listPublishedPosts).mockResolvedValue({ posts: [], total: 0 });
     const app = await buildApp();
     await app.request('/api/blog?limit=5&offset=10');
-    expect(listPublishedPosts).toHaveBeenCalledWith(5, 10);
+    expect(listPublishedPosts).toHaveBeenCalledWith(5, 10, undefined);
+  });
+
+  it('passes tag query param to repository', async () => {
+    const { listPublishedPosts } = await import('../repositories/blog-posts.js');
+    vi.mocked(listPublishedPosts).mockResolvedValue({ posts: [mockPost], total: 1 });
+    const app = await buildApp();
+    const res = await app.request('/api/blog?tag=product');
+    expect(res.status).toBe(200);
+    expect(listPublishedPosts).toHaveBeenCalledWith(expect.any(Number), 0, 'product');
   });
 });
 

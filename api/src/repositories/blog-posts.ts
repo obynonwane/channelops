@@ -1,20 +1,23 @@
-import { eq, desc, and, count } from 'drizzle-orm';
+import { eq, desc, and, count, sql } from 'drizzle-orm';
 import { getDb } from '../database.js';
 import { blogPosts, type NewBlogPost } from '../db/index.js';
 
-export async function listPublishedPosts(limit: number, offset: number) {
+export async function listPublishedPosts(limit: number, offset: number, tag?: string) {
   const db = getDb();
+  const baseWhere = tag
+    ? and(eq(blogPosts.status, 'published'), sql`${tag} = ANY(${blogPosts.tags})`)
+    : eq(blogPosts.status, 'published');
   const rows = await db
     .select()
     .from(blogPosts)
-    .where(eq(blogPosts.status, 'published'))
-    .orderBy(desc(blogPosts.publishedAt))
+    .where(baseWhere)
+    .orderBy(desc(blogPosts.featured), desc(blogPosts.publishedAt))
     .limit(limit)
     .offset(offset);
   const countRows = await db
     .select({ value: count() })
     .from(blogPosts)
-    .where(eq(blogPosts.status, 'published'));
+    .where(baseWhere);
   return { posts: rows, total: Number(countRows[0]?.value ?? 0) };
 }
 

@@ -1910,6 +1910,7 @@ export const blogPosts = pgTable(
     contentHtml:      text('content_html').notNull().default(''),
     authorName:       text('author_name').notNull().default('ChannelOps Team'),
     status:           text('status').notNull().default('draft'),
+    featured:         boolean('featured').notNull().default(false),
     featuredImageUrl: text('featured_image_url'),
     tags:             text('tags').array().notNull().default([]),
     readTimeMinutes:  integer('read_time_minutes').notNull().default(3),
