@@ -323,8 +323,8 @@ function HeroText() {
       <h1 className="hero-h1">One message out.</h1>
       <p className="hero-h1-accent">Every response back.</p>
       <p className="hero-sub">
-        Write once in plain language. ChannelOps formats it natively for each
-        platform — Slack, Telegram, WhatsApp, and more — and brings every reply back to one place.
+        Your partners are spread across Slack, WhatsApp, Telegram, Teams, and more.
+        Write once — ChannelOps delivers it natively to every platform and brings every reply back to one inbox.
       </p>
       <div className="hero-ctas">
         <Link href="/sign-up" style={{ display:'inline-flex', alignItems:'center', gap:6,
@@ -338,6 +338,23 @@ function HeroText() {
           textDecoration:'none', fontFamily:INTER }}>
           Try the demo
         </a>
+      </div>
+      {/* Trust strip */}
+      <div style={{ display:'flex', gap:0, justifyContent:'center', flexWrap:'wrap',
+        marginTop:28, borderTop:`1px solid ${BORDER}`, paddingTop:20 }}>
+        {[
+          { n:'12', label:'platforms supported' },
+          { n:'3 min', label:'to first send' },
+          { n:'14 days', label:'free trial, no card' },
+        ].map((s, i) => (
+          <div key={i} style={{ display:'flex', alignItems:'center', gap:0 }}>
+            <div style={{ textAlign:'center', padding:'0 24px' }}>
+              <div style={{ fontFamily:FRAUNCES, fontSize:22, fontWeight:700, color:ACCENT, lineHeight:1 }}>{s.n}</div>
+              <div style={{ fontFamily:INTER, fontSize:11, color:TEXT_SUB, marginTop:3 }}>{s.label}</div>
+            </div>
+            {i < 2 && <div style={{ width:1, height:32, background:BORDER }}/>}
+          </div>
+        ))}
       </div>
     </div>
   );
@@ -397,12 +414,12 @@ function DarkNetworkScene() {
           Partner network in motion
         </p>
         <h2 className="sec-h2" style={{ margin:'0 auto 14px' }}>
-          One message out.<br/>
-          <span style={{ color:ACCENT, fontStyle:'italic' }}>Every response back.</span>
+          Your partners are on 12 platforms.<br/>
+          <span style={{ color:ACCENT, fontStyle:'italic' }}>Reach all of them at once.</span>
         </h2>
         <p className="sec-sub" style={{ margin:'0 auto', textAlign:'center' }}>
-          Write once. ChannelOps routes it natively to every connected platform
-          and brings every partner reply back to one place.
+          One send reaches every connected channel. Every reply and confirmation flows back to you —
+          wherever your partners are.
         </p>
       </div>
 
@@ -1751,7 +1768,7 @@ function GettingStarted() {
       <div className="section" style={{ padding:0 }}>
         <div style={{ textAlign:'center', marginBottom:44 }}>
           <p className="sec-label">Get started</p>
-          <h2 className="sec-h2">Set up and sending</h2>
+          <h2 className="sec-h2">Up and running in 3 steps</h2>
         </div>
         <div className="steps-grid" style={{ display:'grid', gridTemplateColumns:'repeat(3,1fr)', gap:24, maxWidth:860, margin:'0 auto' }}>
           {STEPS.map(s => (
@@ -1823,21 +1840,26 @@ function FAQ() {
 /* ─── CTA + Footer ──────────────────────────────────────────────────────── */
 function CTABanner() {
   return (
-    <div style={{ background:SURFACE_SUB, padding:'80px 24px', textAlign:'center', borderTop:`1px solid ${BORDER}`, borderBottom:`1px solid ${BORDER}` }}>
-      <h2 style={{ fontFamily:FRAUNCES, fontSize:'clamp(26px,4vw,40px)', fontWeight:700,
-        letterSpacing:'-0.022em', color:INK, margin:'0 0 14px', lineHeight:1.18 }}>
-        Ready to send your first announcement?
+    <div style={{ background:INK, padding:'96px 24px', textAlign:'center' }}>
+      <p style={{ fontFamily:INTER, fontSize:11, fontWeight:600, letterSpacing:'0.1em',
+        textTransform:'uppercase', color:COPPER, marginBottom:16 }}>
+        Get started free
+      </p>
+      <h2 style={{ fontFamily:FRAUNCES, fontSize:'clamp(28px,4.5vw,48px)', fontWeight:700,
+        letterSpacing:'-0.028em', color:'#F5F1EB', margin:'0 0 16px', lineHeight:1.12 }}>
+        Stop copy-pasting into<br/>8 different apps.
       </h2>
-      <p style={{ fontFamily:INTER, fontSize:15, color:TEXT_SUB, marginBottom:28 }}>
-        No payment details required to start.
+      <p style={{ fontFamily:INTER, fontSize:16, color:'rgba(245,241,235,0.58)', marginBottom:36, lineHeight:1.6 }}>
+        Connect your channels in 3 minutes. First 14 days are free — no card required.
       </p>
       <div style={{ display:'flex', gap:12, justifyContent:'center', flexWrap:'wrap' }}>
         <Link href="/sign-up" style={{ background:ACCENT, color:'#fff', borderRadius:4,
-          padding:'12px 26px', fontSize:14, fontWeight:700, textDecoration:'none', fontFamily:INTER }}>
-          Get started
+          padding:'13px 30px', fontSize:14, fontWeight:700, textDecoration:'none', fontFamily:INTER,
+          letterSpacing:'-0.01em' }}>
+          Get started free →
         </Link>
-        <a href="#demo" style={{ background:SURFACE, color:INK_MED,
-          border:`1px solid ${BORDER_STR}`, borderRadius:4, padding:'12px 26px',
+        <a href="#demo" style={{ background:'transparent', color:'rgba(245,241,235,0.75)',
+          border:'1px solid rgba(245,241,235,0.22)', borderRadius:4, padding:'13px 30px',
           fontSize:14, fontWeight:500, textDecoration:'none', fontFamily:INTER }}>
           Try the demo
         </a>
