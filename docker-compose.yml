@@ -2,7 +2,7 @@
 #
 #   docker compose up --build
 #
-# Host ports: web 3000 · api 3001 · admin 3002 (admin listens on 3001 inside its container).
+# Host ports: web 3000 · api 3001 · admin 3002.
 # App secrets are read from each app's own env file (all optional, see env_file below).
 # DATABASE_URL and REDIS_URL are overridden here to point at the compose services.
 
@@ -98,7 +98,7 @@ services:
       - path: ./admin/.env.local
         required: false
     ports:
-      - "3002:3001"
+      - "3002:3002"
     depends_on:
       - api
     restart: unless-stopped
