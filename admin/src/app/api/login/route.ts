@@ -59,7 +59,10 @@ export async function POST(req: NextRequest) {
   const isProd = process.env['NODE_ENV'] === 'production';
   const sessionHours = parseInt(process.env['ADMIN_SESSION_HOURS'] ?? '8', 10);
   const maxAge = sessionHours * 3600;
-  const apiUrl = process.env['NEXT_PUBLIC_API_URL'] ?? process.env['API_URL'] ?? '';
+  // Server-side call. NEXT_PUBLIC_API_URL is baked in at build time and is often a
+  // browser address like http://localhost:3001, which is unreachable from inside a
+  // container, so prefer the runtime API_URL (e.g. http://api:3001 in Docker).
+  const apiUrl = process.env['API_URL'] || process.env['NEXT_PUBLIC_API_URL'] || '';
 
   function setCookies(res: NextResponse, token: string, role: string, email?: string) {
     res.cookies.set('admin_session', token, { httpOnly: true, secure: isProd, sameSite: 'lax', maxAge, path: '/' });

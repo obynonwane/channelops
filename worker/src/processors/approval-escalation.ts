@@ -9,6 +9,7 @@ import { eq, and } from 'drizzle-orm';
 import { createDb, announcements, orgs, users, spaces } from '../db/index.js';
 import { sendEmail } from '../services/mailer.js';
 import { approvalOooBackupEmail, approvalStuckEmail } from '../lib/email-templates.js';
+import { webAppUrl } from '../lib/web-app-url.js';
 
 export async function processApprovalEscalations(): Promise<void> {
   const db = createDb(process.env['DATABASE_URL']!);
@@ -40,7 +41,7 @@ export async function processApprovalEscalations(): Promise<void> {
     // We log the reroute — space config is not mutated (backup is per-user, not permanent)
     console.log(`[approval-escalation] OOO reroute: ann=${ann.id} designated=${designated.id} backup=${designated.approvalBackupUserId}`);
 
-    const appUrl = process.env['APP_URL'] ?? 'https://app.channelops.io';
+    const appUrl = webAppUrl();
     const backup = await db.query.users.findFirst({
       where: eq(users.id, designated.approvalBackupUserId),
       columns: { email: true, name: true },
@@ -106,7 +107,7 @@ export async function processApprovalEscalations(): Promise<void> {
       });
 
       const escalateTargets = owners.filter(u => u.orgRole === 'org_owner' || u.orgRole === 'org_admin');
-      const appUrl = process.env['APP_URL'] ?? 'https://app.channelops.io';
+      const appUrl = webAppUrl();
 
       await Promise.allSettled(escalateTargets.map(target =>
         sendEmail({

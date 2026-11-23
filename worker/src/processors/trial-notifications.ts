@@ -6,11 +6,12 @@
 import { and, eq, gte, lt, isNotNull, ne } from 'drizzle-orm';
 import { createDb, orgs } from '../db/index.js';
 import { notifyOrgAdmins } from '../lib/notify-org.js';
+import { webAppUrl } from '../lib/web-app-url.js';
 
 export async function processTrialNotifications(): Promise<void> {
   const db = createDb(process.env['DATABASE_URL']!);
   const now = new Date();
-  const appUrl = process.env['APP_URL'] ?? 'https://app.channelops.io';
+  const appUrl = webAppUrl();
 
   // Window helpers: start/end of day N from now (UTC)
   function dayWindow(daysAhead: number): { start: Date; end: Date } {

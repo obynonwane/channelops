@@ -12,6 +12,7 @@ import {
   endpointMonitorRulePartnerCooldowns,
   partners,
 } from '../db/index.js';
+import { webAppUrl } from '../lib/web-app-url.js';
 
 type CheckResult = {
   monitorId: string;
@@ -149,7 +150,7 @@ async function fireDestination(
       }
     }
 
-    const appUrl = process.env['APP_URL'] ?? 'https://app.channelops.io';
+    const appUrl = webAppUrl();
     const template = cfg['template'] ?? `⚠️ Service alert. ${result.isUp ? 'Service has recovered.' : 'We are investigating an issue.'} Status: HTTP ${result.statusCode ?? '—'}. Details: ${appUrl}`;
 
     // In a real fan-out: look up partner's preferred channel and send via the dispatcher.

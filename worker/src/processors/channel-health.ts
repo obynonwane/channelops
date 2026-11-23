@@ -7,6 +7,7 @@ import {
 } from '../db/index.js';
 import { emitWebhookEvent } from '../lib/emit-webhook.js';
 import { notifyOrgAdmins } from '../lib/notify-org.js';
+import { webAppUrl } from '../lib/web-app-url.js';
 
 export type ChannelHealthJob = { channelId: string };
 
@@ -125,7 +126,7 @@ export async function processChannelHealth(data: ChannelHealthJob): Promise<void
 
   // Only fire events on transition from connected → disconnected
   if (!isHealthy && previous?.status !== 'disconnected') {
-    const appUrl = process.env['APP_URL'] ?? 'https://app.channelops.io';
+    const appUrl = webAppUrl();
     const platformLabel = channel.platform.charAt(0).toUpperCase() + channel.platform.slice(1).replace('_', ' ');
 
     await emitWebhookEvent({

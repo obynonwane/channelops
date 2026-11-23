@@ -18,10 +18,11 @@ import {
   setTelegramBotBranding,
 } from '../../services/telegram-connector.js';
 import type { HonoEnv } from '../../hono-types.js';
+import { apiPublicUrl } from '../../lib/public-url.js';
 
 export const telegramRoute = new Hono<HonoEnv>();
 
-const API_BASE = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
+const API_BASE = apiPublicUrl();
 
 // ── GET /connections — list org's Telegram channels ──────────────────────────
 telegramRoute.get('/connections', orgContext, async c => {

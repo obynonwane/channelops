@@ -11,9 +11,10 @@ import {
 } from '../repositories/platform-connections.js';
 import { upsertChannel } from '../repositories/channels.js';
 import type { Db } from '../db/index.js';
+import { apiPublicUrl } from '../lib/public-url.js';
 
 const SLACK_REDIRECT_URI = () =>
-  `${process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001'}/api/connectors/slack/callback`;
+  `${apiPublicUrl()}/api/connectors/slack/callback`;
 
 // Progressive scopes — Phase 1
 const SCOPES = [

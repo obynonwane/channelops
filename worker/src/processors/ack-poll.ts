@@ -11,6 +11,7 @@ import { notifyOrgAdmins } from '../lib/notify-org.js';
 import { pollDiscordReactions } from '../senders/discord.js';
 import { sendEmail } from '../services/mailer.js';
 import { ackOverdueEmail } from '../lib/email-templates.js';
+import { webAppUrl } from '../lib/web-app-url.js';
 
 async function markAcknowledged(
   db: ReturnType<typeof createDb>,
@@ -122,7 +123,7 @@ export async function processAckPoll(): Promise<void> {
 
   // ── 2. Ack deadline approaching (within 24h) — notify org admins ────────────
   const twentyFourHoursFromNow = new Date(now.getTime() + 24 * 60 * 60 * 1000);
-  const appUrl = process.env['APP_URL'] ?? 'https://app.channelops.io';
+  const appUrl = webAppUrl();
 
   const approachingDeadlineAnns = await db.query.announcements.findMany({
     where: and(

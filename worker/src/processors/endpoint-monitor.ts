@@ -8,6 +8,7 @@ import {
 import { sendEmail } from '../services/mailer.js';
 import { endpointDownEmail, endpointRecoveredEmail } from '../lib/email-templates.js';
 import { evaluateMonitorRules } from './monitor-rules.js';
+import { webAppUrl } from '../lib/web-app-url.js';
 
 export interface EndpointMonitorJob {
   monitorId: string;
@@ -236,7 +237,7 @@ export async function processEndpointMonitorCheck(data: EndpointMonitorJob): Pro
         `Your endpoint ${monitor.url} is DOWN.\n\nError: ${errorDetail}\nTime: ${now.toISOString()}`,
         endpointDownEmail({
           monitorName: monitor.name,
-          monitorUrl: `${process.env['APP_URL'] ?? 'https://app.channelops.io'}/endpoint-monitors`,
+          monitorUrl: `${webAppUrl()}/endpoint-monitors`,
           statusCode: statusCode ?? null,
           errorMessage: error ?? null,
           checkedAt: now.toISOString(),
@@ -264,7 +265,7 @@ export async function processEndpointMonitorCheck(data: EndpointMonitorJob): Pro
         `Your endpoint ${monitor.url} is back UP.\nResponse time: ${responseTimeMs}ms\nTime: ${now.toISOString()}`,
         endpointRecoveredEmail({
           monitorName: monitor.name,
-          monitorUrl: `${process.env['APP_URL'] ?? 'https://app.channelops.io'}/endpoint-monitors`,
+          monitorUrl: `${webAppUrl()}/endpoint-monitors`,
           responseMs: responseTimeMs,
           recoveredAt: now.toISOString(),
         }),

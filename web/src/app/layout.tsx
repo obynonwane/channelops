@@ -20,7 +20,9 @@ const fraunces = Fraunces({
   display: 'swap',
 });
 
-const API = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
+// Server-side fetch: prefer the runtime INTERNAL_API_URL (e.g. http://api:3001 in Docker)
+// over NEXT_PUBLIC_API_URL, which is baked in at build time and is a browser address.
+const API = process.env['INTERNAL_API_URL'] || (process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001');
 
 async function fetchAppName(): Promise<string> {
   const fallback = process.env['NEXT_PUBLIC_APP_NAME'] ?? 'ChannelOps';

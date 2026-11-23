@@ -5,11 +5,12 @@
 import { and, isNull, gte, lt, eq, count, sql } from 'drizzle-orm';
 import { createDb, orgs, users, announcements, channels, partners, deliveryLog } from '../db/index.js';
 import { sendEmail } from '../services/mailer.js';
+import { webAppUrl } from '../lib/web-app-url.js';
 
 export async function processFirstMonthDigest(): Promise<void> {
   const db = createDb(process.env['DATABASE_URL']!);
   const now = new Date();
-  const appUrl = process.env['APP_URL'] ?? 'https://app.channelops.io';
+  const appUrl = webAppUrl();
   const fromEmail = process.env['EMAIL_FROM'] ?? 'noreply@channelops.io';
 
   // Find orgs created 29.5–30.5 days ago that haven't received a digest yet

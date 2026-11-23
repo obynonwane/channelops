@@ -42,6 +42,7 @@ import { sendMattermostMessage } from '../senders/mattermost.js';
 import { sendRocketchatMessage } from '../senders/rocketchat.js';
 import { emitWebhookEvent } from '../lib/emit-webhook.js';
 import { notifyOrgAdmins } from '../lib/notify-org.js';
+import { webAppUrl } from '../lib/web-app-url.js';
 
 export type ChannelDispatchJob = {
   announcementId: string;
@@ -453,7 +454,7 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
       const failureCount = failedCount?.cnt ?? 0;
       const total = successCount + failureCount;
 
-      const appUrl = process.env['APP_URL'] ?? 'https://app.channelops.io';
+      const appUrl = webAppUrl();
 
       await emitWebhookEvent({
         event: 'announcement.sent',

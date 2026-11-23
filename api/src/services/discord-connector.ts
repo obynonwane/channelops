@@ -9,10 +9,11 @@ import {
 } from '../repositories/platform-connections.js';
 import { upsertChannel } from '../repositories/channels.js';
 import type { Db } from '../db/index.js';
+import { apiPublicUrl } from '../lib/public-url.js';
 
 const getClientId     = () => process.env['DISCORD_CLIENT_ID'] ?? '';
 const getClientSecret = () => process.env['DISCORD_CLIENT_SECRET'] ?? '';
-const getRedirectUri  = () => `${process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001'}/api/connectors/discord/callback`;
+const getRedirectUri  = () => `${apiPublicUrl()}/api/connectors/discord/callback`;
 
 // Bot permission integer:
 //   Send Messages      (0x800)   = 2048

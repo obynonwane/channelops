@@ -1,3 +1,5 @@
+import { webAppUrl } from './web-app-url.js';
+
 /**
  * Branded email template builder.
  * All transactional emails go through wrapEmail() so they share one consistent design.
@@ -15,7 +17,7 @@ function appName(): string {
 }
 
 function appUrl(): string {
-  return process.env['APP_URL'] ?? 'https://app.channelops.io';
+  return webAppUrl();
 }
 
 export interface EmailTemplateOptions {

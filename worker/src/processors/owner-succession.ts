@@ -2,9 +2,10 @@ import { eq, sql, lt, and, isNotNull } from 'drizzle-orm';
 import { createDb, users, orgs } from '../db/index.js';
 import { sendEmail } from '../services/mailer.js';
 import { ownerInactiveEmail } from '../lib/email-templates.js';
+import { webAppUrl } from '../lib/web-app-url.js';
 
 const APP_NAME = process.env['APP_NAME'] ?? 'ChannelOps';
-const APP_URL = process.env['APP_URL'] ?? 'http://localhost:3000';
+const APP_URL = webAppUrl('http://localhost:3000');
 
 export async function processOwnerSuccession(): Promise<void> {
   const db = createDb(process.env['DATABASE_URL']!);

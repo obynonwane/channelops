@@ -52,6 +52,7 @@ import { sendViberMessage } from '../senders/viber.js';
 import { sendGoogleChatMessage } from '../senders/google-chat.js';
 import { sendMattermostMessage } from '../senders/mattermost.js';
 import { sendRocketchatMessage } from '../senders/rocketchat.js';
+import { webAppUrl } from '../lib/web-app-url.js';
 
 export type { DispatchJob };
 
@@ -196,7 +197,7 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
     if (announcement.trackLinks) {
       const urlRegex = /https?:\/\/[^\s\)"']+/g;
       const urls = [...new Set(rawPayload.text.match(urlRegex) ?? [])];
-      const appUrl = process.env['APP_URL'] ?? 'https://app.channelops.io';
+      const appUrl = webAppUrl();
       for (const url of urls) {
         const existing = await db.query.linkClicks.findFirst({
           where: and(eq(linkClicks.announcementId, announcementId), eq(linkClicks.originalUrl, url)),
@@ -468,7 +469,7 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
         columns: { email: true, name: true },
       }).catch(() => null);
       if (sender?.email) {
-        const appUrl = process.env['APP_URL'] ?? 'https://app.channelops.io';
+        const appUrl = webAppUrl();
         const appName = process.env['APP_NAME'] ?? 'ChannelOps';
         const logoUrl = process.env['APP_LOGO_URL'] ?? '';
         sendEmail({

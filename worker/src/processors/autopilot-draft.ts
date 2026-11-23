@@ -2,6 +2,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { eq } from 'drizzle-orm';
 import { createDb, agentTriggerRules, announcements, users, spaceMembers } from '../db/index.js';
 import { notifyOrgAdmins } from '../lib/notify-org.js';
+import { webAppUrl } from '../lib/web-app-url.js';
 
 export type AutopilotDraftJob = {
   triggerId: string;
@@ -74,7 +75,7 @@ Return ONLY the announcement text with no preamble, no "here is the announcement
     .set({ lastFiredAt: new Date() })
     .where(eq(agentTriggerRules.id, triggerId));
 
-  const appUrl = process.env['APP_URL'] ?? 'https://app.channelops.io';
+  const appUrl = webAppUrl();
   await notifyOrgAdmins(
     trigger.orgId,
     `[Agent draft] ${trigger.name}`,

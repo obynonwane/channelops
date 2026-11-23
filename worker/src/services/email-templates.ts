@@ -1,3 +1,5 @@
+import { webAppUrl } from '../lib/web-app-url.js';
+
 /**
  * Branded email template builder for the worker process.
  * Mirrors the layout from api/src/services/email-templates.ts so both apps
@@ -13,7 +15,7 @@ function appName(): string {
 }
 
 function appUrl(): string {
-  return process.env['APP_URL'] ?? 'https://app.channelops.io';
+  return webAppUrl();
 }
 
 export interface EmailTemplateOptions {

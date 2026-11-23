@@ -40,12 +40,12 @@ describe('buildDiscordInstallUrl', () => {
   beforeEach(() => {
     process.env['DISCORD_CLIENT_ID'] = 'test-client-id';
     process.env['DISCORD_CLIENT_SECRET'] = 'test-secret';
-    process.env['NEXT_PUBLIC_API_URL'] = 'http://localhost:3001';
+    process.env['APP_URL'] = 'http://localhost:3001';
   });
   afterEach(() => {
     delete process.env['DISCORD_CLIENT_ID'];
     delete process.env['DISCORD_CLIENT_SECRET'];
-    delete process.env['NEXT_PUBLIC_API_URL'];
+    delete process.env['APP_URL'];
   });
 
   it('returns a Discord OAuth authorize URL', () => {
@@ -99,14 +99,14 @@ describe('exchangeDiscordCode', () => {
   beforeEach(() => {
     process.env['DISCORD_CLIENT_ID'] = 'test-client-id';
     process.env['DISCORD_CLIENT_SECRET'] = 'test-secret';
-    process.env['NEXT_PUBLIC_API_URL'] = 'http://localhost:3001';
+    process.env['APP_URL'] = 'http://localhost:3001';
     vi.clearAllMocks();
   });
 
   afterEach(() => {
     delete process.env['DISCORD_CLIENT_ID'];
     delete process.env['DISCORD_CLIENT_SECRET'];
-    delete process.env['NEXT_PUBLIC_API_URL'];
+    delete process.env['APP_URL'];
     vi.restoreAllMocks();
   });
 

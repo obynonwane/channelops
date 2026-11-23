@@ -14,12 +14,13 @@ import {
   announcements,
   partners,
 } from '../db/index.js';
+import { webAppUrl } from '../lib/web-app-url.js';
 
 export async function processAckEscalation(): Promise<void> {
   const db = createDb(process.env['DATABASE_URL']!);
   const now = new Date();
   const resendKey = process.env['RESEND_API_KEY'];
-  const appUrl = process.env['APP_URL'] ?? 'https://app.channelops.io';
+  const appUrl = webAppUrl();
 
   // Find escalation configs not yet fired whose fire window has passed
   const configs = await db.query.ackEscalationConfigs.findMany({

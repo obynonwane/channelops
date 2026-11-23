@@ -5,6 +5,7 @@
 import { and, eq, lte, sql } from 'drizzle-orm';
 import { createDb, scheduledReports, announcements, deliveryLog, spaces } from '../db/index.js';
 import { sendEmail } from '../services/mailer.js';
+import { webAppUrl } from '../lib/web-app-url.js';
 
 function nextSendAt(frequency: string): Date {
   const now = new Date();
@@ -37,7 +38,7 @@ function toCsv(rows: Record<string, unknown>[]): string {
 export async function processScheduledReports(): Promise<void> {
   const db = createDb(process.env['DATABASE_URL']!);
   const now = new Date();
-  const appUrl = process.env['APP_URL'] ?? 'https://app.channelops.io';
+  const appUrl = webAppUrl();
   const fromEmail = process.env['EMAIL_FROM'] ?? 'noreply@channelops.io';
 
   const dueReports = await db

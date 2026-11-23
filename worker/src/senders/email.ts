@@ -1,5 +1,6 @@
 import { sendEmail } from '../services/mailer.js';
 import { getOrgCredential } from '../lib/get-org-credentials.js';
+import { webAppUrl } from '../lib/web-app-url.js';
 
 function htmlEscape(s: string): string {
   return s
@@ -74,7 +75,7 @@ export async function sendEmailMessage(
   const orgDisplayName = branding.displayName || orgFromName || fromName || process.env['APP_NAME'] || 'ChannelOps';
 
   const unsubToken = Buffer.from(`${toEmail}:${orgId}`).toString('base64url');
-  const appUrl = process.env['APP_URL'] ?? 'https://app.channelops.io';
+  const appUrl = webAppUrl();
   const unsubUrl = `${appUrl}/unsubscribe/${unsubToken}`;
 
   const ackSection = ackToken

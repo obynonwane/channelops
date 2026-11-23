@@ -19,6 +19,7 @@ import { createDb, deliveryLog, channelHealth, channels, getSystemSetting } from
 import { processChannelDispatch, type ChannelDispatchJob } from './channel-dispatch.js';
 import { retryQueue } from '../queues/index.js';
 import { notifyOrgAdmins } from '../lib/notify-org.js';
+import { webAppUrl } from '../lib/web-app-url.js';
 
 export type RetryJob = ChannelDispatchJob & { attemptNumber: number };
 
@@ -100,7 +101,7 @@ async function checkAndTripCircuitBreaker(db: ReturnType<typeof createDb>, chann
       columns: { name: true, platform: true, orgId: true },
     });
 
-    const appUrl = process.env['APP_URL'] ?? 'https://app.channelops.io';
+    const appUrl = webAppUrl();
     const platformLabel = channel?.platform
       ? channel.platform.charAt(0).toUpperCase() + channel.platform.slice(1).replace('_', ' ')
       : 'channel';
