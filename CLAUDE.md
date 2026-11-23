@@ -139,6 +139,20 @@ applies the DOWN of the most recent migration. `--steps N` rolls back N.
 
 ---
 
+## Environment variables & ports — naming rules
+
+- **Ports:** web 3000 · api 3001 · admin 3002. Never reuse a port across apps.
+- `NEXT_PUBLIC_*` is for **browser** code only. Next.js bakes it into the bundle at
+  **build time**, so it is public and cannot change at runtime. Never put a secret in one.
+- **Server-side** calls from web/admin to the API use a runtime variable:
+  `INTERNAL_API_URL` (web) and `API_URL` (admin). Inside Docker these are `http://api:3001`.
+- `APP_URL` = the **API's own** public URL (OAuth redirects, webhooks). The **web app's**
+  URL is `WEB_APP_URL` (api and worker both read it).
+- `ADMIN_JWT_SECRET` must be identical in `api` and `admin`.
+- Document every new variable in that app's `.env.example`.
+
+---
+
 ## Core data model (quick reference)
 
 ```

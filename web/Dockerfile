@@ -3,6 +3,7 @@
 #
 # NEXT_PUBLIC_* values are inlined into the browser bundle at BUILD time,
 # so pass them with --build-arg (or build.args in compose).
+# Set INTERNAL_API_URL at runtime (e.g. http://api:3001) for the server's own calls to the API.
 
 FROM node:22-alpine AS deps
 WORKDIR /app

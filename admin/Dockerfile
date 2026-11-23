@@ -3,6 +3,7 @@
 #
 # NEXT_PUBLIC_* values are inlined at BUILD time (--build-arg).
 # Runtime secrets (ADMIN_JWT_SECRET, SUPER_ADMIN_PASSWORD, ...) come from env vars.
+# Set API_URL at runtime (e.g. http://api:3001): the login route calls the API from the server.
 
 FROM node:22-alpine AS deps
 WORKDIR /app
