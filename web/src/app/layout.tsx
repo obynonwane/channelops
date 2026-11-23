@@ -23,14 +23,22 @@ const fraunces = Fraunces({
 const API = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
 
 async function fetchAppName(): Promise<string> {
+  const fallback = process.env['NEXT_PUBLIC_APP_NAME'] ?? 'ChannelOps';
+  // An empty API URL (e.g. an image build with no PUBLIC_API_URL) has nothing to call.
+  if (!API) return fallback;
   try {
-    const res = await fetch(`${API}/api/branding`, { next: { revalidate: 60 } });
+    // Short timeout: this runs while pre-rendering at build time, and an
+    // unreachable API must fall back to the default name, not stall the build.
+    const res = await fetch(`${API}/api/branding`, {
+      next: { revalidate: 60 },
+      signal: AbortSignal.timeout(3000),
+    });
     if (res.ok) {
       const data = await res.json() as { appName?: string };
       if (data.appName) return data.appName;
     }
   } catch { /* fall through */ }
-  return process.env['NEXT_PUBLIC_APP_NAME'] ?? 'ChannelOps';
+  return fallback;
 }
 
 export async function generateMetadata(): Promise<Metadata> {
