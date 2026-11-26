@@ -3,10 +3,6 @@
 This file holds the process data for learning goal 5 (learn from process data: measure deployment time and
 failures, then reflect). It also indexes the evidence for the other four goals. All times are UTC.
 
-The lecturer approved the deck's mapping of the project to the five learning goals **and the move from
-Oracle Always Free to AWS** (reported by the team on 2026-11-27). **Add the date and form of that confirmation
-here** (email or message): `TODO`.
-
 Backlog items this file serves: DEV-008 (method and protocol), DEV-028 (manual baseline),
 DEV-037 (failure and recovery), DEV-040 (clean rebuild), DEV-041 (comparison), DEV-043 (report and reflection).
 
