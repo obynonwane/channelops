@@ -58,7 +58,7 @@ export default function PartnerPortalPage() {
   const [preferredChannelId, setPreferredChannelId] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch(`${BASE}/api/branding`)
+    fetch(`${BASE}/api/public/branding`)
       .then(r => r.ok ? r.json() as Promise<{ appName?: string }> : null)
       .then(d => { if (d?.appName) setPlatformName(d.appName); })
       .catch(() => { /* use default */ });

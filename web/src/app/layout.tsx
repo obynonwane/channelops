@@ -39,7 +39,7 @@ async function fetchAppName(): Promise<string> {
   try {
     // Short timeout: this runs while pre-rendering at build time, and an
     // unreachable API must fall back to the default name, not stall the build.
-    const res = await fetch(`${API}/api/branding`, {
+    const res = await fetch(`${API}/api/public/branding`, {
       next: { revalidate: 60 },
       signal: AbortSignal.timeout(3000),
     });

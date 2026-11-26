@@ -12,7 +12,7 @@ export default async function NotFound() {
   let appName = branding?.appName;
   if (!appName) {
     try {
-      const res = await fetch(`${API}/api/branding`, { next: { revalidate: 60 } });
+      const res = await fetch(`${API}/api/public/branding`, { next: { revalidate: 60 } });
       if (res.ok) {
         const data = await res.json() as { appName?: string };
         appName = data.appName;
