@@ -1,21 +1,29 @@
 import type { Metadata } from 'next';
-import { Inter, Geist, Fraunces } from 'next/font/google';
+import localFont from 'next/font/local';
 import './globals.css';
 import { cn } from "@/lib/utils";
 
-const geist = Geist({subsets:['latin'],variable:'--font-sans'});
+// Fonts are self-hosted from npm (@fontsource-variable/*), not fetched from Google Fonts.
+// next/font/google downloads at build time, which made image builds fail whenever Google
+// was unreachable or answered unexpectedly from the CI network. Variable fonts cover every weight.
+// next/font/local needs literal option values, so the paths are written out in full.
+const geist = localFont({
+  src: '../../node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2',
+  variable: '--font-sans',
+  display: 'swap',
+});
 
-const inter = Inter({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
+const inter = localFont({
+  src: '../../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2',
   variable: '--font-inter',
   display: 'swap',
 });
 
-const fraunces = Fraunces({
-  subsets: ['latin'],
-  weight: ['700', '800'],
-  style: ['normal', 'italic'],
+const fraunces = localFont({
+  src: [
+    { path: '../../node_modules/@fontsource-variable/fraunces/files/fraunces-latin-wght-normal.woff2', style: 'normal' },
+    { path: '../../node_modules/@fontsource-variable/fraunces/files/fraunces-latin-wght-italic.woff2', style: 'italic' },
+  ],
   variable: '--font-fraunces',
   display: 'swap',
 });
