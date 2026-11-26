@@ -327,6 +327,10 @@ cd worker && npm test
 ```
 All tests green. If a pre-existing test breaks, fix it — do not skip or comment it out.
 
+**Never run `api` tests against a hosted or production database.** Integration tests sign up and delete real
+users and orgs in whatever `DATABASE_URL` points to. Use a throwaway local Postgres (the root
+`docker-compose.yml` has one).
+
 ### 6. UI changes (web only)
 If any page or component changed:
 - Start `cd web && npm run dev`
@@ -344,7 +348,11 @@ Commit message format:
 
 Co-Authored-By: Claude Sonnet 4.6 <noreply@anthropic.com>
 ```
-Types: `feat`, `fix`, `refactor`, `test`, `docs`
+Types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`
 
-### 8. Push
-`git push` immediately after the commit. Never leave committed changes un-pushed.
+Commit on a feature branch, never on `main`. Branch names: `feat/`, `fix/`, `docs/`, `chore/`, `refactor/`, `test/`.
+
+### 8. Push the branch and open a pull request
+`git push -u origin <branch>`, then open a PR into `main` using the template. **Never push to `main` directly:**
+a push to `main` builds and publishes images. Run `/code-review` on the PR, handle the findings, wait for the
+checks, then merge it. The full workflow, including releases, is in `CONTRIBUTING.md`.
