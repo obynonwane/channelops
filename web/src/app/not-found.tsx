@@ -12,7 +12,11 @@ export default async function NotFound() {
   let appName = branding?.appName;
   if (!appName) {
     try {
-      const res = await fetch(`${API}/api/branding`, { next: { revalidate: 60 } });
+      // Short timeout, as in layout.tsx: an unreachable API must fall back to the default name, not hang the 404 page.
+      const res = await fetch(`${API}/api/public/branding`, {
+        next: { revalidate: 60 },
+        signal: AbortSignal.timeout(3000),
+      });
       if (res.ok) {
         const data = await res.json() as { appName?: string };
         appName = data.appName;

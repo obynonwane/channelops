@@ -39,6 +39,9 @@ vi.mock('../db/index.js', () => ({
 
 vi.mock('../db/lib/system-settings.js', () => ({
   getSystemSetting: vi.fn().mockResolvedValue('14'),
+  // auth.ts also reads the platform name and logo when it builds emails
+  getAppName: vi.fn().mockResolvedValue('ChannelOps'),
+  getLogoUrl: vi.fn().mockResolvedValue(''),
 }));
 
 const mockSendEmail = vi.fn().mockResolvedValue('msg-id');
