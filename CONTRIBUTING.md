@@ -65,7 +65,7 @@ cd admin  && npm run typecheck
 
 ## What CI checks
 
-The `ci` workflow (`.github/workflows/ci.yml`) runs on every pull request and every push to `main`:
+The `ci` workflow (`.github/workflows/ci.yml`) runs on every pull request. It also runs before anything is published:
 
 | Job    | What it does                                                        |
 | ------ | ------------------------------------------------------------------- |
@@ -74,6 +74,10 @@ The `ci` workflow (`.github/workflows/ci.yml`) runs on every pull request and ev
 | web    | typecheck, tests                                                    |
 | admin  | typecheck                                                           |
 | trivy  | scan dependencies, secrets and configuration (policy below)         |
+
+Publishing waits for it: a push to `main`, a `v*` tag or a manual run of the `docker` workflow first runs these
+same checks, and the images are only built and pushed if they pass. If they fail, nothing is published; fix the
+cause and re-run the failed jobs. There is no switch to skip them.
 
 A failing job shows as a red check on the PR. GitHub cannot block the merge on a private repository on the free
 plan, so the rule is: **do not merge a PR with a red check** unless you have understood why and said so in the PR.
@@ -100,7 +104,8 @@ infrastructure or Docker configuration.
 
 ## Releasing
 
-A merge to `main` publishes images tagged with the commit and `latest`. Deploying uses a version tag.
+A merge to `main` publishes images tagged with the commit and `latest`, once the `ci` checks pass. Deploying uses a
+version tag.
 
 1. Make sure everything you want is merged and the `main` build is green.
 2. Tag and push: `git tag v0.2.0 && git push origin v0.2.0`. Wait for that build to finish.

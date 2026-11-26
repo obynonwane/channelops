@@ -1,6 +1,6 @@
 name: docker
 
-# Builds the four app images for linux/amd64 AND linux/arm64 (Oracle Ampere, Apple Silicon, Graviton)
+# Builds the four app images for linux/amd64 AND linux/arm64 (AWS Graviton, Apple Silicon)
 # and pushes them to GitHub Container Registry.
 # Images: ghcr.io/<owner>/channelops-{api,worker,web,admin}
 #
@@ -9,6 +9,12 @@ name: docker
 #   - push of a tag v*        -> :<tag> (this is what cloud deployments should pin)
 #   - manual (Run workflow)   -> :sha-<commit> (and :latest if run on main)
 # Pull requests only BUILD (both architectures, no login, no push) so Dockerfile breakage shows up before merge.
+#
+# THE GATE: anything that publishes (push to main, a v* tag, a manual run) first runs the `ci` workflow
+# (typecheck, tests, Trivy) through the `checks` job below, and the images are only built and pushed if it
+# passes. If `ci` fails, nothing is published. Pull requests do not call it from here, because ci.yml already
+# runs on every pull request by itself. To publish after a failure: fix the cause, then re-run the failed jobs
+# (or push again). There is deliberately no switch to skip the checks.
 #
 # NEXT_PUBLIC_* values are inlined into the web/admin browser bundles at build time, so they come from
 # repository VARIABLES (Settings -> Secrets and variables -> Actions -> Variables), never secrets:
@@ -44,7 +50,15 @@ permissions:
   packages: write
 
 jobs:
+  # Required checks for every run that publishes. Reuses .github/workflows/ci.yml as is.
+  checks:
+    if: github.event_name != 'pull_request'
+    uses: ./.github/workflows/ci.yml
+
   build:
+    needs: checks
+    # Run when the checks passed, or were skipped (pull requests). Never run if they failed or the run was cancelled.
+    if: ${{ !cancelled() && (needs.checks.result == 'success' || needs.checks.result == 'skipped') }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
