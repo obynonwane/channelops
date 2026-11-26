@@ -28,7 +28,7 @@ where that feature is not available. So it works by agreement. Follow it anyway.
 6. **Push the branch and open a PR into `main`.** Fill in the PR template. Link the backlog issue, for
    example `Refs obynonwane/devops-cloud-project#46`.
 7. **Review.** Run `/code-review` on the PR in Claude Code and read the findings. Fix what is real, and say
-   in the PR what you accepted or declined and why. Wait for the PR checks (image builds, secret scan).
+   in the PR what you accepted or declined and why. Wait for the PR checks (`ci`: api, worker, web, admin and Trivy; the image builds; the secret scan).
 8. **Merge it yourself** once checks are green and you have reviewed it. Delete the branch.
 9. **Update the backlog issue.** Move it on the board and add the PR link as evidence.
 
@@ -58,9 +58,45 @@ cd admin  && npm run typecheck
 
 - **Never run the API tests against a hosted or production database.** They create and delete real
   users and organisations in whatever `DATABASE_URL` points to. Use a throwaway local Postgres.
-  (Moving this into CI with a disposable database is backlog item DEV-048.)
+  CI does this safely: the `api` job runs the tests against a throwaway Postgres container that exists only for
+  that job (see `.github/workflows/ci.yml`).
 - If you changed a page, run it and check the golden path in a browser, in light and dark mode.
 - If you added a migration, it needs a working DOWN, and it must replay on an empty database.
+
+## What CI checks
+
+The `ci` workflow (`.github/workflows/ci.yml`) runs on every pull request and every push to `main`:
+
+| Job    | What it does                                                        |
+| ------ | ------------------------------------------------------------------- |
+| api    | typecheck, apply all migrations to an empty Postgres, run the tests |
+| worker | typecheck, tests                                                    |
+| web    | typecheck, tests                                                    |
+| admin  | typecheck                                                           |
+| trivy  | scan dependencies, secrets and configuration (policy below)         |
+
+A failing job shows as a red check on the PR. GitHub cannot block the merge on a private repository on the free
+plan, so the rule is: **do not merge a PR with a red check** unless you have understood why and said so in the PR.
+
+Workflow permissions are read-only, and every action is pinned to a commit SHA (the comment on each line names
+the release). The Trivy program is pinned to a release too, while its vulnerability database is fetched fresh on
+every run on purpose. Update a pin deliberately, in its own PR.
+
+## Security scanning policy
+
+Trivy scans the repository for known vulnerabilities in dependencies, committed secrets and risky
+infrastructure or Docker configuration.
+
+- **Blocks the check:** any CRITICAL or HIGH vulnerability that has a fix available, any secret, and any
+  CRITICAL or HIGH misconfiguration.
+- **Does not block:** MEDIUM and LOW findings, and vulnerabilities with no fix yet. Review those when you
+  touch the dependency, but they do not stop a merge.
+- **Fix first.** If a fix exists, upgrade the dependency. Do not ignore a finding to turn the check green.
+- **Exceptions** go in `.trivyignore.yaml`, one entry each, with a `statement` (why it is acceptable), an owner
+  and an `expired_at` date. An expired entry stops being ignored, so the check fails again and the decision gets
+  revisited. Current exceptions: AWS-0104 (the server's outbound traffic is open on purpose, because it must
+  reach GitHub, Let's Encrypt, Supabase and Redis).
+- **Owner of exceptions:** the repository owner reviews them when they expire, and at least before each release.
 
 ## Releasing
 
