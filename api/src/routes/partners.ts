@@ -8,6 +8,7 @@ import { orgContext } from '../middleware/org-context.js';
 import { logActivity } from '../services/activity.js';
 import { partners, channels, channelHealth, frequencyLog, partnerPortalTokens, spaces } from '../db/schema.js';
 import type { HonoEnv } from '../hono-types.js';
+import { webAppUrl } from '../lib/web-url.js';
 
 export const partnersRoute = new Hono<HonoEnv>();
 
@@ -235,7 +236,7 @@ partnersRoute.get('/:id/portal-token', async c => {
   if (existing) {
     return c.json({
       token: existing.token,
-      url: `${process.env['APP_URL'] ?? ''}/portal/${existing.token}`,
+      url: `${webAppUrl('')}/portal/${existing.token}`,
     });
   }
 
@@ -247,7 +248,7 @@ partnersRoute.get('/:id/portal-token', async c => {
 
   return c.json({
     token: created!.token,
-    url: `${process.env['APP_URL'] ?? ''}/portal/${created!.token}`,
+    url: `${webAppUrl('')}/portal/${created!.token}`,
   }, 201);
 });
 
@@ -275,7 +276,7 @@ partnersRoute.post('/:id/portal-token/regenerate', async c => {
 
   return c.json({
     token: newToken,
-    url: `${process.env['APP_URL'] ?? ''}/portal/${newToken}`,
+    url: `${webAppUrl('')}/portal/${newToken}`,
   });
 });
 

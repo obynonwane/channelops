@@ -10,6 +10,7 @@
  * always uses APP_URL without requiring wildcard DNS locally.
  */
 
+import { webAppUrl } from './web-url.js';
 const GROWTH_PLANS = new Set(['growth', 'scale', 'enterprise']);
 
 export function orgBaseUrl(org: {
@@ -17,7 +18,7 @@ export function orgBaseUrl(org: {
   plan?: string | null;
   customDomain?: string | null;
 }): string {
-  const appUrl = process.env['APP_URL'] ?? 'http://localhost:3000';
+  const appUrl = webAppUrl('http://localhost:3000');
 
   if (org.customDomain) {
     return `https://${org.customDomain}`;

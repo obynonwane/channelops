@@ -32,11 +32,12 @@ import { storeOAuthSession, getOAuthSession, deleteOAuthSession } from '../../li
 import { users } from '../../db/index.js';
 import { eq } from 'drizzle-orm';
 import type { HonoEnv } from '../../hono-types.js';
+import { webAppUrl } from '../../lib/web-url.js';
 
 export const googleChatRoute = new Hono<HonoEnv>();
 
 const APP_URL = () => process.env['APP_URL'] ?? 'http://localhost:3001';
-const WEB_URL = () => process.env['NEXT_PUBLIC_APP_URL'] ?? 'http://localhost:3000';
+const WEB_URL = () => webAppUrl('http://localhost:3000');
 const CLIENT_ID = () => process.env['GOOGLE_CHAT_CLIENT_ID'] ?? '';
 const CLIENT_SECRET = () => process.env['GOOGLE_CHAT_CLIENT_SECRET'] ?? '';
 const REDIRECT_URI = () => `${APP_URL()}/api/connectors/google-chat/oauth/callback`;
@@ -259,7 +260,7 @@ googleChatRoute.post('/admin-approval', orgContext, zValidator('json', adminAppr
   const { adminEmail, orgName } = c.req.valid('json');
   const resendKey = process.env['RESEND_API_KEY'];
   const emailFrom = process.env['EMAIL_FROM'] ?? 'noreply@channelops.io';
-  const appUrl = process.env['NEXT_PUBLIC_APP_URL'] ?? 'https://app.channelops.io';
+  const appUrl = webAppUrl('https://app.channelops.io');
   const adminConsoleUrl = 'https://admin.google.com/ac/appsettings/marktoplaceappsettings';
 
   if (!resendKey) {

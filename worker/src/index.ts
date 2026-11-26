@@ -27,6 +27,8 @@ import { processWebhookDelivery, type WebhookDeliveryJob } from './processors/we
 import { scheduledReportsQueue, firstMonthDigestQueue, partnerEngagementQueue, segmentAlertQueue, webhookDeliveryQueue, smsNumberExpiryQueue } from './queues/index.js';
 import type { DispatchJob } from './processors/types.js';
 import type { ReminderJob } from './processors/reminder.js';
+import { processSmokePing, type SmokePingJob } from './processors/smoke.js';
+import { smokeQueue } from './queues/index.js';
 
 // ── Startup env check ────────────────────────────────────────────────────────
 const REQUIRED_ENV = ['DATABASE_URL', 'BETTER_AUTH_SECRET'] as const;
@@ -309,9 +311,23 @@ reminderWorker.on('failed', (job, err) => {
   console.error(`[reminders] failed ${job?.id}:`, err.message);
 });
 
+// Graceful shutdown. Worker.close() stops taking new jobs and WAITS for jobs already running, so the
+// container's stop window (compose `stop_grace_period`) must be longer than the slowest job. A job
+// killed mid-run is not lost: BullMQ marks it stalled and another worker retries it, so processors
+// should stay idempotent. SHUTDOWN_TIMEOUT_MS is the hard limit before we exit anyway.
+let shuttingDown = false;
 function gracefulShutdown(signal: string) {
+  if (shuttingDown) return;
+  shuttingDown = true;
   console.log(`${signal} — shutting down workers...`);
+  const timeoutMs = Number(process.env['SHUTDOWN_TIMEOUT_MS'] ?? 110_000);
+  const force = setTimeout(() => {
+    console.error(`[worker] shutdown still waiting after ${timeoutMs}ms, exiting`);
+    process.exit(1);
+  }, timeoutMs);
+  force.unref();
   Promise.all([
+    smokeWorker?.close(),
     announcementWorker.close(),
     reminderWorker.close(),
     retryWorker.close(),
@@ -358,7 +374,7 @@ const correctionWorker = new Worker<CorrectionJob>(
     console.log(`[correction] dispatching correctionId=${job.data.correctionId}`);
     await processCorrection(job.data);
   },
-  { connection: { url: process.env['REDIS_URL'] ?? 'redis://localhost:6379' } }
+  { connection }
 );
 correctionWorker.on('failed', (job, err) => {
   console.error(`[correction] failed ${job?.id}:`, err.message);
@@ -464,5 +480,10 @@ const webhookDeliveryWorker = new Worker<WebhookDeliveryJob>(
 webhookDeliveryWorker.on('failed', (job, err) => {
   console.error(`[webhook-delivery] failed ${job?.id}:`, err.message);
 });
+
+// Deployment smoke test: answers pings sent by the API's /internal/smoke route. Off unless enabled.
+const smokeWorker = process.env['SMOKE_TEST_ENABLED'] === 'true'
+  ? new Worker<SmokePingJob>(smokeQueue.name, async job => processSmokePing(job.data), { connection })
+  : undefined;
 
 console.log('worker started — queues: announcements, reminders, retry, discord-poll, endpoint-monitor, channel-health, sandbox-setup, approval-escalation, crm-sync, correction, scheduled-reports, first-month-digest, partner-engagement, ack-escalation, webhook-delivery');

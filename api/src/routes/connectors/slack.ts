@@ -26,13 +26,14 @@ import {
 } from '../../repositories/platform-connections.js';
 import { assertChannelLimit, countOrgChannels, getOrgPlan, getChannelLimit } from '../../repositories/plan-limits.js';
 import type { HonoEnv } from '../../hono-types.js';
+import { webAppUrl } from '../../lib/web-url.js';
 
 const MONITORING_SCOPES = ['channels:history', 'groups:history'];
 const ACK_SCOPES = ['reactions:read'];
 
 export const slackRoute = new Hono<HonoEnv>();
 
-const WEB_URL = () => process.env['NEXT_PUBLIC_APP_URL'] ?? 'http://localhost:3000';
+const WEB_URL = () => webAppUrl('http://localhost:3000');
 
 // Start OAuth — redirect the browser to Slack.
 slackRoute.get('/install', orgContext, async c => {

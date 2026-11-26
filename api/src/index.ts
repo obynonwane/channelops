@@ -17,8 +17,15 @@ async function start(): Promise<void> {
     console.warn('[WARN] REDIS_URL not set — BullMQ will attempt to connect to redis://localhost:6379');
   }
 
-  console.log('running migrations...');
-  await runMigrations(databaseUrl, 'up');
+  // Local dev: apply pending migrations on startup (default). Cloud releases set
+  // RUN_MIGRATIONS_ON_START=false and run `node dist/db/migrate.js up` as a separate step
+  // that must succeed before the API starts (see deploy/README.md).
+  if (process.env['RUN_MIGRATIONS_ON_START'] === 'false') {
+    console.log('skipping startup migrations (RUN_MIGRATIONS_ON_START=false); /health/ready reports pending ones');
+  } else {
+    console.log('running migrations...');
+    await runMigrations(databaseUrl, 'up');
+  }
 
   const [globalRpmStr, authRpmStr] = await Promise.all([
     getSystemSetting('rate_limit_global_rpm'),
@@ -27,9 +34,26 @@ async function start(): Promise<void> {
   setRateLimits(parseInt(globalRpmStr) || 120, parseInt(authRpmStr) || 10);
 
   const port = Number(process.env['PORT'] ?? 3001);
-  serve({ fetch: app.fetch, port }, () => {
+  const server = serve({ fetch: app.fetch, port }, () => {
     console.log(`api listening on port ${port}`);
   });
+
+  // Graceful shutdown: stop accepting connections, let in-flight requests finish, then exit.
+  // As PID 1 in a container, Node ignores SIGTERM unless a handler is registered.
+  let shuttingDown = false;
+  const shutdown = (signal: string): void => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`${signal} received, closing HTTP server...`);
+    const force = setTimeout(() => {
+      console.error('shutdown timed out, exiting');
+      process.exit(1);
+    }, 25_000);
+    force.unref();
+    server.close(() => process.exit(0));
+  };
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
 }
 
 if (process.env['NODE_ENV'] !== 'test') {

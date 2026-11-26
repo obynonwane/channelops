@@ -32,11 +32,12 @@ acknowledge. Progress is tracked per-target.
 
 Do not revisit these without a concrete reason. Switching mid-build is weeks of rework.
 
-### Repo structure — three self-contained apps
+### Repo structure — four self-contained apps
 
 ```
 channelops/
-├── web/          # Next.js 15 (App Router) — customer UI + admin panel
+├── web/          # Next.js 15 (App Router) — customer UI
+├── admin/        # Next.js 15 — internal admin panel (port 3002)
 ├── api/          # Hono + Zod — REST API + webhook ingestion
 └── worker/       # Node.js + BullMQ — scheduler, reminders, ack polling
 ```
@@ -44,10 +45,11 @@ channelops/
 Each app is fully self-contained with its own `package.json`, `tsconfig.json`, `node_modules`, and (for api) `migrations/`.
 The db schema, types, and utilities are inlined into `src/db/` and `src/types/` within each app that needs them.
 
-Start all three in separate terminals:
+Start them in separate terminals:
 - `cd web && npm run dev`
 - `cd api && npm run dev`
 - `cd worker && npm run dev`
+- `cd admin && npm run dev`
 
 ### Framework choices
 
@@ -149,6 +151,11 @@ applies the DOWN of the most recent migration. `--steps N` rolls back N.
 - `APP_URL` = the **API's own** public URL (OAuth redirects, webhooks). The **web app's**
   URL is `WEB_APP_URL` (api and worker both read it).
 - `ADMIN_JWT_SECRET` must be identical in `api` and `admin`.
+- URLs people open in a browser (dashboard links in emails, invite/portal links, post-OAuth redirects,
+  CORS / trusted origins) come from `webAppUrl()` (`api/src/lib/web-url.ts`, `WEB_APP_URL`), never directly
+  from `APP_URL`. The API's own URL is `apiPublicUrl()` / `APP_URL`.
+- Cloud deploys run migrations as a separate step (`RUN_MIGRATIONS_ON_START=false`, `npm run migrate:prod`) and
+  gate on `GET /health/ready`. Migrations must replay on an empty database; never rely on hand-made columns.
 - Document every new variable in that app's `.env.example`.
 
 ---

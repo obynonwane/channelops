@@ -14,6 +14,7 @@ import {
 import { sendEmail } from '../services/mailer.js';
 import { invalidateAppNameCache, invalidateLogoUrlCache, getAppName, getLogoUrl } from '../db/lib/system-settings.js';
 import { wrapEmail } from '../services/email-templates.js';
+import { webAppUrl } from '../lib/web-url.js';
 
 type AdminVars = { adminRole: 'admin' | 'superadmin' };
 
@@ -1435,7 +1436,7 @@ adminRoute.post('/orgs/:id/impersonate', zValidator('json', impersonateSchema), 
     reason,
   });
 
-  const appUrl = process.env['APP_URL'] ?? 'http://localhost:3000';
+  const appUrl = webAppUrl('http://localhost:3000');
   const url = `${appUrl}/impersonate?token=${token}`;
   return c.json({ token, expiresAt, url, impersonateUrl: url });
 });

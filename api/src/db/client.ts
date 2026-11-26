@@ -20,7 +20,10 @@ export function createDb(connectionString: string) {
         // Disabling prepare forces simple/extended query without named statements.
         prepare: false,
       })
-    : postgres(connectionString);
+    : // Supabase's transaction pooler (port 6543, used by the cloud deploy) does not work with named prepared
+      // statements: under concurrent queries the connections stall. Plain extended queries work on every
+      // connection type (direct, session pooler, transaction pooler).
+      postgres(connectionString, { prepare: false });
   return drizzle(client, { schema });
 }
 

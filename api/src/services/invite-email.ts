@@ -1,6 +1,7 @@
 import { sendEmail } from './mailer.js';
 import { inviteEmail } from './email-templates.js';
 import { getAppName, getLogoUrl } from '../db/lib/system-settings.js';
+import { webAppUrl } from '../lib/web-url.js';
 
 export async function sendInviteEmail(opts: {
   to: string;
@@ -12,7 +13,7 @@ export async function sendInviteEmail(opts: {
   fromEmail?: string;
   fromName?: string;
 }) {
-  const baseUrl = opts.baseUrl ?? process.env['APP_URL'] ?? 'http://localhost:3000';
+  const baseUrl = opts.baseUrl ?? webAppUrl('http://localhost:3000');
   const inviteUrl = `${baseUrl}/invite/${opts.token}`;
   const [an, logo] = await Promise.all([getAppName(), getLogoUrl()]);
 

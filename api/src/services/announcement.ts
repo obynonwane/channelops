@@ -26,6 +26,7 @@ import { checkLineCredits } from './line-credits.js';
 import { checkViberCredits } from './viber-credits.js';
 import type { ViberCategory } from './viber-classifier.js';
 import { checkEmailQuota, recordEmailSends } from './email-quota.js';
+import { webAppUrl } from '../lib/web-url.js';
 
 async function notifyAdminsUrgent(db: Db, orgId: string, announcementId: string, title: string) {
   const resendKey = process.env['RESEND_API_KEY'];
@@ -36,7 +37,7 @@ async function notifyAdminsUrgent(db: Db, orgId: string, announcementId: string,
     columns: { email: true, name: true, orgRole: true },
   });
   const targets = admins.filter(u => u.orgRole === 'org_owner' || u.orgRole === 'org_admin');
-  const appUrl = process.env['APP_URL'] ?? 'https://app.channelops.io';
+  const appUrl = webAppUrl('https://app.channelops.io');
 
   await Promise.all(
     targets.map(t =>
@@ -177,7 +178,7 @@ export async function submitAnnouncement(
     const updated = await updateAnnouncementStatus(db, id, orgId, 'pending_approval');
 
     // Push notification to all org members with subscriptions
-    const appUrl = process.env['APP_URL'] ?? 'https://app.channelops.io';
+    const appUrl = webAppUrl('https://app.channelops.io');
     sendPushToOrg(orgId, {
       title: 'Approval needed',
       body: `"${announcement.title}" is waiting for your review.`,

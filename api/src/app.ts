@@ -6,6 +6,7 @@ import { getAuth, bootstrapNewUser } from './auth.js';
 import { getDb } from './database.js';
 import { users, orgs } from './db/index.js';
 import { healthRoute } from './routes/health.js';
+import { smokeRoute } from './routes/smoke.js';
 import { slackRoute } from './routes/connectors/slack.js';
 import { telegramRoute } from './routes/connectors/telegram.js';
 import { discordRoute } from './routes/connectors/discord.js';
@@ -102,6 +103,7 @@ import { ingestMessage } from './services/monitoring.js';
 import { platformConnections } from './db/index.js';
 import crypto from 'node:crypto';
 import { getAppName } from './db/lib/system-settings.js';
+import { webAppUrl } from './lib/web-url.js';
 
 const app = new Hono();
 
@@ -114,6 +116,7 @@ app.onError((err, c) => {
 app.use(cors({
   origin: [
     process.env['APP_URL'] ?? 'http://localhost:3000',
+    webAppUrl(),
     process.env['ADMIN_APP_URL'] ?? 'http://localhost:3002',
     'http://localhost:3000',
     'http://localhost:3001',
@@ -206,6 +209,7 @@ app.on(['GET', 'POST'], '/api/auth/*', c => {
 
 // Health check
 app.route('/health', healthRoute);
+app.route('/internal/smoke', smokeRoute);   // 404 unless SMOKE_TEST_ENABLED=true
 
 // Public branding — returns the platform name so the web app can display it
 // without hardcoding. No auth required; appName is not sensitive.

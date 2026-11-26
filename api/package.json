@@ -11,6 +11,7 @@
     "migrate": "tsx --env-file=.env src/db/migrate.ts up",
     "migrate:down": "tsx --env-file=.env src/db/migrate.ts down",
     "migrate:down:all": "tsx --env-file=.env src/db/migrate.ts down --steps 999",
+    "migrate:prod": "node dist/db/migrate.js up",
     "test": "vitest run",
     "test:watch": "vitest"
   },

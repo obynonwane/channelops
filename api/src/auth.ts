@@ -11,6 +11,7 @@ import { getDb } from './database.js';
 import { getAppName, getLogoUrl, getSystemSetting } from './db/lib/system-settings.js';
 import { sendEmail } from './services/mailer.js';
 import { passwordResetEmail, welcomeEmail, verificationEmail } from './services/email-templates.js';
+import { webAppUrl } from './lib/web-url.js';
 
 // Emails registered here skip the org-bootstrap hook.
 // The invite-accept route sets this before calling signUpEmail.
@@ -120,7 +121,7 @@ export async function bootstrapNewUser(
   }
 
   // Fire welcome email after confirmed successful bootstrap (non-blocking).
-  const webUrl = process.env['NEXT_PUBLIC_APP_URL'] ?? process.env['APP_URL'] ?? 'https://app.channelops.io';
+  const webUrl = webAppUrl('https://app.channelops.io');
   const displayName = firstName || user.name.split(' ')[0] || 'there';
   Promise.all([getAppName(), getLogoUrl()]).then(([an, logo]) => sendEmail({
     to: user.email,
@@ -151,6 +152,11 @@ function makeAuth() {
     baseURL: process.env['BETTER_AUTH_URL'] ?? 'http://localhost:3001',
     basePath: '/api/auth',
     advanced: {
+      // Behind a reverse proxy (nginx) set AUTH_IP_HEADER=x-forwarded-for so Better Auth rate-limits
+      // per client IP instead of one shared bucket. Only trust a header the proxy overwrites.
+      ...(process.env['AUTH_IP_HEADER']
+        ? { ipAddress: { ipAddressHeaders: [process.env['AUTH_IP_HEADER'].toLowerCase()] } }
+        : {}),
       database: {
         // BA's default generateId produces non-UUID strings; our users.id column
         // is uuid type, so we must generate proper UUIDs here.
@@ -159,6 +165,7 @@ function makeAuth() {
     },
     trustedOrigins: [
       process.env['APP_URL'] ?? 'http://localhost:3000',
+      webAppUrl(),
       'http://localhost:3000',
       'http://localhost:3001',
     ],

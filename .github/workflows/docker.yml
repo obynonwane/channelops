@@ -1,15 +1,43 @@
 name: docker
 
-# Builds the four app images and pushes them to GitHub Container Registry.
+# Builds the four app images for linux/amd64 AND linux/arm64 (Oracle Ampere, Apple Silicon, Graviton)
+# and pushes them to GitHub Container Registry.
 # Images: ghcr.io/<owner>/channelops-{api,worker,web,admin}
-# Set the repository variable PUBLIC_API_URL (Settings → Secrets and variables → Actions → Variables);
-# web and admin bake it into the browser bundle at build time.
+#
+# When it publishes:
+#   - push to main            -> :sha-<commit> and :latest
+#   - push of a tag v*        -> :<tag> (this is what cloud deployments should pin)
+#   - manual (Run workflow)   -> :sha-<commit> (and :latest if run on main)
+# Pull requests only BUILD (both architectures, no login, no push) so Dockerfile breakage shows up before merge.
+#
+# NEXT_PUBLIC_* values are inlined into the web/admin browser bundles at build time, so they come from
+# repository VARIABLES (Settings -> Secrets and variables -> Actions -> Variables), never secrets:
+#   PUBLIC_API_URL                          browser-facing API URL, e.g. https://api.example.com   (REQUIRED for cloud)
+#   PUBLIC_BASE_DOMAIN                      base domain used for tenant subdomains, e.g. example.com (REQUIRED for cloud)
+#   PUBLIC_STRIPE_PUBLISHABLE_KEY           optional, pk_... (publishable keys are public by design)
+#   PUBLIC_APP_NAME, PUBLIC_STRIPE_MODE     optional
+# A manual run can override the two required ones through the workflow inputs.
+# Each release tag's images carry whatever these were AT BUILD TIME: set them before you tag.
 
 on:
   push:
     branches: [main]
     tags: ["v*"]
+  pull_request:
+    paths:
+      - "api/**"
+      - "worker/**"
+      - "web/**"
+      - "admin/**"
+      - ".github/workflows/docker.yml"
   workflow_dispatch:
+    inputs:
+      public_api_url:
+        description: "Override PUBLIC_API_URL for this build (browser-facing API URL)"
+        required: false
+      public_base_domain:
+        description: "Override PUBLIC_BASE_DOMAIN for this build"
+        required: false
 
 permissions:
   contents: read
@@ -25,9 +53,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # QEMU lets the amd64 runner build the arm64 half of each image.
+      - uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+
       - uses: docker/setup-buildx-action@v3
 
-      - uses: docker/login-action@v3
+      - if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -46,14 +80,34 @@ jobs:
             type=ref,event=tag
             type=raw,value=latest,enable={{is_default_branch}}
 
-      - uses: docker/build-push-action@v6
+      - id: build
+        uses: docker/build-push-action@v6
         with:
           context: ./${{ matrix.app }}
-          push: true
-          platforms: linux/amd64
+          push: ${{ github.event_name != 'pull_request' }}
+          platforms: linux/amd64,linux/arm64
+          # Plain image index (amd64 + arm64) without the extra "unknown/unknown" attestation entries.
+          provenance: false
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          # Args a Dockerfile does not declare are ignored with a warning, so one list serves all apps.
           build-args: |
-            NEXT_PUBLIC_API_URL=${{ vars.PUBLIC_API_URL }}
+            NEXT_PUBLIC_API_URL=${{ inputs.public_api_url || vars.PUBLIC_API_URL }}
+            NEXT_PUBLIC_CHANNELOPS_BASE_DOMAIN=${{ inputs.public_base_domain || vars.PUBLIC_BASE_DOMAIN }}
+            NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=${{ vars.PUBLIC_STRIPE_PUBLISHABLE_KEY }}
+            NEXT_PUBLIC_APP_NAME=${{ vars.PUBLIC_APP_NAME }}
+            NEXT_PUBLIC_STRIPE_MODE=${{ vars.PUBLIC_STRIPE_MODE }}
           cache-from: type=gha,scope=${{ matrix.app }}
           cache-to: type=gha,mode=max,scope=${{ matrix.app }}
+
+      # The digest is the immutable identity of this build: pin it for deployments.
+      - if: github.event_name != 'pull_request'
+        run: |
+          {
+            echo "### ${{ matrix.app }}"
+            echo ""
+            echo "\`${{ steps.image.outputs.name }}@${{ steps.build.outputs.digest }}\`"
+            echo ""
+            echo "tags: \`${{ steps.meta.outputs.tags }}\`" | tr '\n' ' '
+            echo ""
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -18,6 +18,11 @@ async function ensureMigrationsTable(sql: postgres.Sql): Promise<void> {
   `;
 }
 
+/** Versions (file names without .sql) of every migration shipped in this build, sorted. */
+export function migrationVersionsOnDisk(): string[] {
+  return getMigrationFiles().map(f => f.replace('.sql', ''));
+}
+
 function getMigrationFiles(): string[] {
   return fs
     .readdirSync(MIGRATIONS_DIR)

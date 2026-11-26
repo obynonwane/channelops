@@ -6,6 +6,7 @@
  * Intentionally table-based for broad email-client compatibility.
  */
 
+import { webAppUrl } from '../lib/web-url.js';
 function esc(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
@@ -15,7 +16,7 @@ function appName(): string {
 }
 
 function appUrl(): string {
-  return process.env['APP_URL'] ?? 'https://app.channelops.io';
+  return webAppUrl('https://app.channelops.io');
 }
 
 export interface EmailTemplateOptions {

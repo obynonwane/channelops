@@ -13,10 +13,11 @@ import { getDb } from '../database.js';
 import { ssoConfigs, users, orgs, spaces, spaceMembers, baUser, baSession } from '../db/index.js';
 import { randomBytes } from 'crypto';
 import { getAuth } from '../auth.js';
+import { webAppUrl } from '../lib/web-url.js';
 
 export const samlRoute = new Hono();
 
-const APP_URL = process.env['APP_URL'] ?? 'http://localhost:3000';
+const APP_URL = webAppUrl('http://localhost:3000');
 const BASE_URL = process.env['BETTER_AUTH_URL'] ?? 'http://localhost:3001';
 
 function getSaml(orgId: string, config: typeof ssoConfigs.$inferSelect): SAML {

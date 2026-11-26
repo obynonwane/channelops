@@ -17,3 +17,6 @@ export const correctionQueue = new Queue('correction', { connection });
 
 // Per-channel send jobs — enqueued by the retry endpoint and the worker
 export const channelDispatchQueue = new Queue('channel-dispatch', { connection });
+
+// Deployment smoke test: a no-side-effect ping the worker answers (see routes/smoke.ts).
+export const smokeQueue = new Queue('smoke-ping', { connection });

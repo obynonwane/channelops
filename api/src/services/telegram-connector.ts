@@ -19,6 +19,7 @@ import { assertChannelLimit } from '../repositories/plan-limits.js';
 import type { Db } from '../db/index.js';
 import { platformConnections, channels } from '../db/index.js';
 import { eq, and } from 'drizzle-orm';
+import { webAppUrl } from '../lib/web-url.js';
 
 // ─── shared bot token ────────────────────────────────────────────────────────
 
@@ -99,7 +100,7 @@ export function createInviteSession(
 async function sendGroupDetectedEmail(to: string, groupName: string, channelId: string): Promise<void> {
   const apiKey = process.env['RESEND_API_KEY'];
   if (!apiKey) return;
-  const appUrl = process.env['NEXT_PUBLIC_APP_URL'] ?? 'http://localhost:3000';
+  const appUrl = webAppUrl('http://localhost:3000');
   await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },

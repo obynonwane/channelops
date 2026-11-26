@@ -32,11 +32,12 @@ import { storeOAuthSession, getOAuthSession, deleteOAuthSession } from '../../li
 import { users } from '../../db/index.js';
 import { eq } from 'drizzle-orm';
 import type { HonoEnv } from '../../hono-types.js';
+import { webAppUrl } from '../../lib/web-url.js';
 
 export const teamsRoute = new Hono<HonoEnv>();
 
 const APP_URL = () => process.env['APP_URL'] ?? 'http://localhost:3001';
-const WEB_URL = () => process.env['NEXT_PUBLIC_APP_URL'] ?? 'http://localhost:3000';
+const WEB_URL = () => webAppUrl('http://localhost:3000');
 const CLIENT_ID = () => process.env['TEAMS_CLIENT_ID'] ?? '';
 const CLIENT_SECRET = () => process.env['TEAMS_CLIENT_SECRET'] ?? '';
 const TENANT_ID = () => process.env['TEAMS_TENANT_ID'] ?? 'common';
@@ -316,7 +317,7 @@ teamsRoute.post('/admin-approval', orgContext, zValidator('json', adminApprovalS
   const { adminEmail, orgName } = c.req.valid('json');
   const resendKey = process.env['RESEND_API_KEY'];
   const emailFrom = process.env['EMAIL_FROM'] ?? 'noreply@channelops.io';
-  const appUrl = process.env['NEXT_PUBLIC_APP_URL'] ?? 'https://app.channelops.io';
+  const appUrl = webAppUrl('https://app.channelops.io');
   const teamsAdminUrl = 'https://admin.teams.microsoft.com/policies/app-permission';
 
   if (!resendKey) {

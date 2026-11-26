@@ -19,6 +19,7 @@ import {
 import { encryptSecret } from '../db/index.js';
 import { sendEmail } from '../services/mailer.js';
 import type { HonoEnv } from '../hono-types.js';
+import { webAppUrl } from '../lib/web-url.js';
 
 export const managedBotsRoute = new Hono<HonoEnv>();
 
@@ -235,7 +236,7 @@ managedBotsRoute.post('/admin/requests/:id/fulfil', zValidator('json', fulfilSch
   });
 
   if (user?.email) {
-    const appUrl  = process.env['NEXT_PUBLIC_APP_URL'] ?? 'https://app.channelops.io';
+    const appUrl  = webAppUrl('https://app.channelops.io');
     const appName = process.env['APP_NAME'] ?? 'ChannelOps';
     sendEmail({
       to:      user.email,

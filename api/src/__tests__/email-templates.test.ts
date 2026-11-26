@@ -44,8 +44,23 @@ describe('wrapEmail', () => {
   });
 
   it('renders the footer with app URL', () => {
-    const html = wrapEmail({ heading: 'h', body: '<p>b</p>' });
-    expect(html).toContain('https://app.channelops.io');
+    // Hermetic: no web URL configured, so the built-in default is used.
+    for (const k of ['WEB_APP_URL', 'NEXT_PUBLIC_APP_URL', 'APP_URL']) vi.stubEnv(k, '');
+    try {
+      const html = wrapEmail({ heading: 'h', body: '<p>b</p>' });
+      expect(html).toContain('https://app.channelops.io');
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('renders the footer with WEB_APP_URL when configured', () => {
+    vi.stubEnv('WEB_APP_URL', 'https://app.example.com');
+    try {
+      expect(wrapEmail({ heading: 'h', body: '<p>b</p>' })).toContain('https://app.example.com');
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('renders preheader text when provided', () => {

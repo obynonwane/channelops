@@ -67,3 +67,6 @@ export const webhookDeliveryQueue = new Queue('webhook-delivery', { connection }
 
 // SMS number expiry — daily sweep, releases expired dedicated numbers via Twilio
 export const smsNumberExpiryQueue = new Queue('sms-number-expiry', { connection });
+
+// Deployment smoke test: a no-side-effect ping answered by processSmokePing.
+export const smokeQueue = new Queue('smoke-ping', { connection });

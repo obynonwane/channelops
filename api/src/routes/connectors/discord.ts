@@ -17,10 +17,11 @@ import {
 } from '../../repositories/platform-connections.js';
 import { decryptSecret } from '../../db/index.js';
 import type { HonoEnv } from '../../hono-types.js';
+import { webAppUrl } from '../../lib/web-url.js';
 
 export const discordRoute = new Hono<HonoEnv>();
 
-const WEB_URL = () => process.env['NEXT_PUBLIC_APP_URL'] ?? 'http://localhost:3000';
+const WEB_URL = () => webAppUrl('http://localhost:3000');
 
 discordRoute.get('/install', orgContext, async c => {
   if (!process.env['DISCORD_CLIENT_ID'] || !process.env['DISCORD_CLIENT_SECRET']) {
