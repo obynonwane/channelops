@@ -8,6 +8,7 @@
 
 ## Checks run
 
+- [ ] Branched from an up-to-date `main` (pulled first), one purpose in this PR
 - [ ] `npm run typecheck` passes for every app I touched (api, web, worker, admin)
 - [ ] `npm test` passes for api / worker / web where I changed them
 - [ ] API tests were NOT run against a hosted or production database
