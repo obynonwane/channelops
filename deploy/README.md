@@ -23,6 +23,7 @@ terraform/                 creates the AWS server, network and firewall
 ansible/                   installs Docker and nginx, writes secrets, starts the release
 REFERENCE.md               cost, secrets, migrations, Redis, rollback
 RUNBOOK.md                 the script for the demo video
+EVALUATION.md              trial timings, pipeline data and the failure log
 ```
 
 | Service | Port | On the server    |
