@@ -1,0 +1,65 @@
+---
+app_dir: "{{ channelops_dir | default('/opt/channelops') }}"
+app_images:
+  api: "{{ channelops_registry }}/{{ channelops_owner }}/channelops-api:{{ channelops_release.tag }}{{ ('@' ~ channelops_release.digests.api) if channelops_release.digests.api | default('') | length > 0 else '' }}"
+  worker: "{{ channelops_registry }}/{{ channelops_owner }}/channelops-worker:{{ channelops_release.tag }}{{ ('@' ~ channelops_release.digests.worker) if channelops_release.digests.worker | default('') | length > 0 else '' }}"
+  web: "{{ channelops_registry }}/{{ channelops_owner }}/channelops-web:{{ channelops_release.tag }}{{ ('@' ~ channelops_release.digests.web) if channelops_release.digests.web | default('') | length > 0 else '' }}"
+  admin: "{{ channelops_registry }}/{{ channelops_owner }}/channelops-admin:{{ channelops_release.tag }}{{ ('@' ~ channelops_release.digests.admin) if channelops_release.digests.admin | default('') | length > 0 else '' }}"
+
+app_smoke: "{{ channelops_smoke_test_enabled | default(false) | bool and (vault_smoke_test_token | default('') | length > 0) }}"
+app_scheme: "{{ 'https' if channelops_tls_enabled | default(true) | bool else 'http' }}"
+
+# ---- Per-service environment: each service gets ONLY what it uses (see api/worker/admin/web source) ----
+# Empty values are dropped when the file is rendered.
+app_env_migrate:
+  DATABASE_URL: "{{ vault_migration_database_url | default(vault_database_url) }}"
+
+app_env_api_base:
+  DATABASE_URL: "{{ vault_database_url }}"
+  BETTER_AUTH_SECRET: "{{ vault_better_auth_secret }}"
+  BYOK_ENCRYPTION_KEY: "{{ vault_byok_encryption_key }}"
+  ADMIN_JWT_SECRET: "{{ vault_admin_jwt_secret }}"
+  ANTHROPIC_API_KEY: "{{ vault_anthropic_api_key | default('') }}"
+  RESEND_API_KEY: "{{ vault_resend_api_key | default('') }}"
+  APP_NAME: "{{ channelops_app_name }}"
+  # The API's own public URL (OAuth callbacks, inbound webhooks) and the sign-in base URL.
+  APP_URL: "{{ app_scheme }}://{{ channelops_domains.api }}"
+  BETTER_AUTH_URL: "{{ app_scheme }}://{{ channelops_domains.api }}"
+  # The web and admin apps' URLs (CORS, trusted origins, links in emails).
+  WEB_APP_URL: "{{ app_scheme }}://{{ channelops_domains.web }}"
+  ADMIN_APP_URL: "{{ app_scheme }}://{{ channelops_domains.admin }}"
+  CHANNELOPS_BASE_DOMAIN: "{{ channelops_base_domain | default('') }}"
+  # nginx overwrites X-Forwarded-For with the real client IP; trust it for per-IP rate limiting.
+  AUTH_IP_HEADER: x-forwarded-for
+  SMOKE_TEST_ENABLED: "{{ 'true' if app_smoke | bool else '' }}"
+  SMOKE_TEST_TOKEN: "{{ vault_smoke_test_token | default('') if app_smoke | bool else '' }}"
+app_env_api: "{{ app_env_api_base | combine(channelops_api_env | default({}), vault_api_extra_env | default({})) }}"
+
+app_env_worker_base:
+  DATABASE_URL: "{{ vault_database_url }}"
+  BETTER_AUTH_SECRET: "{{ vault_better_auth_secret }}"
+  BYOK_ENCRYPTION_KEY: "{{ vault_byok_encryption_key }}"
+  ANTHROPIC_API_KEY: "{{ vault_anthropic_api_key | default('') }}"
+  RESEND_API_KEY: "{{ vault_resend_api_key | default('') }}"
+  APP_NAME: "{{ channelops_app_name }}"
+  WEB_APP_URL: "{{ app_scheme }}://{{ channelops_domains.web }}"
+  SMOKE_TEST_ENABLED: "{{ 'true' if app_smoke | bool else '' }}"
+app_env_worker: "{{ app_env_worker_base | combine(channelops_worker_env | default({}), vault_worker_extra_env | default({})) }}"
+
+# The web server process needs no secrets: INTERNAL_API_URL comes from compose, NEXT_PUBLIC_* are baked in.
+app_env_web_base:
+  APP_NAME: "{{ channelops_app_name }}"
+app_env_web: "{{ app_env_web_base | combine(channelops_web_env | default({})) }}"
+
+app_env_admin_base:
+  ADMIN_JWT_SECRET: "{{ vault_admin_jwt_secret }}"
+  SUPER_ADMIN_PASSWORD: "{{ vault_super_admin_password }}"
+  APP_NAME: "{{ channelops_app_name }}"
+app_env_admin: "{{ app_env_admin_base | combine(channelops_admin_env | default({})) }}"
+
+app_env_files:
+  - { name: migrate, vars: "{{ app_env_migrate }}" }
+  - { name: api,     vars: "{{ app_env_api }}" }
+  - { name: worker,  vars: "{{ app_env_worker }}" }
+  - { name: web,     vars: "{{ app_env_web }}" }
+  - { name: admin,   vars: "{{ app_env_admin }}" }

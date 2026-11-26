@@ -1,0 +1,150 @@
+---
+# One release = pull images -> migrate (must succeed) -> replace containers and wait for health -> smoke checks.
+- name: Refuse unsafe release settings
+  ansible.builtin.assert:
+    that:
+      - channelops_release.tag is defined
+      - channelops_release.tag | length > 0
+      - channelops_release.tag != 'latest'
+      - "'0.0.0' not in channelops_release.tag or (channelops_allow_placeholder_release | default(false) | bool)"
+      - (channelops_release.digests | default({})).values() | select('string') | reject('equalto', '') | reject('match', '^sha256:[0-9a-f]{64}$') | list | length == 0
+    fail_msg: >-
+      Set channelops_release.tag to a real release tag (e.g. v1.2.3), not 'latest' or the v0.0.0 placeholder.
+      Digests, when given, must look like sha256:<64 hex>.
+
+- name: Refuse to deploy without the required secrets
+  ansible.builtin.assert:
+    that:
+      - vault_database_url | default('') | length > 0
+      - vault_better_auth_secret | default('') | length >= 32
+      - vault_byok_encryption_key | default('') is match('^[0-9a-fA-F]{64}$')
+      - vault_admin_jwt_secret | default('') | length >= 16
+      - vault_super_admin_password | default('') | length > 0
+      - vault_ghcr_user | default('') | length > 0
+      - vault_ghcr_token | default('') | length > 0
+    fail_msg: >-
+      A required secret in group_vars/all/vault.yml is missing or malformed: database_url,
+      better_auth_secret (>=32 chars), byok_encryption_key (64 hex), admin_jwt_secret, super_admin_password, ghcr_user, ghcr_token.
+  no_log: true
+
+- name: Create directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ app_dir }}", mode: "0755" }
+    - { path: "{{ app_dir }}/env", mode: "0700" }
+    - { path: "{{ app_dir }}/scripts", mode: "0755" }
+
+- name: Copy compose files and smoke script
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "{{ app_dir }}/{{ item.dest }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { src: "{{ playbook_dir }}/../docker-compose.yml", dest: docker-compose.yml, mode: "0644" }
+    - { src: "{{ playbook_dir }}/../docker-compose.cloud.yml", dest: docker-compose.cloud.yml, mode: "0644" }
+    - { src: "{{ playbook_dir }}/../scripts/smoke.sh", dest: scripts/smoke.sh, mode: "0755" }
+
+- name: Render per-service env files (secrets are not logged)
+  ansible.builtin.template:
+    src: service.env.j2
+    dest: "{{ app_dir }}/env/{{ item.name }}.env"
+    owner: root
+    group: root
+    mode: "0600"
+  loop: "{{ app_env_files }}"
+  loop_control:
+    label: "{{ item.name }}.env"
+  no_log: true
+
+# `backup: true` keeps the .env that was running as a timestamped copy whenever the release changes;
+# the next task turns that copy into .env.previous, so a rollback knows what to go back to.
+- name: Render compose settings (the .env file with image references)
+  ansible.builtin.template:
+    src: compose.env.j2
+    dest: "{{ app_dir }}/.env"
+    mode: "0644"
+    backup: true
+  register: compose_env
+
+- name: Keep the previous release record
+  ansible.builtin.copy:
+    src: "{{ compose_env.backup_file }}"
+    dest: "{{ app_dir }}/.env.previous"
+    remote_src: true
+    mode: "0644"
+  when: compose_env.backup_file is defined
+
+- name: Remove the timestamped backup copy
+  ansible.builtin.file:
+    path: "{{ compose_env.backup_file }}"
+    state: absent
+  when: compose_env.backup_file is defined
+
+- name: Log in to GHCR
+  ansible.builtin.shell: echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+  environment:
+    GHCR_USER: "{{ vault_ghcr_user }}"
+    GHCR_TOKEN: "{{ vault_ghcr_token }}"
+  changed_when: false
+  no_log: true
+
+- name: Pull the release images
+  ansible.builtin.command: docker compose pull
+  args:
+    chdir: "{{ app_dir }}"
+  changed_when: false
+
+- name: Migrate, then start the release
+  block:
+    # A failure here stops the play BEFORE any running container is touched.
+    - name: Run database migrations (must succeed before anything is replaced)
+      ansible.builtin.command: docker compose run --rm migrate
+      args:
+        chdir: "{{ app_dir }}"
+      register: migrate_result
+      changed_when: "'applied' in migrate_result.stdout"
+
+    - name: Start / replace containers and wait until healthy
+      ansible.builtin.command: docker compose up -d --wait --wait-timeout 300 --remove-orphans
+      args:
+        chdir: "{{ app_dir }}"
+      changed_when: true
+  rescue:
+    - name: Release stopped
+      ansible.builtin.debug:
+        msg: >-
+          The release did not complete. If the failure was in the migrate step, no container was replaced and the
+          previous version is still running. Inspect with: docker compose logs migrate api  (in {{ app_dir }}).
+          Rollback notes: see deploy/REFERENCE.md, section "Migrations and rollback".
+    - name: Fail the play
+      ansible.builtin.fail:
+        msg: "Deployment failed (see the output above)."
+
+- name: Smoke checks against the local ports
+  ansible.builtin.command: "{{ app_dir }}/scripts/smoke.sh"
+  environment:
+    WEB_URL: http://127.0.0.1:3000
+    ADMIN_URL: http://127.0.0.1:3002
+    API_URL: http://127.0.0.1:3001
+    SMOKE_TEST_TOKEN: "{{ vault_smoke_test_token | default('') if app_smoke | bool else '' }}"
+  register: smoke
+  changed_when: false
+  failed_when: false
+
+# The smoke token is only passed as an environment variable and never printed, so the output is safe to show,
+# including when a check fails (that is exactly when you need it).
+- name: Smoke output
+  ansible.builtin.debug:
+    var: smoke.stdout_lines
+
+- name: Fail the release when a smoke check failed
+  ansible.builtin.fail:
+    msg: "Smoke checks failed (output above). The containers are running; inspect with: docker compose ps / logs."
+  when: smoke.rc != 0
+
+- name: Remove dangling images older than a week
+  ansible.builtin.command: docker image prune -f --filter "until=168h"
+  changed_when: false

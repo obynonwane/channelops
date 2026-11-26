@@ -1,0 +1,105 @@
+# Runs ChannelOps from the images published to GHCR (no building).
+#
+#   1. cp backend.env.example backend.env; cp frontend.env.example frontend.env
+#      then fill in the values.
+#   2. docker login ghcr.io -u <github-username>     (token needs read:packages; images are private)
+#   3. docker compose pull
+#   4. docker compose up -d
+#
+# Architecture: the published images are multi-platform (linux/amd64 + linux/arm64) from the first release
+# built after the workflow change. Images published BEFORE that are amd64-only; on an arm64 machine
+# (Apple Silicon) pulling one of those needs:  export DOCKER_DEFAULT_PLATFORM=linux/amd64
+#
+# Cloud (AWS EC2): docker-compose.cloud.yml is layered on top of this file, see README "Deploy to AWS".
+#
+# Ports: web 3000 · api 3001 · admin 3002
+# Optional shell variables (defaults in brackets): GHCR_OWNER [obynonwane, lowercase],
+# GHCR_TAG [latest, or sha-<commit>].
+#
+# Database (Supabase) is external: DATABASE_URL comes from backend.env.
+# Redis runs HERE as a container (job queue, no request quota). The api and worker get REDIS_URL from the
+# `environment:` block below, which takes precedence over anything in backend.env.
+
+services:
+  redis:
+    image: redis:7-alpine
+    # noeviction is required by BullMQ; appendonly keeps queued jobs across restarts.
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+    # No published port: only the other containers on this network can reach it.
+
+  # Redis UI (RedisInsight): http://localhost:5540 . On first open choose "Add Redis database" and enter
+  # host: redis   port: 6379   (no username/password). Bound to 127.0.0.1 only: it can read and delete every
+  # queued job and has no login of its own, so never publish it on a public interface.
+  redis-ui:
+    image: redis/redisinsight:3.10.1
+    ports:
+      - "127.0.0.1:5540:5540"
+    volumes:
+      - redisinsight-data:/data
+    depends_on:
+      redis: { condition: service_healthy }
+    restart: unless-stopped
+
+  api:
+    image: ghcr.io/${GHCR_OWNER:-obynonwane}/channelops-api:${GHCR_TAG:-latest}
+    pull_policy: always
+    env_file: [backend.env]
+    environment:
+      PORT: "3001"
+      REDIS_URL: redis://redis:6379
+    ports:
+      - "3001:3001"
+    depends_on:
+      redis: { condition: service_healthy }
+    restart: unless-stopped
+
+  worker:
+    image: ghcr.io/${GHCR_OWNER:-obynonwane}/channelops-worker:${GHCR_TAG:-latest}
+    pull_policy: always
+    # Same file as the api: the worker needs the same secrets (BETTER_AUTH_SECRET, ANTHROPIC_API_KEY, ...).
+    env_file: [backend.env]
+    environment:
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      redis: { condition: service_healthy }
+      # The API applies database migrations on startup.
+      api: { condition: service_started }
+    restart: unless-stopped
+
+  web:
+    image: ghcr.io/${GHCR_OWNER:-obynonwane}/channelops-web:${GHCR_TAG:-latest}
+    pull_policy: always
+    # NEXT_PUBLIC_* settings were baked in at build time; frontend.env holds the rest.
+    env_file: [frontend.env]
+    environment:
+      INTERNAL_API_URL: http://api:3001
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+  admin:
+    image: ghcr.io/${GHCR_OWNER:-obynonwane}/channelops-admin:${GHCR_TAG:-latest}
+    pull_policy: always
+    env_file: [frontend.env]
+    environment:
+      # The admin server reaches the API over the Docker network, not via localhost.
+      API_URL: http://api:3001
+    ports:
+      - "3002:3002"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  redis-data:
+  redisinsight-data:

@@ -1,0 +1,17 @@
+# Copy to terraform.tfvars (git-ignored) and fill in. None of these values are secrets, but they are account-specific.
+
+region            = "ap-south-1"                          # Mumbai: cheapest region for t4g. Your Supabase DB is in eu-west-3 (Paris), see README
+ssh_public_key    = "ssh-ed25519 AAAA...<placeholder> you@host"
+admin_cidr_blocks = ["203.0.113.7/32"]                    # your IP(s) for SSH. Never 0.0.0.0/0
+
+# Strongly recommended: a cost alert so a surprise shows up as an email.
+# budget_alert_email = "you@example.com"
+# monthly_budget_usd = 50
+
+# Optional (defaults shown). This is a PAID instance; t4g.small = 2 vCPU / 2 GB (step up to t4g.medium = 4 GB if needed).
+# aws_profile         = "channelops"
+# instance_type       = "t4g.small"
+# root_volume_size_gb = 40
+# use_elastic_ip      = true
+# termination_protection = true
+# availability_zone_index = 0

@@ -1,0 +1,116 @@
+---
+# Public edge: nginx terminates TLS for the web app, admin app and API and proxies to the containers,
+# which listen on 127.0.0.1 only. Certificates come from Let's Encrypt (webroot challenge on port 80).
+- name: Refuse an unsafe Redis UI setup
+  ansible.builtin.assert:
+    that:
+      - channelops_tls_enabled | bool
+      - channelops_domains.redis | default('') | length > 0
+      - channelops_redis_ui_user | default('') is match('^[A-Za-z0-9_.-]{3,32}$')
+      - vault_redis_ui_password | default('') | length >= 20
+    fail_msg: >-
+      The Redis UI has no login of its own, so it is only published over HTTPS (channelops_tls_enabled: true) with
+      basic auth. Set channelops_domains.redis, channelops_redis_ui_user, and vault_redis_ui_password (20+ characters).
+  no_log: true
+  when: channelops_redis_ui_enabled | default(false) | bool
+
+- name: Install nginx and certbot
+  ansible.builtin.apt:
+    name: "{{ ['nginx', 'certbot'] + (['apache2-utils'] if (channelops_redis_ui_enabled | default(false) | bool) else []) }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Webroot for ACME challenges
+  ansible.builtin.file:
+    path: "{{ nginx_webroot }}"
+    state: directory
+    mode: "0755"
+
+- name: Remove the default nginx site
+  ansible.builtin.file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+  notify: Reload nginx
+
+- name: Install shared proxy settings
+  ansible.builtin.template:
+    src: channelops-proxy.conf.j2
+    dest: /etc/nginx/channelops-proxy.conf
+    mode: "0644"
+  notify: Reload nginx
+
+# Basic-auth file for the Redis UI (bcrypt). The password goes in on stdin, never on the command line or in logs.
+- name: Write the Redis UI password file
+  ansible.builtin.shell: htpasswd -i -B -c {{ nginx_redis_ui_htpasswd }} {{ channelops_redis_ui_user }}
+  args:
+    stdin: "{{ vault_redis_ui_password }}"
+  no_log: true
+  changed_when: false
+  when: channelops_redis_ui_enabled | default(false) | bool
+
+- name: Restrict the Redis UI password file
+  ansible.builtin.file:
+    path: "{{ nginx_redis_ui_htpasswd }}"
+    owner: root
+    group: www-data
+    mode: "0640"
+  when: channelops_redis_ui_enabled | default(false) | bool
+
+# Step 1: HTTP-only config. This is enough for certbot's challenge and for plain HTTP use.
+- name: Install nginx config (HTTP phase)
+  ansible.builtin.template:
+    src: channelops.conf.j2
+    dest: /etc/nginx/conf.d/channelops.conf
+    mode: "0644"
+  vars:
+    nginx_tls: false
+  notify: Reload nginx
+
+# Ansible's template `validate` cannot test a conf.d snippet on its own, so test the whole config after writing it.
+# A failure stops the play before nginx is reloaded, so the running config keeps serving.
+- name: Test the nginx config (HTTP phase)
+  ansible.builtin.command: nginx -t
+  changed_when: false
+
+- name: Apply the HTTP config now (certbot needs port 80 answering)
+  ansible.builtin.meta: flush_handlers
+
+# Step 2: certificates (skipped when channelops_tls_enabled is false).
+- name: Obtain a certificate for each hostname
+  ansible.builtin.command: >-
+    certbot certonly --webroot -w {{ nginx_webroot }} -d {{ item.host }}
+    --non-interactive --agree-tos -m {{ channelops_letsencrypt_email }}
+  args:
+    creates: "/etc/letsencrypt/live/{{ item.host }}/fullchain.pem"
+  loop: "{{ nginx_sites }}"
+  when: channelops_tls_enabled | bool
+
+- name: Reload nginx after certificate renewals
+  ansible.builtin.copy:
+    dest: /etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh
+    mode: "0755"
+    content: |
+      #!/bin/sh
+      systemctl reload nginx
+  when: channelops_tls_enabled | bool
+
+# Step 3: full HTTPS config.
+- name: Install nginx config (HTTPS phase)
+  ansible.builtin.template:
+    src: channelops.conf.j2
+    dest: /etc/nginx/conf.d/channelops.conf
+    mode: "0644"
+  vars:
+    nginx_tls: "{{ channelops_tls_enabled | bool }}"
+  notify: Reload nginx
+
+- name: Test the nginx config (HTTPS phase)
+  ansible.builtin.command: nginx -t
+  changed_when: false
+
+- name: nginx enabled and running
+  ansible.builtin.service:
+    name: nginx
+    state: started
+    enabled: true

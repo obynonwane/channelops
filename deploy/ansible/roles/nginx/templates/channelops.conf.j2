@@ -1,0 +1,105 @@
+# Managed by Ansible. Do not edit by hand.
+# TLS: {{ 'on' if nginx_tls | bool else 'off (HTTP only)' }}
+
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
+server_tokens off;
+
+# Brute-force brake for sign-in / sign-up (per client IP). The API has its own limits too.
+limit_req_zone $binary_remote_addr zone=api_auth:10m rate=10r/s;
+
+# Brake for the Redis UI (per client IP; the UI loads many small assets, so this is generous but not unlimited).
+limit_req_zone $binary_remote_addr zone=redis_ui:10m rate=10r/s;
+
+# Unknown host names get nothing.
+server {
+    listen 80 default_server;
+    server_name _;
+    return 444;
+}
+{% if nginx_tls | bool %}
+
+server {
+    listen 443 ssl default_server;
+    ssl_reject_handshake on;
+}
+{% endif %}
+{% for site in nginx_sites %}
+
+# ---- {{ site.name }}: {{ site.host }} -> 127.0.0.1:{{ site.port }} ----
+server {
+    listen 80;
+    server_name {{ site.host }};
+
+    location /.well-known/acme-challenge/ {
+        root {{ nginx_webroot }};
+    }
+{% if nginx_tls | bool %}
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl http2;
+    server_name {{ site.host }};
+
+    ssl_certificate     /etc/letsencrypt/live/{{ site.host }}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/{{ site.host }}/privkey.pem;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+    ssl_session_cache   shared:SSL:10m;
+    ssl_session_timeout 1d;
+
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+
+    client_max_body_size {{ site.max_body }};
+{% else %}
+
+    client_max_body_size {{ site.max_body }};
+{% endif %}
+{% if site.name == 'redis' and not (nginx_tls | bool) %}
+
+    # Never serve the Redis UI (or ask for its password) over plain HTTP.
+    location / {
+        return 404;
+    }
+}
+{% else %}
+{% if site.name == 'redis' %}
+
+    # RedisInsight can read and delete every queued job and has no login of its own: nginx supplies one.
+    add_header X-Robots-Tag "noindex, nofollow" always;
+    add_header Cache-Control "no-store" always;
+{% for cidr in (channelops_redis_ui_allow_cidrs | default([])) %}
+    allow {{ cidr }};
+{% endfor %}
+{% if (channelops_redis_ui_allow_cidrs | default([])) | length > 0 %}
+    deny all;
+{% endif %}
+    satisfy all;
+    auth_basic "Restricted";
+    auth_basic_user_file {{ nginx_redis_ui_htpasswd }};
+    limit_req zone=redis_ui burst=60 nodelay;
+{% endif %}
+{% if site.name == 'api' %}
+
+    location /api/auth/ {
+        limit_req zone=api_auth burst=20 nodelay;
+        proxy_pass http://127.0.0.1:{{ site.port }};
+        include /etc/nginx/channelops-proxy.conf;
+    }
+{% endif %}
+
+    location / {
+        proxy_pass http://127.0.0.1:{{ site.port }};
+        include /etc/nginx/channelops-proxy.conf;
+    }
+}
+{% endif %}
+{% endfor %}

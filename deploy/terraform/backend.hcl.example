@@ -1,0 +1,11 @@
+# Remote state in a private, versioned S3 bucket with native locking (Terraform >= 1.10, no DynamoDB needed).
+# Copy to backend.hcl (git-ignored), then:  terraform init -backend-config=backend.hcl
+#
+# One-time bucket setup, see README "Terraform state bucket (once)" in Step 4. Bucket names are global: pick a unique one.
+
+bucket       = "<your-unique-bucket-name>-channelops-tfstate"
+key          = "channelops/prod/terraform.tfstate"
+region       = "ap-south-1"
+encrypt      = true
+use_lockfile = true
+# profile    = "channelops"        # optional: AWS CLI profile

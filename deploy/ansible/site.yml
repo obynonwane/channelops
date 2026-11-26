@@ -1,0 +1,18 @@
+---
+# Prepare the Ubuntu Arm VM (AWS EC2 Graviton) and deploy ChannelOps.
+#
+#   ansible-playbook site.yml --ask-vault-pass                      # everything
+#   ansible-playbook site.yml --ask-vault-pass --tags app           # new release only (no OS/nginx changes)
+#   ansible-playbook site.yml --check --diff --ask-vault-pass       # dry run of config changes
+#
+# Deploy order is deliberately: host -> docker -> nginx (HTTP, then certificates, then HTTPS) -> app release.
+# The app release is: pull images -> run migrations (a failure stops here, old version keeps running)
+# -> start/replace containers and wait until healthy -> smoke checks.
+- name: ChannelOps host
+  hosts: channelops
+  become: true
+  roles:
+    - { role: common, tags: [common] }
+    - { role: docker, tags: [docker] }
+    - { role: nginx, tags: [nginx] }
+    - { role: app, tags: [app] }

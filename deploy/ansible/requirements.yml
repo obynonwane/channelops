@@ -1,0 +1,4 @@
+---
+# Install once on the machine running Ansible:  ansible-galaxy collection install -r requirements.yml
+collections:
+  - name: ansible.posix

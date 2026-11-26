@@ -1,0 +1,187 @@
+# ChannelOps deployment: reference
+
+Background and detail for [README.md](README.md). Read the README first; come here when you need to know why.
+
+**Contents:** [Cost and sizing](#cost-and-sizing) · [Region](#region) · [Demo domain](#demo-domain) · [Guarantees](#what-the-cloud-setup-guarantees) · [Secrets per service](#secrets-per-service) · [Addresses baked into images](#addresses-baked-into-the-images) · [nginx and HTTPS](#nginx-and-https) · [Migrations and rollback](#migrations-and-rollback) · [Worker and Redis](#worker-shutdown-and-redis) · [Redis UI](#redis-ui) · [Terraform state](#terraform-state) · [Things that can bite](#things-that-can-bite) · [Open decisions](#open-decisions)
+
+---
+
+## Cost and sizing
+
+This is **not free**. One `t4g.small` server (2 vCPU Graviton, 2 GB memory) in Mumbai costs roughly:
+
+| Item                                     | About                                          |
+| ---------------------------------------- | ---------------------------------------------- |
+| Server, `t4g.small`                      | 8 USD a month (0.0112 USD an hour)             |
+| Elastic IP (AWS bills every public IPv4) | 3.6 USD a month                                |
+| 40 GB encrypted disk                     | 3 USD a month                                  |
+| Data out                                 | free for the first 100 GB a month, then per GB |
+
+It is billed by the hour, so a demo of a few days costs a few dollars. Prices are from AWS's own list of 2026-11-23: confirm in the AWS pricing calculator.
+
+Why this size:
+- The four apps use about 0.6 GB; with Redis, nginx and the OS about 1.2 GB.
+- Ansible adds a 2 GB swap file as a safety net.
+- Move to `t4g.medium` (4 GB) if `docker stats` shows memory pressure. `t4g.micro` (1 GB) is too small.
+- CPU credits are set to `standard`, so a busy server slows down instead of being billed extra.
+
+Set `budget_alert_email` in `terraform.tfvars` to get an email when spending passes 80% of `monthly_budget_usd`.
+
+## Region
+
+Default `ap-south-1` (Mumbai), the cheapest region for this server type. It is on by default in every account.
+
+**Trade-off:** your Supabase database is in Paris (`eu-west-3`). From Mumbai each database query takes roughly 120 to 150 ms
+(an estimate, not measured), so pages that run several queries in a row feel slower.
+For about 5 USD a month more, set `region = "eu-west-3"` in `terraform.tfvars` to put the server next to the database.
+
+## Demo domain
+
+The demo uses a deletable prefix of a domain that already hosts another product, so nothing existing is touched:
+
+- Web, admin, API: `app.channelops.gatrevo.com`, `admin.channelops.gatrevo.com`, `api.channelops.gatrevo.com`
+- GitHub Variables: `PUBLIC_API_URL=https://api.channelops.gatrevo.com`, `PUBLIC_BASE_DOMAIN=channelops.gatrevo.com`
+- If you use Resend for email, verify `channelops.gatrevo.com`, not the parent domain.
+- To delete it later: remove the `*.channelops` A records, destroy the server, and use the real domain for the next build.
+
+Customer sub-sites such as `acme.channelops.gatrevo.com` do **not** work yet. They need a wildcard DNS record,
+a wildcard certificate and extra nginx configuration, none of which is built.
+
+## What the cloud setup guarantees
+
+- **Fixed versions.** The server needs an explicit release tag (optionally with a `sha256` digest). `latest` is refused.
+- **Migrations are a separate step.** A one-shot `migrate` container runs first. If it fails, no running container is replaced.
+- **Real readiness.** `GET /health/ready` is 200 only when the database answers, every migration is applied and Redis answers.
+- **Start order.** migrate, then api (healthy), then worker, web and admin. `docker compose up --wait` fails the deploy if one never becomes healthy.
+- **No public app ports.** Containers listen on `127.0.0.1` only. nginx is the only public listener (80 and 443). SSH is open only to your IP.
+- **Least secrets.** Each service gets its own env file with only what it uses.
+
+## Secrets per service
+
+Ansible writes `/opt/channelops/env/<service>.env` (mode 0600) on the server from `vault.yml`.
+
+| Secret                                      | migrate | api | worker | web | admin |
+| ------------------------------------------- | :-----: | :-: | :----: | :-: | :---: |
+| `DATABASE_URL`                              |   yes   | yes |  yes   |     |       |
+| `BETTER_AUTH_SECRET`, `BYOK_ENCRYPTION_KEY` |         | yes |  yes   |     |       |
+| `ADMIN_JWT_SECRET`                          |         | yes |        |     |  yes  |
+| `SUPER_ADMIN_PASSWORD`                      |         |     |        |     |  yes  |
+| `ANTHROPIC_API_KEY`, `RESEND_API_KEY`       |         | yes |  yes   |     |       |
+
+- `REDIS_URL` is not a secret: compose sets it to `redis://redis:6379` for api and worker.
+- Other integration secrets (Slack, Stripe, storage, push keys) go into `vault_api_extra_env`. Worker-only keys go into `vault_worker_extra_env`.
+- Empty values are left out of the files.
+- **Two database addresses.** `vault_database_url` is the Supabase transaction pooler (port 6543), used by the running services.
+  `vault_migration_database_url` is the session pooler (port 5432), used only by the migrate step.
+  The app disables prepared statements (`prepare: false`) because the transaction pooler stalls under concurrent queries without that.
+
+## Addresses baked into the images
+
+Next.js writes `NEXT_PUBLIC_*` values into the browser code when the image is **built**. They cannot change afterwards.
+They come from GitHub repository **Variables** (not secrets):
+
+| Variable                                | Used for                                       | Required |
+| --------------------------------------- | ---------------------------------------------- | -------- |
+| `PUBLIC_API_URL`                        | every browser call to the API                  | yes      |
+| `PUBLIC_BASE_DOMAIN`                    | telling customer sub-sites from custom domains | yes      |
+| `PUBLIC_STRIPE_PUBLISHABLE_KEY`         | payments (public by design)                    | no       |
+| `PUBLIC_APP_NAME`, `PUBLIC_STRIPE_MODE` | branding, payment mode                         | no       |
+
+- Set them **before** you tag a release. Each tag keeps the values it was built with.
+- The web, admin, worker and Redis hostnames are **not** baked in. They are runtime settings in Ansible and nginx.
+- A manual workflow run can override the first two through its inputs.
+- `NEXT_PUBLIC_ADMIN_API_KEY` and `NEXT_PUBLIC_SUPER_ADMIN_API_KEY` are left empty on purpose: baking them would put an admin key in a public file.
+
+Why there is both a base domain and a web domain: the base domain (`channelops.gatrevo.com`) is the root for customer sub-sites,
+and the web domain (`app.channelops.gatrevo.com`) is the one hostname where the web app is served and where its certificate is issued.
+
+## nginx and HTTPS
+
+- nginx gets one Let's Encrypt certificate per hostname, using port 80 for the challenge.
+- HTTP redirects to HTTPS. HSTS is on. Unknown hostnames get no answer.
+- `/api/auth/` is rate limited at nginx as well as in the API.
+- nginx overwrites `X-Forwarded-For` with the real client address, and the API trusts that header for per-IP rate limits.
+- Not covered: wildcard certificates for customer sub-sites and customers' own domains.
+
+## Migrations and rollback
+
+**How migrations run.** Plain SQL files in the API image, applied in order, each in a transaction, recorded in `schema_migrations`.
+Locally the API applies pending ones on start. On the server the `migrate` container does it first.
+By hand: `docker compose run --rm migrate`.
+
+**First deploy on your existing database.** Three migrations were added so a fresh database can be built from migrations alone:
+`0042_ensure_max_email_contacts`, `0054_legacy_max_email_contacts_cleanup`, `0055_restore_email_monthly_cap`.
+On a database that already has those columns they do nothing.
+
+- **Take a Supabase backup before the first deploy.**
+- Check first: `select version from schema_migrations where version like '0055%'` should show `0055_email_contacts_separate`.
+
+**Rolling back the code.** Set `channelops_release` to the previous tag and run `ansible-playbook site.yml --ask-vault-pass --tags app`.
+Each release that changes the image settings also saves the old ones as `/opt/channelops/.env.previous` on the server.
+
+**The database does not roll back with the code.**
+- One release back is safe when migrations only add things (the project rule).
+- It is **not** safe if the newer release dropped or renamed a column or table, changed a type, or added a required column without a default.
+- Read the migrations before every release. For a destructive one you need a fix going forward, a Supabase restore, or a `down` migration
+  (read its SQL first, it can delete data): `docker compose run --rm migrate node dist/db/migrate.js down --steps 1`.
+
+**If migrate fails during a release:** the play stops, nothing was replaced, the old version keeps serving.
+Check `docker compose logs migrate` in `/opt/channelops`, fix forward in a new release and deploy again.
+
+## Worker shutdown and Redis
+
+- **Redis** is a container (`redis:7-alpine`) with a saved volume, so queued jobs survive restarts.
+  It keeps everything (`noeviction`), is capped at 256 MB on the server, and is not reachable from outside.
+  It replaced Upstash after BullMQ's constant polling used up the free 500,000 requests a month.
+- **Back up the Redis volume** if queued jobs must survive losing the server.
+- **Deploys:** on shutdown the worker stops taking jobs and finishes running ones for up to 110 seconds.
+  Docker waits 2 minutes before forcing it. The default 10 seconds would have killed jobs.
+- **A job killed mid-run is retried**, so delivery is "at least once". Processors should be safe to run twice (not audited).
+- **Repeating jobs** use fixed IDs, so restarts do not duplicate them.
+- **If Redis goes down:** the worker reconnects on its own. The API cannot queue jobs and `/health/ready` returns 503 meanwhile.
+- The API also handles shutdown signals: it stops accepting connections and finishes requests (25 second cap).
+
+## Redis UI
+
+RedisInsight lets you see and delete queued jobs. It has no login of its own.
+
+- **Locally:** starts with the stack at http://localhost:5540, bound to your machine only.
+- **On the server, off by default.** To use it without publishing it:
+  `docker compose --profile tools up -d redis-ui`, then `ssh -L 5540:127.0.0.1:5540 ubuntu@<ip>` and open http://localhost:5540.
+- **On the server, published** at `https://redis.<domain>`: in `main.yml` set `channelops_redis_ui_enabled: true`,
+  `channelops_domains.redis`, `channelops_redis_ui_user` and ideally `channelops_redis_ui_allow_cidrs`.
+  In the vault set `vault_redis_ui_password` (20 or more characters). Add the DNS record, then run Ansible.
+  nginx adds HTTPS, a password, an optional IP allowlist, a rate limit and `noindex`. Plain HTTP returns 404.
+  The playbook refuses to enable it without HTTPS and a strong password.
+- In the UI, add a database with host `redis`, port `6379`.
+- Anyone who gets in can read and delete every queued job. Use the allowlist and switch it off when you do not need it.
+
+## Terraform state
+
+- State lives in a private, versioned S3 bucket with the S3 backend's own locking (`use_lockfile`, Terraform 1.10 or newer; no DynamoDB table).
+- It holds resource IDs and your SSH public key, not application secrets. It still never goes in git.
+- For a quick start with local state, remove `backend "s3" {}` from `terraform/versions.tf`. To move later, add it back and run `terraform init -migrate-state`.
+- `terraform.tfvars`, `backend.hcl` and `*.tfstate` are git-ignored.
+
+## Things that can bite
+
+- **CPU credits.** `t4g` is burstable. Watch `CPUCreditBalance` in CloudWatch. Move to `t4g.medium` if it runs flat out.
+- **Availability.** If `t4g.small` is not offered in the chosen zone, change `availability_zone_index`.
+- **Backups.** Nothing backs up the server or the Redis volume. Snapshot the disk if queued jobs matter.
+- **Termination protection** is on. Set `termination_protection = false`, apply, then destroy.
+- **No server-side firewall.** The AWS security group is the only network gate.
+- **Metadata service.** IMDSv2 is required with hop limit 1, so containers cannot read instance credentials.
+
+## Open decisions
+
+- The real domain and whether you want customer sub-sites (wildcard certificate, extra nginx blocks).
+- A budget alert email.
+- A Redis volume backup plan and a Supabase backup plan.
+- Whether the admin app should keep its two (empty) browser API-key settings or use the sign-in cookie only.
+- Removing `DOCKER_DEFAULT_PLATFORM=linux/amd64` for local use once multi-arch images exist.
+
+## Git arrangement
+
+`deploy/` sits inside the ChannelOps working tree but is excluded from the main repository through `.git/info/exclude`.
+It is not tracked and is not a nested repository. `.github/workflows/docker.yml` and the app code are tracked.
+`deploy/.gitignore` already covers secrets and Terraform state for the day this folder gets its own repository.

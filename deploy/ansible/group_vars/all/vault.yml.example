@@ -1,0 +1,41 @@
+---
+# Copy to vault.yml, fill in, then ENCRYPT it:   ansible-vault encrypt group_vars/all/vault.yml
+# (vault.yml is git-ignored. Encrypted or not, never commit real values.)
+#
+# Generate secrets with:  openssl rand -base64 32   /   openssl rand -hex 32
+
+# Hosted services (never run in containers here)
+vault_database_url: "postgresql://postgres.<ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres?sslmode=require"
+
+# Optional: URL used ONLY by the migration step (session pooler, port 5432 on the same host). Falls back to vault_database_url.
+# vault_migration_database_url: ""
+
+# Shared by api + worker (the worker decrypts what the api encrypts)
+vault_better_auth_secret: ""       # >= 32 chars
+vault_byok_encryption_key: ""      # exactly 64 hex chars (openssl rand -hex 32). Losing it loses stored BYOK credentials.
+
+# api + admin only. Must be identical in both.
+vault_admin_jwt_secret: ""
+vault_super_admin_password: ""     # admin only
+
+# Optional integrations. Leave "" to omit.
+vault_anthropic_api_key: ""        # api + worker
+vault_resend_api_key: ""           # api + worker (blank EMAIL_PROVIDER means Resend in production)
+
+# Pull private images from GHCR: GitHub username + classic token with read:packages
+vault_ghcr_user: ""
+vault_ghcr_token: ""
+
+# Redis UI basic-auth password (only when channelops_redis_ui_enabled). 20+ chars: openssl rand -base64 24
+vault_redis_ui_password: ""
+
+# Shared secret for scripts/smoke.sh job-flow check (api + worker both get SMOKE_TEST_ENABLED, api gets the token)
+vault_smoke_test_token: ""
+
+# Secrets only ONE service needs go here, so the other never sees them.
+# api only (Slack/Discord/Google/Microsoft OAuth, STRIPE_SECRET_KEY, R2_*, VAPID_*, webhook secrets, ADMIN_API_KEY, ...)
+vault_api_extra_env: {}
+#  SLACK_CLIENT_ID: ""
+#  SLACK_CLIENT_SECRET: ""
+# worker only (e.g. LINEAR_API_KEY, TEAMS_*, GOOGLE_CHAT_* used by senders)
+vault_worker_extra_env: {}

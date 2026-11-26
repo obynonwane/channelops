@@ -1,0 +1,11 @@
+---
+# The Redis UI site is added only when channelops_redis_ui_enabled is true (see group_vars main.yml.example).
+nginx_sites: >-
+  {{ [
+    {'name': 'web',   'host': channelops_domains.web,   'port': 3000, 'max_body': '10m'},
+    {'name': 'admin', 'host': channelops_domains.admin, 'port': 3002, 'max_body': '10m'},
+    {'name': 'api',   'host': channelops_domains.api,   'port': 3001, 'max_body': '25m'}
+  ] + ([{'name': 'redis', 'host': channelops_domains.redis, 'port': 5540, 'max_body': '1m'}]
+       if (channelops_redis_ui_enabled | default(false) | bool) else []) }}
+nginx_webroot: /var/www/certbot
+nginx_redis_ui_htpasswd: /etc/nginx/redis-ui.htpasswd

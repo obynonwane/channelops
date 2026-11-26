@@ -1,0 +1,111 @@
+# Cloud overlay: layered ON TOP of docker-compose.yml (Ansible sets COMPOSE_FILE in .env so a plain
+# `docker compose ...` on the server uses both).
+#
+#   - images are pinned to an explicit release (tag, optionally @sha256 digest): no silent :latest
+#   - a one-shot `migrate` service applies database migrations; the API only starts after it succeeds
+#   - the API only counts as healthy when /health/ready passes (db reachable, all migrations applied, redis up; Redis is the local container from docker-compose.yml);
+#     worker, web and admin wait for that
+#   - published ports are bound to 127.0.0.1: only nginx on the host is reachable from outside
+#   - each service gets only the secrets it needs (env/<service>.env, rendered by Ansible)
+#   - the worker gets a long stop window so running jobs can finish on deploy
+#
+# Requires Docker Compose >= 2.24 (uses !override). Requires images built from the release that added
+# /health/ready, RUN_MIGRATIONS_ON_START and the migrate entrypoint.
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "5" }
+
+services:
+  redis:
+    mem_limit: 256m
+    logging: *logging
+
+  # Off unless COMPOSE_PROFILES=tools (Ansible writes it into .env when channelops_redis_ui_enabled is true).
+  # nginx then publishes it at https://<channelops_domains.redis> with basic auth (+ optional IP allowlist).
+  # Without that setting, start on demand and tunnel:  docker compose --profile tools up -d redis-ui
+  #   ssh -L 5540:127.0.0.1:5540 ubuntu@<server>   then open http://localhost:5540
+  redis-ui:
+    profiles: ["tools"]
+    mem_limit: 512m
+    logging: *logging
+
+  migrate:
+    image: ${API_IMAGE:?set API_IMAGE (see .env.example)}
+    command: ["node", "dist/db/migrate.js", "up"]
+    env_file: [env/migrate.env]       # DATABASE_URL only
+    restart: "no"
+    pull_policy: missing
+    logging: *logging
+
+  api:
+    image: ${API_IMAGE:?set API_IMAGE (see .env.example)}
+    pull_policy: missing
+    init: true
+    env_file: !override [env/api.env]
+    environment:
+      RUN_MIGRATIONS_ON_START: "false"   # the migrate service owns migrations in the cloud
+    ports: !override ["127.0.0.1:3001:3001"]
+    depends_on:
+      redis: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3001/health/ready || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    stop_grace_period: 30s
+    mem_limit: 1g
+    logging: *logging
+
+  worker:
+    image: ${WORKER_IMAGE:?set WORKER_IMAGE (see .env.example)}
+    pull_policy: missing
+    init: true
+    env_file: !override [env/worker.env]
+    environment:
+      SHUTDOWN_TIMEOUT_MS: "110000"      # must stay below stop_grace_period
+    depends_on: !override
+      redis: { condition: service_healthy }
+      api: { condition: service_healthy }
+    # Worker.close() waits for running jobs; give them time before Docker sends SIGKILL.
+    stop_grace_period: 2m
+    mem_limit: 1536m
+    logging: *logging
+
+  web:
+    image: ${WEB_IMAGE:?set WEB_IMAGE (see .env.example)}
+    pull_policy: missing
+    init: true
+    env_file: !override [env/web.env]
+    ports: !override ["127.0.0.1:3000:3000"]
+    depends_on: !override
+      api: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/ || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 8
+      start_period: 20s
+    stop_grace_period: 20s
+    mem_limit: 1g
+    logging: *logging
+
+  admin:
+    image: ${ADMIN_IMAGE:?set ADMIN_IMAGE (see .env.example)}
+    pull_policy: missing
+    init: true
+    env_file: !override [env/admin.env]
+    ports: !override ["127.0.0.1:3002:3002"]
+    depends_on: !override
+      api: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3002/ || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 8
+      start_period: 15s
+    stop_grace_period: 20s
+    mem_limit: 512m
+    logging: *logging

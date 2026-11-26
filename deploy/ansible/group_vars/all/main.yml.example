@@ -1,0 +1,56 @@
+---
+# Copy to main.yml (git-ignored). Non-secret settings. Secrets go in vault.yml (see vault.yml.example).
+
+# --- Release: WHAT gets deployed ----------------------------------------------------------------------------
+# Use a git tag built by the docker workflow (v1.2.3). NEVER "latest". Add the digests printed in that
+# workflow run's summary to pin the exact bytes (recommended).
+channelops_registry: ghcr.io
+channelops_owner: obynonwane          # GHCR owner, lowercase
+channelops_release:
+  tag: "v0.0.0"                        # <-- REQUIRED. placeholder: set to a real release tag
+  digests:                             # "sha256:..." per image, or leave empty
+    api: ""
+    worker: ""
+    web: ""
+    admin: ""
+
+# --- Hostnames (placeholders: set to the real ones) ---------------------------------------------------------
+# These must match the NEXT_PUBLIC_API_URL / PUBLIC_BASE_DOMAIN the web+admin images were BUILT with.
+channelops_domains:
+  web: app.example.com
+  admin: admin.example.com
+  api: api.example.com
+  redis: redis.example.com       # only used when channelops_redis_ui_enabled is true
+channelops_base_domain: example.com    # = PUBLIC_BASE_DOMAIN used at image build time
+channelops_tls_enabled: true           # false = HTTP only (first run before DNS exists). Needs DNS A records for certificates.
+channelops_letsencrypt_email: ops@example.com
+
+channelops_app_name: ChannelOps
+channelops_dir: /opt/channelops
+
+# --- Non-secret, per-service settings ------------------------------------------------------------------------
+# Only the service that needs a variable receives it. Add more here (or secrets in vault.yml extras).
+channelops_api_env:
+  REQUIRE_EMAIL_VERIFICATION: "true"
+  EMAIL_FROM: "ChannelOps <noreply@example.com>"
+channelops_worker_env:
+  EMAIL_FROM: "ChannelOps <noreply@example.com>"
+channelops_admin_env:
+  ADMIN_SESSION_HOURS: "8"
+
+# Deployment smoke test of the API -> Redis -> worker job path (needs vault_smoke_test_token).
+# Safe: dedicated queue, no database writes, no external calls. Disable in production if you prefer.
+channelops_smoke_test_enabled: true
+
+# --- Redis UI (RedisInsight) on the internet, behind HTTPS + basic auth --------------------------------------
+# Needs: a DNS A record for channelops_domains.redis, channelops_tls_enabled: true, vault_redis_ui_password.
+# The UI itself listens on 127.0.0.1 only; nginx is the single way in. It can read and delete every queued job.
+channelops_redis_ui_enabled: false
+channelops_redis_ui_user: ops
+# Strongly recommended: only these addresses may even reach the login prompt (office / VPN egress, /32 for one IP).
+# Empty list = anyone on the internet can try the password.
+channelops_redis_ui_allow_cidrs: []
+#  - 203.0.113.7/32
+
+# Only for an Oracle Cloud VM (its image blocks everything but SSH in iptables). Leave false on AWS.
+channelops_oracle_host_firewall: false
