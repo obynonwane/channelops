@@ -1,0 +1,31 @@
+## What and why
+
+<!-- One or two sentences. What changed, and what problem it solves. -->
+
+## Backlog
+
+<!-- Refs obynonwane/devops-cloud-project#NN   (use "Closes" only when every acceptance criterion is met) -->
+
+## Checks run
+
+- [ ] `npm run typecheck` passes for every app I touched (api, web, worker, admin)
+- [ ] `npm test` passes for api / worker / web where I changed them
+- [ ] API tests were NOT run against a hosted or production database
+- [ ] New route, service or sender has a test file
+- [ ] If I changed a page: checked in a browser, light and dark mode
+- [ ] If I added a migration: it has a working DOWN and replays on an empty database
+
+## Release impact
+
+- [ ] None, or safe to deploy on its own
+- [ ] API contract changed: **api and web must be released together** (same tag)
+- [ ] Needs a new or changed environment variable, documented in the app's `.env.example`
+- [ ] Needs a database migration
+
+## Not verified
+
+<!-- Be honest: anything you could not test, and why. -->
+
+## Review
+
+- [ ] I ran `/code-review` and handled the findings (accepted or declined, with a reason)
