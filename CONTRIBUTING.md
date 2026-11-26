@@ -79,11 +79,14 @@ Publishing waits for it: a push to `main`, a `v*` tag or a manual run of the `do
 same checks, and the images are only built and pushed if they pass. If they fail, nothing is published; fix the
 cause and re-run the failed jobs. There is no switch to skip them.
 
+After a merge, the result for `main` is under **Actions, then `docker`, then the latest run on `main`**, in the
+jobs named `checks / api ...`. The `ci` workflow's own run list only shows pull request runs.
+
 A failing job shows as a red check on the PR. GitHub cannot block the merge on a private repository on the free
 plan, so the rule is: **do not merge a PR with a red check** unless you have understood why and said so in the PR.
 
-Workflow permissions are read-only, and every action is pinned to a commit SHA (the comment on each line names
-the release). The Trivy program is pinned to a release too, while its vulnerability database is fetched fresh on
+Workflow permissions are read-only in `ci.yml`, and every action in both workflows is pinned to a commit SHA (the
+comment on each line names the release). The publish workflow matters most, because it can push images. The Trivy program is pinned to a release too, while its vulnerability database is fetched fresh on
 every run on purpose. Update a pin deliberately, in its own PR.
 
 ## Security scanning policy
@@ -102,12 +105,21 @@ infrastructure or Docker configuration.
   reach GitHub, Let's Encrypt, Supabase and Redis).
 - **Owner of exceptions:** the repository owner reviews them when they expire, and at least before each release.
 
+### An urgent release blocked by a new advisory
+
+A newly published CVE can fail Trivy and stop a release. There is no switch to skip the checks. Instead:
+
+1. **Preferred:** upgrade the dependency and merge that PR. The checks then pass.
+2. **If no fix can ship in time:** open a PR that adds a time-boxed exception to `.trivyignore.yaml` (reason,
+   owner, a short `expired_at`). The PR passes Trivy, you merge it, and then you tag. The exception is a reviewed,
+   dated entry in the history, which is the audit trail. Remove it as soon as the fix lands.
+
 ## Releasing
 
 A merge to `main` publishes images tagged with the commit and `latest`, once the `ci` checks pass. Deploying uses a
 version tag.
 
-1. Make sure everything you want is merged and the `main` build is green.
+1. Make sure everything you want is merged and the `main` checks are green (Actions, `docker`, latest run on `main`).
 2. Tag and push: `git tag v0.2.0 && git push origin v0.2.0`. Wait for that build to finish.
 3. If the API contract changed, release api and web **together** (same tag), or old web images
    will call endpoints that moved.
