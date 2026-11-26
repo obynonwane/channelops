@@ -15,12 +15,12 @@ where that feature is not available. So it works by agreement. Follow it anyway.
 
 1. **Pick the work.** Backlog issues live in `obynonwane/devops-cloud-project` (project board
    "Cloud Infrastructure and CI/CD"). Note the issue ID, for example DEV-046.
-2. **Branch from an up-to-date `main`.**
+2. **Branch from an up-to-date `main`.** Always pull first, so you never start from a stale copy.
    ```bash
    git checkout main && git pull
    git checkout -b fix/short-description
    ```
-   Prefixes: `feat/`, `fix/`, `docs/`, `chore/`, `refactor/`, `test/`.
+   Prefixes: `feat/`, `fix/`, `docs/`, `chore/`, `refactor/`, `test/`. See "Keep branches independent" below.
 3. **Make the change.** Keep one purpose per branch. Follow `CLAUDE.md`: no `any`, Zod on external
    input, routes handle HTTP and services hold logic, and every new route, service or sender gets a test.
 4. **Run the checks** for every app you touched (see below). They must pass before you open the PR.
@@ -31,6 +31,21 @@ where that feature is not available. So it works by agreement. Follow it anyway.
    in the PR what you accepted or declined and why. Wait for the PR checks (image builds, secret scan).
 8. **Merge it yourself** once checks are green and you have reviewed it. Delete the branch.
 9. **Update the backlog issue.** Move it on the board and add the PR link as evidence.
+
+## Keep branches independent
+
+- **One purpose per branch**, each branched from the latest `main`, so every PR can be reviewed and merged on its own.
+- **Do not stack branches.** Do not branch off another unmerged branch unless your change truly depends on it.
+  If it does, say so in the PR description and merge them in order.
+- **If `main` moves on while your PR is open**, bring your branch up to date. Merging is the simple way and needs
+  no force push:
+  ```bash
+  git fetch origin && git merge origin/main
+  ```
+  Rebasing (`git rebase origin/main`) gives a cleaner history but needs `git push --force-with-lease`.
+  After any merge or rebase, re-run the checks.
+- **After your PR merges**, switch back to `main`, pull, and delete the branch locally:
+  `git checkout main && git pull && git branch -d <branch>`.
 
 ## Checks before a PR
 

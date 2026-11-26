@@ -352,6 +352,9 @@ Types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`
 
 Commit on a feature branch, never on `main`. Branch names: `feat/`, `fix/`, `docs/`, `chore/`, `refactor/`, `test/`.
 
+Before creating a branch: `git checkout main && git pull`. **Always branch from the latest `main`.** One purpose per
+branch, and do not branch off another unmerged branch unless the change truly depends on it.
+
 ### 8. Push the branch and open a pull request
 `git push -u origin <branch>`, then open a PR into `main` using the template. **Never push to `main` directly:**
 a push to `main` builds and publishes images. Run `/code-review` on the PR, handle the findings, wait for the
