@@ -1,0 +1,14 @@
+# Accepted security findings. Every entry needs a reason (statement), an owner and an expiry date.
+# An expired entry stops being ignored, so the check fails again and the decision gets revisited.
+# Do not add a vulnerability here to make a check pass if a fix exists: upgrade the dependency instead.
+
+misconfigurations:
+  - id: AWS-0104
+    paths:
+      - deploy/terraform/main.tf
+    statement: >-
+      The server must make outbound connections to GitHub Container Registry, Let's Encrypt, the Supabase
+      database, Upstash Redis and the Ubuntu package mirrors. Their addresses are not fixed, so egress
+      cannot be restricted to a short list of IPs. Inbound access is restricted (SSH to one admin /32,
+      HTTP and HTTPS only). Owner: obynonwane.
+    expired_at: 2026-12-31

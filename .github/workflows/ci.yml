@@ -1,0 +1,154 @@
+# Checks on every pull request (and every push to main): typecheck, tests and a Trivy security scan.
+# This workflow only reads the repository. It publishes nothing (image publishing is in docker.yml).
+# Action versions are pinned to commit SHAs so a moved tag cannot change what runs; the comment on each
+# line says which release the SHA is. Update them deliberately, not automatically.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:        # lets another workflow (for example the release path) require these checks
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  # Cancel a superseded PR run, but never cancel the run for a push to main: every merge keeps its own record.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  api:
+    name: api (typecheck, migrations, tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: api
+    # Throwaway services that live only for this job. The API tests create and delete real users and
+    # organisations, so they must never be pointed at a hosted database.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          # No password: this container exists only inside the job and is reachable only from it. Keeping a
+          # password-shaped string out of the repository also keeps the secret scanner meaningful.
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: channelops_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d channelops_test"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      DATABASE_URL: postgresql://postgres@localhost:5432/channelops_test
+      REDIS_URL: redis://localhost:6379
+      BETTER_AUTH_URL: http://localhost:3001
+      APP_URL: http://localhost:3001
+      WEB_APP_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+      - run: npm ci
+      # A fresh random secret for every run, so no secret value is ever written in the repository.
+      - name: Generate a throwaway auth secret
+        run: echo "BETTER_AUTH_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+      - name: Typecheck
+        run: npm run typecheck
+      # Also proves the project rule that migrations replay on an empty database.
+      - name: Apply every migration to the empty database
+        run: npx tsx src/db/migrate.ts up
+      - name: Tests
+        run: npm test
+
+  worker:
+    name: worker (typecheck, tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: worker
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: worker/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+  web:
+    name: web (typecheck, tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      # next-env.d.ts is git-ignored and created by next; generate it so CI typechecks like a local run does.
+      - run: npx next typegen
+      - run: npm run typecheck
+      - run: npm test
+
+  admin:
+    name: admin (typecheck)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: admin
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: admin/package-lock.json
+      - run: npm ci
+      # next-env.d.ts is git-ignored and created by next; generate it so CI typechecks like a local run does.
+      - run: npx next typegen
+      - run: npm run typecheck
+
+  # Security policy: see "Security scanning policy" in CONTRIBUTING.md. In short, the check fails on any
+  # CRITICAL or HIGH finding that has a fix available, and on any secret. Anything we accept is listed in
+  # .trivyignore.yaml with a reason, an owner and an expiry date.
+  trivy:
+    name: trivy (dependencies, secrets, config)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          # The Trivy program is pinned so a new release cannot change results without a change here. Its
+          # vulnerability database is downloaded fresh on every run on purpose, so new advisories are found.
+          version: v0.76.2
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,misconfig
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+          trivyignores: .trivyignore.yaml
+          skip-dirs: node_modules,.next,.terraform
+          format: table
