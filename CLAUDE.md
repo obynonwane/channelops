@@ -352,7 +352,7 @@ Types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`
 
 Commit on a feature branch, never on `main`. Branch names: `feat/`, `fix/`, `docs/`, `chore/`, `refactor/`, `test/`.
 
-Before creating a branch: `git checkout main && git pull`. **Always branch from the latest `main`.** One purpose per
+Every change has a backlog issue (create it first if missing, see `CONTRIBUTING.md` step 1). Before creating a branch: `git checkout main && git pull`. **Always branch from the latest `main`.** One purpose per
 branch, and do not branch off another unmerged branch unless the change truly depends on it.
 
 ### 8. Push the branch and open a pull request

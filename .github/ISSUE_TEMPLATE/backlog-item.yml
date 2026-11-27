@@ -1,0 +1,38 @@
+name: Backlog item
+description: A unit of work with acceptance criteria (use the next DEV-NN number in the title)
+title: "[DEV-NN] "
+labels: []
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What this achieves and why. Say what found it (a review, an incident, a trial).
+    validations:
+      required: true
+  - type: textarea
+    id: planning
+    attributes:
+      label: Planning
+      value: |
+        - Backlog ID: DEV-NN
+        - Epic:
+        - Priority: P0 / P1 / P2
+        - Relative size: S / M / L
+        - Milestone: M1 / M2 / M3 / M4
+    validations:
+      required: true
+  - type: textarea
+    id: criteria
+    attributes:
+      label: Acceptance criteria
+      description: Checklist. The issue is Done only when every box is ticked.
+      value: |
+        - [ ]
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Completion evidence
+      value: "Pull request / configuration: add link"
