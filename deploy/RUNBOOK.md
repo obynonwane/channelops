@@ -28,7 +28,7 @@ Do all of it the day before. A failed step on camera costs more than ten minutes
 | 1 | Images exist for the tag | GitHub → Actions: the run for `v0.1.0` is green. `channelops_release.tag` in `ansible/group_vars/all/main.yml` is `v0.1.0` |
 | 2 | AWS login works | `aws sts get-caller-identity --profile channelops` |
 | 3 | Nothing left running | `aws ec2 describe-instances --profile channelops --region ap-south-1 --query 'Reservations[].Instances[].[InstanceId,State.Name]' --output text` shows no running instance |
-| 4 | Your IP matches the firewall rule | `curl -s https://checkip.amazonaws.com` equals `admin_cidr_blocks` in `terraform/terraform.tfvars`. Check again right before recording and **turn off any VPN** |
+| 4 | Your IP matches the firewall rule | `curl -s https://checkip.amazonaws.com` equals `admin_cidr_blocks` in `terraform/terraform.tfvars`. Check again right before recording and **turn off any VPN or tunnel (for example Cloudflare WARP)**: it changes your address and can block SSH and HTTPS to the new server |
 | 5 | Vault password to hand | You type it at the Ansible prompt |
 | 6 | Supabase backup taken | Dashboard → Database → Backups |
 | 7 | Old DNS records deleted | Namecheap → Advanced DNS: no `app/admin/api.channelops` records, so you show them being added |
@@ -72,7 +72,7 @@ The billing starts here (about 0.50 USD a day). Mention it.
 
 ### 3. Point DNS at the server (about 2 min, plus waiting)
 
-Namecheap → Domain List → Manage → Advanced DNS. Add three **A records**, TTL 1 min:
+Namecheap → Domain List → Manage → Advanced DNS. Add three **A records** and set the **TTL to 1 min** (the default is 30 min and one trial waited 70 min):
 
 | Type | Host               | Value                |
 | ---- | ------------------ | -------------------- |
@@ -90,7 +90,8 @@ Each must print the new IP. The certificate step fails if it does not.
 
 ### 4. Connect Ansible to the server (about 1 min)
 
-The IP changes on every rebuild, so update the inventory:
+The IP changes on every rebuild, so update the inventory. Use the **server's** IP from Terraform, not your own
+IP from `checkip` (that one is only for the firewall rule):
 ```bash
 cd ../ansible
 terraform -chdir=../terraform output -raw ansible_inventory_line
@@ -160,6 +161,9 @@ The state bucket, the Supabase database and the GitHub images are untouched, so 
 | `pull access denied` | The GitHub token in the vault is wrong or lacks `read:packages` |
 | `/health/ready` returns 503 | The JSON names which of `database`, `migrations`, `redis` failed |
 | Sign-in goes nowhere in the browser | The web image was built with the wrong `PUBLIC_API_URL`. Fix the GitHub variable, tag a new release, set the tag, deploy again |
+| `terraform apply` runs for minutes and creates no server | AWS has no capacity for the server type in that zone (`InsufficientInstanceCapacity`, seen in CloudTrail). Stop it, then `terraform apply -var availability_zone_index=1` (or `2`) |
+| SSH or the website times out only from your laptop, `route -n get <ip>` shows `utun0` | A VPN or tunnel (for example Cloudflare WARP) is in the way. Turn it off, run `curl -s https://checkip.amazonaws.com`, put that address in `admin_cidr_blocks`, and `terraform apply` |
+| `dig` still shows the old IP for a while | The TTL is too long. Ask the registrar's own nameserver (`dig @dns1.registrar-servers.com app.<domain>`): if it has the new IP, it is only caching. Set the TTL to 1 minute next time |
 | `terraform apply` shows a replacement or destroy you did not expect | **Stop and do not type yes.** Read the plan first |
 
 Re-running Ansible is always safe. Each run continues from where the last one stopped.
