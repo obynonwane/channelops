@@ -1,6 +1,6 @@
 name: docker
 
-# Builds the four app images for linux/amd64 AND linux/arm64 (Oracle Ampere, Apple Silicon, Graviton)
+# Builds the four app images for linux/amd64 AND linux/arm64 (AWS Graviton, Apple Silicon)
 # and pushes them to GitHub Container Registry.
 # Images: ghcr.io/<owner>/channelops-{api,worker,web,admin}
 #
@@ -9,6 +9,13 @@ name: docker
 #   - push of a tag v*        -> :<tag> (this is what cloud deployments should pin)
 #   - manual (Run workflow)   -> :sha-<commit> (and :latest if run on main)
 # Pull requests only BUILD (both architectures, no login, no push) so Dockerfile breakage shows up before merge.
+#
+# THE GATE: anything that publishes (push to main, a v* tag, a manual run) first runs the `ci` workflow
+# (typecheck, tests, Trivy) through the `checks` job below, and the images are only built and pushed if it
+# passes. If `ci` fails, nothing is published. Pull requests do not call it from here, because ci.yml already
+# runs on every pull request by itself. To publish after a failure: fix the cause, then re-run the failed jobs
+# (or push again). There is deliberately no switch to skip the checks. Every action below is pinned to a commit
+# SHA, because this workflow holds the permission to push images (see CONTRIBUTING.md).
 #
 # NEXT_PUBLIC_* values are inlined into the web/admin browser bundles at build time, so they come from
 # repository VARIABLES (Settings -> Secrets and variables -> Actions -> Variables), never secrets:
@@ -44,24 +51,34 @@ permissions:
   packages: write
 
 jobs:
+  # Required checks for every run that publishes. Reuses .github/workflows/ci.yml as is.
+  checks:
+    if: github.event_name != 'pull_request'
+    uses: ./.github/workflows/ci.yml
+
   build:
+    needs: checks
+    # Run when the checks passed. Never run if they failed or the run was cancelled.
+    # `skipped` is accepted ONLY for pull requests. On a push, tag or manual run the checks must have succeeded,
+    # so a skipped or cancelled `checks` job can never let a publish through.
+    if: ${{ !cancelled() && (needs.checks.result == 'success' || (github.event_name == 'pull_request' && needs.checks.result == 'skipped')) }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         app: [api, worker, web, admin]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # QEMU lets the amd64 runner build the arm64 half of each image.
-      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3.7.0
         with:
           platforms: arm64
 
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
 
       - if: github.event_name != 'pull_request'
-        uses: docker/login-action@v3
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -72,7 +89,7 @@ jobs:
         run: echo "name=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/channelops-${{ matrix.app }}" >> "$GITHUB_OUTPUT"
 
       - id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5.10.0
         with:
           images: ${{ steps.image.outputs.name }}
           tags: |
@@ -81,7 +98,7 @@ jobs:
             type=raw,value=latest,enable={{is_default_branch}}
 
       - id: build
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: ./${{ matrix.app }}
           push: ${{ github.event_name != 'pull_request' }}

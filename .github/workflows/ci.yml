@@ -1,4 +1,7 @@
-# Checks on every pull request (and every push to main): typecheck, tests and a Trivy security scan.
+# Checks: typecheck, tests and a Trivy security scan.
+# It runs on every pull request, and docker.yml calls it (workflow_call) before it publishes anything on a push
+# to main, a v* tag or a manual run, so a failing check stops the release. It is not triggered by pushes
+# directly, which avoids running it twice.
 # This workflow only reads the repository. It publishes nothing (image publishing is in docker.yml).
 # Action versions are pinned to commit SHAs so a moved tag cannot change what runs; the comment on each
 # line says which release the SHA is. Update them deliberately, not automatically.
@@ -6,16 +9,16 @@ name: ci
 
 on:
   pull_request:
-  push:
-    branches: [main]
-  workflow_call:        # lets another workflow (for example the release path) require these checks
+  workflow_call:        # docker.yml uses this to require the checks before publishing
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  # One group per pull request, but one per ref AND commit for everything that publishes. Quick successive merges
+  # then never replace or cancel each other's checks (a replaced run would leave a commit with no images).
+  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'pull_request' && 'pr' || github.sha }}
   # Cancel a superseded PR run, but never cancel the run for a push to main: every merge keeps its own record.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
