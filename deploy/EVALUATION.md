@@ -86,7 +86,7 @@ State these in the report. Do not generalise from a few trials.
 | Trial          | Date       | Release | Infra | DNS wait | Config | Verify | Total | Outcome | Manual steps |
 | -------------- | ---------- | ------- | ----- | -------- | ------ | ------ | ----- | ------- | ------------ |
 | 0 (not a base) | 2026-11-26 | v0.1.0  | n/r   | n/r      | n/r    | n/r    | n/r   | Success | 3            |
-| 1 (rehearsal)  | 2026-11-27 | v0.1.1  | 30 s* | 70 min   | 5 min 19 s | 5 s | 1 h 51 min | Success, after 4 fixes | 3 planned, 2 unplanned |
+| 1 (rehearsal)  | 2026-11-27 | v0.1.1  | 30 s* | 70 min   | 5 min 19 s | 5 s | 1 h 51 min | Success; 5 incidents, 4 worked around, 1 open (incident 18) | 3 planned, 2 unplanned |
 | 2              |            |         |       |          |        |        |       |         |              |
 | 3 (demo)       |            |         |       |          |        |        |       |         |              |
 
@@ -98,6 +98,10 @@ says nothing about normal speed.
 Notes per trial (what went wrong, what a human had to fix):
 
 - Trial 1 (2026-11-27, times in UTC, T0 10:31:29 to T5 12:22:57):
+  - The columns add up to about 76 min. The other 35 min of the 1 h 51 min total is human and recovery time that
+    no column holds: the capacity failure and cancelled apply (about 10 min), the wrong `hosts.ini` and the VPN tunnel
+    (about 27 min), and waiting between steps. Manual steps: 3 planned (Namecheap, `hosts.ini`, vault password) and
+    2 unplanned (firewall address, zone switch).
   - *Infra: the first apply hit `InsufficientInstanceCapacity` in `ap-south-1a` and lost about 10 minutes
     (incident 14). The apply that worked, in `ap-south-1b`, took 30 s (10:41:16 to 10:41:46).
   - DNS wait 70 min (10:41:46 to 11:52:01): the TTL was 30 minutes, not 1, and the records were changed late
@@ -257,17 +261,19 @@ One entry per incident, in the order they were recorded. Add new ones as they ha
       permissions or quota. CloudTrail (`RunInstances`) showed `Server.InsufficientInstanceCapacity` for `t4g.small`
       in `ap-south-1a`. Terraform retries this error instead of failing, which hid it.
     - Cause: AWS had no spare capacity for that instance type in that zone at that time.
-    - Fix: a new variable `availability_zone_index`; `-var availability_zone_index=1` (`ap-south-1b`) worked in 30 s.
+    - Fix: the variable `availability_zone_index` (already in the code); `-var availability_zone_index=1` (`ap-south-1b`) worked in 30 s.
       The runbook now lists it.
     - Time lost: about 10 minutes, plus a first apply that I cancelled myself with a too-short `timeout`.
     - Lesson: when an apply hangs, read CloudTrail before cancelling. Have a second zone ready.
 15. **`hosts.ini` held my own IP, not the server's** (2026-11-27)
-    - Found by: Ansible `UNREACHABLE ... Operation timed out` to `8.29.231.22`, which was the operator's own address.
+    - Found by: Ansible `UNREACHABLE ... Operation timed out` to `8.29.231.22`, which was the address `checkip` printed
+      for the operator. It was really the exit address of the VPN tunnel (see incident 17), not the laptop's own.
     - Cause: two different addresses are easy to mix up. `admin_cidr_blocks` is *your* IP (from `checkip`), and
       `ansible_host` is the *server's* IP (from `terraform output -raw ansible_inventory_line`).
     - Fix: copied the server IP from the Terraform output. The runbook and README now carry a warning.
     - Time lost: about 7 minutes.
     - Lesson: a timeout looks the same for a wrong address and for a firewall block, so check the address first.
+      And `checkip` only tells the truth when no tunnel is on (incident 17).
 16. **DNS took 70 minutes because of a 30-minute TTL** (2026-11-27)
     - Found by: `dig` showed the old address for `app` and `admin` while Namecheap's own nameserver already had the
       new one. The TTL on the new records was 1799 s.

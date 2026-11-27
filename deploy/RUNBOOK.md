@@ -162,11 +162,11 @@ The state bucket, the Supabase database and the GitHub images are untouched, so 
 | `/health/ready` returns 503 | The JSON names which of `database`, `migrations`, `redis` failed |
 | Sign-in goes nowhere in the browser | The web image was built with the wrong `PUBLIC_API_URL`. Fix the GitHub variable, tag a new release, set the tag, deploy again |
 | `terraform apply` runs for minutes and creates no server | AWS has no capacity for the server type in that zone (`InsufficientInstanceCapacity`, seen in CloudTrail). Stop it, then `terraform apply -var availability_zone_index=1` (or `2`) |
-| SSH or the website times out only from your laptop, `route -n get <ip>` shows `utun0` | A VPN or tunnel (for example Cloudflare WARP) is in the way. Turn it off, run `curl -s https://checkip.amazonaws.com`, put that address in `admin_cidr_blocks`, and `terraform apply` |
+| SSH or the website times out only from your laptop, `route -n get <ip>` shows `utun0` | A VPN or tunnel (for example Cloudflare WARP) is in the way. Turn it off, run `curl -s https://checkip.amazonaws.com`, put that address in `admin_cidr_blocks`, keep the tunnel off for the rest of the run, and `terraform apply` with the same `-var availability_zone_index=N` as before |
 | `dig` still shows the old IP for a while | The TTL is too long. Ask the registrar's own nameserver (`dig @dns1.registrar-servers.com app.<domain>`): if it has the new IP, it is only caching. Set the TTL to 1 minute next time |
 | `terraform apply` shows a replacement or destroy you did not expect | **Stop and do not type yes.** Read the plan first |
 
-Re-running Ansible is always safe. Each run continues from where the last one stopped.
+Re-running Ansible is safe to do after a failure: each run continues from where the last one stopped. It is not yet fully idempotent (DEV-020): each run rewrites the nginx config and reloads nginx, so the site can briefly lose HTTPS. Do not re-run it while someone is using the site.
 
 ---
 
