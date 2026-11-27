@@ -281,7 +281,9 @@ in Phase 2.
 Every feature, connector, or PRD item is **not done** until all of the following pass.
 Do not commit, do not report completion, do not move on until every box is checked.
 
-### 1. Read the PRD first
+### 1. Read the PRD first, and have an issue
+Every change links a backlog issue, or states why none is needed. Create it first if it is missing (`CONTRIBUTING.md` step 1).
+
 Before writing any code for a feature, read the relevant PRD section (`SAAS_PRD.md`).
 If the spec is ambiguous, use the most conservative interpretation and note it in the commit message.
 
@@ -352,7 +354,7 @@ Types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`
 
 Commit on a feature branch, never on `main`. Branch names: `feat/`, `fix/`, `docs/`, `chore/`, `refactor/`, `test/`.
 
-Every change has a backlog issue (create it first if missing, see `CONTRIBUTING.md` step 1). Before creating a branch: `git checkout main && git pull`. **Always branch from the latest `main`.** One purpose per
+Before creating a branch: `git checkout main && git pull`. **Always branch from the latest `main`.** One purpose per
 branch, and do not branch off another unmerged branch unless the change truly depends on it.
 
 ### 8. Push the branch and open a pull request
