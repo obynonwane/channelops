@@ -13,8 +13,13 @@ where that feature is not available. So it works by agreement. Follow it anyway.
 
 ## Step by step
 
-1. **Pick the work.** Backlog issues live in `obynonwane/devops-cloud-project` (project board
-   "Cloud Infrastructure and CI/CD"). Note the issue ID, for example DEV-046.
+1. **Find the issue, or create it first.** Backlog issues live in `obynonwane/devops-cloud-project` (project board
+   "Cloud Infrastructure and CI/CD"). Note the issue ID, for example DEV-046. If the work has no issue (a bug,
+   an incident, a follow-up), create one **before** you branch: next `DEV-NN` ID in the title, the `epic:`,
+   `priority:` and `scope:` labels, a milestone, and Todo on the board. Copy the body headings from an existing
+   issue such as DEV-056: **Goal**, **Planning** (ID, epic, priority, size, milestone), **Acceptance criteria**
+   (a checklist; the issue is Done only when every box is ticked) and **Completion evidence**. Every PR links an
+   issue, or says in the PR why none is needed.
 2. **Branch from an up-to-date `main`.** Always pull first, so you never start from a stale copy.
    ```bash
    git checkout main && git pull

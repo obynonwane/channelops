@@ -281,7 +281,9 @@ in Phase 2.
 Every feature, connector, or PRD item is **not done** until all of the following pass.
 Do not commit, do not report completion, do not move on until every box is checked.
 
-### 1. Read the PRD first
+### 1. Read the PRD first, and have an issue
+Every change links a backlog issue, or states why none is needed. Create it first if it is missing (`CONTRIBUTING.md` step 1).
+
 Before writing any code for a feature, read the relevant PRD section (`SAAS_PRD.md`).
 If the spec is ambiguous, use the most conservative interpretation and note it in the commit message.
 
