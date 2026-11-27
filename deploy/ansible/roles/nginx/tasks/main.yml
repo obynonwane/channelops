@@ -57,6 +57,21 @@
     mode: "0640"
   when: channelops_redis_ui_enabled | default(false) | bool
 
+# Which certificates do not exist yet? The HTTP-only phase is needed only to get the first certificate. On a re-run
+# every certificate exists, so skipping it avoids rewriting the config and reloading nginx without HTTPS (DEV-020).
+- name: Check which certificates already exist
+  ansible.builtin.stat:
+    path: "/etc/letsencrypt/live/{{ item.host }}/fullchain.pem"
+  loop: "{{ nginx_sites }}"
+  register: nginx_cert_stat
+  when: channelops_tls_enabled | bool
+
+- name: Work out whether a certificate must still be obtained
+  ansible.builtin.set_fact:
+    nginx_needs_certs: >-
+      {{ (channelops_tls_enabled | bool) and
+         (nginx_cert_stat.results | default([]) | rejectattr('stat.exists') | list | length > 0) }}
+
 # Step 1: HTTP-only config. This is enough for certbot's challenge and for plain HTTP use.
 - name: Install nginx config (HTTP phase)
   ansible.builtin.template:
@@ -66,12 +81,14 @@
   vars:
     nginx_tls: false
   notify: Reload nginx
+  when: nginx_needs_certs | bool
 
 # Ansible's template `validate` cannot test a conf.d snippet on its own, so test the whole config after writing it.
 # A failure stops the play before nginx is reloaded, so the running config keeps serving.
 - name: Test the nginx config (HTTP phase)
   ansible.builtin.command: nginx -t
   changed_when: false
+  when: nginx_needs_certs | bool
 
 - name: Apply the HTTP config now (certbot needs port 80 answering)
   ansible.builtin.meta: flush_handlers

@@ -107,11 +107,30 @@
       register: migrate_result
       changed_when: "'applied' in migrate_result.stdout"
 
+    # Fingerprint of the running containers (name, id, start time) before and after, so "changed" means
+    # something was really created, recreated or restarted, not just that the command ran (DEV-020).
+    - name: Note the running containers before the release
+      ansible.builtin.shell: >-
+        docker compose ps -q | xargs -r docker inspect --format '{% raw %}{{.Name}} {{.Id}} {{.State.StartedAt}}{% endraw %}' | sort
+      args:
+        chdir: "{{ app_dir }}"
+      register: containers_before
+      changed_when: false
+
     - name: Start / replace containers and wait until healthy
       ansible.builtin.command: docker compose up -d --wait --wait-timeout 300 --remove-orphans
       args:
         chdir: "{{ app_dir }}"
-      changed_when: true
+      register: compose_up
+      changed_when: false
+
+    - name: Note the running containers after the release
+      ansible.builtin.shell: >-
+        docker compose ps -q | xargs -r docker inspect --format '{% raw %}{{.Name}} {{.Id}} {{.State.StartedAt}}{% endraw %}' | sort
+      args:
+        chdir: "{{ app_dir }}"
+      register: containers_after
+      changed_when: containers_after.stdout != containers_before.stdout
   rescue:
     - name: Release stopped
       ansible.builtin.debug:
