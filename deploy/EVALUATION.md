@@ -107,31 +107,60 @@ Notes per trial (what went wrong, what a human had to fix):
 
 Source: GitHub Actions, workflow `docker` (`gh run list --workflow docker`). Four images, amd64 and arm64 each.
 
-| Run         | Started (UTC)    | Trigger           | Branch or tag     | Result  | Wall time | Note                                                 |
-| ----------- | ---------------- | ----------------- | ----------------- | ------- | --------- | ---------------------------------------------------- |
-| 45194648939 | 2026-11-23 14:28 | push              | main              | failure | 5m12s     | First publish workflow. Cause not recorded           |
-| 45196458513 | 2026-11-23 14:38 | push              | main              | success | 8m09s     | After the web build hang fix                         |
-| 45203116694 | 2026-11-23 15:15 | push              | main              | success | 2m26s     | Warm cache                                           |
-| 45223619672 | 2026-11-23 17:04 | push              | main              | success | 2m14s     | Warm cache                                           |
-| 45225632712 | 2026-11-23 17:15 | workflow_dispatch | main              | success | 3m03s     | Manual run                                           |
-| 45828811603 | 2026-11-26 13:24 | push              | main              | failure | 14m51s    | Web: Google Fonts timeout, then unparseable response |
-| 45832497541 | 2026-11-26 13:47 | push              | main              | success | 20m38s    | First full multi-arch build after the font fix       |
-| 45836387719 | 2026-11-26 14:10 | push              | v0.1.0            | success | 0m49s     | Release tag. Reused the cached layers                |
-| 45894795647 | 2026-11-26 20:58 | push              | main              | success | 0m53s     | Deployment code only                                 |
-| 45898043755 | 2026-11-26 21:25 | pull_request      | fix/failing-tests | success | 14m21s    | Web changed, so web rebuilt                          |
-| 45899682249 | 2026-11-26 21:39 | pull_request      | fix/failing-tests | success | 12m16s    | Second commit on the PR                              |
-| 45903402670 | 2026-11-26 22:13 | push              | main              | success | 0m48s     | PR 2 merged (docs only)                              |
-| 45903436651 | 2026-11-26 22:13 | push              | main              | success | 10m46s    | PR 1 merged                                          |
+| Run         | Started (UTC)    | Trigger           | Branch or tag           | Result    | Wall time | Note                                            |
+| ----------- | ---------------- | ----------------- | ----------------------- | --------- | --------- | ----------------------------------------------- |
+| 45194648939 | 2026-11-23 14:28 | push              | main                    | failure   | 5m12s     | First publish run. Cause not recorded           |
+| 45196458513 | 2026-11-23 14:38 | push              | main                    | success   | 8m09s     | After the web build hang fix                    |
+| 45203116694 | 2026-11-23 15:15 | push              | main                    | success   | 2m26s     | Warm cache                                      |
+| 45223619672 | 2026-11-23 17:04 | push              | main                    | success   | 2m14s     | Warm cache                                      |
+| 45225632712 | 2026-11-23 17:15 | workflow_dispatch | main                    | success   | 3m03s     | Manual run                                      |
+| 45828811603 | 2026-11-26 13:24 | push              | main                    | failure   | 14m51s    | Web: font download failed twice                 |
+| 45832497541 | 2026-11-26 13:47 | push              | main                    | success   | 20m38s    | First full build after the font fix             |
+| 45836387719 | 2026-11-26 14:10 | push              | v0.1.0                  | success   | 0m49s     | Release tag, cached layers                      |
+| 45894795647 | 2026-11-26 20:58 | push              | main                    | success   | 0m53s     | Deployment code only                            |
+| 45898043755 | 2026-11-26 21:25 | pull_request      | fix/failing-tests       | success   | 14m21s    | Web changed, so web rebuilt                     |
+| 45899682249 | 2026-11-26 21:39 | pull_request      | fix/failing-tests       | success   | 12m16s    | Second commit on the PR                         |
+| 45903402670 | 2026-11-26 22:13 | push              | main                    | success   | 0m48s     | PR 2 merged (docs only)                         |
+| 45903436651 | 2026-11-26 22:13 | push              | main                    | success   | 10m46s    | PR 1 merged                                     |
+| 45905069837 | 2026-11-26 22:29 | push              | main                    | success   | 0m43s     | PR 3 merged (docs only)                         |
+| 45905096858 | 2026-11-26 22:29 | push              | main                    | success   | 0m42s     | PR 4 merged (docs only)                         |
+| 45906307751 | 2026-11-26 22:40 | push              | main                    | success   | 0m44s     | PR 5 merged (docs only)                         |
+| 45906726208 | 2026-11-26 22:44 | push              | main                    | success   | 0m43s     | PR 6 merged (docs only)                         |
+| 45907602122 | 2026-11-26 22:53 | pull_request      | fix/admin-next-security | success   | 20m01s    | PR 7: admin and web rebuilt                     |
+| 45911110797 | 2026-11-26 23:28 | push              | main                    | success   | 18m31s    | PR 7 merged                                     |
+| 45912504858 | 2026-11-26 23:42 | push              | main                    | success   | 21m56s    | PR 8 merged (CI added)                          |
+| 45912585715 | 2026-11-26 23:43 | pull_request      | ci/demo-failing-test    | cancelled | 3m43s     | Demo PR 9: build cancelled by us                |
+| 45913239471 | 2026-11-26 23:50 | pull_request      | ci/gate-publishing      | success   | 0m43s     | PR 10: checks skipped on PRs by design          |
+| 45913273491 | 2026-11-26 23:50 | workflow_dispatch | ci/demo-gate-blocks     | failure   | 2m49s     | Gate demo 1: planted test failed, build skipped |
+| 45913792055 | 2026-11-26 23:56 | pull_request      | ci/gate-publishing      | success   | 0m38s     | PR 10 after review fixes                        |
+| 45914041004 | 2026-11-26 23:58 | workflow_dispatch | ci/demo-gate-blocks-2   | failure   | 2m26s     | Gate demo 2 (final gate): build skipped         |
+| 45958900707 | 2026-11-27 07:30 | push              | main                    | success   | 3m22s     | PR 10 merged: first gated publish               |
+| 45959817704 | 2026-11-27 07:38 | push              | v0.1.1                  | success   | 3m30s     | First gated tag: release v0.1.1                 |
 
-What this shows so far: 2 of 13 runs failed (15%). The 2026-11-26 failure was the font download in the web build; the
-cause of the 2026-11-23 failure was not recorded. Build time swings from under a minute to about 20 minutes depending on the cache. The PR check builds
-images but runs no tests (DEV-024), so none of these runs could have blocked a failing test.
+What this shows so far: of 27 runs, 22 succeeded, 4 failed and 1 was cancelled by us. Two failures were real build
+failures (2026-11-23, cause not recorded; 2026-11-26, the font download in the web build). Two were the deliberate
+gate demonstrations, where a planted failing test correctly blocked publishing. Build time swings from under a minute
+to about 22 minutes depending on whether the web and admin images have to be rebuilt. Since 2026-11-27 every publish
+first runs the `ci` checks, and a full tag release (checks plus cached builds) took 3m30s.
 
 ---
 
+### Other measurements
+
+| Measurement                         | Value                          | Context                       |
+| ----------------------------------- | ------------------------------ | ----------------------------- |
+| API tests, throwaway local Postgres | 19.5 s (90 files, 1,399 tests) | Run locally, then green in CI |
+| API tests, hosted Supabase          | about 99 s (1,393 tests)       | Earlier local run, 6 failing  |
+| `ci` workflow runs on pull requests | 9 (6 success, 3 failure)       | See below                     |
+| First Trivy scan of the repository  | 4 critical and 20 high         | All had a fix; 0 after PR 7   |
+| Review findings across 3 PRs        | 16 (9 fixed)                   | See the review table below    |
+
+The 3 failed `ci` runs were all findings the check exists to find: Trivy on PR 8 before the admin fix, the admin
+typecheck on PR 8 (`next typegen` on Next 15.3.3), and the planted failing test on demo PR 9.
+
 ## Failure and incident log
 
-One entry per incident, newest last. Add new ones as they happen, with the real time lost if you know it.
+One entry per incident, in the order they were recorded. Add new ones as they happen, with the real time lost if you know it.
 "Dates" are the day it happened. Exact times were not recorded.
 
 1. **Pre-deployment QA found 6 bugs in the deployment code** (date not recorded)
@@ -175,12 +204,63 @@ One entry per incident, newest last. Add new ones as they happen, with the real 
    - Cause: a Docker Desktop filesystem fault on the machine.
    - Fix: restart Docker Desktop and remove the container.
    - Lesson: keep verification steps independent of a single local tool.
+   - It recurred the next day ("Docker Desktop is unable to start") and interrupted a local scan again.
 9. **A follow-up commit missed its pull request** (2026-11-27)
    - Found by: a warning when deleting the merged branch.
    - Cause: the commit was pushed after the PR had already merged, and the PR status was misread as having two
      commits.
    - Fix: cherry-picked into a new PR (PR 3).
    - Lesson: check the PR's commit list after every push.
+
+10. **Trivy found four critical remote-code-execution advisories in the admin app** (2026-11-26)
+    - Found by: the first Trivy scan, run while building the PR checks.
+    - Cause: `admin` was pinned to exactly Next.js 15.3.3 (CVE-2025-55182 and three more), while `web` already ran
+      15.5.28. The admin panel is internet-facing when deployed, and the `v0.1.0` admin image contained the
+      vulnerable version while the demo server was up on 2026-11-26. I did not look for signs of misuse, and the
+      server has since been destroyed.
+    - Fix: upgraded to 15.5.28, refreshed `sharp` and overrode the `postcss` copy inside Next (PR 7). Release
+      `v0.1.1` contains it.
+    - Lesson: scan dependencies in CI from the start, and do not pin exact versions in a way that stops security
+      patches from arriving.
+11. **GitGuardian flagged a password in the CI workflow** (2026-11-26)
+    - Found by: the GitGuardian check on PR 8 ("Generic Password").
+    - Cause: I wrote the throwaway CI Postgres password into `ci.yml`. It protected nothing, but it was
+      password-shaped.
+    - Fix: the container now uses trust authentication and the auth secret is generated in each run. The branch
+      was rewritten into one clean commit (force-pushed with a lease) so the scan could pass honestly.
+    - Lesson: keep password-shaped strings out of the repository even for throwaway services.
+12. **A step passed on my machine and failed in CI** (2026-11-26)
+    - Found by: the `admin (typecheck)` job on PR 8.
+    - Cause: I added `next typegen`, which only exists from Next 15.5. `admin` was still on 15.3.3 until PR 7
+      merged. My local test used packages left over from another branch, so it did not match what CI installs.
+    - Fix: merged `main` (with PR 7) into the branch.
+    - Lesson: test with the same dependencies CI installs (a clean checkout and `npm ci`), not leftovers.
+13. **A hand-typed image digest was wrong in an issue comment** (2026-11-27)
+    - Found by: comparing the digests with the build log before relying on them.
+    - Cause: I retyped a 64-character hash. The `main.yml` values were correct.
+    - Fix: rebuilt the comment from the log and re-checked all four.
+    - Lesson: never retype hashes. Copy them programmatically and verify them against the source.
+
+### Defects caught before they shipped
+
+Most defects were found by a check, not by luck. Each row is a safety net doing its job.
+
+| Safety net            | What it caught                                            | Where it was fixed            |
+| --------------------- | --------------------------------------------------------- | ----------------------------- |
+| Failing tests         | The public branding route shadowed the organisation route | PR 1                          |
+| `terraform plan`      | A second apply would have replaced the server             | `main.tf` (deployment commit) |
+| Trivy                 | Four critical remote-code-execution advisories in admin   | PR 7                          |
+| GitGuardian           | A password-shaped string in the CI workflow               | PR 8 (rewritten)              |
+| CI typecheck          | `next typegen` used on a Next version without it          | PR 8                          |
+| The publish gate demo | Confirmed that a planted failing test stops publishing    | PR 10                         |
+
+Code review (`/code-review`, high effort) on three pull requests:
+
+| Pull request | Findings | Fixed | Other outcomes                                                                       |
+| ------------ | -------- | ----- | ------------------------------------------------------------------------------------ |
+| PR 1         | 4        | 2     | 1 accepted, 1 declined                                                               |
+| PR 8         | 7        | 3     | 2 deferred (DEV-055, DEV-056), 1 declined (disproved by the CI run), 1 already known |
+| PR 10        | 5        | 4     | 1 handled in the documentation                                                       |
 
 Process data to keep adding: how long each incident took to notice and to fix, and whether a test would
 have caught it.
@@ -200,10 +280,10 @@ Complete after the recorded demo. Keep it short and specific.
 
 ## Evidence index
 
-| Learning goal                       | Evidence in this repo and backlog                                                                              |
-| ----------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| LG1 Software engineering discipline | Decision records (DEV-044), `CLAUDE.md` rules, tests, PR reviews (PR 1 review comment)                         |
-| LG2 Planning and running projects   | The project board, `DEV-007` risks, cost in `deploy/REFERENCE.md`, budget alert (DEV-045)                      |
-| LG3 Connected SDLC phases           | Issue to branch to PR to CI to tag to deploy to smoke test; `CONTRIBUTING.md`, PR template, `deploy/README.md` |
-| LG4 Methods and quality standards   | Acceptance criteria on each issue, `/code-review` on PRs, CI checks (DEV-024, DEV-025), definition of done     |
-| LG5 Learning from process data      | This file: trial timings, pipeline table, failure log, retrospective                                           |
+| Learning goal                       | Evidence in this repo and backlog                                                   |
+| ----------------------------------- | ----------------------------------------------------------------------------------- |
+| LG1 Software engineering discipline | `deploy/DECISIONS.md`, `CLAUDE.md` rules, tests, review table above                 |
+| LG2 Planning and running projects   | Project board, DEV-007 risks, cost in `deploy/REFERENCE.md`, DEV-045                |
+| LG3 Connected SDLC phases           | Issue, branch, PR, CI, tag, deploy, smoke test; `CONTRIBUTING.md`, PR template      |
+| LG4 Methods and quality standards   | Acceptance criteria, `/code-review`, CI checks and publish gate (DEV-024, 025, 027) |
+| LG5 Learning from process data      | This file: timings, pipeline table, failure log, retrospective                      |

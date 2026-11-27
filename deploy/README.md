@@ -24,6 +24,7 @@ ansible/                   installs Docker and nginx, writes secrets, starts the
 REFERENCE.md               cost, secrets, migrations, Redis, rollback
 RUNBOOK.md                 the script for the demo video
 EVALUATION.md              trial timings, pipeline data and the failure log
+DECISIONS.md               why the deployment looks the way it does
 ```
 
 | Service | Port | On the server    |
