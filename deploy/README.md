@@ -214,7 +214,9 @@ one-time setup (tools, vault, state bucket, `terraform.tfvars`, `backend.hcl`, S
 The IP address is new every time, so DNS and `hosts.ini` must be updated.
 
 1. **Check your IP** matches `admin_cidr_blocks` in `terraform/terraform.tfvars`, and turn off any VPN:
-   `curl -s https://checkip.amazonaws.com`. If it differs, edit the file.
+   `curl -s https://checkip.amazonaws.com`. If it differs, edit the file. A VPN or security tunnel (for example
+   Cloudflare WARP) changes both the address you appear from and the route to the server, so keep it off for the
+   whole run. Turning it on or off changes your address, so check again.
 2. **Create the server.**
    ```bash
    cd terraform
@@ -222,8 +224,12 @@ The IP address is new every time, so DNS and `hosts.ini` must be updated.
    terraform apply         # this starts the billing
    terraform output -raw dns_records
    ```
+   If `apply` hangs and never creates the server, AWS may have no capacity for the server type in that zone
+   (`InsufficientInstanceCapacity`, visible in CloudTrail). Stop it and use the next zone:
+   `terraform apply -var availability_zone_index=1` (or `2`). Keep the same `-var` on later commands.
    If `plan` complains about the backend, run `terraform init -backend-config=backend.hcl` first.
-3. **Update DNS.** In Namecheap, add the three A records (or edit them) with the new IP, TTL 1 minute.
+3. **Update DNS.** In Namecheap, add the three A records (or edit them) with the new IP. **Set the TTL to
+   1 minute** (the default is 30 minutes, which made one trial wait 70 minutes). Do it straight after `apply`.
    Wait until `dig +short app.<domain>`, `admin.` and `api.` all print the new IP.
 4. **Update `ansible/inventory/hosts.ini`.** Ansible does not read Terraform, so it still has the old IP.
    Get the new line from Terraform:
@@ -232,6 +238,8 @@ The IP address is new every time, so DNS and `hosts.ini` must be updated.
    terraform output -raw ansible_inventory_line
    ```
    It prints `channelops-app ansible_host=<NEW IP> ansible_user=ubuntu`.
+   > **Two different IPs.** `ansible_host` is the **server's** IP, from this Terraform output. `admin_cidr_blocks`
+   > is **your** IP, from `checkip`. Do not paste your own IP into `hosts.ini`.
    Edit `ansible/inventory/hosts.ini` (do **not** copy the example over it) so it reads:
    ```
    [channelops]

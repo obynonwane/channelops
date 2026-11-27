@@ -86,7 +86,7 @@ State these in the report. Do not generalise from a few trials.
 | Trial          | Date       | Release | Infra | DNS wait | Config | Verify | Total | Outcome | Manual steps |
 | -------------- | ---------- | ------- | ----- | -------- | ------ | ------ | ----- | ------- | ------------ |
 | 0 (not a base) | 2026-11-26 | v0.1.0  | n/r   | n/r      | n/r    | n/r    | n/r   | Success | 3            |
-| 1              |            |         |       |          |        |        |       |         |              |
+| 1 (rehearsal)  | 2026-11-27 | v0.1.1  | 30 s* | 70 min   | 5 min 19 s | 5 s | 1 h 51 min | Success, after 4 fixes | 3 planned, 2 unplanned |
 | 2              |            |         |       |          |        |        |       |         |              |
 | 3 (demo)       |            |         |       |          |        |        |       |         |              |
 
@@ -97,7 +97,19 @@ says nothing about normal speed.
 
 Notes per trial (what went wrong, what a human had to fix):
 
-- Trial 1: `TODO`
+- Trial 1 (2026-11-27, times in UTC, T0 10:31:29 to T5 12:22:57):
+  - *Infra: the first apply hit `InsufficientInstanceCapacity` in `ap-south-1a` and lost about 10 minutes
+    (incident 14). The apply that worked, in `ap-south-1b`, took 30 s (10:41:16 to 10:41:46).
+  - DNS wait 70 min (10:41:46 to 11:52:01): the TTL was 30 minutes, not 1, and the records were changed late
+    (incident 16). This is human time, not machine time.
+  - Config: Ansible 12:06:52 to 12:12:11, `ok=43 changed=27 failed=0`, `SMOKE PASSED`. A first attempt at
+    11:59 failed with `UNREACHABLE` (incidents 15 and 17).
+  - Verify: the outside smoke check passed in 5 s. Certificates are real Let's Encrypt ones, valid to 2027-02-25.
+  - Extra checks: `certbot renew --dry-run` passed for all three names. A reboot brought SSH back in 126 s and the
+    API ready in 134 s with no manual step. A **second Ansible run was not idempotent** (`changed=5`, incident 18).
+  - Teardown: 2 min 43 s (12:53:15 to 12:55:58), AWS checked empty afterwards.
+  - Not tested: sign-in with a real account, and the portal and branding pages (DEV-052, DEV-047). The decision
+    not to create a test account in the live database was made on purpose.
 - Trial 2: `TODO`
 - Trial 3: `TODO`
 
@@ -240,6 +252,48 @@ One entry per incident, in the order they were recorded. Add new ones as they ha
     - Cause: I retyped a 64-character hash. The `main.yml` values were correct.
     - Fix: rebuilt the comment from the log and re-checked all four.
     - Lesson: never retype hashes. Copy them programmatically and verify them against the source.
+14. **No capacity for the server type in the first availability zone** (2026-11-27)
+    - Found by: `terraform apply` ran for 6 min 42 s without creating the server. A dry run passed, so it was not
+      permissions or quota. CloudTrail (`RunInstances`) showed `Server.InsufficientInstanceCapacity` for `t4g.small`
+      in `ap-south-1a`. Terraform retries this error instead of failing, which hid it.
+    - Cause: AWS had no spare capacity for that instance type in that zone at that time.
+    - Fix: a new variable `availability_zone_index`; `-var availability_zone_index=1` (`ap-south-1b`) worked in 30 s.
+      The runbook now lists it.
+    - Time lost: about 10 minutes, plus a first apply that I cancelled myself with a too-short `timeout`.
+    - Lesson: when an apply hangs, read CloudTrail before cancelling. Have a second zone ready.
+15. **`hosts.ini` held my own IP, not the server's** (2026-11-27)
+    - Found by: Ansible `UNREACHABLE ... Operation timed out` to `8.29.231.22`, which was the operator's own address.
+    - Cause: two different addresses are easy to mix up. `admin_cidr_blocks` is *your* IP (from `checkip`), and
+      `ansible_host` is the *server's* IP (from `terraform output -raw ansible_inventory_line`).
+    - Fix: copied the server IP from the Terraform output. The runbook and README now carry a warning.
+    - Time lost: about 7 minutes.
+    - Lesson: a timeout looks the same for a wrong address and for a firewall block, so check the address first.
+16. **DNS took 70 minutes because of a 30-minute TTL** (2026-11-27)
+    - Found by: `dig` showed the old address for `app` and `admin` while Namecheap's own nameserver already had the
+      new one. The TTL on the new records was 1799 s.
+    - Cause: the TTL was left on the default (Automatic) when the records were edited, and the edit was made
+      about an hour after the IP was known.
+    - Fix: wait for `dig` on all three names. Set the TTL to 1 minute before the demo and edit the records
+      straight after `apply`.
+    - Time lost: about 70 minutes, of which about 30 were the TTL.
+    - Lesson: DNS is the longest wait in a manual deployment. This is the main case for automating it.
+17. **A VPN client (a Cloudflare tunnel) broke SSH and HTTPS from the laptop** (2026-11-27)
+    - Found by: SSH timed out to the right address, and `route get` showed the server's address going through
+      `utun0` (a Cloudflare tunnel). Web checks from the laptop failed too.
+    - Cause: the tunnel sent traffic out from `8.29.231.22` and interfered with it. With the tunnel off, the
+      laptop's real address was `87.95.16.193`, which the firewall did not allow.
+    - Fix: turned the tunnel off, then changed `admin_cidr_blocks` and applied (1 rule replaced, server untouched).
+      Opening SSH to everyone was rejected.
+    - Time lost: about 20 minutes.
+    - Lesson: run `checkip` and `route get <server ip>` before recording. A VPN changes both the address and the path.
+18. **Ansible is not idempotent on a second run** (2026-11-27)
+    - Found by: the second run (12:38:47 to 12:40:53) ended `changed=5`. The target is `changed=0` (DEV-020).
+    - Cause: the nginx role writes the HTTP-only config on every run and then the HTTPS config again, each time
+      reloading nginx. `docker compose up` is hard-coded `changed_when: true`. So the site briefly has no HTTPS
+      config on every run.
+    - Fix: not done yet. Write the HTTP-only config only when the certificate does not exist, and report
+      `compose up` as changed only when it recreates something.
+    - Lesson: "ok=43 failed=0" proves it works once. Only a second run proves it is safe to repeat.
 
 ### Defects caught before they shipped
 
