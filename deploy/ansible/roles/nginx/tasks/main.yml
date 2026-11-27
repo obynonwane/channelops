@@ -59,6 +59,8 @@
 
 # Which certificates do not exist yet? The HTTP-only phase is needed only to get the first certificate. On a re-run
 # every certificate exists, so skipping it avoids rewriting the config and reloading nginx without HTTPS (DEV-020).
+# Known limit: when a NEW hostname is added while others already have certificates, the HTTP-only config covers all
+# sites until the HTTPS phase finishes. Per-site phases would remove that; not needed for the three fixed names.
 - name: Check which certificates already exist
   ansible.builtin.stat:
     path: "/etc/letsencrypt/live/{{ item.host }}/fullchain.pem"

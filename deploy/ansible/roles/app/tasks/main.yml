@@ -109,11 +109,15 @@
 
     # Fingerprint of the running containers (name, id, start time) before and after, so "changed" means
     # something was really created, recreated or restarted, not just that the command ran (DEV-020).
+    # `pipefail` makes a failing `docker compose ps` fail the task instead of giving an empty fingerprint.
+    # Known limit: a container that crash-restarts on its own during the run also counts as changed.
     - name: Note the running containers before the release
-      ansible.builtin.shell: >-
+      ansible.builtin.shell: |
+        set -o pipefail
         docker compose ps -q | xargs -r docker inspect --format '{% raw %}{{.Name}} {{.Id}} {{.State.StartedAt}}{% endraw %}' | sort
       args:
         chdir: "{{ app_dir }}"
+        executable: /bin/bash
       register: containers_before
       changed_when: false
 
@@ -121,14 +125,15 @@
       ansible.builtin.command: docker compose up -d --wait --wait-timeout 300 --remove-orphans
       args:
         chdir: "{{ app_dir }}"
-      register: compose_up
       changed_when: false
 
     - name: Note the running containers after the release
-      ansible.builtin.shell: >-
+      ansible.builtin.shell: |
+        set -o pipefail
         docker compose ps -q | xargs -r docker inspect --format '{% raw %}{{.Name}} {{.Id}} {{.State.StartedAt}}{% endraw %}' | sort
       args:
         chdir: "{{ app_dir }}"
+        executable: /bin/bash
       register: containers_after
       changed_when: containers_after.stdout != containers_before.stdout
   rescue:
