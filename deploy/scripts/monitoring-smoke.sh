@@ -2,7 +2,7 @@
 # Smoke checks for the monitoring stack, run on the server (everything is bound to 127.0.0.1).
 # Waits for the first scrapes, then checks: every target is up, host CPU, memory and disk are being collected,
 # the three services answer their health probe, the alert rules are loaded, Alertmanager is ready, and logs flow to Loki (a deliberate error is found by a query, credentials
-# and email addresses are removed, labels and timestamps are right). It writes ONE test line to the redis container's log
+# and email addresses are removed, labels and timestamps are right). It writes ONE test line from a short-lived container (removed afterwards)
 # and makes ONE request for a page that does not exist; nothing else is changed.
 #
 #   /opt/channelops/scripts/monitoring-smoke.sh
@@ -84,20 +84,25 @@ lq() {
 marker="monitoring-smoke-$(date +%s)"
 # 1. a deliberate error: a request for a page that does not exist, through nginx (the API's host name on port 80)
 curl -s -m 10 -o /dev/null -H "Host: $API_HOST" "http://127.0.0.1/${marker}-notfound" || true
-# 2. a log line with fake credentials, written to the stdout of the redis container
-redis_c=$(docker ps --filter label=com.docker.compose.service=redis --format '{{.Names}}' 2>/dev/null | head -1)
+# 2. a log line with fake credentials. Written by a short-lived container labelled as service "smoke": a process cannot write
+#    to another container's stdout (the container runtime denies it), and this leaves the real services untouched.
+redis_c=$(docker ps --filter label=com.docker.compose.service=redis --format '{{.Image}}' 2>/dev/null | head -1)   # an image already on the host
+smoke_line="$marker password=hunter2 Bearer abc.def.ghi contact@example.com {\"password\":\"jsonSecret1\"} https://api.telegram.org/bot123456789:TelegramSECRET1234567890abc/sendMessage"
 if [ -n "$redis_c" ]; then
-  if ! docker exec "$redis_c" sh -c "echo '$marker password=hunter2 Bearer abc.def.ghi contact@example.com {\"password\":\"jsonSecret1\"} https://api.telegram.org/botAAAAAAAAA:TelegramSECRET1234567890abc/sendMessage' > /proc/1/fd/1" 2>/dev/null; then
-    fail "could not write the credential test line into the redis container"
+  docker rm -f channelops-smoke-logger >/dev/null 2>&1
+  if ! docker run -d --rm --name channelops-smoke-logger --label com.docker.compose.service=smoke \
+        --label com.docker.compose.project=channelops -e SMOKE_LINE="$smoke_line" "$redis_c" \
+        sh -c 'echo "$SMOKE_LINE"; sleep 60' >/dev/null 2>&1; then
+    fail "could not start the short-lived container that writes the credential test line"
   fi
 else
-  fail "no redis container found: the credential scrubbing check cannot run"
+  fail "no redis container found (its image is reused for the test line): the credential scrubbing check cannot run"
 fi
 
 # Logs take a few seconds to travel: wait for the marker.
 red="[]"; ngx="[]"
 for _ in $(seq 1 12); do
-  red=$(lq "{service=\"redis\"} |= \"$marker\"")
+  red=$(lq "{service=\"smoke\"} |= \"$marker\"")
   ngx=$(lq "{service=\"nginx\"} |= \"${marker}-notfound\"")
   [ "$red" != "[]" ] && [ "$ngx" != "[]" ] && break
   [ -z "$redis_c" ] && [ "$ngx" != "[]" ] && break
@@ -123,6 +128,7 @@ if [ -n "$redis_c" ]; then
     esac
   fi
 fi
+docker rm -f channelops-smoke-logger >/dev/null 2>&1 || true
 
 # ---- Grafana ----------------------------------------------------------------------------------------------------------
 GRAFANA_URL="${GRAFANA_URL:-http://127.0.0.1:3003}"

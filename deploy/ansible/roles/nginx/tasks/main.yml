@@ -157,6 +157,11 @@
   ansible.builtin.command: nginx -t
   changed_when: false
 
+# Handlers do not run when a later role fails, so reload now: otherwise a failure further down the play (found when the monitoring
+# settings check failed) leaves nginx running the old config and a re-run, which changes nothing, never reloads it.
+- name: Apply the nginx config now
+  ansible.builtin.meta: flush_handlers
+
 - name: nginx enabled and running
   ansible.builtin.service:
     name: nginx
