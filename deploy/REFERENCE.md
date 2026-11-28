@@ -2,7 +2,7 @@
 
 Background and detail for [README.md](README.md). Read the README first; come here when you need to know why.
 
-**Contents:** [Cost and sizing](#cost-and-sizing) · [Region](#region) · [Demo domain](#demo-domain) · [Guarantees](#what-the-cloud-setup-guarantees) · [Secrets per service](#secrets-per-service) · [Addresses baked into images](#addresses-baked-into-the-images) · [nginx and HTTPS](#nginx-and-https) · [Migrations and rollback](#migrations-and-rollback) · [Worker and Redis](#worker-shutdown-and-redis) · [Redis UI](#redis-ui) · [Terraform state](#terraform-state) · [Things that can bite](#things-that-can-bite) · [Open decisions](#open-decisions)
+**Contents:** [Cost and sizing](#cost-and-sizing) · [Region](#region) · [Image, size and limits](#image-size-and-limits) · [Demo domain](#demo-domain) · [Guarantees](#what-the-cloud-setup-guarantees) · [Secrets per service](#secrets-per-service) · [Addresses baked into images](#addresses-baked-into-the-images) · [nginx and HTTPS](#nginx-and-https) · [Migrations and rollback](#migrations-and-rollback) · [Worker and Redis](#worker-shutdown-and-redis) · [Redis UI](#redis-ui) · [Data and backups](#data-and-backups) · [Terraform state](#terraform-state) · [Things that can bite](#things-that-can-bite) · [Open decisions](#open-decisions)
 
 ---
 
@@ -181,14 +181,14 @@ RedisInsight lets you see and delete queued jobs. It has no login of its own.
 
 | Data | Where it lives | Backup and restore | Survives a destroy? |
 | ---- | -------------- | ------------------ | ------------------- |
-| Application data (users, organisations, announcements, confirmations) | Supabase Postgres in Paris, managed by Supabase | Supabase's own backups. **Take one before the first deploy** (the first deploy applies migrations to this database). Owner: the repository owner | Yes, it is outside the stack |
-| Queued jobs | Redis volume on the server disk (`redis-data`) | None needed: they are job queues, and a lost queue is re-created by the app and by the reminder schedule | No |
+| Application data (users, organisations, announcements, confirmations) | Supabase Postgres in Paris, managed by Supabase | Backups depend on the Supabase plan: **check the dashboard (Database, Backups) before the first deploy**, and if there are none take your own with `pg_dump` against the session pooler URL (`pg_dump "<session pooler URL>" -Fc -f channelops.dump`). The first deploy applies migrations to this database. Owner: the repository owner | Yes, it is outside the stack |
+| Queued jobs, including sends scheduled for a later time and retries (BullMQ delayed jobs) | Redis volume on the server disk (`redis-data`) | **Lost on a destroy or a lost server.** Snapshot the disk or back up the Redis volume if queued jobs matter. Whether the worker rebuilds them from the database on startup was not checked | No |
 | Terraform state | Versioned, encrypted S3 bucket | S3 object versions let an earlier state be restored | Yes, until the final clean-up |
 | Certificates, secrets files, release record (`.env`) | The server disk | Rebuilt by Ansible from the vault and the release settings | No, by design |
 
 **Limits.** Restoring the database means restoring a Supabase backup; no restore test into an isolated local database has been run
 (DEV-039 criterion 2 is still open). Migrations have a DOWN, but a code rollback does not roll data back (see "Migrations and
-rollback"). The free storage allowance for Supabase backups depends on the plan and was not checked.
+rollback"). Which Supabase plan is in use, and so whether it keeps automatic backups, was not checked.
 
 ## Terraform state
 
