@@ -161,6 +161,38 @@ Notes per trial (what went wrong, what a human had to fix):
     server**; the failure-after-start case (settings left alone) is covered only by the localhost tests.
   - Teardown 1 min 06 s (12:33:05 to 12:34:11), AWS checked empty afterwards.
 
+### Monitoring run (2026-11-28, one run, not a trial)
+
+One t4g.medium in ap-south-1 (server created 20:11 UTC), the application plus the monitoring stack (DEV-033 to 036). Times are UTC from the
+terminal output and from the server.
+
+- **First deployment attempt, 20:15 to 20:17.** The application part passed. The monitoring part stopped at its settings check because
+  the Grafana admin password in the vault did not match the allowed characters (an input error, caught by design). A second run
+  (about 20:25) deployed monitoring, and its smoke test failed three checks (below).
+- **Defects the first run found** (recorded in #100, fixed in PR #101):
+  1. nginx kept its old settings: the reload is an Ansible handler, and handlers do not run when a later step fails, so port 80 had no
+     listener after the first failure. The re-run changed nothing and so never reloaded. Fixed by reloading at once (`flush_handlers`).
+  2. The smoke test wrote its credential test line with `docker exec ... > /proc/1/fd/1` into the redis container; the container runtime
+     denied it, even as root or as the container's own user. Fixed by writing it from a short-lived container labelled `service=smoke`.
+  3. The test's fake Telegram token used letters for the bot id, so the (correct) pattern for real tokens did not match it. Fixed in the test.
+- **Smoke test after the fixes, `MONITORING SMOKE PASSED`:** all 7 scrape targets up; CPU, memory and disk collected; the API, web and
+  admin probes ok; 4 alert rules loaded; Alertmanager ready and connected to Prometheus; Loki ready, retention 1 week; a deliberate nginx
+  error found by a log query; labels `service` and `env` present; timestamps current; client addresses masked; password, bearer token,
+  JSON secret, Telegram token and email address stored as `[REDACTED]`; Grafana up, anonymous access and sign-up refused (401), both data
+  sources healthy, both dashboards provisioned, the read-only account sees 2 dashboards and gets 403 on admin functions.
+- **Failure exercise (DEV-036, DEV-037):** test notification sent 20:32:43 (one email counted, none failed). The api container was stopped
+  at 20:33:46; `ServiceDown` was pending at 20:34:32 and firing at 20:36:32 (**2 min 46 s** after the stop, the 2-minute rule plus one
+  scrape); the first emails were counted by 20:37:02. The web probe fired too, so the web page appears to depend on the API (cause not
+  investigated). The api was started at 20:43:17, the alert cleared at 20:44:03 (**46 s**) and the resolved email was counted at
+  20:47:03, the 5-minute grouping interval. Alertmanager counted 6 emails sent and 0 failed in total.
+- **HTTPS run, same day:** after the four DNS records pointed at the server (a first attempt had the old address, which failed the
+  certificate check and used no certificate), all four names received Let's Encrypt certificates (so the weekly limit was not reached),
+  nginx reloaded through the new flush step, both smoke tests passed again, and from outside: app 200, admin 307, api `/health` ok, Grafana
+  login page 200 and its API 401 without a login, HTTP redirects to HTTPS, and ports 9090, 9093, 3100 and 3003 not reachable.
+- **Not confirmed by a person at the time of writing:** that the alert emails arrived in the Gmail inbox (Alertmanager's counter says they
+  were sent), and that the panels of the two dashboards draw in a browser (they were provisioned and the data sources answered, but nobody
+  looked). One run on one day is not a track record.
+
 ---
 
 ## Results: image build pipeline
