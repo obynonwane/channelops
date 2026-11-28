@@ -4,6 +4,9 @@ One page that shows what runs where, who can reach what, where the secrets and t
 tools are split the way they are. It serves learning goal 3 (connected delivery phases) and backlog item DEV-006.
 Everything here describes what is built today. What is not built is listed at the end.
 
+Scope: this is the **AWS deployment built for the course**. `CLAUDE.md` lists Railway as the product's intended deployment
+platform; this page does not decide which one production uses.
+
 **Contents:** [Picture](#the-picture) · [Parts](#the-parts) · [Public and private](#public-versus-private) · [Secrets](#how-secrets-flow) · [Data and state](#data-and-state) · [Why this split](#why-three-tools) · [Not built](#not-built-yet)
 
 ---
@@ -19,7 +22,7 @@ flowchart LR
         sg{{Security group: 22 from admin IP, 80 and 443 from anywhere}}
         subgraph vm[One Arm server, Ubuntu]
             ng[nginx: HTTPS, reverse proxy]
-            subgraph dc[Docker Compose, ports on 127.0.0.1 only]
+            subgraph dc[Docker Compose]
                 web[web 3000]
                 adm[admin 3002]
                 api[api 3001]
@@ -47,7 +50,8 @@ flowchart LR
     ans[Ansible] -->|SSH: configure, deploy, migrate, smoke test| vm
 ```
 
-Solid lines are traffic or actions. Dotted lines are one-off or manual links.
+Solid lines are traffic or actions. Dotted lines are one-off or manual links. web, admin and api listen on
+`127.0.0.1` only. Redis publishes no port at all. The optional Redis UI (off by default, behind nginx) is not drawn.
 
 ## The parts
 
@@ -55,7 +59,7 @@ Solid lines are traffic or actions. Dotted lines are one-off or manual links.
 | ---- | ------------ | ------------- |
 | GitHub Actions | Runs the checks (tests, typecheck, Trivy, secret scan). Builds four images and publishes them only if the checks pass | GitHub |
 | GHCR | Stores the images (web, admin, api, worker), by release tag and digest | GitHub |
-| Terraform | Creates the network, firewall, key pair, server and fixed IP, and destroys them | Your laptop, state in S3 |
+| Terraform | Creates the network, firewall, key pair, server and an Elastic IP (optional, and a new address on every rebuild), and destroys them | Your laptop, state in S3 |
 | Ansible | Installs Docker and nginx, gets certificates, writes secrets, runs migrations, starts the release, smoke-tests it | Your laptop, over SSH |
 | nginx | The only public listener. Terminates HTTPS, routes by hostname, rate-limits `/api/auth/` | The server |
 | Docker Compose | Runs web, admin, api, worker and Redis, in a fixed start order, with health checks | The server |
@@ -70,7 +74,12 @@ Solid lines are traffic or actions. Dotted lines are one-off or manual links.
 | SSH on 22 | Only the admin IP (`admin_cidr_blocks`), key login | Security group rule per address. A VPN or tunnel changes that address |
 | web 3000, admin 3002, api 3001 | Only nginx on the same machine | Containers publish on `127.0.0.1` only, and the security group has no rule for these ports |
 | Redis | Only the containers on the Compose network | Not published at all (the optional Redis UI is behind HTTPS, a password and an allowlist, and is off by default) |
-| Database | The api, the worker and the migration step, from the server | Supabase credentials in the env files. Traffic leaves the server over TLS |
+| Database | The api and worker, and the migration step, from the server | Two Supabase addresses in the vault: the transaction pooler (port 6543) for the running services, and the session pooler (port 5432) used only by the migrate step. The app turns off prepared statements for the transaction pooler (decision 8). Traffic leaves the server over TLS |
+
+The server (Mumbai) and the database (Paris) are in different regions, so every database call crosses continents. The
+readiness check, which makes several, was measured at about 228 ms (an upper bound for a few queries). Customer data lives
+in Supabase in Paris (`eu-west-3`). See decision 2 in [DECISIONS.md](DECISIONS.md) and the Region section of
+[REFERENCE.md](REFERENCE.md).
 
 Outbound traffic from the server is open on purpose (it must reach GHCR, Let's Encrypt, Supabase and package mirrors).
 This is the one accepted Trivy exception, reviewed before 2026-12-31 (DEV-056).
@@ -92,7 +101,7 @@ This is the one accepted Trivy exception, reviewed before 2026-12-31 (DEV-056).
 | Application data (users, announcements) | Supabase Postgres, Paris | Yes, it is outside the stack |
 | Queued jobs | Redis volume `redis-data` on the server disk | No, deleted with the server (they are only job queues) |
 | Terraform state and lock | Private, versioned, encrypted S3 bucket, created by hand | Yes. It is removed only at the end of the course |
-| Certificates | On the server disk | No. Each rebuild issues new ones (5 a week limit) |
+| Certificates | On the server disk | No. Each rebuild issues new ones. Let's Encrypt allows 5 identical certificates (the same names) a week: see its [rate limits](https://letsencrypt.org/docs/rate-limits/) |
 | Images | GHCR | Yes |
 | The release record (`.env`, `.env.previous`) | On the server disk | No |
 
