@@ -23,9 +23,10 @@ Format: **Decision**, **Why**, **Trade-off**. Add a new entry when a decision ch
 
 - **Decision:** `ap-south-1`.
 - **Why:** it is the cheapest region for this server type, and it is enabled by default in every account.
-- **Trade-off:** the Supabase database is in Paris (`eu-west-3`). Each query from Mumbai is estimated at 120 to
-  150 ms (not measured), so pages that run several queries in a row feel slower. Moving the server to `eu-west-3`
-  costs about 5 USD a month more and removes the gap. Measuring the real latency is still to do.
+- **Trade-off:** the Supabase database is in Paris (`eu-west-3`). Measured on 2026-11-28: the database round trip adds
+  about 228 ms to a readiness check (`/health/ready` 228 ms against 2 ms for a plain health check), so pages that run
+  several queries in a row feel slower. Moving the server to `eu-west-3`
+  costs about 5 USD a month more and removes the gap.
 
 ## 3. Terraform, Ansible and Compose each do one job
 
