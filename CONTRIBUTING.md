@@ -43,8 +43,8 @@ The project board ("Cloud Infrastructure and CI/CD") has three statuses: **Todo*
 (The original plan listed Backlog, Ready, In progress, In review and Done. With one developer, the PR is the review
 step, so they were merged into three.)
 
-- **Ready** means the issue has a goal, acceptance criteria, labels and a milestone. Do not start an issue that is
-  not ready.
+- **Ready** is a condition of a Todo issue, not a column: it has a goal, acceptance criteria, labels and a milestone.
+  Todo holds both ready and not-ready issues. Do not move an issue to In Progress until it is ready.
 - **Done** means **every acceptance criterion is ticked, with evidence** (a PR, a measurement or a log). Partly done
   stays open. Tick each criterion in the issue as it is met, and add the evidence in a comment.
 - **Work-in-progress limit: 5.** At most five issues are In Progress at once. To start a sixth, finish one or move

@@ -34,9 +34,10 @@ Set `budget_alert_email` in `terraform.tfvars` to get an email when spending pas
 
 Default `ap-south-1` (Mumbai), the cheapest region for this server type. It is on by default in every account.
 
-**Trade-off:** your Supabase database is in Paris (`eu-west-3`). Measured on 2026-11-28 (trial 2): the readiness check, which
-checks the database, migrations and Redis, takes about 228 ms against 2 ms for a plain health check, so pages that
-run several queries in a row feel slower. A single `SELECT 1` is still to be measured.
+**Trade-off:** your Supabase database is in Paris (`eu-west-3`). Measured on 2026-11-28: the readiness check, which runs
+several checks (database, migrations and Redis), takes about 228 ms against 2 ms for a plain health check. That is the
+cost of those checks together, **not** one query, so it is an upper bound. The earlier estimate of 120 to 150 ms per
+query is not confirmed, and a single `SELECT 1` from Mumbai is still to be measured before deciding on `eu-west-3`.
 For about 5 USD a month more, set `region = "eu-west-3"` in `terraform.tfvars` to put the server next to the database.
 
 ## Demo domain
