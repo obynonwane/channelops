@@ -36,6 +36,10 @@ docker compose up --build
 ```
 
 Open web http://localhost:3000, API http://localhost:3001, admin http://localhost:3002.
+
+Stop it with `docker compose down`. Reset it to an empty database with `docker compose down -v` (this deletes the
+local Postgres and Redis data volumes, never a hosted database). Check the services with `docker compose ps`.
+
 Optional settings (OAuth keys, email) go in each app's own env file, copied from its `.env.example`.
 
 **Apps on your machine.** Start Postgres and Redis yourself, copy `api/.env.example` to `api/.env`

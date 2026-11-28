@@ -19,6 +19,9 @@ This is **not free**. One `t4g.small` server (2 vCPU Graviton, 2 GB memory) in M
 
 It is billed by the hour, so a demo of a few days costs a few dollars. Prices are from AWS's own list of 2026-11-23: confirm in the AWS pricing calculator.
 
+Sources (official AWS pricing pages, checked 2026-11-23): EC2 on-demand https://aws.amazon.com/ec2/pricing/on-demand/ ,
+public IPv4 and VPC https://aws.amazon.com/vpc/pricing/ , EBS https://aws.amazon.com/ebs/pricing/ .
+
 Why this size:
 - The four apps use about 0.6 GB; with Redis, nginx and the OS about 1.2 GB.
 - Ansible adds a 2 GB swap file as a safety net.
@@ -31,8 +34,9 @@ Set `budget_alert_email` in `terraform.tfvars` to get an email when spending pas
 
 Default `ap-south-1` (Mumbai), the cheapest region for this server type. It is on by default in every account.
 
-**Trade-off:** your Supabase database is in Paris (`eu-west-3`). From Mumbai each database query takes roughly 120 to 150 ms
-(an estimate, not measured), so pages that run several queries in a row feel slower.
+**Trade-off:** your Supabase database is in Paris (`eu-west-3`). Measured on 2026-11-28 (trial 2): the readiness check, which
+checks the database, migrations and Redis, takes about 228 ms against 2 ms for a plain health check, so pages that
+run several queries in a row feel slower. A single `SELECT 1` is still to be measured.
 For about 5 USD a month more, set `region = "eu-west-3"` in `terraform.tfvars` to put the server next to the database.
 
 ## Demo domain
