@@ -54,6 +54,7 @@ Start: a failure is injected or detected. End: the outside smoke script passes o
 | ---- | ----------- | ---- | ----------- | ------- |
 | 1. Stop the `api` container (09:25:10) | The outside probe: `/health/ready` gave 502 within 4 s. Web and admin stayed up (200 and 307) | The recovery command itself takes 12 s. The outage was 5 min 18 s (09:25:10 to 09:30:28) because the first recovery command failed | 2 commands. The first (`docker compose up -d`) failed: `permission denied` on `/opt/channelops/env/api.env`, which is root-only. The second used `sudo` | Recovered, `SMOKE PASSED` |
 | 2. Deploy a tag that does not exist (`v9.9.9`, 09:38:44) | Ansible failed at "Pull the release images" after 1.1 s: `manifest ... not found` | The run stopped after 1 min 47 s | 0 to keep the site up. 1 to restore the tag | The running release was untouched: containers still v0.1.1, no restart, site 200. But the host `.env` was left pointing at `v9.9.9` (incident 20) |
+| 2b. Same test repeated with the DEV-060 fix (trial 3, 12:29:57) | Ansible failed at the pull after 1.1 s | The run stopped after 1 min 49 s | 0 | The settings file was restored to `v0.1.1` by the run, containers untouched, `sudo docker compose up -d --wait` took 6 s: **fixed and verified** |
 | 3. Smoke failure then roll back | Not run | n/a | n/a | Needs DEV-031 (rollback script), which is not built |
 
 ---
@@ -61,10 +62,11 @@ Start: a failure is injected or detected. End: the outside smoke script passes o
 ## Trial plan and safe failure scenarios
 
 **Trials (proposed): 3 manual trials**, with the last one being the recorded demo.
-Let's Encrypt allows 5 certificates a week per hostname. The operator counts two deploys on 2026-11-26, trial 1 (2026-11-27) and trial 2 (2026-11-28): four used, **not checked
-against `crt.sh`** (the earlier plan counted one for 2026-11-26). The recorded demo would be the fifth with no spare, so
-run it after the week rolls over (about 2026-12-03), or confirm a spare certificate on `crt.sh` first. Do not add
-extra rehearsals.
+Let's Encrypt allows 5 identical certificates a week per name. The operator counted two deploys on 2026-11-26, trial 1
+(2026-11-27) and trial 2 (2026-11-28): four used, **not checked against `crt.sh`**. Trial 3 (2026-11-28) issued certificates
+again without a rate-limit error, so the limit had not been reached, but the real count was never confirmed. The decision was
+to run without checking, because the deployment has an HTTP-only fallback (`channelops_tls_enabled: false`, see
+[RUNBOOK.md](RUNBOOK.md)) that makes the limit a nuisance, not a blocker. Do not add more rebuilds this week.
 
 **Safe failure scenarios (proposed), none of which touch the database:**
 
@@ -97,7 +99,7 @@ State these in the report. Do not generalise from a few trials.
 | 0 (not a base) | 2026-11-26 | v0.1.0  | n/r   | n/r      | n/r    | n/r    | n/r   | Success | 3            |
 | 1 (rehearsal)  | 2026-11-27 | v0.1.1  | 30 s* | 70 min   | 5 min 19 s | 5 s | 1 h 51 min | Success; 5 incidents (incident 18, not idempotent, fixed afterwards in PR 14) | 3 planned, 2 unplanned |
 | 2 (rehearsal)  | 2026-11-28 | v0.1.1  | 41 s  | 2 min 45 s | 5 min 00 s | 5 s | 10 min 25 s | Success, second run `changed=0` | 2 (Namecheap, vault password) |
-| 3 (demo)       |            |         |       |          |        |        |       |         |              |
+| 3 (demo run)   | 2026-11-28 | v0.1.1  | 40 s  | 1 min 51 s | 5 min 09 s | 5 s | 16 min 13 s | Success, second run `changed=0` | 2 planned, 1 unplanned (host key) |
 
 `n/r` means not recorded. Trial 0 facts: `terraform apply` created 13 resources (the instance took 17 s, the
 Elastic IP 3 s), cloud-init finished at 14:15:25, Ansible ended with `ok=43 changed=27 failed=0`, and the
@@ -135,7 +137,25 @@ Notes per trial (what went wrong, what a human had to fix):
     Terraform output, so the wrong-address mistake of trial 1 could not repeat.
   - Teardown 1 min 16 s (09:41:47 to 09:43:03), AWS checked empty afterwards.
   - From the first `apply` to a working site: 10 min 25 s, against 1 h 51 min in trial 1.
-- Trial 3: `TODO`
+- Trial 3 (2026-11-28, times in UTC, T0 12:09:04 to T5 12:25:17, with the preflight checks, the DEV-060 fix and the 1-minute TTL):
+  - Preflight `before` passed (it had failed twice earlier the same day because WARP was back on, which is what it is for).
+  - Infra 40 s; DNS 1 min 51 s (apply finished 12:09:44, all three names resolving 12:11:35); `preflight.sh after` passed all 10
+    checks on a live server for the first time.
+  - Config: the first Ansible attempt (12:12:28) failed with `UNREACHABLE ... Connection closed` because the SSH host-key
+    prompt sat unanswered for about 3 minutes (incident 21). The second attempt, 12:18:20 to 12:23:29, took 5 min 09 s,
+    `ok=49 changed=27 failed=0`, `SMOKE PASSED`, and the Let's Encrypt certificates were issued without a rate-limit error
+    (the certificate count was not checked on `crt.sh`, by decision).
+  - Verify: the outside smoke check passed in 5 s. The HTTP-to-HTTPS redirect was checked live: all three names return a
+    301 to `https://` (this closes the gap noted for DEV-023).
+  - The total of 16 min 13 s includes the failed first attempt and the wait behind it (about 6 min). Without the host-key
+    delay the first apply to a working site would have been about 10 min, as in trial 2.
+  - **Second Ansible run 12:26:06 to 12:27:58 (1 min 52 s): `ok=43 changed=0 failed=0`** on a live server with real
+    certificates. (43 `ok`, not 41, because the DEV-060 fix added two small bookkeeping tasks.)
+  - **Failure test 2 repeated** (12:29:57 to 12:31:46, a tag that does not exist): the pull failed after 1.1 s, the rescue
+    ran "Put the previous release settings back" (`changed`) and printed that the settings were put back; the settings
+    file again named `v0.1.1`, the containers were untouched (healthy, up 9 minutes), and `sudo docker compose up -d --wait`
+    finished in 6 s without trying to pull the missing image. **DEV-060 is verified on a real server.**
+  - Teardown 1 min 06 s (12:33:05 to 12:34:11), AWS checked empty afterwards.
 
 ---
 
@@ -338,8 +358,19 @@ One entry per incident, in the order they were recorded. Add new ones as they ha
     - Cause: the settings file is written before the pull, and nothing restores it when a later step fails.
     - Fix: in PR 16 (DEV-060): the pull moved inside the release block, and a failure before the start step restores
       `.env` from `.env.previous`. A failure at or after the start step leaves `.env` alone, because containers may
-      already be replaced. Tested only on localhost so far; the next trial repeats failure test 2 on a real server.
+      already be replaced. Verified on a real server in trial 3 (failure test 2b): the settings were restored, the containers
+      were untouched and the recovery command worked.
     - Lesson: a release that fails safely is not the same as one that leaves the host recoverable.
+21. **The SSH host-key prompt timed out the first Ansible run** (2026-11-28)
+    - Found by: trial 3. `UNREACHABLE ... Connection closed by <ip> port 22` right after "Are you sure you want to continue
+      connecting?" had sat unanswered for about 3 minutes (12:12:28 to 12:15:23).
+    - Cause: the server drops a connection that has not logged in within about two minutes, and the first connection to a
+      new server needs a manual `yes`. It is a hidden manual step that nothing checked.
+    - Fix: `preflight.sh after` now fails when the host key is not in `known_hosts` and prints the command to run (DEV-062,
+      PR 23); the runbook says to accept the key first.
+    - Time lost: about 6 minutes (the failed attempt and the wait behind it).
+    - Lesson: a connection that waits for a human is a time bomb. Every manual prompt in the path should be checked
+      before the step that depends on it.
 
 ### Defects caught before they shipped
 
