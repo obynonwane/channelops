@@ -1,7 +1,7 @@
 # Demo runbook: deploying ChannelOps from scratch
 
 The video shows the deployment process, not the website. Everything below is in the order you
-do it on camera. Commands are copy-paste. Timings marked ~ are estimates; time one rehearsal.
+do it on camera. Commands are copy-paste. Timings are measured in rehearsal trial 2 (2026-11-28, see [EVALUATION.md](EVALUATION.md)).
 
 Step-by-step detail lives in [README.md](README.md). This file is the script.
 
@@ -17,6 +17,21 @@ Step-by-step detail lives in [README.md](README.md). This file is the script.
 
 Why two tools: Terraform builds the machine. Ansible sets up what runs on it.
 
+### Target timeline (from trial 2)
+
+| Step | Takes | On camera |
+| ---- | ----- | --------- |
+| 2. `terraform apply` | 41 s | yes |
+| 3. DNS spreads (TTL 1 minute) | 2 min 45 s | yes, explain Ansible meanwhile |
+| 5. Ansible, first run | 5 min | yes, narrate the roles |
+| 6. Ansible, second run: `changed=0` | 1 min 40 s | yes, the "safe to repeat" moment |
+| 7. Outside smoke check | 5 s | yes |
+| 8. Failure demo (optional): stop the api, recover | about 1 min | yes, if time allows |
+| 9. Teardown | 1 min 16 s | yes |
+
+The measured steps add up to about 12 minutes. With steps 1 and 4 and your narration, plan on **15 to 20 minutes**
+(that range is an estimate, not a measurement). The first apply to a working site was 10 min 25 s in trial 2 (1 h 51 min in trial 1).
+
 ---
 
 ## Before you record (do this off camera)
@@ -25,18 +40,23 @@ Do all of it the day before. A failed step on camera costs more than ten minutes
 
 | # | Check | How |
 | - | ----- | --- |
-| 1 | Images exist for the tag | GitHub → Actions: the run for `v0.1.0` is green. `channelops_release.tag` in `ansible/group_vars/all/main.yml` is `v0.1.0` |
+| 1 | Images exist for the tag | GitHub → Actions: the run for `v0.1.1` is green. `channelops_release.tag` in `ansible/group_vars/all/main.yml` is `v0.1.1` with the four digests (a leftover test tag such as `v9.9.9` fails the pull) |
 | 2 | AWS login works | `aws sts get-caller-identity --profile channelops` |
 | 3 | Nothing left running | `aws ec2 describe-instances --profile channelops --region ap-south-1 --query 'Reservations[].Instances[].[InstanceId,State.Name]' --output text` shows no running instance |
 | 4 | Your IP matches the firewall rule | `curl -s https://checkip.amazonaws.com` equals `admin_cidr_blocks` in `terraform/terraform.tfvars`. Check again right before recording and **turn off any VPN or tunnel (for example Cloudflare WARP)**: it changes your address and can block SSH and HTTPS to the new server |
+| 4b | No tunnel in the way | Run `route -n get 1.1.1.1` and read the `interface:` line: your normal interface (`en0`), not `utun…`. Quit Cloudflare WARP or any VPN and leave it off for the whole recording |
+| 4c | Zone is set | `availability_zone_index = 1` is in `terraform/terraform.tfvars`, so every Terraform command uses the same zone |
 | 5 | Vault password to hand | You type it at the Ansible prompt |
 | 6 | Supabase backup taken | Dashboard → Database → Backups |
-| 7 | Old DNS records deleted | Namecheap → Advanced DNS: no `app/admin/api.channelops` records, so you show them being added |
+| 7 | Old DNS records deleted | Namecheap → Advanced DNS: no `app/admin/api.channelops` records, so you show them being added. When you add them, set the **TTL to 1 min** (the default 30 min made trial 1 wait 70 min) |
 | 8 | Terraform is initialised | `cd terraform && terraform init -backend-config=backend.hcl && terraform plan` says `13 to add, 0 to change, 0 to destroy` |
 | 9 | Screen is clean | No secrets visible. Do not run `ansible-vault view` or open `vault.yml` on camera. Hide tokens in the terminal history |
 
-**Certificate limit:** Let's Encrypt allows 5 certificates per week for the same set of names.
-Each full deploy uses one. Count your rehearsals, and do not do more than 3 or 4 in a week.
+**Certificate limit:** Let's Encrypt allows 5 certificates per week for the same set of names, and each full deploy
+uses one. Four were used by 2026-11-28 (unchecked). **Before recording, open `crt.sh`, search `channelops.gatrevo.com` and count the
+certificates issued in the last 7 days per name; record only when there are 3 or fewer** (the window is rolling, so it
+depends on the hour they were issued). Roughly, that is on or after 2026-12-03. A deploy that fails at the certificate
+step has no retry left if the limit is hit.
 
 ---
 
@@ -45,7 +65,7 @@ Each full deploy uses one. Count your rehearsals, and do not do more than 3 or 4
 ### 1. Show what exists (about 1 min)
 
 Show the repo layout and the `deploy/` folder: `terraform/`, `ansible/`, `scripts/`, `docker-compose.yml`.
-Show GitHub → Packages: the four images and the `v0.1.0` tag.
+Show GitHub → Packages: the four images and the `v0.1.1` tag.
 
 > "The application is already built. This is only about getting it running."
 
@@ -61,7 +81,7 @@ SSH is open only to your IP. Web ports 80 and 443 are open to everyone.
 ```bash
 terraform apply
 ```
-Type `yes`. About 30 seconds. At the end it prints the outputs. Show the DNS table:
+Type `yes`. About 40 seconds. At the end it prints the outputs. Show the DNS table:
 
 ```bash
 terraform output -raw dns_records
@@ -70,7 +90,7 @@ terraform output -raw dns_records
 
 The billing starts here (about 0.50 USD a day). Mention it.
 
-### 3. Point DNS at the server (about 2 min, plus waiting)
+### 3. Point DNS at the server (about 3 min, mostly waiting)
 
 Namecheap → Domain List → Manage → Advanced DNS. Add three **A records** and set the **TTL to 1 min** (the default is 30 min and one trial waited 70 min):
 
@@ -103,11 +123,12 @@ channelops-app ansible_host=<new ip> ansible_user=ubuntu ansible_ssh_private_key
 ```
 Optional check that SSH works: `ssh -i ~/.ssh/channelops ubuntu@<new ip> uname -m` prints `aarch64`.
 
-### 5. Configure and deploy (about 5 to 10 min, the main event)
+### 5. Configure and deploy (about 5 min, the main event)
 
 ```bash
 ansible-playbook site.yml --ask-vault-pass
 ```
+(You are still in `deploy/ansible` from step 4. For a timed rehearsal, wrap it: `date -u +%T; ansible-playbook site.yml --ask-vault-pass; date -u +%T`.)
 Type the vault password (it does not show on screen). While it runs, narrate the roles as they scroll:
 
 | Stage on screen | What to say |
@@ -118,23 +139,49 @@ Type the vault password (it does not show on screen). While it runs, narrate the
 | `app: Render per-service env files` | Secrets come from the encrypted vault and are never printed |
 | `app: Pull the release images` | The server downloads the published images. It builds nothing |
 | `app: Run database migrations` | Migrations run first. If they fail, nothing is replaced |
-| `app: Start containers` | Then the containers start and wait until healthy |
-| `Smoke output` | The server tests itself |
+| `app: Start / replace containers` | Then the containers start and wait until healthy |
+| `Smoke output` | The server tests itself, including a job through the API, Redis and the worker |
 
-The run ends with `SMOKE PASSED` and a recap showing `failed=0 unreachable=0`.
+The run ends with `SMOKE PASSED` and a recap like `ok=47 changed=27 failed=0 unreachable=0`.
 
-### 6. Prove it works from outside (about 2 min)
+### 6. Run it a second time (about 2 min): "safe to repeat"
+
+```bash
+ansible-playbook site.yml --ask-vault-pass
+```
+> "A good deployment can be repeated. Same command, nothing to change."
+
+Expect `ok=41 changed=0 failed=0`. The nginx HTTP-phase tasks show `skipping`, and nginx is not reloaded.
+(In trial 1 this showed `changed=5`: that was the defect fixed in PR 14.)
+
+### 7. Prove it works from outside (about 1 min)
 
 ```bash
 cd ..
 WEB_URL=https://app.channelops.gatrevo.com ADMIN_URL=https://admin.channelops.gatrevo.com API_URL=https://api.channelops.gatrevo.com scripts/smoke.sh
 ```
-Expect `SMOKE PASSED`. Then open in the browser:
+Expect `SMOKE PASSED` in a few seconds. Then open in the browser:
 - `https://app.channelops.gatrevo.com` (the padlock shows a Let's Encrypt certificate)
 - `https://admin.channelops.gatrevo.com` (redirects to the admin login)
 - `https://api.channelops.gatrevo.com/health/ready` (JSON saying database, migrations and Redis are fine)
 
-### 7. Tear it down (about 3 min)
+### 8. Optional: break it and recover it (about 1 min)
+
+Shows recovery, which is part of the evaluation. Use a second terminal on the server:
+
+```bash
+ssh -i ~/.ssh/channelops ubuntu@<ip>
+cd /opt/channelops
+sudo docker compose stop api
+```
+From your laptop, `curl -s -o /dev/null -w "%{http_code}\n" https://api.channelops.gatrevo.com/health/ready` now prints `502`
+(measured: within 4 s). The web and admin sites stay up. Then recover:
+```bash
+sudo docker compose up -d --wait
+```
+It is healthy again in about 12 s. **Use `sudo`**: the env files are root-only, so without it you get `permission denied`.
+
+### 9. Tear it down (about 2 min)
 
 > "A demo should not keep billing."
 
@@ -174,6 +221,6 @@ Re-running Ansible is safe to do after a failure: each run continues from where 
 
 ## After recording
 
-- Destroy the server (step 7) and delete the DNS records.
+- Destroy the server (step 9) and delete the DNS records.
 - When the whole course is finished, follow "Final clean-up" in [README.md](README.md#final-clean-up-when-the-course-is-finished): delete the state bucket and the IAM access key.
 - Keep `vault.yml`, `terraform.tfvars` and `backend.hcl` out of any screen share.
