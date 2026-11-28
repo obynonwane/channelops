@@ -84,12 +84,14 @@ services:
       - loki-data:/loki
     ports: ["127.0.0.1:3100:3100"]
     networks: [monitoring]
-    mem_limit: 384m
+    mem_limit: 512m
     restart: unless-stopped
     logging: *logging
 
-  # Reads every container's logs through the Docker API (the socket is mounted read-only, but anything that can reach
-  # the Docker API can read container metadata: the one real trade-off of this design) and the host's nginx logs.
+  # Reads every container's logs through the Docker API and the host's nginx logs.
+  # RISK, accepted and written down in PLAN.md: the socket is mounted with :ro, but that does NOT limit the Docker API.
+  # Whoever takes over this container can start containers on the host, which is root on the server. A socket proxy that
+  # only allows reading would remove this, at the cost of another image.
   alloy:
     image: {{ monitoring_images.alloy }}
     user: "0:0"
@@ -103,6 +105,7 @@ services:
       - alloy-data:/var/lib/alloy/data
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - /var/log/nginx:/var/log/nginx:ro
+    ports: ["127.0.0.1:12345:12345"]
     networks: [monitoring]
     mem_limit: 256m
     restart: unless-stopped

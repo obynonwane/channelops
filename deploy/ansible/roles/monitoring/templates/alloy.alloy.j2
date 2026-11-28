@@ -38,16 +38,37 @@ loki.source.file "nginx" {
   forward_to = [loki.process.scrub.receiver]
 }
 
-// Nothing leaves this step with a password, token, bearer credential or email address in it, and client addresses in
-// nginx's access log lose their last number. Each pattern has exactly ONE capture group, around the part to hide:
-// stage.replace substitutes the captured group, so the rest of the line (such as the key name) stays readable.
+// Nothing leaves this step with a password, token, bearer credential, bot or Slack token, OAuth code, connection-string
+// password or email address in it, and IPv4 client addresses in nginx's access log lose their last number. Each pattern has
+// exactly ONE capture group, around the part to hide: stage.replace substitutes the captured group, so the rest of the line
+// (such as the key name) stays readable. Limits (written down, not hidden): IPv6 addresses, client addresses inside the
+// containers' own logs, and personal data without a pattern (such as names) are NOT removed.
 loki.process "scrub" {
+  // keyword followed by = or :, also in JSON ("password":"x")
   stage.replace {
-    expression = "(?i)(?:password|passwd|secret|token|api[_-]?key)(?:=|:)\\s*[\"']?([^\\s&\"']+)"
+    expression = "(?i)(?:password|passwd|secret|token|api[_-]?key)[\"']?\\s*(?:=|:)\\s*[\"']?([^\\s&\"',}]+)"
     replace    = "[REDACTED]"
   }
   stage.replace {
     expression = "(?i)bearer\\s+([a-z0-9._~+/=-]+)"
+    replace    = "[REDACTED]"
+  }
+  // secrets with no keyword beside them: Telegram bot tokens in a URL path, Slack tokens, OAuth and session query values,
+  // and the password in a connection string
+  stage.replace {
+    expression = "bot\\d+:([A-Za-z0-9_-]{20,})"
+    replace    = "[REDACTED]"
+  }
+  stage.replace {
+    expression = "xox[abprs]-([A-Za-z0-9-]+)"
+    replace    = "[REDACTED]"
+  }
+  stage.replace {
+    expression = "(?i)[?&](?:code|state|session|sid|key|auth|signature)=([^\\s&\"']+)"
+    replace    = "[REDACTED]"
+  }
+  stage.replace {
+    expression = "://[^/\\s:@]+:([^@\\s/]+)@"
     replace    = "[REDACTED]"
   }
   stage.replace {

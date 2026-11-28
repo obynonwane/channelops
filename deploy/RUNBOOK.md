@@ -278,8 +278,10 @@ curl -s -XPOST http://127.0.0.1:9093/api/v2/alerts -H 'Content-Type: application
 ```
 
 **Logs.** Alloy collects every container's log (labelled `service`, such as `api`, `web`, `admin`, `worker`, `redis`) and the host's
-nginx logs (`service="nginx"`), removes passwords, tokens, bearer credentials and email addresses, masks the last number of client
-addresses in nginx lines, adds `env`, and sends them to Loki (kept for 7 days). Query Loki on the server (or through an SSH tunnel to
+nginx logs (`service="nginx"`), removes passwords and tokens (also in JSON), bearer credentials, Telegram and Slack tokens, OAuth `code` and session values,
+connection-string passwords and email addresses, masks the last number of IPv4 client addresses in nginx lines, adds `env`, and sends
+them to Loki (kept for 7 days, with a cap on how fast logs are accepted). **Not removed:** IPv6 addresses, client addresses inside
+the containers' own logs, and personal data with no pattern, such as names. Query Loki on the server (or through an SSH tunnel to
 port 3100):
 
 ```bash

@@ -68,8 +68,10 @@ API_HOST="${API_HOST:-api.channelops.gatrevo.com}"
 echo "loki  $LOKI_URL"
 if [ "$(curl -s -m 10 -o /dev/null -w '%{http_code}' "$LOKI_URL/ready")" = 200 ]; then pass "loki is ready"; else fail "loki is not ready"; fi
 
-ret=$(curl -s -m 10 "$LOKI_URL/config" | grep -m1 'retention_period' | awk '{print $2}')
-if [ -n "$ret" ]; then pass "log retention is $ret"; else fail "could not read the log retention from loki"; fi
+# limits_config.retention_period (Loki prints 168h as 1w); the table_manager section has its own retention_period (0s), so read the right block
+ret=$(curl -s -m 10 "$LOKI_URL/config" | awk '/^limits_config:/{f=1;next} /^[a-z_]+:/{f=0} f&&/^  retention_period:/{print $2; exit}')
+EXPECT_RETENTION="${EXPECT_RETENTION:-^(1w|168h|7d)$}"
+if echo "$ret" | grep -Eq "$EXPECT_RETENTION"; then pass "log retention is $ret"; else fail "log retention is '${ret:-unknown}', expected to match $EXPECT_RETENTION"; fi
 
 # loki query: $1 = LogQL, prints the JSON result array of the last 10 minutes
 lq() {
@@ -85,9 +87,11 @@ curl -s -m 10 -o /dev/null -H "Host: $API_HOST" "http://127.0.0.1/${marker}-notf
 # 2. a log line with fake credentials, written to the stdout of the redis container
 redis_c=$(docker ps --filter label=com.docker.compose.service=redis --format '{{.Names}}' 2>/dev/null | head -1)
 if [ -n "$redis_c" ]; then
-  docker exec "$redis_c" sh -c "echo '$marker password=hunter2 Bearer abc.def.ghi contact@example.com' > /proc/1/fd/1" 2>/dev/null || true
+  if ! docker exec "$redis_c" sh -c "echo '$marker password=hunter2 Bearer abc.def.ghi contact@example.com {\"password\":\"jsonSecret1\"} https://api.telegram.org/botAAAAAAAAA:TelegramSECRET1234567890abc/sendMessage' > /proc/1/fd/1" 2>/dev/null; then
+    fail "could not write the credential test line into the redis container"
+  fi
 else
-  echo "  WARN  no redis container found: the credential scrubbing check is skipped"
+  fail "no redis container found: the credential scrubbing check cannot run"
 fi
 
 # Logs take a few seconds to travel: wait for the marker.
@@ -113,7 +117,10 @@ if [ -n "$redis_c" ]; then
   if [ "$red" = "[]" ]; then fail "the credential test line did not reach loki"
   else
     line=$(echo "$red" | jq -r '.[0].values[0][1]')
-    case "$line" in *hunter2*|*abc.def.ghi*|*contact@example.com*) fail "a credential or email address reached loki: $line" ;; *) pass "credentials and email addresses are removed from logs ($line)" ;; esac
+    case "$line" in
+      *hunter2*|*abc.def.ghi*|*contact@example.com*|*jsonSecret1*|*TelegramSECRET*) fail "a credential or email address reached loki: $line" ;;
+      *) pass "credentials, JSON secrets, URL tokens and email addresses are removed from logs ($line)" ;;
+    esac
   fi
 fi
 
