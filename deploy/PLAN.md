@@ -28,7 +28,7 @@ happened. The backlog was created on 2026-11-12 and the work described here ran 
 | M3 Release and observe | 6 | 13 | 2026-11-27 | 2026-11-28 |
 | M4 Evaluate and hand over | 1 | 7 | 2026-11-28 | 2026-11-28 |
 
-Counts are a snapshot taken on 2026-11-28 from the backlog milestones (`gh api repos/<backlog repo>/milestones`) and will drift.
+Counts are a snapshot taken on 2026-11-28 from this repository's milestones (`gh api repos/<this repo>/milestones`) and will drift. The issues were moved here from the separate backlog repository on 2026-11-28.
 The four open M1 items are DEV-003, 004, 007 and 008: each is mostly done and was moved back to Todo with a note of what remains.
 Open items in M2 and M3 are mostly the parts that were deliberately not built (automated deployment, rollback, the monitoring
 stack); the report lists them.

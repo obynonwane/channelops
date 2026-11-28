@@ -1,0 +1,57 @@
+name: Backlog item
+description: A planned unit of work with acceptance criteria. Use the next DEV-NN ID in the title.
+title: "[DEV-NN] "
+labels: ["backlog"]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What this achieves and why. Say what found it (a review, an incident, a trial).
+      placeholder: "One or two sentences."
+    validations:
+      required: true
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority
+      description: Also add the matching priority: label after creating the issue.
+      options: ["P0", "P1", "P2"]
+    validations:
+      required: true
+  - type: dropdown
+    id: size
+    attributes:
+      label: Relative size
+      options: ["S", "M", "L"]
+    validations:
+      required: true
+  - type: dropdown
+    id: milestone
+    attributes:
+      label: Milestone
+      description: Also set the milestone after creating the issue.
+      options: ["M1 - Ready to build", "M2 - Build and provision", "M3 - Release and observe", "M4 - Evaluate and hand over"]
+    validations:
+      required: true
+  - type: input
+    id: epic
+    attributes:
+      label: Epic
+      description: "Also add the matching epic: and scope: labels after creating the issue."
+      placeholder: "for example Delivery"
+    validations:
+      required: true
+  - type: textarea
+    id: criteria
+    attributes:
+      label: Acceptance criteria
+      description: A checklist. The issue is Done only when every box is ticked, with evidence.
+      placeholder: "- [ ] First criterion"
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Completion evidence
+      placeholder: "Pull request / configuration: add link"

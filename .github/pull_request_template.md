@@ -4,7 +4,7 @@
 
 ## Backlog
 
-<!-- Refs obynonwane/devops-cloud-project#NN   (use "Closes" only when every acceptance criterion is met).
+<!-- Refs #NN   (the issue NUMBER, not the DEV number; use "Closes" only when every acceptance criterion is met).
      Every PR links an issue. No issue yet? Create it first (see CONTRIBUTING.md step 1), or say why none is needed. -->
 
 ## Checks run

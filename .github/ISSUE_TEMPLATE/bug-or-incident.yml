@@ -1,0 +1,25 @@
+name: Bug or incident
+description: Something broke or went wrong while running the system. Lighter than a backlog item.
+title: "[incident] "
+labels: ["incident"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you saw, and what you expected.
+      placeholder: "Include the exact error text if it is short."
+    validations:
+      required: true
+  - type: textarea
+    id: found
+    attributes:
+      label: Found by and when
+      placeholder: "A check, a trial, a review. Date and time (UTC) if known."
+    validations:
+      required: true
+  - type: textarea
+    id: next
+    attributes:
+      label: Cause and fix (if known)
+      placeholder: "Leave empty if not yet known. If the fix is planned work, link or create a backlog item."

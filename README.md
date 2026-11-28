@@ -13,6 +13,9 @@ then tracking who confirmed.
 | `CONTRIBUTING.md`  | how to make a change: branch, pull request, checks, release      |
 | `deploy/README.md` | deploying to AWS, redeploying and tearing down                   |
 
+The backlog (DEV-001 onwards) is in this repository's [Issues tab](https://github.com/obynonwane/channelops/issues) and on the
+project board "Cloud Infrastructure and CI/CD".
+
 ## The four apps
 
 Each app is self-contained, with its own `package.json` and `node_modules`.
