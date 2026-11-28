@@ -277,13 +277,25 @@ curl -s -XPOST http://127.0.0.1:9093/api/v2/alerts -H 'Content-Type: application
 curl -s -XPOST http://127.0.0.1:9093/api/v2/alerts -H 'Content-Type: application/json' -d "[{\"labels\":{\"alertname\":\"TestAlert\",\"severity\":\"warning\"},\"endsAt\":\"$(date -u -d '-1 min' +%FT%TZ)\"}]"
 ```
 
+**Logs.** Alloy collects every container's log (labelled `service`, such as `api`, `web`, `admin`, `worker`, `redis`) and the host's
+nginx logs (`service="nginx"`), removes passwords, tokens, bearer credentials and email addresses, masks the last number of client
+addresses in nginx lines, adds `env`, and sends them to Loki (kept for 7 days). Query Loki on the server (or through an SSH tunnel to
+port 3100):
+
+```bash
+# the last API log lines
+curl -s -G http://127.0.0.1:3100/loki/api/v1/query_range --data-urlencode 'query={service="api"}' --data-urlencode 'limit=20' | jq -r '.data.result[].values[][1]'
+# errors in any service
+curl -s -G http://127.0.0.1:3100/loki/api/v1/query_range --data-urlencode 'query={env="demo"} |~ "(?i)error"' --data-urlencode 'limit=20' | jq -r '.data.result[].values[][1]'
+```
+
 ### Alert: ServiceDown
 
 *Critical.* The health probe of the API (its readiness check, which also covers the database, migrations and Redis), the web app or the admin app has failed
 for 2 minutes.
 
 1. `ssh` in, then `cd /opt/channelops && sudo docker compose ps` to see which container is not healthy.
-2. `sudo docker compose logs --tail 100 <service>` for the cause. For the API, `curl -s http://127.0.0.1:3001/health/ready` names which of `database`, `migrations` or `redis` failed.
+2. `sudo docker compose logs --tail 100 <service>` (or the Loki queries above) for the cause. For the API, `curl -s http://127.0.0.1:3001/health/ready` names which of `database`, `migrations` or `redis` failed.
 3. Recover: `sudo docker compose up -d --wait` (use `sudo`: the env files are root-only).
 4. Verify with `scripts/smoke.sh`. The alert resolves by itself once the probe succeeds.
 
