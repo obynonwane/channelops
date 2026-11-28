@@ -100,7 +100,11 @@ run "after: DNS still on the old IP fails"    after 1 "not 198.51.100.10" DNS_AN
 run "after: long TTL fails"                   after 1 "TTL is 1799s" DNS_TTL=1799
 run "after: tunnel fails"                     after 1 "VPN or tunnel" ROUTE_IFACE=utun3
 run "after: SSH port closed fails"            after 1 "SSH port 22 does not answer" NC_RC=1
-run "after: unaccepted SSH host key fails"      after 1 "host key for 198.51.100.10 is not in known_hosts" KEY_KNOWN_RC=1
+run "after: unaccepted SSH host key fails" after 1 "host key for 198.51.100.10 is not in" KEY_KNOWN_RC=1
+run "after: the hint uses the inventory user" after 1 "ssh -i ~/.ssh/channelops ubuntu@198.51.100.10 true" KEY_KNOWN_RC=1
+run "after: accepted SSH host key passes" after 0 "host key for 198.51.100.10 is already accepted"
+run "after: missing ssh-keygen warns, still passes" after 0 "not found, skipping the SSH host key check" SSH_KEYGEN=no-such-tool
+run "after: closed port 22 fails with the port message" after 1 "SSH port 22 does not answer" NC_RC=1
 run "after: no Terraform output fails"        after 1 "no server IP" TF_IP=
 run "after: Terraform warning text is not taken as an IP" after 1 "no server IP" TF_IP=WARNING
 # ---- shapes taken from the shipped example files and real-world layouts ----

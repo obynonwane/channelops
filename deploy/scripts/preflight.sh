@@ -7,7 +7,7 @@
 #   scripts/preflight.sh after     # after apply, before Ansible: inventory, route, DNS, TTL, SSH port, SSH host key
 #
 # Exit status 0 = nothing failed (warnings are allowed), 1 = at least one check failed.
-# Paths can be overridden for testing: TFVARS, HOSTS_INI, MAIN_YML, TERRAFORM_DIR.
+# Paths can be overridden for testing: TFVARS, HOSTS_INI, MAIN_YML, TERRAFORM_DIR, KNOWN_HOSTS, SSH_KEYGEN.
 set -u
 
 MODE="${1:-}"
@@ -17,6 +17,8 @@ HOSTS_INI="${HOSTS_INI:-$ROOT/ansible/inventory/hosts.ini}"
 MAIN_YML="${MAIN_YML:-$ROOT/ansible/group_vars/all/main.yml}"
 TERRAFORM_DIR="${TERRAFORM_DIR:-$ROOT/terraform}"
 MAX_TTL="${MAX_TTL:-120}"
+KNOWN_HOSTS="${KNOWN_HOSTS:-$HOME/.ssh/known_hosts}"
+SSH_KEYGEN="${SSH_KEYGEN:-ssh-keygen}"
 # An address in the AWS range used by ap-south-1, to see how your laptop would route to a new server.
 AWS_PROBE_IP="${AWS_PROBE_IP:-13.234.0.1}"
 
@@ -166,21 +168,26 @@ check_dns() {
 
 check_ssh_port() {
   local ip="$1"
-  if ! command -v nc >/dev/null 2>&1; then warn "nc not installed, skipping the SSH port check"; return; fi
-  if nc -z -w 5 "$ip" 22 >/dev/null 2>&1; then pass "SSH port 22 answers on $ip"
-  else fail "SSH port 22 does not answer on $ip (firewall address, tunnel, or the server is still starting)"
+  if ! command -v nc >/dev/null 2>&1; then warn "nc not installed, skipping the SSH port check"; return 0; fi
+  if nc -z -w 5 "$ip" 22 >/dev/null 2>&1; then pass "SSH port 22 answers on $ip"; return 0
+  else fail "SSH port 22 does not answer on $ip (firewall address, tunnel, or the server is still starting)"; return 1
   fi
 }
 
-# The first SSH connection asks to accept the host key. If that prompt sits unanswered the server drops the connection
-# after about two minutes and Ansible says UNREACHABLE (trial 3, incident 21), so check it is already accepted.
+# The first SSH connection asks to accept the host key. If that prompt sits unanswered, the server drops the connection after
+# about two minutes (sshd's default login grace time) and Ansible says UNREACHABLE. That happened in trial 3 (see
+# deploy/EVALUATION.md, incident 21), so check the key is already accepted. Uses the same user and key file as the
+# inventory line, and the known_hosts file in KNOWN_HOSTS (default ~/.ssh/known_hosts; if you set UserKnownHostsFile in your
+# SSH config, set KNOWN_HOSTS to that file).
 check_host_key() {
-  local ip="$1"
-  if ! command -v ssh-keygen >/dev/null 2>&1; then warn "ssh-keygen not installed, skipping the host key check"; return; fi
-  if ssh-keygen -F "$ip" >/dev/null 2>&1; then
+  local ip="$1" user key
+  if ! command -v "$SSH_KEYGEN" >/dev/null 2>&1; then warn "$SSH_KEYGEN not found, skipping the SSH host key check (an unaccepted key makes Ansible hang)"; return; fi
+  user=$(grep -oE 'ansible_user=[^ ]+' "$HOSTS_INI" 2>/dev/null | head -1 | cut -d= -f2); user="${user:-ubuntu}"
+  key=$(grep -oE 'ansible_ssh_private_key_file=[^ ]+' "$HOSTS_INI" 2>/dev/null | head -1 | cut -d= -f2); key="${key:-~/.ssh/channelops}"
+  if "$SSH_KEYGEN" -F "$ip" -f "$KNOWN_HOSTS" >/dev/null 2>&1; then
     pass "SSH host key for $ip is already accepted"
   else
-    fail "SSH host key for $ip is not in known_hosts. Run: ssh -i ~/.ssh/channelops ubuntu@$ip true  and answer yes now (an unanswered prompt makes the server drop the connection after about 2 minutes)"
+    fail "SSH host key for $ip is not in $KNOWN_HOSTS. Run: ssh -i $key $user@$ip true  and answer yes now (an unanswered prompt makes the server drop the connection after about 2 minutes)"
   fi
 }
 
@@ -199,8 +206,8 @@ else
     check_inventory "$ip"
     check_tunnel "$ip" "the server"
     check_dns "$ip"
-    check_ssh_port "$ip"
-    check_host_key "$ip"
+    # The host key check needs a reachable port 22: with the port closed it would only add a second, misleading failure.
+    check_ssh_port "$ip" && check_host_key "$ip"
   fi
 fi
 
