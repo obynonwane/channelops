@@ -251,7 +251,8 @@ The IP address is new every time, so DNS and `hosts.ini` must be updated.
    ```
    Only the IP changes. Keep `ansible_ssh_private_key_file=~/.ssh/channelops` at the end of the line.
    If you skip this, Ansible tries the old address and fails with `UNREACHABLE ... Operation timed out`.
-   Run `scripts/preflight.sh after` here: it checks the inventory IP, DNS and TTL, the route and the SSH port.
+   Then run `../scripts/preflight.sh after` (you are in `deploy/terraform`): it checks the inventory IP, DNS and TTL, the route
+   and the SSH port.
 5. **Deploy.**
    ```bash
    cd ../ansible

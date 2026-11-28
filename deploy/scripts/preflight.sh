@@ -29,9 +29,9 @@ fail() { printf '  FAIL  %s\n' "$1"; fails=$((fails + 1)); }
 usage() { echo "usage: scripts/preflight.sh before|after" >&2; exit 2; }
 case "$MODE" in before|after) ;; *) usage ;; esac
 
-for tool in curl dig; do
-  command -v "$tool" >/dev/null 2>&1 || { echo "missing tool: $tool" >&2; exit 2; }
-done
+need() { command -v "$1" >/dev/null 2>&1 || { echo "missing tool: $1" >&2; exit 2; }; }
+need curl
+if [ "$MODE" = after ]; then need dig; need terraform; fi
 
 # Interface a packet to <ip> would leave through (macOS and Linux).
 iface_for() {
@@ -41,19 +41,35 @@ iface_for() {
     ip route get "$1" 2>/dev/null | awk '{for (i = 1; i < NF; i++) if ($i == "dev") {print $(i + 1); exit}}'
   fi
 }
-is_tunnel() { case "$1" in utun*|tun*|tap*|ppp*|wg*|ipsec*) return 0 ;; *) return 1 ;; esac; }
+is_tunnel() {
+  case "$1" in utun*|tun*|tap*|ppp*|wg*|ipsec*|tailscale*|zt*|nordlynx*|proton*|cscotun*|gpd*|tinc*) return 0 ;; *) return 1 ;; esac
+}
+
+ip2int() { local IFS=.; set -- $1; echo $(( ($1 << 24) + ($2 << 16) + ($3 << 8) + $4 )); }
+# in_cidr <ip> <a.b.c.d[/bits]>: is the address inside the block? (no /bits means one address)
+in_cidr() {
+  local ip="$1" net="${2%/*}" bits="${2#*/}" mask
+  [ "$bits" = "$2" ] && bits=32
+  mask=$(( bits == 0 ? 0 : (0xFFFFFFFF << (32 - bits)) & 0xFFFFFFFF ))
+  [ $(( $(ip2int "$ip") & mask )) -eq $(( $(ip2int "$net") & mask )) ]
+}
 
 check_my_ip() {
-  local mine cidrs
+  local mine cidrs c ok=0 world=0
   mine=$(curl -s -m 8 https://checkip.amazonaws.com | tr -d '[:space:]')
   if [ -z "$mine" ]; then fail "could not look up your public IP (no internet?)"; return; fi
   if [ ! -f "$TFVARS" ]; then fail "no $TFVARS (copy terraform.tfvars.example)"; return; fi
-  cidrs=$(grep -E '^[[:space:]]*admin_cidr_blocks' "$TFVARS" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/[0-9]+')
-  if printf '%s\n' "$cidrs" | grep -qx "$mine/32"; then
-    pass "your IP $mine is allowed to SSH (admin_cidr_blocks)"
-  else
-    fail "your IP is $mine but admin_cidr_blocks allows: $(printf '%s' "$cidrs" | tr '\n' ' '). Edit terraform.tfvars, or turn off the VPN"
+  # The whole admin_cidr_blocks list, even when it spans several lines; comments are ignored.
+  cidrs=$(awk '/^[[:space:]]*admin_cidr_blocks/ {f=1} f {print} f && /\]/ {exit}' "$TFVARS" | sed 's/#.*//' \
+          | grep -oE '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+(/[0-9]+)?')
+  for c in $cidrs; do
+    in_cidr "$mine" "$c" && ok=1
+    [ "${c#*/}" = 0 ] && [ "$c" != "${c#*/}" ] && world=1
+  done
+  if [ "$ok" = 1 ]; then pass "your IP $mine is allowed to SSH (admin_cidr_blocks)"
+  else fail "your IP is $mine but admin_cidr_blocks allows: $(printf '%s' "$cidrs" | tr '\n' ' '). Edit terraform.tfvars, or turn off the VPN"
   fi
+  [ "$world" = 1 ] && warn "admin_cidr_blocks contains a /0 block: SSH is open to the whole internet"
 }
 
 check_tunnel() {
@@ -80,12 +96,18 @@ check_release() {
   if [ ! -f "$MAIN_YML" ]; then fail "no $MAIN_YML (copy main.yml.example)"; return; fi
   tag=$(awk '/^channelops_release:/ {f=1; next} f && /^[[:space:]]+tag:/ {gsub(/"/, "", $2); print $2; exit}' "$MAIN_YML")
   digests=$(awk '/^channelops_release:/ {f=1; next} f && /sha256:[0-9a-f]{64}/ {n++} /^[a-z#]/ && f && !/^channelops_release:/ {f=0} END {print n+0}' "$MAIN_YML")
-  if printf '%s' "$tag" | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+  if [ "$tag" = v0.0.0 ]; then
+    fail "release tag is the placeholder v0.0.0. Set the real tag in main.yml"
+  elif printf '%s' "$tag" | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
     pass "release tag is $tag"
   else
     fail "release tag is '$tag', not a vX.Y.Z tag (a leftover test tag makes the image pull fail)"
   fi
-  if [ "$digests" = 4 ]; then pass "all four image digests are pinned"; else fail "$digests of 4 image digests are set in main.yml"; fi
+  case "$digests" in
+    4) pass "all four image digests are pinned" ;;
+    0) warn "no image digests are set: the tag alone is used. Pinning the four digests from the publish run is recommended" ;;
+    *) fail "$digests of 4 image digests are set in main.yml: set all four or none" ;;
+  esac
 }
 
 # Only a real IPv4 address counts: with no server, Terraform prints a multi-line warning instead of failing.
@@ -108,11 +130,21 @@ check_inventory() {
 }
 
 domain_names() {
-  awk '/^channelops_domains:/ {f=1; next} f && /^[[:space:]]+(web|admin|api):/ {print $2} f && /^[^[:space:]#]/ {f=0}' "$MAIN_YML" 2>/dev/null
+  awk '/^channelops_domains:/ {f=1; next} f && /^[[:space:]]+(web|admin|api):/ {v = $2; gsub(/"/, "", v); sub(/#.*/, "", v); print v} f && /^[^[:space:]#]/ {f=0}' "$MAIN_YML" 2>/dev/null
+}
+
+# First nameserver of the closest enclosing zone: strip labels until a zone answers (stop before a bare TLD).
+zone_ns() {
+  local n="${1#*.}" ns
+  while [ "${n#*.}" != "$n" ]; do
+    ns=$(dig +short NS "$n" | head -1)
+    if [ -n "$ns" ]; then printf '%s' "$ns"; return; fi
+    n="${n#*.}"
+  done
 }
 
 check_dns() {
-  local ip="$1" name seen ttl ns parent names
+  local ip="$1" name seen ttl ns names
   names=$(domain_names)
   if [ -z "$names" ]; then fail "no hostnames found in channelops_domains in $MAIN_YML"; return; fi
   for name in $names; do
@@ -122,9 +154,8 @@ check_dns() {
     else
       fail "$name resolves to '${seen:-nothing}', not $ip. Edit the Namecheap A record and wait (certificates fail otherwise)"
     fi
-    parent="${name#*.}"; parent="${parent#*.}"
-    ns=$(dig +short NS "$parent" | head -1)
-    [ -n "$ns" ] || { warn "could not find the nameserver for $parent to read the TTL"; continue; }
+    ns=$(zone_ns "$name")
+    [ -n "$ns" ] || { warn "could not find the nameserver for $name to read the TTL"; continue; }
     ttl=$(dig +noall +answer "$name" @"$ns" | awk '{print $2; exit}')
     if [ -z "$ttl" ]; then warn "no TTL found for $name at $ns"
     elif [ "$ttl" -le "$MAX_TTL" ]; then pass "$name TTL is ${ttl}s"

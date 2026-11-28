@@ -20,7 +20,7 @@ S
 cat >"$T/bin/dig" <<'S'
 #!/bin/sh
 case "$*" in
-  *"+short NS"*) echo "ns1.test." ;;
+  *"+short NS"*) if [ -z "${NS_ONLY:-}" ] || [ "$3" = "$NS_ONLY" ]; then echo "ns1.test."; fi ;;
   *"+noall +answer"*) echo "$2 ${DNS_TTL:-60} IN A ${DNS_ANSWER:-198.51.100.10}" ;;
   *"+short"*) echo "${DNS_ANSWER:-198.51.100.10}" ;;
 esac
@@ -98,6 +98,23 @@ run "after: tunnel fails"                     after 1 "VPN or tunnel" ROUTE_IFAC
 run "after: SSH port closed fails"            after 1 "SSH port 22 does not answer" NC_RC=1
 run "after: no Terraform output fails"        after 1 "no server IP" TF_IP=
 run "after: Terraform warning text is not taken as an IP" after 1 "no server IP" TF_IP=WARNING
+# ---- shapes taken from the shipped example files and real-world layouts ----
+good_files; printf 'admin_cidr_blocks = ["198.51.100.0/24"]  # a range that covers you\n' >"$T/tfvars"
+run "before: a range covering your IP passes"  before 0 "is allowed to SSH" MY_IP=198.51.100.77
+good_files; printf 'admin_cidr_blocks = [\n  "192.0.2.1/32",\n  "203.0.113.7/32",\n]\n' >"$T/tfvars"
+run "before: multi-line list, IP on line two"  before 0 "is allowed to SSH"
+good_files; printf 'admin_cidr_blocks = ["0.0.0.0/0"]\n' >"$T/tfvars"
+run "before: 0.0.0.0/0 warns about the whole internet" before 0 "SSH is open to the whole internet"
+good_files; sed -i.bak 's/sha256:[f]*"/"/' "$T/main.yml"; printf 'channelops_release:\n  tag: "v1.2.3"\n  digests:\n    api: ""\n    worker: ""\n    web: ""\n    admin: ""\n' >"$T/main.yml"
+run "before: empty digests (as shipped) warn, still pass" before 0 "no image digests are set"
+good_files; sed -i.bak 's/v1.2.3/v0.0.0/' "$T/main.yml"
+run "before: the v0.0.0 placeholder fails"     before 1 "placeholder v0.0.0"
+good_files; sed -i.bak 's/web: app.demo.example.test/web: "app.demo.example.test"  # quoted/' "$T/main.yml"
+run "after: quoted hostnames with a comment"   after 0 "PREFLIGHT PASSED"
+good_files; sed -i.bak 's/demo.example.test/example.test/g' "$T/main.yml"
+run "after: two-label zone (app.example.test)"  after 0 "PREFLIGHT PASSED" NS_ONLY=example.test
+good_files
+run "before: Tailscale interface counts as a tunnel" before 1 "VPN or tunnel" ROUTE_IFACE=tailscale0
 run "bad mode is refused"                     bogus 2 "usage"
 
 echo
