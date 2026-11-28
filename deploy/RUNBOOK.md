@@ -47,7 +47,7 @@ Do all of it the day before. A failed step on camera costs more than ten minutes
 | 4b | No tunnel in the way | Run `route -n get 1.1.1.1` and read the `interface:` line: your normal interface (`en0`), not `utun…`. Quit Cloudflare WARP or any VPN and leave it off for the whole recording |
 | 4c | Zone is set | `availability_zone_index = 1` is in `terraform/terraform.tfvars`, so every Terraform command uses the same zone |
 | 4d | Preflight passes | `scripts/preflight.sh before` prints `PREFLIGHT PASSED`: your IP matches the firewall rule, no tunnel, release tag and digests set |
-| 4e | Certificate budget | Open https://crt.sh/?q=channelops.gatrevo.com and count certificates issued in the last 7 days per name. Four or fewer: run with HTTPS. Five: use the [HTTP-only fallback](#if-the-certificate-limit-is-reached-http-only-run) from the start. Either way the run is not blocked |
+| 4e | Certificate budget | Open https://crt.sh/?q=channelops.gatrevo.com and count the certificates issued in the last 7 days for one name (count each certificate once: crt.sh lists a certificate and its precertificate as two rows). The limit is 5 per name per week. **Three or fewer:** run with HTTPS, with a spare attempt. **Four:** HTTPS has a single attempt and no retry, so prefer the [HTTP-only fallback](#if-the-certificate-limit-is-reached-http-only-run). **Five:** use the fallback. Either way the run is not blocked |
 | 5 | Vault password to hand | You type it at the Ansible prompt |
 | 6 | Supabase backup taken | Dashboard → Database → Backups |
 | 7 | Old DNS records deleted | Namecheap → Advanced DNS: no `app/admin/api.channelops` records, so you show them being added. When you add them, set the **TTL to 1 min** (the default 30 min made trial 1 wait 70 min) |
@@ -207,20 +207,28 @@ The state bucket, the Supabase database and the GitHub images are untouched, so 
 Let's Encrypt allows 5 identical certificates a week, so a rebuild can hit the limit. That does not block the demo. The
 deployment has an HTTP-only mode that skips the certificate step.
 
-1. In `ansible/group_vars/all/main.yml` set `channelops_tls_enabled: false`.
+1. In `ansible/group_vars/all/main.yml` set `channelops_tls_enabled: false`. Do this on a **fresh server**: if certificates already
+   exist for some names on that server, the flag removes HTTPS for them too.
 2. Run `ansible-playbook site.yml --ask-vault-pass` as usual. nginx serves the three names over plain HTTP on port 80, and the
-   certificate step is skipped. Re-running after a failed certificate step is safe.
+   certificate step is skipped. The flag also switches the app's own settings (`APP_URL`, `WEB_APP_URL`, the auth and
+   admin URLs) to `http`, so the containers are recreated with them. Re-running after a failed certificate step is safe.
 3. Check it from outside with `http://` addresses:
    ```bash
    WEB_URL=http://app.channelops.gatrevo.com ADMIN_URL=http://admin.channelops.gatrevo.com API_URL=http://api.channelops.gatrevo.com scripts/smoke.sh
    ```
-4. Say on camera that this run is HTTP-only because of the weekly certificate limit. The HTTPS evidence is in the earlier
+4. **Skip the HTTPS-only checks** in step 7 of the run of show (the padlock, and the `https://` browser and curl checks). Use
+   `http://` addresses for the landing page and `http://api.channelops.gatrevo.com/health/ready` instead.
+5. Say on camera that this run is HTTP-only because of the weekly certificate limit. The HTTPS evidence is in the earlier
    rehearsals (real certificates, renewal dry run, outside check over HTTPS) in [EVALUATION.md](EVALUATION.md).
 
-What you lose in this mode: no padlock, no certificate step to narrate, and the website's sign-in does not work (the web and
-admin images were built with an `https://` API address), so do not open the sign-in page. To return to HTTPS, set the flag back
-to `true` after the limit resets and run Ansible again. This mode was last run on a live server in the first design, before the
-rehearsals, so treat it as the fallback and not the plan.
+What you lose in this mode: no padlock and no certificate step to narrate. The website's sign-in, cookies, cross-origin calls
+and the links in emails do not work, because the web and admin images were built with an `https://` API address, so do not
+open the sign-in page or use those links on camera. To return to HTTPS, set the flag back to `true` after the limit resets and
+run Ansible again.
+
+**This mode is untested on the current roles.** It was last run on a live server in the first design, before the rehearsals, and
+the Ansible roles have changed since. If you want certainty, rehearse it once: an HTTP-only run uses **no certificate**, so it
+costs only a server hour and does not touch the weekly limit.
 
 ---
 
