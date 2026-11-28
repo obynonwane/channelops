@@ -29,6 +29,8 @@
     - { src: prometheus.yml.j2, dest: prometheus.yml, mode: "0644" }
     - { src: rules.yml.j2, dest: rules.yml, mode: "0644" }
     - { src: blackbox.yml.j2, dest: blackbox.yml, mode: "0644" }
+    - { src: loki.yml.j2, dest: loki.yml, mode: "0644" }
+    - { src: alloy.alloy.j2, dest: alloy.alloy, mode: "0644" }
   loop_control:
     label: "{{ item.dest }}"
 
@@ -65,6 +67,18 @@
   changed_when: false
   no_log: true
 
+- name: Validate the Loki settings
+  ansible.builtin.command: >-
+    docker run --rm -v {{ monitoring_dir }}/loki.yml:/etc/loki/loki.yml:ro {{ monitoring_images.loki }}
+    -config.file=/etc/loki/loki.yml -verify-config
+  changed_when: false
+
+- name: Validate the Alloy settings
+  ansible.builtin.command: >-
+    docker run --rm -v {{ monitoring_dir }}/alloy.alloy:/etc/alloy/config.alloy:ro {{ monitoring_images.alloy }}
+    fmt /etc/alloy/config.alloy
+  changed_when: false
+
 - name: Start the monitoring stack
   ansible.builtin.command: docker compose up -d --remove-orphans
   args:
@@ -72,16 +86,21 @@
   register: monitoring_up
   changed_when: "'Started' in monitoring_up.stderr or 'Created' in monitoring_up.stderr or 'Recreated' in monitoring_up.stderr"
 
-- name: Wait until Prometheus and Alertmanager are ready
+- name: Wait until Prometheus, Alertmanager and Loki are ready
   ansible.builtin.uri:
-    url: "http://127.0.0.1:{{ item }}/-/ready"
+    url: "http://127.0.0.1:{{ item.port }}{{ item.path }}"
     status_code: 200
   register: monitoring_ready
   retries: 24
   delay: 5
   until: monitoring_ready.status == 200
   changed_when: false
-  loop: [9090, 9093]
+  loop:
+    - { port: 9090, path: /-/ready }
+    - { port: 9093, path: /-/ready }
+    - { port: 3100, path: /ready }
+  loop_control:
+    label: "{{ item.port }}"
 
 - name: Monitoring smoke checks
   ansible.builtin.command: "{{ channelops_dir | default('/opt/channelops') }}/scripts/monitoring-smoke.sh"

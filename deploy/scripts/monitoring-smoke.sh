@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Smoke checks for the monitoring stack, run on the server (everything is bound to 127.0.0.1).
-# Read-only. Waits for the first scrapes, then checks: every target is up, host CPU, memory and disk are being collected,
-# the three services answer their health probe, the alert rules are loaded, and Alertmanager is ready.
+# Waits for the first scrapes, then checks: every target is up, host CPU, memory and disk are being collected,
+# the three services answer their health probe, the alert rules are loaded, Alertmanager is ready, and logs flow to Loki (a deliberate error is found by a query, credentials
+# and email addresses are removed, labels and timestamps are right). It writes ONE test line to the redis container's log
+# and makes ONE request for a page that does not exist; nothing else is changed.
 #
 #   /opt/channelops/scripts/monitoring-smoke.sh
 #   PROM_URL=http://127.0.0.1:9090 AM_URL=http://127.0.0.1:9093 WAIT_SECONDS=90 monitoring-smoke.sh
@@ -55,6 +57,61 @@ echo "alertmanager  $AM_URL"
 if [ "$(curl -s -m 10 -o /dev/null -w '%{http_code}' "$AM_URL/-/ready")" = 200 ]; then pass "alertmanager is ready"; else fail "alertmanager is not ready"; fi
 conn=$(curl -s -m 10 "$PROM_URL/api/v1/alertmanagers" | jq -r '.data.activeAlertmanagers|length' 2>/dev/null || echo 0)
 if [ "${conn:-0}" -ge 1 ]; then pass "prometheus is connected to alertmanager"; else fail "prometheus has no active alertmanager"; fi
+
+# ---- logs (Loki) ----------------------------------------------------------------------------------------------------
+LOKI_URL="${LOKI_URL:-http://127.0.0.1:3100}"
+API_HOST="${API_HOST:-api.channelops.gatrevo.com}"
+echo "loki  $LOKI_URL"
+if [ "$(curl -s -m 10 -o /dev/null -w '%{http_code}' "$LOKI_URL/ready")" = 200 ]; then pass "loki is ready"; else fail "loki is not ready"; fi
+
+ret=$(curl -s -m 10 "$LOKI_URL/config" | grep -m1 'retention_period' | awk '{print $2}')
+if [ -n "$ret" ]; then pass "log retention is $ret"; else fail "could not read the log retention from loki"; fi
+
+# loki query: $1 = LogQL, prints the JSON result array of the last 10 minutes
+lq() {
+  local now; now=$(date +%s)
+  curl -s -m 15 --get --data-urlencode "query=$1" --data-urlencode "limit=20" \
+    --data-urlencode "start=$(( (now - 600) ))000000000" --data-urlencode "end=$(( now + 60 ))000000000" \
+    "$LOKI_URL/loki/api/v1/query_range" | jq -c '.data.result // []' 2>/dev/null || echo '[]'
+}
+
+marker="monitoring-smoke-$(date +%s)"
+# 1. a deliberate error: a request for a page that does not exist, through nginx (the API's host name on port 80)
+curl -s -m 10 -o /dev/null -H "Host: $API_HOST" "http://127.0.0.1/${marker}-notfound" || true
+# 2. a log line with fake credentials, written to the stdout of the redis container
+redis_c=$(docker ps --filter label=com.docker.compose.service=redis --format '{{.Names}}' 2>/dev/null | head -1)
+if [ -n "$redis_c" ]; then
+  docker exec "$redis_c" sh -c "echo '$marker password=hunter2 Bearer abc.def.ghi contact@example.com' > /proc/1/fd/1" 2>/dev/null || true
+else
+  echo "  WARN  no redis container found: the credential scrubbing check is skipped"
+fi
+
+# Logs take a few seconds to travel: wait for the marker.
+red="[]"; ngx="[]"
+for _ in $(seq 1 12); do
+  red=$(lq "{service=\"redis\"} |= \"$marker\"")
+  ngx=$(lq "{service=\"nginx\"} |= \"${marker}-notfound\"")
+  [ "$red" != "[]" ] && [ "$ngx" != "[]" ] && break
+  [ -z "$redis_c" ] && [ "$ngx" != "[]" ] && break
+  sleep 5
+done
+
+if [ "$ngx" != "[]" ]; then
+  pass "a deliberate error is found by a query: {service=\"nginx\"} |= \"${marker}-notfound\""
+  [ "$(echo "$ngx" | jq -r '.[0].stream.env // empty')" != "" ] && pass "log lines carry the labels service and env ($(echo "$ngx" | jq -r '.[0].stream.service + " / " + .[0].stream.env'))" || fail "log lines have no env label"
+  ts=$(echo "$ngx" | jq -r '.[0].values[0][0]' | cut -c1-10); age=$(( $(date +%s) - ts ))
+  if [ "$age" -ge -5 ] && [ "$age" -le 180 ]; then pass "log timestamps are current (${age}s old)"; else fail "log timestamp is ${age}s from now"; fi
+  echo "$ngx" | jq -r '.[0].values[0][1]' | grep -q '127\.0\.0\.1' && fail "an unmasked client address reached loki" || pass "client addresses in nginx logs are masked"
+else
+  fail "the deliberate error was not found in the nginx logs after 60 s"
+fi
+if [ -n "$redis_c" ]; then
+  if [ "$red" = "[]" ]; then fail "the credential test line did not reach loki"
+  else
+    line=$(echo "$red" | jq -r '.[0].values[0][1]')
+    case "$line" in *hunter2*|*abc.def.ghi*|*contact@example.com*) fail "a credential or email address reached loki: $line" ;; *) pass "credentials and email addresses are removed from logs ($line)" ;; esac
+  fi
+fi
 
 echo
 if [ "$fails" -eq 0 ]; then echo "MONITORING SMOKE PASSED"; exit 0; fi
