@@ -1,0 +1,11 @@
+# Managed by Ansible. Dashboards are loaded from the JSON files in /var/lib/grafana/dashboards (provisioned from code).
+apiVersion: 1
+providers:
+  - name: channelops
+    folder: ChannelOps
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    updateIntervalSeconds: 60
+    options:
+      path: /var/lib/grafana/dashboards

@@ -277,6 +277,15 @@ curl -s -XPOST http://127.0.0.1:9093/api/v2/alerts -H 'Content-Type: application
 curl -s -XPOST http://127.0.0.1:9093/api/v2/alerts -H 'Content-Type: application/json' -d "[{\"labels\":{\"alertname\":\"TestAlert\",\"severity\":\"warning\"},\"endsAt\":\"$(date -u -d '-1 min' +%FT%TZ)\"}]"
 ```
 
+**Grafana.** Published at `https://grafana.<your-domain>` (HTTPS only, behind Grafana's own login: no anonymous access, no sign-up).
+When monitoring is on, add a **fourth DNS record** (`grafana.channelops`, same IP, TTL 1 min) next to the other three. Sign in as `admin`
+with `vault_grafana_admin_password`; if `vault_grafana_viewer_password` is set there is also a read-only account `viewer` for a teammate
+(it can see the dashboards and change nothing). Two dashboards are loaded from code and cannot be edited in the browser: *ChannelOps: host
+and services* (service health, CPU, memory, disk, response times, alerts firing) and *ChannelOps: logs* (searchable logs by service, errors
+per service, nginx 5xx). To change one, edit the JSON in `ansible/roles/monitoring/files/grafana/dashboards/` and run Ansible with `--tags monitoring`.
+In an HTTP-only run (certificate limit) Grafana is **not published** (nginx answers 404, so its password never travels unencrypted): use the
+tunnel `ssh -L 3003:127.0.0.1:3003 ubuntu@<ip>` and open `http://localhost:3003`.
+
 **Logs.** Alloy collects every container's log (labelled `service`, such as `api`, `web`, `admin`, `worker`, `redis`) and the host's
 nginx logs (`service="nginx"`), removes passwords and tokens (also in JSON), bearer credentials, Telegram and Slack tokens, OAuth `code` and session values,
 connection-string passwords and email addresses, masks the last number of IPv4 client addresses in nginx lines, adds `env`, and sends

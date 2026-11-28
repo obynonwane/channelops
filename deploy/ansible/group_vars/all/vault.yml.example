@@ -43,3 +43,7 @@ vault_worker_extra_env: {}
 # SMTP login for alert emails (only used when channelops_monitoring_enabled is true).
 vault_alert_smtp_username: ""
 vault_alert_smtp_password: ""
+# Grafana: the admin login, and an optional read-only teammate account (login "viewer"). At least 12 characters from
+# A-Z a-z 0-9 _ . @ % + = : , - (no spaces, quotes, $ or backslashes: they go into an env file).
+vault_grafana_admin_password: ""
+vault_grafana_viewer_password: ""

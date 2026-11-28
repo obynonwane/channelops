@@ -8,9 +8,15 @@
       - channelops_alert_smtp_host | default('') | length > 0
       - vault_alert_smtp_username | default('') | length > 0
       - vault_alert_smtp_password | default('') | length > 0
+      - channelops_domains.grafana | default('') | length > 0
+      # env files cannot quote: no spaces, quotes, $ or backslashes in the Grafana passwords
+      - vault_grafana_admin_password | default('') is match('^[A-Za-z0-9_.@%+=:,-]{12,}$')
+      - vault_grafana_viewer_password | default('x' * 12) is match('^[A-Za-z0-9_.@%+=:,-]{12,}$')
     fail_msg: >-
       Monitoring needs channelops_alert_email_to and channelops_alert_smtp_host in group_vars/all/main.yml, and
-      vault_alert_smtp_username and vault_alert_smtp_password in the vault (see the .example files).
+      vault_alert_smtp_username and vault_alert_smtp_password in the vault, a grafana host name under channelops_domains, and
+      vault_grafana_admin_password (at least 12 characters from A-Z a-z 0-9 _ . @ % + = : , -; optionally the same for
+      vault_grafana_viewer_password) in the vault (see the .example files).
     quiet: true
 
 # The images run as the unprivileged user `nobody` (65534), so the directory must be traversable and the settings files
@@ -41,6 +47,24 @@
   loop_control:
     label: "{{ item.dest }}"
   register: monitoring_files
+
+- name: Copy the Grafana provisioning (data sources and dashboards, from code)
+  ansible.builtin.copy:
+    src: grafana/
+    dest: "{{ monitoring_dir }}/grafana/"
+    directory_mode: "0755"
+    mode: "0644"
+  register: monitoring_grafana_files
+
+- name: Render the Grafana passwords file (root-only)
+  ansible.builtin.template:
+    src: grafana.env.j2
+    dest: "{{ monitoring_dir }}/grafana.env"
+    owner: root
+    group: root
+    mode: "0600"
+  register: monitoring_grafana_env
+  no_log: true
 
 - name: Render the Alertmanager settings (they hold the SMTP password)
   ansible.builtin.template:
@@ -100,13 +124,15 @@
 # Settings files are single-file bind mounts that Ansible replaces by renaming, so a running container keeps the old file:
 # restart the services when a settings file changed in this run (a first start already reads the new files).
 - name: Restart the services whose settings changed
-  ansible.builtin.command: docker compose restart prometheus alertmanager blackbox loki alloy
+  ansible.builtin.command: docker compose restart prometheus alertmanager blackbox loki alloy grafana
   args:
     chdir: "{{ monitoring_dir }}"
-  when: (monitoring_files is changed or monitoring_am is changed) and monitoring_up is not changed
+  when: >-
+    (monitoring_files is changed or monitoring_am is changed or monitoring_grafana_files is changed
+    or monitoring_grafana_env is changed) and monitoring_up is not changed
   changed_when: true
 
-- name: Wait until Prometheus, Alertmanager, Loki and Alloy are ready
+- name: Wait until Prometheus, Alertmanager, Loki, Alloy and Grafana are ready
   ansible.builtin.uri:
     url: "http://127.0.0.1:{{ item.port }}{{ item.path }}"
     status_code: 200
@@ -120,8 +146,37 @@
     - { port: 9093, path: /-/ready }
     - { port: 3100, path: /ready }
     - { port: 12345, path: /-/ready }
+    - { port: 3003, path: /api/health }
   loop_control:
     label: "{{ item.port }}"
+
+# A read-only teammate account (optional): the second person who can use Grafana without being able to change anything.
+- name: Look for the Grafana viewer account
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:3003/api/users/lookup?loginOrEmail=viewer"
+    user: admin
+    password: "{{ vault_grafana_admin_password }}"
+    force_basic_auth: true
+    status_code: [200, 404]
+  register: monitoring_viewer
+  when: vault_grafana_viewer_password | default('') | length > 0
+  changed_when: false
+  no_log: true
+
+- name: Create the Grafana viewer account
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:3003/api/admin/users"
+    method: POST
+    user: admin
+    password: "{{ vault_grafana_admin_password }}"
+    force_basic_auth: true
+    body_format: json
+    body: { name: "Read-only teammate", login: viewer, email: "viewer@channelops.local", password: "{{ vault_grafana_viewer_password }}", OrgId: 1 }
+    status_code: 200
+  when:
+    - vault_grafana_viewer_password | default('') | length > 0
+    - monitoring_viewer.status | default(0) == 404
+  no_log: true
 
 - name: Monitoring smoke checks
   ansible.builtin.command: "{{ channelops_dir | default('/opt/channelops') }}/scripts/monitoring-smoke.sh"

@@ -20,6 +20,7 @@ volumes:
   alertmanager-data: {}
   loki-data: {}
   alloy-data: {}
+  grafana-data: {}
 
 services:
   prometheus:
@@ -108,5 +109,33 @@ services:
     ports: ["127.0.0.1:12345:12345"]
     networks: [monitoring]
     mem_limit: 256m
+    restart: unless-stopped
+    logging: *logging
+
+  # The only monitoring service nginx publishes (https://<channelops_domains.grafana>, HTTPS only), behind Grafana's own
+  # login: no anonymous access, no sign-up. The admin password comes from the vault through grafana.env (root-only).
+  grafana:
+    image: {{ monitoring_images.grafana }}
+    env_file: [grafana.env]
+    environment:
+      GF_SERVER_ROOT_URL: "{{ monitoring_scheme }}://{{ channelops_domains.grafana }}/"
+      GF_SERVER_DOMAIN: "{{ channelops_domains.grafana }}"
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_COOKIE_SECURE: "{{ 'true' if monitoring_scheme == 'https' else 'false' }}"
+      GF_SECURITY_COOKIE_SAMESITE: lax
+      GF_SECURITY_DISABLE_GRAVATAR: "true"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_LIVE_MAX_CONNECTIONS: "0"
+      GF_LOG_MODE: console
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports: ["127.0.0.1:3003:3000"]
+    networks: [monitoring]
+    mem_limit: 512m
     restart: unless-stopped
     logging: *logging

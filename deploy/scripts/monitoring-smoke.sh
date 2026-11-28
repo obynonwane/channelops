@@ -124,6 +124,41 @@ if [ -n "$redis_c" ]; then
   fi
 fi
 
+# ---- Grafana ----------------------------------------------------------------------------------------------------------
+GRAFANA_URL="${GRAFANA_URL:-http://127.0.0.1:3003}"
+ENV_FILE="${GRAFANA_ENV_FILE:-/opt/channelops/monitoring/grafana.env}"
+echo "grafana  $GRAFANA_URL"
+if [ "$(curl -s -m 10 "$GRAFANA_URL/api/health" | jq -r '.database // empty')" = ok ]; then pass "grafana is up and its database is ok"; else fail "grafana health check failed"; fi
+gpw=$(grep -m1 '^GF_SECURITY_ADMIN_PASSWORD=' "$ENV_FILE" 2>/dev/null | cut -d= -f2-)
+vpw=$(grep -m1 '^CHANNELOPS_VIEWER_PASSWORD=' "$ENV_FILE" 2>/dev/null | cut -d= -f2-)
+
+# Authentication is required: no anonymous access, no sign-up.
+code=$(curl -s -m 10 -o /dev/null -w '%{http_code}' "$GRAFANA_URL/api/search")
+if [ "$code" = 401 ]; then pass "anonymous access is refused (HTTP 401)"; else fail "anonymous request to the grafana API returned HTTP $code, expected 401"; fi
+code=$(curl -s -m 10 -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{"name":"x","email":"x@example.com","login":"x","password":"x"}' "$GRAFANA_URL/api/user/signup")
+if [ "$code" != 200 ] && [ "$code" != 302 ]; then pass "self sign-up is not possible (HTTP $code)"; else fail "grafana accepted a sign-up request (HTTP $code)"; fi
+
+if [ -n "$gpw" ]; then
+  names=$(curl -s -m 10 -u "admin:$gpw" "$GRAFANA_URL/api/datasources" | jq -r '[.[].name]|sort|join(",")' 2>/dev/null)
+  if [ "$names" = "Loki,Prometheus" ]; then pass "data sources are provisioned: $names"; else fail "data sources are '$names', expected Loki,Prometheus"; fi
+  for uid in prometheus loki; do
+    st=$(curl -s -m 15 -u "admin:$gpw" "$GRAFANA_URL/api/datasources/uid/$uid/health" | jq -r '.status // empty' 2>/dev/null)
+    if [ "$st" = OK ]; then pass "data source $uid answers its health check"; else fail "data source $uid health check: '${st:-no answer}'"; fi
+  done
+  dash=$(curl -s -m 10 -u "admin:$gpw" "$GRAFANA_URL/api/search?type=dash-db" | jq -r '[.[].title]|sort|join(" | ")' 2>/dev/null)
+  case "$dash" in *"ChannelOps: host and services"*"ChannelOps: logs"*|*"ChannelOps: logs"*"ChannelOps: host and services"*) pass "dashboards are provisioned from code: $dash" ;; *) fail "dashboards found: '${dash:-none}'" ;; esac
+else
+  fail "could not read the Grafana admin password from $ENV_FILE (run this script as root)"
+fi
+if [ -n "$vpw" ]; then
+  n=$(curl -s -m 10 -u "viewer:$vpw" "$GRAFANA_URL/api/search?type=dash-db" | jq 'length' 2>/dev/null || echo 0)
+  if [ "${n:-0}" -ge 2 ]; then pass "the read-only teammate account can sign in and see $n dashboards"; else fail "the viewer account cannot see the dashboards (found ${n:-0})"; fi
+  code=$(curl -s -m 10 -o /dev/null -w '%{http_code}' -u "viewer:$vpw" "$GRAFANA_URL/api/admin/stats")
+  if [ "$code" = 403 ]; then pass "the viewer account cannot use admin functions (HTTP 403)"; else fail "the viewer account got HTTP $code from an admin endpoint, expected 403"; fi
+else
+  echo "  note  no viewer account configured (vault_grafana_viewer_password): the teammate check is skipped"
+fi
+
 echo
 if [ "$fails" -eq 0 ]; then echo "MONITORING SMOKE PASSED"; exit 0; fi
 echo "MONITORING SMOKE FAILED ($fails check(s))"; exit 1
