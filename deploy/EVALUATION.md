@@ -205,9 +205,13 @@ terminal output and from the server.
   certificate check and used no certificate), all four names received Let's Encrypt certificates (so the weekly limit was not reached),
   nginx reloaded through the new flush step, both smoke tests passed again, and from outside: app 200, admin 307, api `/health` ok, Grafana
   login page 200 and its API 401 without a login, HTTP redirects to HTTPS, and ports 9090, 9093, 3100 and 3003 not reachable.
-- **Not confirmed by a person at the time of writing:** that the alert emails arrived in the Gmail inbox (Alertmanager's counter says they
-  were sent), and that the panels of the two dashboards draw in a browser (they were provisioned and the data sources answered, but nobody
-  looked). One run on one day is not a track record.
+- **Confirmed by the owner afterwards (2026-11-29):** the alert emails (test, firing and resolved) arrived in the Gmail inbox, and the
+  panels of both dashboards draw properly in a browser. Still true: one run on one day is not a track record, and Grafana's own screens
+  were not used for the incident note (the same Loki and Prometheus data was read directly).
+- **Teardown (2026-11-29, 22:01 to 22:03 UTC):** the instance has termination protection by design, so the first `terraform destroy` was
+  refused (`OperationNotPermitted`). Following the runbook, `terraform apply -var termination_protection=false` then `terraform destroy`
+  removed all 13 resources in about 1 min 17 s. Checked afterwards: Terraform state empty; no instance or Elastic IP in any region; 0 volumes,
+  VPCs, security groups or key pairs in ap-south-1.
 
 ---
 
