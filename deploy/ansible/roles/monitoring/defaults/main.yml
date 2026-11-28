@@ -1,0 +1,25 @@
+---
+# Monitoring stack (DEV-033 to 036): its own Compose project, so it can never block or remove an app release.
+# Off by default. Turn on with channelops_monitoring_enabled: true (see group_vars main.yml.example).
+monitoring_dir: "{{ channelops_dir | default('/opt/channelops') }}/monitoring"
+
+# Pinned for reproducibility; bump deliberately. All are multi-architecture (amd64 and arm64).
+monitoring_images:
+  prometheus: prom/prometheus:v2.55.1
+  alertmanager: prom/alertmanager:v0.27.0
+  node_exporter: prom/node-exporter:v1.8.2
+  blackbox: prom/blackbox-exporter:v0.25.0
+
+# Keep the data small: the server has one disk and nothing else backs it up.
+monitoring_retention_time: 7d
+monitoring_retention_size: 1GB
+
+# The `env` label on every metric, and the health probes (the API's readiness check also covers the database and Redis).
+monitoring_env_label: demo
+monitoring_probe_targets:
+  - http://api:3001/health/ready
+  - http://web:3000/
+  - http://admin:3002/
+
+# Where each alert's runbook lives (linked from the alert).
+monitoring_runbook_url: "https://github.com/obynonwane/channelops/blob/main/deploy/RUNBOOK.md"

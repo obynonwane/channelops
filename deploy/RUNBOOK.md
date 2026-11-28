@@ -256,6 +256,62 @@ Re-running Ansible is safe to do after a failure: each run continues from where 
 
 ---
 
+## Monitoring and alerts
+
+Only when `channelops_monitoring_enabled` is true. The stack (Prometheus, Alertmanager, Node Exporter, a blackbox prober) runs as its
+own Compose project in `/opt/channelops/monitoring`, so it never blocks or removes an app release. Everything is bound to
+`127.0.0.1`; reach it with an SSH tunnel:
+
+```bash
+ssh -i ~/.ssh/channelops -L 9090:127.0.0.1:9090 -L 9093:127.0.0.1:9093 ubuntu@<ip>
+# Prometheus http://localhost:9090   Alertmanager http://localhost:9093
+```
+
+Check it on the server: `/opt/channelops/scripts/monitoring-smoke.sh` (prints `MONITORING SMOKE PASSED`).
+
+**Send a test notification** (arrives by email about 30 seconds later; run on the server):
+
+```bash
+curl -s -XPOST http://127.0.0.1:9093/api/v2/alerts -H 'Content-Type: application/json' -d '[{"labels":{"alertname":"TestAlert","severity":"warning"},"annotations":{"summary":"test notification"}}]'
+# resolve it: send the same alert with an end time in the past
+curl -s -XPOST http://127.0.0.1:9093/api/v2/alerts -H 'Content-Type: application/json' -d "[{\"labels\":{\"alertname\":\"TestAlert\",\"severity\":\"warning\"},\"endsAt\":\"$(date -u -d '-1 min' +%FT%TZ)\"}]"
+```
+
+### Alert: ServiceDown
+
+*Critical.* The health probe of the API (its readiness check, which also covers the database, migrations and Redis), the web app or the admin app has failed
+for 2 minutes.
+
+1. `ssh` in, then `cd /opt/channelops && sudo docker compose ps` to see which container is not healthy.
+2. `sudo docker compose logs --tail 100 <service>` for the cause. For the API, `curl -s http://127.0.0.1:3001/health/ready` names which of `database`, `migrations` or `redis` failed.
+3. Recover: `sudo docker compose up -d --wait` (use `sudo`: the env files are root-only).
+4. Verify with `scripts/smoke.sh`. The alert resolves by itself once the probe succeeds.
+
+### Alert: LowDiskSpace
+
+*Warning.* Less than 15% of the server disk has been free for 5 minutes.
+
+1. `df -h /` and `sudo docker system df` to see what is using it.
+2. Container logs are already rotated (10 MB, a few files each) and Prometheus keeps at most 1 GB. Remove unused images: `sudo docker image prune -a` (this keeps the images in use).
+3. If it is still tight, raise `root_volume_size_gb` in Terraform on the next rebuild.
+
+### Alert: HighMemoryUse
+
+*Warning.* Less than 10% of the memory has been available for 10 minutes.
+
+1. `free -m` and `sudo docker stats --no-stream` to see which container is large.
+2. To free memory quickly, stop monitoring: `cd /opt/channelops/monitoring && sudo docker compose stop`. The apps are not affected.
+3. If it keeps happening, use a larger instance type (`instance_type = "t4g.medium"`).
+
+### Alert: MonitoringTargetDown
+
+*Warning.* Prometheus cannot scrape one of the monitoring components for 2 minutes.
+
+1. `cd /opt/channelops/monitoring && sudo docker compose ps`, then `sudo docker compose logs --tail 100 <service>`.
+2. Restart: `sudo docker compose up -d`. If a settings file is wrong, run Ansible again (`--tags monitoring`): it validates the settings before starting anything.
+
+---
+
 ## After recording
 
 - Destroy the server (step 9) and delete the DNS records.

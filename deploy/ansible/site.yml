@@ -16,3 +16,5 @@
     - { role: docker, tags: [docker] }
     - { role: nginx, tags: [nginx] }
     - { role: app, tags: [app] }
+    # Optional (channelops_monitoring_enabled): Prometheus, Alertmanager and exporters in their own Compose project.
+    - { role: monitoring, tags: [monitoring], when: channelops_monitoring_enabled | default(false) | bool }

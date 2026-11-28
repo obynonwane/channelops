@@ -39,3 +39,7 @@ vault_api_extra_env: {}
 #  SLACK_CLIENT_SECRET: ""
 # worker only (e.g. LINEAR_API_KEY, TEAMS_*, GOOGLE_CHAT_* used by senders)
 vault_worker_extra_env: {}
+
+# SMTP login for alert emails (only used when channelops_monitoring_enabled is true).
+vault_alert_smtp_username: ""
+vault_alert_smtp_password: ""
