@@ -55,35 +55,6 @@
       APT::Periodic::Unattended-Upgrade "1";
     mode: "0644"
 
-# Oracle's Ubuntu images ship iptables rules that REJECT everything except SSH, in addition to the cloud
-# security rules. AWS Ubuntu images do not: the security group is the only gate, so these tasks are skipped
-# unless channelops_oracle_host_firewall is true (default false).
-- name: Find the position of the catch-all REJECT rule in INPUT
-  ansible.builtin.shell: |
-    set -o pipefail
-    iptables -S INPUT | grep -n -- '-j REJECT' | head -n1 | cut -d: -f1
-  args:
-    executable: /bin/bash
-  register: reject_pos
-  changed_when: false
-  failed_when: false
-  when: channelops_oracle_host_firewall | default(false) | bool
-
-- name: Allow HTTP and HTTPS in the host firewall
-  ansible.builtin.iptables:
-    chain: INPUT
-    protocol: tcp
-    destination_port: "{{ item }}"
-    ctstate: [NEW]
-    jump: ACCEPT
-    action: insert
-    # iptables -S lists the policy line first, so rule number = grep position - 1; no REJECT rule = append
-    rule_num: "{{ ((reject_pos.stdout | int) - 1) if (reject_pos.stdout | length > 0 and (reject_pos.stdout | int) > 1) else 1 }}"
-    comment: "channelops {{ item }}"
-  loop: ["80", "443"]
-  notify: Save firewall rules
-  when: channelops_oracle_host_firewall | default(false) | bool
-
 - name: Create the deployment directory tree
   ansible.builtin.file:
     path: "{{ item }}"

@@ -52,5 +52,3 @@ channelops_redis_ui_user: ops
 channelops_redis_ui_allow_cidrs: []
 #  - 203.0.113.7/32
 
-# Only for an Oracle Cloud VM (its image blocks everything but SSH in iptables). Leave false on AWS.
-channelops_oracle_host_firewall: false
