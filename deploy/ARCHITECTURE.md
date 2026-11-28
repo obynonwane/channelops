@@ -34,6 +34,16 @@ flowchart LR
             ng --> api
             api --> rd
             wk --> rd
+            subgraph mon[Monitoring, optional, own Compose project]
+                gf[Grafana]
+                pm[Prometheus + Node Exporter + Blackbox]
+                lk[Loki + Alloy]
+                am[Alertmanager]
+            end
+            ng -->|grafana host, HTTPS and login| gf
+            gf --> pm
+            gf --> lk
+            pm --> am
         end
         sg --- ng
     end
@@ -48,10 +58,43 @@ flowchart LR
     tf[Terraform] -->|creates and destroys| aws
     tf -.->|state| s3[(S3 bucket: state and lock)]
     ans[Ansible] -->|SSH: configure, deploy, migrate, smoke test| vm
+    am -->|SMTP| mail[Email, for example Gmail]
 ```
 
 Solid lines are traffic or actions. Dotted lines are one-off or manual links. web, admin and api listen on
-`127.0.0.1` only. Redis publishes no port at all. The optional Redis UI (off by default, behind nginx) is not drawn.
+`127.0.0.1` only. Redis publishes no port at all. The optional Redis UI (off by default, behind nginx) is not drawn. The monitoring
+box is only there when `channelops_monitoring_enabled` is true, and then Grafana needs a fourth DNS record (`grafana.`).
+
+### How monitoring connects to the application
+
+The application is never wired to Grafana. Small programs collect data, two databases keep it, and Grafana only reads them.
+
+```mermaid
+flowchart LR
+    subgraph watched[Watched]
+        c[Containers: web, admin, api, worker, redis]
+        nl[nginx log files]
+        h[The server: CPU, memory, disk]
+        hp[Health pages of api, web, admin]
+    end
+    c -->|container logs| al[Alloy: removes secrets, adds labels]
+    nl --> al
+    al -->|push| lk[(Loki: log lines, 7 days)]
+    h --> ne[Node Exporter]
+    hp --> bb[Blackbox prober]
+    ne -->|pulled every 30 s| pm[(Prometheus: numbers, 7 days, 4 alert rules)]
+    bb -->|pulled every 30 s| pm
+    pm -->|rule fires| am[Alertmanager] -->|SMTP| mail[Email: alert and resolved]
+    lk --> gf[Grafana: 2 dashboards]
+    pm --> gf
+    gf -->|HTTPS and a login, via nginx| you([You])
+```
+
+- **Prometheus** keeps numbers over time (is it up, how loaded). **Loki** keeps log lines (what did it say). Grafana stores no data of its own.
+- Only Grafana is public. Prometheus, Alertmanager, Loki and Alloy listen on `127.0.0.1` (use an SSH tunnel).
+- The application exposes no metrics of its own, so Prometheus knows whether a service answers, not what happens inside it.
+- First live run (2026-11-28): the alert fired 2 min 46 s after the API was stopped and cleared 46 s after the restart. See
+  [EVALUATION.md](EVALUATION.md).
 
 ## The parts
 
@@ -65,7 +108,7 @@ Solid lines are traffic or actions. Dotted lines are one-off or manual links. we
 | Monitoring (optional) | Prometheus, Alertmanager, Node Exporter, blackbox probes, Loki, Alloy and Grafana. Grafana is published over HTTPS with its own login; the rest listens on `127.0.0.1` | The server, in a separate Compose project |
 | Docker Compose | Runs web, admin, api, worker and Redis, in a fixed start order, with health checks | The server |
 | Supabase Postgres | The database. Not managed by this project | Paris (`eu-west-3`) |
-| Namecheap | DNS for `app.`, `admin.` and `api.channelops.gatrevo.com`. Records are copied in by hand | Registrar |
+| Namecheap | DNS for `app.`, `admin.` and `api.channelops.gatrevo.com` (and `grafana.` when monitoring is on). Records are copied in by hand | Registrar |
 
 ## Public versus private
 
@@ -121,8 +164,8 @@ They do not talk to each other, so two values move by hand after every rebuild: 
 
 ## Not built yet
 
-- **Monitoring is optional and was built last** (decision 13): metrics and alerts (Prometheus, Alertmanager, Node Exporter, health probes), logs (Loki, Alloy) and dashboards
-  (Grafana), in their own Compose project. Without `channelops_monitoring_enabled` you read `docker compose logs` and `/health/ready`. Not built: a socket proxy for Alloy,
+- **Monitoring is optional and was built last** (decision 13). It has run once on a server (2026-11-28, see EVALUATION.md), so it has no track record yet. Without
+  `channelops_monitoring_enabled` you read `docker compose logs` and `/health/ready`. Not built: a socket proxy for Alloy (it holds the Docker socket, an accepted risk),
   and alert routes beyond one email address.
 - **Automated deployment.** The deploy is run by hand (DEV-029).
 - **Automatic rollback.** The previous settings are kept, but there is no rollback command (DEV-031).
