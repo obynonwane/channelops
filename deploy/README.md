@@ -105,10 +105,10 @@ The web and admin images have two addresses baked in when they are built, so set
    - `PUBLIC_BASE_DOMAIN` = `<your-domain>`
 2. Tag a release. **This publishes the images.**
    ```bash
-   git tag v0.1.1 && git push origin v0.1.1
+   git tag vX.Y.Z && git push origin vX.Y.Z   # a new number each time; the rehearsals used v0.1.1
    ```
 3. Wait for the GitHub Actions run to finish (four images, two CPU types each).
-4. In `ansible/group_vars/all/main.yml` set `channelops_release.tag` to `v0.1.1` (the release the rehearsals used) and add its four digests.
+4. In `ansible/group_vars/all/main.yml` set `channelops_release.tag` to that tag (the rehearsals used `v0.1.1`) and add its four digests.
 
 ### Step 4: Create the server (Terraform)
 
