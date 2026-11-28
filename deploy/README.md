@@ -226,7 +226,10 @@ The IP address is new every time, so DNS and `hosts.ini` must be updated.
    ```
    If `apply` hangs and never creates the server, AWS may have no capacity for the server type in that zone
    (`InsufficientInstanceCapacity`, visible in CloudTrail). Stop it and use the next zone:
-   `terraform apply -var availability_zone_index=1` (or `2`). Keep the same `-var` on later commands.
+   `terraform apply -var availability_zone_index=1` (or `2`). After stopping, check that no state lock is left
+   (`terraform force-unlock` only if no other run is active) and run `terraform plan` to see what already exists.
+   Pass the **same `-var` on every later command** (`output`, `destroy`). Without it the plan targets the other zone
+   and can replace or orphan the server, which keeps billing.
    If `plan` complains about the backend, run `terraform init -backend-config=backend.hcl` first.
 3. **Update DNS.** In Namecheap, add the three A records (or edit them) with the new IP. **Set the TTL to
    1 minute** (the default is 30 minutes, which made one trial wait 70 minutes). Do it straight after `apply`.

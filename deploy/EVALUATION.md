@@ -48,14 +48,23 @@ Start: the workflow is triggered. End: the workflow's smoke check passes. Compar
 
 Start: a failure is injected or detected. End: the outside smoke script passes on the restored release.
 
+**Results (trial 2, 2026-11-28, live server, no database touched):**
+
+| Test | Detected by | Time | Human steps | Outcome |
+| ---- | ----------- | ---- | ----------- | ------- |
+| 1. Stop the `api` container (09:25:10) | The outside probe: `/health/ready` gave 502 within 4 s. Web and admin stayed up (200 and 307) | The recovery command itself takes 12 s. The outage was 5 min 18 s (09:25:10 to 09:30:28) because the first recovery command failed | 2 commands. The first (`docker compose up -d`) failed: `permission denied` on `/opt/channelops/env/api.env`, which is root-only. The second used `sudo` | Recovered, `SMOKE PASSED` |
+| 2. Deploy a tag that does not exist (`v9.9.9`, 09:38:44) | Ansible failed at "Pull the release images" after 1.1 s: `manifest ... not found` | The run stopped after 1 min 47 s | 0 to keep the site up. 1 to restore the tag | The running release was untouched: containers still v0.1.1, no restart, site 200. But the host `.env` was left pointing at `v9.9.9` (incident 20) |
+| 3. Smoke failure then roll back | Not run | n/a | n/a | Needs DEV-031 (rollback script), which is not built |
+
 ---
 
 ## Trial plan and safe failure scenarios
 
 **Trials (proposed): 3 manual trials**, with the last one being the recorded demo.
-Let's Encrypt allows 5 certificates a week per hostname. The first deploy (2026-11-26) used one, and each cycle
-uses one more, so 3 trials leave a margin of 1 until the week rolls over on 2026-12-03. Do not add extra
-rehearsals without checking this.
+Let's Encrypt allows 5 certificates a week per hostname. The operator counts two deploys on 2026-11-26, trial 1 (2026-11-27) and trial 2 (2026-11-28): four used, **not checked
+against `crt.sh`** (the earlier plan counted one for 2026-11-26). The recorded demo would be the fifth with no spare, so
+run it after the week rolls over (about 2026-12-03), or confirm a spare certificate on `crt.sh` first. Do not add
+extra rehearsals.
 
 **Safe failure scenarios (proposed), none of which touch the database:**
 
@@ -86,8 +95,8 @@ State these in the report. Do not generalise from a few trials.
 | Trial          | Date       | Release | Infra | DNS wait | Config | Verify | Total | Outcome | Manual steps |
 | -------------- | ---------- | ------- | ----- | -------- | ------ | ------ | ----- | ------- | ------------ |
 | 0 (not a base) | 2026-11-26 | v0.1.0  | n/r   | n/r      | n/r    | n/r    | n/r   | Success | 3            |
-| 1 (rehearsal)  | 2026-11-27 | v0.1.1  | 30 s* | 70 min   | 5 min 19 s | 5 s | 1 h 51 min | Success, after 4 fixes | 3 planned, 2 unplanned |
-| 2              |            |         |       |          |        |        |       |         |              |
+| 1 (rehearsal)  | 2026-11-27 | v0.1.1  | 30 s* | 70 min   | 5 min 19 s | 5 s | 1 h 51 min | Success; 5 incidents (incident 18, not idempotent, fixed afterwards in PR 14) | 3 planned, 2 unplanned |
+| 2 (rehearsal)  | 2026-11-28 | v0.1.1  | 41 s  | 2 min 45 s | 5 min 00 s | 5 s | 10 min 25 s | Success, second run `changed=0` | 2 (Namecheap, vault password) |
 | 3 (demo)       |            |         |       |          |        |        |       |         |              |
 
 `n/r` means not recorded. Trial 0 facts: `terraform apply` created 13 resources (the instance took 17 s, the
@@ -98,6 +107,11 @@ says nothing about normal speed.
 Notes per trial (what went wrong, what a human had to fix):
 
 - Trial 1 (2026-11-27, times in UTC, T0 10:31:29 to T5 12:22:57):
+  - The columns add up to about 76 min of the 1 h 51 min total. The rest, roughly 35 min, is human and recovery time
+    that no column holds, mainly the wrong `hosts.ini` and the VPN tunnel (incidents 15 and 17) and waiting between
+    steps. The capacity failure (incident 14, about 10 min) ran before the apply that is counted as Infra. These
+    figures are approximate and overlap; they are not meant to sum exactly. Manual steps: 3 planned (Namecheap, `hosts.ini`, vault password) and
+    2 unplanned (firewall address, zone switch).
   - *Infra: the first apply hit `InsufficientInstanceCapacity` in `ap-south-1a` and lost about 10 minutes
     (incident 14). The apply that worked, in `ap-south-1b`, took 30 s (10:41:16 to 10:41:46).
   - DNS wait 70 min (10:41:46 to 11:52:01): the TTL was 30 minutes, not 1, and the records were changed late
@@ -110,7 +124,17 @@ Notes per trial (what went wrong, what a human had to fix):
   - Teardown: 2 min 43 s (12:53:15 to 12:55:58), AWS checked empty afterwards.
   - Not tested: sign-in with a real account, and the portal and branding pages (DEV-052, DEV-047). The decision
     not to create a test account in the live database was made on purpose.
-- Trial 2: `TODO`
+- Trial 2 (2026-11-28, times in UTC, T0 09:05:54 to T5 09:16:19, with the idempotency fix from PR 14):
+  - Infra 41 s (first try, `availability_zone_index=1`). Server created in 16 s.
+  - DNS wait 2 min 45 s (09:06:35 to 09:09:20, apply finished to all three names resolving). The records had a 60 s TTL this time (trial 1: 70 min).
+  - Config: Ansible 09:10:05 to 09:15:05, `ok=47 changed=27 failed=0`, `SMOKE PASSED`. Outside smoke 5 s.
+  - **Second Ansible run 09:17:41 to 09:19:21 (1 min 40 s): `ok=41 changed=0 failed=0`.** The HTTP-phase nginx tasks
+    were skipped, nginx was not reloaded, the container fingerprint did not change, and the site stayed at 200.
+    Trial 1 was `changed=5`. This meets the DEV-020 criterion.
+  - Manual steps: 2 (Namecheap records, vault password). `hosts.ini` was updated by the assistant from the
+    Terraform output, so the wrong-address mistake of trial 1 could not repeat.
+  - Teardown 1 min 16 s (09:41:47 to 09:43:03), AWS checked empty afterwards.
+  - From the first `apply` to a working site: 10 min 25 s, against 1 h 51 min in trial 1.
 - Trial 3: `TODO`
 
 ---
@@ -166,6 +190,11 @@ first runs the `ci` checks, and a full tag release (checks plus cached builds) t
 | `ci` workflow runs on pull requests | 9 (6 success, 3 failure)       | See below                     |
 | First Trivy scan of the repository  | 4 critical and 20 high         | All had a fix; 0 after PR 7   |
 | Review findings across 3 PRs        | 16 (9 fixed)                   | See the review table below    |
+| Cost of the readiness check (database, migrations and Redis checks, Mumbai to Paris) | about 228 ms | `/health/ready` median 228 ms against `/health` 2 ms, measured on the server. Not a per-query figure: it runs more than one check |
+| Landing page, on the server | 252 ms median | 30 requests, p95 281 ms |
+| Landing page, from a laptop in Europe over HTTPS | about 1.7 s | 293 ms to connect and 592 ms to finish TLS, 211 KB: mostly distance |
+| Memory and CPU at rest | 866 of 1834 MB used, CPU near 0 % | Swap unused, disk 18 % of 38 GB |
+| Light load (2026-11-28, laptop, 300 requests at 10 parallel to `/health`) | 120 returned 200 and 180 returned 429 | **Invalid as a capacity test:** the API's own rate limiter answered most requests (nginx limits only `/api/auth/`). Shows the limiter works. A real load test must stay under its threshold |
 
 The 3 failed `ci` runs were all findings the check exists to find: Trivy on PR 8 before the admin fix, the admin
 typecheck on PR 8 (`next typegen` on Next 15.3.3), and the planted failing test on demo PR 9.
@@ -257,17 +286,19 @@ One entry per incident, in the order they were recorded. Add new ones as they ha
       permissions or quota. CloudTrail (`RunInstances`) showed `Server.InsufficientInstanceCapacity` for `t4g.small`
       in `ap-south-1a`. Terraform retries this error instead of failing, which hid it.
     - Cause: AWS had no spare capacity for that instance type in that zone at that time.
-    - Fix: a new variable `availability_zone_index`; `-var availability_zone_index=1` (`ap-south-1b`) worked in 30 s.
+    - Fix: the variable `availability_zone_index` (already in the code); `-var availability_zone_index=1` (`ap-south-1b`) worked in 30 s.
       The runbook now lists it.
     - Time lost: about 10 minutes, plus a first apply that I cancelled myself with a too-short `timeout`.
     - Lesson: when an apply hangs, read CloudTrail before cancelling. Have a second zone ready.
 15. **`hosts.ini` held my own IP, not the server's** (2026-11-27)
-    - Found by: Ansible `UNREACHABLE ... Operation timed out` to `8.29.231.22`, which was the operator's own address.
+    - Found by: Ansible `UNREACHABLE ... Operation timed out` to `8.29.231.22`, which was the address `checkip` printed
+      for the operator. It was really the exit address of the VPN tunnel (see incident 17), not the laptop's own.
     - Cause: two different addresses are easy to mix up. `admin_cidr_blocks` is *your* IP (from `checkip`), and
       `ansible_host` is the *server's* IP (from `terraform output -raw ansible_inventory_line`).
     - Fix: copied the server IP from the Terraform output. The runbook and README now carry a warning.
     - Time lost: about 7 minutes.
     - Lesson: a timeout looks the same for a wrong address and for a firewall block, so check the address first.
+      And `checkip` only tells the truth when no tunnel is on (incident 17).
 16. **DNS took 70 minutes because of a 30-minute TTL** (2026-11-27)
     - Found by: `dig` showed the old address for `app` and `admin` while Namecheap's own nameserver already had the
       new one. The TTL on the new records was 1799 s.
@@ -291,9 +322,22 @@ One entry per incident, in the order they were recorded. Add new ones as they ha
     - Cause: the nginx role writes the HTTP-only config on every run and then the HTTPS config again, each time
       reloading nginx. `docker compose up` is hard-coded `changed_when: true`. So the site briefly has no HTTPS
       config on every run.
-    - Fix: not done yet. Write the HTTP-only config only when the certificate does not exist, and report
+    - Fix: **done in PR 14 and proven in trial 2 (`changed=0`).** The HTTP-only config is written only when a certificate is missing, and the compose step reports
       `compose up` as changed only when it recreates something.
     - Lesson: "ok=43 failed=0" proves it works once. Only a second run proves it is safe to repeat.
+19. **The recovery command failed without `sudo`** (2026-11-28)
+    - Found by: failure test 1. `docker compose up -d` over SSH gave `permission denied` on `/opt/channelops/env/api.env`.
+    - Cause: the per-service env files hold secrets and are root-only (mode 0700), so the deploy user cannot
+      run Compose against them. The runbook did not say so.
+    - Fix: use `sudo docker compose ...` on the host. Added to the runbook troubleshooting table.
+    - Time lost: about 5 minutes of outage, most of it my own waiting loop hanging on the error.
+    - Lesson: rehearse the recovery commands as the same user who would run them during an incident.
+20. **A failed deploy left the host pointing at the bad release** (2026-11-28)
+    - Found by: failure test 2. The pull failed correctly and nothing was replaced, but `/opt/channelops/.env` had
+      already been rewritten to `v9.9.9`. The previous release is only in `.env.previous`.
+    - Cause: the settings file is written before the pull, and nothing restores it when a later step fails.
+    - Fix: not done yet (DEV-060). Restore `.env` from `.env.previous` when the pull, migration or start fails.
+    - Lesson: a release that fails safely is not the same as one that leaves the host recoverable.
 
 ### Defects caught before they shipped
 
