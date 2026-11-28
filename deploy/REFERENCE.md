@@ -58,6 +58,12 @@ Spending above the agreed budget is a separate decision (see "Cost and sizing" a
 The demo uses a deletable prefix of a domain that already hosts another product, so nothing existing is touched:
 
 - Web, admin, API: `app.channelops.gatrevo.com`, `admin.channelops.gatrevo.com`, `api.channelops.gatrevo.com`
+- Observability needs **no new domain**, only one more subdomain of the same prefix, and only for Grafana:
+  `grafana.channelops.gatrevo.com` (A record, same IP, TTL 1 min). It gets its own Let's Encrypt certificate,
+  which is optional: if it cannot be issued, the release still goes through and Grafana is simply not published.
+- Prometheus, Alertmanager, Loki, Alloy and Node Exporter need **no DNS**: they listen on 127.0.0.1 only and are reached through an SSH tunnel.
+- With `channelops_tls_enabled: false` (HTTP-only) no Grafana record is needed either: nginx answers 404 for it and you use
+  `ssh -L 3003:127.0.0.1:3003 ubuntu@<ip>` and open `http://localhost:3003`.
 - GitHub Variables: `PUBLIC_API_URL=https://api.channelops.gatrevo.com`, `PUBLIC_BASE_DOMAIN=channelops.gatrevo.com`
 - If you use Resend for email, verify `channelops.gatrevo.com`, not the parent domain.
 - To delete it later: remove the `*.channelops` A records, destroy the server, and use the real domain for the next build.
