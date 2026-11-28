@@ -13,11 +13,18 @@
       vault_alert_smtp_username and vault_alert_smtp_password in the vault (see the .example files).
     quiet: true
 
+# The images run as the unprivileged user `nobody` (65534), so the directory must be traversable and the settings files
+# readable by it. Only alertmanager.yml holds a secret: it is root-owned with group 65534 and mode 0640 (not world-readable).
+- name: The smoke script needs jq
+  ansible.builtin.apt:
+    name: jq
+    state: present
+
 - name: Create the monitoring directory
   ansible.builtin.file:
     path: "{{ monitoring_dir }}"
     state: directory
-    mode: "0750"
+    mode: "0755"
 
 - name: Render the monitoring settings files
   ansible.builtin.template:
@@ -31,12 +38,16 @@
     - { src: blackbox.yml.j2, dest: blackbox.yml, mode: "0644" }
   loop_control:
     label: "{{ item.dest }}"
+  register: monitoring_files
 
 - name: Render the Alertmanager settings (they hold the SMTP password)
   ansible.builtin.template:
     src: alertmanager.yml.j2
     dest: "{{ monitoring_dir }}/alertmanager.yml"
-    mode: "0600"
+    owner: root
+    group: "65534"
+    mode: "0640"
+  register: monitoring_am
   no_log: true
 
 - name: Copy the monitoring smoke script
@@ -54,16 +65,15 @@
 # Fail early, with the tool's own message, before any container is started or replaced.
 - name: Validate the Prometheus settings and rules
   ansible.builtin.command: >-
-    docker run --rm -v {{ monitoring_dir }}:/etc/prometheus:ro --entrypoint promtool {{ monitoring_images.prometheus }}
+    docker run --rm --user root -v {{ monitoring_dir }}:/etc/prometheus:ro --entrypoint promtool {{ monitoring_images.prometheus }}
     check config /etc/prometheus/prometheus.yml
   changed_when: false
 
 - name: Validate the Alertmanager settings
   ansible.builtin.command: >-
-    docker run --rm -v {{ monitoring_dir }}/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro --entrypoint amtool
+    docker run --rm --user root -v {{ monitoring_dir }}/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro --entrypoint amtool
     {{ monitoring_images.alertmanager }} check-config /etc/alertmanager/alertmanager.yml
   changed_when: false
-  no_log: true
 
 - name: Start the monitoring stack
   ansible.builtin.command: docker compose up -d --remove-orphans
@@ -71,6 +81,15 @@
     chdir: "{{ monitoring_dir }}"
   register: monitoring_up
   changed_when: "'Started' in monitoring_up.stderr or 'Created' in monitoring_up.stderr or 'Recreated' in monitoring_up.stderr"
+
+# Settings files are single-file bind mounts that Ansible replaces by renaming, so a running container keeps the old file:
+# restart the services when a settings file changed in this run (a first start already reads the new files).
+- name: Restart the services whose settings changed
+  ansible.builtin.command: docker compose restart prometheus alertmanager blackbox
+  args:
+    chdir: "{{ monitoring_dir }}"
+  when: (monitoring_files is changed or monitoring_am is changed) and monitoring_up is not changed
+  changed_when: true
 
 - name: Wait until Prometheus and Alertmanager are ready
   ansible.builtin.uri:
@@ -86,6 +105,8 @@
 - name: Monitoring smoke checks
   ansible.builtin.command: "{{ channelops_dir | default('/opt/channelops') }}/scripts/monitoring-smoke.sh"
   register: monitoring_smoke
+  environment:
+    PROBE_TARGETS: "{{ monitoring_probe_targets | join(' ') }}"
   changed_when: false
   failed_when: monitoring_smoke.rc != 0
 

@@ -9,7 +9,9 @@ set -u
 
 PROM_URL="${PROM_URL:-http://127.0.0.1:9090}"
 AM_URL="${AM_URL:-http://127.0.0.1:9093}"
-WAIT_SECONDS="${WAIT_SECONDS:-90}"
+WAIT_SECONDS="${WAIT_SECONDS:-120}"
+PROBE_TARGETS="${PROBE_TARGETS:-http://api:3001/health/ready http://web:3000/ http://admin:3002/}"
+NPROBE=$(echo "$PROBE_TARGETS" | wc -w | tr -d ' ')
 
 fails=0
 pass() { printf '  ok    %s\n' "$1"; }
@@ -25,7 +27,9 @@ deadline=$(( $(date +%s) + WAIT_SECONDS ))
 while [ "$(date +%s)" -lt "$deadline" ]; do
   n=$(q 'count(up)' | jq -r '.[0].value[1] // "0"')
   p=$(q 'count(probe_success{job="services"})' | jq -r '.[0].value[1] // "0"')
-  [ "${n%.*}" -ge 5 ] 2>/dev/null && [ "${p%.*}" -ge 3 ] 2>/dev/null && break
+  # the CPU figure is a rate over 1 minute, so it needs a second scrape: wait for it as well
+  c=$(q '100 - avg(rate(node_cpu_seconds_total{mode="idle"}[1m])) * 100' | jq -r '.[0].value[1] // empty')
+  [ "${n%.*}" -ge 5 ] 2>/dev/null && [ "${p%.*}" -ge "$NPROBE" ] 2>/dev/null && [ -n "$c" ] && break
   sleep 5
 done
 
@@ -43,7 +47,7 @@ for pair in "cpu:$cpu" "memory:$mem" "disk:$dsk"; do
   if [ -n "$val" ]; then pass "host $name is collected ($(printf '%.0f' "$val")% used)"; else fail "host $name is not being collected"; fi
 done
 
-for svc in "http://api:3001/health/ready" "http://web:3000/" "http://admin:3002/"; do
+for svc in $PROBE_TARGETS; do
   v=$(q "probe_success{job=\"services\",instance=\"$svc\"}" | jq -r '.[0].value[1] // empty')
   if [ "$v" = 1 ]; then pass "service health probe ok: $svc"; else fail "service health probe failing or missing: $svc (value '${v:-none}')"; fi
 done

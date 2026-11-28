@@ -14,5 +14,12 @@ monitoring_images:
 monitoring_retention_time: 7d
 monitoring_retention_size: 1GB
 
+# The `env` label on every metric, and the health probes (the API's readiness check also covers the database and Redis).
+monitoring_env_label: demo
+monitoring_probe_targets:
+  - http://api:3001/health/ready
+  - http://web:3000/
+  - http://admin:3002/
+
 # Where each alert's runbook lives (linked from the alert).
 monitoring_runbook_url: "https://github.com/obynonwane/channelops/blob/main/deploy/RUNBOOK.md"
