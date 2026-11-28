@@ -336,7 +336,9 @@ One entry per incident, in the order they were recorded. Add new ones as they ha
     - Found by: failure test 2. The pull failed correctly and nothing was replaced, but `/opt/channelops/.env` had
       already been rewritten to `v9.9.9`. The previous release is only in `.env.previous`.
     - Cause: the settings file is written before the pull, and nothing restores it when a later step fails.
-    - Fix: not done yet (DEV-060). Restore `.env` from `.env.previous` when the pull, migration or start fails.
+    - Fix: in PR 16 (DEV-060): the pull moved inside the release block, and a failure before the start step restores
+      `.env` from `.env.previous`. A failure at or after the start step leaves `.env` alone, because containers may
+      already be replaced. Tested only on localhost so far; the next trial repeats failure test 2 on a real server.
     - Lesson: a release that fails safely is not the same as one that leaves the host recoverable.
 
 ### Defects caught before they shipped

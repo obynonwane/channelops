@@ -91,15 +91,21 @@
   changed_when: false
   no_log: true
 
-- name: Pull the release images
-  ansible.builtin.command: docker compose pull
-  args:
-    chdir: "{{ app_dir }}"
-  changed_when: false
+# The pull is inside the block so that a failed pull also reaches the `rescue` below and the host settings are put
+# back (DEV-060). Before this, a missing tag left .env naming the bad release.
+- name: Remember that nothing has been replaced yet
+  ansible.builtin.set_fact:
+    release_started: false
 
-- name: Migrate, then start the release
+- name: Pull, migrate, then start the release
   block:
-    # A failure here stops the play BEFORE any running container is touched.
+    - name: Pull the release images
+      ansible.builtin.command: docker compose pull
+      args:
+        chdir: "{{ app_dir }}"
+      changed_when: false
+
+    # A failure in the pull or the migration stops the play BEFORE any running container is touched.
     - name: Run database migrations (must succeed before anything is replaced)
       ansible.builtin.command: docker compose run --rm migrate
       args:
@@ -121,6 +127,12 @@
       register: containers_before
       changed_when: false
 
+    # From here on containers may be replaced. A failure after this point must NOT roll .env back: the host would
+    # then run the new release while .env names the old one, and the next `docker compose up -d` would switch it.
+    - name: Mark that the release is starting
+      ansible.builtin.set_fact:
+        release_started: true
+
     - name: Start / replace containers and wait until healthy
       ansible.builtin.command: docker compose up -d --wait --wait-timeout 300 --remove-orphans
       args:
@@ -137,11 +149,37 @@
       register: containers_after
       changed_when: containers_after.stdout != containers_before.stdout
   rescue:
+    # Put the previous release's settings back, so a later `docker compose up -d` (for example the recovery command)
+    # starts the release that was running, not the one that just failed. Only when this run replaced .env, a
+    # previous copy exists (a first-ever deploy has nothing to go back to), and no container has been replaced yet.
+    # `ignore_errors` keeps the explanation below from being lost if the copy itself fails.
+    - name: Put the previous release settings back
+      ansible.builtin.copy:
+        src: "{{ app_dir }}/.env.previous"
+        dest: "{{ app_dir }}/.env"
+        remote_src: true
+        mode: "0644"
+      when: compose_env.backup_file is defined and not (release_started | bool)
+      register: env_restored
+      ignore_errors: true
     - name: Release stopped
       ansible.builtin.debug:
         msg: >-
-          The release did not complete. If the failure was in the migrate step, no container was replaced and the
-          previous version is still running. Inspect with: docker compose logs migrate api  (in {{ app_dir }}).
+          The release did not complete.
+          {% if release_started | bool %}
+          The failure was in or after the start step, so containers may already have been replaced and the host
+          settings (.env) were left as they are. Check with: docker compose ps  (in {{ app_dir }}).
+          {% elif env_restored is failed %}
+          Nothing was replaced, but putting the host settings (.env) back FAILED. Copy {{ app_dir }}/.env.previous to
+          {{ app_dir }}/.env by hand before running docker compose.
+          {% elif env_restored is changed %}
+          Nothing was replaced, so the previous version is still running, and the host settings (.env) were put back to it.
+          {% elif compose_env is changed %}
+          Nothing was replaced. This run wrote the first settings for this host, so there is no previous release to go back to.
+          {% else %}
+          Nothing was replaced, and this run did not change the host settings (.env).
+          {% endif %}
+          Inspect with: docker compose logs migrate api  (in {{ app_dir }}).
           Rollback notes: see deploy/REFERENCE.md, section "Migrations and rollback".
     - name: Fail the play
       ansible.builtin.fail:
