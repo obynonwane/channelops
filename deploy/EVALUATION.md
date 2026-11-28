@@ -182,9 +182,25 @@ terminal output and from the server.
   sources healthy, both dashboards provisioned, the read-only account sees 2 dashboards and gets 403 on admin functions.
 - **Failure exercise (DEV-036, DEV-037):** test notification sent 20:32:43 (one email counted, none failed). The api container was stopped
   at 20:33:46; `ServiceDown` was pending at 20:34:32 and firing at 20:36:32 (**2 min 46 s** after the stop, the 2-minute rule plus one
-  scrape); the first emails were counted by 20:37:02. The web probe fired too, so the web page appears to depend on the API (cause not
-  investigated). The api was started at 20:43:17, the alert cleared at 20:44:03 (**46 s**) and the resolved email was counted at
+  scrape); the first emails were counted by 20:37:02. The web probe fired too (explained in the incident note below). The api was started at 20:43:17, the alert cleared at 20:44:03 (**46 s**) and the resolved email was counted at
   20:47:03, the 5-minute grouping interval. Alertmanager counted 6 emails sent and 0 failed in total.
+- **Incident note (DEV-037): stopping the api with monitoring on.**
+  - *Detection and recovery times:* stop 20:33:46; alert firing 20:36:32 (2 min 46 s); first emails counted by 20:37:02; start 20:43:17;
+    alert cleared 20:44:03; resolved email 20:47:03. Recovery itself took 46 s for the alert to clear; the service answered again as soon as the
+    container was up.
+  - *What the data showed (read from Loki and Prometheus, the same stores Grafana reads; Grafana's own screens were not used for this):*
+    the api probe failed (container stopped). The web probe failed too, but the web page kept answering **HTTP 200** the whole time: each
+    probe took **5.0 s**, which is the probe's timeout, against 3.2 s before the stop. The web logs show `getaddrinfo EAI_AGAIN api` (the
+    name `api` cannot be resolved while its container is stopped). Two server-side lookups of the api, in `web/src/middleware.ts` (2 s
+    timeout) and `web/src/app/layout.tsx` (3 s timeout), both catch the failure, so the page works but waits; those two timeouts adding up
+    to about 5 s is the likely cause and was **not tested**.
+  - *Root cause of the alert:* the web alert was a slowness alert: the page took as long as the probe allows, not an error.
+  - *Recovery steps:* start the api container (`docker start`); the probes recovered on the next scrape.
+  - *User path after recovery:* probes succeeded again from 20:44; the outside check at 21:14 (after the HTTPS run) returned app 200 and
+    api `/health` ok.
+  - *One improvement:* make the public page independent of a short api outage (skip the tenant lookup for the default host and lower the
+    timeouts). It is an application change, so it is recorded as backlog item DEV-068 (#106) rather than done here. Separately, the
+    page is slow even when healthy (3.2 s per probe), which the probe timeout left no room for.
 - **HTTPS run, same day:** after the four DNS records pointed at the server (a first attempt had the old address, which failed the
   certificate check and used no certificate), all four names received Let's Encrypt certificates (so the weekly limit was not reached),
   nginx reloaded through the new flush step, both smoke tests passed again, and from outside: app 200, admin 307, api `/health` ok, Grafana
