@@ -1,0 +1,47 @@
+# Managed by Ansible. Each alert links to the section of the runbook that says what to do.
+groups:
+  - name: channelops
+    rules:
+      - alert: ServiceDown
+        expr: probe_success{job="services"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+{% raw %}
+          summary: "{{ $labels.instance }} has not answered its health check for 2 minutes"
+{% endraw %}
+          runbook_url: "{{ monitoring_runbook_url }}#alert-servicedown"
+
+      - alert: LowDiskSpace
+        expr: node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"} < 0.15
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+{% raw %}
+          summary: "Less than 15% of the server disk is free ({{ $value | humanizePercentage }} left)"
+{% endraw %}
+          runbook_url: "{{ monitoring_runbook_url }}#alert-lowdiskspace"
+
+      - alert: HighMemoryUse
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.10
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+{% raw %}
+          summary: "Less than 10% of the server memory is available ({{ $value | humanizePercentage }} left)"
+{% endraw %}
+          runbook_url: "{{ monitoring_runbook_url }}#alert-highmemoryuse"
+
+      - alert: MonitoringTargetDown
+        expr: up == 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+{% raw %}
+          summary: "Prometheus cannot scrape {{ $labels.job }} ({{ $labels.instance }})"
+{% endraw %}
+          runbook_url: "{{ monitoring_runbook_url }}#alert-monitoringtargetdown"

@@ -1,0 +1,9 @@
+# Managed by Ansible.
+modules:
+  http_2xx:
+    prober: http
+    timeout: 5s
+    http:
+      preferred_ip_protocol: ip4
+      # The admin app answers with a redirect to its login page; following it counts as healthy.
+      follow_redirects: true

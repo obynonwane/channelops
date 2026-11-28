@@ -1,0 +1,94 @@
+---
+# Monitoring stack. Order: check settings -> write files -> validate the configs (before anything starts) -> start ->
+# wait until ready -> smoke test. It is a separate Compose project, so a failure here never touches the app release.
+- name: Refuse to deploy monitoring without its settings
+  ansible.builtin.assert:
+    that:
+      - channelops_alert_email_to | default('') | length > 0
+      - channelops_alert_smtp_host | default('') | length > 0
+      - vault_alert_smtp_username | default('') | length > 0
+      - vault_alert_smtp_password | default('') | length > 0
+    fail_msg: >-
+      Monitoring needs channelops_alert_email_to and channelops_alert_smtp_host in group_vars/all/main.yml, and
+      vault_alert_smtp_username and vault_alert_smtp_password in the vault (see the .example files).
+    quiet: true
+
+- name: Create the monitoring directory
+  ansible.builtin.file:
+    path: "{{ monitoring_dir }}"
+    state: directory
+    mode: "0750"
+
+- name: Render the monitoring settings files
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ monitoring_dir }}/{{ item.dest }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { src: docker-compose.yml.j2, dest: docker-compose.yml, mode: "0644" }
+    - { src: prometheus.yml.j2, dest: prometheus.yml, mode: "0644" }
+    - { src: rules.yml.j2, dest: rules.yml, mode: "0644" }
+    - { src: blackbox.yml.j2, dest: blackbox.yml, mode: "0644" }
+  loop_control:
+    label: "{{ item.dest }}"
+
+- name: Render the Alertmanager settings (they hold the SMTP password)
+  ansible.builtin.template:
+    src: alertmanager.yml.j2
+    dest: "{{ monitoring_dir }}/alertmanager.yml"
+    mode: "0600"
+  no_log: true
+
+- name: Copy the monitoring smoke script
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../scripts/monitoring-smoke.sh"
+    dest: "{{ channelops_dir | default('/opt/channelops') }}/scripts/monitoring-smoke.sh"
+    mode: "0755"
+
+- name: Pull the monitoring images
+  ansible.builtin.command: docker compose pull
+  args:
+    chdir: "{{ monitoring_dir }}"
+  changed_when: false
+
+# Fail early, with the tool's own message, before any container is started or replaced.
+- name: Validate the Prometheus settings and rules
+  ansible.builtin.command: >-
+    docker run --rm -v {{ monitoring_dir }}:/etc/prometheus:ro --entrypoint promtool {{ monitoring_images.prometheus }}
+    check config /etc/prometheus/prometheus.yml
+  changed_when: false
+
+- name: Validate the Alertmanager settings
+  ansible.builtin.command: >-
+    docker run --rm -v {{ monitoring_dir }}/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro --entrypoint amtool
+    {{ monitoring_images.alertmanager }} check-config /etc/alertmanager/alertmanager.yml
+  changed_when: false
+  no_log: true
+
+- name: Start the monitoring stack
+  ansible.builtin.command: docker compose up -d --remove-orphans
+  args:
+    chdir: "{{ monitoring_dir }}"
+  register: monitoring_up
+  changed_when: "'Started' in monitoring_up.stderr or 'Created' in monitoring_up.stderr or 'Recreated' in monitoring_up.stderr"
+
+- name: Wait until Prometheus and Alertmanager are ready
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ item }}/-/ready"
+    status_code: 200
+  register: monitoring_ready
+  retries: 24
+  delay: 5
+  until: monitoring_ready.status == 200
+  changed_when: false
+  loop: [9090, 9093]
+
+- name: Monitoring smoke checks
+  ansible.builtin.command: "{{ channelops_dir | default('/opt/channelops') }}/scripts/monitoring-smoke.sh"
+  register: monitoring_smoke
+  changed_when: false
+  failed_when: monitoring_smoke.rc != 0
+
+- name: Monitoring smoke output
+  ansible.builtin.debug:
+    var: monitoring_smoke.stdout_lines

@@ -1,0 +1,75 @@
+# Managed by Ansible. The monitoring stack is its own Compose project (name below), separate from the app, so that:
+#   - `docker compose up --remove-orphans` in /opt/channelops never removes it, and
+#   - a failing monitor never blocks or rolls back an app release.
+# It joins the app's network (channelops_default) only to probe the services. Everything is bound to 127.0.0.1 or kept
+# on the internal network: reach it with an SSH tunnel, for example  ssh -L 9090:127.0.0.1:9090 ubuntu@<server>.
+name: channelops-monitoring
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+networks:
+  monitoring: {}
+  app:
+    name: channelops_default
+    external: true
+
+volumes:
+  prometheus-data: {}
+  alertmanager-data: {}
+
+services:
+  prometheus:
+    image: {{ monitoring_images.prometheus }}
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time={{ monitoring_retention_time }}
+      - --storage.tsdb.retention.size={{ monitoring_retention_size }}
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./rules.yml:/etc/prometheus/rules.yml:ro
+      - prometheus-data:/prometheus
+    ports: ["127.0.0.1:9090:9090"]
+    networks: [monitoring]
+    mem_limit: 512m
+    restart: unless-stopped
+    logging: *logging
+
+  node-exporter:
+    image: {{ monitoring_images.node_exporter }}
+    command:
+      - --path.rootfs=/host
+      - --collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)
+    pid: host
+    volumes:
+      - /:/host:ro
+    networks: [monitoring]
+    mem_limit: 64m
+    restart: unless-stopped
+    logging: *logging
+
+  blackbox:
+    image: {{ monitoring_images.blackbox }}
+    command: [--config.file=/etc/blackbox/blackbox.yml]
+    volumes:
+      - ./blackbox.yml:/etc/blackbox/blackbox.yml:ro
+    networks: [monitoring, app]
+    mem_limit: 64m
+    restart: unless-stopped
+    logging: *logging
+
+  alertmanager:
+    image: {{ monitoring_images.alertmanager }}
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+    volumes:
+      - ./alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager-data:/alertmanager
+    ports: ["127.0.0.1:9093:9093"]
+    networks: [monitoring]
+    mem_limit: 64m
+    restart: unless-stopped
+    logging: *logging
