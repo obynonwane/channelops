@@ -40,6 +40,19 @@ cost of those checks together, **not** one query, so it is an upper bound. The e
 query is not confirmed, and a single `SELECT 1` from Mumbai is still to be measured before deciding on `eu-west-3`.
 For about 5 USD a month more, set `region = "eu-west-3"` in `terraform.tfvars` to put the server next to the database.
 
+## Image, size and limits
+
+| Item | Value |
+| ---- | ----- |
+| Operating system | Ubuntu 24.04 LTS, arm64, looked up from Canonical's public SSM parameter (`ubuntu_version` in `terraform/variables.tf`) |
+| Server | `t4g.small`: 2 vCPU Graviton, 2 GB memory (measured use at rest about 0.9 GB with swap unused) |
+| Disk | 40 GB gp3, encrypted (root volume; holds images, logs and the Redis volume; no database runs here) |
+| Arm compatibility | All four images are built for amd64 and arm64 and run on the Graviton server |
+| Account limit | Checked 2026-11-28: *Running On-Demand Standard (A, C, D, H, I, M, R, T, Z) instances* is **16 vCPU** in `ap-south-1`; the stack uses 2 |
+| Capacity fallback | Another availability zone (`availability_zone_index`), then another region (`eu-west-3`); see the runbook for the capacity error |
+
+Spending above the agreed budget is a separate decision (see "Cost and sizing" above and DECISIONS.md, decision 1).
+
 ## Demo domain
 
 The demo uses a deletable prefix of a domain that already hosts another product, so nothing existing is touched:
@@ -163,6 +176,19 @@ RedisInsight lets you see and delete queued jobs. It has no login of its own.
   The playbook refuses to enable it without HTTPS and a strong password.
 - In the UI, add a database with host `redis`, port `6379`.
 - Anyone who gets in can read and delete every queued job. Use the allowlist and switch it off when you do not need it.
+
+## Data and backups
+
+| Data | Where it lives | Backup and restore | Survives a destroy? |
+| ---- | -------------- | ------------------ | ------------------- |
+| Application data (users, organisations, announcements, confirmations) | Supabase Postgres in Paris, managed by Supabase | Supabase's own backups. **Take one before the first deploy** (the first deploy applies migrations to this database). Owner: the repository owner | Yes, it is outside the stack |
+| Queued jobs | Redis volume on the server disk (`redis-data`) | None needed: they are job queues, and a lost queue is re-created by the app and by the reminder schedule | No |
+| Terraform state | Versioned, encrypted S3 bucket | S3 object versions let an earlier state be restored | Yes, until the final clean-up |
+| Certificates, secrets files, release record (`.env`) | The server disk | Rebuilt by Ansible from the vault and the release settings | No, by design |
+
+**Limits.** Restoring the database means restoring a Supabase backup; no restore test into an isolated local database has been run
+(DEV-039 criterion 2 is still open). Migrations have a DOWN, but a code rollback does not roll data back (see "Migrations and
+rollback"). The free storage allowance for Supabase backups depends on the plan and was not checked.
 
 ## Terraform state
 
