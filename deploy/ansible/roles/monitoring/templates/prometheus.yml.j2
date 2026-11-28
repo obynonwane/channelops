@@ -3,7 +3,7 @@ global:
   scrape_interval: 30s
   evaluation_interval: 30s
   external_labels:
-    env: demo
+    env: {{ monitoring_env_label }}
 
 rule_files:
   - /etc/prometheus/rules.yml
@@ -39,9 +39,9 @@ scrape_configs:
       module: [http_2xx]
     static_configs:
       - targets:
-          - http://api:3001/health/ready
-          - http://web:3000/
-          - http://admin:3002/
+{% for target in monitoring_probe_targets %}
+          - {{ target }}
+{% endfor %}
     relabel_configs:
       - source_labels: [__address__]
         target_label: __param_target
