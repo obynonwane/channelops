@@ -11,7 +11,7 @@
       - channelops_domains.grafana | default('') | length > 0
       # env files cannot quote: no spaces, quotes, $ or backslashes in the Grafana passwords
       - vault_grafana_admin_password | default('') is match('^[A-Za-z0-9_.@%+=:,-]{12,}$')
-      - vault_grafana_viewer_password | default('x' * 12) is match('^[A-Za-z0-9_.@%+=:,-]{12,}$')
+      - (vault_grafana_viewer_password | default('')) == '' or (vault_grafana_viewer_password is match('^[A-Za-z0-9_.@%+=:,-]{12,}$'))
     fail_msg: >-
       Monitoring needs channelops_alert_email_to and channelops_alert_smtp_host in group_vars/all/main.yml, and
       vault_alert_smtp_username and vault_alert_smtp_password in the vault, a grafana host name under channelops_domains, and
@@ -55,6 +55,23 @@
     directory_mode: "0755"
     mode: "0644"
   register: monitoring_grafana_files
+
+# `copy` never deletes: remove dashboard files that are no longer in the repository, so the deployed set matches the code.
+- name: List the dashboards already on the server
+  ansible.builtin.find:
+    paths: "{{ monitoring_dir }}/grafana/dashboards"
+    patterns: "*.json"
+  register: monitoring_dashboards_found
+
+- name: Remove dashboards that are no longer in the repository
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ monitoring_dashboards_found.files }}"
+  loop_control:
+    label: "{{ item.path | basename }}"
+  when: item.path | basename not in (lookup('ansible.builtin.fileglob', role_path ~ '/files/grafana/dashboards/*.json', wantlist=True) | map('basename') | list)
+  register: monitoring_dashboards_removed
 
 - name: Render the Grafana passwords file (root-only)
   ansible.builtin.template:
@@ -129,7 +146,7 @@
     chdir: "{{ monitoring_dir }}"
   when: >-
     (monitoring_files is changed or monitoring_am is changed or monitoring_grafana_files is changed
-    or monitoring_grafana_env is changed) and monitoring_up is not changed
+    or monitoring_grafana_env is changed or monitoring_dashboards_removed is changed) and monitoring_up is not changed
   changed_when: true
 
 - name: Wait until Prometheus, Alertmanager, Loki, Alloy and Grafana are ready
@@ -149,6 +166,15 @@
     - { port: 3003, path: /api/health }
   loop_control:
     label: "{{ item.port }}"
+
+# GF_SECURITY_ADMIN_PASSWORD only takes effect when Grafana first creates its database. Reset the admin password to the vault value on
+# every run (inside the container, from its own environment: the password is never on a command line), so a rotated vault value works.
+- name: Make the Grafana admin password match the vault
+  ansible.builtin.command: docker compose exec -T grafana sh -c 'grafana cli admin reset-admin-password "$GF_SECURITY_ADMIN_PASSWORD"'
+  args:
+    chdir: "{{ monitoring_dir }}"
+  changed_when: false
+  no_log: true
 
 # A read-only teammate account (optional): the second person who can use Grafana without being able to change anything.
 - name: Look for the Grafana viewer account
@@ -176,6 +202,22 @@
   when:
     - vault_grafana_viewer_password | default('') | length > 0
     - monitoring_viewer.status | default(0) == 404
+  no_log: true
+
+- name: Keep the Grafana viewer password in step with the vault
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:3003/api/admin/users/{{ monitoring_viewer.json.id }}/password"
+    method: PUT
+    user: admin
+    password: "{{ vault_grafana_admin_password }}"
+    force_basic_auth: true
+    body_format: json
+    body: { password: "{{ vault_grafana_viewer_password }}" }
+    status_code: 200
+  when:
+    - vault_grafana_viewer_password | default('') | length > 0
+    - monitoring_viewer.status | default(0) == 200
+  changed_when: false
   no_log: true
 
 - name: Monitoring smoke checks

@@ -30,7 +30,7 @@ server {
     ssl_reject_handshake on;
 }
 {% endif %}
-{% for site in nginx_sites %}
+{% for site in (nginx_sites_active | default(nginx_sites)) %}
 
 # ---- {{ site.name }}: {{ site.host }} -> 127.0.0.1:{{ site.port }} ----
 server {

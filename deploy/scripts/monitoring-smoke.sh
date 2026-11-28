@@ -136,7 +136,10 @@ vpw=$(grep -m1 '^CHANNELOPS_VIEWER_PASSWORD=' "$ENV_FILE" 2>/dev/null | cut -d= 
 code=$(curl -s -m 10 -o /dev/null -w '%{http_code}' "$GRAFANA_URL/api/search")
 if [ "$code" = 401 ]; then pass "anonymous access is refused (HTTP 401)"; else fail "anonymous request to the grafana API returned HTTP $code, expected 401"; fi
 code=$(curl -s -m 10 -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{"name":"x","email":"x@example.com","login":"x","password":"x"}' "$GRAFANA_URL/api/user/signup")
-if [ "$code" != 200 ] && [ "$code" != 302 ]; then pass "self sign-up is not possible (HTTP $code)"; else fail "grafana accepted a sign-up request (HTTP $code)"; fi
+case "$code" in
+  401|403|404) pass "self sign-up is refused (HTTP $code)" ;;
+  *) fail "self sign-up check: HTTP $code, expected an explicit refusal (401, 403 or 404)" ;;
+esac
 
 if [ -n "$gpw" ]; then
   names=$(curl -s -m 10 -u "admin:$gpw" "$GRAFANA_URL/api/datasources" | jq -r '[.[].name]|sort|join(",")' 2>/dev/null)

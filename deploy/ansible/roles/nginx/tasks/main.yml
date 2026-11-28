@@ -96,6 +96,8 @@
   ansible.builtin.meta: flush_handlers
 
 # Step 2: certificates (skipped when channelops_tls_enabled is false).
+# The Grafana site is optional: if its certificate cannot be obtained (the DNS record is missing, or a rate limit), that must
+# never stop a release. A failure for any other site still stops the play.
 - name: Obtain a certificate for each hostname
   ansible.builtin.command: >-
     certbot certonly --webroot -w {{ nginx_webroot }} -d {{ item.host }}
@@ -103,7 +105,34 @@
   args:
     creates: "/etc/letsencrypt/live/{{ item.host }}/fullchain.pem"
   loop: "{{ nginx_sites }}"
+  register: nginx_certbot
+  failed_when: nginx_certbot.rc | default(0) != 0 and item.name != 'grafana'
   when: channelops_tls_enabled | bool
+
+- name: Check again which certificates exist
+  ansible.builtin.stat:
+    path: "/etc/letsencrypt/live/{{ item.host }}/fullchain.pem"
+  loop: "{{ nginx_sites }}"
+  register: nginx_cert_final
+  when: channelops_tls_enabled | bool
+
+# The sites that go into the HTTPS config: every site when TLS is off, otherwise only those that have a certificate.
+- name: Work out which sites get the HTTPS config
+  ansible.builtin.set_fact:
+    nginx_sites_active: >-
+      {{ nginx_sites if not (channelops_tls_enabled | bool)
+         else (nginx_cert_final.results | selectattr('stat.exists') | map(attribute='item') | list) }}
+
+- name: Warn when the Grafana site was left out for lack of a certificate
+  ansible.builtin.debug:
+    msg: >-
+      Grafana is not published: no certificate could be obtained for {{ item.host }} (is its DNS record set, or the weekly
+      certificate limit reached?). Everything else was deployed; reach Grafana through an SSH tunnel to 127.0.0.1:3003.
+  loop: "{{ nginx_sites }}"
+  when:
+    - channelops_tls_enabled | bool
+    - item.name == 'grafana'
+    - item not in nginx_sites_active
 
 - name: Reload nginx after certificate renewals
   ansible.builtin.copy:
