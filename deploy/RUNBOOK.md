@@ -29,7 +29,8 @@ Why two tools: Terraform builds the machine. Ansible sets up what runs on it.
 | 8. Failure demo (optional): stop the api, recover | about 1 min | yes, if time allows |
 | 9. Teardown | 1 min 16 s | yes |
 
-About 20 minutes with talking. The first apply to a working site was 10 min 25 s in trial 2 (1 h 51 min in trial 1).
+The measured steps add up to about 12 minutes. With steps 1 and 4 and your narration, plan on **15 to 20 minutes**
+(that range is an estimate, not a measurement). The first apply to a working site was 10 min 25 s in trial 2 (1 h 51 min in trial 1).
 
 ---
 
@@ -43,7 +44,7 @@ Do all of it the day before. A failed step on camera costs more than ten minutes
 | 2 | AWS login works | `aws sts get-caller-identity --profile channelops` |
 | 3 | Nothing left running | `aws ec2 describe-instances --profile channelops --region ap-south-1 --query 'Reservations[].Instances[].[InstanceId,State.Name]' --output text` shows no running instance |
 | 4 | Your IP matches the firewall rule | `curl -s https://checkip.amazonaws.com` equals `admin_cidr_blocks` in `terraform/terraform.tfvars`. Check again right before recording and **turn off any VPN or tunnel (for example Cloudflare WARP)**: it changes your address and can block SSH and HTTPS to the new server |
-| 4b | No tunnel in the way | `route -n get 1.1.1.1 \| grep interface` shows your normal interface (`en0`), not `utun…`. Quit Cloudflare WARP or any VPN and leave it off for the whole recording |
+| 4b | No tunnel in the way | Run `route -n get 1.1.1.1` and read the `interface:` line: your normal interface (`en0`), not `utun…`. Quit Cloudflare WARP or any VPN and leave it off for the whole recording |
 | 4c | Zone is set | `availability_zone_index = 1` is in `terraform/terraform.tfvars`, so every Terraform command uses the same zone |
 | 5 | Vault password to hand | You type it at the Ansible prompt |
 | 6 | Supabase backup taken | Dashboard → Database → Backups |
@@ -52,8 +53,10 @@ Do all of it the day before. A failed step on camera costs more than ten minutes
 | 9 | Screen is clean | No secrets visible. Do not run `ansible-vault view` or open `vault.yml` on camera. Hide tokens in the terminal history |
 
 **Certificate limit:** Let's Encrypt allows 5 certificates per week for the same set of names, and each full deploy
-uses one. Four were used by 2026-11-28 (unchecked against `crt.sh`). Record the demo **on or after 2026-12-03**, or confirm a
-spare certificate on `crt.sh` first. A deploy that fails at the certificate step has no retry left if the limit is hit.
+uses one. Four were used by 2026-11-28 (unchecked). **Before recording, open `crt.sh`, search `channelops.gatrevo.com` and count the
+certificates issued in the last 7 days per name; record only when there are 3 or fewer** (the window is rolling, so it
+depends on the hour they were issued). Roughly, that is on or after 2026-12-03. A deploy that fails at the certificate
+step has no retry left if the limit is hit.
 
 ---
 
@@ -123,9 +126,9 @@ Optional check that SSH works: `ssh -i ~/.ssh/channelops ubuntu@<new ip> uname -
 ### 5. Configure and deploy (about 5 min, the main event)
 
 ```bash
-cd ../ansible
-date -u +%T; ansible-playbook site.yml --ask-vault-pass; date -u +%T
+ansible-playbook site.yml --ask-vault-pass
 ```
+(You are still in `deploy/ansible` from step 4. For a timed rehearsal, wrap it: `date -u +%T; ansible-playbook site.yml --ask-vault-pass; date -u +%T`.)
 Type the vault password (it does not show on screen). While it runs, narrate the roles as they scroll:
 
 | Stage on screen | What to say |
