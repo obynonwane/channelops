@@ -1,0 +1,95 @@
+// Managed by Ansible. Alloy collects the logs of every container (through the Docker API) and the host's nginx logs,
+// removes credentials and personal data, labels them by service and environment, and sends them to Loki.
+
+discovery.docker "containers" {
+  host = "unix:///var/run/docker.sock"
+}
+
+discovery.relabel "containers" {
+  targets = discovery.docker.containers.targets
+
+  // The compose service name becomes the `service` label (api, web, admin, worker, redis, ...).
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service"
+  }
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
+    target_label  = "project"
+  }
+}
+
+loki.source.docker "containers" {
+  host       = "unix:///var/run/docker.sock"
+  targets    = discovery.relabel.containers.output
+  forward_to = [loki.process.scrub.receiver]
+}
+
+// nginx runs on the host, not in a container: read its log files (mounted read-only).
+local.file_match "nginx" {
+  path_targets = [
+    {"__path__" = "/var/log/nginx/access.log", "service" = "nginx", "stream" = "access"},
+    {"__path__" = "/var/log/nginx/error.log", "service" = "nginx", "stream" = "error"},
+  ]
+}
+
+loki.source.file "nginx" {
+  targets    = local.file_match.nginx.targets
+  forward_to = [loki.process.scrub.receiver]
+}
+
+// Nothing leaves this step with a password, token, bearer credential, bot or Slack token, OAuth code, connection-string
+// password or email address in it, and IPv4 client addresses in nginx's access log lose their last number. Each pattern has
+// exactly ONE capture group, around the part to hide: stage.replace substitutes the captured group, so the rest of the line
+// (such as the key name) stays readable. Limits (written down, not hidden): IPv6 addresses, client addresses inside the
+// containers' own logs, and personal data without a pattern (such as names) are NOT removed.
+loki.process "scrub" {
+  // keyword followed by = or :, also in JSON ("password":"x")
+  stage.replace {
+    expression = "(?i)(?:password|passwd|secret|token|api[_-]?key)[\"']?\\s*(?:=|:)\\s*[\"']?([^\\s&\"',}]+)"
+    replace    = "[REDACTED]"
+  }
+  stage.replace {
+    expression = "(?i)bearer\\s+([a-z0-9._~+/=-]+)"
+    replace    = "[REDACTED]"
+  }
+  // secrets with no keyword beside them: Telegram bot tokens in a URL path, Slack tokens, OAuth and session query values,
+  // and the password in a connection string
+  stage.replace {
+    expression = "bot\\d+:([A-Za-z0-9_-]{20,})"
+    replace    = "[REDACTED]"
+  }
+  stage.replace {
+    expression = "xox[abprs]-([A-Za-z0-9-]+)"
+    replace    = "[REDACTED]"
+  }
+  stage.replace {
+    expression = "(?i)[?&](?:code|state|session|sid|key|auth|signature)=([^\\s&\"']+)"
+    replace    = "[REDACTED]"
+  }
+  stage.replace {
+    expression = "://[^/\\s:@]+:([^@\\s/]+)@"
+    replace    = "[REDACTED]"
+  }
+  stage.replace {
+    expression = "([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,})"
+    replace    = "[email]"
+  }
+  stage.match {
+    selector = "{service=\"nginx\"}"
+    stage.replace {
+      expression = "\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.(\\d{1,3})"
+      replace    = "0"
+    }
+  }
+  forward_to = [loki.write.default.receiver]
+}
+
+loki.write "default" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+  external_labels = {
+    env = "{{ monitoring_env_label }}",
+  }
+}

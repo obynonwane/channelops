@@ -18,6 +18,8 @@ networks:
 volumes:
   prometheus-data: {}
   alertmanager-data: {}
+  loki-data: {}
+  alloy-data: {}
 
 services:
   prometheus:
@@ -71,5 +73,40 @@ services:
     ports: ["127.0.0.1:9093:9093"]
     networks: [monitoring]
     mem_limit: 64m
+    restart: unless-stopped
+    logging: *logging
+
+  loki:
+    image: {{ monitoring_images.loki }}
+    command: [-config.file=/etc/loki/loki.yml]
+    volumes:
+      - ./loki.yml:/etc/loki/loki.yml:ro
+      - loki-data:/loki
+    ports: ["127.0.0.1:3100:3100"]
+    networks: [monitoring]
+    mem_limit: 512m
+    restart: unless-stopped
+    logging: *logging
+
+  # Reads every container's logs through the Docker API and the host's nginx logs.
+  # RISK, accepted and written down in PLAN.md: the socket is mounted with :ro, but that does NOT limit the Docker API.
+  # Whoever takes over this container can start containers on the host, which is root on the server. A socket proxy that
+  # only allows reading would remove this, at the cost of another image.
+  alloy:
+    image: {{ monitoring_images.alloy }}
+    user: "0:0"
+    command:
+      - run
+      - --server.http.listen-addr=0.0.0.0:12345
+      - --storage.path=/var/lib/alloy/data
+      - /etc/alloy/config.alloy
+    volumes:
+      - ./alloy.alloy:/etc/alloy/config.alloy:ro
+      - alloy-data:/var/lib/alloy/data
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /var/log/nginx:/var/log/nginx:ro
+    ports: ["127.0.0.1:12345:12345"]
+    networks: [monitoring]
+    mem_limit: 256m
     restart: unless-stopped
     logging: *logging

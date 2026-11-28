@@ -9,10 +9,13 @@ monitoring_images:
   alertmanager: prom/alertmanager:v0.27.0
   node_exporter: prom/node-exporter:v1.8.2
   blackbox: prom/blackbox-exporter:v0.25.0
+  loki: grafana/loki:3.2.1
+  alloy: grafana/alloy:v1.4.2
 
 # Keep the data small: the server has one disk and nothing else backs it up.
 monitoring_retention_time: 7d
 monitoring_retention_size: 1GB
+monitoring_log_retention: 168h      # logs are kept 7 days
 
 # The `env` label on every metric, and the health probes (the API's readiness check also covers the database and Redis).
 monitoring_env_label: demo
