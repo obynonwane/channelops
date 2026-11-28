@@ -15,7 +15,7 @@ body:
     id: priority
     attributes:
       label: Priority
-      description: Also add the matching priority: label after creating the issue.
+      description: "Also add the matching priority: label after creating the issue."
       options: ["P0", "P1", "P2"]
     validations:
       required: true
