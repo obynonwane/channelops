@@ -14,8 +14,9 @@ Format: **Decision**, **Why**, **Trade-off**. Add a new entry when a decision ch
 ## 1. Host on AWS, not Oracle Always Free
 
 - **Decision:** run on one AWS EC2 server instead of Oracle Cloud Always Free, which the original proposal assumed.
-- **Why:** Oracle's free tier asks for a credit card at sign-up, and the team did not want to supply card details
-  for it. The team already had an AWS account, so AWS was the option that could start without a new sign-up.
+- **Why:** Oracle's free tier asks for a credit card at sign-up, and the team did not want to give card details to a
+  new provider. The team already had an AWS account, so AWS needed no new sign-up and no new card details. The
+  objection was to opening a new account, not to paying for the server (see the trade-off below).
 - **Trade-off:** it costs money. About 0.50 USD a day while running (server about 8 USD a month, public IP about
   3.65 USD, disk about 3 USD), so the demo is destroyed after each run. The proposal's "no cloud charge" no longer holds.
 - **Status:** the Oracle wording in the backlog was replaced with the AWS equivalent on 2026-11-27.
