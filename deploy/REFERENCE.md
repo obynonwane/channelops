@@ -118,6 +118,9 @@ On a database that already has those columns they do nothing.
 
 **Rolling back the code.** Set `channelops_release` to the previous tag and run `ansible-playbook site.yml --ask-vault-pass --tags app`.
 Each release that changes the image settings also saves the old ones as `/opt/channelops/.env.previous` on the server.
+If a deploy fails in the pull or migration step (before any container is replaced), Ansible copies that file back to
+`.env`, so a later `docker compose up -d` starts the release that was running. A failure at or after the start step
+leaves `.env` alone, because containers may already be replaced.
 
 **The database does not roll back with the code.**
 - One release back is safe when migrations only add things (the project rule).
