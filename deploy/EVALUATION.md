@@ -421,7 +421,7 @@ Complete after the recorded demo. Keep it short and specific.
 | Learning goal                       | Evidence in this repo and backlog                                                   |
 | ----------------------------------- | ----------------------------------------------------------------------------------- |
 | LG1 Software engineering discipline | `deploy/DECISIONS.md`, `CLAUDE.md` rules, tests, review table above                 |
-| LG2 Planning and running projects   | Project board, DEV-007 risks, cost in `deploy/REFERENCE.md`, DEV-045                |
+| LG2 Planning and running projects   | Project board, DEV-007 risks, cost in `deploy/REFERENCE.md`, DEV-045 (closed as not planned) |
 | LG3 Connected SDLC phases           | Issue, branch, PR, CI, tag, deploy, smoke test; `CONTRIBUTING.md`, PR template      |
 | LG4 Methods and quality standards   | Acceptance criteria, `/code-review`, CI checks and publish gate (DEV-024, 025, 027) |
 | LG5 Learning from process data      | This file: timings, pipeline table, failure log, retrospective                      |
