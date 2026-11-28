@@ -124,7 +124,9 @@ Put that line in `inventory/hosts.ini`, then add the key to the end of the line:
 channelops-app ansible_host=<new ip> ansible_user=ubuntu ansible_ssh_private_key_file=~/.ssh/channelops
 ```
 Run the checks before Ansible: `scripts/preflight.sh after` (from `deploy/`). It confirms that `hosts.ini` has the server's IP, the three
-names resolve to it with a short TTL, no tunnel is in the way, and SSH answers. Each failure says what to fix.
+names resolve to it with a short TTL, no tunnel is in the way, SSH answers, and the **SSH host key is already accepted**. If it is not,
+run `ssh -i ~/.ssh/channelops ubuntu@<ip> true` once and answer `yes`: an unanswered prompt makes the server drop the connection
+after about two minutes and Ansible then reports `UNREACHABLE`. Each failure says what to fix.
 Optional check that SSH works: `ssh -i ~/.ssh/channelops ubuntu@<new ip> uname -m` prints `aarch64`.
 
 ### 5. Configure and deploy (about 5 min, the main event)

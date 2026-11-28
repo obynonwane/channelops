@@ -4,7 +4,7 @@
 # Read-only: it changes nothing and prints no secrets.
 #
 #   scripts/preflight.sh before    # before `terraform apply`: your IP, no VPN tunnel, zone, release settings
-#   scripts/preflight.sh after     # after apply, before Ansible: inventory, route, DNS, TTL, SSH port
+#   scripts/preflight.sh after     # after apply, before Ansible: inventory, route, DNS, TTL, SSH port, SSH host key
 #
 # Exit status 0 = nothing failed (warnings are allowed), 1 = at least one check failed.
 # Paths can be overridden for testing: TFVARS, HOSTS_INI, MAIN_YML, TERRAFORM_DIR.
@@ -172,6 +172,18 @@ check_ssh_port() {
   fi
 }
 
+# The first SSH connection asks to accept the host key. If that prompt sits unanswered the server drops the connection
+# after about two minutes and Ansible says UNREACHABLE (trial 3, incident 21), so check it is already accepted.
+check_host_key() {
+  local ip="$1"
+  if ! command -v ssh-keygen >/dev/null 2>&1; then warn "ssh-keygen not installed, skipping the host key check"; return; fi
+  if ssh-keygen -F "$ip" >/dev/null 2>&1; then
+    pass "SSH host key for $ip is already accepted"
+  else
+    fail "SSH host key for $ip is not in known_hosts. Run: ssh -i ~/.ssh/channelops ubuntu@$ip true  and answer yes now (an unanswered prompt makes the server drop the connection after about 2 minutes)"
+  fi
+}
+
 echo "Preflight ($MODE)"
 if [ "$MODE" = before ]; then
   check_my_ip
@@ -188,6 +200,7 @@ else
     check_tunnel "$ip" "the server"
     check_dns "$ip"
     check_ssh_port "$ip"
+    check_host_key "$ip"
   fi
 fi
 
