@@ -7,7 +7,7 @@ Backlog item: DEV-044.
 Format: **Decision**, **Why**, **Trade-off**. Add a new entry when a decision changes, and mark the old one
 "superseded" instead of deleting it.
 
-**Contents:** [Hosting](#1-host-on-aws-not-oracle-always-free) · [Region](#2-region-mumbai-ap-south-1) · [Tools](#3-terraform-ansible-and-compose-each-do-one-job) · [State](#4-terraform-state-in-s3-with-locking) · [Data services](#5-supabase-for-the-database-redis-as-a-container) · [IP and DNS](#6-no-reserved-ip-and-dns-done-by-hand) · [Images](#7-multi-architecture-images-pinned-by-digest) · [Pooler](#8-turn-off-prepared-statements-for-the-database-pooler) · [Fonts](#9-self-host-the-fonts) · [Gate](#10-publishing-waits-for-the-ci-checks) · [Security](#11-trivy-policy-fix-first-exceptions-expire) · [Workflow](#12-branches-and-pull-requests-merged-by-the-owner)
+**Contents:** [Hosting](#1-host-on-aws-not-oracle-always-free) · [Region](#2-region-mumbai-ap-south-1) · [Tools](#3-terraform-ansible-and-compose-each-do-one-job) · [State](#4-terraform-state-in-s3-with-locking) · [Data services](#5-supabase-for-the-database-redis-as-a-container) · [IP and DNS](#6-no-reserved-ip-and-dns-done-by-hand) · [Images](#7-multi-architecture-images-pinned-by-digest) · [Pooler](#8-turn-off-prepared-statements-for-the-database-pooler) · [Fonts](#9-self-host-the-fonts) · [Gate](#10-publishing-waits-for-the-ci-checks) · [Security](#11-trivy-policy-fix-first-exceptions-expire) · [Workflow](#12-branches-and-pull-requests-merged-by-the-owner) · [Monitoring](#13-monitoring-as-its-own-compose-project-on-a-4-gb-server)
 
 ---
 
@@ -119,3 +119,17 @@ Format: **Decision**, **Why**, **Trade-off**. Add a new entry when a decision ch
 - **Trade-off:** with one developer there is no second human reviewer, and branch protection is not available on a
   private free-plan repository, so the rule works by agreement. The review record (findings and what was done
   with each) is kept in `EVALUATION.md`.
+
+## 13. Monitoring as its own Compose project, on a 4 GB server
+
+- **Decision:** Prometheus, Alertmanager, Node Exporter, a blackbox prober, Loki, Alloy and Grafana run as an **optional, separate Compose
+  project** (`/opt/channelops/monitoring`, Ansible role `monitoring`), on a `t4g.medium` (4 GB). Grafana is the only part published
+  (HTTPS, its own login); everything else is bound to `127.0.0.1`. Alerts go by email through the SMTP settings in the vault.
+- **Why:** a separate project means `docker compose up --remove-orphans` in the app project can never remove it and a failing monitor can never
+  block or roll back a release. The stack needs roughly 0.7 to 1 GB next to the apps, which a 2 GB server cannot give. The role validates every settings file
+  with the tool's own checker before it starts anything.
+- **Trade-off:** about 0.27 USD more a day while running. Alloy mounts the Docker socket, and `:ro` does not limit the Docker API, so whoever takes
+  over that container could start containers on the host: **accepted** (a read-only socket proxy would remove it at the cost of another image). Logs are
+  scrubbed by patterns (passwords, tokens, bearer credentials, bot and Slack tokens, OAuth and session values, connection-string passwords, emails, the
+  last number of IPv4 client addresses in nginx lines), but IPv6 addresses, addresses inside container logs and personal data without a pattern (names)
+  are not removed. Retention is 7 days for metrics (1 GB cap) and logs.

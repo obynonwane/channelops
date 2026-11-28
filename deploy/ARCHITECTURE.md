@@ -62,6 +62,7 @@ Solid lines are traffic or actions. Dotted lines are one-off or manual links. we
 | Terraform | Creates the network, firewall, key pair, server and an Elastic IP (optional, and a new address on every rebuild), and destroys them | Your laptop, state in S3 |
 | Ansible | Installs Docker and nginx, gets certificates, writes secrets, runs migrations, starts the release, smoke-tests it | Your laptop, over SSH |
 | nginx | The only public listener. Terminates HTTPS, routes by hostname, rate-limits `/api/auth/` | The server |
+| Monitoring (optional) | Prometheus, Alertmanager, Node Exporter, blackbox probes, Loki, Alloy and Grafana. Grafana is published over HTTPS with its own login; the rest listens on `127.0.0.1` | The server, in a separate Compose project |
 | Docker Compose | Runs web, admin, api, worker and Redis, in a fixed start order, with health checks | The server |
 | Supabase Postgres | The database. Not managed by this project | Paris (`eu-west-3`) |
 | Namecheap | DNS for `app.`, `admin.` and `api.channelops.gatrevo.com`. Records are copied in by hand | Registrar |
@@ -73,6 +74,8 @@ Solid lines are traffic or actions. Dotted lines are one-off or manual links. we
 | nginx on 80 and 443 | Anyone | Security group allows `0.0.0.0/0` on these two ports. Port 80 only answers the certificate challenge and redirects to HTTPS |
 | SSH on 22 | Only the admin IP (`admin_cidr_blocks`), key login | Security group rule per address. A VPN or tunnel changes that address |
 | web 3000, admin 3002, api 3001 | Only nginx on the same machine | Containers publish on `127.0.0.1` only, and the security group has no rule for these ports |
+| Grafana (when monitoring is on) | Anyone who can sign in, over HTTPS only | nginx publishes it on 443 with a rate limit; over plain HTTP it answers 404. No anonymous access, no sign-up |
+| Prometheus, Alertmanager, Loki, Alloy | Only the server itself (use an SSH tunnel) | Bound to `127.0.0.1` |
 | Redis | Only the containers on the Compose network | Not published at all (the optional Redis UI is behind HTTPS, a password and an allowlist, and is off by default) |
 | Database | The api and worker, and the migration step, from the server | Two Supabase addresses in the vault: the transaction pooler (port 6543) for the running services, and the session pooler (port 5432) used only by the migrate step. The app turns off prepared statements for the transaction pooler (decision 8). Traffic leaves the server over TLS |
 
@@ -118,7 +121,9 @@ They do not talk to each other, so two values move by hand after every rebuild: 
 
 ## Not built yet
 
-- **Monitoring and logs.** There is no Prometheus, Grafana or Loki yet. Today you read `docker compose logs` and `/health/ready`.
+- **Monitoring is optional and was built last** (decision 13): metrics and alerts (Prometheus, Alertmanager, Node Exporter, health probes), logs (Loki, Alloy) and dashboards
+  (Grafana), in their own Compose project. Without `channelops_monitoring_enabled` you read `docker compose logs` and `/health/ready`. Not built: a socket proxy for Alloy,
+  and alert routes beyond one email address.
 - **Automated deployment.** The deploy is run by hand (DEV-029).
 - **Automatic rollback.** The previous settings are kept, but there is no rollback command (DEV-031).
 - **DNS automation** (DEV-058) and **customer sub-domains** (they need a wildcard record and certificate).

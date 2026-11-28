@@ -27,6 +27,6 @@ output "dns_records" {
     ["", "Type  Host (Namecheap)                 Full name                          Value"],
     [for h in ["app", "admin", "api"] : format("A     %-30s     %-33s  %s",
     trimsuffix("${h}.${var.dns_domain}", ".${var.dns_zone}"), "${h}.${var.dns_domain}", local.public_ip)],
-    ["(redis.${var.dns_domain} only if you enable the Redis UI)", ""]
+    ["(redis.${var.dns_domain} only if you enable the Redis UI; grafana.${var.dns_domain} only if you enable monitoring)", ""]
   ))
 }

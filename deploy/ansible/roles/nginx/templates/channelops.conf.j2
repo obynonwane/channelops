@@ -14,6 +14,9 @@ limit_req_zone $binary_remote_addr zone=api_auth:10m rate=10r/s;
 # Brake for the Redis UI (per client IP; the UI loads many small assets, so this is generous but not unlimited).
 limit_req_zone $binary_remote_addr zone=redis_ui:10m rate=10r/s;
 
+# Brake for Grafana's login page and API (per client IP).
+limit_req_zone $binary_remote_addr zone=grafana:10m rate=10r/s;
+
 # Unknown host names get nothing.
 server {
     listen 80 default_server;
@@ -27,7 +30,7 @@ server {
     ssl_reject_handshake on;
 }
 {% endif %}
-{% for site in nginx_sites %}
+{% for site in (nginx_sites_active | default(nginx_sites)) %}
 
 # ---- {{ site.name }}: {{ site.host }} -> 127.0.0.1:{{ site.port }} ----
 server {
@@ -63,9 +66,9 @@ server {
 
     client_max_body_size {{ site.max_body }};
 {% endif %}
-{% if site.name == 'redis' and not (nginx_tls | bool) %}
+{% if site.name in ['redis', 'grafana'] and not (nginx_tls | bool) %}
 
-    # Never serve the Redis UI (or ask for its password) over plain HTTP.
+    # Never serve the Redis UI or Grafana (or ask for their passwords) over plain HTTP.
     location / {
         return 404;
     }
@@ -86,6 +89,13 @@ server {
     auth_basic "Restricted";
     auth_basic_user_file {{ nginx_redis_ui_htpasswd }};
     limit_req zone=redis_ui burst=60 nodelay;
+{% endif %}
+{% if site.name == 'grafana' %}
+
+    # Grafana has its own login (no anonymous access, no sign-up). Keep it out of search engines and caches, and slow brute force.
+    add_header X-Robots-Tag "noindex, nofollow" always;
+    add_header Cache-Control "no-store" always;
+    limit_req zone=grafana burst=40 nodelay;
 {% endif %}
 {% if site.name == 'api' %}
 

@@ -132,7 +132,7 @@ check_inventory() {
 }
 
 domain_names() {
-  awk '/^channelops_domains:/ {f=1; next} f && /^[[:space:]]+(web|admin|api):/ {v = $2; gsub(/"/, "", v); sub(/#.*/, "", v); print v} f && /^[^[:space:]#]/ {f=0}' "$MAIN_YML" 2>/dev/null
+  awk '/^channelops_domains:/ {f=1; next} f && /^[[:space:]]+(web|admin|api|grafana):/ {v = $2; gsub(/"/, "", v); sub(/#.*/, "", v); print v} f && /^[^[:space:]#]/ {f=0}' "$MAIN_YML" 2>/dev/null
 }
 
 # First nameserver of the closest enclosing zone: strip labels until a zone answers (stop before a bare TLD).

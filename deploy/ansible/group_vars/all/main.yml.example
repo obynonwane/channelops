@@ -57,6 +57,10 @@ channelops_redis_ui_allow_cidrs: []
 #   ssh -L 9090:127.0.0.1:9090 -L 9093:127.0.0.1:9093 ubuntu@<server>
 # Use an instance with at least 4 GB (t4g.medium): the stack needs roughly 0.7 to 1 GB next to the apps.
 channelops_monitoring_enabled: false
+# Grafana is published at https://<channelops_domains.grafana> (HTTPS only, its own login). Add this under channelops_domains and
+# create the matching DNS A record. Over plain HTTP (channelops_tls_enabled: false) it is not published at all (404).
+#   channelops_domains:
+#     grafana: grafana.channelops.example.com
 # Where alert emails go. The SMTP password and username are in the vault (vault_alert_smtp_*).
 channelops_alert_email_to: ""            # for example your Mailtrap sandbox inbox address
 channelops_alert_email_from: "alerts@channelops.local"
