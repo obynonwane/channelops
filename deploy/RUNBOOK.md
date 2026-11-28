@@ -278,7 +278,7 @@ curl -s -XPOST http://127.0.0.1:9093/api/v2/alerts -H 'Content-Type: application
 ```
 
 **Grafana.** Published at `https://grafana.<your-domain>` (HTTPS only, behind Grafana's own login: no anonymous access, no sign-up).
-When monitoring is on, add a **fourth DNS record** (`grafana.channelops`, same IP, TTL 1 min) next to the other three. Sign in as `admin`
+When monitoring is on, add a **fourth DNS record** (`grafana.channelops`, same IP, TTL 1 min) next to the other three (a subdomain of the domain you already use, not a new domain; no record is needed for an HTTP-only run, and nothing else in the monitoring stack needs DNS). Sign in as `admin`
 with `vault_grafana_admin_password`; if `vault_grafana_viewer_password` is set there is also a read-only account `viewer` for a teammate
 (it can see the dashboards and change nothing). Two dashboards are loaded from code and cannot be edited in the browser: *ChannelOps: host
 and services* (service health, CPU, memory, disk, response times, alerts firing) and *ChannelOps: logs* (searchable logs by service, errors
