@@ -269,12 +269,12 @@ ssh -i ~/.ssh/channelops -L 9090:127.0.0.1:9090 -L 9093:127.0.0.1:9093 ubuntu@<i
 
 Check it on the server: `/opt/channelops/scripts/monitoring-smoke.sh` (prints `MONITORING SMOKE PASSED`).
 
-**Alert email with Gmail** (instead of a Mailtrap sandbox). Not yet proven on a server; this note is updated after the first run.
+**Alert email with Gmail** (instead of a Mailtrap sandbox). Proven in the run of 2026-11-28: the test, firing and resolved emails reached the Gmail inbox.
 
 1. Turn on 2-Step Verification for the Google account (App passwords do not appear without it). A work Google Workspace account may have App passwords disabled by an admin: use a personal or throwaway account.
 2. Google Account, Security, App passwords: create one named `channelops`. Google shows a 16-character code once. This is **not** your Gmail login password, which must never go into any file here.
 3. In `ansible/group_vars/all/main.yml` set `channelops_alert_smtp_host: smtp.gmail.com`, `channelops_alert_smtp_port: 587` (not 465: Alertmanager does not support implicit TLS), `channelops_alert_email_to` (the inbox that receives alerts) and `channelops_alert_email_from` (the same Gmail address, because Gmail rewrites other sender addresses).
-4. Put the login in the vault: `ansible-vault edit deploy/ansible/group_vars/all/vault.yml`, then set `vault_alert_smtp_username` (the full Gmail address) and `vault_alert_smtp_password` (the 16-character app password, with or without spaces). Do the same for `vault_grafana_admin_password` (at least 12 characters) and, optionally, `vault_grafana_viewer_password`.
+4. Put the login in the vault: `ansible-vault edit deploy/ansible/group_vars/all/vault.yml`, then set `vault_alert_smtp_username` (the full Gmail address) and `vault_alert_smtp_password` (the 16-character app password, with or without spaces). Do the same for `vault_grafana_admin_password` (at least 12 characters, only letters, digits and `_ . @ % + = : , -`: the settings check refuses anything else, such as `!` or `#`) and, optionally, `vault_grafana_viewer_password`.
 5. Check the spam folder if the test notification does not arrive. Deleting the app password in the Google account stops the emails and nothing else.
 
 **Send a test notification** (arrives by email about 30 seconds later; run on the server):
