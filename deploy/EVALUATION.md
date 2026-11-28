@@ -54,21 +54,22 @@ Start: a failure is injected or detected. End: the outside smoke script passes o
 | ---- | ----------- | ---- | ----------- | ------- |
 | 1. Stop the `api` container (09:25:10) | The outside probe: `/health/ready` gave 502 within 4 s. Web and admin stayed up (200 and 307) | The recovery command itself takes 12 s. The outage was 5 min 18 s (09:25:10 to 09:30:28) because the first recovery command failed | 2 commands. The first (`docker compose up -d`) failed: `permission denied` on `/opt/channelops/env/api.env`, which is root-only. The second used `sudo` | Recovered, `SMOKE PASSED` |
 | 2. Deploy a tag that does not exist (`v9.9.9`, 09:38:44) | Ansible failed at "Pull the release images" after 1.1 s: `manifest ... not found` | The run stopped after 1 min 47 s | 0 to keep the site up. 1 to restore the tag | The running release was untouched: containers still v0.1.1, no restart, site 200. But the host `.env` was left pointing at `v9.9.9` (incident 20) |
-| 2b. Same test repeated with the DEV-060 fix (trial 3, 12:29:57) | Ansible failed at the pull after 1.1 s | The run stopped after 1 min 49 s | 0 | The settings file was restored to `v0.1.1` by the run, containers untouched, `sudo docker compose up -d --wait` took 6 s: **fixed and verified** |
+| 2b. Same test repeated with the DEV-060 fix (trial 3, 12:29:57) | Ansible failed at the pull after 1.1 s (the whole run took 1 min 49 s) | 6 s for the recovery check `sudo docker compose up -d --wait` | 0 to restore the settings (done by the run); 1 command, the recovery check | The settings file was restored to `v0.1.1` by the run and the containers were untouched. This verifies the **failure-before-start** case on a real server; the failure-after-start case (where `.env` must be left alone) is covered only by the localhost tests |
 | 3. Smoke failure then roll back | Not run | n/a | n/a | Needs DEV-031 (rollback script), which is not built |
 
 ---
 
 ## Trial plan and safe failure scenarios
 
-**Trials (proposed): 3 manual trials**, with the last one being the recorded demo.
-Let's Encrypt allows 5 identical certificates a week per name. The operator counted two deploys on 2026-11-26, trial 1
-(2026-11-27) and trial 2 (2026-11-28): four used, **not checked against `crt.sh`**. Trial 3 (2026-11-28) issued certificates
-again without a rate-limit error, so the limit had not been reached, but the real count was never confirmed. The decision was
-to run without checking, because the deployment has an HTTP-only fallback (`channelops_tls_enabled: false`, see
-[RUNBOOK.md](RUNBOOK.md)) that makes the limit a nuisance, not a blocker. Do not add more rebuilds this week.
+**Trials: 3 manual trials were run** (2026-11-27 and 2026-11-28), the last one being the demo run. The scenarios below were the plan; the results are further down.
+Let's Encrypt allows 5 identical certificates a week for the same set of names (each of our three names is its own set). By the
+operator's own tally (two deploys on 2026-11-26, trials 1, 2 and 3), **five have been used, so there is no headroom**. The real
+count was never checked on `crt.sh`; trial 3 was issued without a rate-limit error, which only shows the fifth was allowed, not that
+any are left. The earliest certificates from 2026-11-26 stop counting around 2026-12-03 (the window is rolling). The decision was to run
+without checking, because the deployment has an HTTP-only fallback (`channelops_tls_enabled: false`, see [RUNBOOK.md](RUNBOOK.md))
+that makes the limit a nuisance, not a blocker. Any rebuild before about 2026-12-03 should use that fallback.
 
-**Safe failure scenarios (proposed), none of which touch the database:**
+**Safe failure scenarios (planned; 1 and 2 were run, 3 was not), none of which touch the database:**
 
 1. Stop one container (`docker compose stop api`), then recover with `docker compose up -d` and verify.
 2. Deploy an image tag that does not exist. The deploy should fail before replacing anything, and the
@@ -99,7 +100,7 @@ State these in the report. Do not generalise from a few trials.
 | 0 (not a base) | 2026-11-26 | v0.1.0  | n/r   | n/r      | n/r    | n/r    | n/r   | Success | 3            |
 | 1 (rehearsal)  | 2026-11-27 | v0.1.1  | 30 s* | 70 min   | 5 min 19 s | 5 s | 1 h 51 min | Success; 5 incidents (incident 18, not idempotent, fixed afterwards in PR 14) | 3 planned, 2 unplanned |
 | 2 (rehearsal)  | 2026-11-28 | v0.1.1  | 41 s  | 2 min 45 s | 5 min 00 s | 5 s | 10 min 25 s | Success, second run `changed=0` | 2 (Namecheap, vault password) |
-| 3 (demo run)   | 2026-11-28 | v0.1.1  | 40 s  | 1 min 51 s | 5 min 09 s | 5 s | 16 min 13 s | Success, second run `changed=0` | 2 planned, 1 unplanned (host key) |
+| 3 (demo run)   | 2026-11-28 | v0.1.1  | 40 s  | 1 min 51 s | 5 min 09 s | 5 s | 16 min 13 s* | Success after one failed attempt; second run `changed=0` | 2 planned, 1 unplanned (host key) |
 
 `n/r` means not recorded. Trial 0 facts: `terraform apply` created 13 resources (the instance took 17 s, the
 Elastic IP 3 s), cloud-init finished at 14:15:25, Ansible ended with `ok=43 changed=27 failed=0`, and the
@@ -137,6 +138,8 @@ Notes per trial (what went wrong, what a human had to fix):
     Terraform output, so the wrong-address mistake of trial 1 could not repeat.
   - Teardown 1 min 16 s (09:41:47 to 09:43:03), AWS checked empty afterwards.
   - From the first `apply` to a working site: 10 min 25 s, against 1 h 51 min in trial 1.
+- *Trial 3's 16 min 13 s includes the failed first Ansible attempt and the wait behind it (about 6 min); without that delay it
+  would have been about 10 min, as in trial 2.
 - Trial 3 (2026-11-28, times in UTC, T0 12:09:04 to T5 12:25:17, with the preflight checks, the DEV-060 fix and the 1-minute TTL):
   - Preflight `before` passed (it had failed twice earlier the same day because WARP was back on, which is what it is for).
   - Infra 40 s; DNS 1 min 51 s (apply finished 12:09:44, all three names resolving 12:11:35); `preflight.sh after` passed all 10
@@ -154,7 +157,8 @@ Notes per trial (what went wrong, what a human had to fix):
   - **Failure test 2 repeated** (12:29:57 to 12:31:46, a tag that does not exist): the pull failed after 1.1 s, the rescue
     ran "Put the previous release settings back" (`changed`) and printed that the settings were put back; the settings
     file again named `v0.1.1`, the containers were untouched (healthy, up 9 minutes), and `sudo docker compose up -d --wait`
-    finished in 6 s without trying to pull the missing image. **DEV-060 is verified on a real server.**
+    finished in 6 s without trying to pull the missing image. **The failure-before-start case of DEV-060 is verified on a real
+    server**; the failure-after-start case (settings left alone) is covered only by the localhost tests.
   - Teardown 1 min 06 s (12:33:05 to 12:34:11), AWS checked empty afterwards.
 
 ---
@@ -359,15 +363,18 @@ One entry per incident, in the order they were recorded. Add new ones as they ha
     - Fix: in PR 16 (DEV-060): the pull moved inside the release block, and a failure before the start step restores
       `.env` from `.env.previous`. A failure at or after the start step leaves `.env` alone, because containers may
       already be replaced. Verified on a real server in trial 3 (failure test 2b): the settings were restored, the containers
-      were untouched and the recovery command worked.
+      were untouched and the recovery command worked. Only the failure-before-start case was run on a real server; the
+      failure-after-start case is covered by the localhost tests.
     - Lesson: a release that fails safely is not the same as one that leaves the host recoverable.
 21. **The SSH host-key prompt timed out the first Ansible run** (2026-11-28)
     - Found by: trial 3. `UNREACHABLE ... Connection closed by <ip> port 22` right after "Are you sure you want to continue
       connecting?" had sat unanswered for about 3 minutes (12:12:28 to 12:15:23).
-    - Cause: the server drops a connection that has not logged in within about two minutes, and the first connection to a
-      new server needs a manual `yes`. It is a hidden manual step that nothing checked.
+    - Cause (inferred, not tested): sshd drops a connection that has not logged in within its login grace time, which defaults to
+      120 s, and the first connection to a new server needs a manual `yes`. The wait here was about 3 minutes, so the drop
+      may have come earlier than the prompt was answered. It is a hidden manual step that nothing checked.
     - Fix: `preflight.sh after` now fails when the host key is not in `known_hosts` and prints the command to run (DEV-062,
-      PR 23); the runbook says to accept the key first.
+      PR 23); the runbook says to accept the key first. The check was exercised by stub tests only; it has not yet been run
+      against a live server with an unaccepted key.
     - Time lost: about 6 minutes (the failed attempt and the wait behind it).
     - Lesson: a connection that waits for a human is a time bomb. Every manual prompt in the path should be checked
       before the step that depends on it.
