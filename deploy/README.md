@@ -213,7 +213,8 @@ For when you destroyed the server and want it back. The images are already publi
 one-time setup (tools, vault, state bucket, `terraform.tfvars`, `backend.hcl`, SSH key) is done.
 The IP address is new every time, so DNS and `hosts.ini` must be updated.
 
-1. **Check your IP** matches `admin_cidr_blocks` in `terraform/terraform.tfvars`, and turn off any VPN:
+1. **Run `scripts/preflight.sh before`** (from this folder). It checks the items below and tells you what to fix.
+   **Check your IP** matches `admin_cidr_blocks` in `terraform/terraform.tfvars`, and turn off any VPN:
    `curl -s https://checkip.amazonaws.com`. If it differs, edit the file. A VPN or security tunnel (for example
    Cloudflare WARP) changes both the address you appear from and the route to the server, so keep it off for the
    whole run. Turning it on or off changes your address, so check again.
@@ -250,6 +251,7 @@ The IP address is new every time, so DNS and `hosts.ini` must be updated.
    ```
    Only the IP changes. Keep `ansible_ssh_private_key_file=~/.ssh/channelops` at the end of the line.
    If you skip this, Ansible tries the old address and fails with `UNREACHABLE ... Operation timed out`.
+   Run `scripts/preflight.sh after` here: it checks the inventory IP, DNS and TTL, the route and the SSH port.
 5. **Deploy.**
    ```bash
    cd ../ansible

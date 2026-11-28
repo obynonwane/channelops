@@ -46,6 +46,7 @@ Do all of it the day before. A failed step on camera costs more than ten minutes
 | 4 | Your IP matches the firewall rule | `curl -s https://checkip.amazonaws.com` equals `admin_cidr_blocks` in `terraform/terraform.tfvars`. Check again right before recording and **turn off any VPN or tunnel (for example Cloudflare WARP)**: it changes your address and can block SSH and HTTPS to the new server |
 | 4b | No tunnel in the way | Run `route -n get 1.1.1.1` and read the `interface:` line: your normal interface (`en0`), not `utun…`. Quit Cloudflare WARP or any VPN and leave it off for the whole recording |
 | 4c | Zone is set | `availability_zone_index = 1` is in `terraform/terraform.tfvars`, so every Terraform command uses the same zone |
+| 4d | Preflight passes | `scripts/preflight.sh before` prints `PREFLIGHT PASSED`: your IP matches the firewall rule, no tunnel, release tag and digests set |
 | 5 | Vault password to hand | You type it at the Ansible prompt |
 | 6 | Supabase backup taken | Dashboard → Database → Backups |
 | 7 | Old DNS records deleted | Namecheap → Advanced DNS: no `app/admin/api.channelops` records, so you show them being added. When you add them, set the **TTL to 1 min** (the default 30 min made trial 1 wait 70 min) |
@@ -121,6 +122,8 @@ Put that line in `inventory/hosts.ini`, then add the key to the end of the line:
 [channelops]
 channelops-app ansible_host=<new ip> ansible_user=ubuntu ansible_ssh_private_key_file=~/.ssh/channelops
 ```
+Run the checks before Ansible: `scripts/preflight.sh after` (from `deploy/`). It confirms that `hosts.ini` has the server's IP, the three
+names resolve to it with a short TTL, no tunnel is in the way, and SSH answers. Each failure says what to fix.
 Optional check that SSH works: `ssh -i ~/.ssh/channelops ubuntu@<new ip> uname -m` prints `aarch64`.
 
 ### 5. Configure and deploy (about 5 min, the main event)
