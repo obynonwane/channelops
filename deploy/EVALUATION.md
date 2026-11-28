@@ -61,9 +61,10 @@ Start: a failure is injected or detected. End: the outside smoke script passes o
 ## Trial plan and safe failure scenarios
 
 **Trials (proposed): 3 manual trials**, with the last one being the recorded demo.
-Let's Encrypt allows 5 certificates a week per hostname. Two deploys on 2026-11-26 and trial 1 (2026-11-27) used three by the operator's count, and trial 2 (2026-11-28) used a
-fourth. The recorded demo needs the fifth, so wait for the week to roll over (about 2026-12-03) or check `crt.sh` first.
-Do not add extra rehearsals without checking this.
+Let's Encrypt allows 5 certificates a week per hostname. The operator counts two deploys on 2026-11-26, trial 1 (2026-11-27) and trial 2 (2026-11-28): four used, **not checked
+against `crt.sh`** (the earlier plan counted one for 2026-11-26). The recorded demo would be the fifth with no spare, so
+run it after the week rolls over (about 2026-12-03), or confirm a spare certificate on `crt.sh` first. Do not add
+extra rehearsals.
 
 **Safe failure scenarios (proposed), none of which touch the database:**
 
@@ -94,8 +95,8 @@ State these in the report. Do not generalise from a few trials.
 | Trial          | Date       | Release | Infra | DNS wait | Config | Verify | Total | Outcome | Manual steps |
 | -------------- | ---------- | ------- | ----- | -------- | ------ | ------ | ----- | ------- | ------------ |
 | 0 (not a base) | 2026-11-26 | v0.1.0  | n/r   | n/r      | n/r    | n/r    | n/r   | Success | 3            |
-| 1 (rehearsal)  | 2026-11-27 | v0.1.1  | 30 s* | 70 min   | 5 min 19 s | 5 s | 1 h 51 min | Success; 5 incidents, 4 worked around, 1 open (incident 18) | 3 planned, 2 unplanned |
-| 2 (rehearsal)  | 2026-11-28 | v0.1.1  | 41 s  | 3 min 26 s | 5 min 00 s | 5 s | 10 min 25 s | Success, second run `changed=0` | 2 (Namecheap, vault password) |
+| 1 (rehearsal)  | 2026-11-27 | v0.1.1  | 30 s* | 70 min   | 5 min 19 s | 5 s | 1 h 51 min | Success; 5 incidents (incident 18, not idempotent, fixed afterwards in PR 14) | 3 planned, 2 unplanned |
+| 2 (rehearsal)  | 2026-11-28 | v0.1.1  | 41 s  | 2 min 45 s | 5 min 00 s | 5 s | 10 min 25 s | Success, second run `changed=0` | 2 (Namecheap, vault password) |
 | 3 (demo)       |            |         |       |          |        |        |       |         |              |
 
 `n/r` means not recorded. Trial 0 facts: `terraform apply` created 13 resources (the instance took 17 s, the
@@ -106,9 +107,10 @@ says nothing about normal speed.
 Notes per trial (what went wrong, what a human had to fix):
 
 - Trial 1 (2026-11-27, times in UTC, T0 10:31:29 to T5 12:22:57):
-  - The columns add up to about 76 min. The other 35 min of the 1 h 51 min total is human and recovery time that
-    no column holds: the capacity failure and cancelled apply (about 10 min), the wrong `hosts.ini` and the VPN tunnel
-    (about 27 min), and waiting between steps. Manual steps: 3 planned (Namecheap, `hosts.ini`, vault password) and
+  - The columns add up to about 76 min of the 1 h 51 min total. The rest, roughly 35 min, is human and recovery time
+    that no column holds, mainly the wrong `hosts.ini` and the VPN tunnel (incidents 15 and 17) and waiting between
+    steps. The capacity failure (incident 14, about 10 min) ran before the apply that is counted as Infra. These
+    figures are approximate and overlap; they are not meant to sum exactly. Manual steps: 3 planned (Namecheap, `hosts.ini`, vault password) and
     2 unplanned (firewall address, zone switch).
   - *Infra: the first apply hit `InsufficientInstanceCapacity` in `ap-south-1a` and lost about 10 minutes
     (incident 14). The apply that worked, in `ap-south-1b`, took 30 s (10:41:16 to 10:41:46).
@@ -124,7 +126,7 @@ Notes per trial (what went wrong, what a human had to fix):
     not to create a test account in the live database was made on purpose.
 - Trial 2 (2026-11-28, times in UTC, T0 09:05:54 to T5 09:16:19, with the idempotency fix from PR 14):
   - Infra 41 s (first try, `availability_zone_index=1`). Server created in 16 s.
-  - DNS wait 3 min 26 s (09:06:35 to 09:09:20). The records had a 60 s TTL this time (trial 1: 70 min).
+  - DNS wait 2 min 45 s (09:06:35 to 09:09:20, apply finished to all three names resolving). The records had a 60 s TTL this time (trial 1: 70 min).
   - Config: Ansible 09:10:05 to 09:15:05, `ok=47 changed=27 failed=0`, `SMOKE PASSED`. Outside smoke 5 s.
   - **Second Ansible run 09:17:41 to 09:19:21 (1 min 40 s): `ok=41 changed=0 failed=0`.** The HTTP-phase nginx tasks
     were skipped, nginx was not reloaded, the container fingerprint did not change, and the site stayed at 200.
@@ -188,11 +190,11 @@ first runs the `ci` checks, and a full tag release (checks plus cached builds) t
 | `ci` workflow runs on pull requests | 9 (6 success, 3 failure)       | See below                     |
 | First Trivy scan of the repository  | 4 critical and 20 high         | All had a fix; 0 after PR 7   |
 | Review findings across 3 PRs        | 16 (9 fixed)                   | See the review table below    |
-| Latency of the database round trip (Mumbai to Paris) | about 228 ms | `/health/ready` median 228 ms against `/health` 2 ms, measured on the server |
+| Cost of the readiness check (database, migrations and Redis checks, Mumbai to Paris) | about 228 ms | `/health/ready` median 228 ms against `/health` 2 ms, measured on the server. Not a per-query figure: it runs more than one check |
 | Landing page, on the server | 252 ms median | 30 requests, p95 281 ms |
 | Landing page, from a laptop in Europe over HTTPS | about 1.7 s | 293 ms to connect and 592 ms to finish TLS, 211 KB: mostly distance |
 | Memory and CPU at rest | 866 of 1834 MB used, CPU near 0 % | Swap unused, disk 18 % of 38 GB |
-| Light load (laptop, 300 requests at 10 parallel to `/health`) | 120 returned 200 and 180 returned 429 | The API's own rate limiter answered. nginx limits only `/api/auth/`. Not a capacity figure |
+| Light load (2026-11-28, laptop, 300 requests at 10 parallel to `/health`) | 120 returned 200 and 180 returned 429 | **Invalid as a capacity test:** the API's own rate limiter answered most requests (nginx limits only `/api/auth/`). Shows the limiter works. A real load test must stay under its threshold |
 
 The 3 failed `ci` runs were all findings the check exists to find: Trivy on PR 8 before the admin fix, the admin
 typecheck on PR 8 (`next typegen` on Next 15.3.3), and the planted failing test on demo PR 9.

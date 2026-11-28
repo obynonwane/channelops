@@ -168,7 +168,7 @@ The state bucket, the Supabase database and the GitHub images are untouched, so 
 | `dig` still shows the old IP for a while | The TTL is too long. Ask the registrar's own nameserver (`dig @dns1.registrar-servers.com app.<domain>`): if it has the new IP, it is only caching. Set the TTL to 1 minute next time |
 | `terraform apply` shows a replacement or destroy you did not expect | **Stop and do not type yes.** Read the plan first |
 
-Re-running Ansible is safe to do after a failure: each run continues from where the last one stopped. It is not yet fully idempotent (DEV-020): each run rewrites the nginx config and reloads nginx, so the site can briefly lose HTTPS. Do not re-run it while someone is using the site.
+Re-running Ansible is safe to do after a failure: each run continues from where the last one stopped. A run on an unchanged server changes nothing (trial 2: second run `changed=0`, nginx not reloaded, PR 14), so repeating it is safe.
 
 ---
 
