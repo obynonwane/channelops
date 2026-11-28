@@ -15,7 +15,9 @@ where that feature is not available. So it works by agreement. Follow it anyway.
 
 1. **Find the issue, or create it first.** Backlog issues live in this repository's Issues tab (moved here on 2026-11-28 from the separate
    backlog repository `devops-cloud-project`) and on the project board "Cloud Infrastructure and CI/CD". The `DEV-NN` ID is in
-   the title and is not the issue number: DEV-001 to DEV-062 are issues #28 to #89 (DEV number plus 27). If the work has no issue (a bug,
+   the title and is not the issue number. For the migrated items, DEV-001 to DEV-062 are issues #28 to #89 (DEV number plus
+   27); **that offset applies only to those**. For DEV-063 onwards, look the number up in the Issues tab (pull requests and issues
+   share one number sequence). If the work has no issue (a bug,
    an incident, a follow-up), create one **before** you branch: next `DEV-NN` ID in the title, the `epic:`,
    `priority:` and `scope:` labels, a milestone, and Todo on the board. Use the **Backlog item** issue form, or copy the body headings from an existing
    issue such as DEV-056 (#83): **Goal**, **Planning** (ID, epic, priority, size, milestone), **Acceptance criteria**
@@ -32,7 +34,7 @@ where that feature is not available. So it works by agreement. Follow it anyway.
 4. **Run the checks** for every app you touched (see below). They must pass before you open the PR.
 5. **Commit** with the format in `CLAUDE.md`: `type: short summary`, then bullets that name the test files.
 6. **Push the branch and open a PR into `main`.** Fill in the PR template. Link the issue by its number, for
-   example `Refs #73` (`Closes #73` closes it when the PR merges). Older PRs link to the previous repository; those links redirect.
+   example `Refs #73` (`Closes #73` closes it when the PR merges). Older PRs link to the previous repository; the issues were moved with `gh issue transfer`, so those links redirect to the new issue (checked for DEV-046, old #46, now #73).
 7. **Review.** Run `/code-review` on the PR in Claude Code and read the findings. Fix what is real, and say
    in the PR what you accepted or declined and why. Wait for the PR checks (`ci`: api, worker, web, admin and Trivy; the image builds; the secret scan).
 8. **Merge it yourself** once checks are green and you have reviewed it. Delete the branch.

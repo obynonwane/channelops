@@ -12,7 +12,9 @@ then tracking who confirmed.
 | `CLAUDE.md`        | the stack, naming rules, migration rules and definition of done  |
 | `CONTRIBUTING.md`  | how to make a change: branch, pull request, checks, release      |
 | `deploy/README.md` | deploying to AWS, redeploying and tearing down                   |
-| Issues tab         | the backlog (DEV-001 onwards) and the project board "Cloud Infrastructure and CI/CD" |
+
+The backlog (DEV-001 onwards) is in this repository's [Issues tab](https://github.com/obynonwane/channelops/issues) and on the
+project board "Cloud Infrastructure and CI/CD".
 
 ## The four apps
 

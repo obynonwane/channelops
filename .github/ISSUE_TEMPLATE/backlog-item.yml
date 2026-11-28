@@ -1,6 +1,7 @@
 name: Backlog item
-description: A unit of work with acceptance criteria. Use the next DEV-NN ID in the title.
+description: A planned unit of work with acceptance criteria. Use the next DEV-NN ID in the title.
 title: "[DEV-NN] "
+labels: ["backlog"]
 body:
   - type: textarea
     id: goal
@@ -10,17 +11,35 @@ body:
       placeholder: "One or two sentences."
     validations:
       required: true
-  - type: textarea
-    id: planning
+  - type: dropdown
+    id: priority
     attributes:
-      label: Planning
-      description: "Add the matching labels (epic:, priority:, scope:) and the milestone after creating the issue."
-      placeholder: |
-        - Backlog ID: DEV-NN
-        - Epic:
-        - Priority: P0, P1 or P2
-        - Relative size: S, M or L
-        - Milestone: M1, M2, M3 or M4
+      label: Priority
+      description: Also add the matching priority: label after creating the issue.
+      options: ["P0", "P1", "P2"]
+    validations:
+      required: true
+  - type: dropdown
+    id: size
+    attributes:
+      label: Relative size
+      options: ["S", "M", "L"]
+    validations:
+      required: true
+  - type: dropdown
+    id: milestone
+    attributes:
+      label: Milestone
+      description: Also set the milestone after creating the issue.
+      options: ["M1 - Ready to build", "M2 - Build and provision", "M3 - Release and observe", "M4 - Evaluate and hand over"]
+    validations:
+      required: true
+  - type: input
+    id: epic
+    attributes:
+      label: Epic
+      description: "Also add the matching epic: and scope: labels after creating the issue."
+      placeholder: "for example Delivery"
     validations:
       required: true
   - type: textarea
