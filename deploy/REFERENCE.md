@@ -28,7 +28,7 @@ Why this size:
 - Move to `t4g.medium` (4 GB) if `docker stats` shows memory pressure. `t4g.micro` (1 GB) is too small.
 - CPU credits are set to `standard`, so a busy server slows down instead of being billed extra.
 
-Setting `budget_alert_email` in `terraform.tfvars` would create an email alert when spending passes 80% of `monthly_budget_usd`. It is **optional and was deliberately not configured** (owner decision, 2026-11-28): spending is controlled by destroying the server after every run.
+Setting `budget_alert_email` in `terraform.tfvars` would create an email alert at 80% of actual spend and at 100% of forecast spend against `monthly_budget_usd`. It is **optional and was deliberately not configured** (owner decision, 2026-11-28): spending is controlled by destroying the server after every run.
 
 ## Region
 
@@ -188,7 +188,7 @@ RedisInsight lets you see and delete queued jobs. It has no login of its own.
 
 **Limits.** Restoring the database means restoring a Supabase backup; no restore test into an isolated local database has been run
 (DEV-039 criterion 2 is still open). Migrations have a DOWN, but a code rollback does not roll data back (see "Migrations and
-rollback"). Which Supabase plan is in use, and so whether it keeps automatic backups, was not checked: the owner decided on 2026-11-28 not to check, and the risk is accepted.
+rollback"). Which Supabase plan is in use, and so whether it keeps automatic backups, was not checked: the owner decided on 2026-11-28 not to check, and the risk is accepted. DEV-039 criterion 2 (the restore test) stays open; nothing has waived it.
 
 ## Terraform state
 
@@ -210,7 +210,8 @@ rollback"). Which Supabase plan is in use, and so whether it keeps automatic bac
 
 - The real domain and whether you want customer sub-sites (wildcard certificate, extra nginx blocks).
 - A budget alert email: decided not to set one (2026-11-28); the Terraform support stays, off by default.
-- A Redis volume backup plan and a Supabase backup plan: decided not to verify or build them (2026-11-28); the risk is accepted (see PLAN.md).
+- Checking the Supabase plan's backup features: decided not to (2026-11-28); the risk is accepted (see PLAN.md). The advice to take a backup before the first deploy against a database (README) is unchanged.
+- A Redis volume backup plan: still open (snapshot the disk if queued jobs matter).
 - Whether the admin app should keep its two (empty) browser API-key settings or use the sign-in cookie only.
 - Removing `DOCKER_DEFAULT_PLATFORM=linux/amd64` for local use once multi-arch images exist.
 
