@@ -1,0 +1,46 @@
+# REVIEW.md
+
+The standard `/code-review` applies to a pull request in this repository (see `CONTRIBUTING.md` step 7). The
+reviewer reports findings against these passes. The owner decides what to fix and merges. Neither the tool nor
+the author approves their own work without the other.
+
+## Passes
+
+1. **Issue and scope.** Does the PR link a backlog issue (or say why none is needed)? Does the diff do what the
+   issue's acceptance criteria say, with one purpose and nothing unrelated?
+2. **Decisions.** Does the diff contradict an accepted ADR in `docs/adr/` or the locked stack in `CLAUDE.md`? A
+   change to a settled decision needs its own ADR. A silent contradiction is Important. Does a new ADR appear in
+   the index?
+3. **Contract stability.** Is the API contract between api and web unchanged, or is the PR marked as needing
+   api and web released together? Are environment variable names and ports unchanged, or renamed everywhere
+   (`.env.example`, Compose, Ansible)? Does every migration have a working DOWN, avoid editing an applied
+   migration, and replay on an empty database?
+4. **Correctness.** Does the code do what its tests and comments claim? Check the product rules in
+   `CLAUDE.md`: routes handle HTTP only, services hold logic, repositories hold queries; `send_at` in UTC; the
+   `env` gate between test and production targets; Zod on every external input; no `any`.
+5. **Safety.** Can this put a secret into code, a log, an image or telemetry? Does it open a port, widen the
+   security group, or bind a service to something other than `127.0.0.1`? Does it weaken a Trivy rule or add an
+   exception without a reason, an owner and an expiry date? Does it make tenants able to see each other's data?
+6. **Tests.** Does every new route, service or sender have a test that would fail if the behavior broke? Was a
+   test, type or validator loosened to make a run pass? Was the bug fixed with a test that fails without the fix?
+7. **Docs currency.** Do `CLAUDE.md`, `CONTRIBUTING.md`, the `deploy/` docs and each app's `.env.example` still
+   describe what the code does? Is a measured number in a doc still true?
+
+## Severity
+
+- **Important:** a contradicted ADR, a secret leak path, a tenant data leak, a port or firewall opened without a
+  stated reason, a migration without a DOWN or one that edits an applied migration, an API contract change
+  without a joint release note, a new route or service with no test, a loosened check, a missing issue link.
+- **Nit:** naming, comment wording, minor duplication, style. Report at most five nits per review.
+
+Report Important findings first. For each, name the pass it breaks and say what to change.
+
+## Recording the outcome
+
+In the PR, list each finding with a disposition: fixed, accepted (with the reason) or later (with the issue
+number). This is the review record that `deploy/EVALUATION.md` summarizes.
+
+## Exclusions
+
+- Generated files: `SAAS_PRD.html` (built from `SAAS_PRD.md`), lockfiles, and Terraform state or plan output.
+- `docs/adr/` accepted ADRs: review a new or superseding ADR, not the old text.
