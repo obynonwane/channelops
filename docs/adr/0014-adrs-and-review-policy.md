@@ -23,3 +23,6 @@ PR already carry that, so they would be ceremony.
 ## Alternatives considered
 - Keep `DECISIONS.md` and add rules for editing it: nothing stops an in-place rewrite.
 - Adopt the full polyscope unit-of-work folders: too heavy for one developer on this project.
+
+## Later changes
+The per-unit documents left out here were adopted for multi-PR work by ADR 0015 (2026-11-29). The decision above is unchanged.
