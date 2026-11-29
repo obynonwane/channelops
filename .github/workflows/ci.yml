@@ -132,6 +132,20 @@ jobs:
       - run: npx next typegen
       - run: npm run typecheck
 
+  # SAAS_PRD.html is generated from SAAS_PRD.md (python3 build_prd_html.py). Fail if the markdown changed and the
+  # HTML was not regenerated. Pull requests only: a stale viewer must not block publishing a release.
+  prd-html:
+    name: prd-html (generated file is current)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Regenerate and compare
+        run: |
+          python3 build_prd_html.py
+          git diff --exit-code --stat SAAS_PRD.html || { echo "SAAS_PRD.html is stale: run python3 build_prd_html.py and commit it" >&2; exit 1; }
+
   # Security policy: see "Security scanning policy" in CONTRIBUTING.md. In short, the check fails on any
   # CRITICAL or HIGH finding that has a fix available, and on any secret. Anything we accept is listed in
   # .trivyignore.yaml with a reason, an owner and an expiry date.
