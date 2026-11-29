@@ -1,6 +1,6 @@
 ---
 stage: intent
-status: draft
+status: accepted
 author: Obinna Johnson
 created: 2026-11-29
 branch: feat/dev-073-mobile-responsive-dashboard
@@ -43,6 +43,9 @@ pages may be degraded on a phone (PRD section 45.8).
 - Any API contract change means api and web are released together.
 
 ## Open questions
+Accepted by the owner on 2026-11-29 as written, without answers to these. They are carried forward to the spec, where the
+recommended default stands unless the owner says otherwise.
+
 - [ ] Are PWA install, browser push notifications (PRD 37.3) and biometric re-confirmation before approving (37.4) in this unit, or later ones? Owner: Obinna. My recommendation: later, as separate units. They add a service worker, a push provider and a device-auth flow, which is most of the risk, and approving on a phone does not depend on them.
 - [ ] Is there an approval workflow in the product today, and on which plan? Starter has none (CLAUDE.md pricing table). The spec stage will read the code to answer this; if it is missing the unit grows. Owner: spec stage.
 - [ ] What phone widths and browsers count as supported? Proposed: 375px and 390px wide, current Safari on iOS and Chrome on Android. Owner: Obinna.
