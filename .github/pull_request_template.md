@@ -28,6 +28,10 @@
 
 <!-- Be honest: anything you could not test, and why. -->
 
+## Decisions
+
+- [ ] No new or changed architectural decision, or I added an ADR in `docs/adr/` (and its index line)
+
 ## Review
 
-- [ ] I ran `/code-review` and handled the findings (accepted or declined, with a reason)
+- [ ] I ran `/code-review` (it applies `REVIEW.md`) and handled the findings (fixed, accepted with a reason, or later with an issue)

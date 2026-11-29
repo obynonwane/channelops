@@ -1,0 +1,63 @@
+# Architecture Decision Records
+
+An ADR records one significant decision: the problem that forced it, the decision, and what it makes easier
+or harder. Code shows what the system does; the ADR shows why that path was chosen, so it can be revisited
+with the original reasons in hand.
+
+## Conventions
+
+- **One decision per file.** Filename `NNNN-short-kebab-title.md`, numbers zero-padded and never reused,
+  even if an ADR is rejected or superseded.
+- **When one is needed:** a change makes a new architectural decision, or changes one an accepted ADR (or the
+  locked stack in `CLAUDE.md`) already makes. It is about decisions, not files. A bug fix or a feature built
+  inside an existing decision needs no ADR.
+- **Immutable once Accepted.** Do not rewrite the decision. To change course, write a new ADR and set the old
+  one's status to `Superseded by NNNN`. The `Status:` line and a `Later changes` section may be updated; the
+  rest may not.
+- **Status** is one of: `Proposed`, `Accepted`, `Rejected`, `Deprecated`, `Superseded by NNNN`.
+- **Proposed to Accepted:** the PR that carries the change is the proposal. The ADR is `Proposed` while that
+  PR is open and flips to `Accepted` in the commit that merges it. The owner decides.
+- **Add the ADR to the index below in the same PR.** Link the issue it comes from.
+
+## Template
+
+```markdown
+# NNNN. Title
+
+- Status: Proposed | Accepted | Rejected | Deprecated | Superseded by NNNN
+- Date: YYYY-MM-DD
+- Issue: #NN
+
+## Context
+The problem and the constraints that matter.
+
+## Decision
+The decision, stated plainly.
+
+## Consequences
+What becomes easier or harder, including new obligations and risks.
+
+## Alternatives considered
+The options that were weighed, and why they were not chosen.
+```
+
+## Index
+
+ADRs 0001 to 0013 were carried over on 2026-11-29 from `deploy/DECISIONS.md` (Decision, Why and Trade-off
+became Decision, Context and Consequences). Their content is unchanged, so they have no Alternatives section
+where the original did not name one.
+
+- [0001. Host on AWS, not Oracle Always Free](0001-host-on-aws-not-oracle-always-free.md): Accepted
+- [0002. Region: Mumbai (`ap-south-1`)](0002-region-mumbai-ap-south-1.md): Accepted
+- [0003. Terraform, Ansible and Compose each do one job](0003-terraform-ansible-and-compose-each-do-one-job.md): Accepted
+- [0004. Terraform state in S3 with locking](0004-terraform-state-in-s3-with-locking.md): Accepted
+- [0005. Supabase for the database, Redis as a container](0005-supabase-for-the-database-redis-as-a-container.md): Accepted
+- [0006. No reserved IP, and DNS done by hand](0006-no-reserved-ip-and-dns-done-by-hand.md): Accepted
+- [0007. Multi-architecture images, pinned by digest](0007-multi-architecture-images-pinned-by-digest.md): Accepted
+- [0008. Turn off prepared statements for the database pooler](0008-turn-off-prepared-statements-for-the-database-pooler.md): Accepted
+- [0009. Self-host the fonts](0009-self-host-the-fonts.md): Accepted
+- [0010. Publishing waits for the CI checks](0010-publishing-waits-for-the-ci-checks.md): Accepted
+- [0011. Trivy policy: fix first, exceptions expire](0011-trivy-policy-fix-first-exceptions-expire.md): Accepted
+- [0012. Branches and pull requests, merged by the owner](0012-branches-and-pull-requests-merged-by-the-owner.md): Accepted
+- [0013. Monitoring as its own Compose project, on a 4 GB server](0013-monitoring-as-its-own-compose-project-on-a-4-gb-server.md): Accepted
+- [0014. Decisions are recorded as ADRs and reviewed against REVIEW.md](0014-adrs-and-review-policy.md): Accepted

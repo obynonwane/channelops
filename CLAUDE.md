@@ -284,6 +284,10 @@ Do not commit, do not report completion, do not move on until every box is check
 ### 1. Read the PRD first, and have an issue
 Every change links a backlog issue, or states why none is needed. Create it first if it is missing (`CONTRIBUTING.md` step 1).
 
+Decisions are recorded in `docs/adr/` (one immutable file each, see its README). A change that makes a new architectural
+decision, or changes one an accepted ADR or the locked stack above already makes, needs a new ADR in the same PR. Do not
+edit an accepted ADR; supersede it. `REVIEW.md` is the standard `/code-review` applies.
+
 Before writing any code for a feature, read the relevant PRD section (`SAAS_PRD.md`).
 If the spec is ambiguous, use the most conservative interpretation and note it in the commit message.
 
