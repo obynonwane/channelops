@@ -7,7 +7,7 @@
 AWS bills every public IPv4 address by the hour, so reserving one between runs would add about 0.12 USD a day while nothing is running, and copying three records takes a minute.
 
 ## Decision
-the Elastic IP is created and destroyed with the stack, and the DNS records are copied into Namecheap by hand after each `apply`. `terraform output -raw dns_records` prints exactly what to paste.
+The Elastic IP is created and destroyed with the stack, and the DNS records are copied into Namecheap by hand after each `apply`. `terraform output -raw dns_records` prints exactly what to paste.
 
 ## Consequences
-every rebuild has a new IP, so DNS and `hosts.ini` must be updated each time, and the demo includes a wait for DNS to spread (set a short TTL).
+Every rebuild has a new IP, so DNS and `hosts.ini` must be updated each time, and the demo includes a wait for DNS to spread (set a short TTL).

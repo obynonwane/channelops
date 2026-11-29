@@ -7,7 +7,7 @@
 the web image build failed twice in CI because Google Fonts timed out, then returned a response the loader could not read.
 
 ## Decision
-load the fonts from npm packages (`@fontsource-variable/*`) instead of downloading them from Google during the build.
+Load the fonts from npm packages (`@fontsource-variable/*`) instead of downloading them from Google during the build.
 
 ## Consequences
-the fonts are part of the app and served from our own server.
+The fonts are part of the app and served from our own server.

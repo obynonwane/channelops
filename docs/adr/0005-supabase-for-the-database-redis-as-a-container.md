@@ -7,7 +7,7 @@
 the application already uses Supabase, and moving data was out of scope. Redis only holds job queues.
 
 ## Decision
-keep Supabase as the database, and run Redis as a container on the same server.
+Keep Supabase as the database, and run Redis as a container on the same server.
 
 ## Consequences
 Redis data does not survive a destroy, and migrations run against a database outside our control, so a Supabase backup is recommended before the first deploy.

@@ -10,4 +10,4 @@ Supabase's transaction pooler stalls with named prepared statements when queries
 `prepare: false` on the database clients in the api and worker.
 
 ## Consequences
-a small loss of query efficiency.
+A small loss of query efficiency.

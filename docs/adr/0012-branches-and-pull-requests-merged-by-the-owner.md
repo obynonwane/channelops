@@ -7,7 +7,7 @@
 pushing to `main` publishes images. The pull request is where the checks and the review evidence live.
 
 ## Decision
-every change is a branch and a pull request, checked by CI and `/code-review`, and merged by the repository owner. Nothing is pushed to `main` directly.
+Every change is a branch and a pull request, checked by CI and `/code-review`, and merged by the repository owner. Nothing is pushed to `main` directly.
 
 ## Consequences
-with one developer there is no second human reviewer, and branch protection is not available on a private free-plan repository, so the rule works by agreement. The review record (findings and what was done with each) is kept in `EVALUATION.md`.
+With one developer there is no second human reviewer, and branch protection is not available on a private free-plan repository, so the rule works by agreement. The review record (findings and what was done with each) is kept in `EVALUATION.md`.

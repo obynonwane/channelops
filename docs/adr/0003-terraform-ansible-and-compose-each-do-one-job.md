@@ -10,4 +10,4 @@ each tool is good at one thing. Terraform tracks what exists and can destroy it 
 Terraform creates the infrastructure, Ansible configures the server, and Docker Compose runs the services.
 
 ## Consequences
-three tools to learn and explain, and they do not talk to each other. Ansible reads its server address from `inventory/hosts.ini`, which must be updated by hand after every rebuild. If it is not, Ansible tries the old address and fails with the same "Operation timed out" message as a firewall problem.
+Three tools to learn and explain, and they do not talk to each other. Ansible reads its server address from `inventory/hosts.ini`, which must be updated by hand after every rebuild. If it is not, Ansible tries the old address and fails with the same "Operation timed out" message as a firewall problem.

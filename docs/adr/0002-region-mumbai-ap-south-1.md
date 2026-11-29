@@ -10,4 +10,4 @@ it is the cheapest region for this server type, and it is enabled by default in 
 `ap-south-1`.
 
 ## Consequences
-the Supabase database is in Paris (`eu-west-3`). Measured on 2026-11-28: the readiness check (which checks the database, migrations and Redis) takes about 228 ms against 2 ms for a plain health check. That is an upper bound on the cost of a few queries, not a per-query figure, so a single `SELECT 1` is still to be measured. Pages that run several queries in a row feel slower. Moving the server to `eu-west-3` costs about 5 USD a month more and removes the gap.
+The Supabase database is in Paris (`eu-west-3`). Measured on 2026-11-28: the readiness check (which checks the database, migrations and Redis) takes about 228 ms against 2 ms for a plain health check. That is an upper bound on the cost of a few queries, not a per-query figure, so a single `SELECT 1` is still to be measured. Pages that run several queries in a row feel slower. Moving the server to `eu-west-3` costs about 5 USD a month more and removes the gap.
