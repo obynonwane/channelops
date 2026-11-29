@@ -29,7 +29,7 @@ where that feature is not available. So it works by agreement. Follow it anyway.
    git checkout -b fix/short-description
    ```
    Prefixes: `feat/`, `fix/`, `docs/`, `chore/`, `refactor/`, `test/`. See "Keep branches independent" below.
-3. **Make the change.** If it makes or changes an architectural decision, add an ADR in `docs/adr/` (see its README) and its index line in the same PR. Keep one purpose per branch. Follow `CLAUDE.md`: no `any`, Zod on external
+3. **Make the change.** If it spans more than one PR, follow the `ai-sdlc` skill (`.claude/skills/ai-sdlc/SKILL.md`) and keep its documents in `docs/work/DEV-NNN-<slug>/`. If it makes or changes an architectural decision, add an ADR in `docs/adr/` (see its README) and its index line in the same PR. Keep one purpose per branch. Follow `CLAUDE.md`: no `any`, Zod on external
    input, routes handle HTTP and services hold logic, and every new route, service or sender gets a test.
 4. **Run the checks** for every app you touched (see below). They must pass before you open the PR.
 5. **Commit** with the format in `CLAUDE.md`: `type: short summary`, then bullets that name the test files.

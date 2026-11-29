@@ -288,6 +288,10 @@ Decisions are recorded in `docs/adr/` (one immutable file each, see its README).
 decision, or changes one an accepted ADR or the locked stack above already makes, needs a new ADR in the same PR. Do not
 edit an accepted ADR; supersede it. `REVIEW.md` is the standard `/code-review` applies.
 
+Work that spans more than one PR, or makes a decision, follows the `ai-sdlc` skill (`.claude/skills/ai-sdlc/SKILL.md`):
+intent, spec, plan and review in `docs/work/DEV-NNN-<slug>/`, accepted by the owner at each gate. A change that fits
+one PR stays PR-only. Start a unit with the skill, not by writing code.
+
 Before writing any code for a feature, read the relevant PRD section (`SAAS_PRD.md`).
 If the spec is ambiguous, use the most conservative interpretation and note it in the commit message.
 
