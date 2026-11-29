@@ -1,6 +1,6 @@
 ---
 stage: spec
-status: draft
+status: accepted
 intent: ./intent.md
 author: Obinna Johnson
 created: 2026-11-29
@@ -100,7 +100,7 @@ None new.
 - Push, PWA install, biometrics in this unit? -> No. Deferred to later units (recommended default from the intent).
 - Is there an approval workflow today? -> Yes, api and detail-page UI exist; only the dashboard card is missing.
 - Supported widths and browsers? -> 375px and 390px, Safari on iOS and Chrome on Android (recommended default).
-- How is "ready" judged? -> Still open. Proposed: both. The author checks at 375px and 390px in a desktop browser's device mode and
+- How is "ready" judged? -> Accepted as proposed on 2026-11-29 (the owner accepted the spec without objecting). Proposed: both. The author checks at 375px and 390px in a desktop browser's device mode and
   saves screenshots to `notes/`; the owner confirms once on a real phone after the last PR.
 
 ## Out of scope
