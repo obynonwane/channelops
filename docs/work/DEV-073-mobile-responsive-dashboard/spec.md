@@ -107,3 +107,17 @@ None new.
 - PWA install, offline mode, browser push notifications, biometric re-confirmation.
 - A mobile composer, channel setup, Auto-pilot configuration, Developer API and API health redesign.
 - Any change to approval rules, quorum or escalation.
+
+## Corrections found while planning (2026-11-29)
+
+Reading the pages for the plan showed two requirements assumed things the code does not have. They are corrected here, as proposals
+that the owner confirms by approving the plan.
+
+- **Requirement 5 (previews collapse into an accordion).** The per-platform preview panel exists only in the composer
+  (`announcements/new/page.tsx`), which stays desktop-first. The announcement detail page, where approval happens, shows the message
+  body and a delivery row per channel, not platform previews. Proposed: requirement 5 becomes "on the approval screen the full
+  message body is readable at phone width, and the per-channel rows stack without sideways scroll". The accordion is dropped; a
+  platform preview on the approval screen would be a new feature and belongs in its own unit.
+- **Requirement 7 (confirmation progress).** The confirmed and no-response tiles live on `reminders/[id]/page.tsx` (the
+  "Acknowledged" count) and `analytics/acknowledgments/page.tsx`, not on the announcement detail page. Proposed: requirement 7
+  covers `reminders/[id]` and the delivery rows on the announcement detail page; the analytics page is mobile-degraded (PRD 45.8).
