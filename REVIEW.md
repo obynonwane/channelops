@@ -17,7 +17,9 @@ the author approves their own work without the other.
    migration, and replay on an empty database?
 4. **Correctness.** Does the code do what its tests and comments claim? Check the product rules in
    `CLAUDE.md`: routes handle HTTP only, services hold logic, repositories hold queries; `send_at` in UTC; the
-   `env` gate between test and production targets; Zod on every external input; no `any`.
+   `env` gate between test and production targets; Zod on every external input; no `any`. Does a comment
+   contradict the code, restate it, or narrate the change (the comment rules in `CLAUDE.md`)? A comment that
+   contradicts the code is Important; the others are Nits.
 5. **Safety.** Can this put a secret into code, a log, an image or telemetry? Does it open a port, widen the
    security group, or bind a service to something other than `127.0.0.1`? Does it weaken a Trivy rule or add an
    exception without a reason, an owner and an expiry date? Does it make tenants able to see each other's data?
@@ -30,7 +32,8 @@ the author approves their own work without the other.
 
 - **Important:** a contradicted ADR, a secret leak path, a tenant data leak, a port or firewall opened without a
   stated reason, a migration without a DOWN or one that edits an applied migration, an API contract change
-  without a joint release note, a new route or service with no test, a loosened check, a missing issue link.
+  without a joint release note, a new route or service with no test, a loosened check, a missing issue link, a comment that
+  contradicts the code.
 - **Nit:** naming, comment wording, minor duplication, style. Report at most five nits per review.
 
 Report Important findings first. For each, name the pass it breaks and say what to change.

@@ -274,6 +274,19 @@ in Phase 2.
 - Error messages are plain English — no stack traces, no HTTP codes in customer-facing surfaces
 - Each app runs independently: `npm run dev` from its own directory
 
+## Code comments
+
+Comments go stale, and a stale comment misleads the next reader (human or agent) into reasoning from something false.
+
+- **Default to no comment.** Write one only when the code cannot explain itself: a non-obvious invariant, an ordering
+  constraint, an external quirk (a vendor API, the database pooler, a platform limit), or why something sits where it does.
+  Prefer a clearer name or a smaller function.
+- Never restate an identifier or the control flow. Never narrate what a change did or why it was made: that belongs in the
+  commit and the PR. No issue, PR or incident numbers in comments. Citing the ADR that imposes a constraint is fine.
+- What stays: license headers if any, tool directives (`// @ts-expect-error` with its reason, `eslint-disable` with its
+  reason), and the doc comment on an exported API where the project already uses them.
+- A comment that contradicts the code is a bug. Confirm against the code, then fix or delete it in the same change.
+
 ---
 
 ## SDLC — Definition of Done
