@@ -54,9 +54,8 @@ function PlatformBadge({ platform }: { platform: string }) {
 function ConversationRow({ conv }: { conv: Conversation }) {
   const badge = TYPE_BADGE[conv.type];
   return (
-    <div style={{
+    <div className="flex-wrap md:flex-nowrap px-4 py-3 md:px-5" style={{
       display: 'flex', alignItems: 'center', gap: 12,
-      padding: '13px 20px',
       borderBottom: '1px solid var(--color-border)',
       transition: 'background 0.1s',
     }}
@@ -86,7 +85,7 @@ function ConversationRow({ conv }: { conv: Conversation }) {
         </p>
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
+      <div className="w-full md:w-auto" style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0, flexWrap: 'wrap' }}>
         {badge && (
           <span style={{
             fontSize: 11, fontWeight: 600, padding: '3px 8px', borderRadius: 4,
@@ -120,6 +119,7 @@ function ConversationRow({ conv }: { conv: Conversation }) {
         }} title={conv.status} />
         <Link
           href={`/conversations/${conv.id}`}
+          className="inline-flex items-center min-h-[44px] md:min-h-0 ml-auto md:ml-0"
           style={{ fontSize: 13, color: '#60A5FA', textDecoration: 'none', flexShrink: 0 }}
         >
           Reply →
@@ -199,7 +199,7 @@ export default function ConversationsPage() {
   });
 
   return (
-    <div style={{ padding: 32, maxWidth: 1000 }}>
+    <div className="p-4 md:p-8" style={{ maxWidth: 1000 }}>
       <DiscoveryBanner
         id="discovery-routing-rules"
         icon="🔀"
@@ -240,7 +240,7 @@ export default function ConversationsPage() {
       )}
 
       {/* Tabs */}
-      <div style={{ display: 'flex', gap: 4, marginBottom: 16 }}>
+      <div style={{ display: 'flex', gap: 4, marginBottom: 16, flexWrap: 'wrap' }}>
         {TAB_LABELS.map(({ key, label }) => (
           <button
             key={key}

@@ -99,13 +99,14 @@ export default function AnnouncementDetailPage() {
     }
   }
 
-  async function handleReject() {
+  async function handleReject(note?: string) {
     if (!id || !ann) return;
     setRejecting(true);
     setActionError('');
     try {
-      await announcementsApi.reject(id, rejectNote.trim() || undefined);
+      await announcementsApi.reject(id, note?.trim() || undefined);
       setAnn({ ...ann, status: 'draft' });
+      setRejectNote('');
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Could not reject. Please try again.');
     } finally {
@@ -302,7 +303,7 @@ export default function AnnouncementDetailPage() {
                   {approving ? 'Approving…' : 'Approve & send'}
                 </button>
                 <button
-                  onClick={handleReject}
+                  onClick={() => handleReject()}
                   disabled={approving || rejecting}
                   className="hidden md:block text-sm px-4 py-2 rounded-lg text-red-400 hover:text-red-300 transition-colors disabled:opacity-50"
                   style={{ border: '1px solid rgba(248,113,113,0.3)' }}
@@ -522,15 +523,15 @@ export default function AnnouncementDetailPage() {
             onClick={() => handleApprove()}
             disabled={approving || rejecting}
             className="w-full rounded-lg font-semibold text-base disabled:opacity-50 mb-3"
-            style={{ minHeight: 48, background: '#C84000', color: '#fff', border: 'none' }}
+            style={{ minHeight: 48, background: 'var(--color-brand)', color: '#fff', border: 'none' }}
           >
             {approving ? 'Approving…' : 'Approve & send'}
           </button>
           <button
-            onClick={handleReject}
+            onClick={() => handleReject(rejectNote)}
             disabled={approving || rejecting}
             className="w-full rounded-lg font-medium text-base disabled:opacity-50"
-            style={{ minHeight: 48, color: '#B91C1C', background: 'transparent', border: '1px solid rgba(185,28,28,0.5)' }}
+            style={{ minHeight: 48, color: 'var(--color-error)', background: 'transparent', border: '1px solid var(--color-error)' }}
           >
             {rejecting ? 'Sending back…' : 'Send back'}
           </button>
