@@ -19,6 +19,10 @@ routes query across organisations on purpose and must not be forced into the ten
 - **Filters:** a list endpoint passes a typed filter object to the repository; the repository builds the conditions.
 - **Transactions:** a function that needs more than one statement atomically does its own `db.transaction`, so the route never
   holds one.
+- **Public lookups:** a public endpoint with no organisation context (a short link, an unsubscribe) takes its own validated key
+  instead of `orgId` and says so in a doc comment on the function.
+- **Inbound webhooks:** a webhook that carries no organisation must look across organisations to find its connection; that
+  function is named `...AcrossOrgs` and documented as such.
 - **Staff queries:** queries that deliberately span organisations live in `api/src/repositories/admin/`, are imported only by the
   admin routes, and are named for what they do across tenants.
 - **Enforcement:** the lint rule bans `drizzle-orm` and `db/*` imports in routes (`database.js`, which only hands out the handle, is

@@ -1,7 +1,6 @@
 import { Hono } from 'hono';
-import { sql } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { migrationVersionsOnDisk } from '../db/migrate.js';
+import { migrationVersionsOnDisk, pingDatabase, listAppliedMigrationVersions } from '../repositories/health.js';
 import { announcementQueue } from '../queues.js';
 
 export const healthRoute = new Hono();
@@ -41,11 +40,10 @@ function withTimeout<T>(p: Promise<T>, label: string): Promise<T> {
 
 export const defaultReadinessDeps: ReadinessDeps = {
   async checkDatabase() {
-    await getDb().execute(sql`select 1`);
+    await pingDatabase(getDb());
   },
   async appliedMigrations() {
-    const rows = await getDb().execute<{ version: string }>(sql`select version from schema_migrations`);
-    return Array.from(rows).map((r) => r.version);
+    return listAppliedMigrationVersions(getDb());
   },
   expectedMigrations: migrationVersionsOnDisk,
   async checkRedis() {

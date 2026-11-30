@@ -4,10 +4,12 @@ import { z } from 'zod';
 import { getDb } from '../../database.js';
 import { orgContext } from '../../middleware/org-context.js';
 import { connectRocketchatServer } from '../../services/rocketchat-connector.js';
-import { getPlatformConnectionsByOrg, deletePlatformConnection } from '../../repositories/platform-connections.js';
+import {
+  getPlatformConnectionsByOrg,
+  deletePlatformConnection,
+  listConnectionsForPlatformAcrossOrgs,
+} from '../../repositories/platform-connections.js';
 import { ingestMessage } from '../../services/monitoring.js';
-import { platformConnections } from '../../db/index.js';
-import { eq } from 'drizzle-orm';
 import type { HonoEnv } from '../../hono-types.js';
 
 export const rocketchatRoute = new Hono<HonoEnv>();
@@ -81,9 +83,7 @@ export async function handleRocketchatInbound(rawBody: string): Promise<void> {
   const { getDb: getDbInner } = await import('../../database.js');
   const db = getDbInner();
 
-  const conns = await db.query.platformConnections.findMany({
-    where: eq(platformConnections.platform, 'rocketchat'),
-  });
+  const conns = await listConnectionsForPlatformAcrossOrgs(db, 'rocketchat');
 
   const match = conns[0];
   if (!match) return;

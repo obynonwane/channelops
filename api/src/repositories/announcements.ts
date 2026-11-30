@@ -139,3 +139,13 @@ export async function getVariantForPlatform(db: Db, announcementId: string, plat
     where: and(eq(variants.announcementId, announcementId), eq(variants.platform, platform)),
   });
 }
+
+/** Acknowledgement times for an organisation's announcements, most recent window of `limit` rows (joined through announcements to filter by org). */
+export async function listRecentAckTimes(db: Db, orgId: string, limit: number) {
+  return db
+    .select({ acknowledgedAt: announcementAcks.acknowledgedAt })
+    .from(announcementAcks)
+    .innerJoin(announcements, eq(announcements.id, announcementAcks.announcementId))
+    .where(eq(announcements.orgId, orgId))
+    .limit(limit);
+}

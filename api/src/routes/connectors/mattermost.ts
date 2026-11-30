@@ -4,10 +4,12 @@ import { z } from 'zod';
 import { getDb } from '../../database.js';
 import { orgContext } from '../../middleware/org-context.js';
 import { connectMattermostServer } from '../../services/mattermost-connector.js';
-import { getPlatformConnectionsByOrg, deletePlatformConnection } from '../../repositories/platform-connections.js';
+import {
+  getPlatformConnectionsByOrg,
+  deletePlatformConnection,
+  listConnectionsForPlatformAcrossOrgs,
+} from '../../repositories/platform-connections.js';
 import { ingestMessage } from '../../services/monitoring.js';
-import { platformConnections } from '../../db/index.js';
-import { eq } from 'drizzle-orm';
 import type { HonoEnv } from '../../hono-types.js';
 
 export const mattermostRoute = new Hono<HonoEnv>();
@@ -78,9 +80,7 @@ export async function handleMattermostInbound(rawBody: string): Promise<void> {
   const { getDb: getDbInner } = await import('../../database.js');
   const db = getDbInner();
 
-  const conns = await db.query.platformConnections.findMany({
-    where: eq(platformConnections.platform, 'mattermost'),
-  });
+  const conns = await listConnectionsForPlatformAcrossOrgs(db, 'mattermost');
 
   // Match connection by team_id stored in meta (if available) or fall back to first matching org
   const match =

@@ -29,8 +29,7 @@ import { upsertChannel } from '../../repositories/channels.js';
 import { encryptSecret } from '../../db/index.js';
 import { generateOAuthState, verifyOAuthState } from '../../db/index.js';
 import { storeOAuthSession, getOAuthSession, deleteOAuthSession } from '../../lib/oauth-temp-sessions.js';
-import { users } from '../../db/index.js';
-import { eq } from 'drizzle-orm';
+import { getUserById } from '../../repositories/users.js';
 import type { HonoEnv } from '../../hono-types.js';
 import { webAppUrl } from '../../lib/web-url.js';
 
@@ -93,7 +92,7 @@ googleChatRoute.get('/oauth/callback', async (c) => {
   }
 
   const db = getDb();
-  const user = await db.query.users.findFirst({ where: eq(users.id, session.user.id) });
+  const user = await getUserById(db, session.user.id);
   if (!user?.orgId) {
     return c.redirect(`${WEB_URL()}/settings/integrations?error=gchat_noorg`);
   }

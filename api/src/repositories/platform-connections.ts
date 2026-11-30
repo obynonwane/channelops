@@ -55,3 +55,21 @@ export async function deletePlatformConnection(db: Db, id: string, orgId: string
     .returning({ id: platformConnections.id });
   return result.length > 0;
 }
+
+export async function getWhatsAppConnection(db: Db, id: string, orgId: string) {
+  return db.query.platformConnections.findFirst({
+    where: and(
+      eq(platformConnections.id, id),
+      eq(platformConnections.orgId, orgId),
+      eq(platformConnections.platform, 'whatsapp'),
+    ),
+  });
+}
+
+/**
+ * Every organisation's connections for one platform. Inbound webhooks carry no organisation context, so the caller
+ * has to look across organisations to find the connection a message belongs to (ADR 0017, cross-organisation queries).
+ */
+export async function listConnectionsForPlatformAcrossOrgs(db: Db, platform: Platform) {
+  return db.query.platformConnections.findMany({ where: eq(platformConnections.platform, platform) });
+}
