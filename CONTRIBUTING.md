@@ -92,7 +92,7 @@ The `ci` workflow (`.github/workflows/ci.yml`) runs on every pull request. It al
 
 | Job    | What it does                                                        |
 | ------ | ------------------------------------------------------------------- |
-| api    | typecheck, apply all migrations to an empty Postgres, run the tests |
+| api    | typecheck, apply all migrations to an empty Postgres, roll them all back (nothing left behind), apply again, run the tests |
 | worker | typecheck, tests                                                    |
 | web    | typecheck, tests                                                    |
 | admin  | typecheck                                                           |

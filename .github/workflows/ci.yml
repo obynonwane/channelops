@@ -72,6 +72,25 @@ jobs:
       # Also proves the project rule that migrations replay on an empty database.
       - name: Apply every migration to the empty database
         run: npx tsx src/db/migrate.ts up
+      # The project rule is that every migration has a working DOWN. Roll all of them back, check that nothing is
+      # left behind, then replay them, so a broken or incomplete DOWN fails here and not during a real rollback.
+      - name: Roll every migration back
+        run: npx tsx src/db/migrate.ts down --steps 999
+      - name: Check the rollback left no tables or enum types behind
+        run: |
+          left=$(psql "$DATABASE_URL" -tA -c "
+            select 'table ' || table_name from information_schema.tables
+              where table_schema = 'public' and table_name <> 'schema_migrations'
+            union all
+            select 'enum ' || t.typname from pg_type t join pg_namespace n on n.oid = t.typnamespace
+              where n.nspname = 'public' and t.typtype = 'e'")
+          if [ -n "$left" ]; then
+            echo "Left behind after rolling back every migration:"
+            echo "$left"
+            exit 1
+          fi
+      - name: Apply every migration again
+        run: npx tsx src/db/migrate.ts up
       - name: Tests
         run: npm test
 

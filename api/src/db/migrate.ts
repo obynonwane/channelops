@@ -80,7 +80,7 @@ export async function runMigrations(
     } else {
       const rows = await sql<{ version: string }[]>`
         SELECT version FROM schema_migrations
-        ORDER BY applied_at DESC
+        ORDER BY applied_at DESC, version DESC
         LIMIT ${steps}
       `;
 
