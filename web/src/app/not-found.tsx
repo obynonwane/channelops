@@ -1,7 +1,7 @@
 import { headers } from 'next/headers';
 import Link from 'next/link';
 
-const API = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
+import { fetchAppName } from '@/lib/app-name';
 
 export default async function NotFound() {
   const headerStore = await headers();
@@ -9,23 +9,7 @@ export default async function NotFound() {
   const branding = brandingRaw ? (JSON.parse(brandingRaw) as { appName?: string; logoUrl?: string | null }) : null;
 
   // Org-level branding takes priority; fall back to system platform name, then env.
-  let appName = branding?.appName;
-  if (!appName) {
-    try {
-      // Short timeout, as in layout.tsx: an unreachable API must fall back to the default name, not hang the 404 page.
-      const res = await fetch(`${API}/api/public/branding`, {
-        next: { revalidate: 60 },
-        signal: AbortSignal.timeout(3000),
-      });
-      if (res.ok) {
-        const data = (await res.json()) as { appName?: string };
-        appName = data.appName;
-      }
-    } catch {
-      /* ignore */
-    }
-  }
-  appName = appName ?? process.env['NEXT_PUBLIC_APP_NAME'] ?? 'ChannelOps';
+  const appName = branding?.appName || (await fetchAppName());
 
   return (
     <html lang="en">
