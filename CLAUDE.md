@@ -84,7 +84,9 @@ apps/api/src/
 ```
 
 Routes handle HTTP only. Services hold all logic. Repositories hold all queries.
-This is non-negotiable from commit one.
+This is non-negotiable from commit one. The repository conventions (required `orgId` on every tenant query, staff
+queries in `repositories/admin/`) are in `docs/adr/0017-repositories-own-queries-and-tenant-scope.md`; the routes that
+still query directly are being moved one batch at a time (`docs/work/DEV-076-routes-through-repositories/`).
 
 ### Why Better Auth over Clerk/Auth0
 

@@ -63,3 +63,4 @@ where the original did not name one.
 - [0014. Decisions are recorded as ADRs and reviewed against REVIEW.md](0014-adrs-and-review-policy.md): Accepted
 - [0015. Multi-PR product work follows the ai-sdlc stages](0015-ai-sdlc-for-multi-pr-work.md): Accepted
 - [0016. Design principles are enforced in CI, strict where met and as a ceiling where not](0016-enforce-design-principles-in-ci.md): Accepted
+- [0017. Repositories own the queries, and tenant scope is a required argument](0017-repositories-own-queries-and-tenant-scope.md): Accepted

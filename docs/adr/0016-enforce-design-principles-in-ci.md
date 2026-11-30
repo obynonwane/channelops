@@ -42,3 +42,8 @@ one count. Moving the 84 routes into repositories is not done here; it becomes f
   CI step; ESLint already gives cycles and restricted imports with the same tool that enforces the rest.
 - Make every rule strict now: honest, but fails on 84 routes and 17 large files at once, so nothing else could merge.
 - Do nothing and rely on review: what exists today, and the reason this unit exists.
+
+## Later changes
+- 2026-11-30 (ADR 0017): the route layering check no longer flags `database.js`. A route may call `getDb()` and pass the handle to a
+  repository; the rule still flags `drizzle-orm` and `db/*`. The api ceiling went from 347 to 264 because the 83 `database.js`
+  import warnings (one per route file) no longer count.
