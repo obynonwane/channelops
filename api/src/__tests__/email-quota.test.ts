@@ -7,7 +7,8 @@ const { mockSelect, mockUpdate } = vi.hoisted(() => ({
   mockUpdate: vi.fn(),
 }));
 
-vi.mock('drizzle-orm', () => ({
+vi.mock('drizzle-orm', async importOriginal => ({
+  ...(await importOriginal<typeof import('drizzle-orm')>()),
   eq:  vi.fn(() => ({})),
   sql: vi.fn((strings: TemplateStringsArray, ...values: unknown[]) =>
     `${strings.join('?')} (${values.join(',')})`

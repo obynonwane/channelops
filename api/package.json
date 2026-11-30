@@ -13,7 +13,8 @@
     "migrate:down:all": "tsx --env-file=.env src/db/migrate.ts down --steps 999",
     "migrate:prod": "node dist/db/migrate.js up",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "lint": "eslint . --max-warnings 347"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.51.0",
@@ -36,12 +37,17 @@
     "zod": "^4.0.0"
   },
   "devDependencies": {
+    "@eslint/js": "9.39.5",
     "@types/node": "^22.0.0",
     "@types/nodemailer": "^8.0.2",
     "@types/web-push": "^3.6.4",
     "drizzle-kit": "^0.31.0",
+    "eslint": "9.39.5",
+    "eslint-import-resolver-typescript": "4.4.5",
+    "eslint-plugin-import-x": "4.18.1",
     "tsx": "^4.19.0",
     "typescript": "^5.7.0",
+    "typescript-eslint": "8.74.0",
     "vitest": "^5.0.5"
   }
 }
