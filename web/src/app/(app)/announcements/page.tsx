@@ -49,6 +49,17 @@ function SkeletonRows() {
   );
 }
 
+function DeliveryLine({ row }: { row: Announcement }) {
+  if (row.status !== 'sent' || typeof row.deliveredCount !== 'number') return null;
+  const confirmed = row.confirmedCount ?? 0;
+  return (
+    <span className="block sm:hidden" style={{ fontSize: 12, fontWeight: 400, color: 'var(--color-text-secondary)' }}>
+      {row.deliveredCount} channel{row.deliveredCount !== 1 ? 's' : ''}
+      {confirmed > 0 ? ` · ${confirmed} confirmed` : ''}
+    </span>
+  );
+}
+
 export default function AnnouncementsPage() {
   const { activeSpaceId } = useSpace();
   const [rows, setRows] = useState<Announcement[]>([]);
@@ -119,12 +130,7 @@ export default function AnnouncementsPage() {
                     <span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {r.title}
                     </span>
-                    {r.status === 'sent' && typeof r.deliveredCount === 'number' && (
-                      <span className="block sm:hidden" style={{ fontSize: 12, fontWeight: 400, color: 'var(--color-text-secondary)' }}>
-                        {r.deliveredCount} channel{r.deliveredCount !== 1 ? 's' : ''}
-                        {(r.confirmedCount ?? 0) > 0 ? ` · ${r.confirmedCount} confirmed` : ''}
-                      </span>
-                    )}
+                    <DeliveryLine row={r} />
                   </td>
                   <td style={{ padding: '0 16px' }}>
                     <span className={`badge ${STATUS_BADGE[r.status] ?? 'badge-draft'}`}>
