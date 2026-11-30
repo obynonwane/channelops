@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: approved
+status: in-progress
 spec: ./spec.md
 intent: ./intent.md
 author: Obinna Johnson
@@ -60,4 +60,8 @@ Each PR merges before the next branch starts from `main`; they do not stack. Rev
 - Manual: at 375px and 390px, in both modes, approve a pending announcement, reject one with a note, view a reminder's progress, and reply to a partner question; at 1280px the same pages look unchanged.
 
 ## Deviations log
-- None yet.
+- 2026-11-30: PR 1 was opened from the unit branch (it carried the intent, spec and plan commits), not from `main`; PRs 2 to 4 branched from `main` after the previous merge.
+- 2026-11-30: "Light and dark" checks became light only: the signed-in pages have no dark theme, so there is nothing to compare.
+- 2026-11-30: Added in PR 3, not in the plan: Enter sends only with a precise pointer, so touch keyboards get a new line.
+- 2026-11-30: Added in PR 4, not in the plan: the settings menu collapses below 768px. The sweep (step 7) showed every settings page squeezed into a sliver beside the 200px menu, so the primary action was unusable; fixing it was the point of the sweep.
+- 2026-11-30: Browser checks used iframes at 375px and 390px with patched data, because Chrome cannot narrow a window below about 750px and a real pending approval needs a connected channel and the Pro plan.

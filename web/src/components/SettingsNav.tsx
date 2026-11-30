@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
@@ -77,17 +78,36 @@ const NAV: { section: string; items: NavItem[] }[] = [
   },
 ];
 
+function isActiveHref(pathname: string, href: string): boolean {
+  return href === '/settings' ? pathname === '/settings' : pathname === href || pathname.startsWith(`${href}/`);
+}
+
 export function SettingsNav() {
   const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+  const current = NAV.flatMap(g => g.items).find(i => isActiveHref(pathname, i.href))?.label ?? 'Settings';
 
   return (
-    <aside style={{
-      width: 200,
-      flexShrink: 0,
-      borderRight: '1px solid var(--color-border)',
-      padding: '24px 0',
-      overflowY: 'auto',
-    }}>
+    <aside
+      className="w-full md:w-[200px] md:shrink-0 border-b md:border-b-0 md:border-r py-2 md:py-6 md:overflow-y-auto"
+      style={{ borderColor: 'var(--color-border)' }}
+    >
+      <button
+        type="button"
+        className="md:hidden w-full flex items-center justify-between px-4 text-sm font-semibold"
+        style={{ minHeight: 44, color: 'var(--color-text)', background: 'transparent', border: 'none' }}
+        aria-expanded={open}
+        aria-controls="settings-menu-list"
+        onClick={() => setOpen(o => !o)}
+      >
+        <span>Settings: {current}</span>
+        <span aria-hidden>{open ? '▲' : '▼'}</span>
+      </button>
+      <div
+        id="settings-menu-list"
+        className={`${open ? 'block' : 'hidden'} md:block max-h-[60vh] md:max-h-none overflow-y-auto md:overflow-visible`}
+        onClick={e => { if ((e.target as HTMLElement).closest('a')) setOpen(false); }}
+      >
       {NAV.map(group => (
         <div key={group.section} style={{ marginBottom: 20 }}>
           <span style={{
@@ -99,9 +119,7 @@ export function SettingsNav() {
             {group.section}
           </span>
           {group.items.map(item => {
-            const isActive = item.href === '/settings'
-              ? pathname === '/settings'
-              : pathname.startsWith(item.href);
+            const isActive = isActiveHref(pathname, item.href);
             return (
               <Link
                 key={item.href}
@@ -125,6 +143,7 @@ export function SettingsNav() {
           })}
         </div>
       ))}
+      </div>
     </aside>
   );
 }

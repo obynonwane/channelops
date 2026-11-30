@@ -31,9 +31,9 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
   if (!allowed) return null;
 
   return (
-    <div style={{ display: 'flex', height: '100%', background: 'var(--color-bg)' }}>
+    <div className="flex flex-col md:flex-row h-full" style={{ background: 'var(--color-bg)' }}>
       <SettingsNav />
-      <div style={{ flex: 1, overflowY: 'auto', padding: '32px 40px' }}>
+      <div className="flex-1 min-w-0 overflow-y-auto p-4 md:px-10 md:py-8">
         {children}
       </div>
     </div>
