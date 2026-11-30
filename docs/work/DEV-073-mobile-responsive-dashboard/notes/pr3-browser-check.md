@@ -12,5 +12,7 @@ call was recorded by the patch, not sent.
 | Enter key | Sends only on a device with a precise pointer (mouse); on touch devices Enter makes a new line. The "Press Enter to send" hint shows from 768px. This part was reasoned from the code, not tried on a touch device. |
 | Conversations list at 375px | Rows wrap onto two lines; Reply link is 44px tall; tabs and filters wrap; no sideways scroll. |
 
+Desktop at 1400px, rechecked after the final edits: no sideways scroll, reply text 13px, Send reply button 39px (unchanged), the Enter hint shown, rows and header as before. Dark mode: these pages have no dark theme.
+
 Not checked: the sticky reply box with a real on-screen keyboard open (iOS Safari and Chrome on Android handle this
-differently); a physical phone is step 9 of the plan. Desktop not re-measured after the last edits.
+differently); a physical phone is step 9 of the plan. 

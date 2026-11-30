@@ -382,7 +382,7 @@ export default function ConversationDetailPage() {
             </button>
           </form>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 8 }}>
-            <p className="hidden md:block" style={{ fontSize: 11, color: 'var(--color-text-disabled)', margin: 0, flex: 1 }}>
+            <p className="hidden [@media(pointer:fine)]:block" style={{ fontSize: 11, color: 'var(--color-text-disabled)', margin: 0, flex: 1 }}>
               Press Enter to send · Shift+Enter for a new line
             </p>
             <button
