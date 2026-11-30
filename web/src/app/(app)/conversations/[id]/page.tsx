@@ -72,7 +72,7 @@ function MessageBubble({ msg }: { msg: Message }) {
         {msg.senderName.charAt(0).toUpperCase()}
       </div>
 
-      <div style={{ maxWidth: '72%' }}>
+      <div className="max-w-[85%] md:max-w-[72%]">
         <div style={{
           display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4,
           flexDirection: isPartner ? 'row' : 'row-reverse',
@@ -238,7 +238,7 @@ export default function ConversationDetailPage() {
   const isResolved = conv?.status === 'resolved';
 
   return (
-    <div style={{ padding: 32, maxWidth: 800, display: 'flex', flexDirection: 'column', gap: 0 }}>
+    <div className="p-4 md:p-8" style={{ maxWidth: 800, display: 'flex', flexDirection: 'column', gap: 0 }}>
 
       {/* Back link */}
       <Link href="/conversations" style={{
@@ -253,7 +253,7 @@ export default function ConversationDetailPage() {
 
       {/* Header card */}
       {conv && (
-        <div className="card" style={{ padding: '20px 24px', marginBottom: 20 }}>
+        <div className="card px-4 py-4 md:px-6 md:py-5" style={{ marginBottom: 20 }}>
           <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
@@ -289,9 +289,10 @@ export default function ConversationDetailPage() {
             </div>
 
             {/* Actions */}
-            <div style={{ display: 'flex', gap: 8, flexShrink: 0, flexWrap: 'wrap' }}>
+            <div className="w-full md:w-auto" style={{ display: 'flex', gap: 8, flexShrink: 0, flexWrap: 'wrap' }}>
               {/* Priority selector */}
               <select
+                className="min-h-[44px] md:min-h-0"
                 value={conv.priority}
                 onChange={e => setPriority(e.target.value as Conversation['priority'])}
                 style={{
@@ -309,6 +310,7 @@ export default function ConversationDetailPage() {
               <button
                 onClick={toggleStatus}
                 disabled={statusLoading}
+                className="min-h-[44px] md:min-h-0"
                 style={{
                   fontSize: 12, fontWeight: 600, padding: '5px 14px', borderRadius: 6,
                   border: 'none', cursor: 'pointer',
@@ -325,7 +327,7 @@ export default function ConversationDetailPage() {
       )}
 
       {/* Thread */}
-      <div className="card" style={{ padding: '24px', marginBottom: 0, flex: 1, minHeight: 300 }}>
+      <div className="card p-4 md:p-6" style={{ marginBottom: 0, flex: 1, minHeight: 300 }}>
         {messages.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '48px 0' }}>
             <div style={{ fontSize: 28, marginBottom: 12 }}>💬</div>
@@ -341,24 +343,25 @@ export default function ConversationDetailPage() {
 
       {/* Reply box */}
       {!isResolved && (
-        <div className="card" style={{ padding: '16px 20px', marginTop: 8, borderTop: 'none', borderTopLeftRadius: 0, borderTopRightRadius: 0 }}>
+        <div className="card sticky bottom-0 z-10 md:static p-3 md:px-5 md:py-4" style={{ marginTop: 8, borderTop: 'none', borderTopLeftRadius: 0, borderTopRightRadius: 0 }}>
           {error && (
             <p style={{ fontSize: 12, color: '#F87171', marginBottom: 8 }}>{error}</p>
           )}
-          <form onSubmit={handleReply} style={{ display: 'flex', gap: 10, alignItems: 'flex-end' }}>
+          <form onSubmit={handleReply} className="flex-col md:flex-row md:items-end" style={{ display: 'flex', gap: 10 }}>
             <textarea
               value={reply}
               onChange={e => setReply(e.target.value)}
               onKeyDown={e => {
-                if (e.key === 'Enter' && !e.shiftKey) {
+                if (e.key === 'Enter' && !e.shiftKey && window.matchMedia('(pointer: fine)').matches) {
                   e.preventDefault();
                   void handleReply(e as unknown as React.FormEvent);
                 }
               }}
               placeholder="Reply to this partner…"
               rows={2}
+              className="w-full md:w-auto text-[16px] md:text-[13px]"
               style={{
-                flex: 1, resize: 'none', padding: '9px 12px', borderRadius: 8, fontSize: 13,
+                flex: 1, resize: 'none', padding: '9px 12px', borderRadius: 8,
                 background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)',
                 color: 'var(--color-text)', fontFamily: 'inherit', outline: 'none', lineHeight: 1.5,
               }}
@@ -366,6 +369,7 @@ export default function ConversationDetailPage() {
             <button
               type="submit"
               disabled={replying || !reply.trim()}
+              className="w-full md:w-auto min-h-[48px] md:min-h-0"
               style={{
                 padding: '9px 18px', borderRadius: 8, fontSize: 13, fontWeight: 600,
                 background: '#C84000', border: 'none', color: '#fff',
@@ -378,13 +382,14 @@ export default function ConversationDetailPage() {
             </button>
           </form>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 8 }}>
-            <p style={{ fontSize: 11, color: 'var(--color-text-disabled)', margin: 0, flex: 1 }}>
+            <p className="hidden md:block" style={{ fontSize: 11, color: 'var(--color-text-disabled)', margin: 0, flex: 1 }}>
               Press Enter to send · Shift+Enter for a new line
             </p>
             <button
               type="button"
               onClick={suggestReply}
               disabled={suggesting}
+              className="min-h-[44px] md:min-h-0 ml-auto"
               style={{
                 background: 'none', border: '1px solid var(--color-border)', borderRadius: 6,
                 padding: '4px 10px', fontSize: 12, cursor: suggesting ? 'wait' : 'pointer',
