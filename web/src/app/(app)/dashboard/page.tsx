@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { stats, auth, partners, channels as channelsApi, type DashboardStats } from '../../../lib/api';
 import { useSpace } from '../../../contexts/SpaceContext';
+import NeedsYou from '../../../components/NeedsYou';
 
 function greeting(): string {
   const h = new Date().getHours();
@@ -514,7 +515,7 @@ export default function DashboardPage() {
   const firstName = userName.split(' ')[0] ?? userName;
 
   return (
-    <div style={{ padding: '36px 40px', maxWidth: 1040 }}>
+    <div className="px-4 py-6 md:px-10 md:py-9" style={{ maxWidth: 1040 }}>
       {/* Greeting */}
       <div style={{ marginBottom: 32 }}>
         <h1 style={{ fontSize: 22, fontWeight: 700, color: 'var(--color-text)', marginBottom: 4, letterSpacing: '-0.01em' }}>
@@ -524,6 +525,8 @@ export default function DashboardPage() {
           Here is what is happening in your workspace.
         </p>
       </div>
+
+      {activeSpaceId && <NeedsYou spaceId={activeSpaceId} />}
 
       {/* Getting ready widget — pending platform approvals */}
       {!loading && pendingItems.length > 0 && (
@@ -626,7 +629,7 @@ export default function DashboardPage() {
         <h2 style={{ fontSize: 14, fontWeight: 600, color: 'var(--color-text)', marginBottom: 12 }}>
           Quick actions
         </h2>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10 }}>
+        <div className="grid grid-cols-1 sm:grid-cols-2" style={{ gap: 10 }}>
           <QuickActionCard
             href="/announcements/new"
             iconBg="var(--color-brand-light)"
@@ -686,7 +689,7 @@ export default function DashboardPage() {
           <h2 style={{ fontSize: 14, fontWeight: 600, color: 'var(--color-text)', marginBottom: 12 }}>
             Explore more
           </h2>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
+          <div className="grid grid-cols-1 sm:grid-cols-3" style={{ gap: 10 }}>
             {[
               {
                 href: '/conversations',
