@@ -1,4 +1,4 @@
-import { createDb, type Db } from './db/index.js';
+import { createDb, type Db } from './db/client.js';
 
 let _db: Db | undefined;
 

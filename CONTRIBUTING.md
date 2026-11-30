@@ -73,10 +73,10 @@ step, so they were merged into three.)
 ## Checks before a PR
 
 ```bash
-cd api    && npm run typecheck && npm test
-cd worker && npm run typecheck && npm test
-cd web    && npm run typecheck && npm test
-cd admin  && npm run typecheck
+cd api    && npm run typecheck && npm run lint && npm test
+cd worker && npm run typecheck && npm run lint && npm test
+cd web    && npm run typecheck && npm run lint && npm test
+cd admin  && npm run typecheck && npm run lint
 ```
 
 - **Never run the API tests against a hosted or production database.** They create and delete real
@@ -96,6 +96,7 @@ The `ci` workflow (`.github/workflows/ci.yml`) runs on every pull request. It al
 | worker | typecheck, tests                                                    |
 | web    | typecheck, tests                                                    |
 | admin  | typecheck                                                           |
+| lint   | ESLint in each app: no import cycles, no `any`, no cross-app imports, and the ceilings below |
 | trivy  | scan dependencies, secrets and configuration (policy below)         |
 
 Publishing waits for it: a push to `main`, a `v*` tag or a manual run of the `docker` workflow first runs these

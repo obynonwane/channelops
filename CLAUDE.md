@@ -274,6 +274,15 @@ in Phase 2.
 - Error messages are plain English — no stack traces, no HTTP codes in customer-facing surfaces
 - Each app runs independently: `npm run dev` from its own directory
 
+### Design principles and how they are enforced
+
+The principles and which ones are strict or goals are in `docs/adr/0016-enforce-design-principles-in-ci.md`. In short:
+no import cycles, no `any` and no imports across app folders fail CI (`npm run lint` in each app). File size
+(500 lines), function complexity and routes that import the database are warnings held at a ceiling:
+each app's lint script runs `eslint . --max-warnings N`. **Never raise N to make a build pass.** A change that
+removes warnings lowers N in the same pull request. The measured counts are in
+`docs/work/DEV-074-enforce-design-principles/notes/baseline.md`.
+
 ## Code comments
 
 Comments go stale, and a stale comment misleads the next reader (human or agent) into reasoning from something false.
@@ -341,7 +350,8 @@ cd api    && npm run typecheck
 cd web    && npm run typecheck
 cd worker && npm run typecheck
 ```
-Zero errors. Do not suppress errors with `as any` or `@ts-ignore`.
+Zero errors. Do not suppress errors with `as any` or `@ts-ignore`. Also run `npm run lint` in each app you changed;
+it must exit 0 without raising its `--max-warnings` ceiling.
 
 ### 5. Tests pass
 ```

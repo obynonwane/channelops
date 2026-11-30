@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm';
-import { createDb, systemSettings } from '../index.js';
+import { createDb } from '../client.js';
+import { systemSettings } from '../schema.js';
 
 const DEFAULTS: Record<string, string> = {
   ai_format_model:                       'claude-sonnet-4-6',
