@@ -362,7 +362,8 @@ All tests green. If a pre-existing test breaks, fix it — do not skip or commen
 
 **Never run `api` tests against a hosted or production database.** Integration tests sign up and delete real
 users and orgs in whatever `DATABASE_URL` points to. Use a throwaway local Postgres (the root
-`docker-compose.yml` has one).
+`docker-compose.yml` has one). The test setup refuses any `DATABASE_URL` that is not localhost, a loopback address or a
+container service name, unless `ALLOW_REMOTE_TEST_DB=1` is set on purpose.
 
 ### 6. UI changes (web only)
 If any page or component changed:
