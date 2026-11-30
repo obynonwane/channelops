@@ -13,8 +13,8 @@ const layering = [
     message: 'Routes handle HTTP only: query through a repository or service (ADR 0016).',
   },
   {
-    regex: '(^|/)(db|database)(/|\\.js$|$)',
-    message: 'Routes handle HTTP only: query through a repository or service (ADR 0016).',
+    regex: '(^|/)db(/|$)',
+    message: 'Routes handle HTTP only: query through a repository or service (ADR 0016, ADR 0017).',
   },
 ];
 

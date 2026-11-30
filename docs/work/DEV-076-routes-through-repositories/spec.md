@@ -86,3 +86,11 @@ No routes, UI, env vars or queue jobs change. No API contract change, so api and
 - Rewriting or optimising any query, adding indexes, or changing the schema.
 - A generic tenant-scoping wrapper (revisit once the move is done).
 - The web app and the admin app.
+
+## Corrections found while planning the first batch (2026-11-30)
+- Intent and requirements 2 and 9 say no route imports `database.js`. A route has to obtain the database handle somewhere to call a
+  repository whose functions take `db: Db` first (the existing nine do), so the rule is narrowed: routes may call `getDb()` and pass
+  the handle down; they must not import `drizzle-orm` or `db/*`. This is recorded in ADR 0017 and as a later change on ADR 0016.
+  Effect on the ceiling: 347 to 264 (the 83 `database.js` imports, one per route file, stop counting); every remaining route-import
+  warning is a real query-level import. "Zero route warnings" still means no `drizzle-orm` and no `db/*` import in any route.
+

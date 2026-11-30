@@ -11,7 +11,7 @@ each route repeats `eq(table.orgId, orgId)` by hand, and one missed condition le
 routes query across organisations on purpose and must not be forced into the tenant shape.
 
 ## Decision
-- **Where:** one repository file per aggregate in `api/src/repositories/<noun>.ts`. Functions take `db: Db` first.
+- **Where:** one repository file per aggregate in `api/src/repositories/<noun>.ts`. Functions take `db: Db` first. A route may call `getDb()` and pass the handle down; it does not import `drizzle-orm` or the tables and helpers in `db/*`.
 - **Tenant scope:** any function that reads or writes rows of a tenant-owned table takes `orgId` as a required argument and puts
   it in the condition. A repository function never accepts "no org" for such a table.
 - **Content:** only queries. No Hono, no request or response types, no business rules and no calling other repositories to
@@ -21,8 +21,9 @@ routes query across organisations on purpose and must not be forced into the ten
   holds one.
 - **Staff queries:** queries that deliberately span organisations live in `api/src/repositories/admin/`, are imported only by the
   admin routes, and are named for what they do across tenants.
-- **Enforcement:** the route import rule moves from a warning to an error when the last route is migrated; until then each pull
-  request lowers the `--max-warnings` ceiling.
+- **Enforcement:** the lint rule bans `drizzle-orm` and `db/*` imports in routes (`database.js`, which only hands out the handle, is
+  allowed). It moves from a warning to an error when the last route is migrated; until then each pull request lowers the
+  `--max-warnings` ceiling.
 
 ## Consequences
 A tenant filter cannot be forgotten without the compiler or the reviewer seeing a function with no `orgId`. Queries are testable

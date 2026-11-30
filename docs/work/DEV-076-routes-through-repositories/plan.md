@@ -50,4 +50,4 @@ an error. Each pull request changes no behavior and lowers the api lint ceiling.
 - Manual: per PR, the ceiling before and after in `notes/baseline.md`; in PR 19, a route importing the database fails lint.
 
 ## Deviations log
-- (none yet)
+- 2026-11-30: PR 1 also narrows the route lint rule (routes may import `database.js` to obtain the handle) and lowers the api ceiling from 347 to 264, because the 83 `database.js` imports are not queries. Recorded in the spec's corrections, ADR 0017 and ADR 0016's later changes. Not a real improvement: nothing was moved.
