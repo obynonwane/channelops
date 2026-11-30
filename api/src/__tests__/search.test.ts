@@ -19,13 +19,15 @@ async function apiGet(path: string): Promise<Response> {
 }
 
 beforeAll(async () => {
-  const signUpRes = await app.fetch(new Request('http://localhost/api/auth/sign-up/email', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: TEST_EMAIL, password: 'Test!Password1234', name: 'Vitest Search User' }),
-  }));
+  const signUpRes = await app.fetch(
+    new Request('http://localhost/api/auth/sign-up/email', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: TEST_EMAIL, password: 'Test!Password1234', name: 'Vitest Search User' }),
+    }),
+  );
   expect(signUpRes.status, 'sign-up must succeed').toBe(200);
-  const signUpBody = await signUpRes.json() as { user: { id: string } };
+  const signUpBody = (await signUpRes.json()) as { user: { id: string } };
   createdUserId = signUpBody.user.id;
   const setCookieHeader = signUpRes.headers.get('set-cookie') ?? '';
   const cookieValue = setCookieHeader.match(/better-auth\.session_token=([^;,\s]+)/)?.[1] ?? '';
@@ -50,7 +52,7 @@ describe('GET /api/search', () => {
   it('returns 200 with empty results for a fresh org', async () => {
     const res = await apiGet('/api/search?q=testquery');
     expect(res.status).toBe(200);
-    const body = await res.json() as {
+    const body = (await res.json()) as {
       announcements: unknown[];
       partners: unknown[];
       channels: unknown[];

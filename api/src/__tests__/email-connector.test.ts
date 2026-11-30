@@ -21,11 +21,13 @@ vi.mock('../database.js', () => ({
 }));
 
 vi.mock('../middleware/org-context.js', () => ({
-  orgContext: vi.fn(async (c: { get: (k: string) => string; set: (k: string, v: string) => void }, next: () => Promise<void>) => {
-    c.set('orgId', 'org-test');
-    c.set('userId', 'user-test');
-    await next();
-  }),
+  orgContext: vi.fn(
+    async (c: { get: (k: string) => string; set: (k: string, v: string) => void }, next: () => Promise<void>) => {
+      c.set('orgId', 'org-test');
+      c.set('userId', 'user-test');
+      await next();
+    },
+  ),
 }));
 
 vi.mock('../repositories/platform-connections.js', () => ({
@@ -61,22 +63,22 @@ async function callRoute(method: string, path: string, body?: unknown): Promise<
 describe('GET /connections/:id/dns', () => {
   it('returns 4 DNS records with verified=false by default', async () => {
     const res = await callRoute('GET', '/connections/conn-email-1/dns');
-    const data = await res.json() as { records: Array<{ type: string; name: string; verified: boolean }> };
+    const data = (await res.json()) as { records: Array<{ type: string; name: string; verified: boolean }> };
 
     expect(data.records).toHaveLength(4);
-    expect(data.records.every(r => r.verified === false)).toBe(true);
+    expect(data.records.every((r) => r.verified === false)).toBe(true);
   });
 
   it('includes SPF, DKIM, DMARC and MX records', async () => {
     const res = await callRoute('GET', '/connections/conn-email-1/dns');
-    const data = await res.json() as { records: Array<{ type: string; name: string }> };
+    const data = (await res.json()) as { records: Array<{ type: string; name: string }> };
 
-    const names = data.records.map(r => r.name);
+    const names = data.records.map((r) => r.name);
     expect(names).toContain('@');
     expect(names).toContain('resend._domainkey');
     expect(names).toContain('_dmarc');
 
-    const types = data.records.map(r => r.type);
+    const types = data.records.map((r) => r.type);
     expect(types).toContain('TXT');
     expect(types).toContain('MX');
   });
@@ -106,32 +108,28 @@ describe('POST /connections/:id/verify', () => {
   it('returns verified=true when all DNS records pass', async () => {
     // SPF: resolveTxt('@') returns a record including resend
     vi.mocked(dns.resolveTxt)
-      .mockResolvedValueOnce([['v=spf1 include:_spf.resend.com ~all']])  // SPF at @
-      .mockResolvedValueOnce([['v=DKIM1; k=rsa; p=xxx']])                // DKIM at resend._domainkey
-      .mockResolvedValueOnce([['v=DMARC1; p=none']]);                    // DMARC at _dmarc
-    vi.mocked(dns.resolveMx).mockResolvedValueOnce([
-      { exchange: 'feedback-smtp.resend.com', priority: 10 },
-    ]);
+      .mockResolvedValueOnce([['v=spf1 include:_spf.resend.com ~all']]) // SPF at @
+      .mockResolvedValueOnce([['v=DKIM1; k=rsa; p=xxx']]) // DKIM at resend._domainkey
+      .mockResolvedValueOnce([['v=DMARC1; p=none']]); // DMARC at _dmarc
+    vi.mocked(dns.resolveMx).mockResolvedValueOnce([{ exchange: 'feedback-smtp.resend.com', priority: 10 }]);
 
     const res = await callRoute('POST', '/connections/conn-email-1/verify');
-    const data = await res.json() as { verified: boolean; records: Array<{ verified: boolean }> };
+    const data = (await res.json()) as { verified: boolean; records: Array<{ verified: boolean }> };
 
     expect(res.status).toBe(200);
     expect(data.verified).toBe(true);
-    expect(data.records.every(r => r.verified)).toBe(true);
+    expect(data.records.every((r) => r.verified)).toBe(true);
   });
 
   it('returns verified=false when SPF is missing', async () => {
     vi.mocked(dns.resolveTxt)
-      .mockResolvedValueOnce([['v=spf1 include:other.com ~all']])  // SPF at @ but no resend
-      .mockResolvedValueOnce([['v=DKIM1; p=xxx']])                 // DKIM OK
-      .mockResolvedValueOnce([['v=DMARC1; p=none']]);              // DMARC OK
-    vi.mocked(dns.resolveMx).mockResolvedValueOnce([
-      { exchange: 'feedback-smtp.resend.com', priority: 10 },
-    ]);
+      .mockResolvedValueOnce([['v=spf1 include:other.com ~all']]) // SPF at @ but no resend
+      .mockResolvedValueOnce([['v=DKIM1; p=xxx']]) // DKIM OK
+      .mockResolvedValueOnce([['v=DMARC1; p=none']]); // DMARC OK
+    vi.mocked(dns.resolveMx).mockResolvedValueOnce([{ exchange: 'feedback-smtp.resend.com', priority: 10 }]);
 
     const res = await callRoute('POST', '/connections/conn-email-1/verify');
-    const data = await res.json() as { verified: boolean };
+    const data = (await res.json()) as { verified: boolean };
 
     expect(data.verified).toBe(false);
   });
@@ -141,7 +139,7 @@ describe('POST /connections/:id/verify', () => {
     vi.mocked(dns.resolveMx).mockRejectedValue(new Error('ENOTFOUND'));
 
     const res = await callRoute('POST', '/connections/conn-email-1/verify');
-    const data = await res.json() as { verified: boolean };
+    const data = (await res.json()) as { verified: boolean };
 
     expect(data.verified).toBe(false);
   });
@@ -151,9 +149,7 @@ describe('POST /connections/:id/verify', () => {
       .mockResolvedValueOnce([['v=spf1 include:_spf.resend.com ~all']])
       .mockResolvedValueOnce([['v=DKIM1; p=xxx']])
       .mockResolvedValueOnce([['v=DMARC1; p=none']]);
-    vi.mocked(dns.resolveMx).mockResolvedValueOnce([
-      { exchange: 'feedback-smtp.resend.com', priority: 10 },
-    ]);
+    vi.mocked(dns.resolveMx).mockResolvedValueOnce([{ exchange: 'feedback-smtp.resend.com', priority: 10 }]);
 
     await callRoute('POST', '/connections/conn-email-1/verify');
 
@@ -161,7 +157,7 @@ describe('POST /connections/:id/verify', () => {
       expect.anything(),
       'conn-email-1',
       'org-test',
-      expect.objectContaining({ dnsVerified: true })
+      expect.objectContaining({ dnsVerified: true }),
     );
   });
 
@@ -174,9 +170,7 @@ describe('POST /connections/:id/verify', () => {
       .mockResolvedValueOnce([['v=spf1 include:_spf.resend.com ~all']])
       .mockResolvedValueOnce([['v=DKIM1; p=xxx']])
       .mockResolvedValueOnce([['v=DMARC1; p=none']]);
-    vi.mocked(dns.resolveMx).mockResolvedValueOnce([
-      { exchange: 'feedback-smtp.resend.com', priority: 10 },
-    ]);
+    vi.mocked(dns.resolveMx).mockResolvedValueOnce([{ exchange: 'feedback-smtp.resend.com', priority: 10 }]);
 
     await callRoute('POST', '/connections/conn-email-1/verify');
 
@@ -195,10 +189,10 @@ describe('POST /connections/:id/verify', () => {
     vi.mocked(dns.resolveMx).mockRejectedValue(new Error('NXDOMAIN'));
 
     const res = await callRoute('POST', '/connections/conn-email-1/verify');
-    const data = await res.json() as { records: Array<{ type: string; name: string; verified: boolean }> };
+    const data = (await res.json()) as { records: Array<{ type: string; name: string; verified: boolean }> };
 
     expect(data.records).toHaveLength(4);
-    const types = new Set(data.records.map(r => r.type));
+    const types = new Set(data.records.map((r) => r.type));
     expect(types.has('TXT')).toBe(true);
     expect(types.has('MX')).toBe(true);
   });
@@ -215,7 +209,7 @@ describe('POST /connect', () => {
     });
 
     expect(res.status).toBe(201);
-    const data = await res.json() as { connectionId: string };
+    const data = (await res.json()) as { connectionId: string };
     expect(data.connectionId).toBe('conn-email-1');
   });
 

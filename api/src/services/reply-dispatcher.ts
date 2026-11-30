@@ -16,7 +16,7 @@ export async function dispatchReply(
   db: Db,
   msgId: string,
   orgId: string,
-  replyText: string
+  replyText: string,
 ): Promise<{ sent: boolean; platform: string }> {
   const msg = await db.query.monitoredMessages.findFirst({
     where: and(eq(monitoredMessages.id, msgId), eq(monitoredMessages.orgId, orgId)),
@@ -64,14 +64,11 @@ export async function dispatchReply(
         const msgIdNum = parseInt(msg.externalMsgId, 10);
         if (!isNaN(msgIdNum)) body['reply_to_message_id'] = msgIdNum;
       }
-      const res = await fetch(
-        `https://api.telegram.org/bot${token}/sendMessage`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body),
-        }
-      );
+      const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
       const data = (await res.json()) as Record<string, unknown>;
       if (!data['ok']) throw new Error(`Telegram reply error: ${String(data['description'])}`);
       break;
@@ -82,17 +79,14 @@ export async function dispatchReply(
       if (msg.externalMsgId) {
         body['message_reference'] = { message_id: msg.externalMsgId };
       }
-      const res = await fetch(
-        `https://discord.com/api/v10/channels/${channel.externalId}/messages`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bot ${token}`,
-          },
-          body: JSON.stringify(body),
-        }
-      );
+      const res = await fetch(`https://discord.com/api/v10/channels/${channel.externalId}/messages`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bot ${token}`,
+        },
+        body: JSON.stringify(body),
+      });
       if (!res.ok) {
         const text = await res.text();
         throw new Error(`Discord reply error ${res.status}: ${text}`);
@@ -109,14 +103,16 @@ export async function dispatchReply(
         const channelId = teamsMeta['channelId'] as string;
         const card = {
           type: 'message',
-          attachments: [{
-            contentType: 'application/vnd.microsoft.card.adaptive',
-            content: {
-              type: 'AdaptiveCard',
-              version: '1.4',
-              body: [{ type: 'TextBlock', text: replyText, wrap: true }],
+          attachments: [
+            {
+              contentType: 'application/vnd.microsoft.card.adaptive',
+              content: {
+                type: 'AdaptiveCard',
+                version: '1.4',
+                body: [{ type: 'TextBlock', text: replyText, wrap: true }],
+              },
             },
-          }],
+          ],
         };
         const res = await fetch(
           `https://graph.microsoft.com/v1.0/teams/${encodeURIComponent(teamId)}/channels/${encodeURIComponent(channelId)}/messages`,
@@ -124,7 +120,7 @@ export async function dispatchReply(
             method: 'POST',
             headers: { Authorization: `Bearer ${oauthToken}`, 'Content-Type': 'application/json' },
             body: JSON.stringify(card),
-          }
+          },
         );
         if (!res.ok) {
           const body = await res.text();
@@ -161,17 +157,14 @@ export async function dispatchReply(
         text: { body: replyText },
         ...(msg.externalMsgId && { context: { message_id: msg.externalMsgId } }),
       };
-      const waRes = await fetch(
-        `https://graph.facebook.com/v19.0/${phoneNumberId}/messages`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify(replyBody),
-        }
-      );
+      const waRes = await fetch(`https://graph.facebook.com/v19.0/${phoneNumberId}/messages`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(replyBody),
+      });
       if (!waRes.ok) {
         const errData = (await waRes.json()) as Record<string, unknown>;
         const errMsg = (errData['error'] as Record<string, unknown> | undefined)?.['message'];
@@ -192,14 +185,11 @@ export async function dispatchReply(
         To: channel.externalId,
         Body: replyText.slice(0, 1600),
       }).toString();
-      const res = await fetch(
-        `https://api.twilio.com/2010-04-01/Accounts/${accountSid}/Messages.json`,
-        {
-          method: 'POST',
-          headers: { Authorization: `Basic ${creds}`, 'Content-Type': 'application/x-www-form-urlencoded' },
-          body,
-        }
-      );
+      const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${accountSid}/Messages.json`, {
+        method: 'POST',
+        headers: { Authorization: `Basic ${creds}`, 'Content-Type': 'application/x-www-form-urlencoded' },
+        body,
+      });
       if (!res.ok) {
         const data = (await res.json().catch(() => ({ message: res.statusText }))) as { message?: string };
         throw new Error(`Twilio SMS reply error ${res.status}: ${data.message ?? res.statusText}`);
@@ -236,7 +226,12 @@ export async function dispatchReply(
       const viberRes = await fetch('https://chatapi.viber.com/pa/send_message', {
         method: 'POST',
         headers: { 'X-Viber-Auth-Token': token, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ receiver: channel.externalId, type: 'text', text: replyText, sender: { name: process.env['APP_NAME'] ?? 'ChannelOps' } }),
+        body: JSON.stringify({
+          receiver: channel.externalId,
+          type: 'text',
+          text: replyText,
+          sender: { name: process.env['APP_NAME'] ?? 'ChannelOps' },
+        }),
       });
       if (!viberRes.ok) throw new Error(`Viber reply error ${viberRes.status}`);
       break;
@@ -262,7 +257,10 @@ export async function dispatchReply(
         const gcRes = await fetch(token, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text: `**Reply**\n\n${replyText}`, username: process.env['APP_NAME'] ?? 'ChannelOps' }),
+          body: JSON.stringify({
+            text: `**Reply**\n\n${replyText}`,
+            username: process.env['APP_NAME'] ?? 'ChannelOps',
+          }),
         });
         if (!gcRes.ok) {
           const body = await gcRes.text();
@@ -274,9 +272,7 @@ export async function dispatchReply(
 
     case 'mattermost':
     case 'rocketchat': {
-      const text = channel.platform === 'mattermost'
-        ? `#### Reply\n\n${replyText}`
-        : `**Reply**\n\n${replyText}`;
+      const text = channel.platform === 'mattermost' ? `#### Reply\n\n${replyText}` : `**Reply**\n\n${replyText}`;
       const whRes = await fetch(token, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

@@ -24,7 +24,7 @@ function buildCard(payload: SendPayload): object {
   if (payload.attachmentUrls && payload.attachmentUrls.length > 0) {
     widgets.push({
       buttonList: {
-        buttons: payload.attachmentUrls.map(url => ({
+        buttons: payload.attachmentUrls.map((url) => ({
           text: url.split('/').pop() ?? 'Attachment',
           onClick: { openLink: { url } },
         })),
@@ -51,42 +51,34 @@ function buildCard(payload: SendPayload): object {
  */
 async function sendViaChatApi(opts: {
   accessToken: string;
-  spaceName: string;  // e.g. "spaces/AAABBB"
+  spaceName: string; // e.g. "spaces/AAABBB"
   payload: SendPayload;
 }): Promise<{ messageId: string }> {
   const card = buildCard(opts.payload);
 
-  const res = await fetch(
-    `https://chat.googleapis.com/v1/${opts.spaceName}/messages`,
-    {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${opts.accessToken}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(card),
-    }
-  );
+  const res = await fetch(`https://chat.googleapis.com/v1/${opts.spaceName}/messages`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${opts.accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(card),
+  });
 
   if (!res.ok) {
     const body = await res.text();
     throw new Error(`Google Chat API error ${res.status}: ${body}`);
   }
 
-  const data = await res.json() as { name?: string };
+  const data = (await res.json()) as { name?: string };
   return { messageId: data.name ?? crypto.randomUUID() };
 }
 
 /**
  * Send via incoming webhook URL (basic/webhook connection).
  */
-async function sendViaWebhook(
-  webhookUrl: string,
-  payload: SendPayload
-): Promise<{ messageId: string }> {
-  const text = payload.title
-    ? `**${payload.title}**\n\n${payload.text}`
-    : payload.text;
+async function sendViaWebhook(webhookUrl: string, payload: SendPayload): Promise<{ messageId: string }> {
+  const text = payload.title ? `**${payload.title}**\n\n${payload.text}` : payload.text;
 
   const res = await fetch(webhookUrl, {
     method: 'POST',
@@ -116,7 +108,7 @@ export async function sendGoogleChatMessage(
     meta?: Record<string, unknown>;
     decryptFn?: (encrypted: string) => string;
     updateMetaFn?: (updates: Record<string, unknown>) => Promise<void>;
-  }
+  },
 ): Promise<{ messageId: string }> {
   const meta = opts?.meta;
 
@@ -132,11 +124,15 @@ export async function sendGoogleChatMessage(
     if (refreshed) {
       accessToken = refreshed.accessToken;
       if (opts?.updateMetaFn) {
-        await opts.updateMetaFn({
-          ...meta,
-          accessToken: accessToken,
-          expiresAt: refreshed.expiresAt,
-        }).catch(() => { /* non-critical */ });
+        await opts
+          .updateMetaFn({
+            ...meta,
+            accessToken: accessToken,
+            expiresAt: refreshed.expiresAt,
+          })
+          .catch(() => {
+            /* non-critical */
+          });
       }
     }
 

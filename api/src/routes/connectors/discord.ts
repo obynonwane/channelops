@@ -11,10 +11,7 @@ import {
   syncDiscordChannels,
   connectDiscordWebhook,
 } from '../../services/discord-connector.js';
-import {
-  getPlatformConnectionsByOrg,
-  getPlatformConnection,
-} from '../../repositories/platform-connections.js';
+import { getPlatformConnectionsByOrg, getPlatformConnection } from '../../repositories/platform-connections.js';
 import { decryptSecret } from '../../db/index.js';
 import type { HonoEnv } from '../../hono-types.js';
 import { webAppUrl } from '../../lib/web-url.js';
@@ -23,7 +20,7 @@ export const discordRoute = new Hono<HonoEnv>();
 
 const WEB_URL = () => webAppUrl('http://localhost:3000');
 
-discordRoute.get('/install', orgContext, async c => {
+discordRoute.get('/install', orgContext, async (c) => {
   if (!process.env['DISCORD_CLIENT_ID'] || !process.env['DISCORD_CLIENT_SECRET']) {
     return c.json({ error: 'Discord OAuth not configured. Set DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET.' }, 503);
   }
@@ -32,7 +29,7 @@ discordRoute.get('/install', orgContext, async c => {
   return c.redirect(buildDiscordInstallUrl(state));
 });
 
-discordRoute.get('/callback', async c => {
+discordRoute.get('/callback', async (c) => {
   const { code, state, error } = c.req.query() as Record<string, string | undefined>;
 
   if (error) return c.redirect(`${WEB_URL()}/settings/integrations?error=discord_denied`);
@@ -70,14 +67,14 @@ discordRoute.get('/callback', async c => {
   }
 });
 
-discordRoute.get('/connections', orgContext, async c => {
+discordRoute.get('/connections', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
   const connections = await getPlatformConnectionsByOrg(db, orgId, 'discord');
   return c.json({ connections });
 });
 
-discordRoute.post('/connections/:id/sync', orgContext, async c => {
+discordRoute.post('/connections/:id/sync', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const connectionId = c.req.param('id');
   const db = getDb();
@@ -91,13 +88,7 @@ discordRoute.post('/connections/:id/sync', orgContext, async c => {
   }
 
   const botToken = decryptSecret(meta['token']);
-  const result = await syncDiscordChannels(
-    db,
-    connectionId,
-    orgId,
-    meta['guildId'],
-    botToken
-  );
+  const result = await syncDiscordChannels(db, connectionId, orgId, meta['guildId'], botToken);
   return c.json(result);
 });
 
@@ -106,7 +97,7 @@ discordRoute.post(
   '/webhook-connect',
   orgContext,
   zValidator('json', z.object({ webhookUrl: z.string().url() })),
-  async c => {
+  async (c) => {
     const orgId = c.get('orgId');
     const { webhookUrl } = c.req.valid('json');
 
@@ -121,11 +112,11 @@ discordRoute.post(
     } catch (err) {
       return c.json({ error: err instanceof Error ? err.message : 'Failed to connect webhook' }, 400);
     }
-  }
+  },
 );
 
 // Get masked webhook URL for a send-only connection (last 5 chars visible)
-discordRoute.get('/connections/:id/webhook', orgContext, async c => {
+discordRoute.get('/connections/:id/webhook', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const connectionId = c.req.param('id');
   const db = getDb();
@@ -147,7 +138,7 @@ discordRoute.get('/connections/:id/webhook', orgContext, async c => {
 });
 
 // Show full webhook URL — requires re-authentication (basic check: must be org owner/admin)
-discordRoute.post('/connections/:id/webhook/reveal', orgContext, async c => {
+discordRoute.post('/connections/:id/webhook/reveal', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const orgRole = c.get('orgRole');
   const connectionId = c.req.param('id');

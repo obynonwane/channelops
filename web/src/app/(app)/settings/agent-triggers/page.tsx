@@ -17,12 +17,37 @@ type AgentTrigger = {
 };
 
 const SOURCE_META: Record<TriggerSource, { label: string; emoji: string; instructions: string }> = {
-  pagerduty:   { label: 'PagerDuty',    emoji: '🔔', instructions: 'In PagerDuty → Services → Webhooks, add the URL below as a V3 webhook.' },
-  incident_io: { label: 'incident.io',  emoji: '🚨', instructions: 'In incident.io → Settings → Integrations → Webhooks, add the URL below.' },
-  datadog:     { label: 'Datadog',      emoji: '📊', instructions: 'In Datadog → Integrations → Webhooks, create a new webhook with the URL below.' },
-  grafana:     { label: 'Grafana',      emoji: '📈', instructions: 'In Grafana → Alerting → Contact points, add a Webhook contact point with the URL below.' },
-  github:      { label: 'GitHub',       emoji: '🐙', instructions: 'In your GitHub repo → Settings → Webhooks, add the URL below. Subscribe to relevant events.' },
-  webhook:     { label: 'Custom webhook', emoji: '🪝', instructions: 'Send a POST request to the URL below with a JSON body. ChannelOps will draft an announcement from the payload.' },
+  pagerduty: {
+    label: 'PagerDuty',
+    emoji: '🔔',
+    instructions: 'In PagerDuty → Services → Webhooks, add the URL below as a V3 webhook.',
+  },
+  incident_io: {
+    label: 'incident.io',
+    emoji: '🚨',
+    instructions: 'In incident.io → Settings → Integrations → Webhooks, add the URL below.',
+  },
+  datadog: {
+    label: 'Datadog',
+    emoji: '📊',
+    instructions: 'In Datadog → Integrations → Webhooks, create a new webhook with the URL below.',
+  },
+  grafana: {
+    label: 'Grafana',
+    emoji: '📈',
+    instructions: 'In Grafana → Alerting → Contact points, add a Webhook contact point with the URL below.',
+  },
+  github: {
+    label: 'GitHub',
+    emoji: '🐙',
+    instructions: 'In your GitHub repo → Settings → Webhooks, add the URL below. Subscribe to relevant events.',
+  },
+  webhook: {
+    label: 'Custom webhook',
+    emoji: '🪝',
+    instructions:
+      'Send a POST request to the URL below with a JSON body. ChannelOps will draft an announcement from the payload.',
+  },
 };
 
 const BASE = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
@@ -55,10 +80,7 @@ export default function AgentTriggersPage() {
   const [copied, setCopied] = useState<string | null>(null);
 
   useEffect(() => {
-    Promise.all([
-      apiReq<{ triggers: AgentTrigger[] }>('/api/agent-triggers'),
-      spaces.list(),
-    ])
+    Promise.all([apiReq<{ triggers: AgentTrigger[] }>('/api/agent-triggers'), spaces.list()])
       .then(([t, s]) => {
         setTriggers(t.triggers);
         setSpaceList(s.spaces);
@@ -77,7 +99,7 @@ export default function AgentTriggersPage() {
         method: 'POST',
         body: JSON.stringify({ name: newName, source: newSource, spaceId: newSpaceId, autoApprove: newAutoApprove }),
       });
-      setTriggers(prev => [...prev, res.trigger]);
+      setTriggers((prev) => [...prev, res.trigger]);
       setNewlyCreated(res.trigger);
       setShowForm(false);
       setNewName('');
@@ -91,15 +113,18 @@ export default function AgentTriggersPage() {
 
   async function handleDelete(id: string) {
     await apiReq(`/api/agent-triggers/${id}`, { method: 'DELETE' }).catch(() => {});
-    setTriggers(prev => prev.filter(t => t.id !== id));
+    setTriggers((prev) => prev.filter((t) => t.id !== id));
     if (newlyCreated?.id === id) setNewlyCreated(null);
   }
 
   function copyUrl(url: string, id: string) {
-    navigator.clipboard.writeText(url).then(() => {
-      setCopied(id);
-      setTimeout(() => setCopied(null), 2000);
-    }).catch(() => {});
+    navigator.clipboard
+      .writeText(url)
+      .then(() => {
+        setCopied(id);
+        setTimeout(() => setCopied(null), 2000);
+      })
+      .catch(() => {});
   }
 
   function maskUrl(url: string) {
@@ -139,7 +164,10 @@ export default function AgentTriggersPage() {
           <p className="text-slate-400 text-sm">Automatically draft announcements when external systems alert.</p>
         </div>
         <button
-          onClick={() => { setShowForm(true); setNewlyCreated(null); }}
+          onClick={() => {
+            setShowForm(true);
+            setNewlyCreated(null);
+          }}
           className="text-sm px-4 py-2 rounded-lg font-medium shrink-0"
           style={{ background: '#C84000', color: '#fff' }}
         >
@@ -150,17 +178,32 @@ export default function AgentTriggersPage() {
       {/* Info banner */}
       <div
         className="rounded-lg p-4 mb-6 text-sm"
-        style={{ background: 'rgba(59,130,246,0.08)', border: '1px solid rgba(59,130,246,0.2)', color: 'rgba(147,197,253,1)' }}
+        style={{
+          background: 'rgba(59,130,246,0.08)',
+          border: '1px solid rgba(59,130,246,0.2)',
+          color: 'rgba(147,197,253,1)',
+        }}
       >
         Starter plan includes 1 trigger rule.{' '}
-        <a href="/settings/billing" style={{ color: '#60A5FA', textDecoration: 'underline' }}>Upgrade to Pro</a> for unlimited rules.
+        <a href="/settings/billing" style={{ color: '#60A5FA', textDecoration: 'underline' }}>
+          Upgrade to Pro
+        </a>{' '}
+        for unlimited rules.
       </div>
 
       {/* Newly created success */}
       {newlyCreated && (
-        <div style={{ ...card, marginBottom: 20, borderColor: 'rgba(74,222,128,0.3)', background: 'rgba(74,222,128,0.05)' }}>
+        <div
+          style={{
+            ...card,
+            marginBottom: 20,
+            borderColor: 'rgba(74,222,128,0.3)',
+            background: 'rgba(74,222,128,0.05)',
+          }}
+        >
           <p className="text-sm font-semibold text-green-400 mb-2">
-            {SOURCE_META[newlyCreated.source as TriggerSource]?.emoji ?? '🪝'} Trigger created — copy the webhook URL into {SOURCE_META[newlyCreated.source as TriggerSource]?.label}
+            {SOURCE_META[newlyCreated.source as TriggerSource]?.emoji ?? '🪝'} Trigger created — copy the webhook URL
+            into {SOURCE_META[newlyCreated.source as TriggerSource]?.label}
           </p>
           <p className="text-xs text-slate-400 mb-3">
             {SOURCE_META[newlyCreated.source as TriggerSource]?.instructions}
@@ -190,26 +233,42 @@ export default function AgentTriggersPage() {
           <div className="flex flex-col gap-3">
             <div>
               <label className="text-xs text-slate-400 block mb-1">Name</label>
-              <input style={input} value={newName} onChange={e => setNewName(e.target.value)} placeholder="Production alert → partner notice" />
+              <input
+                style={input}
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                placeholder="Production alert → partner notice"
+              />
             </div>
             <div>
               <label className="text-xs text-slate-400 block mb-1">Source</label>
-              <select style={input} value={newSource} onChange={e => setNewSource(e.target.value as TriggerSource)}>
+              <select style={input} value={newSource} onChange={(e) => setNewSource(e.target.value as TriggerSource)}>
                 {(Object.entries(SOURCE_META) as [TriggerSource, { label: string; emoji: string }][]).map(([k, v]) => (
-                  <option key={k} value={k}>{v.emoji} {v.label}</option>
+                  <option key={k} value={k}>
+                    {v.emoji} {v.label}
+                  </option>
                 ))}
               </select>
             </div>
             {spaceList.length > 0 && (
               <div>
                 <label className="text-xs text-slate-400 block mb-1">Space</label>
-                <select style={input} value={newSpaceId} onChange={e => setNewSpaceId(e.target.value)}>
-                  {spaceList.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+                <select style={input} value={newSpaceId} onChange={(e) => setNewSpaceId(e.target.value)}>
+                  {spaceList.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
                 </select>
               </div>
             )}
             <label className="flex items-start gap-3 cursor-pointer">
-              <input type="checkbox" checked={newAutoApprove} onChange={e => setNewAutoApprove(e.target.checked)} className="mt-0.5" />
+              <input
+                type="checkbox"
+                checked={newAutoApprove}
+                onChange={(e) => setNewAutoApprove(e.target.checked)}
+                className="mt-0.5"
+              />
               <div>
                 <p className="text-sm">Auto-approve drafts</p>
                 {newAutoApprove && (
@@ -246,11 +305,13 @@ export default function AgentTriggersPage() {
         <div style={card} className="text-center py-12">
           <p className="text-3xl mb-3">🪝</p>
           <p className="text-sm font-medium mb-1">No triggers yet</p>
-          <p className="text-xs text-slate-500">Connect an alerting tool to auto-draft announcements when alerts fire.</p>
+          <p className="text-xs text-slate-500">
+            Connect an alerting tool to auto-draft announcements when alerts fire.
+          </p>
         </div>
       ) : (
         <div className="flex flex-col gap-3">
-          {triggers.map(trigger => {
+          {triggers.map((trigger) => {
             const meta = SOURCE_META[trigger.source as TriggerSource];
             return (
               <div key={trigger.id} style={card} className="flex items-start gap-4">
@@ -260,17 +321,18 @@ export default function AgentTriggersPage() {
                     <p className="text-sm font-medium">{trigger.name}</p>
                     <span
                       className="text-xs px-2 py-0.5 rounded-full font-medium"
-                      style={trigger.autoApprove
-                        ? { background: 'rgba(250,204,21,0.12)', color: '#FDE68A' }
-                        : { background: 'rgba(100,116,139,0.15)', color: '#94A3B8' }}
+                      style={
+                        trigger.autoApprove
+                          ? { background: 'rgba(250,204,21,0.12)', color: '#FDE68A' }
+                          : { background: 'rgba(100,116,139,0.15)', color: '#94A3B8' }
+                      }
                     >
                       {trigger.autoApprove ? 'Auto-approve' : 'Requires approval'}
                     </span>
                   </div>
                   <p className="text-xs text-slate-500 mb-2">
-                    {meta?.label} · Last fired: {trigger.lastFiredAt
-                      ? new Date(trigger.lastFiredAt).toLocaleString()
-                      : 'Never'}
+                    {meta?.label} · Last fired:{' '}
+                    {trigger.lastFiredAt ? new Date(trigger.lastFiredAt).toLocaleString() : 'Never'}
                   </p>
                   <div className="flex items-center gap-2">
                     <code

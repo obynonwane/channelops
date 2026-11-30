@@ -17,7 +17,7 @@ const MIGRATIONS_DIR = resolve(import.meta.dirname, '../../migrations');
 
 function getMigrationFiles(): string[] {
   return readdirSync(MIGRATIONS_DIR)
-    .filter(f => f.endsWith('.sql'))
+    .filter((f) => f.endsWith('.sql'))
     .sort();
 }
 
@@ -67,7 +67,7 @@ describe('migration file integrity', () => {
         // Disallow: ADD COLUMN foo TEXT NOT NULL  (no DEFAULT)
         const addNotNullNoDefault = /ADD\s+COLUMN\s+\S+\s+\S+[^;]*NOT\s+NULL(?!\s*DEFAULT)/gi;
         const matches = upBody.match(addNotNullNoDefault) ?? [];
-        const suspicious = matches.filter(m => !m.toUpperCase().includes('DEFAULT'));
+        const suspicious = matches.filter((m) => !m.toUpperCase().includes('DEFAULT'));
         expect(
           suspicious,
           `${file}: NOT NULL column(s) added without DEFAULT — backfill or add DEFAULT first:\n  ${suspicious.join('\n  ')}`,

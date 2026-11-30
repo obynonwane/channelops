@@ -11,14 +11,10 @@ export const suppressionRoute = new Hono<HonoEnv>();
 
 suppressionRoute.use(orgContext);
 
-suppressionRoute.get('/', async c => {
+suppressionRoute.get('/', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
-  const rows = await db
-    .select()
-    .from(blockList)
-    .where(eq(blockList.orgId, orgId))
-    .orderBy(blockList.createdAt);
+  const rows = await db.select().from(blockList).where(eq(blockList.orgId, orgId)).orderBy(blockList.createdAt);
 
   return c.json({ items: rows });
 });
@@ -29,7 +25,7 @@ const addSchema = z.object({
   reason: z.enum(['unsubscribe', 'bounce', 'manual', 'stop']).optional(),
 });
 
-suppressionRoute.post('/', zValidator('json', addSchema), async c => {
+suppressionRoute.post('/', zValidator('json', addSchema), async (c) => {
   const orgId = c.get('orgId');
   const { identifier, platform, reason } = c.req.valid('json');
   const db = getDb();
@@ -52,7 +48,7 @@ suppressionRoute.post('/', zValidator('json', addSchema), async c => {
   return c.json({ item: created }, 201);
 });
 
-suppressionRoute.delete('/:id', async c => {
+suppressionRoute.delete('/:id', async (c) => {
   const orgId = c.get('orgId');
   const id = c.req.param('id');
   const db = getDb();

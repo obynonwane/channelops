@@ -70,7 +70,7 @@ describe('processSmsNumberExpiry', () => {
     expect(mockFetch).toHaveBeenCalledOnce();
     expect(mockFetch).toHaveBeenCalledWith(
       expect.stringContaining('PNabc'),
-      expect.objectContaining({ method: 'DELETE' })
+      expect.objectContaining({ method: 'DELETE' }),
     );
     expect(mockUpdate).toHaveBeenCalledOnce();
   });
@@ -100,17 +100,29 @@ describe('processSmsNumberExpiry', () => {
 
     expect(mockFetch).toHaveBeenCalledOnce();
     expect(mockUpdate).not.toHaveBeenCalled();
-    expect(consoleSpy).toHaveBeenCalledWith(
-      expect.stringContaining('PNxyz')
-    );
+    expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('PNxyz'));
 
     consoleSpy.mockRestore();
   });
 
   it('processes multiple expired numbers, updating db for each success', async () => {
     const nums = [
-      { id: 'num-a', orgId: 'org-a', phoneNumber: '+14155550110', twilioNumberSid: 'PNa1', status: 'active', expiresAt: new Date('2026-10-01') },
-      { id: 'num-b', orgId: 'org-b', phoneNumber: '+14155550111', twilioNumberSid: 'PNb2', status: 'active', expiresAt: new Date('2026-10-01') },
+      {
+        id: 'num-a',
+        orgId: 'org-a',
+        phoneNumber: '+14155550110',
+        twilioNumberSid: 'PNa1',
+        status: 'active',
+        expiresAt: new Date('2026-10-01'),
+      },
+      {
+        id: 'num-b',
+        orgId: 'org-b',
+        phoneNumber: '+14155550111',
+        twilioNumberSid: 'PNb2',
+        status: 'active',
+        expiresAt: new Date('2026-10-01'),
+      },
     ];
 
     mockSelect.mockReturnValue({
@@ -136,8 +148,22 @@ describe('processSmsNumberExpiry', () => {
 
   it('skips db update when fetch throws, continues to next number', async () => {
     const nums = [
-      { id: 'num-3', orgId: 'org-3', phoneNumber: '+14155550102', twilioNumberSid: 'PNerr', status: 'active', expiresAt: new Date('2026-10-01') },
-      { id: 'num-4', orgId: 'org-4', phoneNumber: '+14155550103', twilioNumberSid: 'PNok', status: 'active', expiresAt: new Date('2026-10-01') },
+      {
+        id: 'num-3',
+        orgId: 'org-3',
+        phoneNumber: '+14155550102',
+        twilioNumberSid: 'PNerr',
+        status: 'active',
+        expiresAt: new Date('2026-10-01'),
+      },
+      {
+        id: 'num-4',
+        orgId: 'org-4',
+        phoneNumber: '+14155550103',
+        twilioNumberSid: 'PNok',
+        status: 'active',
+        expiresAt: new Date('2026-10-01'),
+      },
     ];
 
     mockSelect.mockReturnValue({
@@ -152,7 +178,8 @@ describe('processSmsNumberExpiry', () => {
       }),
     });
 
-    const mockFetch = vi.fn()
+    const mockFetch = vi
+      .fn()
       .mockRejectedValueOnce(new Error('network error'))
       .mockResolvedValueOnce({ ok: true, status: 204 });
     vi.stubGlobal('fetch', mockFetch);
@@ -164,10 +191,7 @@ describe('processSmsNumberExpiry', () => {
     expect(mockFetch).toHaveBeenCalledTimes(2);
     // Only the second number (PNok) should trigger a db update
     expect(mockUpdate).toHaveBeenCalledOnce();
-    expect(consoleSpy).toHaveBeenCalledWith(
-      expect.stringContaining('PNerr'),
-      expect.anything()
-    );
+    expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('PNerr'), expect.anything());
 
     consoleSpy.mockRestore();
   });

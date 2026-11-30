@@ -5,7 +5,16 @@
  */
 
 import { eq, and, lt, isNull, count } from 'drizzle-orm';
-import { createDb, announcementAcks, announcements, channels, platformConnections, deliveryLog, decryptSecret, getSystemSetting } from '../db/index.js';
+import {
+  createDb,
+  announcementAcks,
+  announcements,
+  channels,
+  platformConnections,
+  deliveryLog,
+  decryptSecret,
+  getSystemSetting,
+} from '../db/index.js';
 import { emitWebhookEvent } from '../lib/emit-webhook.js';
 import { notifyOrgAdmins } from '../lib/notify-org.js';
 import { pollDiscordReactions } from '../senders/discord.js';
@@ -18,17 +27,21 @@ async function markAcknowledged(
   ackId: string,
   announcementId: string,
   platform: string,
-  now: Date
+  now: Date,
 ): Promise<void> {
   await db
     .update(announcementAcks)
     .set({ status: 'acknowledged', acknowledgedAt: now, platform })
     .where(eq(announcementAcks.id, ackId));
 
-  const [remainingPending] = await db.select({ cnt: count() }).from(announcementAcks)
+  const [remainingPending] = await db
+    .select({ cnt: count() })
+    .from(announcementAcks)
     .where(and(eq(announcementAcks.announcementId, announcementId), eq(announcementAcks.status, 'pending')));
   if ((remainingPending?.cnt ?? 0) === 0) {
-    const [confirmedCount] = await db.select({ cnt: count() }).from(announcementAcks)
+    const [confirmedCount] = await db
+      .select({ cnt: count() })
+      .from(announcementAcks)
       .where(eq(announcementAcks.announcementId, announcementId));
     const ann = await db.query.announcements.findFirst({
       where: eq(announcements.id, announcementId),
@@ -50,10 +63,7 @@ export async function processAckPoll(): Promise<void> {
 
   // ── 1. Slack + Discord reaction polling ──────────────────────────────────
   const pendingAcks = await db.query.announcementAcks.findMany({
-    where: and(
-      eq(announcementAcks.status, 'pending'),
-      isNull(announcementAcks.acknowledgedAt)
-    ),
+    where: and(eq(announcementAcks.status, 'pending'), isNull(announcementAcks.acknowledgedAt)),
   });
 
   for (const ack of pendingAcks) {
@@ -81,10 +91,7 @@ export async function processAckPoll(): Promise<void> {
     }
 
     const delivery = await db.query.deliveryLog.findFirst({
-      where: and(
-        eq(deliveryLog.announcementId, ack.announcementId),
-        eq(deliveryLog.channelId, ack.channelId)
-      ),
+      where: and(eq(deliveryLog.announcementId, ack.announcementId), eq(deliveryLog.channelId, ack.channelId)),
     });
     if (!delivery?.messageId) continue;
 
@@ -92,9 +99,9 @@ export async function processAckPoll(): Promise<void> {
       if (channel.platform === 'slack') {
         const res = await fetch(
           `https://slack.com/api/reactions.get?channel=${encodeURIComponent(channel.externalId)}&timestamp=${encodeURIComponent(delivery.messageId)}`,
-          { headers: { Authorization: `Bearer ${botToken}` } }
+          { headers: { Authorization: `Bearer ${botToken}` } },
         );
-        const json = await res.json() as {
+        const json = (await res.json()) as {
           ok: boolean;
           message?: { reactions?: Array<{ name: string; users: string[] }> };
         };
@@ -102,8 +109,11 @@ export async function processAckPoll(): Promise<void> {
         if (!json.ok || !json.message?.reactions) continue;
 
         const ackReactionsStr = await getSystemSetting('slack_ack_reactions');
-        const ackReactions = ackReactionsStr.split(',').map(s => s.trim()).filter(Boolean);
-        const hasAck = json.message.reactions.some(r => ackReactions.includes(r.name));
+        const ackReactions = ackReactionsStr
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean);
+        const hasAck = json.message.reactions.some((r) => ackReactions.includes(r.name));
         if (hasAck) {
           await markAcknowledged(db, ack.id, ack.announcementId, 'slack', now);
         }
@@ -136,9 +146,13 @@ export async function processAckPoll(): Promise<void> {
 
   for (const ann of approachingDeadlineAnns) {
     if (!ann.ackDeadlineAt || ann.ackDeadlineAt <= now) continue;
-    const pendingCount = await db.select({ cnt: count() }).from(announcementAcks)
+    const pendingCount = await db
+      .select({ cnt: count() })
+      .from(announcementAcks)
       .where(and(eq(announcementAcks.announcementId, ann.id), eq(announcementAcks.status, 'pending')));
-    const totalCount = await db.select({ cnt: count() }).from(announcementAcks)
+    const totalCount = await db
+      .select({ cnt: count() })
+      .from(announcementAcks)
       .where(eq(announcementAcks.announcementId, ann.id));
     const pending = pendingCount[0]?.cnt ?? 0;
     const total = totalCount[0]?.cnt ?? 0;
@@ -155,19 +169,13 @@ export async function processAckPoll(): Promise<void> {
   // ── 3. Overdue nudge emails ───────────────────────────────────────────────
   // Find announcements with a past ack deadline that still have pending acks
   const overdueAnns = await db.query.announcements.findMany({
-    where: and(
-      eq(announcements.requestAck, true),
-      lt(announcements.ackDeadlineAt!, now)
-    ),
+    where: and(eq(announcements.requestAck, true), lt(announcements.ackDeadlineAt!, now)),
     columns: { id: true, orgId: true, title: true, ackDeadlineAt: true, maxAckFollowUps: true },
   });
 
   for (const ann of overdueAnns) {
     const overdue = await db.query.announcementAcks.findMany({
-      where: and(
-        eq(announcementAcks.announcementId, ann.id),
-        eq(announcementAcks.status, 'pending')
-      ),
+      where: and(eq(announcementAcks.announcementId, ann.id), eq(announcementAcks.status, 'pending')),
     });
     if (overdue.length === 0) continue;
 
@@ -193,7 +201,9 @@ export async function processAckPoll(): Promise<void> {
           extendUrl: `${appUrl}/ack/extend?token=${ack.ackToken}`,
         }),
         text: `Reminder: your acknowledgment is overdue for "${ann.title}".\n\nConfirm: ${appUrl}/ack/${ack.ackToken}\nRequest extension: ${appUrl}/ack/extend?token=${ack.ackToken}`,
-      }).then(() => true).catch(() => false);
+      })
+        .then(() => true)
+        .catch(() => false);
 
       // Increment nudge counter on successful send
       if (sent) {

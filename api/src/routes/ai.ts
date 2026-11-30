@@ -32,7 +32,7 @@ Do not make up statistics — acknowledge when you'd need to query the database 
 Use plain language: say "partners" not "targets", "channels" not "webhooks", "confirmation" not "acknowledgment".`;
 
 // POST /api/ai/announcements/:id/review — composition checks (§43.5)
-aiRoute.post('/announcements/:id/review', async c => {
+aiRoute.post('/announcements/:id/review', async (c) => {
   const orgId = c.get('orgId') as string;
   const id = c.req.param('id');
   const apiKey = process.env['ANTHROPIC_API_KEY'];
@@ -80,7 +80,7 @@ If the announcement is good, return [].`;
     });
     const raw = resp.content[0]?.type === 'text' ? resp.content[0].text : '[]';
     const jsonMatch = raw.match(/\[[\s\S]*\]/);
-    const suggestions = jsonMatch ? JSON.parse(jsonMatch[0]) as unknown[] : [];
+    const suggestions = jsonMatch ? (JSON.parse(jsonMatch[0]) as unknown[]) : [];
     return c.json({ suggestions });
   } catch {
     return c.json({ suggestions: [] });
@@ -88,7 +88,7 @@ If the announcement is good, return [].`;
 });
 
 // GET /api/ai/announcements/:id/smart-schedule — best send-time recommendation (§43.5)
-aiRoute.get('/announcements/:id/smart-schedule', async c => {
+aiRoute.get('/announcements/:id/smart-schedule', async (c) => {
   const orgId = c.get('orgId') as string;
   const id = c.req.param('id');
   const db = getDb();
@@ -118,31 +118,32 @@ aiRoute.get('/announcements/:id/smart-schedule', async c => {
   let bestHour = 9; // default 09:00 UTC
   let bestCount = 0;
   for (const [h, count] of Object.entries(hourCounts)) {
-    if (count > bestCount) { bestCount = count; bestHour = Number(h); }
+    if (count > bestCount) {
+      bestCount = count;
+      bestHour = Number(h);
+    }
   }
 
   const hasData = Object.keys(hourCounts).length > 0;
-  const confidence = hasData
-    ? (bestCount >= 10 ? 'high' : bestCount >= 3 ? 'medium' : 'low')
-    : 'none';
+  const confidence = hasData ? (bestCount >= 10 ? 'high' : bestCount >= 3 ? 'medium' : 'low') : 'none';
 
   return c.json({
     recommendedHourUtc: bestHour,
-    recommendedLabel:   `${String(bestHour).padStart(2, '0')}:00 UTC`,
+    recommendedLabel: `${String(bestHour).padStart(2, '0')}:00 UTC`,
     confidence,
-    basedOnAcks:        bestCount,
+    basedOnAcks: bestCount,
     note: hasData
       ? `Based on when your partners typically confirm — ${bestCount} acknowledgments at this hour.`
       : 'Not enough ack history yet. Defaulting to 09:00 UTC.',
   });
 });
 
-aiRoute.post('/chat', zValidator('json', chatSchema), async c => {
+aiRoute.post('/chat', zValidator('json', chatSchema), async (c) => {
   const { message } = c.req.valid('json');
 
   const apiKey = process.env['ANTHROPIC_API_KEY'];
   if (!apiKey) {
-    return c.json({ reply: "AI is not configured. Set ANTHROPIC_API_KEY in the environment." });
+    return c.json({ reply: 'AI is not configured. Set ANTHROPIC_API_KEY in the environment.' });
   }
 
   try {
@@ -170,7 +171,7 @@ const composeSchema = z.object({
   existingContent: z.string().max(8000).optional(),
 });
 
-aiRoute.post('/compose', zValidator('json', composeSchema), async c => {
+aiRoute.post('/compose', zValidator('json', composeSchema), async (c) => {
   const apiKey = process.env['ANTHROPIC_API_KEY'];
   if (!apiKey) return c.json({ error: 'AI not configured' }, 503);
 

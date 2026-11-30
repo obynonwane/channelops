@@ -48,9 +48,7 @@ async function apiPost(path: string, body: unknown): Promise<Response> {
   );
 }
 async function apiDelete(path: string): Promise<Response> {
-  return app.fetch(
-    new Request(`http://localhost${path}`, { method: 'DELETE', headers: { Cookie: sessionCookie } }),
-  );
+  return app.fetch(new Request(`http://localhost${path}`, { method: 'DELETE', headers: { Cookie: sessionCookie } }));
 }
 
 beforeAll(async () => {
@@ -62,7 +60,7 @@ beforeAll(async () => {
     }),
   );
   expect(signUpRes.status, 'sign-up must succeed').toBe(200);
-  const signUpBody = await signUpRes.json() as { user: { id: string } };
+  const signUpBody = (await signUpRes.json()) as { user: { id: string } };
   createdUserId = signUpBody.user.id;
   const setCookieHeader = signUpRes.headers.get('set-cookie') ?? '';
   const cookieValue = setCookieHeader.match(/better-auth\.session_token=([^;,\s]+)/)?.[1] ?? '';
@@ -88,7 +86,7 @@ describe('GET /api/webhooks', () => {
   it('returns 200 with empty webhooks array initially', async () => {
     const res = await apiGet('/api/webhooks');
     expect(res.status).toBe(200);
-    const body = await res.json() as { webhooks: unknown[] };
+    const body = (await res.json()) as { webhooks: unknown[] };
     expect(Array.isArray(body.webhooks)).toBe(true);
   });
 
@@ -106,7 +104,9 @@ describe('POST /api/webhooks', () => {
       events: ['announcement.sent'],
     });
     expect(res.status).toBe(201);
-    const body = await res.json() as { webhook: { id: string; name: string; url: string; events: string[]; secret: string } };
+    const body = (await res.json()) as {
+      webhook: { id: string; name: string; url: string; events: string[]; secret: string };
+    };
     expect(body.webhook.name).toBe('My Webhook');
     expect(body.webhook.url).toBe('https://example.com/hook');
     expect(body.webhook.events).toContain('announcement.sent');
@@ -151,7 +151,7 @@ describe('POST /api/webhooks', () => {
       secret: 'my-custom-secret-123',
     });
     expect(res.status).toBe(201);
-    const body = await res.json() as { webhook: { secret: string } };
+    const body = (await res.json()) as { webhook: { secret: string } };
     expect(body.webhook.secret).toBe('my-custom-secret-123');
   });
 });
@@ -160,8 +160,8 @@ describe('GET /api/webhooks (after create)', () => {
   it('returns the created webhooks with masked secrets', async () => {
     const res = await apiGet('/api/webhooks');
     expect(res.status).toBe(200);
-    const body = await res.json() as { webhooks: { id: string; secret: string }[] };
-    const wh = body.webhooks.find(w => w.id === createdWebhookId);
+    const body = (await res.json()) as { webhooks: { id: string; secret: string }[] };
+    const wh = body.webhooks.find((w) => w.id === createdWebhookId);
     expect(wh).toBeDefined();
     // Secret is masked in list: ...XXXX
     expect(wh!.secret).toMatch(/^\.\.\./);
@@ -172,7 +172,7 @@ describe('GET /api/webhooks/:id/deliveries', () => {
   it('returns delivery log for the webhook', async () => {
     const res = await apiGet(`/api/webhooks/${createdWebhookId}/deliveries`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { deliveries: unknown[] };
+    const body = (await res.json()) as { deliveries: unknown[] };
     expect(Array.isArray(body.deliveries)).toBe(true);
   });
 
@@ -186,7 +186,7 @@ describe('DELETE /api/webhooks/:id', () => {
   it('deletes the webhook', async () => {
     const res = await apiDelete(`/api/webhooks/${createdWebhookId}`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { deleted: boolean };
+    const body = (await res.json()) as { deleted: boolean };
     expect(body.deleted).toBe(true);
   });
 

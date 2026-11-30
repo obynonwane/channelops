@@ -4,29 +4,34 @@ import { useEffect, useState } from 'react';
 import { spaces, emailDomains, type Space, type EmailDomain } from '../../../../lib/api';
 
 function EmailSenderPanel({ space, onSaved }: { space: Space; onSaved: (updated: Space) => void }) {
-  const [open, setOpen]                 = useState(false);
-  const [domains, setDomains]           = useState<EmailDomain[]>([]);
-  const [domainId, setDomainId]         = useState<string>(space.emailDomainId ?? '');
-  const [fromAddr, setFromAddr]         = useState(space.emailFromAddress);
-  const [fromName, setFromName]         = useState(space.emailFromName);
-  const [saving, setSaving]             = useState(false);
-  const [msg, setMsg]                   = useState('');
+  const [open, setOpen] = useState(false);
+  const [domains, setDomains] = useState<EmailDomain[]>([]);
+  const [domainId, setDomainId] = useState<string>(space.emailDomainId ?? '');
+  const [fromAddr, setFromAddr] = useState(space.emailFromAddress);
+  const [fromName, setFromName] = useState(space.emailFromName);
+  const [saving, setSaving] = useState(false);
+  const [msg, setMsg] = useState('');
 
   useEffect(() => {
     if (open && domains.length === 0) {
-      emailDomains.list().then(d => setDomains(d.domains)).catch(() => {});
+      emailDomains
+        .list()
+        .then((d) => setDomains(d.domains))
+        .catch(() => {});
     }
   }, [open, domains.length]);
 
-  const selectedDomain = domains.find(d => d.id === domainId);
-  const preview = selectedDomain && fromAddr.trim()
-    ? `${fromAddr.trim()}@${selectedDomain.domain}`
-    : selectedDomain
-      ? `noreply@${selectedDomain.domain}`
-      : null;
+  const selectedDomain = domains.find((d) => d.id === domainId);
+  const preview =
+    selectedDomain && fromAddr.trim()
+      ? `${fromAddr.trim()}@${selectedDomain.domain}`
+      : selectedDomain
+        ? `noreply@${selectedDomain.domain}`
+        : null;
 
   const save = async () => {
-    setSaving(true); setMsg('');
+    setSaving(true);
+    setMsg('');
     try {
       const r = await spaces.patchEmailSender(space.id, {
         emailDomainId: domainId || null,
@@ -42,7 +47,7 @@ function EmailSenderPanel({ space, onSaved }: { space: Space; onSaved: (updated:
     setSaving(false);
   };
 
-  const verifiedDomains = domains.filter(d => d.status === 'verified');
+  const verifiedDomains = domains.filter((d) => d.status === 'verified');
 
   return (
     <div style={{ borderTop: '1px solid var(--surface-border, #E0DDD7)', padding: '12px 20px' }}>
@@ -58,8 +63,16 @@ function EmailSenderPanel({ space, onSaved }: { space: Space; onSaved: (updated:
           )}
         </div>
         <button
-          onClick={() => setOpen(v => !v)}
-          style={{ fontSize: 12, padding: '4px 10px', borderRadius: 6, cursor: 'pointer', border: '1px solid var(--surface-border, #E0DDD7)', background: 'none', color: 'var(--color-text-secondary)' }}
+          onClick={() => setOpen((v) => !v)}
+          style={{
+            fontSize: 12,
+            padding: '4px 10px',
+            borderRadius: 6,
+            cursor: 'pointer',
+            border: '1px solid var(--surface-border, #E0DDD7)',
+            background: 'none',
+            color: 'var(--color-text-secondary)',
+          }}
         >
           {open ? 'Close' : 'Configure'}
         </button>
@@ -71,12 +84,22 @@ function EmailSenderPanel({ space, onSaved }: { space: Space; onSaved: (updated:
             <label style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>Sending domain</label>
             <select
               value={domainId}
-              onChange={e => setDomainId(e.target.value)}
-              style={{ width: '100%', padding: '7px 10px', borderRadius: 6, border: '1px solid var(--surface-border, #E0DDD7)', fontSize: 13, background: 'var(--color-surface-subtle, #F7F6F3)', color: 'var(--color-text)' }}
+              onChange={(e) => setDomainId(e.target.value)}
+              style={{
+                width: '100%',
+                padding: '7px 10px',
+                borderRadius: 6,
+                border: '1px solid var(--surface-border, #E0DDD7)',
+                fontSize: 13,
+                background: 'var(--color-surface-subtle, #F7F6F3)',
+                color: 'var(--color-text)',
+              }}
             >
               <option value="">Use org default</option>
-              {verifiedDomains.map(d => (
-                <option key={d.id} value={d.id}>{d.domain}</option>
+              {verifiedDomains.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.domain}
+                </option>
               ))}
             </select>
             {domains.length === 0 && (
@@ -89,16 +112,28 @@ function EmailSenderPanel({ space, onSaved }: { space: Space; onSaved: (updated:
           {domainId && (
             <>
               <div>
-                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>From address prefix</label>
+                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>
+                  From address prefix
+                </label>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                   <input
                     value={fromAddr}
-                    onChange={e => setFromAddr(e.target.value)}
+                    onChange={(e) => setFromAddr(e.target.value)}
                     placeholder="e.g. sales"
-                    style={{ flex: 1, padding: '7px 10px', borderRadius: 6, border: '1px solid var(--surface-border, #E0DDD7)', fontSize: 13, background: 'var(--color-surface-subtle, #F7F6F3)', color: 'var(--color-text)' }}
+                    style={{
+                      flex: 1,
+                      padding: '7px 10px',
+                      borderRadius: 6,
+                      border: '1px solid var(--surface-border, #E0DDD7)',
+                      fontSize: 13,
+                      background: 'var(--color-surface-subtle, #F7F6F3)',
+                      color: 'var(--color-text)',
+                    }}
                   />
                   {selectedDomain && (
-                    <span style={{ fontSize: 13, color: 'var(--color-text-secondary)', whiteSpace: 'nowrap' }}>@{selectedDomain.domain}</span>
+                    <span style={{ fontSize: 13, color: 'var(--color-text-secondary)', whiteSpace: 'nowrap' }}>
+                      @{selectedDomain.domain}
+                    </span>
                   )}
                 </div>
                 {preview && (
@@ -112,9 +147,18 @@ function EmailSenderPanel({ space, onSaved }: { space: Space; onSaved: (updated:
                 <label style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>From name</label>
                 <input
                   value={fromName}
-                  onChange={e => setFromName(e.target.value)}
+                  onChange={(e) => setFromName(e.target.value)}
                   placeholder="e.g. Acme Sales Team"
-                  style={{ width: '100%', padding: '7px 10px', borderRadius: 6, border: '1px solid var(--surface-border, #E0DDD7)', fontSize: 13, background: 'var(--color-surface-subtle, #F7F6F3)', color: 'var(--color-text)', boxSizing: 'border-box' as const }}
+                  style={{
+                    width: '100%',
+                    padding: '7px 10px',
+                    borderRadius: 6,
+                    border: '1px solid var(--surface-border, #E0DDD7)',
+                    fontSize: 13,
+                    background: 'var(--color-surface-subtle, #F7F6F3)',
+                    color: 'var(--color-text)',
+                    boxSizing: 'border-box' as const,
+                  }}
                 />
               </div>
             </>
@@ -124,7 +168,17 @@ function EmailSenderPanel({ space, onSaved }: { space: Space; onSaved: (updated:
             <button
               onClick={save}
               disabled={saving}
-              style={{ padding: '7px 14px', fontSize: 13, fontWeight: 600, borderRadius: 6, border: 'none', background: '#C84000', color: '#fff', cursor: 'pointer', opacity: saving ? 0.7 : 1 }}
+              style={{
+                padding: '7px 14px',
+                fontSize: 13,
+                fontWeight: 600,
+                borderRadius: 6,
+                border: 'none',
+                background: '#C84000',
+                color: '#fff',
+                cursor: 'pointer',
+                opacity: saving ? 0.7 : 1,
+              }}
             >
               {saving ? 'Saving…' : 'Save'}
             </button>
@@ -158,8 +212,9 @@ export default function SpacesSettingsPage() {
   const [archiveConfirm, setArchiveConfirm] = useState<string | null>(null);
 
   useEffect(() => {
-    spaces.list()
-      .then(r => setList(r.spaces))
+    spaces
+      .list()
+      .then((r) => setList(r.spaces))
       .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
@@ -168,7 +223,7 @@ export default function SpacesSettingsPage() {
     setArchiving(id);
     try {
       const r = await spaces.archive(id);
-      setList(prev => prev.map(s => s.id === id ? r.space : s));
+      setList((prev) => prev.map((s) => (s.id === id ? r.space : s)));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to archive space');
     } finally {
@@ -181,7 +236,7 @@ export default function SpacesSettingsPage() {
     setArchiving(id);
     try {
       const r = await spaces.unarchive(id);
-      setList(prev => prev.map(s => s.id === id ? r.space : s));
+      setList((prev) => prev.map((s) => (s.id === id ? r.space : s)));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to unarchive space');
     } finally {
@@ -195,7 +250,7 @@ export default function SpacesSettingsPage() {
     setError('');
     try {
       const r = await spaces.create({ name, ...(description ? { description } : {}) });
-      setList(prev => [...prev, r.space]);
+      setList((prev) => [...prev, r.space]);
       setName('');
       setDescription('');
       setShowForm(false);
@@ -216,7 +271,10 @@ export default function SpacesSettingsPage() {
           </p>
         </div>
         <button
-          onClick={() => { setShowForm(v => !v); setError(''); }}
+          onClick={() => {
+            setShowForm((v) => !v);
+            setError('');
+          }}
           className="btn btn-primary"
           style={{ padding: '8px 16px', fontSize: 13 }}
         >
@@ -226,7 +284,16 @@ export default function SpacesSettingsPage() {
 
       {showForm && (
         <div style={{ ...card, padding: 20, marginBottom: 20 }}>
-          <p style={{ margin: '0 0 14px', fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--color-text-secondary)' }}>
+          <p
+            style={{
+              margin: '0 0 14px',
+              fontSize: 12,
+              fontWeight: 700,
+              textTransform: 'uppercase',
+              letterSpacing: '0.07em',
+              color: 'var(--color-text-secondary)',
+            }}
+          >
             New space
           </p>
           <form onSubmit={handleCreate} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -240,7 +307,7 @@ export default function SpacesSettingsPage() {
                 className="input"
                 placeholder="e.g. Tech Operations"
                 value={name}
-                onChange={e => setName(e.target.value)}
+                onChange={(e) => setName(e.target.value)}
               />
             </div>
             <div>
@@ -252,11 +319,20 @@ export default function SpacesSettingsPage() {
                 className="input"
                 placeholder="e.g. Partner update alerts and communications"
                 value={description}
-                onChange={e => setDescription(e.target.value)}
+                onChange={(e) => setDescription(e.target.value)}
               />
             </div>
             {error && (
-              <div style={{ padding: '10px 12px', background: '#FEE2E2', border: '1px solid #FECACA', borderRadius: 6, fontSize: 13, color: '#DC2626' }}>
+              <div
+                style={{
+                  padding: '10px 12px',
+                  background: '#FEE2E2',
+                  border: '1px solid #FECACA',
+                  borderRadius: 6,
+                  fontSize: 13,
+                  color: '#DC2626',
+                }}
+              >
                 {error}
               </div>
             )}
@@ -271,8 +347,19 @@ export default function SpacesSettingsPage() {
               </button>
               <button
                 type="button"
-                onClick={() => { setShowForm(false); setError(''); }}
-                style={{ padding: '9px 14px', fontSize: 13, background: 'none', border: '1px solid var(--surface-border, #E0DDD7)', borderRadius: 8, cursor: 'pointer', color: 'var(--color-text-secondary)' }}
+                onClick={() => {
+                  setShowForm(false);
+                  setError('');
+                }}
+                style={{
+                  padding: '9px 14px',
+                  fontSize: 13,
+                  background: 'none',
+                  border: '1px solid var(--surface-border, #E0DDD7)',
+                  borderRadius: 8,
+                  cursor: 'pointer',
+                  color: 'var(--color-text-secondary)',
+                }}
               >
                 Cancel
               </button>
@@ -283,8 +370,11 @@ export default function SpacesSettingsPage() {
 
       {loading ? (
         <div style={card}>
-          {[1, 2].map(i => (
-            <div key={i} style={{ padding: 20, borderTop: i > 1 ? '1px solid var(--surface-border, #E0DDD7)' : undefined }}>
+          {[1, 2].map((i) => (
+            <div
+              key={i}
+              style={{ padding: 20, borderTop: i > 1 ? '1px solid var(--surface-border, #E0DDD7)' : undefined }}
+            >
               <div className="skeleton" style={{ height: 16, width: '40%', borderRadius: 4, marginBottom: 8 }} />
               <div className="skeleton" style={{ height: 12, width: '60%', borderRadius: 4 }} />
             </div>
@@ -298,25 +388,45 @@ export default function SpacesSettingsPage() {
           </p>
         </div>
       ) : (
-        list.map(space => (
+        list.map((space) => (
           <div key={space.id} style={card}>
-            <div style={{ padding: '16px 20px', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16 }}>
+            <div
+              style={{
+                padding: '16px 20px',
+                display: 'flex',
+                alignItems: 'flex-start',
+                justifyContent: 'space-between',
+                gap: 16,
+              }}
+            >
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
                   <p style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>{space.name}</p>
                   {space.approvalMode && (
-                    <span style={{
-                      fontSize: 11, fontWeight: 600, padding: '2px 7px', borderRadius: 4,
-                      background: 'var(--color-brand-light, #FEF0E7)', color: 'var(--color-brand, #C84000)',
-                    }}>
+                    <span
+                      style={{
+                        fontSize: 11,
+                        fontWeight: 600,
+                        padding: '2px 7px',
+                        borderRadius: 4,
+                        background: 'var(--color-brand-light, #FEF0E7)',
+                        color: 'var(--color-brand, #C84000)',
+                      }}
+                    >
                       Approval on
                     </span>
                   )}
                   {space.status === 'archived' && (
-                    <span style={{
-                      fontSize: 11, fontWeight: 600, padding: '2px 7px', borderRadius: 4,
-                      background: 'var(--surface-sub, #F0EEE9)', color: 'var(--color-text-secondary)',
-                    }}>
+                    <span
+                      style={{
+                        fontSize: 11,
+                        fontWeight: 600,
+                        padding: '2px 7px',
+                        borderRadius: 4,
+                        background: 'var(--surface-sub, #F0EEE9)',
+                        color: 'var(--color-text-secondary)',
+                      }}
+                    >
                       Archived
                     </span>
                   )}
@@ -327,7 +437,12 @@ export default function SpacesSettingsPage() {
                   </p>
                 )}
                 <p style={{ margin: 0, fontSize: 12, color: 'var(--color-text-secondary)' }}>
-                  Created {new Date(space.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+                  Created{' '}
+                  {new Date(space.createdAt).toLocaleDateString('en-GB', {
+                    day: 'numeric',
+                    month: 'short',
+                    year: 'numeric',
+                  })}
                 </p>
               </div>
               <div style={{ display: 'flex', gap: 8, flexShrink: 0, alignItems: 'center' }}>
@@ -336,58 +451,77 @@ export default function SpacesSettingsPage() {
                     onClick={() => handleUnarchive(space.id)}
                     disabled={archiving === space.id}
                     style={{
-                      fontSize: 12, padding: '5px 12px', borderRadius: 7, cursor: 'pointer',
-                      border: '1px solid var(--surface-border, #E0DDD7)', background: 'none',
+                      fontSize: 12,
+                      padding: '5px 12px',
+                      borderRadius: 7,
+                      cursor: 'pointer',
+                      border: '1px solid var(--surface-border, #E0DDD7)',
+                      background: 'none',
                       color: 'var(--color-text-secondary)',
                       opacity: archiving === space.id ? 0.5 : 1,
                     }}
                   >
                     {archiving === space.id ? 'Working…' : 'Unarchive'}
                   </button>
-                ) : (
-                  archiveConfirm === space.id ? (
-                    <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                      <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>Archive this space?</span>
-                      <button
-                        onClick={() => handleArchive(space.id)}
-                        disabled={archiving === space.id}
-                        style={{
-                          fontSize: 12, padding: '4px 10px', borderRadius: 6, cursor: 'pointer',
-                          border: '1px solid #DC2626', background: '#DC2626', color: '#fff',
-                          opacity: archiving === space.id ? 0.5 : 1,
-                        }}
-                      >
-                        Confirm
-                      </button>
-                      <button
-                        onClick={() => setArchiveConfirm(null)}
-                        style={{
-                          fontSize: 12, padding: '4px 10px', borderRadius: 6, cursor: 'pointer',
-                          border: '1px solid var(--surface-border)', background: 'none',
-                          color: 'var(--color-text-secondary)',
-                        }}
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  ) : (
+                ) : archiveConfirm === space.id ? (
+                  <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                    <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>Archive this space?</span>
                     <button
-                      onClick={() => setArchiveConfirm(space.id)}
+                      onClick={() => handleArchive(space.id)}
+                      disabled={archiving === space.id}
                       style={{
-                        fontSize: 12, padding: '5px 12px', borderRadius: 7, cursor: 'pointer',
-                        border: '1px solid var(--surface-border, #E0DDD7)', background: 'none',
+                        fontSize: 12,
+                        padding: '4px 10px',
+                        borderRadius: 6,
+                        cursor: 'pointer',
+                        border: '1px solid #DC2626',
+                        background: '#DC2626',
+                        color: '#fff',
+                        opacity: archiving === space.id ? 0.5 : 1,
+                      }}
+                    >
+                      Confirm
+                    </button>
+                    <button
+                      onClick={() => setArchiveConfirm(null)}
+                      style={{
+                        fontSize: 12,
+                        padding: '4px 10px',
+                        borderRadius: 6,
+                        cursor: 'pointer',
+                        border: '1px solid var(--surface-border)',
+                        background: 'none',
                         color: 'var(--color-text-secondary)',
                       }}
                     >
-                      Archive
+                      Cancel
                     </button>
-                  )
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => setArchiveConfirm(space.id)}
+                    style={{
+                      fontSize: 12,
+                      padding: '5px 12px',
+                      borderRadius: 7,
+                      cursor: 'pointer',
+                      border: '1px solid var(--surface-border, #E0DDD7)',
+                      background: 'none',
+                      color: 'var(--color-text-secondary)',
+                    }}
+                  >
+                    Archive
+                  </button>
                 )}
                 <a
                   href={`/settings/spaces/${space.id}`}
                   style={{
-                    fontSize: 13, color: 'var(--color-brand, #C84000)', textDecoration: 'none',
-                    padding: '6px 14px', borderRadius: 7, border: '1px solid var(--color-brand, #C84000)',
+                    fontSize: 13,
+                    color: 'var(--color-brand, #C84000)',
+                    textDecoration: 'none',
+                    padding: '6px 14px',
+                    borderRadius: 7,
+                    border: '1px solid var(--color-brand, #C84000)',
                     whiteSpace: 'nowrap',
                   }}
                 >
@@ -397,7 +531,7 @@ export default function SpacesSettingsPage() {
             </div>
             <EmailSenderPanel
               space={space}
-              onSaved={updated => setList(prev => prev.map(s => s.id === space.id ? updated : s))}
+              onSaved={(updated) => setList((prev) => prev.map((s) => (s.id === space.id ? updated : s)))}
             />
           </div>
         ))

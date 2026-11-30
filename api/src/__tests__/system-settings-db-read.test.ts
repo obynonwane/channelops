@@ -45,7 +45,7 @@ beforeAll(async () => {
     }),
   );
   expect(signUpRes.status, 'sign-up must succeed in beforeAll').toBe(200);
-  const body = await signUpRes.json() as { user: { id: string } };
+  const body = (await signUpRes.json()) as { user: { id: string } };
   createdUserId = body.user.id;
   const setCookie = signUpRes.headers.get('set-cookie') ?? '';
   const val = setCookie.match(/better-auth\.session_token=([^;,\s]+)/)?.[1] ?? '';
@@ -71,15 +71,15 @@ afterAll(async () => {
 
 describe('system_settings — all 10 migration 0066 keys exist in DB', () => {
   const EXPECTED_KEYS: Array<{ key: string; expectedValue: string }> = [
-    { key: 'trial_duration_days',                   expectedValue: '14' },
-    { key: 'rate_limit_global_rpm',                 expectedValue: '120' },
-    { key: 'rate_limit_auth_rpm',                   expectedValue: '10' },
+    { key: 'trial_duration_days', expectedValue: '14' },
+    { key: 'rate_limit_global_rpm', expectedValue: '120' },
+    { key: 'rate_limit_auth_rpm', expectedValue: '10' },
     { key: 'email_overage_rate_per_thousand_cents', expectedValue: '250' },
-    { key: 'max_announcement_attempts',             expectedValue: '5' },
-    { key: 'circuit_breaker_failure_threshold',     expectedValue: '3' },
-    { key: 'circuit_breaker_window_hours',          expectedValue: '24' },
-    { key: 'line_free_monthly_quota',               expectedValue: '500' },
-    { key: 'line_credit_rate',                      expectedValue: '2' },
+    { key: 'max_announcement_attempts', expectedValue: '5' },
+    { key: 'circuit_breaker_failure_threshold', expectedValue: '3' },
+    { key: 'circuit_breaker_window_hours', expectedValue: '24' },
+    { key: 'line_free_monthly_quota', expectedValue: '500' },
+    { key: 'line_credit_rate', expectedValue: '2' },
   ];
 
   for (const { key, expectedValue } of EXPECTED_KEYS) {
@@ -129,10 +129,7 @@ describe('getSystemSetting — reads live DB, not in-code fallback', () => {
     expect(val, 'getSystemSetting must return the DB row value, not the DEFAULTS constant').toBe('77');
 
     // Restore to seeded value
-    await db
-      .update(systemSettings)
-      .set({ value: '2' })
-      .where(eq(systemSettings.key, 'line_credit_rate'));
+    await db.update(systemSettings).set({ value: '2' }).where(eq(systemSettings.key, 'line_credit_rate'));
   });
 
   it('returns the in-code default for a key that has no DB row', async () => {
@@ -190,9 +187,9 @@ describe('plan_configs — credit allocation columns from migration 0066', () =>
     const db = getDb();
     const [row] = await db
       .select({
-        sms:   planConfigs.smsCreditMonthly,
-        wa:    planConfigs.whatsappCreditMonthly,
-        line:  planConfigs.lineCreditMonthly,
+        sms: planConfigs.smsCreditMonthly,
+        wa: planConfigs.whatsappCreditMonthly,
+        line: planConfigs.lineCreditMonthly,
         viber: planConfigs.viberCreditMonthly,
       })
       .from(planConfigs)
@@ -207,8 +204,8 @@ describe('plan_configs — credit allocation columns from migration 0066', () =>
     const db = getDb();
     const [row] = await db
       .select({
-        sms:   planConfigs.smsCreditMonthly,
-        wa:    planConfigs.whatsappCreditMonthly,
+        sms: planConfigs.smsCreditMonthly,
+        wa: planConfigs.whatsappCreditMonthly,
         viber: planConfigs.viberCreditMonthly,
       })
       .from(planConfigs)
@@ -247,8 +244,8 @@ describe('plan_configs — SMS reservation costs from migration 0066', () => {
       const db = getDb();
       const [row] = await db
         .select({
-          cost3mo:  planConfigs.smsReservationCost3mo,
-          cost6mo:  planConfigs.smsReservationCost6mo,
+          cost3mo: planConfigs.smsReservationCost3mo,
+          cost6mo: planConfigs.smsReservationCost6mo,
           cost12mo: planConfigs.smsReservationCost12mo,
         })
         .from(planConfigs)
@@ -267,9 +264,9 @@ describe('plan_configs — billing prices and annual_discount_months', () => {
     const db = getDb();
     const rows = await db
       .select({
-        plan:          planConfigs.plan,
-        monthly:       planConfigs.monthlyPriceCents,
-        annualMonths:  planConfigs.annualDiscountMonths,
+        plan: planConfigs.plan,
+        monthly: planConfigs.monthlyPriceCents,
+        annualMonths: planConfigs.annualDiscountMonths,
       })
       .from(planConfigs)
       .where(eq(planConfigs.plan, 'starter'));
@@ -376,7 +373,7 @@ describe('billing checkout — plan price from plan_configs (end-to-end)', () =>
       }),
     );
     expect(checkoutRes.status).toBe(200);
-    const checkoutBody = await checkoutRes.json() as { url: string };
+    const checkoutBody = (await checkoutRes.json()) as { url: string };
     const sessionCode = new URL(checkoutBody.url).searchParams.get('session');
     expect(sessionCode).toBeTruthy();
 
@@ -387,7 +384,7 @@ describe('billing checkout — plan price from plan_configs (end-to-end)', () =>
       }),
     );
     expect(sessionRes.status).toBe(200);
-    const sessionBody = await sessionRes.json() as { amountCents: number; plan: string; period: string };
+    const sessionBody = (await sessionRes.json()) as { amountCents: number; plan: string; period: string };
     expect(sessionBody.plan).toBe('starter');
     expect(sessionBody.period).toBe('monthly');
     expect(sessionBody.amountCents).toBe(expectedMonthly);
@@ -409,7 +406,7 @@ describe('billing checkout — plan price from plan_configs (end-to-end)', () =>
       }),
     );
     expect(checkoutRes.status).toBe(200);
-    const { url } = await checkoutRes.json() as { url: string };
+    const { url } = (await checkoutRes.json()) as { url: string };
     const code = new URL(url).searchParams.get('session');
 
     const sessionRes = await app.fetch(
@@ -418,7 +415,7 @@ describe('billing checkout — plan price from plan_configs (end-to-end)', () =>
       }),
     );
     expect(sessionRes.status).toBe(200);
-    const { amountCents } = await sessionRes.json() as { amountCents: number };
+    const { amountCents } = (await sessionRes.json()) as { amountCents: number };
     expect(amountCents).toBe(expectedAnnual);
   });
 });
@@ -444,7 +441,7 @@ describe('viber-credits — credit amount from plan_configs (end-to-end)', () =>
       }),
     );
     expect(res.status).toBe(200);
-    const body = await res.json() as { added: number; balance: number };
+    const body = (await res.json()) as { added: number; balance: number };
     expect(body.added, 'added credits must match plan_configs.viber_credits_monthly for starter').toBe(expectedCredits);
     expect(body.balance).toBeGreaterThanOrEqual(expectedCredits);
   });
@@ -453,10 +450,7 @@ describe('viber-credits — credit amount from plan_configs (end-to-end)', () =>
     const db = getDb();
 
     // Override starter viber allocation to a sentinel value
-    await db
-      .update(planConfigs)
-      .set({ viberCreditMonthly: 777 })
-      .where(eq(planConfigs.plan, 'starter'));
+    await db.update(planConfigs).set({ viberCreditMonthly: 777 }).where(eq(planConfigs.plan, 'starter'));
 
     const res = await app.fetch(
       new Request('http://localhost/api/viber-credits/purchase', {
@@ -466,14 +460,11 @@ describe('viber-credits — credit amount from plan_configs (end-to-end)', () =>
       }),
     );
     expect(res.status).toBe(200);
-    const body = await res.json() as { added: number };
+    const body = (await res.json()) as { added: number };
     // The route must have used the DB value 777, not the hardcoded fallback 500
     expect(body.added, 'route must read updated plan_configs value, not hardcoded fallback').toBe(777);
 
     // Restore
-    await db
-      .update(planConfigs)
-      .set({ viberCreditMonthly: 500 })
-      .where(eq(planConfigs.plan, 'starter'));
+    await db.update(planConfigs).set({ viberCreditMonthly: 500 }).where(eq(planConfigs.plan, 'starter'));
   });
 });

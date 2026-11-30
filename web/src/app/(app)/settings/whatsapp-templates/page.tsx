@@ -4,9 +4,23 @@ import { useState, useEffect } from 'react';
 
 const BASE = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
 
-const VERTICALS = ['AUTOMOTIVE','BEAUTY','CLOTHING','EDUCATION','ENTERTAINMENT','FINANCE',
-  'FOOD_AND_GROCERY','GOVERNMENT','HEALTH','HOTEL','NONPROFIT','PROFESSIONAL_SERVICES',
-  'RETAIL','TRAVEL','OTHER'];
+const VERTICALS = [
+  'AUTOMOTIVE',
+  'BEAUTY',
+  'CLOTHING',
+  'EDUCATION',
+  'ENTERTAINMENT',
+  'FINANCE',
+  'FOOD_AND_GROCERY',
+  'GOVERNMENT',
+  'HEALTH',
+  'HOTEL',
+  'NONPROFIT',
+  'PROFESSIONAL_SERVICES',
+  'RETAIL',
+  'TRAVEL',
+  'OTHER',
+];
 
 const LANGUAGES = [
   { code: 'en_US', label: 'English (US)' },
@@ -53,27 +67,43 @@ export default function WhatsAppTemplatesPage() {
   // Profile state
   const [profileTab, setProfileTab] = useState<'templates' | 'profile' | 'migration'>('templates');
   const [profile, setProfile] = useState<Record<string, unknown> | null>(null);
-  const [profileForm, setProfileForm] = useState({ about: '', description: '', email: '', address: '', websites: ['', ''], vertical: '' });
+  const [profileForm, setProfileForm] = useState({
+    about: '',
+    description: '',
+    email: '',
+    address: '',
+    websites: ['', ''],
+    vertical: '',
+  });
   const [profileSaving, setProfileSaving] = useState(false);
 
   // New template modal
   const [showModal, setShowModal] = useState(false);
-  const [form, setForm] = useState({ name: '', category: 'MARKETING', language: 'en_US', headerText: '', bodyText: '', footerText: '' });
+  const [form, setForm] = useState({
+    name: '',
+    category: 'MARKETING',
+    language: 'en_US',
+    headerText: '',
+    bodyText: '',
+    footerText: '',
+  });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
     fetch(`${BASE}/api/channels`)
-      .then(r => r.json())
+      .then((r) => r.json())
       .then((d: { channels?: Array<{ platformConnectionId: string; platform: string; name: string }> }) => {
         const seen = new Set<string>();
         const conns: Connection[] = [];
-        (d.channels ?? []).filter(c => c.platform === 'whatsapp').forEach(c => {
-          if (!seen.has(c.platformConnectionId)) {
-            seen.add(c.platformConnectionId);
-            conns.push({ id: c.platformConnectionId, name: c.name });
-          }
-        });
+        (d.channels ?? [])
+          .filter((c) => c.platform === 'whatsapp')
+          .forEach((c) => {
+            if (!seen.has(c.platformConnectionId)) {
+              seen.add(c.platformConnectionId);
+              conns.push({ id: c.platformConnectionId, name: c.name });
+            }
+          });
         setConnections(conns);
         if (conns[0]) setSelectedConn(conns[0].id);
       })
@@ -84,7 +114,7 @@ export default function WhatsAppTemplatesPage() {
     if (!selectedConn) return;
     setLoading(true);
     fetch(`${BASE}/api/whatsapp/${selectedConn}/templates`)
-      .then(r => r.json())
+      .then((r) => r.json())
       .then((d: { templates?: Template[] }) => setTemplates(d.templates ?? []))
       .catch(() => {})
       .finally(() => setLoading(false));
@@ -93,7 +123,7 @@ export default function WhatsAppTemplatesPage() {
   const loadProfile = () => {
     if (!selectedConn) return;
     fetch(`${BASE}/api/whatsapp/${selectedConn}/profile`)
-      .then(r => r.json())
+      .then((r) => r.json())
       .then((d: { profile?: Record<string, unknown> }) => {
         const p = d.profile ?? {};
         setProfile(p);
@@ -116,15 +146,23 @@ export default function WhatsAppTemplatesPage() {
   const handleSync = async () => {
     setSyncing(true);
     await fetch(`${BASE}/api/whatsapp/${selectedConn}/templates/sync`, { method: 'POST' });
-    const d = await (await fetch(`${BASE}/api/whatsapp/${selectedConn}/templates`)).json() as { templates?: Template[] };
+    const d = (await (await fetch(`${BASE}/api/whatsapp/${selectedConn}/templates`)).json()) as {
+      templates?: Template[];
+    };
     setTemplates(d.templates ?? []);
     setSyncing(false);
   };
 
   const handleSubmit = async () => {
     setError('');
-    if (!form.name || !form.bodyText) { setError('Name and message body are required.'); return; }
-    if (!/^[a-z0-9_]+$/.test(form.name)) { setError('Name must be lowercase letters, numbers, and underscores only.'); return; }
+    if (!form.name || !form.bodyText) {
+      setError('Name and message body are required.');
+      return;
+    }
+    if (!/^[a-z0-9_]+$/.test(form.name)) {
+      setError('Name must be lowercase letters, numbers, and underscores only.');
+      return;
+    }
     setSubmitting(true);
     try {
       const r = await fetch(`${BASE}/api/whatsapp/${selectedConn}/templates`, {
@@ -139,9 +177,12 @@ export default function WhatsAppTemplatesPage() {
           ...(form.footerText ? { footerText: form.footerText } : {}),
         }),
       });
-      const data = await r.json() as { template?: Template; error?: string };
-      if (data.error) { setError(data.error); return; }
-      if (data.template) setTemplates(prev => [data.template!, ...prev]);
+      const data = (await r.json()) as { template?: Template; error?: string };
+      if (data.error) {
+        setError(data.error);
+        return;
+      }
+      if (data.template) setTemplates((prev) => [data.template!, ...prev]);
       setShowModal(false);
       setForm({ name: '', category: 'MARKETING', language: 'en_US', headerText: '', bodyText: '', footerText: '' });
     } finally {
@@ -152,7 +193,7 @@ export default function WhatsAppTemplatesPage() {
   const handleDelete = async (id: string) => {
     if (!confirm('Delete this template? It will also be removed from WhatsApp if it has been submitted.')) return;
     await fetch(`${BASE}/api/whatsapp/${selectedConn}/templates/${id}`, { method: 'DELETE' });
-    setTemplates(prev => prev.filter(t => t.id !== id));
+    setTemplates((prev) => prev.filter((t) => t.id !== id));
   };
 
   const handleProfileSave = async () => {
@@ -167,46 +208,106 @@ export default function WhatsAppTemplatesPage() {
     loadProfile();
   };
 
-  const rejectedCount = templates.filter(t => t.status === 'REJECTED').length;
-  const filtered = filter === 'ALL' ? templates : templates.filter(t => t.status === filter);
+  const rejectedCount = templates.filter((t) => t.status === 'REJECTED').length;
+  const filtered = filter === 'ALL' ? templates : templates.filter((t) => t.status === filter);
 
-  const card: React.CSSProperties = { background: '#fff', border: '1px solid #E5E3DF', borderRadius: 8, padding: '1.5rem', marginBottom: '1rem' };
-  const badge = (status: string) => ({
-    display: 'inline-block', padding: '2px 10px', borderRadius: 20, fontSize: 11, fontWeight: 700,
-    background: (STATUS_COLOR[status] ?? '#6b7280') + '22', color: STATUS_COLOR[status] ?? '#6b7280',
-  } as React.CSSProperties);
+  const card: React.CSSProperties = {
+    background: '#fff',
+    border: '1px solid #E5E3DF',
+    borderRadius: 8,
+    padding: '1.5rem',
+    marginBottom: '1rem',
+  };
+  const badge = (status: string) =>
+    ({
+      display: 'inline-block',
+      padding: '2px 10px',
+      borderRadius: 20,
+      fontSize: 11,
+      fontWeight: 700,
+      background: (STATUS_COLOR[status] ?? '#6b7280') + '22',
+      color: STATUS_COLOR[status] ?? '#6b7280',
+    }) as React.CSSProperties;
 
   if (connections.length === 0) {
     return (
       <div>
-        <h1 style={{ fontSize: 22, fontWeight: 600, color: '#0F0E0C', margin: '0 0 0.5rem' }}>WhatsApp Message Templates</h1>
-        <p style={{ color: '#6B7280' }}>No WhatsApp connections found. Connect a WhatsApp number in <a href="/settings/integrations" style={{ color: '#C84000' }}>Integrations</a> first.</p>
+        <h1 style={{ fontSize: 22, fontWeight: 600, color: '#0F0E0C', margin: '0 0 0.5rem' }}>
+          WhatsApp Message Templates
+        </h1>
+        <p style={{ color: '#6B7280' }}>
+          No WhatsApp connections found. Connect a WhatsApp number in{' '}
+          <a href="/settings/integrations" style={{ color: '#C84000' }}>
+            Integrations
+          </a>{' '}
+          first.
+        </p>
       </div>
     );
   }
 
   return (
     <div>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.5rem', flexWrap: 'wrap', gap: 12 }}>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          marginBottom: '1.5rem',
+          flexWrap: 'wrap',
+          gap: 12,
+        }}
+      >
         <div>
-          <h1 style={{ fontSize: 22, fontWeight: 600, color: '#0F0E0C', margin: 0 }}>WhatsApp Templates &amp; Profile</h1>
+          <h1 style={{ fontSize: 22, fontWeight: 600, color: '#0F0E0C', margin: 0 }}>
+            WhatsApp Templates &amp; Profile
+          </h1>
           <p style={{ color: '#6B7280', margin: '4px 0 0', fontSize: 14 }}>
-            Manage message templates for when partners haven't messaged you in 24 hours, and update your business profile.
+            Manage message templates for when partners haven't messaged you in 24 hours, and update your business
+            profile.
           </p>
         </div>
         {connections.length > 1 && (
-          <select value={selectedConn} onChange={e => setSelectedConn(e.target.value)}
-            style={{ padding: '6px 12px', border: '1px solid #E5E3DF', borderRadius: 6, fontSize: 14 }}>
-            {connections.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+          <select
+            value={selectedConn}
+            onChange={(e) => setSelectedConn(e.target.value)}
+            style={{ padding: '6px 12px', border: '1px solid #E5E3DF', borderRadius: 6, fontSize: 14 }}
+          >
+            {connections.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
           </select>
         )}
       </div>
 
       {/* Tabs */}
-      <div style={{ display: 'flex', gap: 0, border: '1px solid #E5E3DF', borderRadius: 6, overflow: 'hidden', marginBottom: '1.5rem', width: 'fit-content' }}>
-        {(['templates', 'profile', 'migration'] as const).map(tab => (
-          <button key={tab} onClick={() => setProfileTab(tab)}
-            style={{ padding: '7px 20px', background: profileTab === tab ? '#0F0E0C' : '#fff', color: profileTab === tab ? '#fff' : '#374151', border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 500 }}>
+      <div
+        style={{
+          display: 'flex',
+          gap: 0,
+          border: '1px solid #E5E3DF',
+          borderRadius: 6,
+          overflow: 'hidden',
+          marginBottom: '1.5rem',
+          width: 'fit-content',
+        }}
+      >
+        {(['templates', 'profile', 'migration'] as const).map((tab) => (
+          <button
+            key={tab}
+            onClick={() => setProfileTab(tab)}
+            style={{
+              padding: '7px 20px',
+              background: profileTab === tab ? '#0F0E0C' : '#fff',
+              color: profileTab === tab ? '#fff' : '#374151',
+              border: 'none',
+              cursor: 'pointer',
+              fontSize: 13,
+              fontWeight: 500,
+            }}
+          >
             {tab === 'templates' ? 'Message Templates' : tab === 'profile' ? 'Business Profile' : 'Number Migration'}
           </button>
         ))}
@@ -215,25 +316,70 @@ export default function WhatsAppTemplatesPage() {
       {profileTab === 'templates' && (
         <>
           {rejectedCount > 0 && (
-            <div style={{ background: '#FEF2F2', border: '1px solid #FCA5A5', borderRadius: 8, padding: '12px 16px', marginBottom: '1rem', color: '#DC2626', fontSize: 14 }}>
-              ⚠️ {rejectedCount} template{rejectedCount > 1 ? 's were' : ' was'} rejected by WhatsApp. Review below and resubmit with corrections.
+            <div
+              style={{
+                background: '#FEF2F2',
+                border: '1px solid #FCA5A5',
+                borderRadius: 8,
+                padding: '12px 16px',
+                marginBottom: '1rem',
+                color: '#DC2626',
+                fontSize: 14,
+              }}
+            >
+              ⚠️ {rejectedCount} template{rejectedCount > 1 ? 's were' : ' was'} rejected by WhatsApp. Review below and
+              resubmit with corrections.
             </div>
           )}
 
           <div style={{ display: 'flex', gap: 8, marginBottom: '1rem', flexWrap: 'wrap' }}>
             <div style={{ display: 'flex', gap: 0, border: '1px solid #E5E3DF', borderRadius: 6, overflow: 'hidden' }}>
-              {(['ALL', 'APPROVED', 'PENDING', 'REJECTED'] as const).map(f => (
-                <button key={f} onClick={() => setFilter(f)}
-                  style={{ padding: '6px 14px', background: filter === f ? '#0F0E0C' : '#fff', color: filter === f ? '#fff' : '#374151', border: 'none', cursor: 'pointer', fontSize: 12 }}>
+              {(['ALL', 'APPROVED', 'PENDING', 'REJECTED'] as const).map((f) => (
+                <button
+                  key={f}
+                  onClick={() => setFilter(f)}
+                  style={{
+                    padding: '6px 14px',
+                    background: filter === f ? '#0F0E0C' : '#fff',
+                    color: filter === f ? '#fff' : '#374151',
+                    border: 'none',
+                    cursor: 'pointer',
+                    fontSize: 12,
+                  }}
+                >
                   {f}
                 </button>
               ))}
             </div>
-            <button onClick={handleSync} disabled={syncing} style={{ padding: '6px 14px', border: '1px solid #E5E3DF', borderRadius: 6, background: '#fff', fontSize: 13, cursor: 'pointer', color: '#374151' }}>
+            <button
+              onClick={handleSync}
+              disabled={syncing}
+              style={{
+                padding: '6px 14px',
+                border: '1px solid #E5E3DF',
+                borderRadius: 6,
+                background: '#fff',
+                fontSize: 13,
+                cursor: 'pointer',
+                color: '#374151',
+              }}
+            >
               {syncing ? 'Syncing…' : '↻ Sync from WhatsApp'}
             </button>
-            <button onClick={() => setShowModal(true)}
-              style={{ padding: '6px 16px', background: '#C84000', color: '#fff', border: 'none', borderRadius: 6, fontSize: 13, fontWeight: 600, cursor: 'pointer', marginLeft: 'auto' }}>
+            <button
+              onClick={() => setShowModal(true)}
+              style={{
+                padding: '6px 16px',
+                background: '#C84000',
+                color: '#fff',
+                border: 'none',
+                borderRadius: 6,
+                fontSize: 13,
+                fontWeight: 600,
+                cursor: 'pointer',
+                marginLeft: 'auto',
+              }}
+            >
               + Submit new template
             </button>
           </div>
@@ -247,37 +393,73 @@ export default function WhatsAppTemplatesPage() {
               <div style={{ color: '#6B7280', fontSize: 14, marginBottom: 16 }}>
                 WhatsApp requires pre-approved templates to message partners who haven't contacted you in 24 hours.
               </div>
-              <button onClick={() => setShowModal(true)}
-                style={{ padding: '8px 20px', background: '#C84000', color: '#fff', border: 'none', borderRadius: 6, fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
+              <button
+                onClick={() => setShowModal(true)}
+                style={{
+                  padding: '8px 20px',
+                  background: '#C84000',
+                  color: '#fff',
+                  border: 'none',
+                  borderRadius: 6,
+                  fontSize: 14,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
                 Submit your first template
               </button>
             </div>
-          ) : filtered.map(t => (
-            <div key={t.id} style={card}>
-              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
-                <div style={{ flex: 1 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                    <code style={{ fontSize: 13, fontWeight: 600, color: '#0F0E0C' }}>{t.templateName}</code>
-                    <span style={badge(t.status)}>{t.status}</span>
-                    <span style={{ ...badge('CATEGORY'), background: '#F3F4F6', color: '#374151' }}>{t.category}</span>
-                    <span style={{ fontSize: 11, color: '#9CA3AF' }}>{t.language}</span>
-                  </div>
-                  {t.headerText && <div style={{ fontSize: 12, color: '#6B7280', marginBottom: 4 }}>Header: {t.headerText}</div>}
-                  <div style={{ fontSize: 14, color: '#0F0E0C', lineHeight: 1.5, marginBottom: 4 }}>{t.bodyText}</div>
-                  {t.footerText && <div style={{ fontSize: 12, color: '#9CA3AF' }}>{t.footerText}</div>}
-                  {t.rejectionReason && (
-                    <div style={{ marginTop: 8, fontSize: 12, color: '#DC2626', background: '#FEF2F2', borderRadius: 4, padding: '4px 8px' }}>
-                      Rejected: {t.rejectionReason}
+          ) : (
+            filtered.map((t) => (
+              <div key={t.id} style={card}>
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+                      <code style={{ fontSize: 13, fontWeight: 600, color: '#0F0E0C' }}>{t.templateName}</code>
+                      <span style={badge(t.status)}>{t.status}</span>
+                      <span style={{ ...badge('CATEGORY'), background: '#F3F4F6', color: '#374151' }}>
+                        {t.category}
+                      </span>
+                      <span style={{ fontSize: 11, color: '#9CA3AF' }}>{t.language}</span>
                     </div>
-                  )}
+                    {t.headerText && (
+                      <div style={{ fontSize: 12, color: '#6B7280', marginBottom: 4 }}>Header: {t.headerText}</div>
+                    )}
+                    <div style={{ fontSize: 14, color: '#0F0E0C', lineHeight: 1.5, marginBottom: 4 }}>{t.bodyText}</div>
+                    {t.footerText && <div style={{ fontSize: 12, color: '#9CA3AF' }}>{t.footerText}</div>}
+                    {t.rejectionReason && (
+                      <div
+                        style={{
+                          marginTop: 8,
+                          fontSize: 12,
+                          color: '#DC2626',
+                          background: '#FEF2F2',
+                          borderRadius: 4,
+                          padding: '4px 8px',
+                        }}
+                      >
+                        Rejected: {t.rejectionReason}
+                      </div>
+                    )}
+                  </div>
+                  <button
+                    onClick={() => handleDelete(t.id)}
+                    style={{
+                      background: 'none',
+                      border: '1px solid #E5E3DF',
+                      borderRadius: 4,
+                      padding: '4px 12px',
+                      fontSize: 12,
+                      color: '#6B7280',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Delete
+                  </button>
                 </div>
-                <button onClick={() => handleDelete(t.id)}
-                  style={{ background: 'none', border: '1px solid #E5E3DF', borderRadius: 4, padding: '4px 12px', fontSize: 12, color: '#6B7280', cursor: 'pointer' }}>
-                  Delete
-                </button>
               </div>
-            </div>
-          ))}
+            ))
+          )}
         </>
       )}
 
@@ -289,41 +471,94 @@ export default function WhatsAppTemplatesPage() {
           </p>
           {[
             { label: 'About', key: 'about', max: 139, hint: 'Short status shown on your profile (max 139 chars)' },
-            { label: 'Description', key: 'description', max: 512, hint: 'Longer description of your business (max 512 chars)' },
+            {
+              label: 'Description',
+              key: 'description',
+              max: 512,
+              hint: 'Longer description of your business (max 512 chars)',
+            },
             { label: 'Email', key: 'email', max: 254, hint: 'Business contact email' },
             { label: 'Address', key: 'address', max: 256, hint: 'Physical business address' },
           ].map(({ label, key, max, hint }) => (
             <div key={key} style={{ marginBottom: '1rem' }}>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 4 }}>{label}</label>
+              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 4 }}>
+                {label}
+              </label>
               <p style={{ fontSize: 11, color: '#9CA3AF', margin: '0 0 4px' }}>{hint}</p>
               <input
                 value={profileForm[key as keyof typeof profileForm] as string}
-                onChange={e => setProfileForm(p => ({ ...p, [key]: e.target.value }))}
+                onChange={(e) => setProfileForm((p) => ({ ...p, [key]: e.target.value }))}
                 maxLength={max}
-                style={{ width: '100%', padding: '8px 12px', border: '1px solid #E5E3DF', borderRadius: 6, fontSize: 14, boxSizing: 'border-box' }}
+                style={{
+                  width: '100%',
+                  padding: '8px 12px',
+                  border: '1px solid #E5E3DF',
+                  borderRadius: 6,
+                  fontSize: 14,
+                  boxSizing: 'border-box',
+                }}
               />
             </div>
           ))}
           <div style={{ marginBottom: '1rem' }}>
-            <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 4 }}>Websites (up to 2)</label>
-            {[0, 1].map(i => (
-              <input key={i} value={profileForm.websites[i]}
-                onChange={e => setProfileForm(p => { const w = [...p.websites]; w[i] = e.target.value; return { ...p, websites: w }; })}
+            <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 4 }}>
+              Websites (up to 2)
+            </label>
+            {[0, 1].map((i) => (
+              <input
+                key={i}
+                value={profileForm.websites[i]}
+                onChange={(e) =>
+                  setProfileForm((p) => {
+                    const w = [...p.websites];
+                    w[i] = e.target.value;
+                    return { ...p, websites: w };
+                  })
+                }
                 placeholder={`https://example.com${i > 0 ? '/page' : ''}`}
-                style={{ width: '100%', padding: '8px 12px', border: '1px solid #E5E3DF', borderRadius: 6, fontSize: 14, boxSizing: 'border-box', marginBottom: 6 }}
+                style={{
+                  width: '100%',
+                  padding: '8px 12px',
+                  border: '1px solid #E5E3DF',
+                  borderRadius: 6,
+                  fontSize: 14,
+                  boxSizing: 'border-box',
+                  marginBottom: 6,
+                }}
               />
             ))}
           </div>
           <div style={{ marginBottom: '1.5rem' }}>
-            <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 4 }}>Business Category</label>
-            <select value={profileForm.vertical} onChange={e => setProfileForm(p => ({ ...p, vertical: e.target.value }))}
-              style={{ width: '100%', padding: '8px 12px', border: '1px solid #E5E3DF', borderRadius: 6, fontSize: 14 }}>
+            <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 4 }}>
+              Business Category
+            </label>
+            <select
+              value={profileForm.vertical}
+              onChange={(e) => setProfileForm((p) => ({ ...p, vertical: e.target.value }))}
+              style={{ width: '100%', padding: '8px 12px', border: '1px solid #E5E3DF', borderRadius: 6, fontSize: 14 }}
+            >
               <option value="">Select a category…</option>
-              {VERTICALS.map(v => <option key={v} value={v}>{v.replace(/_/g, ' ')}</option>)}
+              {VERTICALS.map((v) => (
+                <option key={v} value={v}>
+                  {v.replace(/_/g, ' ')}
+                </option>
+              ))}
             </select>
           </div>
-          <button onClick={handleProfileSave} disabled={profileSaving}
-            style={{ padding: '8px 20px', background: '#C84000', color: '#fff', border: 'none', borderRadius: 6, fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
+          <button
+            onClick={handleProfileSave}
+            disabled={profileSaving}
+            style={{
+              padding: '8px 20px',
+              background: '#C84000',
+              color: '#fff',
+              border: 'none',
+              borderRadius: 6,
+              fontSize: 14,
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
             {profileSaving ? 'Saving…' : 'Save profile'}
           </button>
         </div>
@@ -331,7 +566,9 @@ export default function WhatsAppTemplatesPage() {
 
       {profileTab === 'migration' && (
         <div style={card}>
-          <h2 style={{ fontSize: 16, fontWeight: 600, color: '#0F0E0C', margin: '0 0 0.5rem' }}>Number Migration Guide</h2>
+          <h2 style={{ fontSize: 16, fontWeight: 600, color: '#0F0E0C', margin: '0 0 0.5rem' }}>
+            Number Migration Guide
+          </h2>
           <p style={{ fontSize: 13, color: '#6B7280', margin: '0 0 1.5rem' }}>
             Migrating a WhatsApp Business number to ChannelOps requires coordination with Meta and takes 5–15 days.
           </p>
@@ -369,7 +606,23 @@ export default function WhatsAppTemplatesPage() {
             },
           ].map(({ step, title, body }) => (
             <div key={step} style={{ display: 'flex', gap: 16, marginBottom: '1.25rem' }}>
-              <div style={{ width: 28, height: 28, borderRadius: '50%', background: '#0F0E0C', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 700, flexShrink: 0 }}>{step}</div>
+              <div
+                style={{
+                  width: 28,
+                  height: 28,
+                  borderRadius: '50%',
+                  background: '#0F0E0C',
+                  color: '#fff',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: 13,
+                  fontWeight: 700,
+                  flexShrink: 0,
+                }}
+              >
+                {step}
+              </div>
               <div>
                 <p style={{ fontSize: 14, fontWeight: 600, color: '#0F0E0C', margin: '2px 0 4px' }}>{title}</p>
                 <p style={{ fontSize: 13, color: '#6B7280', margin: 0 }}>{body}</p>
@@ -377,10 +630,20 @@ export default function WhatsAppTemplatesPage() {
             </div>
           ))}
 
-          <div style={{ background: '#FEF3C7', border: '1px solid #FCD34D', borderRadius: 8, padding: '12px 16px', marginTop: '0.5rem' }}>
+          <div
+            style={{
+              background: '#FEF3C7',
+              border: '1px solid #FCD34D',
+              borderRadius: 8,
+              padding: '12px 16px',
+              marginTop: '0.5rem',
+            }}
+          >
             <p style={{ fontSize: 13, color: '#92400E', margin: 0 }}>
               <strong>Need help?</strong> Number migration is complex. Contact your account manager or{' '}
-              <a href="mailto:support@channelops.io" style={{ color: '#C84000' }}>support@channelops.io</a>{' '}
+              <a href="mailto:support@channelops.io" style={{ color: '#C84000' }}>
+                support@channelops.io
+              </a>{' '}
               and we'll walk you through it step by step.
             </p>
           </div>
@@ -389,75 +652,219 @@ export default function WhatsAppTemplatesPage() {
 
       {/* Submit modal */}
       {showModal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div style={{ background: '#fff', borderRadius: 12, width: '100%', maxWidth: 520, padding: '1.5rem', maxHeight: '90vh', overflowY: 'auto' }}>
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(0,0,0,0.4)',
+            zIndex: 1000,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 16,
+          }}
+        >
+          <div
+            style={{
+              background: '#fff',
+              borderRadius: 12,
+              width: '100%',
+              maxWidth: 520,
+              padding: '1.5rem',
+              maxHeight: '90vh',
+              overflowY: 'auto',
+            }}
+          >
             <h2 style={{ margin: '0 0 0.25rem', fontSize: 18, fontWeight: 600 }}>Submit new template</h2>
             <p style={{ color: '#6B7280', fontSize: 13, margin: '0 0 1.25rem' }}>
-              WhatsApp reviews templates within 24–48 hours. Use approved templates to reach partners outside the 24-hour messaging window.
+              WhatsApp reviews templates within 24–48 hours. Use approved templates to reach partners outside the
+              24-hour messaging window.
             </p>
 
-            {error && <div style={{ background: '#FEF2F2', color: '#DC2626', borderRadius: 6, padding: '8px 12px', marginBottom: 12, fontSize: 13 }}>{error}</div>}
+            {error && (
+              <div
+                style={{
+                  background: '#FEF2F2',
+                  color: '#DC2626',
+                  borderRadius: 6,
+                  padding: '8px 12px',
+                  marginBottom: 12,
+                  fontSize: 13,
+                }}
+              >
+                {error}
+              </div>
+            )}
 
             {[
-              { label: 'Template name', key: 'name', hint: 'Lowercase, underscores only (e.g. weekly_update_reminder)', placeholder: 'weekly_update_reminder' },
+              {
+                label: 'Template name',
+                key: 'name',
+                hint: 'Lowercase, underscores only (e.g. weekly_update_reminder)',
+                placeholder: 'weekly_update_reminder',
+              },
             ].map(({ label, key, hint, placeholder }) => (
               <div key={key} style={{ marginBottom: '1rem' }}>
-                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 4 }}>{label} *</label>
+                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 4 }}>
+                  {label} *
+                </label>
                 <p style={{ fontSize: 11, color: '#9CA3AF', margin: '0 0 4px' }}>{hint}</p>
-                <input value={form[key as keyof typeof form]} onChange={e => setForm(p => ({ ...p, [key]: e.target.value }))}
+                <input
+                  value={form[key as keyof typeof form]}
+                  onChange={(e) => setForm((p) => ({ ...p, [key]: e.target.value }))}
                   placeholder={placeholder}
-                  style={{ width: '100%', padding: '8px 12px', border: '1px solid #E5E3DF', borderRadius: 6, fontSize: 14, boxSizing: 'border-box' }} />
+                  style={{
+                    width: '100%',
+                    padding: '8px 12px',
+                    border: '1px solid #E5E3DF',
+                    borderRadius: 6,
+                    fontSize: 14,
+                    boxSizing: 'border-box',
+                  }}
+                />
               </div>
             ))}
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: '1rem' }}>
               <div>
-                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 4 }}>Category</label>
-                <select value={form.category} onChange={e => setForm(p => ({ ...p, category: e.target.value }))}
-                  style={{ width: '100%', padding: '8px 12px', border: '1px solid #E5E3DF', borderRadius: 6, fontSize: 14 }}>
+                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 4 }}>
+                  Category
+                </label>
+                <select
+                  value={form.category}
+                  onChange={(e) => setForm((p) => ({ ...p, category: e.target.value }))}
+                  style={{
+                    width: '100%',
+                    padding: '8px 12px',
+                    border: '1px solid #E5E3DF',
+                    borderRadius: 6,
+                    fontSize: 14,
+                  }}
+                >
                   <option value="MARKETING">Marketing</option>
                   <option value="UTILITY">Utility</option>
                   <option value="AUTHENTICATION">Authentication</option>
                 </select>
               </div>
               <div>
-                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 4 }}>Language</label>
-                <select value={form.language} onChange={e => setForm(p => ({ ...p, language: e.target.value }))}
-                  style={{ width: '100%', padding: '8px 12px', border: '1px solid #E5E3DF', borderRadius: 6, fontSize: 14 }}>
-                  {LANGUAGES.map(l => <option key={l.code} value={l.code}>{l.label}</option>)}
+                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 4 }}>
+                  Language
+                </label>
+                <select
+                  value={form.language}
+                  onChange={(e) => setForm((p) => ({ ...p, language: e.target.value }))}
+                  style={{
+                    width: '100%',
+                    padding: '8px 12px',
+                    border: '1px solid #E5E3DF',
+                    borderRadius: 6,
+                    fontSize: 14,
+                  }}
+                >
+                  {LANGUAGES.map((l) => (
+                    <option key={l.code} value={l.code}>
+                      {l.label}
+                    </option>
+                  ))}
                 </select>
               </div>
             </div>
 
             <div style={{ marginBottom: '1rem' }}>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 4 }}>Header text <span style={{ fontWeight: 400, color: '#9CA3AF' }}>(optional, max 60 chars)</span></label>
-              <input value={form.headerText} onChange={e => setForm(p => ({ ...p, headerText: e.target.value }))}
-                maxLength={60} placeholder="IMPORTANT NOTICE"
-                style={{ width: '100%', padding: '8px 12px', border: '1px solid #E5E3DF', borderRadius: 6, fontSize: 14, boxSizing: 'border-box' }} />
+              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 4 }}>
+                Header text <span style={{ fontWeight: 400, color: '#9CA3AF' }}>(optional, max 60 chars)</span>
+              </label>
+              <input
+                value={form.headerText}
+                onChange={(e) => setForm((p) => ({ ...p, headerText: e.target.value }))}
+                maxLength={60}
+                placeholder="IMPORTANT NOTICE"
+                style={{
+                  width: '100%',
+                  padding: '8px 12px',
+                  border: '1px solid #E5E3DF',
+                  borderRadius: 6,
+                  fontSize: 14,
+                  boxSizing: 'border-box',
+                }}
+              />
             </div>
 
             <div style={{ marginBottom: '1rem' }}>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 4 }}>Message body *</label>
-              <p style={{ fontSize: 11, color: '#9CA3AF', margin: '0 0 4px' }}>Use {'{{1}}'} for the first variable, {'{{2}}'} for the second, etc.</p>
-              <textarea value={form.bodyText} onChange={e => setForm(p => ({ ...p, bodyText: e.target.value }))}
-                rows={4} placeholder="Hello {{1}}, this is a reminder about your upcoming deadline on {{2}}."
-                style={{ width: '100%', padding: '8px 12px', border: '1px solid #E5E3DF', borderRadius: 6, fontSize: 14, boxSizing: 'border-box', resize: 'vertical' }} />
+              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 4 }}>
+                Message body *
+              </label>
+              <p style={{ fontSize: 11, color: '#9CA3AF', margin: '0 0 4px' }}>
+                Use {'{{1}}'} for the first variable, {'{{2}}'} for the second, etc.
+              </p>
+              <textarea
+                value={form.bodyText}
+                onChange={(e) => setForm((p) => ({ ...p, bodyText: e.target.value }))}
+                rows={4}
+                placeholder="Hello {{1}}, this is a reminder about your upcoming deadline on {{2}}."
+                style={{
+                  width: '100%',
+                  padding: '8px 12px',
+                  border: '1px solid #E5E3DF',
+                  borderRadius: 6,
+                  fontSize: 14,
+                  boxSizing: 'border-box',
+                  resize: 'vertical',
+                }}
+              />
             </div>
 
             <div style={{ marginBottom: '1.5rem' }}>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 4 }}>Footer text <span style={{ fontWeight: 400, color: '#9CA3AF' }}>(optional, max 60 chars)</span></label>
-              <input value={form.footerText} onChange={e => setForm(p => ({ ...p, footerText: e.target.value }))}
-                maxLength={60} placeholder="Reply STOP to unsubscribe"
-                style={{ width: '100%', padding: '8px 12px', border: '1px solid #E5E3DF', borderRadius: 6, fontSize: 14, boxSizing: 'border-box' }} />
+              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 4 }}>
+                Footer text <span style={{ fontWeight: 400, color: '#9CA3AF' }}>(optional, max 60 chars)</span>
+              </label>
+              <input
+                value={form.footerText}
+                onChange={(e) => setForm((p) => ({ ...p, footerText: e.target.value }))}
+                maxLength={60}
+                placeholder="Reply STOP to unsubscribe"
+                style={{
+                  width: '100%',
+                  padding: '8px 12px',
+                  border: '1px solid #E5E3DF',
+                  borderRadius: 6,
+                  fontSize: 14,
+                  boxSizing: 'border-box',
+                }}
+              />
             </div>
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-              <button onClick={() => { setShowModal(false); setError(''); }}
-                style={{ padding: '8px 16px', border: '1px solid #E5E3DF', borderRadius: 6, background: '#fff', fontSize: 14, cursor: 'pointer' }}>
+              <button
+                onClick={() => {
+                  setShowModal(false);
+                  setError('');
+                }}
+                style={{
+                  padding: '8px 16px',
+                  border: '1px solid #E5E3DF',
+                  borderRadius: 6,
+                  background: '#fff',
+                  fontSize: 14,
+                  cursor: 'pointer',
+                }}
+              >
                 Cancel
               </button>
-              <button onClick={handleSubmit} disabled={submitting}
-                style={{ padding: '8px 20px', background: '#C84000', color: '#fff', border: 'none', borderRadius: 6, fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
+              <button
+                onClick={handleSubmit}
+                disabled={submitting}
+                style={{
+                  padding: '8px 20px',
+                  background: '#C84000',
+                  color: '#fff',
+                  border: 'none',
+                  borderRadius: 6,
+                  fontSize: 14,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
                 {submitting ? 'Submitting…' : 'Submit to WhatsApp'}
               </button>
             </div>

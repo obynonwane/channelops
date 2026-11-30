@@ -10,7 +10,7 @@ import { getAuth, markInviteAccept } from '../auth.js';
 export const inviteRoute = new Hono();
 
 // GET /api/invite/:token — public, get invite details for the accept page
-inviteRoute.get('/:token', async c => {
+inviteRoute.get('/:token', async (c) => {
   const token = c.req.param('token');
   const db = getDb();
   const result = await getInviteByToken(db, token);
@@ -42,7 +42,7 @@ const acceptSchema = z.object({
 });
 
 // POST /api/invite/:token/accept — create account + join org
-inviteRoute.post('/:token/accept', zValidator('json', acceptSchema), async c => {
+inviteRoute.post('/:token/accept', zValidator('json', acceptSchema), async (c) => {
   const token = c.req.param('token');
   const { name, password } = c.req.valid('json');
   const db = getDb();
@@ -71,10 +71,7 @@ inviteRoute.post('/:token/accept', zValidator('json', acceptSchema), async c => 
     });
 
     if (existingUser && existingUser.orgId !== invite.orgId) {
-      return c.json(
-        { error: 'This email already belongs to another workspace. Contact support to transfer.' },
-        409
-      );
+      return c.json({ error: 'This email already belongs to another workspace. Contact support to transfer.' }, 409);
     }
 
     // If app user doesn't exist yet (edge case), create it
@@ -132,7 +129,7 @@ inviteRoute.post('/:token/accept', zValidator('json', acceptSchema), async c => 
 inviteRoute.post(
   '/:token/decline',
   zValidator('json', z.object({ reason: z.string().max(500).optional() })),
-  async c => {
+  async (c) => {
     const token = c.req.param('token');
     const { reason } = c.req.valid('json');
     const db = getDb();
@@ -155,5 +152,5 @@ inviteRoute.post(
     } catch {
       return c.json({ error: 'Failed to record decline' }, 500);
     }
-  }
+  },
 );

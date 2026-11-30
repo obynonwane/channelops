@@ -13,7 +13,7 @@ export type DispatchJob = {
 export async function dispatchAnnouncement(
   announcementId: string,
   env: 'live' | 'test' = 'live',
-  delay?: number // milliseconds from now
+  delay?: number, // milliseconds from now
 ): Promise<string> {
   const job = await announcementQueue.add(
     `send:${env}:${announcementId}`,
@@ -23,7 +23,7 @@ export async function dispatchAnnouncement(
       priority: env === 'test' ? 1 : 10, // test sends are high priority
       attempts: 3,
       backoff: { type: 'exponential', delay: 5000 },
-    }
+    },
   );
   return job.id ?? announcementId;
 }

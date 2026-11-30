@@ -26,9 +26,12 @@ export default function GoogleChatPickPage() {
       return;
     }
     fetch(`${API}/api/connectors/google-chat/spaces?session=${session}`, { credentials: 'include' })
-      .then(r => r.json())
+      .then((r) => r.json())
       .then((data: { spaces?: Space[]; error?: string }) => {
-        if (data.error) { setError(data.error); return; }
+        if (data.error) {
+          setError(data.error);
+          return;
+        }
         setSpaces(data.spaces ?? []);
       })
       .catch(() => setError('Failed to load your Google Chat spaces. Please try again.'))
@@ -50,7 +53,7 @@ export default function GoogleChatPickPage() {
           displayName: selected.displayName,
         }),
       });
-      const data = await res.json() as { ok?: boolean; error?: string };
+      const data = (await res.json()) as { ok?: boolean; error?: string };
       if (!res.ok || data.error) {
         setError(data.error ?? 'Connection failed. Please try again.');
         return;
@@ -71,10 +74,30 @@ export default function GoogleChatPickPage() {
         </Link>
       </div>
 
-      <div style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 12, padding: '2rem' }}>
+      <div
+        style={{
+          background: 'var(--color-surface)',
+          border: '1px solid var(--color-border)',
+          borderRadius: 12,
+          padding: '2rem',
+        }}
+      >
         {/* Header */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: '1.5rem' }}>
-          <div style={{ width: 40, height: 40, borderRadius: 8, background: '#0078D4', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontWeight: 700, fontSize: 18 }}>
+          <div
+            style={{
+              width: 40,
+              height: 40,
+              borderRadius: 8,
+              background: '#0078D4',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: '#fff',
+              fontWeight: 700,
+              fontSize: 18,
+            }}
+          >
             G
           </div>
           <div>
@@ -88,7 +111,17 @@ export default function GoogleChatPickPage() {
         </div>
 
         {error && (
-          <div style={{ background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 8, padding: '0.75rem 1rem', marginBottom: '1rem', color: '#DC2626', fontSize: 14 }}>
+          <div
+            style={{
+              background: '#FEF2F2',
+              border: '1px solid #FECACA',
+              borderRadius: 8,
+              padding: '0.75rem 1rem',
+              marginBottom: '1rem',
+              color: '#DC2626',
+              fontSize: 14,
+            }}
+          >
             {error}
           </div>
         )}
@@ -100,24 +133,44 @@ export default function GoogleChatPickPage() {
         ) : (
           <>
             <div style={{ marginBottom: '1.5rem' }}>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 500, color: 'var(--color-text-secondary)', marginBottom: 6 }}>
+              <label
+                style={{
+                  display: 'block',
+                  fontSize: 13,
+                  fontWeight: 500,
+                  color: 'var(--color-text-secondary)',
+                  marginBottom: 6,
+                }}
+              >
                 Spaces
               </label>
               {spaces.length === 0 ? (
-                <div style={{ background: 'var(--color-surface-subtle)', borderRadius: 8, padding: '1rem', color: 'var(--color-text-secondary)', fontSize: 14 }}>
+                <div
+                  style={{
+                    background: 'var(--color-surface-subtle)',
+                    borderRadius: 8,
+                    padding: '1rem',
+                    color: 'var(--color-text-secondary)',
+                    fontSize: 14,
+                  }}
+                >
                   No spaces found. Make sure you're a member of at least one Google Chat space (not a direct message).
                 </div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 320, overflowY: 'auto' }}>
-                  {spaces.map(space => (
+                  {spaces.map((space) => (
                     <button
                       key={space.name}
                       onClick={() => setSelected(space)}
                       style={{
-                        textAlign: 'left', padding: '0.75rem 1rem', borderRadius: 8,
+                        textAlign: 'left',
+                        padding: '0.75rem 1rem',
+                        borderRadius: 8,
                         border: `2px solid ${selected?.name === space.name ? '#C84000' : 'var(--color-border)'}`,
                         background: selected?.name === space.name ? 'rgba(200,64,0,0.06)' : 'var(--color-surface)',
-                        cursor: 'pointer', fontSize: 14, color: 'var(--color-text)',
+                        cursor: 'pointer',
+                        fontSize: 14,
+                        color: 'var(--color-text)',
                         fontWeight: selected?.name === space.name ? 600 : 400,
                       }}
                     >
@@ -132,10 +185,15 @@ export default function GoogleChatPickPage() {
               onClick={connect}
               disabled={!selected || connecting}
               style={{
-                width: '100%', padding: '0.75rem', borderRadius: 8, border: 'none',
+                width: '100%',
+                padding: '0.75rem',
+                borderRadius: 8,
+                border: 'none',
                 background: !selected ? '#E5E3DF' : '#C84000',
                 color: !selected ? '#9CA3AF' : '#fff',
-                fontWeight: 600, fontSize: 15, cursor: !selected ? 'not-allowed' : 'pointer',
+                fontWeight: 600,
+                fontSize: 15,
+                cursor: !selected ? 'not-allowed' : 'pointer',
               }}
             >
               {connecting ? 'Connecting…' : 'Connect space'}

@@ -29,7 +29,7 @@ import { getSystemSetting } from '../db/index.js';
 function getDelayToTargetHour(timezone: string, now: Date, targetHour: number): number {
   try {
     const hour = parseInt(
-      new Intl.DateTimeFormat('en-US', { timeZone: timezone, hour: 'numeric', hour12: false }).format(now)
+      new Intl.DateTimeFormat('en-US', { timeZone: timezone, hour: 'numeric', hour12: false }).format(now),
     );
     const hoursUntil = hour < targetHour ? targetHour - hour : 24 - hour + targetHour;
     return hoursUntil * 60 * 60 * 1000;
@@ -69,7 +69,15 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
   // Load org branding (display name, logo, email from-name) + safety flags.
   const org = await db.query.orgs.findFirst({
     where: eq(orgs.id, announcement.orgId),
-    columns: { name: true, displayName: true, logoUrl: true, emailFromName: true, emailDomain: true, emailDomainVerified: true, emergencyStopActive: true },
+    columns: {
+      name: true,
+      displayName: true,
+      logoUrl: true,
+      emailFromName: true,
+      emailDomain: true,
+      emailDomainVerified: true,
+      emergencyStopActive: true,
+    },
   });
 
   // Abort live sends immediately if emergency stop is active.
@@ -104,19 +112,17 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
     where: eq(channelSpaceAssignments.spaceId, announcement.spaceId),
   });
 
-  const channelIds = assignments.map(a => a.channelId);
+  const channelIds = assignments.map((a) => a.channelId);
   if (channelIds.length === 0) return;
 
   const targetChannels = await db.query.channels.findMany({
     where: and(
       // Only channels matching the env (live or test).
-      eq(channels.env, env)
+      eq(channels.env, env),
     ),
   });
 
-  const filteredChannels = targetChannels.filter(ch =>
-    channelIds.includes(ch.id)
-  );
+  const filteredChannels = targetChannels.filter((ch) => channelIds.includes(ch.id));
 
   // Local-time scheduling: fan out to per-channel delayed jobs instead of sending now.
   if (announcement.localTimeSend && env === 'live') {
@@ -130,13 +136,10 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
         : null;
       const tz = partner?.timezone ?? 'UTC';
       const delay = getDelayToTargetHour(tz, now, targetHour);
-      await channelDispatchQueue.add(
-        'channel-dispatch',
-        { announcementId, channelId: channel.id, env },
-        { delay }
-      );
+      await channelDispatchQueue.add('channel-dispatch', { announcementId, channelId: channel.id, env }, { delay });
     }
-    await db.update(announcements)
+    await db
+      .update(announcements)
       .set({ status: 'sending', updatedAt: now })
       .where(eq(announcements.id, announcementId));
     return;
@@ -146,10 +149,7 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
   for (const channel of filteredChannels) {
     // Find variant for this channel's platform.
     const variant = await db.query.variants.findFirst({
-      where: and(
-        eq(variants.announcementId, announcementId),
-        eq(variants.platform, channel.platform)
-      ),
+      where: and(eq(variants.announcementId, announcementId), eq(variants.platform, channel.platform)),
     });
 
     if (!variant) {
@@ -157,12 +157,7 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
       await db
         .update(deliveryLog)
         .set({ status: 'skipped' })
-        .where(
-          and(
-            eq(deliveryLog.announcementId, announcementId),
-            eq(deliveryLog.channelId, channel.id)
-          )
-        );
+        .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channel.id)));
       continue;
     }
 
@@ -179,8 +174,7 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
     // Teams and Google Chat OAuth connections store tokens in meta.accessToken/refreshToken,
     // not meta.token — skip the token guard for them so they reach the OAuth dispatch path.
     const isOAuthConnection =
-      (channel.platform === 'teams' || channel.platform === 'google_chat') &&
-      meta?.['authType'] === 'oauth';
+      (channel.platform === 'teams' || channel.platform === 'google_chat') && meta?.['authType'] === 'oauth';
     if (!encryptedToken && !isOAuthConnection) {
       // SMS credits-path channels have no stored token — hand off to channel-dispatch
       // where the credits check and platform Twilio send happen.
@@ -225,25 +219,14 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
       let messageId = '';
 
       if (channel.platform === 'slack') {
-        ({ messageId } = await sendSlackMessage(
-          encryptedToken,
-          channel.externalId,
-          payload,
-          branding
-        ));
+        ({ messageId } = await sendSlackMessage(encryptedToken, channel.externalId, payload, branding));
       } else if (channel.platform === 'telegram') {
-        ({ messageId } = await sendTelegramMessage(
-          encryptedToken,
-          channel.externalId,
-          payload,
-          branding
-        ));
+        ({ messageId } = await sendTelegramMessage(encryptedToken, channel.externalId, payload, branding));
       } else if (channel.platform === 'discord') {
-        ({ messageId } = await sendDiscordMessage(
-          encryptedToken,
-          channel.externalId,
-          { ...payload, ...(isDiscordWebhook && { isWebhookMode: true }) }
-        ));
+        ({ messageId } = await sendDiscordMessage(encryptedToken, channel.externalId, {
+          ...payload,
+          ...(isDiscordWebhook && { isWebhookMode: true }),
+        }));
       } else if (channel.platform === 'teams') {
         const { decryptSecret } = await import('../db/index.js');
         if (meta?.['authType'] === 'oauth') {
@@ -251,9 +234,7 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
             meta: meta as Record<string, unknown>,
             decryptFn: decryptSecret,
             updateMetaFn: async (updates: Record<string, unknown>) => {
-              await db.update(platformConnections)
-                .set({ meta: updates })
-                .where(eq(platformConnections.id, conn.id));
+              await db.update(platformConnections).set({ meta: updates }).where(eq(platformConnections.id, conn.id));
             },
           }));
         } else {
@@ -268,27 +249,25 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
         if (session?.sessionExpiresAt && session.sessionExpiresAt < new Date()) {
           if (session.fallbackTemplateId) {
             const phoneNumberId = (conn.meta as Record<string, string> | null)?.['phoneNumberId'] ?? '';
-            const res = await fetch(
-              `https://graph.facebook.com/v18.0/${phoneNumberId}/messages`,
-              {
-                method: 'POST',
-                headers: { Authorization: `Bearer ${encryptedToken}`, 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  messaging_product: 'whatsapp',
-                  to: channel.externalId,
-                  type: 'template',
-                  template: {
-                    name: session.fallbackTemplateId,
-                    language: { code: 'en_US' },
-                    components: [{ type: 'body', parameters: [{ type: 'text', text: payload.title }] }],
-                  },
-                }),
-              }
-            );
+            const res = await fetch(`https://graph.facebook.com/v18.0/${phoneNumberId}/messages`, {
+              method: 'POST',
+              headers: { Authorization: `Bearer ${encryptedToken}`, 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                messaging_product: 'whatsapp',
+                to: channel.externalId,
+                type: 'template',
+                template: {
+                  name: session.fallbackTemplateId,
+                  language: { code: 'en_US' },
+                  components: [{ type: 'body', parameters: [{ type: 'text', text: payload.title }] }],
+                },
+              }),
+            });
             if (!res.ok) throw new Error(`WhatsApp template fallback failed: ${await res.text()}`);
-            const json = await res.json() as { messages?: Array<{ id: string }> };
+            const json = (await res.json()) as { messages?: Array<{ id: string }> };
             messageId = json.messages?.[0]?.id ?? '';
-            await db.update(deliveryLog)
+            await db
+              .update(deliveryLog)
               .set({ status: 'sent', sentAt: new Date(), messageId, error: 'Fallback template used (session expired)' })
               .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channel.id)));
             continue;
@@ -306,32 +285,44 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
           phoneNumberId,
           channel.externalId,
           payload,
-          orgName
+          orgName,
         ));
       } else if (channel.platform === 'sms') {
         const smsMeta = conn.meta as Record<string, string> | null;
         const accountSid = smsMeta?.['accountSid'] ?? '';
         const fromNumber = smsMeta?.['fromNumber'] ?? '';
         if (!accountSid || !fromNumber) throw new Error('SMS connection missing accountSid or fromNumber');
-        ({ messageId } = await sendSmsMessage(accountSid, encryptedToken, fromNumber, channel.externalId, payload, orgName));
+        ({ messageId } = await sendSmsMessage(
+          accountSid,
+          encryptedToken,
+          fromNumber,
+          channel.externalId,
+          payload,
+          orgName,
+        ));
       } else if (channel.platform === 'email') {
         // Resolve sender: announcement override → space config → org primary domain → connection fallback
         const emailMeta = conn.meta as Record<string, string> | null;
         const connFromEmail = emailMeta?.['fromEmail'] ?? '';
-        const connFromName  = emailMeta?.['fromName']  ?? '';
+        const connFromName = emailMeta?.['fromName'] ?? '';
         if (!connFromEmail) throw new Error('Email connection missing fromEmail');
 
         // Pick effective domain: announcement-level override → space config → org primary
         let effectiveDomain: typeof orgEmailDomains.$inferSelect | null = null;
         if (announcement.emailDomainId) {
-          effectiveDomain = await db.query.orgEmailDomains.findFirst({
-            where: and(eq(orgEmailDomains.id, announcement.emailDomainId), eq(orgEmailDomains.orgId, announcement.orgId)),
-          }) ?? null;
+          effectiveDomain =
+            (await db.query.orgEmailDomains.findFirst({
+              where: and(
+                eq(orgEmailDomains.id, announcement.emailDomainId),
+                eq(orgEmailDomains.orgId, announcement.orgId),
+              ),
+            })) ?? null;
         }
         if (!effectiveDomain && space?.emailDomainId) {
-          effectiveDomain = await db.query.orgEmailDomains.findFirst({
-            where: and(eq(orgEmailDomains.id, space.emailDomainId), eq(orgEmailDomains.orgId, announcement.orgId)),
-          }) ?? null;
+          effectiveDomain =
+            (await db.query.orgEmailDomains.findFirst({
+              where: and(eq(orgEmailDomains.id, space.emailDomainId), eq(orgEmailDomains.orgId, announcement.orgId)),
+            })) ?? null;
         }
         if (!effectiveDomain) effectiveDomain = orgPrimaryDomain ?? null;
 
@@ -340,10 +331,10 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
         if (effectiveDomain?.status === 'verified') {
           const localPart = space?.emailFromAddress?.trim() || effectiveDomain.fromAddress?.trim() || 'noreply';
           fromEmail = `${localPart}@${effectiveDomain.domain}`;
-          fromName  = space?.emailFromName?.trim() || effectiveDomain.fromName?.trim() || connFromName;
+          fromName = space?.emailFromName?.trim() || effectiveDomain.fromName?.trim() || connFromName;
         } else {
           fromEmail = connFromEmail;
-          fromName  = connFromName;
+          fromName = connFromName;
         }
 
         // Look up ack token for this partner (if ack tracking enabled)
@@ -352,7 +343,7 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
           const ackRow = await db.query.announcementAcks.findFirst({
             where: and(
               eq(announcementAcks.announcementId, announcementId),
-              eq(announcementAcks.partnerId, channel.partnerId)
+              eq(announcementAcks.partnerId, channel.partnerId),
             ),
           });
           ackToken = ackRow?.ackToken ?? null;
@@ -378,9 +369,7 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
             meta: meta as Record<string, unknown>,
             decryptFn: decryptSecret,
             updateMetaFn: async (updates: Record<string, unknown>) => {
-              await db.update(platformConnections)
-                .set({ meta: updates })
-                .where(eq(platformConnections.id, conn.id));
+              await db.update(platformConnections).set({ meta: updates }).where(eq(platformConnections.id, conn.id));
             },
           }));
         } else {
@@ -400,24 +389,14 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
         await db
           .update(deliveryLog)
           .set({ status: 'skipped' })
-          .where(
-            and(
-              eq(deliveryLog.announcementId, announcementId),
-              eq(deliveryLog.channelId, channel.id)
-            )
-          );
+          .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channel.id)));
         continue;
       }
 
       await db
         .update(deliveryLog)
         .set({ status: 'sent', sentAt: new Date(), messageId })
-        .where(
-          and(
-            eq(deliveryLog.announcementId, announcementId),
-            eq(deliveryLog.channelId, channel.id)
-          )
-        );
+        .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channel.id)));
 
       // Record send in frequency log for partner-level capping
       if (channel.partnerId) {
@@ -435,12 +414,7 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
           status: 'failed',
           error: err instanceof Error ? err.message : String(err),
         })
-        .where(
-          and(
-            eq(deliveryLog.announcementId, announcementId),
-            eq(deliveryLog.channelId, channel.id)
-          )
-        );
+        .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channel.id)));
       // Re-throw so BullMQ retries the job.
       throw err;
     }
@@ -455,19 +429,25 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
 
     // Delivery failure summary — notify the sender if any channels failed permanently.
     const [failRow, totalRow] = await Promise.all([
-      db.select({ n: sql<number>`count(*)::int` }).from(deliveryLog)
+      db
+        .select({ n: sql<number>`count(*)::int` })
+        .from(deliveryLog)
         .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.status, 'failed'))),
-      db.select({ n: sql<number>`count(*)::int` }).from(deliveryLog)
+      db
+        .select({ n: sql<number>`count(*)::int` })
+        .from(deliveryLog)
         .where(eq(deliveryLog.announcementId, announcementId)),
     ]);
     const failedCount = Number(failRow[0]?.n ?? 0);
     const totalCount = Number(totalRow[0]?.n ?? 0);
 
     if (failedCount > 0 && totalCount > 0) {
-      const sender = await db.query.users.findFirst({
-        where: eq(users.id, announcement.createdBy),
-        columns: { email: true, name: true },
-      }).catch(() => null);
+      const sender = await db.query.users
+        .findFirst({
+          where: eq(users.id, announcement.createdBy),
+          columns: { email: true, name: true },
+        })
+        .catch(() => null);
       if (sender?.email) {
         const appUrl = webAppUrl();
         const appName = process.env['APP_NAME'] ?? 'ChannelOps';
@@ -485,7 +465,7 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
             ...(logoUrl && { logoUrl }),
           }),
           text: `Hi ${sender.name},\n\n${failedCount} of ${totalCount} channels failed to receive "${announcement.title}". Open the dashboard to review and retry.`,
-        }).catch(err => console.error('[announcement] delivery failure email failed:', err));
+        }).catch((err) => console.error('[announcement] delivery failure email failed:', err));
       }
     }
   }

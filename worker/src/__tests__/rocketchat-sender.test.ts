@@ -29,7 +29,7 @@ describe('Rocket.Chat sender — REST API mode', () => {
     const result = await sendRocketchatMessage(
       'bot-token-abc',
       { title: 'Update', text: 'Hello team' },
-      { serverUrl: 'https://rocket.example.com', channelId: 'channel-id-1', userId: 'user-1' }
+      { serverUrl: 'https://rocket.example.com', channelId: 'channel-id-1', userId: 'user-1' },
     );
 
     expect(mockFetch).toHaveBeenCalledTimes(1);
@@ -47,7 +47,7 @@ describe('Rocket.Chat sender — REST API mode', () => {
     await sendRocketchatMessage(
       'tok',
       { title: 'Announcement', text: 'Body here' },
-      { serverUrl: 'https://rc.example.com', channelId: 'room-abc', userId: 'uid' }
+      { serverUrl: 'https://rc.example.com', channelId: 'room-abc', userId: 'uid' },
     );
 
     const [, init] = mockFetch.mock.calls[0] as [string, RequestInit];
@@ -61,7 +61,7 @@ describe('Rocket.Chat sender — REST API mode', () => {
     await sendRocketchatMessage(
       'tok',
       { title: 'Partner Update', text: 'See details' },
-      { serverUrl: 'https://rc.example.com', channelId: 'c1', userId: 'uid' }
+      { serverUrl: 'https://rc.example.com', channelId: 'c1', userId: 'uid' },
     );
 
     const [, init] = mockFetch.mock.calls[0] as [string, RequestInit];
@@ -73,7 +73,7 @@ describe('Rocket.Chat sender — REST API mode', () => {
     await sendRocketchatMessage(
       'tok',
       { title: 'T', text: 'B' },
-      { serverUrl: 'https://rc.example.com/', channelId: 'c1', userId: 'uid' }
+      { serverUrl: 'https://rc.example.com/', channelId: 'c1', userId: 'uid' },
     );
 
     const [url] = mockFetch.mock.calls[0] as [string];
@@ -85,7 +85,7 @@ describe('Rocket.Chat sender — REST API mode', () => {
     await sendRocketchatMessage(
       'tok',
       { title: 'Files', text: 'Attached docs', attachmentUrls: ['https://r2.example.com/file.pdf'] },
-      { serverUrl: 'https://rc.example.com', channelId: 'c1', userId: 'uid' }
+      { serverUrl: 'https://rc.example.com', channelId: 'c1', userId: 'uid' },
     );
 
     const [, init] = mockFetch.mock.calls[0] as [string, RequestInit];
@@ -101,7 +101,11 @@ describe('Rocket.Chat sender — REST API mode', () => {
     });
 
     await expect(
-      sendRocketchatMessage('tok', { title: 'T', text: 'B' }, { serverUrl: 'https://rc.example.com', channelId: 'c1', userId: 'uid' })
+      sendRocketchatMessage(
+        'tok',
+        { title: 'T', text: 'B' },
+        { serverUrl: 'https://rc.example.com', channelId: 'c1', userId: 'uid' },
+      ),
     ).rejects.toThrow('Rocket.Chat send error 403');
   });
 
@@ -113,7 +117,11 @@ describe('Rocket.Chat sender — REST API mode', () => {
     });
 
     await expect(
-      sendRocketchatMessage('tok', { title: 'T', text: 'B' }, { serverUrl: 'https://rc.example.com', channelId: 'c1', userId: 'uid' })
+      sendRocketchatMessage(
+        'tok',
+        { title: 'T', text: 'B' },
+        { serverUrl: 'https://rc.example.com', channelId: 'c1', userId: 'uid' },
+      ),
     ).rejects.toThrow('Rocket.Chat send error 500');
   });
 });
@@ -133,10 +141,7 @@ describe('Rocket.Chat sender — webhook/legacy mode', () => {
 
   it('posts to webhook URL directly when no serverUrl/channelId', async () => {
     const webhookUrl = 'https://rocket.example.com/hooks/abc123';
-    await sendRocketchatMessage(
-      webhookUrl,
-      { title: 'Update', text: 'Body' }
-    );
+    await sendRocketchatMessage(webhookUrl, { title: 'Update', text: 'Body' });
 
     const [url] = mockFetch.mock.calls[0] as [string];
     expect(url).toBe(webhookUrl);
@@ -153,10 +158,7 @@ describe('Rocket.Chat sender — webhook/legacy mode', () => {
   });
 
   it('returns generated messageId in webhook mode', async () => {
-    const result = await sendRocketchatMessage(
-      'https://rc.example.com/hooks/abc',
-      { title: 'T', text: 'B' }
-    );
+    const result = await sendRocketchatMessage('https://rc.example.com/hooks/abc', { title: 'T', text: 'B' });
     expect(result.messageId).toMatch(/^rc-/);
   });
 
@@ -167,8 +169,8 @@ describe('Rocket.Chat sender — webhook/legacy mode', () => {
       text: async () => 'Bad Request',
     });
 
-    await expect(
-      sendRocketchatMessage('https://rc.example.com/hooks/abc', { title: 'T', text: 'B' })
-    ).rejects.toThrow('Rocket.Chat send error 400');
+    await expect(sendRocketchatMessage('https://rc.example.com/hooks/abc', { title: 'T', text: 'B' })).rejects.toThrow(
+      'Rocket.Chat send error 400',
+    );
   });
 });

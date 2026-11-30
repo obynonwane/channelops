@@ -7,14 +7,11 @@ import type { HonoEnv } from '../hono-types.js';
 export const emailUsageRoute = new Hono<HonoEnv>();
 
 // GET /api/email-usage — current month sends, cap, and overage rate
-emailUsageRoute.get('/', orgContext, async c => {
+emailUsageRoute.get('/', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
-  const [used, cap] = await Promise.all([
-    getEmailUsage(db, orgId),
-    getEmailCap(db, orgId),
-  ]);
+  const [used, cap] = await Promise.all([getEmailUsage(db, orgId), getEmailCap(db, orgId)]);
 
   return c.json({
     used,

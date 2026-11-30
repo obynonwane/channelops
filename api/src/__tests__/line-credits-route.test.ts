@@ -15,22 +15,22 @@ const { mockSelect, mockInsert, mockUpdate, mockTransaction } = vi.hoisted(() =>
 }));
 
 vi.mock('drizzle-orm', () => ({
-  eq:   vi.fn(() => ({})),
-  and:  vi.fn((...args: unknown[]) => args),
+  eq: vi.fn(() => ({})),
+  and: vi.fn((...args: unknown[]) => args),
   desc: vi.fn(() => ({})),
 }));
 
 vi.mock('../db/index.js', () => ({
-  lineCreditAccounts:    {},
+  lineCreditAccounts: {},
   lineCreditTransactions: {},
-  lineMonthlyUsage:      {},
+  lineMonthlyUsage: {},
 }));
 
 vi.mock('../database.js', () => ({
   getDb: vi.fn(() => ({
-    select:      mockSelect,
-    insert:      mockInsert,
-    update:      mockUpdate,
+    select: mockSelect,
+    insert: mockInsert,
+    update: mockUpdate,
     transaction: mockTransaction,
     query: {
       lineMonthlyUsage: { findFirst: vi.fn().mockResolvedValue(undefined) },
@@ -47,9 +47,9 @@ vi.mock('../middleware/org-context.js', () => ({
 }));
 
 vi.mock('../services/line-credits.js', () => ({
-  getLineMonthlyUsage:  vi.fn().mockResolvedValue(0),
+  getLineMonthlyUsage: vi.fn().mockResolvedValue(0),
   LINE_FREE_MONTHLY_QUOTA: 500,
-  LINE_CREDIT_RATE:        2,
+  LINE_CREDIT_RATE: 2,
 }));
 
 import { lineCreditRoute } from '../routes/line-credits.js';
@@ -76,9 +76,7 @@ function makeTx(existingBalance: number | null) {
     select: vi.fn(() => ({
       from: vi.fn(() => ({
         where: vi.fn(() => ({
-          limit: vi.fn(() =>
-            Promise.resolve(existingBalance !== null ? [{ balance: existingBalance }] : [])
-          ),
+          limit: vi.fn(() => Promise.resolve(existingBalance !== null ? [{ balance: existingBalance }] : [])),
         })),
       })),
     })),
@@ -96,12 +94,11 @@ beforeEach(() => {
 
 describe('GET /api/line-credits', () => {
   it('returns zero balance and empty transactions when no account exists', async () => {
-    mockSelect
-      .mockReturnValueOnce(selectReturning([])); // no account
+    mockSelect.mockReturnValueOnce(selectReturning([])); // no account
 
     const res = await app.request('/api/line-credits');
     expect(res.status).toBe(200);
-    const body = await res.json() as Record<string, unknown>;
+    const body = (await res.json()) as Record<string, unknown>;
     expect(body.balance).toBe(0);
     expect(body.transactions).toEqual([]);
     expect(body.monthlyQuota).toBe(500);
@@ -110,12 +107,24 @@ describe('GET /api/line-credits', () => {
 
   it('returns balance and transactions when account exists', async () => {
     mockSelect
-      .mockReturnValueOnce(selectReturning([{ balance: 1500 }]))  // account
-      .mockReturnValueOnce(selectReturning([{ id: 'txn-1', type: 'purchase', amount: 1500, balanceAfter: 1500, description: 'Purchased 1500 LINE credits (standard package)', referenceId: null, createdAt: '2026-11-01T00:00:00Z' }])); // transactions
+      .mockReturnValueOnce(selectReturning([{ balance: 1500 }])) // account
+      .mockReturnValueOnce(
+        selectReturning([
+          {
+            id: 'txn-1',
+            type: 'purchase',
+            amount: 1500,
+            balanceAfter: 1500,
+            description: 'Purchased 1500 LINE credits (standard package)',
+            referenceId: null,
+            createdAt: '2026-11-01T00:00:00Z',
+          },
+        ]),
+      ); // transactions
 
     const res = await app.request('/api/line-credits');
     expect(res.status).toBe(200);
-    const body = await res.json() as Record<string, unknown>;
+    const body = (await res.json()) as Record<string, unknown>;
     expect(body.balance).toBe(1500);
     expect((body.transactions as unknown[]).length).toBe(1);
     expect(body.monthlyUsed).toBe(0);
@@ -136,7 +145,7 @@ describe('POST /api/line-credits/purchase', () => {
     });
 
     expect(res.status).toBe(200);
-    const body = await res.json() as { balance: number; added: number };
+    const body = (await res.json()) as { balance: number; added: number };
     expect(body.added).toBe(2000);
     expect(body.balance).toBe(2000);
     expect(tx.insert).toHaveBeenCalled(); // inserted new account
@@ -153,7 +162,7 @@ describe('POST /api/line-credits/purchase', () => {
     });
 
     expect(res.status).toBe(200);
-    const body = await res.json() as { balance: number; added: number };
+    const body = (await res.json()) as { balance: number; added: number };
     expect(body.added).toBe(500);
     expect(body.balance).toBe(1500);
     expect(tx.update).toHaveBeenCalled(); // updated existing account
@@ -193,7 +202,7 @@ describe('POST /api/line-credits/purchase', () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ block }),
       });
-      const body = await res.json() as { added: number };
+      const body = (await res.json()) as { added: number };
       expect(body.added).toBe(expected);
     }
   });

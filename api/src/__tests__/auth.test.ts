@@ -66,7 +66,7 @@ describe('POST /api/auth/sign-up/email', () => {
     });
 
     expect(res.status).toBe(200);
-    const body = await res.json() as { user?: { id: string }; token?: string };
+    const body = (await res.json()) as { user?: { id: string }; token?: string };
     expect(body.user?.id).toBeTruthy();
     createdUserId = body.user?.id ?? null;
   });
@@ -109,7 +109,7 @@ describe('POST /api/auth/sign-in/email', () => {
     });
 
     expect(res.status).toBe(200);
-    const body = await res.json() as { token?: string };
+    const body = (await res.json()) as { token?: string };
     expect(body.token).toBeTruthy();
   });
 
@@ -152,7 +152,7 @@ describe('GET /api/auth/get-session', () => {
     const res = await get('/api/auth/get-session', `better-auth.session_token=${cookieValue}`);
     expect(res.status).toBe(200);
     // BA returns { session: {...}, user: {...} }; the user.id is the reliable id field.
-    const body = await res.json() as { session: unknown; user: { id: string } | null };
+    const body = (await res.json()) as { session: unknown; user: { id: string } | null };
     expect(body?.user?.id).toBe(createdUserId);
   });
 });

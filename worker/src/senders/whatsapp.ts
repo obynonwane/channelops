@@ -15,7 +15,7 @@ export async function sendWhatsAppMessage(
   phoneNumberId: string,
   toPhoneNumber: string,
   payload: { title: string; text: string; attachmentUrls?: string[] },
-  orgName?: string
+  orgName?: string,
 ): Promise<{ messageId: string }> {
   const token = decryptSecret(encryptedToken);
 
@@ -24,9 +24,8 @@ export async function sendWhatsAppMessage(
   // Text message includes link list for any extras beyond the first.
   const extraUrls = (payload.attachmentUrls ?? []).slice(1);
   const attachmentText = extraUrls.length > 0 ? '\n\nAdditional files:\n' + extraUrls.join('\n') : '';
-  const body = (payload.title
-    ? `${prefix}*${payload.title}*\n\n${payload.text}`
-    : `${prefix}${payload.text}`) + attachmentText;
+  const body =
+    (payload.title ? `${prefix}*${payload.title}*\n\n${payload.text}` : `${prefix}${payload.text}`) + attachmentText;
 
   const res = await fetch(`${META_API_BASE}/${phoneNumberId}/messages`, {
     method: 'POST',

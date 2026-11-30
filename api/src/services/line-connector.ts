@@ -10,7 +10,7 @@ export async function connectLineChannel(
     channelAccessToken: string;
     channelName: string;
     chatId: string;
-  }
+  },
 ): Promise<{ connectionId: string; channelId: string; webhookRegistered: boolean }> {
   // Verify the access token
   const res = await fetch('https://api.line.me/v2/bot/info', {

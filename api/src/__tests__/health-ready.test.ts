@@ -13,7 +13,7 @@ function deps(over: Partial<ReadinessDeps> = {}): ReadinessDeps {
 
 async function get(d: ReadinessDeps) {
   const res = await createReadinessRoute(d).fetch(new Request('http://localhost/'));
-  return { status: res.status, body: await res.json() as Record<string, unknown> };
+  return { status: res.status, body: (await res.json()) as Record<string, unknown> };
 }
 
 describe('GET /health/ready', () => {
@@ -33,9 +33,13 @@ describe('GET /health/ready', () => {
 
   it('is 503 when the database is unreachable', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    const { status, body } = await get(deps({
-      checkDatabase: async () => { throw new Error('connect ECONNREFUSED postgres://user:hunter2@host/db'); },
-    }));
+    const { status, body } = await get(
+      deps({
+        checkDatabase: async () => {
+          throw new Error('connect ECONNREFUSED postgres://user:hunter2@host/db');
+        },
+      }),
+    );
     expect(status).toBe(503);
     expect(body['checks']).toMatchObject({ database: 'fail', migrations: 'fail', redis: 'ok' });
     // Connection details and passwords must never appear in the response.
@@ -44,16 +48,26 @@ describe('GET /health/ready', () => {
 
   it('is 503 when redis is unreachable', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    const { status, body } = await get(deps({ checkRedis: async () => { throw new Error('boom'); } }));
+    const { status, body } = await get(
+      deps({
+        checkRedis: async () => {
+          throw new Error('boom');
+        },
+      }),
+    );
     expect(status).toBe(503);
     expect(body['checks']).toMatchObject({ database: 'ok', migrations: 'ok', redis: 'fail' });
   });
 
   it('treats a missing schema_migrations table as not ready', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    const { status, body } = await get(deps({
-      appliedMigrations: async () => { throw new Error('relation "schema_migrations" does not exist'); },
-    }));
+    const { status, body } = await get(
+      deps({
+        appliedMigrations: async () => {
+          throw new Error('relation "schema_migrations" does not exist');
+        },
+      }),
+    );
     expect(status).toBe(503);
     expect(body['checks']).toMatchObject({ database: 'ok', migrations: 'fail' });
   });

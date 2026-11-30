@@ -39,7 +39,8 @@ export default function ScheduledReportsPage() {
 
   useEffect(() => {
     if (!activeSpaceId) return;
-    scheduledReports.list(activeSpaceId)
+    scheduledReports
+      .list(activeSpaceId)
       .then(({ reports: r }) => {
         setReports(r);
       })
@@ -75,17 +76,23 @@ export default function ScheduledReportsPage() {
       setFormError('Invalid email address');
       return;
     }
-    setForm(f => ({ ...f, recipientEmails: [...f.recipientEmails, email], emailInput: '' }));
+    setForm((f) => ({ ...f, recipientEmails: [...f.recipientEmails, email], emailInput: '' }));
     setFormError('');
   }
 
   function removeEmail(email: string) {
-    setForm(f => ({ ...f, recipientEmails: f.recipientEmails.filter(e => e !== email) }));
+    setForm((f) => ({ ...f, recipientEmails: f.recipientEmails.filter((e) => e !== email) }));
   }
 
   async function save() {
-    if (!form.name.trim()) { setFormError('Name is required'); return; }
-    if (form.recipientEmails.length === 0) { setFormError('Add at least one recipient email'); return; }
+    if (!form.name.trim()) {
+      setFormError('Name is required');
+      return;
+    }
+    if (form.recipientEmails.length === 0) {
+      setFormError('Add at least one recipient email');
+      return;
+    }
     setSaving(true);
     setFormError('');
     try {
@@ -95,7 +102,7 @@ export default function ScheduledReportsPage() {
           frequency: form.frequency,
           recipientEmails: form.recipientEmails,
         });
-        setReports(rs => rs.map(r => r.id === editingId ? report : r));
+        setReports((rs) => rs.map((r) => (r.id === editingId ? report : r)));
       } else {
         const { report } = await scheduledReports.create({
           name: form.name,
@@ -104,7 +111,7 @@ export default function ScheduledReportsPage() {
           recipientEmails: form.recipientEmails,
           ...(form.spaceId ? { spaceId: form.spaceId } : {}),
         });
-        setReports(rs => [report, ...rs]);
+        setReports((rs) => [report, ...rs]);
       }
       setShowForm(false);
     } catch (e) {
@@ -117,7 +124,7 @@ export default function ScheduledReportsPage() {
   async function toggleActive(r: ScheduledReport) {
     try {
       const { report } = await scheduledReports.update(r.id, { active: !r.active });
-      setReports(rs => rs.map(x => x.id === r.id ? report : x));
+      setReports((rs) => rs.map((x) => (x.id === r.id ? report : x)));
     } catch {
       setError('Failed to update report');
     }
@@ -127,7 +134,7 @@ export default function ScheduledReportsPage() {
     if (!confirm('Delete this scheduled report?')) return;
     try {
       await scheduledReports.delete(id);
-      setReports(rs => rs.filter(r => r.id !== id));
+      setReports((rs) => rs.filter((r) => r.id !== id));
     } catch {
       setError('Failed to delete report');
     }
@@ -141,9 +148,7 @@ export default function ScheduledReportsPage() {
     <div style={{ maxWidth: 700 }}>
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 28 }}>
         <div>
-          <h1 style={{ fontSize: 20, fontWeight: 700, margin: 0, color: 'var(--color-text)' }}>
-            Scheduled reports
-          </h1>
+          <h1 style={{ fontSize: 20, fontWeight: 700, margin: 0, color: 'var(--color-text)' }}>Scheduled reports</h1>
           <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: '4px 0 0', lineHeight: 1.5 }}>
             Automatically email delivery reports to your team on a weekly or monthly schedule.
           </p>
@@ -151,8 +156,15 @@ export default function ScheduledReportsPage() {
         <button
           onClick={openNew}
           style={{
-            background: 'var(--color-accent)', color: '#fff', border: 'none', borderRadius: 8,
-            padding: '8px 16px', fontSize: 13, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap',
+            background: 'var(--color-accent)',
+            color: '#fff',
+            border: 'none',
+            borderRadius: 8,
+            padding: '8px 16px',
+            fontSize: 13,
+            fontWeight: 600,
+            cursor: 'pointer',
+            whiteSpace: 'nowrap',
           }}
         >
           + New report
@@ -160,19 +172,32 @@ export default function ScheduledReportsPage() {
       </div>
 
       {error && (
-        <div style={{
-          background: 'var(--color-error-light)', border: '1px solid #FECACA', borderRadius: 8,
-          padding: '10px 14px', marginBottom: 20, color: 'var(--color-error)', fontSize: 13,
-        }}>
+        <div
+          style={{
+            background: 'var(--color-error-light)',
+            border: '1px solid #FECACA',
+            borderRadius: 8,
+            padding: '10px 14px',
+            marginBottom: 20,
+            color: 'var(--color-error)',
+            fontSize: 13,
+          }}
+        >
           {error}
         </div>
       )}
 
       {reports.length === 0 && !showForm && (
-        <div style={{
-          border: '1px dashed var(--color-border)', borderRadius: 12, padding: '48px 24px',
-          textAlign: 'center', color: 'var(--color-text-secondary)', fontSize: 14,
-        }}>
+        <div
+          style={{
+            border: '1px dashed var(--color-border)',
+            borderRadius: 12,
+            padding: '48px 24px',
+            textAlign: 'center',
+            color: 'var(--color-text-secondary)',
+            fontSize: 14,
+          }}
+        >
           <div style={{ fontSize: 32, marginBottom: 12 }}>📊</div>
           <div style={{ fontWeight: 600, color: 'var(--color-text)', marginBottom: 6 }}>No scheduled reports yet</div>
           <div>Create a report to automatically email delivery summaries to your team.</div>
@@ -181,12 +206,19 @@ export default function ScheduledReportsPage() {
 
       {reports.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {reports.map(r => (
-            <div key={r.id} style={{
-              background: 'var(--color-surface)', border: '1px solid var(--color-border)',
-              borderRadius: 12, padding: '16px 20px',
-              display: 'flex', alignItems: 'center', gap: 16,
-            }}>
+          {reports.map((r) => (
+            <div
+              key={r.id}
+              style={{
+                background: 'var(--color-surface)',
+                border: '1px solid var(--color-border)',
+                borderRadius: 12,
+                padding: '16px 20px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 16,
+              }}
+            >
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontWeight: 600, fontSize: 14, color: 'var(--color-text)', marginBottom: 4 }}>
                   {r.name}
@@ -196,7 +228,9 @@ export default function ScheduledReportsPage() {
                   <span>·</span>
                   <span>{r.format.toUpperCase()}</span>
                   <span>·</span>
-                  <span>{r.recipientEmails.length} recipient{r.recipientEmails.length !== 1 ? 's' : ''}</span>
+                  <span>
+                    {r.recipientEmails.length} recipient{r.recipientEmails.length !== 1 ? 's' : ''}
+                  </span>
                   <span>·</span>
                   <span>Next: {formatDate(r.nextSendAt)}</span>
                 </div>
@@ -208,7 +242,11 @@ export default function ScheduledReportsPage() {
                   color: r.active ? 'var(--color-success)' : 'var(--color-text-secondary)',
                   border: '1px solid',
                   borderColor: r.active ? 'var(--color-success)' : 'var(--color-border)',
-                  borderRadius: 20, padding: '4px 12px', fontSize: 12, fontWeight: 600, cursor: 'pointer',
+                  borderRadius: 20,
+                  padding: '4px 12px',
+                  fontSize: 12,
+                  fontWeight: 600,
+                  cursor: 'pointer',
                 }}
               >
                 {r.active ? 'Active' : 'Paused'}
@@ -216,8 +254,13 @@ export default function ScheduledReportsPage() {
               <button
                 onClick={() => openEdit(r)}
                 style={{
-                  background: 'none', border: '1px solid var(--color-border)', borderRadius: 6,
-                  padding: '6px 12px', fontSize: 12, cursor: 'pointer', color: 'var(--color-text)',
+                  background: 'none',
+                  border: '1px solid var(--color-border)',
+                  borderRadius: 6,
+                  padding: '6px 12px',
+                  fontSize: 12,
+                  cursor: 'pointer',
+                  color: 'var(--color-text)',
                 }}
               >
                 Edit
@@ -225,8 +268,12 @@ export default function ScheduledReportsPage() {
               <button
                 onClick={() => remove(r.id)}
                 style={{
-                  background: 'none', border: 'none', cursor: 'pointer',
-                  color: 'var(--color-text-secondary)', fontSize: 18, padding: '0 4px',
+                  background: 'none',
+                  border: 'none',
+                  cursor: 'pointer',
+                  color: 'var(--color-text-secondary)',
+                  fontSize: 18,
+                  padding: '0 4px',
                 }}
                 title="Delete"
               >
@@ -239,24 +286,45 @@ export default function ScheduledReportsPage() {
 
       {/* Form modal */}
       {showForm && (
-        <div style={{
-          position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 50,
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-        }}>
-          <div style={{
-            background: 'var(--color-surface)', borderRadius: 16, padding: 32,
-            width: '100%', maxWidth: 480, maxHeight: '90vh', overflowY: 'auto',
-            boxShadow: '0 20px 60px rgba(0,0,0,0.3)',
-          }}>
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(0,0,0,0.5)',
+            zIndex: 50,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <div
+            style={{
+              background: 'var(--color-surface)',
+              borderRadius: 16,
+              padding: 32,
+              width: '100%',
+              maxWidth: 480,
+              maxHeight: '90vh',
+              overflowY: 'auto',
+              boxShadow: '0 20px 60px rgba(0,0,0,0.3)',
+            }}
+          >
             <h2 style={{ margin: '0 0 20px', fontSize: 17, fontWeight: 700, color: 'var(--color-text)' }}>
               {editingId ? 'Edit report' : 'New scheduled report'}
             </h2>
 
             {formError && (
-              <div style={{
-                background: 'var(--color-error-light)', border: '1px solid #FECACA', borderRadius: 8,
-                padding: '10px 14px', marginBottom: 16, color: 'var(--color-error)', fontSize: 13,
-              }}>
+              <div
+                style={{
+                  background: 'var(--color-error-light)',
+                  border: '1px solid #FECACA',
+                  borderRadius: 8,
+                  padding: '10px 14px',
+                  marginBottom: 16,
+                  color: 'var(--color-error)',
+                  fontSize: 13,
+                }}
+              >
                 {formError}
               </div>
             )}
@@ -267,12 +335,17 @@ export default function ScheduledReportsPage() {
               </div>
               <input
                 value={form.name}
-                onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
+                onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
                 placeholder="e.g. Weekly delivery summary"
                 style={{
-                  width: '100%', padding: '9px 12px', borderRadius: 8, boxSizing: 'border-box',
-                  border: '1px solid var(--color-border)', background: 'var(--color-input)',
-                  color: 'var(--color-text)', fontSize: 14,
+                  width: '100%',
+                  padding: '9px 12px',
+                  borderRadius: 8,
+                  boxSizing: 'border-box',
+                  border: '1px solid var(--color-border)',
+                  background: 'var(--color-input)',
+                  color: 'var(--color-text)',
+                  fontSize: 14,
                 }}
               />
             </label>
@@ -283,18 +356,21 @@ export default function ScheduledReportsPage() {
               </div>
               <select
                 value={form.frequency}
-                onChange={e => setForm(f => ({ ...f, frequency: e.target.value as 'weekly' | 'monthly' }))}
+                onChange={(e) => setForm((f) => ({ ...f, frequency: e.target.value as 'weekly' | 'monthly' }))}
                 style={{
-                  width: '100%', padding: '9px 12px', borderRadius: 8,
-                  border: '1px solid var(--color-border)', background: 'var(--color-input)',
-                  color: 'var(--color-text)', fontSize: 14,
+                  width: '100%',
+                  padding: '9px 12px',
+                  borderRadius: 8,
+                  border: '1px solid var(--color-border)',
+                  background: 'var(--color-input)',
+                  color: 'var(--color-text)',
+                  fontSize: 14,
                 }}
               >
                 <option value="weekly">Weekly (every Monday)</option>
                 <option value="monthly">Monthly (1st of month)</option>
               </select>
             </label>
-
 
             <div style={{ marginBottom: 16 }}>
               <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--color-text-secondary)', marginBottom: 6 }}>
@@ -303,21 +379,29 @@ export default function ScheduledReportsPage() {
               <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
                 <input
                   value={form.emailInput}
-                  onChange={e => setForm(f => ({ ...f, emailInput: e.target.value }))}
-                  onKeyDown={e => e.key === 'Enter' && addEmail()}
+                  onChange={(e) => setForm((f) => ({ ...f, emailInput: e.target.value }))}
+                  onKeyDown={(e) => e.key === 'Enter' && addEmail()}
                   placeholder="email@example.com"
                   type="email"
                   style={{
-                    flex: 1, padding: '9px 12px', borderRadius: 8,
-                    border: '1px solid var(--color-border)', background: 'var(--color-input)',
-                    color: 'var(--color-text)', fontSize: 14,
+                    flex: 1,
+                    padding: '9px 12px',
+                    borderRadius: 8,
+                    border: '1px solid var(--color-border)',
+                    background: 'var(--color-input)',
+                    color: 'var(--color-text)',
+                    fontSize: 14,
                   }}
                 />
                 <button
                   onClick={addEmail}
                   style={{
-                    background: 'var(--color-surface-2)', border: '1px solid var(--color-border)',
-                    borderRadius: 8, padding: '9px 14px', fontSize: 13, cursor: 'pointer',
+                    background: 'var(--color-surface-2)',
+                    border: '1px solid var(--color-border)',
+                    borderRadius: 8,
+                    padding: '9px 14px',
+                    fontSize: 13,
+                    cursor: 'pointer',
                     color: 'var(--color-text)',
                   }}
                 >
@@ -326,16 +410,35 @@ export default function ScheduledReportsPage() {
               </div>
               {form.recipientEmails.length > 0 && (
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                  {form.recipientEmails.map(email => (
-                    <span key={email} style={{
-                      background: 'var(--color-surface-2)', border: '1px solid var(--color-border)',
-                      borderRadius: 20, padding: '3px 10px', fontSize: 12, display: 'flex', alignItems: 'center', gap: 6,
-                    }}>
+                  {form.recipientEmails.map((email) => (
+                    <span
+                      key={email}
+                      style={{
+                        background: 'var(--color-surface-2)',
+                        border: '1px solid var(--color-border)',
+                        borderRadius: 20,
+                        padding: '3px 10px',
+                        fontSize: 12,
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 6,
+                      }}
+                    >
                       {email}
                       <button
                         onClick={() => removeEmail(email)}
-                        style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, color: 'var(--color-text-secondary)', fontSize: 14, lineHeight: 1 }}
-                      >×</button>
+                        style={{
+                          background: 'none',
+                          border: 'none',
+                          cursor: 'pointer',
+                          padding: 0,
+                          color: 'var(--color-text-secondary)',
+                          fontSize: 14,
+                          lineHeight: 1,
+                        }}
+                      >
+                        ×
+                      </button>
                     </span>
                   ))}
                 </div>
@@ -346,8 +449,13 @@ export default function ScheduledReportsPage() {
               <button
                 onClick={() => setShowForm(false)}
                 style={{
-                  background: 'none', border: '1px solid var(--color-border)', borderRadius: 8,
-                  padding: '9px 18px', fontSize: 13, cursor: 'pointer', color: 'var(--color-text)',
+                  background: 'none',
+                  border: '1px solid var(--color-border)',
+                  borderRadius: 8,
+                  padding: '9px 18px',
+                  fontSize: 13,
+                  cursor: 'pointer',
+                  color: 'var(--color-text)',
                 }}
               >
                 Cancel
@@ -356,8 +464,14 @@ export default function ScheduledReportsPage() {
                 onClick={save}
                 disabled={saving}
                 style={{
-                  background: 'var(--color-accent)', color: '#fff', border: 'none', borderRadius: 8,
-                  padding: '9px 18px', fontSize: 13, fontWeight: 600, cursor: saving ? 'not-allowed' : 'pointer',
+                  background: 'var(--color-accent)',
+                  color: '#fff',
+                  border: 'none',
+                  borderRadius: 8,
+                  padding: '9px 18px',
+                  fontSize: 13,
+                  fontWeight: 600,
+                  cursor: saving ? 'not-allowed' : 'pointer',
                   opacity: saving ? 0.7 : 1,
                 }}
               >

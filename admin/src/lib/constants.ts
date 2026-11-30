@@ -9,5 +9,5 @@ export const FLAG_LABELS: Record<string, string> = {
 };
 
 export function flagLabel(flag: string): string {
-  return FLAG_LABELS[flag] ?? flag.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+  return FLAG_LABELS[flag] ?? flag.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 }

@@ -61,7 +61,10 @@ function extractCookie(res: Response): string {
   return val ? `better-auth.session_token=${val}` : '';
 }
 
-async function getSession(cookie: string, ip = '10.0.0.1'): Promise<{ user: { id: string; name: string; email: string } | null }> {
+async function getSession(
+  cookie: string,
+  ip = '10.0.0.1',
+): Promise<{ user: { id: string; name: string; email: string } | null }> {
   const res = await app.fetch(
     new Request('http://localhost/api/auth/get-session', {
       headers: { Cookie: cookie, 'x-forwarded-for': ip },
@@ -92,7 +95,7 @@ async function waitForAppUser(userId: string, timeoutMs = 25000): Promise<void> 
       if (polls > 1) console.log(`[waitForAppUser] found after ${polls} polls (${Date.now() - start}ms)`);
       return;
     }
-    await new Promise(r => setTimeout(r, 200));
+    await new Promise((r) => setTimeout(r, 200));
   }
   console.error(`[waitForAppUser] TIMEOUT for ${userId} after ${polls} polls`);
   // Don't throw — let individual it-blocks produce their own assertion failures.
@@ -123,7 +126,7 @@ describe('sign-up with firstName + lastName', () => {
   beforeAll(async () => {
     const res = await signUp({ email: EMAIL, password: PW, firstName: 'John', lastName: 'Doe' }, IP);
     expect(res.status, 'sign-up must return 200').toBe(200);
-    const body = await res.json() as { user: { id: string; name: string } };
+    const body = (await res.json()) as { user: { id: string; name: string } };
     userId = body.user.id;
     cookie = extractCookie(res);
     await waitForAppUser(userId);
@@ -156,7 +159,7 @@ describe('sign-up with firstName + lastName', () => {
     expect(baRow?.lastName).toBe('Doe');
   });
 
-  it("creates org named \"John's workspace\"", async () => {
+  it('creates org named "John\'s workspace"', async () => {
     const appUser = await getDb().query.users.findFirst({ where: eq(users.id, userId) });
     const org = await getDb().query.orgs.findFirst({ where: eq(orgs.id, appUser!.orgId) });
     expect(org?.name).toBe("John's workspace");
@@ -179,7 +182,7 @@ describe('sign-up with name only (backwards compat)', () => {
   beforeAll(async () => {
     const res = await signUp({ email: EMAIL, password: PW, name: 'Legacy User' }, IP);
     expect(res.status).toBe(200);
-    const body = await res.json() as { user: { id: string } };
+    const body = (await res.json()) as { user: { id: string } };
     userId = body.user.id;
     await waitForAppUser(userId);
   });
@@ -196,7 +199,7 @@ describe('sign-up with name only (backwards compat)', () => {
     expect(appUser?.lastName).toBe('');
   });
 
-  it("creates org named \"Legacy User's workspace\"", async () => {
+  it('creates org named "Legacy User\'s workspace"', async () => {
     const appUser = await getDb().query.users.findFirst({ where: eq(users.id, userId) });
     const org = await getDb().query.orgs.findFirst({ where: eq(orgs.id, appUser!.orgId) });
     expect(org?.name).toBe("Legacy User's workspace");
@@ -214,7 +217,7 @@ describe('sign-up with firstName only (no lastName, no name)', () => {
   beforeAll(async () => {
     const res = await signUp({ email: EMAIL, password: PW, firstName: 'Alice' }, IP);
     expect(res.status).toBe(200);
-    const body = await res.json() as { user: { id: string; name: string } };
+    const body = (await res.json()) as { user: { id: string; name: string } };
     userId = body.user.id;
     cookie = extractCookie(res);
     await waitForAppUser(userId);
@@ -227,7 +230,7 @@ describe('sign-up with firstName only (no lastName, no name)', () => {
     expect(sess.user?.name).toBe('Alice');
   });
 
-  it("org name is \"Alice's workspace\"", async () => {
+  it('org name is "Alice\'s workspace"', async () => {
     const appUser = await getDb().query.users.findFirst({ where: eq(users.id, userId) });
     const org = await getDb().query.orgs.findFirst({ where: eq(orgs.id, appUser!.orgId) });
     expect(org?.name).toBe("Alice's workspace");
@@ -243,15 +246,18 @@ describe('sign-up with firstName, lastName, AND explicit name', () => {
   let cookie = '';
 
   beforeAll(async () => {
-    const res = await signUp({
-      email: EMAIL,
-      password: PW,
-      firstName: 'Bob',
-      lastName: 'Smith',
-      name: 'Robert Smith',
-    }, IP);
+    const res = await signUp(
+      {
+        email: EMAIL,
+        password: PW,
+        firstName: 'Bob',
+        lastName: 'Smith',
+        name: 'Robert Smith',
+      },
+      IP,
+    );
     expect(res.status).toBe(200);
-    const body = await res.json() as { user: { id: string } };
+    const body = (await res.json()) as { user: { id: string } };
     userId = body.user.id;
     cookie = extractCookie(res);
     await waitForAppUser(userId);
@@ -308,7 +314,7 @@ describe('sign-up with duplicate email', () => {
   beforeAll(async () => {
     const res = await signUp({ email: EMAIL, password: PW, name: 'First User' }, IP);
     expect(res.status).toBe(200);
-    const body = await res.json() as { user: { id: string } };
+    const body = (await res.json()) as { user: { id: string } };
     userId = body.user.id;
   });
 
@@ -330,7 +336,7 @@ describe('org + space bootstrap after sign-up', () => {
   beforeAll(async () => {
     const res = await signUp({ email: EMAIL, password: PW, firstName: 'Setup', lastName: 'Test' }, IP);
     expect(res.status).toBe(200);
-    const body = await res.json() as { user: { id: string } };
+    const body = (await res.json()) as { user: { id: string } };
     userId = body.user.id;
     await waitForAppUser(userId);
   });
@@ -372,7 +378,7 @@ describe('trial duration comes from system_settings', () => {
   beforeAll(async () => {
     const res = await signUp({ email: EMAIL, password: PW, name: 'Trial Tester' }, IP);
     expect(res.status).toBe(200);
-    const body = await res.json() as { user: { id: string } };
+    const body = (await res.json()) as { user: { id: string } };
     userId = body.user.id;
     await waitForAppUser(userId);
   });
@@ -399,7 +405,7 @@ describe('POST /api/auth/forget-password', () => {
   beforeAll(async () => {
     const res = await signUp({ email: EMAIL, password: PW, name: 'Reset Tester' }, IP);
     expect(res.status).toBe(200);
-    const body = await res.json() as { user: { id: string } };
+    const body = (await res.json()) as { user: { id: string } };
     userId = body.user.id;
   });
 
@@ -439,7 +445,7 @@ describe('sign-in after sign-up', () => {
   beforeAll(async () => {
     const res = await signUp({ email: EMAIL, password: PW, name: 'Sign-in Tester' }, IP);
     expect(res.status).toBe(200);
-    const body = await res.json() as { user: { id: string } };
+    const body = (await res.json()) as { user: { id: string } };
     userId = body.user.id;
   });
 
@@ -492,7 +498,7 @@ describe('session lifecycle', () => {
   beforeAll(async () => {
     const res = await signUp({ email: EMAIL, password: PW, name: 'Session Tester' }, IP);
     expect(res.status).toBe(200);
-    const body = await res.json() as { user: { id: string } };
+    const body = (await res.json()) as { user: { id: string } };
     userId = body.user.id;
     cookie = extractCookie(res);
   });

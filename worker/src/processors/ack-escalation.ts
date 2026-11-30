@@ -46,36 +46,32 @@ export async function processAckEscalation(): Promise<void> {
         // 'pending' or 'extended' both count as unconfirmed for escalation
       ),
     });
-    const unconfirmed = nonResponders.filter(a => a.status !== 'acknowledged');
+    const unconfirmed = nonResponders.filter((a) => a.status !== 'acknowledged');
     if (unconfirmed.length === 0) {
       // All confirmed — mark fired and skip
-      await db.update(ackEscalationConfigs)
-        .set({ firedAt: now })
-        .where(eq(ackEscalationConfigs.id, config.id));
+      await db.update(ackEscalationConfigs).set({ firedAt: now }).where(eq(ackEscalationConfigs.id, config.id));
       continue;
     }
 
     // Resolve partner names for unconfirmed acks
     const unconfirmedPartners = await Promise.all(
-      unconfirmed.map(async a => {
+      unconfirmed.map(async (a) => {
         const partner = await db.query.partners.findFirst({
           where: eq(partners.id, a.partnerId),
           columns: { id: true, name: true },
         });
         return { ack: a, partner };
-      })
+      }),
     );
 
     // Build partner list for email body
-    const partnerList = unconfirmedPartners
-      .map(({ partner }) => `• ${partner?.name ?? 'Unknown'}`)
-      .join('\n');
+    const partnerList = unconfirmedPartners.map(({ partner }) => `• ${partner?.name ?? 'Unknown'}`).join('\n');
 
     const contacts = config.contacts as Array<{ name: string; email: string }>;
-    const subject = config.emailSubject
-      ?? `Escalation: unconfirmed acknowledgments — "${ann.title}"`;
-    const body = config.emailBody
-      ?? `Hi,\n\nThe following partners have not confirmed receipt of "${ann.title}" as of the deadline.\n\n${partnerList}\n\nPlease follow up directly.\n\nView details: ${appUrl}/announcements/${ann.id}`;
+    const subject = config.emailSubject ?? `Escalation: unconfirmed acknowledgments — "${ann.title}"`;
+    const body =
+      config.emailBody ??
+      `Hi,\n\nThe following partners have not confirmed receipt of "${ann.title}" as of the deadline.\n\n${partnerList}\n\nPlease follow up directly.\n\nView details: ${appUrl}/announcements/${ann.id}`;
 
     // Email escalation contacts
     let emailSent = false;
@@ -85,13 +81,13 @@ export async function processAckEscalation(): Promise<void> {
         headers: { Authorization: `Bearer ${resendKey}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
           from: process.env['EMAIL_FROM'] ?? 'ChannelOps <noreply@channelops.io>',
-          to: contacts.map(c => c.email),
+          to: contacts.map((c) => c.email),
           subject,
           text: body,
           html: `<pre style="font-family:sans-serif;white-space:pre-wrap">${body}</pre>`,
         }),
       }).catch(() => null);
-      emailSent = !!(emailResult?.ok);
+      emailSent = !!emailResult?.ok;
     }
 
     // Record escalation events per non-responding partner
@@ -111,25 +107,28 @@ export async function processAckEscalation(): Promise<void> {
             body: JSON.stringify(ticketBody),
           }).catch(() => null);
           if (res?.ok) {
-            const json = await res.json() as { data?: { issueCreate?: { issue?: { url?: string } } } };
+            const json = (await res.json()) as { data?: { issueCreate?: { issue?: { url?: string } } } };
             ticketUrl = json.data?.issueCreate?.issue?.url ?? null;
           }
         }
       }
 
-      await db.insert(ackEscalationEvents).values({
-        configId:  config.id,
-        partnerId: partner.id,
-        ticketUrl,
-        emailSent,
-      }).catch(() => {});
+      await db
+        .insert(ackEscalationEvents)
+        .values({
+          configId: config.id,
+          partnerId: partner.id,
+          ticketUrl,
+          emailSent,
+        })
+        .catch(() => {});
     }
 
     // Mark config as fired
-    await db.update(ackEscalationConfigs)
-      .set({ firedAt: now })
-      .where(eq(ackEscalationConfigs.id, config.id));
+    await db.update(ackEscalationConfigs).set({ firedAt: now }).where(eq(ackEscalationConfigs.id, config.id));
 
-    console.log(`[ack-escalation] fired for announcement ${ann.id} — ${unconfirmed.length} non-responders, ${contacts.length} contacts emailed`);
+    console.log(
+      `[ack-escalation] fired for announcement ${ann.id} — ${unconfirmed.length} non-responders, ${contacts.length} contacts emailed`,
+    );
   }
 }

@@ -1,7 +1,7 @@
 import { decryptSecret } from '../db/index.js';
 
 // ChannelOps brand colour as Discord embed colour (burnt orange #C84000 → decimal)
-const EMBED_COLOR = 0xC84000;
+const EMBED_COLOR = 0xc84000;
 // Ack reaction emoji — white check mark (✅)
 const ACK_REACTION = '%E2%9C%85';
 
@@ -14,7 +14,7 @@ export async function sendDiscordMessage(
     attachmentUrls?: string[];
     requestAck?: boolean;
     isWebhookMode?: boolean;
-  }
+  },
 ): Promise<{ messageId: string }> {
   const secret = decryptSecret(encryptedTokenOrWebhookUrl);
   const attachments = payload.attachmentUrls ?? [];
@@ -73,19 +73,17 @@ export async function sendDiscordMessage(
           // Skip failed downloads
         }
       }
-      res = await fetch(
-        `https://discord.com/api/v10/channels/${channelExternalId}/messages`,
-        { method: 'POST', headers: { Authorization: `Bot ${botToken}` }, body: form }
-      );
+      res = await fetch(`https://discord.com/api/v10/channels/${channelExternalId}/messages`, {
+        method: 'POST',
+        headers: { Authorization: `Bot ${botToken}` },
+        body: form,
+      });
     } else {
-      res = await fetch(
-        `https://discord.com/api/v10/channels/${channelExternalId}/messages`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bot ${botToken}` },
-          body: JSON.stringify({ embeds: [embed] }),
-        }
-      );
+      res = await fetch(`https://discord.com/api/v10/channels/${channelExternalId}/messages`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bot ${botToken}` },
+        body: JSON.stringify({ embeds: [embed] }),
+      });
     }
   }
 
@@ -102,7 +100,7 @@ export async function sendDiscordMessage(
     const botToken = secret;
     await fetch(
       `https://discord.com/api/v10/channels/${channelExternalId}/messages/${messageId}/reactions/${ACK_REACTION}/@me`,
-      { method: 'PUT', headers: { Authorization: `Bot ${botToken}` } }
+      { method: 'PUT', headers: { Authorization: `Bot ${botToken}` } },
     ).catch(() => {
       // Non-fatal — ack reaction is best-effort
     });
@@ -118,11 +116,11 @@ export async function sendDiscordMessage(
 export async function pollDiscordReactions(
   botToken: string,
   channelExternalId: string,
-  messageId: string
+  messageId: string,
 ): Promise<{ hasAck: boolean; reactorIds: string[] }> {
   const res = await fetch(
     `https://discord.com/api/v10/channels/${channelExternalId}/messages/${messageId}/reactions/${ACK_REACTION}`,
-    { headers: { Authorization: `Bot ${botToken}` } }
+    { headers: { Authorization: `Bot ${botToken}` } },
   );
 
   if (!res.ok) return { hasAck: false, reactorIds: [] };
@@ -131,6 +129,6 @@ export async function pollDiscordReactions(
   if (!Array.isArray(users)) return { hasAck: false, reactorIds: [] };
 
   // Exclude the bot's own reaction (we placed it as instruction)
-  const nonBotReactors = users.filter(u => !u.bot);
-  return { hasAck: nonBotReactors.length > 0, reactorIds: nonBotReactors.map(u => u.id) };
+  const nonBotReactors = users.filter((u) => !u.bot);
+  return { hasAck: nonBotReactors.length > 0, reactorIds: nonBotReactors.map((u) => u.id) };
 }

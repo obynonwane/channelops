@@ -6,13 +6,16 @@ export default function CampaignsLoading() {
         <div className="skeleton" style={{ width: 140, height: 36, borderRadius: 8 }} />
       </div>
       {[...Array(3)].map((_, i) => (
-        <div key={i} style={{
-          background: 'var(--color-surface)',
-          border: '1px solid var(--color-border)',
-          borderRadius: 10,
-          padding: '22px 26px',
-          marginBottom: 12,
-        }}>
+        <div
+          key={i}
+          style={{
+            background: 'var(--color-surface)',
+            border: '1px solid var(--color-border)',
+            borderRadius: 10,
+            padding: '22px 26px',
+            marginBottom: 12,
+          }}
+        >
           <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 16 }}>
             <div>
               <div className="skeleton" style={{ width: 200, height: 16, marginBottom: 8 }} />

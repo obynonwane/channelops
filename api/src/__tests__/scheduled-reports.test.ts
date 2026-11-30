@@ -24,36 +24,44 @@ async function apiGet(path: string): Promise<Response> {
 }
 
 async function apiPost(path: string, body: unknown): Promise<Response> {
-  return app.fetch(new Request(`http://localhost${path}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Cookie: sessionCookie },
-    body: JSON.stringify(body),
-  }));
+  return app.fetch(
+    new Request(`http://localhost${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: sessionCookie },
+      body: JSON.stringify(body),
+    }),
+  );
 }
 
 async function apiPatch(path: string, body: unknown): Promise<Response> {
-  return app.fetch(new Request(`http://localhost${path}`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json', Cookie: sessionCookie },
-    body: JSON.stringify(body),
-  }));
+  return app.fetch(
+    new Request(`http://localhost${path}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Cookie: sessionCookie },
+      body: JSON.stringify(body),
+    }),
+  );
 }
 
 async function apiDelete(path: string): Promise<Response> {
-  return app.fetch(new Request(`http://localhost${path}`, {
-    method: 'DELETE',
-    headers: { Cookie: sessionCookie },
-  }));
+  return app.fetch(
+    new Request(`http://localhost${path}`, {
+      method: 'DELETE',
+      headers: { Cookie: sessionCookie },
+    }),
+  );
 }
 
 beforeAll(async () => {
-  const signUpRes = await app.fetch(new Request('http://localhost/api/auth/sign-up/email', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: TEST_EMAIL, password: TEST_PASSWORD, name: 'Scheduled Reports User' }),
-  }));
+  const signUpRes = await app.fetch(
+    new Request('http://localhost/api/auth/sign-up/email', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: TEST_EMAIL, password: TEST_PASSWORD, name: 'Scheduled Reports User' }),
+    }),
+  );
   expect(signUpRes.status, 'sign-up must succeed').toBe(200);
-  const signUpBody = await signUpRes.json() as { user: { id: string } };
+  const signUpBody = (await signUpRes.json()) as { user: { id: string } };
   createdUserId = signUpBody.user.id;
   const setCookieHeader = signUpRes.headers.get('set-cookie') ?? '';
   const cookieValue = setCookieHeader.match(/better-auth\.session_token=([^;,\s]+)/)?.[1] ?? '';
@@ -80,7 +88,7 @@ describe('GET /api/scheduled-reports', () => {
   it('returns empty list initially', async () => {
     const res = await apiGet('/api/scheduled-reports');
     expect(res.status).toBe(200);
-    const body = await res.json() as { reports: unknown[] };
+    const body = (await res.json()) as { reports: unknown[] };
     expect(Array.isArray(body.reports)).toBe(true);
     expect(body.reports).toHaveLength(0);
   });
@@ -100,7 +108,7 @@ describe('POST /api/scheduled-reports', () => {
       recipientEmails: ['admin@example.com'],
     });
     expect(res.status).toBe(201);
-    const body = await res.json() as {
+    const body = (await res.json()) as {
       report: {
         id: string;
         name: string;
@@ -126,7 +134,7 @@ describe('POST /api/scheduled-reports', () => {
       recipientEmails: ['ceo@example.com', 'cto@example.com'],
     });
     expect(res.status).toBe(201);
-    const body = await res.json() as { report: { frequency: string } };
+    const body = (await res.json()) as { report: { frequency: string } };
     expect(body.report.frequency).toBe('monthly');
   });
 
@@ -170,8 +178,8 @@ describe('GET /api/scheduled-reports (after create)', () => {
   it('lists the created report', async () => {
     const res = await apiGet('/api/scheduled-reports');
     expect(res.status).toBe(200);
-    const body = await res.json() as { reports: Array<{ id: string }> };
-    const ids = body.reports.map(r => r.id);
+    const body = (await res.json()) as { reports: Array<{ id: string }> };
+    const ids = body.reports.map((r) => r.id);
     expect(ids).toContain(createdReportId);
   });
 });
@@ -182,21 +190,21 @@ describe('PATCH /api/scheduled-reports/:id', () => {
       name: 'Weekly Partner Report v2',
     });
     expect(res.status).toBe(200);
-    const body = await res.json() as { report: { name: string } };
+    const body = (await res.json()) as { report: { name: string } };
     expect(body.report.name).toBe('Weekly Partner Report v2');
   });
 
   it('deactivates the report', async () => {
     const res = await apiPatch(`/api/scheduled-reports/${createdReportId}`, { active: false });
     expect(res.status).toBe(200);
-    const body = await res.json() as { report: { active: boolean } };
+    const body = (await res.json()) as { report: { active: boolean } };
     expect(body.report.active).toBe(false);
   });
 
   it('updates frequency and recalculates nextSendAt', async () => {
     const res = await apiPatch(`/api/scheduled-reports/${createdReportId}`, { frequency: 'monthly' });
     expect(res.status).toBe(200);
-    const body = await res.json() as { report: { frequency: string; nextSendAt: string } };
+    const body = (await res.json()) as { report: { frequency: string; nextSendAt: string } };
     expect(body.report.frequency).toBe('monthly');
     expect(body.report.nextSendAt).toBeTruthy();
   });
@@ -223,7 +231,7 @@ describe('DELETE /api/scheduled-reports/:id', () => {
   it('report no longer appears in list', async () => {
     const res = await apiGet('/api/scheduled-reports');
     expect(res.status).toBe(200);
-    const body = await res.json() as { reports: Array<{ id: string }> };
-    expect(body.reports.map(r => r.id)).not.toContain(createdReportId);
+    const body = (await res.json()) as { reports: Array<{ id: string }> };
+    expect(body.reports.map((r) => r.id)).not.toContain(createdReportId);
   });
 });

@@ -6,16 +6,19 @@ export default function RemindersLoading() {
         <div className="skeleton" style={{ width: 120, height: 36, borderRadius: 8 }} />
       </div>
       {[...Array(4)].map((_, i) => (
-        <div key={i} style={{
-          background: 'var(--color-surface)',
-          border: '1px solid var(--color-border)',
-          borderRadius: 10,
-          padding: '20px 24px',
-          marginBottom: 10,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 16,
-        }}>
+        <div
+          key={i}
+          style={{
+            background: 'var(--color-surface)',
+            border: '1px solid var(--color-border)',
+            borderRadius: 10,
+            padding: '20px 24px',
+            marginBottom: 10,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 16,
+          }}
+        >
           <div className="skeleton" style={{ width: 36, height: 36, borderRadius: 8, flexShrink: 0 }} />
           <div style={{ flex: 1 }}>
             <div className="skeleton" style={{ width: '60%', height: 15, marginBottom: 8 }} />

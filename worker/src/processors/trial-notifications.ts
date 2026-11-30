@@ -26,11 +26,7 @@ export async function processTrialNotifications(): Promise<void> {
   // Trials expiring in 7 days
   const sevenDay = dayWindow(7);
   const expiring7 = await db.query.orgs.findMany({
-    where: and(
-      eq(orgs.plan, 'trial'),
-      gte(orgs.trialEndsAt!, sevenDay.start),
-      lt(orgs.trialEndsAt!, sevenDay.end),
-    ),
+    where: and(eq(orgs.plan, 'trial'), gte(orgs.trialEndsAt!, sevenDay.start), lt(orgs.trialEndsAt!, sevenDay.end)),
     columns: { id: true, name: true, trialEndsAt: true },
   });
   for (const org of expiring7) {
@@ -44,11 +40,7 @@ export async function processTrialNotifications(): Promise<void> {
   // Trials expiring in 3 days
   const threeDay = dayWindow(3);
   const expiring3 = await db.query.orgs.findMany({
-    where: and(
-      eq(orgs.plan, 'trial'),
-      gte(orgs.trialEndsAt!, threeDay.start),
-      lt(orgs.trialEndsAt!, threeDay.end),
-    ),
+    where: and(eq(orgs.plan, 'trial'), gte(orgs.trialEndsAt!, threeDay.start), lt(orgs.trialEndsAt!, threeDay.end)),
     columns: { id: true, name: true, trialEndsAt: true },
   });
   for (const org of expiring3) {
@@ -62,11 +54,7 @@ export async function processTrialNotifications(): Promise<void> {
   // Trials that expired today
   const todayWindow = dayWindow(0);
   const expiredToday = await db.query.orgs.findMany({
-    where: and(
-      eq(orgs.plan, 'trial'),
-      gte(orgs.trialEndsAt!, todayWindow.start),
-      lt(orgs.trialEndsAt!, now),
-    ),
+    where: and(eq(orgs.plan, 'trial'), gte(orgs.trialEndsAt!, todayWindow.start), lt(orgs.trialEndsAt!, now)),
     columns: { id: true, name: true },
   });
   for (const org of expiredToday) {

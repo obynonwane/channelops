@@ -3,9 +3,9 @@ import { Hono } from 'hono';
 
 // ── mock DB ───────────────────────────────────────────────────────────────────
 
-const SPACE_ID     = '11111111-1111-4111-8111-111111111111';
-const ORG_ID       = '22222222-2222-4222-8222-222222222222';
-const DOMAIN_ID    = '33333333-3333-4333-8333-333333333333';
+const SPACE_ID = '11111111-1111-4111-8111-111111111111';
+const ORG_ID = '22222222-2222-4222-8222-222222222222';
+const DOMAIN_ID = '33333333-3333-4333-8333-333333333333';
 const DOMAIN_OTHER = '99999999-9999-4999-8999-999999999999';
 
 const mockSpace = {
@@ -27,8 +27,8 @@ const mockDomain = {
 let updateResult: unknown[] = [{ ...mockSpace, emailFromAddress: 'sales', emailFromName: 'Sales Team' }];
 
 const updateChain = {
-  set:       vi.fn(),
-  where:     vi.fn(),
+  set: vi.fn(),
+  where: vi.fn(),
   returning: vi.fn(),
 };
 updateChain.set.mockReturnValue(updateChain);
@@ -78,7 +78,9 @@ beforeEach(() => {
   updateChain.where.mockReturnValue(updateChain);
   updateChain.returning.mockResolvedValue(updateResult);
   (db.update as ReturnType<typeof vi.fn>).mockReturnValue(updateChain);
-  vi.mocked(getSpace).mockResolvedValue(mockSpace as unknown as ReturnType<typeof getSpace> extends Promise<infer T> ? T : never);
+  vi.mocked(getSpace).mockResolvedValue(
+    mockSpace as unknown as ReturnType<typeof getSpace> extends Promise<infer T> ? T : never,
+  );
   db.query.orgEmailDomains.findFirst.mockResolvedValue(mockDomain);
 });
 
@@ -92,12 +94,14 @@ describe('PATCH /api/spaces/:id/email-sender', () => {
       body: JSON.stringify({ emailDomainId: DOMAIN_ID, emailFromAddress: 'sales', emailFromName: 'Sales Team' }),
     });
     expect(res.status).toBe(200);
-    const body = await res.json() as { space: unknown };
+    const body = (await res.json()) as { space: unknown };
     expect(body).toHaveProperty('space');
   });
 
   it('returns 404 when space not found', async () => {
-    vi.mocked(getSpace).mockResolvedValue(undefined as unknown as ReturnType<typeof getSpace> extends Promise<infer T> ? T : never);
+    vi.mocked(getSpace).mockResolvedValue(
+      undefined as unknown as ReturnType<typeof getSpace> extends Promise<infer T> ? T : never,
+    );
     const res = await app.request(`/api/spaces/${SPACE_ID}/email-sender`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },

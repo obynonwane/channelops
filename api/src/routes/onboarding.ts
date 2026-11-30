@@ -13,7 +13,7 @@ onboardingRoute.use(orgContext);
 
 // GET /api/onboarding/status
 // Returns whether org setup is complete plus the 3-step channel-connection checklist.
-onboardingRoute.get('/status', async c => {
+onboardingRoute.get('/status', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
@@ -49,11 +49,11 @@ onboardingRoute.get('/status', async c => {
 // PATCH /api/onboarding/org-setup
 // Sets the org name and sender display name, marks onboarding complete.
 const orgSetupSchema = z.object({
-  name:        z.string().min(1).max(100).trim(),
+  name: z.string().min(1).max(100).trim(),
   displayName: z.string().min(1).max(100).trim(),
 });
 
-onboardingRoute.patch('/org-setup', zValidator('json', orgSetupSchema), async c => {
+onboardingRoute.patch('/org-setup', zValidator('json', orgSetupSchema), async (c) => {
   const orgId = c.get('orgId');
   const { name, displayName } = c.req.valid('json');
   const db = getDb();
@@ -70,15 +70,21 @@ onboardingRoute.patch('/org-setup', zValidator('json', orgSetupSchema), async c 
 
 // GET /api/onboarding/check-domain?email=you@acme.com
 // Returns whether another org already has members with this email domain.
-onboardingRoute.get('/check-domain', async c => {
+onboardingRoute.get('/check-domain', async (c) => {
   const orgId = c.get('orgId');
   const email = c.req.query('email') ?? '';
   const domain = email.includes('@') ? email.split('@')[1]?.toLowerCase() : email.toLowerCase();
 
   // Personal / shared domains are not useful for org matching
   const PERSONAL_DOMAINS = new Set([
-    'gmail.com', 'yahoo.com', 'hotmail.com', 'outlook.com',
-    'icloud.com', 'protonmail.com', 'me.com', 'live.com',
+    'gmail.com',
+    'yahoo.com',
+    'hotmail.com',
+    'outlook.com',
+    'icloud.com',
+    'protonmail.com',
+    'me.com',
+    'live.com',
   ]);
 
   if (!domain || PERSONAL_DOMAINS.has(domain)) {
@@ -91,10 +97,7 @@ onboardingRoute.get('/check-domain', async c => {
   const [existing] = await db
     .select({ orgId: users.orgId })
     .from(users)
-    .where(and(
-      sql`lower(${users.email}) like ${'%@' + domain}`,
-      ne(users.orgId, orgId),
-    ))
+    .where(and(sql`lower(${users.email}) like ${'%@' + domain}`, ne(users.orgId, orgId)))
     .limit(1);
 
   return c.json({ conflict: !!existing, domain });

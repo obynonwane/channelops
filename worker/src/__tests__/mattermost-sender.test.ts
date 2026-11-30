@@ -29,7 +29,7 @@ describe('Mattermost sender — REST API mode', () => {
     const result = await sendMattermostMessage(
       'bot-token-abc',
       { title: 'Update', text: 'Hello team' },
-      { serverUrl: 'https://mattermost.example.com', channelId: 'channel-id-1' }
+      { serverUrl: 'https://mattermost.example.com', channelId: 'channel-id-1' },
     );
 
     expect(mockFetch).toHaveBeenCalledTimes(1);
@@ -46,7 +46,7 @@ describe('Mattermost sender — REST API mode', () => {
     await sendMattermostMessage(
       'bot-tok',
       { title: 'Announcement', text: 'Body here' },
-      { serverUrl: 'https://mm.example.com', channelId: 'chan-123' }
+      { serverUrl: 'https://mm.example.com', channelId: 'chan-123' },
     );
 
     const [, init] = mockFetch.mock.calls[0] as [string, RequestInit];
@@ -60,7 +60,7 @@ describe('Mattermost sender — REST API mode', () => {
     await sendMattermostMessage(
       'tok',
       { title: 'Partner Update', text: 'See details' },
-      { serverUrl: 'https://mm.example.com', channelId: 'c1' }
+      { serverUrl: 'https://mm.example.com', channelId: 'c1' },
     );
 
     const [, init] = mockFetch.mock.calls[0] as [string, RequestInit];
@@ -72,7 +72,7 @@ describe('Mattermost sender — REST API mode', () => {
     await sendMattermostMessage(
       'tok',
       { title: 'T', text: 'B' },
-      { serverUrl: 'https://mm.example.com/', channelId: 'c1' }
+      { serverUrl: 'https://mm.example.com/', channelId: 'c1' },
     );
 
     const [url] = mockFetch.mock.calls[0] as [string];
@@ -84,7 +84,7 @@ describe('Mattermost sender — REST API mode', () => {
     await sendMattermostMessage(
       'tok',
       { title: 'Files', text: 'Attached docs', attachmentUrls: ['https://r2.example.com/file.pdf'] },
-      { serverUrl: 'https://mm.example.com', channelId: 'c1' }
+      { serverUrl: 'https://mm.example.com', channelId: 'c1' },
     );
 
     const [, init] = mockFetch.mock.calls[0] as [string, RequestInit];
@@ -100,7 +100,7 @@ describe('Mattermost sender — REST API mode', () => {
     });
 
     await expect(
-      sendMattermostMessage('tok', { title: 'T', text: 'B' }, { serverUrl: 'https://mm.example.com', channelId: 'c1' })
+      sendMattermostMessage('tok', { title: 'T', text: 'B' }, { serverUrl: 'https://mm.example.com', channelId: 'c1' }),
     ).rejects.toThrow('Mattermost send error 403');
   });
 
@@ -112,7 +112,7 @@ describe('Mattermost sender — REST API mode', () => {
     });
 
     await expect(
-      sendMattermostMessage('tok', { title: 'T', text: 'B' }, { serverUrl: 'https://mm.example.com', channelId: 'c1' })
+      sendMattermostMessage('tok', { title: 'T', text: 'B' }, { serverUrl: 'https://mm.example.com', channelId: 'c1' }),
     ).rejects.toThrow('Mattermost send error 500');
   });
 });
@@ -132,10 +132,7 @@ describe('Mattermost sender — webhook/legacy mode', () => {
 
   it('posts to webhook URL directly when no serverUrl/channelId', async () => {
     const webhookUrl = 'https://mattermost.example.com/hooks/abc123';
-    await sendMattermostMessage(
-      webhookUrl,
-      { title: 'Update', text: 'Body' }
-    );
+    await sendMattermostMessage(webhookUrl, { title: 'Update', text: 'Body' });
 
     const [url] = mockFetch.mock.calls[0] as [string];
     expect(url).toBe(webhookUrl);
@@ -152,10 +149,7 @@ describe('Mattermost sender — webhook/legacy mode', () => {
   });
 
   it('returns generated messageId in webhook mode', async () => {
-    const result = await sendMattermostMessage(
-      'https://mm.example.com/hooks/abc',
-      { title: 'T', text: 'B' }
-    );
+    const result = await sendMattermostMessage('https://mm.example.com/hooks/abc', { title: 'T', text: 'B' });
     expect(result.messageId).toMatch(/^mm-/);
   });
 
@@ -166,8 +160,8 @@ describe('Mattermost sender — webhook/legacy mode', () => {
       text: async () => 'Bad Request',
     });
 
-    await expect(
-      sendMattermostMessage('https://mm.example.com/hooks/abc', { title: 'T', text: 'B' })
-    ).rejects.toThrow('Mattermost send error 400');
+    await expect(sendMattermostMessage('https://mm.example.com/hooks/abc', { title: 'T', text: 'B' })).rejects.toThrow(
+      'Mattermost send error 400',
+    );
   });
 });

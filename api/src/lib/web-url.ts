@@ -8,10 +8,6 @@
  * single-origin and local setups working.
  */
 export function webAppUrl(fallback = 'http://localhost:3000'): string {
-  const value =
-    process.env['WEB_APP_URL'] ||
-    process.env['NEXT_PUBLIC_APP_URL'] ||
-    process.env['APP_URL'] ||
-    fallback;
+  const value = process.env['WEB_APP_URL'] || process.env['NEXT_PUBLIC_APP_URL'] || process.env['APP_URL'] || fallback;
   return value.replace(/\/+$/, '');
 }

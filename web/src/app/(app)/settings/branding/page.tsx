@@ -13,29 +13,54 @@ function TelegramBrandingSection({ plan }: { plan?: string | null }) {
   useEffect(() => {
     if (!plan || !growthPlans.includes(plan)) return;
     fetch('/api/connectors/telegram/branding', { credentials: 'include' })
-      .then(r => r.json() as Promise<{ displayName?: string; aboutText?: string }>)
-      .then(d => { setDisplayName(d.displayName ?? ''); setAboutText(d.aboutText ?? ''); })
+      .then((r) => r.json() as Promise<{ displayName?: string; aboutText?: string }>)
+      .then((d) => {
+        setDisplayName(d.displayName ?? '');
+        setAboutText(d.aboutText ?? '');
+      })
       .catch(() => {});
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [plan]);
 
-  if (!plan || !growthPlans.includes(plan)) return (
-    <div style={{ marginTop: 24, padding: '20px 24px', borderRadius: 10, border: '1px solid var(--color-border)', background: 'var(--color-surface)' }}>
-      <p style={{ fontWeight: 600, fontSize: 14, margin: '0 0 4px' }}>Telegram bot display name <span style={{ fontSize: 11, fontWeight: 500, color: '#C84000', background: 'rgba(200,64,0,0.08)', padding: '2px 7px', borderRadius: 4, marginLeft: 6 }}>Growth+</span></p>
-      <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: '0 0 12px' }}>
-        Customise the bot's display name and About text shown in Telegram groups.
-      </p>
-      <a
-        href="/settings/billing"
-        style={{ fontSize: 13, color: '#C84000', fontWeight: 600, textDecoration: 'none' }}
+  if (!plan || !growthPlans.includes(plan))
+    return (
+      <div
+        style={{
+          marginTop: 24,
+          padding: '20px 24px',
+          borderRadius: 10,
+          border: '1px solid var(--color-border)',
+          background: 'var(--color-surface)',
+        }}
       >
-        Upgrade to Growth →
-      </a>
-    </div>
-  );
+        <p style={{ fontWeight: 600, fontSize: 14, margin: '0 0 4px' }}>
+          Telegram bot display name{' '}
+          <span
+            style={{
+              fontSize: 11,
+              fontWeight: 500,
+              color: '#C84000',
+              background: 'rgba(200,64,0,0.08)',
+              padding: '2px 7px',
+              borderRadius: 4,
+              marginLeft: 6,
+            }}
+          >
+            Growth+
+          </span>
+        </p>
+        <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: '0 0 12px' }}>
+          Customise the bot's display name and About text shown in Telegram groups.
+        </p>
+        <a href="/settings/billing" style={{ fontSize: 13, color: '#C84000', fontWeight: 600, textDecoration: 'none' }}>
+          Upgrade to Growth →
+        </a>
+      </div>
+    );
 
   const save = async () => {
-    setSaving(true); setMsg('');
+    setSaving(true);
+    setMsg('');
     try {
       await fetch('/api/connectors/telegram/branding', {
         method: 'PATCH',
@@ -44,36 +69,68 @@ function TelegramBrandingSection({ plan }: { plan?: string | null }) {
         body: JSON.stringify({ displayName, aboutText }),
       });
       setMsg('Saved');
-    } catch { setMsg('Failed to save'); }
+    } catch {
+      setMsg('Failed to save');
+    }
     setSaving(false);
   };
 
   return (
-    <div style={{ marginTop: 24, padding: '20px 24px', borderRadius: 10, border: '1px solid var(--color-border)', background: 'var(--color-surface)' }}>
+    <div
+      style={{
+        marginTop: 24,
+        padding: '20px 24px',
+        borderRadius: 10,
+        border: '1px solid var(--color-border)',
+        background: 'var(--color-surface)',
+      }}
+    >
       <p style={{ fontWeight: 600, fontSize: 14, margin: '0 0 4px' }}>Telegram bot display name</p>
       <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: '0 0 16px' }}>
         Shown as the bot name in Telegram groups. Growth+ feature.
       </p>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <input
-          style={{ padding: '8px 12px', border: '1px solid var(--color-border)', borderRadius: 6, fontSize: 14, background: 'var(--color-surface-subtle)', color: 'var(--color-text)' }}
+          style={{
+            padding: '8px 12px',
+            border: '1px solid var(--color-border)',
+            borderRadius: 6,
+            fontSize: 14,
+            background: 'var(--color-surface-subtle)',
+            color: 'var(--color-text)',
+          }}
           placeholder="Display name (max 64 chars)"
           maxLength={64}
           value={displayName}
-          onChange={e => setDisplayName(e.target.value)}
+          onChange={(e) => setDisplayName(e.target.value)}
         />
         <input
-          style={{ padding: '8px 12px', border: '1px solid var(--color-border)', borderRadius: 6, fontSize: 14, background: 'var(--color-surface-subtle)', color: 'var(--color-text)' }}
+          style={{
+            padding: '8px 12px',
+            border: '1px solid var(--color-border)',
+            borderRadius: 6,
+            fontSize: 14,
+            background: 'var(--color-surface-subtle)',
+            color: 'var(--color-text)',
+          }}
           placeholder="About text (max 120 chars)"
           maxLength={120}
           value={aboutText}
-          onChange={e => setAboutText(e.target.value)}
+          onChange={(e) => setAboutText(e.target.value)}
         />
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <button
             onClick={save}
             disabled={saving}
-            style={{ padding: '8px 18px', background: '#C84000', color: '#fff', border: 'none', borderRadius: 6, fontSize: 13, cursor: saving ? 'not-allowed' : 'pointer' }}
+            style={{
+              padding: '8px 18px',
+              background: '#C84000',
+              color: '#fff',
+              border: 'none',
+              borderRadius: 6,
+              fontSize: 13,
+              cursor: saving ? 'not-allowed' : 'pointer',
+            }}
           >
             {saving ? 'Saving…' : 'Save bot name'}
           </button>
@@ -85,25 +142,30 @@ function TelegramBrandingSection({ plan }: { plan?: string | null }) {
 }
 
 const PLATFORM_ROWS = [
-  { platform: 'Slack',    current: 'ChannelOps app',           upgraded: 'Display name in messages' },
-  { platform: 'Telegram', current: '@ChannelOpsBot',            upgraded: 'Display name prefixed in messages' },
-  { platform: 'Discord',  current: 'ChannelOps#0000',           upgraded: 'Display name in messages' },
-  { platform: 'Teams',    current: 'ChannelOps connector',      upgraded: 'Display name + logo in cards' },
-  { platform: 'WhatsApp', current: 'Shared virtual number',     upgraded: 'Dedicated number (Branded Add-on)' },
-  { platform: 'Email',    current: 'noreply@channelops.io',     upgraded: 'noreply@yourdomain.com (custom domain)' },
+  { platform: 'Slack', current: 'ChannelOps app', upgraded: 'Display name in messages' },
+  { platform: 'Telegram', current: '@ChannelOpsBot', upgraded: 'Display name prefixed in messages' },
+  { platform: 'Discord', current: 'ChannelOps#0000', upgraded: 'Display name in messages' },
+  { platform: 'Teams', current: 'ChannelOps connector', upgraded: 'Display name + logo in cards' },
+  { platform: 'WhatsApp', current: 'Shared virtual number', upgraded: 'Dedicated number (Branded Add-on)' },
+  { platform: 'Email', current: 'noreply@channelops.io', upgraded: 'noreply@yourdomain.com (custom domain)' },
 ];
 
 const STATUS_COLOR: Record<string, string> = {
   verified: '#4ADE80',
-  pending:  '#F59E0B',
-  failed:   '#F87171',
+  pending: '#F59E0B',
+  failed: '#F87171',
   not_started: '#94A3B8',
 };
 
 export default function BrandingPage() {
   const [values, setValues] = useState<OrgBranding>({
-    displayName: null, logoUrl: null, emailFromName: null,
-    emailDomain: null, emailDomainVerified: false, customDomain: null, plan: null,
+    displayName: null,
+    logoUrl: null,
+    emailFromName: null,
+    emailDomain: null,
+    emailDomainVerified: false,
+    customDomain: null,
+    plan: null,
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -127,17 +189,28 @@ export default function BrandingPage() {
   const [customDomainMsg, setCustomDomainMsg] = useState('');
 
   useEffect(() => {
-    api.get()
-      .then(r => {
+    api
+      .get()
+      .then((r) => {
         setValues(r.branding);
         if (r.branding.emailDomain) {
-          api.getEmailDomainDns()
-            .then(d => { setDnsRecords(d.records); setDomainStatus(d.status); })
-            .catch(() => { setDomainError('Failed to load DNS records. Try refreshing.'); });
+          api
+            .getEmailDomainDns()
+            .then((d) => {
+              setDnsRecords(d.records);
+              setDomainStatus(d.status);
+            })
+            .catch(() => {
+              setDomainError('Failed to load DNS records. Try refreshing.');
+            });
         }
         if (r.branding.customDomain) {
-          api.getCustomDomain()
-            .then(d => { setCustomDomainVerified(d.verified); setCustomDnsRecords(d.dnsRecords); })
+          api
+            .getCustomDomain()
+            .then((d) => {
+              setCustomDomainVerified(d.verified);
+              setCustomDnsRecords(d.dnsRecords);
+            })
             .catch(() => {});
         }
       })
@@ -157,7 +230,7 @@ export default function BrandingPage() {
         emailFromName: values.emailFromName || null,
         customDomain: values.customDomain || null,
       });
-      setValues(prev => ({ ...prev, ...r.branding }));
+      setValues((prev) => ({ ...prev, ...r.branding }));
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);
     } catch (err) {
@@ -168,14 +241,17 @@ export default function BrandingPage() {
   }
 
   async function handleRegisterDomain() {
-    const d = domainInput.trim().toLowerCase().replace(/^https?:\/\//, '');
+    const d = domainInput
+      .trim()
+      .toLowerCase()
+      .replace(/^https?:\/\//, '');
     if (!d) return;
     setDomainLoading(true);
     setDomainError('');
     setDnsRecords(null);
     try {
       const r = await api.registerEmailDomain(d);
-      setValues(prev => ({ ...prev, emailDomain: d, emailDomainVerified: false }));
+      setValues((prev) => ({ ...prev, emailDomain: d, emailDomainVerified: false }));
       setDnsRecords(r.domain.records);
       setDomainStatus(r.domain.status);
       setDomainInput('');
@@ -192,7 +268,7 @@ export default function BrandingPage() {
     try {
       const r = await api.verifyEmailDomain();
       setDomainStatus(r.status);
-      setValues(prev => ({ ...prev, emailDomainVerified: r.verified }));
+      setValues((prev) => ({ ...prev, emailDomainVerified: r.verified }));
       // Refresh DNS records to show updated statuses
       const dns = await api.getEmailDomainDns();
       setDnsRecords(dns.records);
@@ -209,7 +285,7 @@ export default function BrandingPage() {
     setDomainError('');
     try {
       await api.removeEmailDomain();
-      setValues(prev => ({ ...prev, emailDomain: null, emailDomainVerified: false }));
+      setValues((prev) => ({ ...prev, emailDomain: null, emailDomainVerified: false }));
       setDnsRecords(null);
       setDomainStatus('');
     } catch (err) {
@@ -222,35 +298,66 @@ export default function BrandingPage() {
   // ── Styles ──────────────────────────────────────────────────────────────────
 
   const card: React.CSSProperties = {
-    background: 'var(--color-surface)', border: '1px solid var(--color-border)',
-    borderRadius: 10, padding: '20px 24px', marginBottom: 16,
+    background: 'var(--color-surface)',
+    border: '1px solid var(--color-border)',
+    borderRadius: 10,
+    padding: '20px 24px',
+    marginBottom: 16,
   };
   const field: React.CSSProperties = {
-    width: '100%', padding: '9px 12px', borderRadius: 7, fontSize: 13, boxSizing: 'border-box',
-    background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)',
-    color: 'var(--color-text)', outline: 'none', fontFamily: 'inherit',
+    width: '100%',
+    padding: '9px 12px',
+    borderRadius: 7,
+    fontSize: 13,
+    boxSizing: 'border-box',
+    background: 'var(--color-surface-subtle)',
+    border: '1px solid var(--color-border)',
+    color: 'var(--color-text)',
+    outline: 'none',
+    fontFamily: 'inherit',
   };
   const label: React.CSSProperties = {
-    fontSize: 12, fontWeight: 500, color: 'var(--color-text-secondary)', display: 'block', marginBottom: 6,
+    fontSize: 12,
+    fontWeight: 500,
+    color: 'var(--color-text-secondary)',
+    display: 'block',
+    marginBottom: 6,
   };
   const sectionTitle: React.CSSProperties = {
-    fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em',
-    color: 'var(--color-text-disabled)', marginBottom: 16,
+    fontSize: 11,
+    fontWeight: 600,
+    textTransform: 'uppercase',
+    letterSpacing: '0.06em',
+    color: 'var(--color-text-disabled)',
+    marginBottom: 16,
   };
   const hint: React.CSSProperties = {
-    fontSize: 12, color: 'var(--color-text-disabled)', marginTop: 5, lineHeight: 1.5,
+    fontSize: 12,
+    color: 'var(--color-text-disabled)',
+    marginTop: 5,
+    lineHeight: 1.5,
   };
   const btn = (variant: 'primary' | 'secondary' | 'danger', disabled?: boolean): React.CSSProperties => ({
-    padding: '8px 16px', borderRadius: 7, fontSize: 13, fontWeight: 600, cursor: disabled ? 'not-allowed' : 'pointer',
-    opacity: disabled ? 0.5 : 1, border: 'none',
-    background: variant === 'primary' ? '#C84000' : variant === 'danger' ? 'rgba(248,113,113,0.12)' : 'var(--color-surface-subtle)',
+    padding: '8px 16px',
+    borderRadius: 7,
+    fontSize: 13,
+    fontWeight: 600,
+    cursor: disabled ? 'not-allowed' : 'pointer',
+    opacity: disabled ? 0.5 : 1,
+    border: 'none',
+    background:
+      variant === 'primary'
+        ? '#C84000'
+        : variant === 'danger'
+          ? 'rgba(248,113,113,0.12)'
+          : 'var(--color-surface-subtle)',
     color: variant === 'primary' ? '#fff' : variant === 'danger' ? '#F87171' : 'var(--color-text-secondary)',
   });
 
   if (loading) {
     return (
       <div style={{ maxWidth: 680 }}>
-        {[1, 2, 3].map(i => (
+        {[1, 2, 3].map((i) => (
           <div key={i} className="skeleton" style={{ height: 120, borderRadius: 10, marginBottom: 16 }} />
         ))}
       </div>
@@ -259,27 +366,34 @@ export default function BrandingPage() {
 
   return (
     <div style={{ maxWidth: 680 }}>
-      <h1 style={{ fontSize: 20, fontWeight: 700, margin: '0 0 6px', color: 'var(--color-text)' }}>
-        Branding
-      </h1>
+      <h1 style={{ fontSize: 20, fontWeight: 700, margin: '0 0 6px', color: 'var(--color-text)' }}>Branding</h1>
       <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: '0 0 28px' }}>
         Customise how your organisation appears to partners across every channel.
       </p>
 
       {/* Plan notice — only shown to orgs not yet on a branding-eligible plan */}
       {!['growth', 'scale', 'enterprise'].includes(values.plan ?? '') && (
-        <div style={{
-          background: 'rgba(250,204,21,0.06)', border: '1px solid rgba(250,204,21,0.2)',
-          borderRadius: 10, padding: '14px 18px', marginBottom: 24,
-          display: 'flex', gap: 12, alignItems: 'flex-start',
-        }}>
+        <div
+          style={{
+            background: 'rgba(250,204,21,0.06)',
+            border: '1px solid rgba(250,204,21,0.2)',
+            borderRadius: 10,
+            padding: '14px 18px',
+            marginBottom: 24,
+            display: 'flex',
+            gap: 12,
+            alignItems: 'flex-start',
+          }}
+        >
           <span style={{ fontSize: 16, flexShrink: 0 }}>⭐</span>
           <div>
             <p style={{ fontSize: 13, fontWeight: 600, color: '#FDE68A', margin: '0 0 4px' }}>Growth plan and above</p>
             <p style={{ fontSize: 12, color: '#CA8A04', margin: 0, lineHeight: 1.6 }}>
-              Custom display name, logo, and email domain are available on Growth, Scale, and Enterprise.
-              Messages currently show as sent from <strong>ChannelOps</strong> on shared infrastructure.{' '}
-              <a href="/settings/billing" style={{ color: '#FDE68A' }}>Upgrade →</a>
+              Custom display name, logo, and email domain are available on Growth, Scale, and Enterprise. Messages
+              currently show as sent from <strong>ChannelOps</strong> on shared infrastructure.{' '}
+              <a href="/settings/billing" style={{ color: '#FDE68A' }}>
+                Upgrade →
+              </a>
             </p>
           </div>
         </div>
@@ -294,7 +408,7 @@ export default function BrandingPage() {
             <input
               type="text"
               value={values.displayName ?? ''}
-              onChange={e => setValues(prev => ({ ...prev, displayName: e.target.value || null }))}
+              onChange={(e) => setValues((prev) => ({ ...prev, displayName: e.target.value || null }))}
               placeholder="Acme Corp"
               style={field}
             />
@@ -305,7 +419,7 @@ export default function BrandingPage() {
             <input
               type="text"
               value={values.emailFromName ?? ''}
-              onChange={e => setValues(prev => ({ ...prev, emailFromName: e.target.value || null }))}
+              onChange={(e) => setValues((prev) => ({ ...prev, emailFromName: e.target.value || null }))}
               placeholder="Acme Corp Alerts"
               style={field}
             />
@@ -319,7 +433,7 @@ export default function BrandingPage() {
           <input
             type="url"
             value={values.logoUrl ?? ''}
-            onChange={e => setValues(prev => ({ ...prev, logoUrl: e.target.value || null }))}
+            onChange={(e) => setValues((prev) => ({ ...prev, logoUrl: e.target.value || null }))}
             placeholder="https://your-domain.com/logo.png"
             style={field}
           />
@@ -329,8 +443,16 @@ export default function BrandingPage() {
               <img
                 src={values.logoUrl}
                 alt="Logo preview"
-                style={{ width: 48, height: 48, objectFit: 'contain', borderRadius: 8, border: '1px solid var(--color-border)' }}
-                onError={e => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+                style={{
+                  width: 48,
+                  height: 48,
+                  objectFit: 'contain',
+                  borderRadius: 8,
+                  border: '1px solid var(--color-border)',
+                }}
+                onError={(e) => {
+                  (e.currentTarget as HTMLImageElement).style.display = 'none';
+                }}
               />
               <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>Preview</span>
             </div>
@@ -340,12 +462,11 @@ export default function BrandingPage() {
         {/* Custom domain (Enterprise) */}
         <div style={card}>
           <p style={sectionTitle}>
-            Custom domain{' '}
-            <span style={{ color: '#818CF8', fontWeight: 500, letterSpacing: 0 }}>Enterprise</span>
+            Custom domain <span style={{ color: '#818CF8', fontWeight: 500, letterSpacing: 0 }}>Enterprise</span>
           </p>
           <p style={hint}>
-            Route partner invite links, the partner portal, and confirmation links through your own domain
-            (e.g. <code style={{ fontFamily: 'monospace' }}>comms.acmecorp.com</code>).
+            Route partner invite links, the partner portal, and confirmation links through your own domain (e.g.{' '}
+            <code style={{ fontFamily: 'monospace' }}>comms.acmecorp.com</code>).
           </p>
 
           {/* Input + save row */}
@@ -353,8 +474,8 @@ export default function BrandingPage() {
             <input
               type="text"
               value={values.customDomain ?? ''}
-              onChange={e => {
-                setValues(prev => ({ ...prev, customDomain: e.target.value || null }));
+              onChange={(e) => {
+                setValues((prev) => ({ ...prev, customDomain: e.target.value || null }));
                 setCustomDnsRecords(null);
                 setCustomDomainVerified(false);
                 setCustomDomainMsg('');
@@ -392,18 +513,35 @@ export default function BrandingPage() {
               </p>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 {customDnsRecords.map((r, i) => (
-                  <div key={i} style={{
-                    padding: '10px 14px', borderRadius: 8, fontSize: 12, fontFamily: 'monospace',
-                    background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)',
-                  }}>
-                    <div style={{ fontWeight: 700, fontSize: 11, color: 'var(--color-text-secondary)', marginBottom: 4, fontFamily: 'inherit' }}>
+                  <div
+                    key={i}
+                    style={{
+                      padding: '10px 14px',
+                      borderRadius: 8,
+                      fontSize: 12,
+                      fontFamily: 'monospace',
+                      background: 'var(--color-surface-subtle)',
+                      border: '1px solid var(--color-border)',
+                    }}
+                  >
+                    <div
+                      style={{
+                        fontWeight: 700,
+                        fontSize: 11,
+                        color: 'var(--color-text-secondary)',
+                        marginBottom: 4,
+                        fontFamily: 'inherit',
+                      }}
+                    >
                       {r.type} · TTL {r.ttl}s — {r.purpose}
                     </div>
                     <div style={{ wordBreak: 'break-all', color: 'var(--color-text-secondary)' }}>
-                      <span style={{ color: 'var(--color-text-disabled)' }}>Host: </span>{r.host}
+                      <span style={{ color: 'var(--color-text-disabled)' }}>Host: </span>
+                      {r.host}
                     </div>
                     <div style={{ wordBreak: 'break-all', color: 'var(--color-text-secondary)', marginTop: 2 }}>
-                      <span style={{ color: 'var(--color-text-disabled)' }}>Value: </span>{r.value}
+                      <span style={{ color: 'var(--color-text-disabled)' }}>Value: </span>
+                      {r.value}
                     </div>
                   </div>
                 ))}
@@ -443,7 +581,7 @@ export default function BrandingPage() {
                       setCustomDomainRemoving(true);
                       try {
                         await api.removeCustomDomain();
-                        setValues(prev => ({ ...prev, customDomain: null }));
+                        setValues((prev) => ({ ...prev, customDomain: null }));
                         setCustomDnsRecords(null);
                         setCustomDomainVerified(false);
                         setCustomDomainMsg('');
@@ -459,10 +597,13 @@ export default function BrandingPage() {
               </div>
 
               {customDomainMsg && (
-                <p style={{
-                  fontSize: 13, marginTop: 10,
-                  color: customDomainVerified ? '#4ADE80' : '#F59E0B',
-                }}>
+                <p
+                  style={{
+                    fontSize: 13,
+                    marginTop: 10,
+                    color: customDomainVerified ? '#4ADE80' : '#F59E0B',
+                  }}
+                >
                   {customDomainMsg}
                 </p>
               )}
@@ -485,48 +626,56 @@ export default function BrandingPage() {
 
       {/* Email sending domain */}
       <div style={card}>
-        <p style={sectionTitle}>Email sending domain <span style={{ color: '#34D399', fontWeight: 500, letterSpacing: 0 }}>Growth+</span></p>
+        <p style={sectionTitle}>
+          Email sending domain <span style={{ color: '#34D399', fontWeight: 500, letterSpacing: 0 }}>Growth+</span>
+        </p>
 
         {values.emailDomain ? (
           <div>
             {/* Current domain status */}
-            <div style={{
-              display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-              padding: '12px 14px', borderRadius: 8,
-              background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)',
-              marginBottom: 16, flexWrap: 'wrap', gap: 10,
-            }}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '12px 14px',
+                borderRadius: 8,
+                background: 'var(--color-surface-subtle)',
+                border: '1px solid var(--color-border)',
+                marginBottom: 16,
+                flexWrap: 'wrap',
+                gap: 10,
+              }}
+            >
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <span style={{
-                  width: 8, height: 8, borderRadius: '50%', flexShrink: 0,
-                  background: STATUS_COLOR[domainStatus] ?? '#94A3B8',
-                }} />
-                <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--color-text)' }}>
-                  {values.emailDomain}
-                </span>
-                <span style={{
-                  fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 4,
-                  background: values.emailDomainVerified ? 'rgba(74,222,128,0.12)' : 'rgba(245,158,11,0.12)',
-                  color: values.emailDomainVerified ? '#4ADE80' : '#F59E0B',
-                }}>
+                <span
+                  style={{
+                    width: 8,
+                    height: 8,
+                    borderRadius: '50%',
+                    flexShrink: 0,
+                    background: STATUS_COLOR[domainStatus] ?? '#94A3B8',
+                  }}
+                />
+                <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--color-text)' }}>{values.emailDomain}</span>
+                <span
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 600,
+                    padding: '2px 8px',
+                    borderRadius: 4,
+                    background: values.emailDomainVerified ? 'rgba(74,222,128,0.12)' : 'rgba(245,158,11,0.12)',
+                    color: values.emailDomainVerified ? '#4ADE80' : '#F59E0B',
+                  }}
+                >
                   {values.emailDomainVerified ? 'Verified' : 'Pending DNS'}
                 </span>
               </div>
               <div style={{ display: 'flex', gap: 8 }}>
-                <button
-                  type="button"
-                  onClick={handleVerify}
-                  disabled={verifying}
-                  style={btn('secondary', verifying)}
-                >
+                <button type="button" onClick={handleVerify} disabled={verifying} style={btn('secondary', verifying)}>
                   {verifying ? 'Checking…' : 'Check verification'}
                 </button>
-                <button
-                  type="button"
-                  onClick={handleRemoveDomain}
-                  disabled={removing}
-                  style={btn('danger', removing)}
-                >
+                <button type="button" onClick={handleRemoveDomain} disabled={removing} style={btn('danger', removing)}>
                   {removing ? 'Removing…' : 'Remove'}
                 </button>
               </div>
@@ -540,29 +689,46 @@ export default function BrandingPage() {
                 </p>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   {dnsRecords.map((r, i) => (
-                    <div key={i} style={{
-                      padding: '10px 14px', borderRadius: 8,
-                      background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)',
-                      fontSize: 12, fontFamily: 'monospace',
-                    }}>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-                        <span style={{
-                          fontFamily: 'inherit', fontWeight: 700, fontSize: 11,
-                          color: STATUS_COLOR[r.status] ?? '#94A3B8',
-                          textTransform: 'uppercase',
-                        }}>
+                    <div
+                      key={i}
+                      style={{
+                        padding: '10px 14px',
+                        borderRadius: 8,
+                        background: 'var(--color-surface-subtle)',
+                        border: '1px solid var(--color-border)',
+                        fontSize: 12,
+                        fontFamily: 'monospace',
+                      }}
+                    >
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          marginBottom: 4,
+                        }}
+                      >
+                        <span
+                          style={{
+                            fontFamily: 'inherit',
+                            fontWeight: 700,
+                            fontSize: 11,
+                            color: STATUS_COLOR[r.status] ?? '#94A3B8',
+                            textTransform: 'uppercase',
+                          }}
+                        >
                           {r.type} · {r.record} · {r.status}
                         </span>
                       </div>
                       <div style={{ color: 'var(--color-text-secondary)', wordBreak: 'break-all' }}>
-                        <span style={{ color: 'var(--color-text-disabled)' }}>Name: </span>{r.name}
+                        <span style={{ color: 'var(--color-text-disabled)' }}>Name: </span>
+                        {r.name}
                       </div>
                       <div style={{ color: 'var(--color-text-secondary)', wordBreak: 'break-all', marginTop: 2 }}>
-                        <span style={{ color: 'var(--color-text-disabled)' }}>Value: </span>{r.value}
+                        <span style={{ color: 'var(--color-text-disabled)' }}>Value: </span>
+                        {r.value}
                       </div>
-                      {r.ttl && (
-                        <div style={{ color: 'var(--color-text-disabled)', marginTop: 2 }}>TTL: {r.ttl}</div>
-                      )}
+                      {r.ttl && <div style={{ color: 'var(--color-text-disabled)', marginTop: 2 }}>TTL: {r.ttl}</div>}
                     </div>
                   ))}
                 </div>
@@ -575,16 +741,15 @@ export default function BrandingPage() {
           <div>
             <p style={hint}>
               Add a custom sending domain so your emails arrive from{' '}
-              <code style={{ fontFamily: 'monospace', fontSize: 12 }}>noreply@yourdomain.com</code>{' '}
-              instead of{' '}
-              <code style={{ fontFamily: 'monospace', fontSize: 12 }}>noreply@channelops.io</code>.
-              You'll need to add DNS records to verify ownership.
+              <code style={{ fontFamily: 'monospace', fontSize: 12 }}>noreply@yourdomain.com</code> instead of{' '}
+              <code style={{ fontFamily: 'monospace', fontSize: 12 }}>noreply@channelops.io</code>. You'll need to add
+              DNS records to verify ownership.
             </p>
             <div style={{ display: 'flex', gap: 10, marginTop: 14, alignItems: 'center' }}>
               <input
                 type="text"
                 value={domainInput}
-                onChange={e => setDomainInput(e.target.value)}
+                onChange={(e) => setDomainInput(e.target.value)}
                 placeholder="yourdomain.com"
                 style={{ ...field, width: 260 }}
               />
@@ -608,7 +773,7 @@ export default function BrandingPage() {
       <div style={card}>
         <p style={sectionTitle}>What partners see</p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {PLATFORM_ROWS.map(row => (
+          {PLATFORM_ROWS.map((row) => (
             <div key={row.platform} style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 13 }}>
               <span style={{ width: 76, fontWeight: 600, color: 'var(--color-text-secondary)', flexShrink: 0 }}>
                 {row.platform}
@@ -618,14 +783,19 @@ export default function BrandingPage() {
             </div>
           ))}
         </div>
-        <div style={{
-          marginTop: 16, padding: '12px 14px', borderRadius: 8,
-          background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)',
-        }}>
+        <div
+          style={{
+            marginTop: 16,
+            padding: '12px 14px',
+            borderRadius: 8,
+            background: 'var(--color-surface-subtle)',
+            border: '1px solid var(--color-border)',
+          }}
+        >
           <p style={{ fontSize: 12, color: 'var(--color-text-secondary)', margin: 0, lineHeight: 1.6 }}>
-            <strong style={{ color: 'var(--color-text)' }}>Branded Reach Add-on</strong> (Scale · $49/mo):
-            {' '}Dedicated WhatsApp number, dedicated SMS number, and custom Telegram bot username.
-            Self-serve, activates within 24 hours.
+            <strong style={{ color: 'var(--color-text)' }}>Branded Reach Add-on</strong> (Scale · $49/mo): Dedicated
+            WhatsApp number, dedicated SMS number, and custom Telegram bot username. Self-serve, activates within 24
+            hours.
           </p>
         </div>
       </div>

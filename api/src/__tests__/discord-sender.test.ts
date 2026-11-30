@@ -33,15 +33,12 @@ describe('Discord send — embed format', () => {
     const channelId = 'ch-1';
     const decryptSecret = (s: string) => s.replace(/^enc:/, '');
     const botToken = decryptSecret(token);
-    const embed = { color: 0xC84000, title: 'Test Title', description: 'Hello partners' };
-    const res = await fetch(
-      `https://discord.com/api/v10/channels/${channelId}/messages`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bot ${botToken}` },
-        body: JSON.stringify({ embeds: [embed] }),
-      }
-    );
+    const embed = { color: 0xc84000, title: 'Test Title', description: 'Hello partners' };
+    const res = await fetch(`https://discord.com/api/v10/channels/${channelId}/messages`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bot ${botToken}` },
+      body: JSON.stringify({ embeds: [embed] }),
+    });
 
     expect(res.status).toBe(200);
     expect(capturedBody).toMatchObject({ embeds: [{ title: 'Test Title', description: 'Hello partners' }] });
@@ -72,13 +69,13 @@ describe('Discord send — embed format', () => {
 
     // Post reaction
     const ACK_REACTION = '%E2%9C%85';
-    await fetch(
-      `https://discord.com/api/v10/channels/ch-1/messages/${messageId}/reactions/${ACK_REACTION}/@me`,
-      { method: 'PUT', headers: { Authorization: 'Bot tok' } }
-    );
+    await fetch(`https://discord.com/api/v10/channels/ch-1/messages/${messageId}/reactions/${ACK_REACTION}/@me`, {
+      method: 'PUT',
+      headers: { Authorization: 'Bot tok' },
+    });
 
-    expect(calls.some(u => u.includes('reactions'))).toBe(true);
-    expect(calls.some(u => u.includes('msg-99'))).toBe(true);
+    expect(calls.some((u) => u.includes('reactions'))).toBe(true);
+    expect(calls.some((u) => u.includes('msg-99'))).toBe(true);
   });
 });
 
@@ -126,7 +123,7 @@ describe('Discord send — webhook mode', () => {
       });
     }
 
-    expect(calls.every(u => !u.includes('reactions'))).toBe(true);
+    expect(calls.every((u) => !u.includes('reactions'))).toBe(true);
   });
 });
 
@@ -138,16 +135,13 @@ describe('Discord ack polling', () => {
       { id: 'user-1', bot: false },
       { id: 'user-2', bot: false },
     ];
-    vi.spyOn(global, 'fetch').mockResolvedValueOnce(
-      new Response(JSON.stringify(users), { status: 200 })
-    );
+    vi.spyOn(global, 'fetch').mockResolvedValueOnce(new Response(JSON.stringify(users), { status: 200 }));
 
-    const res = await fetch(
-      'https://discord.com/api/v10/channels/ch-1/messages/msg-1/reactions/%E2%9C%85',
-      { headers: { Authorization: 'Bot tok' } }
-    );
+    const res = await fetch('https://discord.com/api/v10/channels/ch-1/messages/msg-1/reactions/%E2%9C%85', {
+      headers: { Authorization: 'Bot tok' },
+    });
     const data = (await res.json()) as Array<{ id: string; bot?: boolean }>;
-    const nonBotReactors = data.filter(u => !u.bot);
+    const nonBotReactors = data.filter((u) => !u.bot);
 
     expect(nonBotReactors.length).toBe(2);
     expect(nonBotReactors[0]?.id).toBe('user-1');
@@ -155,29 +149,23 @@ describe('Discord ack polling', () => {
 
   it('returns hasAck=false when only the bot has reacted', async () => {
     const users = [{ id: 'bot-id', bot: true }];
-    vi.spyOn(global, 'fetch').mockResolvedValueOnce(
-      new Response(JSON.stringify(users), { status: 200 })
-    );
+    vi.spyOn(global, 'fetch').mockResolvedValueOnce(new Response(JSON.stringify(users), { status: 200 }));
 
-    const res = await fetch(
-      'https://discord.com/api/v10/channels/ch-1/messages/msg-1/reactions/%E2%9C%85',
-      { headers: { Authorization: 'Bot tok' } }
-    );
+    const res = await fetch('https://discord.com/api/v10/channels/ch-1/messages/msg-1/reactions/%E2%9C%85', {
+      headers: { Authorization: 'Bot tok' },
+    });
     const data = (await res.json()) as Array<{ id: string; bot?: boolean }>;
-    const nonBotReactors = data.filter(u => !u.bot);
+    const nonBotReactors = data.filter((u) => !u.bot);
 
     expect(nonBotReactors.length).toBe(0);
   });
 
   it('returns hasAck=false when Discord API fails', async () => {
-    vi.spyOn(global, 'fetch').mockResolvedValueOnce(
-      new Response('Forbidden', { status: 403 })
-    );
+    vi.spyOn(global, 'fetch').mockResolvedValueOnce(new Response('Forbidden', { status: 403 }));
 
-    const res = await fetch(
-      'https://discord.com/api/v10/channels/ch-1/messages/msg-1/reactions/%E2%9C%85',
-      { headers: { Authorization: 'Bot tok' } }
-    );
+    const res = await fetch('https://discord.com/api/v10/channels/ch-1/messages/msg-1/reactions/%E2%9C%85', {
+      headers: { Authorization: 'Bot tok' },
+    });
 
     // Non-ok → treat as no ack
     expect(res.ok).toBe(false);

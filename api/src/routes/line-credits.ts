@@ -11,15 +11,15 @@ import type { HonoEnv } from '../hono-types.js';
 export const lineCreditRoute = new Hono<HonoEnv>();
 
 const CREDIT_BLOCKS: Record<string, number> = {
-  starter:  500,
+  starter: 500,
   standard: 2000,
-  pro:      5000,
-  volume:   15000,
+  pro: 5000,
+  volume: 15000,
 };
 
 // ─── GET /api/line-credits ────────────────────────────────────────────────────
 
-lineCreditRoute.get('/', orgContext, async c => {
+lineCreditRoute.get('/', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
@@ -51,7 +51,7 @@ const purchaseSchema = z.object({
   block: z.enum(['starter', 'standard', 'pro', 'volume']),
 });
 
-lineCreditRoute.post('/purchase', orgContext, zValidator('json', purchaseSchema), async c => {
+lineCreditRoute.post('/purchase', orgContext, zValidator('json', purchaseSchema), async (c) => {
   const orgId = c.get('orgId');
   const { block } = c.req.valid('json');
   const db = getDb();
@@ -59,11 +59,12 @@ lineCreditRoute.post('/purchase', orgContext, zValidator('json', purchaseSchema)
 
   let newBalance = added;
 
-  await db.transaction(async tx => {
+  await db.transaction(async (tx) => {
     const [existing] = await tx.select().from(lineCreditAccounts).where(eq(lineCreditAccounts.orgId, orgId)).limit(1);
     if (existing) {
       newBalance = existing.balance + added;
-      await tx.update(lineCreditAccounts)
+      await tx
+        .update(lineCreditAccounts)
         .set({ balance: newBalance, updatedAt: new Date() })
         .where(eq(lineCreditAccounts.orgId, orgId));
     } else {

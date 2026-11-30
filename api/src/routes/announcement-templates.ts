@@ -13,7 +13,7 @@ announcementTemplatesRoute.use(orgContext);
 
 // ── GET /api/announcement-templates ─────────────────────────────────────────
 
-announcementTemplatesRoute.get('/', async c => {
+announcementTemplatesRoute.get('/', async (c) => {
   const orgId = c.get('orgId');
   const userId = c.get('userId');
   const db = getDb();
@@ -21,10 +21,7 @@ announcementTemplatesRoute.get('/', async c => {
   const templates = await db.query.announcementTemplates.findMany({
     where: and(
       eq(announcementTemplates.orgId, orgId),
-      or(
-        eq(announcementTemplates.visibility, 'org'),
-        eq(announcementTemplates.createdBy, userId),
-      ),
+      or(eq(announcementTemplates.visibility, 'org'), eq(announcementTemplates.createdBy, userId)),
     ),
   });
 
@@ -33,7 +30,7 @@ announcementTemplatesRoute.get('/', async c => {
 
 // ── GET /api/announcement-templates/:id ─────────────────────────────────────
 
-announcementTemplatesRoute.get('/:id', async c => {
+announcementTemplatesRoute.get('/:id', async (c) => {
   const orgId = c.get('orgId');
   const userId = c.get('userId');
   const id = c.req.param('id');
@@ -43,10 +40,7 @@ announcementTemplatesRoute.get('/:id', async c => {
     where: and(
       eq(announcementTemplates.id, id),
       eq(announcementTemplates.orgId, orgId),
-      or(
-        eq(announcementTemplates.visibility, 'org'),
-        eq(announcementTemplates.createdBy, userId),
-      ),
+      or(eq(announcementTemplates.visibility, 'org'), eq(announcementTemplates.createdBy, userId)),
     ),
   });
 
@@ -64,7 +58,7 @@ const createSchema = z.object({
   visibility: z.enum(['personal', 'org']).optional().default('org'),
 });
 
-announcementTemplatesRoute.post('/', zValidator('json', createSchema), async c => {
+announcementTemplatesRoute.post('/', zValidator('json', createSchema), async (c) => {
   const orgId = c.get('orgId');
   const userId = c.get('userId');
   const body = c.req.valid('json');
@@ -96,7 +90,7 @@ const patchSchema = z.object({
   visibility: z.enum(['personal', 'org']).optional(),
 });
 
-announcementTemplatesRoute.patch('/:id', zValidator('json', patchSchema), async c => {
+announcementTemplatesRoute.patch('/:id', zValidator('json', patchSchema), async (c) => {
   const orgId = c.get('orgId');
   const userId = c.get('userId');
   const id = c.req.param('id');
@@ -133,7 +127,7 @@ announcementTemplatesRoute.patch('/:id', zValidator('json', patchSchema), async 
 
 // ── DELETE /api/announcement-templates/:id ───────────────────────────────────
 
-announcementTemplatesRoute.delete('/:id', async c => {
+announcementTemplatesRoute.delete('/:id', async (c) => {
   const orgId = c.get('orgId');
   const userId = c.get('userId');
   const id = c.req.param('id');

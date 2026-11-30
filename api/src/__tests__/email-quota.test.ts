@@ -7,22 +7,25 @@ const { mockSelect, mockUpdate } = vi.hoisted(() => ({
   mockUpdate: vi.fn(),
 }));
 
-vi.mock('drizzle-orm', async importOriginal => ({
+vi.mock('drizzle-orm', async (importOriginal) => ({
   ...(await importOriginal<typeof import('drizzle-orm')>()),
-  eq:  vi.fn(() => ({})),
-  sql: vi.fn((strings: TemplateStringsArray, ...values: unknown[]) =>
-    `${strings.join('?')} (${values.join(',')})`
-  ),
+  eq: vi.fn(() => ({})),
+  sql: vi.fn((strings: TemplateStringsArray, ...values: unknown[]) => `${strings.join('?')} (${values.join(',')})`),
 }));
 
 vi.mock('../db/index.js', () => ({
-  orgs:        { emailMsgsThisMonth: 'emailMsgsThisMonth', id: 'id', plan: 'plan', planOverrideEmailMonthlyCap: 'planOverrideEmailMonthlyCap' },
+  orgs: {
+    emailMsgsThisMonth: 'emailMsgsThisMonth',
+    id: 'id',
+    plan: 'plan',
+    planOverrideEmailMonthlyCap: 'planOverrideEmailMonthlyCap',
+  },
   planConfigs: { plan: 'plan', emailMonthlyCap: 'emailMonthlyCap' },
 }));
 
 const mockDb = {
-  select:  mockSelect,
-  update:  mockUpdate,
+  select: mockSelect,
+  update: mockUpdate,
 };
 
 import {
@@ -114,20 +117,19 @@ describe('checkEmailQuota', () => {
   it('resolves when within remaining quota', async () => {
     // getEmailUsage → 2000 used; getEmailCap → org select + plan_configs select
     mockSelect
-      .mockReturnValueOnce(selectReturning([{ emailMsgsThisMonth: 2000 }]))          // usage
+      .mockReturnValueOnce(selectReturning([{ emailMsgsThisMonth: 2000 }])) // usage
       .mockReturnValueOnce(selectReturning([{ plan: 'pro', planOverrideEmailMonthlyCap: null }])) // cap: org
-      .mockReturnValueOnce(selectReturning([{ emailMonthlyCap: 15000 }]));             // cap: plan
+      .mockReturnValueOnce(selectReturning([{ emailMonthlyCap: 15000 }])); // cap: plan
     await expect(checkEmailQuota(mockDb as never, 'org-1', 1000)).resolves.toBeUndefined();
   });
 
   it('throws when recipients would exceed remaining quota', async () => {
     mockSelect
-      .mockReturnValueOnce(selectReturning([{ emailMsgsThisMonth: 9500 }]))           // usage: 9500
+      .mockReturnValueOnce(selectReturning([{ emailMsgsThisMonth: 9500 }])) // usage: 9500
       .mockReturnValueOnce(selectReturning([{ plan: 'starter', planOverrideEmailMonthlyCap: null }]))
-      .mockReturnValueOnce(selectReturning([{ emailMonthlyCap: 10000 }]));             // cap: 10000
+      .mockReturnValueOnce(selectReturning([{ emailMonthlyCap: 10000 }])); // cap: 10000
     // remaining = 500; sending 600 would overage by 100
-    await expect(checkEmailQuota(mockDb as never, 'org-1', 600))
-      .rejects.toThrow(/Email quota exceeded/);
+    await expect(checkEmailQuota(mockDb as never, 'org-1', 600)).rejects.toThrow(/Email quota exceeded/);
   });
 
   it('error message includes remaining and cap', async () => {
@@ -135,8 +137,7 @@ describe('checkEmailQuota', () => {
       .mockReturnValueOnce(selectReturning([{ emailMsgsThisMonth: 9800 }]))
       .mockReturnValueOnce(selectReturning([{ plan: 'starter', planOverrideEmailMonthlyCap: null }]))
       .mockReturnValueOnce(selectReturning([{ emailMonthlyCap: 10000 }]));
-    await expect(checkEmailQuota(mockDb as never, 'org-1', 500))
-      .rejects.toThrow(/200.*10,000/);
+    await expect(checkEmailQuota(mockDb as never, 'org-1', 500)).rejects.toThrow(/200.*10,000/);
   });
 
   it('resolves when exactly at cap limit', async () => {

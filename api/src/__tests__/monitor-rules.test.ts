@@ -50,9 +50,7 @@ async function apiPatch(path: string, body: unknown): Promise<Response> {
   );
 }
 async function apiDelete(path: string): Promise<Response> {
-  return app.fetch(
-    new Request(`http://localhost${path}`, { method: 'DELETE', headers: { Cookie: sessionCookie } }),
-  );
+  return app.fetch(new Request(`http://localhost${path}`, { method: 'DELETE', headers: { Cookie: sessionCookie } }));
 }
 
 beforeAll(async () => {
@@ -64,7 +62,7 @@ beforeAll(async () => {
     }),
   );
   expect(signUpRes.status, 'sign-up must succeed').toBe(200);
-  const signUpBody = await signUpRes.json() as { user: { id: string } };
+  const signUpBody = (await signUpRes.json()) as { user: { id: string } };
   createdUserId = signUpBody.user.id;
   const setCookieHeader = signUpRes.headers.get('set-cookie') ?? '';
   const cookieValue = setCookieHeader.match(/better-auth\.session_token=([^;,\s]+)/)?.[1] ?? '';
@@ -80,7 +78,7 @@ beforeAll(async () => {
     expectedStatus: 200,
   });
   expect(monitorRes.status, 'monitor creation must succeed in beforeAll').toBe(201);
-  const monitorBody = await monitorRes.json() as { monitor: { id: string } };
+  const monitorBody = (await monitorRes.json()) as { monitor: { id: string } };
   createdMonitorId = monitorBody.monitor.id;
 });
 
@@ -114,15 +112,13 @@ describe('GET /api/monitors/:monitorId/rules', () => {
   it('returns empty rules array initially', async () => {
     const res = await apiGet(`/api/monitors/${createdMonitorId}/rules`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { rules: unknown[] };
+    const body = (await res.json()) as { rules: unknown[] };
     expect(Array.isArray(body.rules)).toBe(true);
     expect(body.rules).toHaveLength(0);
   });
 
   it('returns 401 without session', async () => {
-    const res = await app.fetch(
-      new Request(`http://localhost/api/monitors/${createdMonitorId}/rules`),
-    );
+    const res = await app.fetch(new Request(`http://localhost/api/monitors/${createdMonitorId}/rules`));
     expect(res.status).toBe(401);
   });
 });
@@ -132,22 +128,18 @@ describe('POST /api/monitors/:monitorId/rules', () => {
     const res = await apiPost(`/api/monitors/${createdMonitorId}/rules`, {
       name: 'High latency alert',
       enabled: true,
-      conditions: [
-        { field: 'response_time_ms', operator: 'gt', value: '5000' },
-      ],
-      destinations: [
-        { type: 'email', config: { to: 'admin@example.com' } },
-      ],
+      conditions: [{ field: 'response_time_ms', operator: 'gt', value: '5000' }],
+      destinations: [{ type: 'email', config: { to: 'admin@example.com' } }],
     });
     expect(res.status).toBe(201);
-    const body = await res.json() as {
+    const body = (await res.json()) as {
       rule: {
         id: string;
         name: string;
         enabled: boolean;
         conditions: { field: string }[];
         destinations: { type: string }[];
-      }
+      };
     };
     expect(body.rule.id).toBeTruthy();
     expect(body.rule.name).toBe('High latency alert');
@@ -179,8 +171,8 @@ describe('GET /api/monitors/:monitorId/rules (after create)', () => {
   it('returns the created rule', async () => {
     const res = await apiGet(`/api/monitors/${createdMonitorId}/rules`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { rules: { id: string }[] };
-    const ids = body.rules.map(r => r.id);
+    const body = (await res.json()) as { rules: { id: string }[] };
+    const ids = body.rules.map((r) => r.id);
     expect(ids).toContain(createdRuleId);
   });
 });
@@ -191,7 +183,7 @@ describe('PATCH /api/monitors/:monitorId/rules/:ruleId', () => {
       name: 'Updated High Latency',
     });
     expect(res.status).toBe(200);
-    const body = await res.json() as { rule: { name: string } };
+    const body = (await res.json()) as { rule: { name: string } };
     expect(body.rule.name).toBe('Updated High Latency');
   });
 
@@ -200,15 +192,14 @@ describe('PATCH /api/monitors/:monitorId/rules/:ruleId', () => {
       enabled: false,
     });
     expect(res.status).toBe(200);
-    const body = await res.json() as { rule: { enabled: boolean } };
+    const body = (await res.json()) as { rule: { enabled: boolean } };
     expect(body.rule.enabled).toBe(false);
   });
 
   it('returns 404 for non-existent rule', async () => {
-    const res = await apiPatch(
-      `/api/monitors/${createdMonitorId}/rules/00000000-0000-0000-0000-000000000000`,
-      { name: 'Ghost' },
-    );
+    const res = await apiPatch(`/api/monitors/${createdMonitorId}/rules/00000000-0000-0000-0000-000000000000`, {
+      name: 'Ghost',
+    });
     expect(res.status).toBe(404);
   });
 });
@@ -217,7 +208,7 @@ describe('DELETE /api/monitors/:monitorId/rules/:ruleId', () => {
   it('deletes the rule', async () => {
     const res = await apiDelete(`/api/monitors/${createdMonitorId}/rules/${createdRuleId}`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { ok: boolean };
+    const body = (await res.json()) as { ok: boolean };
     expect(body.ok).toBe(true);
   });
 

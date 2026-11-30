@@ -6,7 +6,7 @@ import type { Db } from '../db/index.js';
 const MIN_ROCKETCHAT_VERSION = '6.0.0';
 
 function versionAtLeast(actual: string, min: string): boolean {
-  const parse = (v: string) => v.split('.').map(n => parseInt(n, 10));
+  const parse = (v: string) => v.split('.').map((n) => parseInt(n, 10));
   const [aMaj, aMin, aPatch] = parse(actual);
   const [mMaj, mMin, mPatch] = parse(min);
   if ((aMaj ?? 0) !== (mMaj ?? 0)) return (aMaj ?? 0) > (mMaj ?? 0);
@@ -23,7 +23,7 @@ export async function connectRocketchatServer(
     userId: string;
     channelId: string;
     channelName: string;
-  }
+  },
 ): Promise<{ connectionId: string; channelId: string; serverVersion: string }> {
   const base = opts.serverUrl.replace(/\/$/, '');
 
@@ -50,8 +50,9 @@ export async function connectRocketchatServer(
   });
   const resolvedChannelName = channelRes.ok
     ? String(
-        ((await channelRes.json() as Record<string, unknown>)['channel'] as Record<string, unknown> | undefined)?.['name']
-        ?? opts.channelName,
+        (((await channelRes.json()) as Record<string, unknown>)['channel'] as Record<string, unknown> | undefined)?.[
+          'name'
+        ] ?? opts.channelName,
       )
     : opts.channelName;
 

@@ -33,8 +33,15 @@ vi.mock('../database.js', () => ({
 }));
 
 vi.mock('../db/index.js', () => ({
-  orgs: {}, users: {}, spaces: {}, spaceMembers: {},
-  baUser: {}, baSession: {}, baAccount: {}, baVerification: {}, baTwoFactor: {},
+  orgs: {},
+  users: {},
+  spaces: {},
+  spaceMembers: {},
+  baUser: {},
+  baSession: {},
+  baAccount: {},
+  baVerification: {},
+  baTwoFactor: {},
 }));
 
 vi.mock('../db/lib/system-settings.js', () => ({
@@ -112,7 +119,7 @@ describe('password-reset email via auth.ts', () => {
     mockSendEmail.mockRejectedValueOnce(new Error('SMTP error'));
     expect(capturedRef.current).toBeDefined();
     await expect(
-      capturedRef.current!({ user: { name: 'Ada', email: 'x@y.com' }, url: 'https://x' })
+      capturedRef.current!({ user: { name: 'Ada', email: 'x@y.com' }, url: 'https://x' }),
     ).resolves.not.toThrow();
   });
 });

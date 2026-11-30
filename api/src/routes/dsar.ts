@@ -11,7 +11,7 @@ export const dsarRoute = new Hono<HonoEnv>();
 dsarRoute.use(orgContext);
 
 // GET /api/dsar — list DSAR requests for this org
-dsarRoute.get('/', async c => {
+dsarRoute.get('/', async (c) => {
   const { orgId } = c.var;
   const db = getDb();
   try {
@@ -28,7 +28,7 @@ dsarRoute.get('/', async c => {
 });
 
 // POST /api/dsar/export — initiate a data export for a subject email
-dsarRoute.post('/export', async c => {
+dsarRoute.post('/export', async (c) => {
   const { orgId, userId, orgRole } = c.var;
   if (orgRole !== 'org_owner' && orgRole !== 'org_admin') {
     return c.json({ error: 'Only org owners and admins can submit DSAR requests' }, 403);
@@ -40,13 +40,16 @@ dsarRoute.post('/export', async c => {
   const { subjectEmail } = parsed.data;
   const db = getDb();
   try {
-    const [req] = await db.insert(dsarRequests).values({
-      orgId,
-      requestedBy: userId,
-      subjectEmail,
-      requestType: 'export',
-      status: 'pending',
-    }).returning();
+    const [req] = await db
+      .insert(dsarRequests)
+      .values({
+        orgId,
+        requestedBy: userId,
+        subjectEmail,
+        requestType: 'export',
+        status: 'pending',
+      })
+      .returning();
     // In production this would enqueue a BullMQ job; for now we process inline
     // and collect a JSON summary the operator can download.
     const data = await collectSubjectData(db, orgId, subjectEmail);
@@ -54,12 +57,15 @@ dsarRoute.post('/export', async c => {
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
     // Store inline as a data URL (small orgs); large orgs would upload to R2
     const downloadUrl = `data:application/json;charset=utf-8,${encodeURIComponent(json)}`;
-    await db.update(dsarRequests).set({
-      status: 'completed',
-      downloadUrl,
-      expiresAt,
-      completedAt: new Date(),
-    }).where(eq(dsarRequests.id, req!.id));
+    await db
+      .update(dsarRequests)
+      .set({
+        status: 'completed',
+        downloadUrl,
+        expiresAt,
+        completedAt: new Date(),
+      })
+      .where(eq(dsarRequests.id, req!.id));
     return c.json({ requestId: req!.id, estimatedMinutes: 0, ready: true }, 201);
   } catch (e) {
     return c.json({ error: 'Failed to process export request' }, 500);
@@ -67,7 +73,7 @@ dsarRoute.post('/export', async c => {
 });
 
 // POST /api/dsar/delete — anonymize all PII for a subject email
-dsarRoute.post('/delete', async c => {
+dsarRoute.post('/delete', async (c) => {
   const { orgId, userId, orgRole } = c.var;
   if (orgRole !== 'org_owner' && orgRole !== 'org_admin') {
     return c.json({ error: 'Only org owners and admins can submit DSAR deletion requests' }, 403);
@@ -82,32 +88,45 @@ dsarRoute.post('/delete', async c => {
   const { subjectEmail, reason } = parsed.data;
   const db = getDb();
   try {
-    const [req] = await db.insert(dsarRequests).values({
-      orgId,
-      requestedBy: userId,
-      subjectEmail,
-      requestType: 'delete',
-      status: 'processing',
-    }).returning();
+    const [req] = await db
+      .insert(dsarRequests)
+      .values({
+        orgId,
+        requestedBy: userId,
+        subjectEmail,
+        requestType: 'delete',
+        status: 'processing',
+      })
+      .returning();
     // Anonymize user record (if they are a user in this org)
-    await db.update(users).set({
-      name: '[deleted]',
-      email: `deleted+${req!.id}@erased.channelops.io`,
-    }).where(and(eq(users.email, subjectEmail), eq(users.orgId, orgId)));
-    // Anonymize partner records where meta.contactEmail matches (stored in JSONB)
-    const partnerRows = await db.select({ id: partners.id }).from(partners).where(
-      and(eq(partners.orgId, orgId), sql`meta->>'contactEmail' = ${subjectEmail}`)
-    );
-    for (const p of partnerRows) {
-      await db.update(partners).set({
+    await db
+      .update(users)
+      .set({
         name: '[deleted]',
-        meta: sql`meta - 'contactEmail'`,
-      }).where(eq(partners.id, p.id));
+        email: `deleted+${req!.id}@erased.channelops.io`,
+      })
+      .where(and(eq(users.email, subjectEmail), eq(users.orgId, orgId)));
+    // Anonymize partner records where meta.contactEmail matches (stored in JSONB)
+    const partnerRows = await db
+      .select({ id: partners.id })
+      .from(partners)
+      .where(and(eq(partners.orgId, orgId), sql`meta->>'contactEmail' = ${subjectEmail}`));
+    for (const p of partnerRows) {
+      await db
+        .update(partners)
+        .set({
+          name: '[deleted]',
+          meta: sql`meta - 'contactEmail'`,
+        })
+        .where(eq(partners.id, p.id));
     }
-    await db.update(dsarRequests).set({
-      status: 'completed',
-      completedAt: new Date(),
-    }).where(eq(dsarRequests.id, req!.id));
+    await db
+      .update(dsarRequests)
+      .set({
+        status: 'completed',
+        completedAt: new Date(),
+      })
+      .where(eq(dsarRequests.id, req!.id));
     return c.json({ requestId: req!.id, completed: true }, 201);
   } catch {
     return c.json({ error: 'Failed to process deletion request' }, 500);
@@ -115,7 +134,7 @@ dsarRoute.post('/delete', async c => {
 });
 
 // GET /api/dsar/:id/download — redirect to download URL
-dsarRoute.get('/:id/download', async c => {
+dsarRoute.get('/:id/download', async (c) => {
   const { orgId } = c.var;
   const { id } = c.req.param();
   const db = getDb();
@@ -137,18 +156,30 @@ dsarRoute.get('/:id/download', async c => {
 });
 
 async function collectSubjectData(db: ReturnType<typeof getDb>, orgId: string, email: string) {
-  const userRows = await db.select().from(users).where(
-    and(eq(users.email, email), eq(users.orgId, orgId))
-  );
-  const partnerRows = await db.select().from(partners).where(
-    and(eq(partners.orgId, orgId), sql`meta->>'contactEmail' = ${email}`)
-  );
+  const userRows = await db
+    .select()
+    .from(users)
+    .where(and(eq(users.email, email), eq(users.orgId, orgId)));
+  const partnerRows = await db
+    .select()
+    .from(partners)
+    .where(and(eq(partners.orgId, orgId), sql`meta->>'contactEmail' = ${email}`));
   return {
     exportedAt: new Date().toISOString(),
     subjectEmail: email,
     orgId,
-    userAccounts: userRows.map(u => ({ id: u.id, name: u.name, email: u.email, role: u.orgRole, createdAt: u.createdAt })),
-    partnerRecords: partnerRows.map(p => ({ id: p.id, name: p.name, contactEmail: (p.meta as Record<string, unknown> | null)?.['contactEmail'] ?? null })),
+    userAccounts: userRows.map((u) => ({
+      id: u.id,
+      name: u.name,
+      email: u.email,
+      role: u.orgRole,
+      createdAt: u.createdAt,
+    })),
+    partnerRecords: partnerRows.map((p) => ({
+      id: p.id,
+      name: p.name,
+      contactEmail: (p.meta as Record<string, unknown> | null)?.['contactEmail'] ?? null,
+    })),
     note: 'Delivery logs and announcement records belong to your organisation and are retained per your audit log policy.',
   };
 }

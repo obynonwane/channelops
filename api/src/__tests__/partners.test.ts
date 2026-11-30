@@ -65,7 +65,7 @@ describe('GET /api/partners', () => {
     const app = await buildApp();
     const res = await app.request('/api/partners');
     expect(res.status).toBe(400);
-    const body = await res.json() as { error: string };
+    const body = (await res.json()) as { error: string };
     expect(body.error).toMatch(/spaceId/);
   });
 
@@ -92,7 +92,7 @@ describe('GET /api/partners', () => {
     const app = await buildApp();
     const res = await app.request(`/api/partners?spaceId=${mockSpace.id}`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { partners: { name: string }[] };
+    const body = (await res.json()) as { partners: { name: string }[] };
     expect(body.partners).toHaveLength(1);
     expect(body.partners[0]!.name).toBe('Acme Corp');
   });
@@ -119,7 +119,7 @@ describe('POST /api/partners', () => {
       body: JSON.stringify({ spaceId: mockSpace.id, name: 'Acme Corp' }),
     });
     expect(res.status).toBe(201);
-    const body = await res.json() as { partner: { name: string } };
+    const body = (await res.json()) as { partner: { name: string } };
     expect(body.partner.name).toBe('Acme Corp');
   });
 
@@ -178,7 +178,7 @@ describe('DELETE /api/partners/:id', () => {
     const app = await buildApp();
     const res = await app.request('/api/partners/partner-1', { method: 'DELETE' });
     expect(res.status).toBe(200);
-    const body = await res.json() as { ok: boolean };
+    const body = (await res.json()) as { ok: boolean };
     expect(body.ok).toBe(true);
   });
 
@@ -188,7 +188,7 @@ describe('DELETE /api/partners/:id', () => {
     const app = await buildApp();
     const res = await app.request('/api/partners/partner-1', { method: 'DELETE' });
     expect(res.status).toBe(400);
-    const body = await res.json() as { error: string };
+    const body = (await res.json()) as { error: string };
     expect(body.error).toMatch(/channels/i);
   });
 

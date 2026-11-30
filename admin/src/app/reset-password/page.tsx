@@ -4,9 +4,15 @@ import { useState, useEffect, useRef, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 
 const INPUT: React.CSSProperties = {
-  display: 'block', width: '100%', padding: '0.6rem 0.75rem',
-  border: '1px solid #D1CEC9', borderRadius: 6, fontSize: 14,
-  boxSizing: 'border-box', outline: 'none', marginTop: 6,
+  display: 'block',
+  width: '100%',
+  padding: '0.6rem 0.75rem',
+  border: '1px solid #D1CEC9',
+  borderRadius: 6,
+  fontSize: 14,
+  boxSizing: 'border-box',
+  outline: 'none',
+  marginTop: 6,
 };
 
 const API_URL = process.env['NEXT_PUBLIC_API_URL'] ?? '';
@@ -26,11 +32,17 @@ function ResetForm() {
   const passwordRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (!token) { setLoadError('No reset token found in this link.'); return; }
+    if (!token) {
+      setLoadError('No reset token found in this link.');
+      return;
+    }
     void fetch(`${API_URL}/admin/auth/reset?token=${encodeURIComponent(token)}`)
-      .then(async r => {
-        const d = await r.json() as { name?: string; email?: string; error?: string };
-        if (!r.ok) { setLoadError(d.error ?? 'Invalid or expired reset link.'); return; }
+      .then(async (r) => {
+        const d = (await r.json()) as { name?: string; email?: string; error?: string };
+        if (!r.ok) {
+          setLoadError(d.error ?? 'Invalid or expired reset link.');
+          return;
+        }
         setInfo({ name: d.name ?? '', email: d.email ?? '' });
         setTimeout(() => passwordRef.current?.focus(), 50);
       })
@@ -39,8 +51,14 @@ function ResetForm() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (password.length < 12) { setError('Password must be at least 12 characters.'); return; }
-    if (password !== confirm) { setError('Passwords do not match.'); return; }
+    if (password.length < 12) {
+      setError('Password must be at least 12 characters.');
+      return;
+    }
+    if (password !== confirm) {
+      setError('Passwords do not match.');
+      return;
+    }
     setError('');
     setSubmitting(true);
     try {
@@ -49,8 +67,11 @@ function ResetForm() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token, password }),
       });
-      const data = await res.json() as { ok?: boolean; error?: string };
-      if (!res.ok) { setError(data.error ?? 'Reset failed.'); return; }
+      const data = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok) {
+        setError(data.error ?? 'Reset failed.');
+        return;
+      }
       setDone(true);
       setTimeout(() => router.push('/login'), 2500);
     } catch {
@@ -61,8 +82,25 @@ function ResetForm() {
   }
 
   return (
-    <div style={{ minHeight: '100vh', background: '#F7F6F3', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div style={{ background: '#fff', border: '1px solid #E5E3DF', borderRadius: 10, padding: '2.5rem', width: 400, boxShadow: '0 2px 12px rgba(0,0,0,0.06)' }}>
+    <div
+      style={{
+        minHeight: '100vh',
+        background: '#F7F6F3',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <div
+        style={{
+          background: '#fff',
+          border: '1px solid #E5E3DF',
+          borderRadius: 10,
+          padding: '2.5rem',
+          width: 400,
+          boxShadow: '0 2px 12px rgba(0,0,0,0.06)',
+        }}
+      >
         <div style={{ marginBottom: '1.75rem' }}>
           <div style={{ fontWeight: 800, fontSize: 18, color: '#C84000', letterSpacing: '-0.02em', marginBottom: 4 }}>
             ChannelOps Admin
@@ -72,10 +110,23 @@ function ResetForm() {
 
         {loadError ? (
           <div>
-            <div style={{ background: '#FFF5F5', border: '1px solid #FECACA', borderRadius: 8, padding: '1rem 1.25rem', fontSize: 14, color: '#B91C1C', marginBottom: '1rem' }}>
+            <div
+              style={{
+                background: '#FFF5F5',
+                border: '1px solid #FECACA',
+                borderRadius: 8,
+                padding: '1rem 1.25rem',
+                fontSize: 14,
+                color: '#B91C1C',
+                marginBottom: '1rem',
+              }}
+            >
               {loadError}
             </div>
-            <a href="/forgot-password" style={{ display: 'block', textAlign: 'center', fontSize: 13, color: '#C84000', textDecoration: 'none' }}>
+            <a
+              href="/forgot-password"
+              style={{ display: 'block', textAlign: 'center', fontSize: 13, color: '#C84000', textDecoration: 'none' }}
+            >
               Request a new reset link
             </a>
           </div>
@@ -89,11 +140,19 @@ function ResetForm() {
           </div>
         ) : (
           <>
-            <div style={{ background: '#F7F6F3', borderRadius: 8, padding: '0.9rem 1rem', marginBottom: '1.5rem', fontSize: 13 }}>
+            <div
+              style={{
+                background: '#F7F6F3',
+                borderRadius: 8,
+                padding: '0.9rem 1rem',
+                marginBottom: '1.5rem',
+                fontSize: 13,
+              }}
+            >
               <div style={{ fontWeight: 600, color: '#0F0E0C', marginBottom: 2 }}>{info.name}</div>
               <div style={{ color: '#666' }}>{info.email}</div>
             </div>
-            <form onSubmit={e => void handleSubmit(e)}>
+            <form onSubmit={(e) => void handleSubmit(e)}>
               <div style={{ marginBottom: '1rem' }}>
                 <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#333' }}>
                   New password
@@ -103,7 +162,7 @@ function ResetForm() {
                   ref={passwordRef}
                   type="password"
                   value={password}
-                  onChange={e => setPassword(e.target.value)}
+                  onChange={(e) => setPassword(e.target.value)}
                   required
                   minLength={12}
                   autoComplete="new-password"
@@ -112,11 +171,13 @@ function ResetForm() {
                 />
               </div>
               <div style={{ marginBottom: '1.25rem' }}>
-                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#333' }}>Confirm new password</label>
+                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#333' }}>
+                  Confirm new password
+                </label>
                 <input
                   type="password"
                   value={confirm}
-                  onChange={e => setConfirm(e.target.value)}
+                  onChange={(e) => setConfirm(e.target.value)}
                   required
                   autoComplete="new-password"
                   placeholder="••••••••••••"
@@ -128,9 +189,16 @@ function ResetForm() {
                 type="submit"
                 disabled={submitting}
                 style={{
-                  width: '100%', padding: '0.65rem', background: '#C84000', color: '#fff',
-                  border: 'none', borderRadius: 6, fontSize: 14, fontWeight: 700,
-                  cursor: submitting ? 'not-allowed' : 'pointer', opacity: submitting ? 0.7 : 1,
+                  width: '100%',
+                  padding: '0.65rem',
+                  background: '#C84000',
+                  color: '#fff',
+                  border: 'none',
+                  borderRadius: 6,
+                  fontSize: 14,
+                  fontWeight: 700,
+                  cursor: submitting ? 'not-allowed' : 'pointer',
+                  opacity: submitting ? 0.7 : 1,
                   letterSpacing: '-0.01em',
                 }}
               >
@@ -151,11 +219,23 @@ function ResetForm() {
 
 export default function ResetPasswordPage() {
   return (
-    <Suspense fallback={
-      <div style={{ minHeight: '100vh', background: '#F7F6F3', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#888', fontSize: 14 }}>
-        Loading…
-      </div>
-    }>
+    <Suspense
+      fallback={
+        <div
+          style={{
+            minHeight: '100vh',
+            background: '#F7F6F3',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            color: '#888',
+            fontSize: 14,
+          }}
+        >
+          Loading…
+        </div>
+      }
+    >
       <ResetForm />
     </Suspense>
   );

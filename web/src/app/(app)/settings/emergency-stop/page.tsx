@@ -13,8 +13,12 @@ export default function EmergencyStopPage() {
   const [confirmText, setConfirmText] = useState('');
 
   useEffect(() => {
-    emergencyStop.get()
-      .then(d => { setActive(d.active); setActivatedAt(d.activatedAt); })
+    emergencyStop
+      .get()
+      .then((d) => {
+        setActive(d.active);
+        setActivatedAt(d.activatedAt);
+      })
       .catch(() => setError('Failed to load emergency stop status'))
       .finally(() => setLoading(false));
   }, []);
@@ -66,25 +70,42 @@ export default function EmergencyStopPage() {
       ) : (
         <>
           {active && (
-            <div style={{
-              background: 'var(--color-error-light)',
-              border: '1px solid #FECACA',
-              borderRadius: 8,
-              padding: 20,
-              marginBottom: 24,
-              display: 'flex',
-              alignItems: 'flex-start',
-              gap: 14,
-            }}>
-              <div style={{
-                width: 36, height: 36, borderRadius: '50%',
-                background: '#FEE2E2',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                flexShrink: 0,
-              }}>
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="var(--color-error)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <circle cx="8" cy="8" r="7"/>
-                  <path d="M8 5v3M8 11h.01"/>
+            <div
+              style={{
+                background: 'var(--color-error-light)',
+                border: '1px solid #FECACA',
+                borderRadius: 8,
+                padding: 20,
+                marginBottom: 24,
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: 14,
+              }}
+            >
+              <div
+                style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: '50%',
+                  background: '#FEE2E2',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="var(--color-error)"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <circle cx="8" cy="8" r="7" />
+                  <path d="M8 5v3M8 11h.01" />
                 </svg>
               </div>
               <div style={{ flex: 1 }}>
@@ -116,23 +137,30 @@ export default function EmergencyStopPage() {
           )}
 
           {!active && (
-            <div style={{
-              border: '1px solid var(--color-border)',
-              borderRadius: 8,
-              padding: 20,
-              marginBottom: 24,
-            }}>
+            <div
+              style={{
+                border: '1px solid var(--color-border)',
+                borderRadius: 8,
+                padding: 20,
+                marginBottom: 24,
+              }}
+            >
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
-                <div style={{
-                  width: 10, height: 10, borderRadius: '50%',
-                  background: '#22C55E', flexShrink: 0,
-                }}/>
+                <div
+                  style={{
+                    width: 10,
+                    height: 10,
+                    borderRadius: '50%',
+                    background: '#22C55E',
+                    flexShrink: 0,
+                  }}
+                />
                 <p style={{ fontSize: 14, fontWeight: 600, margin: 0 }}>All systems running</p>
               </div>
               <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: '0 0 16px' }}>
-                Announcements and reminders are sending normally. Use the emergency stop only if
-                you need to immediately halt all outbound communication — for example, if incorrect
-                information was sent or a security incident has occurred.
+                Announcements and reminders are sending normally. Use the emergency stop only if you need to immediately
+                halt all outbound communication — for example, if incorrect information was sent or a security incident
+                has occurred.
               </p>
 
               {!showConfirm ? (
@@ -151,12 +179,14 @@ export default function EmergencyStopPage() {
                   Activate emergency stop
                 </button>
               ) : (
-                <div style={{
-                  background: 'var(--color-warning-light)',
-                  border: '1px solid #FED7AA',
-                  borderRadius: 6,
-                  padding: 16,
-                }}>
+                <div
+                  style={{
+                    background: 'var(--color-warning-light)',
+                    border: '1px solid #FED7AA',
+                    borderRadius: 6,
+                    padding: 16,
+                  }}
+                >
                   <p style={{ fontSize: 13, fontWeight: 600, color: 'var(--color-warning)', margin: '0 0 8px' }}>
                     This will stop all outbound messages immediately.
                   </p>
@@ -166,7 +196,7 @@ export default function EmergencyStopPage() {
                   <input
                     type="text"
                     value={confirmText}
-                    onChange={e => setConfirmText(e.target.value)}
+                    onChange={(e) => setConfirmText(e.target.value)}
                     placeholder="Type STOP to confirm"
                     className="input"
                     style={{ marginBottom: 10 }}
@@ -189,7 +219,10 @@ export default function EmergencyStopPage() {
                       {acting ? 'Activating…' : 'Confirm — activate emergency stop'}
                     </button>
                     <button
-                      onClick={() => { setShowConfirm(false); setConfirmText(''); }}
+                      onClick={() => {
+                        setShowConfirm(false);
+                        setConfirmText('');
+                      }}
                       className="btn btn-secondary"
                       style={{ padding: '8px 14px', fontSize: 13 }}
                     >
@@ -201,19 +234,19 @@ export default function EmergencyStopPage() {
             </div>
           )}
 
-          {error && (
-            <p style={{ fontSize: 13, color: 'var(--color-error)', marginTop: 8 }}>{error}</p>
-          )}
+          {error && <p style={{ fontSize: 13, color: 'var(--color-error)', marginTop: 8 }}>{error}</p>}
 
-          <div style={{
-            padding: 16,
-            background: 'var(--color-surface)',
-            border: '1px solid var(--color-border)',
-            borderRadius: 6,
-            fontSize: 13,
-            color: 'var(--color-text-secondary)',
-            lineHeight: 1.6,
-          }}>
+          <div
+            style={{
+              padding: 16,
+              background: 'var(--color-surface)',
+              border: '1px solid var(--color-border)',
+              borderRadius: 6,
+              fontSize: 13,
+              color: 'var(--color-text-secondary)',
+              lineHeight: 1.6,
+            }}
+          >
             <p style={{ fontWeight: 600, color: 'var(--color-text)', margin: '0 0 6px' }}>What emergency stop does</p>
             <ul style={{ margin: 0, paddingLeft: 18 }}>
               <li>Blocks all new announcement sends (immediate and scheduled)</li>

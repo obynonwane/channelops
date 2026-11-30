@@ -50,7 +50,7 @@ describe('POST /api/connectors/slack/events', () => {
   it('responds to URL verification challenge', async () => {
     const res = await post({ type: 'url_verification', challenge: 'abc123' });
     expect(res.status).toBe(200);
-    const body = await res.json() as { challenge: string };
+    const body = (await res.json()) as { challenge: string };
     expect(body.challenge).toBe('abc123');
   });
 
@@ -194,7 +194,7 @@ describe('POST /api/connectors/slack/events - signature verification', () => {
       }),
     );
     expect(res.status).toBe(200);
-    const data = await res.json() as { challenge: string };
+    const data = (await res.json()) as { challenge: string };
     expect(data.challenge).toBe('abc');
   });
 });

@@ -36,7 +36,7 @@ beforeAll(async () => {
     }),
   );
   expect(signUpRes.status, 'sign-up must succeed').toBe(200);
-  const signUpBody = await signUpRes.json() as { user: { id: string } };
+  const signUpBody = (await signUpRes.json()) as { user: { id: string } };
   createdUserId = signUpBody.user.id;
   const setCookieHeader = signUpRes.headers.get('set-cookie') ?? '';
   const cookieValue = setCookieHeader.match(/better-auth\.session_token=([^;,\s]+)/)?.[1] ?? '';
@@ -61,7 +61,7 @@ describe('GET /api/export', () => {
   it('returns 200 with metadata about the export', async () => {
     const res = await apiGet('/api/export');
     expect(res.status).toBe(200);
-    const body = await res.json() as { exports: unknown[]; includedData: string[]; format: string; note: string };
+    const body = (await res.json()) as { exports: unknown[]; includedData: string[]; format: string; note: string };
     expect(Array.isArray(body.exports)).toBe(true);
     expect(Array.isArray(body.includedData)).toBe(true);
     expect(body.includedData.length).toBeGreaterThan(0);
@@ -86,9 +86,7 @@ describe('POST /api/export', () => {
   });
 
   it('returns 401 without session', async () => {
-    const res = await app.fetch(
-      new Request('http://localhost/api/export', { method: 'POST' }),
-    );
+    const res = await app.fetch(new Request('http://localhost/api/export', { method: 'POST' }));
     expect(res.status).toBe(401);
   });
 });

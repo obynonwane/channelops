@@ -1,5 +1,11 @@
 import { eq, and } from 'drizzle-orm';
-import { lineCreditAccounts, lineCreditTransactions, lineMonthlyUsage, getSystemSetting, type Db } from '../db/index.js';
+import {
+  lineCreditAccounts,
+  lineCreditTransactions,
+  lineMonthlyUsage,
+  getSystemSetting,
+  type Db,
+} from '../db/index.js';
 
 export const LINE_FREE_MONTHLY_QUOTA = 500;
 export const LINE_CREDIT_RATE = 2;
@@ -19,20 +25,13 @@ function currentYearMonth(): string {
 
 export async function getLineMonthlyUsage(db: Db, orgId: string): Promise<number> {
   const row = await db.query.lineMonthlyUsage.findFirst({
-    where: and(
-      eq(lineMonthlyUsage.orgId, orgId),
-      eq(lineMonthlyUsage.yearMonth, currentYearMonth())
-    ),
+    where: and(eq(lineMonthlyUsage.orgId, orgId), eq(lineMonthlyUsage.yearMonth, currentYearMonth())),
     columns: { messagesSent: true },
   });
   return row?.messagesSent ?? 0;
 }
 
-export async function checkLineCredits(
-  db: Db,
-  orgId: string,
-  channelCount: number
-): Promise<void> {
+export async function checkLineCredits(db: Db, orgId: string, channelCount: number): Promise<void> {
   if (channelCount === 0) return;
 
   const [freeQuota, creditRate] = await Promise.all([getLineFreeMonthlyQuota(), getLineCreditRate()]);
@@ -51,28 +50,25 @@ export async function checkLineCredits(
 
   if (balance < creditsNeeded) {
     throw new Error(
-      `Insufficient LINE credits. Sending to ${channelCount} LINE contacts this month requires ${creditsNeeded} credits (${overage} messages over your ${freeQuota}/month free quota at ${creditRate} credits each), but your balance is ${balance}. Top up in Settings → LINE Credits.`
+      `Insufficient LINE credits. Sending to ${channelCount} LINE contacts this month requires ${creditsNeeded} credits (${overage} messages over your ${freeQuota}/month free quota at ${creditRate} credits each), but your balance is ${balance}. Top up in Settings → LINE Credits.`,
     );
   }
 }
 
-export async function deductLineCredits(
-  db: Db,
-  orgId: string,
-  channelCount: number
-): Promise<void> {
+export async function deductLineCredits(db: Db, orgId: string, channelCount: number): Promise<void> {
   if (channelCount === 0) return;
 
   const [freeQuota, creditRate] = await Promise.all([getLineFreeMonthlyQuota(), getLineCreditRate()]);
   const yearMonth = currentYearMonth();
 
-  await db.transaction(async tx => {
+  await db.transaction(async (tx) => {
     // Update monthly usage counter
     const existing = await tx.query.lineMonthlyUsage.findFirst({
       where: and(eq(lineMonthlyUsage.orgId, orgId), eq(lineMonthlyUsage.yearMonth, yearMonth)),
     });
     if (existing) {
-      await tx.update(lineMonthlyUsage)
+      await tx
+        .update(lineMonthlyUsage)
         .set({ messagesSent: existing.messagesSent + channelCount, updatedAt: new Date() })
         .where(and(eq(lineMonthlyUsage.orgId, orgId), eq(lineMonthlyUsage.yearMonth, yearMonth)));
     } else {
@@ -91,7 +87,8 @@ export async function deductLineCredits(
     if (!acct) return;
 
     const newBalance = acct.balance - creditsToDeduct;
-    await tx.update(lineCreditAccounts)
+    await tx
+      .update(lineCreditAccounts)
       .set({ balance: newBalance, updatedAt: new Date() })
       .where(eq(lineCreditAccounts.orgId, orgId));
 

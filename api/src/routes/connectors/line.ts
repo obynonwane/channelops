@@ -20,33 +20,36 @@ const connectSchema = z.object({
   chatId: z.string().min(1),
 });
 
-lineRoute.post('/connect', orgContext, zValidator('json', connectSchema), async c => {
+lineRoute.post('/connect', orgContext, zValidator('json', connectSchema), async (c) => {
   const orgId = c.get('orgId');
   const { channelAccessToken, channelName, chatId } = c.req.valid('json');
   const db = getDb();
   try {
     const result = await connectLineChannel(db, { orgId, channelAccessToken, channelName, chatId });
-    return c.json({
-      connectionId: result.connectionId,
-      channelId: result.channelId,
-      webhookRegistered: result.webhookRegistered,
-      message: result.webhookRegistered
-        ? 'Connected and webhook registered with LINE.'
-        : 'Connected. Set APP_URL in the environment to enable auto webhook registration.',
-    }, 201);
+    return c.json(
+      {
+        connectionId: result.connectionId,
+        channelId: result.channelId,
+        webhookRegistered: result.webhookRegistered,
+        message: result.webhookRegistered
+          ? 'Connected and webhook registered with LINE.'
+          : 'Connected. Set APP_URL in the environment to enable auto webhook registration.',
+      },
+      201,
+    );
   } catch (err) {
     return c.json({ error: String(err) }, 400);
   }
 });
 
-lineRoute.get('/connections', orgContext, async c => {
+lineRoute.get('/connections', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
   const connections = await getPlatformConnectionsByOrg(db, orgId, 'line');
   return c.json({ connections });
 });
 
-lineRoute.delete('/connections/:id', orgContext, async c => {
+lineRoute.delete('/connections/:id', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const { id } = c.req.param();
   const db = getDb();
@@ -56,7 +59,7 @@ lineRoute.delete('/connections/:id', orgContext, async c => {
 });
 
 // LINE webhook — public, no auth
-lineRoute.post('/webhook', async c => {
+lineRoute.post('/webhook', async (c) => {
   const channelSecret = process.env['LINE_CHANNEL_SECRET'];
   const rawBody = await c.req.text();
 

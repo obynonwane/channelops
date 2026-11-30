@@ -4,7 +4,21 @@ import { z } from 'zod';
 import { eq, and, desc, max, gte, ne, count, sql } from 'drizzle-orm';
 import { getDb } from '../database.js';
 import { correctionQueue, channelDispatchQueue } from '../queues.js';
-import { spaces, announcementVersions, correctionLog, linkClicks, approvalVotes, users, announcementAcks, partners, platformConnections, smsCreditAccounts, getSystemSetting, announcements as announcementsTable, deliveryLog } from '../db/index.js';
+import {
+  spaces,
+  announcementVersions,
+  correctionLog,
+  linkClicks,
+  approvalVotes,
+  users,
+  announcementAcks,
+  partners,
+  platformConnections,
+  smsCreditAccounts,
+  getSystemSetting,
+  announcements as announcementsTable,
+  deliveryLog,
+} from '../db/index.js';
 import { orgContext } from '../middleware/org-context.js';
 import { logActivity } from '../services/activity.js';
 import { sendEmail } from '../services/mailer.js';
@@ -44,7 +58,7 @@ const createSchema = z.object({
 });
 
 // Create a draft.
-announcementsRoute.post('/', zValidator('json', createSchema), async c => {
+announcementsRoute.post('/', zValidator('json', createSchema), async (c) => {
   const orgId = c.get('orgId');
   const userId = c.get('userId');
   const { spaceId, title, source, sendAt, emailSubject, emailDomainId, attachmentUrls } = c.req.valid('json');
@@ -62,7 +76,15 @@ announcementsRoute.post('/', zValidator('json', createSchema), async c => {
       ...(emailDomainId && { emailDomainId }),
       ...(attachmentUrls && attachmentUrls.length > 0 && { attachmentUrls }),
     });
-    await logActivity(db, { orgId, actorId: userId, action: 'announcement.created', spaceId, targetType: 'announcement', targetId: announcement.id, metadata: { title } });
+    await logActivity(db, {
+      orgId,
+      actorId: userId,
+      action: 'announcement.created',
+      spaceId,
+      targetType: 'announcement',
+      targetId: announcement.id,
+      metadata: { title },
+    });
     return c.json({ announcement }, 201);
   } catch {
     return c.json({ error: 'Failed to create announcement' }, 500);
@@ -70,7 +92,7 @@ announcementsRoute.post('/', zValidator('json', createSchema), async c => {
 });
 
 // List announcements (optionally filtered by spaceId query param).
-announcementsRoute.get('/', async c => {
+announcementsRoute.get('/', async (c) => {
   const orgId = c.get('orgId');
   const { spaceId } = c.req.query() as { spaceId?: string };
   const db = getDb();
@@ -83,7 +105,7 @@ announcementsRoute.get('/', async c => {
 });
 
 // Get one announcement.
-announcementsRoute.get('/:id', async c => {
+announcementsRoute.get('/:id', async (c) => {
   const orgId = c.get('orgId');
   const id = c.req.param('id');
   const db = getDb();
@@ -108,7 +130,7 @@ const updateSchema = z.object({
 });
 
 // Update draft fields before submitting. Auto-saves a version when source changes.
-announcementsRoute.patch('/:id', zValidator('json', updateSchema), async c => {
+announcementsRoute.patch('/:id', zValidator('json', updateSchema), async (c) => {
   const orgId = c.get('orgId');
   const userId = c.get('userId');
   const id = c.req.param('id');
@@ -145,14 +167,24 @@ announcementsRoute.patch('/:id', zValidator('json', updateSchema), async c => {
     ...(body.localTimeSend !== undefined && { localTimeSend: body.localTimeSend }),
     ...(body.emailSubject !== undefined && { emailSubject: body.emailSubject }),
     ...(body.requestAck !== undefined && { requestAck: body.requestAck }),
-    ...(body.ackDeadlineAt !== undefined && { ackDeadlineAt: body.ackDeadlineAt ? new Date(body.ackDeadlineAt) : null }),
+    ...(body.ackDeadlineAt !== undefined && {
+      ackDeadlineAt: body.ackDeadlineAt ? new Date(body.ackDeadlineAt) : null,
+    }),
   });
-  await logActivity(db, { orgId, actorId: userId, action: 'announcement.updated', spaceId: announcement.spaceId, targetType: 'announcement', targetId: id, metadata: { title: announcement.title } });
+  await logActivity(db, {
+    orgId,
+    actorId: userId,
+    action: 'announcement.updated',
+    spaceId: announcement.spaceId,
+    targetType: 'announcement',
+    targetId: id,
+    metadata: { title: announcement.title },
+  });
   return c.json({ announcement: updated });
 });
 
 // Format — call Claude for all platforms in the space.
-announcementsRoute.post('/:id/format', async c => {
+announcementsRoute.post('/:id/format', async (c) => {
   const orgId = c.get('orgId');
   const id = c.req.param('id');
   const db = getDb();
@@ -166,7 +198,7 @@ announcementsRoute.post('/:id/format', async c => {
 });
 
 // Send to test channels (immediate, status unchanged).
-announcementsRoute.post('/:id/test', async c => {
+announcementsRoute.post('/:id/test', async (c) => {
   const orgId = c.get('orgId');
   const id = c.req.param('id');
   const db = getDb();
@@ -189,7 +221,7 @@ const submitSchema = z.object({
 
 const submitSchemaFull = submitSchema.extend({ force: z.boolean().optional() });
 
-announcementsRoute.post('/:id/submit', zValidator('json', submitSchemaFull), async c => {
+announcementsRoute.post('/:id/submit', zValidator('json', submitSchemaFull), async (c) => {
   const orgId = c.get('orgId');
   const id = c.req.param('id');
   const db = getDb();
@@ -211,17 +243,20 @@ announcementsRoute.post('/:id/submit', zValidator('json', submitSchemaFull), asy
           gte(announcementsTable.updatedAt, thirtyMinutesAgo),
           ne(announcementsTable.id, id),
           eq(announcementsTable.status, 'sent'),
-        )
+        ),
       )
       .limit(1);
 
     if (recent.length > 0) {
       const minutesAgo = Math.round((Date.now() - recent[0]!.updatedAt.getTime()) / 60000);
-      return c.json({
-        warning: `An announcement with the same title was sent ${minutesAgo} minute${minutesAgo === 1 ? '' : 's'} ago. Add force: true to send anyway.`,
-        conflictId: recent[0]!.id,
-        requiresConfirmation: true,
-      }, 409);
+      return c.json(
+        {
+          warning: `An announcement with the same title was sent ${minutesAgo} minute${minutesAgo === 1 ? '' : 's'} ago. Add force: true to send anyway.`,
+          conflictId: recent[0]!.id,
+          requiresConfirmation: true,
+        },
+        409,
+      );
     }
   }
 
@@ -247,13 +282,16 @@ announcementsRoute.post('/:id/submit', zValidator('json', submitSchemaFull), asy
     const dailyAvg = thirtyDayTotal / 30;
 
     if (dailyAvg > 0 && dayTotal > dailyAvg * 3) {
-      return c.json({
-        warning: `This announcement would send to significantly more channels than your 30-day daily average (${dayTotal} vs ~${Math.round(dailyAvg)} avg/day). Add force: true to send anyway.`,
-        volumeAnomaly: true,
-        currentDayCount: dayTotal,
-        dailyAverage: Math.round(dailyAvg),
-        requiresConfirmation: true,
-      }, 409);
+      return c.json(
+        {
+          warning: `This announcement would send to significantly more channels than your 30-day daily average (${dayTotal} vs ~${Math.round(dailyAvg)} avg/day). Add force: true to send anyway.`,
+          volumeAnomaly: true,
+          currentDayCount: dayTotal,
+          dailyAverage: Math.round(dailyAvg),
+          requiresConfirmation: true,
+        },
+        409,
+      );
     }
   }
 
@@ -274,15 +312,20 @@ announcementsRoute.post('/:id/submit', zValidator('json', submitSchemaFull), asy
       const resp = await ai.messages.create({
         model: 'claude-haiku-4-5',
         max_tokens: 128,
-        messages: [{
-          role: 'user',
-          content: `Is the following business announcement message spam, phishing, or abusive? Reply with JSON: {"flagged": boolean, "reason": string}.\n\nMessage:\n${announcement.source.slice(0, 2000)}`,
-        }],
+        messages: [
+          {
+            role: 'user',
+            content: `Is the following business announcement message spam, phishing, or abusive? Reply with JSON: {"flagged": boolean, "reason": string}.\n\nMessage:\n${announcement.source.slice(0, 2000)}`,
+          },
+        ],
       });
       const raw = resp.content[0]?.type === 'text' ? resp.content[0].text : '';
       const parsed = JSON.parse(raw.match(/\{[\s\S]*\}/)?.[0] ?? '{}') as { flagged?: boolean; reason?: string };
       if (parsed.flagged) {
-        return c.json({ error: `Content flagged by moderation: ${parsed.reason ?? 'policy violation'}`, contentFlagged: true }, 422);
+        return c.json(
+          { error: `Content flagged by moderation: ${parsed.reason ?? 'policy violation'}`, contentFlagged: true },
+          422,
+        );
       }
     } catch {
       // Moderation failure is non-blocking — continue with send
@@ -296,7 +339,15 @@ announcementsRoute.post('/:id/submit', zValidator('json', submitSchemaFull), asy
     if (body.escalationAction !== undefined) submitOpts.escalationAction = body.escalationAction;
     const result = await submitAnnouncement(db, id, orgId, space?.approvalMode ?? false, submitOpts);
     const userId = c.get('userId');
-    await logActivity(db, { orgId, actorId: userId, action: 'announcement.submitted', spaceId: announcement.spaceId, targetType: 'announcement', targetId: id, metadata: { title: announcement.title } });
+    await logActivity(db, {
+      orgId,
+      actorId: userId,
+      action: 'announcement.submitted',
+      spaceId: announcement.spaceId,
+      targetType: 'announcement',
+      targetId: id,
+      metadata: { title: announcement.title },
+    });
     return c.json(result);
   } catch (err) {
     return c.json({ error: String(err) }, 400);
@@ -304,7 +355,7 @@ announcementsRoute.post('/:id/submit', zValidator('json', submitSchemaFull), asy
 });
 
 // Approve a pending_approval announcement (quorum-aware).
-announcementsRoute.post('/:id/approve', async c => {
+announcementsRoute.post('/:id/approve', async (c) => {
   const orgId = c.get('orgId');
   const userId = c.get('userId');
   const id = c.req.param('id');
@@ -313,19 +364,38 @@ announcementsRoute.post('/:id/approve', async c => {
   try {
     const result = await castApprovalVote(db, id, orgId, userId, 'approved');
     const ann = await getAnnouncement(db, id, orgId);
-    await logActivity(db, { orgId, actorId: userId, action: 'announcement.approved', spaceId: ann?.spaceId, targetType: 'announcement', targetId: id, metadata: { title: ann?.title } });
+    await logActivity(db, {
+      orgId,
+      actorId: userId,
+      action: 'announcement.approved',
+      spaceId: ann?.spaceId,
+      targetType: 'announcement',
+      targetId: id,
+      metadata: { title: ann?.title },
+    });
 
     if (ann && result.status !== 'pending_quorum') {
-      const submitter = ann.createdBy !== userId
-        ? await db.query.users.findFirst({ where: eq(users.id, ann.createdBy), columns: { email: true, name: true } })
-        : null;
+      const submitter =
+        ann.createdBy !== userId
+          ? await db.query.users.findFirst({ where: eq(users.id, ann.createdBy), columns: { email: true, name: true } })
+          : null;
       if (submitter?.email) {
-        Promise.all([getAppName(), getLogoUrl()]).then(([an, logo]) => sendEmail({
-          to: submitter.email,
-          subject: `Your announcement has been approved`,
-          html: announcementApprovedEmail({ submitterName: submitter.name, announcementTitle: ann.title, dashboardUrl: `${process.env['WEB_APP_URL'] ?? process.env['APP_URL'] ?? ''}/announcements/${id}`, appName: an, ...(logo && { logoUrl: logo }) }),
-          text: `Hi ${submitter.name},\n\nYour announcement "${ann.title}" has been approved and queued for delivery.`,
-        })).catch(err => console.error('[approve] email failed:', err));
+        Promise.all([getAppName(), getLogoUrl()])
+          .then(([an, logo]) =>
+            sendEmail({
+              to: submitter.email,
+              subject: `Your announcement has been approved`,
+              html: announcementApprovedEmail({
+                submitterName: submitter.name,
+                announcementTitle: ann.title,
+                dashboardUrl: `${process.env['WEB_APP_URL'] ?? process.env['APP_URL'] ?? ''}/announcements/${id}`,
+                appName: an,
+                ...(logo && { logoUrl: logo }),
+              }),
+              text: `Hi ${submitter.name},\n\nYour announcement "${ann.title}" has been approved and queued for delivery.`,
+            }),
+          )
+          .catch((err) => console.error('[approve] email failed:', err));
       }
     }
 
@@ -338,7 +408,7 @@ announcementsRoute.post('/:id/approve', async c => {
 // Reject a pending_approval announcement (returns to draft).
 const rejectSchema = z.object({ note: z.string().max(2000).optional() });
 
-announcementsRoute.post('/:id/reject', zValidator('json', rejectSchema), async c => {
+announcementsRoute.post('/:id/reject', zValidator('json', rejectSchema), async (c) => {
   const orgId = c.get('orgId');
   const userId = c.get('userId');
   const id = c.req.param('id');
@@ -348,7 +418,15 @@ announcementsRoute.post('/:id/reject', zValidator('json', rejectSchema), async c
   try {
     const result = await castApprovalVote(db, id, orgId, userId, 'rejected', note);
     const ann = await getAnnouncement(db, id, orgId);
-    await logActivity(db, { orgId, actorId: userId, action: 'announcement.rejected', spaceId: ann?.spaceId, targetType: 'announcement', targetId: id, metadata: { title: ann?.title, note } });
+    await logActivity(db, {
+      orgId,
+      actorId: userId,
+      action: 'announcement.rejected',
+      spaceId: ann?.spaceId,
+      targetType: 'announcement',
+      targetId: id,
+      metadata: { title: ann?.title, note },
+    });
 
     if (ann && ann.createdBy !== userId) {
       const [submitter, reviewer] = await Promise.all([
@@ -356,12 +434,24 @@ announcementsRoute.post('/:id/reject', zValidator('json', rejectSchema), async c
         db.query.users.findFirst({ where: eq(users.id, userId), columns: { name: true } }),
       ]);
       if (submitter?.email) {
-        Promise.all([getAppName(), getLogoUrl()]).then(([an, logo]) => sendEmail({
-          to: submitter.email,
-          subject: `Your announcement was returned for revisions`,
-          html: announcementRejectedEmail({ submitterName: submitter.name, announcementTitle: ann.title, reviewerName: reviewer?.name ?? 'A reviewer', note, dashboardUrl: `${process.env['WEB_APP_URL'] ?? process.env['APP_URL'] ?? ''}/announcements/${id}`, appName: an, ...(logo && { logoUrl: logo }) }),
-          text: `Hi ${submitter.name},\n\nYour announcement "${ann.title}" was returned for revisions by ${reviewer?.name ?? 'a reviewer'}.${note ? `\n\nNote: ${note}` : ''}`,
-        })).catch(err => console.error('[reject] email failed:', err));
+        Promise.all([getAppName(), getLogoUrl()])
+          .then(([an, logo]) =>
+            sendEmail({
+              to: submitter.email,
+              subject: `Your announcement was returned for revisions`,
+              html: announcementRejectedEmail({
+                submitterName: submitter.name,
+                announcementTitle: ann.title,
+                reviewerName: reviewer?.name ?? 'A reviewer',
+                note,
+                dashboardUrl: `${process.env['WEB_APP_URL'] ?? process.env['APP_URL'] ?? ''}/announcements/${id}`,
+                appName: an,
+                ...(logo && { logoUrl: logo }),
+              }),
+              text: `Hi ${submitter.name},\n\nYour announcement "${ann.title}" was returned for revisions by ${reviewer?.name ?? 'a reviewer'}.${note ? `\n\nNote: ${note}` : ''}`,
+            }),
+          )
+          .catch((err) => console.error('[reject] email failed:', err));
       }
     }
 
@@ -372,7 +462,7 @@ announcementsRoute.post('/:id/reject', zValidator('json', rejectSchema), async c
 });
 
 // List approval votes for an announcement.
-announcementsRoute.get('/:id/votes', async c => {
+announcementsRoute.get('/:id/votes', async (c) => {
   const orgId = c.get('orgId');
   const id = c.req.param('id');
   const db = getDb();
@@ -402,7 +492,7 @@ announcementsRoute.get('/:id/votes', async c => {
 });
 
 // Cancel a scheduled announcement.
-announcementsRoute.post('/:id/cancel', async c => {
+announcementsRoute.post('/:id/cancel', async (c) => {
   const orgId = c.get('orgId');
   const userId = c.get('userId');
   const id = c.req.param('id');
@@ -411,7 +501,15 @@ announcementsRoute.post('/:id/cancel', async c => {
   try {
     const ann = await getAnnouncement(db, id, orgId);
     await cancelAnnouncement(db, id, orgId);
-    await logActivity(db, { orgId, actorId: userId, action: 'announcement.cancelled', spaceId: ann?.spaceId, targetType: 'announcement', targetId: id, metadata: { title: ann?.title } });
+    await logActivity(db, {
+      orgId,
+      actorId: userId,
+      action: 'announcement.cancelled',
+      spaceId: ann?.spaceId,
+      targetType: 'announcement',
+      targetId: id,
+      metadata: { title: ann?.title },
+    });
     return c.json({ status: 'cancelled' });
   } catch (err) {
     return c.json({ error: String(err) }, 400);
@@ -419,7 +517,7 @@ announcementsRoute.post('/:id/cancel', async c => {
 });
 
 // Get delivery status per channel.
-announcementsRoute.get('/:id/delivery', async c => {
+announcementsRoute.get('/:id/delivery', async (c) => {
   const orgId = c.get('orgId');
   const id = c.req.param('id');
   const db = getDb();
@@ -435,7 +533,7 @@ announcementsRoute.get('/:id/delivery', async c => {
 });
 
 // Get formatted variants per platform.
-announcementsRoute.get('/:id/variants', async c => {
+announcementsRoute.get('/:id/variants', async (c) => {
   const orgId = c.get('orgId');
   const id = c.req.param('id');
   const db = getDb();
@@ -451,7 +549,7 @@ announcementsRoute.get('/:id/variants', async c => {
 });
 
 // Get link click stats for an announcement.
-announcementsRoute.get('/:id/link-stats', async c => {
+announcementsRoute.get('/:id/link-stats', async (c) => {
   const orgId = c.get('orgId');
   const id = c.req.param('id');
   const db = getDb();
@@ -471,7 +569,7 @@ announcementsRoute.get('/:id/link-stats', async c => {
 // ── Version history ──────────────────────────────────────────────────────────
 
 // GET /announcements/:id/versions — list saved draft versions
-announcementsRoute.get('/:id/versions', async c => {
+announcementsRoute.get('/:id/versions', async (c) => {
   const orgId = c.get('orgId');
   const id = c.req.param('id');
   const db = getDb();
@@ -496,7 +594,7 @@ const saveVersionSchema = z.object({
 });
 
 // POST /announcements/:id/versions — explicitly save current draft as a new version
-announcementsRoute.post('/:id/versions', zValidator('json', saveVersionSchema), async c => {
+announcementsRoute.post('/:id/versions', zValidator('json', saveVersionSchema), async (c) => {
   const orgId = c.get('orgId');
   const userId = c.get('userId');
   const id = c.req.param('id');
@@ -527,7 +625,7 @@ announcementsRoute.post('/:id/versions', zValidator('json', saveVersionSchema), 
 });
 
 // POST /announcements/:id/versions/:version/restore — restore a version's source
-announcementsRoute.post('/:id/versions/:version/restore', async c => {
+announcementsRoute.post('/:id/versions/:version/restore', async (c) => {
   const orgId = c.get('orgId');
   const id = c.req.param('id');
   const versionNum = parseInt(c.req.param('version'), 10);
@@ -540,10 +638,7 @@ announcementsRoute.post('/:id/versions/:version/restore', async c => {
   }
 
   const snap = await db.query.announcementVersions.findFirst({
-    where: and(
-      eq(announcementVersions.announcementId, id),
-      eq(announcementVersions.version, versionNum),
-    ),
+    where: and(eq(announcementVersions.announcementId, id), eq(announcementVersions.version, versionNum)),
   });
   if (!snap) return c.json({ error: 'Version not found' }, 404);
 
@@ -563,7 +658,7 @@ const correctionSchema = z.object({
 });
 
 // POST /announcements/:id/correct — submit a correction for a sent announcement
-announcementsRoute.post('/:id/correct', zValidator('json', correctionSchema), async c => {
+announcementsRoute.post('/:id/correct', zValidator('json', correctionSchema), async (c) => {
   const orgId = c.get('orgId');
   const userId = c.get('userId');
   const id = c.req.param('id');
@@ -599,7 +694,7 @@ announcementsRoute.post('/:id/correct', zValidator('json', correctionSchema), as
 
 // Link unfurl — fetch Open Graph metadata for a URL to show a preview in the composer.
 // Results are cached for 1 hour on the client; no server-side caching here.
-announcementsRoute.post('/unfurl', async c => {
+announcementsRoute.post('/unfurl', async (c) => {
   let body: { url?: string };
   try {
     body = await c.req.json<{ url?: string }>();
@@ -641,8 +736,9 @@ announcementsRoute.post('/unfurl', async c => {
 
     // Extract Open Graph tags
     const getMeta = (prop: string): string | null => {
-      const match = html.match(new RegExp(`<meta[^>]+(?:property|name)=["']${prop}["'][^>]+content=["']([^"']+)["']`, 'i'))
-        ?? html.match(new RegExp(`<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["']${prop}["']`, 'i'));
+      const match =
+        html.match(new RegExp(`<meta[^>]+(?:property|name)=["']${prop}["'][^>]+content=["']([^"']+)["']`, 'i')) ??
+        html.match(new RegExp(`<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["']${prop}["']`, 'i'));
       return match?.[1] ?? null;
     };
 
@@ -672,7 +768,7 @@ announcementsRoute.post('/unfurl', async c => {
 // ── Acknowledgment endpoints ─────────────────────────────────────────────────
 
 // GET /announcements/:id/acks — list ack status per partner
-announcementsRoute.get('/:id/acks', async c => {
+announcementsRoute.get('/:id/acks', async (c) => {
   const orgId = c.get('orgId');
   const id = c.req.param('id');
   const db = getDb();
@@ -701,7 +797,7 @@ announcementsRoute.get('/:id/acks', async c => {
 });
 
 // POST /announcements/:id/acks/remind — send reminder to unacked partners
-announcementsRoute.post('/:id/acks/remind', async c => {
+announcementsRoute.post('/:id/acks/remind', async (c) => {
   const orgId = c.get('orgId');
   const id = c.req.param('id');
   const db = getDb();
@@ -715,11 +811,7 @@ announcementsRoute.post('/:id/acks/remind', async c => {
     .from(announcementAcks)
     .innerJoin(partners, eq(announcementAcks.partnerId, partners.id))
     .where(
-      and(
-        eq(announcementAcks.announcementId, id),
-        eq(announcementAcks.status, 'pending'),
-        eq(partners.orgId, orgId)
-      )
+      and(eq(announcementAcks.announcementId, id), eq(announcementAcks.status, 'pending'), eq(partners.orgId, orgId)),
     );
 
   const resendKey = process.env['RESEND_API_KEY'];
@@ -764,7 +856,7 @@ announcementsRoute.post('/:id/acks/remind', async c => {
 // Retry failed SMS sends for an announcement.
 // Re-queues credits-path SMS channels that have status='failed' in delivery_log.
 // Blocks if the org's credit balance is insufficient for all failed rows.
-announcementsRoute.post('/:id/retry-sms-failed', async c => {
+announcementsRoute.post('/:id/retry-sms-failed', async (c) => {
   const orgId = c.get('orgId');
   const id = c.req.param('id');
   const db = getDb();
@@ -788,7 +880,8 @@ announcementsRoute.post('/:id/retry-sms-failed', async c => {
       columns: { meta: true },
     });
     const meta = conn?.meta as Record<string, unknown> | null;
-    if (!meta?.['accountSid']) toRetry.push({ channelId: row.channelId, platformConnectionId: ch.platformConnectionId });
+    if (!meta?.['accountSid'])
+      toRetry.push({ channelId: row.channelId, platformConnectionId: ch.platformConnectionId });
   }
 
   if (toRetry.length === 0) return c.json({ retried: 0 });
@@ -800,15 +893,19 @@ announcementsRoute.post('/:id/retry-sms-failed', async c => {
   });
   const balance = acct?.balance ?? 0;
   if (balance < toRetry.length) {
-    return c.json({
-      error: `Insufficient SMS credits. Need ${toRetry.length} credit${toRetry.length !== 1 ? 's' : ''} to retry all failed sends, but balance is ${balance}. Top up in Settings → SMS Credits.`,
-    }, 402);
+    return c.json(
+      {
+        error: `Insufficient SMS credits. Need ${toRetry.length} credit${toRetry.length !== 1 ? 's' : ''} to retry all failed sends, but balance is ${balance}. Top up in Settings → SMS Credits.`,
+      },
+      402,
+    );
   }
 
   // Re-queue each failed channel and reset its delivery status
   for (const { channelId } of toRetry) {
     await channelDispatchQueue.add('channel-dispatch', { announcementId: id, channelId, env: 'live' });
-    await db.update(deliveryLog)
+    await db
+      .update(deliveryLog)
       .set({ status: 'pending', error: null })
       .where(and(eq(deliveryLog.announcementId, id), eq(deliveryLog.channelId, channelId)));
   }

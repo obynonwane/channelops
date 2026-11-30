@@ -16,17 +16,17 @@ vi.mock('../services/mailer.js', () => ({ sendEmail: mockSendEmail }));
 // db.select({...}) returns { from }. We mockReturnValueOnce per call.
 
 function inactiveOwnerSelectChain(result: unknown[]) {
-  const where    = vi.fn().mockResolvedValue(result);
+  const where = vi.fn().mockResolvedValue(result);
   const innerJoin = vi.fn().mockReturnValue({ where });
-  const from     = vi.fn().mockReturnValue({ innerJoin, where: vi.fn() });
+  const from = vi.fn().mockReturnValue({ innerJoin, where: vi.fn() });
   return { from };
 }
 
 function adminSelectChain(result: unknown[]) {
-  const limit   = vi.fn().mockResolvedValue(result);
+  const limit = vi.fn().mockResolvedValue(result);
   const orderBy = vi.fn().mockReturnValue({ limit });
-  const where   = vi.fn().mockReturnValue({ orderBy });
-  const from    = vi.fn().mockReturnValue({ where });
+  const where = vi.fn().mockReturnValue({ orderBy });
+  const from = vi.fn().mockReturnValue({ where });
   return { from };
 }
 
@@ -35,7 +35,7 @@ const mockSelect = vi.fn();
 vi.mock('../db/index.js', () => ({
   createDb: vi.fn().mockReturnValue({ select: mockSelect }),
   users: {},
-  orgs:  {},
+  orgs: {},
 }));
 
 vi.mock('resend', () => ({
@@ -53,8 +53,12 @@ describe('processOwnerSuccession', () => {
 
   it('sends a branded email via sendEmail (not Resend SDK) when owner is inactive', async () => {
     const inactiveOwner = {
-      userId: 'owner1', userEmail: 'owner@acme.com', userName: 'Old Owner',
-      orgId: 'org1', orgName: 'Acme Corp', lastLogin: NINE_DAYS_AGO,
+      userId: 'owner1',
+      userEmail: 'owner@acme.com',
+      userName: 'Old Owner',
+      orgId: 'org1',
+      orgName: 'Acme Corp',
+      lastLogin: NINE_DAYS_AGO,
     };
     const admin = { id: 'admin1', email: 'admin@acme.com', name: 'Eve' };
 
@@ -89,8 +93,12 @@ describe('processOwnerSuccession', () => {
     mockSendEmail.mockRejectedValueOnce(new Error('SMTP timeout'));
 
     const inactiveOwner = {
-      userId: 'owner1', userEmail: 'owner@acme.com', userName: 'Owner',
-      orgId: 'org1', orgName: 'Org', lastLogin: NINE_DAYS_AGO,
+      userId: 'owner1',
+      userEmail: 'owner@acme.com',
+      userName: 'Owner',
+      orgId: 'org1',
+      orgName: 'Org',
+      lastLogin: NINE_DAYS_AGO,
     };
     const admin = { id: 'adm1', email: 'adm@co.com', name: 'Admin' };
 

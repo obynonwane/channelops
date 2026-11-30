@@ -22,8 +22,14 @@ function ImportCsvModal({
   const [error, setError] = useState('');
 
   async function handleImport() {
-    if (!file) { setError('Choose a CSV file first.'); return; }
-    if (!spaceId) { setError('No space found. Create a space first.'); return; }
+    if (!file) {
+      setError('Choose a CSV file first.');
+      return;
+    }
+    if (!spaceId) {
+      setError('No space found. Create a space first.');
+      return;
+    }
     setUploading(true);
     setError('');
     try {
@@ -39,25 +45,72 @@ function ImportCsvModal({
 
   return (
     <div
-      style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-      onClick={e => { if (e.target === e.currentTarget) onClose(); }}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 50,
+        background: 'rgba(0,0,0,0.6)',
+        backdropFilter: 'blur(4px)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
-      <div style={{ width: '100%', maxWidth: 460, borderRadius: 12, background: 'var(--color-surface)', border: '1px solid var(--color-border)', padding: '28px 28px 24px' }}>
+      <div
+        style={{
+          width: '100%',
+          maxWidth: 460,
+          borderRadius: 12,
+          background: 'var(--color-surface)',
+          border: '1px solid var(--color-border)',
+          padding: '28px 28px 24px',
+        }}
+      >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
           <h2 style={{ fontSize: 16, fontWeight: 600, margin: 0 }}>Import partners from CSV</h2>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', color: 'var(--color-text-secondary)', cursor: 'pointer', fontSize: 18 }}>×</button>
+          <button
+            onClick={onClose}
+            style={{
+              background: 'none',
+              border: 'none',
+              color: 'var(--color-text-secondary)',
+              cursor: 'pointer',
+              fontSize: 18,
+            }}
+          >
+            ×
+          </button>
         </div>
 
         <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: '0 0 16px', lineHeight: 1.5 }}>
-          Upload a CSV with columns: <code style={{ background: 'var(--color-surface-subtle)', padding: '1px 5px', borderRadius: 4, fontSize: 12 }}>name, email, phone, tags</code>
+          Upload a CSV with columns:{' '}
+          <code
+            style={{ background: 'var(--color-surface-subtle)', padding: '1px 5px', borderRadius: 4, fontSize: 12 }}
+          >
+            name, email, phone, tags
+          </code>
         </p>
 
         <a
           href={csvImport.templateUrl('partners')}
           download
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: '#C84000', textDecoration: 'none', marginBottom: 16 }}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6,
+            fontSize: 12,
+            color: '#C84000',
+            textDecoration: 'none',
+            marginBottom: 16,
+          }}
         >
-          <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2"><path d="M8 2v8M5 7l3 3 3-3"/><path d="M2 14h12"/></svg>
+          <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2">
+            <path d="M8 2v8M5 7l3 3 3-3" />
+            <path d="M2 14h12" />
+          </svg>
           Download template
         </a>
 
@@ -65,9 +118,13 @@ function ImportCsvModal({
           <>
             <div
               style={{
-                border: '2px dashed var(--color-border)', borderRadius: 8,
-                padding: '28px 16px', textAlign: 'center', marginBottom: 16,
-                cursor: 'pointer', transition: 'border-color 150ms',
+                border: '2px dashed var(--color-border)',
+                borderRadius: 8,
+                padding: '28px 16px',
+                textAlign: 'center',
+                marginBottom: 16,
+                cursor: 'pointer',
+                transition: 'border-color 150ms',
               }}
               onClick={() => document.getElementById('csv-partner-file')?.click()}
             >
@@ -76,7 +133,10 @@ function ImportCsvModal({
                 type="file"
                 accept=".csv,text/csv"
                 hidden
-                onChange={e => { const f = e.target.files?.[0]; if (f) setFile(f); }}
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) setFile(f);
+                }}
               />
               {file ? (
                 <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text)' }}>{file.name}</span>
@@ -88,13 +148,34 @@ function ImportCsvModal({
             {error && <p style={{ fontSize: 13, color: '#f87171', margin: '0 0 12px' }}>{error}</p>}
 
             <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
-              <button onClick={onClose} style={{ padding: '8px 16px', borderRadius: 7, fontSize: 13, background: 'none', border: '1px solid var(--color-border)', color: 'var(--color-text-secondary)', cursor: 'pointer' }}>
+              <button
+                onClick={onClose}
+                style={{
+                  padding: '8px 16px',
+                  borderRadius: 7,
+                  fontSize: 13,
+                  background: 'none',
+                  border: '1px solid var(--color-border)',
+                  color: 'var(--color-text-secondary)',
+                  cursor: 'pointer',
+                }}
+              >
                 Cancel
               </button>
               <button
                 onClick={handleImport}
                 disabled={uploading || !file}
-                style={{ padding: '8px 18px', borderRadius: 7, fontSize: 13, fontWeight: 600, background: '#C84000', border: 'none', color: '#fff', cursor: 'pointer', opacity: (uploading || !file) ? 0.6 : 1 }}
+                style={{
+                  padding: '8px 18px',
+                  borderRadius: 7,
+                  fontSize: 13,
+                  fontWeight: 600,
+                  background: '#C84000',
+                  border: 'none',
+                  color: '#fff',
+                  cursor: 'pointer',
+                  opacity: uploading || !file ? 0.6 : 1,
+                }}
               >
                 {uploading ? 'Importing…' : 'Import'}
               </button>
@@ -102,7 +183,15 @@ function ImportCsvModal({
           </>
         ) : (
           <>
-            <div style={{ background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)', borderRadius: 8, padding: '14px 16px', marginBottom: 16 }}>
+            <div
+              style={{
+                background: 'var(--color-surface-subtle)',
+                border: '1px solid var(--color-border)',
+                borderRadius: 8,
+                padding: '14px 16px',
+                marginBottom: 16,
+              }}
+            >
               <p style={{ margin: '0 0 4px', fontSize: 14, fontWeight: 600, color: 'var(--color-text)' }}>
                 {result.imported} partner{result.imported !== 1 ? 's' : ''} imported
               </p>
@@ -113,13 +202,27 @@ function ImportCsvModal({
               )}
               {result.errors.length > 0 && (
                 <ul style={{ margin: '8px 0 0', paddingLeft: 16, fontSize: 12, color: '#f87171' }}>
-                  {result.errors.slice(0, 5).map((e, i) => <li key={i}>{e}</li>)}
+                  {result.errors.slice(0, 5).map((e, i) => (
+                    <li key={i}>{e}</li>
+                  ))}
                   {result.errors.length > 5 && <li>…and {result.errors.length - 5} more</li>}
                 </ul>
               )}
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-              <button onClick={onClose} style={{ padding: '8px 18px', borderRadius: 7, fontSize: 13, fontWeight: 600, background: '#C84000', border: 'none', color: '#fff', cursor: 'pointer' }}>
+              <button
+                onClick={onClose}
+                style={{
+                  padding: '8px 18px',
+                  borderRadius: 7,
+                  fontSize: 13,
+                  fontWeight: 600,
+                  background: '#C84000',
+                  border: 'none',
+                  color: '#fff',
+                  cursor: 'pointer',
+                }}
+              >
                 Done
               </button>
             </div>
@@ -157,10 +260,30 @@ function RemovePartnerModal({
 
   return (
     <div
-      style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-      onClick={e => { if (e.target === e.currentTarget) onClose(); }}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 50,
+        background: 'rgba(0,0,0,0.6)',
+        backdropFilter: 'blur(4px)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
-      <div style={{ width: '100%', maxWidth: 440, borderRadius: 12, background: 'var(--color-surface)', border: '1px solid var(--color-border)', padding: '28px 28px 24px' }}>
+      <div
+        style={{
+          width: '100%',
+          maxWidth: 440,
+          borderRadius: 12,
+          background: 'var(--color-surface)',
+          border: '1px solid var(--color-border)',
+          padding: '28px 28px 24px',
+        }}
+      >
         <h2 style={{ fontSize: 16, fontWeight: 600, margin: '0 0 8px' }}>Remove {partner.name}?</h2>
         <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: '0 0 20px', lineHeight: 1.5 }}>
           This partner will stop receiving all announcements immediately. Their channels will be deactivated.
@@ -170,25 +293,50 @@ function RemovePartnerModal({
           <input
             type="checkbox"
             checked={sendFarewell}
-            onChange={e => setSendFarewell(e.target.checked)}
+            onChange={(e) => setSendFarewell(e.target.checked)}
             style={{ marginTop: 2, width: 14, height: 14, accentColor: '#C84000', cursor: 'pointer' }}
           />
           <span style={{ fontSize: 13, lineHeight: 1.5 }}>
-            <strong style={{ color: 'var(--color-text)', display: 'block' }}>Send a farewell message to their channels</strong>
-            <span style={{ color: 'var(--color-text-secondary)', fontSize: 12 }}>Recommended — lets them know they've been removed</span>
+            <strong style={{ color: 'var(--color-text)', display: 'block' }}>
+              Send a farewell message to their channels
+            </strong>
+            <span style={{ color: 'var(--color-text-secondary)', fontSize: 12 }}>
+              Recommended — lets them know they've been removed
+            </span>
           </span>
         </label>
 
         {error && <p style={{ fontSize: 13, color: '#f87171', margin: '0 0 14px' }}>{error}</p>}
 
         <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
-          <button onClick={onClose} style={{ padding: '8px 16px', borderRadius: 7, fontSize: 13, background: 'none', border: '1px solid var(--color-border)', color: 'var(--color-text-secondary)', cursor: 'pointer' }}>
+          <button
+            onClick={onClose}
+            style={{
+              padding: '8px 16px',
+              borderRadius: 7,
+              fontSize: 13,
+              background: 'none',
+              border: '1px solid var(--color-border)',
+              color: 'var(--color-text-secondary)',
+              cursor: 'pointer',
+            }}
+          >
             Cancel
           </button>
           <button
             onClick={handleRemove}
             disabled={removing}
-            style={{ padding: '8px 18px', borderRadius: 7, fontSize: 13, fontWeight: 600, background: '#DC2626', border: 'none', color: '#fff', cursor: 'pointer', opacity: removing ? 0.6 : 1 }}
+            style={{
+              padding: '8px 18px',
+              borderRadius: 7,
+              fontSize: 13,
+              fontWeight: 600,
+              background: '#DC2626',
+              border: 'none',
+              color: '#fff',
+              cursor: 'pointer',
+              opacity: removing ? 0.6 : 1,
+            }}
           >
             {removing ? 'Removing…' : 'Remove partner'}
           </button>
@@ -198,7 +346,15 @@ function RemovePartnerModal({
   );
 }
 
-function AddPartnerModal({ spaceId, onClose, onCreated }: { spaceId: string; onClose: () => void; onCreated: (p: Partner) => void }) {
+function AddPartnerModal({
+  spaceId,
+  onClose,
+  onCreated,
+}: {
+  spaceId: string;
+  onClose: () => void;
+  onCreated: (p: Partner) => void;
+}) {
   const [name, setName] = useState('');
   const [contactName, setContactName] = useState('');
   const [contactEmail, setContactEmail] = useState('');
@@ -208,7 +364,10 @@ function AddPartnerModal({ spaceId, onClose, onCreated }: { spaceId: string; onC
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!name.trim()) { setError('Partner name is required.'); return; }
+    if (!name.trim()) {
+      setError('Partner name is required.');
+      return;
+    }
     setSaving(true);
     setError('');
     try {
@@ -229,38 +388,73 @@ function AddPartnerModal({ spaceId, onClose, onCreated }: { spaceId: string; onC
   return (
     <div
       style={{
-        position: 'fixed', inset: 0, zIndex: 50,
-        background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        position: 'fixed',
+        inset: 0,
+        zIndex: 50,
+        background: 'rgba(0,0,0,0.6)',
+        backdropFilter: 'blur(4px)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
       }}
-      onClick={e => { if (e.target === e.currentTarget) onClose(); }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
       <div
         style={{
-          width: '100%', maxWidth: 480, borderRadius: 12,
-          background: 'var(--color-surface)', border: '1px solid var(--color-border)',
+          width: '100%',
+          maxWidth: 480,
+          borderRadius: 12,
+          background: 'var(--color-surface)',
+          border: '1px solid var(--color-border)',
           padding: '28px 28px 24px',
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
           <h2 style={{ fontSize: 16, fontWeight: 600, margin: 0 }}>Add partner</h2>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', color: 'var(--color-text-secondary)', cursor: 'pointer', fontSize: 18, lineHeight: 1 }}>×</button>
+          <button
+            onClick={onClose}
+            style={{
+              background: 'none',
+              border: 'none',
+              color: 'var(--color-text-secondary)',
+              cursor: 'pointer',
+              fontSize: 18,
+              lineHeight: 1,
+            }}
+          >
+            ×
+          </button>
         </div>
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div>
-            <label style={{ fontSize: 12, fontWeight: 500, color: 'var(--color-text-secondary)', display: 'block', marginBottom: 6 }}>
+            <label
+              style={{
+                fontSize: 12,
+                fontWeight: 500,
+                color: 'var(--color-text-secondary)',
+                display: 'block',
+                marginBottom: 6,
+              }}
+            >
               Company or person name *
             </label>
             <input
               value={name}
-              onChange={e => setName(e.target.value)}
+              onChange={(e) => setName(e.target.value)}
               placeholder="Acme Corp"
               autoFocus
               style={{
-                width: '100%', padding: '9px 12px', borderRadius: 7,
-                background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)',
-                color: 'var(--color-text)', fontSize: 14, outline: 'none',
+                width: '100%',
+                padding: '9px 12px',
+                borderRadius: 7,
+                background: 'var(--color-surface-subtle)',
+                border: '1px solid var(--color-border)',
+                color: 'var(--color-text)',
+                fontSize: 14,
+                outline: 'none',
                 boxSizing: 'border-box',
               }}
             />
@@ -268,34 +462,60 @@ function AddPartnerModal({ spaceId, onClose, onCreated }: { spaceId: string; onC
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             <div>
-              <label style={{ fontSize: 12, fontWeight: 500, color: 'var(--color-text-secondary)', display: 'block', marginBottom: 6 }}>
+              <label
+                style={{
+                  fontSize: 12,
+                  fontWeight: 500,
+                  color: 'var(--color-text-secondary)',
+                  display: 'block',
+                  marginBottom: 6,
+                }}
+              >
                 Contact name
               </label>
               <input
                 value={contactName}
-                onChange={e => setContactName(e.target.value)}
+                onChange={(e) => setContactName(e.target.value)}
                 placeholder="Jane Smith"
                 style={{
-                  width: '100%', padding: '9px 12px', borderRadius: 7,
-                  background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)',
-                  color: 'var(--color-text)', fontSize: 14, outline: 'none',
+                  width: '100%',
+                  padding: '9px 12px',
+                  borderRadius: 7,
+                  background: 'var(--color-surface-subtle)',
+                  border: '1px solid var(--color-border)',
+                  color: 'var(--color-text)',
+                  fontSize: 14,
+                  outline: 'none',
                   boxSizing: 'border-box',
                 }}
               />
             </div>
             <div>
-              <label style={{ fontSize: 12, fontWeight: 500, color: 'var(--color-text-secondary)', display: 'block', marginBottom: 6 }}>
+              <label
+                style={{
+                  fontSize: 12,
+                  fontWeight: 500,
+                  color: 'var(--color-text-secondary)',
+                  display: 'block',
+                  marginBottom: 6,
+                }}
+              >
                 Contact email
               </label>
               <input
                 value={contactEmail}
-                onChange={e => setContactEmail(e.target.value)}
+                onChange={(e) => setContactEmail(e.target.value)}
                 placeholder="jane@acme.com"
                 type="email"
                 style={{
-                  width: '100%', padding: '9px 12px', borderRadius: 7,
-                  background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)',
-                  color: 'var(--color-text)', fontSize: 14, outline: 'none',
+                  width: '100%',
+                  padding: '9px 12px',
+                  borderRadius: 7,
+                  background: 'var(--color-surface-subtle)',
+                  border: '1px solid var(--color-border)',
+                  color: 'var(--color-text)',
+                  fontSize: 14,
+                  outline: 'none',
                   boxSizing: 'border-box',
                 }}
               />
@@ -303,40 +523,71 @@ function AddPartnerModal({ spaceId, onClose, onCreated }: { spaceId: string; onC
           </div>
 
           <div>
-            <label style={{ fontSize: 12, fontWeight: 500, color: 'var(--color-text-secondary)', display: 'block', marginBottom: 6 }}>
+            <label
+              style={{
+                fontSize: 12,
+                fontWeight: 500,
+                color: 'var(--color-text-secondary)',
+                display: 'block',
+                marginBottom: 6,
+              }}
+            >
               Notes (optional)
             </label>
             <textarea
               value={description}
-              onChange={e => setDescription(e.target.value)}
+              onChange={(e) => setDescription(e.target.value)}
               placeholder="Integration partner, primary contact for Slack…"
               rows={2}
               style={{
-                width: '100%', padding: '9px 12px', borderRadius: 7,
-                background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)',
-                color: 'var(--color-text)', fontSize: 14, outline: 'none', resize: 'none',
-                boxSizing: 'border-box', fontFamily: 'inherit',
+                width: '100%',
+                padding: '9px 12px',
+                borderRadius: 7,
+                background: 'var(--color-surface-subtle)',
+                border: '1px solid var(--color-border)',
+                color: 'var(--color-text)',
+                fontSize: 14,
+                outline: 'none',
+                resize: 'none',
+                boxSizing: 'border-box',
+                fontFamily: 'inherit',
               }}
             />
           </div>
 
-          {error && (
-            <p style={{ fontSize: 13, color: '#f87171', margin: 0 }}>{error}</p>
-          )}
+          {error && <p style={{ fontSize: 13, color: '#f87171', margin: 0 }}>{error}</p>}
 
           <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 4 }}>
-            <button type="button" onClick={onClose} style={{
-              padding: '8px 16px', borderRadius: 7, fontSize: 13,
-              background: 'none', border: '1px solid var(--color-border)',
-              color: 'var(--color-text-secondary)', cursor: 'pointer',
-            }}>
+            <button
+              type="button"
+              onClick={onClose}
+              style={{
+                padding: '8px 16px',
+                borderRadius: 7,
+                fontSize: 13,
+                background: 'none',
+                border: '1px solid var(--color-border)',
+                color: 'var(--color-text-secondary)',
+                cursor: 'pointer',
+              }}
+            >
               Cancel
             </button>
-            <button type="submit" disabled={saving} style={{
-              padding: '8px 18px', borderRadius: 7, fontSize: 13, fontWeight: 600,
-              background: '#C84000', border: 'none', color: '#fff', cursor: 'pointer',
-              opacity: saving ? 0.6 : 1,
-            }}>
+            <button
+              type="submit"
+              disabled={saving}
+              style={{
+                padding: '8px 18px',
+                borderRadius: 7,
+                fontSize: 13,
+                fontWeight: 600,
+                background: '#C84000',
+                border: 'none',
+                color: '#fff',
+                cursor: 'pointer',
+                opacity: saving ? 0.6 : 1,
+              }}
+            >
               {saving ? 'Adding…' : 'Add partner'}
             </button>
           </div>
@@ -347,33 +598,51 @@ function AddPartnerModal({ spaceId, onClose, onCreated }: { spaceId: string; onC
 }
 
 function PartnerCard({ partner, onRemove }: { partner: Partner; onRemove: (p: Partner) => void }) {
-  const initials = partner.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+  const initials = partner.name
+    .split(' ')
+    .map((w) => w[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
 
   return (
     <div
       style={{
         background: 'var(--color-surface)',
         border: '1px solid var(--color-border)',
-        borderRadius: 10, padding: '18px 20px',
-        display: 'flex', flexDirection: 'column', gap: 10,
-        transition: 'border-color 150ms, box-shadow 150ms', cursor: 'default',
+        borderRadius: 10,
+        padding: '18px 20px',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 10,
+        transition: 'border-color 150ms, box-shadow 150ms',
+        cursor: 'default',
       }}
-      onMouseEnter={e => {
+      onMouseEnter={(e) => {
         (e.currentTarget as HTMLElement).style.borderColor = 'var(--color-brand-border)';
         (e.currentTarget as HTMLElement).style.boxShadow = '0 2px 8px rgba(200,64,0,0.06)';
       }}
-      onMouseLeave={e => {
+      onMouseLeave={(e) => {
         (e.currentTarget as HTMLElement).style.borderColor = 'var(--color-border)';
         (e.currentTarget as HTMLElement).style.boxShadow = 'none';
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-        <div style={{
-          width: 38, height: 38, borderRadius: 9,
-          background: 'rgba(200,64,0,0.15)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          fontSize: 14, fontWeight: 700, color: '#C84000', flexShrink: 0,
-        }}>
+        <div
+          style={{
+            width: 38,
+            height: 38,
+            borderRadius: 9,
+            background: 'rgba(200,64,0,0.15)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontSize: 14,
+            fontWeight: 700,
+            color: '#C84000',
+            flexShrink: 0,
+          }}
+        >
           {initials}
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
@@ -387,14 +656,21 @@ function PartnerCard({ partner, onRemove }: { partner: Partner; onRemove: (p: Pa
         </div>
       </div>
 
-      <div style={{ fontSize: 12, color: 'var(--color-text-secondary)', display: 'flex', alignItems: 'center', gap: 8 }}>
-        <span style={{
-          display: 'inline-flex', alignItems: 'center', gap: 5,
-          background: 'var(--color-surface-subtle)',
-          border: '1px solid var(--color-border)',
-          borderRadius: 5, padding: '3px 8px',
-          fontSize: 12,
-        }}>
+      <div
+        style={{ fontSize: 12, color: 'var(--color-text-secondary)', display: 'flex', alignItems: 'center', gap: 8 }}
+      >
+        <span
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 5,
+            background: 'var(--color-surface-subtle)',
+            border: '1px solid var(--color-border)',
+            borderRadius: 5,
+            padding: '3px 8px',
+            fontSize: 12,
+          }}
+        >
           <svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
             <circle cx="3" cy="8" r="1.5" />
             <circle cx="13" cy="4" r="1.5" />
@@ -403,21 +679,49 @@ function PartnerCard({ partner, onRemove }: { partner: Partner; onRemove: (p: Pa
           </svg>
           {partner.channelCount} {partner.channelCount === 1 ? 'channel' : 'channels'}
         </span>
-        {partner.tags.length > 0 && partner.tags.map(tag => (
-          <span key={tag} style={{
-            background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)',
-            borderRadius: 4, padding: '2px 7px', fontSize: 11, color: 'var(--color-text-secondary)',
-          }}>
-            {tag}
-          </span>
-        ))}
+        {partner.tags.length > 0 &&
+          partner.tags.map((tag) => (
+            <span
+              key={tag}
+              style={{
+                background: 'var(--color-surface-subtle)',
+                border: '1px solid var(--color-border)',
+                borderRadius: 4,
+                padding: '2px 7px',
+                fontSize: 11,
+                color: 'var(--color-text-secondary)',
+              }}
+            >
+              {tag}
+            </span>
+          ))}
         {partner.engagementStatus === 'at_risk' && (
-          <span style={{ background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: 20, padding: '2px 8px', fontSize: 11, color: '#D97706', fontWeight: 600 }}>
+          <span
+            style={{
+              background: '#FFFBEB',
+              border: '1px solid #FDE68A',
+              borderRadius: 20,
+              padding: '2px 8px',
+              fontSize: 11,
+              color: '#D97706',
+              fontWeight: 600,
+            }}
+          >
             At risk
           </span>
         )}
         {partner.engagementStatus === 'inactive' && (
-          <span style={{ background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 20, padding: '2px 8px', fontSize: 11, color: '#DC2626', fontWeight: 600 }}>
+          <span
+            style={{
+              background: '#FEF2F2',
+              border: '1px solid #FECACA',
+              borderRadius: 20,
+              padding: '2px 8px',
+              fontSize: 11,
+              color: '#DC2626',
+              fontWeight: 600,
+            }}
+          >
             Inactive
           </span>
         )}
@@ -431,10 +735,25 @@ function PartnerCard({ partner, onRemove }: { partner: Partner; onRemove: (p: Pa
 
       <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
         <button
-          onClick={e => { e.stopPropagation(); onRemove(partner); }}
-          style={{ fontSize: 11, color: '#DC2626', background: 'none', border: 'none', cursor: 'pointer', padding: '2px 4px', borderRadius: 4 }}
-          onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(220,38,38,0.08)'; }}
-          onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'none'; }}
+          onClick={(e) => {
+            e.stopPropagation();
+            onRemove(partner);
+          }}
+          style={{
+            fontSize: 11,
+            color: '#DC2626',
+            background: 'none',
+            border: 'none',
+            cursor: 'pointer',
+            padding: '2px 4px',
+            borderRadius: 4,
+          }}
+          onMouseEnter={(e) => {
+            (e.currentTarget as HTMLElement).style.background = 'rgba(220,38,38,0.08)';
+          }}
+          onMouseLeave={(e) => {
+            (e.currentTarget as HTMLElement).style.background = 'none';
+          }}
         >
           Remove
         </button>
@@ -461,14 +780,16 @@ export default function PartnersPage() {
     if (!selectedSpaceId) return;
     setLoading(true);
     setLoadError('');
-    api.list(selectedSpaceId)
-      .then(r => setRows(r.partners))
+    api
+      .list(selectedSpaceId)
+      .then((r) => setRows(r.partners))
       .catch(() => setLoadError('Could not load partners. Check your connection and refresh.'))
       .finally(() => setLoading(false));
   }, [selectedSpaceId]);
 
-  const filtered = rows.filter(p => {
-    const matchesSearch = p.name.toLowerCase().includes(search.toLowerCase()) ||
+  const filtered = rows.filter((p) => {
+    const matchesSearch =
+      p.name.toLowerCase().includes(search.toLowerCase()) ||
       (p.contactName ?? '').toLowerCase().includes(search.toLowerCase()) ||
       (p.contactEmail ?? '').toLowerCase().includes(search.toLowerCase());
     const matchesEngagement = engagementFilter === 'all' || p.engagementStatus === engagementFilter;
@@ -493,14 +814,20 @@ export default function PartnersPage() {
             <div style={{ display: 'flex', gap: 8 }}>
               <button
                 onClick={() => setShowImport(true)}
-                style={{ padding: '8px 14px', borderRadius: 7, fontSize: 13, fontWeight: 500, background: 'none', border: '1px solid var(--color-border)', color: 'var(--color-text-secondary)', cursor: 'pointer' }}
+                style={{
+                  padding: '8px 14px',
+                  borderRadius: 7,
+                  fontSize: 13,
+                  fontWeight: 500,
+                  background: 'none',
+                  border: '1px solid var(--color-border)',
+                  color: 'var(--color-text-secondary)',
+                  cursor: 'pointer',
+                }}
               >
                 Import CSV
               </button>
-              <button
-                onClick={() => setShowAdd(true)}
-                className="btn btn-primary"
-              >
+              <button onClick={() => setShowAdd(true)} className="btn btn-primary">
                 + Add partner
               </button>
             </div>
@@ -508,19 +835,32 @@ export default function PartnersPage() {
         />
 
         {loadError && (
-          <div style={{ marginBottom: 16, padding: '12px 16px', borderRadius: 8, background: 'rgba(248,113,113,0.08)', border: '1px solid rgba(248,113,113,0.2)', fontSize: 13, color: '#f87171' }}>
+          <div
+            style={{
+              marginBottom: 16,
+              padding: '12px 16px',
+              borderRadius: 8,
+              background: 'rgba(248,113,113,0.08)',
+              border: '1px solid rgba(248,113,113,0.2)',
+              fontSize: 13,
+              color: '#f87171',
+            }}
+          >
             {loadError}
           </div>
         )}
 
         {spaceList.length > 1 && (
           <div style={{ marginBottom: 16, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            {spaceList.map(s => (
+            {spaceList.map((s) => (
               <button
                 key={s.id}
                 onClick={() => setSelectedSpaceId(s.id)}
                 style={{
-                  padding: '5px 14px', borderRadius: 20, fontSize: 12, fontWeight: 600,
+                  padding: '5px 14px',
+                  borderRadius: 20,
+                  fontSize: 12,
+                  fontWeight: 600,
                   border: '1px solid',
                   borderColor: selectedSpaceId === s.id ? '#C84000' : 'var(--color-border)',
                   background: selectedSpaceId === s.id ? 'rgba(200,64,0,0.08)' : 'var(--color-surface)',
@@ -538,21 +878,29 @@ export default function PartnersPage() {
           <div style={{ marginBottom: 20, display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
             <input
               value={search}
-              onChange={e => setSearch(e.target.value)}
+              onChange={(e) => setSearch(e.target.value)}
               placeholder="Search partners…"
               style={{
-                width: 260, padding: '8px 12px', borderRadius: 7,
-                background: 'var(--color-surface)', border: '1px solid var(--color-border)',
-                color: 'var(--color-text)', fontSize: 13, outline: 'none',
+                width: 260,
+                padding: '8px 12px',
+                borderRadius: 7,
+                background: 'var(--color-surface)',
+                border: '1px solid var(--color-border)',
+                color: 'var(--color-text)',
+                fontSize: 13,
+                outline: 'none',
               }}
             />
             <div style={{ display: 'flex', gap: 6 }}>
-              {(['all', 'active', 'at_risk', 'inactive'] as const).map(tab => (
+              {(['all', 'active', 'at_risk', 'inactive'] as const).map((tab) => (
                 <button
                   key={tab}
                   onClick={() => setEngagementFilter(tab)}
                   style={{
-                    padding: '5px 12px', borderRadius: 20, fontSize: 12, fontWeight: 600,
+                    padding: '5px 12px',
+                    borderRadius: 20,
+                    fontSize: 12,
+                    fontWeight: 600,
                     border: '1px solid',
                     borderColor: engagementFilter === tab ? 'var(--color-accent)' : 'var(--color-border)',
                     background: engagementFilter === tab ? 'var(--color-accent)' : 'var(--color-surface)',
@@ -568,16 +916,23 @@ export default function PartnersPage() {
         )}
 
         {loading ? (
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
-            gap: 14,
-          }}>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
+              gap: 14,
+            }}
+          >
             {Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} style={{
-                height: 110, borderRadius: 10,
-                background: 'var(--color-surface)', border: '1px solid var(--color-border)',
-              }}>
+              <div
+                key={i}
+                style={{
+                  height: 110,
+                  borderRadius: 10,
+                  background: 'var(--color-surface)',
+                  border: '1px solid var(--color-border)',
+                }}
+              >
                 <div className="skeleton" style={{ margin: 18, height: 14, width: '50%', borderRadius: 4 }} />
                 <div className="skeleton" style={{ margin: '8px 18px', height: 11, width: '35%', borderRadius: 4 }} />
               </div>
@@ -598,8 +953,14 @@ export default function PartnersPage() {
               <button
                 onClick={() => setShowAdd(true)}
                 style={{
-                  padding: '9px 18px', borderRadius: 8, fontSize: 13, fontWeight: 600,
-                  background: '#C84000', border: 'none', color: '#fff', cursor: 'pointer',
+                  padding: '9px 18px',
+                  borderRadius: 8,
+                  fontSize: 13,
+                  fontWeight: 600,
+                  background: '#C84000',
+                  border: 'none',
+                  color: '#fff',
+                  cursor: 'pointer',
                 }}
               >
                 + Add partner
@@ -611,12 +972,14 @@ export default function PartnersPage() {
             No partners match "{search}"
           </p>
         ) : (
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
-            gap: 14,
-          }}>
-            {filtered.map(p => (
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
+              gap: 14,
+            }}
+          >
+            {filtered.map((p) => (
               <PartnerCard key={p.id} partner={p} onRemove={setRemoveTarget} />
             ))}
           </div>
@@ -628,7 +991,11 @@ export default function PartnersPage() {
           spaceId={selectedSpaceId}
           onClose={() => setShowImport(false)}
           onDone={() => {
-            if (selectedSpaceId) api.list(selectedSpaceId).then(r => setRows(r.partners)).catch(() => {});
+            if (selectedSpaceId)
+              api
+                .list(selectedSpaceId)
+                .then((r) => setRows(r.partners))
+                .catch(() => {});
             setShowImport(false);
           }}
         />
@@ -638,8 +1005,8 @@ export default function PartnersPage() {
         <AddPartnerModal
           spaceId={selectedSpaceId}
           onClose={() => setShowAdd(false)}
-          onCreated={partner => {
-            setRows(prev => [partner as Partner, ...prev]);
+          onCreated={(partner) => {
+            setRows((prev) => [partner as Partner, ...prev]);
             setShowAdd(false);
           }}
         />
@@ -650,7 +1017,7 @@ export default function PartnersPage() {
           partner={removeTarget}
           onClose={() => setRemoveTarget(null)}
           onRemoved={() => {
-            setRows(prev => prev.filter(p => p.id !== removeTarget.id));
+            setRows((prev) => prev.filter((p) => p.id !== removeTarget.id));
             setRemoveTarget(null);
           }}
         />

@@ -11,23 +11,28 @@ type LineCreditsData = {
   creditRate: number;
 };
 
-const CREDIT_BLOCKS: { key: 'starter' | 'standard' | 'pro' | 'volume'; credits: number; price: string; label: string }[] = [
-  { key: 'starter',  credits: 500,   price: '$5',   label: 'Starter' },
-  { key: 'standard', credits: 2000,  price: '$18',  label: 'Standard' },
-  { key: 'pro',      credits: 5000,  price: '$40',  label: 'Pro' },
-  { key: 'volume',   credits: 15000, price: '$100', label: 'Volume' },
+const CREDIT_BLOCKS: {
+  key: 'starter' | 'standard' | 'pro' | 'volume';
+  credits: number;
+  price: string;
+  label: string;
+}[] = [
+  { key: 'starter', credits: 500, price: '$5', label: 'Starter' },
+  { key: 'standard', credits: 2000, price: '$18', label: 'Standard' },
+  { key: 'pro', credits: 5000, price: '$40', label: 'Pro' },
+  { key: 'volume', credits: 15000, price: '$100', label: 'Volume' },
 ];
 
 const TXN_LABELS: Record<string, string> = {
   purchase: 'Credits purchased',
-  debit:    'LINE send',
-  refund:   'Refund',
+  debit: 'LINE send',
+  refund: 'Refund',
 };
 
 const S: Record<string, React.CSSProperties> = {
-  page:    { maxWidth: 720 },
+  page: { maxWidth: 720 },
   heading: { fontSize: 22, fontWeight: 700, color: 'var(--color-text)', marginBottom: 4 },
-  sub:     { fontSize: 13, color: 'var(--color-text-secondary)', marginBottom: 32 },
+  sub: { fontSize: 13, color: 'var(--color-text-secondary)', marginBottom: 32 },
   card: {
     background: 'var(--color-surface)',
     border: '1px solid var(--color-border)',
@@ -36,11 +41,18 @@ const S: Record<string, React.CSSProperties> = {
     marginBottom: 24,
   },
   sectionTitle: { fontSize: 15, fontWeight: 700, color: 'var(--color-text)', marginBottom: 4 },
-  sectionSub:   { fontSize: 13, color: 'var(--color-text-secondary)', marginBottom: 20 },
-  label:        { fontSize: 12, fontWeight: 600, color: 'var(--color-text-secondary)', marginBottom: 8, display: 'block' },
+  sectionSub: { fontSize: 13, color: 'var(--color-text-secondary)', marginBottom: 20 },
+  label: { fontSize: 12, fontWeight: 600, color: 'var(--color-text-secondary)', marginBottom: 8, display: 'block' },
   btn: {
-    padding: '9px 18px', borderRadius: 8, fontSize: 13, fontWeight: 600,
-    cursor: 'pointer', border: 'none', display: 'inline-flex', alignItems: 'center', gap: 6,
+    padding: '9px 18px',
+    borderRadius: 8,
+    fontSize: 13,
+    fontWeight: 600,
+    cursor: 'pointer',
+    border: 'none',
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: 6,
   },
   btnPrimary: { background: '#C84000', color: '#fff' },
   divider: { borderTop: '1px solid var(--color-border)', margin: '20px 0' },
@@ -54,25 +66,32 @@ function fmtDate(iso: string) {
 
 function Spinner() {
   return (
-    <span style={{
-      display: 'inline-block', width: 14, height: 14,
-      border: '2px solid rgba(255,255,255,0.4)', borderTopColor: '#fff',
-      borderRadius: '50%', animation: 'spin 0.6s linear infinite',
-    }} />
+    <span
+      style={{
+        display: 'inline-block',
+        width: 14,
+        height: 14,
+        border: '2px solid rgba(255,255,255,0.4)',
+        borderTopColor: '#fff',
+        borderRadius: '50%',
+        animation: 'spin 0.6s linear infinite',
+      }}
+    />
   );
 }
 
 export default function LineCreditPage() {
-  const [loading, setLoading]   = useState(true);
-  const [loadErr, setLoadErr]   = useState('');
-  const [data, setData]         = useState<LineCreditsData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadErr, setLoadErr] = useState('');
+  const [data, setData] = useState<LineCreditsData | null>(null);
   const [selectedBlock, setSelectedBlock] = useState<'starter' | 'standard' | 'pro' | 'volume'>('standard');
-  const [busy, setBusy]   = useState(false);
-  const [err, setErr]     = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
   const [toast, setToast] = useState('');
 
   const load = useCallback(async () => {
-    setLoading(true); setLoadErr('');
+    setLoading(true);
+    setLoadErr('');
     try {
       const res = await lineCredits.get();
       setData(res);
@@ -83,21 +102,27 @@ export default function LineCreditPage() {
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   async function handlePurchase() {
-    setBusy(true); setErr(''); setToast('');
+    setBusy(true);
+    setErr('');
+    setToast('');
     try {
       const body = await lineCredits.purchase(selectedBlock);
-      setData(prev => prev ? { ...prev, balance: body.balance } : prev);
+      setData((prev) => (prev ? { ...prev, balance: body.balance } : prev));
       setToast(`${body.added.toLocaleString()} credits added`);
       setTimeout(() => setToast(''), 4000);
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Purchase failed. Try again.');
-    } finally { setBusy(false); }
+    } finally {
+      setBusy(false);
+    }
   }
 
-  const chosenBlock = CREDIT_BLOCKS.find(b => b.key === selectedBlock)!;
+  const chosenBlock = CREDIT_BLOCKS.find((b) => b.key === selectedBlock)!;
   const quotaUsed = data?.monthlyUsed ?? 0;
   const quotaTotal = data?.monthlyQuota ?? 500;
   const quotaPct = Math.min(100, Math.round((quotaUsed / quotaTotal) * 100));
@@ -108,25 +133,36 @@ export default function LineCreditPage() {
 
       <h1 style={S.heading}>LINE Credits</h1>
       <p style={S.sub}>
-        LINE gives each account {quotaTotal.toLocaleString()} free messages per month.
-        Beyond that, credits cover the overage — 1 credit = $0.01. Credits never expire.
+        LINE gives each account {quotaTotal.toLocaleString()} free messages per month. Beyond that, credits cover the
+        overage — 1 credit = $0.01. Credits never expire.
       </p>
 
       {loading && (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: 160 }}>
-          <div style={{
-            width: 24, height: 24,
-            border: '2px solid var(--color-border)', borderTopColor: LINE_GREEN,
-            borderRadius: '50%', animation: 'spin 0.7s linear infinite',
-          }} />
+          <div
+            style={{
+              width: 24,
+              height: 24,
+              border: '2px solid var(--color-border)',
+              borderTopColor: LINE_GREEN,
+              borderRadius: '50%',
+              animation: 'spin 0.7s linear infinite',
+            }}
+          />
         </div>
       )}
 
       {!loading && loadErr && (
-        <div style={{
-          background: '#fee2e2', border: '1px solid #fca5a5', borderRadius: 8,
-          padding: '12px 16px', fontSize: 13, color: '#991b1b',
-        }}>
+        <div
+          style={{
+            background: '#fee2e2',
+            border: '1px solid #fca5a5',
+            borderRadius: 8,
+            padding: '12px 16px',
+            fontSize: 13,
+            color: '#991b1b',
+          }}
+        >
           {loadErr}
         </div>
       )}
@@ -137,9 +173,10 @@ export default function LineCreditPage() {
           <div style={{ ...S.card, background: '#f0fdf4', border: '1px solid #bbf7d0' }}>
             <div style={{ ...S.sectionTitle, marginBottom: 8 }}>How LINE pricing works</div>
             <div style={{ fontSize: 13, color: 'var(--color-text-secondary)', lineHeight: 1.6 }}>
-              Your first <strong>{quotaTotal.toLocaleString()} messages per month</strong> are included at no extra cost.
-              Messages beyond that quota are charged at <strong>{data.creditRate} credits each</strong> (≈ ¥{data.creditRate} per message).
-              Credits are deducted before delivery begins — if your balance is too low, the send is blocked.
+              Your first <strong>{quotaTotal.toLocaleString()} messages per month</strong> are included at no extra
+              cost. Messages beyond that quota are charged at <strong>{data.creditRate} credits each</strong> (≈ ¥
+              {data.creditRate} per message). Credits are deducted before delivery begins — if your balance is too low,
+              the send is blocked.
             </div>
           </div>
 
@@ -151,19 +188,24 @@ export default function LineCreditPage() {
                 {quotaUsed.toLocaleString()} / {quotaTotal.toLocaleString()} messages used
               </span>
             </div>
-            <div style={{
-              height: 8, borderRadius: 4,
-              background: 'var(--color-border)',
-              overflow: 'hidden',
-              marginBottom: 8,
-            }}>
-              <div style={{
-                height: '100%',
-                width: `${quotaPct}%`,
+            <div
+              style={{
+                height: 8,
                 borderRadius: 4,
-                background: quotaPct >= 100 ? '#dc2626' : LINE_GREEN,
-                transition: 'width 300ms ease',
-              }} />
+                background: 'var(--color-border)',
+                overflow: 'hidden',
+                marginBottom: 8,
+              }}
+            >
+              <div
+                style={{
+                  height: '100%',
+                  width: `${quotaPct}%`,
+                  borderRadius: 4,
+                  background: quotaPct >= 100 ? '#dc2626' : LINE_GREEN,
+                  transition: 'width 300ms ease',
+                }}
+              />
             </div>
             <div style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>
               {quotaPct < 100
@@ -176,23 +218,35 @@ export default function LineCreditPage() {
           <div style={S.card}>
             <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 4 }}>
               <span style={S.sectionTitle}>Credit balance</span>
-              <span style={{ fontSize: 28, fontWeight: 700, color: 'var(--color-text)', fontVariantNumeric: 'tabular-nums' }}>
+              <span
+                style={{
+                  fontSize: 28,
+                  fontWeight: 700,
+                  color: 'var(--color-text)',
+                  fontVariantNumeric: 'tabular-nums',
+                }}
+              >
                 {data.balance.toLocaleString()}
-                <span style={{ fontSize: 14, fontWeight: 400, color: 'var(--color-text-secondary)', marginLeft: 6 }}>credits</span>
+                <span style={{ fontSize: 14, fontWeight: 400, color: 'var(--color-text-secondary)', marginLeft: 6 }}>
+                  credits
+                </span>
               </span>
             </div>
             <div style={{ ...S.sectionSub, marginBottom: 24 }}>1 credit = $0.01 · Credits never expire</div>
 
             <span style={S.label}>Buy credits</span>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10, marginBottom: 16 }}>
-              {CREDIT_BLOCKS.map(block => {
+              {CREDIT_BLOCKS.map((block) => {
                 const active = selectedBlock === block.key;
                 return (
                   <button
                     key={block.key}
                     onClick={() => setSelectedBlock(block.key)}
                     style={{
-                      padding: '14px 10px', borderRadius: 8, cursor: 'pointer', textAlign: 'center',
+                      padding: '14px 10px',
+                      borderRadius: 8,
+                      cursor: 'pointer',
+                      textAlign: 'center',
                       background: active ? '#f0fdf4' : 'var(--color-surface)',
                       border: `1.5px solid ${active ? LINE_GREEN : 'var(--color-border)'}`,
                       transition: 'border-color 120ms, background 120ms',
@@ -214,10 +268,17 @@ export default function LineCreditPage() {
 
             {err && <div style={{ fontSize: 13, color: '#dc2626', marginBottom: 12 }}>{err}</div>}
             {toast && (
-              <div style={{
-                fontSize: 13, color: '#15803d', background: '#dcfce7', borderRadius: 6,
-                padding: '8px 12px', marginBottom: 12, display: 'inline-block',
-              }}>
+              <div
+                style={{
+                  fontSize: 13,
+                  color: '#15803d',
+                  background: '#dcfce7',
+                  borderRadius: 6,
+                  padding: '8px 12px',
+                  marginBottom: 12,
+                  display: 'inline-block',
+                }}
+              >
                 ✓ {toast}
               </div>
             )}
@@ -236,24 +297,37 @@ export default function LineCreditPage() {
                 <div style={S.divider} />
                 <span style={S.label}>Recent transactions</span>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-                  {data.transactions.map(txn => {
+                  {data.transactions.map((txn) => {
                     const positive = txn.amount > 0;
                     return (
-                      <div key={txn.id} style={{
-                        display: 'flex', alignItems: 'center', gap: 12,
-                        padding: '8px 0', borderBottom: '1px solid var(--color-border)',
-                        fontSize: 13,
-                      }}>
-                        <span style={{
-                          minWidth: 52, fontWeight: 600, fontVariantNumeric: 'tabular-nums',
-                          color: positive ? '#15803d' : 'var(--color-text-secondary)',
-                        }}>
-                          {positive ? '+' : ''}{txn.amount.toLocaleString()}
+                      <div
+                        key={txn.id}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 12,
+                          padding: '8px 0',
+                          borderBottom: '1px solid var(--color-border)',
+                          fontSize: 13,
+                        }}
+                      >
+                        <span
+                          style={{
+                            minWidth: 52,
+                            fontWeight: 600,
+                            fontVariantNumeric: 'tabular-nums',
+                            color: positive ? '#15803d' : 'var(--color-text-secondary)',
+                          }}
+                        >
+                          {positive ? '+' : ''}
+                          {txn.amount.toLocaleString()}
                         </span>
                         <span style={{ flex: 1, color: 'var(--color-text)' }}>
                           {TXN_LABELS[txn.type] ?? txn.type}
                           {txn.description && txn.description !== (TXN_LABELS[txn.type] ?? '') && (
-                            <span style={{ color: 'var(--color-text-secondary)', marginLeft: 6 }}>— {txn.description}</span>
+                            <span style={{ color: 'var(--color-text-secondary)', marginLeft: 6 }}>
+                              — {txn.description}
+                            </span>
                           )}
                         </span>
                         <span style={{ color: 'var(--color-text-secondary)', flexShrink: 0 }}>

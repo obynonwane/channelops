@@ -30,11 +30,7 @@ type ResendDomainResponse = {
   records: ResendDnsRecord[];
 };
 
-async function resendRequest(
-  method: string,
-  path: string,
-  body?: unknown
-): Promise<ResendDomainResponse> {
+async function resendRequest(method: string, path: string, body?: unknown): Promise<ResendDomainResponse> {
   const apiKey = process.env['RESEND_API_KEY'];
   if (!apiKey) throw new Error('RESEND_API_KEY is not configured');
 
@@ -67,7 +63,7 @@ async function resendRequest(
 
 // ── GET /api/email-domains ────────────────────────────────────────────────────
 
-emailDomainsRoute.get('/', async c => {
+emailDomainsRoute.get('/', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
@@ -83,12 +79,12 @@ emailDomainsRoute.get('/', async c => {
 // ── POST /api/email-domains — register new domain with Resend ─────────────────
 
 const addDomainSchema = z.object({
-  domain:      z.string().min(3).max(253),
-  fromName:    z.string().max(80).optional().default(''),
+  domain: z.string().min(3).max(253),
+  fromName: z.string().max(80).optional().default(''),
   fromAddress: z.string().max(80).optional().default(''),
 });
 
-emailDomainsRoute.post('/', zValidator('json', addDomainSchema), async c => {
+emailDomainsRoute.post('/', zValidator('json', addDomainSchema), async (c) => {
   const orgId = c.get('orgId');
   const { domain, fromName, fromAddress } = c.req.valid('json');
   const db = getDb();
@@ -132,7 +128,7 @@ emailDomainsRoute.post('/', zValidator('json', addDomainSchema), async c => {
 
 // ── GET /api/email-domains/:id/dns — fetch DNS records from Resend ────────────
 
-emailDomainsRoute.get('/:id/dns', async c => {
+emailDomainsRoute.get('/:id/dns', async (c) => {
   const orgId = c.get('orgId');
   const id = c.req.param('id');
   const db = getDb();
@@ -175,7 +171,7 @@ emailDomainsRoute.get('/:id/dns', async c => {
 
 // ── POST /api/email-domains/:id/verify — trigger re-verification ──────────────
 
-emailDomainsRoute.post('/:id/verify', async c => {
+emailDomainsRoute.post('/:id/verify', async (c) => {
   const orgId = c.get('orgId');
   const id = c.req.param('id');
   const db = getDb();
@@ -223,12 +219,12 @@ emailDomainsRoute.post('/:id/verify', async c => {
 // ── PATCH /api/email-domains/:id — update fromName / fromAddress / isPrimary ──
 
 const patchDomainSchema = z.object({
-  fromName:    z.string().max(80).optional(),
+  fromName: z.string().max(80).optional(),
   fromAddress: z.string().max(80).optional(),
-  isPrimary:   z.boolean().optional(),
+  isPrimary: z.boolean().optional(),
 });
 
-emailDomainsRoute.patch('/:id', zValidator('json', patchDomainSchema), async c => {
+emailDomainsRoute.patch('/:id', zValidator('json', patchDomainSchema), async (c) => {
   const orgId = c.get('orgId');
   const id = c.req.param('id');
   const body = c.req.valid('json');
@@ -248,22 +244,18 @@ emailDomainsRoute.patch('/:id', zValidator('json', patchDomainSchema), async c =
   }
 
   const updates: Partial<typeof orgEmailDomains.$inferInsert> = { updatedAt: new Date() };
-  if (body.fromName    !== undefined) updates.fromName    = body.fromName;
+  if (body.fromName !== undefined) updates.fromName = body.fromName;
   if (body.fromAddress !== undefined) updates.fromAddress = body.fromAddress;
-  if (body.isPrimary   !== undefined) updates.isPrimary   = body.isPrimary;
+  if (body.isPrimary !== undefined) updates.isPrimary = body.isPrimary;
 
-  const [updated] = await db
-    .update(orgEmailDomains)
-    .set(updates)
-    .where(eq(orgEmailDomains.id, id))
-    .returning();
+  const [updated] = await db.update(orgEmailDomains).set(updates).where(eq(orgEmailDomains.id, id)).returning();
 
   return c.json({ domain: updated });
 });
 
 // ── DELETE /api/email-domains/:id ─────────────────────────────────────────────
 
-emailDomainsRoute.delete('/:id', async c => {
+emailDomainsRoute.delete('/:id', async (c) => {
   const orgId = c.get('orgId');
   const id = c.req.param('id');
   const db = getDb();

@@ -16,7 +16,11 @@ const SYSTEM_PROMPT = `You are a message classifier for Viber Business Messages.
 
 Respond with ONLY valid JSON: {"category":"promotional"|"transactional","confidence":"high"|"medium"|"low","reason":"<one sentence>"}`;
 
-const FALLBACK: ViberClassification = { category: 'promotional', confidence: 'low', reason: 'Classification failed — defaulting to promotional.' };
+const FALLBACK: ViberClassification = {
+  category: 'promotional',
+  confidence: 'low',
+  reason: 'Classification failed — defaulting to promotional.',
+};
 
 export async function classifyViberMessage(text: string): Promise<ViberClassification> {
   try {
@@ -28,7 +32,7 @@ export async function classifyViberMessage(text: string): Promise<ViberClassific
       messages: [{ role: 'user', content: text.slice(0, 2000) }],
     });
 
-    const raw = msg.content.find(b => b.type === 'text')?.text ?? '';
+    const raw = msg.content.find((b) => b.type === 'text')?.text ?? '';
     const parsed = JSON.parse(raw) as { category?: string; confidence?: string; reason?: string };
 
     if (!VALID_CATEGORIES.includes(parsed.category as ViberCategory)) {
@@ -37,7 +41,8 @@ export async function classifyViberMessage(text: string): Promise<ViberClassific
 
     return {
       category: parsed.category as ViberCategory,
-      confidence: (['high', 'medium', 'low'].includes(parsed.confidence ?? '') ? parsed.confidence : 'low') as 'high' | 'medium' | 'low',
+      confidence: (['high', 'medium', 'low'].includes(parsed.confidence ?? '') ? parsed.confidence : 'low') as
+        'high' | 'medium' | 'low',
       reason: parsed.reason ?? '',
     };
   } catch {

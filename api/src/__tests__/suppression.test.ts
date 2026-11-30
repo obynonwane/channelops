@@ -20,28 +20,34 @@ async function apiGet(path: string): Promise<Response> {
 }
 
 async function apiPost(path: string, body: unknown): Promise<Response> {
-  return app.fetch(new Request(`http://localhost${path}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Cookie: sessionCookie },
-    body: JSON.stringify(body),
-  }));
+  return app.fetch(
+    new Request(`http://localhost${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: sessionCookie },
+      body: JSON.stringify(body),
+    }),
+  );
 }
 
 async function apiDelete(path: string): Promise<Response> {
-  return app.fetch(new Request(`http://localhost${path}`, {
-    method: 'DELETE',
-    headers: { Cookie: sessionCookie },
-  }));
+  return app.fetch(
+    new Request(`http://localhost${path}`, {
+      method: 'DELETE',
+      headers: { Cookie: sessionCookie },
+    }),
+  );
 }
 
 beforeAll(async () => {
-  const signUpRes = await app.fetch(new Request('http://localhost/api/auth/sign-up/email', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: TEST_EMAIL, password: 'Test!Password1234', name: 'Vitest Suppression User' }),
-  }));
+  const signUpRes = await app.fetch(
+    new Request('http://localhost/api/auth/sign-up/email', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: TEST_EMAIL, password: 'Test!Password1234', name: 'Vitest Suppression User' }),
+    }),
+  );
   expect(signUpRes.status, 'sign-up must succeed').toBe(200);
-  const signUpBody = await signUpRes.json() as { user: { id: string } };
+  const signUpBody = (await signUpRes.json()) as { user: { id: string } };
   createdUserId = signUpBody.user.id;
   const setCookieHeader = signUpRes.headers.get('set-cookie') ?? '';
   const cookieValue = setCookieHeader.match(/better-auth\.session_token=([^;,\s]+)/)?.[1] ?? '';
@@ -67,7 +73,7 @@ describe('GET /api/suppression', () => {
   it('returns empty list initially', async () => {
     const res = await apiGet('/api/suppression');
     expect(res.status).toBe(200);
-    const body = await res.json() as { items: unknown[] };
+    const body = (await res.json()) as { items: unknown[] };
     expect(Array.isArray(body.items)).toBe(true);
     expect(body.items).toHaveLength(0);
   });
@@ -86,7 +92,7 @@ describe('POST /api/suppression', () => {
       reason: 'manual',
     });
     expect(res.status).toBe(201);
-    const body = await res.json() as { item: { id: string; identifier: string } };
+    const body = (await res.json()) as { item: { id: string; identifier: string } };
     expect(body.item.id).toBeTruthy();
     expect(body.item.identifier).toBe('blocked@example.com');
     createdItemId = body.item.id;
@@ -111,8 +117,8 @@ describe('GET /api/suppression (after create)', () => {
   it('returns the created entry', async () => {
     const res = await apiGet('/api/suppression');
     expect(res.status).toBe(200);
-    const body = await res.json() as { items: { id: string }[] };
-    const ids = body.items.map(i => i.id);
+    const body = (await res.json()) as { items: { id: string }[] };
+    const ids = body.items.map((i) => i.id);
     expect(ids).toContain(createdItemId);
   });
 });
@@ -121,7 +127,7 @@ describe('DELETE /api/suppression/:id', () => {
   it('removes the suppression entry', async () => {
     const res = await apiDelete(`/api/suppression/${createdItemId}`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { removed: boolean };
+    const body = (await res.json()) as { removed: boolean };
     expect(body.removed).toBe(true);
   });
 

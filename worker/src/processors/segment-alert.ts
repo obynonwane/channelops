@@ -14,17 +14,19 @@ type SegmentRule = {
   value: unknown;
 };
 
-type AlertDestination = {
-  type: 'email';
-  email: string;
-} | {
-  type: 'channel';
-  channelId: string;
-};
+type AlertDestination =
+  | {
+      type: 'email';
+      email: string;
+    }
+  | {
+      type: 'channel';
+      channelId: string;
+    };
 
 async function evaluateSegment(
   db: ReturnType<typeof createDb>,
-  segment: { id: string; spaceId: string; rules: unknown }
+  segment: { id: string; spaceId: string; rules: unknown },
 ): Promise<string[]> {
   const rules = (segment.rules as SegmentRule[]) ?? [];
 
@@ -37,31 +39,39 @@ async function evaluateSegment(
     .from(partners)
     .where(eq(partners.orgId, space.orgId));
 
-  if (rules.length === 0) return allPartners.map(p => p.id);
+  if (rules.length === 0) return allPartners.map((p) => p.id);
 
   // Filter by rules — supports engagement_status and name-based rules
   return allPartners
-    .filter(p => rules.every(rule => {
-      if (rule.field === 'engagement_status') {
-        if (rule.op === 'eq') return p.engagementStatus === rule.value;
-        if (rule.op === 'neq') return p.engagementStatus !== rule.value;
-      }
-      if (rule.field === 'name') {
-        const pName = p.name.toLowerCase();
-        const v = String(rule.value ?? '').toLowerCase();
-        if (rule.op === 'contains') return pName.includes(v);
-        if (rule.op === 'eq') return pName === v;
-      }
-      // ack_rate_60d, tag, custom_field require subqueries — exclude rather than silently pass
-      console.warn(`[segment-alert] unsupported filter field "${rule.field}" — partner excluded from alert`);
-      return false;
-    }))
-    .map(p => p.id);
+    .filter((p) =>
+      rules.every((rule) => {
+        if (rule.field === 'engagement_status') {
+          if (rule.op === 'eq') return p.engagementStatus === rule.value;
+          if (rule.op === 'neq') return p.engagementStatus !== rule.value;
+        }
+        if (rule.field === 'name') {
+          const pName = p.name.toLowerCase();
+          const v = String(rule.value ?? '').toLowerCase();
+          if (rule.op === 'contains') return pName.includes(v);
+          if (rule.op === 'eq') return pName === v;
+        }
+        // ack_rate_60d, tag, custom_field require subqueries — exclude rather than silently pass
+        console.warn(`[segment-alert] unsupported filter field "${rule.field}" — partner excluded from alert`);
+        return false;
+      }),
+    )
+    .map((p) => p.id);
 }
 
-async function sendAlert(destination: AlertDestination, segment: { name: string }, newPartnerIds: string[]): Promise<void> {
+async function sendAlert(
+  destination: AlertDestination,
+  segment: { name: string },
+  newPartnerIds: string[],
+): Promise<void> {
   if (destination.type !== 'email') {
-    console.error(`[segment-alert] non-email alert destination type "${destination.type}" is not yet implemented — alert NOT sent for segment="${segment.name}"`);
+    console.error(
+      `[segment-alert] non-email alert destination type "${destination.type}" is not yet implemented — alert NOT sent for segment="${segment.name}"`,
+    );
     return;
   }
 
@@ -89,10 +99,7 @@ export async function processSegmentAlerts(): Promise<void> {
   const db = createDb(process.env['DATABASE_URL']!);
 
   // Fetch all segments with alerting enabled
-  const alertSegments = await db
-    .select()
-    .from(partnerSegments)
-    .where(eq(partnerSegments.alertOnJoin, true));
+  const alertSegments = await db.select().from(partnerSegments).where(eq(partnerSegments.alertOnJoin, true));
 
   if (alertSegments.length === 0) return;
 
@@ -109,31 +116,29 @@ export async function processSegmentAlerts(): Promise<void> {
         .from(partnerSegmentMembers)
         .where(eq(partnerSegmentMembers.segmentId, segment.id));
 
-      const storedSet = new Set(storedMembers.map(m => m.partnerId));
+      const storedSet = new Set(storedMembers.map((m) => m.partnerId));
       const currentSet = new Set(currentMemberIds);
 
       // Detect new joiners
-      const newJoiners = currentMemberIds.filter(id => !storedSet.has(id));
+      const newJoiners = currentMemberIds.filter((id) => !storedSet.has(id));
       // Detect leavers (for cleanup)
-      const leavers = [...storedSet].filter(id => !currentSet.has(id));
+      const leavers = [...storedSet].filter((id) => !currentSet.has(id));
 
       // Remove leavers from membership table
       if (leavers.length > 0) {
         await db
           .delete(partnerSegmentMembers)
           .where(
-            and(
-              eq(partnerSegmentMembers.segmentId, segment.id),
-              inArray(partnerSegmentMembers.partnerId, leavers)
-            )
+            and(eq(partnerSegmentMembers.segmentId, segment.id), inArray(partnerSegmentMembers.partnerId, leavers)),
           );
       }
 
       // Insert new joiners
       if (newJoiners.length > 0) {
-        await db.insert(partnerSegmentMembers).values(
-          newJoiners.map(partnerId => ({ segmentId: segment.id, partnerId }))
-        ).onConflictDoNothing();
+        await db
+          .insert(partnerSegmentMembers)
+          .values(newJoiners.map((partnerId) => ({ segmentId: segment.id, partnerId })))
+          .onConflictDoNothing();
 
         // Send alert
         await sendAlert(segment.alertDestination as AlertDestination, segment, newJoiners);

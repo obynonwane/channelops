@@ -5,10 +5,7 @@
 
 const BASE = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
 
-async function req<T>(
-  path: string,
-  init?: RequestInit
-): Promise<T> {
+async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {
     ...init,
     credentials: 'include',
@@ -48,16 +45,11 @@ export const auth = {
       body: JSON.stringify({ email, password }),
     }),
 
-  signOut: () =>
-    req('/api/auth/sign-out', { method: 'POST' }),
+  signOut: () => req('/api/auth/sign-out', { method: 'POST' }),
 
-  session: () =>
-    req<{ user?: { id: string; name: string; email: string } }>(
-      '/api/auth/get-session'
-    ),
+  session: () => req<{ user?: { id: string; name: string; email: string } }>('/api/auth/get-session'),
 
-  me: () =>
-    req<{ orgRole: string | null }>('/api/me'),
+  me: () => req<{ orgRole: string | null }>('/api/me'),
 };
 
 // ─── Announcements ─────────────────────────────────────────────────────────
@@ -83,16 +75,18 @@ export type Variant = {
 
 export const announcements = {
   list: (spaceId?: string) =>
-    req<{ announcements: Announcement[] }>(
-      `/api/announcements${spaceId ? `?spaceId=${spaceId}` : ''}`
-    ),
+    req<{ announcements: Announcement[] }>(`/api/announcements${spaceId ? `?spaceId=${spaceId}` : ''}`),
 
-  get: (id: string) =>
-    req<{ announcement: Announcement }>(
-      `/api/announcements/${id}`
-    ),
+  get: (id: string) => req<{ announcement: Announcement }>(`/api/announcements/${id}`),
 
-  create: (body: { spaceId: string; title: string; source: string; sendAt?: string; emailSubject?: string; emailDomainId?: string }) =>
+  create: (body: {
+    spaceId: string;
+    title: string;
+    source: string;
+    sendAt?: string;
+    emailSubject?: string;
+    emailDomainId?: string;
+  }) =>
     req<{ announcement: Announcement }>('/api/announcements', {
       method: 'POST',
       body: JSON.stringify(body),
@@ -109,8 +103,7 @@ export const announcements = {
       method: 'POST',
     }),
 
-  variants: (id: string) =>
-    req<{ variants: Variant[] }>(`/api/announcements/${id}/variants`),
+  variants: (id: string) => req<{ variants: Variant[] }>(`/api/announcements/${id}/variants`),
 
   test: (id: string) =>
     req<{ jobId: string }>(`/api/announcements/${id}/test`, {
@@ -140,8 +133,7 @@ export const announcements = {
       method: 'POST',
     }),
 
-  delivery: (id: string) =>
-    req<{ delivery: DeliveryRow[] }>(`/api/announcements/${id}/delivery`),
+  delivery: (id: string) => req<{ delivery: DeliveryRow[] }>(`/api/announcements/${id}/delivery`),
 
   retrySmsFailedSends: (id: string) =>
     req<{ retried: number }>(`/api/announcements/${id}/retry-sms-failed`, { method: 'POST' }),
@@ -170,10 +162,7 @@ export type DeliveryRow = {
 };
 
 export const channels = {
-  list: (spaceId?: string) =>
-    req<{ channels: Channel[] }>(
-      `/api/channels${spaceId ? `?spaceId=${spaceId}` : ''}`
-    ),
+  list: (spaceId?: string) => req<{ channels: Channel[] }>(`/api/channels${spaceId ? `?spaceId=${spaceId}` : ''}`),
 
   assign: (channelId: string, spaceId: string) =>
     req(`/api/channels/${channelId}/assign`, {
@@ -181,37 +170,37 @@ export const channels = {
       body: JSON.stringify({ spaceId }),
     }),
 
-  update: (channelId: string, body: {
-    name?: string;
-    env?: 'live' | 'test';
-    monitor?: boolean;
-    sendOnly?: boolean;
-    noiseThreshold?: 'strict' | 'balanced' | 'permissive';
-    partnerId?: string | null;
-  }) =>
+  update: (
+    channelId: string,
+    body: {
+      name?: string;
+      env?: 'live' | 'test';
+      monitor?: boolean;
+      sendOnly?: boolean;
+      noiseThreshold?: 'strict' | 'balanced' | 'permissive';
+      partnerId?: string | null;
+    },
+  ) =>
     req<{ channel: Channel }>(`/api/channels/${channelId}`, {
       method: 'PATCH',
       body: JSON.stringify(body),
     }),
 
-  delete: (channelId: string) =>
-    req(`/api/channels/${channelId}`, { method: 'DELETE' }),
+  delete: (channelId: string) => req(`/api/channels/${channelId}`, { method: 'DELETE' }),
 };
 
 // ─── Connectors ────────────────────────────────────────────────────────────
 
 export const connectors = {
   slack: {
-    connections: () =>
-      req<{ connections: unknown[] }>('/api/connectors/slack/connections'),
+    connections: () => req<{ connections: unknown[] }>('/api/connectors/slack/connections'),
     sync: (connectionId: string) =>
       req(`/api/connectors/slack/connections/${connectionId}/sync`, {
         method: 'POST',
       }),
   },
   telegram: {
-    botInfo: () =>
-      req<{ botUsername: string; startgroupBase: string }>('/api/connectors/telegram/bot-info'),
+    botInfo: () => req<{ botUsername: string; startgroupBase: string }>('/api/connectors/telegram/bot-info'),
     invite: (spaceId?: string) =>
       req<{ code: string; botUsername: string; startgroupLink: string }>('/api/connectors/telegram/invite', {
         method: 'POST',
@@ -219,11 +208,11 @@ export const connectors = {
       }),
     pollPending: (code: string) =>
       req<{ detected: boolean; expired: boolean; channel?: { id: string; name: string } }>(
-        `/api/connectors/telegram/pending/${code}`
+        `/api/connectors/telegram/pending/${code}`,
       ),
     connections: () =>
       req<{ connections: { id: string; name: string; channels: { id: string; name: string; env: string }[] }[] }>(
-        '/api/connectors/telegram/connections'
+        '/api/connectors/telegram/connections',
       ),
     addChannel: (body: { chatId: string; chatName: string; env: 'live' | 'test' }) =>
       req<{ channel: { id: string; name: string } }>('/api/connectors/telegram/channels', {
@@ -232,16 +221,14 @@ export const connectors = {
       }),
   },
   discord: {
-    connections: () =>
-      req<{ connections: unknown[] }>('/api/connectors/discord/connections'),
+    connections: () => req<{ connections: unknown[] }>('/api/connectors/discord/connections'),
     sync: (connectionId: string) =>
       req(`/api/connectors/discord/connections/${connectionId}/sync`, {
         method: 'POST',
       }),
   },
   email: {
-    connections: () =>
-      req<{ connections: unknown[] }>('/api/connectors/email/connections'),
+    connections: () => req<{ connections: unknown[] }>('/api/connectors/email/connections'),
     connect: (body: { domain: string; fromName: string; fromEmail: string }) =>
       req<{ connectionId: string }>('/api/connectors/email/connect', {
         method: 'POST',
@@ -249,7 +236,7 @@ export const connectors = {
       }),
     dns: (connectionId: string) =>
       req<{ records: { type: string; name: string; value: string; purpose: string; verified: boolean }[] }>(
-        `/api/connectors/email/connections/${connectionId}/dns`
+        `/api/connectors/email/connections/${connectionId}/dns`,
       ),
     verify: (connectionId: string) =>
       req<{ verified: boolean; message: string }>(`/api/connectors/email/connections/${connectionId}/verify`, {
@@ -262,8 +249,7 @@ export const connectors = {
         method: 'POST',
         body: JSON.stringify(body),
       }),
-    connections: () =>
-      req<{ connections: unknown[] }>('/api/connectors/whatsapp/connections'),
+    connections: () => req<{ connections: unknown[] }>('/api/connectors/whatsapp/connections'),
   },
   mattermost: {
     connect: (body: { webhookUrl: string; channelName: string }) =>
@@ -271,8 +257,7 @@ export const connectors = {
         method: 'POST',
         body: JSON.stringify(body),
       }),
-    connections: () =>
-      req<{ connections: unknown[] }>('/api/connectors/mattermost/connections'),
+    connections: () => req<{ connections: unknown[] }>('/api/connectors/mattermost/connections'),
     disconnect: (id: string) =>
       req<{ ok: boolean }>(`/api/connectors/mattermost/connections/${id}`, { method: 'DELETE' }),
   },
@@ -282,10 +267,8 @@ export const connectors = {
         method: 'POST',
         body: JSON.stringify(body),
       }),
-    connections: () =>
-      req<{ connections: unknown[] }>('/api/connectors/teams/connections'),
-    disconnect: (id: string) =>
-      req<{ ok: boolean }>(`/api/connectors/teams/connections/${id}`, { method: 'DELETE' }),
+    connections: () => req<{ connections: unknown[] }>('/api/connectors/teams/connections'),
+    disconnect: (id: string) => req<{ ok: boolean }>(`/api/connectors/teams/connections/${id}`, { method: 'DELETE' }),
   },
   google_chat: {
     connect: (body: { webhookUrl: string; spaceName: string }) =>
@@ -293,8 +276,7 @@ export const connectors = {
         method: 'POST',
         body: JSON.stringify(body),
       }),
-    connections: () =>
-      req<{ connections: unknown[] }>('/api/connectors/google-chat/connections'),
+    connections: () => req<{ connections: unknown[] }>('/api/connectors/google-chat/connections'),
     disconnect: (id: string) =>
       req<{ ok: boolean }>(`/api/connectors/google-chat/connections/${id}`, { method: 'DELETE' }),
   },
@@ -304,10 +286,8 @@ export const connectors = {
         method: 'POST',
         body: JSON.stringify(body),
       }),
-    connections: () =>
-      req<{ connections: unknown[] }>('/api/connectors/line/connections'),
-    disconnect: (id: string) =>
-      req<{ ok: boolean }>(`/api/connectors/line/connections/${id}`, { method: 'DELETE' }),
+    connections: () => req<{ connections: unknown[] }>('/api/connectors/line/connections'),
+    disconnect: (id: string) => req<{ ok: boolean }>(`/api/connectors/line/connections/${id}`, { method: 'DELETE' }),
   },
   viber: {
     connect: (body: { botToken: string; botName: string }) =>
@@ -315,10 +295,8 @@ export const connectors = {
         method: 'POST',
         body: JSON.stringify(body),
       }),
-    connections: () =>
-      req<{ connections: unknown[] }>('/api/connectors/viber/connections'),
-    disconnect: (id: string) =>
-      req<{ ok: boolean }>(`/api/connectors/viber/connections/${id}`, { method: 'DELETE' }),
+    connections: () => req<{ connections: unknown[] }>('/api/connectors/viber/connections'),
+    disconnect: (id: string) => req<{ ok: boolean }>(`/api/connectors/viber/connections/${id}`, { method: 'DELETE' }),
   },
 };
 
@@ -345,17 +323,18 @@ export type Conversation = {
 export const conversations = {
   list: (params?: { status?: string; type?: string; held?: string; spaceId?: string }) => {
     const qs = params
-      ? '?' + new URLSearchParams(
-          Object.fromEntries(
-            Object.entries(params).filter(([, v]) => v !== undefined) as [string, string][]
-          )
+      ? '?' +
+        new URLSearchParams(
+          Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined) as [string, string][]),
         ).toString()
       : '';
     return req<{ conversations: Conversation[] }>(`/api/conversations${qs}`);
   },
-  get: (id: string) =>
-    req<{ conversation: Conversation & { messages: unknown[] } }>(`/api/conversations/${id}`),
-  update: (id: string, body: { status?: Conversation['status']; assigneeId?: string | null; priority?: Conversation['priority'] }) =>
+  get: (id: string) => req<{ conversation: Conversation & { messages: unknown[] } }>(`/api/conversations/${id}`),
+  update: (
+    id: string,
+    body: { status?: Conversation['status']; assigneeId?: string | null; priority?: Conversation['priority'] },
+  ) =>
     req<{ conversation: Conversation }>(`/api/conversations/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(body),
@@ -396,16 +375,35 @@ export type Partner = {
 
 export const partners = {
   list: (spaceId: string, engagement?: 'active' | 'at_risk' | 'inactive') =>
-    req<{ partners: Partner[] }>(
-      `/api/partners?spaceId=${spaceId}${engagement ? `&engagement=${engagement}` : ''}`
+    req<{ partners: Partner[] }>(`/api/partners?spaceId=${spaceId}${engagement ? `&engagement=${engagement}` : ''}`),
+  get: (id: string) =>
+    req<{ partner: Partner & { channels: { id: string; name: string; platform: string; env: string }[] } }>(
+      `/api/partners/${id}`,
     ),
-  get: (id: string) => req<{ partner: Partner & { channels: { id: string; name: string; platform: string; env: string }[] } }>(`/api/partners/${id}`),
-  create: (body: { spaceId: string; name: string; description?: string; contactName?: string; contactEmail?: string; website?: string; tags?: string[] }) =>
+  create: (body: {
+    spaceId: string;
+    name: string;
+    description?: string;
+    contactName?: string;
+    contactEmail?: string;
+    website?: string;
+    tags?: string[];
+  }) =>
     req<{ partner: Partner }>('/api/partners', {
       method: 'POST',
       body: JSON.stringify(body),
     }),
-  update: (id: string, body: Partial<{ name: string; description: string; contactName: string; contactEmail: string; website: string; tags: string[] }>) =>
+  update: (
+    id: string,
+    body: Partial<{
+      name: string;
+      description: string;
+      contactName: string;
+      contactEmail: string;
+      website: string;
+      tags: string[];
+    }>,
+  ) =>
     req<{ partner: Partner }>(`/api/partners/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(body),
@@ -448,33 +446,33 @@ export const spaces = {
       method: 'POST',
       body: JSON.stringify(body),
     }),
-  update: (id: string, body: { name?: string; description?: string | null; approvalMode?: boolean; status?: 'active' | 'archived' }) =>
+  update: (
+    id: string,
+    body: { name?: string; description?: string | null; approvalMode?: boolean; status?: 'active' | 'archived' },
+  ) =>
     req<{ space: Space }>(`/api/spaces/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(body),
     }),
-  archive: (id: string) =>
-    req<{ space: Space }>(`/api/spaces/${id}/archive`, { method: 'POST' }),
-  unarchive: (id: string) =>
-    req<{ space: Space }>(`/api/spaces/${id}/unarchive`, { method: 'POST' }),
+  archive: (id: string) => req<{ space: Space }>(`/api/spaces/${id}/archive`, { method: 'POST' }),
+  unarchive: (id: string) => req<{ space: Space }>(`/api/spaces/${id}/unarchive`, { method: 'POST' }),
   crossSpaceSend: (body: { announcementId: string; sendAt?: string }) =>
     req<{ spaces: Space[]; announcements: unknown[] }>('/api/spaces/cross-space-send', {
       method: 'POST',
       body: JSON.stringify(body),
     }),
-  patchEmailSender: (spaceId: string, body: { emailDomainId?: string | null; emailFromAddress?: string; emailFromName?: string }) =>
+  patchEmailSender: (
+    spaceId: string,
+    body: { emailDomainId?: string | null; emailFromAddress?: string; emailFromName?: string },
+  ) =>
     req<{ space: Space }>(`/api/spaces/${spaceId}/email-sender`, {
       method: 'PATCH',
       body: JSON.stringify(body),
     }),
-  directory: () =>
-    req<{ spaces: (Space & { isMember: boolean })[] }>('/api/spaces/directory'),
-  join: (id: string) =>
-    req<{ ok: boolean }>(`/api/spaces/${id}/join`, { method: 'POST' }),
-  leave: (id: string) =>
-    req<{ ok: boolean }>(`/api/spaces/${id}/leave`, { method: 'POST' }),
-  members: (id: string) =>
-    req<{ members: SpaceMember[] }>(`/api/spaces/${id}/members`),
+  directory: () => req<{ spaces: (Space & { isMember: boolean })[] }>('/api/spaces/directory'),
+  join: (id: string) => req<{ ok: boolean }>(`/api/spaces/${id}/join`, { method: 'POST' }),
+  leave: (id: string) => req<{ ok: boolean }>(`/api/spaces/${id}/leave`, { method: 'POST' }),
+  members: (id: string) => req<{ members: SpaceMember[] }>(`/api/spaces/${id}/members`),
 };
 
 // ─── Reminders ─────────────────────────────────────────────────────────────
@@ -504,11 +502,8 @@ export type ReminderTarget = {
 
 export const reminders = {
   list: (spaceId?: string) =>
-    req<{ reminders: ReminderConfig[] }>(
-      `/api/reminders${spaceId ? `?spaceId=${spaceId}` : ''}`
-    ),
-  get: (id: string) =>
-    req<{ reminder: ReminderConfig; targets: ReminderTarget[] }>(`/api/reminders/${id}`),
+    req<{ reminders: ReminderConfig[] }>(`/api/reminders${spaceId ? `?spaceId=${spaceId}` : ''}`),
+  get: (id: string) => req<{ reminder: ReminderConfig; targets: ReminderTarget[] }>(`/api/reminders/${id}`),
   create: (body: {
     spaceId: string;
     title: string;
@@ -522,12 +517,9 @@ export const reminders = {
       method: 'POST',
       body: JSON.stringify(body),
     }),
-  pause: (id: string) =>
-    req(`/api/reminders/${id}/pause`, { method: 'POST' }),
-  resume: (id: string) =>
-    req(`/api/reminders/${id}/resume`, { method: 'POST' }),
-  end: (id: string) =>
-    req(`/api/reminders/${id}/end`, { method: 'POST' }),
+  pause: (id: string) => req(`/api/reminders/${id}/pause`, { method: 'POST' }),
+  resume: (id: string) => req(`/api/reminders/${id}/resume`, { method: 'POST' }),
+  end: (id: string) => req(`/api/reminders/${id}/end`, { method: 'POST' }),
 };
 
 // ─── Team ──────────────────────────────────────────────────────────────────
@@ -561,21 +553,15 @@ export const team = {
 
   invites: () => req<{ invites: PendingInvite[] }>('/api/team/invites'),
 
-  invite: (body: {
-    email: string;
-    orgRole?: 'org_admin' | null;
-    spaces: Array<{ spaceId: string; role: string }>;
-  }) =>
+  invite: (body: { email: string; orgRole?: 'org_admin' | null; spaces: Array<{ spaceId: string; role: string }> }) =>
     req<{ invite: PendingInvite }>('/api/team/invite', {
       method: 'POST',
       body: JSON.stringify(body),
     }),
 
-  revokeInvite: (id: string) =>
-    req<{ ok: boolean }>(`/api/team/invites/${id}`, { method: 'DELETE' }),
+  revokeInvite: (id: string) => req<{ ok: boolean }>(`/api/team/invites/${id}`, { method: 'DELETE' }),
 
-  resendInvite: (id: string) =>
-    req<{ ok: boolean }>(`/api/team/invites/${id}/resend`, { method: 'POST' }),
+  resendInvite: (id: string) => req<{ ok: boolean }>(`/api/team/invites/${id}/resend`, { method: 'POST' }),
 
   transferOwnership: (newOwnerId: string) =>
     req<{ ok: boolean }>('/api/team/transfer-ownership', {
@@ -586,7 +572,9 @@ export const team = {
 
 export const onboarding = {
   status: () =>
-    req<{ channelConnected: boolean; testSent: boolean; teammateInvited: boolean; complete: boolean }>('/api/onboarding/status'),
+    req<{ channelConnected: boolean; testSent: boolean; teammateInvited: boolean; complete: boolean }>(
+      '/api/onboarding/status',
+    ),
 };
 
 export const invites = {
@@ -622,8 +610,7 @@ export type ScimToken = {
 };
 
 export const security = {
-  getMfaEnforcement: () =>
-    req<{ mfaRequired: boolean; ssoOnly: boolean }>('/api/security/mfa-enforcement'),
+  getMfaEnforcement: () => req<{ mfaRequired: boolean; ssoOnly: boolean }>('/api/security/mfa-enforcement'),
 
   setMfaEnforcement: (mfaRequired: boolean) =>
     req<{ mfaRequired: boolean }>('/api/security/mfa-enforcement', {
@@ -631,11 +618,9 @@ export const security = {
       body: JSON.stringify({ mfaRequired }),
     }),
 
-  getSso: () =>
-    req<{ config: SsoConfig | null }>('/api/security/sso'),
+  getSso: () => req<{ config: SsoConfig | null }>('/api/security/sso'),
 
-  getSpMetadata: () =>
-    fetch(`${BASE}/api/security/sso/sp-metadata`, { credentials: 'include' }).then(r => r.text()),
+  getSpMetadata: () => fetch(`${BASE}/api/security/sso/sp-metadata`, { credentials: 'include' }).then((r) => r.text()),
 
   saveSso: (body: {
     idpMetadataUrl?: string;
@@ -650,8 +635,7 @@ export const security = {
       body: JSON.stringify(body),
     }),
 
-  deleteSso: () =>
-    req<{ ok: boolean }>('/api/security/sso', { method: 'DELETE' }),
+  deleteSso: () => req<{ ok: boolean }>('/api/security/sso', { method: 'DELETE' }),
 
   setSsoOnly: (ssoOnly: boolean) =>
     req<{ ssoOnly: boolean }>('/api/security/sso/sso-only', {
@@ -659,14 +643,11 @@ export const security = {
       body: JSON.stringify({ ssoOnly }),
     }),
 
-  generateBackupCodes: () =>
-    req<{ codes: string[] }>('/api/security/backup-codes/generate', { method: 'POST' }),
+  generateBackupCodes: () => req<{ codes: string[] }>('/api/security/backup-codes/generate', { method: 'POST' }),
 
-  viewBackupCodes: () =>
-    req<{ codes: string[] }>('/api/security/backup-codes/view'),
+  viewBackupCodes: () => req<{ codes: string[] }>('/api/security/backup-codes/view'),
 
-  listScimTokens: () =>
-    req<{ tokens: ScimToken[] }>('/api/security/scim/tokens'),
+  listScimTokens: () => req<{ tokens: ScimToken[] }>('/api/security/scim/tokens'),
 
   createScimToken: (name: string) =>
     req<{ token: ScimToken & { rawToken: string } }>('/api/security/scim/tokens', {
@@ -674,8 +655,7 @@ export const security = {
       body: JSON.stringify({ name }),
     }),
 
-  deleteScimToken: (id: string) =>
-    req<{ ok: boolean }>(`/api/security/scim/tokens/${id}`, { method: 'DELETE' }),
+  deleteScimToken: (id: string) => req<{ ok: boolean }>(`/api/security/scim/tokens/${id}`, { method: 'DELETE' }),
 };
 
 // ─── Agent Triggers ────────────────────────────────────────────────────────
@@ -769,14 +749,22 @@ export type AuditEntry = {
 };
 
 export const audit = {
-  list: (params?: { from?: string; to?: string; search?: string; limit?: number; offset?: number; spaceId?: string }) => {
+  list: (params?: {
+    from?: string;
+    to?: string;
+    search?: string;
+    limit?: number;
+    offset?: number;
+    spaceId?: string;
+  }) => {
     const qs = params
-      ? '?' + new URLSearchParams(
+      ? '?' +
+        new URLSearchParams(
           Object.fromEntries(
             Object.entries(params)
               .filter(([, v]) => v !== undefined)
-              .map(([k, v]) => [k, String(v)])
-          )
+              .map(([k, v]) => [k, String(v)]),
+          ),
         ).toString()
       : '';
     return req<{ entries: AuditEntry[]; limit: number; offset: number }>(`/api/audit${qs}`);
@@ -811,8 +799,7 @@ export const labels = {
       method: 'PATCH',
       body: JSON.stringify(body),
     }),
-  delete: (id: string) =>
-    req<{ deleted: boolean }>(`/api/labels/${id}`, { method: 'DELETE' }),
+  delete: (id: string) => req<{ deleted: boolean }>(`/api/labels/${id}`, { method: 'DELETE' }),
 };
 
 // ─── Routing Rules ─────────────────────────────────────────────────────────
@@ -839,10 +826,8 @@ export const routingRules = {
       method: 'PATCH',
       body: JSON.stringify(body),
     }),
-  delete: (id: string) =>
-    req<{ deleted: boolean }>(`/api/routing-rules/${id}`, { method: 'DELETE' }),
-  applyDefaults: () =>
-    req<{ created: number }>('/api/routing-rules/apply-defaults', { method: 'POST' }),
+  delete: (id: string) => req<{ deleted: boolean }>(`/api/routing-rules/${id}`, { method: 'DELETE' }),
+  applyDefaults: () => req<{ created: number }>('/api/routing-rules/apply-defaults', { method: 'POST' }),
 };
 
 // ─── Notification Preferences ──────────────────────────────────────────────
@@ -850,13 +835,13 @@ export const routingRules = {
 export const notificationPreferences = {
   get: () =>
     req<{ preferences: { emailOn: string[]; slackOn: string[] }; validEvents: string[] }>(
-      '/api/notification-preferences'
+      '/api/notification-preferences',
     ),
   update: (body: { emailOn?: string[]; slackOn?: string[] }) =>
-    req<{ preferences: { emailOn: string[]; slackOn: string[] } }>(
-      '/api/notification-preferences',
-      { method: 'PATCH', body: JSON.stringify(body) }
-    ),
+    req<{ preferences: { emailOn: string[]; slackOn: string[] } }>('/api/notification-preferences', {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    }),
 };
 
 // ─── Endpoint Monitors ─────────────────────────────────────────────────────
@@ -891,8 +876,7 @@ export type MonitorResult = {
 
 export const endpointMonitors = {
   list: () => req<{ monitors: EndpointMonitor[] }>('/api/endpoint-monitors'),
-  get: (id: string) =>
-    req<{ monitor: EndpointMonitor; results: MonitorResult[] }>(`/api/endpoint-monitors/${id}`),
+  get: (id: string) => req<{ monitor: EndpointMonitor; results: MonitorResult[] }>(`/api/endpoint-monitors/${id}`),
   create: (body: {
     name: string;
     url: string;
@@ -905,16 +889,27 @@ export const endpointMonitors = {
     alertContacts?: string[];
     alertOnRecovery?: boolean;
     failThreshold?: number;
-  }) => req<{ monitor: EndpointMonitor }>('/api/endpoint-monitors', {
-    method: 'POST',
-    body: JSON.stringify(body),
-  }),
-  update: (id: string, body: Partial<{
-    name: string; url: string; method: 'GET' | 'HEAD' | 'POST';
-    intervalSeconds: number; timeoutMs: number; expectedStatus: number;
-    headers: Record<string, string>; body: string;
-    alertContacts: string[]; alertOnRecovery: boolean; failThreshold: number;
-  }>) =>
+  }) =>
+    req<{ monitor: EndpointMonitor }>('/api/endpoint-monitors', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  update: (
+    id: string,
+    body: Partial<{
+      name: string;
+      url: string;
+      method: 'GET' | 'HEAD' | 'POST';
+      intervalSeconds: number;
+      timeoutMs: number;
+      expectedStatus: number;
+      headers: Record<string, string>;
+      body: string;
+      alertContacts: string[];
+      alertOnRecovery: boolean;
+      failThreshold: number;
+    }>,
+  ) =>
     req<{ monitor: EndpointMonitor }>(`/api/endpoint-monitors/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(body),
@@ -924,25 +919,30 @@ export const endpointMonitors = {
   resume: (id: string) => req<{ monitor: EndpointMonitor }>(`/api/endpoint-monitors/${id}/resume`, { method: 'POST' }),
   history: (id: string, params?: { from?: string; to?: string }) => {
     const qs = params
-      ? '?' + new URLSearchParams(Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined) as [string, string][])).toString()
+      ? '?' +
+        new URLSearchParams(
+          Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined) as [string, string][]),
+        ).toString()
       : '';
-    return req<{ results: MonitorResult[]; uptime: number; p95Ms: number | null }>(`/api/endpoint-monitors/${id}/history${qs}`);
+    return req<{ results: MonitorResult[]; uptime: number; p95Ms: number | null }>(
+      `/api/endpoint-monitors/${id}/history${qs}`,
+    );
   },
   incidents: (id: string) =>
     req<{ incidents: Array<{ id: string; startedAt: string; resolvedAt: string | null; duration: number | null }> }>(
-      `/api/endpoint-monitors/${id}/incidents`
+      `/api/endpoint-monitors/${id}/incidents`,
     ),
   addMaintenanceWindow: (id: string, body: { label?: string; startsAt: string; endsAt: string }) =>
     req<{ window: { id: string; label: string | null; startsAt: string; endsAt: string } }>(
       `/api/endpoint-monitors/${id}/maintenance`,
-      { method: 'POST', body: JSON.stringify(body) }
+      { method: 'POST', body: JSON.stringify(body) },
     ),
   deleteMaintenanceWindow: (id: string, windowId: string) =>
     req(`/api/endpoint-monitors/${id}/maintenance/${windowId}`, { method: 'DELETE' }),
   test: (id: string) =>
     req<{ status: 'up' | 'down'; statusCode: number | null; responseMs: number | null; errorMessage: string | null }>(
       `/api/endpoint-monitors/${id}/test`,
-      { method: 'POST' }
+      { method: 'POST' },
     ),
 };
 
@@ -977,8 +977,7 @@ export type CnameDnsRecord = {
 };
 
 export const branding = {
-  get: () =>
-    req<{ branding: OrgBranding }>('/api/branding'),
+  get: () => req<{ branding: OrgBranding }>('/api/branding'),
 
   update: (body: Partial<Pick<OrgBranding, 'displayName' | 'logoUrl' | 'emailFromName' | 'customDomain'>>) =>
     req<{ branding: OrgBranding }>('/api/branding', {
@@ -987,38 +986,34 @@ export const branding = {
     }),
 
   registerEmailDomain: (domain: string) =>
-    req<{ domain: { id: string; name: string; status: string; records: DnsRecord[] } }>(
-      '/api/branding/email-domain',
-      { method: 'POST', body: JSON.stringify({ domain }) }
-    ),
+    req<{ domain: { id: string; name: string; status: string; records: DnsRecord[] } }>('/api/branding/email-domain', {
+      method: 'POST',
+      body: JSON.stringify({ domain }),
+    }),
 
   getEmailDomainDns: () =>
-    req<{ domain: string; status: string; verified: boolean; records: DnsRecord[] }>(
-      '/api/branding/email-domain/dns'
-    ),
+    req<{ domain: string; status: string; verified: boolean; records: DnsRecord[] }>('/api/branding/email-domain/dns'),
 
   verifyEmailDomain: () =>
-    req<{ domain: string; status: string; verified: boolean }>(
-      '/api/branding/email-domain/verify',
-      { method: 'POST' }
-    ),
+    req<{ domain: string; status: string; verified: boolean }>('/api/branding/email-domain/verify', { method: 'POST' }),
 
-  removeEmailDomain: () =>
-    req<{ ok: boolean }>('/api/branding/email-domain', { method: 'DELETE' }),
+  removeEmailDomain: () => req<{ ok: boolean }>('/api/branding/email-domain', { method: 'DELETE' }),
 
   getCustomDomain: () =>
-    req<{ domain: string | null; verified: boolean; verifiedAt: string | null; dnsRecords: CnameDnsRecord[]; cnameTarget: string }>(
-      '/api/branding/custom-domain'
-    ),
+    req<{
+      domain: string | null;
+      verified: boolean;
+      verifiedAt: string | null;
+      dnsRecords: CnameDnsRecord[];
+      cnameTarget: string;
+    }>('/api/branding/custom-domain'),
 
   verifyCustomDomain: () =>
-    req<{ verified: boolean; message: string; domain: string }>(
-      '/api/branding/custom-domain/verify',
-      { method: 'POST' }
-    ),
+    req<{ verified: boolean; message: string; domain: string }>('/api/branding/custom-domain/verify', {
+      method: 'POST',
+    }),
 
-  removeCustomDomain: () =>
-    req<{ ok: boolean }>('/api/branding/custom-domain', { method: 'DELETE' }),
+  removeCustomDomain: () => req<{ ok: boolean }>('/api/branding/custom-domain', { method: 'DELETE' }),
 };
 
 // ─── Link Unfurl ───────────────────────────────────────────────────────────
@@ -1043,12 +1038,9 @@ export const unfurl = {
 // ─── Emergency Stop ────────────────────────────────────────────────────────
 
 export const emergencyStop = {
-  get: () =>
-    req<{ active: boolean; activatedAt: string | null }>('/api/emergency-stop'),
-  activate: () =>
-    req<{ ok: boolean }>('/api/emergency-stop/activate', { method: 'POST' }),
-  deactivate: () =>
-    req<{ ok: boolean }>('/api/emergency-stop/deactivate', { method: 'POST' }),
+  get: () => req<{ active: boolean; activatedAt: string | null }>('/api/emergency-stop'),
+  activate: () => req<{ ok: boolean }>('/api/emergency-stop/activate', { method: 'POST' }),
+  deactivate: () => req<{ ok: boolean }>('/api/emergency-stop/deactivate', { method: 'POST' }),
 };
 
 // ─── Announcement Templates ────────────────────────────────────────────────
@@ -1066,20 +1058,21 @@ export type AnnouncementTemplate = {
 };
 
 export const announcementTemplates = {
-  list: () =>
-    req<{ templates: AnnouncementTemplate[] }>('/api/announcement-templates'),
+  list: () => req<{ templates: AnnouncementTemplate[] }>('/api/announcement-templates'),
   create: (body: { name: string; source: string; category?: string; description?: string; visibility?: string }) =>
     req<{ template: AnnouncementTemplate }>('/api/announcement-templates', {
       method: 'POST',
       body: JSON.stringify(body),
     }),
-  update: (id: string, body: Partial<{ name: string; source: string; category: string; description: string; visibility: string }>) =>
+  update: (
+    id: string,
+    body: Partial<{ name: string; source: string; category: string; description: string; visibility: string }>,
+  ) =>
     req<{ template: AnnouncementTemplate }>(`/api/announcement-templates/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(body),
     }),
-  delete: (id: string) =>
-    req<{ ok: boolean }>(`/api/announcement-templates/${id}`, { method: 'DELETE' }),
+  delete: (id: string) => req<{ ok: boolean }>(`/api/announcement-templates/${id}`, { method: 'DELETE' }),
 };
 
 // ─── Announcement Versions ─────────────────────────────────────────────────
@@ -1120,9 +1113,13 @@ export const announcementCorrections = {
 
 export const partnerFrequency = {
   get: (partnerId: string) =>
-    req<{ partnerId: string; name: string; sentThisWeek: number; warnThreshold: number | null; blockThreshold: number | null }>(
-      `/api/partners/${partnerId}/frequency`
-    ),
+    req<{
+      partnerId: string;
+      name: string;
+      sentThisWeek: number;
+      warnThreshold: number | null;
+      blockThreshold: number | null;
+    }>(`/api/partners/${partnerId}/frequency`),
 };
 
 // ─── Approval availability (OOO) ──────────────────────────────────────────
@@ -1226,8 +1223,7 @@ export const customFields = {
 };
 
 export const segments = {
-  list: (spaceId: string) =>
-    req<{ segments: Segment[] }>(`/api/personalization/spaces/${spaceId}/segments`),
+  list: (spaceId: string) => req<{ segments: Segment[] }>(`/api/personalization/spaces/${spaceId}/segments`),
   create: (spaceId: string, body: { name: string; rules: SegmentRule[] }) =>
     req<{ segment: Segment }>(`/api/personalization/spaces/${spaceId}/segments`, {
       method: 'POST',
@@ -1247,12 +1243,19 @@ export const segments = {
 export const designatedContacts = {
   list: (partnerId: string) =>
     req<{ contacts: DesignatedContact[] }>(`/api/personalization/partners/${partnerId}/designated-contacts`),
-  create: (partnerId: string, body: { name: string; email?: string; phone?: string; platform?: string; platformId?: string; isPrimary: boolean }) =>
+  create: (
+    partnerId: string,
+    body: { name: string; email?: string; phone?: string; platform?: string; platformId?: string; isPrimary: boolean },
+  ) =>
     req<{ contact: DesignatedContact }>(`/api/personalization/partners/${partnerId}/designated-contacts`, {
       method: 'POST',
       body: JSON.stringify(body),
     }),
-  update: (partnerId: string, id: string, body: { name: string; email?: string; phone?: string; platform?: string; platformId?: string; isPrimary: boolean }) =>
+  update: (
+    partnerId: string,
+    id: string,
+    body: { name: string; email?: string; phone?: string; platform?: string; platformId?: string; isPrimary: boolean },
+  ) =>
     req<{ contact: DesignatedContact }>(`/api/personalization/partners/${partnerId}/designated-contacts/${id}`, {
       method: 'PUT',
       body: JSON.stringify(body),
@@ -1262,7 +1265,7 @@ export const designatedContacts = {
   sendVerificationPing: (partnerId: string, id: string) =>
     req<{ ok: boolean; method?: string; to?: string; error?: string }>(
       `/api/personalization/partners/${partnerId}/designated-contacts/${id}/verify`,
-      { method: 'POST' }
+      { method: 'POST' },
     ),
 };
 
@@ -1273,8 +1276,12 @@ export const analytics = {
     req<{
       byPlatform: { platform: string; sent: number; delivered: number; failed: number; rate: number }[];
       trend: { date: string; sent: number; delivered: number }[];
-      totalSent: number; totalDelivered: number; totalFailed: number;
-    }>(`/api/analytics/delivery${new URLSearchParams({ ...(from && { from }), ...(to && { to }), ...(spaceId && { spaceId }) }).toString() ? '?' + new URLSearchParams({ ...(from && { from }), ...(to && { to }), ...(spaceId && { spaceId }) }).toString() : ''}`),
+      totalSent: number;
+      totalDelivered: number;
+      totalFailed: number;
+    }>(
+      `/api/analytics/delivery${new URLSearchParams({ ...(from && { from }), ...(to && { to }), ...(spaceId && { spaceId }) }).toString() ? '?' + new URLSearchParams({ ...(from && { from }), ...(to && { to }), ...(spaceId && { spaceId }) }).toString() : ''}`,
+    ),
 
   acknowledgments: (spaceId?: string) =>
     req<{
@@ -1285,13 +1292,20 @@ export const analytics = {
 
   platforms: (spaceId?: string) =>
     req<{
-      platforms: { platform: string; channelCount: number; deliveryRate: number; ackRate: number; avgResponseHours: number }[];
+      platforms: {
+        platform: string;
+        channelCount: number;
+        deliveryRate: number;
+        ackRate: number;
+        avgResponseHours: number;
+      }[];
     }>(`/api/analytics/platforms${spaceId ? `?spaceId=${spaceId}` : ''}`),
 
   links: (spaceId?: string) =>
     req<{
       topLinks: { shortCode: string; originalUrl: string; clicks: number; uniquePartners: number }[];
-      totalClicks: number; clickToAckRate: number;
+      totalClicks: number;
+      clickToAckRate: number;
     }>(`/api/analytics/links${spaceId ? `?spaceId=${spaceId}` : ''}`),
 };
 
@@ -1311,22 +1325,42 @@ export const search = {
 
 export const campaigns = {
   list: (spaceId?: string) =>
-    req<{ campaigns: { id: string; name: string; description: string | null; status: string; spaceId: string; createdAt: string; announcementCount: number }[] }>(
-      `/api/campaigns${spaceId ? `?spaceId=${spaceId}` : ''}`
-    ),
+    req<{
+      campaigns: {
+        id: string;
+        name: string;
+        description: string | null;
+        status: string;
+        spaceId: string;
+        createdAt: string;
+        announcementCount: number;
+      }[];
+    }>(`/api/campaigns${spaceId ? `?spaceId=${spaceId}` : ''}`),
   get: (id: string) =>
     req<{
       campaign: { id: string; name: string; description: string | null; status: string };
-      announcements: { id: string; announcementId: string; sendOrder: number; title: string; status: string; createdAt: string }[];
+      announcements: {
+        id: string;
+        announcementId: string;
+        sendOrder: number;
+        title: string;
+        status: string;
+        createdAt: string;
+      }[];
     }>(`/api/campaigns/${id}`),
   create: (name: string, spaceId: string, description?: string) =>
-    req<{ campaign: { id: string } }>('/api/campaigns', { method: 'POST', body: JSON.stringify({ name, spaceId, ...(description && { description }) }) }),
+    req<{ campaign: { id: string } }>('/api/campaigns', {
+      method: 'POST',
+      body: JSON.stringify({ name, spaceId, ...(description && { description }) }),
+    }),
   update: (id: string, body: { name?: string; description?: string; status?: string }) =>
     req<{ campaign: { id: string } }>(`/api/campaigns/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
-  delete: (id: string) =>
-    req(`/api/campaigns/${id}`, { method: 'DELETE' }),
+  delete: (id: string) => req(`/api/campaigns/${id}`, { method: 'DELETE' }),
   addAnnouncement: (campaignId: string, announcementId: string, sendOrder?: number) =>
-    req<{ item: { id: string } }>(`/api/campaigns/${campaignId}/announcements`, { method: 'POST', body: JSON.stringify({ announcementId, ...(sendOrder !== undefined && { sendOrder }) }) }),
+    req<{ item: { id: string } }>(`/api/campaigns/${campaignId}/announcements`, {
+      method: 'POST',
+      body: JSON.stringify({ announcementId, ...(sendOrder !== undefined && { sendOrder }) }),
+    }),
   removeAnnouncement: (campaignId: string, annId: string) =>
     req(`/api/campaigns/${campaignId}/announcements/${annId}`, { method: 'DELETE' }),
 };
@@ -1364,19 +1398,26 @@ export const smsRegistration = {
     brandType: 'STANDARD' | 'STARTER';
     vertical: string;
     websiteUrl: string;
-  }) => req<{ ok: boolean; brandSid: string | null }>('/api/sms/registration/brand', {
-    method: 'POST', body: JSON.stringify(body),
-  }),
-  checkBrand: () => req<{ brandStatus: string; brandFailureReason: string | null }>('/api/sms/registration/brand/check', { method: 'POST', body: '{}' }),
-  submitCampaign: (body: {
-    useCase: string;
-    description: string;
-    sampleMessage1: string;
-    sampleMessage2: string;
-  }) => req<{ ok: boolean; campaignSid: string | null }>('/api/sms/registration/campaign', {
-    method: 'POST', body: JSON.stringify(body),
-  }),
-  checkCampaign: () => req<{ campaignStatus: string; campaignFailureReason: string | null }>('/api/sms/registration/campaign/check', { method: 'POST', body: '{}' }),
+  }) =>
+    req<{ ok: boolean; brandSid: string | null }>('/api/sms/registration/brand', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  checkBrand: () =>
+    req<{ brandStatus: string; brandFailureReason: string | null }>('/api/sms/registration/brand/check', {
+      method: 'POST',
+      body: '{}',
+    }),
+  submitCampaign: (body: { useCase: string; description: string; sampleMessage1: string; sampleMessage2: string }) =>
+    req<{ ok: boolean; campaignSid: string | null }>('/api/sms/registration/campaign', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  checkCampaign: () =>
+    req<{ campaignStatus: string; campaignFailureReason: string | null }>('/api/sms/registration/campaign/check', {
+      method: 'POST',
+      body: '{}',
+    }),
 };
 
 // ─── SMS Credits ─────────────────────────────────────────────────────────────
@@ -1450,18 +1491,19 @@ export const viberCredits = {
   classify: (text: string) =>
     req<{ category: 'promotional' | 'transactional'; confidence: string; reason: string }>(
       '/api/viber-credits/classify',
-      { method: 'POST', body: JSON.stringify({ text }) }
+      { method: 'POST', body: JSON.stringify({ text }) },
     ),
 };
 
 export const lineCredits = {
-  get: () => req<{
-    balance: number;
-    transactions: LineCreditTransaction[];
-    monthlyUsed: number;
-    monthlyQuota: number;
-    creditRate: number;
-  }>('/api/line-credits'),
+  get: () =>
+    req<{
+      balance: number;
+      transactions: LineCreditTransaction[];
+      monthlyUsed: number;
+      monthlyQuota: number;
+      creditRate: number;
+    }>('/api/line-credits'),
   purchase: (block: 'starter' | 'standard' | 'pro' | 'volume') =>
     req<{ balance: number; added: number }>('/api/line-credits/purchase', {
       method: 'POST',
@@ -1479,22 +1521,23 @@ export const waCredits = {
   classify: (text: string) =>
     req<{ category: WaCategory; confidence: 'high' | 'medium' | 'low'; reason: string }>(
       '/api/whatsapp-credits/classify',
-      { method: 'POST', body: JSON.stringify({ text }) }
+      { method: 'POST', body: JSON.stringify({ text }) },
     ),
   estimate: (announcementId: string) =>
     req<{ category: WaCategory; totalCredits: number; channelCount: number; currentBalance: number }>(
       '/api/whatsapp-credits/estimate',
-      { method: 'POST', body: JSON.stringify({ announcementId }) }
+      { method: 'POST', body: JSON.stringify({ announcementId }) },
     ),
 };
 
 export const emailUsage = {
-  get: () => req<{
-    used: number;
-    cap: number;
-    remaining: number;
-    overageRatePerThousandCents: number;
-  }>('/api/email-usage'),
+  get: () =>
+    req<{
+      used: number;
+      cap: number;
+      remaining: number;
+      overageRatePerThousandCents: number;
+    }>('/api/email-usage'),
 };
 
 export const smsNumber = {
@@ -1544,8 +1587,7 @@ export const csvImport = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ contacts }),
     }),
-  templateUrl: (type: 'partners' | 'email-channels' | 'sms-channels') =>
-    `/api/import/templates/${type}`,
+  templateUrl: (type: 'partners' | 'email-channels' | 'sms-channels') => `/api/import/templates/${type}`,
 };
 
 // ─── Branded Reach ────────────────────────────────────────────────────────────
@@ -1570,12 +1612,9 @@ export type BrandedReachSubscription = {
 };
 
 export const brandedReach = {
-  get: () =>
-    req<BrandedReachSubscription>('/api/settings/branded-reach'),
-  activate: () =>
-    req<{ ok: boolean }>('/api/settings/branded-reach/activate', { method: 'POST' }),
-  deactivate: () =>
-    req<{ ok: boolean }>('/api/settings/branded-reach/deactivate', { method: 'POST' }),
+  get: () => req<BrandedReachSubscription>('/api/settings/branded-reach'),
+  activate: () => req<{ ok: boolean }>('/api/settings/branded-reach/activate', { method: 'POST' }),
+  deactivate: () => req<{ ok: boolean }>('/api/settings/branded-reach/deactivate', { method: 'POST' }),
   update: (body: {
     showBrandInEmail?: boolean;
     showLogoInEmail?: boolean;
@@ -1584,8 +1623,7 @@ export const brandedReach = {
     telegramBotUsername?: string | null;
     dedicatedWhatsappNumber?: string | null;
     dedicatedSmsNumber?: string | null;
-  }) =>
-    req<{ ok: boolean }>('/api/settings/branded-reach', { method: 'PATCH', body: JSON.stringify(body) }),
+  }) => req<{ ok: boolean }>('/api/settings/branded-reach', { method: 'PATCH', body: JSON.stringify(body) }),
   submitAlphaSender: (senderId: string) =>
     req<{ ok: boolean; note: string }>('/api/settings/branded-reach/alpha-sender/submit', {
       method: 'POST',
@@ -1623,25 +1661,26 @@ export const scheduledReports = {
       method: 'POST',
       body: JSON.stringify(body),
     }),
-  update: (id: string, body: {
-    name?: string;
-    frequency?: 'weekly' | 'monthly';
-    recipientEmails?: string[];
-    active?: boolean;
-  }) =>
+  update: (
+    id: string,
+    body: {
+      name?: string;
+      frequency?: 'weekly' | 'monthly';
+      recipientEmails?: string[];
+      active?: boolean;
+    },
+  ) =>
     req<{ report: ScheduledReport }>(`/api/scheduled-reports/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(body),
     }),
-  delete: (id: string) =>
-    req<void>(`/api/scheduled-reports/${id}`, { method: 'DELETE' }),
+  delete: (id: string) => req<void>(`/api/scheduled-reports/${id}`, { method: 'DELETE' }),
 };
 
 // ─── Conversations: AI reply suggest ─────────────────────────────────────────
 
 export const conversationAi = {
-  suggestReply: (id: string) =>
-    req<{ draft: string }>(`/api/conversations/${id}/suggest-reply`, { method: 'POST' }),
+  suggestReply: (id: string) => req<{ draft: string }>(`/api/conversations/${id}/suggest-reply`, { method: 'POST' }),
 };
 
 // ─── AI compose ───────────────────────────────────────────────────────────────
@@ -1676,31 +1715,32 @@ export type EmailDomain = {
 };
 
 export const emailDomains = {
-  list: () =>
-    req<{ domains: EmailDomain[] }>('/api/email-domains'),
+  list: () => req<{ domains: EmailDomain[] }>('/api/email-domains'),
   add: (body: { domain: string; fromName?: string; fromAddress?: string }) =>
     req<{ domain: EmailDomain }>('/api/email-domains', {
       method: 'POST',
       body: JSON.stringify(body),
     }),
   dns: (id: string) =>
-    req<{ id: string; domain: string; status: string; verified: boolean; records: DnsRecord[] }>(`/api/email-domains/${id}/dns`),
+    req<{ id: string; domain: string; status: string; verified: boolean; records: DnsRecord[] }>(
+      `/api/email-domains/${id}/dns`,
+    ),
   verify: (id: string) =>
-    req<{ id: string; domain: string; status: string; verified: boolean }>(`/api/email-domains/${id}/verify`, { method: 'POST' }),
+    req<{ id: string; domain: string; status: string; verified: boolean }>(`/api/email-domains/${id}/verify`, {
+      method: 'POST',
+    }),
   update: (id: string, body: { fromName?: string; fromAddress?: string; isPrimary?: boolean }) =>
     req<{ domain: EmailDomain }>(`/api/email-domains/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(body),
     }),
-  remove: (id: string) =>
-    req<{ ok: boolean }>(`/api/email-domains/${id}`, { method: 'DELETE' }),
+  remove: (id: string) => req<{ ok: boolean }>(`/api/email-domains/${id}`, { method: 'DELETE' }),
 };
 
 // ─── Push notifications ────────────────────────────────────────────────────────
 
 export const push = {
-  getVapidKey: () =>
-    req<{ publicKey: string }>('/api/push/vapid-public-key'),
+  getVapidKey: () => req<{ publicKey: string }>('/api/push/vapid-public-key'),
   subscribe: (body: { endpoint: string; keys: { p256dh: string; auth: string } }) =>
     req<{ ok: boolean }>('/api/push/subscribe', { method: 'POST', body: JSON.stringify(body) }),
   unsubscribe: (endpoint: string) =>
@@ -1724,8 +1764,6 @@ export const managedBots = {
       method: 'POST',
       body: JSON.stringify(body),
     }),
-  myRequest: () =>
-    req<{ request: ManagedBotRequest | null }>('/api/managed-bots/my-request'),
-  cancelRequest: () =>
-    req<{ ok: boolean }>('/api/managed-bots/my-request', { method: 'DELETE' }),
+  myRequest: () => req<{ request: ManagedBotRequest | null }>('/api/managed-bots/my-request'),
+  cancelRequest: () => req<{ ok: boolean }>('/api/managed-bots/my-request', { method: 'DELETE' }),
 };

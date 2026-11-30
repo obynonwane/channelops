@@ -35,7 +35,7 @@ export default function UsersPage() {
     try {
       const params = new URLSearchParams();
       if (email) params.set('email', email);
-      if (name)  params.set('name', name);
+      if (name) params.set('name', name);
       params.set('limit', String(PAGE_SIZE));
       params.set('offset', String(pageIdx * PAGE_SIZE));
       const d = await adminFetch<{ users: User[]; total?: number }>(`/admin/users?${params.toString()}`);
@@ -48,7 +48,9 @@ export default function UsersPage() {
     }
   }, []);
 
-  useEffect(() => { void search('', '', 0); }, [search]);
+  useEffect(() => {
+    void search('', '', 0);
+  }, [search]);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -89,28 +91,53 @@ export default function UsersPage() {
         style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.5rem', flexWrap: 'wrap', alignItems: 'flex-end' }}
       >
         <div>
-          <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: '#555', marginBottom: 4 }}>Email</label>
+          <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: '#555', marginBottom: 4 }}>
+            Email
+          </label>
           <input
             type="text"
             placeholder="Filter by email…"
             value={emailQuery}
-            onChange={e => setEmailQuery(e.target.value)}
-            style={{ padding: '0.5rem 0.75rem', border: '1px solid #D1CEC9', borderRadius: 6, fontSize: 13, width: 240 }}
+            onChange={(e) => setEmailQuery(e.target.value)}
+            style={{
+              padding: '0.5rem 0.75rem',
+              border: '1px solid #D1CEC9',
+              borderRadius: 6,
+              fontSize: 13,
+              width: 240,
+            }}
           />
         </div>
         <div>
-          <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: '#555', marginBottom: 4 }}>Name</label>
+          <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: '#555', marginBottom: 4 }}>
+            Name
+          </label>
           <input
             type="text"
             placeholder="Filter by name…"
             value={nameQuery}
-            onChange={e => setNameQuery(e.target.value)}
-            style={{ padding: '0.5rem 0.75rem', border: '1px solid #D1CEC9', borderRadius: 6, fontSize: 13, width: 200 }}
+            onChange={(e) => setNameQuery(e.target.value)}
+            style={{
+              padding: '0.5rem 0.75rem',
+              border: '1px solid #D1CEC9',
+              borderRadius: 6,
+              fontSize: 13,
+              width: 200,
+            }}
           />
         </div>
         <button
           type="submit"
-          style={{ padding: '0.5rem 1.1rem', background: '#C84000', color: '#fff', border: 'none', borderRadius: 6, fontWeight: 700, cursor: 'pointer', fontSize: 13 }}
+          style={{
+            padding: '0.5rem 1.1rem',
+            background: '#C84000',
+            color: '#fff',
+            border: 'none',
+            borderRadius: 6,
+            fontWeight: 700,
+            cursor: 'pointer',
+            fontSize: 13,
+          }}
         >
           Search
         </button>
@@ -118,7 +145,15 @@ export default function UsersPage() {
           <button
             type="button"
             onClick={handleClear}
-            style={{ padding: '0.5rem 0.85rem', background: '#fff', border: '1px solid #D1CEC9', borderRadius: 6, cursor: 'pointer', fontSize: 13, color: '#555' }}
+            style={{
+              padding: '0.5rem 0.85rem',
+              background: '#fff',
+              border: '1px solid #D1CEC9',
+              borderRadius: 6,
+              cursor: 'pointer',
+              fontSize: 13,
+              color: '#555',
+            }}
           >
             Clear
           </button>
@@ -129,7 +164,17 @@ export default function UsersPage() {
 
       {loading ? (
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: '#888', fontSize: 13 }}>
-          <div style={{ width: 18, height: 18, border: '3px solid #E5E3DF', borderTopColor: '#C84000', borderRadius: '50%', animation: '_spin 0.8s linear infinite', flexShrink: 0 }} />
+          <div
+            style={{
+              width: 18,
+              height: 18,
+              border: '3px solid #E5E3DF',
+              borderTopColor: '#C84000',
+              borderRadius: '50%',
+              animation: '_spin 0.8s linear infinite',
+              flexShrink: 0,
+            }}
+          />
           Searching…
         </div>
       ) : (
@@ -146,21 +191,38 @@ export default function UsersPage() {
               </thead>
               <tbody>
                 {users.map((u, i) => (
-                  <tr key={u.id} style={{ borderBottom: '1px solid #E5E3DF', background: i % 2 === 1 ? '#FAFAF8' : '#fff' }}>
+                  <tr
+                    key={u.id}
+                    style={{ borderBottom: '1px solid #E5E3DF', background: i % 2 === 1 ? '#FAFAF8' : '#fff' }}
+                  >
                     <td style={{ padding: '0.75rem 1rem' }}>
-                      <div style={{ fontWeight: 600, color: '#0F0E0C' }}>{u.name || <span style={{ color: '#aaa', fontWeight: 400 }}>—</span>}</div>
-                      <div style={{ fontSize: 11, color: '#888', fontFamily: 'monospace', marginTop: 1 }}>{u.email}</div>
+                      <div style={{ fontWeight: 600, color: '#0F0E0C' }}>
+                        {u.name || <span style={{ color: '#aaa', fontWeight: 400 }}>—</span>}
+                      </div>
+                      <div style={{ fontSize: 11, color: '#888', fontFamily: 'monospace', marginTop: 1 }}>
+                        {u.email}
+                      </div>
                     </td>
                     <td style={{ padding: '0.75rem 1rem', color: '#555', fontSize: 12 }}>
-                      {u.orgName ?? <span style={{ color: '#aaa', fontFamily: 'monospace', fontSize: 10 }}>{u.orgId.slice(0, 8)}…</span>}
+                      {u.orgName ?? (
+                        <span style={{ color: '#aaa', fontFamily: 'monospace', fontSize: 10 }}>
+                          {u.orgId.slice(0, 8)}…
+                        </span>
+                      )}
                     </td>
                     <td style={{ padding: '0.75rem 1rem' }}>
                       {u.orgRole ? (
-                        <span style={{
-                          fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 20,
-                          background: u.orgRole === 'org_owner' ? '#C84000' : '#374151',
-                          color: '#fff', display: 'inline-block',
-                        }}>
+                        <span
+                          style={{
+                            fontSize: 10,
+                            fontWeight: 700,
+                            padding: '2px 8px',
+                            borderRadius: 20,
+                            background: u.orgRole === 'org_owner' ? '#C84000' : '#374151',
+                            color: '#fff',
+                            display: 'inline-block',
+                          }}
+                        >
                           {ROLE_LABELS[u.orgRole] ?? u.orgRole}
                         </span>
                       ) : (
@@ -199,14 +261,32 @@ export default function UsersPage() {
                 <button
                   onClick={() => handlePage(-1)}
                   disabled={page === 0}
-                  style={{ padding: '0.4rem 0.9rem', background: '#fff', border: '1px solid #D1CEC9', borderRadius: 6, fontSize: 13, cursor: page === 0 ? 'not-allowed' : 'pointer', opacity: page === 0 ? 0.5 : 1, color: '#555' }}
+                  style={{
+                    padding: '0.4rem 0.9rem',
+                    background: '#fff',
+                    border: '1px solid #D1CEC9',
+                    borderRadius: 6,
+                    fontSize: 13,
+                    cursor: page === 0 ? 'not-allowed' : 'pointer',
+                    opacity: page === 0 ? 0.5 : 1,
+                    color: '#555',
+                  }}
                 >
                   ← Prev
                 </button>
                 <button
                   onClick={() => handlePage(1)}
                   disabled={page >= totalPages - 1}
-                  style={{ padding: '0.4rem 0.9rem', background: '#C84000', color: '#fff', border: 'none', borderRadius: 6, fontSize: 13, cursor: page >= totalPages - 1 ? 'not-allowed' : 'pointer', opacity: page >= totalPages - 1 ? 0.5 : 1 }}
+                  style={{
+                    padding: '0.4rem 0.9rem',
+                    background: '#C84000',
+                    color: '#fff',
+                    border: 'none',
+                    borderRadius: 6,
+                    fontSize: 13,
+                    cursor: page >= totalPages - 1 ? 'not-allowed' : 'pointer',
+                    opacity: page >= totalPages - 1 ? 0.5 : 1,
+                  }}
                 >
                   Next →
                 </button>

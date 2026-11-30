@@ -6,7 +6,7 @@ import type { Db } from '../db/index.js';
 const MIN_MATTERMOST_VERSION = '7.0.0';
 
 function versionAtLeast(actual: string, min: string): boolean {
-  const parse = (v: string) => v.split('.').map(n => parseInt(n, 10));
+  const parse = (v: string) => v.split('.').map((n) => parseInt(n, 10));
   const [aMaj, aMin, aPatch] = parse(actual);
   const [mMaj, mMin, mPatch] = parse(min);
   if ((aMaj ?? 0) !== (mMaj ?? 0)) return (aMaj ?? 0) > (mMaj ?? 0);
@@ -22,7 +22,7 @@ export async function connectMattermostServer(
     botToken: string;
     channelId: string;
     channelName: string;
-  }
+  },
 ): Promise<{ connectionId: string; channelId: string; serverVersion: string }> {
   const base = opts.serverUrl.replace(/\/$/, '');
 
@@ -47,7 +47,7 @@ export async function connectMattermostServer(
     headers: { Authorization: `Bearer ${opts.botToken}` },
   });
   const resolvedChannelName = channelRes.ok
-    ? String((await channelRes.json() as Record<string, unknown>)['display_name'] ?? opts.channelName)
+    ? String(((await channelRes.json()) as Record<string, unknown>)['display_name'] ?? opts.channelName)
     : opts.channelName;
 
   const connection = await createPlatformConnection(db, {

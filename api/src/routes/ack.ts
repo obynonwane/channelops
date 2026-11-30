@@ -10,16 +10,24 @@ export const ackRoute = new Hono();
 // Ack routes are public token-validated endpoints — bypass RLS (app-level token validation is the gate)
 ackRoute.use('*', async (c, next) => {
   const db = getDb();
-  try { await db.execute(sql`SELECT set_config('app.admin_bypass', 'true', false)`); } catch { /* non-fatal */ }
+  try {
+    await db.execute(sql`SELECT set_config('app.admin_bypass', 'true', false)`);
+  } catch {
+    /* non-fatal */
+  }
   await next();
-  try { await db.execute(sql`SELECT set_config('app.admin_bypass', 'false', false)`); } catch { /* non-fatal */ }
+  try {
+    await db.execute(sql`SELECT set_config('app.admin_bypass', 'false', false)`);
+  } catch {
+    /* non-fatal */
+  }
 });
 
 const ACK_STYLE = `font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#F7F6F3;min-height:100vh;display:flex;align-items:center;justify-content:center;margin:0`;
 const CARD_STYLE = `background:#fff;border-radius:12px;padding:40px 36px;max-width:440px;width:100%;box-shadow:0 2px 16px rgba(0,0,0,0.08);text-align:center`;
 
 // GET /ack/:token — show interactive ack page with "Need more time" option
-ackRoute.get('/:token', async c => {
+ackRoute.get('/:token', async (c) => {
   const token = c.req.param('token');
   const db = getDb();
 
@@ -28,11 +36,16 @@ ackRoute.get('/:token', async c => {
   });
 
   if (!ack) {
-    return c.html(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Link not found</title></head><body style="${ACK_STYLE}"><div style="${CARD_STYLE}"><h2 style="margin:0 0 12px;color:#0F0E0C">Link not found</h2><p style="color:#6B6560;margin:0">This confirmation link is invalid or has already been used.</p></div></body></html>`, 404);
+    return c.html(
+      `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Link not found</title></head><body style="${ACK_STYLE}"><div style="${CARD_STYLE}"><h2 style="margin:0 0 12px;color:#0F0E0C">Link not found</h2><p style="color:#6B6560;margin:0">This confirmation link is invalid or has already been used.</p></div></body></html>`,
+      404,
+    );
   }
 
   if (ack.status === 'acknowledged') {
-    return c.html(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Already confirmed</title></head><body style="${ACK_STYLE}"><div style="${CARD_STYLE}"><div style="width:52px;height:52px;border-radius:50%;background:#F0FDF4;border:1px solid #BBF7D0;display:flex;align-items:center;justify-content:center;margin:0 auto 16px;font-size:24px">✓</div><h2 style="margin:0 0 8px;color:#0F0E0C">Already confirmed</h2><p style="color:#6B6560;margin:0;font-size:14px">Your confirmation was already recorded. Thank you.</p></div></body></html>`);
+    return c.html(
+      `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Already confirmed</title></head><body style="${ACK_STYLE}"><div style="${CARD_STYLE}"><div style="width:52px;height:52px;border-radius:50%;background:#F0FDF4;border:1px solid #BBF7D0;display:flex;align-items:center;justify-content:center;margin:0 auto 16px;font-size:24px">✓</div><h2 style="margin:0 0 8px;color:#0F0E0C">Already confirmed</h2><p style="color:#6B6560;margin:0;font-size:14px">Your confirmation was already recorded. Thank you.</p></div></body></html>`,
+    );
   }
 
   // Show interactive page with Confirm + Need more time buttons.
@@ -105,13 +118,14 @@ async function doExtend() {
 });
 
 // POST /ack/confirm — form-style confirm (also used by the interactive page above)
-ackRoute.post('/confirm', zValidator('json', z.object({ token: z.string().min(1) })), async c => {
+ackRoute.post('/confirm', zValidator('json', z.object({ token: z.string().min(1) })), async (c) => {
   const { token } = c.req.valid('json');
   const db = getDb();
   const ack = await db.query.announcementAcks.findFirst({ where: eq(announcementAcks.ackToken, token) });
   if (!ack) return c.json({ error: 'Token not found' }, 404);
   if (ack.status === 'acknowledged') return c.json({ ok: true, status: 'acknowledged' });
-  await db.update(announcementAcks)
+  await db
+    .update(announcementAcks)
     .set({ status: 'acknowledged', acknowledgedAt: new Date(), platform: 'email' })
     .where(eq(announcementAcks.ackToken, token));
   return c.json({ ok: true, status: 'acknowledged' });
@@ -123,7 +137,7 @@ const extendSchema = z.object({
 });
 
 // POST /ack/extend — "we need more time"
-ackRoute.post('/extend', zValidator('json', extendSchema), async c => {
+ackRoute.post('/extend', zValidator('json', extendSchema), async (c) => {
   const { token, note } = c.req.valid('json');
   const db = getDb();
 

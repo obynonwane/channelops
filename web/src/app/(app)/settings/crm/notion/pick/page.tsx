@@ -17,18 +17,21 @@ export default function NotionPickPage() {
 
   useEffect(() => {
     fetch(`${BASE}/api/crm/notion/databases`, { credentials: 'include' })
-      .then(async r => {
+      .then(async (r) => {
         if (!r.ok) {
-          const body = await r.json().catch(() => ({})) as { error?: string };
+          const body = (await r.json().catch(() => ({}))) as { error?: string };
           throw new Error(body.error ?? `Failed to load databases (${r.status})`);
         }
         return r.json() as Promise<{ databases?: NotionDatabase[]; error?: string }>;
       })
       .then((d) => {
-        if (d.error) { setError(d.error); return; }
+        if (d.error) {
+          setError(d.error);
+          return;
+        }
         setDatabases(d.databases ?? []);
       })
-      .catch(e => setError(e instanceof Error ? e.message : 'Failed to load databases'))
+      .catch((e) => setError(e instanceof Error ? e.message : 'Failed to load databases'))
       .finally(() => setLoading(false));
   }, []);
 
@@ -43,8 +46,11 @@ export default function NotionPickPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ databaseId: selected }),
       });
-      const data = await res.json() as { ok?: boolean; error?: string };
-      if (data.error) { setError(data.error); return; }
+      const data = (await res.json()) as { ok?: boolean; error?: string };
+      if (data.error) {
+        setError(data.error);
+        return;
+      }
       router.push('/settings/crm?connected=notion');
     } catch {
       setError('Failed to save selection');
@@ -65,19 +71,46 @@ export default function NotionPickPage() {
       </p>
 
       {error && (
-        <div style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', borderRadius: 8, padding: '10px 14px', marginBottom: 16, fontSize: 13, color: '#FCA5A5' }}>
+        <div
+          style={{
+            background: 'rgba(239,68,68,0.08)',
+            border: '1px solid rgba(239,68,68,0.2)',
+            borderRadius: 8,
+            padding: '10px 14px',
+            marginBottom: 16,
+            fontSize: 13,
+            color: '#FCA5A5',
+          }}
+        >
           {error}
         </div>
       )}
 
       {loading ? (
         <div className="space-y-3">
-          {[1, 2, 3].map(i => (
-            <div key={i} style={{ height: 56, background: 'var(--surface)', border: '1px solid var(--surface-border)', borderRadius: 10, animation: 'pulse 1.5s infinite' }} />
+          {[1, 2, 3].map((i) => (
+            <div
+              key={i}
+              style={{
+                height: 56,
+                background: 'var(--surface)',
+                border: '1px solid var(--surface-border)',
+                borderRadius: 10,
+                animation: 'pulse 1.5s infinite',
+              }}
+            />
           ))}
         </div>
       ) : databases.length === 0 ? (
-        <div style={{ background: 'var(--surface)', border: '1px solid var(--surface-border)', borderRadius: 12, padding: 24, textAlign: 'center' }}>
+        <div
+          style={{
+            background: 'var(--surface)',
+            border: '1px solid var(--surface-border)',
+            borderRadius: 12,
+            padding: 24,
+            textAlign: 'center',
+          }}
+        >
           <p className="text-sm text-slate-400 mb-2">No databases found</p>
           <p className="text-xs text-slate-500">
             Make sure you shared at least one Notion database with the ChannelOps integration during authorisation.
@@ -89,7 +122,7 @@ export default function NotionPickPage() {
       ) : (
         <>
           <div className="space-y-2 mb-6">
-            {databases.map(db => (
+            {databases.map((db) => (
               <button
                 key={db.id}
                 onClick={() => setSelected(db.id)}
@@ -110,11 +143,11 @@ export default function NotionPickPage() {
                 <span style={{ fontSize: 20 }}>⬜</span>
                 <div style={{ flex: 1 }}>
                   <p style={{ fontSize: 14, fontWeight: 500, color: 'inherit', margin: 0 }}>{db.name}</p>
-                  <p style={{ fontSize: 11, color: '#64748B', margin: 0, marginTop: 2, fontFamily: 'monospace' }}>{db.id}</p>
+                  <p style={{ fontSize: 11, color: '#64748B', margin: 0, marginTop: 2, fontFamily: 'monospace' }}>
+                    {db.id}
+                  </p>
                 </div>
-                {selected === db.id && (
-                  <span style={{ color: '#C84000', fontSize: 16, flexShrink: 0 }}>✓</span>
-                )}
+                {selected === db.id && <span style={{ color: '#C84000', fontSize: 16, flexShrink: 0 }}>✓</span>}
               </button>
             ))}
           </div>

@@ -82,11 +82,7 @@ setInterval(() => {
   }
 }, 10 * 60_000);
 
-export function createInviteSession(
-  orgId: string,
-  spaceId: string | null,
-  notifyEmail: string | null = null,
-): string {
+export function createInviteSession(orgId: string, spaceId: string | null, notifyEmail: string | null = null): string {
   const code = randomUUID().replace(/-/g, '').slice(0, 16); // short alphanumeric
   inviteSessions.set(code, {
     orgId,
@@ -110,7 +106,9 @@ async function sendGroupDetectedEmail(to: string, groupName: string, channelId: 
       subject: `Telegram group detected: ${groupName}`,
       html: `<p>Your Telegram invite link was accepted.</p><p><strong>${groupName}</strong> is now connected to ChannelOps.</p><p><a href="${appUrl}/channels/${channelId}">View channel →</a></p>`,
     }),
-  }).catch(() => { /* non-fatal */ });
+  }).catch(() => {
+    /* non-fatal */
+  });
 }
 
 export function getInviteSession(code: string): InviteSession | undefined {
@@ -134,16 +132,9 @@ export function markSessionDetected(code: string, channelId: string): void {
  * Get or create the single shared-bot platform_connection for an org.
  * Returns the connection id.
  */
-export async function getOrCreateTelegramConnection(
-  db: Db,
-  orgId: string,
-  botUsername: string,
-): Promise<string> {
+export async function getOrCreateTelegramConnection(db: Db, orgId: string, botUsername: string): Promise<string> {
   const existing = await db.query.platformConnections.findFirst({
-    where: and(
-      eq(platformConnections.orgId, orgId),
-      eq(platformConnections.platform, 'telegram'),
-    ),
+    where: and(eq(platformConnections.orgId, orgId), eq(platformConnections.platform, 'telegram')),
   });
   if (existing) return existing.id;
 
@@ -298,7 +289,10 @@ export async function handleConnectWithoutCode(db: Db, chatId: string): Promise<
       return;
     }
   }
-  await sendBotMessage(chatId, 'To link this group to your ChannelOps account, use the group invite link from your dashboard.');
+  await sendBotMessage(
+    chatId,
+    'To link this group to your ChannelOps account, use the group invite link from your dashboard.',
+  );
 }
 
 // ─── manual channel addition (fallback / Enterprise) ─────────────────────────
@@ -324,11 +318,7 @@ export async function addTelegramChannel(
 }
 
 /** Update bot display name and about text — Growth+ plan only. */
-export async function setTelegramBotBranding(
-  displayName: string,
-  aboutText: string,
-  token?: string,
-): Promise<void> {
+export async function setTelegramBotBranding(displayName: string, aboutText: string, token?: string): Promise<void> {
   await Promise.all([
     telegramApi('setMyName', { name: displayName }, token),
     telegramApi('setMyShortDescription', { short_description: aboutText }, token),

@@ -95,7 +95,7 @@ describe('GET /api/spaces/directory', () => {
     const app = await buildApp();
     const res = await app.request('/api/spaces/directory');
     expect(res.status).toBe(200);
-    const body = await res.json() as { spaces: Array<{ id: string; isMember: boolean }> };
+    const body = (await res.json()) as { spaces: Array<{ id: string; isMember: boolean }> };
     expect(body.spaces).toHaveLength(1);
     expect(body.spaces[0]!.id).toBe(mockSpace.id);
     expect(body.spaces[0]!.isMember).toBe(true);
@@ -108,7 +108,7 @@ describe('GET /api/spaces/directory', () => {
     const app = await buildApp();
     const res = await app.request('/api/spaces/directory');
     expect(res.status).toBe(200);
-    const body = await res.json() as { spaces: Array<{ isMember: boolean }> };
+    const body = (await res.json()) as { spaces: Array<{ isMember: boolean }> };
     expect(body.spaces[0]!.isMember).toBe(false);
   });
 });
@@ -127,7 +127,7 @@ describe('POST /api/spaces/:id/join', () => {
     const app = await buildApp();
     const res = await app.request(`/api/spaces/${mockSpace.id}/join`, { method: 'POST' });
     expect(res.status).toBe(200);
-    const body = await res.json() as { ok: boolean };
+    const body = (await res.json()) as { ok: boolean };
     expect(body.ok).toBe(true);
   });
 
@@ -165,7 +165,7 @@ describe('POST /api/spaces/:id/leave', () => {
     const app = await buildApp();
     const res = await app.request(`/api/spaces/${mockSpace.id}/leave`, { method: 'POST' });
     expect(res.status).toBe(200);
-    const body = await res.json() as { ok: boolean };
+    const body = (await res.json()) as { ok: boolean };
     expect(body.ok).toBe(true);
   });
 

@@ -11,7 +11,7 @@ import { channels, emailBounces, blockList } from '../db/index.js';
 
 export const resendWebhookRoute = new Hono();
 
-resendWebhookRoute.post('/resend', async c => {
+resendWebhookRoute.post('/resend', async (c) => {
   const signingSecret = process.env['RESEND_WEBHOOK_SECRET'];
   const rawBody = await c.req.text();
 
@@ -31,7 +31,7 @@ resendWebhookRoute.post('/resend', async c => {
 
     // svix-signature may have multiple signatures separated by spaces
     const signatures = svixSignature.split(' ');
-    const valid = signatures.some(sig => {
+    const valid = signatures.some((sig) => {
       try {
         return timingSafeEqual(Buffer.from(sig), Buffer.from(expectedHeader));
       } catch {
@@ -60,7 +60,8 @@ resendWebhookRoute.post('/resend', async c => {
   const data = (payload['data'] ?? {}) as Record<string, unknown>;
   const toAddress = (data['to'] as string[] | undefined)?.[0] ?? (data['to'] as string | undefined) ?? '';
   const bounceData = data['bounce'] as Record<string, unknown> | undefined;
-  const bounceType: string = (bounceData?.['type'] as string | undefined)?.toLowerCase() === 'permanent' ? 'hard' : 'soft';
+  const bounceType: string =
+    (bounceData?.['type'] as string | undefined)?.toLowerCase() === 'permanent' ? 'hard' : 'soft';
   const bounceCode: string | undefined = bounceData?.['code'] as string | undefined;
 
   if (!toAddress) return c.json({ ok: true });

@@ -29,7 +29,7 @@ const addAnnouncementSchema = z.object({
 });
 
 // GET /api/campaigns?spaceId=
-campaignsRoute.get('/', zValidator('query', z.object({ spaceId: z.string().uuid().optional() })), async c => {
+campaignsRoute.get('/', zValidator('query', z.object({ spaceId: z.string().uuid().optional() })), async (c) => {
   const orgId = c.get('orgId');
   const { spaceId } = c.req.valid('query');
   const db = getDb();
@@ -58,7 +58,7 @@ campaignsRoute.get('/', zValidator('query', z.object({ spaceId: z.string().uuid(
 });
 
 // POST /api/campaigns
-campaignsRoute.post('/', zValidator('json', createSchema), async c => {
+campaignsRoute.post('/', zValidator('json', createSchema), async (c) => {
   const orgId = c.get('orgId');
   const userId = c.get('userId');
   const { name, description, spaceId } = c.req.valid('json');
@@ -75,12 +75,20 @@ campaignsRoute.post('/', zValidator('json', createSchema), async c => {
     })
     .returning();
 
-  await logActivity(db, { orgId, actorId: userId, action: 'campaign.created', spaceId, targetType: 'campaign', targetId: campaign!.id, metadata: { name } });
+  await logActivity(db, {
+    orgId,
+    actorId: userId,
+    action: 'campaign.created',
+    spaceId,
+    targetType: 'campaign',
+    targetId: campaign!.id,
+    metadata: { name },
+  });
   return c.json({ campaign }, 201);
 });
 
 // GET /api/campaigns/:id
-campaignsRoute.get('/:id', async c => {
+campaignsRoute.get('/:id', async (c) => {
   const orgId = c.get('orgId');
   const id = c.req.param('id');
   const db = getDb();
@@ -108,7 +116,7 @@ campaignsRoute.get('/:id', async c => {
 });
 
 // PUT /api/campaigns/:id
-campaignsRoute.put('/:id', zValidator('json', updateSchema), async c => {
+campaignsRoute.put('/:id', zValidator('json', updateSchema), async (c) => {
   const orgId = c.get('orgId');
   const userId = c.get('userId');
   const id = c.req.param('id');
@@ -126,12 +134,20 @@ campaignsRoute.put('/:id', zValidator('json', updateSchema), async c => {
     .where(and(eq(campaigns.id, id), eq(campaigns.orgId, orgId)))
     .returning();
 
-  await logActivity(db, { orgId, actorId: userId, action: 'campaign.updated', spaceId: existing.spaceId, targetType: 'campaign', targetId: id, metadata: { name: existing.name } });
+  await logActivity(db, {
+    orgId,
+    actorId: userId,
+    action: 'campaign.updated',
+    spaceId: existing.spaceId,
+    targetType: 'campaign',
+    targetId: id,
+    metadata: { name: existing.name },
+  });
   return c.json({ campaign: updated });
 });
 
 // DELETE /api/campaigns/:id
-campaignsRoute.delete('/:id', async c => {
+campaignsRoute.delete('/:id', async (c) => {
   const orgId = c.get('orgId');
   const userId = c.get('userId');
   const id = c.req.param('id');
@@ -143,12 +159,20 @@ campaignsRoute.delete('/:id', async c => {
   if (!existing) return c.json({ error: 'Not found' }, 404);
 
   await db.delete(campaigns).where(and(eq(campaigns.id, id), eq(campaigns.orgId, orgId)));
-  await logActivity(db, { orgId, actorId: userId, action: 'campaign.deleted', spaceId: existing.spaceId, targetType: 'campaign', targetId: id, metadata: { name: existing.name } });
+  await logActivity(db, {
+    orgId,
+    actorId: userId,
+    action: 'campaign.deleted',
+    spaceId: existing.spaceId,
+    targetType: 'campaign',
+    targetId: id,
+    metadata: { name: existing.name },
+  });
   return c.json({ ok: true });
 });
 
 // POST /api/campaigns/:id/announcements
-campaignsRoute.post('/:id/announcements', zValidator('json', addAnnouncementSchema), async c => {
+campaignsRoute.post('/:id/announcements', zValidator('json', addAnnouncementSchema), async (c) => {
   const orgId = c.get('orgId');
   const campaignId = c.req.param('id');
   const { announcementId, sendOrder } = c.req.valid('json');
@@ -167,14 +191,17 @@ campaignsRoute.post('/:id/announcements', zValidator('json', addAnnouncementSche
   const [item] = await db
     .insert(campaignAnnouncements)
     .values({ campaignId, announcementId, sendOrder: sendOrder ?? 0 })
-    .onConflictDoUpdate({ target: [campaignAnnouncements.campaignId, campaignAnnouncements.announcementId], set: { sendOrder: sendOrder ?? 0 } })
+    .onConflictDoUpdate({
+      target: [campaignAnnouncements.campaignId, campaignAnnouncements.announcementId],
+      set: { sendOrder: sendOrder ?? 0 },
+    })
     .returning();
 
   return c.json({ item }, 201);
 });
 
 // DELETE /api/campaigns/:id/announcements/:annId
-campaignsRoute.delete('/:id/announcements/:annId', async c => {
+campaignsRoute.delete('/:id/announcements/:annId', async (c) => {
   const orgId = c.get('orgId');
   const campaignId = c.req.param('id');
   const annId = c.req.param('annId');
@@ -185,11 +212,8 @@ campaignsRoute.delete('/:id/announcements/:annId', async c => {
   });
   if (!campaign) return c.json({ error: 'Not found' }, 404);
 
-  await db.delete(campaignAnnouncements).where(
-    and(
-      eq(campaignAnnouncements.campaignId, campaignId),
-      eq(campaignAnnouncements.announcementId, annId),
-    )
-  );
+  await db
+    .delete(campaignAnnouncements)
+    .where(and(eq(campaignAnnouncements.campaignId, campaignId), eq(campaignAnnouncements.announcementId, annId)));
   return c.json({ ok: true });
 });

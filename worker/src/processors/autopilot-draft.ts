@@ -37,7 +37,9 @@ export async function processAutopilotDraft(data: AutopilotDraftJob): Promise<vo
 
   // Generate draft text via Claude
   if (!process.env['ANTHROPIC_API_KEY']) {
-    throw new Error('ANTHROPIC_API_KEY is not set — autopilot draft generation requires an Anthropic API key in the worker environment.');
+    throw new Error(
+      'ANTHROPIC_API_KEY is not set — autopilot draft generation requires an Anthropic API key in the worker environment.',
+    );
   }
   const client = new Anthropic();
   const appName = process.env['APP_NAME'] ?? 'ChannelOps';
@@ -49,31 +51,34 @@ export async function processAutopilotDraft(data: AutopilotDraftJob): Promise<vo
 Generate a clear, professional announcement based on the event data provided.
 Write it as if it will be sent to business partners. Keep it concise (under 200 words).
 Return ONLY the announcement text with no preamble, no "here is the announcement" framing.`,
-    messages: [{
-      role: 'user',
-      content: `Event source: ${trigger.source}\nEvent data:\n${JSON.stringify(payload, null, 2)}\n\nGenerate the announcement text.`,
-    }],
+    messages: [
+      {
+        role: 'user',
+        content: `Event source: ${trigger.source}\nEvent data:\n${JSON.stringify(payload, null, 2)}\n\nGenerate the announcement text.`,
+      },
+    ],
   });
 
   const draftText = response.content[0]?.type === 'text' ? response.content[0].text.trim() : '';
   if (!draftText) throw new Error('Claude returned empty draft');
 
   // Mark announcement with [Agent] prefix in title so operators can spot it
-  const [announcement] = await db.insert(announcements).values({
-    orgId: trigger.orgId,
-    spaceId: trigger.spaceId,
-    title: `[Agent] ${trigger.name}`,
-    source: draftText,
-    status: trigger.autoApprove ? 'draft' : 'draft',
-    createdBy: createdById,
-  }).returning();
+  const [announcement] = await db
+    .insert(announcements)
+    .values({
+      orgId: trigger.orgId,
+      spaceId: trigger.spaceId,
+      title: `[Agent] ${trigger.name}`,
+      source: draftText,
+      status: trigger.autoApprove ? 'draft' : 'draft',
+      createdBy: createdById,
+    })
+    .returning();
 
   if (!announcement) throw new Error('Failed to create draft announcement');
 
   // Update trigger lastFiredAt
-  await db.update(agentTriggerRules)
-    .set({ lastFiredAt: new Date() })
-    .where(eq(agentTriggerRules.id, triggerId));
+  await db.update(agentTriggerRules).set({ lastFiredAt: new Date() }).where(eq(agentTriggerRules.id, triggerId));
 
   const appUrl = webAppUrl();
   await notifyOrgAdmins(

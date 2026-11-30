@@ -24,11 +24,15 @@ export default function SpacesDirectoryPage() {
     try {
       const { spaces } = await api.directory();
       setList(spaces as DirectorySpace[]);
-    } catch { /* silent */ }
+    } catch {
+      /* silent */
+    }
     setLoading(false);
   };
 
-  useEffect(() => { void load(); }, []);
+  useEffect(() => {
+    void load();
+  }, []);
 
   const join = async (id: string) => {
     setBusy(id);
@@ -36,7 +40,9 @@ export default function SpacesDirectoryPage() {
       await api.join(id);
       await Promise.all([load(), refresh()]);
       setActiveSpaceId(id);
-    } catch { /* silent */ }
+    } catch {
+      /* silent */
+    }
     setBusy(null);
   };
 
@@ -45,7 +51,9 @@ export default function SpacesDirectoryPage() {
     try {
       await api.leave(id);
       await Promise.all([load(), refresh()]);
-    } catch { /* silent */ }
+    } catch {
+      /* silent */
+    }
     setBusy(null);
   };
 
@@ -55,7 +63,10 @@ export default function SpacesDirectoryPage() {
     setCreateError('');
     try {
       const trimmedDesc = createDesc.trim();
-      const { space } = await api.create({ name: createName.trim(), ...(trimmedDesc ? { description: trimmedDesc } : {}) });
+      const { space } = await api.create({
+        name: createName.trim(),
+        ...(trimmedDesc ? { description: trimmedDesc } : {}),
+      });
       await Promise.all([load(), refresh()]);
       setActiveSpaceId(space.id);
       setShowCreate(false);
@@ -73,8 +84,21 @@ export default function SpacesDirectoryPage() {
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 6 }}>
         <h1 style={{ fontSize: 22, fontWeight: 700, margin: 0, color: 'var(--color-text)' }}>Spaces</h1>
         <button
-          onClick={() => { setShowCreate(v => !v); setCreateError(''); }}
-          style={{ padding: '8px 16px', borderRadius: 6, border: 'none', background: '#C84000', color: '#fff', fontWeight: 600, fontSize: 13, cursor: 'pointer', flexShrink: 0 }}
+          onClick={() => {
+            setShowCreate((v) => !v);
+            setCreateError('');
+          }}
+          style={{
+            padding: '8px 16px',
+            borderRadius: 6,
+            border: 'none',
+            background: '#C84000',
+            color: '#fff',
+            fontWeight: 600,
+            fontSize: 13,
+            cursor: 'pointer',
+            flexShrink: 0,
+          }}
         >
           {showCreate ? 'Cancel' : '+ New Space'}
         </button>
@@ -84,35 +108,84 @@ export default function SpacesDirectoryPage() {
       </p>
 
       {showCreate && (
-        <div style={{
-          padding: '20px', marginBottom: 16, borderRadius: 10,
-          border: '1px solid var(--color-border)', background: 'var(--color-surface)',
-        }}>
+        <div
+          style={{
+            padding: '20px',
+            marginBottom: 16,
+            borderRadius: 10,
+            border: '1px solid var(--color-border)',
+            background: 'var(--color-surface)',
+          }}
+        >
           <p style={{ fontWeight: 700, fontSize: 14, margin: '0 0 12px', color: 'var(--color-text)' }}>New space</p>
           <input
             placeholder="Space name"
             value={createName}
-            onChange={e => setCreateName(e.target.value)}
-            style={{ width: '100%', padding: '8px 12px', borderRadius: 6, border: '1px solid var(--color-border)', background: 'var(--color-input-bg, var(--color-surface))', color: 'var(--color-text)', fontSize: 14, marginBottom: 8, boxSizing: 'border-box' }}
+            onChange={(e) => setCreateName(e.target.value)}
+            style={{
+              width: '100%',
+              padding: '8px 12px',
+              borderRadius: 6,
+              border: '1px solid var(--color-border)',
+              background: 'var(--color-input-bg, var(--color-surface))',
+              color: 'var(--color-text)',
+              fontSize: 14,
+              marginBottom: 8,
+              boxSizing: 'border-box',
+            }}
           />
           <input
             placeholder="Description (optional) — helps teammates know what this space is for"
             value={createDesc}
-            onChange={e => setCreateDesc(e.target.value)}
-            style={{ width: '100%', padding: '8px 12px', borderRadius: 6, border: '1px solid var(--color-border)', background: 'var(--color-input-bg, var(--color-surface))', color: 'var(--color-text)', fontSize: 14, marginBottom: 8, boxSizing: 'border-box' }}
+            onChange={(e) => setCreateDesc(e.target.value)}
+            style={{
+              width: '100%',
+              padding: '8px 12px',
+              borderRadius: 6,
+              border: '1px solid var(--color-border)',
+              background: 'var(--color-input-bg, var(--color-surface))',
+              color: 'var(--color-text)',
+              fontSize: 14,
+              marginBottom: 8,
+              boxSizing: 'border-box',
+            }}
           />
           {createError && <p style={{ color: '#e53e3e', fontSize: 13, margin: '0 0 8px' }}>{createError}</p>}
           <div style={{ display: 'flex', gap: 8 }}>
             <button
               onClick={() => void handleCreate()}
               disabled={creating || !createName.trim()}
-              style={{ padding: '7px 16px', borderRadius: 6, border: 'none', background: '#C84000', color: '#fff', fontWeight: 600, fontSize: 13, cursor: 'pointer', opacity: (creating || !createName.trim()) ? 0.6 : 1 }}
+              style={{
+                padding: '7px 16px',
+                borderRadius: 6,
+                border: 'none',
+                background: '#C84000',
+                color: '#fff',
+                fontWeight: 600,
+                fontSize: 13,
+                cursor: 'pointer',
+                opacity: creating || !createName.trim() ? 0.6 : 1,
+              }}
             >
               {creating ? 'Creating…' : 'Create space'}
             </button>
             <button
-              onClick={() => { setShowCreate(false); setCreateError(''); setCreateName(''); setCreateDesc(''); }}
-              style={{ padding: '7px 16px', borderRadius: 6, border: '1px solid var(--color-border)', background: 'transparent', color: 'var(--color-text-secondary)', fontWeight: 600, fontSize: 13, cursor: 'pointer' }}
+              onClick={() => {
+                setShowCreate(false);
+                setCreateError('');
+                setCreateName('');
+                setCreateDesc('');
+              }}
+              style={{
+                padding: '7px 16px',
+                borderRadius: 6,
+                border: '1px solid var(--color-border)',
+                background: 'transparent',
+                color: 'var(--color-text-secondary)',
+                fontWeight: 600,
+                fontSize: 13,
+                cursor: 'pointer',
+              }}
             >
               Cancel
             </button>
@@ -122,48 +195,87 @@ export default function SpacesDirectoryPage() {
 
       {loading && <p style={{ fontSize: 14, color: 'var(--color-text-secondary)' }}>Loading…</p>}
 
-      {!loading && list.map(s => (
-        <div key={s.id} style={{
-          padding: '16px 20px', marginBottom: 10, borderRadius: 10,
-          border: `1px solid ${s.isMember ? '#C84000' : 'var(--color-border)'}`,
-          background: s.isMember ? 'rgba(200,64,0,0.04)' : 'var(--color-surface)',
-          display: 'flex', alignItems: 'center', gap: 16,
-        }}>
-          <div style={{ flex: 1 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 2 }}>
-              <span style={{ fontWeight: 700, fontSize: 15, color: 'var(--color-text)' }}>{s.name}</span>
-              {s.isMember && (
-                <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 6px', borderRadius: 4, background: 'rgba(200,64,0,0.12)', color: '#C84000' }}>JOINED</span>
+      {!loading &&
+        list.map((s) => (
+          <div
+            key={s.id}
+            style={{
+              padding: '16px 20px',
+              marginBottom: 10,
+              borderRadius: 10,
+              border: `1px solid ${s.isMember ? '#C84000' : 'var(--color-border)'}`,
+              background: s.isMember ? 'rgba(200,64,0,0.04)' : 'var(--color-surface)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 16,
+            }}
+          >
+            <div style={{ flex: 1 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 2 }}>
+                <span style={{ fontWeight: 700, fontSize: 15, color: 'var(--color-text)' }}>{s.name}</span>
+                {s.isMember && (
+                  <span
+                    style={{
+                      fontSize: 10,
+                      fontWeight: 700,
+                      padding: '2px 6px',
+                      borderRadius: 4,
+                      background: 'rgba(200,64,0,0.12)',
+                      color: '#C84000',
+                    }}
+                  >
+                    JOINED
+                  </span>
+                )}
+              </div>
+              {s.description && (
+                <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: 0 }}>{s.description}</p>
               )}
             </div>
-            {s.description && (
-              <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: 0 }}>{s.description}</p>
-            )}
+            <div>
+              {s.isMember ? (
+                <button
+                  onClick={() => void leave(s.id)}
+                  disabled={busy === s.id}
+                  style={{
+                    padding: '6px 14px',
+                    fontSize: 13,
+                    fontWeight: 600,
+                    borderRadius: 6,
+                    border: '1px solid var(--color-border)',
+                    background: 'transparent',
+                    color: 'var(--color-text-secondary)',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {busy === s.id ? '…' : 'Leave'}
+                </button>
+              ) : (
+                <button
+                  onClick={() => void join(s.id)}
+                  disabled={busy === s.id}
+                  style={{
+                    padding: '6px 14px',
+                    fontSize: 13,
+                    fontWeight: 600,
+                    borderRadius: 6,
+                    border: 'none',
+                    background: '#C84000',
+                    color: '#fff',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {busy === s.id ? '…' : 'Join'}
+                </button>
+              )}
+            </div>
           </div>
-          <div>
-            {s.isMember ? (
-              <button
-                onClick={() => void leave(s.id)}
-                disabled={busy === s.id}
-                style={{ padding: '6px 14px', fontSize: 13, fontWeight: 600, borderRadius: 6, border: '1px solid var(--color-border)', background: 'transparent', color: 'var(--color-text-secondary)', cursor: 'pointer' }}
-              >
-                {busy === s.id ? '…' : 'Leave'}
-              </button>
-            ) : (
-              <button
-                onClick={() => void join(s.id)}
-                disabled={busy === s.id}
-                style={{ padding: '6px 14px', fontSize: 13, fontWeight: 600, borderRadius: 6, border: 'none', background: '#C84000', color: '#fff', cursor: 'pointer' }}
-              >
-                {busy === s.id ? '…' : 'Join'}
-              </button>
-            )}
-          </div>
-        </div>
-      ))}
+        ))}
 
       {!loading && list.length === 0 && (
-        <p style={{ fontSize: 14, color: 'var(--color-text-secondary)' }}>No spaces yet. Create one with the button above.</p>
+        <p style={{ fontSize: 14, color: 'var(--color-text-secondary)' }}>
+          No spaces yet. Create one with the button above.
+        </p>
       )}
     </div>
   );

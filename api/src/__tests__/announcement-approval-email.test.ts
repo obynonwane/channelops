@@ -12,7 +12,17 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { app } from '../app.js';
 import { getDb } from '../database.js';
-import { baUser, baSession, users, orgs, spaces, spaceMembers, announcements, variants, auditLog } from '../db/index.js';
+import {
+  baUser,
+  baSession,
+  users,
+  orgs,
+  spaces,
+  spaceMembers,
+  announcements,
+  variants,
+  auditLog,
+} from '../db/index.js';
 import { eq } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
 
@@ -36,22 +46,26 @@ let orgId = '';
 let spaceId = '';
 
 async function apiPost(path: string, body: unknown, cookie: string): Promise<Response> {
-  return app.fetch(new Request(`http://localhost${path}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Cookie: cookie },
-    body: JSON.stringify(body),
-  }));
+  return app.fetch(
+    new Request(`http://localhost${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify(body),
+    }),
+  );
 }
 
 beforeAll(async () => {
   // Sign up the approver (org owner)
-  const signUpRes = await app.fetch(new Request('http://localhost/api/auth/sign-up/email', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: APPROVER_EMAIL, password: PASSWORD, name: 'Approver User' }),
-  }));
+  const signUpRes = await app.fetch(
+    new Request('http://localhost/api/auth/sign-up/email', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: APPROVER_EMAIL, password: PASSWORD, name: 'Approver User' }),
+    }),
+  );
   expect(signUpRes.status, 'approver sign-up').toBe(200);
-  const signUpBody = await signUpRes.json() as { user: { id: string } };
+  const signUpBody = (await signUpRes.json()) as { user: { id: string } };
   approverUserId = signUpBody.user.id;
   approverCookie = `better-auth.session_token=${(signUpRes.headers.get('set-cookie') ?? '').match(/better-auth\.session_token=([^;,\s]+)/)?.[1] ?? ''}`;
 
@@ -73,7 +87,8 @@ beforeAll(async () => {
     name: 'Submitter User',
     email: SUBMITTER_EMAIL,
   });
-  await db.insert(spaceMembers)
+  await db
+    .insert(spaceMembers)
     .values({ spaceId, userId: submitterUserId, role: 'space_operator', addedBy: approverUserId })
     .onConflictDoNothing();
 }, 30_000);
@@ -81,28 +96,40 @@ beforeAll(async () => {
 afterAll(async () => {
   const db = getDb();
   if (orgId) {
-    await db.delete(auditLog).where(eq(auditLog.orgId, orgId)).catch(() => {});
+    await db
+      .delete(auditLog)
+      .where(eq(auditLog.orgId, orgId))
+      .catch(() => {});
     await db.delete(announcements).where(eq(announcements.orgId, orgId));
     await db.delete(spaceMembers).where(eq(spaceMembers.spaceId, spaceId));
     await db.delete(spaces).where(eq(spaces.orgId, orgId));
     await db.delete(users).where(eq(users.orgId, orgId));
     await db.delete(orgs).where(eq(orgs.id, orgId));
   }
-  await db.delete(baSession).where(eq(baSession.userId, approverUserId)).catch(() => {});
-  await db.delete(baUser).where(eq(baUser.id, approverUserId)).catch(() => {});
+  await db
+    .delete(baSession)
+    .where(eq(baSession.userId, approverUserId))
+    .catch(() => {});
+  await db
+    .delete(baUser)
+    .where(eq(baUser.id, approverUserId))
+    .catch(() => {});
 });
 
 /** Insert an announcement directly in pending_approval status created by the submitter. */
 async function insertPendingAnnouncement(title: string): Promise<string> {
   const db = getDb();
-  const [ann] = await db.insert(announcements).values({
-    orgId,
-    spaceId,
-    title,
-    source: 'Hello partners',
-    status: 'pending_approval',
-    createdBy: submitterUserId,
-  }).returning({ id: announcements.id });
+  const [ann] = await db
+    .insert(announcements)
+    .values({
+      orgId,
+      spaceId,
+      title,
+      source: 'Hello partners',
+      status: 'pending_approval',
+      createdBy: submitterUserId,
+    })
+    .returning({ id: announcements.id });
   if (!ann) throw new Error('Insert failed');
 
   // Insert a stub variant so quorum check can proceed
@@ -123,10 +150,10 @@ describe('announcement approval emails', () => {
     expect(res.status).toBe(200);
 
     // Give the fire-and-forget email time to settle
-    await new Promise(r => setTimeout(r, 300));
+    await new Promise((r) => setTimeout(r, 300));
 
-    const emailCalls = mockSendEmail.mock.calls.map(c => c[0] as { to: string; subject: string; html: string });
-    const approvalEmails = emailCalls.filter(c => c.to === SUBMITTER_EMAIL);
+    const emailCalls = mockSendEmail.mock.calls.map((c) => c[0] as { to: string; subject: string; html: string });
+    const approvalEmails = emailCalls.filter((c) => c.to === SUBMITTER_EMAIL);
     expect(approvalEmails.length).toBeGreaterThanOrEqual(1);
     expect(approvalEmails[0]?.subject).toContain('approved');
     expect(approvalEmails[0]?.html).toContain('approved');
@@ -136,13 +163,17 @@ describe('announcement approval emails', () => {
     mockSendEmail.mockClear();
     const annId = await insertPendingAnnouncement('Test Reject Ann');
 
-    const res = await apiPost(`/api/announcements/${annId}/reject`, { note: 'Please revise the opening paragraph.' }, approverCookie);
+    const res = await apiPost(
+      `/api/announcements/${annId}/reject`,
+      { note: 'Please revise the opening paragraph.' },
+      approverCookie,
+    );
     expect(res.status).toBe(200);
 
-    await new Promise(r => setTimeout(r, 300));
+    await new Promise((r) => setTimeout(r, 300));
 
-    const emailCalls = mockSendEmail.mock.calls.map(c => c[0] as { to: string; subject: string; html: string });
-    const rejectionEmails = emailCalls.filter(c => c.to === SUBMITTER_EMAIL);
+    const emailCalls = mockSendEmail.mock.calls.map((c) => c[0] as { to: string; subject: string; html: string });
+    const rejectionEmails = emailCalls.filter((c) => c.to === SUBMITTER_EMAIL);
     expect(rejectionEmails.length).toBeGreaterThanOrEqual(1);
     expect(rejectionEmails[0]?.html).toContain('Please revise the opening paragraph.');
   }, 30_000);
@@ -152,17 +183,24 @@ describe('announcement approval emails', () => {
     const db = getDb();
 
     // Insert announcement created by the approver themselves
-    const [ann] = await db.insert(announcements).values({
-      orgId, spaceId, title: 'Self Ann', source: 'Hello',
-      status: 'pending_approval', createdBy: approverUserId,
-    }).returning({ id: announcements.id });
+    const [ann] = await db
+      .insert(announcements)
+      .values({
+        orgId,
+        spaceId,
+        title: 'Self Ann',
+        source: 'Hello',
+        status: 'pending_approval',
+        createdBy: approverUserId,
+      })
+      .returning({ id: announcements.id });
     await db.insert(variants).values({ announcementId: ann!.id, platform: 'email', payload: '{}' });
 
     await apiPost(`/api/announcements/${ann!.id}/approve`, {}, approverCookie);
-    await new Promise(r => setTimeout(r, 300));
+    await new Promise((r) => setTimeout(r, 300));
 
-    const emailCalls = mockSendEmail.mock.calls.map(c => c[0] as { to: string });
-    const selfEmails = emailCalls.filter(c => c.to === APPROVER_EMAIL);
+    const emailCalls = mockSendEmail.mock.calls.map((c) => c[0] as { to: string });
+    const selfEmails = emailCalls.filter((c) => c.to === APPROVER_EMAIL);
     expect(selfEmails.length).toBe(0);
   }, 30_000);
 });

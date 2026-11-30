@@ -24,44 +24,54 @@ async function apiGet(path: string): Promise<Response> {
 }
 
 async function apiPost(path: string, body: unknown): Promise<Response> {
-  return app.fetch(new Request(`http://localhost${path}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Cookie: sessionCookie },
-    body: JSON.stringify(body),
-  }));
+  return app.fetch(
+    new Request(`http://localhost${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: sessionCookie },
+      body: JSON.stringify(body),
+    }),
+  );
 }
 
 async function apiPatch(path: string, body: unknown): Promise<Response> {
-  return app.fetch(new Request(`http://localhost${path}`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json', Cookie: sessionCookie },
-    body: JSON.stringify(body),
-  }));
+  return app.fetch(
+    new Request(`http://localhost${path}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Cookie: sessionCookie },
+      body: JSON.stringify(body),
+    }),
+  );
 }
 
 async function apiPut(path: string, body: unknown): Promise<Response> {
-  return app.fetch(new Request(`http://localhost${path}`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json', Cookie: sessionCookie },
-    body: JSON.stringify(body),
-  }));
+  return app.fetch(
+    new Request(`http://localhost${path}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Cookie: sessionCookie },
+      body: JSON.stringify(body),
+    }),
+  );
 }
 
 async function apiDelete(path: string): Promise<Response> {
-  return app.fetch(new Request(`http://localhost${path}`, {
-    method: 'DELETE',
-    headers: { Cookie: sessionCookie },
-  }));
+  return app.fetch(
+    new Request(`http://localhost${path}`, {
+      method: 'DELETE',
+      headers: { Cookie: sessionCookie },
+    }),
+  );
 }
 
 beforeAll(async () => {
-  const signUpRes = await app.fetch(new Request('http://localhost/api/auth/sign-up/email', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: TEST_EMAIL, password: TEST_PASSWORD, name: 'Security Test User' }),
-  }));
+  const signUpRes = await app.fetch(
+    new Request('http://localhost/api/auth/sign-up/email', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: TEST_EMAIL, password: TEST_PASSWORD, name: 'Security Test User' }),
+    }),
+  );
   expect(signUpRes.status, 'sign-up must succeed').toBe(200);
-  const signUpBody = await signUpRes.json() as { user: { id: string } };
+  const signUpBody = (await signUpRes.json()) as { user: { id: string } };
   createdUserId = signUpBody.user.id;
   const setCookieHeader = signUpRes.headers.get('set-cookie') ?? '';
   const cookieValue = setCookieHeader.match(/better-auth\.session_token=([^;,\s]+)/)?.[1] ?? '';
@@ -91,7 +101,7 @@ describe('MFA enforcement', () => {
   it('GET /api/security/mfa-enforcement returns default false', async () => {
     const res = await apiGet('/api/security/mfa-enforcement');
     expect(res.status).toBe(200);
-    const body = await res.json() as { mfaRequired: boolean; ssoOnly: boolean };
+    const body = (await res.json()) as { mfaRequired: boolean; ssoOnly: boolean };
     expect(body.mfaRequired).toBe(false);
     expect(body.ssoOnly).toBe(false);
   });
@@ -99,14 +109,14 @@ describe('MFA enforcement', () => {
   it('PATCH /api/security/mfa-enforcement enables MFA (org_owner)', async () => {
     const res = await apiPatch('/api/security/mfa-enforcement', { mfaRequired: true });
     expect(res.status).toBe(200);
-    const body = await res.json() as { mfaRequired: boolean };
+    const body = (await res.json()) as { mfaRequired: boolean };
     expect(body.mfaRequired).toBe(true);
   });
 
   it('PATCH /api/security/mfa-enforcement disables MFA', async () => {
     const res = await apiPatch('/api/security/mfa-enforcement', { mfaRequired: false });
     expect(res.status).toBe(200);
-    const body = await res.json() as { mfaRequired: boolean };
+    const body = (await res.json()) as { mfaRequired: boolean };
     expect(body.mfaRequired).toBe(false);
   });
 
@@ -120,7 +130,7 @@ describe('SSO config', () => {
   it('GET /api/security/sso returns null initially', async () => {
     const res = await apiGet('/api/security/sso');
     expect(res.status).toBe(200);
-    const body = await res.json() as { config: null | object };
+    const body = (await res.json()) as { config: null | object };
     expect(body.config).toBeNull();
   });
 
@@ -142,14 +152,14 @@ describe('SSO config', () => {
       emailDomain: 'example.com',
     });
     expect(res.status).toBe(200);
-    const body = await res.json() as { ok: boolean };
+    const body = (await res.json()) as { ok: boolean };
     expect(body.ok).toBe(true);
   });
 
   it('GET /api/security/sso returns config after PUT', async () => {
     const res = await apiGet('/api/security/sso');
     expect(res.status).toBe(200);
-    const body = await res.json() as {
+    const body = (await res.json()) as {
       config: {
         idpEntityId: string;
         emailDomain: string;
@@ -169,14 +179,14 @@ describe('SSO config', () => {
   it('DELETE /api/security/sso removes the config (org_owner)', async () => {
     const res = await apiDelete('/api/security/sso');
     expect(res.status).toBe(200);
-    const body = await res.json() as { ok: boolean };
+    const body = (await res.json()) as { ok: boolean };
     expect(body.ok).toBe(true);
   });
 
   it('GET /api/security/sso returns null after DELETE', async () => {
     const res = await apiGet('/api/security/sso');
     expect(res.status).toBe(200);
-    const body = await res.json() as { config: null | object };
+    const body = (await res.json()) as { config: null | object };
     expect(body.config).toBeNull();
   });
 
@@ -190,14 +200,14 @@ describe('SCIM token management', () => {
   it('GET /api/security/scim/tokens returns empty list initially', async () => {
     const res = await apiGet('/api/security/scim/tokens');
     expect(res.status).toBe(200);
-    const body = await res.json() as { tokens: unknown[] };
+    const body = (await res.json()) as { tokens: unknown[] };
     expect(Array.isArray(body.tokens)).toBe(true);
   });
 
   it('POST /api/security/scim/tokens creates a token', async () => {
     const res = await apiPost('/api/security/scim/tokens', { name: 'CI Token' });
     expect(res.status).toBe(201);
-    const body = await res.json() as { token: { id: string; name: string; rawToken: string } };
+    const body = (await res.json()) as { token: { id: string; name: string; rawToken: string } };
     expect(body.token.name).toBe('CI Token');
     expect(body.token.rawToken).toBeTruthy();
     expect(body.token.rawToken.startsWith('scim_')).toBe(true);
@@ -207,8 +217,8 @@ describe('SCIM token management', () => {
   it('GET /api/security/scim/tokens lists the created token (no hash)', async () => {
     const res = await apiGet('/api/security/scim/tokens');
     expect(res.status).toBe(200);
-    const body = await res.json() as { tokens: Array<{ id: string; name: string; tokenHash?: string }> };
-    const token = body.tokens.find(t => t.id === createdScimTokenId);
+    const body = (await res.json()) as { tokens: Array<{ id: string; name: string; tokenHash?: string }> };
+    const token = body.tokens.find((t) => t.id === createdScimTokenId);
     expect(token).toBeDefined();
     expect(token?.tokenHash).toBeUndefined(); // hash must not be exposed
   });
@@ -216,7 +226,7 @@ describe('SCIM token management', () => {
   it('DELETE /api/security/scim/tokens/:id revokes the token', async () => {
     const res = await apiDelete(`/api/security/scim/tokens/${createdScimTokenId}`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { ok: boolean };
+    const body = (await res.json()) as { ok: boolean };
     expect(body.ok).toBe(true);
     createdScimTokenId = ''; // already deleted
   });

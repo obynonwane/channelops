@@ -132,7 +132,7 @@ describe('passwordResetEmail', () => {
 describe('inviteEmail', () => {
   const baseOpts = {
     inviterName: 'Bob Smith',
-    orgName: "Acme Corp",
+    orgName: 'Acme Corp',
     spaces: [{ name: 'Default', role: 'space_operator' }],
     inviteUrl: 'https://example.com/invite/tok123',
   };
@@ -160,7 +160,7 @@ describe('inviteEmail', () => {
 
   it('shows no space list when spaces array is empty', () => {
     const html = inviteEmail({ ...baseOpts, spaces: [] });
-    expect(html).not.toContain('You\'ll have access to');
+    expect(html).not.toContain("You'll have access to");
   });
 
   it('mentions the 7-day expiry', () => {

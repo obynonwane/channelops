@@ -27,7 +27,7 @@ const createSchema = z.object({
 const updateSchema = createSchema.partial();
 
 // List partners for the org with channel count.
-partnersRoute.get('/', async c => {
+partnersRoute.get('/', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
   const engagement = c.req.query('engagement'); // 'active' | 'at_risk' | 'inactive'
@@ -60,7 +60,7 @@ partnersRoute.get('/', async c => {
       .groupBy(partners.id)
       .orderBy(partners.name);
 
-    const result = rows.map(r => {
+    const result = rows.map((r) => {
       const meta = (r.meta ?? {}) as Record<string, unknown>;
       return {
         id: r.id,
@@ -84,7 +84,7 @@ partnersRoute.get('/', async c => {
 });
 
 // Get a single partner with its channels.
-partnersRoute.get('/:id', async c => {
+partnersRoute.get('/:id', async (c) => {
   const orgId = c.get('orgId');
   const partnerId = c.req.param('id');
   const db = getDb();
@@ -112,7 +112,7 @@ partnersRoute.get('/:id', async c => {
         website: (meta['website'] as string | undefined) ?? null,
         tags: (meta['tags'] as string[] | undefined) ?? [],
         createdAt: partner.createdAt,
-        channels: partnerChannels.map(ch => ({
+        channels: partnerChannels.map((ch) => ({
           id: ch.id,
           name: ch.name,
           platform: ch.platform,
@@ -126,7 +126,7 @@ partnersRoute.get('/:id', async c => {
 });
 
 // Create a partner.
-partnersRoute.post('/', zValidator('json', createSchema), async c => {
+partnersRoute.post('/', zValidator('json', createSchema), async (c) => {
   const orgId = c.get('orgId');
   const body = c.req.valid('json');
   const db = getDb();
@@ -153,7 +153,15 @@ partnersRoute.post('/', zValidator('json', createSchema), async c => {
       })
       .returning();
 
-    await logActivity(db, { orgId, actorId: userId, action: 'partner.created', spaceId: body.spaceId, targetType: 'partner', targetId: created!.id, metadata: { name: body.name } });
+    await logActivity(db, {
+      orgId,
+      actorId: userId,
+      action: 'partner.created',
+      spaceId: body.spaceId,
+      targetType: 'partner',
+      targetId: created!.id,
+      metadata: { name: body.name },
+    });
     return c.json({ partner: created }, 201);
   } catch {
     return c.json({ error: 'Failed to create partner' }, 500);
@@ -161,7 +169,7 @@ partnersRoute.post('/', zValidator('json', createSchema), async c => {
 });
 
 // Update a partner.
-partnersRoute.patch('/:id', zValidator('json', updateSchema), async c => {
+partnersRoute.patch('/:id', zValidator('json', updateSchema), async (c) => {
   const orgId = c.get('orgId');
   const partnerId = c.req.param('id');
   const body = c.req.valid('json');
@@ -192,12 +200,20 @@ partnersRoute.patch('/:id', zValidator('json', updateSchema), async c => {
     .where(and(eq(partners.id, partnerId), eq(partners.orgId, orgId)))
     .returning();
 
-  await logActivity(db, { orgId, actorId: userId, action: 'partner.updated', spaceId: existing.spaceId, targetType: 'partner', targetId: partnerId, metadata: { name: existing.name } });
+  await logActivity(db, {
+    orgId,
+    actorId: userId,
+    action: 'partner.updated',
+    spaceId: existing.spaceId,
+    targetType: 'partner',
+    targetId: partnerId,
+    metadata: { name: existing.name },
+  });
   return c.json({ partner: updated });
 });
 
 // Get weekly send frequency stats for a partner.
-partnersRoute.get('/:id/frequency', async c => {
+partnersRoute.get('/:id/frequency', async (c) => {
   const orgId = c.get('orgId');
   const partnerId = c.req.param('id');
   const db = getDb();
@@ -218,7 +234,7 @@ partnersRoute.get('/:id/frequency', async c => {
 });
 
 // Get or create a partner portal token.
-partnersRoute.get('/:id/portal-token', async c => {
+partnersRoute.get('/:id/portal-token', async (c) => {
   const orgId = c.get('orgId');
   const partnerId = c.req.param('id');
   const db = getDb();
@@ -241,19 +257,19 @@ partnersRoute.get('/:id/portal-token', async c => {
   }
 
   const token = randomBytes(32).toString('hex');
-  const [created] = await db
-    .insert(partnerPortalTokens)
-    .values({ orgId, partnerId, token })
-    .returning();
+  const [created] = await db.insert(partnerPortalTokens).values({ orgId, partnerId, token }).returning();
 
-  return c.json({
-    token: created!.token,
-    url: `${webAppUrl('')}/portal/${created!.token}`,
-  }, 201);
+  return c.json(
+    {
+      token: created!.token,
+      url: `${webAppUrl('')}/portal/${created!.token}`,
+    },
+    201,
+  );
 });
 
 // Regenerate a partner portal token.
-partnersRoute.post('/:id/portal-token/regenerate', async c => {
+partnersRoute.post('/:id/portal-token/regenerate', async (c) => {
   const orgId = c.get('orgId');
   const partnerId = c.req.param('id');
   const db = getDb();
@@ -281,7 +297,7 @@ partnersRoute.post('/:id/portal-token/regenerate', async c => {
 });
 
 // Delete a partner (only if they have no channels).
-partnersRoute.delete('/:id', async c => {
+partnersRoute.delete('/:id', async (c) => {
   const orgId = c.get('orgId');
   const partnerId = c.req.param('id');
   const db = getDb();
@@ -295,18 +311,21 @@ partnersRoute.delete('/:id', async c => {
     where: eq(channels.partnerId, partnerId),
   });
   if (partnerChannels.length > 0) {
-    return c.json(
-      { error: 'Remove all channels from this partner before deleting.' },
-      400
-    );
+    return c.json({ error: 'Remove all channels from this partner before deleting.' }, 400);
   }
 
   const userId = c.get('userId');
-  await db.delete(partners).where(
-    and(eq(partners.id, partnerId), eq(partners.orgId, orgId))
-  );
+  await db.delete(partners).where(and(eq(partners.id, partnerId), eq(partners.orgId, orgId)));
 
-  await logActivity(db, { orgId, actorId: userId, action: 'partner.deleted', spaceId: existing.spaceId, targetType: 'partner', targetId: partnerId, metadata: { name: existing.name } });
+  await logActivity(db, {
+    orgId,
+    actorId: userId,
+    action: 'partner.deleted',
+    spaceId: existing.spaceId,
+    targetType: 'partner',
+    targetId: partnerId,
+    metadata: { name: existing.name },
+  });
   return c.json({ ok: true });
 });
 
@@ -316,7 +335,7 @@ const removeSchema = z.object({
 
 // Remove a partner: deactivate all their channels, optionally send a farewell message.
 // This is a graceful offboarding — does not delete the partner record but marks it suppressed.
-partnersRoute.post('/:id/remove', zValidator('json', removeSchema), async c => {
+partnersRoute.post('/:id/remove', zValidator('json', removeSchema), async (c) => {
   const orgId = c.get('orgId');
   const partnerId = c.req.param('id');
   const { sendFarewell } = c.req.valid('json');
@@ -366,7 +385,7 @@ partnersRoute.post('/:id/remove', zValidator('json', removeSchema), async c => {
 });
 
 // POST /api/partners/:id/verify-contact — send a test message to designated contact channel
-partnersRoute.post('/:id/verify-contact', async c => {
+partnersRoute.post('/:id/verify-contact', async (c) => {
   const orgId = c.get('orgId');
   const partnerId = c.req.param('id');
   const db = getDb();
@@ -385,17 +404,14 @@ partnersRoute.post('/:id/verify-contact', async c => {
   }
 
   const targetChannel = partner.preferredChannelId
-    ? partnerChannels.find(ch => ch.id === partner.preferredChannelId) ?? partnerChannels[0]
+    ? (partnerChannels.find((ch) => ch.id === partner.preferredChannelId) ?? partnerChannels[0])
     : partnerChannels[0];
 
   if (!targetChannel) return c.json({ error: 'No channel available' }, 400);
 
   // Record verification attempt
   try {
-    await db
-      .update(partners)
-      .set({ contactVerificationSentAt: new Date() })
-      .where(eq(partners.id, partnerId));
+    await db.update(partners).set({ contactVerificationSentAt: new Date() }).where(eq(partners.id, partnerId));
 
     return c.json({ sent: true, channel: targetChannel.name, platform: targetChannel.platform });
   } catch {

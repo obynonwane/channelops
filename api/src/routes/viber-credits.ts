@@ -13,28 +13,31 @@ import type { ViberCategory } from '../services/viber-classifier.js';
 export const viberCreditRoute = new Hono<HonoEnv>();
 
 const BLOCK_TO_PLAN: Record<string, string> = {
-  starter:  'starter',
+  starter: 'starter',
   standard: 'pro',
-  pro:      'growth',
-  volume:   'scale',
+  pro: 'growth',
+  volume: 'scale',
 };
 const CREDIT_BLOCK_DEFAULTS: Record<string, number> = {
-  starter:  500,
+  starter: 500,
   standard: 2000,
-  pro:      5000,
-  volume:   15000,
+  pro: 5000,
+  volume: 15000,
 };
 
 async function getViberBlockSize(db: ReturnType<typeof getDb>, block: string): Promise<number> {
   const planName = BLOCK_TO_PLAN[block] ?? 'starter';
-  const [cfg] = await db.select({ credits: planConfigs.viberCreditMonthly })
-    .from(planConfigs).where(eq(planConfigs.plan, planName)).limit(1);
+  const [cfg] = await db
+    .select({ credits: planConfigs.viberCreditMonthly })
+    .from(planConfigs)
+    .where(eq(planConfigs.plan, planName))
+    .limit(1);
   return cfg?.credits ?? CREDIT_BLOCK_DEFAULTS[block] ?? 500;
 }
 
 // ─── GET /api/viber-credits ───────────────────────────────────────────────────
 
-viberCreditRoute.get('/', orgContext, async c => {
+viberCreditRoute.get('/', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
@@ -57,7 +60,7 @@ const purchaseSchema = z.object({
   block: z.enum(['starter', 'standard', 'pro', 'volume']),
 });
 
-viberCreditRoute.post('/purchase', orgContext, zValidator('json', purchaseSchema), async c => {
+viberCreditRoute.post('/purchase', orgContext, zValidator('json', purchaseSchema), async (c) => {
   const orgId = c.get('orgId');
   const { block } = c.req.valid('json');
   const db = getDb();
@@ -65,11 +68,12 @@ viberCreditRoute.post('/purchase', orgContext, zValidator('json', purchaseSchema
 
   let newBalance = added;
 
-  await db.transaction(async tx => {
+  await db.transaction(async (tx) => {
     const [existing] = await tx.select().from(viberCreditAccounts).where(eq(viberCreditAccounts.orgId, orgId)).limit(1);
     if (existing) {
       newBalance = existing.balance + added;
-      await tx.update(viberCreditAccounts)
+      await tx
+        .update(viberCreditAccounts)
         .set({ balance: newBalance, updatedAt: new Date() })
         .where(eq(viberCreditAccounts.orgId, orgId));
     } else {
@@ -93,7 +97,7 @@ viberCreditRoute.post('/purchase', orgContext, zValidator('json', purchaseSchema
 
 const classifySchema = z.object({ text: z.string().min(1).max(4000) });
 
-viberCreditRoute.post('/classify', orgContext, zValidator('json', classifySchema), async c => {
+viberCreditRoute.post('/classify', orgContext, zValidator('json', classifySchema), async (c) => {
   const { text } = c.req.valid('json');
   const result = await classifyViberMessage(text);
   return c.json(result);
@@ -103,7 +107,7 @@ viberCreditRoute.post('/classify', orgContext, zValidator('json', classifySchema
 
 const estimateSchema = z.object({ announcementId: z.string().uuid() });
 
-viberCreditRoute.post('/estimate', orgContext, zValidator('json', estimateSchema), async c => {
+viberCreditRoute.post('/estimate', orgContext, zValidator('json', estimateSchema), async (c) => {
   const orgId = c.get('orgId');
   const { announcementId } = c.req.valid('json');
   const db = getDb();
@@ -122,7 +126,8 @@ viberCreditRoute.post('/estimate', orgContext, zValidator('json', estimateSchema
 
   const totalCredits = await estimateViberCost(db, viberChannels, category);
 
-  const [acct] = await db.select({ balance: viberCreditAccounts.balance })
+  const [acct] = await db
+    .select({ balance: viberCreditAccounts.balance })
     .from(viberCreditAccounts)
     .where(eq(viberCreditAccounts.orgId, orgId))
     .limit(1);

@@ -14,8 +14,11 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     auth
       .session()
-      .then(async s => {
-        if (!s.user) { router.replace('/sign-in'); return; }
+      .then(async (s) => {
+        if (!s.user) {
+          router.replace('/sign-in');
+          return;
+        }
 
         // Check if the org setup step has been completed.
         // Invited users join an existing org that's already set up, so this
@@ -25,13 +28,15 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
             credentials: 'include',
           });
           if (res.ok) {
-            const data = await res.json() as { orgSetupComplete: boolean };
+            const data = (await res.json()) as { orgSetupComplete: boolean };
             if (!data.orgSetupComplete && pathname !== '/setup') {
               router.replace('/setup');
               return;
             }
           }
-        } catch { /* non-fatal — let them through if check fails */ }
+        } catch {
+          /* non-fatal — let them through if check fails */
+        }
 
         setReady(true);
       })

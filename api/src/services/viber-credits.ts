@@ -23,7 +23,7 @@ async function getViberRate(db: Db, countryCode: string, category: ViberCategory
 export async function estimateViberCost(
   db: Db,
   channels: { externalId: string | null }[],
-  category: ViberCategory
+  category: ViberCategory,
 ): Promise<number> {
   let total = 0;
   for (const ch of channels) {
@@ -37,7 +37,7 @@ export async function checkViberCredits(
   db: Db,
   orgId: string,
   channels: { externalId: string | null }[],
-  category: ViberCategory
+  category: ViberCategory,
 ): Promise<void> {
   if (channels.length === 0) return;
 
@@ -52,7 +52,7 @@ export async function checkViberCredits(
 
   if (balance < total) {
     throw new Error(
-      `Insufficient Viber credits. This send requires ${total} credits but your balance is ${balance}. Top up in Settings → Viber Credits.`
+      `Insufficient Viber credits. This send requires ${total} credits but your balance is ${balance}. Top up in Settings → Viber Credits.`,
     );
   }
 }

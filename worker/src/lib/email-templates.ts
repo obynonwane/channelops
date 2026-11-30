@@ -114,14 +114,20 @@ export function inviteEmail(opts: {
   inviteUrl: string;
 }): string {
   const roleLabel: Record<string, string> = {
-    space_admin: 'Admin', space_operator: 'Operator',
-    space_drafter: 'Drafter', space_viewer: 'Viewer', org_admin: 'Org Admin',
+    space_admin: 'Admin',
+    space_operator: 'Operator',
+    space_drafter: 'Drafter',
+    space_viewer: 'Viewer',
+    org_admin: 'Org Admin',
   };
-  const spacesBlock = opts.spaces.length > 0 ? `
+  const spacesBlock =
+    opts.spaces.length > 0
+      ? `
 <p style="margin:0 0 8px;font-size:14px;color:#6B6560;">You'll have access to:</p>
 <ul style="margin:0 0 20px;padding-left:20px;font-size:14px;color:#0F0E0C;">
-  ${opts.spaces.map(s => `<li style="margin-bottom:4px;"><strong>${esc(s.name)}</strong> &mdash; ${esc(roleLabel[s.role] ?? s.role)}</li>`).join('')}
-</ul>` : '';
+  ${opts.spaces.map((s) => `<li style="margin-bottom:4px;"><strong>${esc(s.name)}</strong> &mdash; ${esc(roleLabel[s.role] ?? s.role)}</li>`).join('')}
+</ul>`
+      : '';
   return wrapEmail({
     preheader: `${opts.inviterName} invited you to join ${opts.orgName}.`,
     heading: `You're invited to join ${opts.orgName}`,
@@ -134,10 +140,7 @@ ${spacesBlock}
   });
 }
 
-export function approvalOooBackupEmail(opts: {
-  backupName: string;
-  announcementUrl: string;
-}): string {
+export function approvalOooBackupEmail(opts: { backupName: string; announcementUrl: string }): string {
   return wrapEmail({
     preheader: 'An announcement is waiting for your approval.',
     heading: 'Pending approval — covering for OOO colleague',
@@ -185,11 +188,7 @@ export function ownerInactiveEmail(opts: {
   });
 }
 
-export function ackOverdueEmail(opts: {
-  announcementTitle: string;
-  ackUrl: string;
-  extendUrl: string;
-}): string {
+export function ackOverdueEmail(opts: { announcementTitle: string; ackUrl: string; extendUrl: string }): string {
   return wrapEmail({
     preheader: `Reminder: your acknowledgment for "${opts.announcementTitle}" is overdue.`,
     heading: 'Action required: acknowledgment overdue',
@@ -214,7 +213,9 @@ export function endpointDownEmail(opts: {
     opts.statusCode != null ? `<strong>Status:</strong> ${opts.statusCode}` : null,
     opts.errorMessage ? `<strong>Error:</strong> ${esc(opts.errorMessage)}` : null,
     `<strong>Detected at:</strong> ${esc(opts.checkedAt)}`,
-  ].filter(Boolean).join('<br>');
+  ]
+    .filter(Boolean)
+    .join('<br>');
   return wrapEmail({
     preheader: `${opts.monitorName} is not responding.`,
     heading: `⚠ ${opts.monitorName} is DOWN`,

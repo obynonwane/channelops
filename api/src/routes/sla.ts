@@ -20,11 +20,13 @@ const configSchema = z.object({
 });
 
 // GET /api/sla/configs
-slaRoute.get('/configs', async c => {
+slaRoute.get('/configs', async (c) => {
   const { orgId } = c.var;
   const db = getDb();
   try {
-    const rows = await db.select().from(slaConfigs)
+    const rows = await db
+      .select()
+      .from(slaConfigs)
       .where(eq(slaConfigs.orgId, orgId))
       .orderBy(desc(slaConfigs.createdAt));
     return c.json({ data: rows });
@@ -34,7 +36,7 @@ slaRoute.get('/configs', async c => {
 });
 
 // POST /api/sla/configs
-slaRoute.post('/configs', async c => {
+slaRoute.post('/configs', async (c) => {
   const { orgId, orgRole } = c.var;
   if (orgRole !== 'org_owner' && orgRole !== 'org_admin') {
     return c.json({ error: 'Only org owners and admins can manage SLA configurations' }, 403);
@@ -44,7 +46,10 @@ slaRoute.post('/configs', async c => {
   if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? 'Invalid input' }, 400);
   const db = getDb();
   try {
-    const [row] = await db.insert(slaConfigs).values({ orgId, ...parsed.data }).returning();
+    const [row] = await db
+      .insert(slaConfigs)
+      .values({ orgId, ...parsed.data })
+      .returning();
     return c.json(row, 201);
   } catch {
     return c.json({ error: 'Failed to create SLA configuration' }, 500);
@@ -52,7 +57,7 @@ slaRoute.post('/configs', async c => {
 });
 
 // PATCH /api/sla/configs/:id
-slaRoute.patch('/configs/:id', async c => {
+slaRoute.patch('/configs/:id', async (c) => {
   const { orgId, orgRole } = c.var;
   if (orgRole !== 'org_owner' && orgRole !== 'org_admin') {
     return c.json({ error: 'Forbidden' }, 403);
@@ -75,7 +80,7 @@ slaRoute.patch('/configs/:id', async c => {
 });
 
 // DELETE /api/sla/configs/:id
-slaRoute.delete('/configs/:id', async c => {
+slaRoute.delete('/configs/:id', async (c) => {
   const { orgId, orgRole } = c.var;
   if (orgRole !== 'org_owner' && orgRole !== 'org_admin') {
     return c.json({ error: 'Forbidden' }, 403);
@@ -95,7 +100,7 @@ slaRoute.delete('/configs/:id', async c => {
 });
 
 // GET /api/sla/breaches
-slaRoute.get('/breaches', async c => {
+slaRoute.get('/breaches', async (c) => {
   const { orgId } = c.var;
   const { from, to, conversationId } = c.req.query();
   const db = getDb();
@@ -112,7 +117,9 @@ slaRoute.get('/breaches', async c => {
       conditions.push(lte(slaBreaches.breachedAt, d));
     }
     if (conversationId) conditions.push(eq(slaBreaches.conversationId, conversationId));
-    const rows = await db.select().from(slaBreaches)
+    const rows = await db
+      .select()
+      .from(slaBreaches)
       .where(and(...conditions))
       .orderBy(desc(slaBreaches.breachedAt))
       .limit(100);

@@ -36,7 +36,8 @@ const CARDS: Card[] = [
     accent: '#25D366',
     side: 'left',
     row: 'bottom',
-    preview: '*Q3 infrastructure update*\nRedis migration complete.\nAll services healthy. Perf ↑23%.\n\n_Confirm receipt_',
+    preview:
+      '*Q3 infrastructure update*\nRedis migration complete.\nAll services healthy. Perf ↑23%.\n\n_Confirm receipt_',
   },
   {
     id: 'telegram',
@@ -54,7 +55,8 @@ const CARDS: Card[] = [
     accent: '#60A5FA',
     side: 'right',
     row: 'bottom',
-    preview: 'Subject: Q3 infra update\n\nRedis migration complete.\nAll services healthy. Perf ↑23%.\n\n[Confirm Receipt →]',
+    preview:
+      'Subject: Q3 infra update\n\nRedis migration complete.\nAll services healthy. Perf ↑23%.\n\n[Confirm Receipt →]',
   },
 ];
 
@@ -69,17 +71,23 @@ const CX = 410; // composer center x
 const CY = 112; // composer center y
 
 const CARD_CENTER: Record<string, readonly [number, number]> = {
-  slack:    [100, 107] as const,
+  slack: [100, 107] as const,
   whatsapp: [100, 312] as const,
   telegram: [720, 107] as const,
-  email:    [720, 312] as const,
+  email: [720, 312] as const,
 };
 
 const CARD_LEFT: Record<string, number> = {
-  slack: 0, whatsapp: 0, telegram: 620, email: 620,
+  slack: 0,
+  whatsapp: 0,
+  telegram: 620,
+  email: 620,
 };
 const CARD_TOP: Record<string, number> = {
-  slack: 20, whatsapp: 225, telegram: 20, email: 225,
+  slack: 20,
+  whatsapp: 225,
+  telegram: 20,
+  email: 225,
 };
 
 function makePath(cx: number, cy: number, tx: number, ty: number): string {
@@ -92,19 +100,19 @@ function makePath(cx: number, cy: number, tx: number, ty: number): string {
 }
 
 const PATHS: Record<string, string> = {
-  slack:    makePath(CX, CY, 100, 107),
+  slack: makePath(CX, CY, 100, 107),
   whatsapp: makePath(CX, CY, 100, 312),
   telegram: makePath(CX, CY, 720, 107),
-  email:    makePath(CX, CY, 720, 312),
+  email: makePath(CX, CY, 720, 312),
 };
 
-const T_TYPE    = 2100;
-const T_FORMAT  = 650;
-const T_FAN     = 700;
+const T_TYPE = 2100;
+const T_FORMAT = 650;
+const T_FAN = 700;
 const T_DELIVER = 1350;
 const T_CONFIRM = 1100;
-const T_HOLD    = 1100;
-const T_TOTAL   = T_TYPE + T_FORMAT + T_FAN + T_DELIVER + T_CONFIRM + T_HOLD;
+const T_HOLD = 1100;
+const T_TOTAL = T_TYPE + T_FORMAT + T_FAN + T_DELIVER + T_CONFIRM + T_HOLD;
 
 export function HeroAnimation() {
   const [typedLen, setTypedLen] = useState(0);
@@ -118,7 +126,11 @@ export function HeroAnimation() {
     let raf = 0;
 
     function at(fn: () => void, ms: number) {
-      ts.push(setTimeout(() => { if (!dead) fn(); }, ms));
+      ts.push(
+        setTimeout(() => {
+          if (!dead) fn();
+        }, ms),
+      );
     }
 
     function loop() {
@@ -137,17 +149,23 @@ export function HeroAnimation() {
       }
       raf = requestAnimationFrame(tick);
 
-      at(() => { cancelAnimationFrame(raf); setTypedLen(SOURCE.length); }, T_TYPE - 40);
+      at(() => {
+        cancelAnimationFrame(raf);
+        setTypedLen(SOURCE.length);
+      }, T_TYPE - 40);
       at(() => setPhase('formatting'), T_TYPE);
       at(() => setPhase('fanned'), T_TYPE + T_FORMAT);
-      at(() => {
-        setPhase('delivering');
-        motionRefs.current.forEach(el => (el as SVGAnimationElement).beginElement());
-      }, T_TYPE + T_FORMAT + T_FAN);
+      at(
+        () => {
+          setPhase('delivering');
+          motionRefs.current.forEach((el) => (el as SVGAnimationElement).beginElement());
+        },
+        T_TYPE + T_FORMAT + T_FAN,
+      );
 
       const cStart = T_TYPE + T_FORMAT + T_FAN + T_DELIVER * 0.5;
       CARDS.forEach((c, i) => {
-        at(() => setConfirmed(prev => new Set([...prev, c.id])), cStart + i * 250);
+        at(() => setConfirmed((prev) => new Set([...prev, c.id])), cStart + i * 250);
       });
 
       at(() => setPhase('done'), T_TYPE + T_FORMAT + T_FAN + T_DELIVER + T_CONFIRM);
@@ -170,11 +188,7 @@ export function HeroAnimation() {
   const cursorInBody = typedLen >= TITLE.length + 2 && typedLen < SOURCE.length;
 
   return (
-    <div
-      className="relative mx-auto select-none"
-      style={{ width: 820, height: 420 }}
-      aria-hidden="true"
-    >
+    <div className="relative mx-auto select-none" style={{ width: 820, height: 420 }} aria-hidden="true">
       {/* Platform cards */}
       {CARDS.map((card, i) => {
         const left = CARD_LEFT[card.id] ?? 0;
@@ -196,8 +210,8 @@ export function HeroAnimation() {
               transform: showCards
                 ? 'translateX(0) translateY(0)'
                 : card.side === 'left'
-                ? 'translateX(-24px) translateY(0)'
-                : 'translateX(24px) translateY(0)',
+                  ? 'translateX(-24px) translateY(0)'
+                  : 'translateX(24px) translateY(0)',
               transition: `opacity 0.5s ease ${i * 0.08}s, transform 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) ${i * 0.08}s, box-shadow 0.5s ease`,
               zIndex: 5,
             }}
@@ -221,9 +235,7 @@ export function HeroAnimation() {
                   ✓ Sent
                 </span>
               )}
-              {delivering && !isConfirmed && (
-                <span className="ml-auto text-xs text-slate-600">Sending…</span>
-              )}
+              {delivering && !isConfirmed && <span className="ml-auto text-xs text-slate-600">Sending…</span>}
             </div>
 
             {/* Card preview */}
@@ -317,9 +329,7 @@ export function HeroAnimation() {
             <div
               className="w-full py-2 rounded-lg text-xs font-semibold text-center"
               style={{
-                background: showCards
-                  ? 'rgba(34,197,94,0.12)'
-                  : 'linear-gradient(135deg, #2563EB, #06B6D4)',
+                background: showCards ? 'rgba(34,197,94,0.12)' : 'linear-gradient(135deg, #2563EB, #06B6D4)',
                 color: showCards ? '#4ADE80' : 'white',
                 border: showCards ? '1px solid rgba(74,222,128,0.3)' : 'none',
                 opacity: phase === null ? 0.45 : 1,
@@ -333,13 +343,8 @@ export function HeroAnimation() {
       </div>
 
       {/* SVG: delivery lines + dots */}
-      <svg
-        width="820"
-        height="420"
-        className="absolute inset-0 pointer-events-none"
-        style={{ zIndex: 15 }}
-      >
-        {CARDS.map(card => {
+      <svg width="820" height="420" className="absolute inset-0 pointer-events-none" style={{ zIndex: 15 }}>
+        {CARDS.map((card) => {
           const path = PATHS[card.id] ?? '';
           const center = CARD_CENTER[card.id];
           return (
@@ -373,7 +378,7 @@ export function HeroAnimation() {
               {/* Travelling dot */}
               <circle r="3.5" fill={card.accent} opacity={delivering ? 0.9 : 0}>
                 <animateMotion
-                  ref={el => {
+                  ref={(el) => {
                     if (el) motionRefs.current.set(card.id, el);
                     else motionRefs.current.delete(card.id);
                   }}

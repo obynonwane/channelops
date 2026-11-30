@@ -29,9 +29,7 @@ async function apiPost(path: string, body: unknown): Promise<Response> {
   );
 }
 async function apiDelete(path: string): Promise<Response> {
-  return app.fetch(
-    new Request(`http://localhost${path}`, { method: 'DELETE', headers: { Cookie: sessionCookie } }),
-  );
+  return app.fetch(new Request(`http://localhost${path}`, { method: 'DELETE', headers: { Cookie: sessionCookie } }));
 }
 
 beforeAll(async () => {
@@ -43,7 +41,7 @@ beforeAll(async () => {
     }),
   );
   expect(signUpRes.status, 'sign-up must succeed').toBe(200);
-  const signUpBody = await signUpRes.json() as { user: { id: string } };
+  const signUpBody = (await signUpRes.json()) as { user: { id: string } };
   createdUserId = signUpBody.user.id;
   const setCookieHeader = signUpRes.headers.get('set-cookie') ?? '';
   const cookieValue = setCookieHeader.match(/better-auth\.session_token=([^;,\s]+)/)?.[1] ?? '';
@@ -70,7 +68,7 @@ describe('GET /api/legal-holds', () => {
   it('returns 200 with empty array initially', async () => {
     const res = await apiGet('/api/legal-holds');
     expect(res.status).toBe(200);
-    const body = await res.json() as { data: unknown[] };
+    const body = (await res.json()) as { data: unknown[] };
     expect(Array.isArray(body.data)).toBe(true);
     expect(body.data).toHaveLength(0);
   });
@@ -90,7 +88,7 @@ describe('POST /api/legal-holds', () => {
     // org_owner can create; org_admin can too; non-admin gets 403
     expect([201, 403]).toContain(res.status);
     if (res.status === 201) {
-      const body = await res.json() as { id: string; name: string };
+      const body = (await res.json()) as { id: string; name: string };
       expect(body.id).toBeTruthy();
       expect(body.name).toBe('Litigation Hold Q4');
       createdHoldId = body.id;
@@ -108,7 +106,7 @@ describe('GET /api/legal-holds (after create)', () => {
     if (!createdHoldId) return; // skip if creation failed due to role
     const res = await apiGet('/api/legal-holds');
     expect(res.status).toBe(200);
-    const body = await res.json() as { data: { id: string }[] };
+    const body = (await res.json()) as { data: { id: string }[] };
     expect(body.data.length).toBeGreaterThanOrEqual(1);
   });
 });
@@ -122,7 +120,7 @@ describe('POST /api/legal-holds/:id/items', () => {
     });
     // 201 = added; onConflictDoNothing means subsequent adds also return 201
     expect(res.status).toBe(201);
-    const body = await res.json() as { added: boolean };
+    const body = (await res.json()) as { added: boolean };
     expect(body.added).toBe(true);
   });
 
@@ -149,7 +147,7 @@ describe('GET /api/legal-holds/:id/items', () => {
     if (!createdHoldId) return;
     const res = await apiGet(`/api/legal-holds/${createdHoldId}/items`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { data: unknown[] };
+    const body = (await res.json()) as { data: unknown[] };
     expect(Array.isArray(body.data)).toBe(true);
   });
 

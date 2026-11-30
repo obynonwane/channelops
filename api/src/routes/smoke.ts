@@ -28,7 +28,7 @@ smokeRoute.use('*', async (c, next) => {
   await next();
 });
 
-smokeRoute.post('/ping', async c => {
+smokeRoute.post('/ping', async (c) => {
   const id = randomUUID();
   await smokeQueue.add(
     'ping',
@@ -38,7 +38,7 @@ smokeRoute.post('/ping', async c => {
   return c.json({ id }, 202);
 });
 
-smokeRoute.get('/ping/:id', async c => {
+smokeRoute.get('/ping/:id', async (c) => {
   const job = await smokeQueue.getJob(c.req.param('id'));
   if (!job) return c.json({ error: 'Not found' }, 404);
   const state = await job.getState();

@@ -12,32 +12,36 @@ vi.mock('../lib/emit-webhook.js', () => ({ emitWebhookEvent: vi.fn().mockResolve
 vi.mock('../lib/notify-org.js', () => ({ notifyOrgAdmins: vi.fn().mockResolvedValue(undefined) }));
 vi.mock('../senders/discord.js', () => ({ pollDiscordReactions: vi.fn().mockResolvedValue({ hasAck: false }) }));
 
-const mockFindMany  = vi.fn();
+const mockFindMany = vi.fn();
 const mockFindFirst = vi.fn();
-const mockSelect    = vi.fn();
-const mockFrom      = vi.fn();
-const mockWhere     = vi.fn();
-const mockUpdate    = vi.fn();
-const mockSet       = vi.fn();
+const mockSelect = vi.fn();
+const mockFrom = vi.fn();
+const mockWhere = vi.fn();
+const mockUpdate = vi.fn();
+const mockSet = vi.fn();
 const mockUpdateWhere = vi.fn();
 
 vi.mock('../db/index.js', () => ({
   createDb: vi.fn().mockReturnValue({
     query: {
-      announcementAcks:    { findMany: mockFindMany, findFirst: mockFindFirst },
-      announcements:       { findMany: mockFindMany, findFirst: mockFindFirst },
-      channels:            { findFirst: mockFindFirst },
+      announcementAcks: { findMany: mockFindMany, findFirst: mockFindFirst },
+      announcements: { findMany: mockFindMany, findFirst: mockFindFirst },
+      channels: { findFirst: mockFindFirst },
       platformConnections: { findFirst: mockFindFirst },
-      deliveryLog:         { findFirst: mockFindFirst },
+      deliveryLog: { findFirst: mockFindFirst },
     },
-    select: vi.fn().mockReturnValue({ from: mockFrom.mockReturnValue({ where: mockWhere.mockResolvedValue([{ cnt: 0 }]) }) }),
-    update: mockUpdate.mockReturnValue({ set: mockSet.mockReturnValue({ where: mockUpdateWhere.mockResolvedValue([]) }) }),
+    select: vi
+      .fn()
+      .mockReturnValue({ from: mockFrom.mockReturnValue({ where: mockWhere.mockResolvedValue([{ cnt: 0 }]) }) }),
+    update: mockUpdate.mockReturnValue({
+      set: mockSet.mockReturnValue({ where: mockUpdateWhere.mockResolvedValue([]) }),
+    }),
   }),
-  announcementAcks:    {},
-  announcements:       {},
-  channels:            {},
+  announcementAcks: {},
+  announcements: {},
+  channels: {},
   platformConnections: {},
-  deliveryLog:         {},
+  deliveryLog: {},
   decryptSecret: vi.fn().mockReturnValue('tok'),
   getSystemSetting: vi.fn().mockResolvedValue('white_check_mark'),
 }));
@@ -66,18 +70,31 @@ describe('processAckPoll — overdue nudge emails', () => {
     // No approaching-deadline announcements (phase 2)
     mockFindMany.mockResolvedValueOnce([]); // approachingDeadlineAnns
     // One overdue announcement (phase 3)
-    mockFindMany.mockResolvedValueOnce([{
-      id: 'ann1', orgId: 'org1', title: 'Q4 Compliance',
-      ackDeadlineAt: PAST, maxAckFollowUps: 3,
-    }]);
+    mockFindMany.mockResolvedValueOnce([
+      {
+        id: 'ann1',
+        orgId: 'org1',
+        title: 'Q4 Compliance',
+        ackDeadlineAt: PAST,
+        maxAckFollowUps: 3,
+      },
+    ]);
     // One pending ack for it
-    mockFindMany.mockResolvedValueOnce([{
-      id: 'ack1', announcementId: 'ann1', channelId: 'ch1',
-      ackToken: 'tok-abc', nudgeCount: 0, status: 'pending',
-    }]);
+    mockFindMany.mockResolvedValueOnce([
+      {
+        id: 'ack1',
+        announcementId: 'ann1',
+        channelId: 'ch1',
+        ackToken: 'tok-abc',
+        nudgeCount: 0,
+        status: 'pending',
+      },
+    ]);
     // Email channel lookup
     mockFindFirst.mockResolvedValueOnce({
-      id: 'ch1', platform: 'email', externalId: 'partner@acme.com',
+      id: 'ch1',
+      platform: 'email',
+      externalId: 'partner@acme.com',
     });
 
     const { processAckPoll } = await import('../processors/ack-poll.js');
@@ -96,14 +113,25 @@ describe('processAckPoll — overdue nudge emails', () => {
   it('increments nudge counter after successful send', async () => {
     mockFindMany.mockResolvedValueOnce([]); // pendingAcks
     mockFindMany.mockResolvedValueOnce([]); // approachingDeadlineAnns
-    mockFindMany.mockResolvedValueOnce([{
-      id: 'ann1', orgId: 'org1', title: 'Policy Update',
-      ackDeadlineAt: PAST, maxAckFollowUps: 3,
-    }]);
-    mockFindMany.mockResolvedValueOnce([{
-      id: 'ack2', announcementId: 'ann1', channelId: 'ch1',
-      ackToken: 'tok-xyz', nudgeCount: 1, status: 'pending',
-    }]);
+    mockFindMany.mockResolvedValueOnce([
+      {
+        id: 'ann1',
+        orgId: 'org1',
+        title: 'Policy Update',
+        ackDeadlineAt: PAST,
+        maxAckFollowUps: 3,
+      },
+    ]);
+    mockFindMany.mockResolvedValueOnce([
+      {
+        id: 'ack2',
+        announcementId: 'ann1',
+        channelId: 'ch1',
+        ackToken: 'tok-xyz',
+        nudgeCount: 1,
+        status: 'pending',
+      },
+    ]);
     mockFindFirst.mockResolvedValueOnce({ id: 'ch1', platform: 'email', externalId: 'x@y.com' });
 
     const { processAckPoll } = await import('../processors/ack-poll.js');
@@ -116,14 +144,25 @@ describe('processAckPoll — overdue nudge emails', () => {
   it('skips send when nudgeCount >= maxAckFollowUps', async () => {
     mockFindMany.mockResolvedValueOnce([]); // pendingAcks
     mockFindMany.mockResolvedValueOnce([]); // approachingDeadlineAnns
-    mockFindMany.mockResolvedValueOnce([{
-      id: 'ann1', orgId: 'org1', title: 'Overdue Ann',
-      ackDeadlineAt: PAST, maxAckFollowUps: 3,
-    }]);
-    mockFindMany.mockResolvedValueOnce([{
-      id: 'ack3', announcementId: 'ann1', channelId: 'ch1',
-      ackToken: 'tok', nudgeCount: 3, status: 'pending', // at cap
-    }]);
+    mockFindMany.mockResolvedValueOnce([
+      {
+        id: 'ann1',
+        orgId: 'org1',
+        title: 'Overdue Ann',
+        ackDeadlineAt: PAST,
+        maxAckFollowUps: 3,
+      },
+    ]);
+    mockFindMany.mockResolvedValueOnce([
+      {
+        id: 'ack3',
+        announcementId: 'ann1',
+        channelId: 'ch1',
+        ackToken: 'tok',
+        nudgeCount: 3,
+        status: 'pending', // at cap
+      },
+    ]);
 
     const { processAckPoll } = await import('../processors/ack-poll.js');
     await processAckPoll();
@@ -136,14 +175,25 @@ describe('processAckPoll — overdue nudge emails', () => {
 
     mockFindMany.mockResolvedValueOnce([]); // pendingAcks
     mockFindMany.mockResolvedValueOnce([]); // approachingDeadlineAnns
-    mockFindMany.mockResolvedValueOnce([{
-      id: 'ann1', orgId: 'org1', title: 'Test',
-      ackDeadlineAt: PAST, maxAckFollowUps: 3,
-    }]);
-    mockFindMany.mockResolvedValueOnce([{
-      id: 'ack4', announcementId: 'ann1', channelId: 'ch1',
-      ackToken: 'tok', nudgeCount: 0, status: 'pending',
-    }]);
+    mockFindMany.mockResolvedValueOnce([
+      {
+        id: 'ann1',
+        orgId: 'org1',
+        title: 'Test',
+        ackDeadlineAt: PAST,
+        maxAckFollowUps: 3,
+      },
+    ]);
+    mockFindMany.mockResolvedValueOnce([
+      {
+        id: 'ack4',
+        announcementId: 'ann1',
+        channelId: 'ch1',
+        ackToken: 'tok',
+        nudgeCount: 0,
+        status: 'pending',
+      },
+    ]);
     mockFindFirst.mockResolvedValueOnce({ id: 'ch1', platform: 'email', externalId: 'x@y.com' });
 
     const { processAckPoll } = await import('../processors/ack-poll.js');

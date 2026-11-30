@@ -41,7 +41,7 @@ const patchSchema = z.object({
   active: z.boolean().optional(),
 });
 
-scheduledReportsRoute.get('/', zValidator('query', z.object({ spaceId: z.string().uuid().optional() })), async c => {
+scheduledReportsRoute.get('/', zValidator('query', z.object({ spaceId: z.string().uuid().optional() })), async (c) => {
   const orgId = c.get('orgId');
   const { spaceId } = c.req.valid('query');
   const db = getDb();
@@ -49,10 +49,7 @@ scheduledReportsRoute.get('/', zValidator('query', z.object({ spaceId: z.string(
     const rows = await db
       .select()
       .from(scheduledReports)
-      .where(and(
-        eq(scheduledReports.orgId, orgId),
-        ...(spaceId ? [eq(scheduledReports.spaceId, spaceId)] : []),
-      ))
+      .where(and(eq(scheduledReports.orgId, orgId), ...(spaceId ? [eq(scheduledReports.spaceId, spaceId)] : [])))
       .orderBy(desc(scheduledReports.createdAt));
     return c.json({ reports: rows });
   } catch {
@@ -60,7 +57,7 @@ scheduledReportsRoute.get('/', zValidator('query', z.object({ spaceId: z.string(
   }
 });
 
-scheduledReportsRoute.post('/', zValidator('json', createSchema), async c => {
+scheduledReportsRoute.post('/', zValidator('json', createSchema), async (c) => {
   const orgId = c.get('orgId');
   const body = c.req.valid('json');
   const db = getDb();
@@ -83,7 +80,7 @@ scheduledReportsRoute.post('/', zValidator('json', createSchema), async c => {
   }
 });
 
-scheduledReportsRoute.patch('/:id', zValidator('json', patchSchema), async c => {
+scheduledReportsRoute.patch('/:id', zValidator('json', patchSchema), async (c) => {
   const orgId = c.get('orgId');
   const id = c.req.param('id');
   const body = c.req.valid('json');
@@ -115,7 +112,7 @@ scheduledReportsRoute.patch('/:id', zValidator('json', patchSchema), async c => 
   }
 });
 
-scheduledReportsRoute.delete('/:id', async c => {
+scheduledReportsRoute.delete('/:id', async (c) => {
   const orgId = c.get('orgId');
   const id = c.req.param('id');
   const db = getDb();
@@ -125,9 +122,7 @@ scheduledReportsRoute.delete('/:id', async c => {
     });
     if (!existing) return c.json({ error: 'Report not found' }, 404);
 
-    await db
-      .delete(scheduledReports)
-      .where(and(eq(scheduledReports.id, id), eq(scheduledReports.orgId, orgId)));
+    await db.delete(scheduledReports).where(and(eq(scheduledReports.id, id), eq(scheduledReports.orgId, orgId)));
     return new Response(null, { status: 204 });
   } catch {
     return c.json({ error: 'Failed to delete report' }, 500);

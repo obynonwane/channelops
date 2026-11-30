@@ -12,12 +12,30 @@ vi.mock('../lib/api', () => ({
 import NeedsYou from '../components/NeedsYou';
 
 const ann = (id: string, title: string) => ({
-  id, title, source: '', status: 'pending_approval', spaceId: 's1', createdAt: '2026-11-01T00:00:00Z', sendAt: null,
+  id,
+  title,
+  source: '',
+  status: 'pending_approval',
+  spaceId: 's1',
+  createdAt: '2026-11-01T00:00:00Z',
+  sendAt: null,
 });
 const conv = (id: string, subject: string) => ({
-  id, orgId: 'o', channelId: 'c', channelName: 'Ops', platform: 'slack', partnerName: 'Acme', subject,
-  type: 'question', status: 'open', priority: 'normal', assigneeId: null, messageCount: 1,
-  lastMessageAt: '2026-11-01T00:00:00Z', createdAt: '2026-11-01T00:00:00Z', confidence: null,
+  id,
+  orgId: 'o',
+  channelId: 'c',
+  channelName: 'Ops',
+  platform: 'slack',
+  partnerName: 'Acme',
+  subject,
+  type: 'question',
+  status: 'open',
+  priority: 'normal',
+  assigneeId: null,
+  messageCount: 1,
+  lastMessageAt: '2026-11-01T00:00:00Z',
+  createdAt: '2026-11-01T00:00:00Z',
+  confidence: null,
 });
 
 describe('NeedsYou', () => {
@@ -39,7 +57,9 @@ describe('NeedsYou', () => {
   });
 
   it('shows five and a link for the rest', async () => {
-    listAnnouncements.mockResolvedValue({ announcements: Array.from({ length: 7 }, (_, i) => ann(`a${i}`, `Item ${i}`)) });
+    listAnnouncements.mockResolvedValue({
+      announcements: Array.from({ length: 7 }, (_, i) => ann(`a${i}`, `Item ${i}`)),
+    });
     listConversations.mockResolvedValue({ conversations: [] });
     render(<NeedsYou spaceId="s1" />);
     expect(await screen.findByText('See 2 more')).toBeTruthy();

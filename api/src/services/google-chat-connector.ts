@@ -10,10 +10,12 @@ export async function addGoogleChatWebhook(
     orgId: string;
     webhookUrl: string;
     spaceName: string;
-  }
+  },
 ): Promise<{ connectionId: string; channelId: string }> {
   if (!opts.webhookUrl.includes('chat.googleapis.com')) {
-    throw new Error('URL does not look like a Google Chat space webhook. Copy it from the space settings → Apps & integrations → Webhooks.');
+    throw new Error(
+      'URL does not look like a Google Chat space webhook. Copy it from the space settings → Apps & integrations → Webhooks.',
+    );
   }
 
   const externalId = crypto.createHash('sha256').update(opts.webhookUrl).digest('hex').slice(0, 40);

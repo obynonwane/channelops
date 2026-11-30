@@ -37,7 +37,7 @@ beforeAll(async () => {
     }),
   );
   expect(signUpRes.status, 'sign-up must succeed in beforeAll').toBe(200);
-  const signUpBody = await signUpRes.json() as { user: { id: string } };
+  const signUpBody = (await signUpRes.json()) as { user: { id: string } };
   createdUserId = signUpBody.user.id;
 
   const setCookieHeader = signUpRes.headers.get('set-cookie') ?? '';
@@ -70,7 +70,7 @@ describe('GET /api/analytics/delivery', () => {
   it('returns 200 with expected shape for a fresh org', async () => {
     const res = await apiGet('/api/analytics/delivery');
     expect(res.status).toBe(200);
-    const body = await res.json() as {
+    const body = (await res.json()) as {
       byPlatform: unknown[];
       trend: unknown[];
       totalSent: number;
@@ -91,14 +91,14 @@ describe('GET /api/analytics/delivery', () => {
     const to = '2024-12-31T23:59:59.999Z';
     const res = await apiGet(`/api/analytics/delivery?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { byPlatform: unknown[] };
+    const body = (await res.json()) as { byPlatform: unknown[] };
     expect(Array.isArray(body.byPlatform)).toBe(true);
   });
 
   it('accepts spaceId filter', async () => {
     const res = await apiGet(`/api/analytics/delivery?spaceId=${createdSpaceId}`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { byPlatform: unknown[] };
+    const body = (await res.json()) as { byPlatform: unknown[] };
     expect(Array.isArray(body.byPlatform)).toBe(true);
   });
 
@@ -117,7 +117,7 @@ describe('GET /api/analytics/acknowledgments', () => {
   it('returns 200 with expected shape', async () => {
     const res = await apiGet('/api/analytics/acknowledgments');
     expect(res.status).toBe(200);
-    const body = await res.json() as {
+    const body = (await res.json()) as {
       overall: { requested: number; confirmed: number; rate: number };
       byPartner: unknown[];
       trend: unknown[];
@@ -139,7 +139,7 @@ describe('GET /api/analytics/platforms', () => {
   it('returns 200 with platforms array', async () => {
     const res = await apiGet('/api/analytics/platforms');
     expect(res.status).toBe(200);
-    const body = await res.json() as { platforms: unknown[] };
+    const body = (await res.json()) as { platforms: unknown[] };
     expect(Array.isArray(body.platforms)).toBe(true);
   });
 
@@ -153,7 +153,7 @@ describe('GET /api/analytics/links', () => {
   it('returns 200 with topLinks and totalClicks', async () => {
     const res = await apiGet('/api/analytics/links');
     expect(res.status).toBe(200);
-    const body = await res.json() as { topLinks: unknown[]; totalClicks: number; clickToAckRate: number };
+    const body = (await res.json()) as { topLinks: unknown[]; totalClicks: number; clickToAckRate: number };
     expect(Array.isArray(body.topLinks)).toBe(true);
     expect(typeof body.totalClicks).toBe('number');
     expect(typeof body.clickToAckRate).toBe('number');
@@ -164,7 +164,7 @@ describe('GET /api/analytics/classification', () => {
   it('returns 200 with data array', async () => {
     const res = await apiGet('/api/analytics/classification');
     expect(res.status).toBe(200);
-    const body = await res.json() as { data: unknown[] };
+    const body = (await res.json()) as { data: unknown[] };
     expect(Array.isArray(body.data)).toBe(true);
   });
 });

@@ -64,7 +64,7 @@ beforeAll(async () => {
     }),
   );
   expect(signUpRes.status, 'sign-up must succeed in beforeAll').toBe(200);
-  const signUpBody = await signUpRes.json() as { user: { id: string } };
+  const signUpBody = (await signUpRes.json()) as { user: { id: string } };
   createdUserId = signUpBody.user.id;
 
   const setCookieHeader = signUpRes.headers.get('set-cookie') ?? '';
@@ -91,10 +91,10 @@ describe('GET /api/team', () => {
   it('returns 200 with at least the signed-up user in members', async () => {
     const res = await apiGet('/api/team');
     expect(res.status).toBe(200);
-    const body = await res.json() as { members: { id: string }[] };
+    const body = (await res.json()) as { members: { id: string }[] };
     expect(Array.isArray(body.members)).toBe(true);
     expect(body.members.length).toBeGreaterThanOrEqual(1);
-    const ids = body.members.map(m => m.id);
+    const ids = body.members.map((m) => m.id);
     expect(ids).toContain(createdUserId);
   });
 
@@ -108,7 +108,7 @@ describe('GET /api/team/invites', () => {
   it('returns 200 with an empty invites array initially', async () => {
     const res = await apiGet('/api/team/invites');
     expect(res.status).toBe(200);
-    const body = await res.json() as { invites: unknown[] };
+    const body = (await res.json()) as { invites: unknown[] };
     expect(Array.isArray(body.invites)).toBe(true);
     expect(body.invites).toHaveLength(0);
   });
@@ -122,7 +122,7 @@ describe('POST /api/team/invite', () => {
     });
 
     expect(res.status).toBe(201);
-    const body = await res.json() as { invite: { id: string; email: string } };
+    const body = (await res.json()) as { invite: { id: string; email: string } };
     expect(body.invite.id).toBeTruthy();
     expect(body.invite.email).toBe('invite-test@example.com');
     createdInviteId = body.invite.id;
@@ -156,7 +156,7 @@ describe('GET /api/team/invites (after invite)', () => {
     expect(createdInviteId).toBeTruthy();
     const res = await apiGet('/api/team/invites');
     expect(res.status).toBe(200);
-    const body = await res.json() as { invites: { id: string }[] };
+    const body = (await res.json()) as { invites: { id: string }[] };
     expect(Array.isArray(body.invites)).toBe(true);
   });
 });
@@ -165,15 +165,15 @@ describe('DELETE /api/team/invites/:id', () => {
   it('revokes the invite and returns ok', async () => {
     const res = await apiDelete(`/api/team/invites/${createdInviteId}`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { ok: boolean };
+    const body = (await res.json()) as { ok: boolean };
     expect(body.ok).toBe(true);
   });
 
   it('invite is no longer listed after revocation', async () => {
     const res = await apiGet('/api/team/invites');
     expect(res.status).toBe(200);
-    const body = await res.json() as { invites: { id: string }[] };
-    const ids = body.invites.map(i => i.id);
+    const body = (await res.json()) as { invites: { id: string }[] };
+    const ids = body.invites.map((i) => i.id);
     expect(ids).not.toContain(createdInviteId);
   });
 });

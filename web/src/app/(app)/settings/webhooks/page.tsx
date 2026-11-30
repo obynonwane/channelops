@@ -12,12 +12,12 @@ type WebhookEvent =
   | 'channel.disconnected';
 
 const ALL_EVENTS: { value: WebhookEvent; label: string; desc: string }[] = [
-  { value: 'announcement.sent',      label: 'Announcement sent',      desc: 'When an announcement is delivered to all channels' },
-  { value: 'announcement.failed',    label: 'Announcement failed',    desc: 'When one or more channels fail to deliver' },
-  { value: 'announcement.approved',  label: 'Announcement approved',  desc: 'When an announcement passes approval' },
-  { value: 'ack.received',           label: 'Confirmation received', desc: 'When a partner confirms an announcement' },
-  { value: 'reminder.fired',         label: 'Reminder fired',         desc: 'When a reminder run completes' },
-  { value: 'channel.disconnected',   label: 'Channel disconnected',   desc: 'When a channel loses its connection' },
+  { value: 'announcement.sent', label: 'Announcement sent', desc: 'When an announcement is delivered to all channels' },
+  { value: 'announcement.failed', label: 'Announcement failed', desc: 'When one or more channels fail to deliver' },
+  { value: 'announcement.approved', label: 'Announcement approved', desc: 'When an announcement passes approval' },
+  { value: 'ack.received', label: 'Confirmation received', desc: 'When a partner confirms an announcement' },
+  { value: 'reminder.fired', label: 'Reminder fired', desc: 'When a reminder run completes' },
+  { value: 'channel.disconnected', label: 'Channel disconnected', desc: 'When a channel loses its connection' },
 ];
 
 type WebhookSub = {
@@ -61,13 +61,13 @@ export default function WebhooksPage() {
 
   useEffect(() => {
     apiReq<{ webhooks: WebhookSub[] }>('/api/webhooks')
-      .then(r => setWebhooks(r.webhooks))
+      .then((r) => setWebhooks(r.webhooks))
       .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
 
   function toggleEvent(ev: WebhookEvent) {
-    setNewEvents(prev => {
+    setNewEvents((prev) => {
       const next = new Set(prev);
       next.has(ev) ? next.delete(ev) : next.add(ev);
       return next;
@@ -88,7 +88,7 @@ export default function WebhooksPage() {
           ...(newSecret && { secret: newSecret }),
         }),
       });
-      setWebhooks(prev => [...prev, res.webhook]);
+      setWebhooks((prev) => [...prev, res.webhook]);
       setRevealSecret(res.webhook.secret);
       setShowForm(false);
       setNewName('');
@@ -104,24 +104,35 @@ export default function WebhooksPage() {
 
   async function handleDelete(id: string) {
     await apiReq(`/api/webhooks/${id}`, { method: 'DELETE' }).catch(() => {});
-    setWebhooks(prev => prev.filter(w => w.id !== id));
+    setWebhooks((prev) => prev.filter((w) => w.id !== id));
   }
 
   async function handleTest(id: string) {
     try {
       const res = await apiReq<{ message: string }>(`/api/webhooks/${id}/test`, { method: 'POST' });
-      setTestMsg(prev => ({ ...prev, [id]: res.message }));
-      setTimeout(() => setTestMsg(prev => { const n = { ...prev }; delete n[id]; return n; }), 4000);
+      setTestMsg((prev) => ({ ...prev, [id]: res.message }));
+      setTimeout(
+        () =>
+          setTestMsg((prev) => {
+            const n = { ...prev };
+            delete n[id];
+            return n;
+          }),
+        4000,
+      );
     } catch {
-      setTestMsg(prev => ({ ...prev, [id]: 'Test failed' }));
+      setTestMsg((prev) => ({ ...prev, [id]: 'Test failed' }));
     }
   }
 
   function copy(text: string, key: string) {
-    navigator.clipboard.writeText(text).then(() => {
-      setCopied(key);
-      setTimeout(() => setCopied(null), 2000);
-    }).catch(() => {});
+    navigator.clipboard
+      .writeText(text)
+      .then(() => {
+        setCopied(key);
+        setTimeout(() => setCopied(null), 2000);
+      })
+      .catch(() => {});
   }
 
   const card: React.CSSProperties = {
@@ -152,7 +163,10 @@ export default function WebhooksPage() {
           <p className="text-slate-400 text-sm">Receive real-time events from ChannelOps in your own systems.</p>
         </div>
         <button
-          onClick={() => { setShowForm(true); setRevealSecret(null); }}
+          onClick={() => {
+            setShowForm(true);
+            setRevealSecret(null);
+          }}
           className="text-sm px-4 py-2 rounded-lg font-medium shrink-0"
           style={{ background: '#C84000', color: '#fff' }}
         >
@@ -162,13 +176,24 @@ export default function WebhooksPage() {
 
       {/* Secret reveal after creation */}
       {revealSecret && (
-        <div style={{ ...card, marginBottom: 20, borderColor: 'rgba(74,222,128,0.3)', background: 'rgba(74,222,128,0.05)' }}>
+        <div
+          style={{
+            ...card,
+            marginBottom: 20,
+            borderColor: 'rgba(74,222,128,0.3)',
+            background: 'rgba(74,222,128,0.05)',
+          }}
+        >
           <p className="text-sm font-semibold text-green-400 mb-1">Webhook created — save your signing secret</p>
           <p className="text-xs text-slate-400 mb-3">
-            This secret is shown once. Use it to verify the HMAC-SHA256 signature on the <code>X-ChannelOps-Signature</code> header.
+            This secret is shown once. Use it to verify the HMAC-SHA256 signature on the{' '}
+            <code>X-ChannelOps-Signature</code> header.
           </p>
           <div className="flex items-center gap-2">
-            <code className="text-xs flex-1 rounded px-3 py-2 truncate" style={{ background: 'rgba(0,0,0,0.3)', color: '#A5B4FC' }}>
+            <code
+              className="text-xs flex-1 rounded px-3 py-2 truncate"
+              style={{ background: 'rgba(0,0,0,0.3)', color: '#A5B4FC' }}
+            >
               {revealSecret}
             </code>
             <button
@@ -179,10 +204,7 @@ export default function WebhooksPage() {
               {copied === 'secret' ? 'Copied!' : 'Copy'}
             </button>
           </div>
-          <button
-            onClick={() => setRevealSecret(null)}
-            className="text-xs text-slate-500 mt-3 hover:text-slate-300"
-          >
+          <button onClick={() => setRevealSecret(null)} className="text-xs text-slate-500 mt-3 hover:text-slate-300">
             I've saved it — dismiss
           </button>
         </div>
@@ -195,16 +217,27 @@ export default function WebhooksPage() {
           <div className="flex flex-col gap-3">
             <div>
               <label className="text-xs text-slate-400 block mb-1">Name</label>
-              <input style={input} value={newName} onChange={e => setNewName(e.target.value)} placeholder="My monitoring system" />
+              <input
+                style={input}
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                placeholder="My monitoring system"
+              />
             </div>
             <div>
               <label className="text-xs text-slate-400 block mb-1">URL</label>
-              <input style={input} type="url" value={newUrl} onChange={e => setNewUrl(e.target.value)} placeholder="https://your-system.example.com/hooks/channelops" />
+              <input
+                style={input}
+                type="url"
+                value={newUrl}
+                onChange={(e) => setNewUrl(e.target.value)}
+                placeholder="https://your-system.example.com/hooks/channelops"
+              />
             </div>
             <div>
               <label className="text-xs text-slate-400 block mb-2">Events</label>
               <div className="flex flex-col gap-1.5">
-                {ALL_EVENTS.map(ev => (
+                {ALL_EVENTS.map((ev) => (
                   <label key={ev.value} className="flex items-start gap-2.5 cursor-pointer">
                     <input
                       type="checkbox"
@@ -221,8 +254,15 @@ export default function WebhooksPage() {
               </div>
             </div>
             <div>
-              <label className="text-xs text-slate-400 block mb-1">Signing secret (optional — we'll generate one)</label>
-              <input style={input} value={newSecret} onChange={e => setNewSecret(e.target.value)} placeholder="Leave blank to auto-generate" />
+              <label className="text-xs text-slate-400 block mb-1">
+                Signing secret (optional — we'll generate one)
+              </label>
+              <input
+                style={input}
+                value={newSecret}
+                onChange={(e) => setNewSecret(e.target.value)}
+                placeholder="Leave blank to auto-generate"
+              />
             </div>
             {createError && <p className="text-xs text-red-400">{createError}</p>}
             <div className="flex gap-2">
@@ -257,7 +297,7 @@ export default function WebhooksPage() {
         </div>
       ) : (
         <div className="flex flex-col gap-3">
-          {webhooks.map(wh => (
+          {webhooks.map((wh) => (
             <div key={wh.id} style={card}>
               <div className="flex items-start justify-between gap-4 mb-2">
                 <div className="min-w-0">
@@ -279,17 +319,18 @@ export default function WebhooksPage() {
                   >
                     Send test
                   </button>
-                  <button
-                    onClick={() => handleDelete(wh.id)}
-                    className="text-xs text-red-400 hover:text-red-300"
-                  >
+                  <button onClick={() => handleDelete(wh.id)} className="text-xs text-red-400 hover:text-red-300">
                     Delete
                   </button>
                 </div>
               </div>
               <div className="flex flex-wrap gap-1.5 mb-1">
-                {wh.events.map(ev => (
-                  <span key={ev} className="text-xs px-2 py-0.5 rounded" style={{ background: 'rgba(100,116,139,0.15)', color: '#94A3B8' }}>
+                {wh.events.map((ev) => (
+                  <span
+                    key={ev}
+                    className="text-xs px-2 py-0.5 rounded"
+                    style={{ background: 'rgba(100,116,139,0.15)', color: '#94A3B8' }}
+                  >
                     {ev}
                   </span>
                 ))}

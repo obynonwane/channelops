@@ -59,8 +59,9 @@ export default function TemplatesPage() {
 
   function load() {
     setLoading(true);
-    announcementTemplates.list()
-      .then(d => setTemplates(d.templates))
+    announcementTemplates
+      .list()
+      .then((d) => setTemplates(d.templates))
       .catch(() => setError('Failed to load templates'))
       .finally(() => setLoading(false));
   }
@@ -118,7 +119,7 @@ export default function TemplatesPage() {
     setDeleteId(id);
     try {
       await announcementTemplates.delete(id);
-      setTemplates(prev => prev.filter(t => t.id !== id));
+      setTemplates((prev) => prev.filter((t) => t.id !== id));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to delete template');
     } finally {
@@ -150,30 +151,44 @@ export default function TemplatesPage() {
       </div>
 
       {error && (
-        <div style={{ padding: '10px 12px', background: 'var(--color-error-light)', border: '1px solid #FECACA', borderRadius: 4, fontSize: 13, color: 'var(--color-error)', marginBottom: 16 }}>
+        <div
+          style={{
+            padding: '10px 12px',
+            background: 'var(--color-error-light)',
+            border: '1px solid #FECACA',
+            borderRadius: 4,
+            fontSize: 13,
+            color: 'var(--color-error)',
+            marginBottom: 16,
+          }}
+        >
           {error}
         </div>
       )}
 
       {showForm && (
-        <div style={{
-          border: '1px solid var(--color-border)',
-          borderRadius: 8,
-          padding: 20,
-          marginBottom: 24,
-          background: 'var(--color-surface)',
-          display: 'flex', flexDirection: 'column', gap: 14,
-        }}>
-          <h2 style={{ fontSize: 15, fontWeight: 600, margin: 0 }}>
-            {editingId ? 'Edit template' : 'New template'}
-          </h2>
+        <div
+          style={{
+            border: '1px solid var(--color-border)',
+            borderRadius: 8,
+            padding: 20,
+            marginBottom: 24,
+            background: 'var(--color-surface)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 14,
+          }}
+        >
+          <h2 style={{ fontSize: 15, fontWeight: 600, margin: 0 }}>{editingId ? 'Edit template' : 'New template'}</h2>
 
           <div>
-            <label style={labelStyle}>Name <span style={{ color: '#EF4444' }}>*</span></label>
+            <label style={labelStyle}>
+              Name <span style={{ color: '#EF4444' }}>*</span>
+            </label>
             <input
               type="text"
               value={form.name}
-              onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
+              onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
               style={inputStyle}
               placeholder="Quarterly update"
             />
@@ -185,7 +200,7 @@ export default function TemplatesPage() {
               <input
                 type="text"
                 value={form.category}
-                onChange={e => setForm(f => ({ ...f, category: e.target.value }))}
+                onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}
                 style={inputStyle}
                 placeholder="e.g. Security, Maintenance"
               />
@@ -194,7 +209,7 @@ export default function TemplatesPage() {
               <label style={labelStyle}>Visibility</label>
               <select
                 value={form.visibility}
-                onChange={e => setForm(f => ({ ...f, visibility: e.target.value as 'personal' | 'org' }))}
+                onChange={(e) => setForm((f) => ({ ...f, visibility: e.target.value as 'personal' | 'org' }))}
                 style={inputStyle}
               >
                 <option value="org">Whole workspace</option>
@@ -208,18 +223,20 @@ export default function TemplatesPage() {
             <input
               type="text"
               value={form.description}
-              onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
+              onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
               style={inputStyle}
               placeholder="When to use this template"
             />
           </div>
 
           <div>
-            <label style={labelStyle}>Message (Markdown) <span style={{ color: '#EF4444' }}>*</span></label>
+            <label style={labelStyle}>
+              Message (Markdown) <span style={{ color: '#EF4444' }}>*</span>
+            </label>
             <textarea
               rows={8}
               value={form.source}
-              onChange={e => setForm(f => ({ ...f, source: e.target.value }))}
+              onChange={(e) => setForm((f) => ({ ...f, source: e.target.value }))}
               style={{ ...inputStyle, fontFamily: 'monospace', resize: 'vertical' }}
               placeholder="Write your template in Markdown…"
             />
@@ -235,7 +252,11 @@ export default function TemplatesPage() {
               {saving ? 'Saving…' : editingId ? 'Save changes' : 'Create template'}
             </button>
             <button
-              onClick={() => { setShowForm(false); setEditingId(null); setForm(EMPTY_FORM); }}
+              onClick={() => {
+                setShowForm(false);
+                setEditingId(null);
+                setForm(EMPTY_FORM);
+              }}
               className="btn"
               style={{ fontSize: 13, padding: '8px 14px' }}
             >
@@ -248,14 +269,16 @@ export default function TemplatesPage() {
       {loading ? (
         <p style={{ fontSize: 13, color: 'var(--color-text-secondary)' }}>Loading…</p>
       ) : templates.length === 0 && !showForm ? (
-        <div style={{
-          textAlign: 'center',
-          padding: '48px 24px',
-          border: '1px dashed var(--color-border)',
-          borderRadius: 8,
-          color: 'var(--color-text-secondary)',
-          fontSize: 13,
-        }}>
+        <div
+          style={{
+            textAlign: 'center',
+            padding: '48px 24px',
+            border: '1px dashed var(--color-border)',
+            borderRadius: 8,
+            color: 'var(--color-text-secondary)',
+            fontSize: 13,
+          }}
+        >
           <p style={{ margin: '0 0 12px' }}>No templates yet.</p>
           <button onClick={openCreate} className="btn btn-primary" style={{ fontSize: 13 }}>
             Create your first template
@@ -263,7 +286,7 @@ export default function TemplatesPage() {
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {templates.map(t => (
+          {templates.map((t) => (
             <div
               key={t.id}
               style={{
@@ -273,24 +296,43 @@ export default function TemplatesPage() {
                 background: 'var(--color-surface)',
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: t.description ? 6 : 12 }}>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                  marginBottom: t.description ? 6 : 12,
+                }}
+              >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                   <span style={{ fontWeight: 600, fontSize: 14 }}>{t.name}</span>
                   {t.category && (
-                    <span style={{
-                      fontSize: 11, fontWeight: 500, padding: '2px 7px', borderRadius: 10,
-                      background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)',
-                      color: 'var(--color-text-secondary)',
-                    }}>
+                    <span
+                      style={{
+                        fontSize: 11,
+                        fontWeight: 500,
+                        padding: '2px 7px',
+                        borderRadius: 10,
+                        background: 'var(--color-surface-subtle)',
+                        border: '1px solid var(--color-border)',
+                        color: 'var(--color-text-secondary)',
+                      }}
+                    >
                       {t.category}
                     </span>
                   )}
-                  <span style={{
-                    fontSize: 11, fontWeight: 500, padding: '2px 7px', borderRadius: 10,
-                    background: t.visibility === 'personal' ? '#EFF6FF' : '#F0FDF4',
-                    border: `1px solid ${t.visibility === 'personal' ? '#BFDBFE' : '#BBF7D0'}`,
-                    color: t.visibility === 'personal' ? '#1D4ED8' : '#166534',
-                  }}>
+                  <span
+                    style={{
+                      fontSize: 11,
+                      fontWeight: 500,
+                      padding: '2px 7px',
+                      borderRadius: 10,
+                      background: t.visibility === 'personal' ? '#EFF6FF' : '#F0FDF4',
+                      border: `1px solid ${t.visibility === 'personal' ? '#BFDBFE' : '#BBF7D0'}`,
+                      color: t.visibility === 'personal' ? '#1D4ED8' : '#166534',
+                    }}
+                  >
                     {t.visibility === 'personal' ? 'Personal' : 'Workspace'}
                   </span>
                 </div>
@@ -316,7 +358,13 @@ export default function TemplatesPage() {
                         onClick={() => handleDelete(t.id)}
                         disabled={deleteId === t.id}
                         className="btn"
-                        style={{ fontSize: 12, padding: '4px 10px', background: 'var(--color-error)', color: '#fff', border: 'none' }}
+                        style={{
+                          fontSize: 12,
+                          padding: '4px 10px',
+                          background: 'var(--color-error)',
+                          color: '#fff',
+                          border: 'none',
+                        }}
                       >
                         {deleteId === t.id ? '…' : 'Yes, delete'}
                       </button>
@@ -340,21 +388,25 @@ export default function TemplatesPage() {
                 </div>
               </div>
               {t.description && (
-                <p style={{ fontSize: 12, color: 'var(--color-text-secondary)', margin: '0 0 10px' }}>{t.description}</p>
+                <p style={{ fontSize: 12, color: 'var(--color-text-secondary)', margin: '0 0 10px' }}>
+                  {t.description}
+                </p>
               )}
-              <pre style={{
-                fontSize: 12,
-                fontFamily: 'monospace',
-                color: 'var(--color-text-secondary)',
-                background: 'var(--color-bg)',
-                border: '1px solid var(--color-border)',
-                borderRadius: 4,
-                padding: '8px 10px',
-                margin: 0,
-                whiteSpace: 'pre-wrap',
-                maxHeight: 80,
-                overflow: 'hidden',
-              }}>
+              <pre
+                style={{
+                  fontSize: 12,
+                  fontFamily: 'monospace',
+                  color: 'var(--color-text-secondary)',
+                  background: 'var(--color-bg)',
+                  border: '1px solid var(--color-border)',
+                  borderRadius: 4,
+                  padding: '8px 10px',
+                  margin: 0,
+                  whiteSpace: 'pre-wrap',
+                  maxHeight: 80,
+                  overflow: 'hidden',
+                }}
+              >
                 {t.source.length > 200 ? t.source.slice(0, 200) + '…' : t.source}
               </pre>
             </div>

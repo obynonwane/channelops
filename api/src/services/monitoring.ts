@@ -37,14 +37,14 @@ export async function ingestMessage(
     senderId?: string;
     senderName?: string;
     body: string;
-  }
+  },
 ): Promise<{ stored: boolean; id?: string }> {
   // Find the ChannelOps channel record for this incoming message
   const channel = await db.query.channels.findFirst({
     where: and(
       eq(channels.orgId, opts.orgId),
       eq(channels.platform, opts.platform),
-      eq(channels.externalId, opts.externalChannelId)
+      eq(channels.externalId, opts.externalChannelId),
     ),
   });
 

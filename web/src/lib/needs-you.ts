@@ -14,9 +14,9 @@ const byTime = (a: string, b: string) => new Date(a).getTime() - new Date(b).get
 
 export function pickNeedsYou(announcements: Announcement[], conversations: Conversation[]): NeedsYouItem[] {
   const approvals: NeedsYouItem[] = announcements
-    .filter(a => a.status === 'pending_approval')
+    .filter((a) => a.status === 'pending_approval')
     .sort((a, b) => byTime(a.createdAt, b.createdAt))
-    .map(a => ({
+    .map((a) => ({
       kind: 'approval',
       id: a.id,
       title: a.title,
@@ -27,12 +27,12 @@ export function pickNeedsYou(announcements: Announcement[], conversations: Conve
     }));
 
   const replies: NeedsYouItem[] = conversations
-    .filter(c => c.status === 'open')
+    .filter((c) => c.status === 'open')
     .sort((a, b) => {
       if ((a.priority === 'urgent') !== (b.priority === 'urgent')) return a.priority === 'urgent' ? -1 : 1;
       return byTime(b.lastMessageAt, a.lastMessageAt);
     })
-    .map(c => ({
+    .map((c) => ({
       kind: 'reply',
       id: c.id,
       title: c.subject,

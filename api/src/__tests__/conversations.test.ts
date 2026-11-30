@@ -1,7 +1,17 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { app } from '../app.js';
 import { getDb } from '../database.js';
-import { baUser, baSession, users, orgs, spaces, spaceMembers, monitoredMessages, channels, platformConnections } from '../db/index.js';
+import {
+  baUser,
+  baSession,
+  users,
+  orgs,
+  spaces,
+  spaceMembers,
+  monitoredMessages,
+  channels,
+  platformConnections,
+} from '../db/index.js';
 import { eq } from 'drizzle-orm';
 
 // reply-dispatcher makes external HTTP calls to platform APIs — mock it
@@ -56,7 +66,7 @@ beforeAll(async () => {
     }),
   );
   expect(signUpRes.status, 'sign-up must succeed').toBe(200);
-  const signUpBody = await signUpRes.json() as { user: { id: string } };
+  const signUpBody = (await signUpRes.json()) as { user: { id: string } };
   createdUserId = signUpBody.user.id;
   const setCookieHeader = signUpRes.headers.get('set-cookie') ?? '';
   const cookieValue = setCookieHeader.match(/better-auth\.session_token=([^;,\s]+)/)?.[1] ?? '';
@@ -67,34 +77,43 @@ beforeAll(async () => {
   createdOrgId = appUser?.orgId ?? '';
 
   // Insert a platform connection and channel for test messages
-  const [conn] = await db.insert(platformConnections).values({
-    orgId: createdOrgId,
-    platform: 'slack',
-    name: 'Test Workspace',
-  }).returning();
-  const [ch] = await db.insert(channels).values({
-    orgId: createdOrgId,
-    platformConnectionId: conn!.id,
-    platform: 'slack',
-    externalId: 'C' + Date.now(),
-    name: 'test-channel',
-    env: 'test',
-  }).returning();
+  const [conn] = await db
+    .insert(platformConnections)
+    .values({
+      orgId: createdOrgId,
+      platform: 'slack',
+      name: 'Test Workspace',
+    })
+    .returning();
+  const [ch] = await db
+    .insert(channels)
+    .values({
+      orgId: createdOrgId,
+      platformConnectionId: conn!.id,
+      platform: 'slack',
+      externalId: 'C' + Date.now(),
+      name: 'test-channel',
+      env: 'test',
+    })
+    .returning();
   channelId = ch!.id;
 
   // Insert a monitored message (conversation) directly since they come via inbound webhooks
-  const [msg] = await db.insert(monitoredMessages).values({
-    orgId: createdOrgId,
-    channelId,
-    senderId: 'U12345',
-    senderName: 'Test Partner',
-    body: 'Is the service still down?',
-    classification: 'question',
-    confidence: 85,
-    status: 'open',
-    priority: 'normal',
-    receivedAt: new Date(),
-  }).returning();
+  const [msg] = await db
+    .insert(monitoredMessages)
+    .values({
+      orgId: createdOrgId,
+      channelId,
+      senderId: 'U12345',
+      senderName: 'Test Partner',
+      body: 'Is the service still down?',
+      classification: 'question',
+      confidence: 85,
+      status: 'open',
+      priority: 'normal',
+      receivedAt: new Date(),
+    })
+    .returning();
   conversationId = msg!.id;
 });
 
@@ -119,22 +138,22 @@ describe('GET /api/conversations', () => {
   it('returns 200 with conversations array', async () => {
     const res = await apiGet('/api/conversations');
     expect(res.status).toBe(200);
-    const body = await res.json() as { conversations: { id: string }[] };
+    const body = (await res.json()) as { conversations: { id: string }[] };
     expect(Array.isArray(body.conversations)).toBe(true);
-    expect(body.conversations.some(c => c.id === conversationId)).toBe(true);
+    expect(body.conversations.some((c) => c.id === conversationId)).toBe(true);
   });
 
   it('filters by status param', async () => {
     const res = await apiGet('/api/conversations?status=open');
     expect(res.status).toBe(200);
-    const body = await res.json() as { conversations: unknown[] };
+    const body = (await res.json()) as { conversations: unknown[] };
     expect(Array.isArray(body.conversations)).toBe(true);
   });
 
   it('returns held queue when held=1', async () => {
     const res = await apiGet('/api/conversations?held=1');
     expect(res.status).toBe(200);
-    const body = await res.json() as { conversations: unknown[]; meta: { held: boolean } };
+    const body = (await res.json()) as { conversations: unknown[]; meta: { held: boolean } };
     expect(body.meta.held).toBe(true);
   });
 
@@ -148,7 +167,7 @@ describe('GET /api/conversations/:id', () => {
   it('returns the conversation by id', async () => {
     const res = await apiGet(`/api/conversations/${conversationId}`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { conversation: { id: string; body: string } };
+    const body = (await res.json()) as { conversation: { id: string; body: string } };
     expect(body.conversation.id).toBe(conversationId);
     expect(body.conversation.body).toBe('Is the service still down?');
   });
@@ -163,14 +182,14 @@ describe('PATCH /api/conversations/:id', () => {
   it('updates status to resolved', async () => {
     const res = await apiPatch(`/api/conversations/${conversationId}`, { status: 'resolved' });
     expect(res.status).toBe(200);
-    const body = await res.json() as { conversation: { status: string } };
+    const body = (await res.json()) as { conversation: { status: string } };
     expect(body.conversation.status).toBe('resolved');
   });
 
   it('updates priority', async () => {
     const res = await apiPatch(`/api/conversations/${conversationId}`, { priority: 'urgent' });
     expect(res.status).toBe(200);
-    const body = await res.json() as { conversation: { priority: string } };
+    const body = (await res.json()) as { conversation: { priority: string } };
     expect(body.conversation.priority).toBe('urgent');
   });
 
@@ -187,7 +206,7 @@ describe('POST /api/conversations/:id/reclassify', () => {
       reason: 'Actually an incident',
     });
     expect(res.status).toBe(200);
-    const body = await res.json() as { conversation: { classification: string } };
+    const body = (await res.json()) as { conversation: { classification: string } };
     expect(body.conversation.classification).toBe('incident');
   });
 
@@ -205,7 +224,7 @@ describe('POST /api/conversations/:id/internal-note', () => {
       note: 'Checking with the on-call team.',
     });
     expect(res.status).toBe(200);
-    const body = await res.json() as { note: { note: string } };
+    const body = (await res.json()) as { note: { note: string } };
     expect(body.note.note).toBe('Checking with the on-call team.');
   });
 });
@@ -216,7 +235,7 @@ describe('POST /api/conversations/:id/reply', () => {
       message: 'We are investigating.',
     });
     expect(res.status).toBe(200);
-    const body = await res.json() as { sent: boolean };
+    const body = (await res.json()) as { sent: boolean };
     expect(body.sent).toBe(true);
   });
 });

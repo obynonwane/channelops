@@ -123,7 +123,7 @@ async function sendViaMailtrap(payload: EmailPayload): Promise<string> {
     },
     body: JSON.stringify({
       from: { email: fromEmail, name: payload.fromName ?? process.env['APP_NAME'] ?? 'ChannelOps' },
-      to: (Array.isArray(payload.to) ? payload.to : [payload.to]).map(email => ({ email })),
+      to: (Array.isArray(payload.to) ? payload.to : [payload.to]).map((email) => ({ email })),
       subject: payload.subject,
       ...(payload.html && { html: payload.html }),
       ...(payload.text && { text: payload.text }),
@@ -143,9 +143,7 @@ async function sendViaMailtrap(payload: EmailPayload): Promise<string> {
 export async function sendEmail(payload: EmailPayload): Promise<string> {
   // Default fromName to the DB-driven platform name so renaming the platform
   // is reflected in the sender field without changing every call site.
-  const resolved: EmailPayload = payload.fromName
-    ? payload
-    : { ...payload, fromName: await getAppName() };
+  const resolved: EmailPayload = payload.fromName ? payload : { ...payload, fromName: await getAppName() };
   const provider = resolveProvider();
   if (provider === 'smtp') return sendViaSmtp(resolved);
   if (provider === 'mailtrap') return sendViaMailtrap(resolved);

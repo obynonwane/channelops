@@ -6,10 +6,22 @@ import { eq, desc, count, sql, ilike, and, isNull, gte } from 'drizzle-orm';
 import { randomBytes, createHmac, timingSafeEqual } from 'crypto';
 import { getDb } from '../database.js';
 import {
-  orgs, users, planConfigs, adminAuditLog, trialEvents,
-  adminUsers, adminSessions, orgOverrideHistory, featureFlags, orgFeatureOverrides,
-  adminApprovalQueue, adminImpersonationSessions, systemSettings,
-  blockList, announcements as announcementsTable, deliveryLog,
+  orgs,
+  users,
+  planConfigs,
+  adminAuditLog,
+  trialEvents,
+  adminUsers,
+  adminSessions,
+  orgOverrideHistory,
+  featureFlags,
+  orgFeatureOverrides,
+  adminApprovalQueue,
+  adminImpersonationSessions,
+  systemSettings,
+  blockList,
+  announcements as announcementsTable,
+  deliveryLog,
 } from '../db/index.js';
 import { sendEmail } from '../services/mailer.js';
 import { invalidateAppNameCache, invalidateLogoUrlCache, getAppName, getLogoUrl } from '../db/lib/system-settings.js';
@@ -47,15 +59,22 @@ function verifyToken<T extends Record<string, unknown>>(token: string): T | null
     const a = Buffer.from(sig);
     const b = Buffer.from(expected);
     if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
   let payload: T & { exp?: number };
-  try { payload = JSON.parse(Buffer.from(data, 'base64url').toString()) as T & { exp?: number }; }
-  catch { return null; }
+  try {
+    payload = JSON.parse(Buffer.from(data, 'base64url').toString()) as T & { exp?: number };
+  } catch {
+    return null;
+  }
   if (typeof payload.exp === 'number' && Date.now() > payload.exp) return null;
   return payload;
 }
 
-export function verifyAdminToken(token: string): { userId: string; email: string; role: 'admin' | 'superadmin' | 'growth' } | null {
+export function verifyAdminToken(
+  token: string,
+): { userId: string; email: string; role: 'admin' | 'superadmin' | 'growth' } | null {
   type P = { role?: string; userId?: string; email?: string };
   const payload = verifyToken<P>(token);
   if (!payload) return null;
@@ -76,8 +95,11 @@ const ROLE_MAP: Record<string, 'superadmin' | 'admin' | 'growth'> = {
 
 export async function handleAdminAuthLogin(c: Context) {
   let body: { email?: string; password?: string };
-  try { body = await c.req.json() as { email?: string; password?: string }; }
-  catch { return c.json({ error: 'Invalid request body' }, 400); }
+  try {
+    body = (await c.req.json()) as { email?: string; password?: string };
+  } catch {
+    return c.json({ error: 'Invalid request body' }, 400);
+  }
 
   if (!body.email?.trim() || !body.password) {
     return c.json({ error: 'Email and password required' }, 400);
@@ -139,8 +161,11 @@ export async function handleAdminAuthLogin(c: Context) {
 
 export async function handleAdminAuthVerify(c: Context) {
   let body: { pendingToken?: string; code?: string };
-  try { body = await c.req.json() as { pendingToken?: string; code?: string }; }
-  catch { return c.json({ error: 'Invalid request body' }, 400); }
+  try {
+    body = (await c.req.json()) as { pendingToken?: string; code?: string };
+  } catch {
+    return c.json({ error: 'Invalid request body' }, 400);
+  }
 
   if (!body.pendingToken || !body.code) {
     return c.json({ error: 'Pending token and code are required' }, 400);
@@ -163,10 +188,7 @@ export async function handleAdminAuthVerify(c: Context) {
   }
 
   const sessionHours = parseInt(process.env['ADMIN_SESSION_HOURS'] ?? '8', 10);
-  const token = signToken(
-    { userId: payload.userId, email: payload.email ?? '', role },
-    sessionHours * 3600 * 1000,
-  );
+  const token = signToken({ userId: payload.userId, email: payload.email ?? '', role }, sessionHours * 3600 * 1000);
 
   const db = getDb();
   await db.update(adminUsers).set({ lastLoginAt: new Date() }).where(eq(adminUsers.id, payload.userId));
@@ -175,13 +197,17 @@ export async function handleAdminAuthVerify(c: Context) {
   type TokenPayload = { jti?: string; exp?: number };
   const tokenPayload = verifyToken<TokenPayload>(token);
   if (tokenPayload?.jti) {
-    await db.insert(adminSessions).values({
-      jti: tokenPayload.jti,
-      userId: payload.userId,
-      email: payload.email ?? '',
-      role: role,
-      expiresAt: new Date(tokenPayload.exp ?? Date.now() + sessionHours * 3600 * 1000),
-    }).onConflictDoNothing().catch(() => {});
+    await db
+      .insert(adminSessions)
+      .values({
+        jti: tokenPayload.jti,
+        userId: payload.userId,
+        email: payload.email ?? '',
+        role: role,
+        expiresAt: new Date(tokenPayload.exp ?? Date.now() + sessionHours * 3600 * 1000),
+      })
+      .onConflictDoNothing()
+      .catch(() => {});
   }
 
   return c.json({ token, role, email: payload.email ?? '', name: payload.name ?? '' });
@@ -227,8 +253,11 @@ export async function handleAdminAuthSetupGet(c: Context) {
 
 export async function handleAdminAuthSetupPost(c: Context) {
   let body: { token?: string; password?: string };
-  try { body = await c.req.json() as { token?: string; password?: string }; }
-  catch { return c.json({ error: 'Invalid request body' }, 400); }
+  try {
+    body = (await c.req.json()) as { token?: string; password?: string };
+  } catch {
+    return c.json({ error: 'Invalid request body' }, 400);
+  }
 
   if (!body.token || !body.password) return c.json({ error: 'Token and password are required' }, 400);
   if (body.password.length < 12) return c.json({ error: 'Password must be at least 12 characters' }, 400);
@@ -248,7 +277,8 @@ export async function handleAdminAuthSetupPost(c: Context) {
   const bcrypt = await import('bcryptjs');
   const passwordHash = await bcrypt.hash(body.password, 12);
 
-  await db.update(adminUsers)
+  await db
+    .update(adminUsers)
     .set({ passwordHash, inviteToken: null, inviteExpiresAt: null, lastLoginAt: new Date() })
     .where(eq(adminUsers.id, user.id));
 
@@ -260,8 +290,11 @@ export async function handleAdminAuthSetupPost(c: Context) {
 
 export async function handleAdminAuthForgot(c: Context) {
   let body: { email?: string };
-  try { body = await c.req.json() as { email?: string }; }
-  catch { return c.json({ ok: true }); }
+  try {
+    body = (await c.req.json()) as { email?: string };
+  } catch {
+    return c.json({ ok: true });
+  }
 
   const email = (body.email ?? '').trim().toLowerCase();
   if (!email) return c.json({ ok: true });
@@ -277,9 +310,7 @@ export async function handleAdminAuthForgot(c: Context) {
   const resetToken = randomBytes(36).toString('base64url');
   const resetTokenExpiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
 
-  await db.update(adminUsers)
-    .set({ resetToken, resetTokenExpiresAt })
-    .where(eq(adminUsers.id, user.id));
+  await db.update(adminUsers).set({ resetToken, resetTokenExpiresAt }).where(eq(adminUsers.id, user.id));
 
   const appUrl = (process.env['ADMIN_APP_URL'] ?? process.env['APP_URL'] ?? '').replace(/\/$/, '');
   const resetUrl = `${appUrl}/reset-password?token=${resetToken}`;
@@ -335,8 +366,11 @@ export async function handleAdminAuthResetGet(c: Context) {
 
 export async function handleAdminAuthResetPost(c: Context) {
   let body: { token?: string; password?: string };
-  try { body = await c.req.json() as { token?: string; password?: string }; }
-  catch { return c.json({ error: 'Invalid request body' }, 400); }
+  try {
+    body = (await c.req.json()) as { token?: string; password?: string };
+  } catch {
+    return c.json({ error: 'Invalid request body' }, 400);
+  }
 
   if (!body.token || !body.password) return c.json({ error: 'Token and password are required' }, 400);
   if (body.password.length < 12) return c.json({ error: 'Password must be at least 12 characters' }, 400);
@@ -355,7 +389,8 @@ export async function handleAdminAuthResetPost(c: Context) {
   const bcrypt = await import('bcryptjs');
   const passwordHash = await bcrypt.hash(body.password, 12);
 
-  await db.update(adminUsers)
+  await db
+    .update(adminUsers)
     .set({ passwordHash, resetToken: null, resetTokenExpiresAt: null })
     .where(eq(adminUsers.id, user.id));
 
@@ -378,7 +413,8 @@ export async function handleAdminAuthLogout(c: Context) {
   const raw = verifyToken<JtiPayload>(bearer);
   if (raw?.jti) {
     const db = getDb();
-    await db.update(adminSessions)
+    await db
+      .update(adminSessions)
       .set({ revokedAt: new Date() })
       .where(eq(adminSessions.jti, raw.jti))
       .catch(() => {});
@@ -419,7 +455,11 @@ adminRoute.use('*', async (c, next) => {
       if (session?.revokedAt) return c.json({ error: 'Session has been revoked' }, 401);
       if (session?.id) {
         // Update last_seen_at periodically (non-blocking)
-        db2.update(adminSessions).set({ lastSeenAt: new Date() }).where(eq(adminSessions.jti, raw.jti)).catch(() => {});
+        db2
+          .update(adminSessions)
+          .set({ lastSeenAt: new Date() })
+          .where(eq(adminSessions.jti, raw.jti))
+          .catch(() => {});
       }
     }
 
@@ -431,13 +471,17 @@ adminRoute.use('*', async (c, next) => {
   const db = getDb();
   try {
     await db.execute(sql`SELECT set_config('app.admin_bypass', 'true', false)`);
-  } catch { /* non-fatal */ }
+  } catch {
+    /* non-fatal */
+  }
 
   await next();
 
   try {
     await db.execute(sql`SELECT set_config('app.admin_bypass', 'false', false)`);
-  } catch { /* non-fatal */ }
+  } catch {
+    /* non-fatal */
+  }
 });
 
 // ── Helper: write audit log entry ───────────────────────────────────────────
@@ -477,7 +521,7 @@ function getActorEmail(c: { req: { header: (h: string) => string | undefined } }
 
 // ── GET /admin/orgs ─────────────────────────────────────────── both roles ──
 
-adminRoute.get('/orgs', async c => {
+adminRoute.get('/orgs', async (c) => {
   const db = getDb();
   const search = c.req.query('search');
   let query = db
@@ -506,7 +550,7 @@ adminRoute.get('/orgs', async c => {
 
 // ── GET /admin/orgs/:id ─────────────────────────────────────── both roles ──
 
-adminRoute.get('/orgs/:id', async c => {
+adminRoute.get('/orgs/:id', async (c) => {
   const db = getDb();
   const org = await db.query.orgs.findFirst({ where: eq(orgs.id, c.req.param('id')) });
   if (!org) return c.json({ error: 'Not found' }, 404);
@@ -530,7 +574,7 @@ const orgPatchSchema = z.object({
   reason: z.string().optional(),
 });
 
-adminRoute.patch('/orgs/:id', zValidator('json', orgPatchSchema), async c => {
+adminRoute.patch('/orgs/:id', zValidator('json', orgPatchSchema), async (c) => {
   const db = getDb();
   const body = c.req.valid('json');
   const role = c.get('adminRole');
@@ -550,10 +594,10 @@ adminRoute.patch('/orgs/:id', zValidator('json', orgPatchSchema), async c => {
   if (!current) return c.json({ error: 'Not found' }, 404);
 
   const updates: Record<string, unknown> = {};
-  if (body.plan !== undefined)                 updates['plan'] = body.plan;
-  if (body.planOverrideChannels !== undefined)         updates['planOverrideChannels'] = body.planOverrideChannels;
-  if (body.planOverrideSeats !== undefined)            updates['planOverrideSeats'] = body.planOverrideSeats;
-  if (body.planOverrideSpaces !== undefined)   updates['planOverrideSpaces'] = body.planOverrideSpaces;
+  if (body.plan !== undefined) updates['plan'] = body.plan;
+  if (body.planOverrideChannels !== undefined) updates['planOverrideChannels'] = body.planOverrideChannels;
+  if (body.planOverrideSeats !== undefined) updates['planOverrideSeats'] = body.planOverrideSeats;
+  if (body.planOverrideSpaces !== undefined) updates['planOverrideSpaces'] = body.planOverrideSpaces;
   if (body.emergencyStopActive !== undefined) {
     updates['emergencyStopActive'] = body.emergencyStopActive;
     updates['emergencyStopAt'] = body.emergencyStopActive ? new Date() : null;
@@ -591,7 +635,7 @@ const suspendSchema = z.object({
   reason: z.string().min(1),
 });
 
-adminRoute.post('/orgs/:id/suspend', zValidator('json', suspendSchema), async c => {
+adminRoute.post('/orgs/:id/suspend', zValidator('json', suspendSchema), async (c) => {
   if (c.get('adminRole') !== 'superadmin') {
     return c.json({ error: 'Super admin access required to suspend organisations' }, 403);
   }
@@ -626,7 +670,7 @@ adminRoute.post('/orgs/:id/suspend', zValidator('json', suspendSchema), async c 
 
 // ── DELETE /admin/orgs/:id/suspend ───────────────────── super admin only ───
 
-adminRoute.delete('/orgs/:id/suspend', async c => {
+adminRoute.delete('/orgs/:id/suspend', async (c) => {
   if (c.get('adminRole') !== 'superadmin') {
     return c.json({ error: 'Super admin access required to unsuspend organisations' }, 403);
   }
@@ -662,7 +706,7 @@ const trialExtendSchema = z.object({
   reason: z.string().min(1),
 });
 
-adminRoute.post('/orgs/:id/trial/extend', zValidator('json', trialExtendSchema), async c => {
+adminRoute.post('/orgs/:id/trial/extend', zValidator('json', trialExtendSchema), async (c) => {
   const db = getDb();
   const orgId = c.req.param('id');
   const { days, reason } = c.req.valid('json');
@@ -671,9 +715,7 @@ adminRoute.post('/orgs/:id/trial/extend', zValidator('json', trialExtendSchema),
   const current = await db.query.orgs.findFirst({ where: eq(orgs.id, orgId) });
   if (!current) return c.json({ error: 'Not found' }, 404);
 
-  const baseDate = current.trialEndsAt && current.trialEndsAt > new Date()
-    ? current.trialEndsAt
-    : new Date();
+  const baseDate = current.trialEndsAt && current.trialEndsAt > new Date() ? current.trialEndsAt : new Date();
   const newTrialEnd = new Date(baseDate.getTime() + days * 24 * 60 * 60 * 1000);
 
   const [updated] = await db
@@ -712,7 +754,7 @@ const trialResetSchema = z.object({
   reason: z.string().min(1),
 });
 
-adminRoute.post('/orgs/:id/trial/reset', zValidator('json', trialResetSchema), async c => {
+adminRoute.post('/orgs/:id/trial/reset', zValidator('json', trialResetSchema), async (c) => {
   if (c.get('adminRole') !== 'superadmin') {
     return c.json({ error: 'Super admin access required to reset trials' }, 403);
   }
@@ -757,7 +799,7 @@ adminRoute.post('/orgs/:id/trial/reset', zValidator('json', trialResetSchema), a
 
 // ── GET /admin/orgs/:id/trial ────────────────────────────────── both roles ──
 
-adminRoute.get('/orgs/:id/trial', async c => {
+adminRoute.get('/orgs/:id/trial', async (c) => {
   const db = getDb();
   const orgId = c.req.param('id');
 
@@ -784,7 +826,7 @@ adminRoute.get('/orgs/:id/trial', async c => {
 
 // ── GET /admin/plan-configs ─────────────────────────────────── both roles ──
 
-adminRoute.get('/plan-configs', async c => {
+adminRoute.get('/plan-configs', async (c) => {
   const db = getDb();
   const configs = await db.select().from(planConfigs);
   return c.json({ configs });
@@ -801,7 +843,7 @@ const planConfigPatchSchema = z.object({
   emailMonthlyCap: z.number().int().min(0).optional(),
 });
 
-adminRoute.patch('/plan-configs/:plan', zValidator('json', planConfigPatchSchema), async c => {
+adminRoute.patch('/plan-configs/:plan', zValidator('json', planConfigPatchSchema), async (c) => {
   if (c.get('adminRole') !== 'superadmin') {
     return c.json({ error: 'Super admin access required to edit plan configs' }, 403);
   }
@@ -814,17 +856,13 @@ adminRoute.patch('/plan-configs/:plan', zValidator('json', planConfigPatchSchema
 
   const updates: Record<string, unknown> = { updatedAt: new Date() };
   if (body.maxChannels !== undefined) updates['maxChannels'] = body.maxChannels;
-  if (body.maxSeats !== undefined)    updates['maxSeats'] = body.maxSeats;
-  if (body.maxSpaces !== undefined)         updates['maxSpaces'] = body.maxSpaces;
-  if (body.features !== undefined)          updates['features'] = body.features;
+  if (body.maxSeats !== undefined) updates['maxSeats'] = body.maxSeats;
+  if (body.maxSpaces !== undefined) updates['maxSpaces'] = body.maxSpaces;
+  if (body.features !== undefined) updates['features'] = body.features;
   if (body.monthlyPriceCents !== undefined) updates['monthlyPriceCents'] = body.monthlyPriceCents;
-  if (body.emailMonthlyCap !== undefined)   updates['emailMonthlyCap'] = body.emailMonthlyCap;
+  if (body.emailMonthlyCap !== undefined) updates['emailMonthlyCap'] = body.emailMonthlyCap;
 
-  const [updated] = await db
-    .update(planConfigs)
-    .set(updates)
-    .where(eq(planConfigs.plan, plan))
-    .returning();
+  const [updated] = await db.update(planConfigs).set(updates).where(eq(planConfigs.plan, plan)).returning();
 
   const beforeState: Record<string, unknown> = {};
   const afterState: Record<string, unknown> = {};
@@ -849,16 +887,30 @@ adminRoute.patch('/plan-configs/:plan', zValidator('json', planConfigPatchSchema
 
 // ── GET /admin/users ────────────────────────────────────────── both roles ──
 
-adminRoute.get('/users', async c => {
+adminRoute.get('/users', async (c) => {
   const db = getDb();
   const email = c.req.query('email');
   const rows = email
     ? await db
-        .select({ id: users.id, email: users.email, name: users.name, orgId: users.orgId, orgRole: users.orgRole, createdAt: users.createdAt })
+        .select({
+          id: users.id,
+          email: users.email,
+          name: users.name,
+          orgId: users.orgId,
+          orgRole: users.orgRole,
+          createdAt: users.createdAt,
+        })
         .from(users)
         .where(eq(users.email, email))
     : await db
-        .select({ id: users.id, email: users.email, name: users.name, orgId: users.orgId, orgRole: users.orgRole, createdAt: users.createdAt })
+        .select({
+          id: users.id,
+          email: users.email,
+          name: users.name,
+          orgId: users.orgId,
+          orgRole: users.orgRole,
+          createdAt: users.createdAt,
+        })
         .from(users)
         .orderBy(desc(users.createdAt))
         .limit(100);
@@ -867,7 +919,7 @@ adminRoute.get('/users', async c => {
 
 // ── GET /admin/analytics ─────────────────────────────────────── both roles ──
 
-adminRoute.get('/analytics', async c => {
+adminRoute.get('/analytics', async (c) => {
   const db = getDb();
 
   const [orgStats] = await db
@@ -880,14 +932,9 @@ adminRoute.get('/analytics', async c => {
     })
     .from(orgs);
 
-  const planCounts = await db
-    .select({ plan: orgs.plan, count: count() })
-    .from(orgs)
-    .groupBy(orgs.plan);
+  const planCounts = await db.select({ plan: orgs.plan, count: count() }).from(orgs).groupBy(orgs.plan);
 
-  const [userStats] = await db
-    .select({ total: count() })
-    .from(users);
+  const [userStats] = await db.select({ total: count() }).from(users);
 
   const recentOrgs = await db
     .select({ id: orgs.id, name: orgs.name, plan: orgs.plan, createdAt: orgs.createdAt })
@@ -916,7 +963,7 @@ adminRoute.get('/analytics', async c => {
       trial: Number(orgStats?.trial ?? 0),
       suspended: Number(orgStats?.suspended ?? 0),
       emergencyStop: Number(orgStats?.emergency ?? 0),
-      byPlan: planCounts.map(r => ({ plan: r.plan, count: Number(r.count) })),
+      byPlan: planCounts.map((r) => ({ plan: r.plan, count: Number(r.count) })),
     },
     users: { total: Number(userStats?.total ?? 0) },
     recentOrgs,
@@ -926,26 +973,21 @@ adminRoute.get('/analytics', async c => {
 
 // ── GET /admin/audit-log ─────────────────────────────────────── both roles ──
 
-adminRoute.get('/audit-log', async c => {
+adminRoute.get('/audit-log', async (c) => {
   const db = getDb();
   const limitRaw = Number(c.req.query('limit') ?? '50');
   const limit = Math.min(Math.max(1, limitRaw), 200);
   const targetId = c.req.query('targetId');
   const action = c.req.query('action');
 
-  let query = db
-    .select()
-    .from(adminAuditLog)
-    .$dynamic();
+  let query = db.select().from(adminAuditLog).$dynamic();
 
   if (targetId) {
     query = query.where(eq(adminAuditLog.targetId, targetId));
   }
 
   const entries = await query.orderBy(desc(adminAuditLog.createdAt)).limit(limit);
-  const filtered = action
-    ? entries.filter(e => e.action.startsWith(action))
-    : entries;
+  const filtered = action ? entries.filter((e) => e.action.startsWith(action)) : entries;
 
   return c.json({ entries: filtered, total: filtered.length });
 });
@@ -954,7 +996,7 @@ adminRoute.get('/audit-log', async c => {
 
 const trialPauseSchema = z.object({ reason: z.string().min(1) });
 
-adminRoute.post('/orgs/:id/trial/pause', zValidator('json', trialPauseSchema), async c => {
+adminRoute.post('/orgs/:id/trial/pause', zValidator('json', trialPauseSchema), async (c) => {
   if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
   const db = getDb();
   const orgId = c.req.param('id');
@@ -985,7 +1027,7 @@ adminRoute.post('/orgs/:id/trial/pause', zValidator('json', trialPauseSchema), a
   return c.json({ org: updated });
 });
 
-adminRoute.post('/orgs/:id/trial/resume', async c => {
+adminRoute.post('/orgs/:id/trial/resume', async (c) => {
   if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
   const db = getDb();
   const orgId = c.req.param('id');
@@ -1015,11 +1057,11 @@ adminRoute.post('/orgs/:id/trial/resume', async c => {
 
 // ── Feature flags ─────────────────────────────────────────────── both roles ──
 
-adminRoute.get('/feature-flags', async c => {
+adminRoute.get('/feature-flags', async (c) => {
   const db = getDb();
   const rows = await db.select().from(featureFlags).orderBy(featureFlags.flag, featureFlags.tier);
-  const flagNames = [...new Set(rows.map(r => r.flag))];
-  const tiers = [...new Set(rows.map(r => r.tier))];
+  const flagNames = [...new Set(rows.map((r) => r.flag))];
+  const tiers = [...new Set(rows.map((r) => r.tier))];
   const flags: Record<string, Record<string, boolean>> = {};
   for (const row of rows) {
     if (!flags[row.flag]) flags[row.flag] = {};
@@ -1035,7 +1077,7 @@ const flagPutBodySchema = z.object({
   reason: z.string().optional(),
 });
 
-adminRoute.put('/feature-flags', zValidator('json', flagPutBodySchema), async c => {
+adminRoute.put('/feature-flags', zValidator('json', flagPutBodySchema), async (c) => {
   if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
   const db = getDb();
   const { flag, tier, enabled, reason } = c.req.valid('json');
@@ -1072,7 +1114,7 @@ const flagPatchSchema = z.object({
   reason: z.string().min(1),
 });
 
-adminRoute.patch('/feature-flags/:flag/:tier', zValidator('json', flagPatchSchema), async c => {
+adminRoute.patch('/feature-flags/:flag/:tier', zValidator('json', flagPatchSchema), async (c) => {
   if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
   const db = getDb();
   const { flag, tier } = c.req.param();
@@ -1107,22 +1149,17 @@ adminRoute.patch('/feature-flags/:flag/:tier', zValidator('json', flagPatchSchem
 
 // ── Per-org feature overrides ──────────────────────────────── super admin only ──
 
-adminRoute.get('/orgs/:id/feature-flags', async c => {
+adminRoute.get('/orgs/:id/feature-flags', async (c) => {
   const db = getDb();
   const orgId = c.req.param('id');
   const global = await db.select().from(featureFlags).orderBy(featureFlags.flag);
-  const overrides = await db
-    .select()
-    .from(orgFeatureOverrides)
-    .where(eq(orgFeatureOverrides.orgId, orgId));
+  const overrides = await db.select().from(orgFeatureOverrides).where(eq(orgFeatureOverrides.orgId, orgId));
 
-  const overrideMap = new Map(overrides.map(o => [o.flag, o]));
-  const merged = global.map(f => ({
+  const overrideMap = new Map(overrides.map((o) => [o.flag, o]));
+  const merged = global.map((f) => ({
     ...f,
     override: overrideMap.get(f.flag) ?? null,
-    effectiveEnabled: overrideMap.has(f.flag)
-      ? (overrideMap.get(f.flag)!.enabled)
-      : f.enabled,
+    effectiveEnabled: overrideMap.has(f.flag) ? overrideMap.get(f.flag)!.enabled : f.enabled,
   }));
 
   return c.json({ flags: merged, overrides });
@@ -1135,7 +1172,7 @@ const orgFlagPostSchema = z.object({
   expiresAt: z.string().datetime().optional(),
 });
 
-adminRoute.post('/orgs/:id/feature-flags', zValidator('json', orgFlagPostSchema), async c => {
+adminRoute.post('/orgs/:id/feature-flags', zValidator('json', orgFlagPostSchema), async (c) => {
   if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
   const db = getDb();
   const orgId = c.req.param('id');
@@ -1157,7 +1194,11 @@ adminRoute.post('/orgs/:id/feature-flags', zValidator('json', orgFlagPostSchema)
 
   let override;
   if (existing) {
-    const [updated] = await db.update(orgFeatureOverrides).set(values).where(eq(orgFeatureOverrides.id, existing.id)).returning();
+    const [updated] = await db
+      .update(orgFeatureOverrides)
+      .set(values)
+      .where(eq(orgFeatureOverrides.id, existing.id))
+      .returning();
     override = updated;
   } else {
     const [inserted] = await db.insert(orgFeatureOverrides).values(values).returning();
@@ -1183,7 +1224,7 @@ const orgFlagOverrideSchema = z.object({
   expiresAt: z.string().datetime().optional(),
 });
 
-adminRoute.put('/orgs/:id/feature-flags/:flag', zValidator('json', orgFlagOverrideSchema), async c => {
+adminRoute.put('/orgs/:id/feature-flags/:flag', zValidator('json', orgFlagOverrideSchema), async (c) => {
   if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
   const db = getDb();
   const orgId = c.req.param('id');
@@ -1223,7 +1264,7 @@ adminRoute.put('/orgs/:id/feature-flags/:flag', zValidator('json', orgFlagOverri
   return c.json({ ok: true });
 });
 
-adminRoute.delete('/orgs/:id/feature-flags/:flag', async c => {
+adminRoute.delete('/orgs/:id/feature-flags/:flag', async (c) => {
   if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
   const db = getDb();
   const orgId = c.req.param('id');
@@ -1247,7 +1288,7 @@ adminRoute.delete('/orgs/:id/feature-flags/:flag', async c => {
 
 // ── Org override history ──────────────────────────────────────── both roles ──
 
-adminRoute.get('/orgs/:id/overrides', async c => {
+adminRoute.get('/orgs/:id/overrides', async (c) => {
   const db = getDb();
   const orgId = c.req.param('id');
   const rows = await db
@@ -1266,7 +1307,7 @@ const addCreditsSchema = z.object({
   reason: z.string().min(1),
 });
 
-adminRoute.post('/orgs/:id/billing/add-credits', zValidator('json', addCreditsSchema), async c => {
+adminRoute.post('/orgs/:id/billing/add-credits', zValidator('json', addCreditsSchema), async (c) => {
   if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
   const db = getDb();
   const orgId = c.req.param('id');
@@ -1308,7 +1349,7 @@ adminRoute.post('/orgs/:id/billing/add-credits', zValidator('json', addCreditsSc
 
 const waiveOveragesSchema = z.object({ reason: z.string().min(1) });
 
-adminRoute.post('/orgs/:id/billing/waive-overages', zValidator('json', waiveOveragesSchema), async c => {
+adminRoute.post('/orgs/:id/billing/waive-overages', zValidator('json', waiveOveragesSchema), async (c) => {
   if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
   const db = getDb();
   const orgId = c.req.param('id');
@@ -1336,7 +1377,7 @@ adminRoute.post('/orgs/:id/billing/waive-overages', zValidator('json', waiveOver
 
 const orgDeleteSchema = z.object({ reason: z.string().min(1) });
 
-adminRoute.post('/orgs/:id/delete', zValidator('json', orgDeleteSchema), async c => {
+adminRoute.post('/orgs/:id/delete', zValidator('json', orgDeleteSchema), async (c) => {
   if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
   const db = getDb();
   const orgId = c.req.param('id');
@@ -1350,15 +1391,18 @@ adminRoute.post('/orgs/:id/delete', zValidator('json', orgDeleteSchema), async c
   const approvalHours = parseInt(process.env['ADMIN_APPROVAL_EXPIRY_HOURS'] ?? '1', 10);
   const expiresAt = new Date(Date.now() + approvalHours * 60 * 60 * 1000);
 
-  const inserted = await db.insert(adminApprovalQueue).values({
-    requestedBy: actorEmail,
-    actionType: 'org.delete',
-    actionPayload: { orgId, orgName: org.name },
-    reason,
-    orgId,
-    orgName: org.name,
-    expiresAt,
-  }).returning();
+  const inserted = await db
+    .insert(adminApprovalQueue)
+    .values({
+      requestedBy: actorEmail,
+      actionType: 'org.delete',
+      actionPayload: { orgId, orgName: org.name },
+      reason,
+      orgId,
+      orgName: org.name,
+      expiresAt,
+    })
+    .returning();
 
   const entry = inserted[0];
   if (!entry) return c.json({ error: 'Failed to create approval entry' }, 500);
@@ -1385,7 +1429,7 @@ const impersonateSchema = z.object({
   reason: z.string().min(1),
 });
 
-adminRoute.post('/orgs/:id/impersonate', zValidator('json', impersonateSchema), async c => {
+adminRoute.post('/orgs/:id/impersonate', zValidator('json', impersonateSchema), async (c) => {
   if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
   const db = getDb();
   const orgId = c.req.param('id');
@@ -1441,7 +1485,7 @@ adminRoute.post('/orgs/:id/impersonate', zValidator('json', impersonateSchema), 
   return c.json({ token, expiresAt, url, impersonateUrl: url });
 });
 
-adminRoute.delete('/impersonation/:token', async c => {
+adminRoute.delete('/impersonation/:token', async (c) => {
   if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
   const db = getDb();
   const token = c.req.param('token');
@@ -1456,15 +1500,12 @@ adminRoute.delete('/impersonation/:token', async c => {
 
 // ── Approval queue ────────────────────────────────────────── super admin only ──
 
-adminRoute.get('/approval-queue', async c => {
+adminRoute.get('/approval-queue', async (c) => {
   if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
   const db = getDb();
   const status = c.req.query('status');
 
-  let query = db
-    .select()
-    .from(adminApprovalQueue)
-    .$dynamic();
+  let query = db.select().from(adminApprovalQueue).$dynamic();
 
   if (status) {
     query = query.where(eq(adminApprovalQueue.status, status));
@@ -1477,7 +1518,7 @@ adminRoute.get('/approval-queue', async c => {
 
 const approvalReviewSchema = z.object({ reason: z.string().min(1) });
 
-adminRoute.post('/approval-queue/:id/approve', zValidator('json', approvalReviewSchema), async c => {
+adminRoute.post('/approval-queue/:id/approve', zValidator('json', approvalReviewSchema), async (c) => {
   if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
   const db = getDb();
   const entryId = c.req.param('id');
@@ -1514,7 +1555,7 @@ adminRoute.post('/approval-queue/:id/approve', zValidator('json', approvalReview
   return c.json({ ok: true, status: 'approved' });
 });
 
-adminRoute.post('/approval-queue/:id/reject', zValidator('json', approvalReviewSchema), async c => {
+adminRoute.post('/approval-queue/:id/reject', zValidator('json', approvalReviewSchema), async (c) => {
   if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
   const db = getDb();
   const entryId = c.req.param('id');
@@ -1551,7 +1592,7 @@ adminRoute.post('/approval-queue/:id/reject', zValidator('json', approvalReviewS
 
 // ── Admin users ───────────────────────────────────────────── super admin only ──
 
-adminRoute.get('/admin-users', async c => {
+adminRoute.get('/admin-users', async (c) => {
   if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
   const db = getDb();
   const rows = await db
@@ -1578,7 +1619,7 @@ const adminUserCreateSchema = z.object({
   role: z.enum(['super_admin', 'support', 'growth']),
 });
 
-adminRoute.post('/admin-users', zValidator('json', adminUserCreateSchema), async c => {
+adminRoute.post('/admin-users', zValidator('json', adminUserCreateSchema), async (c) => {
   if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
   const db = getDb();
   const body = c.req.valid('json');
@@ -1590,13 +1631,16 @@ adminRoute.post('/admin-users', zValidator('json', adminUserCreateSchema), async
   const inviteToken = randomBytes(36).toString('base64url');
   const inviteExpiresAt = new Date(Date.now() + 72 * 3600 * 1000);
 
-  const insertedUser = await db.insert(adminUsers).values({
-    email: body.email,
-    name: body.name,
-    role: body.role,
-    inviteToken,
-    inviteExpiresAt,
-  }).returning({ id: adminUsers.id, email: adminUsers.email, name: adminUsers.name, role: adminUsers.role });
+  const insertedUser = await db
+    .insert(adminUsers)
+    .values({
+      email: body.email,
+      name: body.name,
+      role: body.role,
+      inviteToken,
+      inviteExpiresAt,
+    })
+    .returning({ id: adminUsers.id, email: adminUsers.email, name: adminUsers.name, role: adminUsers.role });
 
   const created = insertedUser[0];
   if (!created) return c.json({ error: 'Insert failed' }, 500);
@@ -1647,7 +1691,7 @@ const adminUserPatchSchema = z.object({
   deactivate: z.boolean().optional(),
 });
 
-adminRoute.patch('/admin-users/:id', zValidator('json', adminUserPatchSchema), async c => {
+adminRoute.patch('/admin-users/:id', zValidator('json', adminUserPatchSchema), async (c) => {
   if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
   const db = getDb();
   const id = c.req.param('id');
@@ -1662,18 +1706,15 @@ adminRoute.patch('/admin-users/:id', zValidator('json', adminUserPatchSchema), a
   if (body.deactivate === true) updates['deactivatedAt'] = new Date();
   if (Object.keys(updates).length === 0) return c.json({ error: 'No fields to update' }, 400);
 
-  const [updated] = await db.update(adminUsers)
-    .set(updates)
-    .where(eq(adminUsers.id, id))
-    .returning({
-      id: adminUsers.id,
-      email: adminUsers.email,
-      name: adminUsers.name,
-      role: adminUsers.role,
-      lastLoginAt: adminUsers.lastLoginAt,
-      createdAt: adminUsers.createdAt,
-      deactivatedAt: adminUsers.deactivatedAt,
-    });
+  const [updated] = await db.update(adminUsers).set(updates).where(eq(adminUsers.id, id)).returning({
+    id: adminUsers.id,
+    email: adminUsers.email,
+    name: adminUsers.name,
+    role: adminUsers.role,
+    lastLoginAt: adminUsers.lastLoginAt,
+    createdAt: adminUsers.createdAt,
+    deactivatedAt: adminUsers.deactivatedAt,
+  });
 
   await logAction({
     role: c.get('adminRole'),
@@ -1689,7 +1730,7 @@ adminRoute.patch('/admin-users/:id', zValidator('json', adminUserPatchSchema), a
   return c.json({ adminUser: updated });
 });
 
-adminRoute.post('/admin-users/:id/resend-invite', async c => {
+adminRoute.post('/admin-users/:id/resend-invite', async (c) => {
   if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
   const db = getDb();
   const id = c.req.param('id');
@@ -1730,11 +1771,18 @@ adminRoute.post('/admin-users/:id/resend-invite', async c => {
     console.error('[admin-invite] Failed to resend invite email:', err);
   }
 
-  await logAction({ role: c.get('adminRole'), actorEmail: getActorEmail(c), action: 'admin_user.resend_invite', targetType: 'admin_user', targetId: id, targetName: user.email });
+  await logAction({
+    role: c.get('adminRole'),
+    actorEmail: getActorEmail(c),
+    action: 'admin_user.resend_invite',
+    targetType: 'admin_user',
+    targetId: id,
+    targetName: user.email,
+  });
   return c.json({ ok: true });
 });
 
-adminRoute.delete('/admin-users/:id', async c => {
+adminRoute.delete('/admin-users/:id', async (c) => {
   if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
   const db = getDb();
   const id = c.req.param('id');
@@ -1758,21 +1806,21 @@ adminRoute.delete('/admin-users/:id', async c => {
 
 // ── Admin sessions — view + revoke (super admin only) ────────────────────────
 
-adminRoute.get('/sessions', async c => {
+adminRoute.get('/sessions', async (c) => {
   if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
   const db = getDb();
   const now = new Date();
   const rows = await db
     .select({
-      id:          adminSessions.id,
-      jti:         adminSessions.jti,
-      email:       adminSessions.email,
-      role:        adminSessions.role,
-      issuedAt:    adminSessions.issuedAt,
-      expiresAt:   adminSessions.expiresAt,
-      lastSeenAt:  adminSessions.lastSeenAt,
-      userAgent:   adminSessions.userAgent,
-      revokedAt:   adminSessions.revokedAt,
+      id: adminSessions.id,
+      jti: adminSessions.jti,
+      email: adminSessions.email,
+      role: adminSessions.role,
+      issuedAt: adminSessions.issuedAt,
+      expiresAt: adminSessions.expiresAt,
+      lastSeenAt: adminSessions.lastSeenAt,
+      userAgent: adminSessions.userAgent,
+      revokedAt: adminSessions.revokedAt,
     })
     .from(adminSessions)
     .where(gte(adminSessions.expiresAt, now))
@@ -1781,20 +1829,27 @@ adminRoute.get('/sessions', async c => {
   return c.json({ sessions: rows });
 });
 
-adminRoute.post('/sessions/:id/revoke', async c => {
+adminRoute.post('/sessions/:id/revoke', async (c) => {
   if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
   const db = getDb();
   const id = c.req.param('id');
   const session = await db.query.adminSessions.findFirst({ where: eq(adminSessions.id, id) });
   if (!session) return c.json({ error: 'Session not found' }, 404);
   await db.update(adminSessions).set({ revokedAt: new Date() }).where(eq(adminSessions.id, id));
-  await logAction({ role: c.get('adminRole'), actorEmail: getActorEmail(c), action: 'admin_session.revoke', targetType: 'admin_session', targetId: id, targetName: session.email });
+  await logAction({
+    role: c.get('adminRole'),
+    actorEmail: getActorEmail(c),
+    action: 'admin_session.revoke',
+    targetType: 'admin_session',
+    targetId: id,
+    targetName: session.email,
+  });
   return c.json({ ok: true });
 });
 
 // ─── SYSTEM SETTINGS ─────────────────────────────────────────────────────────
 
-adminRoute.get('/system-settings', async c => {
+adminRoute.get('/system-settings', async (c) => {
   const db = getDb();
   const rows = await db.query.systemSettings.findMany({ orderBy: (t, { asc }) => [asc(t.key)] });
   return c.json({ settings: rows });
@@ -1804,7 +1859,7 @@ const systemSettingPatchSchema = z.object({
   value: z.string().min(1),
 });
 
-adminRoute.patch('/system-settings/:key', async c => {
+adminRoute.patch('/system-settings/:key', async (c) => {
   if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin required' }, 403);
   const db = getDb();
   const key = c.req.param('key');
@@ -1844,7 +1899,7 @@ adminRoute.patch('/system-settings/:key', async c => {
 // ── Moderation signals ────────────────────────────────────────────────────────
 
 // GET /admin/moderation/signals — suppression events + per-org volume signals
-adminRoute.get('/moderation/signals', async c => {
+adminRoute.get('/moderation/signals', async (c) => {
   const db = getDb();
   const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
 
@@ -1881,22 +1936,22 @@ adminRoute.get('/moderation/signals', async c => {
     .where(gte(deliveryLog.sentAt, thirtyDaysAgo))
     .groupBy(announcementsTable.orgId);
 
-  const avgByOrg = new Map(last30d.map(r => [r.orgId, r.total / 30]));
+  const avgByOrg = new Map(last30d.map((r) => [r.orgId, r.total / 30]));
 
   const volumeFlags = last24h
-    .map(r => ({
+    .map((r) => ({
       orgId: r.orgId,
       last24hDeliveries: r.total,
       dailyAvg: Math.round(avgByOrg.get(r.orgId) ?? 0),
       anomaly: r.total > (avgByOrg.get(r.orgId) ?? 0) * 3 && (avgByOrg.get(r.orgId) ?? 0) > 0,
     }))
-    .filter(r => r.anomaly);
+    .filter((r) => r.anomaly);
 
   return c.json({ suppressionEvents, volumeFlags });
 });
 
 // DELETE /admin/moderation/suppression/:id — remove a suppression entry
-adminRoute.delete('/moderation/suppression/:id', async c => {
+adminRoute.delete('/moderation/suppression/:id', async (c) => {
   const db = getDb();
   const id = c.req.param('id');
   const deleted = await db.delete(blockList).where(eq(blockList.id, id)).returning();

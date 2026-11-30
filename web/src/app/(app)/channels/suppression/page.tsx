@@ -9,32 +9,33 @@ type SuppressionItem = BlockItem & { reason: Reason | null };
 
 const REASON_LABELS: Record<Reason, string> = {
   unsubscribe: 'Unsubscribed',
-  bounce:      'Hard bounce',
-  manual:      'Manual',
-  stop:        'STOP reply',
+  bounce: 'Hard bounce',
+  manual: 'Manual',
+  stop: 'STOP reply',
 };
 
 const REASON_COLORS: Record<Reason, string> = {
   unsubscribe: '#94a3b8',
-  bounce:      '#f87171',
-  manual:      '#94a3b8',
-  stop:        '#fb923c',
+  bounce: '#f87171',
+  manual: '#94a3b8',
+  stop: '#fb923c',
 };
 
 export default function SuppressionPage() {
-  const [items, setItems]         = useState<SuppressionItem[]>([]);
-  const [loading, setLoading]     = useState(true);
-  const [showForm, setShowForm]   = useState(false);
+  const [items, setItems] = useState<SuppressionItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [showForm, setShowForm] = useState(false);
   const [identifier, setIdentifier] = useState('');
-  const [platform, setPlatform]     = useState('');
-  const [reason, setReason]         = useState<Reason>('manual');
-  const [saving, setSaving]         = useState(false);
+  const [platform, setPlatform] = useState('');
+  const [reason, setReason] = useState<Reason>('manual');
+  const [saving, setSaving] = useState(false);
   const [removingId, setRemovingId] = useState<string | null>(null);
-  const [error, setError]           = useState('');
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    suppression.list()
-      .then(d => setItems(d.items as SuppressionItem[]))
+    suppression
+      .list()
+      .then((d) => setItems(d.items as SuppressionItem[]))
       .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
@@ -49,7 +50,7 @@ export default function SuppressionPage() {
         reason,
         ...(platform.trim() && { platform: platform.trim() }),
       });
-      setItems(prev => [data.item as SuppressionItem, ...prev]);
+      setItems((prev) => [data.item as SuppressionItem, ...prev]);
       setShowForm(false);
       setIdentifier('');
       setPlatform('');
@@ -65,7 +66,7 @@ export default function SuppressionPage() {
     setRemovingId(id);
     try {
       await suppression.remove(id);
-      setItems(prev => prev.filter(i => i.id !== id));
+      setItems((prev) => prev.filter((i) => i.id !== id));
     } catch {
       /* ignore */
     } finally {
@@ -87,7 +88,10 @@ export default function SuppressionPage() {
           <p className="text-slate-400 text-sm">Channels and contacts that will not receive messages.</p>
         </div>
         <button
-          onClick={() => { setShowForm(v => !v); setError(''); }}
+          onClick={() => {
+            setShowForm((v) => !v);
+            setError('');
+          }}
           className="text-sm px-4 py-2 rounded-lg font-medium shrink-0 transition-colors"
           style={{ background: '#1d4ed8', color: '#fff' }}
         >
@@ -116,10 +120,14 @@ export default function SuppressionPage() {
               <input
                 type="text"
                 value={identifier}
-                onChange={e => setIdentifier(e.target.value)}
+                onChange={(e) => setIdentifier(e.target.value)}
                 placeholder="Channel ID, email, phone, or external ID"
                 className="w-full rounded-lg px-3 py-2 text-sm"
-                style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid var(--surface-border)', color: 'inherit' }}
+                style={{
+                  background: 'rgba(255,255,255,0.05)',
+                  border: '1px solid var(--surface-border)',
+                  color: 'inherit',
+                }}
               />
             </div>
             <div>
@@ -127,19 +135,27 @@ export default function SuppressionPage() {
               <input
                 type="text"
                 value={platform}
-                onChange={e => setPlatform(e.target.value)}
+                onChange={(e) => setPlatform(e.target.value)}
                 placeholder="slack, telegram, email, sms…"
                 className="w-full rounded-lg px-3 py-2 text-sm"
-                style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid var(--surface-border)', color: 'inherit' }}
+                style={{
+                  background: 'rgba(255,255,255,0.05)',
+                  border: '1px solid var(--surface-border)',
+                  color: 'inherit',
+                }}
               />
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-400 mb-1">Reason</label>
               <select
                 value={reason}
-                onChange={e => setReason(e.target.value as Reason)}
+                onChange={(e) => setReason(e.target.value as Reason)}
                 className="rounded-lg px-3 py-2 text-sm"
-                style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid var(--surface-border)', color: 'inherit' }}
+                style={{
+                  background: 'rgba(255,255,255,0.05)',
+                  border: '1px solid var(--surface-border)',
+                  color: 'inherit',
+                }}
               >
                 <option value="manual">Manual</option>
                 <option value="unsubscribe">Unsubscribed</option>
@@ -173,15 +189,18 @@ export default function SuppressionPage() {
           <table className="w-full text-sm">
             <thead>
               <tr style={{ borderBottom: '1px solid var(--surface-border)' }}>
-                {['Identifier', 'Platform', 'Reason', 'Added', ''].map(h => (
-                  <th key={h} className="text-left px-4 py-3 text-xs font-medium text-slate-500 uppercase tracking-wide">
+                {['Identifier', 'Platform', 'Reason', 'Added', ''].map((h) => (
+                  <th
+                    key={h}
+                    className="text-left px-4 py-3 text-xs font-medium text-slate-500 uppercase tracking-wide"
+                  >
                     {h}
                   </th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {items.map(item => {
+              {items.map((item) => {
                 const r = item.reason ?? 'manual';
                 return (
                   <tr key={item.id} style={{ borderBottom: '1px solid var(--surface-border)' }}>

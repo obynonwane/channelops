@@ -14,7 +14,7 @@ import {
 const app = new Hono();
 
 // GET /api/portal/:token — public, no auth
-app.get('/:token', async c => {
+app.get('/:token', async (c) => {
   const { token } = c.req.param();
   const db = getDb();
 
@@ -24,7 +24,11 @@ app.get('/:token', async c => {
   if (!portalToken) return c.json({ error: 'Portal link not found' }, 404);
 
   // Set RLS context from token's org
-  try { await db.execute(sql`SELECT set_config('app.org_id', ${portalToken.orgId}, false)`); } catch { /* non-fatal */ }
+  try {
+    await db.execute(sql`SELECT set_config('app.org_id', ${portalToken.orgId}, false)`);
+  } catch {
+    /* non-fatal */
+  }
 
   // Update lastAccessedAt
   await db
@@ -47,19 +51,19 @@ app.get('/:token', async c => {
     where: and(eq(channels.orgId, portalToken.orgId), eq(channels.partnerId, partner.id)),
     columns: { id: true, platform: true, name: true },
   });
-  const channelIds = partnerChannels.map(ch => ch.id);
+  const channelIds = partnerChannels.map((ch) => ch.id);
 
   // Load channel pauses for this partner
-  const pauses = channelIds.length > 0
-    ? await db
-        .select({ channelId: partnerChannelPauses.channelId, pausedAt: partnerChannelPauses.pausedAt })
-        .from(partnerChannelPauses)
-        .where(and(
-          eq(partnerChannelPauses.partnerId, partner.id),
-          inArray(partnerChannelPauses.channelId, channelIds),
-        ))
-    : [];
-  const pauseMap = new Map(pauses.map(p => [p.channelId, p.pausedAt]));
+  const pauses =
+    channelIds.length > 0
+      ? await db
+          .select({ channelId: partnerChannelPauses.channelId, pausedAt: partnerChannelPauses.pausedAt })
+          .from(partnerChannelPauses)
+          .where(
+            and(eq(partnerChannelPauses.partnerId, partner.id), inArray(partnerChannelPauses.channelId, channelIds)),
+          )
+      : [];
+  const pauseMap = new Map(pauses.map((p) => [p.channelId, p.pausedAt]));
 
   // Load recent sent announcements delivered to these channels (last 30 days)
   const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
@@ -84,8 +88,8 @@ app.get('/:token', async c => {
         and(
           eq(announcements.orgId, portalToken.orgId),
           inArray(deliveryLog.channelId, channelIds),
-          gte(deliveryLog.sentAt, since)
-        )
+          gte(deliveryLog.sentAt, since),
+        ),
       )
       .orderBy(desc(deliveryLog.sentAt))
       .limit(20);
@@ -94,14 +98,14 @@ app.get('/:token', async c => {
     const filteredLogs = logs;
 
     // Fetch announcement titles
-    const annIds = [...new Set(filteredLogs.map(l => l.announcementId))];
+    const annIds = [...new Set(filteredLogs.map((l) => l.announcementId))];
     for (const annId of annIds) {
       const ann = await db.query.announcements.findFirst({
         where: eq(announcements.id, annId),
         columns: { id: true, title: true, status: true },
       });
       if (ann) {
-        const log = filteredLogs.find(l => l.announcementId === annId);
+        const log = filteredLogs.find((l) => l.announcementId === annId);
         recentAnnouncements.push({
           id: ann.id,
           title: ann.title,
@@ -122,7 +126,7 @@ app.get('/:token', async c => {
       preferredLanguage: partner.preferredLanguage ?? 'en',
       preferredChannelId: partner.preferredChannelId ?? null,
     },
-    channels: partnerChannels.map(ch => ({
+    channels: partnerChannels.map((ch) => ({
       id: ch.id,
       platform: ch.platform,
       name: ch.name,
@@ -133,7 +137,7 @@ app.get('/:token', async c => {
 });
 
 // POST /api/portal/:token/ack/:announcementId — partner confirms receipt
-app.post('/:token/ack/:announcementId', async c => {
+app.post('/:token/ack/:announcementId', async (c) => {
   const { token, announcementId } = c.req.param();
   const db = getDb();
 
@@ -152,19 +156,14 @@ app.post('/:token/ack/:announcementId', async c => {
     await db
       .update(deliveryLog)
       .set({ status: 'acked' })
-      .where(
-        and(
-          eq(deliveryLog.announcementId, announcementId),
-          eq(deliveryLog.channelId, ch.id)
-        )
-      );
+      .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, ch.id)));
   }
 
   return c.json({ ok: true });
 });
 
 // PATCH /api/portal/:token/preferences — partner updates preferred channel + language
-app.patch('/:token/preferences', async c => {
+app.patch('/:token/preferences', async (c) => {
   const { token } = c.req.param();
   const db = getDb();
 
@@ -196,10 +195,7 @@ app.patch('/:token/preferences', async c => {
     });
     if (!ch || ch.partnerId !== partnerId) return c.json({ error: 'Channel not found for this partner' }, 400);
 
-    await db
-      .insert(partnerChannelPauses)
-      .values({ partnerId, channelId: body.pauseChannelId })
-      .onConflictDoNothing();
+    await db.insert(partnerChannelPauses).values({ partnerId, channelId: body.pauseChannelId }).onConflictDoNothing();
     return c.json({ ok: true });
   }
 
@@ -213,10 +209,9 @@ app.patch('/:token/preferences', async c => {
 
     await db
       .delete(partnerChannelPauses)
-      .where(and(
-        eq(partnerChannelPauses.partnerId, partnerId),
-        eq(partnerChannelPauses.channelId, body.unpauseChannelId),
-      ));
+      .where(
+        and(eq(partnerChannelPauses.partnerId, partnerId), eq(partnerChannelPauses.channelId, body.unpauseChannelId)),
+      );
     return c.json({ ok: true });
   }
 

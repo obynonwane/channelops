@@ -15,13 +15,15 @@ let sessionCookie = '';
 let createdUserId = '';
 
 beforeAll(async () => {
-  const signUpRes = await app.fetch(new Request('http://localhost/api/auth/sign-up/email', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: TEST_EMAIL, password: 'Test!Password1234', name: 'Vitest Me User' }),
-  }));
+  const signUpRes = await app.fetch(
+    new Request('http://localhost/api/auth/sign-up/email', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: TEST_EMAIL, password: 'Test!Password1234', name: 'Vitest Me User' }),
+    }),
+  );
   expect(signUpRes.status, 'sign-up must succeed').toBe(200);
-  const signUpBody = await signUpRes.json() as { user: { id: string } };
+  const signUpBody = (await signUpRes.json()) as { user: { id: string } };
   createdUserId = signUpBody.user.id;
   const setCookieHeader = signUpRes.headers.get('set-cookie') ?? '';
   const cookieValue = setCookieHeader.match(/better-auth\.session_token=([^;,\s]+)/)?.[1] ?? '';
@@ -44,11 +46,13 @@ afterAll(async () => {
 
 describe('GET /api/me', () => {
   it('returns 200 with orgRole field', async () => {
-    const res = await app.fetch(new Request('http://localhost/api/me', {
-      headers: { Cookie: sessionCookie },
-    }));
+    const res = await app.fetch(
+      new Request('http://localhost/api/me', {
+        headers: { Cookie: sessionCookie },
+      }),
+    );
     expect(res.status).toBe(200);
-    const body = await res.json() as { orgRole: string | null };
+    const body = (await res.json()) as { orgRole: string | null };
     expect('orgRole' in body).toBe(true);
   });
 

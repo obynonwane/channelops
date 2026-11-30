@@ -66,7 +66,7 @@ beforeAll(async () => {
     }),
   );
   expect(signUpRes.status, 'sign-up must succeed in beforeAll').toBe(200);
-  const signUpBody = await signUpRes.json() as { user: { id: string }; token?: string };
+  const signUpBody = (await signUpRes.json()) as { user: { id: string }; token?: string };
   createdUserId = signUpBody.user.id;
 
   // BA uses signed cookies — extract the actual cookie value from Set-Cookie.
@@ -114,7 +114,7 @@ describe('POST /api/announcements', () => {
     });
 
     expect(res.status).toBe(201);
-    const body = await res.json() as { announcement: { id: string; status: string } };
+    const body = (await res.json()) as { announcement: { id: string; status: string } };
     expect(body.announcement.id).toBeTruthy();
     expect(body.announcement.status).toBe('draft');
     createdAnnouncementId = body.announcement.id;
@@ -136,8 +136,8 @@ describe('GET /api/announcements', () => {
   it('returns a list including the created announcement', async () => {
     const res = await apiGet('/api/announcements');
     expect(res.status).toBe(200);
-    const body = await res.json() as { announcements: { id: string }[] };
-    const ids = body.announcements.map(a => a.id);
+    const body = (await res.json()) as { announcements: { id: string }[] };
+    const ids = body.announcements.map((a) => a.id);
     expect(ids).toContain(createdAnnouncementId);
   });
 });
@@ -146,7 +146,7 @@ describe('GET /api/announcements/:id', () => {
   it('returns the announcement by id', async () => {
     const res = await apiGet(`/api/announcements/${createdAnnouncementId}`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { announcement: { id: string; title: string } };
+    const body = (await res.json()) as { announcement: { id: string; title: string } };
     expect(body.announcement.id).toBe(createdAnnouncementId);
     expect(body.announcement.title).toBe('Vitest Announcement');
   });
@@ -163,7 +163,7 @@ describe('PATCH /api/announcements/:id', () => {
       source: 'Updated by test suite.',
     });
     expect(res.status).toBe(200);
-    const body = await res.json() as { announcement: { source: string } };
+    const body = (await res.json()) as { announcement: { source: string } };
     expect(body.announcement.source).toBe('Updated by test suite.');
   });
 });

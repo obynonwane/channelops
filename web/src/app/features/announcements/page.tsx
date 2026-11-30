@@ -1,20 +1,49 @@
 import Link from 'next/link';
 import { PublicPage } from '../../../components/PublicLayout';
 
-const INK = '#0F0E0C'; const INK_MED = '#3D3B38'; const SUB = '#6B6560';
-const BORDER = '#E0DDD7'; const ACCENT = '#C84000'; const ACCENT_L = '#FEF0E7';
-const INTER = "'Inter', system-ui, sans-serif"; const FRAUNCES = "'Fraunces', Georgia, serif";
+const INK = '#0F0E0C';
+const INK_MED = '#3D3B38';
+const SUB = '#6B6560';
+const BORDER = '#E0DDD7';
+const ACCENT = '#C84000';
+const ACCENT_L = '#FEF0E7';
+const INTER = "'Inter', system-ui, sans-serif";
+const FRAUNCES = "'Fraunces', Georgia, serif";
 
 const caps = [
-  { icon: '🎯', title: 'Native formatting per platform', desc: 'Not copy-paste, not lowest common denominator. Slack gets mrkdwn, Telegram gets HTML, WhatsApp gets a template, Teams gets an Adaptive Card. Every platform gets the message in its own format.' },
-  { icon: '⚡', title: 'Simultaneous delivery', desc: 'One click sends to every connected channel at the same moment. No manual coordination, no copy-pasting into twelve different apps. Partners hear from you at once.' },
-  { icon: '📊', title: 'Real-time delivery status', desc: 'See exactly which channels delivered, which failed, and why — as it happens. Failed channels surface the error so you can retry or switch channels instantly.' },
+  {
+    icon: '🎯',
+    title: 'Native formatting per platform',
+    desc: 'Not copy-paste, not lowest common denominator. Slack gets mrkdwn, Telegram gets HTML, WhatsApp gets a template, Teams gets an Adaptive Card. Every platform gets the message in its own format.',
+  },
+  {
+    icon: '⚡',
+    title: 'Simultaneous delivery',
+    desc: 'One click sends to every connected channel at the same moment. No manual coordination, no copy-pasting into twelve different apps. Partners hear from you at once.',
+  },
+  {
+    icon: '📊',
+    title: 'Real-time delivery status',
+    desc: 'See exactly which channels delivered, which failed, and why — as it happens. Failed channels surface the error so you can retry or switch channels instantly.',
+  },
 ];
 
 const steps = [
-  { n: 1, title: 'Write in plain text or markdown', desc: 'No templates to fill in, no platform-specific syntax to learn. Write your message naturally.' },
-  { n: 2, title: 'Preview per platform', desc: 'See exactly how your message will appear in Slack, Telegram, WhatsApp, and every other connected channel before you send.' },
-  { n: 3, title: 'Send or schedule', desc: 'Send immediately or pick a time. Delivery status updates live — delivered, failed, and confirmation received.' },
+  {
+    n: 1,
+    title: 'Write in plain text or markdown',
+    desc: 'No templates to fill in, no platform-specific syntax to learn. Write your message naturally.',
+  },
+  {
+    n: 2,
+    title: 'Preview per platform',
+    desc: 'See exactly how your message will appear in Slack, Telegram, WhatsApp, and every other connected channel before you send.',
+  },
+  {
+    n: 3,
+    title: 'Send or schedule',
+    desc: 'Send immediately or pick a time. Delivery status updates live — delivered, failed, and confirmation received.',
+  },
 ];
 
 export default function AnnouncementsPage() {
@@ -24,33 +53,101 @@ export default function AnnouncementsPage() {
         {/* Hero */}
         <section style={{ maxWidth: 720, margin: '0 auto', padding: '80px 24px 56px', textAlign: 'center' }}>
           <p style={{ fontFamily: INTER, fontSize: 13, color: SUB, marginBottom: 16 }}>
-            <Link href="/" style={{ color: ACCENT, textDecoration: 'none' }}>ChannelOps</Link>
+            <Link href="/" style={{ color: ACCENT, textDecoration: 'none' }}>
+              ChannelOps
+            </Link>
             <span style={{ color: BORDER, margin: '0 8px' }}>›</span>
             Features
           </p>
-          <h1 style={{ fontFamily: FRAUNCES, fontSize: 'clamp(32px,4.5vw,52px)', fontWeight: 700, lineHeight: 1.1, letterSpacing: '-0.025em', color: INK, margin: '0 0 20px' }}>
-            Send to everyone.<br />
+          <h1
+            style={{
+              fontFamily: FRAUNCES,
+              fontSize: 'clamp(32px,4.5vw,52px)',
+              fontWeight: 700,
+              lineHeight: 1.1,
+              letterSpacing: '-0.025em',
+              color: INK,
+              margin: '0 0 20px',
+            }}
+          >
+            Send to everyone.
+            <br />
             <em style={{ fontStyle: 'italic', color: ACCENT }}>Once.</em>
           </h1>
           <p style={{ fontFamily: INTER, fontSize: 17, color: INK_MED, lineHeight: 1.7, margin: '0 0 32px' }}>
-            Write your message once in plain text. ChannelOps formats it natively for every connected channel and delivers it simultaneously — Slack markdown, Telegram HTML, WhatsApp template, Teams card, and more.
+            Write your message once in plain text. ChannelOps formats it natively for every connected channel and
+            delivers it simultaneously — Slack markdown, Telegram HTML, WhatsApp template, Teams card, and more.
           </p>
           <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
-            <Link href="/sign-up" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: ACCENT, color: '#fff', fontFamily: INTER, fontSize: 15, fontWeight: 600, padding: '12px 28px', borderRadius: 7, textDecoration: 'none' }}>
+            <Link
+              href="/sign-up"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 8,
+                background: ACCENT,
+                color: '#fff',
+                fontFamily: INTER,
+                fontSize: 15,
+                fontWeight: 600,
+                padding: '12px 28px',
+                borderRadius: 7,
+                textDecoration: 'none',
+              }}
+            >
               Start sending →
             </Link>
-            <Link href="/pricing" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: '#fff', color: INK, fontFamily: INTER, fontSize: 15, fontWeight: 500, padding: '12px 24px', borderRadius: 7, textDecoration: 'none', border: `1px solid ${BORDER}` }}>
+            <Link
+              href="/pricing"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 8,
+                background: '#fff',
+                color: INK,
+                fontFamily: INTER,
+                fontSize: 15,
+                fontWeight: 500,
+                padding: '12px 24px',
+                borderRadius: 7,
+                textDecoration: 'none',
+                border: `1px solid ${BORDER}`,
+              }}
+            >
               See pricing
             </Link>
           </div>
         </section>
 
         {/* Capabilities */}
-        <section style={{ maxWidth: 1060, margin: '0 auto', padding: '0 24px 80px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))', gap: 20 }}>
-          {caps.map(c => (
-            <div key={c.title} style={{ background: '#fff', border: `1px solid ${BORDER}`, borderRadius: 10, padding: 28 }}>
+        <section
+          style={{
+            maxWidth: 1060,
+            margin: '0 auto',
+            padding: '0 24px 80px',
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))',
+            gap: 20,
+          }}
+        >
+          {caps.map((c) => (
+            <div
+              key={c.title}
+              style={{ background: '#fff', border: `1px solid ${BORDER}`, borderRadius: 10, padding: 28 }}
+            >
               <div style={{ fontSize: 28, marginBottom: 14 }}>{c.icon}</div>
-              <h3 style={{ fontFamily: FRAUNCES, fontSize: 19, fontWeight: 700, color: INK, margin: '0 0 10px', lineHeight: 1.2 }}>{c.title}</h3>
+              <h3
+                style={{
+                  fontFamily: FRAUNCES,
+                  fontSize: 19,
+                  fontWeight: 700,
+                  color: INK,
+                  margin: '0 0 10px',
+                  lineHeight: 1.2,
+                }}
+              >
+                {c.title}
+              </h3>
               <p style={{ fontFamily: INTER, fontSize: 14, color: SUB, lineHeight: 1.65, margin: 0 }}>{c.desc}</p>
             </div>
           ))}
@@ -59,13 +156,43 @@ export default function AnnouncementsPage() {
         {/* How it works */}
         <section style={{ background: '#fff', borderTop: `1px solid ${BORDER}`, borderBottom: `1px solid ${BORDER}` }}>
           <div style={{ maxWidth: 760, margin: '0 auto', padding: '64px 24px' }}>
-            <h2 style={{ fontFamily: FRAUNCES, fontSize: 28, fontWeight: 700, color: INK, marginBottom: 48, textAlign: 'center' }}>How it works</h2>
+            <h2
+              style={{
+                fontFamily: FRAUNCES,
+                fontSize: 28,
+                fontWeight: 700,
+                color: INK,
+                marginBottom: 48,
+                textAlign: 'center',
+              }}
+            >
+              How it works
+            </h2>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 32 }}>
-              {steps.map(s => (
+              {steps.map((s) => (
                 <div key={s.n} style={{ display: 'flex', gap: 20, alignItems: 'flex-start' }}>
-                  <div style={{ flexShrink: 0, width: 36, height: 36, borderRadius: '50%', background: ACCENT_L, color: ACCENT, fontFamily: INTER, fontSize: 15, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{s.n}</div>
+                  <div
+                    style={{
+                      flexShrink: 0,
+                      width: 36,
+                      height: 36,
+                      borderRadius: '50%',
+                      background: ACCENT_L,
+                      color: ACCENT,
+                      fontFamily: INTER,
+                      fontSize: 15,
+                      fontWeight: 700,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    {s.n}
+                  </div>
                   <div>
-                    <h4 style={{ fontFamily: INTER, fontSize: 15, fontWeight: 600, color: INK, margin: '0 0 6px' }}>{s.title}</h4>
+                    <h4 style={{ fontFamily: INTER, fontSize: 15, fontWeight: 600, color: INK, margin: '0 0 6px' }}>
+                      {s.title}
+                    </h4>
                     <p style={{ fontFamily: INTER, fontSize: 14, color: SUB, lineHeight: 1.6, margin: 0 }}>{s.desc}</p>
                   </div>
                 </div>
@@ -76,19 +203,72 @@ export default function AnnouncementsPage() {
 
         {/* Also see */}
         <section style={{ maxWidth: 1060, margin: '0 auto', padding: '64px 24px 0' }}>
-          <p style={{ fontFamily: INTER, fontSize: 12, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: SUB, marginBottom: 20 }}>Related features</p>
+          <p
+            style={{
+              fontFamily: INTER,
+              fontSize: 12,
+              fontWeight: 700,
+              letterSpacing: '0.08em',
+              textTransform: 'uppercase',
+              color: SUB,
+              marginBottom: 20,
+            }}
+          >
+            Related features
+          </p>
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-            {([['Approvals & scheduling', '/features/approvals'], ['Delivery analytics', '/features/analytics'], ['Campaigns', '/features/campaigns']] as [string,string][]).map(([l, h]: [string, string]) => (
-              <Link key={l} href={h} style={{ fontFamily: INTER, fontSize: 13, fontWeight: 500, color: INK_MED, textDecoration: 'none', padding: '8px 16px', border: `1px solid ${BORDER}`, borderRadius: 6, background: '#fff' }}>{l} →</Link>
+            {(
+              [
+                ['Approvals & scheduling', '/features/approvals'],
+                ['Delivery analytics', '/features/analytics'],
+                ['Campaigns', '/features/campaigns'],
+              ] as [string, string][]
+            ).map(([l, h]: [string, string]) => (
+              <Link
+                key={l}
+                href={h}
+                style={{
+                  fontFamily: INTER,
+                  fontSize: 13,
+                  fontWeight: 500,
+                  color: INK_MED,
+                  textDecoration: 'none',
+                  padding: '8px 16px',
+                  border: `1px solid ${BORDER}`,
+                  borderRadius: 6,
+                  background: '#fff',
+                }}
+              >
+                {l} →
+              </Link>
             ))}
           </div>
         </section>
 
         {/* CTA */}
         <section style={{ maxWidth: 720, margin: '0 auto', padding: '80px 24px', textAlign: 'center' }}>
-          <h2 style={{ fontFamily: FRAUNCES, fontSize: 30, fontWeight: 700, color: INK, marginBottom: 14 }}>Ready to reach every partner at once?</h2>
-          <p style={{ fontFamily: INTER, fontSize: 16, color: SUB, marginBottom: 28 }}>Connect your first channel in under 3 minutes. No credit card required.</p>
-          <Link href="/sign-up" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: ACCENT, color: '#fff', fontFamily: INTER, fontSize: 15, fontWeight: 600, padding: '13px 32px', borderRadius: 7, textDecoration: 'none' }}>
+          <h2 style={{ fontFamily: FRAUNCES, fontSize: 30, fontWeight: 700, color: INK, marginBottom: 14 }}>
+            Ready to reach every partner at once?
+          </h2>
+          <p style={{ fontFamily: INTER, fontSize: 16, color: SUB, marginBottom: 28 }}>
+            Connect your first channel in under 3 minutes. No credit card required.
+          </p>
+          <Link
+            href="/sign-up"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 8,
+              background: ACCENT,
+              color: '#fff',
+              fontFamily: INTER,
+              fontSize: 15,
+              fontWeight: 600,
+              padding: '13px 32px',
+              borderRadius: 7,
+              textDecoration: 'none',
+            }}
+          >
             Start for free →
           </Link>
         </section>

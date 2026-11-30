@@ -2,8 +2,15 @@ import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { app } from '../app.js';
 import { getDb } from '../database.js';
 import {
-  baUser, baSession, users, orgs, spaces, spaceMembers,
-  announcements, announcementAcks, partners,
+  baUser,
+  baSession,
+  users,
+  orgs,
+  spaces,
+  spaceMembers,
+  announcements,
+  announcementAcks,
+  partners,
 } from '../db/index.js';
 import { eq, and } from 'drizzle-orm';
 
@@ -32,7 +39,7 @@ beforeAll(async () => {
     }),
   );
   expect(signUpRes.status, 'sign-up must succeed').toBe(200);
-  const signUpBody = await signUpRes.json() as { user: { id: string } };
+  const signUpBody = (await signUpRes.json()) as { user: { id: string } };
   createdUserId = signUpBody.user.id;
 
   const db = getDb();
@@ -45,22 +52,28 @@ beforeAll(async () => {
   createdSpaceId = space.id;
 
   // Insert partner
-  const [partner] = await db.insert(partners).values({
-    orgId: createdOrgId,
-    spaceId: createdSpaceId,
-    name: 'Test Partner',
-  }).returning();
+  const [partner] = await db
+    .insert(partners)
+    .values({
+      orgId: createdOrgId,
+      spaceId: createdSpaceId,
+      name: 'Test Partner',
+    })
+    .returning();
   createdPartnerId = partner!.id;
 
   // Insert announcement
-  const [announcement] = await db.insert(announcements).values({
-    orgId: createdOrgId,
-    spaceId: createdSpaceId,
-    title: 'Test Announcement',
-    source: 'Test source content.',
-    status: 'sent',
-    createdBy: createdUserId,
-  }).returning();
+  const [announcement] = await db
+    .insert(announcements)
+    .values({
+      orgId: createdOrgId,
+      spaceId: createdSpaceId,
+      title: 'Test Announcement',
+      source: 'Test source content.',
+      status: 'sent',
+      createdBy: createdUserId,
+    })
+    .returning();
   createdAnnouncementId = announcement!.id;
 
   pendingToken = `test-pending-token-${Date.now()}`;
@@ -111,22 +124,26 @@ describe('GET /ack/:token', () => {
 
 describe('POST /ack/confirm', () => {
   it('returns 404 for invalid token', async () => {
-    const res = await app.fetch(new Request('http://localhost/ack/confirm', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token: 'totally-invalid-token' }),
-    }));
+    const res = await app.fetch(
+      new Request('http://localhost/ack/confirm', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: 'totally-invalid-token' }),
+      }),
+    );
     expect(res.status).toBe(404);
   });
 
   it('confirms a pending token and returns ok', async () => {
-    const res = await app.fetch(new Request('http://localhost/ack/confirm', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token: pendingToken }),
-    }));
+    const res = await app.fetch(
+      new Request('http://localhost/ack/confirm', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: pendingToken }),
+      }),
+    );
     expect(res.status).toBe(200);
-    const body = await res.json() as { ok: boolean; status: string };
+    const body = (await res.json()) as { ok: boolean; status: string };
     expect(body.ok).toBe(true);
     expect(body.status).toBe('acknowledged');
   });
@@ -143,21 +160,25 @@ describe('GET /ack/:token (after confirm)', () => {
 
 describe('POST /ack/extend', () => {
   it('returns 404 for invalid token', async () => {
-    const res = await app.fetch(new Request('http://localhost/ack/extend', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token: 'invalid-extend-token' }),
-    }));
+    const res = await app.fetch(
+      new Request('http://localhost/ack/extend', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: 'invalid-extend-token' }),
+      }),
+    );
     expect(res.status).toBe(404);
   });
 
   it('returns 409 when trying to extend an already-acknowledged token', async () => {
     // pendingToken was acknowledged above
-    const res = await app.fetch(new Request('http://localhost/ack/extend', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token: pendingToken }),
-    }));
+    const res = await app.fetch(
+      new Request('http://localhost/ack/extend', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: pendingToken }),
+      }),
+    );
     expect(res.status).toBe(409);
   });
 });

@@ -40,7 +40,7 @@ describe('Google Chat sender — Card v2 format', () => {
           expiresAt: Date.now() + 3600 * 1000,
         },
         decryptFn: (s: string) => s,
-      }
+      },
     );
 
     expect(mockFetch).toHaveBeenCalledTimes(1);
@@ -65,7 +65,7 @@ describe('Google Chat sender — Card v2 format', () => {
           expiresAt: Date.now() + 3600 * 1000,
         },
         decryptFn: (s: string) => s,
-      }
+      },
     );
 
     const [, init] = mockFetch.mock.calls[0] as [string, RequestInit];
@@ -87,7 +87,7 @@ describe('Google Chat sender — Card v2 format', () => {
           expiresAt: Date.now() + 3600 * 1000,
         },
         decryptFn: (s: string) => s,
-      }
+      },
     );
 
     const [, init] = mockFetch.mock.calls[0] as [string, RequestInit];
@@ -97,10 +97,10 @@ describe('Google Chat sender — Card v2 format', () => {
   });
 
   it('no cardsV2 in webhook mode — uses plain text', async () => {
-    await sendGoogleChatMessage(
-      'https://chat.googleapis.com/v1/spaces/ABC/messages?key=xxx',
-      { title: 'Update', text: 'Body text' }
-    );
+    await sendGoogleChatMessage('https://chat.googleapis.com/v1/spaces/ABC/messages?key=xxx', {
+      title: 'Update',
+      text: 'Body text',
+    });
 
     const [url, init] = mockFetch.mock.calls[0] as [string, RequestInit];
     expect(url).toBe('https://chat.googleapis.com/v1/spaces/ABC/messages?key=xxx');
@@ -122,7 +122,7 @@ describe('Google Chat sender — Card v2 format', () => {
           expiresAt: Date.now() + 3600 * 1000,
         },
         decryptFn: (s: string) => s,
-      }
+      },
     );
 
     expect(result.messageId).toBe('spaces/ABC/messages/msg1');

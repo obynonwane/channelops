@@ -20,32 +20,35 @@ const connectSchema = z.object({
   channelName: z.string().min(1).max(200).default('general'),
 });
 
-rocketchatRoute.post('/connect', orgContext, zValidator('json', connectSchema), async c => {
+rocketchatRoute.post('/connect', orgContext, zValidator('json', connectSchema), async (c) => {
   const orgId = c.get('orgId');
   const { serverUrl, botToken, userId, channelId, channelName } = c.req.valid('json');
   const db = getDb();
 
   try {
     const result = await connectRocketchatServer(db, { orgId, serverUrl, botToken, userId, channelId, channelName });
-    return c.json({
-      connectionId: result.connectionId,
-      channelId: result.channelId,
-      serverVersion: result.serverVersion,
-      message: `Connected to Rocket.Chat ${result.serverVersion}.`,
-    }, 201);
+    return c.json(
+      {
+        connectionId: result.connectionId,
+        channelId: result.channelId,
+        serverVersion: result.serverVersion,
+        message: `Connected to Rocket.Chat ${result.serverVersion}.`,
+      },
+      201,
+    );
   } catch (err) {
     return c.json({ error: String(err) }, 400);
   }
 });
 
-rocketchatRoute.get('/connections', orgContext, async c => {
+rocketchatRoute.get('/connections', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
   const connections = await getPlatformConnectionsByOrg(db, orgId, 'rocketchat');
   return c.json({ connections });
 });
 
-rocketchatRoute.delete('/connections/:id', orgContext, async c => {
+rocketchatRoute.delete('/connections/:id', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const { id } = c.req.param();
   const db = getDb();

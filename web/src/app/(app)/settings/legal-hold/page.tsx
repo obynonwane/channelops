@@ -32,7 +32,7 @@ export default function LegalHoldPage() {
     try {
       const res = await fetch(`${api}/api/legal-holds`, { credentials: 'include' });
       if (res.ok) {
-        const json = await res.json() as { data: LegalHold[] };
+        const json = (await res.json()) as { data: LegalHold[] };
         setHolds(json.data);
       }
     } finally {
@@ -40,7 +40,9 @@ export default function LegalHoldPage() {
     }
   }
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    load();
+  }, []);
 
   async function create(e: React.FormEvent) {
     e.preventDefault();
@@ -58,7 +60,7 @@ export default function LegalHoldPage() {
           holdTo: holdTo || undefined,
         }),
       });
-      const json = await res.json() as { error?: string };
+      const json = (await res.json()) as { error?: string };
       if (!res.ok) {
         setError(json.error ?? 'Failed to create hold');
       } else {
@@ -86,8 +88,8 @@ export default function LegalHoldPage() {
         <div>
           <h1 style={{ fontSize: 24, fontWeight: 700, marginBottom: 8 }}>Legal Holds</h1>
           <p style={{ color: '#6b7280' }}>
-            Preserve records during litigation or regulatory investigations.
-            Held records cannot be deleted until the hold is released.
+            Preserve records during litigation or regulatory investigations. Held records cannot be deleted until the
+            hold is released.
           </p>
         </div>
         <button
@@ -108,7 +110,9 @@ export default function LegalHoldPage() {
       </div>
 
       {showForm && (
-        <div style={{ background: '#fff', border: '1px solid #e5e7eb', borderRadius: 12, padding: 24, marginBottom: 24 }}>
+        <div
+          style={{ background: '#fff', border: '1px solid #e5e7eb', borderRadius: 12, padding: 24, marginBottom: 24 }}
+        >
           <h2 style={{ fontSize: 16, fontWeight: 600, marginBottom: 16 }}>Create legal hold</h2>
           <form onSubmit={create} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div>
@@ -116,19 +120,32 @@ export default function LegalHoldPage() {
               <input
                 required
                 value={name}
-                onChange={e => setName(e.target.value)}
+                onChange={(e) => setName(e.target.value)}
                 placeholder="e.g. Case #2024-001 — Acme dispute"
-                style={{ width: '100%', padding: '8px 12px', border: '1px solid #e5e7eb', borderRadius: 6, fontSize: 14 }}
+                style={{
+                  width: '100%',
+                  padding: '8px 12px',
+                  border: '1px solid #e5e7eb',
+                  borderRadius: 6,
+                  fontSize: 14,
+                }}
               />
             </div>
             <div>
               <label style={{ display: 'block', fontSize: 14, fontWeight: 500, marginBottom: 4 }}>Description</label>
               <textarea
                 value={description}
-                onChange={e => setDescription(e.target.value)}
+                onChange={(e) => setDescription(e.target.value)}
                 rows={2}
                 placeholder="Optional: reason, case reference, etc."
-                style={{ width: '100%', padding: '8px 12px', border: '1px solid #e5e7eb', borderRadius: 6, fontSize: 14, resize: 'vertical' }}
+                style={{
+                  width: '100%',
+                  padding: '8px 12px',
+                  border: '1px solid #e5e7eb',
+                  borderRadius: 6,
+                  fontSize: 14,
+                  resize: 'vertical',
+                }}
               />
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
@@ -137,8 +154,14 @@ export default function LegalHoldPage() {
                 <input
                   type="datetime-local"
                   value={holdFrom}
-                  onChange={e => setHoldFrom(e.target.value)}
-                  style={{ width: '100%', padding: '8px 12px', border: '1px solid #e5e7eb', borderRadius: 6, fontSize: 14 }}
+                  onChange={(e) => setHoldFrom(e.target.value)}
+                  style={{
+                    width: '100%',
+                    padding: '8px 12px',
+                    border: '1px solid #e5e7eb',
+                    borderRadius: 6,
+                    fontSize: 14,
+                  }}
                 />
               </div>
               <div>
@@ -146,8 +169,14 @@ export default function LegalHoldPage() {
                 <input
                   type="datetime-local"
                   value={holdTo}
-                  onChange={e => setHoldTo(e.target.value)}
-                  style={{ width: '100%', padding: '8px 12px', border: '1px solid #e5e7eb', borderRadius: 6, fontSize: 14 }}
+                  onChange={(e) => setHoldTo(e.target.value)}
+                  style={{
+                    width: '100%',
+                    padding: '8px 12px',
+                    border: '1px solid #e5e7eb',
+                    borderRadius: 6,
+                    fontSize: 14,
+                  }}
                 />
               </div>
             </div>
@@ -172,7 +201,13 @@ export default function LegalHoldPage() {
               <button
                 type="button"
                 onClick={() => setShowForm(false)}
-                style={{ padding: '8px 16px', background: '#f3f4f6', border: 'none', borderRadius: 6, cursor: 'pointer' }}
+                style={{
+                  padding: '8px 16px',
+                  background: '#f3f4f6',
+                  border: 'none',
+                  borderRadius: 6,
+                  cursor: 'pointer',
+                }}
               >
                 Cancel
               </button>
@@ -191,27 +226,32 @@ export default function LegalHoldPage() {
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            {holds.map(h => (
-              <div key={h.id} style={{
-                padding: 16,
-                border: '1px solid #e5e7eb',
-                borderRadius: 8,
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                opacity: h.active ? 1 : 0.5,
-              }}>
+            {holds.map((h) => (
+              <div
+                key={h.id}
+                style={{
+                  padding: 16,
+                  border: '1px solid #e5e7eb',
+                  borderRadius: 8,
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  opacity: h.active ? 1 : 0.5,
+                }}
+              >
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
                     <span style={{ fontWeight: 600 }}>{h.name}</span>
-                    <span style={{
-                      padding: '2px 8px',
-                      borderRadius: 4,
-                      background: h.active ? '#dcfce7' : '#f3f4f6',
-                      color: h.active ? '#16a34a' : '#6b7280',
-                      fontSize: 12,
-                      fontWeight: 500,
-                    }}>
+                    <span
+                      style={{
+                        padding: '2px 8px',
+                        borderRadius: 4,
+                        background: h.active ? '#dcfce7' : '#f3f4f6',
+                        color: h.active ? '#16a34a' : '#6b7280',
+                        fontSize: 12,
+                        fontWeight: 500,
+                      }}
+                    >
                       {h.active ? 'Active' : 'Released'}
                     </span>
                   </div>

@@ -39,7 +39,9 @@ export async function processApprovalEscalations(): Promise<void> {
 
     // Reroute: update space's approval_designated to the backup for this announcement's notification
     // We log the reroute — space config is not mutated (backup is per-user, not permanent)
-    console.log(`[approval-escalation] OOO reroute: ann=${ann.id} designated=${designated.id} backup=${designated.approvalBackupUserId}`);
+    console.log(
+      `[approval-escalation] OOO reroute: ann=${ann.id} designated=${designated.id} backup=${designated.approvalBackupUserId}`,
+    );
 
     const appUrl = webAppUrl();
     const backup = await db.query.users.findFirst({
@@ -55,15 +57,13 @@ export async function processApprovalEscalations(): Promise<void> {
           announcementUrl: `${appUrl}/announcements/${ann.id}`,
         }),
         text: `Hi ${backup.name},\n\nYou are covering approval duties while your colleague is out. An announcement is waiting for your review.\n\n${appUrl}/announcements/${ann.id}`,
-      }).catch(err => console.error('[approval-escalation] OOO backup email failed:', err));
+      }).catch((err) => console.error('[approval-escalation] OOO backup email failed:', err));
     }
   }
 
   // Find all announcements stuck in pending_approval
   const pending = await db.query.announcements.findMany({
-    where: and(
-      eq(announcements.status, 'pending_approval')
-    ),
+    where: and(eq(announcements.status, 'pending_approval')),
     columns: {
       id: true,
       orgId: true,
@@ -85,10 +85,7 @@ export async function processApprovalEscalations(): Promise<void> {
     const action = ann.escalationAction ?? 'expire';
 
     if (action === 'expire') {
-      await db
-        .update(announcements)
-        .set({ status: 'cancelled', updatedAt: now })
-        .where(eq(announcements.id, ann.id));
+      await db.update(announcements).set({ status: 'cancelled', updatedAt: now }).where(eq(announcements.id, ann.id));
 
       console.log(`[approval-escalation] expired ${ann.id} "${ann.title}" (stuck ${Math.round(age / 3600000)}h)`);
     } else if (action === 'auto_approve') {
@@ -106,24 +103,28 @@ export async function processApprovalEscalations(): Promise<void> {
         columns: { email: true, name: true, orgRole: true },
       });
 
-      const escalateTargets = owners.filter(u => u.orgRole === 'org_owner' || u.orgRole === 'org_admin');
+      const escalateTargets = owners.filter((u) => u.orgRole === 'org_owner' || u.orgRole === 'org_admin');
       const appUrl = webAppUrl();
 
-      await Promise.allSettled(escalateTargets.map(target =>
-        sendEmail({
-          to: target.email,
-          subject: `⚠ Approval stuck — "${ann.title}" needs attention`,
-          html: approvalStuckEmail({
-            adminName: target.name ?? 'there',
-            announcementTitle: ann.title,
-            hoursStuck: ann.escalationTimeoutHours ?? 0,
-            announcementUrl: `${appUrl}/announcements/${ann.id}`,
-          }),
-          text: `Hi ${target.name},\n\n"${ann.title}" has been pending approval for over ${ann.escalationTimeoutHours} hours.\n\nReview: ${appUrl}/announcements/${ann.id}`,
-        }).catch(err => console.error(`[approval-escalation] email failed for ${target.email}:`, err))
-      ));
+      await Promise.allSettled(
+        escalateTargets.map((target) =>
+          sendEmail({
+            to: target.email,
+            subject: `⚠ Approval stuck — "${ann.title}" needs attention`,
+            html: approvalStuckEmail({
+              adminName: target.name ?? 'there',
+              announcementTitle: ann.title,
+              hoursStuck: ann.escalationTimeoutHours ?? 0,
+              announcementUrl: `${appUrl}/announcements/${ann.id}`,
+            }),
+            text: `Hi ${target.name},\n\n"${ann.title}" has been pending approval for over ${ann.escalationTimeoutHours} hours.\n\nReview: ${appUrl}/announcements/${ann.id}`,
+          }).catch((err) => console.error(`[approval-escalation] email failed for ${target.email}:`, err)),
+        ),
+      );
 
-      console.log(`[approval-escalation] escalated ${ann.id} "${ann.title}" — notified ${escalateTargets.length} admins`);
+      console.log(
+        `[approval-escalation] escalated ${ann.id} "${ann.title}" — notified ${escalateTargets.length} admins`,
+      );
     }
   }
 }

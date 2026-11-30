@@ -4,12 +4,7 @@ import { z } from 'zod';
 import { eq, and, desc, gte, sql } from 'drizzle-orm';
 import { getDb } from '../database.js';
 import { orgContext } from '../middleware/org-context.js';
-import {
-  endpointMonitors,
-  endpointMonitorResults,
-  endpointMonitorMaintenanceWindows,
-  users,
-} from '../db/index.js';
+import { endpointMonitors, endpointMonitorResults, endpointMonitorMaintenanceWindows, users } from '../db/index.js';
 import type { HonoEnv } from '../hono-types.js';
 
 export const endpointMonitorsRoute = new Hono<HonoEnv>();
@@ -56,7 +51,7 @@ const maintenanceWindowSchema = z.object({
 });
 
 // ── List monitors ────────────────────────────────────────────────────────────
-endpointMonitorsRoute.get('/', orgContext, async c => {
+endpointMonitorsRoute.get('/', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
   const monitors = await db.query.endpointMonitors.findMany({
@@ -67,7 +62,7 @@ endpointMonitorsRoute.get('/', orgContext, async c => {
 });
 
 // ── Create monitor ───────────────────────────────────────────────────────────
-endpointMonitorsRoute.post('/', orgContext, zValidator('json', createMonitorSchema), async c => {
+endpointMonitorsRoute.post('/', orgContext, zValidator('json', createMonitorSchema), async (c) => {
   const orgId = c.get('orgId');
   const body = c.req.valid('json');
   const db = getDb();
@@ -110,7 +105,7 @@ endpointMonitorsRoute.post('/', orgContext, zValidator('json', createMonitorSche
 });
 
 // ── Get monitor + last 100 results ───────────────────────────────────────────
-endpointMonitorsRoute.get('/:id', orgContext, async c => {
+endpointMonitorsRoute.get('/:id', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const { id } = c.req.param();
   const db = getDb();
@@ -135,7 +130,7 @@ endpointMonitorsRoute.get('/:id', orgContext, async c => {
 });
 
 // ── Update monitor ───────────────────────────────────────────────────────────
-endpointMonitorsRoute.patch('/:id', orgContext, zValidator('json', updateMonitorSchema), async c => {
+endpointMonitorsRoute.patch('/:id', orgContext, zValidator('json', updateMonitorSchema), async (c) => {
   const orgId = c.get('orgId');
   const { id } = c.req.param();
   const body = c.req.valid('json');
@@ -168,7 +163,7 @@ endpointMonitorsRoute.patch('/:id', orgContext, zValidator('json', updateMonitor
 });
 
 // ── Delete monitor ───────────────────────────────────────────────────────────
-endpointMonitorsRoute.delete('/:id', orgContext, async c => {
+endpointMonitorsRoute.delete('/:id', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const { id } = c.req.param();
   const db = getDb();
@@ -183,7 +178,7 @@ endpointMonitorsRoute.delete('/:id', orgContext, async c => {
 });
 
 // ── Pause ────────────────────────────────────────────────────────────────────
-endpointMonitorsRoute.post('/:id/pause', orgContext, async c => {
+endpointMonitorsRoute.post('/:id/pause', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const { id } = c.req.param();
   const db = getDb();
@@ -202,7 +197,7 @@ endpointMonitorsRoute.post('/:id/pause', orgContext, async c => {
 });
 
 // ── Resume ───────────────────────────────────────────────────────────────────
-endpointMonitorsRoute.post('/:id/resume', orgContext, async c => {
+endpointMonitorsRoute.post('/:id/resume', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const { id } = c.req.param();
   const db = getDb();
@@ -221,7 +216,7 @@ endpointMonitorsRoute.post('/:id/resume', orgContext, async c => {
 });
 
 // ── 90-day uptime history (grouped by day) ───────────────────────────────────
-endpointMonitorsRoute.get('/:id/history', orgContext, async c => {
+endpointMonitorsRoute.get('/:id/history', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const { id } = c.req.param();
   const db = getDb();
@@ -242,16 +237,11 @@ endpointMonitorsRoute.get('/:id/history', orgContext, async c => {
       avgResponseMs: sql<number>`ROUND(AVG(response_time_ms))::int`,
     })
     .from(endpointMonitorResults)
-    .where(
-      and(
-        eq(endpointMonitorResults.monitorId, id),
-        gte(endpointMonitorResults.checkedAt, since)
-      )
-    )
+    .where(and(eq(endpointMonitorResults.monitorId, id), gte(endpointMonitorResults.checkedAt, since)))
     .groupBy(sql`DATE(checked_at AT TIME ZONE 'UTC')`)
     .orderBy(sql`DATE(checked_at AT TIME ZONE 'UTC')`);
 
-  const history = rows.map(r => ({
+  const history = rows.map((r) => ({
     day: r.day,
     uptimePct: r.total > 0 ? Math.round((r.upCount / r.total) * 1000) / 10 : null,
     avgResponseMs: r.avgResponseMs,
@@ -262,7 +252,7 @@ endpointMonitorsRoute.get('/:id/history', orgContext, async c => {
 });
 
 // ── Incidents (down periods) ─────────────────────────────────────────────────
-endpointMonitorsRoute.get('/:id/incidents', orgContext, async c => {
+endpointMonitorsRoute.get('/:id/incidents', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const { id } = c.req.param();
   const db = getDb();
@@ -277,10 +267,7 @@ endpointMonitorsRoute.get('/:id/incidents', orgContext, async c => {
   since.setDate(since.getDate() - 90);
 
   const results = await db.query.endpointMonitorResults.findMany({
-    where: and(
-      eq(endpointMonitorResults.monitorId, id),
-      gte(endpointMonitorResults.checkedAt, since)
-    ),
+    where: and(eq(endpointMonitorResults.monitorId, id), gte(endpointMonitorResults.checkedAt, since)),
     orderBy: [endpointMonitorResults.checkedAt],
   });
 
@@ -309,42 +296,37 @@ endpointMonitorsRoute.get('/:id/incidents', orgContext, async c => {
 });
 
 // ── Maintenance windows ───────────────────────────────────────────────────────
-endpointMonitorsRoute.post(
-  '/:id/maintenance',
-  orgContext,
-  zValidator('json', maintenanceWindowSchema),
-  async c => {
-    const orgId = c.get('orgId');
-    const userId = c.get('userId');
-    const { id } = c.req.param();
-    const body = c.req.valid('json');
-    const db = getDb();
+endpointMonitorsRoute.post('/:id/maintenance', orgContext, zValidator('json', maintenanceWindowSchema), async (c) => {
+  const orgId = c.get('orgId');
+  const userId = c.get('userId');
+  const { id } = c.req.param();
+  const body = c.req.valid('json');
+  const db = getDb();
 
-    const monitor = await db.query.endpointMonitors.findFirst({
-      where: and(eq(endpointMonitors.id, id), eq(endpointMonitors.orgId, orgId)),
-    });
-    if (!monitor) return c.json({ error: 'Not found' }, 404);
+  const monitor = await db.query.endpointMonitors.findFirst({
+    where: and(eq(endpointMonitors.id, id), eq(endpointMonitors.orgId, orgId)),
+  });
+  if (!monitor) return c.json({ error: 'Not found' }, 404);
 
-    if (new Date(body.endsAt) <= new Date(body.startsAt)) {
-      return c.json({ error: 'ends_at must be after starts_at' }, 400);
-    }
-
-    const [window] = await db
-      .insert(endpointMonitorMaintenanceWindows)
-      .values({
-        monitorId: id,
-        ...(body.label && { label: body.label }),
-        startsAt: new Date(body.startsAt),
-        endsAt: new Date(body.endsAt),
-        createdBy: userId,
-      })
-      .returning();
-
-    return c.json({ window }, 201);
+  if (new Date(body.endsAt) <= new Date(body.startsAt)) {
+    return c.json({ error: 'ends_at must be after starts_at' }, 400);
   }
-);
 
-endpointMonitorsRoute.delete('/:id/maintenance/:windowId', orgContext, async c => {
+  const [window] = await db
+    .insert(endpointMonitorMaintenanceWindows)
+    .values({
+      monitorId: id,
+      ...(body.label && { label: body.label }),
+      startsAt: new Date(body.startsAt),
+      endsAt: new Date(body.endsAt),
+      createdBy: userId,
+    })
+    .returning();
+
+  return c.json({ window }, 201);
+});
+
+endpointMonitorsRoute.delete('/:id/maintenance/:windowId', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const { id, windowId } = c.req.param();
   const db = getDb();
@@ -355,22 +337,17 @@ endpointMonitorsRoute.delete('/:id/maintenance/:windowId', orgContext, async c =
   if (!monitor) return c.json({ error: 'Not found' }, 404);
 
   const existing = await db.query.endpointMonitorMaintenanceWindows.findFirst({
-    where: and(
-      eq(endpointMonitorMaintenanceWindows.id, windowId),
-      eq(endpointMonitorMaintenanceWindows.monitorId, id)
-    ),
+    where: and(eq(endpointMonitorMaintenanceWindows.id, windowId), eq(endpointMonitorMaintenanceWindows.monitorId, id)),
   });
   if (!existing) return c.json({ error: 'Maintenance window not found' }, 404);
 
-  await db
-    .delete(endpointMonitorMaintenanceWindows)
-    .where(eq(endpointMonitorMaintenanceWindows.id, windowId));
+  await db.delete(endpointMonitorMaintenanceWindows).where(eq(endpointMonitorMaintenanceWindows.id, windowId));
 
   return c.json({ ok: true });
 });
 
 // ── Test (immediate single check) ────────────────────────────────────────────
-endpointMonitorsRoute.post('/:id/test', orgContext, async c => {
+endpointMonitorsRoute.post('/:id/test', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const { id } = c.req.param();
   const db = getDb();
@@ -393,7 +370,9 @@ endpointMonitorsRoute.post('/:id/test', orgContext, async c => {
     const encoded = Buffer.from(`${monitor.authUsername}:${monitor.authPassword}`).toString('base64');
     reqHeaders['Authorization'] = `Basic ${encoded}`;
   } else if (monitor.authType === 'query' && monitor.authQueryParam && monitor.authQueryValue) {
-    finalUrl += (monitor.url.includes('?') ? '&' : '?') + `${monitor.authQueryParam}=${encodeURIComponent(monitor.authQueryValue)}`;
+    finalUrl +=
+      (monitor.url.includes('?') ? '&' : '?') +
+      `${monitor.authQueryParam}=${encodeURIComponent(monitor.authQueryValue)}`;
   }
 
   const controller = new AbortController();
@@ -421,15 +400,27 @@ endpointMonitorsRoute.post('/:id/test', orgContext, async c => {
     if (contentType.includes('application/json')) detectedFormat = 'JSON';
     else if (contentType.includes('xml')) detectedFormat = 'XML';
     else if (contentType.includes('text/')) detectedFormat = 'text';
-    try { responseBody = await res.text(); } catch { responseBody = ''; }
+    try {
+      responseBody = await res.text();
+    } catch {
+      responseBody = '';
+    }
 
     // Evaluate each check
     const statusOk = statusCode === monitor.expectedStatus;
-    checkResults.push({ label: `HTTP status (expected ${monitor.expectedStatus})`, pass: statusOk, detail: `Got ${statusCode}` });
+    checkResults.push({
+      label: `HTTP status (expected ${monitor.expectedStatus})`,
+      pass: statusOk,
+      detail: `Got ${statusCode}`,
+    });
 
     if (monitor.checkType === 'body_contains' && monitor.checkBodyContains) {
       const pass = responseBody.includes(monitor.checkBodyContains);
-      checkResults.push({ label: `Body contains "${monitor.checkBodyContains}"`, pass, detail: pass ? 'Found' : 'Not found' });
+      checkResults.push({
+        label: `Body contains "${monitor.checkBodyContains}"`,
+        pass,
+        detail: pass ? 'Found' : 'Not found',
+      });
     }
 
     if (monitor.checkType === 'json_field' && monitor.checkJsonPath && monitor.checkJsonValue) {
@@ -437,26 +428,45 @@ endpointMonitorsRoute.post('/:id/test', orgContext, async c => {
         const parsed = JSON.parse(responseBody) as unknown;
         const parts = monitor.checkJsonPath.split('.');
         let cur: unknown = parsed;
-        for (const part of parts) { cur = (cur as Record<string, unknown>)[part]; }
+        for (const part of parts) {
+          cur = (cur as Record<string, unknown>)[part];
+        }
         const actual = String(cur ?? '');
         const op = monitor.checkJsonOperator ?? 'eq';
-        const pass = op === 'eq' ? actual === monitor.checkJsonValue
-          : op === 'gt' ? parseFloat(actual) > parseFloat(monitor.checkJsonValue)
-          : op === 'lt' ? parseFloat(actual) < parseFloat(monitor.checkJsonValue)
-          : op === 'contains' ? actual.includes(monitor.checkJsonValue)
-          : actual !== monitor.checkJsonValue;
-        checkResults.push({ label: `${monitor.checkJsonPath} ${op} ${monitor.checkJsonValue}`, pass, detail: `Got: ${actual}` });
+        const pass =
+          op === 'eq'
+            ? actual === monitor.checkJsonValue
+            : op === 'gt'
+              ? parseFloat(actual) > parseFloat(monitor.checkJsonValue)
+              : op === 'lt'
+                ? parseFloat(actual) < parseFloat(monitor.checkJsonValue)
+                : op === 'contains'
+                  ? actual.includes(monitor.checkJsonValue)
+                  : actual !== monitor.checkJsonValue;
+        checkResults.push({
+          label: `${monitor.checkJsonPath} ${op} ${monitor.checkJsonValue}`,
+          pass,
+          detail: `Got: ${actual}`,
+        });
       } catch {
-        checkResults.push({ label: `JSON field: ${monitor.checkJsonPath}`, pass: false, detail: 'Response is not valid JSON' });
+        checkResults.push({
+          label: `JSON field: ${monitor.checkJsonPath}`,
+          pass: false,
+          detail: 'Response is not valid JSON',
+        });
       }
     }
 
     if (monitor.checkType === 'response_time' && monitor.checkResponseTimeMs) {
       const pass = responseTimeMs <= monitor.checkResponseTimeMs;
-      checkResults.push({ label: `Response time < ${monitor.checkResponseTimeMs}ms`, pass, detail: `${responseTimeMs}ms` });
+      checkResults.push({
+        label: `Response time < ${monitor.checkResponseTimeMs}ms`,
+        pass,
+        detail: `${responseTimeMs}ms`,
+      });
     }
 
-    isUp = checkResults.every(r => r.pass);
+    isUp = checkResults.every((r) => r.pass);
   } catch (err) {
     responseTimeMs = Date.now() - start;
     error = err instanceof Error ? err.message : String(err);

@@ -14,11 +14,15 @@ const unsubSchema = z.object({
 });
 
 // POST /api/unsubscribe — public, no auth; org_id comes from validated body
-unsubscribeRoute.post('/', zValidator('json', unsubSchema), async c => {
+unsubscribeRoute.post('/', zValidator('json', unsubSchema), async (c) => {
   const { email, orgId } = c.req.valid('json');
   const db = getDb();
   // Set RLS context from the validated orgId in the request body
-  try { await db.execute(sql`SELECT set_config('app.org_id', ${orgId}, false)`); } catch { /* non-fatal */ }
+  try {
+    await db.execute(sql`SELECT set_config('app.org_id', ${orgId}, false)`);
+  } catch {
+    /* non-fatal */
+  }
 
   // Upsert into block_list (ignore if already blocked)
   await db

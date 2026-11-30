@@ -27,13 +27,7 @@ export async function listPendingInvites(db: Db, orgId: string) {
       createdAt: orgInvites.createdAt,
     })
     .from(orgInvites)
-    .where(
-      and(
-        eq(orgInvites.orgId, orgId),
-        isNull(orgInvites.acceptedAt),
-        gt(orgInvites.expiresAt, now),
-      )
-    );
+    .where(and(eq(orgInvites.orgId, orgId), isNull(orgInvites.acceptedAt), gt(orgInvites.expiresAt, now)));
 }
 
 export async function getInviteByToken(db: Db, token: string) {
@@ -70,9 +64,9 @@ export async function createInvite(
     invitedBy: string;
     token: string;
     spaceAssignments: Array<{ spaceId: string; role: string }>;
-  }
+  },
 ) {
-  return db.transaction(async tx => {
+  return db.transaction(async (tx) => {
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
     const [invite] = await tx
       .insert(orgInvites)
@@ -90,11 +84,11 @@ export async function createInvite(
 
     if (data.spaceAssignments.length > 0) {
       await tx.insert(orgInviteSpaces).values(
-        data.spaceAssignments.map(sa => ({
+        data.spaceAssignments.map((sa) => ({
           inviteId: invite.id,
           spaceId: sa.spaceId,
           role: sa.role,
-        }))
+        })),
       );
     }
 
@@ -103,9 +97,7 @@ export async function createInvite(
 }
 
 export async function revokeInvite(db: Db, inviteId: string, orgId: string) {
-  await db
-    .delete(orgInvites)
-    .where(and(eq(orgInvites.id, inviteId), eq(orgInvites.orgId, orgId)));
+  await db.delete(orgInvites).where(and(eq(orgInvites.id, inviteId), eq(orgInvites.orgId, orgId)));
 }
 
 export async function acceptInvite(
@@ -114,13 +106,10 @@ export async function acceptInvite(
     inviteId: string;
     userId: string;
     spaceAssignments: Array<{ spaceId: string; role: string }>;
-  }
+  },
 ) {
-  await db.transaction(async tx => {
-    await tx
-      .update(orgInvites)
-      .set({ acceptedAt: new Date() })
-      .where(eq(orgInvites.id, data.inviteId));
+  await db.transaction(async (tx) => {
+    await tx.update(orgInvites).set({ acceptedAt: new Date() }).where(eq(orgInvites.id, data.inviteId));
 
     for (const sa of data.spaceAssignments) {
       await tx

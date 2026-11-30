@@ -26,11 +26,13 @@ import { getAppName, getLogoUrl } from '../db/lib/system-settings.js';
 
 async function getPlanPrices(): Promise<Record<string, { monthly: number; annual: number }>> {
   const db = getDb();
-  const rows = await db.select({
-    plan: planConfigs.plan,
-    monthly: planConfigs.monthlyPriceCents,
-    annualMonths: planConfigs.annualDiscountMonths,
-  }).from(planConfigs);
+  const rows = await db
+    .select({
+      plan: planConfigs.plan,
+      monthly: planConfigs.monthlyPriceCents,
+      annualMonths: planConfigs.annualDiscountMonths,
+    })
+    .from(planConfigs);
   const result: Record<string, { monthly: number; annual: number }> = {};
   for (const row of rows) {
     result[row.plan] = {
@@ -82,7 +84,7 @@ export const billingRoute = new Hono<HonoEnv>();
 billingRoute.use(orgContext);
 
 // GET /api/billing — current subscription state
-billingRoute.get('/', async c => {
+billingRoute.get('/', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
@@ -119,7 +121,7 @@ const checkoutSchema = z.object({
   period: z.enum(['monthly', 'annual']).default('monthly'),
 });
 
-billingRoute.post('/checkout', zValidator('json', checkoutSchema), async c => {
+billingRoute.post('/checkout', zValidator('json', checkoutSchema), async (c) => {
   const orgId = c.get('orgId');
   const { plan, period } = c.req.valid('json');
 
@@ -131,7 +133,7 @@ billingRoute.post('/checkout', zValidator('json', checkoutSchema), async c => {
 });
 
 // GET /api/billing/checkout/session/:code — validate a session for the confirm page
-billingRoute.get('/checkout/session/:code', async c => {
+billingRoute.get('/checkout/session/:code', async (c) => {
   const code = c.req.param('code');
   const session = pendingSessions.get(code);
   if (!session || Date.now() > session.expiresAt) {
@@ -146,7 +148,7 @@ billingRoute.get('/checkout/session/:code', async c => {
 // POST /api/billing/checkout/confirm — activate the simulated subscription
 const confirmSchema = z.object({ code: z.string().min(1) });
 
-billingRoute.post('/checkout/confirm', zValidator('json', confirmSchema), async c => {
+billingRoute.post('/checkout/confirm', zValidator('json', confirmSchema), async (c) => {
   const orgId = c.get('orgId');
   const { code } = c.req.valid('json');
   const db = getDb();
@@ -178,13 +180,16 @@ billingRoute.post('/checkout/confirm', zValidator('json', confirmSchema), async 
   const customerId = simCustomerId(orgId);
   const subscriptionId = simSubscriptionId();
 
-  await db.update(orgs).set({
-    plan,
-    stripeCustomerId: customerId,
-    stripeSubscriptionId: subscriptionId,
-    stripeSubscriptionStatus: 'active',
-    subscriptionRenewsAt: periodEnd,
-  }).where(eq(orgs.id, orgId));
+  await db
+    .update(orgs)
+    .set({
+      plan,
+      stripeCustomerId: customerId,
+      stripeSubscriptionId: subscriptionId,
+      stripeSubscriptionStatus: 'active',
+      subscriptionRenewsAt: periodEnd,
+    })
+    .where(eq(orgs.id, orgId));
 
   await db.insert(billingTransactions).values({
     orgId,
@@ -199,25 +204,38 @@ billingRoute.post('/checkout/confirm', zValidator('json', confirmSchema), async 
 
   // Notify org owner — non-blocking
   const webUrl = process.env['WEB_APP_URL'] ?? process.env['APP_URL'] ?? '';
-  const owner = await db.query.users.findFirst({
-    where: eq(users.orgId, orgId),
-    columns: { email: true, name: true },
-    orderBy: (u, { asc }) => [asc(u.createdAt)],
-  }).catch(() => null);
+  const owner = await db.query.users
+    .findFirst({
+      where: eq(users.orgId, orgId),
+      columns: { email: true, name: true },
+      orderBy: (u, { asc }) => [asc(u.createdAt)],
+    })
+    .catch(() => null);
   if (owner?.email) {
-    Promise.all([getAppName(), getLogoUrl()]).then(([an, logo]) => sendEmail({
-      to: owner.email,
-      subject: `You're now on the ${plan.charAt(0).toUpperCase() + plan.slice(1)} plan`,
-      html: planChangedEmail({ recipientName: owner.name, newPlan: plan, period, billingUrl: `${webUrl}/settings/billing`, appName: an, ...(logo && { logoUrl: logo }) }),
-      text: `Hi ${owner.name},\n\nYour subscription to the ${plan} plan (${period}) is now active.`,
-    })).catch(err => console.error('[billing:confirm] email failed:', err));
+    Promise.all([getAppName(), getLogoUrl()])
+      .then(([an, logo]) =>
+        sendEmail({
+          to: owner.email,
+          subject: `You're now on the ${plan.charAt(0).toUpperCase() + plan.slice(1)} plan`,
+          html: planChangedEmail({
+            recipientName: owner.name,
+            newPlan: plan,
+            period,
+            billingUrl: `${webUrl}/settings/billing`,
+            appName: an,
+            ...(logo && { logoUrl: logo }),
+          }),
+          text: `Hi ${owner.name},\n\nYour subscription to the ${plan} plan (${period}) is now active.`,
+        }),
+      )
+      .catch((err) => console.error('[billing:confirm] email failed:', err));
   }
 
   return c.json({ success: true });
 });
 
 // POST /api/billing/cancel — cancel the current subscription
-billingRoute.post('/cancel', async c => {
+billingRoute.post('/cancel', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
@@ -234,41 +252,56 @@ billingRoute.post('/cancel', async c => {
     columns: { plan: true },
   });
 
-  await db.update(orgs).set({
-    plan: 'trial',
-    stripeCustomerId: null,
-    stripeSubscriptionId: null,
-    stripeSubscriptionStatus: 'canceled',
-    subscriptionRenewsAt: null,
-  }).where(eq(orgs.id, orgId));
+  await db
+    .update(orgs)
+    .set({
+      plan: 'trial',
+      stripeCustomerId: null,
+      stripeSubscriptionId: null,
+      stripeSubscriptionStatus: 'canceled',
+      subscriptionRenewsAt: null,
+    })
+    .where(eq(orgs.id, orgId));
 
   // Notify org owner — non-blocking
   const webUrl = process.env['WEB_APP_URL'] ?? process.env['APP_URL'] ?? '';
-  const cancelOwner = await db.query.users.findFirst({
-    where: eq(users.orgId, orgId),
-    columns: { email: true, name: true },
-    orderBy: (u, { asc }) => [asc(u.createdAt)],
-  }).catch(() => null);
+  const cancelOwner = await db.query.users
+    .findFirst({
+      where: eq(users.orgId, orgId),
+      columns: { email: true, name: true },
+      orderBy: (u, { asc }) => [asc(u.createdAt)],
+    })
+    .catch(() => null);
   if (cancelOwner?.email) {
-    Promise.all([getAppName(), getLogoUrl()]).then(([an, logo]) => sendEmail({
-      to: cancelOwner.email,
-      subject: 'Your subscription has been cancelled',
-      html: planCancelledEmail({ recipientName: cancelOwner.name, planName: orgRow?.plan ?? 'paid', billingUrl: `${webUrl}/settings/billing`, appName: an, ...(logo && { logoUrl: logo }) }),
-      text: `Hi ${cancelOwner.name},\n\nYour subscription has been cancelled. Your account has been moved back to the trial tier.`,
-    })).catch(err => console.error('[billing:cancel] email failed:', err));
+    Promise.all([getAppName(), getLogoUrl()])
+      .then(([an, logo]) =>
+        sendEmail({
+          to: cancelOwner.email,
+          subject: 'Your subscription has been cancelled',
+          html: planCancelledEmail({
+            recipientName: cancelOwner.name,
+            planName: orgRow?.plan ?? 'paid',
+            billingUrl: `${webUrl}/settings/billing`,
+            appName: an,
+            ...(logo && { logoUrl: logo }),
+          }),
+          text: `Hi ${cancelOwner.name},\n\nYour subscription has been cancelled. Your account has been moved back to the trial tier.`,
+        }),
+      )
+      .catch((err) => console.error('[billing:cancel] email failed:', err));
   }
 
   return c.json({ success: true });
 });
 
 // POST /api/billing/portal — in sim mode, just redirect to billing settings
-billingRoute.post('/portal', async c => {
+billingRoute.post('/portal', async (c) => {
   const webUrl = process.env['WEB_APP_URL'] ?? process.env['NEXT_PUBLIC_APP_URL'] ?? 'http://localhost:3000';
   return c.json({ url: `${webUrl}/settings/billing` });
 });
 
 // GET /api/billing/invoices — list simulated billing transactions
-billingRoute.get('/invoices', async c => {
+billingRoute.get('/invoices', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
@@ -285,7 +318,7 @@ billingRoute.get('/invoices', async c => {
 
 export const stripeWebhookRoute = new Hono();
 
-stripeWebhookRoute.post('/', async c => {
+stripeWebhookRoute.post('/', async (c) => {
   // Billing is simulated — the webhook endpoint is kept so the route binding
   // in app.ts stays valid. Real Stripe events are ignored here.
   return c.json({ received: true });

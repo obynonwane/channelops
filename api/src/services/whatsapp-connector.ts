@@ -27,13 +27,12 @@ export async function addWhatsAppNumber(
     phoneNumberId: string;
     accessToken: string;
     phoneNumber: string; // human-readable display number
-  }
+  },
 ): Promise<{ connectionId: string; channelId: string }> {
   // Verify credentials by fetching the phone number details from Meta.
-  const verifyRes = await fetch(
-    `${META_API_BASE}/${opts.phoneNumberId}?fields=display_phone_number,verified_name`,
-    { headers: { Authorization: `Bearer ${opts.accessToken}` } }
-  );
+  const verifyRes = await fetch(`${META_API_BASE}/${opts.phoneNumberId}?fields=display_phone_number,verified_name`, {
+    headers: { Authorization: `Bearer ${opts.accessToken}` },
+  });
 
   if (!verifyRes.ok) {
     const body = (await verifyRes.json()) as Record<string, unknown>;

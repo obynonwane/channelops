@@ -13,35 +13,37 @@ labelsRoute.use(orgContext);
 
 const createSchema = z.object({
   name: z.string().min(1).max(50),
-  color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  color: z
+    .string()
+    .regex(/^#[0-9a-fA-F]{6}$/)
+    .optional(),
 });
 
 const updateSchema = createSchema.partial();
 
-labelsRoute.get('/', async c => {
+labelsRoute.get('/', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
-  const rows = await db
-    .select()
-    .from(labels)
-    .where(eq(labels.orgId, orgId))
-    .orderBy(labels.name);
+  const rows = await db.select().from(labels).where(eq(labels.orgId, orgId)).orderBy(labels.name);
 
   return c.json({ labels: rows });
 });
 
-labelsRoute.post('/', zValidator('json', createSchema), async c => {
+labelsRoute.post('/', zValidator('json', createSchema), async (c) => {
   const orgId = c.get('orgId');
   const body = c.req.valid('json');
   const db = getDb();
 
   try {
-    const [created] = await db.insert(labels).values({
-      orgId,
-      name: body.name,
-      ...(body.color && { color: body.color }),
-    }).returning();
+    const [created] = await db
+      .insert(labels)
+      .values({
+        orgId,
+        name: body.name,
+        ...(body.color && { color: body.color }),
+      })
+      .returning();
 
     if (!created) return c.json({ error: 'Failed to create label' }, 500);
     return c.json({ label: created }, 201);
@@ -50,7 +52,7 @@ labelsRoute.post('/', zValidator('json', createSchema), async c => {
   }
 });
 
-labelsRoute.patch('/:id', zValidator('json', updateSchema), async c => {
+labelsRoute.patch('/:id', zValidator('json', updateSchema), async (c) => {
   const orgId = c.get('orgId');
   const id = c.req.param('id');
   const body = c.req.valid('json');
@@ -77,7 +79,7 @@ labelsRoute.patch('/:id', zValidator('json', updateSchema), async c => {
   }
 });
 
-labelsRoute.delete('/:id', async c => {
+labelsRoute.delete('/:id', async (c) => {
   const orgId = c.get('orgId');
   const id = c.req.param('id');
   const db = getDb();

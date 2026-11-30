@@ -14,13 +14,13 @@ export const whatsappProfileRoute = new Hono<HonoEnv>();
 async function getWAContext(
   db: ReturnType<typeof getDb>,
   connectionId: string,
-  orgId: string
+  orgId: string,
 ): Promise<{ token: string; phoneNumberId: string } | null> {
   const conn = await db.query.platformConnections.findFirst({
     where: and(
       eq(platformConnections.id, connectionId),
       eq(platformConnections.orgId, orgId),
-      eq(platformConnections.platform, 'whatsapp')
+      eq(platformConnections.platform, 'whatsapp'),
     ),
   });
   if (!conn) return null;
@@ -32,7 +32,7 @@ async function getWAContext(
 
 // ── Get business profile ─────────────────────────────────────────────────────
 
-whatsappProfileRoute.get('/:connectionId/profile', orgContext, async c => {
+whatsappProfileRoute.get('/:connectionId/profile', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const { connectionId } = c.req.param();
   const db = getDb();
@@ -44,9 +44,9 @@ whatsappProfileRoute.get('/:connectionId/profile', orgContext, async c => {
   try {
     const res = await fetch(
       `${META_API}/${ctx.phoneNumberId}/whatsapp_business_profile?fields=about,address,description,email,profile_picture_url,websites,vertical`,
-      { headers: { Authorization: `Bearer ${ctx.token}` } }
+      { headers: { Authorization: `Bearer ${ctx.token}` } },
     );
-    const data = await res.json() as Record<string, unknown>;
+    const data = (await res.json()) as Record<string, unknown>;
     const profile = (data['data'] as unknown[])?.[0] ?? data;
     return c.json({ profile });
   } catch {
@@ -57,15 +57,15 @@ whatsappProfileRoute.get('/:connectionId/profile', orgContext, async c => {
 // ── Update business profile ──────────────────────────────────────────────────
 
 const updateProfileSchema = z.object({
-  about:       z.string().max(139).optional(),
+  about: z.string().max(139).optional(),
   description: z.string().max(512).optional(),
-  email:       z.string().email().optional(),
-  address:     z.string().max(256).optional(),
-  websites:    z.array(z.string().url()).max(2).optional(),
-  vertical:    z.string().optional(),
+  email: z.string().email().optional(),
+  address: z.string().max(256).optional(),
+  websites: z.array(z.string().url()).max(2).optional(),
+  vertical: z.string().optional(),
 });
 
-whatsappProfileRoute.patch('/:connectionId/profile', orgContext, zValidator('json', updateProfileSchema), async c => {
+whatsappProfileRoute.patch('/:connectionId/profile', orgContext, zValidator('json', updateProfileSchema), async (c) => {
   const orgId = c.get('orgId');
   const { connectionId } = c.req.param();
   const body = c.req.valid('json');
@@ -84,16 +84,13 @@ whatsappProfileRoute.patch('/:connectionId/profile', orgContext, zValidator('jso
   if (body.vertical !== undefined) updateFields['vertical'] = body.vertical;
 
   try {
-    const res = await fetch(
-      `${META_API}/${ctx.phoneNumberId}/whatsapp_business_profile`,
-      {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${ctx.token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify(updateFields),
-      }
-    );
+    const res = await fetch(`${META_API}/${ctx.phoneNumberId}/whatsapp_business_profile`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${ctx.token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(updateFields),
+    });
     if (!res.ok) {
-      const err = await res.json() as Record<string, unknown>;
+      const err = (await res.json()) as Record<string, unknown>;
       return c.json({ error: String((err['error'] as Record<string, unknown>)?.['message'] ?? 'Meta API error') }, 400);
     }
     return c.json({ ok: true });

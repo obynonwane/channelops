@@ -30,9 +30,12 @@ export default function TeamsPickPage() {
       return;
     }
     fetch(`${API}/api/connectors/teams/teams-list?session=${session}`, { credentials: 'include' })
-      .then(r => r.json())
+      .then((r) => r.json())
       .then((data: { teams?: Team[]; error?: string }) => {
-        if (data.error) { setError(data.error); return; }
+        if (data.error) {
+          setError(data.error);
+          return;
+        }
         setTeams(data.teams ?? []);
       })
       .catch(() => setError('Failed to load your Teams. Please try again.'))
@@ -45,9 +48,12 @@ export default function TeamsPickPage() {
     setChannels([]);
     setLoadingChannels(true);
     fetch(`${API}/api/connectors/teams/channels-list?session=${session}&teamId=${team.id}`, { credentials: 'include' })
-      .then(r => r.json())
+      .then((r) => r.json())
       .then((data: { channels?: Channel[]; error?: string }) => {
-        if (data.error) { setError(data.error); return; }
+        if (data.error) {
+          setError(data.error);
+          return;
+        }
         setChannels(data.channels ?? []);
       })
       .catch(() => setError('Failed to load channels for this team.'))
@@ -71,7 +77,7 @@ export default function TeamsPickPage() {
           channelName: selectedChannel.name,
         }),
       });
-      const data = await res.json() as { ok?: boolean; error?: string };
+      const data = (await res.json()) as { ok?: boolean; error?: string };
       if (!res.ok || data.error) {
         setError(data.error ?? 'Connection failed. Please try again.');
         return;
@@ -92,63 +98,114 @@ export default function TeamsPickPage() {
         </Link>
       </div>
 
-      <div style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 12, padding: '2rem' }}>
+      <div
+        style={{
+          background: 'var(--color-surface)',
+          border: '1px solid var(--color-border)',
+          borderRadius: 12,
+          padding: '2rem',
+        }}
+      >
         {/* Header */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: '1.5rem' }}>
-          <div style={{ width: 40, height: 40, borderRadius: 8, background: '#6264A7', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontWeight: 700, fontSize: 18 }}>
+          <div
+            style={{
+              width: 40,
+              height: 40,
+              borderRadius: 8,
+              background: '#6264A7',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: '#fff',
+              fontWeight: 700,
+              fontSize: 18,
+            }}
+          >
             M
           </div>
           <div>
             <h1 style={{ margin: 0, fontSize: 18, fontWeight: 600, color: 'var(--color-text)' }}>
               Select a Teams channel
             </h1>
-            <p style={{ margin: 0, fontSize: 13, color: '#6B7280' }}>
-              Choose which channel to connect
-            </p>
+            <p style={{ margin: 0, fontSize: 13, color: '#6B7280' }}>Choose which channel to connect</p>
           </div>
         </div>
 
         {error && (
-          <div style={{ background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 8, padding: '0.75rem 1rem', marginBottom: '1rem', color: '#DC2626', fontSize: 14 }}>
+          <div
+            style={{
+              background: '#FEF2F2',
+              border: '1px solid #FECACA',
+              borderRadius: 8,
+              padding: '0.75rem 1rem',
+              marginBottom: '1rem',
+              color: '#DC2626',
+              fontSize: 14,
+            }}
+          >
             {error}
           </div>
         )}
 
         {loadingTeams ? (
-          <div style={{ textAlign: 'center', padding: '2rem', color: '#6B7280' }}>
-            Loading your Teams…
-          </div>
+          <div style={{ textAlign: 'center', padding: '2rem', color: '#6B7280' }}>Loading your Teams…</div>
         ) : (
           <>
             {/* Team selector */}
             <div style={{ marginBottom: '1rem' }}>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 500, color: 'var(--color-text-secondary)', marginBottom: 6 }}>
+              <label
+                style={{
+                  display: 'block',
+                  fontSize: 13,
+                  fontWeight: 500,
+                  color: 'var(--color-text-secondary)',
+                  marginBottom: 6,
+                }}
+              >
                 Team
               </label>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 {teams.length === 0 ? (
-                  <p style={{ color: '#6B7280', fontSize: 13 }}>No teams found. Make sure you have access to at least one Microsoft Team.</p>
-                ) : teams.map(team => (
-                  <button
-                    key={team.id}
-                    onClick={() => selectTeam(team)}
-                    style={{
-                      textAlign: 'left', padding: '0.75rem 1rem', borderRadius: 8,
-                      border: `2px solid ${selectedTeam?.id === team.id ? '#C84000' : 'var(--color-border)'}`,
-                      background: selectedTeam?.id === team.id ? 'rgba(200,64,0,0.06)' : 'var(--color-surface)',
-                      cursor: 'pointer', fontSize: 14, color: 'var(--color-text)', fontWeight: selectedTeam?.id === team.id ? 600 : 400,
-                    }}
-                  >
-                    {team.name}
-                  </button>
-                ))}
+                  <p style={{ color: '#6B7280', fontSize: 13 }}>
+                    No teams found. Make sure you have access to at least one Microsoft Team.
+                  </p>
+                ) : (
+                  teams.map((team) => (
+                    <button
+                      key={team.id}
+                      onClick={() => selectTeam(team)}
+                      style={{
+                        textAlign: 'left',
+                        padding: '0.75rem 1rem',
+                        borderRadius: 8,
+                        border: `2px solid ${selectedTeam?.id === team.id ? '#C84000' : 'var(--color-border)'}`,
+                        background: selectedTeam?.id === team.id ? 'rgba(200,64,0,0.06)' : 'var(--color-surface)',
+                        cursor: 'pointer',
+                        fontSize: 14,
+                        color: 'var(--color-text)',
+                        fontWeight: selectedTeam?.id === team.id ? 600 : 400,
+                      }}
+                    >
+                      {team.name}
+                    </button>
+                  ))
+                )}
               </div>
             </div>
 
             {/* Channel selector */}
             {selectedTeam && (
               <div style={{ marginBottom: '1.5rem' }}>
-                <label style={{ display: 'block', fontSize: 13, fontWeight: 500, color: 'var(--color-text-secondary)', marginBottom: 6 }}>
+                <label
+                  style={{
+                    display: 'block',
+                    fontSize: 13,
+                    fontWeight: 500,
+                    color: 'var(--color-text-secondary)',
+                    marginBottom: 6,
+                  }}
+                >
                   Channel
                 </label>
                 {loadingChannels ? (
@@ -157,15 +214,20 @@ export default function TeamsPickPage() {
                   <p style={{ color: '#6B7280', fontSize: 13 }}>No channels found in this team.</p>
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    {channels.map(ch => (
+                    {channels.map((ch) => (
                       <button
                         key={ch.id}
                         onClick={() => setSelectedChannel(ch)}
                         style={{
-                          textAlign: 'left', padding: '0.75rem 1rem', borderRadius: 8,
+                          textAlign: 'left',
+                          padding: '0.75rem 1rem',
+                          borderRadius: 8,
                           border: `2px solid ${selectedChannel?.id === ch.id ? '#C84000' : 'var(--color-border)'}`,
                           background: selectedChannel?.id === ch.id ? 'rgba(200,64,0,0.06)' : 'var(--color-surface)',
-                          cursor: 'pointer', fontSize: 14, color: 'var(--color-text)', fontWeight: selectedChannel?.id === ch.id ? 600 : 400,
+                          cursor: 'pointer',
+                          fontSize: 14,
+                          color: 'var(--color-text)',
+                          fontWeight: selectedChannel?.id === ch.id ? 600 : 400,
                         }}
                       >
                         # {ch.name}
@@ -180,10 +242,15 @@ export default function TeamsPickPage() {
               onClick={connect}
               disabled={!selectedTeam || !selectedChannel || connecting}
               style={{
-                width: '100%', padding: '0.75rem', borderRadius: 8, border: 'none',
+                width: '100%',
+                padding: '0.75rem',
+                borderRadius: 8,
+                border: 'none',
                 background: !selectedTeam || !selectedChannel ? '#E5E3DF' : '#C84000',
                 color: !selectedTeam || !selectedChannel ? '#9CA3AF' : '#fff',
-                fontWeight: 600, fontSize: 15, cursor: !selectedTeam || !selectedChannel ? 'not-allowed' : 'pointer',
+                fontWeight: 600,
+                fontSize: 15,
+                cursor: !selectedTeam || !selectedChannel ? 'not-allowed' : 'pointer',
               }}
             >
               {connecting ? 'Connecting…' : 'Connect channel'}

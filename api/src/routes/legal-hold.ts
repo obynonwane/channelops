@@ -11,11 +11,13 @@ export const legalHoldRoute = new Hono<HonoEnv>();
 legalHoldRoute.use(orgContext);
 
 // GET /api/legal-holds
-legalHoldRoute.get('/', async c => {
+legalHoldRoute.get('/', async (c) => {
   const { orgId } = c.var;
   const db = getDb();
   try {
-    const rows = await db.select().from(legalHolds)
+    const rows = await db
+      .select()
+      .from(legalHolds)
       .where(eq(legalHolds.orgId, orgId))
       .orderBy(desc(legalHolds.createdAt));
     return c.json({ data: rows });
@@ -25,7 +27,7 @@ legalHoldRoute.get('/', async c => {
 });
 
 // POST /api/legal-holds
-legalHoldRoute.post('/', async c => {
+legalHoldRoute.post('/', async (c) => {
   const { orgId, userId, orgRole } = c.var;
   if (orgRole !== 'org_owner' && orgRole !== 'org_admin') {
     return c.json({ error: 'Only org owners and admins can create legal holds' }, 403);
@@ -41,14 +43,17 @@ legalHoldRoute.post('/', async c => {
   if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? 'Invalid input' }, 400);
   const db = getDb();
   try {
-    const [hold] = await db.insert(legalHolds).values({
-      orgId,
-      createdBy: userId,
-      name: parsed.data.name,
-      description: parsed.data.description,
-      holdFrom: parsed.data.holdFrom ? new Date(parsed.data.holdFrom) : undefined,
-      holdTo: parsed.data.holdTo ? new Date(parsed.data.holdTo) : undefined,
-    }).returning();
+    const [hold] = await db
+      .insert(legalHolds)
+      .values({
+        orgId,
+        createdBy: userId,
+        name: parsed.data.name,
+        description: parsed.data.description,
+        holdFrom: parsed.data.holdFrom ? new Date(parsed.data.holdFrom) : undefined,
+        holdTo: parsed.data.holdTo ? new Date(parsed.data.holdTo) : undefined,
+      })
+      .returning();
     return c.json(hold, 201);
   } catch {
     return c.json({ error: 'Failed to create legal hold' }, 500);
@@ -56,7 +61,7 @@ legalHoldRoute.post('/', async c => {
 });
 
 // DELETE /api/legal-holds/:id — release hold
-legalHoldRoute.delete('/:id', async c => {
+legalHoldRoute.delete('/:id', async (c) => {
   const { orgId, userId, orgRole } = c.var;
   if (orgRole !== 'org_owner') {
     return c.json({ error: 'Only org owners can release legal holds' }, 403);
@@ -68,11 +73,14 @@ legalHoldRoute.delete('/:id', async c => {
       where: and(eq(legalHolds.id, id), eq(legalHolds.orgId, orgId)),
     });
     if (!hold) return c.json({ error: 'Legal hold not found' }, 404);
-    await db.update(legalHolds).set({
-      active: false,
-      releasedAt: new Date(),
-      releasedBy: userId,
-    }).where(eq(legalHolds.id, id));
+    await db
+      .update(legalHolds)
+      .set({
+        active: false,
+        releasedAt: new Date(),
+        releasedBy: userId,
+      })
+      .where(eq(legalHolds.id, id));
     return c.body(null, 204);
   } catch {
     return c.json({ error: 'Failed to release legal hold' }, 500);
@@ -80,7 +88,7 @@ legalHoldRoute.delete('/:id', async c => {
 });
 
 // POST /api/legal-holds/:id/items
-legalHoldRoute.post('/:id/items', async c => {
+legalHoldRoute.post('/:id/items', async (c) => {
   const { orgId } = c.var;
   const { id } = c.req.param();
   const body = await c.req.json<unknown>();
@@ -96,15 +104,21 @@ legalHoldRoute.post('/:id/items', async c => {
       where: and(eq(legalHolds.id, id), eq(legalHolds.orgId, orgId), eq(legalHolds.active, true)),
     });
     if (!hold) return c.json({ error: 'Legal hold not found or inactive' }, 404);
-    await db.insert(legalHoldItems).values({
-      holdId: id,
-      itemType: parsed.data.itemType,
-      itemId: parsed.data.itemId,
-    }).onConflictDoNothing();
+    await db
+      .insert(legalHoldItems)
+      .values({
+        holdId: id,
+        itemType: parsed.data.itemType,
+        itemId: parsed.data.itemId,
+      })
+      .onConflictDoNothing();
     // Update record count
-    await db.update(legalHolds).set({
-      recordCount: sql`record_count + 1`,
-    }).where(eq(legalHolds.id, id));
+    await db
+      .update(legalHolds)
+      .set({
+        recordCount: sql`record_count + 1`,
+      })
+      .where(eq(legalHolds.id, id));
     return c.json({ added: true }, 201);
   } catch {
     return c.json({ error: 'Failed to add item to legal hold' }, 500);
@@ -112,7 +126,7 @@ legalHoldRoute.post('/:id/items', async c => {
 });
 
 // GET /api/legal-holds/:id/items
-legalHoldRoute.get('/:id/items', async c => {
+legalHoldRoute.get('/:id/items', async (c) => {
   const { orgId } = c.var;
   const { id } = c.req.param();
   const db = getDb();

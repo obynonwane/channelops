@@ -7,12 +7,15 @@ export default function ChannelsLoading() {
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 12 }}>
         {[...Array(6)].map((_, i) => (
-          <div key={i} style={{
-            background: 'var(--color-surface)',
-            border: '1px solid var(--color-border)',
-            borderRadius: 10,
-            padding: '20px',
-          }}>
+          <div
+            key={i}
+            style={{
+              background: 'var(--color-surface)',
+              border: '1px solid var(--color-border)',
+              borderRadius: 10,
+              padding: '20px',
+            }}
+          >
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
               <div className="skeleton" style={{ width: 40, height: 40, borderRadius: 8 }} />
               <div>

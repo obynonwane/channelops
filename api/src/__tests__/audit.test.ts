@@ -22,7 +22,7 @@ beforeAll(async () => {
     }),
   );
   expect(signUpRes.status, 'sign-up must succeed').toBe(200);
-  const signUpBody = await signUpRes.json() as { user: { id: string } };
+  const signUpBody = (await signUpRes.json()) as { user: { id: string } };
   createdUserId = signUpBody.user.id;
   const setCookieHeader = signUpRes.headers.get('set-cookie') ?? '';
   const cookieValue = setCookieHeader.match(/better-auth\.session_token=([^;,\s]+)/)?.[1] ?? '';
@@ -48,7 +48,7 @@ describe('GET /api/audit', () => {
   it('returns 200 with entries array and pagination fields', async () => {
     const res = await apiGet('/api/audit');
     expect(res.status).toBe(200);
-    const body = await res.json() as { entries: unknown[]; limit: number; offset: number };
+    const body = (await res.json()) as { entries: unknown[]; limit: number; offset: number };
     expect(Array.isArray(body.entries)).toBe(true);
     expect(typeof body.limit).toBe('number');
     expect(typeof body.offset).toBe('number');
@@ -57,7 +57,7 @@ describe('GET /api/audit', () => {
   it('accepts limit and offset query params', async () => {
     const res = await apiGet('/api/audit?limit=10&offset=0');
     expect(res.status).toBe(200);
-    const body = await res.json() as { entries: unknown[]; limit: number; offset: number };
+    const body = (await res.json()) as { entries: unknown[]; limit: number; offset: number };
     expect(body.limit).toBe(10);
     expect(body.offset).toBe(0);
   });
@@ -65,7 +65,7 @@ describe('GET /api/audit', () => {
   it('clamps limit to maximum 200', async () => {
     const res = await apiGet('/api/audit?limit=9999');
     expect(res.status).toBe(200);
-    const body = await res.json() as { entries: unknown[]; limit: number };
+    const body = (await res.json()) as { entries: unknown[]; limit: number };
     expect(body.limit).toBe(200);
   });
 
@@ -74,14 +74,14 @@ describe('GET /api/audit', () => {
     const to = new Date().toISOString();
     const res = await apiGet(`/api/audit?from=${from}&to=${to}`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { entries: unknown[] };
+    const body = (await res.json()) as { entries: unknown[] };
     expect(Array.isArray(body.entries)).toBe(true);
   });
 
   it('accepts a search query param', async () => {
     const res = await apiGet('/api/audit?search=announcement');
     expect(res.status).toBe(200);
-    const body = await res.json() as { entries: unknown[] };
+    const body = (await res.json()) as { entries: unknown[] };
     expect(Array.isArray(body.entries)).toBe(true);
   });
 

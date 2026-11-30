@@ -24,10 +24,15 @@ function verifyToken(token: string): { role: 'admin' | 'superadmin' | 'growth'; 
     const a = Buffer.from(sig);
     const b = Buffer.from(expected);
     if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
   let payload: { role?: string; exp?: number; bootstrap?: boolean };
-  try { payload = JSON.parse(Buffer.from(data, 'base64url').toString()) as typeof payload; }
-  catch { return null; }
+  try {
+    payload = JSON.parse(Buffer.from(data, 'base64url').toString()) as typeof payload;
+  } catch {
+    return null;
+  }
   if (typeof payload.exp === 'number' && Date.now() > payload.exp) return null;
   const role = payload.role;
   if (role === 'superadmin' || role === 'admin' || role === 'growth') {
@@ -54,9 +59,9 @@ const ROLE_LABELS: Record<string, string> = {
 };
 
 const ROLE_COLORS: Record<string, { bg: string; text: string }> = {
-  admin:      { bg: '#1e293b', text: '#94a3b8' },
+  admin: { bg: '#1e293b', text: '#94a3b8' },
   superadmin: { bg: '#431407', text: '#fb923c' },
-  growth:     { bg: '#052e16', text: '#4ade80' },
+  growth: { bg: '#052e16', text: '#4ade80' },
 };
 
 type NavItem = { href: string; label: string; icon: string };
@@ -67,38 +72,44 @@ function buildNav(isSuper: boolean, isGrowth: boolean): NavGroup[] {
     {
       title: 'Data',
       items: [
-        { href: '/orgs',  label: 'Organisations', icon: '🏢' },
-        { href: '/users', label: 'Users',          icon: '👤' },
+        { href: '/orgs', label: 'Organisations', icon: '🏢' },
+        { href: '/users', label: 'Users', icon: '👤' },
       ],
     },
     {
       title: 'Platform',
       items: [
-        { href: '/plan-configs',  label: 'Plans',        icon: '📋' },
+        { href: '/plan-configs', label: 'Plans', icon: '📋' },
         { href: '/feature-flags', label: 'Feature flags', icon: '🚩' },
         ...(isSuper ? [{ href: '/approval-queue', label: 'Approvals', icon: '✅' }] : []),
       ],
     },
-    ...(isSuper ? [{
-      title: 'Access',
-      items: [
-        { href: '/admin-users', label: 'Admin team', icon: '🛡️' },
-        { href: '/sessions',    label: 'Sessions',   icon: '🔑' },
-      ],
-    }] : []),
+    ...(isSuper
+      ? [
+          {
+            title: 'Access',
+            items: [
+              { href: '/admin-users', label: 'Admin team', icon: '🛡️' },
+              { href: '/sessions', label: 'Sessions', icon: '🔑' },
+            ],
+          },
+        ]
+      : []),
     {
       title: 'Reports',
       items: [
         { href: '/analytics', label: 'Analytics', icon: '📊' },
-        { href: '/audit-log', label: 'Audit log',  icon: '📜' },
+        { href: '/audit-log', label: 'Audit log', icon: '📜' },
       ],
     },
-    ...(isSuper ? [{
-      title: 'System',
-      items: [
-        { href: '/system-settings', label: 'Settings', icon: '⚙️' },
-      ],
-    }] : []),
+    ...(isSuper
+      ? [
+          {
+            title: 'System',
+            items: [{ href: '/system-settings', label: 'Settings', icon: '⚙️' }],
+          },
+        ]
+      : []),
   ];
 }
 
@@ -106,7 +117,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   const headerList = await headers();
   const pathname = headerList.get('x-pathname') ?? '';
   const PUBLIC_PATHS = ['/login', '/setup', '/forgot-password', '/reset-password'];
-  const isLoginPage = PUBLIC_PATHS.some(p => pathname === p || pathname.startsWith(p + '/'));
+  const isLoginPage = PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(p + '/'));
 
   let role: 'admin' | 'superadmin' | 'growth' = 'admin';
   let isBootstrap = false;
@@ -175,57 +186,81 @@ export default async function AdminLayout({ children }: { children: ReactNode })
           }
         `}</style>
       </head>
-      <body style={{ margin: 0, fontFamily: 'system-ui, -apple-system, sans-serif', background: '#f1f0ee', display: 'flex', minHeight: '100vh' }}>
-
-        {/* ── Sidebar ── */}
-        <aside style={{
-          width: 232,
-          minWidth: 232,
-          background: '#111110',
+      <body
+        style={{
+          margin: 0,
+          fontFamily: 'system-ui, -apple-system, sans-serif',
+          background: '#f1f0ee',
           display: 'flex',
-          flexDirection: 'column',
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          bottom: 0,
-          zIndex: 50,
-          overflowY: 'auto',
-        }}>
+          minHeight: '100vh',
+        }}
+      >
+        {/* ── Sidebar ── */}
+        <aside
+          style={{
+            width: 232,
+            minWidth: 232,
+            background: '#111110',
+            display: 'flex',
+            flexDirection: 'column',
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            bottom: 0,
+            zIndex: 50,
+            overflowY: 'auto',
+          }}
+        >
           {/* Logo */}
           <div style={{ padding: '20px 18px 16px', borderBottom: '1px solid rgba(255,255,255,0.07)' }}>
             <a href="/" style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 10 }}>
-              <div style={{
-                width: 32, height: 32, borderRadius: 8,
-                background: '#C84000',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                fontSize: 15, fontWeight: 800, color: '#fff', flexShrink: 0,
-              }}>C</div>
+              <div
+                style={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: 8,
+                  background: '#C84000',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: 15,
+                  fontWeight: 800,
+                  color: '#fff',
+                  flexShrink: 0,
+                }}
+              >
+                C
+              </div>
               <div>
                 <div style={{ fontSize: 14, fontWeight: 700, color: '#f9fafb', lineHeight: 1.2 }}>{APP_NAME}</div>
-                <div style={{ fontSize: 10, color: '#6b7280', letterSpacing: '0.06em', textTransform: 'uppercase' }}>Admin</div>
+                <div style={{ fontSize: 10, color: '#6b7280', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+                  Admin
+                </div>
               </div>
             </a>
           </div>
 
           {/* Nav groups */}
           <nav style={{ flex: 1, padding: '12px 10px' }}>
-            {navGroups.map(group => (
+            {navGroups.map((group) => (
               <div key={group.title} style={{ marginBottom: 24 }}>
-                <div style={{
-                  fontSize: 10.5, fontWeight: 700, color: '#4b5563',
-                  letterSpacing: '0.08em', textTransform: 'uppercase',
-                  padding: '0 10px', marginBottom: 4,
-                }}>
+                <div
+                  style={{
+                    fontSize: 10.5,
+                    fontWeight: 700,
+                    color: '#4b5563',
+                    letterSpacing: '0.08em',
+                    textTransform: 'uppercase',
+                    padding: '0 10px',
+                    marginBottom: 4,
+                  }}
+                >
                   {group.title}
                 </div>
-                {group.items.map(item => {
+                {group.items.map((item) => {
                   const isActive = pathname === item.href || pathname.startsWith(item.href + '/');
                   return (
-                    <a
-                      key={item.href}
-                      href={item.href}
-                      className={`nav-link${isActive ? ' active' : ''}`}
-                    >
+                    <a key={item.href} href={item.href} className={`nav-link${isActive ? ' active' : ''}`}>
                       <span className="nav-icon">{item.icon}</span>
                       {item.label}
                     </a>
@@ -237,18 +272,32 @@ export default async function AdminLayout({ children }: { children: ReactNode })
 
           {/* Bottom: role + sign out */}
           <div style={{ padding: '12px 10px', borderTop: '1px solid rgba(255,255,255,0.07)' }}>
-            <div style={{
-              display: 'flex', alignItems: 'center', gap: 10,
-              padding: '8px 10px', borderRadius: 8,
-              background: roleStyle.bg,
-              marginBottom: 6,
-            }}>
-              <div style={{
-                width: 28, height: 28, borderRadius: '50%',
-                background: '#C84000',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                fontSize: 12, fontWeight: 700, color: '#fff', flexShrink: 0,
-              }}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 10,
+                padding: '8px 10px',
+                borderRadius: 8,
+                background: roleStyle.bg,
+                marginBottom: 6,
+              }}
+            >
+              <div
+                style={{
+                  width: 28,
+                  height: 28,
+                  borderRadius: '50%',
+                  background: '#C84000',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  color: '#fff',
+                  flexShrink: 0,
+                }}
+              >
                 {roleLabel[0]}
               </div>
               <div>
@@ -258,10 +307,17 @@ export default async function AdminLayout({ children }: { children: ReactNode })
             </div>
             <form action="/api/login" method="post">
               <input type="hidden" name="_action" value="logout" />
-              <button type="submit" className="nav-link" style={{
-                width: '100%', border: 'none', background: 'none',
-                fontFamily: 'inherit', textAlign: 'left',
-              }}>
+              <button
+                type="submit"
+                className="nav-link"
+                style={{
+                  width: '100%',
+                  border: 'none',
+                  background: 'none',
+                  fontFamily: 'inherit',
+                  textAlign: 'left',
+                }}
+              >
                 <span className="nav-icon">↩</span>
                 Sign out
               </button>
@@ -271,35 +327,45 @@ export default async function AdminLayout({ children }: { children: ReactNode })
 
         {/* ── Main area ── */}
         <div style={{ flex: 1, marginLeft: 232, display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
-
           {/* Bootstrap banner */}
           {isBootstrap && (
-            <div style={{
-              background: '#7c2d12',
-              color: '#fed7aa',
-              padding: '10px 28px',
-              fontSize: 13,
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              flexWrap: 'wrap',
-            }}>
+            <div
+              style={{
+                background: '#7c2d12',
+                color: '#fed7aa',
+                padding: '10px 28px',
+                fontSize: 13,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                flexWrap: 'wrap',
+              }}
+            >
               <span style={{ fontSize: 15 }}>⚠️</span>
               <span style={{ fontWeight: 700 }}>Bootstrap mode.</span>
               <span>Go to</span>
-              <a href="/admin-users" style={{ color: '#fdba74', fontWeight: 600 }}>Admin team</a>
+              <a href="/admin-users" style={{ color: '#fdba74', fontWeight: 600 }}>
+                Admin team
+              </a>
               <span>to create a named superadmin account, then remove</span>
-              <code style={{ background: 'rgba(0,0,0,0.3)', padding: '1px 7px', borderRadius: 4, fontFamily: 'monospace', fontSize: 12 }}>SUPER_ADMIN_PASSWORD</code>
+              <code
+                style={{
+                  background: 'rgba(0,0,0,0.3)',
+                  padding: '1px 7px',
+                  borderRadius: 4,
+                  fontFamily: 'monospace',
+                  fontSize: 12,
+                }}
+              >
+                SUPER_ADMIN_PASSWORD
+              </code>
               <span>from your environment.</span>
             </div>
           )}
 
           {/* Page content */}
-          <main style={{ flex: 1, padding: '32px 36px', maxWidth: 1280 }}>
-            {children}
-          </main>
+          <main style={{ flex: 1, padding: '32px 36px', maxWidth: 1280 }}>{children}</main>
         </div>
-
       </body>
     </html>
   );

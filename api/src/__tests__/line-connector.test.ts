@@ -53,7 +53,7 @@ describe('connectLineChannel', () => {
 
   it('creates a platform connection on success', async () => {
     vi.spyOn(global, 'fetch').mockResolvedValueOnce(
-      new Response(JSON.stringify({ displayName: 'My Bot', basicId: '@mybot' }), { status: 200 })
+      new Response(JSON.stringify({ displayName: 'My Bot', basicId: '@mybot' }), { status: 200 }),
     );
 
     const result = await connectLineChannel(mockDb, {
@@ -70,20 +70,20 @@ describe('connectLineChannel', () => {
       expect.objectContaining({
         platform: 'line',
         orgId: 'org-1',
-      })
+      }),
     );
     expect(upsertChannel).toHaveBeenCalledWith(
       mockDb,
       expect.objectContaining({
         platform: 'line',
         externalId: 'chat-id-1',
-      })
+      }),
     );
   });
 
   it('uses displayName from LINE API as bot name', async () => {
     vi.spyOn(global, 'fetch').mockResolvedValueOnce(
-      new Response(JSON.stringify({ displayName: 'Cool Bot' }), { status: 200 })
+      new Response(JSON.stringify({ displayName: 'Cool Bot' }), { status: 200 }),
     );
 
     await connectLineChannel(mockDb, {
@@ -93,16 +93,11 @@ describe('connectLineChannel', () => {
       chatId: 'chat-1',
     });
 
-    expect(createPlatformConnection).toHaveBeenCalledWith(
-      mockDb,
-      expect.objectContaining({ name: 'Cool Bot' })
-    );
+    expect(createPlatformConnection).toHaveBeenCalledWith(mockDb, expect.objectContaining({ name: 'Cool Bot' }));
   });
 
   it('falls back to channelName when API returns no displayName', async () => {
-    vi.spyOn(global, 'fetch').mockResolvedValueOnce(
-      new Response(JSON.stringify({}), { status: 200 })
-    );
+    vi.spyOn(global, 'fetch').mockResolvedValueOnce(new Response(JSON.stringify({}), { status: 200 }));
 
     await connectLineChannel(mockDb, {
       orgId: 'org-1',
@@ -113,14 +108,12 @@ describe('connectLineChannel', () => {
 
     expect(createPlatformConnection).toHaveBeenCalledWith(
       mockDb,
-      expect.objectContaining({ name: 'Fallback Channel' })
+      expect.objectContaining({ name: 'Fallback Channel' }),
     );
   });
 
   it('throws Invalid LINE channel access token on 401', async () => {
-    vi.spyOn(global, 'fetch').mockResolvedValueOnce(
-      new Response('Unauthorized', { status: 401 })
-    );
+    vi.spyOn(global, 'fetch').mockResolvedValueOnce(new Response('Unauthorized', { status: 401 }));
 
     await expect(
       connectLineChannel(mockDb, {
@@ -128,13 +121,13 @@ describe('connectLineChannel', () => {
         channelAccessToken: 'bad-token',
         channelName: 'My Channel',
         chatId: 'chat-1',
-      })
+      }),
     ).rejects.toThrow('Invalid LINE channel access token');
   });
 
   it('encrypts the access token in meta', async () => {
     vi.spyOn(global, 'fetch').mockResolvedValueOnce(
-      new Response(JSON.stringify({ displayName: 'Bot' }), { status: 200 })
+      new Response(JSON.stringify({ displayName: 'Bot' }), { status: 200 }),
     );
 
     await connectLineChannel(mockDb, {
@@ -148,13 +141,14 @@ describe('connectLineChannel', () => {
       mockDb,
       expect.objectContaining({
         meta: expect.objectContaining({ token: 'enc:my-secret-token' }),
-      })
+      }),
     );
   });
 
   it('registers webhook when APP_URL is set', async () => {
     process.env['APP_URL'] = 'https://app.channelops.io';
-    const fetchSpy = vi.spyOn(global, 'fetch')
+    const fetchSpy = vi
+      .spyOn(global, 'fetch')
       .mockResolvedValueOnce(new Response(JSON.stringify({ displayName: 'Bot' }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({}), { status: 200 }));
 
@@ -173,7 +167,7 @@ describe('connectLineChannel', () => {
   it('webhookRegistered is false when APP_URL is not set', async () => {
     delete process.env['APP_URL'];
     vi.spyOn(global, 'fetch').mockResolvedValueOnce(
-      new Response(JSON.stringify({ displayName: 'Bot' }), { status: 200 })
+      new Response(JSON.stringify({ displayName: 'Bot' }), { status: 200 }),
     );
 
     const result = await connectLineChannel(mockDb, {

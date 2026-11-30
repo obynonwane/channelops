@@ -61,10 +61,14 @@ describe('SMS webhook — Twilio signature verification', () => {
   beforeEach(() => {
     delete process.env['TWILIO_AUTH_TOKEN'];
     delete process.env['TWILIO_WEBHOOK_URL'];
-    mockFindMany.mockResolvedValue([{
-      id: 'conn-1', orgId: 'org-1', platform: 'sms',
-      meta: { accountSid: 'AC123', token: 'enc:tok', fromNumber: '+14155551234' },
-    }]);
+    mockFindMany.mockResolvedValue([
+      {
+        id: 'conn-1',
+        orgId: 'org-1',
+        platform: 'sms',
+        meta: { accountSid: 'AC123', token: 'enc:tok', fromNumber: '+14155551234' },
+      },
+    ]);
     mockFindFirst.mockResolvedValue(null);
   });
 
@@ -102,10 +106,14 @@ describe('SMS webhook — Twilio signature verification', () => {
 describe('SMS webhook — STOP keyword handling', () => {
   beforeEach(() => {
     delete process.env['TWILIO_AUTH_TOKEN'];
-    mockFindMany.mockResolvedValue([{
-      id: 'conn-1', orgId: 'org-1', platform: 'sms',
-      meta: { accountSid: 'AC123', encToken: 'enc:tok', fromNumber: '+14155551234' },
-    }]);
+    mockFindMany.mockResolvedValue([
+      {
+        id: 'conn-1',
+        orgId: 'org-1',
+        platform: 'sms',
+        meta: { accountSid: 'AC123', encToken: 'enc:tok', fromNumber: '+14155551234' },
+      },
+    ]);
     mockFindFirst.mockResolvedValue(null);
   });
 
@@ -160,7 +168,9 @@ describe('SMS connect route', () => {
 
   it('creates connection on valid Twilio credentials', async () => {
     mockInsert.mockResolvedValue([{ id: 'conn-new', platform: 'sms' }]);
-    dbMock.insert.mockImplementation(() => ({ values: vi.fn().mockReturnValue({ returning: vi.fn().mockResolvedValue([{ id: 'conn-new', platform: 'sms' }]) }) }));
+    dbMock.insert.mockImplementation(() => ({
+      values: vi.fn().mockReturnValue({ returning: vi.fn().mockResolvedValue([{ id: 'conn-new', platform: 'sms' }]) }),
+    }));
 
     const app = makeApp();
     const res = await app.request('/api/sms/connect', {

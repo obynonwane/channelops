@@ -80,14 +80,18 @@ describe('WhatsApp webhook — GET verification', () => {
   it('returns 403 when token missing', async () => {
     process.env['WHATSAPP_VERIFY_TOKEN'] = 'my-token';
     const app = makeApp();
-    const res = await app.request('/api/whatsapp/webhook?hub.mode=subscribe&hub.verify_token=wrong&hub.challenge=abc123');
+    const res = await app.request(
+      '/api/whatsapp/webhook?hub.mode=subscribe&hub.verify_token=wrong&hub.challenge=abc123',
+    );
     expect(res.status).toBe(403);
   });
 
   it('echoes challenge when token matches', async () => {
     process.env['WHATSAPP_VERIFY_TOKEN'] = 'my-token';
     const app = makeApp();
-    const res = await app.request('/api/whatsapp/webhook?hub.mode=subscribe&hub.verify_token=my-token&hub.challenge=abc123');
+    const res = await app.request(
+      '/api/whatsapp/webhook?hub.mode=subscribe&hub.verify_token=my-token&hub.challenge=abc123',
+    );
     expect(res.status).toBe(200);
     const text = await res.text();
     expect(text).toBe('abc123');
@@ -96,25 +100,31 @@ describe('WhatsApp webhook — GET verification', () => {
 
 describe('WhatsApp webhook — POST inbound', () => {
   const inboundPayload = JSON.stringify({
-    entry: [{
-      changes: [{
-        field: 'messages',
-        value: {
-          phone_number_id: 'pnid-1',
-          messages: [{ type: 'text', text: { body: 'Hello' }, from: '+447700900001', id: 'msg-1' }],
-        },
-      }],
-    }],
+    entry: [
+      {
+        changes: [
+          {
+            field: 'messages',
+            value: {
+              phone_number_id: 'pnid-1',
+              messages: [{ type: 'text', text: { body: 'Hello' }, from: '+447700900001', id: 'msg-1' }],
+            },
+          },
+        ],
+      },
+    ],
   });
 
   beforeEach(() => {
     delete process.env['WHATSAPP_APP_SECRET'];
-    mockFindMany.mockResolvedValue([{
-      id: 'conn-1',
-      orgId: 'org-1',
-      platform: 'whatsapp',
-      meta: { phoneNumberId: 'pnid-1', token: 'tok' },
-    }]);
+    mockFindMany.mockResolvedValue([
+      {
+        id: 'conn-1',
+        orgId: 'org-1',
+        platform: 'whatsapp',
+        meta: { phoneNumberId: 'pnid-1', token: 'tok' },
+      },
+    ]);
     mockFindFirst.mockResolvedValue(null); // no channel yet
   });
 
@@ -126,7 +136,7 @@ describe('WhatsApp webhook — POST inbound', () => {
       body: inboundPayload,
     });
     expect(res.status).toBe(200);
-    const json = await res.json() as Record<string, unknown>;
+    const json = (await res.json()) as Record<string, unknown>;
     expect(json['ok']).toBe(true);
   });
 
@@ -160,12 +170,16 @@ describe('WhatsApp webhook — POST inbound', () => {
 
   it('handles template status update field gracefully', async () => {
     const templatePayload = JSON.stringify({
-      entry: [{
-        changes: [{
-          field: 'message_template_status_update',
-          value: { message_template_id: 'tmpl-1', event: 'APPROVED' },
-        }],
-      }],
+      entry: [
+        {
+          changes: [
+            {
+              field: 'message_template_status_update',
+              value: { message_template_id: 'tmpl-1', event: 'APPROVED' },
+            },
+          ],
+        },
+      ],
     });
 
     const app = makeApp();

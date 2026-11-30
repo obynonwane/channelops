@@ -83,7 +83,10 @@ const TOOLS = [
       type: 'object',
       properties: {
         limit: { type: 'number', description: 'Max results (default 20, max 30)' },
-        status: { type: 'string', description: 'Filter by status: draft|pending_approval|scheduled|sent|failed|cancelled' },
+        status: {
+          type: 'string',
+          description: 'Filter by status: draft|pending_approval|scheduled|sent|failed|cancelled',
+        },
       },
     },
   },
@@ -180,14 +183,7 @@ async function toolListPartners(orgId: string, args: Record<string, unknown>) {
   const rows = await db
     .select({ id: partners.id, name: partners.name, timezone: partners.timezone, createdAt: partners.createdAt })
     .from(partners)
-    .where(
-      and(
-        eq(partners.orgId, orgId),
-        ...(search
-          ? [sql`${partners.name} ILIKE ${'%' + search + '%'}`]
-          : [])
-      )
-    )
+    .where(and(eq(partners.orgId, orgId), ...(search ? [sql`${partners.name} ILIKE ${'%' + search + '%'}`] : [])))
     .limit(limit);
 
   return textContent(JSON.stringify({ partners: rows, count: rows.length }, null, 2));
@@ -208,12 +204,7 @@ async function toolListAnnouncements(orgId: string, args: Record<string, unknown
       createdAt: announcements.createdAt,
     })
     .from(announcements)
-    .where(
-      and(
-        eq(announcements.orgId, orgId),
-        ...(status ? [eq(announcements.status, status)] : [])
-      )
-    )
+    .where(and(eq(announcements.orgId, orgId), ...(status ? [eq(announcements.status, status)] : [])))
     .orderBy(sql`${announcements.createdAt} DESC`)
     .limit(limit);
 
@@ -258,14 +249,17 @@ async function toolCreateAnnouncement(orgId: string, userId: string, args: Recor
   }
 
   const db = getDb();
-  const [created] = await db.insert(announcements).values({
-    orgId,
-    spaceId,
-    title: subject,
-    source: body,
-    status: 'draft',
-    createdBy: userId,
-  }).returning({ id: announcements.id, createdAt: announcements.createdAt });
+  const [created] = await db
+    .insert(announcements)
+    .values({
+      orgId,
+      spaceId,
+      title: subject,
+      source: body,
+      status: 'draft',
+      createdBy: userId,
+    })
+    .returning({ id: announcements.id, createdAt: announcements.createdAt });
 
   if (!created) return textContent(JSON.stringify({ error: 'Failed to create announcement' }));
 
@@ -310,12 +304,10 @@ async function toolSubmitForApproval(orgId: string, args: Record<string, unknown
     where: and(eq(announcements.id, announcementId), eq(announcements.orgId, orgId)),
   });
   if (!ann) return textContent(JSON.stringify({ error: 'Announcement not found' }));
-  if (ann.status !== 'draft') return textContent(JSON.stringify({ error: `Cannot submit: announcement is already "${ann.status}"` }));
+  if (ann.status !== 'draft')
+    return textContent(JSON.stringify({ error: `Cannot submit: announcement is already "${ann.status}"` }));
 
-  await db
-    .update(announcements)
-    .set({ status: 'pending_approval' })
-    .where(eq(announcements.id, announcementId));
+  await db.update(announcements).set({ status: 'pending_approval' }).where(eq(announcements.id, announcementId));
 
   return textContent(JSON.stringify({ ok: true, announcementId, status: 'pending_approval' }, null, 2));
 }
@@ -337,12 +329,18 @@ async function toolCheckAckProgress(orgId: string, args: Record<string, unknown>
     .where(eq(announcementAcks.announcementId, announcementId));
 
   const total = acks.length;
-  const confirmed = acks.filter(a => a.status === 'acknowledged').length;
-  const extended = acks.filter(a => a.status === 'extended').length;
+  const confirmed = acks.filter((a) => a.status === 'acknowledged').length;
+  const extended = acks.filter((a) => a.status === 'extended').length;
   const pending = total - confirmed - extended;
   const rate = total > 0 ? Math.round((confirmed / total) * 100) : 0;
 
-  return textContent(JSON.stringify({ announcementId, title: ann.title, total, confirmed, extended, pending, confirmationRate: `${rate}%` }, null, 2));
+  return textContent(
+    JSON.stringify(
+      { announcementId, title: ann.title, total, confirmed, extended, pending, confirmationRate: `${rate}%` },
+      null,
+      2,
+    ),
+  );
 }
 
 // ── MCP method handlers ───────────────────────────────────────────────────────
@@ -359,12 +357,7 @@ function handleToolsList(id: unknown) {
   return rpcOk(id, { tools: TOOLS });
 }
 
-async function handleToolsCall(
-  id: unknown,
-  params: Record<string, unknown>,
-  orgId: string,
-  userId: string,
-) {
+async function handleToolsCall(id: unknown, params: Record<string, unknown>, orgId: string, userId: string) {
   const name = params['name'] as string | undefined;
   const args = (params['arguments'] ?? {}) as Record<string, unknown>;
 
@@ -412,7 +405,7 @@ async function handleToolsCall(
 
 // ── Main endpoint ─────────────────────────────────────────────────────────────
 
-mcpRoute.post('/', async c => {
+mcpRoute.post('/', async (c) => {
   const ctx = await resolveApiKey(c.req.header('authorization'));
   if (!ctx) {
     return c.json(rpcErr(null, -32000, 'Unauthorized: valid Bearer API key required'), 401);
@@ -420,7 +413,7 @@ mcpRoute.post('/', async c => {
 
   let body: Record<string, unknown>;
   try {
-    body = await c.req.json() as Record<string, unknown>;
+    body = (await c.req.json()) as Record<string, unknown>;
   } catch {
     return c.json(rpcErr(null, -32700, 'Parse error'), 400);
   }

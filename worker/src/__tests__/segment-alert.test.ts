@@ -29,7 +29,14 @@ const createDb = vi.fn().mockReturnValue(mockDb);
 
 vi.mock('../db/index.js', () => ({
   createDb,
-  partnerSegments: { alertOnJoin: 'alertOnJoin', id: 'id', spaceId: 'spaceId', name: 'name', rules: 'rules', alertDestination: 'alertDestination' },
+  partnerSegments: {
+    alertOnJoin: 'alertOnJoin',
+    id: 'id',
+    spaceId: 'spaceId',
+    name: 'name',
+    rules: 'rules',
+    alertDestination: 'alertDestination',
+  },
   partnerSegmentMembers: { segmentId: 'segmentId', partnerId: 'partnerId', id: 'id' },
   partners: { orgId: 'orgId', id: 'id', engagementStatus: 'engagementStatus', name: 'name', meta: 'meta' },
   spaces: { id: 'id', orgId: 'orgId' },
@@ -119,10 +126,7 @@ describe('processSegmentAlerts', () => {
   it('skips email when RESEND_API_KEY is not set', async () => {
     process.env['RESEND_API_KEY'] = '';
 
-    mockDb.where
-      .mockResolvedValueOnce([mockSegment])
-      .mockResolvedValueOnce([mockPartner])
-      .mockResolvedValueOnce([]);
+    mockDb.where.mockResolvedValueOnce([mockSegment]).mockResolvedValueOnce([mockPartner]).mockResolvedValueOnce([]);
     mockDb.query.spaces.findFirst.mockResolvedValueOnce({ id: 'space-1', orgId: 'org-1' });
 
     const { processSegmentAlerts } = await import('../processors/segment-alert.js');
@@ -144,10 +148,7 @@ describe('processSegmentAlerts', () => {
   it('logs and skips non-email destination types without throwing', async () => {
     const segChannelDest = { ...mockSegment, alertDestination: { type: 'channel', channelId: 'ch-1' } };
 
-    mockDb.where
-      .mockResolvedValueOnce([segChannelDest])
-      .mockResolvedValueOnce([mockPartner])
-      .mockResolvedValueOnce([]);
+    mockDb.where.mockResolvedValueOnce([segChannelDest]).mockResolvedValueOnce([mockPartner]).mockResolvedValueOnce([]);
     mockDb.query.spaces.findFirst.mockResolvedValueOnce({ id: 'space-1', orgId: 'org-1' });
 
     const { processSegmentAlerts } = await import('../processors/segment-alert.js');
@@ -166,9 +167,7 @@ describe('processSegmentAlerts', () => {
       .mockResolvedValueOnce({ id: 'space-1', orgId: 'org-1' });
 
     // Second segment processing
-    mockDb.where
-      .mockResolvedValueOnce([mockPartner])
-      .mockResolvedValueOnce([]);
+    mockDb.where.mockResolvedValueOnce([mockPartner]).mockResolvedValueOnce([]);
 
     const { processSegmentAlerts } = await import('../processors/segment-alert.js');
     await expect(processSegmentAlerts()).resolves.toBeUndefined();

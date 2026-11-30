@@ -50,9 +50,7 @@ async function apiPut(path: string, body: unknown): Promise<Response> {
   );
 }
 async function apiDelete(path: string): Promise<Response> {
-  return app.fetch(
-    new Request(`http://localhost${path}`, { method: 'DELETE', headers: { Cookie: sessionCookie } }),
-  );
+  return app.fetch(new Request(`http://localhost${path}`, { method: 'DELETE', headers: { Cookie: sessionCookie } }));
 }
 
 beforeAll(async () => {
@@ -64,7 +62,7 @@ beforeAll(async () => {
     }),
   );
   expect(signUpRes.status, 'sign-up must succeed').toBe(200);
-  const signUpBody = await signUpRes.json() as { user: { id: string } };
+  const signUpBody = (await signUpRes.json()) as { user: { id: string } };
   createdUserId = signUpBody.user.id;
   const setCookieHeader = signUpRes.headers.get('set-cookie') ?? '';
   const cookieValue = setCookieHeader.match(/better-auth\.session_token=([^;,\s]+)/)?.[1] ?? '';
@@ -105,7 +103,7 @@ describe('GET /api/personalization/spaces/:spaceId/field-definitions', () => {
   it('returns empty field definitions initially', async () => {
     const res = await apiGet(`/api/personalization/spaces/${createdSpaceId}/field-definitions`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { fieldDefinitions: unknown[] };
+    const body = (await res.json()) as { fieldDefinitions: unknown[] };
     expect(Array.isArray(body.fieldDefinitions)).toBe(true);
   });
 
@@ -131,7 +129,7 @@ describe('POST /api/personalization/spaces/:spaceId/field-definitions', () => {
       required: false,
     });
     expect(res.status).toBe(201);
-    const body = await res.json() as { fieldDefinition: { id: string; slug: string; label: string } };
+    const body = (await res.json()) as { fieldDefinition: { id: string; slug: string; label: string } };
     expect(body.fieldDefinition.id).toBeTruthy();
     expect(body.fieldDefinition.slug).toBe('tier');
     expect(body.fieldDefinition.label).toBe('Tier');
@@ -169,12 +167,12 @@ describe('POST /api/personalization/spaces/:spaceId/field-definitions', () => {
 
 describe('PUT /api/personalization/spaces/:spaceId/field-definitions/:id', () => {
   it('updates the field label', async () => {
-    const res = await apiPut(
-      `/api/personalization/spaces/${createdSpaceId}/field-definitions/${createdFieldDefId}`,
-      { label: 'Customer Tier', required: true },
-    );
+    const res = await apiPut(`/api/personalization/spaces/${createdSpaceId}/field-definitions/${createdFieldDefId}`, {
+      label: 'Customer Tier',
+      required: true,
+    });
     expect(res.status).toBe(200);
-    const body = await res.json() as { fieldDefinition: { label: string; required: boolean } };
+    const body = (await res.json()) as { fieldDefinition: { label: string; required: boolean } };
     expect(body.fieldDefinition.label).toBe('Customer Tier');
     expect(body.fieldDefinition.required).toBe(true);
   });
@@ -194,7 +192,7 @@ describe('GET /api/personalization/spaces/:spaceId/segments', () => {
   it('returns empty segments initially', async () => {
     const res = await apiGet(`/api/personalization/spaces/${createdSpaceId}/segments`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { segments: unknown[] };
+    const body = (await res.json()) as { segments: unknown[] };
     expect(Array.isArray(body.segments)).toBe(true);
   });
 });
@@ -206,7 +204,7 @@ describe('POST /api/personalization/spaces/:spaceId/segments', () => {
       rules: [],
     });
     expect(res.status).toBe(201);
-    const body = await res.json() as { segment: { id: string; name: string } };
+    const body = (await res.json()) as { segment: { id: string; name: string } };
     expect(body.segment.id).toBeTruthy();
     expect(body.segment.name).toBe('Enterprise');
     createdSegmentId = body.segment.id;
@@ -222,11 +220,9 @@ describe('POST /api/personalization/spaces/:spaceId/segments', () => {
 
 describe('GET /api/personalization/spaces/:spaceId/segments/:id/partners', () => {
   it('returns empty partner match for a fresh segment with no rules', async () => {
-    const res = await apiGet(
-      `/api/personalization/spaces/${createdSpaceId}/segments/${createdSegmentId}/partners`,
-    );
+    const res = await apiGet(`/api/personalization/spaces/${createdSpaceId}/segments/${createdSegmentId}/partners`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { partnerIds: string[]; count: number };
+    const body = (await res.json()) as { partnerIds: string[]; count: number };
     expect(Array.isArray(body.partnerIds)).toBe(true);
     expect(typeof body.count).toBe('number');
   });
@@ -241,37 +237,30 @@ describe('GET /api/personalization/spaces/:spaceId/segments/:id/partners', () =>
 
 describe('PUT /api/personalization/spaces/:spaceId/segments/:id', () => {
   it('updates the segment name and rules', async () => {
-    const res = await apiPut(
-      `/api/personalization/spaces/${createdSpaceId}/segments/${createdSegmentId}`,
-      {
-        name: 'Enterprise Updated',
-        rules: [{ field: 'tier', op: 'is', value: 'enterprise' }],
-      },
-    );
+    const res = await apiPut(`/api/personalization/spaces/${createdSpaceId}/segments/${createdSegmentId}`, {
+      name: 'Enterprise Updated',
+      rules: [{ field: 'tier', op: 'is', value: 'enterprise' }],
+    });
     expect(res.status).toBe(200);
-    const body = await res.json() as { segment: { name: string } };
+    const body = (await res.json()) as { segment: { name: string } };
     expect(body.segment.name).toBe('Enterprise Updated');
   });
 });
 
 describe('DELETE /api/personalization/spaces/:spaceId/segments/:id', () => {
   it('deletes the segment', async () => {
-    const res = await apiDelete(
-      `/api/personalization/spaces/${createdSpaceId}/segments/${createdSegmentId}`,
-    );
+    const res = await apiDelete(`/api/personalization/spaces/${createdSpaceId}/segments/${createdSegmentId}`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { ok: boolean };
+    const body = (await res.json()) as { ok: boolean };
     expect(body.ok).toBe(true);
   });
 });
 
 describe('DELETE /api/personalization/spaces/:spaceId/field-definitions/:id', () => {
   it('deletes the field definition', async () => {
-    const res = await apiDelete(
-      `/api/personalization/spaces/${createdSpaceId}/field-definitions/${createdFieldDefId}`,
-    );
+    const res = await apiDelete(`/api/personalization/spaces/${createdSpaceId}/field-definitions/${createdFieldDefId}`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { ok: boolean };
+    const body = (await res.json()) as { ok: boolean };
     expect(body.ok).toBe(true);
   });
 });

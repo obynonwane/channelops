@@ -14,27 +14,27 @@ vi.mock('drizzle-orm', () => ({
 }));
 
 vi.mock('../db/index.js', () => ({
-  waCreditAccounts:    {},
+  waCreditAccounts: {},
   waCreditTransactions: {},
-  waCountryRates:      {},
+  waCountryRates: {},
 }));
 
 const mockQuery = {
   waCreditAccounts: { findFirst: vi.fn() },
-  waCountryRates:   { findFirst: vi.fn() },
+  waCountryRates: { findFirst: vi.fn() },
 };
 
 const mockTx = {
-  select:  vi.fn(),
-  update:  vi.fn(),
-  insert:  vi.fn(),
+  select: vi.fn(),
+  update: vi.fn(),
+  insert: vi.fn(),
 };
 
 const mockDb = {
-  query:   mockQuery,
-  select:  mockSelect,
-  insert:  mockInsert,
-  update:  mockUpdate,
+  query: mockQuery,
+  select: mockSelect,
+  insert: mockInsert,
+  update: mockUpdate,
   transaction: vi.fn(async (fn: (tx: typeof mockTx) => Promise<void>) => fn(mockTx)),
 };
 
@@ -85,7 +85,7 @@ describe('estimateWaCost', () => {
   it('sums credits across channels', async () => {
     mockQuery.waCountryRates.findFirst.mockResolvedValue({ credits: 3 });
     const channels = [
-      { externalId: '+14155550100' },  // US
+      { externalId: '+14155550100' }, // US
       { externalId: '+447911123456' }, // GB
     ];
     const cost = await estimateWaCost(mockDb as never, channels, 'marketing');
@@ -113,16 +113,18 @@ describe('checkWaCredits', () => {
     mockQuery.waCountryRates.findFirst.mockResolvedValue({ credits: 10 });
     mockQuery.waCreditAccounts.findFirst.mockResolvedValue({ balance: 5 });
     const channels = [{ externalId: '+14155550100' }]; // 10 credits needed
-    await expect(checkWaCredits(mockDb as never, 'org-1', channels, 'marketing'))
-      .rejects.toThrow(/Insufficient WhatsApp credits/);
+    await expect(checkWaCredits(mockDb as never, 'org-1', channels, 'marketing')).rejects.toThrow(
+      /Insufficient WhatsApp credits/,
+    );
   });
 
   it('throws when account does not exist (balance is 0)', async () => {
     mockQuery.waCountryRates.findFirst.mockResolvedValue({ credits: 4 });
     mockQuery.waCreditAccounts.findFirst.mockResolvedValue(undefined);
     const channels = [{ externalId: '+14155550100' }];
-    await expect(checkWaCredits(mockDb as never, 'org-1', channels, 'marketing'))
-      .rejects.toThrow(/Insufficient WhatsApp credits/);
+    await expect(checkWaCredits(mockDb as never, 'org-1', channels, 'marketing')).rejects.toThrow(
+      /Insufficient WhatsApp credits/,
+    );
   });
 
   it('resolves immediately for empty channel list', async () => {

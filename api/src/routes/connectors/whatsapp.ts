@@ -21,7 +21,7 @@ const connectSchema = z.object({
 });
 
 // Connect a WhatsApp Business number.
-whatsappRoute.post('/connect', orgContext, zValidator('json', connectSchema), async c => {
+whatsappRoute.post('/connect', orgContext, zValidator('json', connectSchema), async (c) => {
   const orgId = c.get('orgId');
   const { phoneNumberId, accessToken, phoneNumber } = c.req.valid('json');
   const db = getDb();
@@ -37,7 +37,7 @@ whatsappRoute.post('/connect', orgContext, zValidator('json', connectSchema), as
 });
 
 // List connected WhatsApp numbers.
-whatsappRoute.get('/connections', orgContext, async c => {
+whatsappRoute.get('/connections', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
   const connections = await getPlatformConnectionsByOrg(db, orgId, 'whatsapp');
@@ -46,7 +46,7 @@ whatsappRoute.get('/connections', orgContext, async c => {
 
 // ── Meta webhook verification (GET) ─────────────────────────────────────────
 // Meta calls this when you save the webhook URL in the app dashboard.
-whatsappRoute.get('/webhook', async c => {
+whatsappRoute.get('/webhook', async (c) => {
   const mode = c.req.query('hub.mode');
   const token = c.req.query('hub.verify_token');
   const challenge = c.req.query('hub.challenge');
@@ -62,7 +62,7 @@ whatsappRoute.get('/webhook', async c => {
 
 // ── Meta webhook inbound messages (POST) ────────────────────────────────────
 // Meta signs each delivery with X-Hub-Signature-256 using the App Secret.
-whatsappRoute.post('/webhook', async c => {
+whatsappRoute.post('/webhook', async (c) => {
   const appSecret = process.env['WHATSAPP_APP_SECRET'];
   const rawBody = await c.req.text();
 
@@ -97,8 +97,16 @@ whatsappRoute.post('/webhook', async c => {
         const event = String(value['event'] ?? '');
         const reason = value['reason'] as string | undefined;
         if (metaTemplateId) {
-          const newStatus = event === 'APPROVED' ? 'APPROVED' : event === 'REJECTED' ? 'REJECTED' : event === 'PAUSED' ? 'PAUSED' : 'PENDING';
-          await db.update(whatsappTemplates)
+          const newStatus =
+            event === 'APPROVED'
+              ? 'APPROVED'
+              : event === 'REJECTED'
+                ? 'REJECTED'
+                : event === 'PAUSED'
+                  ? 'PAUSED'
+                  : 'PENDING';
+          await db
+            .update(whatsappTemplates)
             .set({ status: newStatus, ...(reason ? { rejectionReason: reason } : {}), metaSyncedAt: new Date() })
             .where(eq(whatsappTemplates.templateId, metaTemplateId));
         }
@@ -113,7 +121,7 @@ whatsappRoute.post('/webhook', async c => {
       const allConnections = await db.query.platformConnections.findMany({
         where: eq(platformConnections.platform, 'whatsapp'),
       });
-      const conn = allConnections.find(c => {
+      const conn = allConnections.find((c) => {
         const meta = c.meta as Record<string, string> | null;
         return meta?.['phoneNumberId'] === phoneNumberId;
       });
@@ -131,14 +139,11 @@ whatsappRoute.post('/webhook', async c => {
         // Update WhatsApp session window: 24h from last inbound message
         const sessionExpiry = new Date(Date.now() + 24 * 60 * 60 * 1000);
         const channel = await db.query.channels.findFirst({
-          where: and(
-            eq(channels.orgId, conn.orgId),
-            eq(channels.platform, 'whatsapp'),
-            eq(channels.externalId, from)
-          ),
+          where: and(eq(channels.orgId, conn.orgId), eq(channels.platform, 'whatsapp'), eq(channels.externalId, from)),
         });
         if (channel) {
-          await db.insert(whatsappSessions)
+          await db
+            .insert(whatsappSessions)
             .values({ channelId: channel.id, sessionExpiresAt: sessionExpiry })
             .onConflictDoUpdate({
               target: whatsappSessions.channelId,

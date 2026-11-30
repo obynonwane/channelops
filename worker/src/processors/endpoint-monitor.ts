@@ -1,10 +1,5 @@
 import { eq, and, lte, gte, desc } from 'drizzle-orm';
-import {
-  createDb,
-  endpointMonitors,
-  endpointMonitorResults,
-  endpointMonitorMaintenanceWindows,
-} from '../db/index.js';
+import { createDb, endpointMonitors, endpointMonitorResults, endpointMonitorMaintenanceWindows } from '../db/index.js';
 import { sendEmail } from '../services/mailer.js';
 import { endpointDownEmail, endpointRecoveredEmail } from '../lib/email-templates.js';
 import { evaluateMonitorRules } from './monitor-rules.js';
@@ -47,14 +42,22 @@ function compareValue(actual: unknown, operator: string, expected: string): bool
   const actualNum = parseFloat(actualStr);
   const expectedNum = parseFloat(expected);
   switch (operator) {
-    case 'eq':       return actualStr === expected;
-    case 'ne':       return actualStr !== expected;
-    case 'contains': return actualStr.includes(expected);
-    case 'gt':       return !isNaN(actualNum) && !isNaN(expectedNum) && actualNum > expectedNum;
-    case 'lt':       return !isNaN(actualNum) && !isNaN(expectedNum) && actualNum < expectedNum;
-    case 'gte':      return !isNaN(actualNum) && !isNaN(expectedNum) && actualNum >= expectedNum;
-    case 'lte':      return !isNaN(actualNum) && !isNaN(expectedNum) && actualNum <= expectedNum;
-    default:         return actualStr === expected;
+    case 'eq':
+      return actualStr === expected;
+    case 'ne':
+      return actualStr !== expected;
+    case 'contains':
+      return actualStr.includes(expected);
+    case 'gt':
+      return !isNaN(actualNum) && !isNaN(expectedNum) && actualNum > expectedNum;
+    case 'lt':
+      return !isNaN(actualNum) && !isNaN(expectedNum) && actualNum < expectedNum;
+    case 'gte':
+      return !isNaN(actualNum) && !isNaN(expectedNum) && actualNum >= expectedNum;
+    case 'lte':
+      return !isNaN(actualNum) && !isNaN(expectedNum) && actualNum <= expectedNum;
+    default:
+      return actualStr === expected;
   }
 }
 
@@ -77,8 +80,7 @@ function buildRequestHeaders(monitor: {
       if (monitor.authHeaderValue) headers['Authorization'] = `Bearer ${monitor.authHeaderValue}`;
       break;
     case 'api_key':
-      if (monitor.authHeaderName && monitor.authHeaderValue)
-        headers[monitor.authHeaderName] = monitor.authHeaderValue;
+      if (monitor.authHeaderName && monitor.authHeaderValue) headers[monitor.authHeaderName] = monitor.authHeaderValue;
       break;
     case 'basic':
       if (monitor.authUsername && monitor.authPassword) {
@@ -125,9 +127,7 @@ function evaluateCheck(
       }
     }
     case 'response_time':
-      return monitor.checkResponseTimeMs != null
-        ? responseTimeMs <= monitor.checkResponseTimeMs
-        : true;
+      return monitor.checkResponseTimeMs != null ? responseTimeMs <= monitor.checkResponseTimeMs : true;
     default:
       return statusCode === monitor.expectedStatus;
   }
@@ -149,7 +149,7 @@ export async function processEndpointMonitorCheck(data: EndpointMonitorJob): Pro
     where: and(
       eq(endpointMonitorMaintenanceWindows.monitorId, monitorId),
       lte(endpointMonitorMaintenanceWindows.startsAt, now),
-      gte(endpointMonitorMaintenanceWindows.endsAt, now)
+      gte(endpointMonitorMaintenanceWindows.endsAt, now),
     ),
   });
   if (activeWindow) {
@@ -183,7 +183,11 @@ export async function processEndpointMonitorCheck(data: EndpointMonitorJob): Pro
     });
     responseTimeMs = Date.now() - start;
     statusCode = res.status;
-    try { responseBody = await res.text(); } catch { responseBody = ''; }
+    try {
+      responseBody = await res.text();
+    } catch {
+      responseBody = '';
+    }
     isUp = evaluateCheck(monitor, statusCode, responseTimeMs, responseBody);
   } catch (err) {
     responseTimeMs = Date.now() - start;
@@ -203,10 +207,7 @@ export async function processEndpointMonitorCheck(data: EndpointMonitorJob): Pro
   });
 
   const prevResult = await db.query.endpointMonitorResults.findFirst({
-    where: and(
-      eq(endpointMonitorResults.monitorId, monitorId),
-      eq(endpointMonitorResults.resultType, 'check')
-    ),
+    where: and(eq(endpointMonitorResults.monitorId, monitorId), eq(endpointMonitorResults.resultType, 'check')),
     orderBy: [desc(endpointMonitorResults.checkedAt)],
     offset: 1,
   });
@@ -283,5 +284,5 @@ export async function processEndpointMonitorCheck(data: EndpointMonitorJob): Pro
     error,
     consecutiveFailures: monitor.consecutiveFailures + (isUp ? 0 : 1),
     bodySnippet: responseBody.slice(0, 2000),
-  }).catch(err => console.error('[endpoint-monitor] rule evaluation failed:', err));
+  }).catch((err) => console.error('[endpoint-monitor] rule evaluation failed:', err));
 }

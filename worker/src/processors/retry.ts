@@ -24,15 +24,14 @@ import { webAppUrl } from '../lib/web-app-url.js';
 export type RetryJob = ChannelDispatchJob & { attemptNumber: number };
 
 // Delays between retries (for attempts 2–5). Index 0 = delay before attempt 2, etc.
-const DELAYS_MS = [
-  2 * 60_000,
-  10 * 60_000,
-  60 * 60_000,
-  6 * 60 * 60_000,
-];
+const DELAYS_MS = [2 * 60_000, 10 * 60_000, 60 * 60_000, 6 * 60 * 60_000];
 const MAX_ATTEMPTS = 5;
 
-async function getRetryConfig(): Promise<{ maxAttempts: number; circuitBreakerFailures: number; circuitBreakerWindowHours: number }> {
+async function getRetryConfig(): Promise<{
+  maxAttempts: number;
+  circuitBreakerFailures: number;
+  circuitBreakerWindowHours: number;
+}> {
   const [maxStr, failStr, windowStr] = await Promise.all([
     getSystemSetting('max_announcement_attempts'),
     getSystemSetting('circuit_breaker_failure_threshold'),
@@ -51,10 +50,15 @@ const NON_RETRYABLE_STATUS = [401, 403, 404];
 function isNonRetryable(err: unknown): boolean {
   if (!(err instanceof Error)) return false;
   const msg = err.message;
-  return NON_RETRYABLE_STATUS.some(code => msg.includes(String(code)));
+  return NON_RETRYABLE_STATUS.some((code) => msg.includes(String(code)));
 }
 
-async function checkAndTripCircuitBreaker(db: ReturnType<typeof createDb>, channelId: string, orgId: string, reason: string): Promise<void> {
+async function checkAndTripCircuitBreaker(
+  db: ReturnType<typeof createDb>,
+  channelId: string,
+  orgId: string,
+  reason: string,
+): Promise<void> {
   const { circuitBreakerFailures, circuitBreakerWindowHours } = await getRetryConfig();
   const since = new Date(Date.now() - circuitBreakerWindowHours * 60 * 60 * 1000);
 
@@ -67,7 +71,7 @@ async function checkAndTripCircuitBreaker(db: ReturnType<typeof createDb>, chann
         eq(deliveryLog.channelId, channelId),
         eq(deliveryLog.status, 'permanently_failed'),
         gte(deliveryLog.sentAt!, since),
-      )
+      ),
     );
 
   const failCount = Number(result?.cnt ?? 0);
@@ -127,7 +131,8 @@ export async function processRetry(data: RetryJob): Promise<void> {
     columns: { circuitOpen: true },
   });
   if (health?.circuitOpen) {
-    await db.update(deliveryLog)
+    await db
+      .update(deliveryLog)
       .set({ status: 'skipped', error: 'Channel circuit breaker open — paused until operator resets' })
       .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channelId)));
     console.warn(`[retry] skipping ann=${announcementId} ch=${channelId} — circuit open`);
@@ -137,7 +142,8 @@ export async function processRetry(data: RetryJob): Promise<void> {
   try {
     await processChannelDispatch({ announcementId, channelId, env });
 
-    await db.update(deliveryLog)
+    await db
+      .update(deliveryLog)
       .set({ attemptCount: attemptNumber })
       .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channelId)));
   } catch (err) {
@@ -145,10 +151,13 @@ export async function processRetry(data: RetryJob): Promise<void> {
 
     // Non-retryable: mark permanently_failed immediately regardless of attempt count
     if (isNonRetryable(err)) {
-      await db.update(deliveryLog)
+      await db
+        .update(deliveryLog)
         .set({ status: 'permanently_failed', error: errStr, attemptCount: attemptNumber })
         .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channelId)));
-      console.error(`[retry] non-retryable error — permanently_failed ann=${announcementId} ch=${channelId}: ${errStr}`);
+      console.error(
+        `[retry] non-retryable error — permanently_failed ann=${announcementId} ch=${channelId}: ${errStr}`,
+      );
 
       // Get orgId for circuit breaker check
       const logRow = await db.query.deliveryLog.findFirst({
@@ -164,7 +173,8 @@ export async function processRetry(data: RetryJob): Promise<void> {
     const nextAttempt = attemptNumber + 1;
 
     if (nextAttempt > maxAttempts) {
-      await db.update(deliveryLog)
+      await db
+        .update(deliveryLog)
         .set({ status: 'permanently_failed', error: errStr, attemptCount: attemptNumber })
         .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channelId)));
       console.error(`[retry] permanently_failed ann=${announcementId} ch=${channelId} after ${attemptNumber} attempts`);
@@ -177,7 +187,9 @@ export async function processRetry(data: RetryJob): Promise<void> {
 
     const delay = DELAYS_MS[attemptNumber - 1] ?? DELAYS_MS[DELAYS_MS.length - 1]!;
     await retryQueue.add('retry', { announcementId, channelId, env, attemptNumber: nextAttempt }, { delay });
-    console.warn(`[retry] attempt ${attemptNumber} failed — re-queued in ${delay / 60_000}min (next attempt ${nextAttempt})`);
+    console.warn(
+      `[retry] attempt ${attemptNumber} failed — re-queued in ${delay / 60_000}min (next attempt ${nextAttempt})`,
+    );
     throw err;
   }
 }

@@ -73,13 +73,14 @@ async function sendViaSmtp(payload: EmailPayload): Promise<string> {
     ...(payload.html && { html: payload.html }),
     ...(payload.text && { text: payload.text }),
     ...(payload.headers && { headers: payload.headers }),
-    ...(payload.attachments && payload.attachments.length > 0 && {
-      attachments: payload.attachments.map(a => ({
-        filename: a.filename,
-        content: Buffer.from(a.content, 'base64'),
-        contentType: a.content_type,
-      })),
-    }),
+    ...(payload.attachments &&
+      payload.attachments.length > 0 && {
+        attachments: payload.attachments.map((a) => ({
+          filename: a.filename,
+          content: Buffer.from(a.content, 'base64'),
+          contentType: a.content_type,
+        })),
+      }),
   });
 
   return String(info.messageId ?? '');
@@ -139,7 +140,7 @@ async function sendViaMailtrap(payload: EmailPayload): Promise<string> {
     },
     body: JSON.stringify({
       from: { email: fromEmail, name: payload.fromName ?? process.env['APP_NAME'] ?? 'ChannelOps' },
-      to: (Array.isArray(payload.to) ? payload.to : [payload.to]).map(email => ({ email })),
+      to: (Array.isArray(payload.to) ? payload.to : [payload.to]).map((email) => ({ email })),
       subject: payload.subject,
       ...(payload.html && { html: payload.html }),
       ...(payload.text && { text: payload.text }),

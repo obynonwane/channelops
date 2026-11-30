@@ -30,19 +30,27 @@ export function SpaceProvider({ children }: { children: ReactNode }) {
       const { spaces } = await spacesApi.list();
       setJoinedSpaces(spaces);
       const stored = typeof window !== 'undefined' ? localStorage.getItem(LS_KEY) : null;
-      const valid = stored && spaces.find(s => s.id === stored);
+      const valid = stored && spaces.find((s) => s.id === stored);
       setActiveSpaceIdState(valid ? stored : (spaces[0]?.id ?? null));
-    } catch { /* non-fatal */ }
+    } catch {
+      /* non-fatal */
+    }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   const setActiveSpaceId = useCallback((id: string) => {
     setActiveSpaceIdState(id);
-    try { localStorage.setItem(LS_KEY, id); } catch { /* ignore */ }
+    try {
+      localStorage.setItem(LS_KEY, id);
+    } catch {
+      /* ignore */
+    }
   }, []);
 
-  const activeSpace = joinedSpaces.find(s => s.id === activeSpaceId) ?? null;
+  const activeSpace = joinedSpaces.find((s) => s.id === activeSpaceId) ?? null;
 
   return (
     <SpaceContext.Provider value={{ activeSpaceId, activeSpace, joinedSpaces, setActiveSpaceId, refresh: load }}>

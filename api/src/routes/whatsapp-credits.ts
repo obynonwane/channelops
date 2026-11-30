@@ -13,28 +13,31 @@ import type { WaCategory } from '../services/wa-classifier.js';
 export const waCreditRoute = new Hono<HonoEnv>();
 
 const BLOCK_TO_PLAN: Record<string, string> = {
-  starter:  'starter',
+  starter: 'starter',
   standard: 'pro',
-  pro:      'growth',
-  volume:   'scale',
+  pro: 'growth',
+  volume: 'scale',
 };
 const CREDIT_BLOCK_DEFAULTS: Record<string, number> = {
-  starter:  500,
+  starter: 500,
   standard: 2000,
-  pro:      5000,
-  volume:   15000,
+  pro: 5000,
+  volume: 15000,
 };
 
 async function getWaBlockSize(db: ReturnType<typeof getDb>, block: string): Promise<number> {
   const planName = BLOCK_TO_PLAN[block] ?? 'starter';
-  const [cfg] = await db.select({ credits: planConfigs.whatsappCreditMonthly })
-    .from(planConfigs).where(eq(planConfigs.plan, planName)).limit(1);
+  const [cfg] = await db
+    .select({ credits: planConfigs.whatsappCreditMonthly })
+    .from(planConfigs)
+    .where(eq(planConfigs.plan, planName))
+    .limit(1);
   return cfg?.credits ?? CREDIT_BLOCK_DEFAULTS[block] ?? 500;
 }
 
 // ─── GET /api/whatsapp-credits ────────────────────────────────────────────────
 
-waCreditRoute.get('/', orgContext, async c => {
+waCreditRoute.get('/', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
@@ -57,7 +60,7 @@ const purchaseSchema = z.object({
   block: z.enum(['starter', 'standard', 'pro', 'volume']),
 });
 
-waCreditRoute.post('/purchase', orgContext, zValidator('json', purchaseSchema), async c => {
+waCreditRoute.post('/purchase', orgContext, zValidator('json', purchaseSchema), async (c) => {
   const orgId = c.get('orgId');
   const { block } = c.req.valid('json');
   const db = getDb();
@@ -65,11 +68,12 @@ waCreditRoute.post('/purchase', orgContext, zValidator('json', purchaseSchema), 
 
   let newBalance = added;
 
-  await db.transaction(async tx => {
+  await db.transaction(async (tx) => {
     const [existing] = await tx.select().from(waCreditAccounts).where(eq(waCreditAccounts.orgId, orgId)).limit(1);
     if (existing) {
       newBalance = existing.balance + added;
-      await tx.update(waCreditAccounts)
+      await tx
+        .update(waCreditAccounts)
         .set({ balance: newBalance, updatedAt: new Date() })
         .where(eq(waCreditAccounts.orgId, orgId));
     } else {
@@ -95,7 +99,7 @@ const classifySchema = z.object({
   text: z.string().min(1).max(4000),
 });
 
-waCreditRoute.post('/classify', orgContext, zValidator('json', classifySchema), async c => {
+waCreditRoute.post('/classify', orgContext, zValidator('json', classifySchema), async (c) => {
   const { text } = c.req.valid('json');
   const result = await classifyWaMessage(text);
   return c.json(result);
@@ -107,7 +111,7 @@ const estimateSchema = z.object({
   announcementId: z.string().uuid(),
 });
 
-waCreditRoute.post('/estimate', orgContext, zValidator('json', estimateSchema), async c => {
+waCreditRoute.post('/estimate', orgContext, zValidator('json', estimateSchema), async (c) => {
   const orgId = c.get('orgId');
   const { announcementId } = c.req.valid('json');
   const db = getDb();
@@ -126,7 +130,8 @@ waCreditRoute.post('/estimate', orgContext, zValidator('json', estimateSchema), 
 
   const totalCredits = await estimateWaCost(db, waChannels, category);
 
-  const [acct] = await db.select({ balance: waCreditAccounts.balance })
+  const [acct] = await db
+    .select({ balance: waCreditAccounts.balance })
     .from(waCreditAccounts)
     .where(eq(waCreditAccounts.orgId, orgId))
     .limit(1);

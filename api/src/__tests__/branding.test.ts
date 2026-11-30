@@ -24,39 +24,47 @@ async function apiGet(path: string): Promise<Response> {
 }
 
 async function apiPost(path: string, body: unknown): Promise<Response> {
-  return app.fetch(new Request(`http://localhost${path}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Cookie: sessionCookie },
-    body: JSON.stringify(body),
-  }));
+  return app.fetch(
+    new Request(`http://localhost${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: sessionCookie },
+      body: JSON.stringify(body),
+    }),
+  );
 }
 
 async function apiPatch(path: string, body: unknown): Promise<Response> {
-  return app.fetch(new Request(`http://localhost${path}`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json', Cookie: sessionCookie },
-    body: JSON.stringify(body),
-  }));
+  return app.fetch(
+    new Request(`http://localhost${path}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Cookie: sessionCookie },
+      body: JSON.stringify(body),
+    }),
+  );
 }
 
 async function apiDelete(path: string): Promise<Response> {
-  return app.fetch(new Request(`http://localhost${path}`, {
-    method: 'DELETE',
-    headers: { Cookie: sessionCookie },
-  }));
+  return app.fetch(
+    new Request(`http://localhost${path}`, {
+      method: 'DELETE',
+      headers: { Cookie: sessionCookie },
+    }),
+  );
 }
 
 beforeAll(async () => {
   // Restore fetch for the sign-up network calls that go through Better Auth
   const realFetch = globalThis.fetch;
   // For beforeAll setup we don't need real HTTP — sign-up goes through app.fetch(), not global fetch
-  const signUpRes = await app.fetch(new Request('http://localhost/api/auth/sign-up/email', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: TEST_EMAIL, password: TEST_PASSWORD, name: 'Vitest Branding User' }),
-  }));
+  const signUpRes = await app.fetch(
+    new Request('http://localhost/api/auth/sign-up/email', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: TEST_EMAIL, password: TEST_PASSWORD, name: 'Vitest Branding User' }),
+    }),
+  );
   expect(signUpRes.status, 'sign-up must succeed').toBe(200);
-  const signUpBody = await signUpRes.json() as { user: { id: string } };
+  const signUpBody = (await signUpRes.json()) as { user: { id: string } };
   createdUserId = signUpBody.user.id;
   const setCookieHeader = signUpRes.headers.get('set-cookie') ?? '';
   const cookieValue = setCookieHeader.match(/better-auth\.session_token=([^;,\s]+)/)?.[1] ?? '';
@@ -82,7 +90,7 @@ describe('GET /api/branding', () => {
   it('returns branding object for the org', async () => {
     const res = await apiGet('/api/branding');
     expect(res.status).toBe(200);
-    const body = await res.json() as {
+    const body = (await res.json()) as {
       branding: {
         displayName: string | null;
         logoUrl: string | null;
@@ -111,11 +119,11 @@ describe('PATCH /api/branding', () => {
     // If org is on growth+, it would be 200; handle both for safety
     expect([200, 402]).toContain(res.status);
     if (res.status === 402) {
-      const body = await res.json() as { error: string };
+      const body = (await res.json()) as { error: string };
       expect(typeof body.error).toBe('string');
       expect(body.error.length).toBeGreaterThan(0);
     } else {
-      const body = await res.json() as { branding: { displayName: string | null } };
+      const body = (await res.json()) as { branding: { displayName: string | null } };
       expect(body.branding).toBeDefined();
     }
   });
@@ -127,11 +135,13 @@ describe('PATCH /api/branding', () => {
   });
 
   it('returns 401 without session', async () => {
-    const res = await app.fetch(new Request('http://localhost/api/branding', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ displayName: 'Ghost' }),
-    }));
+    const res = await app.fetch(
+      new Request('http://localhost/api/branding', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ displayName: 'Ghost' }),
+      }),
+    );
     expect(res.status).toBe(401);
   });
 });
@@ -140,7 +150,7 @@ describe('GET /api/branding/custom-domain', () => {
   it('returns custom domain status (no domain configured initially)', async () => {
     const res = await apiGet('/api/branding/custom-domain');
     expect(res.status).toBe(200);
-    const body = await res.json() as { domain: string | null; verified: boolean; dnsRecords: unknown[] };
+    const body = (await res.json()) as { domain: string | null; verified: boolean; dnsRecords: unknown[] };
     expect(body.domain).toBeNull();
     expect(body.verified).toBe(false);
     expect(Array.isArray(body.dnsRecords)).toBe(true);
@@ -152,7 +162,7 @@ describe('GET /api/branding/email-domain/dns', () => {
   it('returns 404 when no email domain is registered', async () => {
     const res = await apiGet('/api/branding/email-domain/dns');
     expect(res.status).toBe(404);
-    const body = await res.json() as { error: string };
+    const body = (await res.json()) as { error: string };
     expect(body.error).toContain('No email domain');
   });
 });

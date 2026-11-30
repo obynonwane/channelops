@@ -7,9 +7,7 @@ export async function listSpacesForUser(db: Db, userId: string, orgId: string) {
     where: eq(spaceMembers.userId, userId),
     with: { space: true },
   });
-  return memberships
-    .map(m => m.space)
-    .filter(s => s.orgId === orgId && s.status === 'active');
+  return memberships.map((m) => m.space).filter((s) => s.orgId === orgId && s.status === 'active');
 }
 
 export async function getSpace(db: Db, id: string, orgId: string) {
@@ -20,7 +18,7 @@ export async function getSpace(db: Db, id: string, orgId: string) {
 
 export async function createSpace(
   db: Db,
-  data: { orgId: string; name: string; description?: string; createdBy: string }
+  data: { orgId: string; name: string; description?: string; createdBy: string },
 ) {
   const [row] = await db
     .insert(spaces)

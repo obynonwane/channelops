@@ -12,7 +12,7 @@ export const emergencyStopRoute = new Hono<HonoEnv>();
 emergencyStopRoute.use(orgContext);
 
 // GET /api/emergency-stop
-emergencyStopRoute.get('/', async c => {
+emergencyStopRoute.get('/', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
@@ -34,27 +34,21 @@ const activateSchema = z.object({
 });
 
 // POST /api/emergency-stop/activate
-emergencyStopRoute.post('/activate', zValidator('json', activateSchema), async c => {
+emergencyStopRoute.post('/activate', zValidator('json', activateSchema), async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
-  await db
-    .update(orgs)
-    .set({ emergencyStopActive: true, emergencyStopAt: new Date() })
-    .where(eq(orgs.id, orgId));
+  await db.update(orgs).set({ emergencyStopActive: true, emergencyStopAt: new Date() }).where(eq(orgs.id, orgId));
 
   return c.json({ active: true });
 });
 
 // POST /api/emergency-stop/deactivate
-emergencyStopRoute.post('/deactivate', async c => {
+emergencyStopRoute.post('/deactivate', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
-  await db
-    .update(orgs)
-    .set({ emergencyStopActive: false })
-    .where(eq(orgs.id, orgId));
+  await db.update(orgs).set({ emergencyStopActive: false }).where(eq(orgs.id, orgId));
 
   return c.json({ active: false });
 });

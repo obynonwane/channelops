@@ -1,11 +1,11 @@
 import { PublicPage } from '../../components/PublicLayout';
 
-const INK    = '#0F0E0C';
-const MED    = '#3D3B38';
-const SUB    = '#6B6560';
-const DIS    = '#A09A93';
+const INK = '#0F0E0C';
+const MED = '#3D3B38';
+const SUB = '#6B6560';
+const DIS = '#A09A93';
 const BORDER = '#E0DDD7';
-const SURF   = '#FFFFFF';
+const SURF = '#FFFFFF';
 const ACCENT = '#C84000';
 const ACCENT_L = '#FEF0E7';
 
@@ -85,52 +85,119 @@ const SECTIONS = [
 export default function TermsPage() {
   return (
     <PublicPage>
-
       {/* ── Hero ── */}
       <div style={{ borderBottom: `1px solid ${BORDER}`, padding: '56px 60px 40px', background: SURF }}>
-        <div style={{ maxWidth: 1200, margin: '0 auto', display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap', gap: 20 }}>
+        <div
+          style={{
+            maxWidth: 1200,
+            margin: '0 auto',
+            display: 'flex',
+            alignItems: 'flex-end',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: 20,
+          }}
+        >
           <div>
-            <p style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: ACCENT, marginBottom: 12 }}>
+            <p
+              style={{
+                fontSize: 12,
+                fontWeight: 700,
+                letterSpacing: '0.08em',
+                textTransform: 'uppercase',
+                color: ACCENT,
+                marginBottom: 12,
+              }}
+            >
               Legal
             </p>
-            <h1 style={{ fontSize: 40, fontWeight: 800, letterSpacing: '-0.03em', color: INK, margin: '0 0 10px', lineHeight: 1.1 }}>
+            <h1
+              style={{
+                fontSize: 40,
+                fontWeight: 800,
+                letterSpacing: '-0.03em',
+                color: INK,
+                margin: '0 0 10px',
+                lineHeight: 1.1,
+              }}
+            >
               Terms of service
             </h1>
             <p style={{ fontSize: 14, color: DIS, margin: 0 }}>Last updated: October 2026</p>
           </div>
-          <div style={{
-            background: ACCENT_L, border: `1px solid rgba(200,64,0,0.2)`,
-            borderRadius: 8, padding: '12px 20px',
-            fontSize: 13, color: MED, maxWidth: 300, lineHeight: 1.5,
-          }}>
-            <strong style={{ color: INK }}>Short version:</strong> Use the platform responsibly, pay your bill, and your data and messages are yours.
+          <div
+            style={{
+              background: ACCENT_L,
+              border: `1px solid rgba(200,64,0,0.2)`,
+              borderRadius: 8,
+              padding: '12px 20px',
+              fontSize: 13,
+              color: MED,
+              maxWidth: 300,
+              lineHeight: 1.5,
+            }}
+          >
+            <strong style={{ color: INK }}>Short version:</strong> Use the platform responsibly, pay your bill, and your
+            data and messages are yours.
           </div>
         </div>
       </div>
 
       {/* ── Two-column layout ── */}
-      <div style={{ maxWidth: 1200, margin: '0 auto', padding: '56px 60px 80px', display: 'flex', gap: 64, alignItems: 'flex-start' }}>
-
+      <div
+        style={{
+          maxWidth: 1200,
+          margin: '0 auto',
+          padding: '56px 60px 80px',
+          display: 'flex',
+          gap: 64,
+          alignItems: 'flex-start',
+        }}
+      >
         {/* Sidebar TOC */}
         <nav style={{ flex: '0 0 220px', position: 'sticky', top: 80 }}>
-          <p style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.07em', textTransform: 'uppercase', color: DIS, margin: '0 0 14px' }}>
+          <p
+            style={{
+              fontSize: 11,
+              fontWeight: 700,
+              letterSpacing: '0.07em',
+              textTransform: 'uppercase',
+              color: DIS,
+              margin: '0 0 14px',
+            }}
+          >
             On this page
           </p>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-            {SECTIONS.map(s => (
-              <a key={s.id} href={`#${s.id}`} style={{
-                fontSize: 13, color: SUB, textDecoration: 'none',
-                padding: '5px 10px', borderRadius: 5, lineHeight: 1.4,
-                display: 'block',
-              }}>
+            {SECTIONS.map((s) => (
+              <a
+                key={s.id}
+                href={`#${s.id}`}
+                style={{
+                  fontSize: 13,
+                  color: SUB,
+                  textDecoration: 'none',
+                  padding: '5px 10px',
+                  borderRadius: 5,
+                  lineHeight: 1.4,
+                  display: 'block',
+                }}
+              >
                 {s.title}
               </a>
             ))}
           </div>
-          <div style={{ marginTop: 32, background: SURF, border: `1px solid ${BORDER}`, borderRadius: 8, padding: '16px' }}>
+          <div
+            style={{ marginTop: 32, background: SURF, border: `1px solid ${BORDER}`, borderRadius: 8, padding: '16px' }}
+          >
             <p style={{ fontSize: 13, fontWeight: 600, color: INK, margin: '0 0 6px' }}>Questions?</p>
-            <p style={{ fontSize: 12, color: SUB, margin: '0 0 10px', lineHeight: 1.5 }}>We'll get back to you promptly.</p>
-            <a href="mailto:hello@channelops.io" style={{ fontSize: 13, fontWeight: 600, color: ACCENT, textDecoration: 'none' }}>
+            <p style={{ fontSize: 12, color: SUB, margin: '0 0 10px', lineHeight: 1.5 }}>
+              We'll get back to you promptly.
+            </p>
+            <a
+              href="mailto:hello@channelops.io"
+              style={{ fontSize: 13, fontWeight: 600, color: ACCENT, textDecoration: 'none' }}
+            >
               hello@channelops.io →
             </a>
           </div>
@@ -139,20 +206,27 @@ export default function TermsPage() {
         {/* Content */}
         <div style={{ flex: 1, maxWidth: 680 }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 48 }}>
-            {SECTIONS.map(section => (
+            {SECTIONS.map((section) => (
               <div id={section.id} key={section.id}>
-                <h2 style={{ fontSize: 20, fontWeight: 700, color: INK, letterSpacing: '-0.02em', margin: '0 0 14px', paddingBottom: 14, borderBottom: `1px solid ${BORDER}` }}>
+                <h2
+                  style={{
+                    fontSize: 20,
+                    fontWeight: 700,
+                    color: INK,
+                    letterSpacing: '-0.02em',
+                    margin: '0 0 14px',
+                    paddingBottom: 14,
+                    borderBottom: `1px solid ${BORDER}`,
+                  }}
+                >
                   {section.title}
                 </h2>
-                <p style={{ fontSize: 15, color: MED, lineHeight: 1.8, margin: 0 }}>
-                  {section.body}
-                </p>
+                <p style={{ fontSize: 15, color: MED, lineHeight: 1.8, margin: 0 }}>{section.body}</p>
               </div>
             ))}
           </div>
         </div>
       </div>
-
     </PublicPage>
   );
 }

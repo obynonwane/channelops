@@ -20,9 +20,7 @@ export function rateLimit(limitOrGetter: number | (() => number) = 60) {
 
   return async (c: Context, next: Next): Promise<Response | void> => {
     const limit = getLimit();
-    const key = (c.req.header('x-forwarded-for') ?? c.req.header('cf-connecting-ip') ?? 'local')
-      .split(',')[0]!
-      .trim();
+    const key = (c.req.header('x-forwarded-for') ?? c.req.header('cf-connecting-ip') ?? 'local').split(',')[0]!.trim();
     const now = Date.now();
     let bucket = store.get(key);
 

@@ -18,8 +18,8 @@ vi.mock('../db/index.js', () => ({
   createDb: vi.fn().mockReturnValue({
     query: {
       announcements: { findMany: mockFindMany },
-      spaces:        { findFirst: mockFindFirst },
-      users:         { findFirst: mockFindFirst, findMany: mockFindMany },
+      spaces: { findFirst: mockFindFirst },
+      users: { findFirst: mockFindFirst, findMany: mockFindMany },
     },
     update: vi.fn().mockReturnValue({ set: vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue([]) }) }),
   }),
@@ -43,9 +43,7 @@ describe('approval-escalation — OOO backup email', () => {
 
   it('sends a branded OOO backup email via sendEmail (not raw fetch)', async () => {
     // announcement pending approval
-    mockFindMany.mockResolvedValueOnce([
-      { id: 'ann1', spaceId: 'sp1', orgId: 'org1', approvedBy: null },
-    ]);
+    mockFindMany.mockResolvedValueOnce([{ id: 'ann1', spaceId: 'sp1', orgId: 'org1', approvedBy: null }]);
     // space with designated approver
     mockFindFirst.mockResolvedValueOnce({ approvalDesignated: 'user-designated' });
     // designated user is OOO with a backup
@@ -76,9 +74,7 @@ describe('approval-escalation — OOO backup email', () => {
     const globalFetch = vi.fn();
     vi.stubGlobal('fetch', globalFetch);
 
-    mockFindMany.mockResolvedValueOnce([
-      { id: 'ann1', spaceId: 'sp1', orgId: 'org1', approvedBy: null },
-    ]);
+    mockFindMany.mockResolvedValueOnce([{ id: 'ann1', spaceId: 'sp1', orgId: 'org1', approvedBy: null }]);
     mockFindFirst.mockResolvedValueOnce({ approvalDesignated: 'user-des' });
     mockFindFirst.mockResolvedValueOnce({
       id: 'user-des',
@@ -111,19 +107,21 @@ describe('approval-escalation — escalation stuck email', () => {
     mockFindMany.mockResolvedValueOnce([]);
     // one stuck announcement past its timeout
     const twoHoursAgo = new Date(NOW.getTime() - 2 * 3_600_000);
-    mockFindMany.mockResolvedValueOnce([{
-      id: 'ann2',
-      orgId: 'org1',
-      title: 'Q4 Update',
-      createdBy: 'user1',
-      updatedAt: twoHoursAgo,
-      escalationTimeoutHours: 1,
-      escalationAction: 'escalate',
-    }]);
+    mockFindMany.mockResolvedValueOnce([
+      {
+        id: 'ann2',
+        orgId: 'org1',
+        title: 'Q4 Update',
+        createdBy: 'user1',
+        updatedAt: twoHoursAgo,
+        escalationTimeoutHours: 1,
+        escalationAction: 'escalate',
+      },
+    ]);
     // org admins to notify
     mockFindMany.mockResolvedValueOnce([
       { email: 'admin1@co.com', name: 'Alice', orgRole: 'org_admin' },
-      { email: 'admin2@co.com', name: 'Bob',   orgRole: 'org_owner' },
+      { email: 'admin2@co.com', name: 'Bob', orgRole: 'org_owner' },
     ]);
 
     const { processApprovalEscalations } = await import('../processors/approval-escalation.js');

@@ -12,7 +12,7 @@ export const healthRoute = new Hono();
  *                    the database answers, every migration shipped in this build has been
  *                    applied, and Redis answers. Returns 503 otherwise.
  */
-healthRoute.get('/', c => {
+healthRoute.get('/', (c) => {
   return c.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 
@@ -34,7 +34,9 @@ function withTimeout<T>(p: Promise<T>, label: string): Promise<T> {
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(() => reject(new Error(`${label} timed out`)), CHECK_TIMEOUT_MS);
   });
-  return Promise.race([p, timeout]).finally(() => { if (timer) clearTimeout(timer); });
+  return Promise.race([p, timeout]).finally(() => {
+    if (timer) clearTimeout(timer);
+  });
 }
 
 export const defaultReadinessDeps: ReadinessDeps = {
@@ -43,7 +45,7 @@ export const defaultReadinessDeps: ReadinessDeps = {
   },
   async appliedMigrations() {
     const rows = await getDb().execute<{ version: string }>(sql`select version from schema_migrations`);
-    return Array.from(rows).map(r => r.version);
+    return Array.from(rows).map((r) => r.version);
   },
   expectedMigrations: migrationVersionsOnDisk,
   async checkRedis() {
@@ -57,7 +59,7 @@ type CheckResult = 'ok' | 'fail';
 export function createReadinessRoute(deps: ReadinessDeps = defaultReadinessDeps): Hono {
   const route = new Hono();
 
-  route.get('/', async c => {
+  route.get('/', async (c) => {
     const checks: Record<'database' | 'migrations' | 'redis', CheckResult> = {
       database: 'fail',
       migrations: 'fail',
@@ -69,7 +71,7 @@ export function createReadinessRoute(deps: ReadinessDeps = defaultReadinessDeps)
       await withTimeout(deps.checkDatabase(), 'database');
       checks.database = 'ok';
       const applied = new Set(await withTimeout(deps.appliedMigrations(), 'migrations'));
-      pending = deps.expectedMigrations().filter(v => !applied.has(v));
+      pending = deps.expectedMigrations().filter((v) => !applied.has(v));
       if (pending.length === 0) checks.migrations = 'ok';
     } catch (err) {
       // Log the reason server-side; the response never includes connection details.
@@ -83,7 +85,7 @@ export function createReadinessRoute(deps: ReadinessDeps = defaultReadinessDeps)
       console.error('[ready] redis check failed:', err instanceof Error ? err.message : err);
     }
 
-    const ready = Object.values(checks).every(v => v === 'ok');
+    const ready = Object.values(checks).every((v) => v === 'ok');
     return c.json(
       {
         status: ready ? 'ready' : 'not_ready',

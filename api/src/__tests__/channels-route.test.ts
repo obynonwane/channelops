@@ -71,7 +71,7 @@ describe('GET /api/channels', () => {
     const app = await buildApp();
     const res = await app.request('/api/channels');
     expect(res.status).toBe(200);
-    const body = await res.json() as { channels: typeof mockChannel[] };
+    const body = (await res.json()) as { channels: (typeof mockChannel)[] };
     expect(body.channels).toHaveLength(1);
     expect(getChannelsByOrg).toHaveBeenCalledWith(expect.anything(), 'org-1');
   });
@@ -124,7 +124,7 @@ describe('PATCH /api/channels/:channelId', () => {
       body: JSON.stringify({ name: 'announcements', env: 'test' }),
     });
     expect(res.status).toBe(200);
-    const body = await res.json() as { channel: { name: string } };
+    const body = (await res.json()) as { channel: { name: string } };
     expect(body.channel.name).toBe('announcements');
   });
 
@@ -159,7 +159,7 @@ describe('DELETE /api/channels/:channelId', () => {
     const app = await buildApp();
     const res = await app.request('/api/channels/ch-1', { method: 'DELETE' });
     expect(res.status).toBe(200);
-    const body = await res.json() as { deleted: boolean };
+    const body = (await res.json()) as { deleted: boolean };
     expect(body.deleted).toBe(true);
   });
 
@@ -221,7 +221,7 @@ describe('DELETE /api/channels/:channelId/spaces/:spaceId', () => {
     const app = await buildApp();
     const res = await app.request('/api/channels/ch-1/spaces/space-1', { method: 'DELETE' });
     expect(res.status).toBe(200);
-    const body = await res.json() as { deleted: boolean };
+    const body = (await res.json()) as { deleted: boolean };
     expect(body.deleted).toBe(true);
   });
 
@@ -244,7 +244,7 @@ describe('GET /api/channels/:channelId/onboarding-kit', () => {
     const app = await buildApp();
     const res = await app.request('/api/channels/ch-1/onboarding-kit');
     expect(res.status).toBe(200);
-    const body = await res.json() as { platform: string; body: string };
+    const body = (await res.json()) as { platform: string; body: string };
     expect(body.platform).toBe('slack');
     expect(body.body).toContain('Acme Corp');
   });
@@ -272,7 +272,7 @@ describe('GET /api/channels/:id/effectiveness', () => {
     const app = await buildApp();
     const res = await app.request('/api/channels/ch-1/effectiveness');
     expect(res.status).toBe(200);
-    const body = await res.json() as { score: number; deliveredRate: number };
+    const body = (await res.json()) as { score: number; deliveredRate: number };
     expect(body.score).toBeGreaterThanOrEqual(0);
     expect(body.score).toBeLessThanOrEqual(100);
   });
@@ -294,7 +294,7 @@ describe('POST /api/channels/:id/reset-circuit', () => {
     const app = await buildApp();
     const res = await app.request('/api/channels/ch-1/reset-circuit', { method: 'POST' });
     expect(res.status).toBe(200);
-    const body = await res.json() as { reset: boolean };
+    const body = (await res.json()) as { reset: boolean };
     expect(body.reset).toBe(true);
   });
 

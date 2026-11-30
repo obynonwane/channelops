@@ -14,9 +14,9 @@ vi.mock('drizzle-orm', () => ({
 }));
 
 vi.mock('../db/index.js', () => ({
-  lineCreditAccounts:   {},
+  lineCreditAccounts: {},
   lineCreditTransactions: {},
-  lineMonthlyUsage:     {},
+  lineMonthlyUsage: {},
   getSystemSetting: vi.fn().mockImplementation((key: string) => {
     if (key === 'line_credit_rate') return Promise.resolve('2');
     return Promise.resolve('500');
@@ -25,14 +25,14 @@ vi.mock('../db/index.js', () => ({
 
 const mockQuery = {
   lineCreditAccounts: { findFirst: vi.fn() },
-  lineMonthlyUsage:   { findFirst: vi.fn() },
+  lineMonthlyUsage: { findFirst: vi.fn() },
 };
 
 const mockTx = {
-  select:  vi.fn(),
-  update:  vi.fn(),
-  insert:  vi.fn(),
-  query:   { lineMonthlyUsage: { findFirst: vi.fn() }, lineCreditAccounts: { findFirst: vi.fn() } },
+  select: vi.fn(),
+  update: vi.fn(),
+  insert: vi.fn(),
+  query: { lineMonthlyUsage: { findFirst: vi.fn() }, lineCreditAccounts: { findFirst: vi.fn() } },
 };
 
 const mockDb = {
@@ -121,8 +121,7 @@ describe('checkLineCredits', () => {
     mockQuery.lineMonthlyUsage.findFirst.mockResolvedValue({ messagesSent: 490 });
     mockQuery.lineCreditAccounts.findFirst.mockResolvedValue({ balance: 5 });
 
-    await expect(checkLineCredits(mockDb as never, 'org-1', 20))
-      .rejects.toThrow(/Insufficient LINE credits/);
+    await expect(checkLineCredits(mockDb as never, 'org-1', 20)).rejects.toThrow(/Insufficient LINE credits/);
   });
 
   it('does not throw when overage is covered by balance', async () => {
@@ -137,8 +136,7 @@ describe('checkLineCredits', () => {
     mockQuery.lineMonthlyUsage.findFirst.mockResolvedValue({ messagesSent: LINE_FREE_MONTHLY_QUOTA });
     mockQuery.lineCreditAccounts.findFirst.mockResolvedValue(undefined);
 
-    await expect(checkLineCredits(mockDb as never, 'org-1', 1))
-      .rejects.toThrow(/Insufficient LINE credits/);
+    await expect(checkLineCredits(mockDb as never, 'org-1', 1)).rejects.toThrow(/Insufficient LINE credits/);
   });
 });
 

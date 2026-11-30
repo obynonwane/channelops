@@ -32,9 +32,7 @@ async function apiPatch(path: string, body: unknown): Promise<Response> {
   );
 }
 async function apiDelete(path: string): Promise<Response> {
-  return app.fetch(
-    new Request(`http://localhost${path}`, { method: 'DELETE', headers: { Cookie: sessionCookie } }),
-  );
+  return app.fetch(new Request(`http://localhost${path}`, { method: 'DELETE', headers: { Cookie: sessionCookie } }));
 }
 
 const validDestination = { type: 'ops_channel' as const, webhookUrl: 'https://ops.example.com/hook' };
@@ -54,7 +52,7 @@ beforeAll(async () => {
     }),
   );
   expect(signUpRes.status, 'sign-up must succeed').toBe(200);
-  const signUpBody = await signUpRes.json() as { user: { id: string } };
+  const signUpBody = (await signUpRes.json()) as { user: { id: string } };
   createdUserId = signUpBody.user.id;
   const setCookieHeader = signUpRes.headers.get('set-cookie') ?? '';
   const cookieValue = setCookieHeader.match(/better-auth\.session_token=([^;,\s]+)/)?.[1] ?? '';
@@ -80,7 +78,7 @@ describe('GET /api/routing-rules', () => {
   it('returns 200 with empty routingRules array initially', async () => {
     const res = await apiGet('/api/routing-rules');
     expect(res.status).toBe(200);
-    const body = await res.json() as { routingRules: unknown[] };
+    const body = (await res.json()) as { routingRules: unknown[] };
     expect(Array.isArray(body.routingRules)).toBe(true);
   });
 
@@ -94,7 +92,7 @@ describe('POST /api/routing-rules', () => {
   it('creates a routing rule and returns 201', async () => {
     const res = await apiPost('/api/routing-rules', validRule);
     expect(res.status).toBe(201);
-    const body = await res.json() as { routingRule: { id: string; name: string; enabled: boolean } };
+    const body = (await res.json()) as { routingRule: { id: string; name: string; enabled: boolean } };
     expect(body.routingRule.name).toBe('Incident Escalation');
     expect(body.routingRule.enabled).toBe(true);
     createdRuleId = body.routingRule.id;
@@ -126,7 +124,7 @@ describe('GET /api/routing-rules/:id', () => {
   it('returns the rule by id', async () => {
     const res = await apiGet(`/api/routing-rules/${createdRuleId}`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { routingRule: { id: string; name: string } };
+    const body = (await res.json()) as { routingRule: { id: string; name: string } };
     expect(body.routingRule.id).toBe(createdRuleId);
     expect(body.routingRule.name).toBe('Incident Escalation');
   });
@@ -141,14 +139,14 @@ describe('PATCH /api/routing-rules/:id', () => {
   it('updates the rule name', async () => {
     const res = await apiPatch(`/api/routing-rules/${createdRuleId}`, { name: 'Escalation v2' });
     expect(res.status).toBe(200);
-    const body = await res.json() as { routingRule: { name: string } };
+    const body = (await res.json()) as { routingRule: { name: string } };
     expect(body.routingRule.name).toBe('Escalation v2');
   });
 
   it('disables the rule', async () => {
     const res = await apiPatch(`/api/routing-rules/${createdRuleId}`, { enabled: false });
     expect(res.status).toBe(200);
-    const body = await res.json() as { routingRule: { enabled: boolean } };
+    const body = (await res.json()) as { routingRule: { enabled: boolean } };
     expect(body.routingRule.enabled).toBe(false);
   });
 
@@ -162,7 +160,7 @@ describe('DELETE /api/routing-rules/:id', () => {
   it('deletes the rule', async () => {
     const res = await apiDelete(`/api/routing-rules/${createdRuleId}`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { deleted: boolean };
+    const body = (await res.json()) as { deleted: boolean };
     expect(body.deleted).toBe(true);
   });
 

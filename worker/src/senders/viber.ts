@@ -8,9 +8,10 @@ export async function sendViberMessage(
   ackUrl?: string | null,
 ): Promise<{ messageId: string }> {
   const token = decryptSecret(encryptedToken);
-  const attachmentText = payload.attachmentUrls && payload.attachmentUrls.length > 0
-    ? '\n\nAttachments:\n' + payload.attachmentUrls.join('\n')
-    : '';
+  const attachmentText =
+    payload.attachmentUrls && payload.attachmentUrls.length > 0
+      ? '\n\nAttachments:\n' + payload.attachmentUrls.join('\n')
+      : '';
   const text = [payload.title, payload.text].filter(Boolean).join('\n\n') + attachmentText;
   const senderName = orgName ?? process.env['APP_NAME'] ?? 'ChannelOps';
 

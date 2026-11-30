@@ -17,14 +17,14 @@ export const monitorPartnerMappingsRoute = new Hono<HonoEnv>();
 monitorPartnerMappingsRoute.use(orgContext);
 
 const mappingSchema = z.object({
-  arrayPath:  z.string().min(1).max(200),
-  idField:    z.string().min(1).max(100),
+  arrayPath: z.string().min(1).max(200),
+  idField: z.string().min(1).max(100),
   fieldValue: z.string().min(1).max(500),
-  partnerId:  z.string().uuid(),
+  partnerId: z.string().uuid(),
 });
 
 // GET /api/monitors/:monitorId/partner-mappings
-monitorPartnerMappingsRoute.get('/:monitorId/partner-mappings', async c => {
+monitorPartnerMappingsRoute.get('/:monitorId/partner-mappings', async (c) => {
   const orgId = c.get('orgId') as string;
   const monitorId = c.req.param('monitorId');
   const db = getDb();
@@ -43,7 +43,7 @@ monitorPartnerMappingsRoute.get('/:monitorId/partner-mappings', async c => {
 });
 
 // POST /api/monitors/:monitorId/partner-mappings
-monitorPartnerMappingsRoute.post('/:monitorId/partner-mappings', zValidator('json', mappingSchema), async c => {
+monitorPartnerMappingsRoute.post('/:monitorId/partner-mappings', zValidator('json', mappingSchema), async (c) => {
   const orgId = c.get('orgId') as string;
   const monitorId = c.req.param('monitorId');
   const body = c.req.valid('json');
@@ -75,7 +75,7 @@ monitorPartnerMappingsRoute.post('/:monitorId/partner-mappings', zValidator('jso
 monitorPartnerMappingsRoute.patch(
   '/:monitorId/partner-mappings/:mId',
   zValidator('json', mappingSchema.partial()),
-  async c => {
+  async (c) => {
     const orgId = c.get('orgId') as string;
     const { monitorId, mId } = c.req.param();
     const body = c.req.valid('json');
@@ -89,19 +89,16 @@ monitorPartnerMappingsRoute.patch(
     const updated = await db
       .update(endpointMonitorPartnerMappings)
       .set(body)
-      .where(and(
-        eq(endpointMonitorPartnerMappings.id, mId),
-        eq(endpointMonitorPartnerMappings.monitorId, monitorId),
-      ))
+      .where(and(eq(endpointMonitorPartnerMappings.id, mId), eq(endpointMonitorPartnerMappings.monitorId, monitorId)))
       .returning();
 
     if (updated.length === 0) return c.json({ error: 'Mapping not found' }, 404);
     return c.json({ mapping: updated[0] });
-  }
+  },
 );
 
 // DELETE /api/monitors/:monitorId/partner-mappings/:mId
-monitorPartnerMappingsRoute.delete('/:monitorId/partner-mappings/:mId', async c => {
+monitorPartnerMappingsRoute.delete('/:monitorId/partner-mappings/:mId', async (c) => {
   const orgId = c.get('orgId') as string;
   const { monitorId, mId } = c.req.param();
   const db = getDb();
@@ -113,10 +110,7 @@ monitorPartnerMappingsRoute.delete('/:monitorId/partner-mappings/:mId', async c 
 
   const deleted = await db
     .delete(endpointMonitorPartnerMappings)
-    .where(and(
-      eq(endpointMonitorPartnerMappings.id, mId),
-      eq(endpointMonitorPartnerMappings.monitorId, monitorId),
-    ))
+    .where(and(eq(endpointMonitorPartnerMappings.id, mId), eq(endpointMonitorPartnerMappings.monitorId, monitorId)))
     .returning({ id: endpointMonitorPartnerMappings.id });
 
   if (deleted.length === 0) return c.json({ error: 'Mapping not found' }, 404);

@@ -21,7 +21,8 @@ function twilioAuth(): string {
 function checkTwilioCredentials(): string | null {
   const sid = process.env['TWILIO_ACCOUNT_SID'] ?? '';
   const token = process.env['TWILIO_AUTH_TOKEN'] ?? '';
-  if (!sid || !token) return 'Twilio credentials not configured. Add TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN to your environment.';
+  if (!sid || !token)
+    return 'Twilio credentials not configured. Add TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN to your environment.';
   return null;
 }
 
@@ -38,12 +39,15 @@ async function fetchTwilio(path: string, options?: RequestInit) {
   return res;
 }
 
-async function twilioJson(res: Response): Promise<{ ok: true; data: Record<string, unknown> } | { ok: false; message: string }> {
-  const data = await res.json() as Record<string, unknown>;
+async function twilioJson(
+  res: Response,
+): Promise<{ ok: true; data: Record<string, unknown> } | { ok: false; message: string }> {
+  const data = (await res.json()) as Record<string, unknown>;
   if (!res.ok) {
-    const msg = (data['message'] as string | undefined)
-      ?? ((data['more_info'] as string | undefined))
-      ?? `Twilio error ${res.status}`;
+    const msg =
+      (data['message'] as string | undefined) ??
+      (data['more_info'] as string | undefined) ??
+      `Twilio error ${res.status}`;
     return { ok: false, message: msg };
   }
   return { ok: true, data };
@@ -51,7 +55,7 @@ async function twilioJson(res: Response): Promise<{ ok: true; data: Record<strin
 
 // ─── GET /api/sms/registration ───────────────────────────────────────────────
 
-smsRegistrationRoute.get('/', orgContext, async c => {
+smsRegistrationRoute.get('/', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
@@ -72,7 +76,7 @@ const brandSchema = z.object({
   websiteUrl: z.string().url(),
 });
 
-smsRegistrationRoute.post('/brand', orgContext, zValidator('json', brandSchema), async c => {
+smsRegistrationRoute.post('/brand', orgContext, zValidator('json', brandSchema), async (c) => {
   const orgId = c.get('orgId');
   const body = c.req.valid('json');
   const db = getDb();
@@ -138,7 +142,7 @@ smsRegistrationRoute.post('/brand', orgContext, zValidator('json', brandSchema),
 
 // ─── POST /api/sms/registration/brand/check ──────────────────────────────────
 
-smsRegistrationRoute.post('/brand/check', orgContext, async c => {
+smsRegistrationRoute.post('/brand/check', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
@@ -164,9 +168,10 @@ smsRegistrationRoute.post('/brand/check', orgContext, async c => {
 
     const rawStatus = (result.data['status'] as string | undefined) ?? 'pending';
     const brandStatus = statusMap[rawStatus] ?? 'pending';
-    const brandFailureReason = brandStatus === 'failed'
-      ? ((result.data['errors'] as Array<{ message: string }> | undefined)?.[0]?.message ?? 'Registration failed')
-      : null;
+    const brandFailureReason =
+      brandStatus === 'failed'
+        ? ((result.data['errors'] as Array<{ message: string }> | undefined)?.[0]?.message ?? 'Registration failed')
+        : null;
 
     await db
       .update(smsRegistrations)
@@ -189,7 +194,7 @@ const campaignSchema = z.object({
   sampleMessage2: z.string().min(1),
 });
 
-smsRegistrationRoute.post('/campaign', orgContext, zValidator('json', campaignSchema), async c => {
+smsRegistrationRoute.post('/campaign', orgContext, zValidator('json', campaignSchema), async (c) => {
   const orgId = c.get('orgId');
   const body = c.req.valid('json');
   const db = getDb();
@@ -204,7 +209,8 @@ smsRegistrationRoute.post('/campaign', orgContext, zValidator('json', campaignSc
 
   const [reg] = await db.select().from(smsRegistrations).where(eq(smsRegistrations.orgId, orgId)).limit(1);
   if (!reg?.brandSid) return c.json({ error: 'Complete brand registration first' }, 400);
-  if (reg.brandStatus !== 'approved') return c.json({ error: 'Brand registration must be approved before submitting a campaign' }, 400);
+  if (reg.brandStatus !== 'approved')
+    return c.json({ error: 'Brand registration must be approved before submitting a campaign' }, 400);
 
   try {
     const params = new URLSearchParams({
@@ -254,7 +260,7 @@ smsRegistrationRoute.post('/campaign', orgContext, zValidator('json', campaignSc
 
 // ─── POST /api/sms/registration/campaign/check ───────────────────────────────
 
-smsRegistrationRoute.post('/campaign/check', orgContext, async c => {
+smsRegistrationRoute.post('/campaign/check', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
@@ -284,9 +290,11 @@ smsRegistrationRoute.post('/campaign/check', orgContext, async c => {
 
     const rawStatus = (result.data['campaign_status'] as string | undefined) ?? 'pending';
     const campaignStatus = statusMap[rawStatus.toLowerCase()] ?? 'pending';
-    const campaignFailureReason = campaignStatus === 'failed'
-      ? ((result.data['errors'] as Array<{ message: string }> | undefined)?.[0]?.message ?? 'Campaign registration failed')
-      : null;
+    const campaignFailureReason =
+      campaignStatus === 'failed'
+        ? ((result.data['errors'] as Array<{ message: string }> | undefined)?.[0]?.message ??
+          'Campaign registration failed')
+        : null;
 
     await db
       .update(smsRegistrations)

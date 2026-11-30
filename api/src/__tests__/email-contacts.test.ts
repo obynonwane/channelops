@@ -20,8 +20,8 @@ vi.mock('drizzle-orm', () => ({
 }));
 
 vi.mock('../db/index.js', () => ({
-  partners:            {},
-  channels:            {},
+  partners: {},
+  channels: {},
   platformConnections: {},
 }));
 
@@ -92,7 +92,7 @@ describe('POST /api/import/:spaceId/email-contacts', () => {
     });
 
     expect(res.status).toBe(200);
-    const body = await res.json() as { imported: number; skipped: number; errors: string[] };
+    const body = (await res.json()) as { imported: number; skipped: number; errors: string[] };
     expect(body.imported).toBe(2);
     expect(body.skipped).toBe(0);
     expect(body.errors).toHaveLength(0);
@@ -114,7 +114,7 @@ describe('POST /api/import/:spaceId/email-contacts', () => {
     });
 
     expect(res.status).toBe(400);
-    const body = await res.json() as { error: string };
+    const body = (await res.json()) as { error: string };
     expect(body.error).toMatch(/email connection/i);
   });
 
@@ -156,7 +156,9 @@ describe('POST /api/import/:spaceId/email-contacts', () => {
         // first contact: partner insert throws
         return {
           values: vi.fn(() => ({
-            onConflictDoNothing: vi.fn(() => { throw new Error('DB connection lost'); }),
+            onConflictDoNothing: vi.fn(() => {
+              throw new Error('DB connection lost');
+            }),
           })),
         };
       }
@@ -169,15 +171,12 @@ describe('POST /api/import/:spaceId/email-contacts', () => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        contacts: [
-          { email: 'fail@acme.com' },
-          { email: 'ok@acme.com' },
-        ],
+        contacts: [{ email: 'fail@acme.com' }, { email: 'ok@acme.com' }],
       }),
     });
 
     expect(res.status).toBe(200);
-    const body = await res.json() as { imported: number; skipped: number; errors: string[] };
+    const body = (await res.json()) as { imported: number; skipped: number; errors: string[] };
     expect(body.imported).toBe(1);
     expect(body.skipped).toBe(1);
     expect(body.errors[0]).toContain('fail@acme.com');

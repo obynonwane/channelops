@@ -26,49 +26,196 @@ function avatarColor(name: string): [string, string] {
 
 const ROLE_STYLES: Record<string, { bg: string; color: string; label: string }> = {
   space_admin: { bg: '#fef3c7', color: '#92400e', label: 'Admin' },
-  operator:    { bg: '#dbeafe', color: '#1e40af', label: 'Operator' },
-  drafter:     { bg: '#f3e8ff', color: '#6b21a8', label: 'Drafter' },
-  viewer:      { bg: '#f1f5f9', color: '#475569', label: 'Viewer' },
+  operator: { bg: '#dbeafe', color: '#1e40af', label: 'Operator' },
+  drafter: { bg: '#f3e8ff', color: '#6b21a8', label: 'Drafter' },
+  viewer: { bg: '#f1f5f9', color: '#475569', label: 'Viewer' },
 };
 
 // ── Action metadata ───────────────────────────────────────────────────────────
 
 type ActionMeta = {
   label: string;
-  verb: string;          // past tense
+  verb: string; // past tense
   category: string;
-  dot: string;           // dot colour
+  dot: string; // dot colour
   dotBg: string;
   link?: (id: string | null) => string | null;
 };
 
 const ACTIONS: Record<string, ActionMeta> = {
-  'announcement.created':   { label: 'Announcement', verb: 'created',   category: 'Announcement', dot: '#059669', dotBg: '#dcfce7', link: id => id ? `/announcements/${id}` : '/announcements' },
-  'announcement.updated':   { label: 'Announcement', verb: 'updated',   category: 'Announcement', dot: '#2563eb', dotBg: '#dbeafe', link: id => id ? `/announcements/${id}` : '/announcements' },
-  'announcement.submitted': { label: 'Announcement', verb: 'sent',      category: 'Announcement', dot: '#C84000', dotBg: '#ffedd5', link: id => id ? `/announcements/${id}` : '/announcements' },
-  'announcement.approved':  { label: 'Announcement', verb: 'approved',  category: 'Announcement', dot: '#059669', dotBg: '#dcfce7', link: id => id ? `/announcements/${id}` : '/announcements' },
-  'announcement.rejected':  { label: 'Announcement', verb: 'rejected',  category: 'Announcement', dot: '#dc2626', dotBg: '#fee2e2', link: id => id ? `/announcements/${id}` : '/announcements' },
-  'announcement.cancelled': { label: 'Announcement', verb: 'cancelled', category: 'Announcement', dot: '#dc2626', dotBg: '#fee2e2', link: id => id ? `/announcements/${id}` : '/announcements' },
-  'partner.created':        { label: 'Partner',      verb: 'added',     category: 'Partner',      dot: '#059669', dotBg: '#dcfce7', link: () => '/partners' },
-  'partner.updated':        { label: 'Partner',      verb: 'updated',   category: 'Partner',      dot: '#2563eb', dotBg: '#dbeafe', link: () => '/partners' },
-  'partner.deleted':        { label: 'Partner',      verb: 'removed',   category: 'Partner',      dot: '#dc2626', dotBg: '#fee2e2', link: () => '/partners' },
-  'reminder.created':       { label: 'Reminder',     verb: 'created',   category: 'Reminder',     dot: '#059669', dotBg: '#dcfce7', link: () => '/reminders' },
-  'reminder.paused':        { label: 'Reminder',     verb: 'paused',    category: 'Reminder',     dot: '#6b7280', dotBg: '#f1f5f9', link: () => '/reminders' },
-  'reminder.resumed':       { label: 'Reminder',     verb: 'resumed',   category: 'Reminder',     dot: '#2563eb', dotBg: '#dbeafe', link: () => '/reminders' },
-  'reminder.ended':         { label: 'Reminder',     verb: 'ended',     category: 'Reminder',     dot: '#6b7280', dotBg: '#f1f5f9', link: () => '/reminders' },
-  'campaign.created':       { label: 'Campaign',     verb: 'created',   category: 'Campaign',     dot: '#059669', dotBg: '#dcfce7', link: () => '/campaigns' },
-  'campaign.updated':       { label: 'Campaign',     verb: 'updated',   category: 'Campaign',     dot: '#2563eb', dotBg: '#dbeafe', link: () => '/campaigns' },
-  'campaign.deleted':       { label: 'Campaign',     verb: 'deleted',   category: 'Campaign',     dot: '#dc2626', dotBg: '#fee2e2', link: () => '/campaigns' },
-  'custom_field.created':   { label: 'Custom field', verb: 'added',     category: 'Settings',     dot: '#059669', dotBg: '#dcfce7', link: () => '/settings/custom-fields' },
-  'custom_field.deleted':   { label: 'Custom field', verb: 'deleted',   category: 'Settings',     dot: '#dc2626', dotBg: '#fee2e2', link: () => '/settings/custom-fields' },
-  'segment.created':        { label: 'Segment',      verb: 'created',   category: 'Segment',      dot: '#059669', dotBg: '#dcfce7', link: () => '/segments' },
-  'segment.deleted':        { label: 'Segment',      verb: 'deleted',   category: 'Segment',      dot: '#dc2626', dotBg: '#fee2e2', link: () => '/segments' },
+  'announcement.created': {
+    label: 'Announcement',
+    verb: 'created',
+    category: 'Announcement',
+    dot: '#059669',
+    dotBg: '#dcfce7',
+    link: (id) => (id ? `/announcements/${id}` : '/announcements'),
+  },
+  'announcement.updated': {
+    label: 'Announcement',
+    verb: 'updated',
+    category: 'Announcement',
+    dot: '#2563eb',
+    dotBg: '#dbeafe',
+    link: (id) => (id ? `/announcements/${id}` : '/announcements'),
+  },
+  'announcement.submitted': {
+    label: 'Announcement',
+    verb: 'sent',
+    category: 'Announcement',
+    dot: '#C84000',
+    dotBg: '#ffedd5',
+    link: (id) => (id ? `/announcements/${id}` : '/announcements'),
+  },
+  'announcement.approved': {
+    label: 'Announcement',
+    verb: 'approved',
+    category: 'Announcement',
+    dot: '#059669',
+    dotBg: '#dcfce7',
+    link: (id) => (id ? `/announcements/${id}` : '/announcements'),
+  },
+  'announcement.rejected': {
+    label: 'Announcement',
+    verb: 'rejected',
+    category: 'Announcement',
+    dot: '#dc2626',
+    dotBg: '#fee2e2',
+    link: (id) => (id ? `/announcements/${id}` : '/announcements'),
+  },
+  'announcement.cancelled': {
+    label: 'Announcement',
+    verb: 'cancelled',
+    category: 'Announcement',
+    dot: '#dc2626',
+    dotBg: '#fee2e2',
+    link: (id) => (id ? `/announcements/${id}` : '/announcements'),
+  },
+  'partner.created': {
+    label: 'Partner',
+    verb: 'added',
+    category: 'Partner',
+    dot: '#059669',
+    dotBg: '#dcfce7',
+    link: () => '/partners',
+  },
+  'partner.updated': {
+    label: 'Partner',
+    verb: 'updated',
+    category: 'Partner',
+    dot: '#2563eb',
+    dotBg: '#dbeafe',
+    link: () => '/partners',
+  },
+  'partner.deleted': {
+    label: 'Partner',
+    verb: 'removed',
+    category: 'Partner',
+    dot: '#dc2626',
+    dotBg: '#fee2e2',
+    link: () => '/partners',
+  },
+  'reminder.created': {
+    label: 'Reminder',
+    verb: 'created',
+    category: 'Reminder',
+    dot: '#059669',
+    dotBg: '#dcfce7',
+    link: () => '/reminders',
+  },
+  'reminder.paused': {
+    label: 'Reminder',
+    verb: 'paused',
+    category: 'Reminder',
+    dot: '#6b7280',
+    dotBg: '#f1f5f9',
+    link: () => '/reminders',
+  },
+  'reminder.resumed': {
+    label: 'Reminder',
+    verb: 'resumed',
+    category: 'Reminder',
+    dot: '#2563eb',
+    dotBg: '#dbeafe',
+    link: () => '/reminders',
+  },
+  'reminder.ended': {
+    label: 'Reminder',
+    verb: 'ended',
+    category: 'Reminder',
+    dot: '#6b7280',
+    dotBg: '#f1f5f9',
+    link: () => '/reminders',
+  },
+  'campaign.created': {
+    label: 'Campaign',
+    verb: 'created',
+    category: 'Campaign',
+    dot: '#059669',
+    dotBg: '#dcfce7',
+    link: () => '/campaigns',
+  },
+  'campaign.updated': {
+    label: 'Campaign',
+    verb: 'updated',
+    category: 'Campaign',
+    dot: '#2563eb',
+    dotBg: '#dbeafe',
+    link: () => '/campaigns',
+  },
+  'campaign.deleted': {
+    label: 'Campaign',
+    verb: 'deleted',
+    category: 'Campaign',
+    dot: '#dc2626',
+    dotBg: '#fee2e2',
+    link: () => '/campaigns',
+  },
+  'custom_field.created': {
+    label: 'Custom field',
+    verb: 'added',
+    category: 'Settings',
+    dot: '#059669',
+    dotBg: '#dcfce7',
+    link: () => '/settings/custom-fields',
+  },
+  'custom_field.deleted': {
+    label: 'Custom field',
+    verb: 'deleted',
+    category: 'Settings',
+    dot: '#dc2626',
+    dotBg: '#fee2e2',
+    link: () => '/settings/custom-fields',
+  },
+  'segment.created': {
+    label: 'Segment',
+    verb: 'created',
+    category: 'Segment',
+    dot: '#059669',
+    dotBg: '#dcfce7',
+    link: () => '/segments',
+  },
+  'segment.deleted': {
+    label: 'Segment',
+    verb: 'deleted',
+    category: 'Segment',
+    dot: '#dc2626',
+    dotBg: '#fee2e2',
+    link: () => '/segments',
+  },
 };
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 function initials(name: string) {
-  return name ? name.split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase() : '?';
+  return name
+    ? name
+        .split(' ')
+        .map((p) => p[0])
+        .join('')
+        .slice(0, 2)
+        .toUpperCase()
+    : '?';
 }
 
 function timeAgo(iso: string): string {
@@ -99,13 +246,17 @@ function dateGroup(iso: string): string {
 
 function Skel({ w, h, r = 8 }: { w: string | number; h: number; r?: number }) {
   return (
-    <div style={{
-      width: w, height: h, borderRadius: r,
-      background: 'linear-gradient(90deg, #ece9e4 25%, #f5f3f0 50%, #ece9e4 75%)',
-      backgroundSize: '400% 100%',
-      animation: 'shimmer 1.4s ease infinite',
-      flexShrink: 0,
-    }} />
+    <div
+      style={{
+        width: w,
+        height: h,
+        borderRadius: r,
+        background: 'linear-gradient(90deg, #ece9e4 25%, #f5f3f0 50%, #ece9e4 75%)',
+        backgroundSize: '400% 100%',
+        animation: 'shimmer 1.4s ease infinite',
+        flexShrink: 0,
+      }}
+    />
   );
 }
 
@@ -113,10 +264,10 @@ function Skel({ w, h, r = 8 }: { w: string | number; h: number; r?: number }) {
 
 export default function ActivityPage() {
   const { activeSpaceId, activeSpace } = useSpace();
-  const [members, setMembers]   = useState<SpaceMember[]>([]);
-  const [entries, setEntries]   = useState<AuditEntry[]>([]);
-  const [loading, setLoading]   = useState(true);
-  const [error, setError]       = useState('');
+  const [members, setMembers] = useState<SpaceMember[]>([]);
+  const [entries, setEntries] = useState<AuditEntry[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [filterMember, setFilterMember] = useState<string | null>(null);
   const [filterCategory, setFilterCategory] = useState<string>('All');
 
@@ -126,11 +277,11 @@ export default function ActivityPage() {
     setError('');
     setFilterMember(null);
     setFilterCategory('All');
-    Promise.all([
-      spacesApi.members(activeSpaceId),
-      audit.list({ spaceId: activeSpaceId, limit: 200 }),
-    ])
-      .then(([mRes, aRes]) => { setMembers(mRes.members); setEntries(aRes.entries); })
+    Promise.all([spacesApi.members(activeSpaceId), audit.list({ spaceId: activeSpaceId, limit: 200 })])
+      .then(([mRes, aRes]) => {
+        setMembers(mRes.members);
+        setEntries(aRes.entries);
+      })
       .catch(() => setError('Failed to load activity.'))
       .finally(() => setLoading(false));
   }, [activeSpaceId]);
@@ -153,7 +304,7 @@ export default function ActivityPage() {
   }, [entries]);
 
   const filteredEntries = useMemo(() => {
-    return entries.filter(e => {
+    return entries.filter((e) => {
       if (filterMember && e.actorId !== filterMember) return false;
       if (filterCategory !== 'All') {
         const meta = ACTIONS[e.action];
@@ -169,7 +320,10 @@ export default function ActivityPage() {
     let lastDate = '';
     for (const e of filteredEntries) {
       const d = dateGroup(e.createdAt);
-      if (d !== lastDate) { groups.push({ date: d, items: [] }); lastDate = d; }
+      if (d !== lastDate) {
+        groups.push({ date: d, items: [] });
+        lastDate = d;
+      }
       groups[groups.length - 1]!.items.push(e);
     }
     return groups;
@@ -177,7 +331,16 @@ export default function ActivityPage() {
 
   if (!activeSpaceId) {
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: 300, gap: 12 }}>
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          height: 300,
+          gap: 12,
+        }}
+      >
         <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#9ca3af" strokeWidth="1.5">
           <path d="M3 12h2M19 12h2M12 3v2M12 19v2" strokeLinecap="round" />
           <circle cx="12" cy="12" r="7" />
@@ -189,12 +352,21 @@ export default function ActivityPage() {
 
   return (
     <div style={{ maxWidth: 960, padding: 32 }}>
-
       {/* ── Header ── */}
       <div style={{ marginBottom: 32 }}>
-        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'flex-start',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: 12,
+          }}
+        >
           <div>
-            <h1 style={{ fontSize: 22, fontWeight: 800, margin: 0, letterSpacing: '-0.01em', color: 'var(--color-text)' }}>
+            <h1
+              style={{ fontSize: 22, fontWeight: 800, margin: 0, letterSpacing: '-0.01em', color: 'var(--color-text)' }}
+            >
               Activity
             </h1>
             <p style={{ margin: '5px 0 0', fontSize: 14, color: 'var(--color-text-secondary)', lineHeight: 1.5 }}>
@@ -211,7 +383,17 @@ export default function ActivityPage() {
       </div>
 
       {error && (
-        <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 10, padding: '12px 16px', color: '#dc2626', fontSize: 13, marginBottom: 24 }}>
+        <div
+          style={{
+            background: '#fef2f2',
+            border: '1px solid #fecaca',
+            borderRadius: 10,
+            padding: '12px 16px',
+            color: '#dc2626',
+            fontSize: 13,
+            marginBottom: 24,
+          }}
+        >
           {error}
         </div>
       )}
@@ -222,13 +404,15 @@ export default function ActivityPage() {
 
         {loading ? (
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            {[1, 2, 3].map(i => <MemberSkeleton key={i} />)}
+            {[1, 2, 3].map((i) => (
+              <MemberSkeleton key={i} />
+            ))}
           </div>
         ) : members.length === 0 ? (
           <p style={{ color: 'var(--color-text-secondary)', fontSize: 14 }}>No members yet.</p>
         ) : (
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            {members.map(m => {
+            {members.map((m) => {
               const [bg, fg] = avatarColor(m.name || m.email);
               const rs = ROLE_STYLES[m.role] ?? { bg: '#f1f5f9', color: '#475569', label: m.role };
               const count = memberActionCount[m.userId] ?? 0;
@@ -238,8 +422,12 @@ export default function ActivityPage() {
                   key={m.userId}
                   onClick={() => setFilterMember(active ? null : m.userId)}
                   style={{
-                    display: 'flex', alignItems: 'center', gap: 12,
-                    padding: '12px 16px', borderRadius: 12, cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 12,
+                    padding: '12px 16px',
+                    borderRadius: 12,
+                    cursor: 'pointer',
                     background: active ? '#fff8f5' : 'var(--color-surface)',
                     border: `1.5px solid ${active ? '#C84000' : 'var(--color-border)'}`,
                     boxShadow: active ? '0 0 0 3px rgba(200,64,0,0.08)' : '0 1px 3px rgba(0,0,0,0.04)',
@@ -248,22 +436,50 @@ export default function ActivityPage() {
                   }}
                 >
                   {/* Avatar */}
-                  <div style={{
-                    width: 40, height: 40, borderRadius: '50%',
-                    background: bg, color: fg,
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    fontSize: 14, fontWeight: 700, flexShrink: 0,
-                    boxShadow: '0 1px 3px rgba(0,0,0,0.15)',
-                  }}>
+                  <div
+                    style={{
+                      width: 40,
+                      height: 40,
+                      borderRadius: '50%',
+                      background: bg,
+                      color: fg,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontSize: 14,
+                      fontWeight: 700,
+                      flexShrink: 0,
+                      boxShadow: '0 1px 3px rgba(0,0,0,0.15)',
+                    }}
+                  >
                     {initials(m.name || m.email)}
                   </div>
 
                   <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 600, fontSize: 13, color: 'var(--color-text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 140 }}>
+                    <div
+                      style={{
+                        fontWeight: 600,
+                        fontSize: 13,
+                        color: 'var(--color-text)',
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        maxWidth: 140,
+                      }}
+                    >
                       {m.name || m.email}
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4 }}>
-                      <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 7px', borderRadius: 20, background: rs.bg, color: rs.color }}>
+                      <span
+                        style={{
+                          fontSize: 10,
+                          fontWeight: 700,
+                          padding: '2px 7px',
+                          borderRadius: 20,
+                          background: rs.bg,
+                          color: rs.color,
+                        }}
+                      >
                         {rs.label}
                       </span>
                       {count > 0 && (
@@ -283,11 +499,29 @@ export default function ActivityPage() {
       {/* ── Activity feed ── */}
       <section>
         {/* Filters */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, flexWrap: 'wrap', gap: 10 }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            marginBottom: 16,
+            flexWrap: 'wrap',
+            gap: 10,
+          }}
+        >
           <SectionLabel style={{ margin: 0 }}>
             Recent activity
             {filterMember && (
-              <span style={{ fontSize: 12, fontWeight: 500, color: '#C84000', marginLeft: 8, textTransform: 'none', letterSpacing: 0 }}>
+              <span
+                style={{
+                  fontSize: 12,
+                  fontWeight: 500,
+                  color: '#C84000',
+                  marginLeft: 8,
+                  textTransform: 'none',
+                  letterSpacing: 0,
+                }}
+              >
                 — filtered by member
               </span>
             )}
@@ -296,12 +530,16 @@ export default function ActivityPage() {
           {/* Category filter pills */}
           {!loading && categories.length > 2 && (
             <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-              {categories.map(cat => (
+              {categories.map((cat) => (
                 <button
                   key={cat}
                   onClick={() => setFilterCategory(cat)}
                   style={{
-                    padding: '4px 12px', borderRadius: 20, fontSize: 12, fontWeight: 600, cursor: 'pointer',
+                    padding: '4px 12px',
+                    borderRadius: 20,
+                    fontSize: 12,
+                    fontWeight: 600,
+                    cursor: 'pointer',
                     border: `1px solid ${filterCategory === cat ? '#C84000' : 'var(--color-border)'}`,
                     background: filterCategory === cat ? '#C84000' : 'var(--color-surface)',
                     color: filterCategory === cat ? '#fff' : 'var(--color-text-secondary)',
@@ -317,22 +555,47 @@ export default function ActivityPage() {
 
         {loading ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
-            {[1, 2, 3, 4, 5, 6].map(i => <FeedSkeleton key={i} last={i === 6} />)}
+            {[1, 2, 3, 4, 5, 6].map((i) => (
+              <FeedSkeleton key={i} last={i === 6} />
+            ))}
           </div>
         ) : filteredEntries.length === 0 ? (
-          <EmptyFeed filtered={filterMember !== null || filterCategory !== 'All'} onClear={() => { setFilterMember(null); setFilterCategory('All'); }} />
+          <EmptyFeed
+            filtered={filterMember !== null || filterCategory !== 'All'}
+            onClear={() => {
+              setFilterMember(null);
+              setFilterCategory('All');
+            }}
+          />
         ) : (
-          <div style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 14, overflow: 'hidden' }}>
+          <div
+            style={{
+              background: 'var(--color-surface)',
+              border: '1px solid var(--color-border)',
+              borderRadius: 14,
+              overflow: 'hidden',
+            }}
+          >
             {groupedEntries.map((group, gi) => (
               <div key={group.date}>
                 {/* Date header */}
-                <div style={{
-                  padding: '8px 20px',
-                  background: 'var(--color-bg)',
-                  borderTop: gi > 0 ? '1px solid var(--color-border)' : undefined,
-                  borderBottom: '1px solid var(--color-border)',
-                }}>
-                  <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--color-text-secondary)' }}>
+                <div
+                  style={{
+                    padding: '8px 20px',
+                    background: 'var(--color-bg)',
+                    borderTop: gi > 0 ? '1px solid var(--color-border)' : undefined,
+                    borderBottom: '1px solid var(--color-border)',
+                  }}
+                >
+                  <span
+                    style={{
+                      fontSize: 11,
+                      fontWeight: 700,
+                      letterSpacing: '0.06em',
+                      textTransform: 'uppercase',
+                      color: 'var(--color-text-secondary)',
+                    }}
+                  >
                     {group.date}
                   </span>
                 </div>
@@ -349,46 +612,105 @@ export default function ActivityPage() {
                     <div
                       key={entry.id}
                       style={{
-                        display: 'flex', alignItems: 'flex-start', gap: 0,
+                        display: 'flex',
+                        alignItems: 'flex-start',
+                        gap: 0,
                         padding: '14px 20px',
                         borderBottom: !isLast ? '1px solid var(--color-border)' : 'none',
                         transition: 'background 0.1s',
                       }}
                     >
                       {/* Timeline column */}
-                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginRight: 14, flexShrink: 0 }}>
+                      <div
+                        style={{
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          marginRight: 14,
+                          flexShrink: 0,
+                        }}
+                      >
                         {/* Actor avatar */}
-                        <div style={{
-                          width: 34, height: 34, borderRadius: '50%',
-                          background: aBg, color: aFg,
-                          display: 'flex', alignItems: 'center', justifyContent: 'center',
-                          fontSize: 12, fontWeight: 700, flexShrink: 0,
-                        }}>
+                        <div
+                          style={{
+                            width: 34,
+                            height: 34,
+                            borderRadius: '50%',
+                            background: aBg,
+                            color: aFg,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            fontSize: 12,
+                            fontWeight: 700,
+                            flexShrink: 0,
+                          }}
+                        >
                           {initials(entry.actorName || entry.actorEmail || '?')}
                         </div>
                         {/* Connector */}
                         {!isLast && (
-                          <div style={{ width: 1, flex: 1, minHeight: 12, background: 'var(--color-border)', margin: '4px 0' }} />
+                          <div
+                            style={{
+                              width: 1,
+                              flex: 1,
+                              minHeight: 12,
+                              background: 'var(--color-border)',
+                              margin: '4px 0',
+                            }}
+                          />
                         )}
                       </div>
 
                       {/* Content */}
                       <div style={{ flex: 1, minWidth: 0, paddingTop: 6 }}>
-                        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
-                          <div style={{ fontSize: 13.5, color: 'var(--color-text)', lineHeight: 1.55, flex: 1, minWidth: 0 }}>
-                            <span style={{ fontWeight: 700 }}>{entry.actorName || entry.actorEmail || 'Someone'}</span>
-                            {' '}
-                            <span style={{ color: 'var(--color-text-secondary)' }}>{meta?.verb ?? entry.action.split('.')[1] ?? 'updated'} a</span>
-                            {' '}
+                        <div
+                          style={{
+                            display: 'flex',
+                            alignItems: 'flex-start',
+                            justifyContent: 'space-between',
+                            gap: 12,
+                          }}
+                        >
+                          <div
+                            style={{
+                              fontSize: 13.5,
+                              color: 'var(--color-text)',
+                              lineHeight: 1.55,
+                              flex: 1,
+                              minWidth: 0,
+                            }}
+                          >
+                            <span style={{ fontWeight: 700 }}>{entry.actorName || entry.actorEmail || 'Someone'}</span>{' '}
+                            <span style={{ color: 'var(--color-text-secondary)' }}>
+                              {meta?.verb ?? entry.action.split('.')[1] ?? 'updated'} a
+                            </span>{' '}
                             {/* Category pill */}
                             {meta && (
-                              <span style={{
-                                display: 'inline-flex', alignItems: 'center', gap: 4,
-                                fontSize: 11, fontWeight: 700, padding: '1px 8px', borderRadius: 20,
-                                background: meta.dotBg, color: meta.dot,
-                                verticalAlign: 'middle',
-                              }}>
-                                <span style={{ width: 5, height: 5, borderRadius: '50%', background: meta.dot, flexShrink: 0, display: 'inline-block' }} />
+                              <span
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: 4,
+                                  fontSize: 11,
+                                  fontWeight: 700,
+                                  padding: '1px 8px',
+                                  borderRadius: 20,
+                                  background: meta.dotBg,
+                                  color: meta.dot,
+                                  verticalAlign: 'middle',
+                                }}
+                              >
+                                <span
+                                  style={{
+                                    width: 5,
+                                    height: 5,
+                                    borderRadius: '50%',
+                                    background: meta.dot,
+                                    flexShrink: 0,
+                                    display: 'inline-block',
+                                  }}
+                                />
                                 {meta.label}
                               </span>
                             )}
@@ -397,21 +719,40 @@ export default function ActivityPage() {
                               <Link
                                 href={href}
                                 style={{
-                                  display: 'inline', marginLeft: 6,
-                                  fontWeight: 600, color: 'var(--color-text)',
-                                  textDecoration: 'none', borderBottom: '1px solid var(--color-border)',
+                                  display: 'inline',
+                                  marginLeft: 6,
+                                  fontWeight: 600,
+                                  color: 'var(--color-text)',
+                                  textDecoration: 'none',
+                                  borderBottom: '1px solid var(--color-border)',
                                   transition: 'border-color 0.1s, color 0.1s',
                                 }}
-                                onMouseEnter={e => { (e.currentTarget as HTMLElement).style.color = '#C84000'; (e.currentTarget as HTMLElement).style.borderBottomColor = '#C84000'; }}
-                                onMouseLeave={e => { (e.currentTarget as HTMLElement).style.color = 'var(--color-text)'; (e.currentTarget as HTMLElement).style.borderBottomColor = 'var(--color-border)'; }}
+                                onMouseEnter={(e) => {
+                                  (e.currentTarget as HTMLElement).style.color = '#C84000';
+                                  (e.currentTarget as HTMLElement).style.borderBottomColor = '#C84000';
+                                }}
+                                onMouseLeave={(e) => {
+                                  (e.currentTarget as HTMLElement).style.color = 'var(--color-text)';
+                                  (e.currentTarget as HTMLElement).style.borderBottomColor = 'var(--color-border)';
+                                }}
                               >
                                 &ldquo;{targetName}&rdquo; ↗
                               </Link>
                             ) : targetName ? (
-                              <span style={{ marginLeft: 6, fontWeight: 600, color: 'var(--color-text)' }}>&ldquo;{targetName}&rdquo;</span>
+                              <span style={{ marginLeft: 6, fontWeight: 600, color: 'var(--color-text)' }}>
+                                &ldquo;{targetName}&rdquo;
+                              </span>
                             ) : null}
                           </div>
-                          <span style={{ fontSize: 11, color: 'var(--color-text-secondary)', flexShrink: 0, marginTop: 2, whiteSpace: 'nowrap' }}>
+                          <span
+                            style={{
+                              fontSize: 11,
+                              color: 'var(--color-text-secondary)',
+                              flexShrink: 0,
+                              marginTop: 2,
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
                             {timeAgo(entry.createdAt)}
                           </span>
                         </div>
@@ -439,10 +780,16 @@ export default function ActivityPage() {
 
 function StatPill({ label, value }: { label: string; value: number }) {
   return (
-    <div style={{
-      background: 'var(--color-surface)', border: '1px solid var(--color-border)',
-      borderRadius: 10, padding: '8px 16px', textAlign: 'center', minWidth: 80,
-    }}>
+    <div
+      style={{
+        background: 'var(--color-surface)',
+        border: '1px solid var(--color-border)',
+        borderRadius: 10,
+        padding: '8px 16px',
+        textAlign: 'center',
+        minWidth: 80,
+      }}
+    >
       <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--color-text)', lineHeight: 1 }}>{value}</div>
       <div style={{ fontSize: 11, color: 'var(--color-text-secondary)', marginTop: 3 }}>{label}</div>
     </div>
@@ -451,7 +798,17 @@ function StatPill({ label, value }: { label: string; value: number }) {
 
 function SectionLabel({ children, style }: { children: React.ReactNode; style?: React.CSSProperties }) {
   return (
-    <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--color-text-secondary)', marginBottom: 12, ...style }}>
+    <div
+      style={{
+        fontSize: 11,
+        fontWeight: 800,
+        letterSpacing: '0.08em',
+        textTransform: 'uppercase',
+        color: 'var(--color-text-secondary)',
+        marginBottom: 12,
+        ...style,
+      }}
+    >
       {children}
     </div>
   );
@@ -459,7 +816,17 @@ function SectionLabel({ children, style }: { children: React.ReactNode; style?: 
 
 function MemberSkeleton() {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 12 }}>
+    <div
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 12,
+        padding: '12px 16px',
+        background: 'var(--color-surface)',
+        border: '1px solid var(--color-border)',
+        borderRadius: 12,
+      }}
+    >
       <Skel w={40} h={40} r={20} />
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         <Skel w={100} h={12} />
@@ -471,7 +838,15 @@ function MemberSkeleton() {
 
 function FeedSkeleton({ last }: { last?: boolean }) {
   return (
-    <div style={{ display: 'flex', gap: 14, padding: '14px 20px', background: 'var(--color-surface)', borderBottom: last ? 'none' : '1px solid var(--color-border)' }}>
+    <div
+      style={{
+        display: 'flex',
+        gap: 14,
+        padding: '14px 20px',
+        background: 'var(--color-surface)',
+        borderBottom: last ? 'none' : '1px solid var(--color-border)',
+      }}
+    >
       <Skel w={34} h={34} r={17} />
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 6 }}>
         <Skel w="60%" h={12} />
@@ -483,18 +858,30 @@ function FeedSkeleton({ last }: { last?: boolean }) {
 
 function EmptyFeed({ filtered, onClear }: { filtered: boolean; onClear: () => void }) {
   return (
-    <div style={{
-      background: 'var(--color-surface)', border: '1px solid var(--color-border)',
-      borderRadius: 14, padding: '56px 24px', textAlign: 'center',
-    }}>
+    <div
+      style={{
+        background: 'var(--color-surface)',
+        border: '1px solid var(--color-border)',
+        borderRadius: 14,
+        padding: '56px 24px',
+        textAlign: 'center',
+      }}
+    >
       {/* Waveform illustration */}
       <svg width="48" height="32" viewBox="0 0 48 32" fill="none" style={{ marginBottom: 16, opacity: 0.3 }}>
-        <path d="M2 16h4M8 8v16M14 4v24M20 10v12M26 6v20M32 10v12M38 8v16M44 16h2" stroke="#0F0E0C" strokeWidth="2" strokeLinecap="round" />
+        <path
+          d="M2 16h4M8 8v16M14 4v24M20 10v12M26 6v20M32 10v12M38 8v16M44 16h2"
+          stroke="#0F0E0C"
+          strokeWidth="2"
+          strokeLinecap="round"
+        />
       </svg>
       <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--color-text)', marginBottom: 6 }}>
         {filtered ? 'No matching activity' : 'No activity yet'}
       </div>
-      <div style={{ fontSize: 13, color: 'var(--color-text-secondary)', maxWidth: 280, margin: '0 auto', lineHeight: 1.6 }}>
+      <div
+        style={{ fontSize: 13, color: 'var(--color-text-secondary)', maxWidth: 280, margin: '0 auto', lineHeight: 1.6 }}
+      >
         {filtered
           ? 'Try removing filters to see all activity in this space.'
           : 'Every action your team takes — announcements, partners, reminders — will show up here.'}
@@ -503,8 +890,15 @@ function EmptyFeed({ filtered, onClear }: { filtered: boolean; onClear: () => vo
         <button
           onClick={onClear}
           style={{
-            marginTop: 16, padding: '8px 20px', background: '#C84000', color: '#fff',
-            border: 'none', borderRadius: 8, fontSize: 13, fontWeight: 600, cursor: 'pointer',
+            marginTop: 16,
+            padding: '8px 20px',
+            background: '#C84000',
+            color: '#fff',
+            border: 'none',
+            borderRadius: 8,
+            fontSize: 13,
+            fontWeight: 600,
+            cursor: 'pointer',
           }}
         >
           Clear filters

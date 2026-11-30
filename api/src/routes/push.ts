@@ -21,14 +21,15 @@ const subscribeSchema = z.object({
 });
 
 // POST /api/push/subscribe — save or update a browser push subscription
-pushRoute.post('/subscribe', zValidator('json', subscribeSchema), async c => {
+pushRoute.post('/subscribe', zValidator('json', subscribeSchema), async (c) => {
   const orgId = c.get('orgId') as string;
   const userId = c.get('userId') as string;
   const body = c.req.valid('json');
   const ua = c.req.header('User-Agent') ?? null;
   const db = getDb();
 
-  await db.insert(pushSubscriptions)
+  await db
+    .insert(pushSubscriptions)
     .values({
       orgId,
       userId,
@@ -46,17 +47,18 @@ pushRoute.post('/subscribe', zValidator('json', subscribeSchema), async c => {
 });
 
 // DELETE /api/push/subscribe — unsubscribe this endpoint
-pushRoute.delete('/subscribe', zValidator('json', z.object({ endpoint: z.string() })), async c => {
+pushRoute.delete('/subscribe', zValidator('json', z.object({ endpoint: z.string() })), async (c) => {
   const userId = c.get('userId') as string;
   const { endpoint } = c.req.valid('json');
   const db = getDb();
-  await db.delete(pushSubscriptions)
+  await db
+    .delete(pushSubscriptions)
     .where(and(eq(pushSubscriptions.endpoint, endpoint), eq(pushSubscriptions.userId, userId)));
   return c.json({ ok: true });
 });
 
 // GET /api/push/vapid-public-key — client needs this to subscribe
-pushRoute.get('/vapid-public-key', c => {
+pushRoute.get('/vapid-public-key', (c) => {
   const key = process.env['VAPID_PUBLIC_KEY'];
   if (!key) return c.json({ error: 'Push notifications not configured' }, 503);
   return c.json({ publicKey: key });
