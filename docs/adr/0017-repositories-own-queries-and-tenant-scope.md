@@ -1,6 +1,6 @@
 # 0017. Repositories own the queries, and tenant scope is a required argument
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-30
 - Issue: #131
 
