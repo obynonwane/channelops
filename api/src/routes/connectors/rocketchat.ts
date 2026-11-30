@@ -4,11 +4,8 @@ import { z } from 'zod';
 import { getDb } from '../../database.js';
 import { orgContext } from '../../middleware/org-context.js';
 import { connectRocketchatServer } from '../../services/rocketchat-connector.js';
-import {
-  getPlatformConnectionsByOrg,
-  deletePlatformConnection,
-  listConnectionsForPlatformAcrossOrgs,
-} from '../../repositories/platform-connections.js';
+import { getPlatformConnectionsByOrg, deletePlatformConnection } from '../../repositories/platform-connections.js';
+import { findMonitoredChannelsAcrossOrgs } from '../../repositories/channels.js';
 import { ingestMessage } from '../../services/monitoring.js';
 import type { HonoEnv } from '../../hono-types.js';
 
@@ -83,13 +80,17 @@ export async function handleRocketchatInbound(rawBody: string): Promise<void> {
   const { getDb: getDbInner } = await import('../../database.js');
   const db = getDbInner();
 
-  const conns = await listConnectionsForPlatformAcrossOrgs(db, 'rocketchat');
-
-  const match = conns[0];
-  if (!match) return;
+  // The channel the message names says whose it is. Act only when exactly one organisation monitors it: a channel nobody
+  // monitors is ignored, and a channel two organisations claim cannot be attributed safely, so it is dropped too.
+  const owners = await findMonitoredChannelsAcrossOrgs(db, 'rocketchat', channelId);
+  if (owners.length !== 1 || !owners[0]) {
+    if (owners.length > 1)
+      console.warn('[webhooks/rocketchat] channel monitored by more than one organisation; message dropped');
+    return;
+  }
 
   await ingestMessage(db, {
-    orgId: match.orgId,
+    orgId: owners[0].orgId,
     platform: 'rocketchat',
     externalChannelId: channelId,
     externalMsgId: msgId,

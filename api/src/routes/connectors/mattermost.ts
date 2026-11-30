@@ -4,11 +4,8 @@ import { z } from 'zod';
 import { getDb } from '../../database.js';
 import { orgContext } from '../../middleware/org-context.js';
 import { connectMattermostServer } from '../../services/mattermost-connector.js';
-import {
-  getPlatformConnectionsByOrg,
-  deletePlatformConnection,
-  listConnectionsForPlatformAcrossOrgs,
-} from '../../repositories/platform-connections.js';
+import { getPlatformConnectionsByOrg, deletePlatformConnection } from '../../repositories/platform-connections.js';
+import { findMonitoredChannelsAcrossOrgs } from '../../repositories/channels.js';
 import { ingestMessage } from '../../services/monitoring.js';
 import type { HonoEnv } from '../../hono-types.js';
 
@@ -72,7 +69,6 @@ export async function handleMattermostInbound(rawBody: string): Promise<void> {
   const text = params.get('text') ?? '';
   const channelId = params.get('channel_id') ?? '';
   const userId = params.get('user_id') ?? '';
-  const teamId = params.get('team_id') ?? '';
   const postId = params.get('post_id') ?? '';
 
   if (!text || !channelId) return;
@@ -80,19 +76,17 @@ export async function handleMattermostInbound(rawBody: string): Promise<void> {
   const { getDb: getDbInner } = await import('../../database.js');
   const db = getDbInner();
 
-  const conns = await listConnectionsForPlatformAcrossOrgs(db, 'mattermost');
-
-  // Match connection by team_id stored in meta (if available) or fall back to first matching org
-  const match =
-    conns.find((conn) => {
-      const meta = conn.meta as Record<string, string> | null;
-      return !meta?.['teamId'] || meta['teamId'] === teamId;
-    }) ?? conns[0];
-
-  if (!match) return;
+  // The channel the message names says whose it is. Act only when exactly one organisation monitors it: a channel nobody
+  // monitors is ignored, and a channel two organisations claim cannot be attributed safely, so it is dropped too.
+  const owners = await findMonitoredChannelsAcrossOrgs(db, 'mattermost', channelId);
+  if (owners.length !== 1 || !owners[0]) {
+    if (owners.length > 1)
+      console.warn('[webhooks/mattermost] channel monitored by more than one organisation; message dropped');
+    return;
+  }
 
   await ingestMessage(db, {
-    orgId: match.orgId,
+    orgId: owners[0].orgId,
     platform: 'mattermost',
     externalChannelId: channelId,
     externalMsgId: postId,

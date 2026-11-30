@@ -65,11 +65,3 @@ export async function getWhatsAppConnection(db: Db, id: string, orgId: string) {
     ),
   });
 }
-
-/**
- * Every organisation's connections for one platform. Inbound webhooks carry no organisation context, so the caller
- * has to look across organisations to find the connection a message belongs to (ADR 0017, cross-organisation queries).
- */
-export async function listConnectionsForPlatformAcrossOrgs(db: Db, platform: Platform) {
-  return db.query.platformConnections.findMany({ where: eq(platformConnections.platform, platform) });
-}
