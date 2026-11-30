@@ -92,7 +92,7 @@ crmRoute.use(orgContext);
 // Note: airtable is PAT-based (not OAuth) so it is NOT in PROVIDERS but is
 // still stored in crmConnections like any other provider.
 
-crmRoute.get('/', async c => {
+crmRoute.get('/', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
   const connections = await db.query.crmConnections.findMany({
@@ -104,7 +104,7 @@ crmRoute.get('/', async c => {
 
 // ── POST /api/crm/airtable/connect — PAT-based (must precede /:provider) ──────
 
-crmRoute.post('/airtable/connect', zValidator('json', airtableConnectSchema), async c => {
+crmRoute.post('/airtable/connect', zValidator('json', airtableConnectSchema), async (c) => {
   const { accessToken, baseId, tableName } = c.req.valid('json');
   const orgId = c.get('orgId');
   const db = getDb();
@@ -112,10 +112,10 @@ crmRoute.post('/airtable/connect', zValidator('json', airtableConnectSchema), as
   // Verify the PAT works before storing it
   const testRes = await fetch(
     `https://api.airtable.com/v0/${encodeURIComponent(baseId)}/${encodeURIComponent(tableName)}?maxRecords=1`,
-    { headers: { Authorization: `Bearer ${accessToken}` } }
+    { headers: { Authorization: `Bearer ${accessToken}` } },
   );
   if (!testRes.ok) {
-    const body = await testRes.json().catch(() => ({})) as { error?: { message?: string } };
+    const body = (await testRes.json().catch(() => ({}))) as { error?: { message?: string } };
     const msg = body?.error?.message ?? 'Invalid Airtable credentials or table not found';
     return c.json({ error: msg }, 400);
   }
@@ -141,7 +141,7 @@ crmRoute.post('/airtable/connect', zValidator('json', airtableConnectSchema), as
 const providerSchema = z.object({ provider: z.enum(PROVIDERS) });
 const allProviderSchema = z.object({ provider: z.enum([...PROVIDERS, 'airtable'] as const) });
 
-crmRoute.post('/:provider/connect', async c => {
+crmRoute.post('/:provider/connect', async (c) => {
   const providerParam = c.req.param('provider');
   const result = providerSchema.safeParse({ provider: providerParam });
   if (!result.success) return c.json({ error: 'Unknown provider' }, 400);
@@ -169,7 +169,7 @@ crmRoute.post('/:provider/connect', async c => {
 
 // ── GET /api/crm/:provider/callback — OAuth callback ─────────────────────────
 
-crmRoute.get('/:provider/callback', async c => {
+crmRoute.get('/:provider/callback', async (c) => {
   const providerParam = c.req.param('provider');
   const result = providerSchema.safeParse({ provider: providerParam });
   if (!result.success) return c.json({ error: 'Unknown provider' }, 400);
@@ -192,9 +192,15 @@ crmRoute.get('/:provider/callback', async c => {
       const res = await fetch('https://api.hubapi.com/oauth/v1/token', {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({ grant_type: 'authorization_code', client_id: clientId, client_secret: clientSecret, redirect_uri: redirectUri, code }),
+        body: new URLSearchParams({
+          grant_type: 'authorization_code',
+          client_id: clientId,
+          client_secret: clientSecret,
+          redirect_uri: redirectUri,
+          code,
+        }),
       });
-      const data = await res.json() as { access_token?: string };
+      const data = (await res.json()) as { access_token?: string };
       accessToken = data.access_token ?? null;
     } else if (provider === 'salesforce') {
       const clientId = process.env['SALESFORCE_CLIENT_ID'] ?? '';
@@ -202,9 +208,15 @@ crmRoute.get('/:provider/callback', async c => {
       const res = await fetch('https://login.salesforce.com/services/oauth2/token', {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({ grant_type: 'authorization_code', client_id: clientId, client_secret: clientSecret, redirect_uri: redirectUri, code }),
+        body: new URLSearchParams({
+          grant_type: 'authorization_code',
+          client_id: clientId,
+          client_secret: clientSecret,
+          redirect_uri: redirectUri,
+          code,
+        }),
       });
-      const data = await res.json() as { access_token?: string };
+      const data = (await res.json()) as { access_token?: string };
       accessToken = data.access_token ?? null;
     } else if (provider === 'pipedrive') {
       const clientId = process.env['PIPEDRIVE_CLIENT_ID'] ?? '';
@@ -217,7 +229,7 @@ crmRoute.get('/:provider/callback', async c => {
         },
         body: new URLSearchParams({ grant_type: 'authorization_code', redirect_uri: redirectUri, code }),
       });
-      const data = await res.json() as { access_token?: string };
+      const data = (await res.json()) as { access_token?: string };
       accessToken = data.access_token ?? null;
     } else if (provider === 'attio') {
       const clientId = process.env['ATTIO_CLIENT_ID'] ?? '';
@@ -225,9 +237,15 @@ crmRoute.get('/:provider/callback', async c => {
       const res = await fetch('https://app.attio.com/oauth/token', {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({ grant_type: 'authorization_code', client_id: clientId, client_secret: clientSecret, redirect_uri: redirectUri, code }),
+        body: new URLSearchParams({
+          grant_type: 'authorization_code',
+          client_id: clientId,
+          client_secret: clientSecret,
+          redirect_uri: redirectUri,
+          code,
+        }),
       });
-      const data = await res.json() as { access_token?: string };
+      const data = (await res.json()) as { access_token?: string };
       accessToken = data.access_token ?? null;
     } else if (provider === 'notion') {
       const clientId = process.env['NOTION_CLIENT_ID'] ?? '';
@@ -241,16 +259,22 @@ crmRoute.get('/:provider/callback', async c => {
         },
         body: JSON.stringify({ grant_type: 'authorization_code', code, redirect_uri: redirectUri }),
       });
-      const data = await res.json() as { access_token?: string };
+      const data = (await res.json()) as { access_token?: string };
       accessToken = data.access_token ?? null;
     }
   } catch {
-    await db.update(crmConnections).set({ status: 'error' }).where(and(eq(crmConnections.orgId, orgId), eq(crmConnections.provider, provider)));
+    await db
+      .update(crmConnections)
+      .set({ status: 'error' })
+      .where(and(eq(crmConnections.orgId, orgId), eq(crmConnections.provider, provider)));
     return c.redirect(`${appUrl}/settings/crm?error=oauth_failed`);
   }
 
   if (!accessToken) {
-    await db.update(crmConnections).set({ status: 'error' }).where(and(eq(crmConnections.orgId, orgId), eq(crmConnections.provider, provider)));
+    await db
+      .update(crmConnections)
+      .set({ status: 'error' })
+      .where(and(eq(crmConnections.orgId, orgId), eq(crmConnections.provider, provider)));
     return c.redirect(`${appUrl}/settings/crm?error=no_token`);
   }
 
@@ -276,7 +300,7 @@ crmRoute.get('/:provider/callback', async c => {
 
 // ── GET /api/crm/notion/databases — list Notion databases ─────────────────────
 
-crmRoute.get('/notion/databases', async c => {
+crmRoute.get('/notion/databases', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
@@ -302,8 +326,8 @@ crmRoute.get('/notion/databases', async c => {
 
   if (!res.ok) return c.json({ error: 'Failed to list Notion databases' }, 502);
 
-  const data = await res.json() as { results: Array<{ id: string; title?: Array<{ plain_text?: string }> }> };
-  const databases = (data.results ?? []).map(d => ({
+  const data = (await res.json()) as { results: Array<{ id: string; title?: Array<{ plain_text?: string }> }> };
+  const databases = (data.results ?? []).map((d) => ({
     id: d.id,
     name: d.title?.[0]?.plain_text ?? 'Untitled',
   }));
@@ -313,7 +337,7 @@ crmRoute.get('/notion/databases', async c => {
 
 // ── POST /api/crm/notion/select-database — save chosen database ───────────────
 
-crmRoute.post('/notion/select-database', zValidator('json', z.object({ databaseId: z.string().min(1) })), async c => {
+crmRoute.post('/notion/select-database', zValidator('json', z.object({ databaseId: z.string().min(1) })), async (c) => {
   const { databaseId } = c.req.valid('json');
   const orgId = c.get('orgId');
   const db = getDb();
@@ -325,7 +349,8 @@ crmRoute.post('/notion/select-database', zValidator('json', z.object({ databaseI
   if (!conn) return c.json({ error: 'Notion not connected' }, 404);
 
   const meta = conn.meta as Record<string, unknown> | null;
-  await db.update(crmConnections)
+  await db
+    .update(crmConnections)
     .set({ status: 'connected', meta: { ...(meta ?? {}), database_id: databaseId } })
     .where(and(eq(crmConnections.orgId, orgId), eq(crmConnections.provider, 'notion')));
 
@@ -334,7 +359,7 @@ crmRoute.post('/notion/select-database', zValidator('json', z.object({ databaseI
 
 // ── POST /api/crm/:provider/disconnect ───────────────────────────────────────
 
-crmRoute.post('/:provider/disconnect', async c => {
+crmRoute.post('/:provider/disconnect', async (c) => {
   const providerParam = c.req.param('provider');
   const result = allProviderSchema.safeParse({ provider: providerParam });
   if (!result.success) return c.json({ error: 'Unknown provider' }, 400);
@@ -349,7 +374,7 @@ crmRoute.post('/:provider/disconnect', async c => {
 
 // ── POST /api/crm/sync — trigger manual sync ──────────────────────────────────
 
-crmRoute.post('/sync', async c => {
+crmRoute.post('/sync', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
@@ -360,14 +385,14 @@ crmRoute.post('/sync', async c => {
   if (connections.length === 0) return c.json({ error: 'No connected CRMs' }, 400);
 
   await Promise.all(
-    connections.map(conn =>
+    connections.map((conn) =>
       crmSyncQueue.add('sync', {
         orgId,
         provider: conn.provider,
         connectionId: conn.id,
-      })
-    )
+      }),
+    ),
   );
 
-  return c.json({ ok: true, queued: connections.map(c => c.provider) });
+  return c.json({ ok: true, queued: connections.map((c) => c.provider) });
 });

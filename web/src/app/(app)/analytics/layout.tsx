@@ -27,12 +27,14 @@ export default function AnalyticsLayout({ children }: { children: ReactNode }) {
       />
       <div style={{ marginBottom: '1.5rem' }}>
         <h1 style={{ fontSize: 22, fontWeight: 700, color: '#0F0E0C', margin: '0 0 4px' }}>Analytics</h1>
-        <p style={{ color: '#6B7280', fontSize: 14, margin: 0 }}>Delivery performance, confirmation rates, and engagement across all channels.</p>
+        <p style={{ color: '#6B7280', fontSize: 14, margin: 0 }}>
+          Delivery performance, confirmation rates, and engagement across all channels.
+        </p>
       </div>
 
       {/* Tab bar */}
       <div style={{ display: 'flex', gap: 2, borderBottom: '1px solid #E5E3DF', marginBottom: '1.5rem' }}>
-        {TABS.map(tab => {
+        {TABS.map((tab) => {
           const active = pathname === tab.href;
           return (
             <Link

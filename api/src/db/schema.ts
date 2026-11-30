@@ -71,10 +71,10 @@ export const orgs = pgTable('orgs', {
   readOnlyAt: timestamp('read_only_at', { withTimezone: true }),
   subscriptionRenewsAt: timestamp('subscription_renews_at', { withTimezone: true }),
   firstMonthDigestSentAt: timestamp('first_month_digest_sent_at', { withTimezone: true }),
-  archiveEnabled:        boolean('archive_enabled').notNull().default(false),
+  archiveEnabled: boolean('archive_enabled').notNull().default(false),
   archiveRetentionYears: integer('archive_retention_years').default(7),
-  archiveS3Bucket:       text('archive_s3_bucket'),
-  archiveS3Prefix:       text('archive_s3_prefix'),
+  archiveS3Bucket: text('archive_s3_bucket'),
+  archiveS3Prefix: text('archive_s3_prefix'),
   onboardingCompletedAt: timestamp('onboarding_completed_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
@@ -90,7 +90,9 @@ export const users = pgTable('users', {
   firstName: text('first_name').notNull().default(''),
   lastName: text('last_name').notNull().default(''),
   passwordHash: text('password_hash'),
-  orgId: uuid('org_id').notNull().references(() => orgs.id),
+  orgId: uuid('org_id')
+    .notNull()
+    .references(() => orgs.id),
   orgRole: text('org_role'), // 'org_owner' | 'org_admin' | null
   mfaSecret: text('mfa_secret'),
   mfaEnabled: boolean('mfa_enabled').notNull().default(false),
@@ -109,7 +111,9 @@ export const spaces = pgTable(
   'spaces',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    orgId: uuid('org_id').notNull().references(() => orgs.id),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id),
     name: text('name').notNull(),
     description: text('description'),
     status: text('status').notNull().default('active'), // 'active' | 'archived'
@@ -117,35 +121,45 @@ export const spaces = pgTable(
     approvalQuorum: integer('approval_quorum').notNull().default(1),
     approvalDesignated: text('approval_designated'), // JSON array of user IDs; null = any admin
     approvalBackupApprover: uuid('approval_backup_approver').references(() => users.id),
-    createdBy: uuid('created_by').notNull().references(() => users.id),
+    createdBy: uuid('created_by')
+      .notNull()
+      .references(() => users.id),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     archivedAt: timestamp('archived_at', { withTimezone: true }),
     archivedBy: uuid('archived_by').references(() => users.id),
-    emailDomainId:    uuid('email_domain_id').references(() => orgEmailDomains.id, { onDelete: 'set null' }),
+    emailDomainId: uuid('email_domain_id').references(() => orgEmailDomains.id, { onDelete: 'set null' }),
     emailFromAddress: text('email_from_address').notNull().default(''),
-    emailFromName:    text('email_from_name').notNull().default(''),
+    emailFromName: text('email_from_name').notNull().default(''),
   },
-  t => [unique().on(t.orgId, t.name)]
+  (t) => [unique().on(t.orgId, t.name)],
 );
 
 export const spaceMembers = pgTable(
   'space_members',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    spaceId: uuid('space_id').notNull().references(() => spaces.id),
-    userId: uuid('user_id').notNull().references(() => users.id),
+    spaceId: uuid('space_id')
+      .notNull()
+      .references(() => spaces.id),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id),
     role: text('role').notNull(), // 'space_admin' | 'space_operator' | 'space_drafter' | 'space_viewer'
-    addedBy: uuid('added_by').notNull().references(() => users.id),
+    addedBy: uuid('added_by')
+      .notNull()
+      .references(() => users.id),
     addedAt: timestamp('added_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [unique().on(t.spaceId, t.userId)]
+  (t) => [unique().on(t.spaceId, t.userId)],
 );
 
 // ─── PLATFORM CONNECTIONS ───────────────────────────────────────────────────
 
 export const platformConnections = pgTable('platform_connections', {
   id: uuid('id').primaryKey().defaultRandom(),
-  orgId: uuid('org_id').notNull().references(() => orgs.id),
+  orgId: uuid('org_id')
+    .notNull()
+    .references(() => orgs.id),
   platform: text('platform').notNull(),
   // 'slack' | 'teams' | 'telegram' | 'whatsapp' | 'discord' | 'email' | 'sms' |
   // 'line' | 'viber' | 'google_chat' | 'mattermost' | 'rocketchat'
@@ -164,8 +178,12 @@ export const platformConnections = pgTable('platform_connections', {
 
 export const partners = pgTable('partners', {
   id: uuid('id').primaryKey().defaultRandom(),
-  orgId: uuid('org_id').notNull().references(() => orgs.id),
-  spaceId: uuid('space_id').notNull().references(() => spaces.id, { onDelete: 'cascade' }),
+  orgId: uuid('org_id')
+    .notNull()
+    .references(() => orgs.id),
+  spaceId: uuid('space_id')
+    .notNull()
+    .references(() => spaces.id, { onDelete: 'cascade' }),
   name: text('name').notNull(),
   timezone: text('timezone'), // IANA timezone string e.g. 'Europe/London' — §8.10
   preferredLanguage: text('preferred_language').notNull().default('en'),
@@ -184,7 +202,9 @@ export const channels = pgTable(
   'channels',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    orgId: uuid('org_id').notNull().references(() => orgs.id),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id),
     platformConnectionId: uuid('platform_connection_id')
       .notNull()
       .references(() => platformConnections.id),
@@ -199,11 +219,13 @@ export const channels = pgTable(
     // 'strict' | 'balanced' | 'permissive'
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [unique().on(t.orgId, t.platform, t.externalId)]
+  (t) => [unique().on(t.orgId, t.platform, t.externalId)],
 );
 
 export const channelHealth = pgTable('channel_health', {
-  channelId: uuid('channel_id').primaryKey().references(() => channels.id),
+  channelId: uuid('channel_id')
+    .primaryKey()
+    .references(() => channels.id),
   status: text('status').notNull().default('connected'),
   // 'connected' | 'disconnected' | 'pending'
   lastCheckedAt: timestamp('last_checked_at', { withTimezone: true }),
@@ -226,20 +248,26 @@ export const channelSpaceAssignments = pgTable(
       .references(() => spaces.id, { onDelete: 'cascade' }),
     isPrimary: boolean('is_primary').notNull().default(true),
     shareMode: text('share_mode'), // 'send_enabled' | 'view_only' (when isPrimary = false)
-    assignedBy: uuid('assigned_by').notNull().references(() => users.id),
+    assignedBy: uuid('assigned_by')
+      .notNull()
+      .references(() => users.id),
     assignedAt: timestamp('assigned_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [unique().on(t.channelId, t.spaceId)]
+  (t) => [unique().on(t.channelId, t.spaceId)],
 );
 
 // ─── INVITES ────────────────────────────────────────────────────────────────
 
 export const orgInvites = pgTable('org_invites', {
   id: uuid('id').primaryKey().defaultRandom(),
-  orgId: uuid('org_id').notNull().references(() => orgs.id),
+  orgId: uuid('org_id')
+    .notNull()
+    .references(() => orgs.id),
   email: text('email').notNull(),
   orgRole: text('org_role'), // 'org_admin' | null
-  invitedBy: uuid('invited_by').notNull().references(() => users.id),
+  invitedBy: uuid('invited_by')
+    .notNull()
+    .references(() => users.id),
   token: text('token').notNull().unique(),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   acceptedAt: timestamp('accepted_at', { withTimezone: true }),
@@ -251,11 +279,15 @@ export const orgInvites = pgTable('org_invites', {
 export const orgInviteSpaces = pgTable(
   'org_invite_spaces',
   {
-    inviteId: uuid('invite_id').notNull().references(() => orgInvites.id),
-    spaceId: uuid('space_id').notNull().references(() => spaces.id),
+    inviteId: uuid('invite_id')
+      .notNull()
+      .references(() => orgInvites.id),
+    spaceId: uuid('space_id')
+      .notNull()
+      .references(() => spaces.id),
     role: text('role').notNull(),
   },
-  t => [primaryKey({ columns: [t.inviteId, t.spaceId] })]
+  (t) => [primaryKey({ columns: [t.inviteId, t.spaceId] })],
 );
 
 // ─── ANNOUNCEMENTS ──────────────────────────────────────────────────────────
@@ -264,8 +296,12 @@ export const announcements = pgTable(
   'announcements',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    orgId: uuid('org_id').notNull().references(() => orgs.id),
-    spaceId: uuid('space_id').notNull().references(() => spaces.id),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id),
+    spaceId: uuid('space_id')
+      .notNull()
+      .references(() => spaces.id),
     title: text('title').notNull(),
     source: text('source').notNull(), // operator-authored Markdown (source of truth)
     status: text('status').notNull().default('draft'),
@@ -274,7 +310,7 @@ export const announcements = pgTable(
     trackLinks: boolean('track_links').notNull().default(false),
     localTimeSend: boolean('local_time_send').notNull().default(false),
     templateId: uuid('template_id'), // source template if created from one
-    emailSubject:  text('email_subject'),
+    emailSubject: text('email_subject'),
     emailDomainId: uuid('email_domain_id').references(() => orgEmailDomains.id, { onDelete: 'set null' }),
     urgent: boolean('urgent').notNull().default(false),
     escalationTimeoutHours: integer('escalation_timeout_hours'),
@@ -283,15 +319,17 @@ export const announcements = pgTable(
     ackDeadlineAt: timestamp('ack_deadline_at', { withTimezone: true }),
     maxAckFollowUps: integer('max_ack_follow_ups').notNull().default(3),
     attachmentUrls: jsonb('attachment_urls').$type<string[]>().notNull().default([]),
-    createdBy: uuid('created_by').notNull().references(() => users.id),
+    createdBy: uuid('created_by')
+      .notNull()
+      .references(() => users.id),
     approvedBy: uuid('approved_by').references(() => users.id),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [
+  (t) => [
     index('announcements_org_idx').on(t.orgId, t.createdAt),
     index('announcements_space_idx').on(t.spaceId, t.createdAt),
-  ]
+  ],
 );
 
 // One row per platform per announcement — rendered once, fanned out to all channels
@@ -304,10 +342,10 @@ export const variants = pgTable(
       .references(() => announcements.id, { onDelete: 'cascade' }),
     platform: text('platform').notNull(),
     payload: jsonb('payload').notNull(), // {title, text} or platform-specific structure
-    waCategory:    text('wa_category'),    // 'marketing' | 'utility' | 'authentication' — set by AI classifier
+    waCategory: text('wa_category'), // 'marketing' | 'utility' | 'authentication' — set by AI classifier
     viberCategory: text('viber_category'), // 'promotional' | 'transactional' — set by AI classifier
   },
-  t => [unique().on(t.announcementId, t.platform)]
+  (t) => [unique().on(t.announcementId, t.platform)],
 );
 
 // One row per channel per announcement — per-channel send outcome
@@ -318,21 +356,23 @@ export const deliveryLog = pgTable(
     announcementId: uuid('announcement_id')
       .notNull()
       .references(() => announcements.id, { onDelete: 'cascade' }),
-    channelId: uuid('channel_id').notNull().references(() => channels.id),
+    channelId: uuid('channel_id')
+      .notNull()
+      .references(() => channels.id),
     status: text('status').notNull().default('pending'),
     // 'pending' | 'sent' | 'failed' | 'skipped'
     sentAt: timestamp('sent_at', { withTimezone: true }),
     error: text('error'),
     messageId: text('message_id'), // platform message ID (for threading, ack tracking)
     attemptCount: integer('attempt_count').notNull().default(0),
-    waCreditsCharged:    integer('wa_credits_charged'),    // credits deducted for this WA delivery
+    waCreditsCharged: integer('wa_credits_charged'), // credits deducted for this WA delivery
     viberCreditsCharged: integer('viber_credits_charged'), // credits deducted for this Viber delivery
   },
-  t => [
+  (t) => [
     unique().on(t.announcementId, t.channelId),
     index('delivery_log_announcement_idx').on(t.announcementId),
     index('delivery_log_channel_idx').on(t.channelId),
-  ]
+  ],
 );
 
 // ─── BLOCK LIST ─────────────────────────────────────────────────────────────
@@ -341,13 +381,15 @@ export const blockList = pgTable(
   'block_list',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    orgId: uuid('org_id').notNull().references(() => orgs.id),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id),
     identifier: text('identifier').notNull(), // email, phone, Telegram @username, etc.
     platform: text('platform'), // null = block on all platforms
     reason: text('reason'), // 'unsubscribe' | 'bounce' | 'manual' | 'stop'
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [unique().on(t.orgId, t.identifier, t.platform)]
+  (t) => [unique().on(t.orgId, t.identifier, t.platform)],
 );
 
 // ─── ORG LABELS ─────────────────────────────────────────────────────────────
@@ -356,11 +398,13 @@ export const orgLabels = pgTable(
   'org_labels',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    orgId: uuid('org_id').notNull().references(() => orgs.id),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id),
     name: text('name').notNull(),
     color: text('color'),
   },
-  t => [unique().on(t.orgId, t.name)]
+  (t) => [unique().on(t.orgId, t.name)],
 );
 
 // ─── AUDIT LOG ──────────────────────────────────────────────────────────────
@@ -369,9 +413,13 @@ export const auditLog = pgTable(
   'audit_log',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    orgId: uuid('org_id').notNull().references(() => orgs.id),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id),
     spaceId: uuid('space_id').references(() => spaces.id, { onDelete: 'set null' }), // null for org-level actions
-    actorId: uuid('actor_id').notNull().references(() => users.id),
+    actorId: uuid('actor_id')
+      .notNull()
+      .references(() => users.id),
     action: text('action').notNull(), // 'announcement.sent' | 'member.invited' | etc.
     targetType: text('target_type'), // 'announcement' | 'member' | 'space' | 'channel' | etc.
     targetId: text('target_id'),
@@ -379,63 +427,70 @@ export const auditLog = pgTable(
     ipAddress: inet('ip_address'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [
+  (t) => [
     index('audit_log_org_idx').on(t.orgId, t.createdAt),
     index('audit_log_space_idx').on(t.spaceId, t.createdAt),
     index('audit_log_actor_idx').on(t.actorId, t.createdAt),
-  ]
+  ],
 );
-
 
 // ─── REMINDERS ───────────────────────────────────────────────────────────────
 
 export const reminderConfigs = pgTable(
   'reminder_configs',
   {
-    id:            uuid('id').primaryKey().defaultRandom(),
-    orgId:         uuid('org_id').notNull().references(() => orgs.id),
-    spaceId:       uuid('space_id').notNull().references(() => spaces.id),
-    title:         text('title').notNull(),
-    message:       text('message').notNull(),
-    status:        text('status').notNull().default('active'),
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id),
+    spaceId: uuid('space_id')
+      .notNull()
+      .references(() => spaces.id),
+    title: text('title').notNull(),
+    message: text('message').notNull(),
+    status: text('status').notNull().default('active'),
     intervalHours: integer('interval_hours').notNull().default(24),
-    deadlineAt:    timestamp('deadline_at', { withTimezone: true }),
-    maxSends:      integer('max_sends').notNull().default(10),
-    createdBy:     uuid('created_by').notNull().references(() => users.id),
-    createdAt:     timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    updatedAt:     timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    deadlineAt: timestamp('deadline_at', { withTimezone: true }),
+    maxSends: integer('max_sends').notNull().default(10),
+    createdBy: uuid('created_by')
+      .notNull()
+      .references(() => users.id),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [
-    index('reminder_configs_org_idx').on(t.orgId),
-    index('reminder_configs_space_idx').on(t.spaceId),
-  ]
+  (t) => [index('reminder_configs_org_idx').on(t.orgId), index('reminder_configs_space_idx').on(t.spaceId)],
 );
 
 export const reminderTargets = pgTable(
   'reminder_targets',
   {
-    id:             uuid('id').primaryKey().defaultRandom(),
-    reminderId:     uuid('reminder_id').notNull().references(() => reminderConfigs.id, { onDelete: 'cascade' }),
-    channelId:      uuid('channel_id').notNull().references(() => channels.id),
-    status:         text('status').notNull().default('pending'),
-    sendCount:      integer('send_count').notNull().default(0),
-    lastSentAt:     timestamp('last_sent_at', { withTimezone: true }),
+    id: uuid('id').primaryKey().defaultRandom(),
+    reminderId: uuid('reminder_id')
+      .notNull()
+      .references(() => reminderConfigs.id, { onDelete: 'cascade' }),
+    channelId: uuid('channel_id')
+      .notNull()
+      .references(() => channels.id),
+    status: text('status').notNull().default('pending'),
+    sendCount: integer('send_count').notNull().default(0),
+    lastSentAt: timestamp('last_sent_at', { withTimezone: true }),
     acknowledgedAt: timestamp('acknowledged_at', { withTimezone: true }),
-    createdAt:      timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [
+  (t) => [
     unique().on(t.reminderId, t.channelId),
     index('reminder_targets_reminder_idx').on(t.reminderId),
     index('reminder_targets_status_idx').on(t.status),
-  ]
+  ],
 );
-
 
 // ─── OUTBOUND WEBHOOKS ───────────────────────────────────────────────────────
 
 export const outboundWebhooks = pgTable('outbound_webhooks', {
   id: uuid('id').primaryKey().defaultRandom(),
-  orgId: uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
+  orgId: uuid('org_id')
+    .notNull()
+    .references(() => orgs.id, { onDelete: 'cascade' }),
   name: text('name').notNull(),
   url: text('url').notNull(),
   events: text('events').array().notNull().default([]),
@@ -447,33 +502,41 @@ export const outboundWebhooks = pgTable('outbound_webhooks', {
 export const outboundWebhookDeliveries = pgTable(
   'outbound_webhook_deliveries',
   {
-    id:            uuid('id').primaryKey().defaultRandom(),
-    webhookId:     uuid('webhook_id').notNull().references(() => outboundWebhooks.id, { onDelete: 'cascade' }),
-    orgId:         uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
-    eventType:     text('event_type').notNull(),
-    payload:       jsonb('payload').notNull(),
-    status:        text('status').notNull().default('pending'),
-    attemptCount:  integer('attempt_count').notNull().default(0),
+    id: uuid('id').primaryKey().defaultRandom(),
+    webhookId: uuid('webhook_id')
+      .notNull()
+      .references(() => outboundWebhooks.id, { onDelete: 'cascade' }),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    eventType: text('event_type').notNull(),
+    payload: jsonb('payload').notNull(),
+    status: text('status').notNull().default('pending'),
+    attemptCount: integer('attempt_count').notNull().default(0),
     nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true }),
     responseStatus: integer('response_status'),
-    responseMs:    integer('response_ms'),
-    error:         text('error'),
-    createdAt:     timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    deliveredAt:   timestamp('delivered_at', { withTimezone: true }),
+    responseMs: integer('response_ms'),
+    error: text('error'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    deliveredAt: timestamp('delivered_at', { withTimezone: true }),
   },
-  t => [
+  (t) => [
     index('owdel_webhook_idx').on(t.webhookId),
     index('owdel_org_idx').on(t.orgId),
     index('owdel_created_idx').on(t.createdAt),
-  ]
+  ],
 );
 
 // ─── AGENT TRIGGER RULES ─────────────────────────────────────────────────────
 
 export const agentTriggerRules = pgTable('agent_trigger_rules', {
   id: uuid('id').primaryKey().defaultRandom(),
-  orgId: uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
-  spaceId: uuid('space_id').notNull().references(() => spaces.id, { onDelete: 'cascade' }),
+  orgId: uuid('org_id')
+    .notNull()
+    .references(() => orgs.id, { onDelete: 'cascade' }),
+  spaceId: uuid('space_id')
+    .notNull()
+    .references(() => spaces.id, { onDelete: 'cascade' }),
   name: text('name').notNull(),
   source: text('source').notNull(),
   autoApprove: boolean('auto_approve').notNull().default(false),
@@ -489,8 +552,12 @@ export const monitoredMessages = pgTable(
   'monitored_messages',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    orgId: uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
-    channelId: uuid('channel_id').notNull().references(() => channels.id, { onDelete: 'cascade' }),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    channelId: uuid('channel_id')
+      .notNull()
+      .references(() => channels.id, { onDelete: 'cascade' }),
     externalMsgId: text('external_msg_id'),
     senderId: text('sender_id'),
     senderName: text('sender_name'),
@@ -506,19 +573,24 @@ export const monitoredMessages = pgTable(
     receivedAt: timestamp('received_at', { withTimezone: true }).notNull().defaultNow(),
     resolvedAt: timestamp('resolved_at', { withTimezone: true }),
   },
-  t => [
+  (t) => [
     index('monitored_messages_org_idx').on(t.orgId, t.receivedAt),
     index('monitored_messages_channel_idx').on(t.channelId, t.receivedAt),
     index('monitored_messages_status_idx').on(t.orgId, t.status),
-  ]
+  ],
 );
 
 export const routingRules = pgTable('routing_rules', {
   id: uuid('id').primaryKey().defaultRandom(),
-  orgId: uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
+  orgId: uuid('org_id')
+    .notNull()
+    .references(() => orgs.id, { onDelete: 'cascade' }),
   spaceId: uuid('space_id').references(() => spaces.id, { onDelete: 'cascade' }),
   name: text('name').notNull(),
-  conditions: jsonb('conditions').$type<Array<{ field: string; operator: string; value: unknown }>>().notNull().default([]),
+  conditions: jsonb('conditions')
+    .$type<Array<{ field: string; operator: string; value: unknown }>>()
+    .notNull()
+    .default([]),
   destinations: jsonb('destinations').$type<Array<Record<string, unknown>>>().notNull().default([]),
   sortOrder: integer('sort_order').notNull().default(0),
   enabled: boolean('enabled').notNull().default(true),
@@ -528,8 +600,12 @@ export const routingRules = pgTable('routing_rules', {
 
 export const notificationPreferences = pgTable('notification_preferences', {
   id: uuid('id').primaryKey().defaultRandom(),
-  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
-  orgId: uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  orgId: uuid('org_id')
+    .notNull()
+    .references(() => orgs.id, { onDelete: 'cascade' }),
   emailOn: jsonb('email_on').$type<string[]>().notNull().default(['send_failed', 'channel_disconnected']),
   slackOn: jsonb('slack_on').$type<string[]>().notNull().default([]),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -537,7 +613,9 @@ export const notificationPreferences = pgTable('notification_preferences', {
 
 export const labels = pgTable('labels', {
   id: uuid('id').primaryKey().defaultRandom(),
-  orgId: uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
+  orgId: uuid('org_id')
+    .notNull()
+    .references(() => orgs.id, { onDelete: 'cascade' }),
   name: text('name').notNull(),
   color: text('color'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -547,8 +625,12 @@ export const labels = pgTable('labels', {
 
 export const announcementTemplates = pgTable('announcement_templates', {
   id: uuid('id').primaryKey().defaultRandom(),
-  orgId: uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
-  createdBy: uuid('created_by').notNull().references(() => users.id),
+  orgId: uuid('org_id')
+    .notNull()
+    .references(() => orgs.id, { onDelete: 'cascade' }),
+  createdBy: uuid('created_by')
+    .notNull()
+    .references(() => users.id),
   name: text('name').notNull(),
   category: text('category'),
   description: text('description'),
@@ -564,14 +646,18 @@ export const announcementVersions = pgTable(
   'announcement_versions',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    announcementId: uuid('announcement_id').notNull().references(() => announcements.id, { onDelete: 'cascade' }),
+    announcementId: uuid('announcement_id')
+      .notNull()
+      .references(() => announcements.id, { onDelete: 'cascade' }),
     version: integer('version').notNull(),
     source: text('source').notNull(),
-    savedBy: uuid('saved_by').notNull().references(() => users.id),
+    savedBy: uuid('saved_by')
+      .notNull()
+      .references(() => users.id),
     saveType: text('save_type').notNull().default('manual'), // 'manual' | 'auto' | 'ai' | 'submit'
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [unique().on(t.announcementId, t.version), index('ann_versions_ann_idx').on(t.announcementId)]
+  (t) => [unique().on(t.announcementId, t.version), index('ann_versions_ann_idx').on(t.announcementId)],
 );
 
 // ─── LINK CLICKS (§8.8) ─────────────────────────────────────────────────────
@@ -580,7 +666,9 @@ export const linkClicks = pgTable(
   'link_clicks',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    announcementId: uuid('announcement_id').notNull().references(() => announcements.id, { onDelete: 'cascade' }),
+    announcementId: uuid('announcement_id')
+      .notNull()
+      .references(() => announcements.id, { onDelete: 'cascade' }),
     partnerId: uuid('partner_id').references(() => partners.id, { onDelete: 'set null' }),
     channelId: uuid('channel_id').references(() => channels.id, { onDelete: 'set null' }),
     originalUrl: text('original_url').notNull(),
@@ -590,7 +678,7 @@ export const linkClicks = pgTable(
     lastClickedAt: timestamp('last_clicked_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [index('link_clicks_ann_idx').on(t.announcementId)]
+  (t) => [index('link_clicks_ann_idx').on(t.announcementId)],
 );
 
 // ─── FREQUENCY LOG (§6.6) ───────────────────────────────────────────────────
@@ -599,20 +687,29 @@ export const frequencyLog = pgTable(
   'frequency_log',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    orgId: uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
-    partnerId: uuid('partner_id').notNull().references(() => partners.id, { onDelete: 'cascade' }),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    partnerId: uuid('partner_id')
+      .notNull()
+      .references(() => partners.id, { onDelete: 'cascade' }),
     announcementId: uuid('announcement_id').references(() => announcements.id, { onDelete: 'set null' }),
     sentAt: timestamp('sent_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [index('freq_log_partner_sent_idx').on(t.partnerId, t.sentAt)]
+  (t) => [index('freq_log_partner_sent_idx').on(t.partnerId, t.sentAt)],
 );
 
 // ─── PARTNER PORTAL TOKENS (§5.16) ──────────────────────────────────────────
 
 export const partnerPortalTokens = pgTable('partner_portal_tokens', {
   id: uuid('id').primaryKey().defaultRandom(),
-  orgId: uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
-  partnerId: uuid('partner_id').notNull().references(() => partners.id, { onDelete: 'cascade' }).unique(),
+  orgId: uuid('org_id')
+    .notNull()
+    .references(() => orgs.id, { onDelete: 'cascade' }),
+  partnerId: uuid('partner_id')
+    .notNull()
+    .references(() => partners.id, { onDelete: 'cascade' })
+    .unique(),
   token: text('token').notNull().unique(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   lastAccessedAt: timestamp('last_accessed_at', { withTimezone: true }),
@@ -624,7 +721,9 @@ export const emailBounces = pgTable(
   'email_bounces',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    orgId: uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
     channelId: uuid('channel_id').references(() => channels.id, { onDelete: 'set null' }),
     email: text('email').notNull(),
     bounceType: text('bounce_type').notNull(), // 'hard' | 'soft'
@@ -632,14 +731,17 @@ export const emailBounces = pgTable(
     attemptCount: integer('attempt_count').notNull().default(1),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [index('email_bounces_org_idx').on(t.orgId, t.createdAt)]
+  (t) => [index('email_bounces_org_idx').on(t.orgId, t.createdAt)],
 );
 
 // ─── WHATSAPP SESSIONS (§5.5) ────────────────────────────────────────────────
 
 export const whatsappSessions = pgTable('whatsapp_sessions', {
   id: uuid('id').primaryKey().defaultRandom(),
-  channelId: uuid('channel_id').notNull().references(() => channels.id, { onDelete: 'cascade' }).unique(),
+  channelId: uuid('channel_id')
+    .notNull()
+    .references(() => channels.id, { onDelete: 'cascade' })
+    .unique(),
   sessionExpiresAt: timestamp('session_expires_at', { withTimezone: true }),
   fallbackTemplateId: text('fallback_template_id'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -650,11 +752,17 @@ export const whatsappSessions = pgTable('whatsapp_sessions', {
 
 export const correctionLog = pgTable('correction_log', {
   id: uuid('id').primaryKey().defaultRandom(),
-  announcementId: uuid('announcement_id').notNull().references(() => announcements.id, { onDelete: 'cascade' }),
-  orgId: uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
+  announcementId: uuid('announcement_id')
+    .notNull()
+    .references(() => announcements.id, { onDelete: 'cascade' }),
+  orgId: uuid('org_id')
+    .notNull()
+    .references(() => orgs.id, { onDelete: 'cascade' }),
   correctedSource: text('corrected_source').notNull(),
   correctionType: text('correction_type').notNull().default('both'), // 'edit' | 'follow_up' | 'both'
-  correctedBy: uuid('corrected_by').notNull().references(() => users.id),
+  correctedBy: uuid('corrected_by')
+    .notNull()
+    .references(() => users.id),
   status: text('status').notNull().default('pending'), // 'pending' | 'sent' | 'failed'
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
@@ -665,16 +773,17 @@ export const approvalVotes = pgTable(
   'approval_votes',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    announcementId: uuid('announcement_id').notNull().references(() => announcements.id, { onDelete: 'cascade' }),
-    approverId: uuid('approver_id').notNull().references(() => users.id),
+    announcementId: uuid('announcement_id')
+      .notNull()
+      .references(() => announcements.id, { onDelete: 'cascade' }),
+    approverId: uuid('approver_id')
+      .notNull()
+      .references(() => users.id),
     vote: text('vote').notNull(), // 'approved' | 'rejected'
     note: text('note'),
     votedAt: timestamp('voted_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [
-    unique().on(t.announcementId, t.approverId),
-    index('approval_votes_ann_idx').on(t.announcementId),
-  ]
+  (t) => [unique().on(t.announcementId, t.approverId), index('approval_votes_ann_idx').on(t.announcementId)],
 );
 
 // ─── CRM CONNECTIONS (§14.1) ─────────────────────────────────────────────────
@@ -683,14 +792,16 @@ export const crmConnections = pgTable(
   'crm_connections',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    orgId: uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
     provider: text('provider').notNull(), // 'hubspot' | 'salesforce' | 'pipedrive' | 'attio'
     status: text('status').notNull().default('pending'), // 'pending' | 'connected' | 'error'
     meta: jsonb('meta'), // {access_token, refresh_token, portal_id, ...}
     lastSyncedAt: timestamp('last_synced_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [unique().on(t.orgId, t.provider)]
+  (t) => [unique().on(t.orgId, t.provider)],
 );
 
 // ─── ANNOUNCEMENT ACKS (§8.6, §19) ──────────────────────────────────────────
@@ -699,8 +810,12 @@ export const announcementAcks = pgTable(
   'announcement_acks',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    announcementId: uuid('announcement_id').notNull().references(() => announcements.id, { onDelete: 'cascade' }),
-    partnerId: uuid('partner_id').notNull().references(() => partners.id, { onDelete: 'cascade' }),
+    announcementId: uuid('announcement_id')
+      .notNull()
+      .references(() => announcements.id, { onDelete: 'cascade' }),
+    partnerId: uuid('partner_id')
+      .notNull()
+      .references(() => partners.id, { onDelete: 'cascade' }),
     channelId: uuid('channel_id').references(() => channels.id, { onDelete: 'set null' }),
     status: text('status').notNull().default('pending'), // 'pending' | 'acknowledged' | 'extended'
     ackToken: text('ack_token').unique(),
@@ -710,11 +825,11 @@ export const announcementAcks = pgTable(
     platform: text('platform'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [
+  (t) => [
     unique().on(t.announcementId, t.partnerId),
     index('ann_acks_ann_idx').on(t.announcementId),
     index('ann_acks_partner_idx').on(t.partnerId),
-  ]
+  ],
 );
 
 // ─── ACK CONFIGS (§19.8) ─────────────────────────────────────────────────────
@@ -722,21 +837,22 @@ export const announcementAcks = pgTable(
 export const announcementAckConfigs = pgTable(
   'announcement_ack_configs',
   {
-    id:             uuid('id').primaryKey().defaultRandom(),
-    announcementId: uuid('announcement_id').notNull().references(() => announcements.id, { onDelete: 'cascade' }),
-    orgId:          uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
-    intervalHours:  integer('interval_hours').notNull().default(24),
-    deadlineAt:     timestamp('deadline_at', { withTimezone: true }).notNull(),
-    maxReminders:   integer('max_reminders').notNull().default(3),
+    id: uuid('id').primaryKey().defaultRandom(),
+    announcementId: uuid('announcement_id')
+      .notNull()
+      .references(() => announcements.id, { onDelete: 'cascade' }),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    intervalHours: integer('interval_hours').notNull().default(24),
+    deadlineAt: timestamp('deadline_at', { withTimezone: true }).notNull(),
+    maxReminders: integer('max_reminders').notNull().default(3),
     allowExtension: boolean('allow_extension').notNull().default(true),
-    status:         text('status').notNull().default('active'),
-    createdAt:      timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    updatedAt:      timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    status: text('status').notNull().default('active'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [
-    unique('ack_cfg_ann_unique').on(t.announcementId),
-    index('ack_configs_org_idx').on(t.orgId),
-  ]
+  (t) => [unique('ack_cfg_ann_unique').on(t.announcementId), index('ack_configs_org_idx').on(t.orgId)],
 );
 
 // ─── CAMPAIGNS (§27) ─────────────────────────────────────────────────────────
@@ -744,31 +860,36 @@ export const announcementAckConfigs = pgTable(
 export const campaigns = pgTable(
   'campaigns',
   {
-    id:          uuid('id').primaryKey().defaultRandom(),
-    orgId:       uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
-    spaceId:     uuid('space_id').notNull().references(() => spaces.id, { onDelete: 'cascade' }),
-    name:        text('name').notNull(),
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    spaceId: uuid('space_id')
+      .notNull()
+      .references(() => spaces.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
     description: text('description'),
-    status:      text('status').notNull().default('draft'), // draft | active | completed | archived
-    createdBy:   uuid('created_by').references(() => users.id),
-    createdAt:   timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    updatedAt:   timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    status: text('status').notNull().default('draft'), // draft | active | completed | archived
+    createdBy: uuid('created_by').references(() => users.id),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [
-    index('campaigns_space_idx').on(t.spaceId),
-    index('campaigns_org_idx').on(t.orgId),
-  ]
+  (t) => [index('campaigns_space_idx').on(t.spaceId), index('campaigns_org_idx').on(t.orgId)],
 );
 
 export const campaignAnnouncements = pgTable(
   'campaign_announcements',
   {
-    id:             uuid('id').primaryKey().defaultRandom(),
-    campaignId:     uuid('campaign_id').notNull().references(() => campaigns.id, { onDelete: 'cascade' }),
-    announcementId: uuid('announcement_id').notNull().references(() => announcements.id, { onDelete: 'cascade' }),
-    sendOrder:      integer('send_order').notNull().default(0),
+    id: uuid('id').primaryKey().defaultRandom(),
+    campaignId: uuid('campaign_id')
+      .notNull()
+      .references(() => campaigns.id, { onDelete: 'cascade' }),
+    announcementId: uuid('announcement_id')
+      .notNull()
+      .references(() => announcements.id, { onDelete: 'cascade' }),
+    sendOrder: integer('send_order').notNull().default(0),
   },
-  t => [unique().on(t.campaignId, t.announcementId)]
+  (t) => [unique().on(t.campaignId, t.announcementId)],
 );
 
 // ─── RELATIONS ────────────────────────────────────────────────────────────────
@@ -779,7 +900,7 @@ export const spacesRelations = relations(spaces, ({ many }) => ({
 
 export const spaceMembersRelations = relations(spaceMembers, ({ one }) => ({
   space: one(spaces, { fields: [spaceMembers.spaceId], references: [spaces.id] }),
-  user:  one(users,  { fields: [spaceMembers.userId],  references: [users.id] }),
+  user: one(users, { fields: [spaceMembers.userId], references: [users.id] }),
 }));
 
 export const channelsRelations = relations(channels, ({ many }) => ({
@@ -792,71 +913,77 @@ export const reminderConfigsRelations = relations(reminderConfigs, ({ many }) =>
 
 export const reminderTargetsRelations = relations(reminderTargets, ({ one }) => ({
   reminder: one(reminderConfigs, { fields: [reminderTargets.reminderId], references: [reminderConfigs.id] }),
-  channel:  one(channels,        { fields: [reminderTargets.channelId],  references: [channels.id] }),
+  channel: one(channels, { fields: [reminderTargets.channelId], references: [channels.id] }),
 }));
-
 
 // ─── BETTER AUTH TABLES ───────────────────────────────────────────────────────
 // These must match migration 0002_auth_tables.sql exactly.
 // BA uses singular table names; our app tables use plural.
 
 export const baUser = pgTable('user', {
-  id:               text('id').primaryKey(),
-  name:             text('name').notNull(),
-  firstName:        text('first_name').notNull().default(''),
-  lastName:         text('last_name').notNull().default(''),
-  email:            text('email').notNull().unique(),
-  emailVerified:    boolean('email_verified').notNull().default(false),
-  image:            text('image'),
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  firstName: text('first_name').notNull().default(''),
+  lastName: text('last_name').notNull().default(''),
+  email: text('email').notNull().unique(),
+  emailVerified: boolean('email_verified').notNull().default(false),
+  image: text('image'),
   twoFactorEnabled: boolean('two_factor_enabled').default(false),
-  createdAt:        timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  updatedAt:        timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
 export const baSession = pgTable('session', {
-  id:          text('id').primaryKey(),
-  expiresAt:   timestamp('expires_at', { withTimezone: true }).notNull(),
-  token:       text('token').notNull().unique(),
-  createdAt:   timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  updatedAt:   timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-  ipAddress:   text('ip_address'),
-  userAgent:   text('user_agent'),
-  userId:      text('user_id').notNull().references(() => baUser.id, { onDelete: 'cascade' }),
+  id: text('id').primaryKey(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  token: text('token').notNull().unique(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  ipAddress: text('ip_address'),
+  userAgent: text('user_agent'),
+  userId: text('user_id')
+    .notNull()
+    .references(() => baUser.id, { onDelete: 'cascade' }),
 });
 
 export const baAccount = pgTable('account', {
-  id:                     text('id').primaryKey(),
-  accountId:              text('account_id').notNull(),
-  providerId:             text('provider_id').notNull(),
-  userId:                 text('user_id').notNull().references(() => baUser.id, { onDelete: 'cascade' }),
-  accessToken:            text('access_token'),
-  refreshToken:           text('refresh_token'),
-  idToken:                text('id_token'),
-  accessTokenExpiresAt:   timestamp('access_token_expires_at', { withTimezone: true }),
-  refreshTokenExpiresAt:  timestamp('refresh_token_expires_at', { withTimezone: true }),
-  scope:                  text('scope'),
-  password:               text('password'),
-  createdAt:              timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  updatedAt:              timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  id: text('id').primaryKey(),
+  accountId: text('account_id').notNull(),
+  providerId: text('provider_id').notNull(),
+  userId: text('user_id')
+    .notNull()
+    .references(() => baUser.id, { onDelete: 'cascade' }),
+  accessToken: text('access_token'),
+  refreshToken: text('refresh_token'),
+  idToken: text('id_token'),
+  accessTokenExpiresAt: timestamp('access_token_expires_at', { withTimezone: true }),
+  refreshTokenExpiresAt: timestamp('refresh_token_expires_at', { withTimezone: true }),
+  scope: text('scope'),
+  password: text('password'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
 export const baVerification = pgTable('verification', {
-  id:         text('id').primaryKey(),
+  id: text('id').primaryKey(),
   identifier: text('identifier').notNull(),
-  value:      text('value').notNull(),
-  expiresAt:  timestamp('expires_at', { withTimezone: true }).notNull(),
-  createdAt:  timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  updatedAt:  timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  value: text('value').notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
 export const baTwoFactor = pgTable('two_factor', {
-  id:                      text('id').primaryKey(),
-  secret:                  text('secret').notNull(),
-  backupCodes:             text('backup_codes').notNull(),
-  userId:                  text('user_id').notNull().references(() => baUser.id, { onDelete: 'cascade' }).unique(),
-  verified:                boolean('verified').default(true),
+  id: text('id').primaryKey(),
+  secret: text('secret').notNull(),
+  backupCodes: text('backup_codes').notNull(),
+  userId: text('user_id')
+    .notNull()
+    .references(() => baUser.id, { onDelete: 'cascade' })
+    .unique(),
+  verified: boolean('verified').default(true),
   failedVerificationCount: integer('failed_verification_count').default(0),
-  lockedUntil:             timestamp('locked_until', { withTimezone: true }),
+  lockedUntil: timestamp('locked_until', { withTimezone: true }),
 });
 
 export const deliveryLogRelations = relations(deliveryLog, ({ one }) => ({
@@ -868,7 +995,10 @@ export const deliveryLogRelations = relations(deliveryLog, ({ one }) => ({
 
 export const ssoConfigs = pgTable('sso_configs', {
   id: uuid('id').primaryKey().defaultRandom(),
-  orgId: uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }).unique(),
+  orgId: uuid('org_id')
+    .notNull()
+    .references(() => orgs.id, { onDelete: 'cascade' })
+    .unique(),
   provider: text('provider').notNull().default('saml'),
   idpEntityId: text('idp_entity_id'),
   idpMetadataUrl: text('idp_metadata_url'),
@@ -885,8 +1015,12 @@ export const ssoConfigs = pgTable('sso_configs', {
 
 export const apiKeys = pgTable('api_keys', {
   id: uuid('id').primaryKey().defaultRandom(),
-  orgId: uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
-  createdBy: uuid('created_by').notNull().references(() => users.id),
+  orgId: uuid('org_id')
+    .notNull()
+    .references(() => orgs.id, { onDelete: 'cascade' }),
+  createdBy: uuid('created_by')
+    .notNull()
+    .references(() => users.id),
   name: text('name').notNull(),
   scopes: text('scopes').array().notNull().default([]),
   keyHash: text('key_hash').notNull().unique(),
@@ -899,7 +1033,9 @@ export const apiKeys = pgTable('api_keys', {
 
 export const scimTokens = pgTable('scim_tokens', {
   id: uuid('id').primaryKey().defaultRandom(),
-  orgId: uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
+  orgId: uuid('org_id')
+    .notNull()
+    .references(() => orgs.id, { onDelete: 'cascade' }),
   name: text('name').notNull().default('Default'),
   tokenHash: text('token_hash').notNull().unique(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -910,7 +1046,9 @@ export const scimTokens = pgTable('scim_tokens', {
 
 export const endpointMonitors = pgTable('endpoint_monitors', {
   id: uuid('id').primaryKey().defaultRandom(),
-  orgId: uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
+  orgId: uuid('org_id')
+    .notNull()
+    .references(() => orgs.id, { onDelete: 'cascade' }),
   name: text('name').notNull(),
   url: text('url').notNull(),
   method: text('method').notNull().default('GET'),
@@ -954,7 +1092,9 @@ export const endpointMonitorResults = pgTable(
   'endpoint_monitor_results',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    monitorId: uuid('monitor_id').notNull().references(() => endpointMonitors.id, { onDelete: 'cascade' }),
+    monitorId: uuid('monitor_id')
+      .notNull()
+      .references(() => endpointMonitors.id, { onDelete: 'cascade' }),
     statusCode: integer('status_code'),
     responseTimeMs: integer('response_time_ms'),
     isUp: boolean('is_up').notNull(),
@@ -962,16 +1102,20 @@ export const endpointMonitorResults = pgTable(
     resultType: text('result_type').notNull().default('check'),
     checkedAt: timestamp('checked_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [index('emr_monitor_checked_idx').on(t.monitorId, t.checkedAt)]
+  (t) => [index('emr_monitor_checked_idx').on(t.monitorId, t.checkedAt)],
 );
 
 export const endpointMonitorMaintenanceWindows = pgTable('endpoint_monitor_maintenance_windows', {
   id: uuid('id').primaryKey().defaultRandom(),
-  monitorId: uuid('monitor_id').notNull().references(() => endpointMonitors.id, { onDelete: 'cascade' }),
+  monitorId: uuid('monitor_id')
+    .notNull()
+    .references(() => endpointMonitors.id, { onDelete: 'cascade' }),
   label: text('label'),
   startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),
   endsAt: timestamp('ends_at', { withTimezone: true }).notNull(),
-  createdBy: uuid('created_by').notNull().references(() => users.id),
+  createdBy: uuid('created_by')
+    .notNull()
+    .references(() => users.id),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -980,19 +1124,23 @@ export const endpointMonitorMaintenanceWindows = pgTable('endpoint_monitor_maint
 export const endpointMonitorPartnerMappings = pgTable(
   'endpoint_monitor_partner_mappings',
   {
-    id:         uuid('id').primaryKey().defaultRandom(),
-    monitorId:  uuid('monitor_id').notNull().references(() => endpointMonitors.id, { onDelete: 'cascade' }),
-    arrayPath:  text('array_path').notNull(),
-    idField:    text('id_field').notNull(),
+    id: uuid('id').primaryKey().defaultRandom(),
+    monitorId: uuid('monitor_id')
+      .notNull()
+      .references(() => endpointMonitors.id, { onDelete: 'cascade' }),
+    arrayPath: text('array_path').notNull(),
+    idField: text('id_field').notNull(),
     fieldValue: text('field_value').notNull(),
-    partnerId:  uuid('partner_id').notNull().references(() => partners.id, { onDelete: 'cascade' }),
-    createdAt:  timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    partnerId: uuid('partner_id')
+      .notNull()
+      .references(() => partners.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [
+  (t) => [
     unique('emp_unique').on(t.monitorId, t.arrayPath, t.idField, t.fieldValue),
     index('emp_monitor_idx').on(t.monitorId),
     index('emp_partner_idx').on(t.partnerId),
-  ]
+  ],
 );
 
 // ─── ENDPOINT MONITOR ROUTING RULES (§11.9) ──────────────────────────────────
@@ -1000,53 +1148,62 @@ export const endpointMonitorPartnerMappings = pgTable(
 export const endpointMonitorRules = pgTable(
   'endpoint_monitor_rules',
   {
-    id:              uuid('id').primaryKey().defaultRandom(),
-    monitorId:       uuid('monitor_id').notNull().references(() => endpointMonitors.id, { onDelete: 'cascade' }),
-    orgId:           uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
-    name:            text('name').notNull(),
-    enabled:         boolean('enabled').notNull().default(true),
-    stopOnMatch:     boolean('stop_on_match').notNull().default(false),
+    id: uuid('id').primaryKey().defaultRandom(),
+    monitorId: uuid('monitor_id')
+      .notNull()
+      .references(() => endpointMonitors.id, { onDelete: 'cascade' }),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    enabled: boolean('enabled').notNull().default(true),
+    stopOnMatch: boolean('stop_on_match').notNull().default(false),
     cooldownMinutes: integer('cooldown_minutes').notNull().default(60),
-    lastFiredAt:     timestamp('last_fired_at', { withTimezone: true }),
-    createdAt:       timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    lastFiredAt: timestamp('last_fired_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [
-    index('monitor_rules_monitor_idx').on(t.monitorId),
-    index('monitor_rules_org_idx').on(t.orgId),
-  ]
+  (t) => [index('monitor_rules_monitor_idx').on(t.monitorId), index('monitor_rules_org_idx').on(t.orgId)],
 );
 
 export const endpointMonitorRuleConditions = pgTable(
   'endpoint_monitor_rule_conditions',
   {
-    id:       uuid('id').primaryKey().defaultRandom(),
-    ruleId:   uuid('rule_id').notNull().references(() => endpointMonitorRules.id, { onDelete: 'cascade' }),
-    field:    text('field').notNull(),    // 'status_code' | 'response_time_ms' | 'body_contains' | 'consecutive_failures'
+    id: uuid('id').primaryKey().defaultRandom(),
+    ruleId: uuid('rule_id')
+      .notNull()
+      .references(() => endpointMonitorRules.id, { onDelete: 'cascade' }),
+    field: text('field').notNull(), // 'status_code' | 'response_time_ms' | 'body_contains' | 'consecutive_failures'
     operator: text('operator').notNull(), // 'eq' | 'neq' | 'gt' | 'lt' | 'contains' | 'not_contains'
-    value:    text('value').notNull(),
+    value: text('value').notNull(),
   },
-  t => [index('monitor_rule_conditions_rule_idx').on(t.ruleId)]
+  (t) => [index('monitor_rule_conditions_rule_idx').on(t.ruleId)],
 );
 
 export const endpointMonitorRuleDestinations = pgTable(
   'endpoint_monitor_rule_destinations',
   {
-    id:     uuid('id').primaryKey().defaultRandom(),
-    ruleId: uuid('rule_id').notNull().references(() => endpointMonitorRules.id, { onDelete: 'cascade' }),
-    type:   text('type').notNull(),   // 'announce_partner' | 'announce_channel' | 'create_ticket' | 'email'
+    id: uuid('id').primaryKey().defaultRandom(),
+    ruleId: uuid('rule_id')
+      .notNull()
+      .references(() => endpointMonitorRules.id, { onDelete: 'cascade' }),
+    type: text('type').notNull(), // 'announce_partner' | 'announce_channel' | 'create_ticket' | 'email'
     config: jsonb('config').notNull().default({}),
   },
-  t => [index('monitor_rule_destinations_rule_idx').on(t.ruleId)]
+  (t) => [index('monitor_rule_destinations_rule_idx').on(t.ruleId)],
 );
 
 export const endpointMonitorRulePartnerCooldowns = pgTable(
   'endpoint_monitor_rule_partner_cooldowns',
   {
-    ruleId:      uuid('rule_id').notNull().references(() => endpointMonitorRules.id, { onDelete: 'cascade' }),
-    partnerId:   uuid('partner_id').notNull().references(() => partners.id, { onDelete: 'cascade' }),
+    ruleId: uuid('rule_id')
+      .notNull()
+      .references(() => endpointMonitorRules.id, { onDelete: 'cascade' }),
+    partnerId: uuid('partner_id')
+      .notNull()
+      .references(() => partners.id, { onDelete: 'cascade' }),
     lastFiredAt: timestamp('last_fired_at', { withTimezone: true }).notNull(),
   },
-  t => [primaryKey({ columns: [t.ruleId, t.partnerId] })]
+  (t) => [primaryKey({ columns: [t.ruleId, t.partnerId] })],
 );
 
 // ─── ACK ESCALATION (§19.9) ──────────────────────────────────────────────────
@@ -1054,50 +1211,60 @@ export const endpointMonitorRulePartnerCooldowns = pgTable(
 export const ackEscalationConfigs = pgTable(
   'ack_escalation_configs',
   {
-    id:             uuid('id').primaryKey().defaultRandom(),
-    announcementId: uuid('announcement_id').notNull().references(() => announcements.id, { onDelete: 'cascade' }),
-    orgId:          uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
-    delayHours:     integer('delay_hours').notNull().default(24),
-    createTicket:   boolean('create_ticket').notNull().default(false),
-    ticketProvider: text('ticket_provider'),   // 'linear' | 'jira'
-    ticketProject:  text('ticket_project'),
-    emailSubject:   text('email_subject'),
-    emailBody:      text('email_body'),
-    firedAt:        timestamp('fired_at', { withTimezone: true }),
-    createdAt:      timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    id: uuid('id').primaryKey().defaultRandom(),
+    announcementId: uuid('announcement_id')
+      .notNull()
+      .references(() => announcements.id, { onDelete: 'cascade' }),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    delayHours: integer('delay_hours').notNull().default(24),
+    createTicket: boolean('create_ticket').notNull().default(false),
+    ticketProvider: text('ticket_provider'), // 'linear' | 'jira'
+    ticketProject: text('ticket_project'),
+    emailSubject: text('email_subject'),
+    emailBody: text('email_body'),
+    firedAt: timestamp('fired_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [
+  (t) => [
     unique('ack_escl_ann_unique').on(t.announcementId),
     index('ack_escalation_configs_ann_idx').on(t.announcementId),
-  ]
+  ],
 );
 
 export const ackEscalationContacts = pgTable(
   'ack_escalation_contacts',
   {
-    id:        uuid('id').primaryKey().defaultRandom(),
-    configId:  uuid('config_id').notNull().references(() => ackEscalationConfigs.id, { onDelete: 'cascade' }),
-    name:      text('name').notNull(),
-    email:     text('email').notNull(),
+    id: uuid('id').primaryKey().defaultRandom(),
+    configId: uuid('config_id')
+      .notNull()
+      .references(() => ackEscalationConfigs.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    email: text('email').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [index('ack_escalation_contacts_cfg_idx').on(t.configId)]
+  (t) => [index('ack_escalation_contacts_cfg_idx').on(t.configId)],
 );
 
 export const ackEscalationEvents = pgTable(
   'ack_escalation_events',
   {
-    id:          uuid('id').primaryKey().defaultRandom(),
-    configId:    uuid('config_id').notNull().references(() => ackEscalationConfigs.id, { onDelete: 'cascade' }),
-    partnerId:   uuid('partner_id').notNull().references(() => partners.id, { onDelete: 'cascade' }),
+    id: uuid('id').primaryKey().defaultRandom(),
+    configId: uuid('config_id')
+      .notNull()
+      .references(() => ackEscalationConfigs.id, { onDelete: 'cascade' }),
+    partnerId: uuid('partner_id')
+      .notNull()
+      .references(() => partners.id, { onDelete: 'cascade' }),
     escalatedAt: timestamp('escalated_at', { withTimezone: true }).notNull().defaultNow(),
-    ticketUrl:   text('ticket_url'),
-    emailSent:   boolean('email_sent').notNull().default(false),
+    ticketUrl: text('ticket_url'),
+    emailSent: boolean('email_sent').notNull().default(false),
   },
-  t => [
+  (t) => [
     index('ack_escalation_events_cfg_idx').on(t.configId),
     index('ack_escalation_events_partner_idx').on(t.partnerId),
-  ]
+  ],
 );
 
 // ─── ADMIN AUDIT LOG ─────────────────────────────────────────────────────────
@@ -1107,9 +1274,9 @@ export const adminAuditLog = pgTable(
   'admin_audit_log',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    actorRole: text('actor_role').notNull(),   // 'admin' | 'superadmin'
-    action: text('action').notNull(),          // 'org.plan_change' | 'org.suspend' | etc.
-    targetType: text('target_type'),           // 'org' | 'plan_config' | 'user'
+    actorRole: text('actor_role').notNull(), // 'admin' | 'superadmin'
+    action: text('action').notNull(), // 'org.plan_change' | 'org.suspend' | etc.
+    targetType: text('target_type'), // 'org' | 'plan_config' | 'user'
     targetId: text('target_id'),
     targetName: text('target_name'),
     actorEmail: text('actor_email'),
@@ -1118,7 +1285,7 @@ export const adminAuditLog = pgTable(
     reason: text('reason'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [index('admin_audit_log_created_idx').on(t.createdAt)]
+  (t) => [index('admin_audit_log_created_idx').on(t.createdAt)],
 );
 
 // ─── TRIAL EVENTS ─────────────────────────────────────────────────────────────
@@ -1127,14 +1294,16 @@ export const trialEvents = pgTable(
   'trial_events',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    orgId: uuid('org_id').notNull().references(() => orgs.id),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id),
     eventType: text('event_type').notNull(), // 'extended' | 'reset' | 'converted' | 'expired'
     daysAdded: integer('days_added'),
     actorRole: text('actor_role').notNull(), // 'system' | 'admin' | 'superadmin'
     reason: text('reason'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [index('trial_events_org_idx').on(t.orgId, t.createdAt)]
+  (t) => [index('trial_events_org_idx').on(t.orgId, t.createdAt)],
 );
 
 // ─── PLAN CONFIGS ─────────────────────────────────────────────────────────────
@@ -1149,15 +1318,15 @@ export const planConfigs = pgTable('plan_configs', {
   maxEmailContacts: integer('max_email_contacts').notNull().default(500),
   emailMonthlyCap: integer('email_monthly_cap').notNull().default(10000),
   features: jsonb('features').notNull().default([]),
-  monthlyPriceCents:      integer('monthly_price_cents').notNull().default(0),
-  smsCreditMonthly:       integer('sms_credits_monthly').notNull().default(500),
-  whatsappCreditMonthly:  integer('whatsapp_credits_monthly').notNull().default(500),
-  lineCreditMonthly:      integer('line_credits_monthly').notNull().default(500),
-  viberCreditMonthly:     integer('viber_credits_monthly').notNull().default(500),
-  smsReservationCost3mo:  integer('sms_reservation_cost_3mo').notNull().default(45),
-  smsReservationCost6mo:  integer('sms_reservation_cost_6mo').notNull().default(80),
+  monthlyPriceCents: integer('monthly_price_cents').notNull().default(0),
+  smsCreditMonthly: integer('sms_credits_monthly').notNull().default(500),
+  whatsappCreditMonthly: integer('whatsapp_credits_monthly').notNull().default(500),
+  lineCreditMonthly: integer('line_credits_monthly').notNull().default(500),
+  viberCreditMonthly: integer('viber_credits_monthly').notNull().default(500),
+  smsReservationCost3mo: integer('sms_reservation_cost_3mo').notNull().default(45),
+  smsReservationCost6mo: integer('sms_reservation_cost_6mo').notNull().default(80),
   smsReservationCost12mo: integer('sms_reservation_cost_12mo').notNull().default(150),
-  annualDiscountMonths:   integer('annual_discount_months').notNull().default(10),
+  annualDiscountMonths: integer('annual_discount_months').notNull().default(10),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
@@ -1169,7 +1338,7 @@ export const adminUsers = pgTable('admin_users', {
   id: uuid('id').primaryKey().defaultRandom(),
   email: text('email').notNull().unique(),
   name: text('name').notNull(),
-  passwordHash: text('password_hash'),  // null until invite is accepted
+  passwordHash: text('password_hash'), // null until invite is accepted
   role: text('role').notNull().default('support'), // 'super_admin' | 'support' | 'growth'
   inviteToken: text('invite_token').unique(),
   inviteExpiresAt: timestamp('invite_expires_at', { withTimezone: true }),
@@ -1183,12 +1352,16 @@ export const adminUsers = pgTable('admin_users', {
 // ─── PUSH SUBSCRIPTIONS ───────────────────────────────────────────────────────
 
 export const pushSubscriptions = pgTable('push_subscriptions', {
-  id:        uuid('id').primaryKey().defaultRandom(),
-  orgId:     uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
-  userId:    uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
-  endpoint:  text('endpoint').notNull().unique(),
-  p256dh:    text('p256dh').notNull(),
-  auth:      text('auth').notNull(),
+  id: uuid('id').primaryKey().defaultRandom(),
+  orgId: uuid('org_id')
+    .notNull()
+    .references(() => orgs.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  endpoint: text('endpoint').notNull().unique(),
+  p256dh: text('p256dh').notNull(),
+  auth: text('auth').notNull(),
   userAgent: text('user_agent'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
@@ -1196,16 +1369,18 @@ export const pushSubscriptions = pgTable('push_subscriptions', {
 // ─── ADMIN SESSIONS ───────────────────────────────────────────────────────────
 
 export const adminSessions = pgTable('admin_sessions', {
-  id:          uuid('id').primaryKey().defaultRandom(),
-  jti:         text('jti').unique().notNull(),
-  userId:      uuid('user_id').notNull().references(() => adminUsers.id, { onDelete: 'cascade' }),
-  email:       text('email').notNull(),
-  role:        text('role').notNull(),
-  issuedAt:    timestamp('issued_at', { withTimezone: true }).notNull().defaultNow(),
-  expiresAt:   timestamp('expires_at', { withTimezone: true }).notNull(),
-  lastSeenAt:  timestamp('last_seen_at', { withTimezone: true }),
-  userAgent:   text('user_agent'),
-  revokedAt:   timestamp('revoked_at', { withTimezone: true }),
+  id: uuid('id').primaryKey().defaultRandom(),
+  jti: text('jti').unique().notNull(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => adminUsers.id, { onDelete: 'cascade' }),
+  email: text('email').notNull(),
+  role: text('role').notNull(),
+  issuedAt: timestamp('issued_at', { withTimezone: true }).notNull().defaultNow(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  lastSeenAt: timestamp('last_seen_at', { withTimezone: true }),
+  userAgent: text('user_agent'),
+  revokedAt: timestamp('revoked_at', { withTimezone: true }),
 });
 
 // ─── ORG OVERRIDE HISTORY ─────────────────────────────────────────────────────
@@ -1214,7 +1389,9 @@ export const orgOverrideHistory = pgTable(
   'org_override_history',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    orgId: uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
     field: text('field').notNull(),
     oldValue: text('old_value'),
     newValue: text('new_value'),
@@ -1223,7 +1400,7 @@ export const orgOverrideHistory = pgTable(
     actorEmail: text('actor_email').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [index('org_override_history_org_idx').on(t.orgId, t.createdAt)]
+  (t) => [index('org_override_history_org_idx').on(t.orgId, t.createdAt)],
 );
 
 // ─── FEATURE FLAGS ────────────────────────────────────────────────────────────
@@ -1238,7 +1415,7 @@ export const featureFlags = pgTable(
     updatedBy: text('updated_by'),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [unique().on(t.flag, t.tier)]
+  (t) => [unique().on(t.flag, t.tier)],
 );
 
 // ─── ORG FEATURE OVERRIDES ────────────────────────────────────────────────────
@@ -1247,7 +1424,9 @@ export const orgFeatureOverrides = pgTable(
   'org_feature_overrides',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    orgId: uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
     flag: text('flag').notNull(),
     enabled: boolean('enabled').notNull(),
     reason: text('reason').notNull(),
@@ -1255,7 +1434,7 @@ export const orgFeatureOverrides = pgTable(
     actorEmail: text('actor_email').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [unique().on(t.orgId, t.flag)]
+  (t) => [unique().on(t.orgId, t.flag)],
 );
 
 // ─── ADMIN APPROVAL QUEUE ─────────────────────────────────────────────────────
@@ -1277,7 +1456,7 @@ export const adminApprovalQueue = pgTable(
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [index('admin_approval_queue_status_idx').on(t.status, t.expiresAt)]
+  (t) => [index('admin_approval_queue_status_idx').on(t.status, t.expiresAt)],
 );
 
 // ─── ADMIN IMPERSONATION SESSIONS ─────────────────────────────────────────────
@@ -1286,8 +1465,12 @@ export const adminImpersonationSessions = pgTable('admin_impersonation_sessions'
   id: uuid('id').primaryKey().defaultRandom(),
   token: text('token').notNull().unique(),
   adminEmail: text('admin_email').notNull(),
-  orgId: uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
-  targetUserId: uuid('target_user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  orgId: uuid('org_id')
+    .notNull()
+    .references(() => orgs.id, { onDelete: 'cascade' }),
+  targetUserId: uuid('target_user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
   reason: text('reason').notNull(),
   startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
   endedAt: timestamp('ended_at', { withTimezone: true }),
@@ -1300,14 +1483,16 @@ export const askLog = pgTable(
   'ask_log',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    orgId: uuid('org_id').notNull().references(() => orgs.id),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id),
     spaceId: uuid('space_id').references(() => spaces.id),
     userId: uuid('user_id').references(() => users.id),
     question: text('question').notNull(),
     answer: text('answer').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [index('ask_log_org_idx').on(t.orgId, t.createdAt)]
+  (t) => [index('ask_log_org_idx').on(t.orgId, t.createdAt)],
 );
 
 // ─── SYSTEM SETTINGS ──────────────────────────────────────────────────────────
@@ -1319,15 +1504,17 @@ export { systemSettings } from './system-settings-table.js';
 export const partnerFieldDefinitions = pgTable(
   'partner_field_definitions',
   {
-    id:        uuid('id').primaryKey().defaultRandom(),
-    spaceId:   uuid('space_id').notNull().references(() => spaces.id, { onDelete: 'cascade' }),
-    slug:      text('slug').notNull(),
-    label:     text('label').notNull(),
+    id: uuid('id').primaryKey().defaultRandom(),
+    spaceId: uuid('space_id')
+      .notNull()
+      .references(() => spaces.id, { onDelete: 'cascade' }),
+    slug: text('slug').notNull(),
+    label: text('label').notNull(),
     fieldType: text('field_type').notNull().default('text'),
-    required:  boolean('required').notNull().default(false),
+    required: boolean('required').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [index('partner_field_defs_space_idx').on(t.spaceId), unique().on(t.spaceId, t.slug)]
+  (t) => [index('partner_field_defs_space_idx').on(t.spaceId), unique().on(t.spaceId, t.slug)],
 );
 
 // ─── PARTNER CUSTOM FIELDS ────────────────────────────────────────────────────
@@ -1335,13 +1522,17 @@ export const partnerFieldDefinitions = pgTable(
 export const partnerCustomFields = pgTable(
   'partner_custom_fields',
   {
-    id:         uuid('id').primaryKey().defaultRandom(),
-    partnerId:  uuid('partner_id').notNull().references(() => partners.id, { onDelete: 'cascade' }),
-    fieldDefId: uuid('field_def_id').notNull().references(() => partnerFieldDefinitions.id, { onDelete: 'cascade' }),
-    value:      text('value'),
-    updatedAt:  timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    id: uuid('id').primaryKey().defaultRandom(),
+    partnerId: uuid('partner_id')
+      .notNull()
+      .references(() => partners.id, { onDelete: 'cascade' }),
+    fieldDefId: uuid('field_def_id')
+      .notNull()
+      .references(() => partnerFieldDefinitions.id, { onDelete: 'cascade' }),
+    value: text('value'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [index('partner_custom_fields_partner_idx').on(t.partnerId), unique().on(t.partnerId, t.fieldDefId)]
+  (t) => [index('partner_custom_fields_partner_idx').on(t.partnerId), unique().on(t.partnerId, t.fieldDefId)],
 );
 
 // ─── PARTNER SEGMENTS ─────────────────────────────────────────────────────────
@@ -1349,28 +1540,31 @@ export const partnerCustomFields = pgTable(
 export const partnerSegments = pgTable(
   'partner_segments',
   {
-    id:               uuid('id').primaryKey().defaultRandom(),
-    spaceId:          uuid('space_id').notNull().references(() => spaces.id, { onDelete: 'cascade' }),
-    name:             text('name').notNull(),
-    rules:            jsonb('rules').notNull().default([]),
-    alertOnJoin:      boolean('alert_on_join').notNull().default(false),
+    id: uuid('id').primaryKey().defaultRandom(),
+    spaceId: uuid('space_id')
+      .notNull()
+      .references(() => spaces.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    rules: jsonb('rules').notNull().default([]),
+    alertOnJoin: boolean('alert_on_join').notNull().default(false),
     alertDestination: jsonb('alert_destination'),
-    createdAt:        timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [index('partner_segments_space_idx').on(t.spaceId)]
+  (t) => [index('partner_segments_space_idx').on(t.spaceId)],
 );
 
 export const partnerSegmentMembers = pgTable(
   'partner_segment_members',
   {
-    segmentId: uuid('segment_id').notNull().references(() => partnerSegments.id, { onDelete: 'cascade' }),
-    partnerId: uuid('partner_id').notNull().references(() => partners.id, { onDelete: 'cascade' }),
-    joinedAt:  timestamp('joined_at', { withTimezone: true }).notNull().defaultNow(),
+    segmentId: uuid('segment_id')
+      .notNull()
+      .references(() => partnerSegments.id, { onDelete: 'cascade' }),
+    partnerId: uuid('partner_id')
+      .notNull()
+      .references(() => partners.id, { onDelete: 'cascade' }),
+    joinedAt: timestamp('joined_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [
-    index('psm_segment_idx').on(t.segmentId),
-    index('psm_partner_idx').on(t.partnerId),
-  ]
+  (t) => [index('psm_segment_idx').on(t.segmentId), index('psm_partner_idx').on(t.partnerId)],
 );
 
 // ─── WHATSAPP TEMPLATES ──────────────────────────────────────────────────────
@@ -1378,25 +1572,26 @@ export const partnerSegmentMembers = pgTable(
 export const whatsappTemplates = pgTable(
   'whatsapp_templates',
   {
-    id:              uuid('id').primaryKey().defaultRandom(),
-    orgId:           uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
-    connectionId:    uuid('connection_id').notNull().references(() => platformConnections.id, { onDelete: 'cascade' }),
-    templateName:    text('template_name').notNull(),
-    templateId:      text('template_id'),
-    language:        text('language').notNull().default('en_US'),
-    category:        text('category').notNull().default('MARKETING'),
-    status:          text('status').notNull().default('PENDING'),
-    headerText:      text('header_text'),
-    bodyText:        text('body_text').notNull(),
-    footerText:      text('footer_text'),
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    connectionId: uuid('connection_id')
+      .notNull()
+      .references(() => platformConnections.id, { onDelete: 'cascade' }),
+    templateName: text('template_name').notNull(),
+    templateId: text('template_id'),
+    language: text('language').notNull().default('en_US'),
+    category: text('category').notNull().default('MARKETING'),
+    status: text('status').notNull().default('PENDING'),
+    headerText: text('header_text'),
+    bodyText: text('body_text').notNull(),
+    footerText: text('footer_text'),
     rejectionReason: text('rejection_reason'),
-    metaSyncedAt:    timestamp('meta_synced_at', { withTimezone: true }),
-    createdAt:       timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    metaSyncedAt: timestamp('meta_synced_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [
-    index('wa_templates_org_idx').on(t.orgId, t.status),
-    index('wa_templates_conn_idx').on(t.connectionId),
-  ]
+  (t) => [index('wa_templates_org_idx').on(t.orgId, t.status), index('wa_templates_conn_idx').on(t.connectionId)],
 );
 
 // ─── DESIGNATED CONTACTS ──────────────────────────────────────────────────────
@@ -1404,17 +1599,19 @@ export const whatsappTemplates = pgTable(
 export const designatedContacts = pgTable(
   'designated_contacts',
   {
-    id:         uuid('id').primaryKey().defaultRandom(),
-    partnerId:  uuid('partner_id').notNull().references(() => partners.id, { onDelete: 'cascade' }),
-    name:       text('name').notNull(),
-    email:      text('email'),
-    phone:      text('phone'),
-    platform:   text('platform'),
+    id: uuid('id').primaryKey().defaultRandom(),
+    partnerId: uuid('partner_id')
+      .notNull()
+      .references(() => partners.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    email: text('email'),
+    phone: text('phone'),
+    platform: text('platform'),
     platformId: text('platform_id'),
-    isPrimary:  boolean('is_primary').notNull().default(false),
-    createdAt:  timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    isPrimary: boolean('is_primary').notNull().default(false),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [index('designated_contacts_partner_idx').on(t.partnerId)]
+  (t) => [index('designated_contacts_partner_idx').on(t.partnerId)],
 );
 
 // ─── ANNOUNCEMENT LANGUAGE VARIANTS (Growth+) ────────────────────────────────
@@ -1422,19 +1619,18 @@ export const designatedContacts = pgTable(
 export const announcementLangVariants = pgTable(
   'announcement_lang_variants',
   {
-    id:             uuid('id').primaryKey().defaultRandom(),
-    announcementId: uuid('announcement_id').notNull().references(() => announcements.id, { onDelete: 'cascade' }),
-    language:       text('language').notNull(),
-    source:         text('source').notNull(),
-    status:         text('status').notNull().default('draft'),
-    translatedBy:   text('translated_by').notNull().default('manual'),
-    createdAt:      timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    updatedAt:      timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    id: uuid('id').primaryKey().defaultRandom(),
+    announcementId: uuid('announcement_id')
+      .notNull()
+      .references(() => announcements.id, { onDelete: 'cascade' }),
+    language: text('language').notNull(),
+    source: text('source').notNull(),
+    status: text('status').notNull().default('draft'),
+    translatedBy: text('translated_by').notNull().default('manual'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [
-    index('lang_variants_announcement_idx').on(t.announcementId),
-    unique().on(t.announcementId, t.language),
-  ]
+  (t) => [index('lang_variants_announcement_idx').on(t.announcementId), unique().on(t.announcementId, t.language)],
 );
 
 // ─── SMS 10DLC REGISTRATION ───────────────────────────────────────────────────
@@ -1442,31 +1638,33 @@ export const announcementLangVariants = pgTable(
 export const smsRegistrations = pgTable(
   'sms_registrations',
   {
-    id:                   uuid('id').primaryKey().defaultRandom(),
-    orgId:                uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
-    connectionId:         uuid('connection_id').references(() => platformConnections.id),
-    brandSid:             text('brand_sid'),
-    brandStatus:          text('brand_status').notNull().default('unregistered'),
-    brandFailureReason:   text('brand_failure_reason'),
-    legalName:            text('legal_name'),
-    ein:                  text('ein'),
-    brandType:            text('brand_type').default('STANDARD'),
-    vertical:             text('vertical'),
-    websiteUrl:           text('website_url'),
-    campaignSid:          text('campaign_sid'),
-    campaignStatus:       text('campaign_status').notNull().default('unregistered'),
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    connectionId: uuid('connection_id').references(() => platformConnections.id),
+    brandSid: text('brand_sid'),
+    brandStatus: text('brand_status').notNull().default('unregistered'),
+    brandFailureReason: text('brand_failure_reason'),
+    legalName: text('legal_name'),
+    ein: text('ein'),
+    brandType: text('brand_type').default('STANDARD'),
+    vertical: text('vertical'),
+    websiteUrl: text('website_url'),
+    campaignSid: text('campaign_sid'),
+    campaignStatus: text('campaign_status').notNull().default('unregistered'),
     campaignFailureReason: text('campaign_failure_reason'),
-    useCase:              text('use_case'),
-    description:          text('description'),
-    sampleMessage1:       text('sample_message_1'),
-    sampleMessage2:       text('sample_message_2'),
-    brandSubmittedAt:     timestamp('brand_submitted_at', { withTimezone: true }),
-    campaignSubmittedAt:  timestamp('campaign_submitted_at', { withTimezone: true }),
-    lastCheckedAt:        timestamp('last_checked_at', { withTimezone: true }),
-    createdAt:            timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    updatedAt:            timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    useCase: text('use_case'),
+    description: text('description'),
+    sampleMessage1: text('sample_message_1'),
+    sampleMessage2: text('sample_message_2'),
+    brandSubmittedAt: timestamp('brand_submitted_at', { withTimezone: true }),
+    campaignSubmittedAt: timestamp('campaign_submitted_at', { withTimezone: true }),
+    lastCheckedAt: timestamp('last_checked_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [index('sms_registrations_org_idx').on(t.orgId), unique().on(t.orgId)]
+  (t) => [index('sms_registrations_org_idx').on(t.orgId), unique().on(t.orgId)],
 );
 
 // ─── SMS CREDITS ─────────────────────────────────────────────────────────────
@@ -1474,45 +1672,51 @@ export const smsRegistrations = pgTable(
 export const smsCreditAccounts = pgTable(
   'sms_credit_accounts',
   {
-    id:        uuid('id').primaryKey().defaultRandom(),
-    orgId:     uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
-    balance:   integer('balance').notNull().default(0),
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    balance: integer('balance').notNull().default(0),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [unique().on(t.orgId)]
+  (t) => [unique().on(t.orgId)],
 );
 
 export const smsCreditTransactions = pgTable(
   'sms_credit_transactions',
   {
-    id:           uuid('id').primaryKey().defaultRandom(),
-    orgId:        uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
-    type:         text('type').notNull(),
-    amount:       integer('amount').notNull(),
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    type: text('type').notNull(),
+    amount: integer('amount').notNull(),
     balanceAfter: integer('balance_after').notNull(),
-    description:  text('description').notNull(),
-    referenceId:  text('reference_id'),
-    createdAt:    timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    description: text('description').notNull(),
+    referenceId: text('reference_id'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [index('sms_credit_txn_org_idx').on(t.orgId)]
+  (t) => [index('sms_credit_txn_org_idx').on(t.orgId)],
 );
 
 export const smsNumbers = pgTable(
   'sms_numbers',
   {
-    id:              uuid('id').primaryKey().defaultRandom(),
-    orgId:           uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
     twilioNumberSid: text('twilio_number_sid').notNull(),
-    phoneNumber:     text('phone_number').notNull(),
-    status:          text('status').notNull().default('active'),
-    provisionedAt:   timestamp('provisioned_at', { withTimezone: true }).notNull().defaultNow(),
-    expiresAt:       timestamp('expires_at', { withTimezone: true }).notNull(),
-    releasedAt:      timestamp('released_at', { withTimezone: true }),
-    createdAt:       timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    updatedAt:       timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    phoneNumber: text('phone_number').notNull(),
+    status: text('status').notNull().default('active'),
+    provisionedAt: timestamp('provisioned_at', { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    releasedAt: timestamp('released_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [index('sms_numbers_org_idx').on(t.orgId)]
+  (t) => [index('sms_numbers_org_idx').on(t.orgId)],
 );
 
 // ─── WHATSAPP CREDITS ─────────────────────────────────────────────────────────
@@ -1520,42 +1724,43 @@ export const smsNumbers = pgTable(
 export const waCreditAccounts = pgTable(
   'wa_credit_accounts',
   {
-    id:        uuid('id').primaryKey().defaultRandom(),
-    orgId:     uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
-    balance:   integer('balance').notNull().default(0),
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    balance: integer('balance').notNull().default(0),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [unique().on(t.orgId)]
+  (t) => [unique().on(t.orgId)],
 );
 
 export const waCreditTransactions = pgTable(
   'wa_credit_transactions',
   {
-    id:           uuid('id').primaryKey().defaultRandom(),
-    orgId:        uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
-    type:         text('type').notNull(),
-    amount:       integer('amount').notNull(),
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    type: text('type').notNull(),
+    amount: integer('amount').notNull(),
     balanceAfter: integer('balance_after').notNull(),
-    description:  text('description').notNull(),
-    referenceId:  text('reference_id'),
-    createdAt:    timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    description: text('description').notNull(),
+    referenceId: text('reference_id'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [
-    index('wa_credit_txn_org_idx').on(t.orgId),
-    index('wa_credit_txn_created_idx').on(t.createdAt),
-  ]
+  (t) => [index('wa_credit_txn_org_idx').on(t.orgId), index('wa_credit_txn_created_idx').on(t.createdAt)],
 );
 
 export const waCountryRates = pgTable(
   'wa_country_rates',
   {
     countryCode: text('country_code').notNull(),
-    category:    text('category').notNull(),
-    credits:     integer('credits').notNull(),
-    updatedAt:   timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    category: text('category').notNull(),
+    credits: integer('credits').notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [primaryKey({ columns: [t.countryCode, t.category] })]
+  (t) => [primaryKey({ columns: [t.countryCode, t.category] })],
 );
 
 // ─── LINE CREDITS ─────────────────────────────────────────────────────────────
@@ -1563,42 +1768,45 @@ export const waCountryRates = pgTable(
 export const lineCreditAccounts = pgTable(
   'line_credit_accounts',
   {
-    id:        uuid('id').primaryKey().defaultRandom(),
-    orgId:     uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
-    balance:   integer('balance').notNull().default(0),
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    balance: integer('balance').notNull().default(0),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [unique().on(t.orgId)]
+  (t) => [unique().on(t.orgId)],
 );
 
 export const lineCreditTransactions = pgTable(
   'line_credit_transactions',
   {
-    id:           uuid('id').primaryKey().defaultRandom(),
-    orgId:        uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
-    type:         text('type').notNull(),
-    amount:       integer('amount').notNull(),
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    type: text('type').notNull(),
+    amount: integer('amount').notNull(),
     balanceAfter: integer('balance_after').notNull(),
-    description:  text('description').notNull(),
-    referenceId:  text('reference_id'),
-    createdAt:    timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    description: text('description').notNull(),
+    referenceId: text('reference_id'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [
-    index('line_credit_txn_org_idx').on(t.orgId),
-    index('line_credit_txn_created_idx').on(t.createdAt),
-  ]
+  (t) => [index('line_credit_txn_org_idx').on(t.orgId), index('line_credit_txn_created_idx').on(t.createdAt)],
 );
 
 export const lineMonthlyUsage = pgTable(
   'line_monthly_usage',
   {
-    orgId:        uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
-    yearMonth:    text('year_month').notNull(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    yearMonth: text('year_month').notNull(),
     messagesSent: integer('messages_sent').notNull().default(0),
-    updatedAt:    timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [primaryKey({ columns: [t.orgId, t.yearMonth] })]
+  (t) => [primaryKey({ columns: [t.orgId, t.yearMonth] })],
 );
 
 // ─── VIBER CREDITS ────────────────────────────────────────────────────────────
@@ -1606,42 +1814,43 @@ export const lineMonthlyUsage = pgTable(
 export const viberCreditAccounts = pgTable(
   'viber_credit_accounts',
   {
-    id:        uuid('id').primaryKey().defaultRandom(),
-    orgId:     uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
-    balance:   integer('balance').notNull().default(0),
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    balance: integer('balance').notNull().default(0),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [unique().on(t.orgId)]
+  (t) => [unique().on(t.orgId)],
 );
 
 export const viberCreditTransactions = pgTable(
   'viber_credit_transactions',
   {
-    id:           uuid('id').primaryKey().defaultRandom(),
-    orgId:        uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
-    type:         text('type').notNull(),
-    amount:       integer('amount').notNull(),
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    type: text('type').notNull(),
+    amount: integer('amount').notNull(),
     balanceAfter: integer('balance_after').notNull(),
-    description:  text('description').notNull(),
-    referenceId:  text('reference_id'),
-    createdAt:    timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    description: text('description').notNull(),
+    referenceId: text('reference_id'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [
-    index('viber_credit_txn_org_idx').on(t.orgId),
-    index('viber_credit_txn_created_idx').on(t.createdAt),
-  ]
+  (t) => [index('viber_credit_txn_org_idx').on(t.orgId), index('viber_credit_txn_created_idx').on(t.createdAt)],
 );
 
 export const viberCountryRates = pgTable(
   'viber_country_rates',
   {
     countryCode: text('country_code').notNull(),
-    category:    text('category').notNull(),
-    credits:     integer('credits').notNull(),
-    updatedAt:   timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    category: text('category').notNull(),
+    credits: integer('credits').notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [primaryKey({ columns: [t.countryCode, t.category] })]
+  (t) => [primaryKey({ columns: [t.countryCode, t.category] })],
 );
 
 // ─── BYOK CREDENTIALS (Enterprise) ───────────────────────────────────────────
@@ -1649,19 +1858,18 @@ export const viberCountryRates = pgTable(
 export const orgByokCredentials = pgTable(
   'org_byok_credentials',
   {
-    id:           uuid('id').primaryKey().defaultRandom(),
-    orgId:        uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
-    provider:     text('provider').notNull(),
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    provider: text('provider').notNull(),
     encryptedKey: text('encrypted_key').notNull(),
-    keyHint:      text('key_hint').notNull(),
-    verified:     boolean('verified').notNull().default(false),
-    createdAt:    timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    updatedAt:    timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    keyHint: text('key_hint').notNull(),
+    verified: boolean('verified').notNull().default(false),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [
-    index('byok_creds_org_idx').on(t.orgId),
-    unique().on(t.orgId, t.provider),
-  ]
+  (t) => [index('byok_creds_org_idx').on(t.orgId), unique().on(t.orgId, t.provider)],
 );
 
 // ─── BRANDED REACH SUBSCRIPTIONS (Scale add-on, $49/mo) ─────────────────────
@@ -1671,22 +1879,21 @@ export const orgByokCredentials = pgTable(
 export const scheduledReports = pgTable(
   'scheduled_reports',
   {
-    id:              uuid('id').primaryKey().defaultRandom(),
-    orgId:           uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
-    spaceId:         uuid('space_id').references(() => spaces.id, { onDelete: 'set null' }),
-    name:            text('name').notNull(),
-    frequency:       text('frequency').notNull(), // 'weekly' | 'monthly'
-    format:          text('format').notNull().default('csv'), // 'csv' | 'pdf'
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    spaceId: uuid('space_id').references(() => spaces.id, { onDelete: 'set null' }),
+    name: text('name').notNull(),
+    frequency: text('frequency').notNull(), // 'weekly' | 'monthly'
+    format: text('format').notNull().default('csv'), // 'csv' | 'pdf'
     recipientEmails: jsonb('recipient_emails').notNull().default([]),
-    nextSendAt:      timestamp('next_send_at', { withTimezone: true }).notNull(),
-    lastSentAt:      timestamp('last_sent_at', { withTimezone: true }),
-    active:          boolean('active').notNull().default(true),
-    createdAt:       timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    nextSendAt: timestamp('next_send_at', { withTimezone: true }).notNull(),
+    lastSentAt: timestamp('last_sent_at', { withTimezone: true }),
+    active: boolean('active').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [
-    index('scheduled_reports_org_idx').on(t.orgId),
-    index('scheduled_reports_next_send_idx').on(t.nextSendAt),
-  ]
+  (t) => [index('scheduled_reports_org_idx').on(t.orgId), index('scheduled_reports_next_send_idx').on(t.nextSendAt)],
 );
 
 // ─── BRANDED REACH SUBSCRIPTIONS (Scale add-on, $49/mo) ─────────────────────
@@ -1694,152 +1901,172 @@ export const scheduledReports = pgTable(
 // ─── COMPLIANCE: DSAR ───────────────────────────────────────────────────────
 
 export const dsarRequests = pgTable('dsar_requests', {
-  id:           uuid('id').primaryKey().defaultRandom(),
-  orgId:        uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
-  requestedBy:  uuid('requested_by').references(() => users.id, { onDelete: 'set null' }),
+  id: uuid('id').primaryKey().defaultRandom(),
+  orgId: uuid('org_id')
+    .notNull()
+    .references(() => orgs.id, { onDelete: 'cascade' }),
+  requestedBy: uuid('requested_by').references(() => users.id, { onDelete: 'set null' }),
   subjectEmail: text('subject_email').notNull(),
-  requestType:  text('request_type').notNull(), // 'export' | 'delete'
-  status:       text('status').notNull().default('pending'), // 'pending'|'processing'|'completed'|'failed'
-  downloadUrl:  text('download_url'),
-  expiresAt:    timestamp('expires_at', { withTimezone: true }),
-  completedAt:  timestamp('completed_at', { withTimezone: true }),
+  requestType: text('request_type').notNull(), // 'export' | 'delete'
+  status: text('status').notNull().default('pending'), // 'pending'|'processing'|'completed'|'failed'
+  downloadUrl: text('download_url'),
+  expiresAt: timestamp('expires_at', { withTimezone: true }),
+  completedAt: timestamp('completed_at', { withTimezone: true }),
   errorMessage: text('error_message'),
-  createdAt:    timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
 // ─── COMPLIANCE: LEGAL HOLDS ─────────────────────────────────────────────────
 
 export const legalHolds = pgTable('legal_holds', {
-  id:          uuid('id').primaryKey().defaultRandom(),
-  orgId:       uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
-  name:        text('name').notNull(),
+  id: uuid('id').primaryKey().defaultRandom(),
+  orgId: uuid('org_id')
+    .notNull()
+    .references(() => orgs.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
   description: text('description'),
-  holdFrom:    timestamp('hold_from', { withTimezone: true }),
-  holdTo:      timestamp('hold_to', { withTimezone: true }),
-  createdBy:   uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
-  active:      boolean('active').notNull().default(true),
+  holdFrom: timestamp('hold_from', { withTimezone: true }),
+  holdTo: timestamp('hold_to', { withTimezone: true }),
+  createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+  active: boolean('active').notNull().default(true),
   recordCount: integer('record_count').notNull().default(0),
-  createdAt:   timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  releasedAt:  timestamp('released_at', { withTimezone: true }),
-  releasedBy:  uuid('released_by').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  releasedAt: timestamp('released_at', { withTimezone: true }),
+  releasedBy: uuid('released_by').references(() => users.id, { onDelete: 'set null' }),
 });
 
 export const legalHoldItems = pgTable('legal_hold_items', {
-  id:        uuid('id').primaryKey().defaultRandom(),
-  holdId:    uuid('hold_id').notNull().references(() => legalHolds.id, { onDelete: 'cascade' }),
-  itemType:  text('item_type').notNull(), // 'announcement'|'conversation'|'partner'
-  itemId:    uuid('item_id').notNull(),
+  id: uuid('id').primaryKey().defaultRandom(),
+  holdId: uuid('hold_id')
+    .notNull()
+    .references(() => legalHolds.id, { onDelete: 'cascade' }),
+  itemType: text('item_type').notNull(), // 'announcement'|'conversation'|'partner'
+  itemId: uuid('item_id').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
 // ─── COMPLIANCE: SLA ─────────────────────────────────────────────────────────
 
 export const slaConfigs = pgTable('sla_configs', {
-  id:                   uuid('id').primaryKey().defaultRandom(),
-  orgId:                uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
-  spaceId:              uuid('space_id').references(() => spaces.id, { onDelete: 'cascade' }),
-  name:                 text('name').notNull(),
-  responseTimeMinutes:  integer('response_time_minutes').notNull().default(60),
-  priority:             text('priority').notNull().default('urgent'), // 'urgent'|'normal'|'low'|'all'
+  id: uuid('id').primaryKey().defaultRandom(),
+  orgId: uuid('org_id')
+    .notNull()
+    .references(() => orgs.id, { onDelete: 'cascade' }),
+  spaceId: uuid('space_id').references(() => spaces.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  responseTimeMinutes: integer('response_time_minutes').notNull().default(60),
+  priority: text('priority').notNull().default('urgent'), // 'urgent'|'normal'|'low'|'all'
   breachAlertChannelIds: jsonb('breach_alert_channel_ids').notNull().default([]),
-  active:               boolean('active').notNull().default(true),
-  createdAt:            timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  active: boolean('active').notNull().default(true),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
 export const slaBreaches = pgTable('sla_breaches', {
-  id:                   uuid('id').primaryKey().defaultRandom(),
-  orgId:                uuid('org_id').notNull(),
-  configId:             uuid('config_id').references(() => slaConfigs.id, { onDelete: 'set null' }),
-  conversationId:       uuid('conversation_id').references(() => monitoredMessages.id, { onDelete: 'cascade' }),
-  breachedAt:           timestamp('breached_at', { withTimezone: true }).notNull().defaultNow(),
-  resolvedAt:           timestamp('resolved_at', { withTimezone: true }),
-  responseTimeMinutes:  integer('response_time_minutes'),
-  alertSent:            boolean('alert_sent').notNull().default(false),
+  id: uuid('id').primaryKey().defaultRandom(),
+  orgId: uuid('org_id').notNull(),
+  configId: uuid('config_id').references(() => slaConfigs.id, { onDelete: 'set null' }),
+  conversationId: uuid('conversation_id').references(() => monitoredMessages.id, { onDelete: 'cascade' }),
+  breachedAt: timestamp('breached_at', { withTimezone: true }).notNull().defaultNow(),
+  resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+  responseTimeMinutes: integer('response_time_minutes'),
+  alertSent: boolean('alert_sent').notNull().default(false),
 });
 
 export const brandedReachSubscriptions = pgTable(
   'branded_reach_subscriptions',
   {
-    id:                    uuid('id').primaryKey().defaultRandom(),
-    orgId:                 uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }).unique(),
-    isActive:              boolean('is_active').notNull().default(false),
-    activatedAt:           timestamp('activated_at', { withTimezone: true }),
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' })
+      .unique(),
+    isActive: boolean('is_active').notNull().default(false),
+    activatedAt: timestamp('activated_at', { withTimezone: true }),
     dedicatedWhatsappNumber: text('dedicated_whatsapp_number'),
-    dedicatedSmsNumber:    text('dedicated_sms_number'),
-    alphaSenderId:         text('alpha_sender_id'),
-    alphaSenderApproved:   boolean('alpha_sender_approved').notNull().default(false),
-    telegramBotUsername:   text('telegram_bot_username'),
-    whatsappVerified:      boolean('whatsapp_verified').notNull().default(false),
-    showBrandInEmail:      boolean('show_brand_in_email').notNull().default(true),
-    showLogoInEmail:       boolean('show_logo_in_email').notNull().default(true),
-    customEmailFooter:     text('custom_email_footer'),
-    createdAt:             timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    dedicatedSmsNumber: text('dedicated_sms_number'),
+    alphaSenderId: text('alpha_sender_id'),
+    alphaSenderApproved: boolean('alpha_sender_approved').notNull().default(false),
+    telegramBotUsername: text('telegram_bot_username'),
+    whatsappVerified: boolean('whatsapp_verified').notNull().default(false),
+    showBrandInEmail: boolean('show_brand_in_email').notNull().default(true),
+    showLogoInEmail: boolean('show_logo_in_email').notNull().default(true),
+    customEmailFooter: text('custom_email_footer'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [index('branded_reach_org_idx').on(t.orgId)]
+  (t) => [index('branded_reach_org_idx').on(t.orgId)],
 );
 
 // ─── PARTNER CHANNEL PAUSES ──────────────────────────────────────────────────
 export const partnerChannelPauses = pgTable(
   'partner_channel_pauses',
   {
-    id:        uuid('id').primaryKey().defaultRandom(),
-    partnerId: uuid('partner_id').notNull().references(() => partners.id, { onDelete: 'cascade' }),
-    channelId: uuid('channel_id').notNull().references(() => channels.id, { onDelete: 'cascade' }),
-    pausedAt:  timestamp('paused_at', { withTimezone: true }).notNull().defaultNow(),
+    id: uuid('id').primaryKey().defaultRandom(),
+    partnerId: uuid('partner_id')
+      .notNull()
+      .references(() => partners.id, { onDelete: 'cascade' }),
+    channelId: uuid('channel_id')
+      .notNull()
+      .references(() => channels.id, { onDelete: 'cascade' }),
+    pausedAt: timestamp('paused_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [
-    unique().on(t.partnerId, t.channelId),
-    index('partner_channel_pauses_partner_idx').on(t.partnerId),
-  ]
+  (t) => [unique().on(t.partnerId, t.channelId), index('partner_channel_pauses_partner_idx').on(t.partnerId)],
 );
 
 // ─── MESSAGE ARCHIVE ─────────────────────────────────────────────────────────
 export const messageArchive = pgTable(
   'message_archive',
   {
-    id:             uuid('id').primaryKey().defaultRandom(),
-    orgId:          uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
     announcementId: uuid('announcement_id').notNull(),
-    archivedAt:     timestamp('archived_at', { withTimezone: true }).notNull().defaultNow(),
-    s3Key:          text('s3_key'),
-    payload:        jsonb('payload').notNull(),
-    tamperHash:     text('tamper_hash').notNull(),
+    archivedAt: timestamp('archived_at', { withTimezone: true }).notNull().defaultNow(),
+    s3Key: text('s3_key'),
+    payload: jsonb('payload').notNull(),
+    tamperHash: text('tamper_hash').notNull(),
   },
-  t => [
-    index('message_archive_org_idx').on(t.orgId),
-    index('message_archive_ann_idx').on(t.announcementId),
-  ]
+  (t) => [index('message_archive_org_idx').on(t.orgId), index('message_archive_ann_idx').on(t.announcementId)],
 );
 
 // ─── RELATIONS FOR MONITOR ROUTING RULES ────────────────────────────────────
 
 export const endpointMonitorRulesRelations = relations(endpointMonitorRules, ({ many }) => ({
-  conditions:   many(endpointMonitorRuleConditions),
+  conditions: many(endpointMonitorRuleConditions),
   destinations: many(endpointMonitorRuleDestinations),
 }));
 
 export const endpointMonitorRuleConditionsRelations = relations(endpointMonitorRuleConditions, ({ one }) => ({
-  rule: one(endpointMonitorRules, { fields: [endpointMonitorRuleConditions.ruleId], references: [endpointMonitorRules.id] }),
+  rule: one(endpointMonitorRules, {
+    fields: [endpointMonitorRuleConditions.ruleId],
+    references: [endpointMonitorRules.id],
+  }),
 }));
 
 export const endpointMonitorRuleDestinationsRelations = relations(endpointMonitorRuleDestinations, ({ one }) => ({
-  rule: one(endpointMonitorRules, { fields: [endpointMonitorRuleDestinations.ruleId], references: [endpointMonitorRules.id] }),
+  rule: one(endpointMonitorRules, {
+    fields: [endpointMonitorRuleDestinations.ruleId],
+    references: [endpointMonitorRules.id],
+  }),
 }));
 
 // ─── RELATIONS FOR ACK ESCALATION ───────────────────────────────────────────
 
 export const ackEscalationConfigsRelations = relations(ackEscalationConfigs, ({ many }) => ({
   contacts: many(ackEscalationContacts),
-  events:   many(ackEscalationEvents),
+  events: many(ackEscalationEvents),
 }));
 
 export const ackEscalationContactsRelations = relations(ackEscalationContacts, ({ one }) => ({
-  config: one(ackEscalationConfigs, { fields: [ackEscalationContacts.configId], references: [ackEscalationConfigs.id] }),
+  config: one(ackEscalationConfigs, {
+    fields: [ackEscalationContacts.configId],
+    references: [ackEscalationConfigs.id],
+  }),
 }));
 
 export const ackEscalationEventsRelations = relations(ackEscalationEvents, ({ one }) => ({
-  config:  one(ackEscalationConfigs, { fields: [ackEscalationEvents.configId], references: [ackEscalationConfigs.id] }),
-  partner: one(partners,             { fields: [ackEscalationEvents.partnerId], references: [partners.id] }),
+  config: one(ackEscalationConfigs, { fields: [ackEscalationEvents.configId], references: [ackEscalationConfigs.id] }),
+  partner: one(partners, { fields: [ackEscalationEvents.partnerId], references: [partners.id] }),
 }));
 
 export const announcementAcksRelations = relations(announcementAcks, ({ one }) => ({
@@ -1851,18 +2078,20 @@ export const announcementAcksRelations = relations(announcementAcks, ({ one }) =
 export const billingTransactions = pgTable(
   'billing_transactions',
   {
-    id:                uuid('id').primaryKey().defaultRandom(),
-    orgId:             uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
-    plan:              text('plan').notNull(),
-    period:            text('period').notNull().default('monthly'),
-    amountCents:       integer('amount_cents').notNull(),
-    status:            text('status').notNull().default('paid'),
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    plan: text('plan').notNull(),
+    period: text('period').notNull().default('monthly'),
+    amountCents: integer('amount_cents').notNull(),
+    status: text('status').notNull().default('paid'),
     simSubscriptionId: text('sim_subscription_id'),
-    periodStart:       timestamp('period_start', { withTimezone: true }).notNull(),
-    periodEnd:         timestamp('period_end', { withTimezone: true }).notNull(),
-    createdAt:         timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    periodStart: timestamp('period_start', { withTimezone: true }).notNull(),
+    periodEnd: timestamp('period_end', { withTimezone: true }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [index('billing_transactions_org_idx').on(t.orgId, t.createdAt)]
+  (t) => [index('billing_transactions_org_idx').on(t.orgId, t.createdAt)],
 );
 
 // ── managed_bot_requests ─────────────────────────────────────────────────────
@@ -1871,25 +2100,27 @@ export const billingTransactions = pgTable(
 export const managedBotRequests = pgTable(
   'managed_bot_requests',
   {
-    id:             uuid('id').primaryKey().defaultRandom(),
-    orgId:          uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
-    platform:       text('platform').notNull().default('telegram'),
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    platform: text('platform').notNull().default('telegram'),
     botDisplayName: text('bot_display_name').notNull(),
-    botUsername:    text('bot_username').notNull(),
-    notes:          text('notes').notNull().default(''),
-    status:         text('status').notNull().default('pending'),
+    botUsername: text('bot_username').notNull(),
+    notes: text('notes').notNull().default(''),
+    status: text('status').notNull().default('pending'),
     encryptedToken: text('encrypted_token'),
-    channelId:      uuid('channel_id'),
-    adminNotes:     text('admin_notes').notNull().default(''),
-    requestedAt:    timestamp('requested_at', { withTimezone: true }).notNull().defaultNow(),
-    fulfilledAt:    timestamp('fulfilled_at', { withTimezone: true }),
-    createdAt:      timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    updatedAt:      timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    channelId: uuid('channel_id'),
+    adminNotes: text('admin_notes').notNull().default(''),
+    requestedAt: timestamp('requested_at', { withTimezone: true }).notNull().defaultNow(),
+    fulfilledAt: timestamp('fulfilled_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [
+  (t) => [
     index('managed_bot_requests_org_idx').on(t.orgId),
     index('managed_bot_requests_status_idx').on(t.status, t.requestedAt),
-  ]
+  ],
 );
 
 // ── blog_posts ────────────────────────────────────────────────────────────────
@@ -1897,24 +2128,22 @@ export const managedBotRequests = pgTable(
 export const blogPosts = pgTable(
   'blog_posts',
   {
-    id:               uuid('id').primaryKey().defaultRandom(),
-    title:            text('title').notNull(),
-    slug:             text('slug').notNull().unique(),
-    excerpt:          text('excerpt'),
-    contentHtml:      text('content_html').notNull().default(''),
-    authorName:       text('author_name').notNull().default('ChannelOps Team'),
-    status:           text('status').notNull().default('draft'),
-    featured:         boolean('featured').notNull().default(false),
+    id: uuid('id').primaryKey().defaultRandom(),
+    title: text('title').notNull(),
+    slug: text('slug').notNull().unique(),
+    excerpt: text('excerpt'),
+    contentHtml: text('content_html').notNull().default(''),
+    authorName: text('author_name').notNull().default('ChannelOps Team'),
+    status: text('status').notNull().default('draft'),
+    featured: boolean('featured').notNull().default(false),
     featuredImageUrl: text('featured_image_url'),
-    tags:             text('tags').array().notNull().default([]),
-    readTimeMinutes:  integer('read_time_minutes').notNull().default(3),
-    publishedAt:      timestamp('published_at', { withTimezone: true }),
-    createdAt:        timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    updatedAt:        timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    tags: text('tags').array().notNull().default([]),
+    readTimeMinutes: integer('read_time_minutes').notNull().default(3),
+    publishedAt: timestamp('published_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [
-    index('blog_posts_status_published_idx').on(t.status, t.publishedAt),
-  ]
+  (t) => [index('blog_posts_status_published_idx').on(t.status, t.publishedAt)],
 );
 export type BlogPost = typeof blogPosts.$inferSelect;
 export type NewBlogPost = typeof blogPosts.$inferInsert;
@@ -1925,20 +2154,22 @@ export type NewBlogPost = typeof blogPosts.$inferInsert;
 export const orgEmailDomains = pgTable(
   'org_email_domains',
   {
-    id:             uuid('id').primaryKey().defaultRandom(),
-    orgId:          uuid('org_id').notNull().references(() => orgs.id, { onDelete: 'cascade' }),
-    domain:         text('domain').notNull(),
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    domain: text('domain').notNull(),
     resendDomainId: text('resend_domain_id'),
-    status:         text('status').notNull().default('pending'),
-    fromName:       text('from_name').notNull().default(''),
-    fromAddress:    text('from_address').notNull().default(''),
-    dnsRecords:     jsonb('dns_records'),
-    isPrimary:      boolean('is_primary').notNull().default(false),
-    createdAt:      timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    updatedAt:      timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    status: text('status').notNull().default('pending'),
+    fromName: text('from_name').notNull().default(''),
+    fromAddress: text('from_address').notNull().default(''),
+    dnsRecords: jsonb('dns_records'),
+    isPrimary: boolean('is_primary').notNull().default(false),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  t => [
+  (t) => [
     unique('org_email_domains_org_domain_uniq').on(t.orgId, t.domain),
     index('org_email_domains_org_idx').on(t.orgId, t.createdAt),
-  ]
+  ],
 );

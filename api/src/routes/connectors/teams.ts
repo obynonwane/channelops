@@ -52,7 +52,7 @@ const SCOPES = [
 
 // ── OAuth: start ─────────────────────────────────────────────────────────────
 
-teamsRoute.get('/oauth/start', orgContext, async c => {
+teamsRoute.get('/oauth/start', orgContext, async (c) => {
   if (!CLIENT_ID()) {
     return c.json({ error: 'Teams OAuth not configured. Set TEAMS_CLIENT_ID and TEAMS_CLIENT_SECRET.' }, 501);
   }
@@ -66,14 +66,12 @@ teamsRoute.get('/oauth/start', orgContext, async c => {
     state,
     prompt: 'select_account',
   });
-  return c.redirect(
-    `https://login.microsoftonline.com/${TENANT_ID()}/oauth2/v2.0/authorize?${params}`
-  );
+  return c.redirect(`https://login.microsoftonline.com/${TENANT_ID()}/oauth2/v2.0/authorize?${params}`);
 });
 
 // ── Admin consent URL ─────────────────────────────────────────────────────────
 
-teamsRoute.get('/admin-consent-url', orgContext, async c => {
+teamsRoute.get('/admin-consent-url', orgContext, async (c) => {
   if (!CLIENT_ID()) {
     return c.json({ error: 'Teams OAuth not configured.' }, 501);
   }
@@ -88,7 +86,7 @@ teamsRoute.get('/admin-consent-url', orgContext, async c => {
 
 // ── OAuth: callback ───────────────────────────────────────────────────────────
 
-teamsRoute.get('/oauth/callback', async c => {
+teamsRoute.get('/oauth/callback', async (c) => {
   const { code, state, error: oauthErr, admin_consent } = c.req.query() as Record<string, string | undefined>;
 
   // IT admin completed admin consent — redirect back with success notice
@@ -124,21 +122,18 @@ teamsRoute.get('/oauth/callback', async c => {
   }
 
   // Exchange code for tokens
-  const tokenRes = await fetch(
-    `https://login.microsoftonline.com/${TENANT_ID()}/oauth2/v2.0/token`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({
-        grant_type: 'authorization_code',
-        code,
-        redirect_uri: REDIRECT_URI(),
-        client_id: CLIENT_ID(),
-        client_secret: CLIENT_SECRET(),
-        scope: SCOPES,
-      }),
-    }
-  );
+  const tokenRes = await fetch(`https://login.microsoftonline.com/${TENANT_ID()}/oauth2/v2.0/token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'authorization_code',
+      code,
+      redirect_uri: REDIRECT_URI(),
+      client_id: CLIENT_ID(),
+      client_secret: CLIENT_SECRET(),
+      scope: SCOPES,
+    }),
+  });
 
   if (!tokenRes.ok) {
     const body = await tokenRes.text();
@@ -146,7 +141,7 @@ teamsRoute.get('/oauth/callback', async c => {
     return c.redirect(`${WEB_URL()}/settings/integrations?error=teams_token`);
   }
 
-  const tokens = await tokenRes.json() as {
+  const tokens = (await tokenRes.json()) as {
     access_token: string;
     refresh_token: string;
     expires_in: number;
@@ -167,7 +162,7 @@ teamsRoute.get('/oauth/callback', async c => {
 
 // ── OAuth: list joined teams ──────────────────────────────────────────────────
 
-teamsRoute.get('/teams-list', orgContext, async c => {
+teamsRoute.get('/teams-list', orgContext, async (c) => {
   const sessionId = c.req.query('session');
   if (!sessionId) return c.json({ error: 'Missing session' }, 400);
 
@@ -185,13 +180,13 @@ teamsRoute.get('/teams-list', orgContext, async c => {
     return c.json({ error: `Graph API error: ${body}` }, 502);
   }
 
-  const { value } = await res.json() as { value: Array<{ id: string; displayName: string }> };
-  return c.json({ teams: value.map(t => ({ id: t.id, name: t.displayName })) });
+  const { value } = (await res.json()) as { value: Array<{ id: string; displayName: string }> };
+  return c.json({ teams: value.map((t) => ({ id: t.id, name: t.displayName })) });
 });
 
 // ── OAuth: list channels for a team ──────────────────────────────────────────
 
-teamsRoute.get('/channels-list', orgContext, async c => {
+teamsRoute.get('/channels-list', orgContext, async (c) => {
   const { session: sessionId, teamId } = c.req.query() as Record<string, string | undefined>;
   if (!sessionId || !teamId) return c.json({ error: 'Missing session or teamId' }, 400);
 
@@ -200,18 +195,17 @@ teamsRoute.get('/channels-list', orgContext, async c => {
     return c.json({ error: 'Session expired. Please reconnect via Microsoft.' }, 401);
   }
 
-  const res = await fetch(
-    `https://graph.microsoft.com/v1.0/teams/${encodeURIComponent(teamId)}/channels`,
-    { headers: { Authorization: `Bearer ${oauthSession.accessToken}` } }
-  );
+  const res = await fetch(`https://graph.microsoft.com/v1.0/teams/${encodeURIComponent(teamId)}/channels`, {
+    headers: { Authorization: `Bearer ${oauthSession.accessToken}` },
+  });
 
   if (!res.ok) {
     const body = await res.text();
     return c.json({ error: `Graph API error: ${body}` }, 502);
   }
 
-  const { value } = await res.json() as { value: Array<{ id: string; displayName: string }> };
-  return c.json({ channels: value.map(ch => ({ id: ch.id, name: ch.displayName })) });
+  const { value } = (await res.json()) as { value: Array<{ id: string; displayName: string }> };
+  return c.json({ channels: value.map((ch) => ({ id: ch.id, name: ch.displayName })) });
 });
 
 // ── OAuth: finalise connection ────────────────────────────────────────────────
@@ -224,7 +218,7 @@ const oauthConnectSchema = z.object({
   channelName: z.string().min(1),
 });
 
-teamsRoute.post('/oauth/connect', orgContext, zValidator('json', oauthConnectSchema), async c => {
+teamsRoute.post('/oauth/connect', orgContext, zValidator('json', oauthConnectSchema), async (c) => {
   const orgId = c.get('orgId');
   const { session: sessionId, teamId, teamName, channelId, channelName } = c.req.valid('json');
 
@@ -273,7 +267,7 @@ const connectSchema = z.object({
   channelName: z.string().min(1).max(200),
 });
 
-teamsRoute.post('/connect', orgContext, zValidator('json', connectSchema), async c => {
+teamsRoute.post('/connect', orgContext, zValidator('json', connectSchema), async (c) => {
   const orgId = c.get('orgId');
   const { webhookUrl, channelName } = c.req.valid('json');
   const db = getDb();
@@ -288,14 +282,14 @@ teamsRoute.post('/connect', orgContext, zValidator('json', connectSchema), async
 
 // ── List + disconnect ─────────────────────────────────────────────────────────
 
-teamsRoute.get('/connections', orgContext, async c => {
+teamsRoute.get('/connections', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
   const connections = await getPlatformConnectionsByOrg(db, orgId, 'teams');
   return c.json({ connections });
 });
 
-teamsRoute.delete('/connections/:id', orgContext, async c => {
+teamsRoute.delete('/connections/:id', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const { id } = c.req.param();
   const db = getDb();
@@ -313,7 +307,7 @@ const adminApprovalSchema = z.object({
   orgName: z.string().min(1).max(200),
 });
 
-teamsRoute.post('/admin-approval', orgContext, zValidator('json', adminApprovalSchema), async c => {
+teamsRoute.post('/admin-approval', orgContext, zValidator('json', adminApprovalSchema), async (c) => {
   const { adminEmail, orgName } = c.req.valid('json');
   const resendKey = process.env['RESEND_API_KEY'];
   const emailFrom = process.env['EMAIL_FROM'] ?? 'noreply@channelops.io';

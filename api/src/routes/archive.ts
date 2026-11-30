@@ -13,7 +13,7 @@ export const archiveRoute = new Hono<HonoEnv>();
 archiveRoute.use(orgContext);
 
 // GET /api/archive/settings — get org archive config
-archiveRoute.get('/settings', async c => {
+archiveRoute.get('/settings', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
   const org = await db.query.orgs.findFirst({ where: eq(orgs.id, orgId) });
@@ -35,7 +35,7 @@ const archiveSettingsPatchSchema = z.object({
 });
 
 // PATCH /api/archive/settings — update archive config (Scale+ only)
-archiveRoute.patch('/settings', zValidator('json', archiveSettingsPatchSchema), async c => {
+archiveRoute.patch('/settings', zValidator('json', archiveSettingsPatchSchema), async (c) => {
   const orgId = c.get('orgId');
   const body = c.req.valid('json');
   const db = getDb();
@@ -48,18 +48,21 @@ archiveRoute.patch('/settings', zValidator('json', archiveSettingsPatchSchema), 
     return c.json({ error: 'Message archive is available on Scale and Enterprise plans.' }, 403);
   }
 
-  await db.update(orgs).set({
-    ...(body.enabled !== undefined && { archiveEnabled: body.enabled }),
-    ...(body.retentionYears !== undefined && { archiveRetentionYears: body.retentionYears }),
-    ...('s3Bucket' in body && { archiveS3Bucket: body.s3Bucket ?? null }),
-    ...('s3Prefix' in body && { archiveS3Prefix: body.s3Prefix ?? null }),
-  }).where(eq(orgs.id, orgId));
+  await db
+    .update(orgs)
+    .set({
+      ...(body.enabled !== undefined && { archiveEnabled: body.enabled }),
+      ...(body.retentionYears !== undefined && { archiveRetentionYears: body.retentionYears }),
+      ...('s3Bucket' in body && { archiveS3Bucket: body.s3Bucket ?? null }),
+      ...('s3Prefix' in body && { archiveS3Prefix: body.s3Prefix ?? null }),
+    })
+    .where(eq(orgs.id, orgId));
 
   return c.json({ ok: true });
 });
 
 // GET /api/archive — list archived messages
-archiveRoute.get('/', async c => {
+archiveRoute.get('/', async (c) => {
   const orgId = c.get('orgId');
   const limit = Math.min(parseInt(c.req.query('limit') ?? '50'), 200);
   const offset = parseInt(c.req.query('offset') ?? '0');
@@ -77,7 +80,7 @@ archiveRoute.get('/', async c => {
 });
 
 // GET /api/archive/:announcementId — get specific archive entry
-archiveRoute.get('/:announcementId', async c => {
+archiveRoute.get('/:announcementId', async (c) => {
   const orgId = c.get('orgId');
   const announcementId = c.req.param('announcementId');
   const db = getDb();
@@ -87,7 +90,7 @@ archiveRoute.get('/:announcementId', async c => {
     .from(messageArchive)
     .where(and(eq(messageArchive.orgId, orgId), eq(messageArchive.announcementId, announcementId)))
     .limit(1)
-    .then(r => r[0] ?? null);
+    .then((r) => r[0] ?? null);
 
   if (!row) return c.json({ error: 'Not found' }, 404);
   return c.json({ entry: row });

@@ -8,7 +8,7 @@ import type { HonoEnv } from '../hono-types.js';
 export const meRoute = new Hono<HonoEnv>();
 meRoute.use(orgContext);
 
-meRoute.get('/', async c => {
+meRoute.get('/', async (c) => {
   const userId = c.get('userId');
   const orgId = c.get('orgId');
   const db = getDb();

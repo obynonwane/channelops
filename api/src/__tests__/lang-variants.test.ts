@@ -28,8 +28,15 @@ vi.mock('@anthropic-ai/sdk', () => ({
 import { app } from '../app.js';
 import { getDb } from '../database.js';
 import {
-  baUser, baSession, users, orgs, spaces, spaceMembers,
-  announcements, announcementLangVariants, auditLog,
+  baUser,
+  baSession,
+  users,
+  orgs,
+  spaces,
+  spaceMembers,
+  announcements,
+  announcementLangVariants,
+  auditLog,
 } from '../db/index.js';
 import { eq, and } from 'drizzle-orm';
 
@@ -47,28 +54,34 @@ async function apiGet(path: string): Promise<Response> {
 }
 
 async function apiPost(path: string, body: unknown): Promise<Response> {
-  return app.fetch(new Request(`http://localhost${path}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Cookie: sessionCookie },
-    body: JSON.stringify(body),
-  }));
+  return app.fetch(
+    new Request(`http://localhost${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: sessionCookie },
+      body: JSON.stringify(body),
+    }),
+  );
 }
 
 async function apiDelete(path: string): Promise<Response> {
-  return app.fetch(new Request(`http://localhost${path}`, {
-    method: 'DELETE',
-    headers: { Cookie: sessionCookie },
-  }));
+  return app.fetch(
+    new Request(`http://localhost${path}`, {
+      method: 'DELETE',
+      headers: { Cookie: sessionCookie },
+    }),
+  );
 }
 
 beforeAll(async () => {
-  const signUpRes = await app.fetch(new Request('http://localhost/api/auth/sign-up/email', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: TEST_EMAIL, password: TEST_PASSWORD, name: 'Lang Variants User' }),
-  }));
+  const signUpRes = await app.fetch(
+    new Request('http://localhost/api/auth/sign-up/email', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: TEST_EMAIL, password: TEST_PASSWORD, name: 'Lang Variants User' }),
+    }),
+  );
   expect(signUpRes.status, 'sign-up must succeed').toBe(200);
-  const signUpBody = await signUpRes.json() as { user: { id: string } };
+  const signUpBody = (await signUpRes.json()) as { user: { id: string } };
   createdUserId = signUpBody.user.id;
   const setCookieHeader = signUpRes.headers.get('set-cookie') ?? '';
   const cookieValue = setCookieHeader.match(/better-auth\.session_token=([^;,\s]+)/)?.[1] ?? '';
@@ -88,7 +101,7 @@ beforeAll(async () => {
     spaceId: createdSpaceId,
   });
   expect(annRes.status, 'announcement create must succeed').toBe(201);
-  const annBody = await annRes.json() as { announcement: { id: string } };
+  const annBody = (await annRes.json()) as { announcement: { id: string } };
   createdAnnouncementId = annBody.announcement.id;
 });
 
@@ -110,7 +123,7 @@ describe('GET /api/announcements/:id/lang-variants', () => {
   it('returns empty variants list for new announcement', async () => {
     const res = await apiGet(`/api/announcements/${createdAnnouncementId}/lang-variants`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { variants: unknown[] };
+    const body = (await res.json()) as { variants: unknown[] };
     expect(Array.isArray(body.variants)).toBe(true);
     expect(body.variants).toHaveLength(0);
   });
@@ -128,7 +141,7 @@ describe('POST /api/announcements/:id/lang-variants', () => {
       source: 'Hola mundo. Este es un anuncio de prueba.',
     });
     expect(res.status).toBe(200);
-    const body = await res.json() as { variant: { language: string; source: string; translatedBy: string } };
+    const body = (await res.json()) as { variant: { language: string; source: string; translatedBy: string } };
     expect(body.variant.language).toBe('es');
     expect(body.variant.translatedBy).toBe('manual');
   });
@@ -139,7 +152,7 @@ describe('POST /api/announcements/:id/lang-variants', () => {
       source: 'Hola mundo. Versión actualizada.',
     });
     expect(res.status).toBe(200);
-    const body = await res.json() as { variant: { source: string } };
+    const body = (await res.json()) as { variant: { source: string } };
     expect(body.variant.source).toBe('Hola mundo. Versión actualizada.');
   });
 
@@ -177,9 +190,9 @@ describe('GET /api/announcements/:id/lang-variants (after adding)', () => {
   it('returns the created variants', async () => {
     const res = await apiGet(`/api/announcements/${createdAnnouncementId}/lang-variants`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { variants: Array<{ language: string }> };
+    const body = (await res.json()) as { variants: Array<{ language: string }> };
     expect(body.variants.length).toBeGreaterThanOrEqual(1);
-    const langs = body.variants.map(v => v.language);
+    const langs = body.variants.map((v) => v.language);
     expect(langs).toContain('es');
   });
 });
@@ -188,14 +201,14 @@ describe('DELETE /api/announcements/:id/lang-variants/:language', () => {
   it('deletes the variant and returns ok', async () => {
     const res = await apiDelete(`/api/announcements/${createdAnnouncementId}/lang-variants/es`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { ok: boolean };
+    const body = (await res.json()) as { ok: boolean };
     expect(body.ok).toBe(true);
   });
 
   it('es variant is gone after delete', async () => {
     const res = await apiGet(`/api/announcements/${createdAnnouncementId}/lang-variants`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { variants: Array<{ language: string }> };
-    expect(body.variants.map(v => v.language)).not.toContain('es');
+    const body = (await res.json()) as { variants: Array<{ language: string }> };
+    expect(body.variants.map((v) => v.language)).not.toContain('es');
   });
 });

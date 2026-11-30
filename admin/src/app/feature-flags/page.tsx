@@ -40,18 +40,20 @@ function Toggle({
         flexShrink: 0,
       }}
     >
-      <span style={{
-        display: 'block',
-        width: 14,
-        height: 14,
-        borderRadius: '50%',
-        background: '#fff',
-        position: 'absolute',
-        top: 3,
-        left: checked ? 19 : 3,
-        transition: 'left 0.15s',
-        boxShadow: '0 1px 2px rgba(0,0,0,0.25)',
-      }} />
+      <span
+        style={{
+          display: 'block',
+          width: 14,
+          height: 14,
+          borderRadius: '50%',
+          background: '#fff',
+          position: 'absolute',
+          top: 3,
+          left: checked ? 19 : 3,
+          transition: 'left 0.15s',
+          boxShadow: '0 1px 2px rgba(0,0,0,0.25)',
+        }}
+      />
     </button>
   );
 }
@@ -81,42 +83,55 @@ export default function FeatureFlagsPage() {
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   const handleToggle = async (flag: string, tier: string, newValue: boolean) => {
     if (!superAdmin || !data) return;
     const cellKey = `${flag}:${tier}`;
     setSavingCell(cellKey);
-    setCellMsg(prev => ({ ...prev, [cellKey]: '' }));
+    setCellMsg((prev) => ({ ...prev, [cellKey]: '' }));
     try {
       await adminFetch<unknown>('/admin/feature-flags', {
         method: 'PUT',
         body: JSON.stringify({ flag, tier, enabled: newValue }),
       });
-      setData(prev => {
+      setData((prev) => {
         if (!prev) return prev;
         const newFlags: FlagMatrix = { ...prev.flags };
         newFlags[flag] = { ...newFlags[flag], [tier]: newValue };
         return { ...prev, flags: newFlags };
       });
-      setCellMsg(prev => ({ ...prev, [cellKey]: '✓' }));
-      setTimeout(() => setCellMsg(prev => ({ ...prev, [cellKey]: '' })), 2000);
+      setCellMsg((prev) => ({ ...prev, [cellKey]: '✓' }));
+      setTimeout(() => setCellMsg((prev) => ({ ...prev, [cellKey]: '' })), 2000);
     } catch (e) {
-      setCellMsg(prev => ({ ...prev, [cellKey]: '✗ ' + String(e).slice(0, 40) }));
+      setCellMsg((prev) => ({ ...prev, [cellKey]: '✗ ' + String(e).slice(0, 40) }));
     } finally {
       setSavingCell(null);
     }
   };
 
-  if (loading) return (
-    <div>
-      <style>{`@keyframes _spin { to { transform: rotate(360deg); } }`}</style>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: '#888', fontSize: 13 }}>
-        <div style={{ width: 18, height: 18, border: '3px solid #E5E3DF', borderTopColor: '#C84000', borderRadius: '50%', animation: '_spin 0.8s linear infinite', flexShrink: 0 }} />
-        Loading feature flags…
+  if (loading)
+    return (
+      <div>
+        <style>{`@keyframes _spin { to { transform: rotate(360deg); } }`}</style>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: '#888', fontSize: 13 }}>
+          <div
+            style={{
+              width: 18,
+              height: 18,
+              border: '3px solid #E5E3DF',
+              borderTopColor: '#C84000',
+              borderRadius: '50%',
+              animation: '_spin 0.8s linear infinite',
+              flexShrink: 0,
+            }}
+          />
+          Loading feature flags…
+        </div>
       </div>
-    </div>
-  );
+    );
   if (error) return <p style={{ color: '#C84000', fontSize: 14 }}>{error}</p>;
   if (!data) return null;
 
@@ -133,10 +148,17 @@ export default function FeatureFlagsPage() {
       </div>
 
       {!superAdmin && (
-        <div style={{
-          background: '#FFF8F5', border: '1px solid #FECACA', borderRadius: 8,
-          padding: '0.75rem 1rem', marginBottom: '1.25rem', fontSize: 13, color: '#92400E',
-        }}>
+        <div
+          style={{
+            background: '#FFF8F5',
+            border: '1px solid #FECACA',
+            borderRadius: 8,
+            padding: '0.75rem 1rem',
+            marginBottom: '1.25rem',
+            fontSize: 13,
+            color: '#92400E',
+          }}
+        >
           <strong>Read-only view.</strong> Super Admin access required to toggle flags.
         </div>
       )}
@@ -145,11 +167,30 @@ export default function FeatureFlagsPage() {
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
           <thead>
             <tr style={{ background: '#F9F8F6', borderBottom: '1px solid #E5E3DF' }}>
-              <th style={{ padding: '0.75rem 1rem', fontWeight: 600, color: '#555', textAlign: 'left', whiteSpace: 'nowrap', minWidth: 220 }}>
+              <th
+                style={{
+                  padding: '0.75rem 1rem',
+                  fontWeight: 600,
+                  color: '#555',
+                  textAlign: 'left',
+                  whiteSpace: 'nowrap',
+                  minWidth: 220,
+                }}
+              >
                 Feature
               </th>
-              {tiers.map(tier => (
-                <th key={tier} style={{ padding: '0.75rem 1rem', fontWeight: 600, color: '#555', textAlign: 'center', whiteSpace: 'nowrap', textTransform: 'capitalize' }}>
+              {tiers.map((tier) => (
+                <th
+                  key={tier}
+                  style={{
+                    padding: '0.75rem 1rem',
+                    fontWeight: 600,
+                    color: '#555',
+                    textAlign: 'center',
+                    whiteSpace: 'nowrap',
+                    textTransform: 'capitalize',
+                  }}
+                >
                   {tier}
                 </th>
               ))}
@@ -162,7 +203,7 @@ export default function FeatureFlagsPage() {
                   {flagLabel(flag)}
                   <div style={{ fontSize: 11, color: '#aaa', fontFamily: 'monospace', marginTop: 1 }}>{flag}</div>
                 </td>
-                {tiers.map(tier => {
+                {tiers.map((tier) => {
                   const cellKey = `${flag}:${tier}`;
                   const enabled = flags[flag]?.[tier] ?? false;
                   const isSaving = savingCell === cellKey;
@@ -175,7 +216,7 @@ export default function FeatureFlagsPage() {
                         ) : (
                           <Toggle
                             checked={enabled}
-                            onChange={v => void handleToggle(flag, tier, v)}
+                            onChange={(v) => void handleToggle(flag, tier, v)}
                             disabled={!superAdmin}
                           />
                         )}
@@ -192,7 +233,10 @@ export default function FeatureFlagsPage() {
             ))}
             {flagNames.length === 0 && (
               <tr>
-                <td colSpan={tiers.length + 1} style={{ padding: '2rem', textAlign: 'center', color: '#aaa', fontSize: 13 }}>
+                <td
+                  colSpan={tiers.length + 1}
+                  style={{ padding: '2rem', textAlign: 'center', color: '#aaa', fontSize: 13 }}
+                >
                   No feature flags configured yet
                 </td>
               </tr>

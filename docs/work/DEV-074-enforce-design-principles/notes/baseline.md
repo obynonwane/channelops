@@ -7,7 +7,7 @@ Each app's `npm run lint` is `eslint . --max-warnings N`; N below is that ceilin
 |---|---|---|---|---|---|
 | api | 347 | 4 | 87 | 256 import statements | 0 |
 | worker | 42 | 1 | 41 | n/a | 0 |
-| web | 101 | 14 | 87 | n/a | 0 |
+| web | 121 | 34 | 87 | n/a | 0 |
 | admin | 19 | 1 | 18 | n/a | 0 |
 
 Errors (must be zero): import cycles, `any`, cross-app imports. Before this unit the api had 1 cycle group
@@ -35,3 +35,10 @@ Limit 10 is used: it flags the worst 3 percent, the share the plan called for.
   before relying on it.
 - web: two rule names in existing `eslint-disable` comments (`react-hooks/exhaustive-deps`, `@next/next/no-img-element`)
   are declared as no-ops in `web/eslint.config.mjs` so those comments stay valid; those rules are out of scope.
+
+## Re-baseline after formatting (PR 2)
+Prettier (width 120) re-wraps the many long inline style objects, so line counts grew and 20 more web files crossed
+500 lines (max-lines 14 to 34). Complexity did not change. The web ceiling therefore moves from 101 to 121, once, in the
+formatting pull request, and only for that reason; api (347), worker (42) and admin (19) are unchanged. No function
+became more complex and no new file crossed the limit through a code change.
+

@@ -29,11 +29,7 @@ describe('Viber sender — text message', () => {
   });
 
   it('sends a text message to Viber send_message API', async () => {
-    const result = await sendViberMessage(
-      'enc:viber-token',
-      'user-id-1',
-      { title: 'Hello', text: 'World' }
-    );
+    const result = await sendViberMessage('enc:viber-token', 'user-id-1', { title: 'Hello', text: 'World' });
 
     expect(mockFetch).toHaveBeenCalledTimes(1);
     const [url, init] = mockFetch.mock.calls[0] as [string, RequestInit];
@@ -91,10 +87,11 @@ describe('Viber sender — text message', () => {
   });
 
   it('appends attachment URLs to message text', async () => {
-    await sendViberMessage(
-      'enc:tok', 'uid',
-      { title: 'Files', text: 'See below', attachmentUrls: ['https://r2.example.com/report.pdf'] }
-    );
+    await sendViberMessage('enc:tok', 'uid', {
+      title: 'Files',
+      text: 'See below',
+      attachmentUrls: ['https://r2.example.com/report.pdf'],
+    });
 
     const [, init] = mockFetch.mock.calls[0] as [string, RequestInit];
     const body = JSON.parse(init.body as string) as { text: string };
@@ -109,9 +106,9 @@ describe('Viber sender — text message', () => {
       json: async () => ({ status_message: 'Failed sender ID' }),
     });
 
-    await expect(
-      sendViberMessage('enc:tok', 'uid', { title: 'Hi', text: 'World' })
-    ).rejects.toThrow('Viber send error 400');
+    await expect(sendViberMessage('enc:tok', 'uid', { title: 'Hi', text: 'World' })).rejects.toThrow(
+      'Viber send error 400',
+    );
   });
 
   it('throws on 401 Unauthorized', async () => {
@@ -122,9 +119,9 @@ describe('Viber sender — text message', () => {
       json: async () => ({ status_message: 'Unauthorized' }),
     });
 
-    await expect(
-      sendViberMessage('enc:tok', 'uid', { title: 'Hi', text: 'World' })
-    ).rejects.toThrow('Viber send error 401');
+    await expect(sendViberMessage('enc:tok', 'uid', { title: 'Hi', text: 'World' })).rejects.toThrow(
+      'Viber send error 401',
+    );
   });
 });
 
@@ -140,10 +137,11 @@ describe('Viber sender — Rich Message keyboard (ackUrl)', () => {
 
   it('includes keyboard with a "Confirm receipt" button when ackUrl is provided', async () => {
     await sendViberMessage(
-      'enc:tok', 'uid',
+      'enc:tok',
+      'uid',
       { title: 'Action', text: 'Please confirm' },
       undefined,
-      'https://app.channelops.io/ack/xyz'
+      'https://app.channelops.io/ack/xyz',
     );
 
     const [, init] = mockFetch.mock.calls[0] as [string, RequestInit];
@@ -155,12 +153,7 @@ describe('Viber sender — Rich Message keyboard (ackUrl)', () => {
   });
 
   it('keyboard button text is "Confirm receipt"', async () => {
-    await sendViberMessage(
-      'enc:tok', 'uid',
-      { title: 'A', text: 'B' },
-      undefined,
-      'https://app.channelops.io/ack/abc'
-    );
+    await sendViberMessage('enc:tok', 'uid', { title: 'A', text: 'B' }, undefined, 'https://app.channelops.io/ack/abc');
 
     const [, init] = mockFetch.mock.calls[0] as [string, RequestInit];
     const body = JSON.parse(init.body as string) as {
@@ -179,10 +172,11 @@ describe('Viber sender — Rich Message keyboard (ackUrl)', () => {
 
   it('returns message_token as messageId string', async () => {
     const result = await sendViberMessage(
-      'enc:tok', 'uid',
+      'enc:tok',
+      'uid',
       { title: 'A', text: 'B' },
       undefined,
-      'https://app.channelops.io/ack/abc'
+      'https://app.channelops.io/ack/abc',
     );
     expect(result.messageId).toBe('99991111');
   });

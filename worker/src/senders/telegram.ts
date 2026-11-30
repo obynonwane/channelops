@@ -4,7 +4,7 @@ export async function sendTelegramMessage(
   encryptedToken: string | undefined,
   chatId: string,
   payload: { title: string; text: string; attachmentUrls?: string[] },
-  branding?: { displayName?: string | null }
+  branding?: { displayName?: string | null },
 ): Promise<{ messageId: string }> {
   // Shared-bot model: no per-org encrypted token — use the server env var.
   const token = encryptedToken ? decryptSecret(encryptedToken) : (process.env['TELEGRAM_BOT_TOKEN'] ?? '');
@@ -14,18 +14,15 @@ export async function sendTelegramMessage(
     ? `${orgPrefix}<b>${escapeHtml(payload.title)}</b>\n\n${payload.text}`
     : `${orgPrefix}${payload.text}`;
 
-  const res = await fetch(
-    `https://api.telegram.org/bot${token}/sendMessage`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        chat_id: chatId,
-        text,
-        parse_mode: 'HTML',
-      }),
-    }
-  );
+  const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      chat_id: chatId,
+      text,
+      parse_mode: 'HTML',
+    }),
+  });
 
   const data = (await res.json()) as Record<string, unknown>;
   if (!data['ok']) {
@@ -57,8 +54,5 @@ export async function sendTelegramMessage(
 }
 
 function escapeHtml(str: string): string {
-  return str
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
+  return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }

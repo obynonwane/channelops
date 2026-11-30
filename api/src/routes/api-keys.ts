@@ -17,17 +17,13 @@ function hashKey(key: string): string {
 }
 
 // GET /api/api-keys
-apiKeysRoute.get('/', async c => {
+apiKeysRoute.get('/', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
-  const rows = await db
-    .select()
-    .from(apiKeys)
-    .where(eq(apiKeys.orgId, orgId))
-    .orderBy(apiKeys.createdAt);
+  const rows = await db.select().from(apiKeys).where(eq(apiKeys.orgId, orgId)).orderBy(apiKeys.createdAt);
 
   return c.json({
-    keys: rows.map(k => ({
+    keys: rows.map((k) => ({
       id: k.id,
       name: k.name,
       scopes: k.scopes,
@@ -44,7 +40,7 @@ const createSchema = z.object({
 });
 
 // POST /api/api-keys
-apiKeysRoute.post('/', zValidator('json', createSchema), async c => {
+apiKeysRoute.post('/', zValidator('json', createSchema), async (c) => {
   const orgId = c.get('orgId');
   const userId = c.get('userId');
   const { name, scopes } = c.req.valid('json');
@@ -54,29 +50,35 @@ apiKeysRoute.post('/', zValidator('json', createSchema), async c => {
   const keyHash = hashKey(rawKey);
   const keyPreview = `...${rawKey.slice(-4)}`;
 
-  const [created] = await db.insert(apiKeys).values({
-    orgId,
-    createdBy: userId,
-    name,
-    scopes,
-    keyHash,
-    keyPreview,
-  }).returning();
+  const [created] = await db
+    .insert(apiKeys)
+    .values({
+      orgId,
+      createdBy: userId,
+      name,
+      scopes,
+      keyHash,
+      keyPreview,
+    })
+    .returning();
 
   if (!created) return c.json({ error: 'Failed to create key' }, 500);
 
-  return c.json({
-    key: rawKey,
-    id: created.id,
-    name: created.name,
-    scopes: created.scopes,
-    keyPreview: created.keyPreview,
-    createdAt: created.createdAt.toISOString(),
-  }, 201);
+  return c.json(
+    {
+      key: rawKey,
+      id: created.id,
+      name: created.name,
+      scopes: created.scopes,
+      keyPreview: created.keyPreview,
+      createdAt: created.createdAt.toISOString(),
+    },
+    201,
+  );
 });
 
 // DELETE /api/api-keys/:id
-apiKeysRoute.delete('/:id', async c => {
+apiKeysRoute.delete('/:id', async (c) => {
   const orgId = c.get('orgId');
   const id = c.req.param('id');
   const db = getDb();

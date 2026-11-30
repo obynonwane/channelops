@@ -16,7 +16,7 @@ export async function addTeamsChannel(
     orgId: string;
     webhookUrl: string;
     channelName: string;
-  }
+  },
 ): Promise<{ connectionId: string; channelId: string }> {
   // Validate the URL looks like a Teams incoming webhook
   if (!opts.webhookUrl.includes('webhook.office.com') && !opts.webhookUrl.includes('webhook.office365.com')) {

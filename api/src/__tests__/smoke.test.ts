@@ -10,8 +10,13 @@ const call = (method: string, path: string, headers: Record<string, string> = {}
   smokeRoute.fetch(new Request(`http://localhost${path}`, { method, headers }));
 
 describe('smoke route', () => {
-  beforeEach(() => { add.mockReset(); getJob.mockReset(); });
-  afterEach(() => { vi.unstubAllEnvs(); });
+  beforeEach(() => {
+    add.mockReset();
+    getJob.mockReset();
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
 
   it('is a 404 unless SMOKE_TEST_ENABLED=true', async () => {
     vi.stubEnv('SMOKE_TEST_ENABLED', '');
@@ -41,9 +46,13 @@ describe('smoke route', () => {
     add.mockResolvedValue(undefined);
     const res = await call('POST', '/ping', { 'x-smoke-token': 'tok' });
     expect(res.status).toBe(202);
-    const { id } = await res.json() as { id: string };
+    const { id } = (await res.json()) as { id: string };
     expect(id).toMatch(/^[0-9a-f-]{36}$/);
-    expect(add).toHaveBeenCalledWith('ping', expect.objectContaining({ sentAt: expect.any(String) }), expect.objectContaining({ jobId: id, attempts: 1 }));
+    expect(add).toHaveBeenCalledWith(
+      'ping',
+      expect.objectContaining({ sentAt: expect.any(String) }),
+      expect.objectContaining({ jobId: id, attempts: 1 }),
+    );
   });
 
   it('reports the worker result once the job completed', async () => {

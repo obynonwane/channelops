@@ -40,14 +40,19 @@ export default function AskPage() {
   async function sendMessage(text: string) {
     if (!text.trim() || loading) return;
     const userMsg: Message = { id: crypto.randomUUID(), role: 'user', content: text, ts: new Date() };
-    setMessages(prev => [...prev, userMsg]);
+    setMessages((prev) => [...prev, userMsg]);
     setInput('');
     setLoading(true);
 
     try {
       const data = await ask.query(text);
-      const assistantMsg: Message = { id: crypto.randomUUID(), role: 'assistant', content: data.answer, ts: new Date() };
-      setMessages(prev => [...prev, assistantMsg]);
+      const assistantMsg: Message = {
+        id: crypto.randomUUID(),
+        role: 'assistant',
+        content: data.answer,
+        ts: new Date(),
+      };
+      setMessages((prev) => [...prev, assistantMsg]);
     } catch (err) {
       const assistantMsg: Message = {
         id: crypto.randomUUID(),
@@ -55,7 +60,7 @@ export default function AskPage() {
         content: err instanceof Error ? err.message : "I'm having trouble connecting. Make sure the API is running.",
         ts: new Date(),
       };
-      setMessages(prev => [...prev, assistantMsg]);
+      setMessages((prev) => [...prev, assistantMsg]);
     } finally {
       setLoading(false);
     }
@@ -94,11 +99,8 @@ export default function AskPage() {
 
       {/* Messages */}
       <div className="flex-1 overflow-y-auto px-6 py-4 space-y-4">
-        {messages.map(msg => (
-          <div
-            key={msg.id}
-            className={`flex gap-3 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
-          >
+        {messages.map((msg) => (
+          <div key={msg.id} className={`flex gap-3 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
             {msg.role === 'assistant' && (
               <div
                 className="w-7 h-7 rounded-lg flex items-center justify-center text-xs shrink-0 mt-0.5"
@@ -113,7 +115,11 @@ export default function AskPage() {
                 style={
                   msg.role === 'user'
                     ? { background: '#C84000', color: '#fff', borderBottomRightRadius: 4 }
-                    : { background: 'var(--surface)', border: '1px solid var(--surface-border)', borderBottomLeftRadius: 4 }
+                    : {
+                        background: 'var(--surface)',
+                        border: '1px solid var(--surface-border)',
+                        borderBottomLeftRadius: 4,
+                      }
                 }
               >
                 {msg.content}
@@ -133,7 +139,11 @@ export default function AskPage() {
             </div>
             <div
               className="rounded-2xl px-4 py-2.5 text-sm"
-              style={{ background: 'var(--surface)', border: '1px solid var(--surface-border)', borderBottomLeftRadius: 4 }}
+              style={{
+                background: 'var(--surface)',
+                border: '1px solid var(--surface-border)',
+                borderBottomLeftRadius: 4,
+              }}
             >
               <span className="text-slate-500">Thinking…</span>
             </div>
@@ -148,7 +158,7 @@ export default function AskPage() {
         <div className="px-6 pb-3">
           <p className="text-xs text-slate-600 mb-2">Try asking:</p>
           <div className="flex flex-wrap gap-2">
-            {SUGGESTED.map(s => (
+            {SUGGESTED.map((s) => (
               <button
                 key={s}
                 onClick={() => sendMessage(s)}
@@ -163,18 +173,18 @@ export default function AskPage() {
       )}
 
       {/* Input */}
-      <div
-        className="shrink-0 px-6 py-4"
-        style={{ borderTop: '1px solid var(--surface-border)' }}
-      >
+      <div className="shrink-0 px-6 py-4" style={{ borderTop: '1px solid var(--surface-border)' }}>
         <form
-          onSubmit={e => { e.preventDefault(); void sendMessage(input); }}
+          onSubmit={(e) => {
+            e.preventDefault();
+            void sendMessage(input);
+          }}
           className="flex gap-3 items-end"
         >
           <textarea
             value={input}
-            onChange={e => setInput(e.target.value)}
-            onKeyDown={e => {
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
                 void sendMessage(input);
@@ -200,9 +210,7 @@ export default function AskPage() {
             Send
           </button>
         </form>
-        <p className="text-xs text-slate-600 mt-2">
-          AI may make mistakes. Verify important information before acting.
-        </p>
+        <p className="text-xs text-slate-600 mt-2">AI may make mistakes. Verify important information before acting.</p>
       </div>
     </div>
   );

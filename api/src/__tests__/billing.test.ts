@@ -21,21 +21,25 @@ async function apiGet(path: string): Promise<Response> {
 }
 
 async function apiPost(path: string, body: unknown, cookie = sessionCookie): Promise<Response> {
-  return app.fetch(new Request(`http://localhost${path}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Cookie: cookie },
-    body: JSON.stringify(body),
-  }));
+  return app.fetch(
+    new Request(`http://localhost${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify(body),
+    }),
+  );
 }
 
 beforeAll(async () => {
-  const signUpRes = await app.fetch(new Request('http://localhost/api/auth/sign-up/email', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: TEST_EMAIL, password: TEST_PASSWORD, name: 'Vitest Billing User' }),
-  }));
+  const signUpRes = await app.fetch(
+    new Request('http://localhost/api/auth/sign-up/email', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: TEST_EMAIL, password: TEST_PASSWORD, name: 'Vitest Billing User' }),
+    }),
+  );
   expect(signUpRes.status, 'sign-up must succeed').toBe(200);
-  const signUpBody = await signUpRes.json() as { user: { id: string } };
+  const signUpBody = (await signUpRes.json()) as { user: { id: string } };
   createdUserId = signUpBody.user.id;
   const setCookieHeader = signUpRes.headers.get('set-cookie') ?? '';
   const cookieValue = setCookieHeader.match(/better-auth\.session_token=([^;,\s]+)/)?.[1] ?? '';
@@ -61,7 +65,7 @@ describe('GET /api/billing', () => {
   it('returns current billing state with simulated:true', async () => {
     const res = await apiGet('/api/billing');
     expect(res.status).toBe(200);
-    const body = await res.json() as { plan: string; status: string; simulated: boolean; cancelAtPeriodEnd: boolean };
+    const body = (await res.json()) as { plan: string; status: string; simulated: boolean; cancelAtPeriodEnd: boolean };
     expect(body.simulated).toBe(true);
     expect(typeof body.plan).toBe('string');
     expect(typeof body.status).toBe('string');
@@ -78,7 +82,7 @@ describe('POST /api/billing/checkout', () => {
   it('creates a checkout session and returns a URL with session code', async () => {
     const res = await apiPost('/api/billing/checkout', { plan: 'pro', period: 'monthly' });
     expect(res.status).toBe(200);
-    const body = await res.json() as { url: string };
+    const body = (await res.json()) as { url: string };
     expect(typeof body.url).toBe('string');
     expect(body.url).toContain('session=');
     // Extract session code for subsequent tests
@@ -90,7 +94,7 @@ describe('POST /api/billing/checkout', () => {
   it('creates an annual checkout session', async () => {
     const res = await apiPost('/api/billing/checkout', { plan: 'growth', period: 'annual' });
     expect(res.status).toBe(200);
-    const body = await res.json() as { url: string };
+    const body = (await res.json()) as { url: string };
     expect(body.url).toContain('session=');
   });
 
@@ -110,7 +114,7 @@ describe('GET /api/billing/checkout/session/:code', () => {
     expect(checkoutCode, 'checkout code must be set from POST /checkout').toBeTruthy();
     const res = await apiGet(`/api/billing/checkout/session/${checkoutCode}`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { plan: string; period: string; amountCents: number };
+    const body = (await res.json()) as { plan: string; period: string; amountCents: number };
     expect(body.plan).toBe('pro');
     expect(body.period).toBe('monthly');
     expect(body.amountCents).toBe(19900); // $199
@@ -127,7 +131,7 @@ describe('POST /api/billing/checkout/confirm', () => {
     expect(checkoutCode, 'checkout code must be set').toBeTruthy();
     const res = await apiPost('/api/billing/checkout/confirm', { code: checkoutCode });
     expect(res.status).toBe(200);
-    const body = await res.json() as { success: boolean };
+    const body = (await res.json()) as { success: boolean };
     expect(body.success).toBe(true);
   });
 
@@ -146,7 +150,7 @@ describe('GET /api/billing after confirm', () => {
   it('shows active status after subscription activated', async () => {
     const res = await apiGet('/api/billing');
     expect(res.status).toBe(200);
-    const body = await res.json() as { plan: string; status: string; simulated: boolean };
+    const body = (await res.json()) as { plan: string; status: string; simulated: boolean };
     expect(body.simulated).toBe(true);
     // After confirming 'pro' checkout, plan should be 'pro'
     expect(body.plan).toBe('pro');
@@ -157,7 +161,7 @@ describe('GET /api/billing/invoices', () => {
   it('returns invoices array (populated after confirm)', async () => {
     const res = await apiGet('/api/billing/invoices');
     expect(res.status).toBe(200);
-    const body = await res.json() as { invoices: unknown[] };
+    const body = (await res.json()) as { invoices: unknown[] };
     expect(Array.isArray(body.invoices)).toBe(true);
     expect(body.invoices.length).toBeGreaterThanOrEqual(1);
   });
@@ -167,7 +171,7 @@ describe('POST /api/billing/portal', () => {
   it('returns a portal URL', async () => {
     const res = await apiPost('/api/billing/portal', {});
     expect(res.status).toBe(200);
-    const body = await res.json() as { url: string };
+    const body = (await res.json()) as { url: string };
     expect(typeof body.url).toBe('string');
     expect(body.url.length).toBeGreaterThan(0);
   });
@@ -177,7 +181,7 @@ describe('POST /api/billing/cancel', () => {
   it('cancels the active subscription', async () => {
     const res = await apiPost('/api/billing/cancel', {});
     expect(res.status).toBe(200);
-    const body = await res.json() as { success: boolean };
+    const body = (await res.json()) as { success: boolean };
     expect(body.success).toBe(true);
   });
 
@@ -190,13 +194,15 @@ describe('POST /api/billing/cancel', () => {
 
 describe('POST /webhooks/stripe', () => {
   it('returns received:true (stub endpoint)', async () => {
-    const res = await app.fetch(new Request('http://localhost/webhooks/stripe', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ type: 'invoice.payment_succeeded' }),
-    }));
+    const res = await app.fetch(
+      new Request('http://localhost/webhooks/stripe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type: 'invoice.payment_succeeded' }),
+      }),
+    );
     expect(res.status).toBe(200);
-    const body = await res.json() as { received: boolean };
+    const body = (await res.json()) as { received: boolean };
     expect(body.received).toBe(true);
   });
 });

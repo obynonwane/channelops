@@ -2,7 +2,9 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { webAppUrl } from '../lib/web-url.js';
 
 describe('webAppUrl', () => {
-  afterEach(() => { vi.unstubAllEnvs(); });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
 
   const clear = () => {
     vi.stubEnv('WEB_APP_URL', '');

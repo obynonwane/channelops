@@ -26,7 +26,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div
           onClick={close}
           style={{
-            position: 'fixed', inset: 0, zIndex: 30,
+            position: 'fixed',
+            inset: 0,
+            zIndex: 30,
             background: 'rgba(0,0,0,0.45)',
           }}
         />
@@ -41,7 +43,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div
         style={{
           position: 'fixed',
-          top: 0, left: 0, bottom: 0,
+          top: 0,
+          left: 0,
+          bottom: 0,
           zIndex: 40,
           transform: sidebarOpen ? 'translateX(0)' : 'translateX(-100%)',
           transition: 'transform 220ms ease',
@@ -67,23 +71,51 @@ export function AppShell({ children }: { children: ReactNode }) {
             onClick={() => setSidebarOpen(true)}
             aria-label="Open navigation"
             style={{
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              width: 34, height: 34, borderRadius: 6,
-              background: 'none', border: 'none', cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: 34,
+              height: 34,
+              borderRadius: 6,
+              background: 'none',
+              border: 'none',
+              cursor: 'pointer',
               color: 'rgba(255,255,255,0.7)',
             }}
           >
-            <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 18 18"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+            >
               <path d="M2 4.5h14M2 9h14M2 13.5h14" />
             </svg>
           </button>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <div style={{
-              width: 20, height: 20, borderRadius: 4,
-              background: '#C84000',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-            }}>
-              <svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round">
+            <div
+              style={{
+                width: 20,
+                height: 20,
+                borderRadius: 4,
+                background: '#C84000',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <svg
+                width="10"
+                height="10"
+                viewBox="0 0 12 12"
+                fill="none"
+                stroke="white"
+                strokeWidth="2"
+                strokeLinecap="round"
+              >
                 <path d="M1 3h10M1 6h7M1 9h4" />
               </svg>
             </div>
@@ -91,9 +123,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </div>
 
-        <div className="md:py-0">
-          {children}
-        </div>
+        <div className="md:py-0">{children}</div>
       </main>
 
       <Toaster />

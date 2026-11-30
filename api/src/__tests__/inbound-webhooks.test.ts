@@ -15,11 +15,13 @@ vi.mock('../queues.js', () => ({
 import { app } from '../app.js';
 
 async function post(path: string, body: unknown, headers?: Record<string, string>): Promise<Response> {
-  return app.fetch(new Request(`http://localhost${path}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...headers },
-    body: JSON.stringify(body),
-  }));
+  return app.fetch(
+    new Request(`http://localhost${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headers },
+      body: JSON.stringify(body),
+    }),
+  );
 }
 
 describe('POST /api/inbound-webhooks/linear', () => {
@@ -30,7 +32,7 @@ describe('POST /api/inbound-webhooks/linear', () => {
       data: {},
     });
     expect(res.status).toBe(200);
-    const body = await res.json() as { ok: boolean };
+    const body = (await res.json()) as { ok: boolean };
     expect(body.ok).toBe(true);
   });
 
@@ -41,7 +43,7 @@ describe('POST /api/inbound-webhooks/linear', () => {
       data: { body: 'regular internal comment', labels: [] },
     });
     expect(res.status).toBe(200);
-    const body = await res.json() as { ok: boolean };
+    const body = (await res.json()) as { ok: boolean };
     expect(body.ok).toBe(true);
   });
 
@@ -55,30 +57,34 @@ describe('POST /api/inbound-webhooks/linear', () => {
       },
     });
     expect(res.status).toBe(200);
-    const body = await res.json() as { ok: boolean };
+    const body = (await res.json()) as { ok: boolean };
     expect(body.ok).toBe(true);
   });
 
   it('returns 400 for invalid JSON', async () => {
-    const res = await app.fetch(new Request('http://localhost/api/inbound-webhooks/linear', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: 'not-json',
-    }));
+    const res = await app.fetch(
+      new Request('http://localhost/api/inbound-webhooks/linear', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: 'not-json',
+      }),
+    );
     expect(res.status).toBe(400);
   });
 
   it('rejects with 401 when LINEAR_WEBHOOK_SECRET is set and signature is invalid', async () => {
     vi.stubEnv('LINEAR_WEBHOOK_SECRET', 'test-linear-secret');
     const payload = JSON.stringify({ type: 'Comment', action: 'create', data: {} });
-    const res = await app.fetch(new Request('http://localhost/api/inbound-webhooks/linear', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'linear-signature': 'sha256=invalidsignature',
-      },
-      body: payload,
-    }));
+    const res = await app.fetch(
+      new Request('http://localhost/api/inbound-webhooks/linear', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'linear-signature': 'sha256=invalidsignature',
+        },
+        body: payload,
+      }),
+    );
     expect(res.status).toBe(401);
     vi.unstubAllEnvs();
   });
@@ -88,11 +94,13 @@ describe('POST /api/inbound-webhooks/linear', () => {
     vi.stubEnv('LINEAR_WEBHOOK_SECRET', secret);
     const payload = JSON.stringify({ type: 'Issue', action: 'create', data: {} });
     const sig = 'sha256=' + createHmac('sha256', secret).update(payload).digest('hex');
-    const res = await app.fetch(new Request('http://localhost/api/inbound-webhooks/linear', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'linear-signature': sig },
-      body: payload,
-    }));
+    const res = await app.fetch(
+      new Request('http://localhost/api/inbound-webhooks/linear', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'linear-signature': sig },
+        body: payload,
+      }),
+    );
     expect(res.status).toBe(200);
     vi.unstubAllEnvs();
   });
@@ -105,7 +113,7 @@ describe('POST /api/inbound-webhooks/jira', () => {
       issue: {},
     });
     expect(res.status).toBe(200);
-    const body = await res.json() as { ok: boolean };
+    const body = (await res.json()) as { ok: boolean };
     expect(body.ok).toBe(true);
   });
 
@@ -115,7 +123,7 @@ describe('POST /api/inbound-webhooks/jira', () => {
       comment: { body: 'just an internal note', id: '123' },
     });
     expect(res.status).toBe(200);
-    const body = await res.json() as { ok: boolean };
+    const body = (await res.json()) as { ok: boolean };
     expect(body.ok).toBe(true);
   });
 
@@ -126,16 +134,18 @@ describe('POST /api/inbound-webhooks/jira', () => {
       issue: { fields: {} },
     });
     expect(res.status).toBe(200);
-    const body = await res.json() as { ok: boolean };
+    const body = (await res.json()) as { ok: boolean };
     expect(body.ok).toBe(true);
   });
 
   it('returns 400 for invalid JSON', async () => {
-    const res = await app.fetch(new Request('http://localhost/api/inbound-webhooks/jira', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: '{broken json',
-    }));
+    const res = await app.fetch(
+      new Request('http://localhost/api/inbound-webhooks/jira', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{broken json',
+      }),
+    );
     expect(res.status).toBe(400);
   });
 });
@@ -144,7 +154,7 @@ describe('POST /api/inbound-webhooks/resolve', () => {
   it('returns 400 when conversationId and orgId are missing', async () => {
     const res = await post('/api/inbound-webhooks/resolve', {});
     expect(res.status).toBe(400);
-    const body = await res.json() as { error: string };
+    const body = (await res.json()) as { error: string };
     expect(body.error).toContain('required');
   });
 
@@ -176,17 +186,19 @@ describe('POST /api/inbound-webhooks/resolve', () => {
   it('passes auth check when Bearer matches INBOUND_WEBHOOK_SECRET', async () => {
     const secret = 'correct-secret-456';
     vi.stubEnv('INBOUND_WEBHOOK_SECRET', secret);
-    const res = await app.fetch(new Request('http://localhost/api/inbound-webhooks/resolve', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${secret}`,
-      },
-      body: JSON.stringify({
-        conversationId: '00000000-0000-0000-0000-000000000000',
-        orgId: '00000000-0000-0000-0000-000000000000',
+    const res = await app.fetch(
+      new Request('http://localhost/api/inbound-webhooks/resolve', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${secret}`,
+        },
+        body: JSON.stringify({
+          conversationId: '00000000-0000-0000-0000-000000000000',
+          orgId: '00000000-0000-0000-0000-000000000000',
+        }),
       }),
-    }));
+    );
     // 404 means auth passed (conversation just doesn't exist)
     expect(res.status).toBe(404);
     vi.unstubAllEnvs();

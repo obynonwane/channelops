@@ -52,11 +52,11 @@ export default function SlaPage() {
         fetch(`${api}/api/sla/breaches`, { credentials: 'include' }),
       ]);
       if (cfgRes.ok) {
-        const j = await cfgRes.json() as { data: SlaConfig[] };
+        const j = (await cfgRes.json()) as { data: SlaConfig[] };
         setConfigs(j.data);
       }
       if (brRes.ok) {
-        const j = await brRes.json() as { data: SlaBreach[] };
+        const j = (await brRes.json()) as { data: SlaBreach[] };
         setBreaches(j.data.slice(0, 20));
       }
     } finally {
@@ -64,7 +64,9 @@ export default function SlaPage() {
     }
   }
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    load();
+  }, []);
 
   async function create(e: React.FormEvent) {
     e.preventDefault();
@@ -77,7 +79,7 @@ export default function SlaPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, responseTimeMinutes: parseInt(responseTime), priority }),
       });
-      const json = await res.json() as { error?: string };
+      const json = (await res.json()) as { error?: string };
       if (!res.ok) {
         setError(json.error ?? 'Failed to create SLA');
       } else {
@@ -112,8 +114,8 @@ export default function SlaPage() {
     <div style={{ maxWidth: 760 }}>
       <h1 style={{ fontSize: 24, fontWeight: 700, marginBottom: 8 }}>SLA Tracking</h1>
       <p style={{ color: '#6b7280', marginBottom: 32 }}>
-        Set response-time targets for partner conversations. When a conversation breaches
-        its target, operators are alerted via the configured channels.
+        Set response-time targets for partner conversations. When a conversation breaches its target, operators are
+        alerted via the configured channels.
       </p>
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
@@ -136,36 +138,58 @@ export default function SlaPage() {
       </div>
 
       {showForm && (
-        <div style={{ background: '#fff', border: '1px solid #e5e7eb', borderRadius: 12, padding: 24, marginBottom: 20 }}>
+        <div
+          style={{ background: '#fff', border: '1px solid #e5e7eb', borderRadius: 12, padding: 24, marginBottom: 20 }}
+        >
           <form onSubmit={create} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div>
               <label style={{ display: 'block', fontSize: 14, fontWeight: 500, marginBottom: 4 }}>Rule name *</label>
               <input
                 required
                 value={name}
-                onChange={e => setName(e.target.value)}
+                onChange={(e) => setName(e.target.value)}
                 placeholder="e.g. Urgent — 1 hour response"
-                style={{ width: '100%', padding: '8px 12px', border: '1px solid #e5e7eb', borderRadius: 6, fontSize: 14 }}
+                style={{
+                  width: '100%',
+                  padding: '8px 12px',
+                  border: '1px solid #e5e7eb',
+                  borderRadius: 6,
+                  fontSize: 14,
+                }}
               />
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
               <div>
-                <label style={{ display: 'block', fontSize: 14, fontWeight: 500, marginBottom: 4 }}>Response target (minutes)</label>
+                <label style={{ display: 'block', fontSize: 14, fontWeight: 500, marginBottom: 4 }}>
+                  Response target (minutes)
+                </label>
                 <input
                   type="number"
                   min={1}
                   required
                   value={responseTime}
-                  onChange={e => setResponseTime(e.target.value)}
-                  style={{ width: '100%', padding: '8px 12px', border: '1px solid #e5e7eb', borderRadius: 6, fontSize: 14 }}
+                  onChange={(e) => setResponseTime(e.target.value)}
+                  style={{
+                    width: '100%',
+                    padding: '8px 12px',
+                    border: '1px solid #e5e7eb',
+                    borderRadius: 6,
+                    fontSize: 14,
+                  }}
                 />
               </div>
               <div>
                 <label style={{ display: 'block', fontSize: 14, fontWeight: 500, marginBottom: 4 }}>Apply to</label>
                 <select
                   value={priority}
-                  onChange={e => setPriority(e.target.value as typeof priority)}
-                  style={{ width: '100%', padding: '8px 12px', border: '1px solid #e5e7eb', borderRadius: 6, fontSize: 14 }}
+                  onChange={(e) => setPriority(e.target.value as typeof priority)}
+                  style={{
+                    width: '100%',
+                    padding: '8px 12px',
+                    border: '1px solid #e5e7eb',
+                    borderRadius: 6,
+                    fontSize: 14,
+                  }}
                 >
                   <option value="urgent">Urgent priority</option>
                   <option value="normal">Normal priority</option>
@@ -195,7 +219,13 @@ export default function SlaPage() {
               <button
                 type="button"
                 onClick={() => setShowForm(false)}
-                style={{ padding: '8px 16px', background: '#f3f4f6', border: 'none', borderRadius: 6, cursor: 'pointer' }}
+                style={{
+                  padding: '8px 16px',
+                  background: '#f3f4f6',
+                  border: 'none',
+                  borderRadius: 6,
+                  cursor: 'pointer',
+                }}
               >
                 Cancel
               </button>
@@ -211,16 +241,19 @@ export default function SlaPage() {
           <p style={{ color: '#9ca3af', fontSize: 14 }}>No SLA rules yet. Create one above.</p>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {configs.map(cfg => (
-              <div key={cfg.id} style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                padding: 14,
-                border: '1px solid #e5e7eb',
-                borderRadius: 8,
-                opacity: cfg.active ? 1 : 0.5,
-              }}>
+            {configs.map((cfg) => (
+              <div
+                key={cfg.id}
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  padding: 14,
+                  border: '1px solid #e5e7eb',
+                  borderRadius: 8,
+                  opacity: cfg.active ? 1 : 0.5,
+                }}
+              >
                 <div>
                   <div style={{ fontWeight: 600, marginBottom: 2 }}>{cfg.name}</div>
                   <div style={{ fontSize: 13, color: '#6b7280' }}>
@@ -244,7 +277,15 @@ export default function SlaPage() {
                   </button>
                   <button
                     onClick={() => remove(cfg.id)}
-                    style={{ padding: '5px 10px', background: '#fff', border: '1px solid #fca5a5', color: '#dc2626', borderRadius: 5, fontSize: 13, cursor: 'pointer' }}
+                    style={{
+                      padding: '5px 10px',
+                      background: '#fff',
+                      border: '1px solid #fca5a5',
+                      color: '#dc2626',
+                      borderRadius: 5,
+                      fontSize: 13,
+                      cursor: 'pointer',
+                    }}
                   >
                     Delete
                   </button>
@@ -271,7 +312,7 @@ export default function SlaPage() {
               </tr>
             </thead>
             <tbody>
-              {breaches.map(b => (
+              {breaches.map((b) => (
                 <tr key={b.id} style={{ borderBottom: '1px solid #f9fafb' }}>
                   <td style={{ padding: '10px 0' }}>{new Date(b.breachedAt).toLocaleString()}</td>
                   <td style={{ padding: '10px 0' }}>

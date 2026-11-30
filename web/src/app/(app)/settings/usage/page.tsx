@@ -6,12 +6,12 @@ import Link from 'next/link';
 const BASE = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
 
 const PLAN_LIMITS: Record<string, { channels: number; seats: number }> = {
-  trial:      { channels: 5,   seats: 2  },
-  starter:    { channels: 20,  seats: 3  },
-  pro:        { channels: 75,  seats: 10 },
-  growth:     { channels: 250, seats: 25 },
-  scale:      { channels: 750, seats: 75 },
-  enterprise: { channels: 0,   seats: 0  },
+  trial: { channels: 5, seats: 2 },
+  starter: { channels: 20, seats: 3 },
+  pro: { channels: 75, seats: 10 },
+  growth: { channels: 250, seats: 25 },
+  scale: { channels: 750, seats: 75 },
+  enterprise: { channels: 0, seats: 0 },
 };
 
 type Stats = { announcementsSent: number; channelsConnected: number; activeReminders: number };
@@ -35,7 +35,9 @@ function barColor(used: number, limit: number) {
   return '#16A34A';
 }
 
-function fmt(n: number) { return n.toLocaleString(); }
+function fmt(n: number) {
+  return n.toLocaleString();
+}
 
 const card: React.CSSProperties = {
   background: 'var(--color-surface)',
@@ -46,8 +48,12 @@ const card: React.CSSProperties = {
 };
 
 const label: React.CSSProperties = {
-  fontSize: 11, fontWeight: 700, color: 'var(--color-text-secondary)',
-  textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 16,
+  fontSize: 11,
+  fontWeight: 700,
+  color: 'var(--color-text-secondary)',
+  textTransform: 'uppercase',
+  letterSpacing: '0.07em',
+  marginBottom: 16,
 };
 
 export default function UsagePage() {
@@ -59,9 +65,9 @@ export default function UsagePage() {
 
   useEffect(() => {
     Promise.all([
-      fetch(`${BASE}/api/stats`, { credentials: 'include' }).then(r => r.json() as Promise<Stats>),
-      fetch(`${BASE}/api/billing`, { credentials: 'include' }).then(r => r.json() as Promise<Billing>),
-      fetch(`${BASE}/api/team`, { credentials: 'include' }).then(r => r.json() as Promise<Team>),
+      fetch(`${BASE}/api/stats`, { credentials: 'include' }).then((r) => r.json() as Promise<Stats>),
+      fetch(`${BASE}/api/billing`, { credentials: 'include' }).then((r) => r.json() as Promise<Billing>),
+      fetch(`${BASE}/api/team`, { credentials: 'include' }).then((r) => r.json() as Promise<Team>),
     ])
       .then(([s, b, t]) => {
         setStats(s);
@@ -89,7 +95,7 @@ export default function UsagePage() {
           <div className="skeleton" style={{ width: 80, height: 20, marginBottom: 8 }} />
           <div className="skeleton" style={{ width: 220, height: 13 }} />
         </div>
-        {[1, 2].map(i => (
+        {[1, 2].map((i) => (
           <div key={i} style={card}>
             <div className="skeleton" style={{ width: 100, height: 11, marginBottom: 16 }} />
             <div className="skeleton" style={{ width: '100%', height: 40 }} />
@@ -103,7 +109,16 @@ export default function UsagePage() {
     return (
       <div style={{ padding: '32px 40px', maxWidth: 600 }}>
         <h1 style={{ fontSize: 20, fontWeight: 700, color: 'var(--color-text)', marginBottom: 4 }}>Usage</h1>
-        <div style={{ background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 10, padding: '14px 18px', color: '#DC2626', fontSize: 13 }}>
+        <div
+          style={{
+            background: '#FEF2F2',
+            border: '1px solid #FECACA',
+            borderRadius: 10,
+            padding: '14px 18px',
+            color: '#DC2626',
+            fontSize: 13,
+          }}
+        >
           {error}
         </div>
       </div>
@@ -119,17 +134,44 @@ export default function UsagePage() {
             Current plan: <strong style={{ color: 'var(--color-text)', textTransform: 'capitalize' }}>{plan}</strong>
           </p>
         </div>
-        <Link href="/settings/billing" style={{ fontSize: 13, color: 'var(--color-brand)', textDecoration: 'none', fontWeight: 500 }}>
+        <Link
+          href="/settings/billing"
+          style={{ fontSize: 13, color: 'var(--color-brand)', textDecoration: 'none', fontWeight: 500 }}
+        >
           Billing settings →
         </Link>
       </div>
 
       {showWarning && (
-        <div style={{ background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: 10, padding: '12px 16px', marginBottom: 20, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+        <div
+          style={{
+            background: '#FFFBEB',
+            border: '1px solid #FDE68A',
+            borderRadius: 10,
+            padding: '12px 16px',
+            marginBottom: 20,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+          }}
+        >
           <p style={{ fontSize: 13, color: '#92400E', margin: 0 }}>
             You're approaching your plan limits. Upgrade to avoid disruption.
           </p>
-          <Link href="/settings/billing" style={{ fontSize: 12, fontWeight: 600, color: '#fff', background: 'var(--color-brand)', borderRadius: 6, padding: '6px 14px', textDecoration: 'none', whiteSpace: 'nowrap' }}>
+          <Link
+            href="/settings/billing"
+            style={{
+              fontSize: 12,
+              fontWeight: 600,
+              color: '#fff',
+              background: 'var(--color-brand)',
+              borderRadius: 6,
+              padding: '6px 14px',
+              textDecoration: 'none',
+              whiteSpace: 'nowrap',
+            }}
+          >
             Upgrade plan →
           </Link>
         </div>
@@ -150,7 +192,15 @@ export default function UsagePage() {
           {!isEnterprise && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <ProgressBar used={channelUsed} limit={channelLimit} color={barColor(channelUsed, channelLimit)} />
-              <span style={{ fontSize: 12, fontWeight: 600, color: barColor(channelUsed, channelLimit), minWidth: 36, textAlign: 'right' }}>
+              <span
+                style={{
+                  fontSize: 12,
+                  fontWeight: 600,
+                  color: barColor(channelUsed, channelLimit),
+                  minWidth: 36,
+                  textAlign: 'right',
+                }}
+              >
                 {channelLimit > 0 ? `${Math.round((channelUsed / channelLimit) * 100)}%` : '—'}
               </span>
             </div>
@@ -168,7 +218,15 @@ export default function UsagePage() {
           {!isEnterprise && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <ProgressBar used={seatCount} limit={seatLimit} color={barColor(seatCount, seatLimit)} />
-              <span style={{ fontSize: 12, fontWeight: 600, color: barColor(seatCount, seatLimit), minWidth: 36, textAlign: 'right' }}>
+              <span
+                style={{
+                  fontSize: 12,
+                  fontWeight: 600,
+                  color: barColor(seatCount, seatLimit),
+                  minWidth: 36,
+                  textAlign: 'right',
+                }}
+              >
                 {seatLimit > 0 ? `${Math.round((seatCount / seatLimit) * 100)}%` : '—'}
               </span>
             </div>
@@ -184,7 +242,16 @@ export default function UsagePage() {
             { label: 'Announcements sent (all time)', value: fmt(stats?.announcementsSent ?? 0) },
             { label: 'Active reminders', value: fmt(stats?.activeReminders ?? 0) },
           ].map((row, i) => (
-            <div key={row.label} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 0', borderTop: i > 0 ? '1px solid var(--color-border)' : undefined }}>
+            <div
+              key={row.label}
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                padding: '12px 0',
+                borderTop: i > 0 ? '1px solid var(--color-border)' : undefined,
+              }}
+            >
               <span style={{ fontSize: 13, color: 'var(--color-text)' }}>{row.label}</span>
               <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--color-text)' }}>{row.value}</span>
             </div>
@@ -194,7 +261,10 @@ export default function UsagePage() {
 
       <p style={{ fontSize: 12, color: 'var(--color-text-disabled)', textAlign: 'right' }}>
         For detailed billing history and invoice downloads, visit{' '}
-        <Link href="/settings/billing" style={{ color: 'var(--color-brand)', textDecoration: 'none' }}>Billing settings</Link>.
+        <Link href="/settings/billing" style={{ color: 'var(--color-brand)', textDecoration: 'none' }}>
+          Billing settings
+        </Link>
+        .
       </p>
     </div>
   );

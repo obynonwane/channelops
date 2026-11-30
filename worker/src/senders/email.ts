@@ -3,11 +3,7 @@ import { getOrgCredential } from '../lib/get-org-credentials.js';
 import { webAppUrl } from '../lib/web-app-url.js';
 
 function htmlEscape(s: string): string {
-  return s
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
 function buildHtml(opts: {
@@ -68,7 +64,7 @@ export async function sendEmailMessage(
   orgId: string,
   branding: { displayName: string | null; logoUrl: string | null },
   ackToken?: string | null,
-  brandedReach?: { showLogoInEmail: boolean; showBrandInEmail: boolean; customEmailFooter: string | null } | null
+  brandedReach?: { showLogoInEmail: boolean; showBrandInEmail: boolean; customEmailFooter: string | null } | null,
 ): Promise<{ messageId: string }> {
   const effectiveFromName = orgFromName || fromName;
   const subject = payload.subject || payload.title || '(no subject)';
@@ -82,8 +78,7 @@ export async function sendEmailMessage(
     ? `\n\nTo confirm you've received and actioned this message:\n${appUrl}/ack/${ackToken}\n\nNeed more time? ${appUrl}/ack/extend?token=${ackToken}`
     : '';
 
-  const textWithFooter =
-    `${payload.text}${ackSection}\n\n---\nTo unsubscribe, visit: ${unsubUrl}`;
+  const textWithFooter = `${payload.text}${ackSection}\n\n---\nTo unsubscribe, visit: ${unsubUrl}`;
 
   const html = buildHtml({
     subject,
@@ -116,19 +111,22 @@ export async function sendEmailMessage(
     }
   }
 
-  const messageId = await sendEmail({
-    to: toEmail,
-    subject,
-    text: textWithFooter,
-    html,
-    from: fromEmail,
-    ...(effectiveFromName && { fromName: effectiveFromName }),
-    headers: {
-      'List-Unsubscribe': `<${unsubUrl}>`,
-      'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+  const messageId = await sendEmail(
+    {
+      to: toEmail,
+      subject,
+      text: textWithFooter,
+      html,
+      from: fromEmail,
+      ...(effectiveFromName && { fromName: effectiveFromName }),
+      headers: {
+        'List-Unsubscribe': `<${unsubUrl}>`,
+        'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+      },
+      ...(attachments.length > 0 && { attachments }),
     },
-    ...(attachments.length > 0 && { attachments }),
-  }, byokResendKey ?? undefined);
+    byokResendKey ?? undefined,
+  );
 
   return { messageId };
 }

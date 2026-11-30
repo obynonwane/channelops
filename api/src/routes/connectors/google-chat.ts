@@ -49,9 +49,12 @@ const SCOPES = [
 
 // ── OAuth: start ─────────────────────────────────────────────────────────────
 
-googleChatRoute.get('/oauth/start', orgContext, async c => {
+googleChatRoute.get('/oauth/start', orgContext, async (c) => {
   if (!CLIENT_ID()) {
-    return c.json({ error: 'Google Chat OAuth not configured. Set GOOGLE_CHAT_CLIENT_ID and GOOGLE_CHAT_CLIENT_SECRET.' }, 501);
+    return c.json(
+      { error: 'Google Chat OAuth not configured. Set GOOGLE_CHAT_CLIENT_ID and GOOGLE_CHAT_CLIENT_SECRET.' },
+      501,
+    );
   }
   const userId = c.get('userId');
   const state = generateOAuthState(userId);
@@ -69,7 +72,7 @@ googleChatRoute.get('/oauth/start', orgContext, async c => {
 
 // ── OAuth: callback ───────────────────────────────────────────────────────────
 
-googleChatRoute.get('/oauth/callback', async c => {
+googleChatRoute.get('/oauth/callback', async (c) => {
   const { code, state, error: oauthErr } = c.req.query() as Record<string, string | undefined>;
 
   if (oauthErr) {
@@ -114,7 +117,7 @@ googleChatRoute.get('/oauth/callback', async c => {
     return c.redirect(`${WEB_URL()}/settings/integrations?error=gchat_token`);
   }
 
-  const tokens = await tokenRes.json() as {
+  const tokens = (await tokenRes.json()) as {
     access_token: string;
     refresh_token: string;
     expires_in: number;
@@ -135,7 +138,7 @@ googleChatRoute.get('/oauth/callback', async c => {
 
 // ── OAuth: list spaces ────────────────────────────────────────────────────────
 
-googleChatRoute.get('/spaces', orgContext, async c => {
+googleChatRoute.get('/spaces', orgContext, async (c) => {
   const sessionId = c.req.query('session');
   if (!sessionId) return c.json({ error: 'Missing session' }, 400);
 
@@ -153,10 +156,10 @@ googleChatRoute.get('/spaces', orgContext, async c => {
     return c.json({ error: `Chat API error: ${body}` }, 502);
   }
 
-  const data = await res.json() as { spaces?: Array<{ name: string; displayName: string; type: string }> };
+  const data = (await res.json()) as { spaces?: Array<{ name: string; displayName: string; type: string }> };
   const spaces = (data.spaces ?? [])
-    .filter(s => s.type === 'ROOM' || s.type === 'SPACE')
-    .map(s => ({ name: s.name, displayName: s.displayName || s.name }));
+    .filter((s) => s.type === 'ROOM' || s.type === 'SPACE')
+    .map((s) => ({ name: s.name, displayName: s.displayName || s.name }));
 
   return c.json({ spaces });
 });
@@ -165,11 +168,11 @@ googleChatRoute.get('/spaces', orgContext, async c => {
 
 const oauthConnectSchema = z.object({
   session: z.string().min(1),
-  spaceName: z.string().min(1),    // e.g. "spaces/AAABBB"
+  spaceName: z.string().min(1), // e.g. "spaces/AAABBB"
   displayName: z.string().min(1),
 });
 
-googleChatRoute.post('/oauth/connect', orgContext, zValidator('json', oauthConnectSchema), async c => {
+googleChatRoute.post('/oauth/connect', orgContext, zValidator('json', oauthConnectSchema), async (c) => {
   const orgId = c.get('orgId');
   const { session: sessionId, spaceName, displayName } = c.req.valid('json');
 
@@ -216,7 +219,7 @@ const connectSchema = z.object({
   spaceName: z.string().min(1).max(200),
 });
 
-googleChatRoute.post('/connect', orgContext, zValidator('json', connectSchema), async c => {
+googleChatRoute.post('/connect', orgContext, zValidator('json', connectSchema), async (c) => {
   const orgId = c.get('orgId');
   const { webhookUrl, spaceName } = c.req.valid('json');
   const db = getDb();
@@ -231,14 +234,14 @@ googleChatRoute.post('/connect', orgContext, zValidator('json', connectSchema), 
 
 // ── List + disconnect ─────────────────────────────────────────────────────────
 
-googleChatRoute.get('/connections', orgContext, async c => {
+googleChatRoute.get('/connections', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
   const connections = await getPlatformConnectionsByOrg(db, orgId, 'google_chat');
   return c.json({ connections });
 });
 
-googleChatRoute.delete('/connections/:id', orgContext, async c => {
+googleChatRoute.delete('/connections/:id', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const { id } = c.req.param();
   const db = getDb();
@@ -256,7 +259,7 @@ const adminApprovalSchema = z.object({
   orgName: z.string().min(1).max(200),
 });
 
-googleChatRoute.post('/admin-approval', orgContext, zValidator('json', adminApprovalSchema), async c => {
+googleChatRoute.post('/admin-approval', orgContext, zValidator('json', adminApprovalSchema), async (c) => {
   const { adminEmail, orgName } = c.req.valid('json');
   const resendKey = process.env['RESEND_API_KEY'];
   const emailFrom = process.env['EMAIL_FROM'] ?? 'noreply@channelops.io';
@@ -316,7 +319,7 @@ Questions? Reply to this email or visit ${appUrl}/help.
 // Surface this at Space connection time so customers know the limitation before
 // trying to add external partners.
 
-googleChatRoute.get('/workspace-plan', orgContext, async c => {
+googleChatRoute.get('/workspace-plan', orgContext, async (c) => {
   const sessionId = c.req.query('session');
   if (!sessionId) return c.json({ error: 'Missing session' }, 400);
 
@@ -336,23 +339,26 @@ googleChatRoute.get('/workspace-plan', orgContext, async c => {
       // No admin scope — cannot determine plan; surface the warning by default
       return c.json({
         supportsExternalGuests: null,
-        warning: 'Could not determine your Google Workspace plan. Adding external partners to Google Chat Spaces requires Business Plus or higher. If partners cannot join, ask your Workspace admin to check your plan.',
+        warning:
+          'Could not determine your Google Workspace plan. Adding external partners to Google Chat Spaces requires Business Plus or higher. If partners cannot join, ask your Workspace admin to check your plan.',
       });
     }
 
-    const user = await res.json() as { orgUnitPath?: string; customerId?: string };
+    const user = (await res.json()) as { orgUnitPath?: string; customerId?: string };
     // If we successfully fetched the user profile, assume basic access is available.
     // For a definitive tier check we would need the Reseller API or Admin SDK
     // subscriptions endpoint — surface a cautionary note.
     return c.json({
       supportsExternalGuests: null,
       customerId: user.customerId ?? null,
-      warning: 'Adding external partners to Google Chat Spaces requires Google Workspace Business Plus or higher. If partners cannot join, contact your Workspace administrator to confirm your plan.',
+      warning:
+        'Adding external partners to Google Chat Spaces requires Google Workspace Business Plus or higher. If partners cannot join, contact your Workspace administrator to confirm your plan.',
     });
   } catch {
     return c.json({
       supportsExternalGuests: null,
-      warning: 'Could not determine your Google Workspace plan. Adding external partners to Google Chat Spaces requires Business Plus or higher.',
+      warning:
+        'Could not determine your Google Workspace plan. Adding external partners to Google Chat Spaces requires Business Plus or higher.',
     });
   }
 });

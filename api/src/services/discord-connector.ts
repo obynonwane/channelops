@@ -4,16 +4,14 @@
  */
 
 import { encryptSecret } from '../db/index.js';
-import {
-  createPlatformConnection,
-} from '../repositories/platform-connections.js';
+import { createPlatformConnection } from '../repositories/platform-connections.js';
 import { upsertChannel } from '../repositories/channels.js';
 import type { Db } from '../db/index.js';
 import { apiPublicUrl } from '../lib/public-url.js';
 
-const getClientId     = () => process.env['DISCORD_CLIENT_ID'] ?? '';
+const getClientId = () => process.env['DISCORD_CLIENT_ID'] ?? '';
 const getClientSecret = () => process.env['DISCORD_CLIENT_SECRET'] ?? '';
-const getRedirectUri  = () => `${apiPublicUrl()}/api/connectors/discord/callback`;
+const getRedirectUri = () => `${apiPublicUrl()}/api/connectors/discord/callback`;
 
 // Bot permission integer:
 //   Send Messages      (0x800)   = 2048
@@ -43,7 +41,7 @@ export function buildDiscordInstallUrl(state: string): string {
 export async function connectDiscordWebhook(
   db: Db,
   webhookUrl: string,
-  orgId: string
+  orgId: string,
 ): Promise<{ connectionId: string; channelId: string }> {
   // Validate the webhook URL format and fetch its metadata
   const res = await fetch(webhookUrl);
@@ -87,9 +85,7 @@ export async function connectDiscordWebhook(
  * Regenerate a Discord webhook by deleting the old one and creating a new one.
  * Requires the bot token (not available in webhook-only mode — that requires manual steps in Discord).
  */
-export async function regenerateDiscordWebhook(
-  encryptedWebhookUrl: string
-): Promise<{ newWebhookUrl: string }> {
+export async function regenerateDiscordWebhook(encryptedWebhookUrl: string): Promise<{ newWebhookUrl: string }> {
   const { decryptSecret } = await import('../db/index.js');
   const webhookUrl = decryptSecret(encryptedWebhookUrl);
 
@@ -105,14 +101,11 @@ export async function regenerateDiscordWebhook(
   });
 
   throw new Error(
-    'Webhook deleted. Please create a new webhook in Discord channel settings and paste the new URL here.'
+    'Webhook deleted. Please create a new webhook in Discord channel settings and paste the new URL here.',
   );
 }
 
-async function discordApi(
-  path: string,
-  options?: RequestInit
-): Promise<unknown> {
+async function discordApi(path: string, options?: RequestInit): Promise<unknown> {
   const res = await fetch(`https://discord.com/api/v10${path}`, {
     ...options,
     headers: {
@@ -127,11 +120,7 @@ async function discordApi(
   return res.json();
 }
 
-export async function exchangeDiscordCode(
-  db: Db,
-  code: string,
-  orgId: string
-): Promise<{ connectionId: string }> {
+export async function exchangeDiscordCode(db: Db, code: string, orgId: string): Promise<{ connectionId: string }> {
   // Exchange code for token.
   const tokenRes = await fetch('https://discord.com/api/oauth2/token', {
     method: 'POST',
@@ -193,14 +182,14 @@ export async function syncDiscordChannels(
   connectionId: string,
   orgId: string,
   guildId: string,
-  botToken: string
+  botToken: string,
 ): Promise<{ imported: number }> {
   const chList = (await discordApi(`/guilds/${guildId}/channels`, {
     headers: { Authorization: `Bot ${botToken}` },
   })) as Array<Record<string, unknown>>;
 
   // Type 0 = GUILD_TEXT
-  const textChannels = chList.filter(ch => ch['type'] === 0);
+  const textChannels = chList.filter((ch) => ch['type'] === 0);
   let imported = 0;
 
   for (const ch of textChannels) {

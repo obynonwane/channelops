@@ -12,7 +12,7 @@ const { app } = await import('../app.js');
 
 const strip = (path: string) => (path.length > 1 ? path.replace(/\/+$/, '') : path);
 const handlersFor = (method: string, path: string) =>
-  app.routes.filter(r => r.method === method && strip(r.path) === path);
+  app.routes.filter((r) => r.method === method && strip(r.path) === path);
 
 describe('route mounting', () => {
   it('serves the public platform name at /api/public/branding', () => {

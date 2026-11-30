@@ -26,21 +26,25 @@ export default function NewReminderPage() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    spacesApi.list().then(r => {
-      setSpaceList(r.spaces);
-      if (r.spaces.length > 0 && r.spaces[0]) setSpaceId(r.spaces[0].id);
-    }).catch(() => {});
+    spacesApi
+      .list()
+      .then((r) => {
+        setSpaceList(r.spaces);
+        if (r.spaces.length > 0 && r.spaces[0]) setSpaceId(r.spaces[0].id);
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
     if (!spaceId) return;
-    channelsApi.list(spaceId)
-      .then(r => setChannelList(r.channels.filter(c => c.env === 'live')))
+    channelsApi
+      .list(spaceId)
+      .then((r) => setChannelList(r.channels.filter((c) => c.env === 'live')))
       .catch(() => {});
   }, [spaceId]);
 
   function toggleChannel(id: string) {
-    setSelectedChannels(prev => {
+    setSelectedChannels((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
@@ -88,10 +92,14 @@ export default function NewReminderPage() {
             <label className="block text-sm font-medium mb-1.5">Space</label>
             <select
               value={spaceId}
-              onChange={e => setSpaceId(e.target.value)}
+              onChange={(e) => setSpaceId(e.target.value)}
               className="w-full px-4 py-2.5 rounded-lg bg-black/30 border border-white/10 text-white focus:outline-none focus:border-blue-500 transition-colors"
             >
-              {spaceList.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+              {spaceList.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
             </select>
           </div>
         )}
@@ -102,7 +110,7 @@ export default function NewReminderPage() {
           <input
             type="text"
             value={title}
-            onChange={e => setTitle(e.target.value)}
+            onChange={(e) => setTitle(e.target.value)}
             className="w-full px-4 py-2.5 rounded-lg bg-black/30 border border-white/10 text-white focus:outline-none focus:border-blue-500 transition-colors"
             placeholder="Action required: confirm receipt"
           />
@@ -116,7 +124,7 @@ export default function NewReminderPage() {
           <textarea
             rows={6}
             value={message}
-            onChange={e => setMessage(e.target.value)}
+            onChange={(e) => setMessage(e.target.value)}
             className="w-full px-4 py-3 rounded-lg bg-black/30 border border-white/10 text-white focus:outline-none focus:border-blue-500 transition-colors font-mono text-sm resize-none"
             placeholder="Please confirm you have completed the required action."
           />
@@ -132,7 +140,7 @@ export default function NewReminderPage() {
                 min={1}
                 max={720}
                 value={intervalHours}
-                onChange={e => setIntervalHours(Number(e.target.value))}
+                onChange={(e) => setIntervalHours(Number(e.target.value))}
                 className="w-full px-3 py-2 rounded-lg bg-black/30 border border-white/10 text-white focus:outline-none focus:border-blue-500 transition-colors text-sm"
               />
               <span className="text-slate-400 text-sm shrink-0">hours</span>
@@ -145,7 +153,7 @@ export default function NewReminderPage() {
               min={1}
               max={100}
               value={maxSends}
-              onChange={e => setMaxSends(Number(e.target.value))}
+              onChange={(e) => setMaxSends(Number(e.target.value))}
               className="w-full px-3 py-2 rounded-lg bg-black/30 border border-white/10 text-white focus:outline-none focus:border-blue-500 transition-colors text-sm"
             />
           </div>
@@ -154,7 +162,7 @@ export default function NewReminderPage() {
             <input
               type="datetime-local"
               value={deadlineAt}
-              onChange={e => setDeadlineAt(e.target.value)}
+              onChange={(e) => setDeadlineAt(e.target.value)}
               className="w-full px-3 py-2 rounded-lg bg-black/30 border border-white/10 text-white focus:outline-none focus:border-blue-500 transition-colors text-sm"
             />
           </div>
@@ -165,9 +173,7 @@ export default function NewReminderPage() {
           <label className="block text-sm font-medium mb-2">
             Target channels
             {selectedChannels.size > 0 && (
-              <span className="ml-2 text-slate-500 font-normal text-xs">
-                {selectedChannels.size} selected
-              </span>
+              <span className="ml-2 text-slate-500 font-normal text-xs">{selectedChannels.size} selected</span>
             )}
           </label>
           {channelList.length === 0 ? (
@@ -175,9 +181,14 @@ export default function NewReminderPage() {
           ) : (
             <div
               className="rounded-xl divide-y"
-              style={{ border: '1px solid var(--surface-border)', '--divide-color': 'var(--surface-border)' } as React.CSSProperties}
+              style={
+                {
+                  border: '1px solid var(--surface-border)',
+                  '--divide-color': 'var(--surface-border)',
+                } as React.CSSProperties
+              }
             >
-              {channelList.map(ch => (
+              {channelList.map((ch) => (
                 <label
                   key={ch.id}
                   className="flex items-center gap-3 px-4 py-3 cursor-pointer hover:bg-white/[0.02] transition-colors"
@@ -200,9 +211,7 @@ export default function NewReminderPage() {
           )}
         </div>
 
-        {error && (
-          <p className="text-red-400 text-sm bg-red-500/10 px-4 py-2 rounded-lg">{error}</p>
-        )}
+        {error && <p className="text-red-400 text-sm bg-red-500/10 px-4 py-2 rounded-lg">{error}</p>}
 
         <button
           onClick={handleSubmit}

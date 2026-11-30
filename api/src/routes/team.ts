@@ -23,7 +23,7 @@ export const teamRoute = new Hono<HonoEnv>();
 teamRoute.use(orgContext);
 
 // GET /api/team — list org members
-teamRoute.get('/', async c => {
+teamRoute.get('/', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
   const members = await listOrgMembers(db, orgId);
@@ -31,7 +31,7 @@ teamRoute.get('/', async c => {
 });
 
 // GET /api/team/invites — list pending invites
-teamRoute.get('/invites', async c => {
+teamRoute.get('/invites', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
   const invites = await listPendingInvites(db, orgId);
@@ -46,13 +46,13 @@ const inviteSchema = z.object({
       z.object({
         spaceId: z.string().uuid(),
         role: z.enum(['space_admin', 'space_operator', 'space_drafter', 'space_viewer']),
-      })
+      }),
     )
     .default([]),
 });
 
 // POST /api/team/invite — send invite
-teamRoute.post('/invite', zValidator('json', inviteSchema), async c => {
+teamRoute.post('/invite', zValidator('json', inviteSchema), async (c) => {
   const userId = c.get('userId');
   const orgId = c.get('orgId');
   const body = c.req.valid('json');
@@ -84,10 +84,10 @@ teamRoute.post('/invite', zValidator('json', inviteSchema), async c => {
   });
 
   const spaceDetails = await Promise.all(
-    body.spaces.map(async sa => {
+    body.spaces.map(async (sa) => {
       const space = await db.query.spaces.findFirst({ where: eq(spaces.id, sa.spaceId) });
       return { name: space?.name ?? sa.spaceId, role: sa.role };
-    })
+    }),
   );
 
   try {
@@ -110,7 +110,7 @@ teamRoute.post('/invite', zValidator('json', inviteSchema), async c => {
 });
 
 // DELETE /api/team/invites/:id — revoke
-teamRoute.delete('/invites/:id', async c => {
+teamRoute.delete('/invites/:id', async (c) => {
   const orgId = c.get('orgId');
   const id = c.req.param('id');
   const db = getDb();
@@ -119,7 +119,7 @@ teamRoute.delete('/invites/:id', async c => {
 });
 
 // POST /api/team/transfer-ownership — transfer org ownership to another admin
-teamRoute.post('/transfer-ownership', zValidator('json', z.object({ newOwnerId: z.string().uuid() })), async c => {
+teamRoute.post('/transfer-ownership', zValidator('json', z.object({ newOwnerId: z.string().uuid() })), async (c) => {
   const orgId = c.get('orgId');
   const userId = c.get('userId');
   const { newOwnerId } = c.req.valid('json');
@@ -143,14 +143,13 @@ teamRoute.post('/transfer-ownership', zValidator('json', z.object({ newOwnerId: 
 });
 
 // POST /api/team/invites/:id/resend — resend invite email
-teamRoute.post('/invites/:id/resend', async c => {
+teamRoute.post('/invites/:id/resend', async (c) => {
   const orgId = c.get('orgId');
   const id = c.req.param('id');
   const db = getDb();
 
   const invite = await db.query.orgInvites.findFirst({
-    where: (t, { eq, and, isNull }) =>
-      and(eq(t.id, id), eq(t.orgId, orgId), isNull(t.acceptedAt)),
+    where: (t, { eq, and, isNull }) => and(eq(t.id, id), eq(t.orgId, orgId), isNull(t.acceptedAt)),
   });
 
   if (!invite) return c.json({ error: 'Invite not found' }, 404);
@@ -174,7 +173,7 @@ teamRoute.post('/invites/:id/resend', async c => {
       to: invite.email,
       orgName: org.displayName ?? org.name,
       inviterName: inviter?.name ?? 'Your team',
-      spaces: spaceDetails.map(s => ({ name: s.name, role: s.role })),
+      spaces: spaceDetails.map((s) => ({ name: s.name, role: s.role })),
       token: invite.token,
       baseUrl: orgBaseUrl(org),
       fromEmail: orgFromEmail(org),

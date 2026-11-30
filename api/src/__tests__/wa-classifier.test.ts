@@ -23,18 +23,18 @@ beforeEach(() => {
 
 describe('classifyWaMessage', () => {
   it('returns marketing for a promotional message', async () => {
-    mockCreate.mockResolvedValue(makeResponse(
-      '{"category":"marketing","confidence":"high","reason":"Promotional offer detected."}'
-    ));
+    mockCreate.mockResolvedValue(
+      makeResponse('{"category":"marketing","confidence":"high","reason":"Promotional offer detected."}'),
+    );
     const result = await classifyWaMessage('🎉 Get 20% off your next order!');
     expect(result.category).toBe('marketing');
     expect(result.confidence).toBe('high');
   });
 
   it('returns utility for a transactional alert', async () => {
-    mockCreate.mockResolvedValue(makeResponse(
-      '{"category":"utility","confidence":"high","reason":"Order update notification."}'
-    ));
+    mockCreate.mockResolvedValue(
+      makeResponse('{"category":"utility","confidence":"high","reason":"Order update notification."}'),
+    );
     const result = await classifyWaMessage('Your order #1234 has been shipped.');
     expect(result.category).toBe('utility');
   });
@@ -47,9 +47,7 @@ describe('classifyWaMessage', () => {
   });
 
   it('defaults to marketing with low confidence when category is unrecognised', async () => {
-    mockCreate.mockResolvedValue(makeResponse(
-      '{"category":"promotional","confidence":"high","reason":"Test."}'
-    ));
+    mockCreate.mockResolvedValue(makeResponse('{"category":"promotional","confidence":"high","reason":"Test."}'));
     const result = await classifyWaMessage('Some message');
     expect(result.category).toBe('marketing');
     expect(result.confidence).toBe('low');

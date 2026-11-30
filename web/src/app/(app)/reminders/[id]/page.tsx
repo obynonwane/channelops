@@ -7,11 +7,10 @@ import { PLATFORM_COLORS } from '../../../../lib/platform';
 import { fmtDatetime } from '../../../../lib/fmt';
 
 const STATUS_TARGET: Record<string, { bg: string; text: string }> = {
-  pending:      { bg: 'rgba(100,116,139,0.15)', text: '#64748B' },
-  acknowledged: { bg: 'rgba(74,222,128,0.12)',  text: '#4ADE80' },
-  opted_out:    { bg: 'rgba(248,113,113,0.12)', text: '#F87171' },
+  pending: { bg: 'rgba(100,116,139,0.15)', text: '#64748B' },
+  acknowledged: { bg: 'rgba(74,222,128,0.12)', text: '#4ADE80' },
+  opted_out: { bg: 'rgba(248,113,113,0.12)', text: '#F87171' },
 };
-
 
 export default function ReminderDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -24,8 +23,12 @@ export default function ReminderDetailPage() {
 
   useEffect(() => {
     if (!id) return;
-    remindersApi.get(id)
-      .then(r => { setReminder(r.reminder); setTargets(r.targets); })
+    remindersApi
+      .get(id)
+      .then((r) => {
+        setReminder(r.reminder);
+        setTargets(r.targets);
+      })
       .catch(() => {})
       .finally(() => setLoading(false));
   }, [id]);
@@ -35,7 +38,7 @@ export default function ReminderDetailPage() {
     setActError('');
     try {
       await fn();
-      setReminder(prev => prev ? { ...prev, status: newStatus } : prev);
+      setReminder((prev) => (prev ? { ...prev, status: newStatus } : prev));
     } catch {
       setActError('Action failed. Please try again.');
     } finally {
@@ -43,11 +46,21 @@ export default function ReminderDetailPage() {
     }
   }
 
-  if (loading) return <div className="p-8"><p className="text-slate-500 text-sm">Loading…</p></div>;
-  if (!reminder) return <div className="p-8"><p className="text-slate-400">Not found.</p></div>;
+  if (loading)
+    return (
+      <div className="p-8">
+        <p className="text-slate-500 text-sm">Loading…</p>
+      </div>
+    );
+  if (!reminder)
+    return (
+      <div className="p-8">
+        <p className="text-slate-400">Not found.</p>
+      </div>
+    );
 
-  const acked    = targets.filter(t => t.status === 'acknowledged').length;
-  const pending  = targets.filter(t => t.status === 'pending').length;
+  const acked = targets.filter((t) => t.status === 'acknowledged').length;
+  const pending = targets.filter((t) => t.status === 'pending').length;
 
   return (
     <div className="p-4 md:p-8 max-w-3xl">
@@ -68,39 +81,37 @@ export default function ReminderDetailPage() {
           </p>
         </div>
         <div className="flex flex-col md:items-end gap-2 md:shrink-0">
-          {actError && (
-            <p style={{ fontSize: 12, color: '#f87171', margin: 0 }}>{actError}</p>
-          )}
+          {actError && <p style={{ fontSize: 12, color: '#f87171', margin: 0 }}>{actError}</p>}
           <div className="flex gap-2">
-          {reminder.status === 'active' && (
-            <button
-              onClick={() => act(() => remindersApi.pause(id), 'paused')}
-              disabled={acting}
-              className="text-sm px-4 py-2 rounded-lg text-slate-300 hover:text-white transition-colors disabled:opacity-40"
-              style={{ border: '1px solid var(--surface-border)' }}
-            >
-              Pause
-            </button>
-          )}
-          {reminder.status === 'paused' && (
-            <button
-              onClick={() => act(() => remindersApi.resume(id), 'active')}
-              disabled={acting}
-              className="gradient-btn text-sm px-4 py-2 rounded-lg text-white disabled:opacity-40"
-            >
-              Resume
-            </button>
-          )}
-          {reminder.status !== 'ended' && (
-            <button
-              onClick={() => act(() => remindersApi.end(id), 'ended')}
-              disabled={acting}
-              className="text-sm px-4 py-2 rounded-lg text-red-400 hover:text-red-300 transition-colors disabled:opacity-40"
-              style={{ border: '1px solid rgba(248,113,113,0.3)' }}
-            >
-              End
-            </button>
-          )}
+            {reminder.status === 'active' && (
+              <button
+                onClick={() => act(() => remindersApi.pause(id), 'paused')}
+                disabled={acting}
+                className="text-sm px-4 py-2 rounded-lg text-slate-300 hover:text-white transition-colors disabled:opacity-40"
+                style={{ border: '1px solid var(--surface-border)' }}
+              >
+                Pause
+              </button>
+            )}
+            {reminder.status === 'paused' && (
+              <button
+                onClick={() => act(() => remindersApi.resume(id), 'active')}
+                disabled={acting}
+                className="gradient-btn text-sm px-4 py-2 rounded-lg text-white disabled:opacity-40"
+              >
+                Resume
+              </button>
+            )}
+            {reminder.status !== 'ended' && (
+              <button
+                onClick={() => act(() => remindersApi.end(id), 'ended')}
+                disabled={acting}
+                className="text-sm px-4 py-2 rounded-lg text-red-400 hover:text-red-300 transition-colors disabled:opacity-40"
+                style={{ border: '1px solid rgba(248,113,113,0.3)' }}
+              >
+                End
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -108,10 +119,10 @@ export default function ReminderDetailPage() {
       {/* Summary */}
       <div className="grid grid-cols-3 gap-2 md:gap-3 mb-6 md:mb-8">
         {[
-          { label: 'Targets',      value: targets.length },
-          { label: 'Acknowledged', value: acked,   color: acked > 0 ? '#4ADE80' : undefined },
-          { label: 'Pending',      value: pending,  color: pending > 0 ? '#FBBF24' : undefined },
-        ].map(card => (
+          { label: 'Targets', value: targets.length },
+          { label: 'Acknowledged', value: acked, color: acked > 0 ? '#4ADE80' : undefined },
+          { label: 'Pending', value: pending, color: pending > 0 ? '#FBBF24' : undefined },
+        ].map((card) => (
           <div
             key={card.label}
             className="rounded-xl p-3 md:p-4"
@@ -131,7 +142,10 @@ export default function ReminderDetailPage() {
         style={{ background: 'var(--surface)', border: '1px solid var(--surface-border)' }}
       >
         <p className="text-xs text-slate-500 font-medium uppercase tracking-wide mb-3">Message</p>
-        <pre className="text-sm font-mono whitespace-pre-wrap break-words leading-relaxed" style={{ color: 'var(--color-text)' }}>
+        <pre
+          className="text-sm font-mono whitespace-pre-wrap break-words leading-relaxed"
+          style={{ color: 'var(--color-text)' }}
+        >
           {reminder.message}
         </pre>
       </div>
@@ -141,7 +155,7 @@ export default function ReminderDetailPage() {
         <div>
           <h2 className="text-sm font-semibold text-slate-400 uppercase tracking-wide mb-3">Targets</h2>
           <div className="space-y-2">
-            {targets.map(t => {
+            {targets.map((t) => {
               const badge = STATUS_TARGET[t.status] ?? STATUS_TARGET['pending']!;
               const color = PLATFORM_COLORS[t.channel.platform] ?? '#6B7280';
               return (

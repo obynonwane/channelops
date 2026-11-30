@@ -38,7 +38,7 @@ beforeAll(async () => {
     }),
   );
   expect(signUpRes.status, 'sign-up must succeed').toBe(200);
-  const signUpBody = await signUpRes.json() as { user: { id: string } };
+  const signUpBody = (await signUpRes.json()) as { user: { id: string } };
   createdUserId = signUpBody.user.id;
   const setCookieHeader = signUpRes.headers.get('set-cookie') ?? '';
   const cookieValue = setCookieHeader.match(/better-auth\.session_token=([^;,\s]+)/)?.[1] ?? '';
@@ -64,7 +64,7 @@ describe('GET /api/dsar', () => {
   it('returns 200 with empty array initially', async () => {
     const res = await apiGet('/api/dsar');
     expect(res.status).toBe(200);
-    const body = await res.json() as { data: unknown[] };
+    const body = (await res.json()) as { data: unknown[] };
     expect(Array.isArray(body.data)).toBe(true);
     expect(body.data).toHaveLength(0);
   });
@@ -79,7 +79,7 @@ describe('POST /api/dsar/export', () => {
   it('creates an export request and returns 201', async () => {
     const res = await apiPost('/api/dsar/export', { subjectEmail: 'subject@example.com' });
     expect(res.status).toBe(201);
-    const body = await res.json() as { requestId: string; estimatedMinutes: number; ready: boolean };
+    const body = (await res.json()) as { requestId: string; estimatedMinutes: number; ready: boolean };
     expect(body.requestId).toBeTruthy();
     expect(body.ready).toBe(true);
     createdRequestId = body.requestId;
@@ -100,7 +100,7 @@ describe('GET /api/dsar (after export)', () => {
   it('returns at least 1 request', async () => {
     const res = await apiGet('/api/dsar');
     expect(res.status).toBe(200);
-    const body = await res.json() as { data: { id: string }[] };
+    const body = (await res.json()) as { data: { id: string }[] };
     expect(body.data.length).toBeGreaterThanOrEqual(1);
   });
 });
@@ -130,7 +130,7 @@ describe('POST /api/dsar/delete', () => {
       reason: 'User requested deletion',
     });
     expect(res.status).toBe(201);
-    const body = await res.json() as { requestId: string; completed: boolean };
+    const body = (await res.json()) as { requestId: string; completed: boolean };
     expect(body.requestId).toBeTruthy();
     expect(body.completed).toBe(true);
   });

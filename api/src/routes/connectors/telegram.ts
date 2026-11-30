@@ -25,7 +25,7 @@ export const telegramRoute = new Hono<HonoEnv>();
 const API_BASE = apiPublicUrl();
 
 // ── GET /connections — list org's Telegram channels ──────────────────────────
-telegramRoute.get('/connections', orgContext, async c => {
+telegramRoute.get('/connections', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
@@ -36,7 +36,7 @@ telegramRoute.get('/connections', orgContext, async c => {
 
   // Attach channel count
   const result = await Promise.all(
-    conns.map(async conn => {
+    conns.map(async (conn) => {
       const chans = await db
         .select({ id: channels.id, name: channels.name, env: channels.env, externalId: channels.externalId })
         .from(channels)
@@ -49,7 +49,7 @@ telegramRoute.get('/connections', orgContext, async c => {
 });
 
 // ── GET /bot-info — shared bot username (shown in UI instructions) ────────────
-telegramRoute.get('/bot-info', orgContext, async c => {
+telegramRoute.get('/bot-info', orgContext, async (c) => {
   try {
     const info = await getSharedBotInfo();
     return c.json({ botUsername: info.username, startgroupBase: `https://t.me/${info.username}?startgroup=` });
@@ -63,7 +63,7 @@ telegramRoute.post(
   '/invite',
   orgContext,
   zValidator('json', z.object({ spaceId: z.string().uuid().optional() })),
-  async c => {
+  async (c) => {
     const orgId = c.get('orgId');
     const userId = c.get('userId');
     const { spaceId } = c.req.valid('json');
@@ -88,7 +88,7 @@ telegramRoute.post(
 );
 
 // ── GET /pending/:code — poll for whether the group has been detected ─────────
-telegramRoute.get('/pending/:code', orgContext, async c => {
+telegramRoute.get('/pending/:code', orgContext, async (c) => {
   const code = c.req.param('code');
   const orgId = c.get('orgId');
   const session = getInviteSession(code);
@@ -109,8 +109,8 @@ telegramRoute.get('/pending/:code', orgContext, async c => {
 });
 
 // ── POST /webhook — Telegram pushes all updates here (single shared bot) ──────
-telegramRoute.post('/webhook', async c => {
-  const update = await c.req.json() as Record<string, unknown>;
+telegramRoute.post('/webhook', async (c) => {
+  const update = (await c.req.json()) as Record<string, unknown>;
   const db = getDb();
 
   // Auto-detect group when bot receives /start <code> message
@@ -163,7 +163,8 @@ telegramRoute.post('/webhook', async c => {
           externalChannelId: chatId,
           externalMsgId: msgId,
           senderId: String(from?.['id'] ?? ''),
-          senderName: [from?.['first_name'], from?.['last_name']].filter(Boolean).join(' ') || String(from?.['username'] ?? ''),
+          senderName:
+            [from?.['first_name'], from?.['last_name']].filter(Boolean).join(' ') || String(from?.['username'] ?? ''),
           body: text,
         });
         break;
@@ -211,12 +212,15 @@ telegramRoute.post('/webhook', async c => {
 telegramRoute.post(
   '/channels',
   orgContext,
-  zValidator('json', z.object({
-    chatId: z.string().min(1),
-    chatName: z.string().min(1),
-    env: z.enum(['live', 'test']).default('live'),
-  })),
-  async c => {
+  zValidator(
+    'json',
+    z.object({
+      chatId: z.string().min(1),
+      chatName: z.string().min(1),
+      env: z.enum(['live', 'test']).default('live'),
+    }),
+  ),
+  async (c) => {
     const orgId = c.get('orgId');
     const { chatId, chatName, env } = c.req.valid('json');
     const db = getDb();
@@ -230,7 +234,7 @@ telegramRoute.post(
 );
 
 // ── DELETE /channels/:id — disconnect a Telegram group ───────────────────────
-telegramRoute.delete('/channels/:id', orgContext, async c => {
+telegramRoute.delete('/channels/:id', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const channelId = c.req.param('id');
   const db = getDb();
@@ -254,7 +258,7 @@ telegramRoute.delete('/channels/:id', orgContext, async c => {
 });
 
 // ── GET /setup-webhook — one-time admin call to register webhook with Telegram ─
-telegramRoute.get('/setup-webhook', async c => {
+telegramRoute.get('/setup-webhook', async (c) => {
   // Simple secret check so this can't be called by anyone
   const secret = c.req.header('x-admin-key');
   if (secret !== process.env['ADMIN_API_KEY']) return c.json({ error: 'Forbidden' }, 403);
@@ -271,7 +275,7 @@ telegramRoute.get('/setup-webhook', async c => {
 });
 
 // ── GET /branding — fetch bot branding (Growth+ plan) ─────────────────────────
-telegramRoute.get('/branding', orgContext, async c => {
+telegramRoute.get('/branding', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
@@ -293,7 +297,7 @@ telegramRoute.patch(
   '/branding',
   orgContext,
   zValidator('json', z.object({ displayName: z.string().max(64), aboutText: z.string().max(120) })),
-  async c => {
+  async (c) => {
     const orgId = c.get('orgId');
     const { displayName, aboutText } = c.req.valid('json');
     const db = getDb();
@@ -330,7 +334,7 @@ telegramRoute.post(
   '/connect-custom-bot',
   orgContext,
   zValidator('json', z.object({ botToken: z.string().min(1) })),
-  async c => {
+  async (c) => {
     const orgId = c.get('orgId');
     const { botToken } = c.req.valid('json');
     const db = getDb();
@@ -343,7 +347,7 @@ telegramRoute.post(
 
     // Validate token by calling getMe
     const res = await fetch(`https://api.telegram.org/bot${botToken}/getMe`);
-    const data = await res.json() as Record<string, unknown>;
+    const data = (await res.json()) as Record<string, unknown>;
     if (!data['ok']) {
       return c.json({ error: 'Invalid bot token — could not verify with Telegram.' }, 400);
     }

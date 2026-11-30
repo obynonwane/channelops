@@ -1,11 +1,6 @@
 'use client';
 
-export default function GlobalError({
-  reset,
-}: {
-  error: Error & { digest?: string };
-  reset: () => void;
-}) {
+export default function GlobalError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
   const appName = process.env['NEXT_PUBLIC_APP_NAME'] ?? 'ChannelOps';
 
   return (
@@ -15,15 +10,17 @@ export default function GlobalError({
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>Something went wrong — {appName}</title>
       </head>
-      <body style={{
-        margin: 0,
-        fontFamily: 'system-ui, -apple-system, sans-serif',
-        background: '#F7F6F3',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        minHeight: '100vh',
-      }}>
+      <body
+        style={{
+          margin: 0,
+          fontFamily: 'system-ui, -apple-system, sans-serif',
+          background: '#F7F6F3',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          minHeight: '100vh',
+        }}
+      >
         <div style={{ textAlign: 'center', maxWidth: 420, padding: '2rem 1rem' }}>
           <div style={{ fontSize: 48, marginBottom: '1rem' }}>⚠️</div>
           <h1 style={{ fontSize: 22, fontWeight: 600, color: '#0F0E0C', margin: '0 0 0.5rem' }}>
@@ -65,9 +62,7 @@ export default function GlobalError({
               Go to dashboard
             </a>
           </div>
-          <p style={{ marginTop: '2rem', fontSize: 12, color: '#9CA3AF' }}>
-            {appName}
-          </p>
+          <p style={{ marginTop: '2rem', fontSize: 12, color: '#9CA3AF' }}>{appName}</p>
         </div>
       </body>
     </html>

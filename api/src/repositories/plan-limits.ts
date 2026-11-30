@@ -19,10 +19,7 @@ export async function getChannelLimit(db: Db, plan: string): Promise<number> {
 }
 
 export async function countOrgChannels(db: Db, orgId: string): Promise<number> {
-  const result = await db
-    .select({ total: count() })
-    .from(channels)
-    .where(eq(channels.orgId, orgId));
+  const result = await db.select({ total: count() }).from(channels).where(eq(channels.orgId, orgId));
   return result[0]?.total ?? 0;
 }
 

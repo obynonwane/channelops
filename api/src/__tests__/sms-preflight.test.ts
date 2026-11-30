@@ -17,7 +17,7 @@ const { mockFindFirst, mockUpdate, mockInsert, addMock, selectMock } = vi.hoiste
 }));
 
 // Mock drizzle-orm so eq/and/gte/count are no-ops (table schema objects are {})
-vi.mock('drizzle-orm', async importOriginal => ({
+vi.mock('drizzle-orm', async (importOriginal) => ({
   ...(await importOriginal<typeof import('drizzle-orm')>()),
   eq: vi.fn(() => ({})),
   and: vi.fn((...args: unknown[]) => args),
@@ -27,21 +27,24 @@ vi.mock('drizzle-orm', async importOriginal => ({
   inArray: vi.fn(() => ({})),
   or: vi.fn(() => ({})),
   isNull: vi.fn(() => ({})),
-  sql: Object.assign(vi.fn(() => ({})), { as: vi.fn() }),
+  sql: Object.assign(
+    vi.fn(() => ({})),
+    { as: vi.fn() },
+  ),
 }));
 
 vi.mock('../db/index.js', () => ({
-  orgs:                {},
-  frequencyLog:        {},
-  partners:            {},
-  spaces:              {},
-  users:               {},
-  approvalVotes:       {},
-  announcements:       {},
-  announcementAcks:    {},
+  orgs: {},
+  frequencyLog: {},
+  partners: {},
+  spaces: {},
+  users: {},
+  approvalVotes: {},
+  announcements: {},
+  announcementAcks: {},
   platformConnections: {},
-  smsCreditAccounts:   {},
-  getSystemSetting:    vi.fn().mockResolvedValue('7'),
+  smsCreditAccounts: {},
+  getSystemSetting: vi.fn().mockResolvedValue('7'),
 }));
 
 vi.mock('../queues.js', () => ({
@@ -49,10 +52,10 @@ vi.mock('../queues.js', () => ({
 }));
 
 vi.mock('../repositories/announcements.js', () => ({
-  getAnnouncement:        vi.fn(),
+  getAnnouncement: vi.fn(),
   updateAnnouncementStatus: vi.fn().mockResolvedValue({}),
-  upsertVariant:          vi.fn().mockResolvedValue({}),
-  getVariants:            vi.fn().mockResolvedValue([{ platform: 'sms', payload: {} }]),
+  upsertVariant: vi.fn().mockResolvedValue({}),
+  getVariants: vi.fn().mockResolvedValue([{ platform: 'sms', payload: {} }]),
 }));
 
 vi.mock('../repositories/channels.js', () => ({
@@ -80,12 +83,12 @@ import { getChannelsBySpace } from '../repositories/channels.js';
 function makeMockDb() {
   return {
     query: {
-      orgs:                { findFirst: mockFindFirst },
+      orgs: { findFirst: mockFindFirst },
       platformConnections: { findFirst: mockFindFirst },
-      smsCreditAccounts:   { findFirst: mockFindFirst },
-      frequencyLog:        { findFirst: mockFindFirst },
-      partners:            { findFirst: mockFindFirst },
-      announcementAcks:    { findFirst: mockFindFirst },
+      smsCreditAccounts: { findFirst: mockFindFirst },
+      frequencyLog: { findFirst: mockFindFirst },
+      partners: { findFirst: mockFindFirst },
+      announcementAcks: { findFirst: mockFindFirst },
     },
     update: mockUpdate,
     insert: mockInsert,
@@ -94,22 +97,37 @@ function makeMockDb() {
 }
 
 const baseAnnouncement = {
-  id: 'ann-1', orgId: 'org-1', spaceId: 'sp-1', status: 'pending_approval',
-  sendAt: null, requestAck: false, source: 'Hello', title: 'Test', trackLinks: false,
+  id: 'ann-1',
+  orgId: 'org-1',
+  spaceId: 'sp-1',
+  status: 'pending_approval',
+  sendAt: null,
+  requestAck: false,
+  source: 'Hello',
+  title: 'Test',
+  trackLinks: false,
 };
 
 const baseOrg = {
-  emergencyStopActive: false, freqWarnWeekly: null, freqBlockWeekly: null,
-  plan: 'pro', trialEndsAt: null, stripeSubscriptionStatus: 'active',
+  emergencyStopActive: false,
+  freqWarnWeekly: null,
+  freqBlockWeekly: null,
+  plan: 'pro',
+  trialEndsAt: null,
+  stripeSubscriptionStatus: 'active',
 };
 
 const smsChannel = {
-  id: 'ch-sms', platform: 'sms', env: 'live', partnerId: null,
-  platformConnectionId: 'pc-sms', externalId: '+447700900001',
+  id: 'ch-sms',
+  platform: 'sms',
+  env: 'live',
+  partnerId: null,
+  platformConnectionId: 'pc-sms',
+  externalId: '+447700900001',
 };
 
 const creditsConn = { meta: {} };
-const byokConn    = { meta: { accountSid: 'ACcustomer', fromNumber: '+15550001' } };
+const byokConn = { meta: { accountSid: 'ACcustomer', fromNumber: '+15550001' } };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -125,15 +143,13 @@ describe('approveAndSend — SMS credit pre-flight gate', () => {
     let call = 0;
     mockFindFirst.mockImplementation(() => {
       call++;
-      if (call === 1) return Promise.resolve(baseOrg);               // org
-      if (call === 2) return Promise.resolve(creditsConn);            // platformConnection
-      if (call === 3) return Promise.resolve({ balance: 0 });         // smsCreditAccounts
+      if (call === 1) return Promise.resolve(baseOrg); // org
+      if (call === 2) return Promise.resolve(creditsConn); // platformConnection
+      if (call === 3) return Promise.resolve({ balance: 0 }); // smsCreditAccounts
       return Promise.resolve(null);
     });
 
-    await expect(
-      approveAndSend(makeMockDb(), 'ann-1', 'org-1', 'user-1')
-    ).rejects.toThrow('Insufficient SMS credits');
+    await expect(approveAndSend(makeMockDb(), 'ann-1', 'org-1', 'user-1')).rejects.toThrow('Insufficient SMS credits');
 
     expect(addMock).not.toHaveBeenCalled();
   });
@@ -145,15 +161,13 @@ describe('approveAndSend — SMS credit pre-flight gate', () => {
     mockFindFirst.mockImplementation(() => {
       call++;
       if (call === 1) return Promise.resolve(baseOrg);
-      if (call === 2) return Promise.resolve(creditsConn);    // conn for ch-sms
-      if (call === 3) return Promise.resolve(creditsConn);    // conn for ch-sms-2
+      if (call === 2) return Promise.resolve(creditsConn); // conn for ch-sms
+      if (call === 3) return Promise.resolve(creditsConn); // conn for ch-sms-2
       if (call === 4) return Promise.resolve({ balance: 1 }); // need 2, have 1
       return Promise.resolve(null);
     });
 
-    await expect(
-      approveAndSend(makeMockDb(), 'ann-1', 'org-1', 'user-1')
-    ).rejects.toThrow('Insufficient SMS credits');
+    await expect(approveAndSend(makeMockDb(), 'ann-1', 'org-1', 'user-1')).rejects.toThrow('Insufficient SMS credits');
 
     expect(addMock).not.toHaveBeenCalled();
   });
@@ -164,14 +178,12 @@ describe('approveAndSend — SMS credit pre-flight gate', () => {
     mockFindFirst.mockImplementation(() => {
       call++;
       if (call === 1) return Promise.resolve(baseOrg);
-      if (call === 2) return Promise.resolve(creditsConn);    // platformConnection
+      if (call === 2) return Promise.resolve(creditsConn); // platformConnection
       if (call === 3) return Promise.resolve({ balance: 1 }); // exactly 1 credit needed
       return Promise.resolve(null);
     });
 
-    await expect(
-      approveAndSend(makeMockDb(), 'ann-1', 'org-1', 'user-1')
-    ).resolves.not.toThrow();
+    await expect(approveAndSend(makeMockDb(), 'ann-1', 'org-1', 'user-1')).resolves.not.toThrow();
 
     expect(addMock).toHaveBeenCalled();
   });
@@ -182,25 +194,28 @@ describe('approveAndSend — SMS credit pre-flight gate', () => {
     mockFindFirst.mockImplementation(() => {
       call++;
       if (call === 1) return Promise.resolve(baseOrg);
-      if (call === 2) return Promise.resolve(byokConn);  // BYOK → creditsNeeded stays 0
+      if (call === 2) return Promise.resolve(byokConn); // BYOK → creditsNeeded stays 0
       return Promise.resolve(null);
     });
 
-    await expect(
-      approveAndSend(makeMockDb(), 'ann-1', 'org-1', 'user-1')
-    ).resolves.not.toThrow();
+    await expect(approveAndSend(makeMockDb(), 'ann-1', 'org-1', 'user-1')).resolves.not.toThrow();
 
     expect(addMock).toHaveBeenCalled();
   });
 
   it('skips credit check when there are no SMS channels', async () => {
-    const slackChannel = { id: 'ch-slack', platform: 'slack', env: 'live', partnerId: null, platformConnectionId: 'pc-slack', externalId: 'CSLACK' };
+    const slackChannel = {
+      id: 'ch-slack',
+      platform: 'slack',
+      env: 'live',
+      partnerId: null,
+      platformConnectionId: 'pc-slack',
+      externalId: 'CSLACK',
+    };
     vi.mocked(getChannelsBySpace).mockResolvedValue([slackChannel] as never);
     mockFindFirst.mockResolvedValue(baseOrg);
 
-    await expect(
-      approveAndSend(makeMockDb(), 'ann-1', 'org-1', 'user-1')
-    ).resolves.not.toThrow();
+    await expect(approveAndSend(makeMockDb(), 'ann-1', 'org-1', 'user-1')).resolves.not.toThrow();
 
     expect(addMock).toHaveBeenCalled();
   });
@@ -216,8 +231,6 @@ describe('approveAndSend — SMS credit pre-flight gate', () => {
       return Promise.resolve(null);
     });
 
-    await expect(
-      approveAndSend(makeMockDb(), 'ann-1', 'org-1', 'user-1')
-    ).rejects.toThrow(/1 credit.*balance is 0/);
+    await expect(approveAndSend(makeMockDb(), 'ann-1', 'org-1', 'user-1')).rejects.toThrow(/1 credit.*balance is 0/);
   });
 });

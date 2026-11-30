@@ -20,10 +20,7 @@ export function generateOAuthState(userId: string): string {
   return Buffer.from(`${payload}:${sig}`).toString('base64url');
 }
 
-export function verifyOAuthState(
-  state: string,
-  expectedUserId: string
-): boolean {
+export function verifyOAuthState(state: string, expectedUserId: string): boolean {
   try {
     const decoded = Buffer.from(state, 'base64url').toString('utf8');
     const parts = decoded.split(':');

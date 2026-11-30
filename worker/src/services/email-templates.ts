@@ -39,7 +39,7 @@ function ctaButton(label: string, url: string): string {
 
 export function wrapEmail(opts: EmailTemplateOptions): string {
   const name = opts.appName ?? appName();
-  const logo = opts.logoUrl ?? (process.env['APP_LOGO_URL'] ?? '');
+  const logo = opts.logoUrl ?? process.env['APP_LOGO_URL'] ?? '';
   const url = appUrl();
   const footer = opts.footerText ?? `You received this from ${name}.`;
 

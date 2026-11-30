@@ -17,13 +17,18 @@ export const whatsappTemplatesRoute = new Hono<HonoEnv>();
 async function getConnectionAndToken(
   db: ReturnType<typeof getDb>,
   connectionId: string,
-  orgId: string
-): Promise<{ conn: typeof platformConnections.$inferSelect; token: string; wabaId: string; phoneNumberId: string } | null> {
+  orgId: string,
+): Promise<{
+  conn: typeof platformConnections.$inferSelect;
+  token: string;
+  wabaId: string;
+  phoneNumberId: string;
+} | null> {
   const conn = await db.query.platformConnections.findFirst({
     where: and(
       eq(platformConnections.id, connectionId),
       eq(platformConnections.orgId, orgId),
-      eq(platformConnections.platform, 'whatsapp')
+      eq(platformConnections.platform, 'whatsapp'),
     ),
   });
   if (!conn) return null;
@@ -38,16 +43,13 @@ async function getConnectionAndToken(
 
 // ── List templates ───────────────────────────────────────────────────────────
 
-whatsappTemplatesRoute.get('/:connectionId/templates', orgContext, async c => {
+whatsappTemplatesRoute.get('/:connectionId/templates', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const { connectionId } = c.req.param();
   const db = getDb();
 
   const templates = await db.query.whatsappTemplates.findMany({
-    where: and(
-      eq(whatsappTemplates.connectionId, connectionId),
-      eq(whatsappTemplates.orgId, orgId)
-    ),
+    where: and(eq(whatsappTemplates.connectionId, connectionId), eq(whatsappTemplates.orgId, orgId)),
     orderBy: (t, { desc }) => [desc(t.createdAt)],
   });
 
@@ -65,69 +67,77 @@ const createTemplateSchema = z.object({
   footerText: z.string().max(60).optional(),
 });
 
-whatsappTemplatesRoute.post('/:connectionId/templates', orgContext, zValidator('json', createTemplateSchema), async c => {
-  const orgId = c.get('orgId');
-  const { connectionId } = c.req.param();
-  const body = c.req.valid('json');
-  const db = getDb();
+whatsappTemplatesRoute.post(
+  '/:connectionId/templates',
+  orgContext,
+  zValidator('json', createTemplateSchema),
+  async (c) => {
+    const orgId = c.get('orgId');
+    const { connectionId } = c.req.param();
+    const body = c.req.valid('json');
+    const db = getDb();
 
-  const ctx = await getConnectionAndToken(db, connectionId, orgId);
-  if (!ctx) return c.json({ error: 'WhatsApp connection not found' }, 404);
+    const ctx = await getConnectionAndToken(db, connectionId, orgId);
+    if (!ctx) return c.json({ error: 'WhatsApp connection not found' }, 404);
 
-  const components: unknown[] = [];
-  if (body.headerText) {
-    components.push({ type: 'HEADER', format: 'TEXT', text: body.headerText });
-  }
-  components.push({ type: 'BODY', text: body.bodyText });
-  if (body.footerText) {
-    components.push({ type: 'FOOTER', text: body.footerText });
-  }
-
-  let metaTemplateId: string | undefined;
-  let status = 'PENDING';
-
-  if (ctx.wabaId) {
-    try {
-      const res = await fetch(`${META_API}/${ctx.wabaId}/message_templates`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${ctx.token}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          name: body.name,
-          language: body.language,
-          category: body.category,
-          components,
-        }),
-      });
-      const data = await res.json() as Record<string, unknown>;
-      metaTemplateId = data['id'] as string | undefined;
-      status = (data['status'] as string | undefined) ?? 'PENDING';
-    } catch {
-      // Proceed to store locally even if Meta call fails
+    const components: unknown[] = [];
+    if (body.headerText) {
+      components.push({ type: 'HEADER', format: 'TEXT', text: body.headerText });
     }
-  }
+    components.push({ type: 'BODY', text: body.bodyText });
+    if (body.footerText) {
+      components.push({ type: 'FOOTER', text: body.footerText });
+    }
 
-  const [template] = await db.insert(whatsappTemplates).values({
-    orgId,
-    connectionId,
-    templateName: body.name,
-    templateId: metaTemplateId,
-    language: body.language,
-    category: body.category,
-    status,
-    headerText: body.headerText,
-    bodyText: body.bodyText,
-    footerText: body.footerText,
-  }).returning();
+    let metaTemplateId: string | undefined;
+    let status = 'PENDING';
 
-  return c.json({ template }, 201);
-});
+    if (ctx.wabaId) {
+      try {
+        const res = await fetch(`${META_API}/${ctx.wabaId}/message_templates`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${ctx.token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            name: body.name,
+            language: body.language,
+            category: body.category,
+            components,
+          }),
+        });
+        const data = (await res.json()) as Record<string, unknown>;
+        metaTemplateId = data['id'] as string | undefined;
+        status = (data['status'] as string | undefined) ?? 'PENDING';
+      } catch {
+        // Proceed to store locally even if Meta call fails
+      }
+    }
+
+    const [template] = await db
+      .insert(whatsappTemplates)
+      .values({
+        orgId,
+        connectionId,
+        templateName: body.name,
+        templateId: metaTemplateId,
+        language: body.language,
+        category: body.category,
+        status,
+        headerText: body.headerText,
+        bodyText: body.bodyText,
+        footerText: body.footerText,
+      })
+      .returning();
+
+    return c.json({ template }, 201);
+  },
+);
 
 // ── Sync template statuses from Meta ────────────────────────────────────────
 
-whatsappTemplatesRoute.post('/:connectionId/templates/sync', orgContext, async c => {
+whatsappTemplatesRoute.post('/:connectionId/templates/sync', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const { connectionId } = c.req.param();
   const db = getDb();
@@ -135,15 +145,22 @@ whatsappTemplatesRoute.post('/:connectionId/templates/sync', orgContext, async c
   const ctx = await getConnectionAndToken(db, connectionId, orgId);
   if (!ctx) return c.json({ error: 'WhatsApp connection not found' }, 404);
 
-  if (!ctx.wabaId) return c.json({ error: 'wabaId not configured on this connection. Edit the connection and add your WhatsApp Business Account ID.' }, 400);
+  if (!ctx.wabaId)
+    return c.json(
+      {
+        error:
+          'wabaId not configured on this connection. Edit the connection and add your WhatsApp Business Account ID.',
+      },
+      400,
+    );
 
   let synced = 0;
   try {
     const res = await fetch(
       `${META_API}/${ctx.wabaId}/message_templates?fields=name,status,id,components,language,category&limit=100`,
-      { headers: { Authorization: `Bearer ${ctx.token}` } }
+      { headers: { Authorization: `Bearer ${ctx.token}` } },
     );
-    const data = await res.json() as { data?: Array<Record<string, unknown>> };
+    const data = (await res.json()) as { data?: Array<Record<string, unknown>> };
     const metaTemplates = data.data ?? [];
 
     for (const mt of metaTemplates) {
@@ -151,12 +168,10 @@ whatsappTemplatesRoute.post('/:connectionId/templates/sync', orgContext, async c
       const metaId = mt['id'] as string;
       const newStatus = (mt['status'] as string | undefined) ?? 'PENDING';
 
-      await db.update(whatsappTemplates)
+      await db
+        .update(whatsappTemplates)
         .set({ status: newStatus, templateId: metaId, metaSyncedAt: new Date() })
-        .where(and(
-          eq(whatsappTemplates.connectionId, connectionId),
-          eq(whatsappTemplates.templateName, name)
-        ));
+        .where(and(eq(whatsappTemplates.connectionId, connectionId), eq(whatsappTemplates.templateName, name)));
       synced++;
     }
   } catch {
@@ -168,7 +183,7 @@ whatsappTemplatesRoute.post('/:connectionId/templates/sync', orgContext, async c
 
 // ── Delete template ──────────────────────────────────────────────────────────
 
-whatsappTemplatesRoute.delete('/:connectionId/templates/:templateId', orgContext, async c => {
+whatsappTemplatesRoute.delete('/:connectionId/templates/:templateId', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const { connectionId, templateId } = c.req.param();
   const db = getDb();
@@ -177,7 +192,7 @@ whatsappTemplatesRoute.delete('/:connectionId/templates/:templateId', orgContext
     where: and(
       eq(whatsappTemplates.id, templateId),
       eq(whatsappTemplates.orgId, orgId),
-      eq(whatsappTemplates.connectionId, connectionId)
+      eq(whatsappTemplates.connectionId, connectionId),
     ),
   });
   if (!template) return c.json({ error: 'Template not found' }, 404);
@@ -187,7 +202,7 @@ whatsappTemplatesRoute.delete('/:connectionId/templates/:templateId', orgContext
     try {
       await fetch(
         `${META_API}/${ctx.wabaId}/message_templates?name=${encodeURIComponent(template.templateName)}&hsm_id=${template.templateId ?? ''}`,
-        { method: 'DELETE', headers: { Authorization: `Bearer ${ctx.token}` } }
+        { method: 'DELETE', headers: { Authorization: `Bearer ${ctx.token}` } },
       );
     } catch {
       // Best-effort — still delete locally

@@ -29,20 +29,24 @@ export default function ArchiveSettingsPage() {
 
   useEffect(() => {
     Promise.all([
-      fetch(`${BASE}/api/archive/settings`, { credentials: 'include' })
-        .then(r => {
-          if (r.status === 403) { setPlanBlocked(true); return null; }
-          if (!r.ok) throw new Error('Failed to load');
-          return r.json() as Promise<ArchiveSettings>;
-        }),
+      fetch(`${BASE}/api/archive/settings`, { credentials: 'include' }).then((r) => {
+        if (r.status === 403) {
+          setPlanBlocked(true);
+          return null;
+        }
+        if (!r.ok) throw new Error('Failed to load');
+        return r.json() as Promise<ArchiveSettings>;
+      }),
       fetch(`${BASE}/api/archive?limit=10`, { credentials: 'include' })
-        .then(r => r.ok ? (r.json() as Promise<{ archive: ArchiveEntry[] }>) : ({ archive: [] }))
-        .then(d => d.archive)
+        .then((r) => (r.ok ? (r.json() as Promise<{ archive: ArchiveEntry[] }>) : { archive: [] }))
+        .then((d) => d.archive)
         .catch(() => [] as ArchiveEntry[]),
-    ]).then(([s, e]) => {
-      if (s) setSettings(s);
-      setEntries(e ?? []);
-    }).catch(() => setError('Failed to load archive settings.'))
+    ])
+      .then(([s, e]) => {
+        if (s) setSettings(s);
+        setEntries(e ?? []);
+      })
+      .catch(() => setError('Failed to load archive settings.'))
       .finally(() => setLoading(false));
   }, []);
 
@@ -64,7 +68,7 @@ export default function ArchiveSettingsPage() {
         }),
       });
       if (!res.ok) {
-        const d = await res.json() as { error?: string };
+        const d = (await res.json()) as { error?: string };
         throw new Error(d.error ?? 'Save failed');
       }
       setSuccess('Archive settings saved.');
@@ -76,32 +80,38 @@ export default function ArchiveSettingsPage() {
   }
 
   const inputStyle: React.CSSProperties = {
-    width: '100%', padding: '7px 11px',
-    border: '1px solid var(--color-border)', borderRadius: 4,
-    fontSize: 13, background: '#fff', color: 'var(--color-text)',
-    outline: 'none', fontFamily: 'inherit',
+    width: '100%',
+    padding: '7px 11px',
+    border: '1px solid var(--color-border)',
+    borderRadius: 4,
+    fontSize: 13,
+    background: '#fff',
+    color: 'var(--color-text)',
+    outline: 'none',
+    fontFamily: 'inherit',
   };
 
   return (
     <div style={{ maxWidth: 680 }}>
       <div style={{ marginBottom: 28 }}>
-        <h1 style={{ fontSize: 20, fontWeight: 700, color: 'var(--color-text)', marginBottom: 4 }}>
-          Message Archive
-        </h1>
+        <h1 style={{ fontSize: 20, fontWeight: 700, color: 'var(--color-text)', marginBottom: 4 }}>Message Archive</h1>
         <p style={{ fontSize: 13, color: 'var(--color-text-secondary)' }}>
           Retain every outbound announcement as a tamper-evident archive. Available on Scale and Enterprise plans.
         </p>
       </div>
 
-      {loading && (
-        <div className="skeleton" style={{ width: '100%', height: 120, borderRadius: 8 }} />
-      )}
+      {loading && <div className="skeleton" style={{ width: '100%', height: 120, borderRadius: 8 }} />}
 
       {!loading && planBlocked && (
-        <div style={{
-          border: '1px solid var(--color-border)', borderRadius: 10, padding: 24,
-          background: 'var(--color-surface)', textAlign: 'center',
-        }}>
+        <div
+          style={{
+            border: '1px solid var(--color-border)',
+            borderRadius: 10,
+            padding: 24,
+            background: 'var(--color-surface)',
+            textAlign: 'center',
+          }}
+        >
           <p style={{ fontSize: 15, fontWeight: 600, marginBottom: 8 }}>Scale or Enterprise required</p>
           <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', marginBottom: 20 }}>
             Message archive is a compliance feature available on Scale and Enterprise plans.
@@ -109,9 +119,14 @@ export default function ArchiveSettingsPage() {
           <a
             href="/settings/billing"
             style={{
-              display: 'inline-block', padding: '9px 20px', borderRadius: 7,
-              background: 'var(--color-brand)', color: '#fff',
-              fontSize: 13, fontWeight: 600, textDecoration: 'none',
+              display: 'inline-block',
+              padding: '9px 20px',
+              borderRadius: 7,
+              background: 'var(--color-brand)',
+              color: '#fff',
+              fontSize: 13,
+              fontWeight: 600,
+              textDecoration: 'none',
             }}
           >
             View plans →
@@ -127,14 +142,14 @@ export default function ArchiveSettingsPage() {
               <input
                 type="checkbox"
                 checked={settings.enabled}
-                onChange={e => setSettings(s => s ? { ...s, enabled: e.target.checked } : s)}
+                onChange={(e) => setSettings((s) => (s ? { ...s, enabled: e.target.checked } : s))}
                 style={{ width: 16, height: 16, marginTop: 2, cursor: 'pointer' }}
               />
               <div>
                 <p style={{ fontSize: 14, fontWeight: 600, margin: '0 0 4px' }}>Enable message archive</p>
                 <p style={{ fontSize: 12, color: 'var(--color-text-secondary)', margin: 0 }}>
-                  Every sent announcement will be archived with a SHA-256 tamper-detection hash.
-                  Archives are stored in your Cloudflare R2 bucket by default, or your own S3-compatible bucket.
+                  Every sent announcement will be archived with a SHA-256 tamper-detection hash. Archives are stored in
+                  your Cloudflare R2 bucket by default, or your own S3-compatible bucket.
                 </p>
               </div>
             </label>
@@ -142,16 +157,16 @@ export default function ArchiveSettingsPage() {
 
           {/* Retention */}
           <div className="card" style={{ padding: 20 }}>
-            <label style={{ fontSize: 13, fontWeight: 500, display: 'block', marginBottom: 8 }}>
-              Retention period
-            </label>
+            <label style={{ fontSize: 13, fontWeight: 500, display: 'block', marginBottom: 8 }}>Retention period</label>
             <select
               value={settings.retentionYears}
-              onChange={e => setSettings(s => s ? { ...s, retentionYears: parseInt(e.target.value, 10) } : s)}
+              onChange={(e) => setSettings((s) => (s ? { ...s, retentionYears: parseInt(e.target.value, 10) } : s))}
               style={{ ...inputStyle, width: 'auto' }}
             >
-              {[1, 3, 5, 7, 10].map(y => (
-                <option key={y} value={y}>{y} {y === 1 ? 'year' : 'years'}</option>
+              {[1, 3, 5, 7, 10].map((y) => (
+                <option key={y} value={y}>
+                  {y} {y === 1 ? 'year' : 'years'}
+                </option>
               ))}
             </select>
             <p style={{ fontSize: 11, color: 'var(--color-text-secondary)', marginTop: 6 }}>
@@ -163,7 +178,8 @@ export default function ArchiveSettingsPage() {
           <div className="card" style={{ padding: 20 }}>
             <p style={{ fontSize: 13, fontWeight: 600, marginBottom: 4 }}>Custom S3 storage (optional)</p>
             <p style={{ fontSize: 12, color: 'var(--color-text-secondary)', marginBottom: 16 }}>
-              Leave blank to use ChannelOps managed storage (Cloudflare R2). Set a bucket name to archive to your own S3-compatible bucket.
+              Leave blank to use ChannelOps managed storage (Cloudflare R2). Set a bucket name to archive to your own
+              S3-compatible bucket.
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div>
@@ -173,7 +189,7 @@ export default function ArchiveSettingsPage() {
                 <input
                   type="text"
                   value={settings.s3Bucket ?? ''}
-                  onChange={e => setSettings(s => s ? { ...s, s3Bucket: e.target.value || null } : s)}
+                  onChange={(e) => setSettings((s) => (s ? { ...s, s3Bucket: e.target.value || null } : s))}
                   style={inputStyle}
                   placeholder="my-compliance-bucket"
                 />
@@ -185,7 +201,7 @@ export default function ArchiveSettingsPage() {
                 <input
                   type="text"
                   value={settings.s3Prefix ?? ''}
-                  onChange={e => setSettings(s => s ? { ...s, s3Prefix: e.target.value || null } : s)}
+                  onChange={(e) => setSettings((s) => (s ? { ...s, s3Prefix: e.target.value || null } : s))}
                   style={inputStyle}
                   placeholder="channelops/archive/"
                 />
@@ -194,12 +210,30 @@ export default function ArchiveSettingsPage() {
           </div>
 
           {error && (
-            <div style={{ padding: '10px 12px', background: 'var(--color-error-light)', border: '1px solid #FECACA', borderRadius: 4, fontSize: 13, color: 'var(--color-error)' }}>
+            <div
+              style={{
+                padding: '10px 12px',
+                background: 'var(--color-error-light)',
+                border: '1px solid #FECACA',
+                borderRadius: 4,
+                fontSize: 13,
+                color: 'var(--color-error)',
+              }}
+            >
               {error}
             </div>
           )}
           {success && (
-            <div style={{ padding: '10px 12px', background: 'var(--color-success-light)', border: '1px solid #A7F3D0', borderRadius: 4, fontSize: 13, color: 'var(--color-success)' }}>
+            <div
+              style={{
+                padding: '10px 12px',
+                background: 'var(--color-success-light)',
+                border: '1px solid #A7F3D0',
+                borderRadius: 4,
+                fontSize: 13,
+                color: 'var(--color-success)',
+              }}
+            >
               {success}
             </div>
           )}
@@ -218,16 +252,29 @@ export default function ArchiveSettingsPage() {
             <div>
               <h2 style={{ fontSize: 15, fontWeight: 600, marginBottom: 12 }}>Recent archives</h2>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {entries.map(e => (
+                {entries.map((e) => (
                   <div
                     key={e.id}
                     style={{
-                      display: 'flex', alignItems: 'center', gap: 12,
-                      padding: '10px 14px', border: '1px solid var(--color-border)',
-                      borderRadius: 8, background: 'var(--color-surface)', flexWrap: 'wrap',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 12,
+                      padding: '10px 14px',
+                      border: '1px solid var(--color-border)',
+                      borderRadius: 8,
+                      background: 'var(--color-surface)',
+                      flexWrap: 'wrap',
                     }}
                   >
-                    <span style={{ fontSize: 12, fontFamily: 'monospace', color: 'var(--color-text-secondary)', flex: 1, minWidth: 0 }}>
+                    <span
+                      style={{
+                        fontSize: 12,
+                        fontFamily: 'monospace',
+                        color: 'var(--color-text-secondary)',
+                        flex: 1,
+                        minWidth: 0,
+                      }}
+                    >
                       {e.announcementId.slice(0, 8)}…
                     </span>
                     <span style={{ fontSize: 11, color: 'var(--color-text-muted)' }}>
@@ -236,9 +283,13 @@ export default function ArchiveSettingsPage() {
                     <span
                       title={`SHA-256: ${e.tamperHash}`}
                       style={{
-                        fontSize: 10, fontFamily: 'monospace', padding: '2px 8px',
-                        background: 'rgba(5,150,105,0.08)', border: '1px solid rgba(5,150,105,0.2)',
-                        borderRadius: 4, color: '#059669',
+                        fontSize: 10,
+                        fontFamily: 'monospace',
+                        padding: '2px 8px',
+                        background: 'rgba(5,150,105,0.08)',
+                        border: '1px solid rgba(5,150,105,0.2)',
+                        borderRadius: 4,
+                        color: '#059669',
                       }}
                     >
                       ✓ tamper-evident

@@ -21,7 +21,7 @@ export default function SsoPage() {
         const data = await res.json().catch(() => ({}));
         throw new Error((data as { error?: string }).error ?? 'No SSO configured for this email domain');
       }
-      const { loginUrl } = await res.json() as { orgId: string; loginUrl: string };
+      const { loginUrl } = (await res.json()) as { orgId: string; loginUrl: string };
       window.location.href = `${API}${loginUrl}`;
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong');
@@ -33,15 +33,23 @@ export default function SsoPage() {
   return (
     <AuthPage>
       <div style={{ textAlign: 'center', marginBottom: 28 }}>
-        <div style={{
-          width: 48, height: 48, borderRadius: '50%',
-          background: '#FEF0E6', border: '1px solid #F9C4A0',
-          display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px',
-        }}>
+        <div
+          style={{
+            width: 48,
+            height: 48,
+            borderRadius: '50%',
+            background: '#FEF0E6',
+            border: '1px solid #F9C4A0',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            margin: '0 auto 16px',
+          }}
+        >
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden>
-            <rect x="3" y="11" width="18" height="11" rx="2" stroke="#C84000" strokeWidth="1.6"/>
-            <path d="M7 11V7a5 5 0 0 1 10 0v4" stroke="#C84000" strokeWidth="1.6" strokeLinecap="round"/>
-            <circle cx="12" cy="16" r="1.5" fill="#C84000"/>
+            <rect x="3" y="11" width="18" height="11" rx="2" stroke="#C84000" strokeWidth="1.6" />
+            <path d="M7 11V7a5 5 0 0 1 10 0v4" stroke="#C84000" strokeWidth="1.6" strokeLinecap="round" />
+            <circle cx="12" cy="16" r="1.5" fill="#C84000" />
           </svg>
         </div>
         <h1 style={{ fontSize: 20, fontWeight: 700, letterSpacing: '-0.02em', margin: '0 0 4px' }}>Sign in with SSO</h1>
@@ -59,7 +67,7 @@ export default function SsoPage() {
             type="email"
             required
             value={email}
-            onChange={e => setEmail(e.target.value)}
+            onChange={(e) => setEmail(e.target.value)}
             className="input"
             placeholder="ada@company.com"
             autoComplete="email"
@@ -67,7 +75,7 @@ export default function SsoPage() {
           />
         </div>
 
-        <ErrorBanner message={error}/>
+        <ErrorBanner message={error} />
 
         <button
           type="submit"

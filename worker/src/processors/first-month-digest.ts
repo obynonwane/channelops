@@ -20,29 +20,14 @@ export async function processFirstMonthDigest(): Promise<void> {
   const eligibleOrgs = await db
     .select({ id: orgs.id, name: orgs.name, createdAt: orgs.createdAt })
     .from(orgs)
-    .where(
-      and(
-        isNull(orgs.firstMonthDigestSentAt),
-        gte(orgs.createdAt, windowStart),
-        lt(orgs.createdAt, windowEnd),
-      )
-    );
+    .where(and(isNull(orgs.firstMonthDigestSentAt), gte(orgs.createdAt, windowStart), lt(orgs.createdAt, windowEnd)));
 
   for (const org of eligibleOrgs) {
     try {
       // Collect stats
-      const [annCount] = await db
-        .select({ count: count() })
-        .from(announcements)
-        .where(eq(announcements.orgId, org.id));
-      const [channelCount] = await db
-        .select({ count: count() })
-        .from(channels)
-        .where(eq(channels.orgId, org.id));
-      const [partnerCount] = await db
-        .select({ count: count() })
-        .from(partners)
-        .where(eq(partners.orgId, org.id));
+      const [annCount] = await db.select({ count: count() }).from(announcements).where(eq(announcements.orgId, org.id));
+      const [channelCount] = await db.select({ count: count() }).from(channels).where(eq(channels.orgId, org.id));
+      const [partnerCount] = await db.select({ count: count() }).from(partners).where(eq(partners.orgId, org.id));
       const [deliveredCount] = await db
         .select({ count: sql<number>`count(*)` })
         .from(deliveryLog)
@@ -103,13 +88,10 @@ export async function processFirstMonthDigest(): Promise<void> {
         html,
         text: `Your first 30 days on ChannelOps\n\nAnnouncements sent: ${annTotal}\nChannels connected: ${channelTotal}\nPartners: ${partnerTotal}\nDeliveries: ${deliveredTotal}\n\nView analytics: ${appUrl}/analytics`,
         from: fromEmail,
-      }).catch(err => console.error('[first-month-digest] email failed', err));
+      }).catch((err) => console.error('[first-month-digest] email failed', err));
 
       // Mark as sent
-      await db
-        .update(orgs)
-        .set({ firstMonthDigestSentAt: now })
-        .where(eq(orgs.id, org.id));
+      await db.update(orgs).set({ firstMonthDigestSentAt: now }).where(eq(orgs.id, org.id));
     } catch (err) {
       console.error(`[first-month-digest] failed for org ${org.id}:`, err);
     }

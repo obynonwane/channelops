@@ -33,7 +33,7 @@ vi.mock('../lib/oauth-temp-sessions.js', () => ({
 }));
 vi.mock('../middleware/org-context.js', () => ({
   orgContext: vi.fn(async (c: { get: (k: string) => unknown }, next: () => Promise<void>) => {
-    c.get = (k: string) => k === 'orgId' ? 'org-1' : k === 'userId' ? 'user-1' : null;
+    c.get = (k: string) => (k === 'orgId' ? 'org-1' : k === 'userId' ? 'user-1' : null);
     await next();
   }),
 }));
@@ -51,7 +51,7 @@ describe('addTeamsChannel', () => {
         orgId: 'org-1',
         webhookUrl: 'https://hooks.slack.com/services/xxx',
         channelName: 'general',
-      })
+      }),
     ).rejects.toThrow(/Teams incoming webhook/);
   });
 
@@ -63,11 +63,11 @@ describe('addTeamsChannel', () => {
     });
     expect(createPlatformConnection).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ platform: 'teams', orgId: 'org-1', status: 'active' })
+      expect.objectContaining({ platform: 'teams', orgId: 'org-1', status: 'active' }),
     );
     expect(upsertChannel).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ platform: 'teams', name: 'Partner Ops' })
+      expect.objectContaining({ platform: 'teams', name: 'Partner Ops' }),
     );
   });
 
@@ -77,7 +77,7 @@ describe('addTeamsChannel', () => {
         orgId: 'org-1',
         webhookUrl: 'https://org.webhook.office365.com/webhookb2/abc/IncomingWebhook/xyz',
         channelName: 'Test',
-      })
+      }),
     ).resolves.toBeDefined();
   });
 
@@ -92,7 +92,7 @@ describe('addTeamsChannel', () => {
       expect.anything(),
       expect.objectContaining({
         meta: expect.objectContaining({ token: `enc:${url}` }),
-      })
+      }),
     );
   });
 });

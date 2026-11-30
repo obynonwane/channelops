@@ -52,9 +52,7 @@ async function apiPatch(path: string, body: unknown): Promise<Response> {
   );
 }
 async function apiDelete(path: string): Promise<Response> {
-  return app.fetch(
-    new Request(`http://localhost${path}`, { method: 'DELETE', headers: { Cookie: sessionCookie } }),
-  );
+  return app.fetch(new Request(`http://localhost${path}`, { method: 'DELETE', headers: { Cookie: sessionCookie } }));
 }
 
 beforeAll(async () => {
@@ -66,7 +64,7 @@ beforeAll(async () => {
     }),
   );
   expect(signUpRes.status, 'sign-up must succeed').toBe(200);
-  const signUpBody = await signUpRes.json() as { user: { id: string } };
+  const signUpBody = (await signUpRes.json()) as { user: { id: string } };
   createdUserId = signUpBody.user.id;
   const setCookieHeader = signUpRes.headers.get('set-cookie') ?? '';
   const cookieValue = setCookieHeader.match(/better-auth\.session_token=([^;,\s]+)/)?.[1] ?? '';
@@ -108,7 +106,7 @@ describe('GET /api/endpoint-monitors', () => {
   it('returns 200 with empty monitors array initially', async () => {
     const res = await apiGet('/api/endpoint-monitors');
     expect(res.status).toBe(200);
-    const body = await res.json() as { monitors: unknown[] };
+    const body = (await res.json()) as { monitors: unknown[] };
     expect(Array.isArray(body.monitors)).toBe(true);
   });
 
@@ -129,7 +127,7 @@ describe('POST /api/endpoint-monitors', () => {
       expectedStatus: 200,
     });
     expect(res.status).toBe(201);
-    const body = await res.json() as { monitor: { id: string; name: string; url: string } };
+    const body = (await res.json()) as { monitor: { id: string; name: string; url: string } };
     expect(body.monitor.id).toBeTruthy();
     expect(body.monitor.name).toBe('Test Monitor');
     expect(body.monitor.url).toBe('https://example.com');
@@ -158,7 +156,7 @@ describe('GET /api/endpoint-monitors/:id', () => {
   it('returns monitor with results and maintenanceWindows', async () => {
     const res = await apiGet(`/api/endpoint-monitors/${createdMonitorId}`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { monitor: { id: string }; results: unknown[]; maintenanceWindows: unknown[] };
+    const body = (await res.json()) as { monitor: { id: string }; results: unknown[]; maintenanceWindows: unknown[] };
     expect(body.monitor.id).toBe(createdMonitorId);
     expect(Array.isArray(body.results)).toBe(true);
     expect(Array.isArray(body.maintenanceWindows)).toBe(true);
@@ -174,7 +172,7 @@ describe('PATCH /api/endpoint-monitors/:id', () => {
   it('updates the monitor name', async () => {
     const res = await apiPatch(`/api/endpoint-monitors/${createdMonitorId}`, { name: 'Updated Monitor' });
     expect(res.status).toBe(200);
-    const body = await res.json() as { monitor: { name: string } };
+    const body = (await res.json()) as { monitor: { name: string } };
     expect(body.monitor.name).toBe('Updated Monitor');
   });
 });
@@ -183,7 +181,7 @@ describe('POST /api/endpoint-monitors/:id/pause', () => {
   it('pauses the monitor', async () => {
     const res = await apiPost(`/api/endpoint-monitors/${createdMonitorId}/pause`, {});
     expect(res.status).toBe(200);
-    const body = await res.json() as { ok: boolean; paused: boolean };
+    const body = (await res.json()) as { ok: boolean; paused: boolean };
     expect(body.ok).toBe(true);
     expect(body.paused).toBe(true);
   });
@@ -193,7 +191,7 @@ describe('POST /api/endpoint-monitors/:id/resume', () => {
   it('resumes the monitor', async () => {
     const res = await apiPost(`/api/endpoint-monitors/${createdMonitorId}/resume`, {});
     expect(res.status).toBe(200);
-    const body = await res.json() as { ok: boolean; paused: boolean };
+    const body = (await res.json()) as { ok: boolean; paused: boolean };
     expect(body.ok).toBe(true);
     expect(body.paused).toBe(false);
   });
@@ -203,7 +201,7 @@ describe('GET /api/endpoint-monitors/:id/history', () => {
   it('returns empty history for a fresh monitor', async () => {
     const res = await apiGet(`/api/endpoint-monitors/${createdMonitorId}/history`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { history: unknown[] };
+    const body = (await res.json()) as { history: unknown[] };
     expect(Array.isArray(body.history)).toBe(true);
   });
 });
@@ -212,7 +210,7 @@ describe('GET /api/endpoint-monitors/:id/incidents', () => {
   it('returns empty incidents for a fresh monitor', async () => {
     const res = await apiGet(`/api/endpoint-monitors/${createdMonitorId}/incidents`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { incidents: unknown[] };
+    const body = (await res.json()) as { incidents: unknown[] };
     expect(Array.isArray(body.incidents)).toBe(true);
   });
 });
@@ -227,7 +225,7 @@ describe('POST /api/endpoint-monitors/:id/maintenance', () => {
       endsAt,
     });
     expect(res.status).toBe(201);
-    const body = await res.json() as { window: { id: string } };
+    const body = (await res.json()) as { window: { id: string } };
     expect(body.window.id).toBeTruthy();
     createdWindowId = body.window.id;
   });
@@ -246,7 +244,7 @@ describe('DELETE /api/endpoint-monitors/:id/maintenance/:windowId', () => {
   it('deletes the maintenance window', async () => {
     const res = await apiDelete(`/api/endpoint-monitors/${createdMonitorId}/maintenance/${createdWindowId}`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { ok: boolean };
+    const body = (await res.json()) as { ok: boolean };
     expect(body.ok).toBe(true);
   });
 });
@@ -264,7 +262,7 @@ describe('POST /api/endpoint-monitors/:id/test', () => {
 
     const res = await apiPost(`/api/endpoint-monitors/${createdMonitorId}/test`, {});
     expect(res.status).toBe(200);
-    const body = await res.json() as { isUp: boolean; statusCode: number; checkResults: unknown[] };
+    const body = (await res.json()) as { isUp: boolean; statusCode: number; checkResults: unknown[] };
     expect(typeof body.isUp).toBe('boolean');
     expect(Array.isArray(body.checkResults)).toBe(true);
 
@@ -276,7 +274,7 @@ describe('DELETE /api/endpoint-monitors/:id', () => {
   it('deletes the monitor', async () => {
     const res = await apiDelete(`/api/endpoint-monitors/${createdMonitorId}`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { ok: boolean };
+    const body = (await res.json()) as { ok: boolean };
     expect(body.ok).toBe(true);
   });
 

@@ -15,15 +15,19 @@ brandingRoute.use(orgContext);
 
 // ── GET /api/branding ────────────────────────────────────────────────────────
 
-brandingRoute.get('/', async c => {
+brandingRoute.get('/', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
   const org = await db.query.orgs.findFirst({
     where: eq(orgs.id, orgId),
     columns: {
-      displayName: true, logoUrl: true, emailFromName: true,
-      emailDomain: true, emailDomainVerified: true, customDomain: true,
+      displayName: true,
+      logoUrl: true,
+      emailFromName: true,
+      emailDomain: true,
+      emailDomainVerified: true,
+      customDomain: true,
       plan: true,
     },
   });
@@ -46,13 +50,13 @@ brandingRoute.get('/', async c => {
 // ── PATCH /api/branding ──────────────────────────────────────────────────────
 
 const patchSchema = z.object({
-  displayName:   z.string().max(80).nullable().optional(),
-  logoUrl:       z.string().url().max(2048).nullable().optional(),
+  displayName: z.string().max(80).nullable().optional(),
+  logoUrl: z.string().url().max(2048).nullable().optional(),
   emailFromName: z.string().max(80).nullable().optional(),
-  customDomain:  z.string().max(253).nullable().optional(),
+  customDomain: z.string().max(253).nullable().optional(),
 });
 
-brandingRoute.patch('/', zValidator('json', patchSchema), async c => {
+brandingRoute.patch('/', zValidator('json', patchSchema), async (c) => {
   const orgId = c.get('orgId');
   const body = c.req.valid('json');
   const db = getDb();
@@ -64,8 +68,8 @@ brandingRoute.patch('/', zValidator('json', patchSchema), async c => {
   }
 
   const updates: Record<string, string | null> = {};
-  if (body.displayName !== undefined)  updates['displayName'] = body.displayName;
-  if (body.logoUrl !== undefined)       updates['logoUrl'] = body.logoUrl;
+  if (body.displayName !== undefined) updates['displayName'] = body.displayName;
+  if (body.logoUrl !== undefined) updates['logoUrl'] = body.logoUrl;
   if (body.emailFromName !== undefined) updates['emailFromName'] = body.emailFromName;
   if (body.customDomain !== undefined) {
     // Custom domain is Enterprise-only — enforce separately from the base branding gate
@@ -81,18 +85,14 @@ brandingRoute.patch('/', zValidator('json', patchSchema), async c => {
     return c.json({ error: 'No fields to update' }, 400);
   }
 
-  const [updated] = await db
-    .update(orgs)
-    .set(updates)
-    .where(eq(orgs.id, orgId))
-    .returning({
-      displayName: orgs.displayName,
-      logoUrl: orgs.logoUrl,
-      emailFromName: orgs.emailFromName,
-      emailDomain: orgs.emailDomain,
-      emailDomainVerified: orgs.emailDomainVerified,
-      customDomain: orgs.customDomain,
-    });
+  const [updated] = await db.update(orgs).set(updates).where(eq(orgs.id, orgId)).returning({
+    displayName: orgs.displayName,
+    logoUrl: orgs.logoUrl,
+    emailFromName: orgs.emailFromName,
+    emailDomain: orgs.emailDomain,
+    emailDomainVerified: orgs.emailDomainVerified,
+    customDomain: orgs.customDomain,
+  });
 
   return c.json({ branding: updated });
 });
@@ -120,11 +120,7 @@ type ResendDomainResponse = {
   records: ResendDnsRecord[];
 };
 
-async function resendDomainRequest(
-  method: string,
-  path: string,
-  body?: unknown
-): Promise<ResendDomainResponse> {
+async function resendDomainRequest(method: string, path: string, body?: unknown): Promise<ResendDomainResponse> {
   const apiKey = process.env['RESEND_API_KEY'];
   if (!apiKey) throw new Error('RESEND_API_KEY is not configured');
 
@@ -149,7 +145,7 @@ const emailDomainSchema = z.object({
   domain: z.string().min(3).max(253),
 });
 
-brandingRoute.post('/email-domain', zValidator('json', emailDomainSchema), async c => {
+brandingRoute.post('/email-domain', zValidator('json', emailDomainSchema), async (c) => {
   const orgId = c.get('orgId');
   const { domain } = c.req.valid('json');
   const db = getDb();
@@ -197,7 +193,7 @@ brandingRoute.post('/email-domain', zValidator('json', emailDomainSchema), async
   return c.json({ domain: resendDomain }, 201);
 });
 
-brandingRoute.get('/email-domain/dns', async c => {
+brandingRoute.get('/email-domain/dns', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
@@ -231,7 +227,7 @@ brandingRoute.get('/email-domain/dns', async c => {
   });
 });
 
-brandingRoute.post('/email-domain/verify', async c => {
+brandingRoute.post('/email-domain/verify', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
@@ -262,7 +258,7 @@ brandingRoute.post('/email-domain/verify', async c => {
   return c.json({ domain: org.emailDomain, status: resendDomain.status, verified: isVerified });
 });
 
-brandingRoute.delete('/email-domain', async c => {
+brandingRoute.delete('/email-domain', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
@@ -293,7 +289,7 @@ brandingRoute.delete('/email-domain', async c => {
 
 // ── GET /api/branding/custom-domain — get custom domain status + DNS instructions ─
 
-brandingRoute.get('/custom-domain', async c => {
+brandingRoute.get('/custom-domain', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
@@ -307,22 +303,24 @@ brandingRoute.get('/custom-domain', async c => {
   const domain = org.customDomain;
   const cnameTarget = process.env['CNAME_TARGET'] ?? 'custom.channelops.app';
 
-  const dnsRecords = domain ? [
-    {
-      type: 'CNAME',
-      host: domain,
-      value: cnameTarget,
-      ttl: 3600,
-      purpose: 'Route your domain to ChannelOps',
-    },
-    {
-      type: 'TXT',
-      host: `_channelops.${domain}`,
-      value: `channelops-verify=${orgId}`,
-      ttl: 3600,
-      purpose: 'Verify domain ownership',
-    },
-  ] : [];
+  const dnsRecords = domain
+    ? [
+        {
+          type: 'CNAME',
+          host: domain,
+          value: cnameTarget,
+          ttl: 3600,
+          purpose: 'Route your domain to ChannelOps',
+        },
+        {
+          type: 'TXT',
+          host: `_channelops.${domain}`,
+          value: `channelops-verify=${orgId}`,
+          ttl: 3600,
+          purpose: 'Verify domain ownership',
+        },
+      ]
+    : [];
 
   return c.json({
     domain,
@@ -335,7 +333,7 @@ brandingRoute.get('/custom-domain', async c => {
 
 // ── POST /api/branding/custom-domain/verify — check TXT ownership record ────────
 
-brandingRoute.post('/custom-domain/verify', async c => {
+brandingRoute.post('/custom-domain/verify', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
@@ -357,10 +355,11 @@ brandingRoute.post('/custom-domain/verify', async c => {
   try {
     const records = await resolveTxt(txtHost);
     const flat = records.flat();
-    verified = flat.some(r => r === expectedTxt);
+    verified = flat.some((r) => r === expectedTxt);
     if (verified) {
       message = 'Domain verified successfully.';
-      await db.update(orgs)
+      await db
+        .update(orgs)
         .set({ customDomainVerified: true, customDomainVerifiedAt: new Date() })
         .where(eq(orgs.id, orgId));
     }
@@ -373,11 +372,12 @@ brandingRoute.post('/custom-domain/verify', async c => {
 
 // ── DELETE /api/branding/custom-domain — remove custom domain ───────────────────
 
-brandingRoute.delete('/custom-domain', async c => {
+brandingRoute.delete('/custom-domain', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
-  await db.update(orgs)
+  await db
+    .update(orgs)
     .set({ customDomain: null, customDomainVerified: false, customDomainVerifiedAt: null })
     .where(eq(orgs.id, orgId));
 

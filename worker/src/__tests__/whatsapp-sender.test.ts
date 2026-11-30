@@ -62,10 +62,7 @@ describe('WhatsApp sender', () => {
     await sendWhatsAppMessage('enc:TOK', 'PH1', '+1234', {
       title: '',
       text: 'Files',
-      attachmentUrls: [
-        'https://r2.example.com/file1.pdf',
-        'https://r2.example.com/file2.pdf',
-      ],
+      attachmentUrls: ['https://r2.example.com/file1.pdf', 'https://r2.example.com/file2.pdf'],
     });
     const [, init] = mockFetch.mock.calls[0] as [string, RequestInit];
     const body = JSON.parse(init.body as string) as { text: { body: string } };
@@ -78,8 +75,8 @@ describe('WhatsApp sender', () => {
       ok: false,
       json: async () => ({ error: { message: 'Invalid phone number' } }),
     });
-    await expect(
-      sendWhatsAppMessage('enc:TOK', 'PH1', 'BADNUM', { title: '', text: 'Hi' })
-    ).rejects.toThrow('Invalid phone number');
+    await expect(sendWhatsAppMessage('enc:TOK', 'PH1', 'BADNUM', { title: '', text: 'Hi' })).rejects.toThrow(
+      'Invalid phone number',
+    );
   });
 });

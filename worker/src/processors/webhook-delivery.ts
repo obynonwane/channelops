@@ -19,11 +19,13 @@ async function getRetryDelays(): Promise<number[]> {
   const raw = await getSystemSetting('webhook_retry_delays_ms');
   try {
     const parsed = JSON.parse(raw) as unknown;
-    if (Array.isArray(parsed) && parsed.every(x => typeof x === 'number')) {
+    if (Array.isArray(parsed) && parsed.every((x) => typeof x === 'number')) {
       cachedRetryDelays = parsed as number[];
       return cachedRetryDelays;
     }
-  } catch { /* fall through to default */ }
+  } catch {
+    /* fall through to default */
+  }
   cachedRetryDelays = [0, 10 * 60_000, 60 * 60_000, 6 * 60 * 60_000];
   return cachedRetryDelays;
 }
@@ -41,14 +43,15 @@ export async function processWebhookDelivery(data: WebhookDeliveryJob): Promise<
     where: eq(outboundWebhooks.id, delivery.webhookId),
   });
   if (!webhook) {
-    await db.update(outboundWebhookDeliveries)
+    await db
+      .update(outboundWebhookDeliveries)
       .set({ status: 'failed', error: 'Webhook config not found' })
       .where(eq(outboundWebhookDeliveries.id, deliveryId));
     return;
   }
 
   const body = JSON.stringify(delivery.payload);
-  const timestamp = (delivery.payload as Record<string, unknown>)['timestamp'] as string ?? new Date().toISOString();
+  const timestamp = ((delivery.payload as Record<string, unknown>)['timestamp'] as string) ?? new Date().toISOString();
   const sig = createHmac('sha256', webhook.secret).update(body).digest('hex');
 
   const attemptCount = delivery.attemptCount + 1;
@@ -82,7 +85,8 @@ export async function processWebhookDelivery(data: WebhookDeliveryJob): Promise<
   }
 
   if (succeeded) {
-    await db.update(outboundWebhookDeliveries)
+    await db
+      .update(outboundWebhookDeliveries)
       .set({
         status: 'delivered',
         attemptCount,
@@ -93,9 +97,7 @@ export async function processWebhookDelivery(data: WebhookDeliveryJob): Promise<
       })
       .where(eq(outboundWebhookDeliveries.id, deliveryId));
 
-    await db.update(outboundWebhooks)
-      .set({ lastTriggeredAt: new Date() })
-      .where(eq(outboundWebhooks.id, webhook.id));
+    await db.update(outboundWebhooks).set({ lastTriggeredAt: new Date() }).where(eq(outboundWebhooks.id, webhook.id));
     return;
   }
 
@@ -105,7 +107,8 @@ export async function processWebhookDelivery(data: WebhookDeliveryJob): Promise<
   const hasRetry = nextDelayMs !== undefined;
   const nextAttemptAt = hasRetry ? new Date(Date.now() + nextDelayMs) : null;
 
-  await db.update(outboundWebhookDeliveries)
+  await db
+    .update(outboundWebhookDeliveries)
     .set({
       status: hasRetry ? 'retrying' : 'failed',
       attemptCount,
@@ -122,7 +125,7 @@ export async function processWebhookDelivery(data: WebhookDeliveryJob): Promise<
     await webhookDeliveryQueue.add(
       'deliver',
       { deliveryId },
-      { delay: nextDelayMs, jobId: `${deliveryId}-attempt-${attemptCount + 1}` }
+      { delay: nextDelayMs, jobId: `${deliveryId}-attempt-${attemptCount + 1}` },
     );
   }
 }

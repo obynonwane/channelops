@@ -8,7 +8,9 @@ const { publicBrandingRoute } = await import('../routes/public-branding.js');
 const get = () => publicBrandingRoute.fetch(new Request('http://localhost/'));
 
 describe('public branding route', () => {
-  beforeEach(() => { getAppName.mockReset(); });
+  beforeEach(() => {
+    getAppName.mockReset();
+  });
 
   it('returns the platform name without any login', async () => {
     getAppName.mockResolvedValue('ChannelOps');
@@ -24,7 +26,7 @@ describe('public branding route', () => {
 
   it('exposes nothing but the name', async () => {
     getAppName.mockResolvedValue('ChannelOps');
-    const body = await (await get()).json() as Record<string, unknown>;
+    const body = (await (await get()).json()) as Record<string, unknown>;
     expect(Object.keys(body)).toEqual(['appName']);
   });
 });

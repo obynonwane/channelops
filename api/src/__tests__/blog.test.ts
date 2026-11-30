@@ -23,7 +23,7 @@ const mockPost = {
 const mockDraftPost = { ...mockPost, id: 'post-002', slug: 'draft-post', status: 'draft', tags: [], publishedAt: null };
 
 vi.mock('../routes/admin.js', () => ({
-  verifyAdminToken: (t: string) => t === 'valid-admin-token' ? { role: 'admin' } : null,
+  verifyAdminToken: (t: string) => (t === 'valid-admin-token' ? { role: 'admin' } : null),
 }));
 
 vi.mock('../repositories/blog-posts.js', () => ({
@@ -64,7 +64,7 @@ describe('GET /api/blog', () => {
     const app = await buildApp();
     const res = await app.request('/api/blog');
     expect(res.status).toBe(200);
-    const body = await res.json() as { posts: unknown[]; total: number };
+    const body = (await res.json()) as { posts: unknown[]; total: number };
     expect(body.posts).toHaveLength(1);
     expect(body.total).toBe(1);
   });
@@ -96,7 +96,7 @@ describe('GET /api/blog/:slug', () => {
     const app = await buildApp();
     const res = await app.request('/api/blog/hello-world');
     expect(res.status).toBe(200);
-    const body = await res.json() as { post: typeof mockPost };
+    const body = (await res.json()) as { post: typeof mockPost };
     expect(body.post.slug).toBe('hello-world');
   });
 
@@ -132,7 +132,7 @@ describe('GET /api/blog/admin/posts', () => {
     const app = await buildApp();
     const res = await app.request('/api/blog/admin/posts', { headers: adminHeaders() });
     expect(res.status).toBe(200);
-    const body = await res.json() as { posts: unknown[]; total: number };
+    const body = (await res.json()) as { posts: unknown[]; total: number };
     expect(body.posts).toHaveLength(2);
   });
 });
@@ -150,7 +150,7 @@ describe('POST /api/blog/admin/posts', () => {
       body: JSON.stringify({ title: 'Hello World', slug: 'hello-world', contentHtml: '<p>Hello</p>' }),
     });
     expect(res.status).toBe(201);
-    const body = await res.json() as { post: typeof mockPost };
+    const body = (await res.json()) as { post: typeof mockPost };
     expect(body.post.slug).toBe('hello-world');
   });
 
@@ -189,7 +189,7 @@ describe('PUT /api/blog/admin/posts/:id', () => {
       body: JSON.stringify({ title: 'Updated' }),
     });
     expect(res.status).toBe(200);
-    const body = await res.json() as { post: typeof mockPost };
+    const body = (await res.json()) as { post: typeof mockPost };
     expect(body.post.title).toBe('Updated');
   });
 
@@ -229,7 +229,7 @@ describe('DELETE /api/blog/admin/posts/:id', () => {
       headers: adminHeaders(),
     });
     expect(res.status).toBe(200);
-    const body = await res.json() as { ok: boolean };
+    const body = (await res.json()) as { ok: boolean };
     expect(body.ok).toBe(true);
   });
 
@@ -267,7 +267,7 @@ describe('POST /api/blog/admin/posts/:id/publish', () => {
       headers: adminHeaders(),
     });
     expect(res.status).toBe(200);
-    const body = await res.json() as { post: { status: string } };
+    const body = (await res.json()) as { post: { status: string } };
     expect(body.post.status).toBe('published');
   });
 
@@ -296,7 +296,7 @@ describe('POST /api/blog/admin/posts/:id/unpublish', () => {
       headers: adminHeaders(),
     });
     expect(res.status).toBe(200);
-    const body = await res.json() as { post: { status: string } };
+    const body = (await res.json()) as { post: { status: string } };
     expect(body.post.status).toBe('draft');
   });
 

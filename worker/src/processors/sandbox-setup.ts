@@ -1,9 +1,5 @@
 import { eq, and } from 'drizzle-orm';
-import {
-  createDb,
-  channels,
-  platformConnections,
-} from '../db/index.js';
+import { createDb, channels, platformConnections } from '../db/index.js';
 
 export type SandboxSetupJob = {
   platformConnectionId: string;
@@ -14,10 +10,7 @@ export async function processSandboxSetup(data: SandboxSetupJob): Promise<void> 
   const db = createDb(process.env['DATABASE_URL']!);
 
   const existing = await db.query.channels.findFirst({
-    where: and(
-      eq(channels.platformConnectionId, data.platformConnectionId),
-      eq(channels.env, 'test')
-    ),
+    where: and(eq(channels.platformConnectionId, data.platformConnectionId), eq(channels.env, 'test')),
   });
   if (existing) return;
 

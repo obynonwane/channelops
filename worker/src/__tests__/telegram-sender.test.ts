@@ -78,9 +78,9 @@ describe('Telegram sender', () => {
       ok: true,
       json: async () => ({ ok: false, description: 'chat not found' }),
     });
-    await expect(
-      sendTelegramMessage('enc:TOK', 'BAD_CHAT', { title: '', text: 'Hi' })
-    ).rejects.toThrow('chat not found');
+    await expect(sendTelegramMessage('enc:TOK', 'BAD_CHAT', { title: '', text: 'Hi' })).rejects.toThrow(
+      'chat not found',
+    );
   });
 
   it('sends photo for image attachments', async () => {
@@ -114,9 +114,7 @@ describe('Telegram sender', () => {
   });
 
   it('still returns messageId if attachment send fails', async () => {
-    mockFetch
-      .mockResolvedValueOnce(makeOkResponse(99))
-      .mockRejectedValueOnce(new Error('network error'));
+    mockFetch.mockResolvedValueOnce(makeOkResponse(99)).mockRejectedValueOnce(new Error('network error'));
     const result = await sendTelegramMessage('enc:TOK', '-100', {
       title: '',
       text: 'Hi',

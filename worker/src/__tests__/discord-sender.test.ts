@@ -41,7 +41,7 @@ describe('Discord sender — bot mode', () => {
     await sendDiscordMessage('enc:BOTTOKEN', 'CH1', { title: '', text: 'Hi' });
     const [, init] = mockFetch.mock.calls[0] as [string, RequestInit];
     const body = JSON.parse(init.body as string) as { embeds: Array<Record<string, unknown>> };
-    expect(body.embeds[0]!['color']).toBe(0xC84000);
+    expect(body.embeds[0]!['color']).toBe(0xc84000);
   });
 
   it('sends Bot authorization header', async () => {
@@ -70,9 +70,7 @@ describe('Discord sender — bot mode', () => {
 
   it('throws on non-ok HTTP response', async () => {
     mockFetch.mockResolvedValue({ ok: false, status: 403, text: async () => 'Missing Permissions' });
-    await expect(
-      sendDiscordMessage('enc:BOTTOKEN', 'BADCH', { title: '', text: 'Hi' })
-    ).rejects.toThrow('403');
+    await expect(sendDiscordMessage('enc:BOTTOKEN', 'BADCH', { title: '', text: 'Hi' })).rejects.toThrow('403');
   });
 });
 

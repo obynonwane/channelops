@@ -33,15 +33,25 @@ Respond with JSON only: {"category": "marketing"|"utility"|"authentication", "co
     const parsed = JSON.parse(raw) as { category: unknown; confidence: unknown; reason: unknown };
 
     if (!VALID_CATEGORIES.includes(parsed.category as WaCategory)) {
-      return { category: 'marketing', confidence: 'low', reason: 'Unrecognised category from classifier; defaulting to marketing.' };
+      return {
+        category: 'marketing',
+        confidence: 'low',
+        reason: 'Unrecognised category from classifier; defaulting to marketing.',
+      };
     }
 
     return {
-      category:   parsed.category as WaCategory,
-      confidence: (['high', 'medium', 'low'].includes(parsed.confidence as string) ? parsed.confidence : 'low') as WaClassification['confidence'],
-      reason:     typeof parsed.reason === 'string' ? parsed.reason : '',
+      category: parsed.category as WaCategory,
+      confidence: (['high', 'medium', 'low'].includes(parsed.confidence as string)
+        ? parsed.confidence
+        : 'low') as WaClassification['confidence'],
+      reason: typeof parsed.reason === 'string' ? parsed.reason : '',
     };
   } catch {
-    return { category: 'marketing', confidence: 'low', reason: 'Classifier unavailable; defaulting to marketing (most expensive) for safety.' };
+    return {
+      category: 'marketing',
+      confidence: 'low',
+      reason: 'Classifier unavailable; defaulting to marketing (most expensive) for safety.',
+    };
   }
 }

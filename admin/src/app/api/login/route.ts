@@ -25,10 +25,15 @@ function verifyAdminToken(token: string): { role: 'admin' | 'superadmin' | 'grow
     const a = Buffer.from(sig);
     const b = Buffer.from(expected);
     if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
   let payload: { role?: string; exp?: number; email?: string };
-  try { payload = JSON.parse(Buffer.from(data, 'base64url').toString()) as typeof payload; }
-  catch { return null; }
+  try {
+    payload = JSON.parse(Buffer.from(data, 'base64url').toString()) as typeof payload;
+  } catch {
+    return null;
+  }
   if (typeof payload.exp === 'number' && Date.now() > payload.exp) return null;
   const role = payload.role;
   if (role !== 'admin' && role !== 'superadmin' && role !== 'growth') return null;
@@ -43,7 +48,7 @@ export async function POST(req: NextRequest) {
     const action = fd.get('_action');
     body = { ...(typeof action === 'string' && { _action: action }) };
   } else {
-    body = await req.json() as typeof body;
+    body = (await req.json()) as typeof body;
   }
 
   // Sign-out
@@ -68,7 +73,8 @@ export async function POST(req: NextRequest) {
     res.cookies.set('admin_session', token, { httpOnly: true, secure: isProd, sameSite: 'lax', maxAge, path: '/' });
     res.cookies.set('admin_role', role, { httpOnly: false, secure: isProd, sameSite: 'lax', maxAge, path: '/' });
     res.cookies.set('admin_token', token, { httpOnly: false, secure: isProd, sameSite: 'lax', maxAge, path: '/' });
-    if (email) res.cookies.set('admin_email', email, { httpOnly: false, secure: isProd, sameSite: 'lax', maxAge, path: '/' });
+    if (email)
+      res.cookies.set('admin_email', email, { httpOnly: false, secure: isProd, sameSite: 'lax', maxAge, path: '/' });
   }
 
   // ── OTP verify step (pendingToken + code → full session) ─────────────────
@@ -80,10 +86,10 @@ export async function POST(req: NextRequest) {
       body: JSON.stringify({ pendingToken: body.pendingToken, code: body.code }),
     });
     if (!apiRes.ok) {
-      const data = await apiRes.json() as { error?: string };
+      const data = (await apiRes.json()) as { error?: string };
       return NextResponse.json({ error: data.error ?? 'Invalid code' }, { status: 401 });
     }
-    const data = await apiRes.json() as { token: string; role: string; email: string };
+    const data = (await apiRes.json()) as { token: string; role: string; email: string };
     const res = NextResponse.json({ ok: true, role: data.role });
     setCookies(res, data.token, data.role, data.email);
     return res;
@@ -98,11 +104,11 @@ export async function POST(req: NextRequest) {
       body: JSON.stringify({ email: body.email.trim(), password: body.password }),
     });
     if (!apiRes.ok) {
-      const data = await apiRes.json() as { error?: string };
+      const data = (await apiRes.json()) as { error?: string };
       return NextResponse.json({ error: data.error ?? 'Invalid credentials' }, { status: 401 });
     }
     // Forward the pending token to the client for the OTP step
-    const data = await apiRes.json() as { step: string; pendingToken: string };
+    const data = (await apiRes.json()) as { step: string; pendingToken: string };
     return NextResponse.json(data);
   }
 
@@ -120,7 +126,7 @@ export async function POST(req: NextRequest) {
     try {
       const statusRes = await fetch(`${apiUrl}/admin/auth/status`);
       if (statusRes.ok) {
-        const status = await statusRes.json() as { bootstrapOnly: boolean };
+        const status = (await statusRes.json()) as { bootstrapOnly: boolean };
         if (!status.bootstrapOnly) {
           return NextResponse.json(
             { error: 'Named admin accounts exist. Sign in with your email and password instead.' },
@@ -128,7 +134,9 @@ export async function POST(req: NextRequest) {
           );
         }
       }
-    } catch { /* if status check fails, allow bootstrap to proceed */ }
+    } catch {
+      /* if status check fails, allow bootstrap to proceed */
+    }
   }
 
   const a = Buffer.from(body.password ?? '');

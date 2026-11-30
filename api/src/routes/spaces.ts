@@ -13,7 +13,7 @@ export const spacesRoute = new Hono<HonoEnv>();
 
 spacesRoute.use(orgContext);
 
-spacesRoute.get('/', async c => {
+spacesRoute.get('/', async (c) => {
   const { userId, orgId } = { userId: c.get('userId'), orgId: c.get('orgId') };
   const db = getDb();
   const items = await listSpacesForUser(db, userId, orgId);
@@ -22,7 +22,7 @@ spacesRoute.get('/', async c => {
 
 // ── GET /spaces/directory — all org spaces with caller's membership status ────
 
-spacesRoute.get('/directory', async c => {
+spacesRoute.get('/directory', async (c) => {
   const orgId = c.get('orgId');
   const userId = c.get('userId');
   const db = getDb();
@@ -36,14 +36,14 @@ spacesRoute.get('/directory', async c => {
     where: eq(spaceMembers.userId, userId),
     columns: { spaceId: true },
   });
-  const memberSet = new Set(memberships.map(m => m.spaceId));
+  const memberSet = new Set(memberships.map((m) => m.spaceId));
 
   return c.json({
-    spaces: allSpaces.map(s => ({ ...s, isMember: memberSet.has(s.id) })),
+    spaces: allSpaces.map((s) => ({ ...s, isMember: memberSet.has(s.id) })),
   });
 });
 
-spacesRoute.get('/:id', async c => {
+spacesRoute.get('/:id', async (c) => {
   const orgId = c.get('orgId');
   const id = c.req.param('id');
   const db = getDb();
@@ -57,7 +57,7 @@ const createSchema = z.object({
   description: z.string().max(500).optional(),
 });
 
-spacesRoute.post('/', zValidator('json', createSchema), async c => {
+spacesRoute.post('/', zValidator('json', createSchema), async (c) => {
   const { userId, orgId } = { userId: c.get('userId'), orgId: c.get('orgId') };
   const { name, description } = c.req.valid('json');
   const db = getDb();
@@ -70,7 +70,9 @@ spacesRoute.post('/', zValidator('json', createSchema), async c => {
 
   try {
     const space = await createSpace(db, {
-      orgId, name, createdBy: userId,
+      orgId,
+      name,
+      createdBy: userId,
       ...(description !== undefined && { description }),
     });
     return c.json({ space }, 201);
@@ -86,7 +88,7 @@ const updateSpaceSchema = z.object({
   status: z.enum(['active', 'archived']).optional(),
 });
 
-spacesRoute.patch('/:id', zValidator('json', updateSpaceSchema), async c => {
+spacesRoute.patch('/:id', zValidator('json', updateSpaceSchema), async (c) => {
   const orgId = c.get('orgId');
   const id = c.req.param('id');
   const body = c.req.valid('json');
@@ -114,7 +116,7 @@ spacesRoute.patch('/:id', zValidator('json', updateSpaceSchema), async c => {
 
 // ── POST /spaces/:id/join — self-service join as operator ─────────────────────
 
-spacesRoute.post('/:id/join', async c => {
+spacesRoute.post('/:id/join', async (c) => {
   const orgId = c.get('orgId');
   const userId = c.get('userId');
   const id = c.req.param('id');
@@ -125,7 +127,8 @@ spacesRoute.post('/:id/join', async c => {
   });
   if (!space) return c.json({ error: 'Space not found' }, 404);
 
-  await db.insert(spaceMembers)
+  await db
+    .insert(spaceMembers)
     .values({ spaceId: id, userId, role: 'space_operator', addedBy: userId })
     .onConflictDoNothing();
 
@@ -134,7 +137,7 @@ spacesRoute.post('/:id/join', async c => {
 
 // ── POST /spaces/:id/leave — self-service leave ────────────────────────────────
 
-spacesRoute.post('/:id/leave', async c => {
+spacesRoute.post('/:id/leave', async (c) => {
   const orgId = c.get('orgId');
   const userId = c.get('userId');
   const id = c.req.param('id');
@@ -145,8 +148,7 @@ spacesRoute.post('/:id/leave', async c => {
   });
   if (!space) return c.json({ error: 'Space not found' }, 404);
 
-  await db.delete(spaceMembers)
-    .where(and(eq(spaceMembers.spaceId, id), eq(spaceMembers.userId, userId)));
+  await db.delete(spaceMembers).where(and(eq(spaceMembers.spaceId, id), eq(spaceMembers.userId, userId)));
 
   return c.json({ ok: true });
 });
@@ -156,7 +158,7 @@ spacesRoute.post('/:id/leave', async c => {
 const VALID_SPACE_ROLES = ['space_admin', 'space_operator', 'space_drafter', 'space_viewer'] as const;
 
 // GET /spaces/:id/members
-spacesRoute.get('/:id/members', async c => {
+spacesRoute.get('/:id/members', async (c) => {
   const orgId = c.get('orgId');
   const spaceId = c.req.param('id');
   const db = getDb();
@@ -168,13 +170,11 @@ spacesRoute.get('/:id/members', async c => {
     where: eq(spaceMembers.spaceId, spaceId),
   });
 
-  const userIds = members.map(m => m.userId);
-  const memberUsers = userIds.length > 0
-    ? await db.query.users.findMany({ where: eq(users.orgId, orgId) })
-    : [];
-  const userMap = new Map(memberUsers.map(u => [u.id, u]));
+  const userIds = members.map((m) => m.userId);
+  const memberUsers = userIds.length > 0 ? await db.query.users.findMany({ where: eq(users.orgId, orgId) }) : [];
+  const userMap = new Map(memberUsers.map((u) => [u.id, u]));
 
-  const result = members.map(m => {
+  const result = members.map((m) => {
     const u = userMap.get(m.userId);
     return {
       userId: m.userId,
@@ -194,7 +194,7 @@ const addMemberSchema = z.object({
 });
 
 // POST /spaces/:id/members
-spacesRoute.post('/:id/members', zValidator('json', addMemberSchema), async c => {
+spacesRoute.post('/:id/members', zValidator('json', addMemberSchema), async (c) => {
   const orgId = c.get('orgId');
   const currentUserId = c.get('userId');
   const spaceId = c.req.param('id');
@@ -214,12 +214,15 @@ spacesRoute.post('/:id/members', zValidator('json', addMemberSchema), async c =>
   });
   if (existing) return c.json({ error: 'User is already a member of this space' }, 409);
 
-  const [member] = await db.insert(spaceMembers).values({
-    spaceId,
-    userId,
-    role,
-    addedBy: currentUserId,
-  }).returning();
+  const [member] = await db
+    .insert(spaceMembers)
+    .values({
+      spaceId,
+      userId,
+      role,
+      addedBy: currentUserId,
+    })
+    .returning();
 
   return c.json({ member }, 201);
 });
@@ -229,7 +232,7 @@ const updateMemberSchema = z.object({
 });
 
 // PATCH /spaces/:id/members/:userId
-spacesRoute.patch('/:id/members/:userId', zValidator('json', updateMemberSchema), async c => {
+spacesRoute.patch('/:id/members/:userId', zValidator('json', updateMemberSchema), async (c) => {
   const orgId = c.get('orgId');
   const spaceId = c.req.param('id');
   const targetUserId = c.req.param('userId');
@@ -254,7 +257,7 @@ spacesRoute.patch('/:id/members/:userId', zValidator('json', updateMemberSchema)
 });
 
 // DELETE /spaces/:id/members/:userId
-spacesRoute.delete('/:id/members/:userId', async c => {
+spacesRoute.delete('/:id/members/:userId', async (c) => {
   const orgId = c.get('orgId');
   const spaceId = c.req.param('id');
   const targetUserId = c.req.param('userId');
@@ -268,9 +271,7 @@ spacesRoute.delete('/:id/members/:userId', async c => {
   });
   if (!existing) return c.json({ error: 'Member not found' }, 404);
 
-  await db
-    .delete(spaceMembers)
-    .where(and(eq(spaceMembers.spaceId, spaceId), eq(spaceMembers.userId, targetUserId)));
+  await db.delete(spaceMembers).where(and(eq(spaceMembers.spaceId, spaceId), eq(spaceMembers.userId, targetUserId)));
 
   return c.json({ deleted: true });
 });
@@ -278,7 +279,7 @@ spacesRoute.delete('/:id/members/:userId', async c => {
 // ── Approval settings ─────────────────────────────────────────────────────────
 
 // GET /spaces/:id/approval-settings
-spacesRoute.get('/:id/approval-settings', async c => {
+spacesRoute.get('/:id/approval-settings', async (c) => {
   const orgId = c.get('orgId');
   const spaceId = c.req.param('id');
   const db = getDb();
@@ -305,7 +306,7 @@ const approvalSettingsSchema = z.object({
   designated: z.array(z.string().uuid()).nullable().optional(),
 });
 
-spacesRoute.patch('/:id/approval-settings', zValidator('json', approvalSettingsSchema), async c => {
+spacesRoute.patch('/:id/approval-settings', zValidator('json', approvalSettingsSchema), async (c) => {
   const orgId = c.get('orgId');
   const spaceId = c.req.param('id');
   const db = getDb();
@@ -329,7 +330,11 @@ spacesRoute.patch('/:id/approval-settings', zValidator('json', approvalSettingsS
     .update(spaces)
     .set(updates)
     .where(and(eq(spaces.id, spaceId), eq(spaces.orgId, orgId)))
-    .returning({ approvalMode: spaces.approvalMode, approvalQuorum: spaces.approvalQuorum, approvalDesignated: spaces.approvalDesignated });
+    .returning({
+      approvalMode: spaces.approvalMode,
+      approvalQuorum: spaces.approvalQuorum,
+      approvalDesignated: spaces.approvalDesignated,
+    });
 
   if (!updated) return c.json({ error: 'Update failed' }, 500);
 
@@ -345,7 +350,7 @@ spacesRoute.patch('/:id/approval-settings', zValidator('json', approvalSettingsS
 // ── Archive / Unarchive ───────────────────────────────────────────────────────
 
 // POST /spaces/:id/archive
-spacesRoute.post('/:id/archive', async c => {
+spacesRoute.post('/:id/archive', async (c) => {
   const orgId = c.get('orgId');
   const userId = c.get('userId');
   const spaceId = c.req.param('id');
@@ -374,7 +379,7 @@ spacesRoute.post('/:id/archive', async c => {
 });
 
 // POST /spaces/:id/unarchive
-spacesRoute.post('/:id/unarchive', async c => {
+spacesRoute.post('/:id/unarchive', async (c) => {
   const orgId = c.get('orgId');
   const spaceId = c.req.param('id');
   const db = getDb();
@@ -400,7 +405,7 @@ const crossSpaceSendSchema = z.object({
 
 // POST /spaces/cross-space-send — Org Admin/Owner only
 // Fans out an existing draft announcement to all active Spaces in the org.
-spacesRoute.post('/cross-space-send', zValidator('json', crossSpaceSendSchema), async c => {
+spacesRoute.post('/cross-space-send', zValidator('json', crossSpaceSendSchema), async (c) => {
   const orgId = c.get('orgId');
   const userId = c.get('userId');
   const { announcementId } = c.req.valid('json');
@@ -443,34 +448,40 @@ spacesRoute.post('/cross-space-send', zValidator('json', crossSpaceSendSchema), 
       continue;
     }
     // Insert a copy for this space
-    const [copy] = await db.insert(announcements).values({
-      orgId,
-      spaceId: sp.id,
-      createdBy: userId,
-      title: source.title,
-      source: source.source,
-      status: 'draft',
-      emailSubject: source.emailSubject,
-    }).returning({ id: announcements.id });
+    const [copy] = await db
+      .insert(announcements)
+      .values({
+        orgId,
+        spaceId: sp.id,
+        createdBy: userId,
+        title: source.title,
+        source: source.source,
+        status: 'draft',
+        emailSubject: source.emailSubject,
+      })
+      .returning({ id: announcements.id });
     if (copy) created.push(copy.id);
   }
 
-  return c.json({
-    spaceCount: activeSpaces.length,
-    announcementIds: created,
-    message: `Announcement queued for ${activeSpaces.length} Space${activeSpaces.length === 1 ? '' : 's'}`,
-  }, 201);
+  return c.json(
+    {
+      spaceCount: activeSpaces.length,
+      announcementIds: created,
+      message: `Announcement queued for ${activeSpaces.length} Space${activeSpaces.length === 1 ? '' : 's'}`,
+    },
+    201,
+  );
 });
 
 // ── PATCH /spaces/:id/email-sender — configure per-space email sender ─────────
 
 const emailSenderSchema = z.object({
-  emailDomainId:    z.string().uuid().nullable().optional(),
+  emailDomainId: z.string().uuid().nullable().optional(),
   emailFromAddress: z.string().max(80).optional(),
-  emailFromName:    z.string().max(80).optional(),
+  emailFromName: z.string().max(80).optional(),
 });
 
-spacesRoute.patch('/:id/email-sender', zValidator('json', emailSenderSchema), async c => {
+spacesRoute.patch('/:id/email-sender', zValidator('json', emailSenderSchema), async (c) => {
   const orgId = c.get('orgId');
   const id = c.req.param('id');
   const body = c.req.valid('json');
@@ -488,9 +499,9 @@ spacesRoute.patch('/:id/email-sender', zValidator('json', emailSenderSchema), as
   }
 
   const updates: Partial<typeof spaces.$inferInsert> = {};
-  if ('emailDomainId'    in body) updates.emailDomainId    = body.emailDomainId ?? null;
+  if ('emailDomainId' in body) updates.emailDomainId = body.emailDomainId ?? null;
   if ('emailFromAddress' in body) updates.emailFromAddress = body.emailFromAddress ?? '';
-  if ('emailFromName'    in body) updates.emailFromName    = body.emailFromName ?? '';
+  if ('emailFromName' in body) updates.emailFromName = body.emailFromName ?? '';
 
   const [updated] = await db
     .update(spaces)

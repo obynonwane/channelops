@@ -31,7 +31,7 @@ export async function assignChannelToSpace(
   channelId: string,
   spaceId: string,
   assignedBy: string,
-  isPrimary = true
+  isPrimary = true,
 ) {
   const [row] = await db
     .insert(channelSpaceAssignments)
@@ -44,12 +44,7 @@ export async function assignChannelToSpace(
   return row;
 }
 
-export async function getChannelsBySpace(
-  db: Db,
-  spaceId: string,
-  orgId: string,
-  env?: ChannelEnv
-) {
+export async function getChannelsBySpace(db: Db, spaceId: string, orgId: string, env?: ChannelEnv) {
   const conditions = [
     eq(channelSpaceAssignments.spaceId, spaceId),
     eq(channels.orgId, orgId),
@@ -62,7 +57,7 @@ export async function getChannelsBySpace(
     .innerJoin(channels, eq(channelSpaceAssignments.channelId, channels.id))
     .where(and(...conditions));
 
-  return rows.map(r => r.channel);
+  return rows.map((r) => r.channel);
 }
 
 export async function getChannelsByOrg(db: Db, orgId: string) {
@@ -71,20 +66,13 @@ export async function getChannelsByOrg(db: Db, orgId: string) {
   });
 }
 
-export async function getChannelsByPlatformConnection(
-  db: Db,
-  platformConnectionId: string
-) {
+export async function getChannelsByPlatformConnection(db: Db, platformConnectionId: string) {
   return db.query.channels.findMany({
     where: eq(channels.platformConnectionId, platformConnectionId),
   });
 }
 
-export async function upsertChannelHealth(
-  db: Db,
-  channelId: string,
-  status: string
-) {
+export async function upsertChannelHealth(db: Db, channelId: string, status: string) {
   await db
     .insert(channelHealth)
     .values({ channelId, status, lastCheckedAt: new Date() })

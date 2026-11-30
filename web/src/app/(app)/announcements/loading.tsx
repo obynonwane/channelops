@@ -18,9 +18,20 @@ export default function AnnouncementsLoading() {
       </div>
 
       {/* Table rows */}
-      <div style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 10, overflow: 'hidden' }}>
+      <div
+        style={{
+          background: 'var(--color-surface)',
+          border: '1px solid var(--color-border)',
+          borderRadius: 10,
+          overflow: 'hidden',
+        }}
+      >
         {[...Array(6)].map((_, i) => (
-          <div key={i} className="table-row" style={{ padding: '0 20px', display: 'flex', alignItems: 'center', gap: 16 }}>
+          <div
+            key={i}
+            className="table-row"
+            style={{ padding: '0 20px', display: 'flex', alignItems: 'center', gap: 16 }}
+          >
             <div className="skeleton" style={{ width: 280, height: 14 }} />
             <div className="skeleton" style={{ width: 60, height: 20, borderRadius: 4, marginLeft: 'auto' }} />
             <div className="skeleton" style={{ width: 80, height: 14 }} />

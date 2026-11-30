@@ -26,11 +26,7 @@ describe('LINE sender — text message', () => {
   });
 
   it('sends a text message to LINE push API', async () => {
-    const result = await sendLineMessage(
-      'enc:my-token',
-      'chat-id-1',
-      { title: 'Hello', text: 'World' }
-    );
+    const result = await sendLineMessage('enc:my-token', 'chat-id-1', { title: 'Hello', text: 'World' });
 
     expect(mockFetch).toHaveBeenCalledTimes(1);
     const [url, init] = mockFetch.mock.calls[0] as [string, RequestInit];
@@ -70,11 +66,11 @@ describe('LINE sender — text message', () => {
   });
 
   it('appends attachment URLs to message text', async () => {
-    await sendLineMessage(
-      'enc:tok',
-      'chat-1',
-      { title: 'Files', text: 'See below', attachmentUrls: ['https://r2.example.com/doc.pdf'] }
-    );
+    await sendLineMessage('enc:tok', 'chat-1', {
+      title: 'Files',
+      text: 'See below',
+      attachmentUrls: ['https://r2.example.com/doc.pdf'],
+    });
 
     const [, init] = mockFetch.mock.calls[0] as [string, RequestInit];
     const body = JSON.parse(init.body as string) as { messages: Array<{ text?: string }> };
@@ -89,9 +85,9 @@ describe('LINE sender — text message', () => {
       json: async () => ({ message: 'Invalid token' }),
     });
 
-    await expect(
-      sendLineMessage('enc:bad-token', 'chat-1', { title: 'Hi', text: 'World' })
-    ).rejects.toThrow('Line send error 400');
+    await expect(sendLineMessage('enc:bad-token', 'chat-1', { title: 'Hi', text: 'World' })).rejects.toThrow(
+      'Line send error 400',
+    );
   });
 
   it('throws on 401 Unauthorized', async () => {
@@ -102,9 +98,9 @@ describe('LINE sender — text message', () => {
       json: async () => ({ message: 'Unauthorized' }),
     });
 
-    await expect(
-      sendLineMessage('enc:tok', 'chat-1', { title: 'Hi', text: 'World' })
-    ).rejects.toThrow('Line send error 401');
+    await expect(sendLineMessage('enc:tok', 'chat-1', { title: 'Hi', text: 'World' })).rejects.toThrow(
+      'Line send error 401',
+    );
   });
 });
 
@@ -124,7 +120,7 @@ describe('LINE sender — Flex Message with ackUrl', () => {
       'chat-1',
       { title: 'Action', text: 'Please confirm' },
       undefined,
-      'https://app.channelops.io/ack/abc123'
+      'https://app.channelops.io/ack/abc123',
     );
 
     const [, init] = mockFetch.mock.calls[0] as [string, RequestInit];
@@ -139,7 +135,7 @@ describe('LINE sender — Flex Message with ackUrl', () => {
       'chat-1',
       { title: 'Action', text: 'Confirm' },
       undefined,
-      'https://app.channelops.io/ack/abc'
+      'https://app.channelops.io/ack/abc',
     );
 
     const [, init] = mockFetch.mock.calls[0] as [string, RequestInit];

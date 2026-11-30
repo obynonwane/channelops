@@ -25,28 +25,32 @@ const ACTION_LABELS: Record<string, string> = {
 };
 
 const STATUS_STYLES: Record<string, { bg: string; color: string; label: string }> = {
-  pending:  { bg: '#FEF3C7', color: '#92400E', label: 'Pending' },
+  pending: { bg: '#FEF3C7', color: '#92400E', label: 'Pending' },
   approved: { bg: '#D1FAE5', color: '#065F46', label: 'Approved' },
   declined: { bg: '#FEE2E2', color: '#991B1B', label: 'Declined' },
-  expired:  { bg: '#F3F4F6', color: '#6B7280', label: 'Expired' },
+  expired: { bg: '#F3F4F6', color: '#6B7280', label: 'Expired' },
 };
 
 function StatusBadge({ status }: { status: string }) {
   const s = STATUS_STYLES[status] ?? { bg: '#F3F4F6', color: '#6B7280', label: status };
   return (
-    <span style={{
-      fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 20,
-      background: s.bg, color: s.color, display: 'inline-block',
-    }}>
+    <span
+      style={{
+        fontSize: 11,
+        fontWeight: 700,
+        padding: '2px 8px',
+        borderRadius: 20,
+        background: s.bg,
+        color: s.color,
+        display: 'inline-block',
+      }}
+    >
       {s.label}
     </span>
   );
 }
 
-type ModalState =
-  | { type: 'approve'; item: ApprovalItem }
-  | { type: 'decline'; item: ApprovalItem }
-  | null;
+type ModalState = { type: 'approve'; item: ApprovalItem } | { type: 'decline'; item: ApprovalItem } | null;
 
 export default function ApprovalQueuePage() {
   const [superAdmin, setSuperAdmin] = useState(false);
@@ -59,7 +63,9 @@ export default function ApprovalQueuePage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
 
-  useEffect(() => { setSuperAdmin(isSuperAdmin()); }, []);
+  useEffect(() => {
+    setSuperAdmin(isSuperAdmin());
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -74,10 +80,12 @@ export default function ApprovalQueuePage() {
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+  }, [load]);
 
-  const visible = activeTab === 'pending' ? items.filter(i => i.status === 'pending') : items;
-  const pendingCount = items.filter(i => i.status === 'pending').length;
+  const visible = activeTab === 'pending' ? items.filter((i) => i.status === 'pending') : items;
+  const pendingCount = items.filter((i) => i.status === 'pending').length;
 
   const openApprove = (item: ApprovalItem) => {
     setModal({ type: 'approve', item });
@@ -124,20 +132,38 @@ export default function ApprovalQueuePage() {
     <div>
       {/* Modal */}
       {modal && (
-        <div style={{
-          position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 999,
-        }}>
-          <div style={{
-            background: '#fff', borderRadius: 10, padding: '1.75rem 2rem', width: 420, maxWidth: '90vw',
-            boxShadow: '0 8px 32px rgba(0,0,0,0.18)',
-          }}>
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(0,0,0,0.45)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 999,
+          }}
+        >
+          <div
+            style={{
+              background: '#fff',
+              borderRadius: 10,
+              padding: '1.75rem 2rem',
+              width: 420,
+              maxWidth: '90vw',
+              boxShadow: '0 8px 32px rgba(0,0,0,0.18)',
+            }}
+          >
             <h3 style={{ margin: '0 0 0.25rem', fontSize: 15, fontWeight: 700 }}>
               {modal.type === 'approve' ? 'Approve request' : 'Decline request'}
             </h3>
             <p style={{ margin: '0 0 1rem', fontSize: 13, color: '#666' }}>
               {ACTION_LABELS[modal.item.actionType] ?? modal.item.actionType}
-              {modal.item.orgName && <> for <strong>{modal.item.orgName}</strong></>}
+              {modal.item.orgName && (
+                <>
+                  {' '}
+                  for <strong>{modal.item.orgName}</strong>
+                </>
+              )}
             </p>
 
             <div style={{ marginBottom: '1rem' }}>
@@ -146,12 +172,17 @@ export default function ApprovalQueuePage() {
               </label>
               <textarea
                 value={modalNote}
-                onChange={e => setModalNote(e.target.value)}
+                onChange={(e) => setModalNote(e.target.value)}
                 placeholder={modal.type === 'approve' ? 'Reason for approving…' : 'Why is this being declined?'}
                 rows={3}
                 style={{
-                  width: '100%', padding: '0.5rem 0.6rem', border: '1px solid #D1CEC9',
-                  borderRadius: 6, fontSize: 13, boxSizing: 'border-box', resize: 'vertical',
+                  width: '100%',
+                  padding: '0.5rem 0.6rem',
+                  border: '1px solid #D1CEC9',
+                  borderRadius: 6,
+                  fontSize: 13,
+                  boxSizing: 'border-box',
+                  resize: 'vertical',
                 }}
               />
             </div>
@@ -163,10 +194,15 @@ export default function ApprovalQueuePage() {
                 onClick={() => void handleSubmit()}
                 disabled={submitting}
                 style={{
-                  flex: 1, padding: '0.6rem',
+                  flex: 1,
+                  padding: '0.6rem',
                   background: modal.type === 'approve' ? '#059669' : '#DC2626',
-                  color: '#fff', border: 'none', borderRadius: 6,
-                  fontWeight: 700, fontSize: 13, cursor: submitting ? 'not-allowed' : 'pointer',
+                  color: '#fff',
+                  border: 'none',
+                  borderRadius: 6,
+                  fontWeight: 700,
+                  fontSize: 13,
+                  cursor: submitting ? 'not-allowed' : 'pointer',
                   opacity: submitting ? 0.7 : 1,
                 }}
               >
@@ -176,9 +212,15 @@ export default function ApprovalQueuePage() {
                 onClick={() => setModal(null)}
                 disabled={submitting}
                 style={{
-                  flex: 1, padding: '0.6rem', background: '#fff', color: '#555',
-                  border: '1px solid #D1CEC9', borderRadius: 6, fontWeight: 600,
-                  fontSize: 13, cursor: 'pointer',
+                  flex: 1,
+                  padding: '0.6rem',
+                  background: '#fff',
+                  color: '#555',
+                  border: '1px solid #D1CEC9',
+                  borderRadius: 6,
+                  fontWeight: 600,
+                  fontSize: 13,
+                  cursor: 'pointer',
                 }}
               >
                 Cancel
@@ -192,10 +234,16 @@ export default function ApprovalQueuePage() {
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.5rem' }}>
         <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700, color: '#0F0E0C' }}>Approval queue</h1>
         {pendingCount > 0 && (
-          <span style={{
-            background: '#C84000', color: '#fff', fontSize: 11,
-            fontWeight: 700, padding: '2px 8px', borderRadius: 20,
-          }}>
+          <span
+            style={{
+              background: '#C84000',
+              color: '#fff',
+              fontSize: 11,
+              fontWeight: 700,
+              padding: '2px 8px',
+              borderRadius: 20,
+            }}
+          >
             {pendingCount}
           </span>
         )}
@@ -206,17 +254,20 @@ export default function ApprovalQueuePage() {
 
       {/* Tabs */}
       <div style={{ display: 'flex', borderBottom: '1px solid #E5E3DF', marginBottom: '1.25rem' }}>
-        {(['pending', 'all'] as const).map(tab => (
+        {(['pending', 'all'] as const).map((tab) => (
           <button
             key={tab}
             onClick={() => setActiveTab(tab)}
             style={{
               padding: '0.45rem 1rem',
-              fontSize: 13, fontWeight: activeTab === tab ? 700 : 400,
+              fontSize: 13,
+              fontWeight: activeTab === tab ? 700 : 400,
               color: activeTab === tab ? '#C84000' : '#666',
-              background: 'none', border: 'none',
+              background: 'none',
+              border: 'none',
               borderBottom: activeTab === tab ? '2px solid #C84000' : '2px solid transparent',
-              cursor: 'pointer', textTransform: 'capitalize',
+              cursor: 'pointer',
+              textTransform: 'capitalize',
             }}
           >
             {tab === 'pending' ? `Pending${pendingCount > 0 ? ` (${pendingCount})` : ''}` : 'All'}
@@ -228,7 +279,17 @@ export default function ApprovalQueuePage() {
 
       {loading ? (
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: '#888', fontSize: 13 }}>
-          <div style={{ width: 18, height: 18, border: '3px solid #E5E3DF', borderTopColor: '#C84000', borderRadius: '50%', animation: '_spin 0.8s linear infinite', flexShrink: 0 }} />
+          <div
+            style={{
+              width: 18,
+              height: 18,
+              border: '3px solid #E5E3DF',
+              borderTopColor: '#C84000',
+              borderRadius: '50%',
+              animation: '_spin 0.8s linear infinite',
+              flexShrink: 0,
+            }}
+          />
           Loading queue…
         </div>
       ) : (
@@ -247,19 +308,22 @@ export default function ApprovalQueuePage() {
               </tr>
             </thead>
             <tbody>
-              {visible.map(item => (
+              {visible.map((item) => (
                 <tr key={item.id} style={{ borderBottom: '1px solid #E5E3DF' }}>
                   <td style={{ padding: '0.75rem 1rem', fontWeight: 600 }}>
                     {ACTION_LABELS[item.actionType] ?? item.actionType}
                   </td>
-                  <td style={{ padding: '0.75rem 1rem', color: '#555' }}>
-                    {item.orgName ?? '—'}
-                  </td>
-                  <td style={{ padding: '0.75rem 1rem', color: '#555', fontSize: 12 }}>
-                    {item.requestedBy}
-                  </td>
+                  <td style={{ padding: '0.75rem 1rem', color: '#555' }}>{item.orgName ?? '—'}</td>
+                  <td style={{ padding: '0.75rem 1rem', color: '#555', fontSize: 12 }}>{item.requestedBy}</td>
                   <td style={{ padding: '0.75rem 1rem', color: '#666', fontSize: 12, maxWidth: 200 }}>
-                    <span style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                    <span
+                      style={{
+                        display: '-webkit-box',
+                        WebkitLineClamp: 2,
+                        WebkitBoxOrient: 'vertical',
+                        overflow: 'hidden',
+                      }}
+                    >
                       {item.reason}
                     </span>
                     {item.reviewReason && (
@@ -287,8 +351,14 @@ export default function ApprovalQueuePage() {
                           <button
                             onClick={() => openApprove(item)}
                             style={{
-                              padding: '0.3rem 0.65rem', background: '#059669', color: '#fff',
-                              border: 'none', borderRadius: 5, fontSize: 12, fontWeight: 700, cursor: 'pointer',
+                              padding: '0.3rem 0.65rem',
+                              background: '#059669',
+                              color: '#fff',
+                              border: 'none',
+                              borderRadius: 5,
+                              fontSize: 12,
+                              fontWeight: 700,
+                              cursor: 'pointer',
                             }}
                           >
                             Approve
@@ -296,8 +366,14 @@ export default function ApprovalQueuePage() {
                           <button
                             onClick={() => openDecline(item)}
                             style={{
-                              padding: '0.3rem 0.65rem', background: '#fff', color: '#DC2626',
-                              border: '1px solid #FECACA', borderRadius: 5, fontSize: 12, fontWeight: 600, cursor: 'pointer',
+                              padding: '0.3rem 0.65rem',
+                              background: '#fff',
+                              color: '#DC2626',
+                              border: '1px solid #FECACA',
+                              borderRadius: 5,
+                              fontSize: 12,
+                              fontWeight: 600,
+                              cursor: 'pointer',
                             }}
                           >
                             Decline
@@ -310,7 +386,10 @@ export default function ApprovalQueuePage() {
               ))}
               {visible.length === 0 && (
                 <tr>
-                  <td colSpan={superAdmin ? 8 : 7} style={{ padding: '2rem', textAlign: 'center', color: '#aaa', fontSize: 13 }}>
+                  <td
+                    colSpan={superAdmin ? 8 : 7}
+                    style={{ padding: '2rem', textAlign: 'center', color: '#aaa', fontSize: 13 }}
+                  >
                     {activeTab === 'pending' ? 'No pending approvals' : 'No approvals yet'}
                   </td>
                 </tr>

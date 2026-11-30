@@ -55,7 +55,7 @@ beforeAll(async () => {
     }),
   );
   expect(signUpRes.status, 'sign-up must succeed').toBe(200);
-  const signUpBody = await signUpRes.json() as { user: { id: string } };
+  const signUpBody = (await signUpRes.json()) as { user: { id: string } };
   createdUserId = signUpBody.user.id;
 
   const setCookieHeader = signUpRes.headers.get('set-cookie') ?? '';
@@ -69,20 +69,26 @@ beforeAll(async () => {
     createdSpaceId = space?.id ?? '';
 
     // Insert a platform connection and channel so we have a real channelId for reminder targets
-    const [conn] = await db.insert(platformConnections).values({
-      orgId: appUser.orgId,
-      platform: 'slack',
-      name: 'Test Workspace',
-    }).returning();
+    const [conn] = await db
+      .insert(platformConnections)
+      .values({
+        orgId: appUser.orgId,
+        platform: 'slack',
+        name: 'Test Workspace',
+      })
+      .returning();
 
-    const [ch] = await db.insert(channels).values({
-      orgId: appUser.orgId,
-      platformConnectionId: conn!.id,
-      platform: 'slack',
-      externalId: `C${Date.now()}`,
-      name: 'test-reminder-channel',
-      env: 'test',
-    }).returning();
+    const [ch] = await db
+      .insert(channels)
+      .values({
+        orgId: appUser.orgId,
+        platformConnectionId: conn!.id,
+        platform: 'slack',
+        externalId: `C${Date.now()}`,
+        name: 'test-reminder-channel',
+        env: 'test',
+      })
+      .returning();
 
     createdChannelId = ch!.id;
   }
@@ -120,7 +126,7 @@ describe('POST /api/reminders', () => {
     });
 
     expect(res.status).toBe(201);
-    const body = await res.json() as { reminder: { id: string; status: string; title: string } };
+    const body = (await res.json()) as { reminder: { id: string; status: string; title: string } };
     expect(body.reminder.id).toBeTruthy();
     expect(body.reminder.status).toBe('active');
     expect(body.reminder.title).toBe('Weekly Check-in');
@@ -166,18 +172,18 @@ describe('GET /api/reminders', () => {
   it('returns a list including the created reminder', async () => {
     const res = await apiGet('/api/reminders');
     expect(res.status).toBe(200);
-    const body = await res.json() as { reminders: { id: string }[] };
+    const body = (await res.json()) as { reminders: { id: string }[] };
     expect(Array.isArray(body.reminders)).toBe(true);
-    const ids = body.reminders.map(r => r.id);
+    const ids = body.reminders.map((r) => r.id);
     expect(ids).toContain(createdReminderId);
   });
 
   it('filters by spaceId', async () => {
     const res = await apiGet(`/api/reminders?spaceId=${createdSpaceId}`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { reminders: { id: string }[] };
+    const body = (await res.json()) as { reminders: { id: string }[] };
     expect(Array.isArray(body.reminders)).toBe(true);
-    const ids = body.reminders.map(r => r.id);
+    const ids = body.reminders.map((r) => r.id);
     expect(ids).toContain(createdReminderId);
   });
 });
@@ -186,7 +192,7 @@ describe('GET /api/reminders/:id', () => {
   it('returns the reminder by id', async () => {
     const res = await apiGet(`/api/reminders/${createdReminderId}`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { reminder: { id: string; title: string }; targets: unknown[] };
+    const body = (await res.json()) as { reminder: { id: string; title: string }; targets: unknown[] };
     expect(body.reminder.id).toBe(createdReminderId);
     expect(body.reminder.title).toBe('Weekly Check-in');
     expect(Array.isArray(body.targets)).toBe(true);
@@ -202,21 +208,21 @@ describe('POST /api/reminders/:id/:action', () => {
   it('pauses a reminder', async () => {
     const res = await apiPost(`/api/reminders/${createdReminderId}/pause`, {});
     expect(res.status).toBe(200);
-    const body = await res.json() as { reminder: { status: string } };
+    const body = (await res.json()) as { reminder: { status: string } };
     expect(body.reminder.status).toBe('paused');
   });
 
   it('resumes a paused reminder', async () => {
     const res = await apiPost(`/api/reminders/${createdReminderId}/resume`, {});
     expect(res.status).toBe(200);
-    const body = await res.json() as { reminder: { status: string } };
+    const body = (await res.json()) as { reminder: { status: string } };
     expect(body.reminder.status).toBe('active');
   });
 
   it('ends a reminder', async () => {
     const res = await apiPost(`/api/reminders/${createdReminderId}/end`, {});
     expect(res.status).toBe(200);
-    const body = await res.json() as { reminder: { status: string } };
+    const body = (await res.json()) as { reminder: { status: string } };
     expect(body.reminder.status).toBe('ended');
   });
 

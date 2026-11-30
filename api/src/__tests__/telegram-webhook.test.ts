@@ -91,7 +91,7 @@ describe('POST /webhooks/telegram', () => {
   it('returns ok for empty update', async () => {
     const res = await post({});
     expect(res.status).toBe(200);
-    const body = await res.json() as { ok: boolean };
+    const body = (await res.json()) as { ok: boolean };
     expect(body.ok).toBe(true);
   });
 

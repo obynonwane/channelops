@@ -30,7 +30,7 @@ export default function DsarPage() {
     try {
       const res = await fetch(`${api}/api/dsar`, { credentials: 'include' });
       if (res.ok) {
-        const json = await res.json() as { data: DsarRequest[] };
+        const json = (await res.json()) as { data: DsarRequest[] };
         setRequests(json.data);
       }
     } finally {
@@ -38,7 +38,9 @@ export default function DsarPage() {
     }
   }
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    load();
+  }, []);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -55,7 +57,7 @@ export default function DsarPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       });
-      const json = await res.json() as { error?: string };
+      const json = (await res.json()) as { error?: string };
       if (!res.ok) {
         setError(json.error ?? 'Request failed');
       } else {
@@ -79,15 +81,15 @@ export default function DsarPage() {
     <div style={{ maxWidth: 760 }}>
       <h1 style={{ fontSize: 24, fontWeight: 700, marginBottom: 8 }}>Data Subject Access Requests</h1>
       <p style={{ color: '#6b7280', marginBottom: 32 }}>
-        Submit GDPR / CCPA data export or deletion requests for individual subjects.
-        Exports collect all data held for that email address; deletions anonymize it.
+        Submit GDPR / CCPA data export or deletion requests for individual subjects. Exports collect all data held for
+        that email address; deletions anonymize it.
       </p>
 
       <div style={{ background: '#fff', border: '1px solid #e5e7eb', borderRadius: 12, padding: 24, marginBottom: 32 }}>
         <h2 style={{ fontSize: 16, fontWeight: 600, marginBottom: 16 }}>New request</h2>
         <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div style={{ display: 'flex', gap: 8 }}>
-            {(['export', 'delete'] as const).map(m => (
+            {(['export', 'delete'] as const).map((m) => (
               <button
                 key={m}
                 type="button"
@@ -112,21 +114,29 @@ export default function DsarPage() {
               type="email"
               required
               value={email}
-              onChange={e => setEmail(e.target.value)}
+              onChange={(e) => setEmail(e.target.value)}
               placeholder="subject@example.com"
               style={{ width: '100%', padding: '8px 12px', border: '1px solid #e5e7eb', borderRadius: 6, fontSize: 14 }}
             />
           </div>
           {mode === 'delete' && (
             <div>
-              <label style={{ display: 'block', fontSize: 14, fontWeight: 500, marginBottom: 4 }}>Reason for deletion</label>
+              <label style={{ display: 'block', fontSize: 14, fontWeight: 500, marginBottom: 4 }}>
+                Reason for deletion
+              </label>
               <input
                 type="text"
                 required
                 value={reason}
-                onChange={e => setReason(e.target.value)}
+                onChange={(e) => setReason(e.target.value)}
                 placeholder="e.g. Subject exercised right to erasure"
-                style={{ width: '100%', padding: '8px 12px', border: '1px solid #e5e7eb', borderRadius: 6, fontSize: 14 }}
+                style={{
+                  width: '100%',
+                  padding: '8px 12px',
+                  border: '1px solid #e5e7eb',
+                  borderRadius: 6,
+                  fontSize: 14,
+                }}
               />
             </div>
           )}
@@ -170,19 +180,21 @@ export default function DsarPage() {
               </tr>
             </thead>
             <tbody>
-              {requests.map(r => (
+              {requests.map((r) => (
                 <tr key={r.id} style={{ borderBottom: '1px solid #f9fafb' }}>
                   <td style={{ padding: '10px 0', fontFamily: 'monospace' }}>{r.subjectEmail}</td>
                   <td style={{ padding: '10px 0', textTransform: 'capitalize' }}>{r.requestType}</td>
                   <td style={{ padding: '10px 0' }}>
-                    <span style={{
-                      padding: '2px 8px',
-                      borderRadius: 4,
-                      background: statusColor(r.status) + '20',
-                      color: statusColor(r.status),
-                      fontWeight: 500,
-                      fontSize: 12,
-                    }}>
+                    <span
+                      style={{
+                        padding: '2px 8px',
+                        borderRadius: 4,
+                        background: statusColor(r.status) + '20',
+                        color: statusColor(r.status),
+                        fontWeight: 500,
+                        fontSize: 12,
+                      }}
+                    >
                       {r.status}
                     </span>
                   </td>

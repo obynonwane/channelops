@@ -10,13 +10,7 @@
  */
 
 import { eq, and, lt } from 'drizzle-orm';
-import {
-  createDb,
-  reminderConfigs,
-  reminderTargets,
-  channels,
-  platformConnections,
-} from '../db/index.js';
+import { createDb, reminderConfigs, reminderTargets, channels, platformConnections } from '../db/index.js';
 import { sendSlackMessage } from '../senders/slack.js';
 import { sendTelegramMessage } from '../senders/telegram.js';
 import { sendDiscordMessage } from '../senders/discord.js';
@@ -40,19 +34,13 @@ export async function processReminder(data: ReminderJob): Promise<void> {
 
   // Load all pending targets with their channels.
   const targets = await db.query.reminderTargets.findMany({
-    where: and(
-      eq(reminderTargets.reminderId, reminderId),
-      eq(reminderTargets.status, 'pending'),
-    ),
+    where: and(eq(reminderTargets.reminderId, reminderId), eq(reminderTargets.status, 'pending')),
     with: { channel: true },
   });
 
   if (targets.length === 0) {
     // All targets acknowledged — mark reminder ended.
-    await db
-      .update(reminderConfigs)
-      .set({ status: 'ended', updatedAt: now })
-      .where(eq(reminderConfigs.id, reminderId));
+    await db.update(reminderConfigs).set({ status: 'ended', updatedAt: now }).where(eq(reminderConfigs.id, reminderId));
     return;
   }
 
@@ -63,10 +51,7 @@ export async function processReminder(data: ReminderJob): Promise<void> {
 
     // If deadline passed or max sends reached, opt out this target.
     if (deadlinePassed || target.sendCount >= reminder.maxSends) {
-      await db
-        .update(reminderTargets)
-        .set({ status: 'opted_out' })
-        .where(eq(reminderTargets.id, target.id));
+      await db.update(reminderTargets).set({ status: 'opted_out' }).where(eq(reminderTargets.id, target.id));
       continue;
     }
 
@@ -108,16 +93,10 @@ export async function processReminder(data: ReminderJob): Promise<void> {
 
   // After processing, check if all targets are now done (acked or opted_out).
   const stillPending = await db.query.reminderTargets.findFirst({
-    where: and(
-      eq(reminderTargets.reminderId, reminderId),
-      eq(reminderTargets.status, 'pending'),
-    ),
+    where: and(eq(reminderTargets.reminderId, reminderId), eq(reminderTargets.status, 'pending')),
   });
 
   if (!stillPending) {
-    await db
-      .update(reminderConfigs)
-      .set({ status: 'ended', updatedAt: now })
-      .where(eq(reminderConfigs.id, reminderId));
+    await db.update(reminderConfigs).set({ status: 'ended', updatedAt: now }).where(eq(reminderConfigs.id, reminderId));
   }
 }

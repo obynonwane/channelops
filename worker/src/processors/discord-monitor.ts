@@ -29,7 +29,7 @@ interface DiscordMessage {
 }
 
 async function classifyMessage(
-  body: string
+  body: string,
 ): Promise<{ classification: Classification; confidence: number; priority: Priority }> {
   const apiKey = process.env['ANTHROPIC_API_KEY'];
   if (!apiKey || !body.trim()) {
@@ -92,10 +92,7 @@ export async function pollDiscordChannels(): Promise<void> {
 
       // Find the last message we already stored for this channel (use as cursor)
       const lastStored = await db.query.monitoredMessages.findFirst({
-        where: and(
-          eq(monitoredMessages.channelId, channel.id),
-          eq(monitoredMessages.orgId, channel.orgId)
-        ),
+        where: and(eq(monitoredMessages.channelId, channel.id), eq(monitoredMessages.orgId, channel.orgId)),
         orderBy: [desc(monitoredMessages.receivedAt)],
       });
 
@@ -126,10 +123,7 @@ export async function pollDiscordChannels(): Promise<void> {
 
         // Deduplicate — skip if already stored
         const existing = await db.query.monitoredMessages.findFirst({
-          where: and(
-            eq(monitoredMessages.channelId, channel.id),
-            eq(monitoredMessages.externalMsgId, msg.id)
-          ),
+          where: and(eq(monitoredMessages.channelId, channel.id), eq(monitoredMessages.externalMsgId, msg.id)),
         });
         if (existing) continue;
 

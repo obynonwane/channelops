@@ -9,9 +9,10 @@ export async function sendLineMessage(
 ): Promise<{ messageId: string }> {
   const token = decryptSecret(encryptedToken);
   const prefix = orgName ? `[${orgName}]\n` : '';
-  const attachmentText = payload.attachmentUrls && payload.attachmentUrls.length > 0
-    ? '\n\nAttachments:\n' + payload.attachmentUrls.join('\n')
-    : '';
+  const attachmentText =
+    payload.attachmentUrls && payload.attachmentUrls.length > 0
+      ? '\n\nAttachments:\n' + payload.attachmentUrls.join('\n')
+      : '';
   const text = prefix + [payload.title, payload.text].filter(Boolean).join('\n\n') + attachmentText;
 
   // Build message(s): text + optional ack flex message with button

@@ -21,34 +21,42 @@ const mockPush = vi.fn();
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: mockPush }),
-  useParams:  () => ({ token: 'tok_abc123' }),
+  useParams: () => ({ token: 'tok_abc123' }),
 }));
 
 vi.mock('next/link', () => ({
   default: ({ href, children, ...props }: { href: string; children: React.ReactNode; [k: string]: unknown }) => (
-    <a href={href} {...props}>{children}</a>
+    <a href={href} {...props}>
+      {children}
+    </a>
   ),
 }));
 
 // Mock AuthShell components so we render minimal DOM (no missing CSS vars etc.)
 vi.mock('../components/AuthShell', () => ({
-  AuthPage:      ({ children }: { children: React.ReactNode }) => <div data-testid="auth-page">{children}</div>,
-  SocialButton:  () => <button type="button">Social</button>,
-  Divider:       () => <hr />,
-  ErrorBanner:   ({ message }: { message: string }) => message ? <p role="alert">{message}</p> : null,
-  PasswordInput: ({ value, onChange, ...rest }: { value: string; onChange: (v: string) => void; [k: string]: unknown }) => (
-    <input type="password" value={value} onChange={e => onChange(e.target.value)} {...rest} />
-  ),
-  GoogleIcon:    () => null,
+  AuthPage: ({ children }: { children: React.ReactNode }) => <div data-testid="auth-page">{children}</div>,
+  SocialButton: () => <button type="button">Social</button>,
+  Divider: () => <hr />,
+  ErrorBanner: ({ message }: { message: string }) => (message ? <p role="alert">{message}</p> : null),
+  PasswordInput: ({
+    value,
+    onChange,
+    ...rest
+  }: {
+    value: string;
+    onChange: (v: string) => void;
+    [k: string]: unknown;
+  }) => <input type="password" value={value} onChange={(e) => onChange(e.target.value)} {...rest} />,
+  GoogleIcon: () => null,
   MicrosoftIcon: () => null,
 }));
 
-const mockSignUp   = vi.fn();
-const mockAccept   = vi.fn();
+const mockSignUp = vi.fn();
+const mockAccept = vi.fn();
 const mockGetInvite = vi.fn();
 
 vi.mock('../lib/api', () => ({
-  auth:    { signUp: mockSignUp },
+  auth: { signUp: mockSignUp },
   invites: { get: mockGetInvite, accept: mockAccept },
 }));
 
@@ -60,12 +68,14 @@ async function renderSignUp() {
 }
 
 async function renderInvite(inviteData?: object) {
-  mockGetInvite.mockResolvedValue(inviteData ?? {
-    invite:  { id: 'i1', email: 'ada@company.com', orgRole: null, expiresAt: '2099-01-01T00:00:00Z' },
-    org:     { name: "Ada's workspace" },
-    inviter: { name: 'Bob' },
-    spaces:  [{ spaceId: 's1', name: 'Default', role: 'space_operator' }],
-  });
+  mockGetInvite.mockResolvedValue(
+    inviteData ?? {
+      invite: { id: 'i1', email: 'ada@company.com', orgRole: null, expiresAt: '2099-01-01T00:00:00Z' },
+      org: { name: "Ada's workspace" },
+      inviter: { name: 'Bob' },
+      spaces: [{ spaceId: 's1', name: 'Default', role: 'space_operator' }],
+    },
+  );
   const { default: InvitePage } = await import('../app/invite/[token]/page');
   const result = render(<InvitePage />);
   // Wait for invite details to load
@@ -91,8 +101,8 @@ describe('SignUpPage — firstName + lastName fields', () => {
   it('renders two text inputs with correct autocomplete attributes', async () => {
     await renderSignUp();
     const inputs = screen.getAllByRole<HTMLInputElement>('textbox');
-    const firstName = inputs.find(i => i.getAttribute('autocomplete') === 'given-name');
-    const lastName  = inputs.find(i => i.getAttribute('autocomplete') === 'family-name');
+    const firstName = inputs.find((i) => i.getAttribute('autocomplete') === 'given-name');
+    const lastName = inputs.find((i) => i.getAttribute('autocomplete') === 'family-name');
     expect(firstName).toBeDefined();
     expect(lastName).toBeDefined();
   });
@@ -100,8 +110,8 @@ describe('SignUpPage — firstName + lastName fields', () => {
   it('firstName and lastName inputs are both required', async () => {
     await renderSignUp();
     const inputs = screen.getAllByRole<HTMLInputElement>('textbox');
-    const firstName = inputs.find(i => i.getAttribute('autocomplete') === 'given-name');
-    const lastName  = inputs.find(i => i.getAttribute('autocomplete') === 'family-name');
+    const firstName = inputs.find((i) => i.getAttribute('autocomplete') === 'given-name');
+    const lastName = inputs.find((i) => i.getAttribute('autocomplete') === 'family-name');
     expect(firstName?.required).toBe(true);
     expect(lastName?.required).toBe(true);
   });
@@ -110,10 +120,12 @@ describe('SignUpPage — firstName + lastName fields', () => {
     mockSignUp.mockResolvedValue({});
     await renderSignUp();
 
-    const inputs  = screen.getAllByRole<HTMLInputElement>('textbox');
-    const fnInput = inputs.find(i => i.getAttribute('autocomplete') === 'given-name')!;
-    const lnInput = inputs.find(i => i.getAttribute('autocomplete') === 'family-name')!;
-    const emInput = inputs.find(i => i.getAttribute('type') === 'email' || i.getAttribute('autocomplete') === 'email')!;
+    const inputs = screen.getAllByRole<HTMLInputElement>('textbox');
+    const fnInput = inputs.find((i) => i.getAttribute('autocomplete') === 'given-name')!;
+    const lnInput = inputs.find((i) => i.getAttribute('autocomplete') === 'family-name')!;
+    const emInput = inputs.find(
+      (i) => i.getAttribute('type') === 'email' || i.getAttribute('autocomplete') === 'email',
+    )!;
     const pwInput = document.querySelector<HTMLInputElement>('input[type="password"]')!;
 
     await userEvent.type(fnInput, 'Ada');
@@ -131,10 +143,10 @@ describe('SignUpPage — firstName + lastName fields', () => {
     mockSignUp.mockResolvedValue({});
     await renderSignUp();
 
-    const inputs  = screen.getAllByRole<HTMLInputElement>('textbox');
-    const fnInput = inputs.find(i => i.getAttribute('autocomplete') === 'given-name')!;
-    const lnInput = inputs.find(i => i.getAttribute('autocomplete') === 'family-name')!;
-    const emInput = inputs.find(i => i.getAttribute('autocomplete') === 'email')!;
+    const inputs = screen.getAllByRole<HTMLInputElement>('textbox');
+    const fnInput = inputs.find((i) => i.getAttribute('autocomplete') === 'given-name')!;
+    const lnInput = inputs.find((i) => i.getAttribute('autocomplete') === 'family-name')!;
+    const emInput = inputs.find((i) => i.getAttribute('autocomplete') === 'email')!;
     const pwInput = document.querySelector<HTMLInputElement>('input[type="password"]')!;
 
     await userEvent.type(fnInput, 'Ada');
@@ -151,10 +163,10 @@ describe('SignUpPage — firstName + lastName fields', () => {
     mockSignUp.mockRejectedValue(new Error('Email already in use'));
     await renderSignUp();
 
-    const inputs  = screen.getAllByRole<HTMLInputElement>('textbox');
-    const fnInput = inputs.find(i => i.getAttribute('autocomplete') === 'given-name')!;
-    const lnInput = inputs.find(i => i.getAttribute('autocomplete') === 'family-name')!;
-    const emInput = inputs.find(i => i.getAttribute('autocomplete') === 'email')!;
+    const inputs = screen.getAllByRole<HTMLInputElement>('textbox');
+    const fnInput = inputs.find((i) => i.getAttribute('autocomplete') === 'given-name')!;
+    const lnInput = inputs.find((i) => i.getAttribute('autocomplete') === 'family-name')!;
+    const emInput = inputs.find((i) => i.getAttribute('autocomplete') === 'email')!;
     const pwInput = document.querySelector<HTMLInputElement>('input[type="password"]')!;
 
     await userEvent.type(fnInput, 'Ada');
@@ -172,10 +184,10 @@ describe('SignUpPage — firstName + lastName fields', () => {
     mockSignUp.mockResolvedValue({});
     await renderSignUp();
 
-    const inputs  = screen.getAllByRole<HTMLInputElement>('textbox');
-    const fnInput = inputs.find(i => i.getAttribute('autocomplete') === 'given-name')!;
-    const lnInput = inputs.find(i => i.getAttribute('autocomplete') === 'family-name')!;
-    const emInput = inputs.find(i => i.getAttribute('autocomplete') === 'email')!;
+    const inputs = screen.getAllByRole<HTMLInputElement>('textbox');
+    const fnInput = inputs.find((i) => i.getAttribute('autocomplete') === 'given-name')!;
+    const lnInput = inputs.find((i) => i.getAttribute('autocomplete') === 'family-name')!;
+    const emInput = inputs.find((i) => i.getAttribute('autocomplete') === 'email')!;
     const pwInput = document.querySelector<HTMLInputElement>('input[type="password"]')!;
 
     await userEvent.type(fnInput, 'Ada');
@@ -213,9 +225,9 @@ describe('InvitePage — firstName + lastName fields', () => {
 
   it('firstName and lastName inputs have correct autocomplete values', async () => {
     await renderInvite();
-    const inputs    = screen.getAllByRole<HTMLInputElement>('textbox');
-    const firstName = inputs.find(i => i.getAttribute('autocomplete') === 'given-name');
-    const lastName  = inputs.find(i => i.getAttribute('autocomplete') === 'family-name');
+    const inputs = screen.getAllByRole<HTMLInputElement>('textbox');
+    const firstName = inputs.find((i) => i.getAttribute('autocomplete') === 'given-name');
+    const lastName = inputs.find((i) => i.getAttribute('autocomplete') === 'family-name');
     expect(firstName).toBeDefined();
     expect(lastName).toBeDefined();
   });
@@ -224,9 +236,9 @@ describe('InvitePage — firstName + lastName fields', () => {
     mockAccept.mockResolvedValue({ ok: true });
     await renderInvite();
 
-    const inputs  = screen.getAllByRole<HTMLInputElement>('textbox');
-    const fnInput = inputs.find(i => i.getAttribute('autocomplete') === 'given-name')!;
-    const lnInput = inputs.find(i => i.getAttribute('autocomplete') === 'family-name')!;
+    const inputs = screen.getAllByRole<HTMLInputElement>('textbox');
+    const fnInput = inputs.find((i) => i.getAttribute('autocomplete') === 'given-name')!;
+    const lnInput = inputs.find((i) => i.getAttribute('autocomplete') === 'family-name')!;
     const pwInput = document.querySelector<HTMLInputElement>('input[type="password"]')!;
 
     await userEvent.type(fnInput, 'Ada');
@@ -238,8 +250,8 @@ describe('InvitePage — firstName + lastName fields', () => {
     await waitFor(() => expect(mockAccept).toHaveBeenCalledOnce());
     expect(mockAccept).toHaveBeenCalledWith('tok_abc123', {
       firstName: 'Ada',
-      lastName:  'Lovelace',
-      password:  'mypassword',
+      lastName: 'Lovelace',
+      password: 'mypassword',
     });
   });
 
@@ -247,9 +259,9 @@ describe('InvitePage — firstName + lastName fields', () => {
     mockAccept.mockResolvedValue({ ok: true });
     await renderInvite();
 
-    const inputs  = screen.getAllByRole<HTMLInputElement>('textbox');
-    const fnInput = inputs.find(i => i.getAttribute('autocomplete') === 'given-name')!;
-    const lnInput = inputs.find(i => i.getAttribute('autocomplete') === 'family-name')!;
+    const inputs = screen.getAllByRole<HTMLInputElement>('textbox');
+    const fnInput = inputs.find((i) => i.getAttribute('autocomplete') === 'given-name')!;
+    const lnInput = inputs.find((i) => i.getAttribute('autocomplete') === 'family-name')!;
     const pwInput = document.querySelector<HTMLInputElement>('input[type="password"]')!;
 
     await userEvent.type(fnInput, 'Ada');
@@ -269,9 +281,9 @@ describe('InvitePage — firstName + lastName fields', () => {
     mockAccept.mockResolvedValue({ ok: true });
     await renderInvite();
 
-    const inputs  = screen.getAllByRole<HTMLInputElement>('textbox');
-    const fnInput = inputs.find(i => i.getAttribute('autocomplete') === 'given-name')!;
-    const lnInput = inputs.find(i => i.getAttribute('autocomplete') === 'family-name')!;
+    const inputs = screen.getAllByRole<HTMLInputElement>('textbox');
+    const fnInput = inputs.find((i) => i.getAttribute('autocomplete') === 'given-name')!;
+    const lnInput = inputs.find((i) => i.getAttribute('autocomplete') === 'family-name')!;
     const pwInput = document.querySelector<HTMLInputElement>('input[type="password"]')!;
 
     await userEvent.type(fnInput, 'Ada');
@@ -287,9 +299,9 @@ describe('InvitePage — firstName + lastName fields', () => {
     mockAccept.mockRejectedValue(new Error('Token expired'));
     await renderInvite();
 
-    const inputs  = screen.getAllByRole<HTMLInputElement>('textbox');
-    const fnInput = inputs.find(i => i.getAttribute('autocomplete') === 'given-name')!;
-    const lnInput = inputs.find(i => i.getAttribute('autocomplete') === 'family-name')!;
+    const inputs = screen.getAllByRole<HTMLInputElement>('textbox');
+    const fnInput = inputs.find((i) => i.getAttribute('autocomplete') === 'given-name')!;
+    const lnInput = inputs.find((i) => i.getAttribute('autocomplete') === 'family-name')!;
     const pwInput = document.querySelector<HTMLInputElement>('input[type="password"]')!;
 
     await userEvent.type(fnInput, 'Ada');
@@ -331,9 +343,9 @@ describe('api.ts contract — signUp and invites.accept bodies', () => {
     const body = JSON.parse((init as RequestInit).body as string);
     expect(body).toMatchObject({
       firstName: 'Ada',
-      lastName:  'Lovelace',
-      email:     'ada@company.com',
-      password:  'pass123',
+      lastName: 'Lovelace',
+      email: 'ada@company.com',
+      password: 'pass123',
     });
     expect(body).not.toHaveProperty('name');
   });

@@ -23,7 +23,10 @@ describe('SMS sender', () => {
   });
 
   it('sends to Twilio and returns SID as messageId', async () => {
-    const result = await sendSmsMessage('AC123', 'enc:AUTHTOKEN', '+15550001111', '+15559998888', { title: 'Hi', text: 'Body' });
+    const result = await sendSmsMessage('AC123', 'enc:AUTHTOKEN', '+15550001111', '+15559998888', {
+      title: 'Hi',
+      text: 'Body',
+    });
     expect(mockFetch).toHaveBeenCalledOnce();
     const [url] = mockFetch.mock.calls[0] as [string, RequestInit];
     expect(url).toContain('AC123/Messages.json');
@@ -93,8 +96,6 @@ describe('SMS sender', () => {
       json: async () => ({ message: 'Invalid To phone number' }),
       text: async () => 'Invalid To',
     });
-    await expect(
-      sendSmsMessage('AC', 'enc:T', '+1555', 'BAD', { title: '', text: 'Hi' })
-    ).rejects.toThrow('400');
+    await expect(sendSmsMessage('AC', 'enc:T', '+1555', 'BAD', { title: '', text: 'Hi' })).rejects.toThrow('400');
   });
 });

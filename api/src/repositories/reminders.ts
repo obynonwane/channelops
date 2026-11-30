@@ -46,12 +46,7 @@ export async function getReminderConfig(db: Db, id: string, orgId: string) {
   });
 }
 
-export async function updateReminderStatus(
-  db: Db,
-  id: string,
-  orgId: string,
-  status: 'active' | 'paused' | 'ended'
-) {
+export async function updateReminderStatus(db: Db, id: string, orgId: string, status: 'active' | 'paused' | 'ended') {
   const [row] = await db
     .update(reminderConfigs)
     .set({ status, updatedAt: new Date() })
@@ -61,15 +56,11 @@ export async function updateReminderStatus(
   return row;
 }
 
-export async function addReminderTargets(
-  db: Db,
-  reminderId: string,
-  channelIds: string[]
-) {
+export async function addReminderTargets(db: Db, reminderId: string, channelIds: string[]) {
   if (channelIds.length === 0) return [];
   return db
     .insert(reminderTargets)
-    .values(channelIds.map(channelId => ({ reminderId, channelId })))
+    .values(channelIds.map((channelId) => ({ reminderId, channelId })))
     .onConflictDoNothing()
     .returning();
 }
@@ -85,12 +76,7 @@ export async function acknowledgeTarget(db: Db, reminderId: string, channelId: s
   await db
     .update(reminderTargets)
     .set({ status: 'acknowledged', acknowledgedAt: new Date() })
-    .where(
-      and(
-        eq(reminderTargets.reminderId, reminderId),
-        eq(reminderTargets.channelId, channelId)
-      )
-    );
+    .where(and(eq(reminderTargets.reminderId, reminderId), eq(reminderTargets.channelId, channelId)));
 }
 
 export async function incrementSendCount(db: Db, reminderId: string, channelId: string) {
@@ -100,20 +86,12 @@ export async function incrementSendCount(db: Db, reminderId: string, channelId: 
       sendCount: sql`${reminderTargets.sendCount} + 1`,
       lastSentAt: new Date(),
     })
-    .where(
-      and(
-        eq(reminderTargets.reminderId, reminderId),
-        eq(reminderTargets.channelId, channelId)
-      )
-    );
+    .where(and(eq(reminderTargets.reminderId, reminderId), eq(reminderTargets.channelId, channelId)));
 }
 
 export async function getPendingTargets(db: Db, reminderId: string) {
   return db.query.reminderTargets.findMany({
-    where: and(
-      eq(reminderTargets.reminderId, reminderId),
-      eq(reminderTargets.status, 'pending')
-    ),
+    where: and(eq(reminderTargets.reminderId, reminderId), eq(reminderTargets.status, 'pending')),
     with: { channel: true } as never,
   });
 }

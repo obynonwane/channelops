@@ -20,12 +20,9 @@ export async function processPartnerEngagement(): Promise<void> {
       .set({ engagementStatus: 'inactive' })
       .where(
         and(
-          or(
-            isNull(partners.lastContactedAt),
-            lt(partners.lastContactedAt, ninetyDaysAgo)
-          ),
-          sql`${partners.engagementStatus} != 'inactive'`
-        )
+          or(isNull(partners.lastContactedAt), lt(partners.lastContactedAt, ninetyDaysAgo)),
+          sql`${partners.engagementStatus} != 'inactive'`,
+        ),
       );
 
     // Mark as 'at_risk' (60–89 days without contact, not already inactive)
@@ -36,20 +33,15 @@ export async function processPartnerEngagement(): Promise<void> {
         and(
           lt(partners.lastContactedAt, sixtyDaysAgo),
           gte(partners.lastContactedAt, ninetyDaysAgo),
-          sql`${partners.engagementStatus} = 'active'`
-        )
+          sql`${partners.engagementStatus} = 'active'`,
+        ),
       );
 
     // Reset to 'active' if recently contacted
     await db
       .update(partners)
       .set({ engagementStatus: 'active' })
-      .where(
-        and(
-          gte(partners.lastContactedAt, thirtyDaysAgo),
-          sql`${partners.engagementStatus} != 'active'`
-        )
-      );
+      .where(and(gte(partners.lastContactedAt, thirtyDaysAgo), sql`${partners.engagementStatus} != 'active'`));
 
     console.log('[partner-engagement] sweep complete');
   } catch (err) {

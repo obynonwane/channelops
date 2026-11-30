@@ -21,7 +21,7 @@ export async function processSmsNumberExpiry(): Promise<void> {
       if (twilioSid) {
         const res = await fetch(
           `https://api.twilio.com/2010-04-01/Accounts/${twilioSid}/IncomingPhoneNumbers/${num.twilioNumberSid}.json`,
-          { method: 'DELETE', headers: { Authorization: auth } }
+          { method: 'DELETE', headers: { Authorization: auth } },
         );
         if (!res.ok && res.status !== 404) {
           console.error(`[sms-expiry] Twilio release failed ${num.twilioNumberSid}: HTTP ${res.status}`);

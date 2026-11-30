@@ -25,28 +25,34 @@ async function apiGet(path: string): Promise<Response> {
 }
 
 async function apiPut(path: string, body: unknown): Promise<Response> {
-  return app.fetch(new Request(`http://localhost${path}`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json', Cookie: sessionCookie },
-    body: JSON.stringify(body),
-  }));
+  return app.fetch(
+    new Request(`http://localhost${path}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Cookie: sessionCookie },
+      body: JSON.stringify(body),
+    }),
+  );
 }
 
 async function apiDelete(path: string): Promise<Response> {
-  return app.fetch(new Request(`http://localhost${path}`, {
-    method: 'DELETE',
-    headers: { Cookie: sessionCookie },
-  }));
+  return app.fetch(
+    new Request(`http://localhost${path}`, {
+      method: 'DELETE',
+      headers: { Cookie: sessionCookie },
+    }),
+  );
 }
 
 beforeAll(async () => {
-  const signUpRes = await app.fetch(new Request('http://localhost/api/auth/sign-up/email', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: TEST_EMAIL, password: TEST_PASSWORD, name: 'Vitest BYOK User' }),
-  }));
+  const signUpRes = await app.fetch(
+    new Request('http://localhost/api/auth/sign-up/email', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: TEST_EMAIL, password: TEST_PASSWORD, name: 'Vitest BYOK User' }),
+    }),
+  );
   expect(signUpRes.status, 'sign-up must succeed').toBe(200);
-  const signUpBody = await signUpRes.json() as { user: { id: string } };
+  const signUpBody = (await signUpRes.json()) as { user: { id: string } };
   createdUserId = signUpBody.user.id;
   const setCookieHeader = signUpRes.headers.get('set-cookie') ?? '';
   const cookieValue = setCookieHeader.match(/better-auth\.session_token=([^;,\s]+)/)?.[1] ?? '';
@@ -78,7 +84,7 @@ describe('GET /api/settings/byok', () => {
   it('returns empty credentials list initially', async () => {
     const res = await apiGet('/api/settings/byok');
     expect(res.status).toBe(200);
-    const body = await res.json() as { credentials: unknown[] };
+    const body = (await res.json()) as { credentials: unknown[] };
     expect(Array.isArray(body.credentials)).toBe(true);
   });
 
@@ -92,7 +98,9 @@ describe('PUT /api/settings/byok/:provider', () => {
   it('stores a slack credential (verified immediately, no external call)', async () => {
     const res = await apiPut('/api/settings/byok/slack', { key: 'xoxb-test-token-12345' });
     expect(res.status).toBe(200);
-    const body = await res.json() as { credential: { id: string; provider: string; keyHint: string; verified: boolean } };
+    const body = (await res.json()) as {
+      credential: { id: string; provider: string; keyHint: string; verified: boolean };
+    };
     expect(body.credential.provider).toBe('slack');
     expect(body.credential.verified).toBe(true);
     expect(typeof body.credential.keyHint).toBe('string');
@@ -102,7 +110,7 @@ describe('PUT /api/settings/byok/:provider', () => {
   it('returns 400 for unknown provider', async () => {
     const res = await apiPut('/api/settings/byok/unknown-provider', { key: 'some-key' });
     expect(res.status).toBe(400);
-    const body = await res.json() as { error: string };
+    const body = (await res.json()) as { error: string };
     expect(body.error).toContain('Unknown provider');
   });
 
@@ -119,7 +127,7 @@ describe('PUT /api/settings/byok/:provider', () => {
     vi.restoreAllMocks();
 
     expect(res.status).toBe(200);
-    const body = await res.json() as { credential: { provider: string; verified: boolean } };
+    const body = (await res.json()) as { credential: { provider: string; verified: boolean } };
     expect(body.credential.provider).toBe('anthropic');
     expect(body.credential.verified).toBe(true);
   });
@@ -130,7 +138,7 @@ describe('PUT /api/settings/byok/:provider', () => {
     vi.restoreAllMocks();
 
     expect(res.status).toBe(200);
-    const body = await res.json() as { credential: { provider: string; verified: boolean } };
+    const body = (await res.json()) as { credential: { provider: string; verified: boolean } };
     expect(body.credential.provider).toBe('resend');
     expect(body.credential.verified).toBe(false);
   });
@@ -140,10 +148,10 @@ describe('GET /api/settings/byok (after creating credentials)', () => {
   it('lists stored credentials without exposing encrypted keys', async () => {
     const res = await apiGet('/api/settings/byok');
     expect(res.status).toBe(200);
-    const body = await res.json() as { credentials: { provider: string; keyHint: string; encryptedKey?: unknown }[] };
+    const body = (await res.json()) as { credentials: { provider: string; keyHint: string; encryptedKey?: unknown }[] };
     expect(Array.isArray(body.credentials)).toBe(true);
     // Should have at least the slack credential we added
-    const slackCred = body.credentials.find(c => c.provider === 'slack');
+    const slackCred = body.credentials.find((c) => c.provider === 'slack');
     expect(slackCred).toBeDefined();
     // encryptedKey must NOT be in the response
     expect(slackCred?.encryptedKey).toBeUndefined();
@@ -154,14 +162,14 @@ describe('DELETE /api/settings/byok/:provider', () => {
   it('removes the slack credential', async () => {
     const res = await apiDelete('/api/settings/byok/slack');
     expect(res.status).toBe(200);
-    const body = await res.json() as { ok: boolean };
+    const body = (await res.json()) as { ok: boolean };
     expect(body.ok).toBe(true);
   });
 
   it('returns ok:true even for a non-existent provider (idempotent delete)', async () => {
     const res = await apiDelete('/api/settings/byok/slack');
     expect(res.status).toBe(200);
-    const body = await res.json() as { ok: boolean };
+    const body = (await res.json()) as { ok: boolean };
     expect(body.ok).toBe(true);
   });
 
@@ -170,9 +178,9 @@ describe('DELETE /api/settings/byok/:provider', () => {
     await apiDelete('/api/settings/byok/resend');
 
     const res = await apiGet('/api/settings/byok');
-    const body = await res.json() as { credentials: unknown[] };
-    const remaining = (body.credentials as { provider: string }[]).filter(
-      c => ['slack', 'anthropic', 'resend'].includes(c.provider)
+    const body = (await res.json()) as { credentials: unknown[] };
+    const remaining = (body.credentials as { provider: string }[]).filter((c) =>
+      ['slack', 'anthropic', 'resend'].includes(c.provider),
     );
     expect(remaining).toHaveLength(0);
   });

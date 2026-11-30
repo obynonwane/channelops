@@ -35,7 +35,7 @@ const createSchema = z.object({
 
 const updateSchema = createSchema.partial();
 
-routingRulesRoute.get('/', async c => {
+routingRulesRoute.get('/', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
@@ -48,26 +48,29 @@ routingRulesRoute.get('/', async c => {
   return c.json({ routingRules: rows });
 });
 
-routingRulesRoute.post('/', zValidator('json', createSchema), async c => {
+routingRulesRoute.post('/', zValidator('json', createSchema), async (c) => {
   const orgId = c.get('orgId');
   const body = c.req.valid('json');
   const db = getDb();
 
-  const [created] = await db.insert(routingRules).values({
-    orgId,
-    name: body.name,
-    ...(body.spaceId && { spaceId: body.spaceId }),
-    conditions: body.conditions,
-    destinations: body.destinations,
-    sortOrder: body.sortOrder,
-    enabled: body.enabled,
-  }).returning();
+  const [created] = await db
+    .insert(routingRules)
+    .values({
+      orgId,
+      name: body.name,
+      ...(body.spaceId && { spaceId: body.spaceId }),
+      conditions: body.conditions,
+      destinations: body.destinations,
+      sortOrder: body.sortOrder,
+      enabled: body.enabled,
+    })
+    .returning();
 
   if (!created) return c.json({ error: 'Failed to create routing rule' }, 500);
   return c.json({ routingRule: created }, 201);
 });
 
-routingRulesRoute.get('/:id', async c => {
+routingRulesRoute.get('/:id', async (c) => {
   const orgId = c.get('orgId');
   const id = c.req.param('id');
   const db = getDb();
@@ -80,7 +83,7 @@ routingRulesRoute.get('/:id', async c => {
   return c.json({ routingRule: row });
 });
 
-routingRulesRoute.patch('/:id', zValidator('json', updateSchema), async c => {
+routingRulesRoute.patch('/:id', zValidator('json', updateSchema), async (c) => {
   const orgId = c.get('orgId');
   const id = c.req.param('id');
   const body = c.req.valid('json');
@@ -107,7 +110,7 @@ routingRulesRoute.patch('/:id', zValidator('json', updateSchema), async c => {
   return c.json({ routingRule: updated });
 });
 
-routingRulesRoute.delete('/:id', async c => {
+routingRulesRoute.delete('/:id', async (c) => {
   const orgId = c.get('orgId');
   const id = c.req.param('id');
   const db = getDb();
@@ -121,38 +124,38 @@ routingRulesRoute.delete('/:id', async c => {
   return c.json({ deleted: true });
 });
 
-routingRulesRoute.post('/apply-defaults', async c => {
+routingRulesRoute.post('/apply-defaults', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
   // Create sensible default routing rules if none exist
-  const existing = await db
-    .select()
-    .from(routingRules)
-    .where(eq(routingRules.orgId, orgId));
+  const existing = await db.select().from(routingRules).where(eq(routingRules.orgId, orgId));
 
   if (existing.length > 0) {
     return c.json({ message: 'Routing rules already exist', count: existing.length });
   }
 
-  const created = await db.insert(routingRules).values([
-    {
-      orgId,
-      name: 'Route incidents to ops',
-      conditions: [{ field: 'classification', operator: 'eq', value: 'incident' }],
-      destinations: [{ type: 'ops_channel' }],
-      sortOrder: 0,
-      enabled: true,
-    },
-    {
-      orgId,
-      name: 'Route questions to ops',
-      conditions: [{ field: 'classification', operator: 'eq', value: 'question' }],
-      destinations: [{ type: 'ops_channel' }],
-      sortOrder: 1,
-      enabled: true,
-    },
-  ]).returning();
+  const created = await db
+    .insert(routingRules)
+    .values([
+      {
+        orgId,
+        name: 'Route incidents to ops',
+        conditions: [{ field: 'classification', operator: 'eq', value: 'incident' }],
+        destinations: [{ type: 'ops_channel' }],
+        sortOrder: 0,
+        enabled: true,
+      },
+      {
+        orgId,
+        name: 'Route questions to ops',
+        conditions: [{ field: 'classification', operator: 'eq', value: 'question' }],
+        destinations: [{ type: 'ops_channel' }],
+        sortOrder: 1,
+        enabled: true,
+      },
+    ])
+    .returning();
 
   return c.json({ created: created.length, routingRules: created });
 });

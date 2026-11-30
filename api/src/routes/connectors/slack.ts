@@ -20,10 +20,7 @@ import {
   syncSlackChannels,
   listSlackChannels,
 } from '../../services/slack-connector.js';
-import {
-  getPlatformConnectionsByOrg,
-  getPlatformConnection,
-} from '../../repositories/platform-connections.js';
+import { getPlatformConnectionsByOrg, getPlatformConnection } from '../../repositories/platform-connections.js';
 import { assertChannelLimit, countOrgChannels, getOrgPlan, getChannelLimit } from '../../repositories/plan-limits.js';
 import type { HonoEnv } from '../../hono-types.js';
 import { webAppUrl } from '../../lib/web-url.js';
@@ -36,7 +33,7 @@ export const slackRoute = new Hono<HonoEnv>();
 const WEB_URL = () => webAppUrl('http://localhost:3000');
 
 // Start OAuth — redirect the browser to Slack.
-slackRoute.get('/install', orgContext, async c => {
+slackRoute.get('/install', orgContext, async (c) => {
   if (!process.env['SLACK_CLIENT_ID'] || !process.env['SLACK_CLIENT_SECRET']) {
     return c.json({ error: 'Slack OAuth not configured. Set SLACK_CLIENT_ID and SLACK_CLIENT_SECRET.' }, 503);
   }
@@ -46,7 +43,7 @@ slackRoute.get('/install', orgContext, async c => {
 });
 
 // Slack redirects here after auth.
-slackRoute.get('/callback', async c => {
+slackRoute.get('/callback', async (c) => {
   const { code, state, error } = c.req.query() as Record<string, string | undefined>;
 
   if (error) return c.redirect(`${WEB_URL()}/settings/integrations?error=slack_denied`);
@@ -79,7 +76,7 @@ slackRoute.get('/callback', async c => {
 });
 
 // List connected Slack workspaces.
-slackRoute.get('/connections', orgContext, async c => {
+slackRoute.get('/connections', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
   const connections = await getPlatformConnectionsByOrg(db, orgId, 'slack');
@@ -87,7 +84,7 @@ slackRoute.get('/connections', orgContext, async c => {
 });
 
 // Sync channels for a connection (call after install to populate channel list).
-slackRoute.post('/connections/:id/sync', orgContext, async c => {
+slackRoute.post('/connections/:id/sync', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const connectionId = c.req.param('id');
   const db = getDb();
@@ -105,14 +102,17 @@ slackRoute.post('/connections/:id/sync', orgContext, async c => {
   const remaining = limit === -1 ? undefined : Math.max(0, limit - current);
 
   const result = await syncSlackChannels(
-    db, connectionId, orgId, meta['token'],
+    db,
+    connectionId,
+    orgId,
+    meta['token'],
     remaining !== undefined ? { limit: remaining } : undefined,
   );
   return c.json(result);
 });
 
 // List available channels in a workspace (for plan-limited selection UI).
-slackRoute.get('/connections/:id/channels', orgContext, async c => {
+slackRoute.get('/connections/:id/channels', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const connectionId = c.req.param('id');
   const db = getDb();
@@ -134,7 +134,7 @@ slackRoute.post(
   '/connections/:id/channels',
   orgContext,
   zValidator('json', z.object({ channelIds: z.array(z.string().min(1)).min(1) })),
-  async c => {
+  async (c) => {
     const orgId = c.get('orgId');
     const connectionId = c.req.param('id');
     const { channelIds } = c.req.valid('json');
@@ -158,7 +158,7 @@ slackRoute.post(
 );
 
 // Check which optional scopes the connection has vs. what features need.
-slackRoute.get('/connections/:id/scope-check', orgContext, async c => {
+slackRoute.get('/connections/:id/scope-check', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const connectionId = c.req.param('id');
   const db = getDb();
@@ -170,14 +170,14 @@ slackRoute.get('/connections/:id/scope-check', orgContext, async c => {
   const granted = Array.isArray(meta['grantedScopes']) ? (meta['grantedScopes'] as string[]) : [];
   const grantedSet = new Set(granted);
 
-  const hasMonitoring = MONITORING_SCOPES.every(s => grantedSet.has(s));
-  const hasAck = ACK_SCOPES.every(s => grantedSet.has(s));
+  const hasMonitoring = MONITORING_SCOPES.every((s) => grantedSet.has(s));
+  const hasAck = ACK_SCOPES.every((s) => grantedSet.has(s));
 
   return c.json({ hasMonitoring, hasAck, grantedScopes: granted });
 });
 
 // Build a reauth URL requesting additional scopes.
-slackRoute.get('/connections/:id/reauth', orgContext, async c => {
+slackRoute.get('/connections/:id/reauth', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const connectionId = c.req.param('id');
   const feature = c.req.query('feature'); // 'monitoring' | 'ack'
@@ -199,7 +199,7 @@ slackRoute.post(
   '/install-request',
   orgContext,
   zValidator('json', z.object({ adminEmail: z.string().email(), workspaceName: z.string().optional() })),
-  async c => {
+  async (c) => {
     const orgId = c.get('orgId');
     const userId = c.get('userId');
     const { adminEmail, workspaceName } = c.req.valid('json');
@@ -224,14 +224,16 @@ slackRoute.post(
         subject: `${senderName} wants to connect ChannelOps to ${workspaceName ?? 'your Slack workspace'}`,
         html: `<p>Hi,</p><p><strong>${senderName}</strong> is requesting you install the ChannelOps app in${workspaceName ? ` <strong>${workspaceName}</strong>` : ' your Slack workspace'}.</p><p><a href="${installUrl}" style="background:#C84000;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none;display:inline-block">Install ChannelOps for Slack →</a></p><p>Only a Slack workspace admin can complete this step.</p>`,
       }),
-    }).catch(() => { /* non-fatal */ });
+    }).catch(() => {
+      /* non-fatal */
+    });
 
     return c.json({ ok: true });
   },
 );
 
 // POST /events — Slack Events API (no auth — called by Slack directly).
-slackRoute.post('/events', async c => {
+slackRoute.post('/events', async (c) => {
   const signingSecret = process.env['SLACK_SIGNING_SECRET'];
   const rawBody = await c.req.text();
 

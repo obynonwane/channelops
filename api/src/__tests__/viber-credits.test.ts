@@ -14,21 +14,21 @@ vi.mock('drizzle-orm', () => ({
 }));
 
 vi.mock('../db/index.js', () => ({
-  viberCreditAccounts:    {},
+  viberCreditAccounts: {},
   viberCreditTransactions: {},
-  viberCountryRates:      {},
+  viberCountryRates: {},
 }));
 
 const mockQuery = {
   viberCreditAccounts: { findFirst: vi.fn() },
-  viberCountryRates:   { findFirst: vi.fn() },
+  viberCountryRates: { findFirst: vi.fn() },
 };
 
 const mockDb = {
-  query:   mockQuery,
-  select:  mockSelect,
-  insert:  mockInsert,
-  update:  mockUpdate,
+  query: mockQuery,
+  select: mockSelect,
+  insert: mockInsert,
+  update: mockUpdate,
   transaction: vi.fn(),
 };
 
@@ -63,8 +63,8 @@ describe('estimateViberCost', () => {
   it('sums credits across channels', async () => {
     mockQuery.viberCountryRates.findFirst.mockResolvedValue({ credits: 5 });
     const channels = [
-      { externalId: '+447911123456' },  // GB
-      { externalId: '+380991234567' },  // UA
+      { externalId: '+447911123456' }, // GB
+      { externalId: '+380991234567' }, // UA
     ];
     const cost = await estimateViberCost(mockDb as never, channels, 'promotional');
     expect(cost).toBe(10); // 5 + 5
@@ -101,16 +101,18 @@ describe('checkViberCredits', () => {
     mockQuery.viberCountryRates.findFirst.mockResolvedValue({ credits: 8 });
     mockQuery.viberCreditAccounts.findFirst.mockResolvedValue({ balance: 3 });
     const channels = [{ externalId: '+447911123456' }]; // 8 credits needed
-    await expect(checkViberCredits(mockDb as never, 'org-1', channels, 'promotional'))
-      .rejects.toThrow(/Insufficient Viber credits/);
+    await expect(checkViberCredits(mockDb as never, 'org-1', channels, 'promotional')).rejects.toThrow(
+      /Insufficient Viber credits/,
+    );
   });
 
   it('throws when account does not exist', async () => {
     mockQuery.viberCountryRates.findFirst.mockResolvedValue({ credits: 6 });
     mockQuery.viberCreditAccounts.findFirst.mockResolvedValue(undefined);
     const channels = [{ externalId: '+447911123456' }];
-    await expect(checkViberCredits(mockDb as never, 'org-1', channels, 'promotional'))
-      .rejects.toThrow(/Insufficient Viber credits/);
+    await expect(checkViberCredits(mockDb as never, 'org-1', channels, 'promotional')).rejects.toThrow(
+      /Insufficient Viber credits/,
+    );
   });
 
   it('applies transactional rate (lower than promotional)', async () => {

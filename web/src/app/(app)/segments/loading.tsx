@@ -6,16 +6,19 @@ export default function SegmentsLoading() {
         <div className="skeleton" style={{ width: 130, height: 36, borderRadius: 8 }} />
       </div>
       {[...Array(4)].map((_, i) => (
-        <div key={i} style={{
-          background: 'var(--color-surface)',
-          border: '1px solid var(--color-border)',
-          borderRadius: 10,
-          padding: '18px 22px',
-          marginBottom: 10,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 16,
-        }}>
+        <div
+          key={i}
+          style={{
+            background: 'var(--color-surface)',
+            border: '1px solid var(--color-border)',
+            borderRadius: 10,
+            padding: '18px 22px',
+            marginBottom: 10,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 16,
+          }}
+        >
           <div style={{ flex: 1 }}>
             <div className="skeleton" style={{ width: '50%', height: 15, marginBottom: 8 }} />
             <div className="skeleton" style={{ width: '70%', height: 12 }} />

@@ -8,15 +8,25 @@ export default function PartnersLoading() {
           <div className="skeleton" style={{ width: 120, height: 36, borderRadius: 8 }} />
         </div>
       </div>
-      <div style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 10, overflow: 'hidden' }}>
+      <div
+        style={{
+          background: 'var(--color-surface)',
+          border: '1px solid var(--color-border)',
+          borderRadius: 10,
+          overflow: 'hidden',
+        }}
+      >
         {[...Array(6)].map((_, i) => (
-          <div key={i} style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 16,
-            padding: '14px 20px',
-            borderBottom: i < 5 ? '1px solid var(--color-border)' : 'none',
-          }}>
+          <div
+            key={i}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 16,
+              padding: '14px 20px',
+              borderBottom: i < 5 ? '1px solid var(--color-border)' : 'none',
+            }}
+          >
             <div className="skeleton" style={{ width: 36, height: 36, borderRadius: '50%', flexShrink: 0 }} />
             <div style={{ flex: 1 }}>
               <div className="skeleton" style={{ width: 160, height: 14, marginBottom: 6 }} />

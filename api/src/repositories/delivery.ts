@@ -3,18 +3,10 @@ import { deliveryLog } from '../db/index.js';
 import type { Db } from '../db/index.js';
 import type { DeliveryStatus } from '../types/index.js';
 
-export async function initDeliveryRows(
-  db: Db,
-  announcementId: string,
-  channelIds: string[]
-) {
+export async function initDeliveryRows(db: Db, announcementId: string, channelIds: string[]) {
   if (channelIds.length === 0) return [];
-  const rows = channelIds.map(channelId => ({ announcementId, channelId }));
-  return db
-    .insert(deliveryLog)
-    .values(rows)
-    .onConflictDoNothing()
-    .returning();
+  const rows = channelIds.map((channelId) => ({ announcementId, channelId }));
+  return db.insert(deliveryLog).values(rows).onConflictDoNothing().returning();
 }
 
 export async function updateDeliveryStatus(
@@ -22,7 +14,7 @@ export async function updateDeliveryStatus(
   announcementId: string,
   channelId: string,
   status: DeliveryStatus,
-  extra?: { messageId?: string; error?: string }
+  extra?: { messageId?: string; error?: string },
 ) {
   await db
     .update(deliveryLog)
@@ -33,12 +25,7 @@ export async function updateDeliveryStatus(
       error: extra?.error,
       attemptCount: sql`${deliveryLog.attemptCount} + 1`,
     })
-    .where(
-      and(
-        eq(deliveryLog.announcementId, announcementId),
-        eq(deliveryLog.channelId, channelId)
-      )
-    );
+    .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channelId)));
 }
 
 export async function getDeliveryStatus(db: Db, announcementId: string) {

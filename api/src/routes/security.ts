@@ -22,7 +22,7 @@ function hashToken(token: string): string {
 // ─── MFA Enforcement ─────────────────────────────────────────────────────────
 
 // GET /api/security/mfa-enforcement
-securityRoute.get('/mfa-enforcement', async c => {
+securityRoute.get('/mfa-enforcement', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
   const org = await db.query.orgs.findFirst({ where: eq(orgs.id, orgId) });
@@ -34,28 +34,24 @@ const mfaEnforcementSchema = z.object({
 });
 
 // PATCH /api/security/mfa-enforcement
-securityRoute.patch(
-  '/mfa-enforcement',
-  zValidator('json', mfaEnforcementSchema),
-  async c => {
-    const orgId = c.get('orgId');
-    const { mfaRequired } = c.req.valid('json');
-    const db = getDb();
+securityRoute.patch('/mfa-enforcement', zValidator('json', mfaEnforcementSchema), async (c) => {
+  const orgId = c.get('orgId');
+  const { mfaRequired } = c.req.valid('json');
+  const db = getDb();
 
-    const user = await db.query.users.findFirst({ where: eq(users.id, c.get('userId')) });
-    if (!user?.orgRole || !['org_owner', 'org_admin'].includes(user.orgRole)) {
-      return c.json({ error: 'Only org owners and admins can change MFA enforcement' }, 403);
-    }
-
-    await db.update(orgs).set({ mfaRequired }).where(eq(orgs.id, orgId));
-    return c.json({ mfaRequired });
+  const user = await db.query.users.findFirst({ where: eq(users.id, c.get('userId')) });
+  if (!user?.orgRole || !['org_owner', 'org_admin'].includes(user.orgRole)) {
+    return c.json({ error: 'Only org owners and admins can change MFA enforcement' }, 403);
   }
-);
+
+  await db.update(orgs).set({ mfaRequired }).where(eq(orgs.id, orgId));
+  return c.json({ mfaRequired });
+});
 
 // ─── SSO Config (SAML) ───────────────────────────────────────────────────────
 
 // GET /api/security/sso
-securityRoute.get('/sso', async c => {
+securityRoute.get('/sso', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
   const config = await db.query.ssoConfigs.findFirst({ where: eq(ssoConfigs.orgId, orgId) });
@@ -80,7 +76,7 @@ securityRoute.get('/sso', async c => {
 });
 
 // GET /api/security/sso/sp-metadata — the XML metadata to give to the IdP
-securityRoute.get('/sso/sp-metadata', async c => {
+securityRoute.get('/sso/sp-metadata', async (c) => {
   const orgId = c.get('orgId');
   const baseUrl = process.env['BETTER_AUTH_URL'] ?? 'http://localhost:3001';
   const acsUrl = `${baseUrl}/api/auth/saml/callback/${orgId}`;
@@ -114,7 +110,7 @@ const ssoConfigSchema = z.object({
 });
 
 // PUT /api/security/sso — create or update SAML config
-securityRoute.put('/sso', zValidator('json', ssoConfigSchema), async c => {
+securityRoute.put('/sso', zValidator('json', ssoConfigSchema), async (c) => {
   const orgId = c.get('orgId');
   const body = c.req.valid('json');
   const db = getDb();
@@ -179,7 +175,7 @@ securityRoute.put('/sso', zValidator('json', ssoConfigSchema), async c => {
 });
 
 // DELETE /api/security/sso — remove SAML config
-securityRoute.delete('/sso', async c => {
+securityRoute.delete('/sso', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
@@ -195,33 +191,29 @@ securityRoute.delete('/sso', async c => {
 });
 
 // PATCH /api/security/sso/sso-only — toggle SSO-only login
-securityRoute.patch(
-  '/sso/sso-only',
-  zValidator('json', z.object({ ssoOnly: z.boolean() })),
-  async c => {
-    const orgId = c.get('orgId');
-    const { ssoOnly } = c.req.valid('json');
-    const db = getDb();
+securityRoute.patch('/sso/sso-only', zValidator('json', z.object({ ssoOnly: z.boolean() })), async (c) => {
+  const orgId = c.get('orgId');
+  const { ssoOnly } = c.req.valid('json');
+  const db = getDb();
 
-    const user = await db.query.users.findFirst({ where: eq(users.id, c.get('userId')) });
-    if (user?.orgRole !== 'org_owner') {
-      return c.json({ error: 'Only the org owner can toggle SSO-only mode' }, 403);
-    }
-
-    if (ssoOnly) {
-      const config = await db.query.ssoConfigs.findFirst({ where: eq(ssoConfigs.orgId, orgId) });
-      if (!config) return c.json({ error: 'Configure SAML SSO before enabling SSO-only mode' }, 400);
-    }
-
-    await db.update(orgs).set({ ssoOnly }).where(eq(orgs.id, orgId));
-    return c.json({ ssoOnly });
+  const user = await db.query.users.findFirst({ where: eq(users.id, c.get('userId')) });
+  if (user?.orgRole !== 'org_owner') {
+    return c.json({ error: 'Only the org owner can toggle SSO-only mode' }, 403);
   }
-);
+
+  if (ssoOnly) {
+    const config = await db.query.ssoConfigs.findFirst({ where: eq(ssoConfigs.orgId, orgId) });
+    if (!config) return c.json({ error: 'Configure SAML SSO before enabling SSO-only mode' }, 400);
+  }
+
+  await db.update(orgs).set({ ssoOnly }).where(eq(orgs.id, orgId));
+  return c.json({ ssoOnly });
+});
 
 // ─── Backup codes ────────────────────────────────────────────────────────────
 
 // POST /api/security/backup-codes/generate — regenerate backup codes via BA
-securityRoute.post('/backup-codes/generate', async c => {
+securityRoute.post('/backup-codes/generate', async (c) => {
   const auth = getAuth();
   try {
     const result = await auth.api.generateBackupCodes({
@@ -235,7 +227,7 @@ securityRoute.post('/backup-codes/generate', async c => {
 });
 
 // GET /api/security/backup-codes/view
-securityRoute.get('/backup-codes/view', async c => {
+securityRoute.get('/backup-codes/view', async (c) => {
   const auth = getAuth();
   try {
     const session = await auth.api.getSession({ headers: c.req.raw.headers });
@@ -252,7 +244,7 @@ securityRoute.get('/backup-codes/view', async c => {
 // ─── SCIM Tokens (Scale+) ────────────────────────────────────────────────────
 
 // GET /api/security/scim/tokens
-securityRoute.get('/scim/tokens', async c => {
+securityRoute.get('/scim/tokens', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
   const tokens = await db.query.scimTokens.findMany({
@@ -267,7 +259,7 @@ const createScimTokenSchema = z.object({
 });
 
 // POST /api/security/scim/tokens — generate a new SCIM token
-securityRoute.post('/scim/tokens', zValidator('json', createScimTokenSchema), async c => {
+securityRoute.post('/scim/tokens', zValidator('json', createScimTokenSchema), async (c) => {
   const orgId = c.get('orgId');
   const { name } = c.req.valid('json');
   const db = getDb();
@@ -290,7 +282,7 @@ securityRoute.post('/scim/tokens', zValidator('json', createScimTokenSchema), as
 });
 
 // DELETE /api/security/scim/tokens/:id — revoke a SCIM token
-securityRoute.delete('/scim/tokens/:id', async c => {
+securityRoute.delete('/scim/tokens/:id', async (c) => {
   const orgId = c.get('orgId');
   const id = c.req.param('id');
   const db = getDb();

@@ -17,21 +17,20 @@ import { PresenceAvatars } from '../../../../components/PresenceAvatars';
 
 const STATUS_BADGE: Record<string, { bg: string; text: string }> = {
   pending: { bg: 'rgba(100,116,139,0.15)', text: '#64748B' },
-  sent:    { bg: 'rgba(74,222,128,0.12)',  text: '#4ADE80' },
-  failed:  { bg: 'rgba(248,113,113,0.12)', text: '#F87171' },
+  sent: { bg: 'rgba(74,222,128,0.12)', text: '#4ADE80' },
+  failed: { bg: 'rgba(248,113,113,0.12)', text: '#F87171' },
   skipped: { bg: 'rgba(100,116,139,0.12)', text: '#475569' },
 };
 
 const ANN_STATUS_LABEL: Record<string, string> = {
-  draft:            'Draft',
+  draft: 'Draft',
   pending_approval: 'Pending approval',
-  approved:         'Scheduled',
-  sending:          'Sending…',
-  sent:             'Sent',
-  failed:           'Failed',
-  cancelled:        'Cancelled',
+  approved: 'Scheduled',
+  sending: 'Sending…',
+  sent: 'Sent',
+  failed: 'Failed',
+  cancelled: 'Cancelled',
 };
-
 
 export default function AnnouncementDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -62,20 +61,24 @@ export default function AnnouncementDetailPage() {
   const [retrySuccess, setRetrySuccess] = useState('');
 
   useEffect(() => {
-    auth.session().then(s => { if (s.user?.id) setCurrentUserId(s.user.id); }).catch(() => {});
+    auth
+      .session()
+      .then((s) => {
+        if (s.user?.id) setCurrentUserId(s.user.id);
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
     if (!id) return;
-    Promise.all([
-      announcementsApi.get(id),
-      announcementsApi.delivery(id),
-    ])
+    Promise.all([announcementsApi.get(id), announcementsApi.delivery(id)])
       .then(([a, d]) => {
         setAnn(a.announcement);
         setDelivery(d.delivery);
       })
-      .catch(() => {/* not authed */})
+      .catch(() => {
+        /* not authed */
+      })
       .finally(() => setLoading(false));
   }, [id]);
 
@@ -89,7 +92,11 @@ export default function AnnouncementDetailPage() {
       setAnn({ ...ann, status });
     } catch (err) {
       const msg = err instanceof Error ? err.message : '';
-      if (msg.includes('409') || msg.toLowerCase().includes('already sent') || msg.toLowerCase().includes('duplicate')) {
+      if (
+        msg.includes('409') ||
+        msg.toLowerCase().includes('already sent') ||
+        msg.toLowerCase().includes('duplicate')
+      ) {
         setDupeSendPending(true);
       } else {
         setActionError(msg || 'Could not approve. Please try again.');
@@ -141,7 +148,7 @@ export default function AnnouncementDetailPage() {
         setVersionsLoading(false);
       }
     }
-    setShowHistory(s => !s);
+    setShowHistory((s) => !s);
   }
 
   async function handleRestore(version: number) {
@@ -215,11 +222,11 @@ export default function AnnouncementDetailPage() {
     );
   }
 
-  const sentCount        = delivery.filter(d => d.status === 'sent').length;
-  const failedCount      = delivery.filter(d => d.status === 'failed').length;
-  const totalCount       = delivery.length;
-  const failedSmsCount   = delivery.filter(d => d.status === 'failed' && d.channel?.platform === 'sms').length;
-  const showSmsRetry     = failedSmsCount > 0 && (ann.status === 'sent' || ann.status === 'sending');
+  const sentCount = delivery.filter((d) => d.status === 'sent').length;
+  const failedCount = delivery.filter((d) => d.status === 'failed').length;
+  const totalCount = delivery.length;
+  const failedSmsCount = delivery.filter((d) => d.status === 'failed' && d.channel?.platform === 'sms').length;
+  const showSmsRetry = failedSmsCount > 0 && (ann.status === 'sent' || ann.status === 'sending');
 
   // Post-send ack nudge: show for first 5 sent announcements when ack tracking is off
   const isSent = ann.status === 'sent';
@@ -229,7 +236,9 @@ export default function AnnouncementDetailPage() {
     try {
       const n = parseInt(localStorage.getItem('channelops_sent_count') ?? '0', 10);
       return n < 5;
-    } catch { return false; }
+    } catch {
+      return false;
+    }
   })();
   // Increment sent count once per unique announcement view
   if (isSent) {
@@ -240,7 +249,9 @@ export default function AnnouncementDetailPage() {
         const n = parseInt(localStorage.getItem('channelops_sent_count') ?? '0', 10);
         localStorage.setItem('channelops_sent_count', String(n + 1));
       }
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
   }
 
   return (
@@ -255,7 +266,15 @@ export default function AnnouncementDetailPage() {
 
       {/* Post-send ack nudge */}
       {showAckNudge && sentCount > 0 && (
-        <div style={{ marginBottom: 20, padding: '16px 18px', borderRadius: 10, background: 'rgba(74,222,128,0.07)', border: '1px solid rgba(74,222,128,0.2)' }}>
+        <div
+          style={{
+            marginBottom: 20,
+            padding: '16px 18px',
+            borderRadius: 10,
+            background: 'rgba(74,222,128,0.07)',
+            border: '1px solid rgba(74,222,128,0.2)',
+          }}
+        >
           <p style={{ margin: '0 0 4px', fontSize: 15, fontWeight: 600, color: 'var(--color-text)' }}>
             🎉 Sent to {sentCount} channel{sentCount !== 1 ? 's' : ''}
           </p>
@@ -288,7 +307,11 @@ export default function AnnouncementDetailPage() {
             <button
               onClick={handleToggleHistory}
               className="text-sm px-3 py-2 rounded-lg transition-colors"
-              style={{ border: '1px solid var(--surface-border)', color: showHistory ? 'var(--color-brand)' : undefined, background: showHistory ? 'var(--color-brand-light)' : undefined }}
+              style={{
+                border: '1px solid var(--surface-border)',
+                color: showHistory ? 'var(--color-brand)' : undefined,
+                background: showHistory ? 'var(--color-brand-light)' : undefined,
+              }}
             >
               History
             </button>
@@ -298,7 +321,11 @@ export default function AnnouncementDetailPage() {
                   onClick={() => handleApprove()}
                   disabled={approving || rejecting}
                   className="hidden md:block text-sm px-4 py-2 rounded-lg font-medium disabled:opacity-50 transition-colors"
-                  style={{ background: 'rgba(74,222,128,0.15)', color: '#4ADE80', border: '1px solid rgba(74,222,128,0.3)' }}
+                  style={{
+                    background: 'rgba(74,222,128,0.15)',
+                    color: '#4ADE80',
+                    border: '1px solid rgba(74,222,128,0.3)',
+                  }}
                 >
                   {approving ? 'Approving…' : 'Approve & send'}
                 </button>
@@ -324,9 +351,16 @@ export default function AnnouncementDetailPage() {
             )}
             {ann.status === 'sent' && (
               <button
-                onClick={() => { setCorrectionSource(ann.source ?? ''); setShowCorrectionModal(true); }}
+                onClick={() => {
+                  setCorrectionSource(ann.source ?? '');
+                  setShowCorrectionModal(true);
+                }}
                 className="text-sm px-4 py-2 rounded-lg transition-colors"
-                style={{ border: '1px solid rgba(251,191,36,0.4)', color: '#FBBf24', background: 'rgba(251,191,36,0.08)' }}
+                style={{
+                  border: '1px solid rgba(251,191,36,0.4)',
+                  color: '#FBBf24',
+                  background: 'rgba(251,191,36,0.08)',
+                }}
               >
                 Send correction
               </button>
@@ -337,51 +371,180 @@ export default function AnnouncementDetailPage() {
 
       {/* Correction success */}
       {correctionSuccess && (
-        <div style={{ background: 'rgba(74,222,128,0.08)', border: '1px solid rgba(74,222,128,0.25)', borderRadius: 8, padding: '10px 14px', marginBottom: 16, color: '#4ADE80', fontSize: 13, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div
+          style={{
+            background: 'rgba(74,222,128,0.08)',
+            border: '1px solid rgba(74,222,128,0.25)',
+            borderRadius: 8,
+            padding: '10px 14px',
+            marginBottom: 16,
+            color: '#4ADE80',
+            fontSize: 13,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+          }}
+        >
           <span>{correctionSuccess}</span>
-          <button onClick={() => setCorrectionSuccess('')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#4ADE80', fontSize: 16, lineHeight: 1 }}>×</button>
+          <button
+            onClick={() => setCorrectionSuccess('')}
+            style={{
+              background: 'none',
+              border: 'none',
+              cursor: 'pointer',
+              color: '#4ADE80',
+              fontSize: 16,
+              lineHeight: 1,
+            }}
+          >
+            ×
+          </button>
         </div>
       )}
 
       {/* Correction modal */}
       {showCorrectionModal && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.65)' }}>
-          <div style={{ background: 'var(--color-surface)', border: '1px solid var(--surface-border)', borderRadius: 12, padding: 28, maxWidth: 520, width: '92%' }}>
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 50,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            background: 'rgba(0,0,0,0.65)',
+          }}
+        >
+          <div
+            style={{
+              background: 'var(--color-surface)',
+              border: '1px solid var(--surface-border)',
+              borderRadius: 12,
+              padding: 28,
+              maxWidth: 520,
+              width: '92%',
+            }}
+          >
             <h3 style={{ fontSize: 16, fontWeight: 600, marginBottom: 4 }}>Send a correction</h3>
             <p style={{ fontSize: 13, color: 'var(--color-text-muted)', marginBottom: 20, lineHeight: 1.6 }}>
-              This announcement has already been sent. Edit the content below — platforms that support in-place editing (Slack, Telegram, Discord) will update the original message. Others will receive a follow-up prefixed with "CORRECTION:".
+              This announcement has already been sent. Edit the content below — platforms that support in-place editing
+              (Slack, Telegram, Discord) will update the original message. Others will receive a follow-up prefixed with
+              "CORRECTION:".
             </p>
 
-            <label style={{ display: 'block', fontSize: 12, fontWeight: 500, color: 'var(--color-text-muted)', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Corrected message</label>
+            <label
+              style={{
+                display: 'block',
+                fontSize: 12,
+                fontWeight: 500,
+                color: 'var(--color-text-muted)',
+                marginBottom: 6,
+                textTransform: 'uppercase',
+                letterSpacing: '0.05em',
+              }}
+            >
+              Corrected message
+            </label>
             <textarea
               value={correctionSource}
-              onChange={e => setCorrectionSource(e.target.value)}
+              onChange={(e) => setCorrectionSource(e.target.value)}
               rows={6}
-              style={{ width: '100%', borderRadius: 8, border: '1px solid var(--surface-border)', background: 'var(--color-surface-subtle)', color: 'var(--color-text)', padding: '10px 12px', fontSize: 13, fontFamily: 'inherit', resize: 'vertical', boxSizing: 'border-box', marginBottom: 16 }}
+              style={{
+                width: '100%',
+                borderRadius: 8,
+                border: '1px solid var(--surface-border)',
+                background: 'var(--color-surface-subtle)',
+                color: 'var(--color-text)',
+                padding: '10px 12px',
+                fontSize: 13,
+                fontFamily: 'inherit',
+                resize: 'vertical',
+                boxSizing: 'border-box',
+                marginBottom: 16,
+              }}
             />
 
-            <label style={{ display: 'block', fontSize: 12, fontWeight: 500, color: 'var(--color-text-muted)', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Correction method</label>
+            <label
+              style={{
+                display: 'block',
+                fontSize: 12,
+                fontWeight: 500,
+                color: 'var(--color-text-muted)',
+                marginBottom: 8,
+                textTransform: 'uppercase',
+                letterSpacing: '0.05em',
+              }}
+            >
+              Correction method
+            </label>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 20 }}>
-              {(['both', 'edit', 'follow_up'] as const).map(opt => (
-                <label key={opt} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, cursor: 'pointer', fontSize: 13 }}>
-                  <input type="radio" name="correctionType" value={opt} checked={correctionType === opt} onChange={() => setCorrectionType(opt)} style={{ marginTop: 2 }} />
+              {(['both', 'edit', 'follow_up'] as const).map((opt) => (
+                <label
+                  key={opt}
+                  style={{ display: 'flex', alignItems: 'flex-start', gap: 10, cursor: 'pointer', fontSize: 13 }}
+                >
+                  <input
+                    type="radio"
+                    name="correctionType"
+                    value={opt}
+                    checked={correctionType === opt}
+                    onChange={() => setCorrectionType(opt)}
+                    style={{ marginTop: 2 }}
+                  />
                   <span>
-                    <strong>{opt === 'both' ? 'Both (recommended)' : opt === 'edit' ? 'Edit in-place only' : 'Follow-up message only'}</strong>
+                    <strong>
+                      {opt === 'both'
+                        ? 'Both (recommended)'
+                        : opt === 'edit'
+                          ? 'Edit in-place only'
+                          : 'Follow-up message only'}
+                    </strong>
                     <span style={{ color: 'var(--color-text-muted)', marginLeft: 6, fontSize: 12 }}>
-                      {opt === 'both' ? '— edit where possible, follow-up elsewhere' : opt === 'edit' ? '— only platforms that support it' : '— send "CORRECTION: …" to all channels'}
+                      {opt === 'both'
+                        ? '— edit where possible, follow-up elsewhere'
+                        : opt === 'edit'
+                          ? '— only platforms that support it'
+                          : '— send "CORRECTION: …" to all channels'}
                     </span>
                   </span>
                 </label>
               ))}
             </div>
 
-            {correctionError && <p style={{ color: 'var(--color-error)', fontSize: 13, marginBottom: 12 }}>{correctionError}</p>}
+            {correctionError && (
+              <p style={{ color: 'var(--color-error)', fontSize: 13, marginBottom: 12 }}>{correctionError}</p>
+            )}
 
             <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-              <button onClick={() => setShowCorrectionModal(false)} style={{ padding: '8px 16px', borderRadius: 6, border: '1px solid var(--surface-border)', background: 'none', color: 'var(--color-text-muted)', cursor: 'pointer', fontSize: 13 }}>
+              <button
+                onClick={() => setShowCorrectionModal(false)}
+                style={{
+                  padding: '8px 16px',
+                  borderRadius: 6,
+                  border: '1px solid var(--surface-border)',
+                  background: 'none',
+                  color: 'var(--color-text-muted)',
+                  cursor: 'pointer',
+                  fontSize: 13,
+                }}
+              >
                 Cancel
               </button>
-              <button onClick={handleSendCorrection} disabled={sendingCorrection || !correctionSource.trim()} style={{ padding: '8px 20px', borderRadius: 6, border: 'none', background: '#C84000', color: '#fff', cursor: 'pointer', fontSize: 13, fontWeight: 600, opacity: sendingCorrection || !correctionSource.trim() ? 0.5 : 1 }}>
+              <button
+                onClick={handleSendCorrection}
+                disabled={sendingCorrection || !correctionSource.trim()}
+                style={{
+                  padding: '8px 20px',
+                  borderRadius: 6,
+                  border: 'none',
+                  background: '#C84000',
+                  color: '#fff',
+                  cursor: 'pointer',
+                  fontSize: 13,
+                  fontWeight: 600,
+                  opacity: sendingCorrection || !correctionSource.trim() ? 0.5 : 1,
+                }}
+              >
                 {sendingCorrection ? 'Sending…' : 'Send correction'}
               </button>
             </div>
@@ -391,41 +554,96 @@ export default function AnnouncementDetailPage() {
 
       {/* Action error */}
       {actionError && (
-        <div style={{
-          background: 'var(--color-error-light)',
-          border: '1px solid #FECACA',
-          borderRadius: 8,
-          padding: '10px 14px',
-          marginBottom: 16,
-          color: 'var(--color-error)',
-          fontSize: 13,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-        }}>
+        <div
+          style={{
+            background: 'var(--color-error-light)',
+            border: '1px solid #FECACA',
+            borderRadius: 8,
+            padding: '10px 14px',
+            marginBottom: 16,
+            color: 'var(--color-error)',
+            fontSize: 13,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+          }}
+        >
           <span>{actionError}</span>
-          <button onClick={() => setActionError('')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-error)', fontSize: 16, lineHeight: 1, padding: '0 2px' }}>×</button>
+          <button
+            onClick={() => setActionError('')}
+            style={{
+              background: 'none',
+              border: 'none',
+              cursor: 'pointer',
+              color: 'var(--color-error)',
+              fontSize: 16,
+              lineHeight: 1,
+              padding: '0 2px',
+            }}
+          >
+            ×
+          </button>
         </div>
       )}
 
       {/* Duplicate send guard modal */}
       {dupeSendPending && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.6)' }}>
-          <div style={{ background: '#1A1D24', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 12, padding: 24, maxWidth: 420, width: '90%' }}>
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 50,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            background: 'rgba(0,0,0,0.6)',
+          }}
+        >
+          <div
+            style={{
+              background: '#1A1D24',
+              border: '1px solid rgba(255,255,255,0.1)',
+              borderRadius: 12,
+              padding: 24,
+              maxWidth: 420,
+              width: '90%',
+            }}
+          >
             <h3 style={{ fontSize: 16, fontWeight: 600, marginBottom: 8 }}>This looks like a duplicate</h3>
             <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.55)', marginBottom: 20, lineHeight: 1.6 }}>
-              A very similar announcement was sent to the same channels recently. Are you sure you want to send it again?
+              A very similar announcement was sent to the same channels recently. Are you sure you want to send it
+              again?
             </p>
             <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
               <button
                 onClick={() => setDupeSendPending(false)}
-                style={{ padding: '8px 16px', borderRadius: 6, border: '1px solid rgba(255,255,255,0.12)', background: 'none', color: 'rgba(255,255,255,0.7)', cursor: 'pointer', fontSize: 13 }}
+                style={{
+                  padding: '8px 16px',
+                  borderRadius: 6,
+                  border: '1px solid rgba(255,255,255,0.12)',
+                  background: 'none',
+                  color: 'rgba(255,255,255,0.7)',
+                  cursor: 'pointer',
+                  fontSize: 13,
+                }}
               >
                 Cancel
               </button>
               <button
-                onClick={() => { setDupeSendPending(false); handleApprove(true); }}
-                style={{ padding: '8px 16px', borderRadius: 6, border: 'none', background: '#C84000', color: '#fff', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}
+                onClick={() => {
+                  setDupeSendPending(false);
+                  handleApprove(true);
+                }}
+                style={{
+                  padding: '8px 16px',
+                  borderRadius: 6,
+                  border: 'none',
+                  background: '#C84000',
+                  color: '#fff',
+                  cursor: 'pointer',
+                  fontSize: 13,
+                  fontWeight: 600,
+                }}
               >
                 Send anyway
               </button>
@@ -436,8 +654,24 @@ export default function AnnouncementDetailPage() {
 
       {/* Failed SMS sends — retry banner */}
       {showSmsRetry && (
-        <div style={{ background: 'rgba(248,113,113,0.08)', border: '1px solid rgba(248,113,113,0.25)', borderRadius: 10, padding: '14px 18px', marginBottom: 20 }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+        <div
+          style={{
+            background: 'rgba(248,113,113,0.08)',
+            border: '1px solid rgba(248,113,113,0.25)',
+            borderRadius: 10,
+            padding: '14px 18px',
+            marginBottom: 20,
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 16,
+              flexWrap: 'wrap',
+            }}
+          >
             <div>
               <p style={{ margin: '0 0 4px', fontSize: 14, fontWeight: 600, color: '#F87171' }}>
                 {failedSmsCount} SMS send{failedSmsCount !== 1 ? 's' : ''} failed
@@ -449,7 +683,18 @@ export default function AnnouncementDetailPage() {
             <button
               onClick={handleRetrySms}
               disabled={retryingSms}
-              style={{ padding: '8px 16px', borderRadius: 8, border: '1.5px solid rgba(248,113,113,0.4)', background: 'transparent', color: '#F87171', fontSize: 13, fontWeight: 600, cursor: retryingSms ? 'not-allowed' : 'pointer', opacity: retryingSms ? 0.6 : 1, whiteSpace: 'nowrap' }}
+              style={{
+                padding: '8px 16px',
+                borderRadius: 8,
+                border: '1.5px solid rgba(248,113,113,0.4)',
+                background: 'transparent',
+                color: '#F87171',
+                fontSize: 13,
+                fontWeight: 600,
+                cursor: retryingSms ? 'not-allowed' : 'pointer',
+                opacity: retryingSms ? 0.6 : 1,
+                whiteSpace: 'nowrap',
+              }}
             >
               {retryingSms ? 'Retrying…' : `Retry ${failedSmsCount} send${failedSmsCount !== 1 ? 's' : ''}`}
             </button>
@@ -470,7 +715,10 @@ export default function AnnouncementDetailPage() {
             <p className="text-sm font-medium text-green-300">Your announcement was sent</p>
             <p className="text-xs text-green-600 mt-0.5">
               Check the delivery table below for per-channel status. You can view partner replies in{' '}
-              <a href="/conversations" style={{ color: '#4ADE80', textDecoration: 'underline' }}>Conversations</a>.
+              <a href="/conversations" style={{ color: '#4ADE80', textDecoration: 'underline' }}>
+                Conversations
+              </a>
+              .
             </p>
           </div>
         </div>
@@ -486,8 +734,8 @@ export default function AnnouncementDetailPage() {
           <div>
             <p className="text-sm font-medium text-yellow-300">Waiting for approval</p>
             <p className="text-xs text-yellow-500 mt-0.5">
-              A Space Admin or Org Admin must approve this announcement before it is sent.
-              Use the buttons above to approve or send back for revision.
+              A Space Admin or Org Admin must approve this announcement before it is sent. Use the buttons above to
+              approve or send back for revision.
             </p>
           </div>
         </div>
@@ -500,7 +748,9 @@ export default function AnnouncementDetailPage() {
           aria-label="Approve this announcement"
           style={{ background: 'rgba(250,204,21,0.08)', border: '1px solid rgba(250,204,21,0.2)' }}
         >
-          <p className="text-sm font-semibold mb-3" style={{ color: 'var(--color-text)' }}>Waiting for your approval</p>
+          <p className="text-sm font-semibold mb-3" style={{ color: 'var(--color-text)' }}>
+            Waiting for your approval
+          </p>
           <pre
             className="text-sm whitespace-pre-wrap break-words leading-relaxed mb-4 overflow-auto"
             style={{ maxHeight: '26vh', color: 'var(--color-text)', fontFamily: 'inherit' }}
@@ -513,11 +763,17 @@ export default function AnnouncementDetailPage() {
           <textarea
             id="reject-note"
             value={rejectNote}
-            onChange={e => setRejectNote(e.target.value)}
+            onChange={(e) => setRejectNote(e.target.value)}
             maxLength={2000}
             rows={2}
             className="w-full rounded-lg mb-4 p-3 text-sm"
-            style={{ border: '1px solid var(--surface-border)', background: 'var(--color-surface-subtle)', color: 'var(--color-text)', fontFamily: 'inherit', boxSizing: 'border-box' }}
+            style={{
+              border: '1px solid var(--surface-border)',
+              background: 'var(--color-surface-subtle)',
+              color: 'var(--color-text)',
+              fontFamily: 'inherit',
+              boxSizing: 'border-box',
+            }}
           />
           <button
             onClick={() => handleApprove()}
@@ -531,7 +787,12 @@ export default function AnnouncementDetailPage() {
             onClick={() => handleReject(rejectNote)}
             disabled={approving || rejecting}
             className="w-full rounded-lg font-medium text-base disabled:opacity-50"
-            style={{ minHeight: 48, color: 'var(--color-error)', background: 'transparent', border: '1px solid var(--color-error)' }}
+            style={{
+              minHeight: 48,
+              color: 'var(--color-error)',
+              background: 'transparent',
+              border: '1px solid var(--color-error)',
+            }}
           >
             {rejecting ? 'Sending back…' : 'Send back'}
           </button>
@@ -543,19 +804,16 @@ export default function AnnouncementDetailPage() {
         <div className="grid grid-cols-3 gap-2 md:gap-3 mb-6 md:mb-8">
           {[
             { label: 'Total channels', value: totalCount },
-            { label: 'Delivered',      value: sentCount,   color: '#4ADE80' },
-            { label: 'Failed',         value: failedCount, color: failedCount > 0 ? '#F87171' : undefined },
-          ].map(card => (
+            { label: 'Delivered', value: sentCount, color: '#4ADE80' },
+            { label: 'Failed', value: failedCount, color: failedCount > 0 ? '#F87171' : undefined },
+          ].map((card) => (
             <div
               key={card.label}
               className="rounded-xl p-3 md:p-4"
               style={{ background: 'var(--surface)', border: '1px solid var(--surface-border)' }}
             >
               <p className="text-slate-500 text-xs mb-1">{card.label}</p>
-              <p
-                className="text-2xl font-bold"
-                style={{ color: card.color ?? 'inherit' }}
-              >
+              <p className="text-2xl font-bold" style={{ color: card.color ?? 'inherit' }}>
                 {card.value}
               </p>
             </div>
@@ -569,7 +827,10 @@ export default function AnnouncementDetailPage() {
         style={{ background: 'var(--surface)', border: '1px solid var(--surface-border)' }}
       >
         <p className="text-xs text-slate-500 font-medium uppercase tracking-wide mb-3">Message</p>
-        <pre className="text-sm font-mono whitespace-pre-wrap break-words leading-relaxed" style={{ color: 'var(--color-text)' }}>
+        <pre
+          className="text-sm font-mono whitespace-pre-wrap break-words leading-relaxed"
+          style={{ color: 'var(--color-text)' }}
+        >
           {ann.source}
         </pre>
       </div>
@@ -587,13 +848,23 @@ export default function AnnouncementDetailPage() {
             <p className="text-sm text-slate-500">No saved versions yet.</p>
           ) : (
             <div className="space-y-2">
-              {versions.map(v => (
+              {versions.map((v) => (
                 <div
                   key={v.id}
-                  style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 0', borderBottom: '1px solid var(--surface-border)' }}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 12,
+                    padding: '8px 0',
+                    borderBottom: '1px solid var(--surface-border)',
+                  }}
                 >
-                  <span className="text-sm font-mono text-slate-400" style={{ minWidth: 32 }}>v{v.version}</span>
-                  <span className="text-xs text-slate-500 capitalize" style={{ minWidth: 56 }}>{v.saveType}</span>
+                  <span className="text-sm font-mono text-slate-400" style={{ minWidth: 32 }}>
+                    v{v.version}
+                  </span>
+                  <span className="text-xs text-slate-500 capitalize" style={{ minWidth: 56 }}>
+                    {v.saveType}
+                  </span>
                   <span className="text-xs text-slate-600 flex-1">{fmtDatetime(v.createdAt)}</span>
                   <button
                     onClick={() => handleRestore(v.version)}
@@ -613,11 +884,9 @@ export default function AnnouncementDetailPage() {
       {/* Delivery log */}
       {delivery.length > 0 && (
         <div>
-          <h2 className="text-sm font-semibold text-slate-400 uppercase tracking-wide mb-3">
-            Delivery log
-          </h2>
+          <h2 className="text-sm font-semibold text-slate-400 uppercase tracking-wide mb-3">Delivery log</h2>
           <div className="space-y-2">
-            {delivery.map(row => {
+            {delivery.map((row) => {
               const badge = STATUS_BADGE[row.status] ?? STATUS_BADGE['pending']!;
               const platformColor = PLATFORM_COLORS[row.channel.platform] ?? '#6B7280';
               return (
@@ -626,10 +895,7 @@ export default function AnnouncementDetailPage() {
                   className="rounded-xl px-4 py-3 flex flex-wrap items-center gap-x-3 gap-y-1"
                   style={{ background: 'var(--surface)', border: '1px solid var(--surface-border)' }}
                 >
-                  <span
-                    className="w-2 h-2 rounded-full shrink-0"
-                    style={{ background: platformColor }}
-                  />
+                  <span className="w-2 h-2 rounded-full shrink-0" style={{ background: platformColor }} />
                   <span className="font-medium text-sm flex-1 min-w-[8rem] break-words">{row.channel.name}</span>
                   <span className="text-xs text-slate-500 capitalize">{row.channel.platform}</span>
                   <span
@@ -660,9 +926,7 @@ export default function AnnouncementDetailPage() {
       )}
 
       {delivery.length === 0 && ann.status === 'draft' && (
-        <p className="text-slate-500 text-sm">
-          Submit this announcement to see delivery status.
-        </p>
+        <p className="text-slate-500 text-sm">Submit this announcement to see delivery status.</p>
       )}
     </div>
   );

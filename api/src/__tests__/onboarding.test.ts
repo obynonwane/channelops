@@ -19,21 +19,25 @@ async function apiGet(path: string): Promise<Response> {
 }
 
 async function apiPatch(path: string, body: unknown): Promise<Response> {
-  return app.fetch(new Request(`http://localhost${path}`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json', Cookie: sessionCookie },
-    body: JSON.stringify(body),
-  }));
+  return app.fetch(
+    new Request(`http://localhost${path}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Cookie: sessionCookie },
+      body: JSON.stringify(body),
+    }),
+  );
 }
 
 beforeAll(async () => {
-  const signUpRes = await app.fetch(new Request('http://localhost/api/auth/sign-up/email', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: TEST_EMAIL, password: 'Test!Password1234', name: 'Vitest Onboarding User' }),
-  }));
+  const signUpRes = await app.fetch(
+    new Request('http://localhost/api/auth/sign-up/email', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: TEST_EMAIL, password: 'Test!Password1234', name: 'Vitest Onboarding User' }),
+    }),
+  );
   expect(signUpRes.status, 'sign-up must succeed').toBe(200);
-  const signUpBody = await signUpRes.json() as { user: { id: string } };
+  const signUpBody = (await signUpRes.json()) as { user: { id: string } };
   createdUserId = signUpBody.user.id;
   const setCookieHeader = signUpRes.headers.get('set-cookie') ?? '';
   const cookieValue = setCookieHeader.match(/better-auth\.session_token=([^;,\s]+)/)?.[1] ?? '';
@@ -58,7 +62,7 @@ describe('GET /api/onboarding/status', () => {
   it('returns 200 with checklist status for a fresh org', async () => {
     const res = await apiGet('/api/onboarding/status');
     expect(res.status).toBe(200);
-    const body = await res.json() as {
+    const body = (await res.json()) as {
       orgSetupComplete: boolean;
       channelConnected: boolean;
       testSent: boolean;
@@ -87,7 +91,7 @@ describe('PATCH /api/onboarding/org-setup', () => {
       displayName: 'Test Display',
     });
     expect(res.status).toBe(200);
-    const body = await res.json() as { ok: boolean; org: { name: string; displayName: string } };
+    const body = (await res.json()) as { ok: boolean; org: { name: string; displayName: string } };
     expect(body.ok).toBe(true);
     expect(body.org.name).toBe('Test Org Name');
     expect(body.org.displayName).toBe('Test Display');
@@ -96,7 +100,7 @@ describe('PATCH /api/onboarding/org-setup', () => {
   it('returns orgSetupComplete: true after setup', async () => {
     const res = await apiGet('/api/onboarding/status');
     expect(res.status).toBe(200);
-    const body = await res.json() as { orgSetupComplete: boolean };
+    const body = (await res.json()) as { orgSetupComplete: boolean };
     expect(body.orgSetupComplete).toBe(true);
   });
 
@@ -110,14 +114,14 @@ describe('GET /api/onboarding/check-domain', () => {
   it('returns conflict: false for a personal email domain', async () => {
     const res = await apiGet('/api/onboarding/check-domain?email=user@gmail.com');
     expect(res.status).toBe(200);
-    const body = await res.json() as { conflict: boolean };
+    const body = (await res.json()) as { conflict: boolean };
     expect(body.conflict).toBe(false);
   });
 
   it('returns conflict: false for a unique business domain', async () => {
     const res = await apiGet('/api/onboarding/check-domain?email=admin@uniquedomain9999xyz.com');
     expect(res.status).toBe(200);
-    const body = await res.json() as { conflict: boolean; domain?: string };
+    const body = (await res.json()) as { conflict: boolean; domain?: string };
     expect(body.conflict).toBe(false);
     expect(body.domain).toBe('uniquedomain9999xyz.com');
   });

@@ -32,9 +32,7 @@ async function apiPatch(path: string, body: unknown): Promise<Response> {
   );
 }
 async function apiDelete(path: string): Promise<Response> {
-  return app.fetch(
-    new Request(`http://localhost${path}`, { method: 'DELETE', headers: { Cookie: sessionCookie } }),
-  );
+  return app.fetch(new Request(`http://localhost${path}`, { method: 'DELETE', headers: { Cookie: sessionCookie } }));
 }
 
 beforeAll(async () => {
@@ -46,7 +44,7 @@ beforeAll(async () => {
     }),
   );
   expect(signUpRes.status, 'sign-up must succeed').toBe(200);
-  const signUpBody = await signUpRes.json() as { user: { id: string } };
+  const signUpBody = (await signUpRes.json()) as { user: { id: string } };
   createdUserId = signUpBody.user.id;
   const setCookieHeader = signUpRes.headers.get('set-cookie') ?? '';
   const cookieValue = setCookieHeader.match(/better-auth\.session_token=([^;,\s]+)/)?.[1] ?? '';
@@ -72,7 +70,7 @@ describe('GET /api/announcement-templates', () => {
   it('returns 200 with empty templates array initially', async () => {
     const res = await apiGet('/api/announcement-templates');
     expect(res.status).toBe(200);
-    const body = await res.json() as { templates: unknown[] };
+    const body = (await res.json()) as { templates: unknown[] };
     expect(Array.isArray(body.templates)).toBe(true);
   });
 
@@ -92,7 +90,7 @@ describe('POST /api/announcement-templates', () => {
       visibility: 'org',
     });
     expect(res.status).toBe(201);
-    const body = await res.json() as { template: { id: string; name: string; visibility: string } };
+    const body = (await res.json()) as { template: { id: string; name: string; visibility: string } };
     expect(body.template.name).toBe('Monthly Maintenance');
     expect(body.template.visibility).toBe('org');
     createdTemplateId = body.template.id;
@@ -105,7 +103,7 @@ describe('POST /api/announcement-templates', () => {
       visibility: 'personal',
     });
     expect(res.status).toBe(201);
-    const body = await res.json() as { template: { visibility: string } };
+    const body = (await res.json()) as { template: { visibility: string } };
     expect(body.template.visibility).toBe('personal');
   });
 
@@ -115,7 +113,7 @@ describe('POST /api/announcement-templates', () => {
       source: 'Some content.',
     });
     expect(res.status).toBe(201);
-    const body = await res.json() as { template: { visibility: string } };
+    const body = (await res.json()) as { template: { visibility: string } };
     expect(body.template.visibility).toBe('org');
   });
 
@@ -134,7 +132,7 @@ describe('GET /api/announcement-templates/:id', () => {
   it('returns the template by id', async () => {
     const res = await apiGet(`/api/announcement-templates/${createdTemplateId}`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { template: { id: string; name: string } };
+    const body = (await res.json()) as { template: { id: string; name: string } };
     expect(body.template.id).toBe(createdTemplateId);
     expect(body.template.name).toBe('Monthly Maintenance');
   });
@@ -151,7 +149,7 @@ describe('PATCH /api/announcement-templates/:id', () => {
       name: 'Monthly Maintenance v2',
     });
     expect(res.status).toBe(200);
-    const body = await res.json() as { template: { name: string } };
+    const body = (await res.json()) as { template: { name: string } };
     expect(body.template.name).toBe('Monthly Maintenance v2');
   });
 
@@ -160,7 +158,7 @@ describe('PATCH /api/announcement-templates/:id', () => {
       source: 'Updated maintenance message content.',
     });
     expect(res.status).toBe(200);
-    const body = await res.json() as { template: { source: string } };
+    const body = (await res.json()) as { template: { source: string } };
     expect(body.template.source).toBe('Updated maintenance message content.');
   });
 
@@ -176,7 +174,7 @@ describe('DELETE /api/announcement-templates/:id', () => {
   it('deletes the template', async () => {
     const res = await apiDelete(`/api/announcement-templates/${createdTemplateId}`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { ok: boolean };
+    const body = (await res.json()) as { ok: boolean };
     expect(body.ok).toBe(true);
   });
 

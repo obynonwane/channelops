@@ -19,32 +19,35 @@ const connectSchema = z.object({
   botName: z.string().min(1),
 });
 
-viberRoute.post('/connect', orgContext, zValidator('json', connectSchema), async c => {
+viberRoute.post('/connect', orgContext, zValidator('json', connectSchema), async (c) => {
   const orgId = c.get('orgId');
   const { botToken, botName } = c.req.valid('json');
   const db = getDb();
   try {
     const result = await connectViberBot(db, { orgId, botToken, botName });
-    return c.json({
-      connectionId: result.connectionId,
-      webhookRegistered: result.webhookRegistered,
-      message: result.webhookRegistered
-        ? 'Connected and webhook registered.'
-        : 'Connected. Set APP_URL in the environment to enable auto webhook registration.',
-    }, 201);
+    return c.json(
+      {
+        connectionId: result.connectionId,
+        webhookRegistered: result.webhookRegistered,
+        message: result.webhookRegistered
+          ? 'Connected and webhook registered.'
+          : 'Connected. Set APP_URL in the environment to enable auto webhook registration.',
+      },
+      201,
+    );
   } catch (err) {
     return c.json({ error: String(err) }, 400);
   }
 });
 
-viberRoute.get('/connections', orgContext, async c => {
+viberRoute.get('/connections', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
   const connections = await getPlatformConnectionsByOrg(db, orgId, 'viber');
   return c.json({ connections });
 });
 
-viberRoute.delete('/connections/:id', orgContext, async c => {
+viberRoute.delete('/connections/:id', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const { id } = c.req.param();
   const db = getDb();
@@ -54,7 +57,7 @@ viberRoute.delete('/connections/:id', orgContext, async c => {
 });
 
 // Viber webhook — public, no auth
-viberRoute.post('/webhook', async c => {
+viberRoute.post('/webhook', async (c) => {
   const rawBody = await c.req.text();
   const sig = c.req.header('x-viber-content-signature') ?? '';
 

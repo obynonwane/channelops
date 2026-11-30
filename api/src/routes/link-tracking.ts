@@ -8,13 +8,13 @@ export const linkTrackingRoute = new Hono();
 
 const SHORT_CODE_RE = /^[A-Za-z0-9_-]{3,32}$/;
 
-linkTrackingRoute.get('/:shortCode', async c => {
+linkTrackingRoute.get('/:shortCode', async (c) => {
   const shortCode = c.req.param('shortCode');
 
   if (!SHORT_CODE_RE.test(shortCode)) {
     return c.html(
       '<html><body style="font-family:sans-serif;max-width:480px;margin:60px auto;text-align:center"><h2>Link not found</h2><p>This link is invalid or has expired.</p></body></html>',
-      404
+      404,
     );
   }
 
@@ -27,7 +27,7 @@ linkTrackingRoute.get('/:shortCode', async c => {
   if (!row) {
     return c.html(
       '<html><body style="font-family:sans-serif;max-width:480px;margin:60px auto;text-align:center"><h2>Link not found</h2><p>This link is invalid or has expired.</p></body></html>',
-      404
+      404,
     );
   }
 

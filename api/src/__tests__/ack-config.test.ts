@@ -2,8 +2,14 @@ import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { app } from '../app.js';
 import { getDb } from '../database.js';
 import {
-  baUser, baSession, users, orgs, spaces, spaceMembers,
-  announcements, announcementAckConfigs,
+  baUser,
+  baSession,
+  users,
+  orgs,
+  spaces,
+  spaceMembers,
+  announcements,
+  announcementAckConfigs,
 } from '../db/index.js';
 import { eq, and } from 'drizzle-orm';
 
@@ -25,17 +31,21 @@ async function apiGet(path: string): Promise<Response> {
   return app.fetch(new Request(`http://localhost${path}`, { headers: { Cookie: sessionCookie } }));
 }
 async function apiPost(path: string, body: unknown): Promise<Response> {
-  return app.fetch(new Request(`http://localhost${path}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Cookie: sessionCookie },
-    body: JSON.stringify(body),
-  }));
+  return app.fetch(
+    new Request(`http://localhost${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: sessionCookie },
+      body: JSON.stringify(body),
+    }),
+  );
 }
 async function apiDelete(path: string): Promise<Response> {
-  return app.fetch(new Request(`http://localhost${path}`, {
-    method: 'DELETE',
-    headers: { Cookie: sessionCookie },
-  }));
+  return app.fetch(
+    new Request(`http://localhost${path}`, {
+      method: 'DELETE',
+      headers: { Cookie: sessionCookie },
+    }),
+  );
 }
 
 beforeAll(async () => {
@@ -47,7 +57,7 @@ beforeAll(async () => {
     }),
   );
   expect(signUpRes.status, 'sign-up must succeed').toBe(200);
-  const signUpBody = await signUpRes.json() as { user: { id: string } };
+  const signUpBody = (await signUpRes.json()) as { user: { id: string } };
   createdUserId = signUpBody.user.id;
 
   const setCookieHeader = signUpRes.headers.get('set-cookie') ?? '';
@@ -63,14 +73,17 @@ beforeAll(async () => {
   if (!space) throw new Error('No space after sign-up');
 
   // Insert a real announcement
-  const [ann] = await db.insert(announcements).values({
-    orgId: createdOrgId,
-    spaceId: space.id,
-    title: 'Ack Config Test Announcement',
-    source: 'Test source content.',
-    status: 'sent',
-    createdBy: createdUserId,
-  }).returning();
+  const [ann] = await db
+    .insert(announcements)
+    .values({
+      orgId: createdOrgId,
+      spaceId: space.id,
+      title: 'Ack Config Test Announcement',
+      source: 'Test source content.',
+      status: 'sent',
+      createdBy: createdUserId,
+    })
+    .returning();
   createdAnnouncementId = ann!.id;
 });
 
@@ -120,7 +133,7 @@ describe('POST /api/announcements/:id/ack-config', () => {
       allowExtension: true,
     });
     expect(res.status).toBe(200);
-    const body = await res.json() as { config: { id: string; intervalHours: number; status: string } };
+    const body = (await res.json()) as { config: { id: string; intervalHours: number; status: string } };
     expect(body.config.id).toBeTruthy();
     expect(body.config.intervalHours).toBe(12);
     expect(body.config.status).toBe('active');
@@ -134,7 +147,7 @@ describe('POST /api/announcements/:id/ack-config', () => {
       allowExtension: false,
     });
     expect(res.status).toBe(200);
-    const body = await res.json() as { config: { intervalHours: number; maxReminders: number } };
+    const body = (await res.json()) as { config: { intervalHours: number; maxReminders: number } };
     expect(body.config.intervalHours).toBe(48);
     expect(body.config.maxReminders).toBe(5);
   });
@@ -144,7 +157,7 @@ describe('GET /api/announcements/:id/ack-config (after creation)', () => {
   it('returns the existing ack config', async () => {
     const res = await apiGet(`/api/announcements/${createdAnnouncementId}/ack-config`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { config: { intervalHours: number; status: string } };
+    const body = (await res.json()) as { config: { intervalHours: number; status: string } };
     expect(body.config.intervalHours).toBe(48);
     expect(body.config.status).toBe('active');
   });
@@ -154,7 +167,7 @@ describe('POST /api/announcements/:id/ack-followup', () => {
   it('returns ok with sent:0 when no pending acks exist', async () => {
     const res = await apiPost(`/api/announcements/${createdAnnouncementId}/ack-followup`, {});
     expect(res.status).toBe(200);
-    const body = await res.json() as { ok: boolean; sent: number };
+    const body = (await res.json()) as { ok: boolean; sent: number };
     expect(body.ok).toBe(true);
     expect(body.sent).toBe(0);
   });
@@ -181,16 +194,15 @@ describe('DELETE /api/announcements/:id/ack-config', () => {
   it('ends the ack config', async () => {
     const res = await apiDelete(`/api/announcements/${createdAnnouncementId}/ack-config`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { ok: boolean; status: string };
+    const body = (await res.json()) as { ok: boolean; status: string };
     expect(body.ok).toBe(true);
     expect(body.status).toBe('ended');
   });
 
   it('requires auth', async () => {
-    const res = await app.fetch(new Request(
-      `http://localhost/api/announcements/${createdAnnouncementId}/ack-config`,
-      { method: 'DELETE' },
-    ));
+    const res = await app.fetch(
+      new Request(`http://localhost/api/announcements/${createdAnnouncementId}/ack-config`, { method: 'DELETE' }),
+    );
     expect(res.status).toBe(401);
   });
 });

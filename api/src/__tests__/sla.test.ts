@@ -38,9 +38,7 @@ async function apiPatch(path: string, body: unknown): Promise<Response> {
   );
 }
 async function apiDelete(path: string): Promise<Response> {
-  return app.fetch(
-    new Request(`http://localhost${path}`, { method: 'DELETE', headers: { Cookie: sessionCookie } }),
-  );
+  return app.fetch(new Request(`http://localhost${path}`, { method: 'DELETE', headers: { Cookie: sessionCookie } }));
 }
 
 beforeAll(async () => {
@@ -52,7 +50,7 @@ beforeAll(async () => {
     }),
   );
   expect(signUpRes.status, 'sign-up must succeed').toBe(200);
-  const signUpBody = await signUpRes.json() as { user: { id: string } };
+  const signUpBody = (await signUpRes.json()) as { user: { id: string } };
   createdUserId = signUpBody.user.id;
   const setCookieHeader = signUpRes.headers.get('set-cookie') ?? '';
   const cookieValue = setCookieHeader.match(/better-auth\.session_token=([^;,\s]+)/)?.[1] ?? '';
@@ -78,7 +76,7 @@ describe('GET /api/sla/configs', () => {
   it('returns 200 with empty array initially', async () => {
     const res = await apiGet('/api/sla/configs');
     expect(res.status).toBe(200);
-    const body = await res.json() as { data: unknown[] };
+    const body = (await res.json()) as { data: unknown[] };
     expect(Array.isArray(body.data)).toBe(true);
     expect(body.data).toHaveLength(0);
   });
@@ -97,7 +95,7 @@ describe('POST /api/sla/configs', () => {
       priority: 'urgent',
     });
     expect(res.status).toBe(201);
-    const body = await res.json() as { id: string; name: string; priority: string };
+    const body = (await res.json()) as { id: string; name: string; priority: string };
     expect(body.id).toBeTruthy();
     expect(body.name).toBe('Critical SLA');
     expect(body.priority).toBe('urgent');
@@ -119,7 +117,7 @@ describe('GET /api/sla/configs (after create)', () => {
   it('returns at least 1 item', async () => {
     const res = await apiGet('/api/sla/configs');
     expect(res.status).toBe(200);
-    const body = await res.json() as { data: { id: string }[] };
+    const body = (await res.json()) as { data: { id: string }[] };
     expect(body.data.length).toBeGreaterThanOrEqual(1);
   });
 });
@@ -128,7 +126,7 @@ describe('PATCH /api/sla/configs/:id', () => {
   it('updates the config name', async () => {
     const res = await apiPatch(`/api/sla/configs/${createdConfigId}`, { name: 'Updated SLA' });
     expect(res.status).toBe(200);
-    const body = await res.json() as { name: string };
+    const body = (await res.json()) as { name: string };
     expect(body.name).toBe('Updated SLA');
   });
 
@@ -142,14 +140,14 @@ describe('GET /api/sla/breaches', () => {
   it('returns 200 with empty array for new org', async () => {
     const res = await apiGet('/api/sla/breaches');
     expect(res.status).toBe(200);
-    const body = await res.json() as { data: unknown[] };
+    const body = (await res.json()) as { data: unknown[] };
     expect(Array.isArray(body.data)).toBe(true);
   });
 
   it('returns empty array with valid date range', async () => {
     const res = await apiGet('/api/sla/breaches?from=2024-01-01&to=2025-01-01');
     expect(res.status).toBe(200);
-    const body = await res.json() as { data: unknown[] };
+    const body = (await res.json()) as { data: unknown[] };
     expect(Array.isArray(body.data)).toBe(true);
   });
 

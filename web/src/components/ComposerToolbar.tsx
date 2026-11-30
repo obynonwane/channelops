@@ -3,12 +3,12 @@
 import { useEffect, useState, useRef } from 'react';
 
 const LIMITS: { platform: string; label: string; limit: number | null }[] = [
-  { platform: 'sms',       label: 'SMS',       limit: 160 },
-  { platform: 'whatsapp',  label: 'WhatsApp',  limit: 1024 },
-  { platform: 'telegram',  label: 'Telegram',  limit: 4096 },
-  { platform: 'discord',   label: 'Discord',   limit: 2000 },
-  { platform: 'slack',     label: 'Slack',     limit: 3000 },
-  { platform: 'email',     label: 'Email',     limit: null },
+  { platform: 'sms', label: 'SMS', limit: 160 },
+  { platform: 'whatsapp', label: 'WhatsApp', limit: 1024 },
+  { platform: 'telegram', label: 'Telegram', limit: 4096 },
+  { platform: 'discord', label: 'Discord', limit: 2000 },
+  { platform: 'slack', label: 'Slack', limit: 3000 },
+  { platform: 'email', label: 'Email', limit: null },
 ];
 
 interface Props {
@@ -33,13 +33,7 @@ function getPlatformWarnings(text: string): string[] {
   return warnings;
 }
 
-export function ComposerToolbar({
-  text,
-  activePlatforms,
-  onCleanPaste,
-  pastedHadFormatting,
-  rawPastedText,
-}: Props) {
+export function ComposerToolbar({ text, activePlatforms, onCleanPaste, pastedHadFormatting, rawPastedText }: Props) {
   const [showPasteBar, setShowPasteBar] = useState(false);
 
   useEffect(() => {
@@ -53,9 +47,9 @@ export function ComposerToolbar({
   const len = text.length;
   const warnings = text.length > 0 ? getPlatformWarnings(text) : [];
 
-  const visible = LIMITS.filter(l =>
-    !activePlatforms || activePlatforms.length === 0 || activePlatforms.includes(l.platform)
-  ).filter(l => l.limit !== null);
+  const visible = LIMITS.filter(
+    (l) => !activePlatforms || activePlatforms.length === 0 || activePlatforms.includes(l.platform),
+  ).filter((l) => l.limit !== null);
 
   if (visible.length === 0 && !showPasteBar && warnings.length === 0) return null;
 
@@ -63,14 +57,19 @@ export function ComposerToolbar({
     <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 8 }}>
       {/* Paste-and-clean bar */}
       {showPasteBar && onCleanPaste && rawPastedText && (
-        <div style={{
-          display: 'flex', alignItems: 'center', gap: 10, padding: '8px 12px',
-          background: 'rgba(59,130,246,0.06)', border: '1px solid rgba(59,130,246,0.2)',
-          borderRadius: 7, fontSize: 13,
-        }}>
-          <span style={{ color: 'var(--color-text-secondary)', flex: 1 }}>
-            Pasted text detected.
-          </span>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 10,
+            padding: '8px 12px',
+            background: 'rgba(59,130,246,0.06)',
+            border: '1px solid rgba(59,130,246,0.2)',
+            borderRadius: 7,
+            fontSize: 13,
+          }}
+        >
+          <span style={{ color: 'var(--color-text-secondary)', flex: 1 }}>Pasted text detected.</span>
           <button
             onClick={() => {
               const cleaned = rawPastedText
@@ -84,9 +83,14 @@ export function ComposerToolbar({
               setShowPasteBar(false);
             }}
             style={{
-              padding: '4px 12px', borderRadius: 5, fontSize: 12, fontWeight: 500,
-              background: 'rgba(59,130,246,0.12)', border: '1px solid rgba(59,130,246,0.3)',
-              color: '#2563EB', cursor: 'pointer',
+              padding: '4px 12px',
+              borderRadius: 5,
+              fontSize: 12,
+              fontWeight: 500,
+              background: 'rgba(59,130,246,0.12)',
+              border: '1px solid rgba(59,130,246,0.3)',
+              color: '#2563EB',
+              cursor: 'pointer',
             }}
           >
             Clean up formatting ✦
@@ -94,9 +98,13 @@ export function ComposerToolbar({
           <button
             onClick={() => setShowPasteBar(false)}
             style={{
-              padding: '4px 10px', borderRadius: 5, fontSize: 12,
-              background: 'none', border: '1px solid var(--color-border)',
-              color: 'var(--color-text-secondary)', cursor: 'pointer',
+              padding: '4px 10px',
+              borderRadius: 5,
+              fontSize: 12,
+              background: 'none',
+              border: '1px solid var(--color-border)',
+              color: 'var(--color-text-secondary)',
+              cursor: 'pointer',
             }}
           >
             Keep as-is
@@ -119,13 +127,22 @@ export function ComposerToolbar({
                 key={platform}
                 title={`${label}: ${len.toLocaleString()} / ${limit?.toLocaleString()} characters`}
                 style={{
-                  fontSize: 11, padding: '2px 8px', borderRadius: 4,
-                  border: `1px solid ${border}`, background: bg, color,
-                  display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap',
+                  fontSize: 11,
+                  padding: '2px 8px',
+                  borderRadius: 4,
+                  border: `1px solid ${border}`,
+                  background: bg,
+                  color,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4,
+                  whiteSpace: 'nowrap',
                 }}
               >
                 <span style={{ fontWeight: 500 }}>{label}</span>
-                <span>{len.toLocaleString()}/{limit?.toLocaleString()}</span>
+                <span>
+                  {len.toLocaleString()}/{limit?.toLocaleString()}
+                </span>
                 {platform === 'sms' && limit !== null && len > limit && (
                   <span style={{ fontWeight: 600 }}>({Math.ceil(len / 153)} parts)</span>
                 )}
@@ -140,15 +157,23 @@ export function ComposerToolbar({
       {/* Platform formatting warnings */}
       {warnings.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          {warnings.map(w => (
-            <div key={w} style={{
-              fontSize: 11, color: '#92400E',
-              background: 'rgba(251,191,36,0.1)',
-              border: '1px solid rgba(251,191,36,0.3)',
-              borderRadius: 5, padding: '4px 10px',
-              display: 'flex', alignItems: 'center', gap: 6,
-            }}>
-              <span>⚠</span>{w}
+          {warnings.map((w) => (
+            <div
+              key={w}
+              style={{
+                fontSize: 11,
+                color: '#92400E',
+                background: 'rgba(251,191,36,0.1)',
+                border: '1px solid rgba(251,191,36,0.3)',
+                borderRadius: 5,
+                padding: '4px 10px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+              }}
+            >
+              <span>⚠</span>
+              {w}
             </div>
           ))}
         </div>

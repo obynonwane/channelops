@@ -1,12 +1,12 @@
 import Link from 'next/link';
 import { PublicPage } from '../../components/PublicLayout';
 
-const INK      = '#0F0E0C';
-const MED      = '#3D3B38';
-const SUB      = '#6B6560';
-const BORDER   = '#E0DDD7';
-const ACCENT   = '#C84000';
-const INTER    = "'Inter', system-ui, sans-serif";
+const INK = '#0F0E0C';
+const MED = '#3D3B38';
+const SUB = '#6B6560';
+const BORDER = '#E0DDD7';
+const ACCENT = '#C84000';
+const INTER = "'Inter', system-ui, sans-serif";
 const FRAUNCES = "'Fraunces', Georgia, serif";
 const PAGE_SIZE = 12;
 
@@ -31,7 +31,7 @@ async function getPosts(page: number, tag?: string): Promise<{ posts: BlogPost[]
     if (tag) params.set('tag', tag);
     const res = await fetch(`${apiUrl}/api/blog?${params.toString()}`, { next: { revalidate: 60 } });
     if (!res.ok) return { posts: [], total: 0 };
-    return await res.json() as { posts: BlogPost[]; total: number };
+    return (await res.json()) as { posts: BlogPost[]; total: number };
   } catch {
     return { posts: [], total: 0 };
   }
@@ -43,11 +43,7 @@ function formatDate(iso: string) {
 
 const KNOWN_TAGS = ['Product', 'Engineering', 'Company', 'Guide', 'Announcement'];
 
-export default async function BlogPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ tag?: string; page?: string }>;
-}) {
+export default async function BlogPage({ searchParams }: { searchParams: Promise<{ tag?: string; page?: string }> }) {
   const { tag, page: pageStr } = await searchParams;
   const page = Math.max(1, parseInt(pageStr ?? '1', 10) || 1);
   const activeTag = tag?.trim() || undefined;
@@ -106,10 +102,30 @@ export default async function BlogPage({
 
       {/* Hero */}
       <section style={{ maxWidth: 760, margin: '0 auto', padding: '80px 24px 48px', textAlign: 'center' }}>
-        <p style={{ fontFamily: INTER, fontSize: 12, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: ACCENT, marginBottom: 16 }}>
+        <p
+          style={{
+            fontFamily: INTER,
+            fontSize: 12,
+            fontWeight: 700,
+            letterSpacing: '0.1em',
+            textTransform: 'uppercase',
+            color: ACCENT,
+            marginBottom: 16,
+          }}
+        >
           Blog
         </p>
-        <h1 style={{ fontFamily: FRAUNCES, fontSize: 'clamp(32px,4.5vw,52px)', fontWeight: 700, lineHeight: 1.1, letterSpacing: '-0.025em', color: INK, margin: '0 0 20px' }}>
+        <h1
+          style={{
+            fontFamily: FRAUNCES,
+            fontSize: 'clamp(32px,4.5vw,52px)',
+            fontWeight: 700,
+            lineHeight: 1.1,
+            letterSpacing: '-0.025em',
+            color: INK,
+            margin: '0 0 20px',
+          }}
+        >
           Thoughts on partner communication
         </h1>
         <p style={{ fontFamily: INTER, fontSize: 17, color: MED, lineHeight: 1.7, margin: 0 }}>
@@ -120,13 +136,11 @@ export default async function BlogPage({
       <section style={{ maxWidth: 1060, margin: '0 auto', padding: '0 24px 100px' }}>
         {/* Tag filter bar */}
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 36, alignItems: 'center' }}>
-          <Link href="/blog" className={`tag-chip all-chip${!activeTag ? ' active' : ''}`}>All</Link>
-          {KNOWN_TAGS.map(t => (
-            <Link
-              key={t}
-              href={tagLink(t)}
-              className={`tag-chip${activeTag === t ? ' active' : ''}`}
-            >
+          <Link href="/blog" className={`tag-chip all-chip${!activeTag ? ' active' : ''}`}>
+            All
+          </Link>
+          {KNOWN_TAGS.map((t) => (
+            <Link key={t} href={tagLink(t)} className={`tag-chip${activeTag === t ? ' active' : ''}`}>
               {t}
             </Link>
           ))}
@@ -138,34 +152,61 @@ export default async function BlogPage({
             <article
               className="blog-hero"
               style={{
-                background: '#fff', border: `1px solid ${BORDER}`, borderRadius: 12, overflow: 'hidden',
-                display: 'grid', gridTemplateColumns: heroPost.featuredImageUrl ? '1fr 420px' : '1fr',
+                background: '#fff',
+                border: `1px solid ${BORDER}`,
+                borderRadius: 12,
+                overflow: 'hidden',
+                display: 'grid',
+                gridTemplateColumns: heroPost.featuredImageUrl ? '1fr 420px' : '1fr',
                 transition: 'box-shadow 0.15s, border-color 0.15s, transform 0.15s',
               }}
             >
               <div style={{ padding: '36px 40px' }}>
                 <div style={{ display: 'flex', gap: 6, marginBottom: 16, alignItems: 'center' }}>
-                  <span style={{
-                    fontFamily: INTER, fontSize: 11, fontWeight: 700,
-                    color: '#fff', background: ACCENT,
-                    padding: '3px 10px', borderRadius: 4, letterSpacing: '0.08em', textTransform: 'uppercase',
-                  }}>
+                  <span
+                    style={{
+                      fontFamily: INTER,
+                      fontSize: 11,
+                      fontWeight: 700,
+                      color: '#fff',
+                      background: ACCENT,
+                      padding: '3px 10px',
+                      borderRadius: 4,
+                      letterSpacing: '0.08em',
+                      textTransform: 'uppercase',
+                    }}
+                  >
                     Featured
                   </span>
-                  {heroPost.tags.slice(0, 2).map(t => (
-                    <span key={t} style={{
-                      fontFamily: INTER, fontSize: 11, fontWeight: 600,
-                      color: ACCENT, background: '#FEF0E7',
-                      padding: '3px 8px', borderRadius: 4, letterSpacing: '0.03em',
-                    }}>
+                  {heroPost.tags.slice(0, 2).map((t) => (
+                    <span
+                      key={t}
+                      style={{
+                        fontFamily: INTER,
+                        fontSize: 11,
+                        fontWeight: 600,
+                        color: ACCENT,
+                        background: '#FEF0E7',
+                        padding: '3px 8px',
+                        borderRadius: 4,
+                        letterSpacing: '0.03em',
+                      }}
+                    >
                       {t}
                     </span>
                   ))}
                 </div>
-                <h2 style={{
-                  fontFamily: FRAUNCES, fontSize: 'clamp(22px,3vw,32px)', fontWeight: 700,
-                  color: INK, lineHeight: 1.2, margin: '0 0 14px', letterSpacing: '-0.02em',
-                }}>
+                <h2
+                  style={{
+                    fontFamily: FRAUNCES,
+                    fontSize: 'clamp(22px,3vw,32px)',
+                    fontWeight: 700,
+                    color: INK,
+                    lineHeight: 1.2,
+                    margin: '0 0 14px',
+                    letterSpacing: '-0.02em',
+                  }}
+                >
                   {heroPost.title}
                 </h2>
                 {heroPost.excerpt && (
@@ -174,11 +215,17 @@ export default async function BlogPage({
                   </p>
                 )}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <span style={{ fontFamily: INTER, fontSize: 13, color: SUB, fontWeight: 500 }}>{heroPost.authorName}</span>
+                  <span style={{ fontFamily: INTER, fontSize: 13, color: SUB, fontWeight: 500 }}>
+                    {heroPost.authorName}
+                  </span>
                   <span style={{ color: BORDER }}>·</span>
-                  <span style={{ fontFamily: INTER, fontSize: 13, color: SUB }}>{formatDate(heroPost.publishedAt)}</span>
+                  <span style={{ fontFamily: INTER, fontSize: 13, color: SUB }}>
+                    {formatDate(heroPost.publishedAt)}
+                  </span>
                   <span style={{ color: BORDER }}>·</span>
-                  <span style={{ fontFamily: INTER, fontSize: 13, color: SUB }}>{heroPost.readTimeMinutes} min read</span>
+                  <span style={{ fontFamily: INTER, fontSize: 13, color: SUB }}>
+                    {heroPost.readTimeMinutes} min read
+                  </span>
                 </div>
               </div>
               {heroPost.featuredImageUrl && (
@@ -197,10 +244,14 @@ export default async function BlogPage({
 
         {/* Posts grid */}
         {gridPosts.length === 0 && !heroPost ? (
-          <div style={{
-            textAlign: 'center', padding: '80px 24px',
-            border: `1px dashed ${BORDER}`, borderRadius: 12,
-          }}>
+          <div
+            style={{
+              textAlign: 'center',
+              padding: '80px 24px',
+              border: `1px dashed ${BORDER}`,
+              borderRadius: 12,
+            }}
+          >
             <p style={{ fontFamily: INTER, fontSize: 15, color: SUB, margin: '0 0 12px' }}>
               {activeTag ? `No posts tagged "${activeTag}" yet.` : 'No posts published yet — check back soon.'}
             </p>
@@ -211,42 +262,63 @@ export default async function BlogPage({
             )}
           </div>
         ) : (
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))',
-            gap: 24,
-          }}>
-            {gridPosts.map(post => (
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))',
+              gap: 24,
+            }}
+          >
+            {gridPosts.map((post) => (
               <Link key={post.id} href={`/blog/${post.slug}`} style={{ textDecoration: 'none', display: 'block' }}>
                 <article className="blog-card">
                   {post.tags.length > 0 && (
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 14 }}>
-                      {post.tags.slice(0, 3).map(t => (
-                        <span key={t} style={{
-                          fontFamily: INTER, fontSize: 11, fontWeight: 600,
-                          color: ACCENT, background: '#FEF0E7',
-                          padding: '3px 8px', borderRadius: 4, letterSpacing: '0.03em',
-                        }}>
+                      {post.tags.slice(0, 3).map((t) => (
+                        <span
+                          key={t}
+                          style={{
+                            fontFamily: INTER,
+                            fontSize: 11,
+                            fontWeight: 600,
+                            color: ACCENT,
+                            background: '#FEF0E7',
+                            padding: '3px 8px',
+                            borderRadius: 4,
+                            letterSpacing: '0.03em',
+                          }}
+                        >
                           {t}
                         </span>
                       ))}
                     </div>
                   )}
-                  <h2 style={{
-                    fontFamily: FRAUNCES, fontSize: 20, fontWeight: 700,
-                    color: INK, lineHeight: 1.25, margin: '0 0 10px',
-                  }}>
+                  <h2
+                    style={{
+                      fontFamily: FRAUNCES,
+                      fontSize: 20,
+                      fontWeight: 700,
+                      color: INK,
+                      lineHeight: 1.25,
+                      margin: '0 0 10px',
+                    }}
+                  >
                     {post.title}
                   </h2>
                   {post.excerpt && (
-                    <p style={{
-                      fontFamily: INTER, fontSize: 14, color: SUB,
-                      lineHeight: 1.65, margin: '0 0 20px',
-                      display: '-webkit-box',
-                      WebkitLineClamp: 3,
-                      WebkitBoxOrient: 'vertical',
-                      overflow: 'hidden',
-                    }}>
+                    <p
+                      style={{
+                        fontFamily: INTER,
+                        fontSize: 14,
+                        color: SUB,
+                        lineHeight: 1.65,
+                        margin: '0 0 20px',
+                        display: '-webkit-box',
+                        WebkitLineClamp: 3,
+                        WebkitBoxOrient: 'vertical',
+                        overflow: 'hidden',
+                      }}
+                    >
                       {post.excerpt}
                     </p>
                   )}
@@ -270,9 +342,16 @@ export default async function BlogPage({
               <Link
                 href={`/blog?${new URLSearchParams({ ...(activeTag ? { tag: activeTag } : {}), page: String(page - 1) }).toString()}`}
                 style={{
-                  fontFamily: INTER, fontSize: 13, fontWeight: 500, color: MED,
-                  padding: '8px 16px', border: `1px solid ${BORDER}`, borderRadius: 6,
-                  textDecoration: 'none', background: '#fff', transition: 'border-color 0.1s',
+                  fontFamily: INTER,
+                  fontSize: 13,
+                  fontWeight: 500,
+                  color: MED,
+                  padding: '8px 16px',
+                  border: `1px solid ${BORDER}`,
+                  borderRadius: 6,
+                  textDecoration: 'none',
+                  background: '#fff',
+                  transition: 'border-color 0.1s',
                 }}
               >
                 ← Previous
@@ -285,9 +364,16 @@ export default async function BlogPage({
               <Link
                 href={`/blog?${new URLSearchParams({ ...(activeTag ? { tag: activeTag } : {}), page: String(page + 1) }).toString()}`}
                 style={{
-                  fontFamily: INTER, fontSize: 13, fontWeight: 500, color: MED,
-                  padding: '8px 16px', border: `1px solid ${BORDER}`, borderRadius: 6,
-                  textDecoration: 'none', background: '#fff', transition: 'border-color 0.1s',
+                  fontFamily: INTER,
+                  fontSize: 13,
+                  fontWeight: 500,
+                  color: MED,
+                  padding: '8px 16px',
+                  border: `1px solid ${BORDER}`,
+                  borderRadius: 6,
+                  textDecoration: 'none',
+                  background: '#fff',
+                  transition: 'border-color 0.1s',
                 }}
               >
                 Next →

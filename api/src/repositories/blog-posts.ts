@@ -14,10 +14,7 @@ export async function listPublishedPosts(limit: number, offset: number, tag?: st
     .orderBy(desc(blogPosts.featured), desc(blogPosts.publishedAt))
     .limit(limit)
     .offset(offset);
-  const countRows = await db
-    .select({ value: count() })
-    .from(blogPosts)
-    .where(baseWhere);
+  const countRows = await db.select({ value: count() }).from(blogPosts).where(baseWhere);
   return { posts: rows, total: Number(countRows[0]?.value ?? 0) };
 }
 
@@ -30,12 +27,7 @@ export async function getPostBySlug(slug: string) {
 
 export async function listAllPosts(limit: number, offset: number) {
   const db = getDb();
-  const rows = await db
-    .select()
-    .from(blogPosts)
-    .orderBy(desc(blogPosts.createdAt))
-    .limit(limit)
-    .offset(offset);
+  const rows = await db.select().from(blogPosts).orderBy(desc(blogPosts.createdAt)).limit(limit).offset(offset);
   const countRows = await db.select({ value: count() }).from(blogPosts);
   return { posts: rows, total: Number(countRows[0]?.value ?? 0) };
 }

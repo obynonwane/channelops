@@ -4,8 +4,15 @@ import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { twoFactor } from 'better-auth/plugins';
 import { randomUUID } from 'crypto';
 import {
-  orgs, users, spaces, spaceMembers,
-  baUser, baSession, baAccount, baVerification, baTwoFactor,
+  orgs,
+  users,
+  spaces,
+  spaceMembers,
+  baUser,
+  baSession,
+  baAccount,
+  baVerification,
+  baTwoFactor,
 } from './db/index.js';
 import { getDb } from './database.js';
 import { getAppName, getLogoUrl, getSystemSetting } from './db/lib/system-settings.js';
@@ -31,7 +38,10 @@ export function consumeInviteAccept(email: string): boolean {
 }
 
 function slugify(email: string, suffix: string): string {
-  const base = email.split('@')[0]!.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  const base = email
+    .split('@')[0]!
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-');
   return `${base}-${suffix.slice(0, 6)}`;
 }
 
@@ -53,7 +63,7 @@ export async function bootstrapNewUser(
   const trialDays = parseInt(trialDaysStr, 10) || 14;
 
   const run = async () => {
-    await db.transaction(async tx => {
+    await db.transaction(async (tx) => {
       const trialEndsAt = new Date();
       trialEndsAt.setDate(trialEndsAt.getDate() + trialDays);
 
@@ -111,7 +121,7 @@ export async function bootstrapNewUser(
     } catch (err) {
       lastErr = err;
       console.error(`[auth:bootstrap] attempt ${attempt + 1} failed for ${user.email}:`, err);
-      await new Promise(r => setTimeout(r, 100 * Math.pow(2, attempt)));
+      await new Promise((r) => setTimeout(r, 100 * Math.pow(2, attempt)));
     }
   }
 
@@ -123,12 +133,16 @@ export async function bootstrapNewUser(
   // Fire welcome email after confirmed successful bootstrap (non-blocking).
   const webUrl = webAppUrl('https://app.channelops.io');
   const displayName = firstName || user.name.split(' ')[0] || 'there';
-  Promise.all([getAppName(), getLogoUrl()]).then(([an, logo]) => sendEmail({
-    to: user.email,
-    subject: `Welcome to ${an}!`,
-    html: welcomeEmail({ name: displayName, dashboardUrl: webUrl, appName: an, logoUrl: logo }),
-    text: `Hi ${displayName},\n\nYour workspace is ready. Open the dashboard at ${webUrl}\n\nCheck your inbox for a separate email to verify your address.`,
-  })).catch(err => console.error('[auth:bootstrap] welcome email failed:', err));
+  Promise.all([getAppName(), getLogoUrl()])
+    .then(([an, logo]) =>
+      sendEmail({
+        to: user.email,
+        subject: `Welcome to ${an}!`,
+        html: welcomeEmail({ name: displayName, dashboardUrl: webUrl, appName: an, logoUrl: logo }),
+        text: `Hi ${displayName},\n\nYour workspace is ready. Open the dashboard at ${webUrl}\n\nCheck your inbox for a separate email to verify your address.`,
+      }),
+    )
+    .catch((err) => console.error('[auth:bootstrap] welcome email failed:', err));
 }
 
 function makeAuth() {
@@ -141,11 +155,11 @@ function makeAuth() {
     database: drizzleAdapter(db, {
       provider: 'pg',
       schema: {
-        user:         baUser,
-        session:      baSession,
-        account:      baAccount,
+        user: baUser,
+        session: baSession,
+        account: baAccount,
         verification: baVerification,
-        twoFactor:    baTwoFactor,
+        twoFactor: baTwoFactor,
       },
     }),
     secret,
@@ -196,7 +210,7 @@ function makeAuth() {
           subject: `Reset your ${an} password`,
           html: passwordResetEmail({ name: user.name, url, appName: an, ...(logo && { logoUrl: logo }) }),
           text: `Hi ${user.name},\n\nReset your password: ${url}\n\nThis link expires in 1 hour. If you did not request a reset, ignore this email.`,
-        }).catch(err => console.error('[password-reset] email failed:', err));
+        }).catch((err) => console.error('[password-reset] email failed:', err));
       },
     },
 
@@ -212,7 +226,7 @@ function makeAuth() {
           subject: `Confirm your ${an} email address`,
           html: verificationEmail({ name: user.name, url, appName: an, ...(logo && { logoUrl: logo }) }),
           text: `Hi ${user.name},\n\nVerify your email address:\n${url}\n\nThis link expires in 24 hours. If you didn't create an account, ignore this email.`,
-        }).catch(err => console.error('[auth:verification] email failed:', err));
+        }).catch((err) => console.error('[auth:verification] email failed:', err));
       },
     },
 
@@ -257,13 +271,14 @@ function makeAuth() {
           // sign-ups, the interceptor calls bootstrapNewUser() synchronously
           // before returning the response, so this hook is a no-op (the users
           // row already exists and bootstrapNewUser guards against double-runs).
-          after: async user => {
+          after: async (user) => {
             if (consumeInviteAccept(user.email)) return;
             const userAny = user as Record<string, unknown>;
             const firstName = (typeof userAny['firstName'] === 'string' ? userAny['firstName'] : '') || '';
-            const lastName  = (typeof userAny['lastName']  === 'string' ? userAny['lastName']  : '') || '';
-            await bootstrapNewUser({ id: user.id, email: user.email, name: user.name }, firstName, lastName)
-              .catch(err => console.error('[auth:bootstrap] hook fallback failed:', err));
+            const lastName = (typeof userAny['lastName'] === 'string' ? userAny['lastName'] : '') || '';
+            await bootstrapNewUser({ id: user.id, email: user.email, name: user.name }, firstName, lastName).catch(
+              (err) => console.error('[auth:bootstrap] hook fallback failed:', err),
+            );
           },
         },
       },

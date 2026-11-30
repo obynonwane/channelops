@@ -10,29 +10,34 @@ import { EmptyState } from '../../../components/EmptyState';
 import { DiscoveryBanner } from '../../../components/DiscoveryBanner';
 
 const STATUS_BADGE: Record<string, string> = {
-  draft:            'badge-draft',
+  draft: 'badge-draft',
   pending_approval: 'badge-pending',
-  scheduled:        'badge-scheduled',
-  sending:          'badge-pending',
-  sent:             'badge-sent',
-  failed:           'badge-failed',
-  cancelled:        'badge-cancelled',
+  scheduled: 'badge-scheduled',
+  sending: 'badge-pending',
+  sent: 'badge-sent',
+  failed: 'badge-failed',
+  cancelled: 'badge-cancelled',
 };
 
 const STATUS_LABEL: Record<string, string> = {
-  draft:            'Draft',
+  draft: 'Draft',
   pending_approval: 'Pending approval',
-  scheduled:        'Scheduled',
-  sending:          'Sending',
-  sent:             'Sent',
-  failed:           'Failed',
-  cancelled:        'Cancelled',
+  scheduled: 'Scheduled',
+  sending: 'Sending',
+  sent: 'Sent',
+  failed: 'Failed',
+  cancelled: 'Cancelled',
 };
 
 const TH: React.CSSProperties = {
-  padding: '10px 16px', textAlign: 'left', fontSize: 11, fontWeight: 500,
-  color: 'var(--color-text-secondary)', textTransform: 'uppercase',
-  letterSpacing: '0.05em', background: 'var(--color-surface-subtle)',
+  padding: '10px 16px',
+  textAlign: 'left',
+  fontSize: 11,
+  fontWeight: 500,
+  color: 'var(--color-text-secondary)',
+  textTransform: 'uppercase',
+  letterSpacing: '0.05em',
+  background: 'var(--color-surface-subtle)',
 };
 
 function SkeletonRows() {
@@ -40,9 +45,15 @@ function SkeletonRows() {
     <>
       {Array.from({ length: 5 }).map((_, i) => (
         <tr key={i} className="table-row">
-          <td style={{ padding: '0 16px' }}><div className="skeleton" style={{ width: '60%', height: 13 }} /></td>
-          <td style={{ padding: '0 16px' }}><div className="skeleton" style={{ width: 64, height: 20, borderRadius: 4 }} /></td>
-          <td style={{ padding: '0 16px' }}><div className="skeleton" style={{ width: 80, height: 13 }} /></td>
+          <td style={{ padding: '0 16px' }}>
+            <div className="skeleton" style={{ width: '60%', height: 13 }} />
+          </td>
+          <td style={{ padding: '0 16px' }}>
+            <div className="skeleton" style={{ width: 64, height: 20, borderRadius: 4 }} />
+          </td>
+          <td style={{ padding: '0 16px' }}>
+            <div className="skeleton" style={{ width: 80, height: 13 }} />
+          </td>
         </tr>
       ))}
     </>
@@ -68,13 +79,14 @@ export default function AnnouncementsPage() {
   useEffect(() => {
     if (!activeSpaceId) return;
     setLoading(true);
-    api.list(activeSpaceId)
-      .then(r => setRows(r.announcements))
+    api
+      .list(activeSpaceId)
+      .then((r) => setRows(r.announcements))
       .catch(() => {})
       .finally(() => setLoading(false));
   }, [activeSpaceId]);
 
-  const hasSent = rows.some(r => r.status === 'sent');
+  const hasSent = rows.some((r) => r.status === 'sent');
 
   return (
     <div className="p-4 md:p-8" style={{ maxWidth: 960 }}>
@@ -93,8 +105,12 @@ export default function AnnouncementsPage() {
         description="Messages sent to your partner channels."
         action={
           <div style={{ display: 'flex', gap: 8 }}>
-            <Link href="/announcements/templates" className="btn">Templates</Link>
-            <Link href="/announcements/new" className="btn btn-primary">Compose</Link>
+            <Link href="/announcements/templates" className="btn">
+              Templates
+            </Link>
+            <Link href="/announcements/new" className="btn btn-primary">
+              Compose
+            </Link>
           </div>
         }
       />
@@ -103,56 +119,106 @@ export default function AnnouncementsPage() {
         {!loading && rows.length === 0 ? (
           <EmptyState
             icon={
-              <svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="var(--color-text-disabled)" strokeWidth="1.5">
+              <svg
+                width="32"
+                height="32"
+                viewBox="0 0 32 32"
+                fill="none"
+                stroke="var(--color-text-disabled)"
+                strokeWidth="1.5"
+              >
                 <path d="M4 8h24M4 16h16M4 24h10" strokeLinecap="round" />
                 <path d="M26 20l4 4-4 4" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
             }
             message="No announcements yet."
-            action={<Link href="/announcements/new" className="btn btn-primary">Compose your first announcement</Link>}
+            action={
+              <Link href="/announcements/new" className="btn btn-primary">
+                Compose your first announcement
+              </Link>
+            }
           />
         ) : (
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead>
               <tr style={{ borderBottom: '1px solid var(--color-border)' }}>
-                {['Title', 'Status', 'Delivery', 'Created'].map(h => <th key={h} style={TH} className={h === 'Delivery' || h === 'Created' ? 'hidden sm:table-cell' : undefined}>{h}</th>)}
+                {['Title', 'Status', 'Delivery', 'Created'].map((h) => (
+                  <th
+                    key={h}
+                    style={TH}
+                    className={h === 'Delivery' || h === 'Created' ? 'hidden sm:table-cell' : undefined}
+                  >
+                    {h}
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody>
-              {loading ? <SkeletonRows /> : rows.map(r => (
-                <tr
-                  key={r.id}
-                  className="table-row"
-                  style={{ cursor: 'pointer' }}
-                  onClick={() => { window.location.href = `/announcements/${r.id}`; }}
-                >
-                  <td className="max-w-[170px] sm:max-w-[360px]" style={{ padding: '0 16px', fontSize: 13, fontWeight: 500, color: 'var(--color-text)' }}>
-                    <span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {r.title}
-                    </span>
-                    <DeliveryLine row={r} />
-                  </td>
-                  <td style={{ padding: '0 16px' }}>
-                    <span className={`badge ${STATUS_BADGE[r.status] ?? 'badge-draft'}`}>
-                      <span className="badge-dot" />
-                      {STATUS_LABEL[r.status] ?? r.status}
-                    </span>
-                  </td>
-                  <td className="hidden sm:table-cell" style={{ padding: '0 16px', fontSize: 12, color: 'var(--color-text-secondary)', whiteSpace: 'nowrap' }}>
-                    {r.status === 'sent' && typeof r.deliveredCount === 'number' ? (
-                      <span>
-                        {r.deliveredCount} channel{r.deliveredCount !== 1 ? 's' : ''}
-                        {(r.confirmedCount ?? 0) > 0 && (
-                          <span style={{ color: 'var(--color-brand)', marginLeft: 6 }}>· {r.confirmedCount} confirmed</span>
-                        )}
+              {loading ? (
+                <SkeletonRows />
+              ) : (
+                rows.map((r) => (
+                  <tr
+                    key={r.id}
+                    className="table-row"
+                    style={{ cursor: 'pointer' }}
+                    onClick={() => {
+                      window.location.href = `/announcements/${r.id}`;
+                    }}
+                  >
+                    <td
+                      className="max-w-[170px] sm:max-w-[360px]"
+                      style={{ padding: '0 16px', fontSize: 13, fontWeight: 500, color: 'var(--color-text)' }}
+                    >
+                      <span
+                        style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                      >
+                        {r.title}
                       </span>
-                    ) : '—'}
-                  </td>
-                  <td className="hidden sm:table-cell" style={{ padding: '0 16px', fontSize: 13, color: 'var(--color-text-secondary)', fontVariantNumeric: 'tabular-nums' }}>
-                    {fmtDate(r.createdAt)}
-                  </td>
-                </tr>
-              ))}
+                      <DeliveryLine row={r} />
+                    </td>
+                    <td style={{ padding: '0 16px' }}>
+                      <span className={`badge ${STATUS_BADGE[r.status] ?? 'badge-draft'}`}>
+                        <span className="badge-dot" />
+                        {STATUS_LABEL[r.status] ?? r.status}
+                      </span>
+                    </td>
+                    <td
+                      className="hidden sm:table-cell"
+                      style={{
+                        padding: '0 16px',
+                        fontSize: 12,
+                        color: 'var(--color-text-secondary)',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {r.status === 'sent' && typeof r.deliveredCount === 'number' ? (
+                        <span>
+                          {r.deliveredCount} channel{r.deliveredCount !== 1 ? 's' : ''}
+                          {(r.confirmedCount ?? 0) > 0 && (
+                            <span style={{ color: 'var(--color-brand)', marginLeft: 6 }}>
+                              · {r.confirmedCount} confirmed
+                            </span>
+                          )}
+                        </span>
+                      ) : (
+                        '—'
+                      )}
+                    </td>
+                    <td
+                      className="hidden sm:table-cell"
+                      style={{
+                        padding: '0 16px',
+                        fontSize: 13,
+                        color: 'var(--color-text-secondary)',
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
+                      {fmtDate(r.createdAt)}
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         )}

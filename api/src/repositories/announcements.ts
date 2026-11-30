@@ -27,11 +27,7 @@ export async function getAnnouncement(db: Db, id: string, orgId: string) {
   });
 }
 
-export async function listAnnouncements(
-  db: Db,
-  orgId: string,
-  spaceId?: string
-) {
+export async function listAnnouncements(db: Db, orgId: string, spaceId?: string) {
   const rows = await db.query.announcements.findMany({
     where: spaceId
       ? and(eq(announcements.orgId, orgId), eq(announcements.spaceId, spaceId))
@@ -39,9 +35,9 @@ export async function listAnnouncements(
     orderBy: [desc(announcements.createdAt)],
   });
 
-  if (rows.length === 0) return rows.map(r => ({ ...r, deliveredCount: 0, confirmedCount: 0 }));
+  if (rows.length === 0) return rows.map((r) => ({ ...r, deliveredCount: 0, confirmedCount: 0 }));
 
-  const ids = rows.map(r => r.id);
+  const ids = rows.map((r) => r.id);
 
   const [dlRows, ackRows] = await Promise.all([
     db
@@ -61,7 +57,7 @@ export async function listAnnouncements(
   for (const r of dlRows) dlMap.set(r.announcementId ?? '', r.cnt);
   for (const r of ackRows) ackMap.set(r.announcementId ?? '', r.cnt);
 
-  return rows.map(r => ({
+  return rows.map((r) => ({
     ...r,
     deliveredCount: dlMap.get(r.id) ?? 0,
     confirmedCount: ackMap.get(r.id) ?? 0,
@@ -82,7 +78,7 @@ export async function updateAnnouncement(
     requestAck?: boolean;
     ackDeadlineAt?: Date | null;
     updatedAt?: Date;
-  }
+  },
 ) {
   const [row] = await db
     .update(announcements)
@@ -98,7 +94,7 @@ export async function updateAnnouncementStatus(
   id: string,
   orgId: string,
   status: AnnouncementStatus,
-  extra?: { approvedBy?: string; sendAt?: Date | null }
+  extra?: { approvedBy?: string; sendAt?: Date | null },
 ) {
   const [row] = await db
     .update(announcements)
@@ -118,7 +114,7 @@ export async function upsertVariant(
   db: Db,
   announcementId: string,
   platform: Platform,
-  payload: Record<string, unknown>
+  payload: Record<string, unknown>,
 ) {
   const [row] = await db
     .insert(variants)
@@ -138,15 +134,8 @@ export async function getVariants(db: Db, announcementId: string) {
   });
 }
 
-export async function getVariantForPlatform(
-  db: Db,
-  announcementId: string,
-  platform: Platform
-) {
+export async function getVariantForPlatform(db: Db, announcementId: string, platform: Platform) {
   return db.query.variants.findFirst({
-    where: and(
-      eq(variants.announcementId, announcementId),
-      eq(variants.platform, platform)
-    ),
+    where: and(eq(variants.announcementId, announcementId), eq(variants.platform, platform)),
   });
 }

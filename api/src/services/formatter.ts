@@ -82,11 +82,7 @@ export type FormatResult = {
   payload: { title: string; text: string };
 };
 
-export async function formatForPlatform(
-  source: string,
-  platform: Platform,
-  title: string
-): Promise<FormatResult> {
+export async function formatForPlatform(source: string, platform: Platform, title: string): Promise<FormatResult> {
   const rules = PLATFORM_RULES[platform] ?? FALLBACK_RULES;
 
   const [formatModel, formatMaxTokensStr] = await Promise.all([
@@ -113,7 +109,7 @@ Output ONLY the reformatted message text — no explanations, no code fences, no
         },
       ],
     });
-    const textBlock = message.content.find(b => b.type === 'text');
+    const textBlock = message.content.find((b) => b.type === 'text');
     if (textBlock?.type === 'text') text = textBlock.text.trim();
   } catch (err) {
     // AI formatting failed — fall back to plain source text rather than crashing.
@@ -134,11 +130,9 @@ Output ONLY the reformatted message text — no explanations, no code fences, no
 export async function formatForPlatforms(
   source: string,
   title: string,
-  platforms: Platform[]
+  platforms: Platform[],
 ): Promise<FormatResult[]> {
-  return Promise.all(
-    platforms.map(p => formatForPlatform(source, p, title))
-  );
+  return Promise.all(platforms.map((p) => formatForPlatform(source, p, title)));
 }
 
 /**
@@ -166,7 +160,7 @@ export async function classifyMessage(source: string): Promise<{
       messages: [{ role: 'user', content: source }],
     });
 
-    const textBlock = msg.content.find(b => b.type === 'text');
+    const textBlock = msg.content.find((b) => b.type === 'text');
     const raw = textBlock?.type === 'text' ? textBlock.text.trim() : '{}';
     return JSON.parse(raw) as { tone: string; summary: string };
   } catch {

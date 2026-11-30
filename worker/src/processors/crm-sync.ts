@@ -27,13 +27,16 @@ type PartnerRecord = {
 async function fetchHubSpot(accessToken: string): Promise<PartnerRecord[]> {
   const res = await fetch(
     'https://api.hubapi.com/crm/v3/objects/contacts?properties=firstname,lastname,company,email&limit=100',
-    { headers: { Authorization: `Bearer ${accessToken}` } }
+    { headers: { Authorization: `Bearer ${accessToken}` } },
   );
   if (!res.ok) throw new Error(`HubSpot API error: ${res.status}`);
-  const data = await res.json() as { results: Array<{ id: string; properties: Record<string, string> }> };
-  return (data.results ?? []).map(r => ({
+  const data = (await res.json()) as { results: Array<{ id: string; properties: Record<string, string> }> };
+  return (data.results ?? []).map((r) => ({
     crmId: r.id,
-    name: [r.properties['firstname'], r.properties['lastname']].filter(Boolean).join(' ') || r.properties['company'] || `HubSpot Contact ${r.id}`,
+    name:
+      [r.properties['firstname'], r.properties['lastname']].filter(Boolean).join(' ') ||
+      r.properties['company'] ||
+      `HubSpot Contact ${r.id}`,
     email: r.properties['email'] || null,
     company: r.properties['company'] || null,
   }));
@@ -41,16 +44,16 @@ async function fetchHubSpot(accessToken: string): Promise<PartnerRecord[]> {
 
 async function fetchSalesforce(accessToken: string): Promise<PartnerRecord[]> {
   const q = encodeURIComponent('SELECT Id,FirstName,LastName,Account.Name,Email FROM Contact LIMIT 200');
-  const res = await fetch(
-    `https://login.salesforce.com/services/data/v58.0/query?q=${q}`,
-    { headers: { Authorization: `Bearer ${accessToken}` } }
-  );
+  const res = await fetch(`https://login.salesforce.com/services/data/v58.0/query?q=${q}`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
   if (!res.ok) throw new Error(`Salesforce API error: ${res.status}`);
-  const data = await res.json() as { records: Array<Record<string, unknown>> };
-  return (data.records ?? []).map(r => {
-    const acct = typeof r['Account'] === 'object' && r['Account'] !== null
-      ? (r['Account'] as Record<string, unknown>)['Name']
-      : undefined;
+  const data = (await res.json()) as { records: Array<Record<string, unknown>> };
+  return (data.records ?? []).map((r) => {
+    const acct =
+      typeof r['Account'] === 'object' && r['Account'] !== null
+        ? (r['Account'] as Record<string, unknown>)['Name']
+        : undefined;
     return {
       crmId: String(r['Id'] ?? ''),
       name: [r['FirstName'], r['LastName']].filter(Boolean).join(' ') || String(acct ?? '') || `SF Contact ${r['Id']}`,
@@ -61,13 +64,12 @@ async function fetchSalesforce(accessToken: string): Promise<PartnerRecord[]> {
 }
 
 async function fetchPipedrive(accessToken: string): Promise<PartnerRecord[]> {
-  const res = await fetch(
-    'https://api.pipedrive.com/v1/persons?limit=100',
-    { headers: { Authorization: `Bearer ${accessToken}` } }
-  );
+  const res = await fetch('https://api.pipedrive.com/v1/persons?limit=100', {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
   if (!res.ok) throw new Error(`Pipedrive API error: ${res.status}`);
-  const data = await res.json() as { data: Array<Record<string, unknown>> };
-  return (data.data ?? []).map(r => {
+  const data = (await res.json()) as { data: Array<Record<string, unknown>> };
+  return (data.data ?? []).map((r) => {
     const emails = (r['email'] as Array<{ value: string }> | undefined) ?? [];
     return {
       crmId: String(r['id'] ?? ''),
@@ -85,10 +87,10 @@ async function fetchAttio(accessToken: string): Promise<PartnerRecord[]> {
     body: JSON.stringify({ limit: 200 }),
   });
   if (!res.ok) throw new Error(`Attio API error: ${res.status}`);
-  const data = await res.json() as {
+  const data = (await res.json()) as {
     data: Array<{ id: { record_id: string }; values: Record<string, Array<{ value: unknown }>> }>;
   };
-  return (data.data ?? []).map(r => {
+  return (data.data ?? []).map((r) => {
     const firstName = String((r.values['first_name']?.[0]?.value as string | undefined) ?? '');
     const lastName = String((r.values['last_name']?.[0]?.value as string | undefined) ?? '');
     const email = r.values['email_addresses']?.[0]?.value;
@@ -111,12 +113,12 @@ async function fetchAirtable(meta: Record<string, unknown>): Promise<PartnerReco
 
   const res = await fetch(
     `https://api.airtable.com/v0/${encodeURIComponent(baseId)}/${encodeURIComponent(tableName)}?maxRecords=200`,
-    { headers: { Authorization: `Bearer ${accessToken}` } }
+    { headers: { Authorization: `Bearer ${accessToken}` } },
   );
   if (!res.ok) throw new Error(`Airtable API error: ${res.status}`);
-  const data = await res.json() as { records: Array<{ id: string; fields: Record<string, unknown> }> };
+  const data = (await res.json()) as { records: Array<{ id: string; fields: Record<string, unknown> }> };
 
-  return (data.records ?? []).map(r => {
+  return (data.records ?? []).map((r) => {
     const f = r.fields;
     const name =
       (typeof f['Name'] === 'string' ? f['Name'] : null) ??
@@ -124,8 +126,7 @@ async function fetchAirtable(meta: Record<string, unknown>): Promise<PartnerReco
       (typeof f['Contact Name'] === 'string' ? f['Contact Name'] : null) ??
       `Airtable Record ${r.id}`;
     const email =
-      (typeof f['Email'] === 'string' ? f['Email'] : null) ??
-      (typeof f['email'] === 'string' ? f['email'] : null);
+      (typeof f['Email'] === 'string' ? f['Email'] : null) ?? (typeof f['email'] === 'string' ? f['email'] : null);
     const company =
       (typeof f['Company'] === 'string' ? f['Company'] : null) ??
       (typeof f['Organization'] === 'string' ? f['Organization'] : null);
@@ -151,10 +152,15 @@ async function fetchNotion(meta: Record<string, unknown>): Promise<PartnerRecord
   });
   if (!res.ok) throw new Error(`Notion API error: ${res.status}`);
 
-  type NotionProp = { type: string; title?: Array<{ plain_text?: string }>; email?: string; rich_text?: Array<{ plain_text?: string }> };
-  const data = await res.json() as { results: Array<{ id: string; properties: Record<string, NotionProp> }> };
+  type NotionProp = {
+    type: string;
+    title?: Array<{ plain_text?: string }>;
+    email?: string;
+    rich_text?: Array<{ plain_text?: string }>;
+  };
+  const data = (await res.json()) as { results: Array<{ id: string; properties: Record<string, NotionProp> }> };
 
-  return (data.results ?? []).map(page => {
+  return (data.results ?? []).map((page) => {
     const props = page.properties;
     let name = `Notion Page ${page.id}`;
     let email: string | null = null;
@@ -224,12 +230,12 @@ export async function processCrmSync(data: CrmSyncJob): Promise<void> {
 
   let records: PartnerRecord[];
   try {
-    if (provider === 'hubspot')         records = await fetchHubSpot(accessToken);
+    if (provider === 'hubspot') records = await fetchHubSpot(accessToken);
     else if (provider === 'salesforce') records = await fetchSalesforce(accessToken);
-    else if (provider === 'pipedrive')  records = await fetchPipedrive(accessToken);
-    else if (provider === 'attio')      records = await fetchAttio(accessToken);
-    else if (provider === 'airtable')   records = await fetchAirtable(meta);
-    else if (provider === 'notion')     records = await fetchNotion(meta);
+    else if (provider === 'pipedrive') records = await fetchPipedrive(accessToken);
+    else if (provider === 'attio') records = await fetchAttio(accessToken);
+    else if (provider === 'airtable') records = await fetchAirtable(meta);
+    else if (provider === 'notion') records = await fetchNotion(meta);
     else throw new Error(`Unknown provider: ${provider}`);
   } catch (err) {
     console.error(`[crm-sync] fetch failed for ${provider}:`, err);
@@ -239,9 +245,7 @@ export async function processCrmSync(data: CrmSyncJob): Promise<void> {
 
   const synced = await syncPartners(db, orgId, provider, records);
 
-  await db.update(crmConnections)
-    .set({ lastSyncedAt: new Date() })
-    .where(eq(crmConnections.id, connectionId));
+  await db.update(crmConnections).set({ lastSyncedAt: new Date() }).where(eq(crmConnections.id, connectionId));
 
   console.log(`[crm-sync] ${provider} synced ${synced} contacts for org=${orgId}`);
 }

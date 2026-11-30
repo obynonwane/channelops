@@ -22,14 +22,14 @@ const connectSchema = z.object({
   fromEmail: z.string().email(),
 });
 
-emailRoute.get('/connections', async c => {
+emailRoute.get('/connections', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
   const connections = await getPlatformConnectionsByOrg(db, orgId, 'email');
   return c.json({ connections });
 });
 
-emailRoute.post('/connect', zValidator('json', connectSchema), async c => {
+emailRoute.post('/connect', zValidator('json', connectSchema), async (c) => {
   const orgId = c.get('orgId');
   const { domain, fromName, fromEmail } = c.req.valid('json');
   const db = getDb();
@@ -45,7 +45,7 @@ emailRoute.post('/connect', zValidator('json', connectSchema), async c => {
   return c.json({ connectionId: connection.id, connection }, 201);
 });
 
-emailRoute.get('/connections/:id/dns', async c => {
+emailRoute.get('/connections/:id/dns', async (c) => {
   const orgId = c.get('orgId');
   const id = c.req.param('id');
   const db = getDb();
@@ -90,7 +90,7 @@ emailRoute.get('/connections/:id/dns', async c => {
   });
 });
 
-emailRoute.post('/connections/:id/verify', async c => {
+emailRoute.post('/connections/:id/verify', async (c) => {
   const orgId = c.get('orgId');
   const id = c.req.param('id');
   const db = getDb();
@@ -111,8 +111,10 @@ emailRoute.post('/connections/:id/verify', async c => {
     let spfVerified = false;
     try {
       const txtRecords = await dns.resolveTxt(domain);
-      spfVerified = txtRecords.some(r => r.join('').includes('include:_spf.resend.com'));
-    } catch { /* DNS lookup failed — record not found */ }
+      spfVerified = txtRecords.some((r) => r.join('').includes('include:_spf.resend.com'));
+    } catch {
+      /* DNS lookup failed — record not found */
+    }
     records.push({ type: 'TXT', name: '@', verified: spfVerified });
 
     // DKIM — TXT record at resend._domainkey
@@ -120,26 +122,32 @@ emailRoute.post('/connections/:id/verify', async c => {
     try {
       await dns.resolveTxt(`resend._domainkey.${domain}`);
       dkimVerified = true;
-    } catch { /* not found */ }
+    } catch {
+      /* not found */
+    }
     records.push({ type: 'TXT', name: 'resend._domainkey', verified: dkimVerified });
 
     // DMARC — TXT record at _dmarc
     let dmarcVerified = false;
     try {
       const dmarcRecords = await dns.resolveTxt(`_dmarc.${domain}`);
-      dmarcVerified = dmarcRecords.some(r => r.join('').includes('v=DMARC1'));
-    } catch { /* not found */ }
+      dmarcVerified = dmarcRecords.some((r) => r.join('').includes('v=DMARC1'));
+    } catch {
+      /* not found */
+    }
     records.push({ type: 'TXT', name: '_dmarc', verified: dmarcVerified });
 
     // MX — feedback-smtp.resend.com
     let mxVerified = false;
     try {
       const mxRecords = await dns.resolveMx(domain);
-      mxVerified = mxRecords.some(r => r.exchange.includes('resend.com'));
-    } catch { /* not found */ }
+      mxVerified = mxRecords.some((r) => r.exchange.includes('resend.com'));
+    } catch {
+      /* not found */
+    }
     records.push({ type: 'MX', name: '@', verified: mxVerified });
 
-    allVerified = records.every(r => r.verified);
+    allVerified = records.every((r) => r.verified);
 
     if (allVerified && !meta?.['dnsVerified']) {
       // Persist the verified state so sends can proceed

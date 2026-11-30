@@ -18,15 +18,17 @@ function humanOrgRole(role: string | null) {
 
 function Badge({ children, accent }: { children: string; accent?: boolean }) {
   return (
-    <span style={{
-      display: 'inline-block',
-      padding: '2px 8px',
-      borderRadius: 4,
-      fontSize: 11,
-      fontWeight: 600,
-      background: accent ? 'var(--color-brand-light, #FEF0E7)' : 'var(--surface-sub, #F0EEE9)',
-      color: accent ? 'var(--color-brand, #C84000)' : 'var(--color-text-secondary)',
-    }}>
+    <span
+      style={{
+        display: 'inline-block',
+        padding: '2px 8px',
+        borderRadius: 4,
+        fontSize: 11,
+        fontWeight: 600,
+        background: accent ? 'var(--color-brand-light, #FEF0E7)' : 'var(--surface-sub, #F0EEE9)',
+        color: accent ? 'var(--color-brand, #C84000)' : 'var(--color-text-secondary)',
+      }}
+    >
       {children}
     </span>
   );
@@ -76,15 +78,15 @@ export default function TeamPage() {
   function addSpaceRow() {
     const first = allSpaces[0];
     if (!first) return;
-    setSpaceAssignments(prev => [...prev, { spaceId: first.id, role: 'space_operator' }]);
+    setSpaceAssignments((prev) => [...prev, { spaceId: first.id, role: 'space_operator' }]);
   }
 
   function updateSpaceRow(idx: number, patch: Partial<SpaceAssignment>) {
-    setSpaceAssignments(prev => prev.map((r, i) => i === idx ? { ...r, ...patch } : r));
+    setSpaceAssignments((prev) => prev.map((r, i) => (i === idx ? { ...r, ...patch } : r)));
   }
 
   function removeSpaceRow(idx: number) {
-    setSpaceAssignments(prev => prev.filter((_, i) => i !== idx));
+    setSpaceAssignments((prev) => prev.filter((_, i) => i !== idx));
   }
 
   async function handleInvite(e: React.FormEvent) {
@@ -114,7 +116,7 @@ export default function TeamPage() {
 
   async function handleRevoke(id: string) {
     await team.revokeInvite(id).catch(() => {});
-    setInvites(prev => prev.filter(i => i.id !== id));
+    setInvites((prev) => prev.filter((i) => i.id !== id));
   }
 
   async function handleResend(id: string) {
@@ -158,7 +160,11 @@ export default function TeamPage() {
           </p>
         </div>
         <button
-          onClick={() => { setShowForm(v => !v); setFormError(''); setFormSuccess(''); }}
+          onClick={() => {
+            setShowForm((v) => !v);
+            setFormError('');
+            setFormSuccess('');
+          }}
           className="btn btn-primary"
           style={{ padding: '8px 16px', fontSize: 13 }}
         >
@@ -167,44 +173,68 @@ export default function TeamPage() {
       </div>
 
       {formSuccess && (
-        <div style={{ padding: '10px 14px', background: '#DCFCE7', border: '1px solid #86EFAC', borderRadius: 8, fontSize: 13, color: '#15803D', marginBottom: 16 }}>
+        <div
+          style={{
+            padding: '10px 14px',
+            background: '#DCFCE7',
+            border: '1px solid #86EFAC',
+            borderRadius: 8,
+            fontSize: 13,
+            color: '#15803D',
+            marginBottom: 16,
+          }}
+        >
           {formSuccess}
         </div>
       )}
 
       {showForm && (
         <div style={{ ...card, padding: 20, marginBottom: 20 }}>
-          <p style={{ margin: '0 0 14px', fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--color-text-secondary)' }}>
+          <p
+            style={{
+              margin: '0 0 14px',
+              fontSize: 12,
+              fontWeight: 700,
+              textTransform: 'uppercase',
+              letterSpacing: '0.07em',
+              color: 'var(--color-text-secondary)',
+            }}
+          >
             New invite
           </p>
           <form onSubmit={handleInvite} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 500, marginBottom: 5 }}>
-                Email address
-              </label>
+              <label style={{ display: 'block', fontSize: 13, fontWeight: 500, marginBottom: 5 }}>Email address</label>
               <input
                 type="email"
                 required
                 className="input"
                 placeholder="colleague@company.com"
                 value={inviteEmail}
-                onChange={e => setInviteEmail(e.target.value)}
+                onChange={(e) => setInviteEmail(e.target.value)}
               />
             </div>
 
             <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer' }}>
-              <input
-                type="checkbox"
-                checked={inviteOrgAdmin}
-                onChange={e => setInviteOrgAdmin(e.target.checked)}
-              />
+              <input type="checkbox" checked={inviteOrgAdmin} onChange={(e) => setInviteOrgAdmin(e.target.checked)} />
               Grant org-level admin access
             </label>
 
             <div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
                 <p style={{ margin: 0, fontSize: 13, fontWeight: 500 }}>Space access</p>
-                <button type="button" onClick={addSpaceRow} style={{ fontSize: 12, color: 'var(--color-brand, #C84000)', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
+                <button
+                  type="button"
+                  onClick={addSpaceRow}
+                  style={{
+                    fontSize: 12,
+                    color: 'var(--color-brand, #C84000)',
+                    background: 'none',
+                    border: 'none',
+                    cursor: 'pointer',
+                    padding: 0,
+                  }}
+                >
                   + Add space
                 </button>
               </div>
@@ -220,27 +250,38 @@ export default function TeamPage() {
                   <select
                     className="input"
                     value={row.spaceId}
-                    onChange={e => updateSpaceRow(idx, { spaceId: e.target.value })}
+                    onChange={(e) => updateSpaceRow(idx, { spaceId: e.target.value })}
                     style={{ flex: 1 }}
                   >
-                    {allSpaces.map(s => (
-                      <option key={s.id} value={s.id}>{s.name}</option>
+                    {allSpaces.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
                     ))}
                   </select>
                   <select
                     className="input"
                     value={row.role}
-                    onChange={e => updateSpaceRow(idx, { role: e.target.value })}
+                    onChange={(e) => updateSpaceRow(idx, { role: e.target.value })}
                     style={{ width: 120 }}
                   >
-                    {SPACE_ROLES.map(r => (
-                      <option key={r.value} value={r.value}>{r.label}</option>
+                    {SPACE_ROLES.map((r) => (
+                      <option key={r.value} value={r.value}>
+                        {r.label}
+                      </option>
                     ))}
                   </select>
                   <button
                     type="button"
                     onClick={() => removeSpaceRow(idx)}
-                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-text-secondary)', fontSize: 16, padding: '0 4px' }}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      cursor: 'pointer',
+                      color: 'var(--color-text-secondary)',
+                      fontSize: 16,
+                      padding: '0 4px',
+                    }}
                   >
                     ×
                   </button>
@@ -249,7 +290,16 @@ export default function TeamPage() {
             </div>
 
             {formError && (
-              <div style={{ padding: '10px 12px', background: '#FEE2E2', border: '1px solid #FECACA', borderRadius: 6, fontSize: 13, color: '#DC2626' }}>
+              <div
+                style={{
+                  padding: '10px 12px',
+                  background: '#FEE2E2',
+                  border: '1px solid #FECACA',
+                  borderRadius: 6,
+                  fontSize: 13,
+                  color: '#DC2626',
+                }}
+              >
                 {formError}
               </div>
             )}
@@ -269,20 +319,27 @@ export default function TeamPage() {
       {/* Members */}
       <div style={card}>
         <div style={{ padding: '14px 18px', borderBottom: '1px solid var(--surface-border, #E0DDD7)' }}>
-          <p style={{ margin: 0, fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--color-text-secondary)' }}>
+          <p
+            style={{
+              margin: 0,
+              fontSize: 12,
+              fontWeight: 700,
+              textTransform: 'uppercase',
+              letterSpacing: '0.07em',
+              color: 'var(--color-text-secondary)',
+            }}
+          >
             Members
           </p>
         </div>
         {loading ? (
           <div style={{ padding: 18 }}>
-            {[1, 2].map(i => (
+            {[1, 2].map((i) => (
               <div key={i} className="skeleton" style={{ height: 20, marginBottom: 10, borderRadius: 4 }} />
             ))}
           </div>
         ) : members.length === 0 ? (
-          <p style={{ padding: 18, fontSize: 13, color: 'var(--color-text-secondary)', margin: 0 }}>
-            No members yet.
-          </p>
+          <p style={{ padding: 18, fontSize: 13, color: 'var(--color-text-secondary)', margin: 0 }}>No members yet.</p>
         ) : (
           members.map((m, i) => (
             <div
@@ -309,7 +366,16 @@ export default function TeamPage() {
       {invites.length > 0 && (
         <div style={card}>
           <div style={{ padding: '14px 18px', borderBottom: '1px solid var(--surface-border, #E0DDD7)' }}>
-            <p style={{ margin: 0, fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--color-text-secondary)' }}>
+            <p
+              style={{
+                margin: 0,
+                fontSize: 12,
+                fontWeight: 700,
+                textTransform: 'uppercase',
+                letterSpacing: '0.07em',
+                color: 'var(--color-text-secondary)',
+              }}
+            >
               Pending invites
             </p>
           </div>
@@ -333,13 +399,29 @@ export default function TeamPage() {
               <div style={{ display: 'flex', gap: 8 }}>
                 <button
                   onClick={() => handleResend(inv.id)}
-                  style={{ fontSize: 12, background: 'none', border: '1px solid var(--surface-border, #E0DDD7)', borderRadius: 6, padding: '5px 10px', cursor: 'pointer', color: 'var(--color-text-secondary)' }}
+                  style={{
+                    fontSize: 12,
+                    background: 'none',
+                    border: '1px solid var(--surface-border, #E0DDD7)',
+                    borderRadius: 6,
+                    padding: '5px 10px',
+                    cursor: 'pointer',
+                    color: 'var(--color-text-secondary)',
+                  }}
                 >
                   Resend
                 </button>
                 <button
                   onClick={() => handleRevoke(inv.id)}
-                  style={{ fontSize: 12, background: 'none', border: '1px solid #FECACA', borderRadius: 6, padding: '5px 10px', cursor: 'pointer', color: '#DC2626' }}
+                  style={{
+                    fontSize: 12,
+                    background: 'none',
+                    border: '1px solid #FECACA',
+                    borderRadius: 6,
+                    padding: '5px 10px',
+                    cursor: 'pointer',
+                    color: '#DC2626',
+                  }}
                 >
                   Revoke
                 </button>
@@ -357,8 +439,20 @@ export default function TeamPage() {
             Pass org ownership to another admin. You will become an admin.
           </p>
           <button
-            onClick={() => { setTransferModal(true); setTransferTarget(''); setTransferError(''); }}
-            style={{ padding: '7px 14px', borderRadius: 7, fontSize: 13, background: 'none', border: '1px solid #FECACA', color: '#DC2626', cursor: 'pointer' }}
+            onClick={() => {
+              setTransferModal(true);
+              setTransferTarget('');
+              setTransferError('');
+            }}
+            style={{
+              padding: '7px 14px',
+              borderRadius: 7,
+              fontSize: 13,
+              background: 'none',
+              border: '1px solid #FECACA',
+              color: '#DC2626',
+              cursor: 'pointer',
+            }}
           >
             Transfer ownership…
           </button>
@@ -368,44 +462,101 @@ export default function TeamPage() {
       {/* Transfer ownership modal */}
       {transferModal && (
         <div
-          style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-          onClick={e => { if (e.target === e.currentTarget) setTransferModal(false); }}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 50,
+            background: 'rgba(0,0,0,0.5)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setTransferModal(false);
+          }}
         >
-          <div style={{ width: '100%', maxWidth: 420, background: 'var(--surface, #fff)', border: '1px solid var(--surface-border)', borderRadius: 12, padding: 24 }}>
+          <div
+            style={{
+              width: '100%',
+              maxWidth: 420,
+              background: 'var(--surface, #fff)',
+              border: '1px solid var(--surface-border)',
+              borderRadius: 12,
+              padding: 24,
+            }}
+          >
             <h2 style={{ margin: '0 0 8px', fontSize: 16, fontWeight: 600 }}>Transfer ownership</h2>
             <p style={{ margin: '0 0 20px', fontSize: 13, color: 'var(--color-text-secondary)', lineHeight: 1.5 }}>
               Choose an org admin to become the new owner. You will become an admin.
             </p>
-            <label style={{ display: 'block', fontSize: 12, fontWeight: 500, marginBottom: 6, color: 'var(--color-text-secondary)' }}>
+            <label
+              style={{
+                display: 'block',
+                fontSize: 12,
+                fontWeight: 500,
+                marginBottom: 6,
+                color: 'var(--color-text-secondary)',
+              }}
+            >
               New owner
             </label>
             <select
               value={transferTarget}
-              onChange={e => setTransferTarget(e.target.value)}
-              style={{ width: '100%', padding: '9px 12px', borderRadius: 7, border: '1px solid var(--surface-border)', fontSize: 14, marginBottom: 16, background: 'var(--surface)' }}
+              onChange={(e) => setTransferTarget(e.target.value)}
+              style={{
+                width: '100%',
+                padding: '9px 12px',
+                borderRadius: 7,
+                border: '1px solid var(--surface-border)',
+                fontSize: 14,
+                marginBottom: 16,
+                background: 'var(--surface)',
+              }}
             >
               <option value="">Select an admin…</option>
               {members
-                .filter(m => m.orgRole === 'org_admin' && m.id !== currentUserId)
-                .map(m => (
-                  <option key={m.id} value={m.id}>{m.name} ({m.email})</option>
-                ))
-              }
+                .filter((m) => m.orgRole === 'org_admin' && m.id !== currentUserId)
+                .map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name} ({m.email})
+                  </option>
+                ))}
             </select>
             {transferError && <p style={{ fontSize: 13, color: '#DC2626', margin: '0 0 12px' }}>{transferError}</p>}
-            {members.filter(m => m.orgRole === 'org_admin' && m.id !== currentUserId).length === 0 && (
+            {members.filter((m) => m.orgRole === 'org_admin' && m.id !== currentUserId).length === 0 && (
               <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: '0 0 16px' }}>
                 No org admins to transfer to. Invite someone as an admin first.
               </p>
             )}
             <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
-              <button onClick={() => setTransferModal(false)} style={{ padding: '8px 16px', borderRadius: 7, fontSize: 13, background: 'none', border: '1px solid var(--surface-border)', cursor: 'pointer', color: 'var(--color-text-secondary)' }}>
+              <button
+                onClick={() => setTransferModal(false)}
+                style={{
+                  padding: '8px 16px',
+                  borderRadius: 7,
+                  fontSize: 13,
+                  background: 'none',
+                  border: '1px solid var(--surface-border)',
+                  cursor: 'pointer',
+                  color: 'var(--color-text-secondary)',
+                }}
+              >
                 Cancel
               </button>
               <button
                 onClick={handleTransferOwnership}
                 disabled={!transferTarget || transferring}
-                style={{ padding: '8px 18px', borderRadius: 7, fontSize: 13, fontWeight: 600, background: '#DC2626', border: 'none', color: '#fff', cursor: 'pointer', opacity: (!transferTarget || transferring) ? 0.5 : 1 }}
+                style={{
+                  padding: '8px 18px',
+                  borderRadius: 7,
+                  fontSize: 13,
+                  fontWeight: 600,
+                  background: '#DC2626',
+                  border: 'none',
+                  color: '#fff',
+                  cursor: 'pointer',
+                  opacity: !transferTarget || transferring ? 0.5 : 1,
+                }}
               >
                 {transferring ? 'Transferring…' : 'Transfer ownership'}
               </button>

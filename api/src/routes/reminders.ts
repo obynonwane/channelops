@@ -21,7 +21,7 @@ export const remindersRoute = new Hono<HonoEnv>();
 remindersRoute.use(orgContext);
 
 // List reminders (optionally filtered by spaceId)
-remindersRoute.get('/', async c => {
+remindersRoute.get('/', async (c) => {
   const orgId = c.get('orgId');
   const { spaceId } = c.req.query() as { spaceId?: string };
   const db = getDb();
@@ -34,7 +34,7 @@ remindersRoute.get('/', async c => {
 });
 
 // Get one reminder
-remindersRoute.get('/:id', async c => {
+remindersRoute.get('/:id', async (c) => {
   const orgId = c.get('orgId');
   const id = c.req.param('id');
   const db = getDb();
@@ -59,7 +59,7 @@ const createSchema = z.object({
 });
 
 // Create a reminder
-remindersRoute.post('/', zValidator('json', createSchema), async c => {
+remindersRoute.post('/', zValidator('json', createSchema), async (c) => {
   const { userId, orgId } = { userId: c.get('userId'), orgId: c.get('orgId') };
   const body = c.req.valid('json');
   const db = getDb();
@@ -86,56 +86,73 @@ remindersRoute.post('/', zValidator('json', createSchema), async c => {
     {
       repeat: { every: repeatMs },
       jobId: `reminder:${reminder.id}`,
-    }
+    },
   );
 
-  await logActivity(db, { orgId, actorId: userId, action: 'reminder.created', spaceId: body.spaceId, targetType: 'reminder', targetId: reminder.id, metadata: { title: body.title } });
+  await logActivity(db, {
+    orgId,
+    actorId: userId,
+    action: 'reminder.created',
+    spaceId: body.spaceId,
+    targetType: 'reminder',
+    targetId: reminder.id,
+    metadata: { title: body.title },
+  });
   return c.json({ reminder, targets }, 201);
 });
 
 // Pause / resume / end a reminder
-remindersRoute.post(
-  '/:id/:action',
-  async c => {
-    const orgId = c.get('orgId');
-    const id = c.req.param('id');
-    const action = c.req.param('action');
-    const db = getDb();
+remindersRoute.post('/:id/:action', async (c) => {
+  const orgId = c.get('orgId');
+  const id = c.req.param('id');
+  const action = c.req.param('action');
+  const db = getDb();
 
-    const statusMap: Record<string, 'active' | 'paused' | 'ended'> = {
-      pause: 'paused',
-      resume: 'active',
-      end: 'ended',
-    };
-    const status = statusMap[action];
-    if (!status) return c.json({ error: 'Unknown action' }, 400);
+  const statusMap: Record<string, 'active' | 'paused' | 'ended'> = {
+    pause: 'paused',
+    resume: 'active',
+    end: 'ended',
+  };
+  const status = statusMap[action];
+  if (!status) return c.json({ error: 'Unknown action' }, 400);
 
-    try {
-      const userId = c.get('userId');
-      const reminder = await updateReminderStatus(db, id, orgId, status);
+  try {
+    const userId = c.get('userId');
+    const reminder = await updateReminderStatus(db, id, orgId, status);
 
-      // Manage the BullMQ repeating job.
-      // For 'ended', remove the repeating job entirely.
-      // For 'paused'/'active', the DB status is the source of truth — the worker
-      // checks it before processing, so no queue-level pause is needed.
-      // (reminderQueue.pause() is a global operation that would stop ALL reminders.)
-      if (status === 'ended') {
-        await reminderQueue.removeRepeatable(`reminder:${id}`, { every: reminder.intervalHours * 3600000 });
-      }
-
-      const actionMap: Record<string, string> = { paused: 'reminder.paused', active: 'reminder.resumed', ended: 'reminder.ended' };
-      await logActivity(db, { orgId, actorId: userId, action: actionMap[status] ?? `reminder.${status}`, spaceId: reminder.spaceId, targetType: 'reminder', targetId: id, metadata: { title: reminder.title } });
-      return c.json({ reminder });
-    } catch (err) {
-      const msg = String(err);
-      const isNotFound = msg.toLowerCase().includes('not found') || msg.includes('404');
-      return c.json({ error: msg }, isNotFound ? 404 : 400);
+    // Manage the BullMQ repeating job.
+    // For 'ended', remove the repeating job entirely.
+    // For 'paused'/'active', the DB status is the source of truth — the worker
+    // checks it before processing, so no queue-level pause is needed.
+    // (reminderQueue.pause() is a global operation that would stop ALL reminders.)
+    if (status === 'ended') {
+      await reminderQueue.removeRepeatable(`reminder:${id}`, { every: reminder.intervalHours * 3600000 });
     }
+
+    const actionMap: Record<string, string> = {
+      paused: 'reminder.paused',
+      active: 'reminder.resumed',
+      ended: 'reminder.ended',
+    };
+    await logActivity(db, {
+      orgId,
+      actorId: userId,
+      action: actionMap[status] ?? `reminder.${status}`,
+      spaceId: reminder.spaceId,
+      targetType: 'reminder',
+      targetId: id,
+      metadata: { title: reminder.title },
+    });
+    return c.json({ reminder });
+  } catch (err) {
+    const msg = String(err);
+    const isNotFound = msg.toLowerCase().includes('not found') || msg.includes('404');
+    return c.json({ error: msg }, isNotFound ? 404 : 400);
   }
-);
+});
 
 // Mark a target acknowledged (called from webhook or manually)
-remindersRoute.post('/:id/targets/:channelId/ack', async c => {
+remindersRoute.post('/:id/targets/:channelId/ack', async (c) => {
   const orgId = c.get('orgId');
   const id = c.req.param('id');
   const channelId = c.req.param('channelId');

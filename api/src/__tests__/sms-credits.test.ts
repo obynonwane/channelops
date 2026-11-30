@@ -24,44 +24,66 @@ vi.mock('../database.js', () => ({
 }));
 
 vi.mock('../middleware/org-context.js', () => ({
-  orgContext: vi.fn(async (c: { get: (k: string) => string; set: (k: string, v: string) => void }, next: () => Promise<void>) => {
-    c.set('orgId', 'org-abc');
-    c.set('userId', 'user-abc');
-    await next();
-  }),
+  orgContext: vi.fn(
+    async (c: { get: (k: string) => string; set: (k: string, v: string) => void }, next: () => Promise<void>) => {
+      c.set('orgId', 'org-abc');
+      c.set('userId', 'user-abc');
+      await next();
+    },
+  ),
 }));
 
 vi.mock('../db/index.js', () => ({
   smsCreditAccounts: { orgId: 'org_id', balance: 'balance' },
   smsCreditTransactions: {},
-  smsNumbers:           { orgId: 'org_id', status: 'status', id: 'id' },
-  planConfigs:          { plan: 'plan', smsCreditMonthly: 'sms_credits_monthly', smsReservationCost3mo: 'sms_reservation_cost_3mo', smsReservationCost6mo: 'sms_reservation_cost_6mo', smsReservationCost12mo: 'sms_reservation_cost_12mo' },
-  orgs:                 { id: 'id', plan: 'plan' },
+  smsNumbers: { orgId: 'org_id', status: 'status', id: 'id' },
+  planConfigs: {
+    plan: 'plan',
+    smsCreditMonthly: 'sms_credits_monthly',
+    smsReservationCost3mo: 'sms_reservation_cost_3mo',
+    smsReservationCost6mo: 'sms_reservation_cost_6mo',
+    smsReservationCost12mo: 'sms_reservation_cost_12mo',
+  },
+  orgs: { id: 'id', plan: 'plan' },
 }));
 
 import { smsCreditRoute, smsNumberRoute } from '../routes/sms-credits.js';
 import { getDb } from '../database.js';
 
 function makeDb(overrides: Record<string, unknown> = {}) {
-  return getDb() as ReturnType<typeof getDb> & Record<string, unknown> & { query: { smsCreditAccounts: { findFirst: ReturnType<typeof vi.fn> }; smsNumbers: { findFirst: ReturnType<typeof vi.fn> } } };
+  return getDb() as ReturnType<typeof getDb> &
+    Record<string, unknown> & {
+      query: {
+        smsCreditAccounts: { findFirst: ReturnType<typeof vi.fn> };
+        smsNumbers: { findFirst: ReturnType<typeof vi.fn> };
+      };
+    };
 }
 
 async function callCredit(method: string, path: string, body?: unknown): Promise<Response> {
   const init: RequestInit = { method };
-  if (body !== undefined) { init.headers = { 'Content-Type': 'application/json' }; init.body = JSON.stringify(body); }
+  if (body !== undefined) {
+    init.headers = { 'Content-Type': 'application/json' };
+    init.body = JSON.stringify(body);
+  }
   return smsCreditRoute.fetch(new Request(`http://localhost${path}`, init));
 }
 
 async function callNumber(method: string, path: string, body?: unknown): Promise<Response> {
   const init: RequestInit = { method };
-  if (body !== undefined) { init.headers = { 'Content-Type': 'application/json' }; init.body = JSON.stringify(body); }
+  if (body !== undefined) {
+    init.headers = { 'Content-Type': 'application/json' };
+    init.body = JSON.stringify(body);
+  }
   return smsNumberRoute.fetch(new Request(`http://localhost${path}`, init));
 }
 
 // ─── GET /api/sms/credits ─────────────────────────────────────────────────────
 
 describe('GET /api/sms/credits', () => {
-  beforeEach(() => { vi.clearAllMocks(); });
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
 
   it('returns balance 0 and empty transactions when no account', async () => {
     mockSelect.mockImplementation(() => ({
@@ -74,7 +96,7 @@ describe('GET /api/sms/credits', () => {
 
     const res = await callCredit('GET', '/');
     expect(res.status).toBe(200);
-    const data = await res.json() as { balance: number; transactions: unknown[] };
+    const data = (await res.json()) as { balance: number; transactions: unknown[] };
     expect(data.balance).toBe(0);
     expect(data.transactions).toEqual([]);
   });
@@ -84,9 +106,7 @@ describe('GET /api/sms/credits', () => {
     mockSelect.mockImplementation(() => ({
       from: vi.fn().mockReturnValue({
         where: vi.fn().mockReturnValue({
-          limit: vi.fn().mockResolvedValue(
-            callCount++ === 0 ? [{ balance: 500 }] : []
-          ),
+          limit: vi.fn().mockResolvedValue(callCount++ === 0 ? [{ balance: 500 }] : []),
           orderBy: vi.fn().mockReturnValue({
             limit: vi.fn().mockResolvedValue([{ id: 'txn-1', type: 'purchase', amount: 500 }]),
           }),
@@ -102,7 +122,9 @@ describe('GET /api/sms/credits', () => {
 // ─── POST /api/sms/credits/purchase ──────────────────────────────────────────
 
 describe('POST /api/sms/credits/purchase', () => {
-  beforeEach(() => { vi.clearAllMocks(); });
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
 
   it('returns 400 for unknown block', async () => {
     const res = await callCredit('POST', '/purchase', { block: 'mega' });
@@ -111,11 +133,15 @@ describe('POST /api/sms/credits/purchase', () => {
 
   it('adds 500 credits for starter block (no existing account)', async () => {
     // Plan config lookup for getSmsBlockSize (before transaction)
-    mockSelect.mockReturnValueOnce({ from: vi.fn(() => ({ where: vi.fn(() => ({ limit: vi.fn().mockResolvedValue([{ smsCredits: 500 }]) })) })) });
+    mockSelect.mockReturnValueOnce({
+      from: vi.fn(() => ({ where: vi.fn(() => ({ limit: vi.fn().mockResolvedValue([{ smsCredits: 500 }]) })) })),
+    });
 
     mockTx.mockImplementation(async (fn: (tx: unknown) => Promise<void>) => {
       const tx = {
-        select: vi.fn(() => ({ from: vi.fn(() => ({ where: vi.fn(() => ({ limit: vi.fn().mockResolvedValue([]) })) })) })),
+        select: vi.fn(() => ({
+          from: vi.fn(() => ({ where: vi.fn(() => ({ limit: vi.fn().mockResolvedValue([]) })) })),
+        })),
         insert: vi.fn(() => ({ values: vi.fn().mockResolvedValue([{ balance: 500 }]) })),
         update: vi.fn(() => ({ set: vi.fn(() => ({ where: vi.fn().mockResolvedValue([]) })) })),
       };
@@ -124,18 +150,22 @@ describe('POST /api/sms/credits/purchase', () => {
 
     const res = await callCredit('POST', '/purchase', { block: 'starter' });
     expect(res.status).toBe(200);
-    const data = await res.json() as { balance: number; added: number };
+    const data = (await res.json()) as { balance: number; added: number };
     expect(data.added).toBe(500);
     expect(data.balance).toBe(500);
   });
 
   it('adds 2000 credits for standard block', async () => {
     // Plan config lookup for getSmsBlockSize (before transaction)
-    mockSelect.mockReturnValueOnce({ from: vi.fn(() => ({ where: vi.fn(() => ({ limit: vi.fn().mockResolvedValue([{ smsCredits: 2000 }]) })) })) });
+    mockSelect.mockReturnValueOnce({
+      from: vi.fn(() => ({ where: vi.fn(() => ({ limit: vi.fn().mockResolvedValue([{ smsCredits: 2000 }]) })) })),
+    });
 
     mockTx.mockImplementation(async (fn: (tx: unknown) => Promise<void>) => {
       const tx = {
-        select: vi.fn(() => ({ from: vi.fn(() => ({ where: vi.fn(() => ({ limit: vi.fn().mockResolvedValue([{ balance: 0 }]) })) })) })),
+        select: vi.fn(() => ({
+          from: vi.fn(() => ({ where: vi.fn(() => ({ limit: vi.fn().mockResolvedValue([{ balance: 0 }]) })) })),
+        })),
         insert: vi.fn(() => ({ values: vi.fn().mockResolvedValue([]) })),
         update: vi.fn(() => ({ set: vi.fn(() => ({ where: vi.fn().mockResolvedValue([]) })) })),
       };
@@ -144,7 +174,7 @@ describe('POST /api/sms/credits/purchase', () => {
 
     const res = await callCredit('POST', '/purchase', { block: 'standard' });
     expect(res.status).toBe(200);
-    const data = await res.json() as { added: number };
+    const data = (await res.json()) as { added: number };
     expect(data.added).toBe(2000);
   });
 });
@@ -152,7 +182,9 @@ describe('POST /api/sms/credits/purchase', () => {
 // ─── GET /api/sms/number ─────────────────────────────────────────────────────
 
 describe('GET /api/sms/number', () => {
-  beforeEach(() => { vi.clearAllMocks(); });
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
 
   it('returns status none when no active number', async () => {
     mockSelect.mockImplementation(() => ({
@@ -165,7 +197,7 @@ describe('GET /api/sms/number', () => {
 
     const res = await callNumber('GET', '/');
     expect(res.status).toBe(200);
-    const data = await res.json() as { status: string };
+    const data = (await res.json()) as { status: string };
     expect(data.status).toBe('none');
   });
 
@@ -174,16 +206,21 @@ describe('GET /api/sms/number', () => {
     mockSelect.mockImplementation(() => ({
       from: vi.fn().mockReturnValue({
         where: vi.fn().mockReturnValue({
-          limit: vi.fn().mockResolvedValue([{
-            id: 'num-1', phoneNumber: '+14155550123', status: 'active', expiresAt,
-          }]),
+          limit: vi.fn().mockResolvedValue([
+            {
+              id: 'num-1',
+              phoneNumber: '+14155550123',
+              status: 'active',
+              expiresAt,
+            },
+          ]),
         }),
       }),
     }));
 
     const res = await callNumber('GET', '/');
     expect(res.status).toBe(200);
-    const data = await res.json() as { phoneNumber: string; daysRemaining: number };
+    const data = (await res.json()) as { phoneNumber: string; daysRemaining: number };
     expect(data.phoneNumber).toBe('+14155550123');
     expect(data.daysRemaining).toBeGreaterThan(0);
   });
@@ -217,16 +254,14 @@ describe('POST /api/sms/number/activate', () => {
     mockSelect.mockImplementation(() => ({
       from: vi.fn().mockReturnValue({
         where: vi.fn().mockReturnValue({
-          limit: vi.fn().mockResolvedValue(
-            callCount++ === 0 ? [] : [{ balance: 10 }]
-          ),
+          limit: vi.fn().mockResolvedValue(callCount++ === 0 ? [] : [{ balance: 10 }]),
         }),
       }),
     }));
 
     const res = await callNumber('POST', '/activate', { months: 12 });
     expect(res.status).toBe(402);
-    const data = await res.json() as { error: string };
+    const data = (await res.json()) as { error: string };
     expect(data.error).toContain('Insufficient');
   });
 
@@ -243,16 +278,14 @@ describe('POST /api/sms/number/activate', () => {
     mockSelect.mockImplementation(() => ({
       from: vi.fn().mockReturnValue({
         where: vi.fn().mockReturnValue({
-          limit: vi.fn().mockResolvedValue(
-            selectCallCount++ === 0 ? [] : [{ balance: 200 }]
-          ),
+          limit: vi.fn().mockResolvedValue(selectCallCount++ === 0 ? [] : [{ balance: 200 }]),
         }),
       }),
     }));
 
     const res = await callNumber('POST', '/activate', { months: 12 });
     expect(res.status).toBe(503);
-    const data = await res.json() as { error: string };
+    const data = (await res.json()) as { error: string };
     expect(data.error).toContain('not configured');
   });
 
@@ -261,21 +294,22 @@ describe('POST /api/sms/number/activate', () => {
     mockSelect.mockImplementation(() => ({
       from: vi.fn().mockReturnValue({
         where: vi.fn().mockReturnValue({
-          limit: vi.fn().mockResolvedValue(
-            selectCallCount++ === 0 ? [] : [{ balance: 200 }]
-          ),
+          limit: vi.fn().mockResolvedValue(selectCallCount++ === 0 ? [] : [{ balance: 200 }]),
         }),
       }),
     }));
 
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
-      ok: false,
-      json: () => Promise.resolve({ message: 'No numbers available' }),
-    }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: false,
+        json: () => Promise.resolve({ message: 'No numbers available' }),
+      }),
+    );
 
     const res = await callNumber('POST', '/activate', { months: 12 });
     expect(res.status).toBe(502);
-    const data = await res.json() as { error: string };
+    const data = (await res.json()) as { error: string };
     expect(data.error).toContain('No numbers available');
   });
 
@@ -284,9 +318,7 @@ describe('POST /api/sms/number/activate', () => {
     mockSelect.mockImplementation(() => ({
       from: vi.fn().mockReturnValue({
         where: vi.fn().mockReturnValue({
-          limit: vi.fn().mockResolvedValue(
-            selectCallCount++ === 0 ? [] : [{ balance: 100 }]
-          ),
+          limit: vi.fn().mockResolvedValue(selectCallCount++ === 0 ? [] : [{ balance: 100 }]),
         }),
       }),
     }));
@@ -299,14 +331,17 @@ describe('POST /api/sms/number/activate', () => {
       await fn(tx);
     });
 
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
-      ok: true,
-      json: () => Promise.resolve({ sid: 'PNxxx', phone_number: '+14155550200' }),
-    }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve({ sid: 'PNxxx', phone_number: '+14155550200' }),
+      }),
+    );
 
     const res = await callNumber('POST', '/activate', { months: 3 });
     expect(res.status).toBe(200);
-    const data = await res.json() as { balance: number };
+    const data = (await res.json()) as { balance: number };
     expect(data.balance).toBe(55); // 100 - 45
   });
 
@@ -315,9 +350,7 @@ describe('POST /api/sms/number/activate', () => {
     mockSelect.mockImplementation(() => ({
       from: vi.fn().mockReturnValue({
         where: vi.fn().mockReturnValue({
-          limit: vi.fn().mockResolvedValue(
-            selectCallCount++ === 0 ? [] : [{ balance: 200 }]
-          ),
+          limit: vi.fn().mockResolvedValue(selectCallCount++ === 0 ? [] : [{ balance: 200 }]),
         }),
       }),
     }));
@@ -330,14 +363,17 @@ describe('POST /api/sms/number/activate', () => {
       await fn(tx);
     });
 
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
-      ok: true,
-      json: () => Promise.resolve({ sid: 'PNabc123', phone_number: '+14155550199' }),
-    }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve({ sid: 'PNabc123', phone_number: '+14155550199' }),
+      }),
+    );
 
     const res = await callNumber('POST', '/activate', { months: 12 });
     expect(res.status).toBe(200);
-    const data = await res.json() as { phoneNumber: string; balance: number };
+    const data = (await res.json()) as { phoneNumber: string; balance: number };
     expect(data.phoneNumber).toBe('+14155550199');
     expect(data.balance).toBe(50); // 200 - 150
   });
@@ -372,8 +408,15 @@ describe('POST /api/sms/number/renew', () => {
         where: vi.fn().mockReturnValue({
           limit: vi.fn().mockResolvedValue(
             selectCallCount++ === 0
-              ? [{ id: 'num-1', phoneNumber: '+14155550123', status: 'active', expiresAt: new Date('2027-01-01T00:00:00Z') }]
-              : [{ balance: 10 }]
+              ? [
+                  {
+                    id: 'num-1',
+                    phoneNumber: '+14155550123',
+                    status: 'active',
+                    expiresAt: new Date('2027-01-01T00:00:00Z'),
+                  },
+                ]
+              : [{ balance: 10 }],
           ),
         }),
       }),
@@ -381,7 +424,7 @@ describe('POST /api/sms/number/renew', () => {
 
     const res = await callNumber('POST', '/renew', { months: 6 });
     expect(res.status).toBe(402);
-    const data = await res.json() as { error: string };
+    const data = (await res.json()) as { error: string };
     expect(data.error).toContain('Insufficient');
   });
 
@@ -391,11 +434,13 @@ describe('POST /api/sms/number/renew', () => {
     mockSelect.mockImplementation(() => ({
       from: vi.fn().mockReturnValue({
         where: vi.fn().mockReturnValue({
-          limit: vi.fn().mockResolvedValue(
-            selectCallCount++ === 0
-              ? [{ id: 'num-1', phoneNumber: '+14155550123', status: 'active', expiresAt: currentExpiry }]
-              : [{ balance: 200 }]
-          ),
+          limit: vi
+            .fn()
+            .mockResolvedValue(
+              selectCallCount++ === 0
+                ? [{ id: 'num-1', phoneNumber: '+14155550123', status: 'active', expiresAt: currentExpiry }]
+                : [{ balance: 200 }],
+            ),
         }),
       }),
     }));
@@ -410,7 +455,7 @@ describe('POST /api/sms/number/renew', () => {
 
     const res = await callNumber('POST', '/renew', { months: 6 });
     expect(res.status).toBe(200);
-    const data = await res.json() as { expiresAt: string; balance: number };
+    const data = (await res.json()) as { expiresAt: string; balance: number };
     // expiresAt should be 6 months after currentExpiry (2027-07-01)
     expect(new Date(data.expiresAt).getFullYear()).toBe(2027);
     expect(new Date(data.expiresAt).getMonth()).toBe(6); // July = month index 6
@@ -444,7 +489,11 @@ describe('DELETE /api/sms/number', () => {
     mockSelect.mockImplementation(() => ({
       from: vi.fn().mockReturnValue({
         where: vi.fn().mockReturnValue({
-          limit: vi.fn().mockResolvedValue([{ id: 'num-1', twilioNumberSid: 'PNabc', phoneNumber: '+14155550123', status: 'active' }]),
+          limit: vi
+            .fn()
+            .mockResolvedValue([
+              { id: 'num-1', twilioNumberSid: 'PNabc', phoneNumber: '+14155550123', status: 'active' },
+            ]),
         }),
       }),
     }));
@@ -458,11 +507,11 @@ describe('DELETE /api/sms/number', () => {
 
     const res = await callNumber('DELETE', '/');
     expect(res.status).toBe(200);
-    const data = await res.json() as { ok: boolean };
+    const data = (await res.json()) as { ok: boolean };
     expect(data.ok).toBe(true);
     expect(mockFetch).toHaveBeenCalledWith(
       expect.stringContaining('PNabc'),
-      expect.objectContaining({ method: 'DELETE' })
+      expect.objectContaining({ method: 'DELETE' }),
     );
   });
 
@@ -470,7 +519,11 @@ describe('DELETE /api/sms/number', () => {
     mockSelect.mockImplementation(() => ({
       from: vi.fn().mockReturnValue({
         where: vi.fn().mockReturnValue({
-          limit: vi.fn().mockResolvedValue([{ id: 'num-2', twilioNumberSid: 'PNerr', phoneNumber: '+14155550124', status: 'active' }]),
+          limit: vi
+            .fn()
+            .mockResolvedValue([
+              { id: 'num-2', twilioNumberSid: 'PNerr', phoneNumber: '+14155550124', status: 'active' },
+            ]),
         }),
       }),
     }));

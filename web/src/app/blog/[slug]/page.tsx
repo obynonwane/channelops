@@ -2,12 +2,12 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { PublicPage } from '../../../components/PublicLayout';
 
-const INK     = '#0F0E0C';
-const MED     = '#3D3B38';
-const SUB     = '#6B6560';
-const BORDER  = '#E0DDD7';
-const ACCENT  = '#C84000';
-const INTER   = "'Inter', system-ui, sans-serif";
+const INK = '#0F0E0C';
+const MED = '#3D3B38';
+const SUB = '#6B6560';
+const BORDER = '#E0DDD7';
+const ACCENT = '#C84000';
+const INTER = "'Inter', system-ui, sans-serif";
 const FRAUNCES = "'Fraunces', Georgia, serif";
 
 interface BlogPost {
@@ -29,7 +29,7 @@ async function getPost(slug: string): Promise<BlogPost | null> {
     const res = await fetch(`${apiUrl}/api/blog/${encodeURIComponent(slug)}`, { next: { revalidate: 60 } });
     if (res.status === 404) return null;
     if (!res.ok) return null;
-    return (await res.json() as { post: BlogPost }).post;
+    return ((await res.json()) as { post: BlogPost }).post;
   } catch {
     return null;
   }
@@ -51,22 +51,36 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
         <header style={{ maxWidth: 760, margin: '0 auto', padding: '72px 24px 48px', textAlign: 'center' }}>
           {post.tags.length > 0 && (
             <div style={{ display: 'flex', gap: 6, justifyContent: 'center', flexWrap: 'wrap', marginBottom: 20 }}>
-              {post.tags.map(tag => (
-                <span key={tag} style={{
-                  fontFamily: INTER, fontSize: 11, fontWeight: 600,
-                  color: ACCENT, background: '#FEF0E7',
-                  padding: '3px 10px', borderRadius: 4, letterSpacing: '0.03em',
-                }}>
+              {post.tags.map((tag) => (
+                <span
+                  key={tag}
+                  style={{
+                    fontFamily: INTER,
+                    fontSize: 11,
+                    fontWeight: 600,
+                    color: ACCENT,
+                    background: '#FEF0E7',
+                    padding: '3px 10px',
+                    borderRadius: 4,
+                    letterSpacing: '0.03em',
+                  }}
+                >
                   {tag}
                 </span>
               ))}
             </div>
           )}
-          <h1 style={{
-            fontFamily: FRAUNCES, fontSize: 'clamp(28px, 4vw, 48px)',
-            fontWeight: 700, lineHeight: 1.1, letterSpacing: '-0.025em',
-            color: INK, margin: '0 0 20px',
-          }}>
+          <h1
+            style={{
+              fontFamily: FRAUNCES,
+              fontSize: 'clamp(28px, 4vw, 48px)',
+              fontWeight: 700,
+              lineHeight: 1.1,
+              letterSpacing: '-0.025em',
+              color: INK,
+              margin: '0 0 20px',
+            }}
+          >
             {post.title}
           </h1>
           {post.excerpt && (
@@ -98,7 +112,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
         )}
 
         {/* Divider */}
-        <div style={{ maxWidth: 760, margin: '0 auto', padding: '0 24px', borderBottom: `1px solid ${BORDER}` }}/>
+        <div style={{ maxWidth: 760, margin: '0 auto', padding: '0 24px', borderBottom: `1px solid ${BORDER}` }} />
 
         {/* Content */}
         <div
@@ -109,11 +123,19 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
 
         {/* Back link */}
         <div style={{ maxWidth: 760, margin: '0 auto', padding: '0 24px 80px' }}>
-          <Link href="/blog" style={{
-            fontFamily: INTER, fontSize: 14, fontWeight: 500,
-            color: ACCENT, textDecoration: 'none',
-            display: 'inline-flex', alignItems: 'center', gap: 6,
-          }}>
+          <Link
+            href="/blog"
+            style={{
+              fontFamily: INTER,
+              fontSize: 14,
+              fontWeight: 500,
+              color: ACCENT,
+              textDecoration: 'none',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+            }}
+          >
             ← Back to blog
           </Link>
         </div>

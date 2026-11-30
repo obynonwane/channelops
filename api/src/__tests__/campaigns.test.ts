@@ -8,7 +8,17 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { app } from '../app.js';
 import { getDb } from '../database.js';
-import { baUser, baSession, users, orgs, spaces, spaceMembers, campaigns, campaignAnnouncements, auditLog } from '../db/index.js';
+import {
+  baUser,
+  baSession,
+  users,
+  orgs,
+  spaces,
+  spaceMembers,
+  campaigns,
+  campaignAnnouncements,
+  auditLog,
+} from '../db/index.js';
 import { eq, inArray } from 'drizzle-orm';
 
 const TEST_EMAIL = `vitest-campaigns-${Date.now()}@example.com`;
@@ -61,7 +71,7 @@ beforeAll(async () => {
     }),
   );
   expect(signUpRes.status, 'sign-up must succeed in beforeAll').toBe(200);
-  const signUpBody = await signUpRes.json() as { user: { id: string } };
+  const signUpBody = (await signUpRes.json()) as { user: { id: string } };
   createdUserId = signUpBody.user.id;
 
   const setCookieHeader = signUpRes.headers.get('set-cookie') ?? '';
@@ -82,9 +92,17 @@ afterAll(async () => {
   const appUser = await db.query.users.findFirst({ where: eq(users.id, createdUserId) });
   if (appUser?.orgId) {
     // Clean up campaigns and campaign announcements
-    const orgCampaigns = await db.select({ id: campaigns.id }).from(campaigns).where(eq(campaigns.orgId, appUser.orgId));
+    const orgCampaigns = await db
+      .select({ id: campaigns.id })
+      .from(campaigns)
+      .where(eq(campaigns.orgId, appUser.orgId));
     if (orgCampaigns.length > 0) {
-      await db.delete(campaignAnnouncements).where(inArray(campaignAnnouncements.campaignId, orgCampaigns.map(c => c.id)));
+      await db.delete(campaignAnnouncements).where(
+        inArray(
+          campaignAnnouncements.campaignId,
+          orgCampaigns.map((c) => c.id),
+        ),
+      );
     }
     await db.delete(campaigns).where(eq(campaigns.orgId, appUser.orgId));
     await db.delete(auditLog).where(eq(auditLog.orgId, appUser.orgId));
@@ -101,7 +119,7 @@ describe('GET /api/campaigns', () => {
   it('returns 200 with campaigns array', async () => {
     const res = await apiGet('/api/campaigns');
     expect(res.status).toBe(200);
-    const body = await res.json() as { campaigns: unknown[] };
+    const body = (await res.json()) as { campaigns: unknown[] };
     expect(Array.isArray(body.campaigns)).toBe(true);
   });
 
@@ -122,7 +140,7 @@ describe('POST /api/campaigns', () => {
     });
 
     expect(res.status).toBe(201);
-    const body = await res.json() as { campaign: { id: string; name: string; status: string } };
+    const body = (await res.json()) as { campaign: { id: string; name: string; status: string } };
     expect(body.campaign.id).toBeTruthy();
     expect(body.campaign.name).toBe('Q4 Campaign');
     expect(body.campaign.status).toBe('draft');
@@ -152,8 +170,8 @@ describe('GET /api/campaigns?spaceId=', () => {
   it('filters by spaceId and returns the created campaign', async () => {
     const res = await apiGet(`/api/campaigns?spaceId=${createdSpaceId}`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { campaigns: { id: string }[] };
-    const ids = body.campaigns.map(c => c.id);
+    const body = (await res.json()) as { campaigns: { id: string }[] };
+    const ids = body.campaigns.map((c) => c.id);
     expect(ids).toContain(createdCampaignId);
   });
 });
@@ -162,7 +180,7 @@ describe('GET /api/campaigns/:id', () => {
   it('returns the campaign with an empty announcements list', async () => {
     const res = await apiGet(`/api/campaigns/${createdCampaignId}`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { campaign: { id: string; name: string }; announcements: unknown[] };
+    const body = (await res.json()) as { campaign: { id: string; name: string }; announcements: unknown[] };
     expect(body.campaign.id).toBe(createdCampaignId);
     expect(body.campaign.name).toBe('Q4 Campaign');
     expect(Array.isArray(body.announcements)).toBe(true);
@@ -180,7 +198,7 @@ describe('PUT /api/campaigns/:id', () => {
       name: 'Updated Campaign',
     });
     expect(res.status).toBe(200);
-    const body = await res.json() as { campaign: { name: string } };
+    const body = (await res.json()) as { campaign: { name: string } };
     expect(body.campaign.name).toBe('Updated Campaign');
   });
 
@@ -189,7 +207,7 @@ describe('PUT /api/campaigns/:id', () => {
       status: 'active',
     });
     expect(res.status).toBe(200);
-    const body = await res.json() as { campaign: { status: string } };
+    const body = (await res.json()) as { campaign: { status: string } };
     expect(body.campaign.status).toBe('active');
   });
 
@@ -203,7 +221,7 @@ describe('DELETE /api/campaigns/:id', () => {
   it('deletes the campaign and returns ok', async () => {
     const res = await apiDelete(`/api/campaigns/${createdCampaignId}`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { ok: boolean };
+    const body = (await res.json()) as { ok: boolean };
     expect(body.ok).toBe(true);
   });
 

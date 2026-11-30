@@ -54,7 +54,18 @@ import { managedBotsRoute } from './routes/managed-bots.js';
 import { blogRoute } from './routes/blog.js';
 import { billingRoute, stripeWebhookRoute } from './routes/billing.js';
 import { crmRoute } from './routes/crm.js';
-import { adminRoute, handleAdminAuthLogin, handleAdminAuthVerify, handleAdminAuthStatus, handleAdminAuthSetupGet, handleAdminAuthSetupPost, handleAdminAuthForgot, handleAdminAuthResetGet, handleAdminAuthResetPost, handleAdminAuthLogout } from './routes/admin.js';
+import {
+  adminRoute,
+  handleAdminAuthLogin,
+  handleAdminAuthVerify,
+  handleAdminAuthStatus,
+  handleAdminAuthSetupGet,
+  handleAdminAuthSetupPost,
+  handleAdminAuthForgot,
+  handleAdminAuthResetGet,
+  handleAdminAuthResetPost,
+  handleAdminAuthLogout,
+} from './routes/admin.js';
 import { ackRoute } from './routes/ack.js';
 import { portalRoute } from './routes/portal.js';
 import { approvalAvailabilityRoute } from './routes/approval-availability.js';
@@ -113,26 +124,31 @@ app.onError((err, c) => {
   return c.json({ error: 'Internal server error' }, 500);
 });
 
-app.use(cors({
-  origin: [
-    process.env['APP_URL'] ?? 'http://localhost:3000',
-    webAppUrl(),
-    process.env['ADMIN_APP_URL'] ?? 'http://localhost:3002',
-    'http://localhost:3000',
-    'http://localhost:3001',
-    'http://localhost:3002',
-  ],
-  allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowHeaders: ['Content-Type', 'Authorization', 'x-api-key'],
-  credentials: true,
-}));
+app.use(
+  cors({
+    origin: [
+      process.env['APP_URL'] ?? 'http://localhost:3000',
+      webAppUrl(),
+      process.env['ADMIN_APP_URL'] ?? 'http://localhost:3002',
+      'http://localhost:3000',
+      'http://localhost:3001',
+      'http://localhost:3002',
+    ],
+    allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowHeaders: ['Content-Type', 'Authorization', 'x-api-key'],
+    credentials: true,
+  }),
+);
 app.use(logger());
 app.use(rateLimit(() => _globalRpm)); // rpm controlled via system_settings
 
 // Rate-limit sign-up before the interceptor so it applies to all sign-up paths.
 // (The sign-in rate limit stays below at line ~175 because the sign-in interceptor
 // always calls next(), so ordering doesn't matter there.)
-app.use('/api/auth/sign-up/*', rateLimit(() => _authRpm));
+app.use(
+  '/api/auth/sign-up/*',
+  rateLimit(() => _authRpm),
+);
 
 // ── Sign-up: compute name + synchronous bootstrap ────────────────────────────
 // 1. Compute name from firstName + lastName when the client omits it.
@@ -144,9 +160,9 @@ app.use('/api/auth/sign-up/*', rateLimit(() => _authRpm));
 //    auth; it's a no-op if the users row already exists.
 app.post('/api/auth/sign-up/email', async (c) => {
   try {
-    const body = await c.req.raw.clone().json() as Record<string, unknown>;
+    const body = (await c.req.raw.clone().json()) as Record<string, unknown>;
     const firstName = typeof body['firstName'] === 'string' ? body['firstName'].trim() : '';
-    const lastName  = typeof body['lastName']  === 'string' ? body['lastName'].trim()  : '';
+    const lastName = typeof body['lastName'] === 'string' ? body['lastName'].trim() : '';
     let finalBody = body;
     if ((firstName || lastName) && !body['name']) {
       const computedName = `${firstName} ${lastName}`.trim() || 'User';
@@ -160,12 +176,14 @@ app.post('/api/auth/sign-up/email', async (c) => {
     const response = await getAuth().handler(newRequest);
     if (response.ok) {
       try {
-        const responseData = await response.clone().json() as { user?: { id: string; email: string; name: string } };
+        const responseData = (await response.clone().json()) as { user?: { id: string; email: string; name: string } };
         const { user } = responseData;
         if (user?.id) {
           await bootstrapNewUser({ id: user.id, email: user.email, name: user.name }, firstName, lastName);
         }
-      } catch { /* ignore — hook fallback will cover it */ }
+      } catch {
+        /* ignore — hook fallback will cover it */
+      }
     }
     return response;
   } catch {
@@ -178,7 +196,7 @@ app.post('/api/auth/sign-in/email', async (c, next) => {
   try {
     // Clone the raw request before reading the body so the original stream
     // remains unconsumed for BA's better-call router (which calls request.clone()).
-    const body = await c.req.raw.clone().json() as { email?: string };
+    const body = (await c.req.raw.clone().json()) as { email?: string };
     if (body.email) {
       const db = getDb();
       const user = await db.query.users.findFirst({ where: eq(users.email, body.email) });
@@ -199,17 +217,20 @@ app.post('/api/auth/sign-in/email', async (c, next) => {
 });
 
 // Stricter rate limit on sign-in — sign-up rate limit is registered before its interceptor above.
-app.use('/api/auth/sign-in/*', rateLimit(() => _authRpm));
+app.use(
+  '/api/auth/sign-in/*',
+  rateLimit(() => _authRpm),
+);
 
 // Better Auth — handles /api/auth/* (sign-in, sign-up, session, MFA, etc.)
-app.on(['GET', 'POST'], '/api/auth/*', c => {
+app.on(['GET', 'POST'], '/api/auth/*', (c) => {
   const auth = getAuth();
   return auth.handler(c.req.raw);
 });
 
 // Health check
 app.route('/health', healthRoute);
-app.route('/internal/smoke', smokeRoute);   // 404 unless SMOKE_TEST_ENABLED=true
+app.route('/internal/smoke', smokeRoute); // 404 unless SMOKE_TEST_ENABLED=true
 
 // Public platform name for the web app. Not /api/branding: that path is the signed-in org branding settings.
 app.route('/api/public/branding', publicBrandingRoute);
@@ -230,7 +251,7 @@ app.route('/api/connectors/rocketchat', rocketchatRoute);
 
 // ── Telegram inbound webhook — single shared bot, handled in telegramRoute ───
 // Read body as text first — passing a ReadableStream requires duplex:'half' in Node.js undici.
-app.post('/webhooks/telegram', async c => {
+app.post('/webhooks/telegram', async (c) => {
   const rawBody = await c.req.text();
   return telegramRoute.fetch(
     new Request('http://localhost/webhook', { method: 'POST', body: rawBody, headers: c.req.raw.headers }),
@@ -238,7 +259,7 @@ app.post('/webhooks/telegram', async c => {
 });
 
 // ── Slack Events API ─────────────────────────────────────────────────────────
-app.post('/webhooks/slack/events', async c => {
+app.post('/webhooks/slack/events', async (c) => {
   const signingSecret = process.env['SLACK_SIGNING_SECRET'];
   const rawBody = await c.req.text();
 
@@ -281,7 +302,7 @@ app.post('/webhooks/slack/events', async c => {
   const slackConnections = await db.query.platformConnections.findMany({
     where: eq(platformConnections.platform, 'slack'),
   });
-  const match = slackConnections.find(conn => {
+  const match = slackConnections.find((conn) => {
     const meta = conn.meta as Record<string, string> | null;
     return meta?.['teamId'] === teamId;
   });
@@ -303,7 +324,7 @@ app.post('/webhooks/slack/events', async c => {
 // ── Microsoft Teams Bot Framework inbound webhook ─────────────────────────────
 // Receives activity events (message, invoke) from the Teams Bot Framework.
 // Bot secret validation: TEAMS_BOT_SECRET env var (HMAC-SHA256 on body).
-app.post('/webhooks/teams', async c => {
+app.post('/webhooks/teams', async (c) => {
   const rawBody = await c.req.text();
 
   // Validate HMAC signature if bot secret is configured
@@ -355,7 +376,10 @@ app.post('/webhooks/teams', async c => {
   if (!text || !conversation) return c.json({ ok: true });
 
   // Identify the Teams tenant + team from channel data
-  const teamsChannelId = (channelData?.['teamsChannelId'] as string | undefined) ?? (channelData?.['channel'] as Record<string, string> | undefined)?.['id'] ?? '';
+  const teamsChannelId =
+    (channelData?.['teamsChannelId'] as string | undefined) ??
+    (channelData?.['channel'] as Record<string, string> | undefined)?.['id'] ??
+    '';
   const tenantId = (conversation['tenantId'] as string | undefined) ?? '';
 
   const db = getDb();
@@ -363,18 +387,20 @@ app.post('/webhooks/teams', async c => {
   const teamsConnections = await db.query.platformConnections.findMany({
     where: eq(platformConnections.platform, 'teams'),
   });
-  const match = teamsConnections.find(conn => {
+  const match = teamsConnections.find((conn) => {
     const meta = conn.meta as Record<string, string> | null;
     // Match by tenantId (OAuth) or by channelId
-    return (meta?.['tenantId'] && meta['tenantId'] === tenantId) ||
-      (teamsChannelId && (meta?.['channelId'] === teamsChannelId));
+    return (
+      (meta?.['tenantId'] && meta['tenantId'] === tenantId) ||
+      (teamsChannelId && meta?.['channelId'] === teamsChannelId)
+    );
   });
 
   if (match) {
     // Use the Teams channel externalId (teamId:channelId format) for lookup
     const meta = match.meta as Record<string, string> | null;
-    const externalChannelId = teamsChannelId ||
-      (meta?.['teamId'] && meta['channelId'] ? `${meta['teamId']}:${meta['channelId']}` : '');
+    const externalChannelId =
+      teamsChannelId || (meta?.['teamId'] && meta['channelId'] ? `${meta['teamId']}:${meta['channelId']}` : '');
     if (externalChannelId) {
       const teamsActivityId = activity['id'] as string | undefined;
       const teamsFromId = from?.['id'] as string | undefined;
@@ -398,7 +424,7 @@ app.post('/webhooks/teams', async c => {
 // Receives message events from Google Chat (via Pub/Sub push subscription or
 // direct webhook). Google Chat signs requests with a bearer token from the
 // service account; validate against GOOGLE_CHAT_WEBHOOK_AUDIENCE env var.
-app.post('/webhooks/gchat', async c => {
+app.post('/webhooks/gchat', async (c) => {
   const rawBody = await c.req.text();
 
   let event: Record<string, unknown>;
@@ -414,7 +440,7 @@ app.post('/webhooks/gchat', async c => {
   if (eventType === 'CARD_CLICKED') {
     const action = event['action'] as Record<string, unknown> | undefined;
     const params = action?.['parameters'] as Array<{ key: string; value: string }> | undefined;
-    const ackToken = params?.find(p => p.key === 'token')?.value;
+    const ackToken = params?.find((p) => p.key === 'token')?.value;
     if (ackToken) {
       const appUrl = process.env['APP_URL'] ?? 'http://localhost:3001';
       await fetch(`${appUrl}/ack/${ackToken}`, { method: 'GET' }).catch(() => {});
@@ -440,7 +466,7 @@ app.post('/webhooks/gchat', async c => {
   const gchatConnections = await db.query.platformConnections.findMany({
     where: eq(platformConnections.platform, 'google_chat'),
   });
-  const match = gchatConnections.find(conn => {
+  const match = gchatConnections.find((conn) => {
     const meta = conn.meta as Record<string, string> | null;
     return meta?.['spaceName'] === spaceName;
   });
@@ -555,20 +581,16 @@ app.route('/v1/push', pushRoute);
 app.route('/v1/status', statusRoute);
 
 // ── Mattermost outgoing webhook (inbound monitoring) ─────────────────────────
-app.post('/webhooks/mattermost', async c => {
+app.post('/webhooks/mattermost', async (c) => {
   const rawBody = await c.req.text();
-  await handleMattermostInbound(rawBody).catch(err =>
-    console.error('[webhooks/mattermost]', err),
-  );
+  await handleMattermostInbound(rawBody).catch((err) => console.error('[webhooks/mattermost]', err));
   return c.text(''); // Mattermost expects an empty 200 response
 });
 
 // ── Rocket.Chat outgoing webhook (inbound monitoring) ─────────────────────────
-app.post('/webhooks/rocketchat', async c => {
+app.post('/webhooks/rocketchat', async (c) => {
   const rawBody = await c.req.text();
-  await handleRocketchatInbound(rawBody).catch(err =>
-    console.error('[webhooks/rocketchat]', err),
-  );
+  await handleRocketchatInbound(rawBody).catch((err) => console.error('[webhooks/rocketchat]', err));
   return c.json({ ok: true });
 });
 
@@ -590,10 +612,10 @@ app.post('/admin/auth/logout', handleAdminAuthLogout);
 app.route('/admin', adminRoute);
 app.route('/api/managed-bots', managedBotsRoute);
 app.route('/api/blog', blogRoute);
-app.route('/api/portal', portalRoute);  // public — no orgContext
+app.route('/api/portal', portalRoute); // public — no orgContext
 
 // ── Internal: Next.js middleware calls this to resolve a custom domain → org ───
-app.get('/api/internal/org-by-domain', async c => {
+app.get('/api/internal/org-by-domain', async (c) => {
   const domain = c.req.query('domain');
   if (!domain) return c.json({ error: 'domain required' }, 400);
 

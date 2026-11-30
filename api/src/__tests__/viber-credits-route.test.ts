@@ -7,25 +7,26 @@ import { Hono } from 'hono';
 
 // ─── Hoisted mocks ────────────────────────────────────────────────────────────
 
-const { mockSelect, mockInsert, mockUpdate, mockTransaction, mockQuery,
-        mockClassify, mockEstimate } = vi.hoisted(() => ({
-  mockSelect:      vi.fn(),
-  mockInsert:      vi.fn(),
-  mockUpdate:      vi.fn(),
-  mockTransaction: vi.fn(),
-  mockQuery:       { variants: { findFirst: vi.fn() } },
-  mockClassify:    vi.fn(),
-  mockEstimate:    vi.fn(),
-}));
+const { mockSelect, mockInsert, mockUpdate, mockTransaction, mockQuery, mockClassify, mockEstimate } = vi.hoisted(
+  () => ({
+    mockSelect: vi.fn(),
+    mockInsert: vi.fn(),
+    mockUpdate: vi.fn(),
+    mockTransaction: vi.fn(),
+    mockQuery: { variants: { findFirst: vi.fn() } },
+    mockClassify: vi.fn(),
+    mockEstimate: vi.fn(),
+  }),
+);
 
 vi.mock('drizzle-orm', () => ({
-  eq:   vi.fn(() => ({})),
-  and:  vi.fn((...args: unknown[]) => args),
+  eq: vi.fn(() => ({})),
+  and: vi.fn((...args: unknown[]) => args),
   desc: vi.fn(() => ({})),
 }));
 
 vi.mock('../db/index.js', () => ({
-  viberCreditAccounts:    {},
+  viberCreditAccounts: {},
   viberCreditTransactions: {},
   variants: {},
   channels: {},
@@ -34,11 +35,11 @@ vi.mock('../db/index.js', () => ({
 
 vi.mock('../database.js', () => ({
   getDb: vi.fn(() => ({
-    select:      mockSelect,
-    insert:      mockInsert,
-    update:      mockUpdate,
+    select: mockSelect,
+    insert: mockInsert,
+    update: mockUpdate,
     transaction: mockTransaction,
-    query:       mockQuery,
+    query: mockQuery,
   })),
 }));
 
@@ -82,9 +83,7 @@ function makeTx(existingBalance: number | null) {
     select: vi.fn(() => ({
       from: vi.fn(() => ({
         where: vi.fn(() => ({
-          limit: vi.fn(() =>
-            Promise.resolve(existingBalance !== null ? [{ balance: existingBalance }] : [])
-          ),
+          limit: vi.fn(() => Promise.resolve(existingBalance !== null ? [{ balance: existingBalance }] : [])),
         })),
       })),
     })),
@@ -107,21 +106,31 @@ describe('GET /api/viber-credits', () => {
 
     const res = await app.request('/api/viber-credits');
     expect(res.status).toBe(200);
-    const body = await res.json() as Record<string, unknown>;
+    const body = (await res.json()) as Record<string, unknown>;
     expect(body.balance).toBe(0);
     expect(body.transactions).toEqual([]);
   });
 
   it('returns balance and transactions when account exists', async () => {
     mockSelect
-      .mockReturnValueOnce(selectReturning([{ balance: 3000 }]))  // account
-      .mockReturnValueOnce(selectReturning([
-        { id: 't-1', type: 'purchase', amount: 3000, balanceAfter: 3000, description: 'Purchased 3000 Viber credits (pro package)', referenceId: null, createdAt: '2026-11-01T00:00:00Z' },
-      ]));
+      .mockReturnValueOnce(selectReturning([{ balance: 3000 }])) // account
+      .mockReturnValueOnce(
+        selectReturning([
+          {
+            id: 't-1',
+            type: 'purchase',
+            amount: 3000,
+            balanceAfter: 3000,
+            description: 'Purchased 3000 Viber credits (pro package)',
+            referenceId: null,
+            createdAt: '2026-11-01T00:00:00Z',
+          },
+        ]),
+      );
 
     const res = await app.request('/api/viber-credits');
     expect(res.status).toBe(200);
-    const body = await res.json() as Record<string, unknown>;
+    const body = (await res.json()) as Record<string, unknown>;
     expect(body.balance).toBe(3000);
     expect((body.transactions as unknown[]).length).toBe(1);
   });
@@ -143,7 +152,7 @@ describe('POST /api/viber-credits/purchase', () => {
     });
 
     expect(res.status).toBe(200);
-    const body = await res.json() as { balance: number; added: number };
+    const body = (await res.json()) as { balance: number; added: number };
     expect(body.added).toBe(2000);
     expect(body.balance).toBe(2000);
     expect(tx.insert).toHaveBeenCalled();
@@ -162,7 +171,7 @@ describe('POST /api/viber-credits/purchase', () => {
     });
 
     expect(res.status).toBe(200);
-    const body = await res.json() as { balance: number; added: number };
+    const body = (await res.json()) as { balance: number; added: number };
     expect(body.added).toBe(5000);
     expect(body.balance).toBe(5500);
     expect(tx.update).toHaveBeenCalled();
@@ -189,7 +198,7 @@ describe('POST /api/viber-credits/purchase', () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ block }),
       });
-      const body = await res.json() as { added: number };
+      const body = (await res.json()) as { added: number };
       expect(body.added).toBe(credits);
     }
   });
@@ -208,7 +217,7 @@ describe('POST /api/viber-credits/classify', () => {
     });
 
     expect(res.status).toBe(200);
-    const body = await res.json() as { category: string };
+    const body = (await res.json()) as { category: string };
     expect(body.category).toBe('promotional');
   });
 
@@ -221,7 +230,7 @@ describe('POST /api/viber-credits/classify', () => {
       body: JSON.stringify({ text: 'Your order has shipped.' }),
     });
 
-    const body = await res.json() as { category: string };
+    const body = (await res.json()) as { category: string };
     expect(body.category).toBe('transactional');
   });
 
@@ -253,15 +262,14 @@ describe('POST /api/viber-credits/estimate', () => {
 
     // Mock channel list and balance queries
     mockSelect
-      .mockReturnValueOnce({ // channels query
+      .mockReturnValueOnce({
+        // channels query
         from: vi.fn(() => ({
-          where: vi.fn(() => Promise.resolve([
-            { externalId: '+447911123456' },
-            { externalId: '+380991234567' },
-          ])),
+          where: vi.fn(() => Promise.resolve([{ externalId: '+447911123456' }, { externalId: '+380991234567' }])),
         })),
       })
-      .mockReturnValueOnce({ // balance query
+      .mockReturnValueOnce({
+        // balance query
         from: vi.fn(() => ({
           where: vi.fn(() => ({
             limit: vi.fn(() => Promise.resolve([{ balance: 500 }])),
@@ -276,7 +284,7 @@ describe('POST /api/viber-credits/estimate', () => {
     });
 
     expect(res.status).toBe(200);
-    const body = await res.json() as Record<string, unknown>;
+    const body = (await res.json()) as Record<string, unknown>;
     expect(body.category).toBe('transactional');
     expect(body.totalCredits).toBe(8);
     expect(body.currentBalance).toBe(500);
@@ -288,7 +296,9 @@ describe('POST /api/viber-credits/estimate', () => {
 
     mockSelect
       .mockReturnValueOnce({ from: vi.fn(() => ({ where: vi.fn(() => Promise.resolve([])) })) })
-      .mockReturnValueOnce({ from: vi.fn(() => ({ where: vi.fn(() => ({ limit: vi.fn(() => Promise.resolve([])) })) })) });
+      .mockReturnValueOnce({
+        from: vi.fn(() => ({ where: vi.fn(() => ({ limit: vi.fn(() => Promise.resolve([])) })) })),
+      });
 
     const res = await app.request('/api/viber-credits/estimate', {
       method: 'POST',
@@ -296,7 +306,7 @@ describe('POST /api/viber-credits/estimate', () => {
       body: JSON.stringify({ announcementId: 'b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22' }),
     });
 
-    const body = await res.json() as { category: string };
+    const body = (await res.json()) as { category: string };
     expect(body.category).toBe('promotional');
   });
 

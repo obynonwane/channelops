@@ -14,7 +14,7 @@ export function AskBar() {
     const handler = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
         e.preventDefault();
-        setOpen(o => !o);
+        setOpen((o) => !o);
       }
       if (e.key === 'Escape') setOpen(false);
     };
@@ -71,7 +71,7 @@ export function AskBar() {
       onClick={() => setOpen(false)}
     >
       <div
-        onClick={e => e.stopPropagation()}
+        onClick={(e) => e.stopPropagation()}
         style={{
           background: '#fff',
           borderRadius: 12,
@@ -97,8 +97,8 @@ export function AskBar() {
           <input
             ref={inputRef}
             value={question}
-            onChange={e => setQuestion(e.target.value)}
-            onKeyDown={e => {
+            onChange={(e) => setQuestion(e.target.value)}
+            onKeyDown={(e) => {
               if (e.key === 'Enter') void submit(question);
             }}
             placeholder="Ask anything about your workspace…"
@@ -116,8 +116,19 @@ export function AskBar() {
             <span style={{ color: '#9CA3AF', fontSize: 12, flexShrink: 0 }}>Thinking…</span>
           ) : answer ? (
             <button
-              onClick={() => { setAnswer(''); setQuestion(''); inputRef.current?.focus(); }}
-              style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#9CA3AF', fontSize: 12, flexShrink: 0 }}
+              onClick={() => {
+                setAnswer('');
+                setQuestion('');
+                inputRef.current?.focus();
+              }}
+              style={{
+                background: 'none',
+                border: 'none',
+                cursor: 'pointer',
+                color: '#9CA3AF',
+                fontSize: 12,
+                flexShrink: 0,
+              }}
             >
               Clear
             </button>
@@ -153,10 +164,19 @@ export function AskBar() {
         {/* Suggestions */}
         {!answer && !loading && (
           <div style={{ padding: '12px 16px 14px' }}>
-            <p style={{ margin: '0 0 8px', fontSize: 11, color: '#9CA3AF', fontWeight: 600, letterSpacing: '0.05em', textTransform: 'uppercase' }}>
+            <p
+              style={{
+                margin: '0 0 8px',
+                fontSize: 11,
+                color: '#9CA3AF',
+                fontWeight: 600,
+                letterSpacing: '0.05em',
+                textTransform: 'uppercase',
+              }}
+            >
               Try asking
             </p>
-            {SUGGESTIONS.map(s => (
+            {SUGGESTIONS.map((s) => (
               <button
                 key={s}
                 onClick={() => void submit(s)}

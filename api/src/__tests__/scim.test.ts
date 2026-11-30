@@ -30,37 +30,45 @@ async function scimGet(path: string): Promise<Response> {
 }
 
 async function scimPost(path: string, body: unknown): Promise<Response> {
-  return app.fetch(new Request(`http://localhost${path}`, {
-    method: 'POST',
-    headers: scimHeaders(),
-    body: JSON.stringify(body),
-  }));
+  return app.fetch(
+    new Request(`http://localhost${path}`, {
+      method: 'POST',
+      headers: scimHeaders(),
+      body: JSON.stringify(body),
+    }),
+  );
 }
 
 async function scimPatch(path: string, body: unknown): Promise<Response> {
-  return app.fetch(new Request(`http://localhost${path}`, {
-    method: 'PATCH',
-    headers: scimHeaders(),
-    body: JSON.stringify(body),
-  }));
+  return app.fetch(
+    new Request(`http://localhost${path}`, {
+      method: 'PATCH',
+      headers: scimHeaders(),
+      body: JSON.stringify(body),
+    }),
+  );
 }
 
 async function scimDelete(path: string): Promise<Response> {
-  return app.fetch(new Request(`http://localhost${path}`, {
-    method: 'DELETE',
-    headers: { Authorization: `Bearer ${RAW_TOKEN}` },
-  }));
+  return app.fetch(
+    new Request(`http://localhost${path}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${RAW_TOKEN}` },
+    }),
+  );
 }
 
 beforeAll(async () => {
   // Sign up to create an org
-  const signUpRes = await app.fetch(new Request('http://localhost/api/auth/sign-up/email', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: TEST_EMAIL, password: TEST_PASSWORD, name: 'SCIM Test User' }),
-  }));
+  const signUpRes = await app.fetch(
+    new Request('http://localhost/api/auth/sign-up/email', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: TEST_EMAIL, password: TEST_PASSWORD, name: 'SCIM Test User' }),
+    }),
+  );
   expect(signUpRes.status, 'sign-up must succeed').toBe(200);
-  const signUpBody = await signUpRes.json() as { user: { id: string } };
+  const signUpBody = (await signUpRes.json()) as { user: { id: string } };
   createdUserId = signUpBody.user.id;
 
   // Get orgId
@@ -71,11 +79,14 @@ beforeAll(async () => {
 
   // Insert a SCIM token with the hash of RAW_TOKEN
   const tokenHash = createHash('sha256').update(RAW_TOKEN).digest('hex');
-  const [token] = await db.insert(scimTokens).values({
-    orgId: createdOrgId,
-    name: 'Test Token',
-    tokenHash,
-  }).returning();
+  const [token] = await db
+    .insert(scimTokens)
+    .values({
+      orgId: createdOrgId,
+      name: 'Test Token',
+      tokenHash,
+    })
+    .returning();
   createdScimTokenId = token!.id;
 });
 
@@ -99,15 +110,17 @@ describe('SCIM auth', () => {
   it('returns 401 without Bearer token', async () => {
     const res = await app.fetch(new Request('http://localhost/scim/v2/Users'));
     expect(res.status).toBe(401);
-    const body = await res.json() as { schemas: string[]; status: string };
+    const body = (await res.json()) as { schemas: string[]; status: string };
     expect(body.schemas).toContain('urn:ietf:params:scim:api:messages:2.0:Error');
     expect(body.status).toBe('401');
   });
 
   it('returns 401 with invalid token', async () => {
-    const res = await app.fetch(new Request('http://localhost/scim/v2/Users', {
-      headers: { Authorization: 'Bearer invalid-token-xyz' },
-    }));
+    const res = await app.fetch(
+      new Request('http://localhost/scim/v2/Users', {
+        headers: { Authorization: 'Bearer invalid-token-xyz' },
+      }),
+    );
     expect(res.status).toBe(401);
   });
 });
@@ -116,7 +129,7 @@ describe('GET /scim/v2/Users', () => {
   it('returns empty list for fresh org', async () => {
     const res = await scimGet('/scim/v2/Users');
     expect(res.status).toBe(200);
-    const body = await res.json() as {
+    const body = (await res.json()) as {
       schemas: string[];
       totalResults: number;
       Resources: unknown[];
@@ -129,7 +142,7 @@ describe('GET /scim/v2/Users', () => {
   it('filters by userName', async () => {
     const res = await scimGet(`/scim/v2/Users?filter=userName eq "${TEST_EMAIL}"`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { totalResults: number; Resources: Array<{ userName: string }> };
+    const body = (await res.json()) as { totalResults: number; Resources: Array<{ userName: string }> };
     // The sign-up user is in the app users table but via BA, may or may not appear
     expect(typeof body.totalResults).toBe('number');
     expect(Array.isArray(body.Resources)).toBe(true);
@@ -145,7 +158,7 @@ describe('POST /scim/v2/Users', () => {
       active: true,
     });
     expect(res.status).toBe(201);
-    const body = await res.json() as {
+    const body = (await res.json()) as {
       schemas: string[];
       id: string;
       userName: string;
@@ -161,7 +174,7 @@ describe('POST /scim/v2/Users', () => {
   it('returns 400 when userName is missing', async () => {
     const res = await scimPost('/scim/v2/Users', { active: true });
     expect(res.status).toBe(400);
-    const body = await res.json() as { status: string };
+    const body = (await res.json()) as { status: string };
     expect(body.status).toBe('400');
   });
 });
@@ -171,7 +184,7 @@ describe('GET /scim/v2/Users/:id', () => {
     expect(createdScimUserId).toBeTruthy();
     const res = await scimGet(`/scim/v2/Users/${createdScimUserId}`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { id: string; active: boolean };
+    const body = (await res.json()) as { id: string; active: boolean };
     expect(body.id).toBe(createdScimUserId);
   });
 
@@ -188,7 +201,7 @@ describe('PATCH /scim/v2/Users/:id', () => {
       Operations: [{ op: 'replace', path: 'active', value: false }],
     });
     expect(res.status).toBe(200);
-    const body = await res.json() as { active: boolean };
+    const body = (await res.json()) as { active: boolean };
     expect(body.active).toBe(false);
   });
 
@@ -198,7 +211,7 @@ describe('PATCH /scim/v2/Users/:id', () => {
       Operations: [{ op: 'replace', path: 'active', value: true }],
     });
     expect(res.status).toBe(200);
-    const body = await res.json() as { active: boolean };
+    const body = (await res.json()) as { active: boolean };
     expect(body.active).toBe(true);
   });
 });

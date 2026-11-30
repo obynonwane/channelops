@@ -114,10 +114,7 @@ describe('telegramApi', () => {
 
   it('calls correct Telegram URL', async () => {
     await telegramApi('getMe');
-    expect(mockFetch).toHaveBeenCalledWith(
-      'https://api.telegram.org/bottest-token/getMe',
-      expect.any(Object),
-    );
+    expect(mockFetch).toHaveBeenCalledWith('https://api.telegram.org/bottest-token/getMe', expect.any(Object));
   });
 
   it('POSTs body as JSON', async () => {

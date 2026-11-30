@@ -1,9 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const mockEmailSend = vi.hoisted(() => vi.fn().mockResolvedValue({ data: { id: 'email-id' }, error: null }));
-const MockResend = vi.hoisted(() => vi.fn().mockImplementation(function () {
-  return { emails: { send: mockEmailSend } };
-}));
+const MockResend = vi.hoisted(() =>
+  vi.fn().mockImplementation(function () {
+    return { emails: { send: mockEmailSend } };
+  }),
+);
 
 vi.mock('../db/index.js', () => ({
   createDb: vi.fn(),
@@ -90,9 +92,9 @@ describe('processSegmentAlerts', () => {
     const storedMember = { partnerId: 'p-1' };
 
     mockDb.select
-      .mockReturnValueOnce(makeSelectChain([segment]))      // partnerSegments
+      .mockReturnValueOnce(makeSelectChain([segment])) // partnerSegments
       .mockReturnValueOnce(makeSelectChain([partner1, partner2])) // all partners
-      .mockReturnValueOnce(makeSelectChain([storedMember]));     // stored members
+      .mockReturnValueOnce(makeSelectChain([storedMember])); // stored members
     mockDb.query.spaces.findFirst.mockResolvedValue({ id: 'space-1', orgId: 'org-1' });
 
     await processSegmentAlerts();

@@ -19,32 +19,35 @@ const connectSchema = z.object({
   channelName: z.string().min(1).max(200).default('General'),
 });
 
-mattermostRoute.post('/connect', orgContext, zValidator('json', connectSchema), async c => {
+mattermostRoute.post('/connect', orgContext, zValidator('json', connectSchema), async (c) => {
   const orgId = c.get('orgId');
   const { serverUrl, botToken, channelId, channelName } = c.req.valid('json');
   const db = getDb();
 
   try {
     const result = await connectMattermostServer(db, { orgId, serverUrl, botToken, channelId, channelName });
-    return c.json({
-      connectionId: result.connectionId,
-      channelId: result.channelId,
-      serverVersion: result.serverVersion,
-      message: `Connected to Mattermost ${result.serverVersion}.`,
-    }, 201);
+    return c.json(
+      {
+        connectionId: result.connectionId,
+        channelId: result.channelId,
+        serverVersion: result.serverVersion,
+        message: `Connected to Mattermost ${result.serverVersion}.`,
+      },
+      201,
+    );
   } catch (err) {
     return c.json({ error: String(err) }, 400);
   }
 });
 
-mattermostRoute.get('/connections', orgContext, async c => {
+mattermostRoute.get('/connections', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
   const connections = await getPlatformConnectionsByOrg(db, orgId, 'mattermost');
   return c.json({ connections });
 });
 
-mattermostRoute.delete('/connections/:id', orgContext, async c => {
+mattermostRoute.delete('/connections/:id', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const { id } = c.req.param();
   const db = getDb();
@@ -80,10 +83,11 @@ export async function handleMattermostInbound(rawBody: string): Promise<void> {
   });
 
   // Match connection by team_id stored in meta (if available) or fall back to first matching org
-  const match = conns.find(conn => {
-    const meta = conn.meta as Record<string, string> | null;
-    return !meta?.['teamId'] || meta['teamId'] === teamId;
-  }) ?? conns[0];
+  const match =
+    conns.find((conn) => {
+      const meta = conn.meta as Record<string, string> | null;
+      return !meta?.['teamId'] || meta['teamId'] === teamId;
+    }) ?? conns[0];
 
   if (!match) return;
 

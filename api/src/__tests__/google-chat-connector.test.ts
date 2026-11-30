@@ -62,11 +62,11 @@ describe('addGoogleChatWebhook', () => {
         platform: 'google_chat',
         orgId: 'org-1',
         name: 'Engineering Space',
-      })
+      }),
     );
     expect(upsertChannel).toHaveBeenCalledWith(
       mockDb,
-      expect.objectContaining({ platform: 'google_chat', name: 'Engineering Space' })
+      expect.objectContaining({ platform: 'google_chat', name: 'Engineering Space' }),
     );
   });
 
@@ -76,7 +76,7 @@ describe('addGoogleChatWebhook', () => {
         orgId: 'org-1',
         webhookUrl: 'https://hooks.slack.com/services/XXX',
         spaceName: 'Wrong Space',
-      })
+      }),
     ).rejects.toThrow('does not look like a Google Chat space webhook');
   });
 
@@ -93,7 +93,7 @@ describe('addGoogleChatWebhook', () => {
       mockDb,
       expect.objectContaining({
         meta: expect.objectContaining({ token: `enc:${webhookUrl}` }),
-      })
+      }),
     );
   });
 
@@ -124,7 +124,7 @@ describe('addGoogleChatWebhook', () => {
       mockDb,
       expect.objectContaining({
         meta: expect.objectContaining({ spaceName: 'Partner Space' }),
-      })
+      }),
     );
   });
 });

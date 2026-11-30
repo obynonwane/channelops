@@ -5,20 +5,20 @@ import Link from 'next/link';
 import { PublicPage } from '../../components/PublicLayout';
 
 /* ─── Tokens ─────────────────────────────────────────────────────────────── */
-const INK      = '#0F0E0C';
-const INK_MED  = '#3D3B38';
-const SUB      = '#6B6560';
-const DIS      = '#A09A93';
-const BORDER   = '#E0DDD7';
-const SURF     = '#FFFFFF';
-const SURF2    = '#F0EEE9';
-const ACCENT   = '#C84000';
+const INK = '#0F0E0C';
+const INK_MED = '#3D3B38';
+const SUB = '#6B6560';
+const DIS = '#A09A93';
+const BORDER = '#E0DDD7';
+const SURF = '#FFFFFF';
+const SURF2 = '#F0EEE9';
+const ACCENT = '#C84000';
 const ACCENT_L = '#FEF0E7';
-const SUCCESS  = '#15803D';
+const SUCCESS = '#15803D';
 const SUCCESS_L = '#DCFCE7';
-const WARNING  = '#B45309';
+const WARNING = '#B45309';
 const WARNING_L = '#FEF3C7';
-const INTER    = "'Inter', system-ui, sans-serif";
+const INTER = "'Inter', system-ui, sans-serif";
 const FRAUNCES = "'Fraunces', Georgia, serif";
 
 /* ─── PRD §14.1 pricing data ────────────────────────────────────────────── */
@@ -30,7 +30,7 @@ const PLANS = [
     partnerSub: '3 team members · 1 workspace',
     channelNote: '20 platform connections (e.g. 10 partners × Slack + Telegram)',
     monthly: 99,
-    annualPerMonth: 82,   // $990/yr ÷ 12
+    annualPerMonth: 82, // $990/yr ÷ 12
     annualTotal: 990,
     channels: 20,
     partners: '~10',
@@ -57,7 +57,7 @@ const PLANS = [
     partnerSub: '8 team members · 2 workspaces',
     channelNote: '40 platform connections (e.g. 20 partners × Slack + Telegram)',
     monthly: 169,
-    annualPerMonth: 141,  // $1,690/yr ÷ 12
+    annualPerMonth: 141, // $1,690/yr ÷ 12
     annualTotal: 1690,
     channels: 40,
     partners: '~20',
@@ -86,7 +86,7 @@ const PLANS = [
     partnerSub: '20 team members · 5 workspaces',
     channelNote: '75 platform connections (e.g. 25 partners × 3 platforms)',
     monthly: 299,
-    annualPerMonth: 249,  // $2,990/yr ÷ 12
+    annualPerMonth: 249, // $2,990/yr ÷ 12
     annualTotal: 2990,
     channels: 75,
     partners: '~25–30',
@@ -114,7 +114,7 @@ const PLANS = [
     partnerSub: '60 team members · 15 workspaces',
     channelNote: '250 platform connections (e.g. 50 partners × 5 platforms)',
     monthly: 799,
-    annualPerMonth: 666,  // $7,990/yr ÷ 12
+    annualPerMonth: 666, // $7,990/yr ÷ 12
     annualTotal: 7990,
     channels: 250,
     partners: '~50–100',
@@ -156,26 +156,26 @@ const ENTERPRISE_FEATURES = [
 /* ─── Full comparison table (PRD §14.1) ─────────────────────────────────── */
 const TIERS = ['Starter', 'Pro', 'Growth', 'Scale', 'Enterprise'];
 const COMPARE: { label: string; values: (string | boolean)[] }[] = [
-  { label: 'Monthly price',          values: ['$99', '$169', '$299', '$799', 'Custom'] },
-  { label: 'Channels',               values: ['20', '40', '75', '250', 'Unlimited'] },
-  { label: 'Partners (estimated)',   values: ['~10', '~20', '~25–30', '~50–100', 'Unlimited'] },
-  { label: 'Team seats',             values: ['3', '8', '20', '60', 'Unlimited'] },
-  { label: 'Workspaces (Spaces)',    values: ['1', '2', '5', '15', 'Unlimited'] },
-  { label: 'Broadcasts / month',     values: ['100', '250', '500', '2,000', 'Unlimited'] },
+  { label: 'Monthly price', values: ['$99', '$169', '$299', '$799', 'Custom'] },
+  { label: 'Channels', values: ['20', '40', '75', '250', 'Unlimited'] },
+  { label: 'Partners (estimated)', values: ['~10', '~20', '~25–30', '~50–100', 'Unlimited'] },
+  { label: 'Team seats', values: ['3', '8', '20', '60', 'Unlimited'] },
+  { label: 'Workspaces (Spaces)', values: ['1', '2', '5', '15', 'Unlimited'] },
+  { label: 'Broadcasts / month', values: ['100', '250', '500', '2,000', 'Unlimited'] },
   { label: 'AI classifications / month', values: ['10,000', '30,000', '75,000', '300,000', 'Unlimited'] },
-  { label: 'All 11 platforms',       values: [true, true, true, true, true] },
-  { label: 'Approval workflow',      values: [false, true, true, true, true] },
-  { label: 'Reminder scheduling',    values: [false, true, true, true, true] },
+  { label: 'All 11 platforms', values: [true, true, true, true, true] },
+  { label: 'Approval workflow', values: [false, true, true, true, true] },
+  { label: 'Reminder scheduling', values: [false, true, true, true, true] },
   { label: 'Agent automation rules', values: ['1 rule', '3 rules', 'Unlimited', 'Unlimited', 'Unlimited'] },
-  { label: 'White-label subdomain',  values: [false, false, true, true, true] },
-  { label: 'Custom email domain',    values: [false, false, true, true, true] },
-  { label: 'CRM sync',               values: [false, false, true, true, true] },
-  { label: 'SSO / SAML',            values: [false, false, false, true, true] },
-  { label: 'SCIM provisioning',      values: [false, false, false, true, true] },
-  { label: 'Audit logs',             values: [false, false, false, true, true] },
-  { label: 'Custom domain',          values: [false, false, false, false, true] },
+  { label: 'White-label subdomain', values: [false, false, true, true, true] },
+  { label: 'Custom email domain', values: [false, false, true, true, true] },
+  { label: 'CRM sync', values: [false, false, true, true, true] },
+  { label: 'SSO / SAML', values: [false, false, false, true, true] },
+  { label: 'SCIM provisioning', values: [false, false, false, true, true] },
+  { label: 'Audit logs', values: [false, false, false, true, true] },
+  { label: 'Custom domain', values: [false, false, false, false, true] },
   { label: 'Dedicated infrastructure', values: [false, false, false, false, true] },
-  { label: 'SLA',                    values: [false, false, false, false, true] },
+  { label: 'SLA', values: [false, false, false, false, true] },
 ];
 
 const FAQS = [
@@ -212,18 +212,35 @@ const FAQS = [
 /* ─── Components ─────────────────────────────────────────────────────────── */
 function Check({ light }: { light?: boolean }) {
   return (
-    <svg width={15} height={15} viewBox="0 0 24 24" fill="none"
-      stroke={light ? '#86EFAC' : SUCCESS} strokeWidth={2.5}
-      strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <polyline points="20 6 9 17 4 12"/>
+    <svg
+      width={15}
+      height={15}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke={light ? '#86EFAC' : SUCCESS}
+      strokeWidth={2.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <polyline points="20 6 9 17 4 12" />
     </svg>
   );
 }
 function Cross() {
   return (
-    <svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke={DIS}
-      strokeWidth={2} strokeLinecap="round" aria-hidden>
-      <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+    <svg
+      width={13}
+      height={13}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke={DIS}
+      strokeWidth={2}
+      strokeLinecap="round"
+      aria-hidden
+    >
+      <line x1="18" y1="6" x2="6" y2="18" />
+      <line x1="6" y1="6" x2="18" y2="18" />
     </svg>
   );
 }
@@ -233,48 +250,120 @@ function ChannelEstimator() {
   const [partners, setPartners] = useState(10);
   const [platforms, setPlatforms] = useState(2);
   const needed = partners * platforms;
-  const rec = needed <= 20 ? 'Starter' : needed <= 40 ? 'Pro' : needed <= 75 ? 'Growth' : needed <= 250 ? 'Scale' : 'Enterprise';
-  const recColor: Record<string, string> = { Starter: INK_MED, Pro: ACCENT, Growth: INK_MED, Scale: INK_MED, Enterprise: INK_MED };
+  const rec =
+    needed <= 20 ? 'Starter' : needed <= 40 ? 'Pro' : needed <= 75 ? 'Growth' : needed <= 250 ? 'Scale' : 'Enterprise';
+  const recColor: Record<string, string> = {
+    Starter: INK_MED,
+    Pro: ACCENT,
+    Growth: INK_MED,
+    Scale: INK_MED,
+    Enterprise: INK_MED,
+  };
 
   return (
-    <div style={{ background: SURF, border: `1px solid ${BORDER}`, borderRadius: 10, padding: '24px 28px', maxWidth: 560, margin: '0 auto' }}>
-      <p style={{ fontFamily: INTER, fontSize: 12, fontWeight: 700, letterSpacing: '0.07em', textTransform: 'uppercase', color: DIS, margin: '0 0 16px' }}>
+    <div
+      style={{
+        background: SURF,
+        border: `1px solid ${BORDER}`,
+        borderRadius: 10,
+        padding: '24px 28px',
+        maxWidth: 560,
+        margin: '0 auto',
+      }}
+    >
+      <p
+        style={{
+          fontFamily: INTER,
+          fontSize: 12,
+          fontWeight: 700,
+          letterSpacing: '0.07em',
+          textTransform: 'uppercase',
+          color: DIS,
+          margin: '0 0 16px',
+        }}
+      >
         Estimate your channels
       </p>
       <div style={{ display: 'flex', gap: 16, alignItems: 'flex-end', flexWrap: 'wrap' }}>
         <div style={{ flex: 1, minWidth: 120 }}>
-          <label style={{ fontFamily: INTER, fontSize: 12, fontWeight: 600, color: SUB, display: 'block', marginBottom: 6 }}>
+          <label
+            style={{ fontFamily: INTER, fontSize: 12, fontWeight: 600, color: SUB, display: 'block', marginBottom: 6 }}
+          >
             Partners
           </label>
           <input
-            type="number" min={1} max={500} value={partners}
-            onChange={e => setPartners(Math.max(1, parseInt(e.target.value) || 1))}
-            style={{ width: '100%', fontFamily: INTER, fontSize: 15, fontWeight: 600, color: INK, border: `1px solid ${BORDER}`, borderRadius: 6, padding: '8px 12px', boxSizing: 'border-box', outline: 'none' }}
+            type="number"
+            min={1}
+            max={500}
+            value={partners}
+            onChange={(e) => setPartners(Math.max(1, parseInt(e.target.value) || 1))}
+            style={{
+              width: '100%',
+              fontFamily: INTER,
+              fontSize: 15,
+              fontWeight: 600,
+              color: INK,
+              border: `1px solid ${BORDER}`,
+              borderRadius: 6,
+              padding: '8px 12px',
+              boxSizing: 'border-box',
+              outline: 'none',
+            }}
           />
         </div>
         <span style={{ fontFamily: INTER, fontSize: 18, color: DIS, paddingBottom: 10 }}>×</span>
         <div style={{ flex: 1, minWidth: 120 }}>
-          <label style={{ fontFamily: INTER, fontSize: 12, fontWeight: 600, color: SUB, display: 'block', marginBottom: 6 }}>
+          <label
+            style={{ fontFamily: INTER, fontSize: 12, fontWeight: 600, color: SUB, display: 'block', marginBottom: 6 }}
+          >
             Platforms per partner
           </label>
           <input
-            type="number" min={1} max={11} value={platforms}
-            onChange={e => setPlatforms(Math.max(1, Math.min(11, parseInt(e.target.value) || 1)))}
-            style={{ width: '100%', fontFamily: INTER, fontSize: 15, fontWeight: 600, color: INK, border: `1px solid ${BORDER}`, borderRadius: 6, padding: '8px 12px', boxSizing: 'border-box', outline: 'none' }}
+            type="number"
+            min={1}
+            max={11}
+            value={platforms}
+            onChange={(e) => setPlatforms(Math.max(1, Math.min(11, parseInt(e.target.value) || 1)))}
+            style={{
+              width: '100%',
+              fontFamily: INTER,
+              fontSize: 15,
+              fontWeight: 600,
+              color: INK,
+              border: `1px solid ${BORDER}`,
+              borderRadius: 6,
+              padding: '8px 12px',
+              boxSizing: 'border-box',
+              outline: 'none',
+            }}
           />
         </div>
         <span style={{ fontFamily: INTER, fontSize: 18, color: DIS, paddingBottom: 10 }}>=</span>
         <div style={{ flex: 1, minWidth: 120 }}>
-          <p style={{ fontFamily: INTER, fontSize: 12, fontWeight: 600, color: SUB, margin: '0 0 6px' }}>Channels needed</p>
-          <p style={{ fontFamily: FRAUNCES, fontSize: 28, fontWeight: 700, color: INK, margin: 0, lineHeight: 1 }}>{needed}</p>
+          <p style={{ fontFamily: INTER, fontSize: 12, fontWeight: 600, color: SUB, margin: '0 0 6px' }}>
+            Channels needed
+          </p>
+          <p style={{ fontFamily: FRAUNCES, fontSize: 28, fontWeight: 700, color: INK, margin: 0, lineHeight: 1 }}>
+            {needed}
+          </p>
         </div>
       </div>
-      <div style={{ marginTop: 16, padding: '12px 16px', background: SURF2, borderRadius: 7, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <span style={{ fontFamily: INTER, fontSize: 13, color: INK_MED }}>
-          Recommended plan:
-        </span>
+      <div
+        style={{
+          marginTop: 16,
+          padding: '12px 16px',
+          background: SURF2,
+          borderRadius: 7,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+        }}
+      >
+        <span style={{ fontFamily: INTER, fontSize: 13, color: INK_MED }}>Recommended plan:</span>
         <span style={{ fontFamily: INTER, fontSize: 14, fontWeight: 700, color: recColor[rec] }}>
-          {rec} {rec !== 'Enterprise' && `— up to ${needed <= 20 ? 10 : needed <= 40 ? 20 : needed <= 75 ? 30 : 100} partners`}
+          {rec}{' '}
+          {rec !== 'Enterprise' &&
+            `— up to ${needed <= 20 ? 10 : needed <= 40 ? 20 : needed <= 75 ? 30 : 100} partners`}
         </span>
       </div>
     </div>
@@ -288,13 +377,39 @@ export default function PricingPage() {
 
   return (
     <PublicPage>
-
       {/* ── Hero ── */}
-      <div style={{ borderBottom: `1px solid ${BORDER}`, padding: '64px 40px 52px', background: SURF, textAlign: 'center' }}>
-        <p style={{ fontFamily: INTER, fontSize: 12, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: ACCENT, marginBottom: 12 }}>
+      <div
+        style={{
+          borderBottom: `1px solid ${BORDER}`,
+          padding: '64px 40px 52px',
+          background: SURF,
+          textAlign: 'center',
+        }}
+      >
+        <p
+          style={{
+            fontFamily: INTER,
+            fontSize: 12,
+            fontWeight: 700,
+            letterSpacing: '0.08em',
+            textTransform: 'uppercase',
+            color: ACCENT,
+            marginBottom: 12,
+          }}
+        >
           Pricing
         </p>
-        <h1 style={{ fontFamily: FRAUNCES, fontSize: 'clamp(32px, 5vw, 52px)', fontWeight: 700, letterSpacing: '-0.028em', color: INK, margin: '0 0 16px', lineHeight: 1.1 }}>
+        <h1
+          style={{
+            fontFamily: FRAUNCES,
+            fontSize: 'clamp(32px, 5vw, 52px)',
+            fontWeight: 700,
+            letterSpacing: '-0.028em',
+            color: INK,
+            margin: '0 0 16px',
+            lineHeight: 1.1,
+          }}
+        >
           Simple, transparent pricing
         </h1>
         <p style={{ fontFamily: INTER, fontSize: 16, color: SUB, margin: '0 0 10px', lineHeight: 1.65 }}>
@@ -305,22 +420,66 @@ export default function PricingPage() {
         </p>
 
         {/* Billing toggle */}
-        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: SURF2, border: `1px solid ${BORDER}`, borderRadius: 99, padding: '5px 6px' }}>
-          <button onClick={() => setAnnual(false)} style={{
-            fontFamily: INTER, fontSize: 13, fontWeight: 600, padding: '6px 18px', borderRadius: 99, border: 'none',
-            background: !annual ? SURF : 'transparent', color: !annual ? INK : SUB,
-            cursor: 'pointer', boxShadow: !annual ? '0 1px 4px rgba(15,14,12,0.10)' : 'none', transition: 'all 150ms',
-          }}>
+        <div
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 8,
+            background: SURF2,
+            border: `1px solid ${BORDER}`,
+            borderRadius: 99,
+            padding: '5px 6px',
+          }}
+        >
+          <button
+            onClick={() => setAnnual(false)}
+            style={{
+              fontFamily: INTER,
+              fontSize: 13,
+              fontWeight: 600,
+              padding: '6px 18px',
+              borderRadius: 99,
+              border: 'none',
+              background: !annual ? SURF : 'transparent',
+              color: !annual ? INK : SUB,
+              cursor: 'pointer',
+              boxShadow: !annual ? '0 1px 4px rgba(15,14,12,0.10)' : 'none',
+              transition: 'all 150ms',
+            }}
+          >
             Monthly
           </button>
-          <button onClick={() => setAnnual(true)} style={{
-            fontFamily: INTER, fontSize: 13, fontWeight: 600, padding: '6px 18px', borderRadius: 99, border: 'none',
-            background: annual ? SURF : 'transparent', color: annual ? INK : SUB,
-            cursor: 'pointer', boxShadow: annual ? '0 1px 4px rgba(15,14,12,0.10)' : 'none', transition: 'all 150ms',
-            display: 'flex', alignItems: 'center', gap: 8,
-          }}>
+          <button
+            onClick={() => setAnnual(true)}
+            style={{
+              fontFamily: INTER,
+              fontSize: 13,
+              fontWeight: 600,
+              padding: '6px 18px',
+              borderRadius: 99,
+              border: 'none',
+              background: annual ? SURF : 'transparent',
+              color: annual ? INK : SUB,
+              cursor: 'pointer',
+              boxShadow: annual ? '0 1px 4px rgba(15,14,12,0.10)' : 'none',
+              transition: 'all 150ms',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+            }}
+          >
             Annual
-            <span style={{ fontFamily: INTER, fontSize: 10, fontWeight: 700, background: SUCCESS_L, color: SUCCESS, padding: '2px 7px', borderRadius: 99 }}>
+            <span
+              style={{
+                fontFamily: INTER,
+                fontSize: 10,
+                fontWeight: 700,
+                background: SUCCESS_L,
+                color: SUCCESS,
+                padding: '2px 7px',
+                borderRadius: 99,
+              }}
+            >
               2 months free
             </span>
           </button>
@@ -329,82 +488,198 @@ export default function PricingPage() {
 
       {/* ── Plan cards ── */}
       <div style={{ background: SURF2, padding: '52px 40px' }}>
-        <div style={{ maxWidth: 1200, margin: '0 auto', display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 16 }}>
-          {PLANS.map(plan => (
-            <div key={plan.name} style={{
-              background: plan.highlight ? INK : SURF,
-              border: plan.highlight ? `2px solid ${INK}` : `1px solid ${BORDER}`,
-              borderRadius: 12, padding: '28px 22px',
-              display: 'flex', flexDirection: 'column',
-              position: 'relative',
-            }}>
+        <div
+          style={{ maxWidth: 1200, margin: '0 auto', display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 16 }}
+        >
+          {PLANS.map((plan) => (
+            <div
+              key={plan.name}
+              style={{
+                background: plan.highlight ? INK : SURF,
+                border: plan.highlight ? `2px solid ${INK}` : `1px solid ${BORDER}`,
+                borderRadius: 12,
+                padding: '28px 22px',
+                display: 'flex',
+                flexDirection: 'column',
+                position: 'relative',
+              }}
+            >
               {plan.highlight && (
-                <div style={{
-                  position: 'absolute', top: -12, left: '50%', transform: 'translateX(-50%)',
-                  background: ACCENT, color: '#fff',
-                  fontFamily: INTER, fontSize: 10, fontWeight: 700, letterSpacing: '0.06em',
-                  textTransform: 'uppercase', padding: '4px 12px', borderRadius: 99, whiteSpace: 'nowrap',
-                }}>
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: -12,
+                    left: '50%',
+                    transform: 'translateX(-50%)',
+                    background: ACCENT,
+                    color: '#fff',
+                    fontFamily: INTER,
+                    fontSize: 10,
+                    fontWeight: 700,
+                    letterSpacing: '0.06em',
+                    textTransform: 'uppercase',
+                    padding: '4px 12px',
+                    borderRadius: 99,
+                    whiteSpace: 'nowrap',
+                  }}
+                >
                   Most popular
                 </div>
               )}
 
-              <p style={{ fontFamily: INTER, fontSize: 12, fontWeight: 700, letterSpacing: '0.05em', textTransform: 'uppercase', color: plan.highlight ? 'rgba(245,241,235,0.45)' : DIS, margin: '0 0 5px' }}>
+              <p
+                style={{
+                  fontFamily: INTER,
+                  fontSize: 12,
+                  fontWeight: 700,
+                  letterSpacing: '0.05em',
+                  textTransform: 'uppercase',
+                  color: plan.highlight ? 'rgba(245,241,235,0.45)' : DIS,
+                  margin: '0 0 5px',
+                }}
+              >
                 {plan.name}
               </p>
-              <p style={{ fontFamily: INTER, fontSize: 12.5, color: plan.highlight ? 'rgba(245,241,235,0.55)' : SUB, margin: '0 0 18px', lineHeight: 1.5 }}>
+              <p
+                style={{
+                  fontFamily: INTER,
+                  fontSize: 12.5,
+                  color: plan.highlight ? 'rgba(245,241,235,0.55)' : SUB,
+                  margin: '0 0 18px',
+                  lineHeight: 1.5,
+                }}
+              >
                 {plan.partnerLabel.replace('Up to ', 'For teams with up to ').replace('partners', 'partners.')}
               </p>
 
               {/* Price */}
               <div style={{ margin: '0 0 6px' }}>
-                <span style={{ fontFamily: FRAUNCES, fontSize: 38, fontWeight: 700, color: plan.highlight ? '#F5F1EB' : INK, letterSpacing: '-0.03em' }}>
+                <span
+                  style={{
+                    fontFamily: FRAUNCES,
+                    fontSize: 38,
+                    fontWeight: 700,
+                    color: plan.highlight ? '#F5F1EB' : INK,
+                    letterSpacing: '-0.03em',
+                  }}
+                >
                   ${annual ? plan.annualPerMonth : plan.monthly}
                 </span>
-                <span style={{ fontFamily: INTER, fontSize: 12, color: plan.highlight ? 'rgba(245,241,235,0.4)' : DIS, marginLeft: 4 }}>/ mo</span>
+                <span
+                  style={{
+                    fontFamily: INTER,
+                    fontSize: 12,
+                    color: plan.highlight ? 'rgba(245,241,235,0.4)' : DIS,
+                    marginLeft: 4,
+                  }}
+                >
+                  / mo
+                </span>
               </div>
               {annual && (
-                <p style={{ fontFamily: INTER, fontSize: 11, color: plan.highlight ? 'rgba(245,241,235,0.4)' : DIS, margin: '0 0 16px' }}>
+                <p
+                  style={{
+                    fontFamily: INTER,
+                    fontSize: 11,
+                    color: plan.highlight ? 'rgba(245,241,235,0.4)' : DIS,
+                    margin: '0 0 16px',
+                  }}
+                >
                   Billed ${plan.annualTotal.toLocaleString()}/year
                 </p>
               )}
-              {!annual && <div style={{ margin: '0 0 16px' }}/>}
+              {!annual && <div style={{ margin: '0 0 16px' }} />}
 
               {/* Partner count — the headline limit customers care about */}
-              <div style={{
-                padding: '12px 14px', borderRadius: 7, marginBottom: 6,
-                background: plan.highlight ? 'rgba(255,255,255,0.07)' : SURF2,
-              }}>
-                <p style={{ fontFamily: FRAUNCES, fontSize: 17, fontWeight: 700, color: plan.highlight ? '#F5F1EB' : INK, margin: '0 0 2px', letterSpacing: '-0.01em' }}>
+              <div
+                style={{
+                  padding: '12px 14px',
+                  borderRadius: 7,
+                  marginBottom: 6,
+                  background: plan.highlight ? 'rgba(255,255,255,0.07)' : SURF2,
+                }}
+              >
+                <p
+                  style={{
+                    fontFamily: FRAUNCES,
+                    fontSize: 17,
+                    fontWeight: 700,
+                    color: plan.highlight ? '#F5F1EB' : INK,
+                    margin: '0 0 2px',
+                    letterSpacing: '-0.01em',
+                  }}
+                >
                   {plan.partnerLabel}
                 </p>
-                <p style={{ fontFamily: INTER, fontSize: 11.5, color: plan.highlight ? 'rgba(245,241,235,0.5)' : SUB, margin: 0 }}>
+                <p
+                  style={{
+                    fontFamily: INTER,
+                    fontSize: 11.5,
+                    color: plan.highlight ? 'rgba(245,241,235,0.5)' : SUB,
+                    margin: 0,
+                  }}
+                >
                   {plan.partnerSub}
                 </p>
               </div>
 
               {/* Channel count explained in plain language */}
-              <p style={{ fontFamily: INTER, fontSize: 11, color: plan.highlight ? 'rgba(245,241,235,0.38)' : DIS, margin: '0 0 14px', lineHeight: 1.5, paddingLeft: 2 }}>
+              <p
+                style={{
+                  fontFamily: INTER,
+                  fontSize: 11,
+                  color: plan.highlight ? 'rgba(245,241,235,0.38)' : DIS,
+                  margin: '0 0 14px',
+                  lineHeight: 1.5,
+                  paddingLeft: 2,
+                }}
+              >
                 {plan.channelNote}
               </p>
 
-              <Link href="/sign-up" style={{
-                display: 'block', textAlign: 'center', padding: '10px',
-                background: plan.highlight ? ACCENT : INK,
-                color: '#fff', borderRadius: 6,
-                fontFamily: INTER, fontSize: 13, fontWeight: 600,
-                textDecoration: 'none', marginBottom: 20,
-              }}>
+              <Link
+                href="/sign-up"
+                style={{
+                  display: 'block',
+                  textAlign: 'center',
+                  padding: '10px',
+                  background: plan.highlight ? ACCENT : INK,
+                  color: '#fff',
+                  borderRadius: 6,
+                  fontFamily: INTER,
+                  fontSize: 13,
+                  fontWeight: 600,
+                  textDecoration: 'none',
+                  marginBottom: 20,
+                }}
+              >
                 {plan.cta}
               </Link>
 
-              <div style={{ height: 1, background: plan.highlight ? 'rgba(255,255,255,0.09)' : BORDER, margin: '0 0 16px' }}/>
+              <div
+                style={{
+                  height: 1,
+                  background: plan.highlight ? 'rgba(255,255,255,0.09)' : BORDER,
+                  margin: '0 0 16px',
+                }}
+              />
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 9, flex: 1 }}>
-                {plan.features.map(f => (
+                {plan.features.map((f) => (
                   <div key={f} style={{ display: 'flex', alignItems: 'flex-start', gap: 7 }}>
-                    <span style={{ marginTop: 1, flexShrink: 0 }}><Check light={plan.highlight}/></span>
-                    <span style={{ fontFamily: INTER, fontSize: 12, color: plan.highlight ? 'rgba(245,241,235,0.72)' : INK_MED, lineHeight: 1.45 }}>{f}</span>
+                    <span style={{ marginTop: 1, flexShrink: 0 }}>
+                      <Check light={plan.highlight} />
+                    </span>
+                    <span
+                      style={{
+                        fontFamily: INTER,
+                        fontSize: 12,
+                        color: plan.highlight ? 'rgba(245,241,235,0.72)' : INK_MED,
+                        lineHeight: 1.45,
+                      }}
+                    >
+                      {f}
+                    </span>
                   </div>
                 ))}
               </div>
@@ -414,58 +689,155 @@ export default function PricingPage() {
 
         {/* Enterprise card */}
         <div style={{ maxWidth: 1200, margin: '16px auto 0' }}>
-          <div style={{ background: SURF, border: `1px solid ${BORDER}`, borderRadius: 12, padding: '28px 36px', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: 24 }}>
+          <div
+            style={{
+              background: SURF,
+              border: `1px solid ${BORDER}`,
+              borderRadius: 12,
+              padding: '28px 36px',
+              display: 'flex',
+              alignItems: 'flex-start',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: 24,
+            }}
+          >
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8 }}>
-                <p style={{ fontFamily: INTER, fontSize: 12, fontWeight: 700, letterSpacing: '0.05em', textTransform: 'uppercase', color: DIS, margin: 0 }}>
+                <p
+                  style={{
+                    fontFamily: INTER,
+                    fontSize: 12,
+                    fontWeight: 700,
+                    letterSpacing: '0.05em',
+                    textTransform: 'uppercase',
+                    color: DIS,
+                    margin: 0,
+                  }}
+                >
                   Enterprise
                 </p>
-                <span style={{ fontFamily: INTER, fontSize: 10, fontWeight: 700, background: ACCENT_L, color: ACCENT, padding: '2px 8px', borderRadius: 99 }}>
+                <span
+                  style={{
+                    fontFamily: INTER,
+                    fontSize: 10,
+                    fontWeight: 700,
+                    background: ACCENT_L,
+                    color: ACCENT,
+                    padding: '2px 8px',
+                    borderRadius: 99,
+                  }}
+                >
                   Custom pricing
                 </span>
               </div>
-              <p style={{ fontFamily: INTER, fontSize: 13, color: SUB, margin: '0 0 16px', lineHeight: 1.5, maxWidth: 540 }}>
+              <p
+                style={{
+                  fontFamily: INTER,
+                  fontSize: 13,
+                  color: SUB,
+                  margin: '0 0 16px',
+                  lineHeight: 1.5,
+                  maxWidth: 540,
+                }}
+              >
                 Custom volume, dedicated infrastructure, fully branded on every platform, and a negotiated SLA.
               </p>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 24px' }}>
-                {ENTERPRISE_FEATURES.map(f => (
-                  <span key={f} style={{ fontFamily: INTER, fontSize: 12, color: INK_MED, display: 'flex', alignItems: 'center', gap: 5 }}>
-                    <Check/> {f}
+                {ENTERPRISE_FEATURES.map((f) => (
+                  <span
+                    key={f}
+                    style={{
+                      fontFamily: INTER,
+                      fontSize: 12,
+                      color: INK_MED,
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 5,
+                    }}
+                  >
+                    <Check /> {f}
                   </span>
                 ))}
               </div>
             </div>
-            <a href="mailto:hello@channelops.io" style={{
-              display: 'inline-block', padding: '12px 28px',
-              background: INK, color: '#fff', borderRadius: 6,
-              fontFamily: INTER, fontSize: 13, fontWeight: 600,
-              textDecoration: 'none', whiteSpace: 'nowrap', flexShrink: 0,
-            }}>
+            <a
+              href="mailto:hello@channelops.io"
+              style={{
+                display: 'inline-block',
+                padding: '12px 28px',
+                background: INK,
+                color: '#fff',
+                borderRadius: 6,
+                fontFamily: INTER,
+                fontSize: 13,
+                fontWeight: 600,
+                textDecoration: 'none',
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
+              }}
+            >
               Talk to sales →
             </a>
           </div>
         </div>
 
         {/* Overage note */}
-        <p style={{ fontFamily: INTER, fontSize: 12, color: DIS, textAlign: 'center', margin: '20px auto 0', maxWidth: 600 }}>
-          Overages: $0.02 per AI classification unit above limit · $4 per channel above limit. WhatsApp conversations included up to plan fair-use cap; $0.20/conversation above cap.
+        <p
+          style={{
+            fontFamily: INTER,
+            fontSize: 12,
+            color: DIS,
+            textAlign: 'center',
+            margin: '20px auto 0',
+            maxWidth: 600,
+          }}
+        >
+          Overages: $0.02 per AI classification unit above limit · $4 per channel above limit. WhatsApp conversations
+          included up to plan fair-use cap; $0.20/conversation above cap.
         </p>
       </div>
 
       {/* ── Channel estimator ── */}
-      <div style={{ borderTop: `1px solid ${BORDER}`, borderBottom: `1px solid ${BORDER}`, padding: '56px 40px', background: SURF }}>
+      <div
+        style={{
+          borderTop: `1px solid ${BORDER}`,
+          borderBottom: `1px solid ${BORDER}`,
+          padding: '56px 40px',
+          background: SURF,
+        }}
+      >
         <div style={{ textAlign: 'center', marginBottom: 28 }}>
-          <p style={{ fontFamily: INTER, fontSize: 12, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: ACCENT, marginBottom: 10 }}>
+          <p
+            style={{
+              fontFamily: INTER,
+              fontSize: 12,
+              fontWeight: 700,
+              letterSpacing: '0.08em',
+              textTransform: 'uppercase',
+              color: ACCENT,
+              marginBottom: 10,
+            }}
+          >
             Not sure which plan?
           </p>
-          <h2 style={{ fontFamily: FRAUNCES, fontSize: 'clamp(22px, 3vw, 32px)', fontWeight: 700, letterSpacing: '-0.022em', color: INK, margin: '0 0 8px' }}>
+          <h2
+            style={{
+              fontFamily: FRAUNCES,
+              fontSize: 'clamp(22px, 3vw, 32px)',
+              fontWeight: 700,
+              letterSpacing: '-0.022em',
+              color: INK,
+              margin: '0 0 8px',
+            }}
+          >
             Estimate your channel count
           </h2>
           <p style={{ fontFamily: INTER, fontSize: 14, color: SUB, margin: 0 }}>
             One channel = one platform connection per partner. Partners typically use 2–4 platforms.
           </p>
         </div>
-        <ChannelEstimator/>
+        <ChannelEstimator />
       </div>
 
       {/* ── What partners see disclosure ── */}
@@ -477,10 +849,11 @@ export default function PricingPage() {
               What do your partners see?
             </p>
             <p style={{ fontFamily: INTER, fontSize: 12.5, color: INK_MED, margin: 0, lineHeight: 1.6 }}>
-              On Starter and Pro, messages are delivered via shared ChannelOps infrastructure — partners may see "ChannelOps" as the sender in some contexts.
-              {' '}<strong>Growth</strong> adds a custom email domain and display name.
-              {' '}<strong>Scale</strong> is eligible for the Branded Reach Add-on ($49/mo) for a dedicated WhatsApp number, SMS number, and custom Telegram bot username.
-              {' '}<strong>Enterprise</strong> gets fully branded infrastructure on every platform.
+              On Starter and Pro, messages are delivered via shared ChannelOps infrastructure — partners may see
+              "ChannelOps" as the sender in some contexts. <strong>Growth</strong> adds a custom email domain and
+              display name. <strong>Scale</strong> is eligible for the Branded Reach Add-on ($49/mo) for a dedicated
+              WhatsApp number, SMS number, and custom Telegram bot username. <strong>Enterprise</strong> gets fully
+              branded infrastructure on every platform.
             </p>
           </div>
         </div>
@@ -489,8 +862,29 @@ export default function PricingPage() {
       {/* ── Comparison table ── */}
       <div style={{ maxWidth: 1200, margin: '0 auto', padding: '72px 40px' }}>
         <div style={{ textAlign: 'center', marginBottom: 40 }}>
-          <p style={{ fontFamily: INTER, fontSize: 12, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: ACCENT, marginBottom: 10 }}>Compare</p>
-          <h2 style={{ fontFamily: FRAUNCES, fontSize: 'clamp(24px, 3.5vw, 36px)', fontWeight: 700, letterSpacing: '-0.022em', color: INK, margin: 0 }}>
+          <p
+            style={{
+              fontFamily: INTER,
+              fontSize: 12,
+              fontWeight: 700,
+              letterSpacing: '0.08em',
+              textTransform: 'uppercase',
+              color: ACCENT,
+              marginBottom: 10,
+            }}
+          >
+            Compare
+          </p>
+          <h2
+            style={{
+              fontFamily: FRAUNCES,
+              fontSize: 'clamp(24px, 3.5vw, 36px)',
+              fontWeight: 700,
+              letterSpacing: '-0.022em',
+              color: INK,
+              margin: 0,
+            }}
+          >
             Full feature comparison
           </h2>
         </div>
@@ -498,16 +892,33 @@ export default function PricingPage() {
           <table style={{ width: '100%', borderCollapse: 'collapse', fontFamily: INTER }}>
             <thead>
               <tr>
-                <th style={{ textAlign: 'left', padding: '12px 16px', fontSize: 11, fontWeight: 700, color: DIS, letterSpacing: '0.06em', textTransform: 'uppercase', borderBottom: `2px solid ${BORDER}` }}>
+                <th
+                  style={{
+                    textAlign: 'left',
+                    padding: '12px 16px',
+                    fontSize: 11,
+                    fontWeight: 700,
+                    color: DIS,
+                    letterSpacing: '0.06em',
+                    textTransform: 'uppercase',
+                    borderBottom: `2px solid ${BORDER}`,
+                  }}
+                >
                   Feature
                 </th>
                 {TIERS.map((t, i) => (
-                  <th key={t} style={{
-                    textAlign: 'center', padding: '12px 16px', fontSize: 13, fontWeight: 700,
-                    color: i === 1 ? ACCENT : INK,
-                    borderBottom: `2px solid ${i === 1 ? ACCENT : BORDER}`,
-                    minWidth: 100,
-                  }}>
+                  <th
+                    key={t}
+                    style={{
+                      textAlign: 'center',
+                      padding: '12px 16px',
+                      fontSize: 13,
+                      fontWeight: 700,
+                      color: i === 1 ? ACCENT : INK,
+                      borderBottom: `2px solid ${i === 1 ? ACCENT : BORDER}`,
+                      minWidth: 100,
+                    }}
+                  >
                     {t}
                   </th>
                 ))}
@@ -516,15 +927,25 @@ export default function PricingPage() {
             <tbody>
               {COMPARE.map((row, ri) => (
                 <tr key={row.label} style={{ background: ri % 2 === 0 ? SURF : SURF2 }}>
-                  <td style={{ padding: '10px 16px', fontSize: 13, color: INK_MED, borderBottom: `1px solid ${BORDER}` }}>
+                  <td
+                    style={{ padding: '10px 16px', fontSize: 13, color: INK_MED, borderBottom: `1px solid ${BORDER}` }}
+                  >
                     {row.label}
                   </td>
                   {row.values.map((v, ci) => (
-                    <td key={ci} style={{ textAlign: 'center', padding: '10px 16px', borderBottom: `1px solid ${BORDER}` }}>
-                      {typeof v === 'boolean'
-                        ? (v ? <Check/> : <Cross/>)
-                        : <span style={{ fontSize: 12.5, color: INK_MED, fontWeight: 500 }}>{v}</span>
-                      }
+                    <td
+                      key={ci}
+                      style={{ textAlign: 'center', padding: '10px 16px', borderBottom: `1px solid ${BORDER}` }}
+                    >
+                      {typeof v === 'boolean' ? (
+                        v ? (
+                          <Check />
+                        ) : (
+                          <Cross />
+                        )
+                      ) : (
+                        <span style={{ fontSize: 12.5, color: INK_MED, fontWeight: 500 }}>{v}</span>
+                      )}
                     </td>
                   ))}
                 </tr>
@@ -536,16 +957,72 @@ export default function PricingPage() {
 
       {/* ── Branded Reach Add-on ── */}
       <div style={{ maxWidth: 960, margin: '0 auto', padding: '72px 40px 0' }}>
-        <div style={{ background: SURF, border: `1px solid ${BORDER}`, borderRadius: 14, padding: '36px 40px', display: 'flex', gap: 40, flexWrap: 'wrap', alignItems: 'flex-start' }}>
+        <div
+          style={{
+            background: SURF,
+            border: `1px solid ${BORDER}`,
+            borderRadius: 14,
+            padding: '36px 40px',
+            display: 'flex',
+            gap: 40,
+            flexWrap: 'wrap',
+            alignItems: 'flex-start',
+          }}
+        >
           <div style={{ flex: 1, minWidth: 260 }}>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: ACCENT_L, borderRadius: 99, padding: '4px 12px', marginBottom: 16 }}>
-              <span style={{ fontFamily: INTER, fontSize: 11, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: ACCENT }}>Add-on</span>
+            <div
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 8,
+                background: ACCENT_L,
+                borderRadius: 99,
+                padding: '4px 12px',
+                marginBottom: 16,
+              }}
+            >
+              <span
+                style={{
+                  fontFamily: INTER,
+                  fontSize: 11,
+                  fontWeight: 700,
+                  letterSpacing: '0.06em',
+                  textTransform: 'uppercase',
+                  color: ACCENT,
+                }}
+              >
+                Add-on
+              </span>
             </div>
-            <h2 style={{ fontFamily: FRAUNCES, fontSize: 24, fontWeight: 700, color: INK, margin: '0 0 10px', letterSpacing: '-0.02em' }}>Branded Reach</h2>
-            <p style={{ fontFamily: INTER, fontSize: 14, color: SUB, lineHeight: 1.65, margin: '0 0 20px', maxWidth: 420 }}>
-              Replace generic sender identities with your own brand on every message. SMS arrives from your name, not a phone number. Emails carry your logo and domain.
+            <h2
+              style={{
+                fontFamily: FRAUNCES,
+                fontSize: 24,
+                fontWeight: 700,
+                color: INK,
+                margin: '0 0 10px',
+                letterSpacing: '-0.02em',
+              }}
+            >
+              Branded Reach
+            </h2>
+            <p
+              style={{
+                fontFamily: INTER,
+                fontSize: 14,
+                color: SUB,
+                lineHeight: 1.65,
+                margin: '0 0 20px',
+                maxWidth: 420,
+              }}
+            >
+              Replace generic sender identities with your own brand on every message. SMS arrives from your name, not a
+              phone number. Emails carry your logo and domain.
             </p>
-            <Link href="/features/branded-reach" style={{ fontFamily: INTER, fontSize: 13.5, fontWeight: 600, color: ACCENT, textDecoration: 'none' }}>
+            <Link
+              href="/features/branded-reach"
+              style={{ fontFamily: INTER, fontSize: 13.5, fontWeight: 600, color: ACCENT, textDecoration: 'none' }}
+            >
               Learn more →
             </Link>
           </div>
@@ -555,8 +1032,23 @@ export default function PricingPage() {
               <span style={{ fontFamily: INTER, fontSize: 14, color: SUB }}>/month</span>
             </div>
             <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {['Alphanumeric SMS sender ID', 'Custom email logo & domain', 'RCS rich messaging', 'Available on Scale & Enterprise'].map(f => (
-                <li key={f} style={{ display: 'flex', alignItems: 'center', gap: 8, fontFamily: INTER, fontSize: 13, color: INK_MED }}>
+              {[
+                'Alphanumeric SMS sender ID',
+                'Custom email logo & domain',
+                'RCS rich messaging',
+                'Available on Scale & Enterprise',
+              ].map((f) => (
+                <li
+                  key={f}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    fontFamily: INTER,
+                    fontSize: 13,
+                    color: INK_MED,
+                  }}
+                >
                   <span style={{ color: SUCCESS, fontWeight: 700 }}>✓</span> {f}
                 </li>
               ))}
@@ -569,23 +1061,72 @@ export default function PricingPage() {
       <div style={{ background: SURF2, borderTop: `1px solid ${BORDER}`, padding: '72px 40px' }}>
         <div style={{ maxWidth: 720, margin: '0 auto' }}>
           <div style={{ textAlign: 'center', marginBottom: 36 }}>
-            <p style={{ fontFamily: INTER, fontSize: 12, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: ACCENT, marginBottom: 10 }}>FAQ</p>
-            <h2 style={{ fontFamily: FRAUNCES, fontSize: 'clamp(24px, 3.5vw, 36px)', fontWeight: 700, letterSpacing: '-0.022em', color: INK, margin: 0 }}>
+            <p
+              style={{
+                fontFamily: INTER,
+                fontSize: 12,
+                fontWeight: 700,
+                letterSpacing: '0.08em',
+                textTransform: 'uppercase',
+                color: ACCENT,
+                marginBottom: 10,
+              }}
+            >
+              FAQ
+            </p>
+            <h2
+              style={{
+                fontFamily: FRAUNCES,
+                fontSize: 'clamp(24px, 3.5vw, 36px)',
+                fontWeight: 700,
+                letterSpacing: '-0.022em',
+                color: INK,
+                margin: 0,
+              }}
+            >
               Common questions
             </h2>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             {FAQS.map((f, i) => (
-              <div key={i} style={{ background: SURF, border: `1px solid ${BORDER}`, borderRadius: 8, overflow: 'hidden' }}>
+              <div
+                key={i}
+                style={{ background: SURF, border: `1px solid ${BORDER}`, borderRadius: 8, overflow: 'hidden' }}
+              >
                 <button
                   onClick={() => setFaqOpen(faqOpen === i ? null : i)}
-                  style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 20px', background: 'none', border: 'none', cursor: 'pointer', fontFamily: INTER, textAlign: 'left' }}
+                  style={{
+                    width: '100%',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    padding: '16px 20px',
+                    background: 'none',
+                    border: 'none',
+                    cursor: 'pointer',
+                    fontFamily: INTER,
+                    textAlign: 'left',
+                  }}
                 >
                   <span style={{ fontSize: 14, fontWeight: 600, color: INK }}>{f.q}</span>
-                  <span style={{ fontSize: 18, color: DIS, flexShrink: 0, marginLeft: 16, transform: faqOpen === i ? 'rotate(45deg)' : 'none', transition: 'transform 200ms', display: 'inline-block' }}>+</span>
+                  <span
+                    style={{
+                      fontSize: 18,
+                      color: DIS,
+                      flexShrink: 0,
+                      marginLeft: 16,
+                      transform: faqOpen === i ? 'rotate(45deg)' : 'none',
+                      transition: 'transform 200ms',
+                      display: 'inline-block',
+                    }}
+                  >
+                    +
+                  </span>
                 </button>
                 {faqOpen === i && (
-                  <div style={{ padding: '0 20px 16px', fontFamily: INTER, fontSize: 14, color: SUB, lineHeight: 1.7 }}>{f.a}</div>
+                  <div style={{ padding: '0 20px 16px', fontFamily: INTER, fontSize: 14, color: SUB, lineHeight: 1.7 }}>
+                    {f.a}
+                  </div>
                 )}
               </div>
             ))}
@@ -595,22 +1136,56 @@ export default function PricingPage() {
 
       {/* ── CTA ── */}
       <div style={{ background: SURF, borderTop: `1px solid ${BORDER}`, padding: '72px 40px', textAlign: 'center' }}>
-        <h2 style={{ fontFamily: FRAUNCES, fontSize: 'clamp(26px, 4vw, 40px)', fontWeight: 700, letterSpacing: '-0.022em', color: INK, margin: '0 0 14px', lineHeight: 1.18 }}>
+        <h2
+          style={{
+            fontFamily: FRAUNCES,
+            fontSize: 'clamp(26px, 4vw, 40px)',
+            fontWeight: 700,
+            letterSpacing: '-0.022em',
+            color: INK,
+            margin: '0 0 14px',
+            lineHeight: 1.18,
+          }}
+        >
           Ready to send your first announcement?
         </h2>
         <p style={{ fontFamily: INTER, fontSize: 15, color: SUB, margin: '0 0 28px' }}>
           14-day free trial. No payment details required.
         </p>
         <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
-          <Link href="/sign-up" style={{ background: ACCENT, color: '#fff', borderRadius: 5, padding: '12px 28px', fontSize: 14, fontWeight: 700, textDecoration: 'none', fontFamily: INTER }}>
+          <Link
+            href="/sign-up"
+            style={{
+              background: ACCENT,
+              color: '#fff',
+              borderRadius: 5,
+              padding: '12px 28px',
+              fontSize: 14,
+              fontWeight: 700,
+              textDecoration: 'none',
+              fontFamily: INTER,
+            }}
+          >
             Get started free
           </Link>
-          <a href="mailto:hello@channelops.io" style={{ background: SURF, color: INK_MED, border: `1px solid ${BORDER}`, borderRadius: 5, padding: '12px 28px', fontSize: 14, fontWeight: 500, textDecoration: 'none', fontFamily: INTER }}>
+          <a
+            href="mailto:hello@channelops.io"
+            style={{
+              background: SURF,
+              color: INK_MED,
+              border: `1px solid ${BORDER}`,
+              borderRadius: 5,
+              padding: '12px 28px',
+              fontSize: 14,
+              fontWeight: 500,
+              textDecoration: 'none',
+              fontFamily: INTER,
+            }}
+          >
             Talk to sales
           </a>
         </div>
       </div>
-
     </PublicPage>
   );
 }

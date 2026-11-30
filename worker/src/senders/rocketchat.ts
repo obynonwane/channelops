@@ -4,14 +4,13 @@
 export async function sendRocketchatMessage(
   botToken: string,
   payload: { title: string; text: string; attachmentUrls?: string[] },
-  opts?: { serverUrl?: string; channelId?: string; userId?: string }
+  opts?: { serverUrl?: string; channelId?: string; userId?: string },
 ): Promise<{ messageId: string }> {
-  const attachmentText = payload.attachmentUrls && payload.attachmentUrls.length > 0
-    ? '\n\nAttachments:\n' + payload.attachmentUrls.join('\n')
-    : '';
-  const text = (payload.title
-    ? `**${payload.title}**\n\n${payload.text}`
-    : payload.text) + attachmentText;
+  const attachmentText =
+    payload.attachmentUrls && payload.attachmentUrls.length > 0
+      ? '\n\nAttachments:\n' + payload.attachmentUrls.join('\n')
+      : '';
+  const text = (payload.title ? `**${payload.title}**\n\n${payload.text}` : payload.text) + attachmentText;
 
   const serverUrl = (opts?.serverUrl ?? '').replace(/\/$/, '');
   const channelId = opts?.channelId ?? '';

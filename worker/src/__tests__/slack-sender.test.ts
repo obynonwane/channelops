@@ -52,10 +52,15 @@ describe('Slack sender', () => {
   });
 
   it('passes branding username and icon_url when provided', async () => {
-    await sendSlackMessage('enc:token', 'C123', { title: 'Hi', text: 'Body' }, {
-      displayName: 'Acme Corp',
-      logoUrl: 'https://cdn.example.com/logo.png',
-    });
+    await sendSlackMessage(
+      'enc:token',
+      'C123',
+      { title: 'Hi', text: 'Body' },
+      {
+        displayName: 'Acme Corp',
+        logoUrl: 'https://cdn.example.com/logo.png',
+      },
+    );
     const args = mockPostMessage.mock.calls[0]![0] as Record<string, unknown>;
     expect(args['username']).toBe('Acme Corp');
     expect(args['icon_url']).toBe('https://cdn.example.com/logo.png');
@@ -70,9 +75,9 @@ describe('Slack sender', () => {
 
   it('throws when Slack API returns ok: false', async () => {
     mockPostMessage.mockResolvedValue({ ok: false, error: 'channel_not_found' });
-    await expect(
-      sendSlackMessage('enc:token', 'CBAD', { title: 'Hi', text: 'Body' })
-    ).rejects.toThrow('channel_not_found');
+    await expect(sendSlackMessage('enc:token', 'CBAD', { title: 'Hi', text: 'Body' })).rejects.toThrow(
+      'channel_not_found',
+    );
   });
 
   it('decrypts the token before constructing WebClient', async () => {

@@ -25,11 +25,13 @@ function toCsv(rows: Record<string, unknown>[]): string {
   const headers = Object.keys(rows[0]!);
   const lines = [
     headers.join(','),
-    ...rows.map(row =>
-      headers.map(h => {
-        const v = String(row[h] ?? '');
-        return v.includes(',') || v.includes('"') ? `"${v.replace(/"/g, '""')}"` : v;
-      }).join(',')
+    ...rows.map((row) =>
+      headers
+        .map((h) => {
+          const v = String(row[h] ?? '');
+          return v.includes(',') || v.includes('"') ? `"${v.replace(/"/g, '""')}"` : v;
+        })
+        .join(','),
     ),
   ];
   return lines.join('\n');
@@ -65,7 +67,7 @@ export async function processScheduledReports(): Promise<void> {
           and(
             eq(announcements.orgId, report.orgId),
             ...(report.spaceId ? [eq(announcements.spaceId, report.spaceId)] : []),
-          )
+          ),
         );
 
       const annRows = await annQuery;
@@ -84,12 +86,12 @@ export async function processScheduledReports(): Promise<void> {
 
         const s = stats[0] ?? { delivered: 0, failed: 0, total: 0 };
         csvRows.push({
-          'Announcement': ann.name,
-          'Status': ann.status,
-          'Date': ann.createdAt?.toISOString().slice(0, 10) ?? '',
+          Announcement: ann.name,
+          Status: ann.status,
+          Date: ann.createdAt?.toISOString().slice(0, 10) ?? '',
           'Channels sent': s.total,
-          'Delivered': s.delivered,
-          'Failed': s.failed,
+          Delivered: s.delivered,
+          Failed: s.failed,
           'Delivery rate': s.total > 0 ? `${Math.round((Number(s.delivered) / Number(s.total)) * 100)}%` : 'N/A',
         });
       }
@@ -108,12 +110,14 @@ export async function processScheduledReports(): Promise<void> {
 <p><a href="${appUrl}/analytics">View full analytics →</a></p>`,
           text: `Your ${periodLabel} delivery report for ${report.name} is attached.\n\nView full analytics: ${appUrl}/analytics`,
           from: fromEmail,
-          attachments: [{
-            filename: `${report.name.replace(/[^a-z0-9]/gi, '_')}_${now.toISOString().slice(0, 10)}.csv`,
-            content: Buffer.from(csv).toString('base64'),
-            content_type: 'text/csv',
-          }],
-        }).catch(err => console.error('[scheduled-reports] email failed', err));
+          attachments: [
+            {
+              filename: `${report.name.replace(/[^a-z0-9]/gi, '_')}_${now.toISOString().slice(0, 10)}.csv`,
+              content: Buffer.from(csv).toString('base64'),
+              content_type: 'text/csv',
+            },
+          ],
+        }).catch((err) => console.error('[scheduled-reports] email failed', err));
       }
 
       // Update last_sent_at and calculate next send

@@ -8,13 +8,13 @@ import Placeholder from '@tiptap/extension-placeholder';
 import CharacterCount from '@tiptap/extension-character-count';
 import { useEffect, useCallback } from 'react';
 
-const BORDER  = '#E0DDD7';
-const INK     = '#0F0E0C';
-const MED     = '#3D3B38';
-const SUB     = '#6B6560';
-const ACCENT  = '#C84000';
-const SURF    = '#F7F6F3';
-const BTN_BG  = '#ECEAE4';
+const BORDER = '#E0DDD7';
+const INK = '#0F0E0C';
+const MED = '#3D3B38';
+const SUB = '#6B6560';
+const ACCENT = '#C84000';
+const SURF = '#F7F6F3';
+const BTN_BG = '#ECEAE4';
 
 interface ToolbarButtonProps {
   onClick: () => void;
@@ -32,11 +32,19 @@ function ToolbarButton({ onClick, active, disabled, title, children }: ToolbarBu
       onClick={onClick}
       disabled={disabled}
       style={{
-        display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-        width: 30, height: 30, borderRadius: 5, border: 'none', cursor: disabled ? 'default' : 'pointer',
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        width: 30,
+        height: 30,
+        borderRadius: 5,
+        border: 'none',
+        cursor: disabled ? 'default' : 'pointer',
         background: active ? ACCENT : 'transparent',
         color: active ? '#fff' : disabled ? '#C8C4BE' : MED,
-        fontSize: 13, fontWeight: 600, fontFamily: 'inherit',
+        fontSize: 13,
+        fontWeight: 600,
+        fontFamily: 'inherit',
         transition: 'background 0.1s, color 0.1s',
       }}
     >
@@ -46,7 +54,7 @@ function ToolbarButton({ onClick, active, disabled, title, children }: ToolbarBu
 }
 
 function Divider() {
-  return <div style={{ width: 1, height: 20, background: BORDER, margin: '0 4px' }}/>;
+  return <div style={{ width: 1, height: 20, background: BORDER, margin: '0 4px' }} />;
 }
 
 interface RichEditorProps {
@@ -56,7 +64,12 @@ interface RichEditorProps {
   minHeight?: number;
 }
 
-export default function RichEditor({ value, onChange, placeholder = 'Write your post…', minHeight = 400 }: RichEditorProps) {
+export default function RichEditor({
+  value,
+  onChange,
+  placeholder = 'Write your post…',
+  minHeight = 400,
+}: RichEditorProps) {
   const editor = useEditor({
     extensions: [
       StarterKit,
@@ -95,7 +108,10 @@ export default function RichEditor({ value, onChange, placeholder = 'Write your 
     const prev = editor.getAttributes('link').href as string | undefined;
     const url = window.prompt('URL:', prev ?? '');
     if (url === null) return;
-    if (url === '') { editor.chain().focus().unsetLink().run(); return; }
+    if (url === '') {
+      editor.chain().focus().unsetLink().run();
+      return;
+    }
     editor.chain().focus().setLink({ href: url }).run();
   }, [editor]);
 
@@ -104,56 +120,154 @@ export default function RichEditor({ value, onChange, placeholder = 'Write your 
   const wordCount = editor.storage.characterCount?.words?.() ?? 0;
 
   return (
-    <div style={{
-      border: `1px solid ${BORDER}`, borderRadius: 8,
-      background: '#fff', overflow: 'hidden',
-    }}>
+    <div
+      style={{
+        border: `1px solid ${BORDER}`,
+        borderRadius: 8,
+        background: '#fff',
+        overflow: 'hidden',
+      }}
+    >
       {/* Toolbar */}
-      <div style={{
-        display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 2,
-        padding: '8px 12px', borderBottom: `1px solid ${BORDER}`,
-        background: SURF,
-      }}>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: 2,
+          padding: '8px 12px',
+          borderBottom: `1px solid ${BORDER}`,
+          background: SURF,
+        }}
+      >
         {/* Headings */}
-        <ToolbarButton title="Heading 1" active={editor.isActive('heading', { level: 1 })} onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}>H1</ToolbarButton>
-        <ToolbarButton title="Heading 2" active={editor.isActive('heading', { level: 2 })} onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}>H2</ToolbarButton>
-        <ToolbarButton title="Heading 3" active={editor.isActive('heading', { level: 3 })} onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}>H3</ToolbarButton>
-        <Divider/>
+        <ToolbarButton
+          title="Heading 1"
+          active={editor.isActive('heading', { level: 1 })}
+          onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}
+        >
+          H1
+        </ToolbarButton>
+        <ToolbarButton
+          title="Heading 2"
+          active={editor.isActive('heading', { level: 2 })}
+          onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
+        >
+          H2
+        </ToolbarButton>
+        <ToolbarButton
+          title="Heading 3"
+          active={editor.isActive('heading', { level: 3 })}
+          onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}
+        >
+          H3
+        </ToolbarButton>
+        <Divider />
         {/* Inline */}
-        <ToolbarButton title="Bold (Ctrl+B)" active={editor.isActive('bold')} onClick={() => editor.chain().focus().toggleBold().run()}><b>B</b></ToolbarButton>
-        <ToolbarButton title="Italic (Ctrl+I)" active={editor.isActive('italic')} onClick={() => editor.chain().focus().toggleItalic().run()}><i>I</i></ToolbarButton>
-        <ToolbarButton title="Strikethrough" active={editor.isActive('strike')} onClick={() => editor.chain().focus().toggleStrike().run()}><s>S</s></ToolbarButton>
-        <ToolbarButton title="Code" active={editor.isActive('code')} onClick={() => editor.chain().focus().toggleCode().run()}>{'<>'}</ToolbarButton>
-        <Divider/>
+        <ToolbarButton
+          title="Bold (Ctrl+B)"
+          active={editor.isActive('bold')}
+          onClick={() => editor.chain().focus().toggleBold().run()}
+        >
+          <b>B</b>
+        </ToolbarButton>
+        <ToolbarButton
+          title="Italic (Ctrl+I)"
+          active={editor.isActive('italic')}
+          onClick={() => editor.chain().focus().toggleItalic().run()}
+        >
+          <i>I</i>
+        </ToolbarButton>
+        <ToolbarButton
+          title="Strikethrough"
+          active={editor.isActive('strike')}
+          onClick={() => editor.chain().focus().toggleStrike().run()}
+        >
+          <s>S</s>
+        </ToolbarButton>
+        <ToolbarButton
+          title="Code"
+          active={editor.isActive('code')}
+          onClick={() => editor.chain().focus().toggleCode().run()}
+        >
+          {'<>'}
+        </ToolbarButton>
+        <Divider />
         {/* Lists */}
-        <ToolbarButton title="Bullet list" active={editor.isActive('bulletList')} onClick={() => editor.chain().focus().toggleBulletList().run()}>≡</ToolbarButton>
-        <ToolbarButton title="Numbered list" active={editor.isActive('orderedList')} onClick={() => editor.chain().focus().toggleOrderedList().run()}>1.</ToolbarButton>
-        <Divider/>
+        <ToolbarButton
+          title="Bullet list"
+          active={editor.isActive('bulletList')}
+          onClick={() => editor.chain().focus().toggleBulletList().run()}
+        >
+          ≡
+        </ToolbarButton>
+        <ToolbarButton
+          title="Numbered list"
+          active={editor.isActive('orderedList')}
+          onClick={() => editor.chain().focus().toggleOrderedList().run()}
+        >
+          1.
+        </ToolbarButton>
+        <Divider />
         {/* Blocks */}
-        <ToolbarButton title="Blockquote" active={editor.isActive('blockquote')} onClick={() => editor.chain().focus().toggleBlockquote().run()}>"</ToolbarButton>
-        <ToolbarButton title="Code block" active={editor.isActive('codeBlock')} onClick={() => editor.chain().focus().toggleCodeBlock().run()}>{'{ }'}</ToolbarButton>
-        <ToolbarButton title="Horizontal rule" onClick={() => editor.chain().focus().setHorizontalRule().run()}>—</ToolbarButton>
-        <Divider/>
+        <ToolbarButton
+          title="Blockquote"
+          active={editor.isActive('blockquote')}
+          onClick={() => editor.chain().focus().toggleBlockquote().run()}
+        >
+          "
+        </ToolbarButton>
+        <ToolbarButton
+          title="Code block"
+          active={editor.isActive('codeBlock')}
+          onClick={() => editor.chain().focus().toggleCodeBlock().run()}
+        >
+          {'{ }'}
+        </ToolbarButton>
+        <ToolbarButton title="Horizontal rule" onClick={() => editor.chain().focus().setHorizontalRule().run()}>
+          —
+        </ToolbarButton>
+        <Divider />
         {/* Media */}
-        <ToolbarButton title="Link" active={editor.isActive('link')} onClick={setLink}>🔗</ToolbarButton>
-        <ToolbarButton title="Image" onClick={addImage}>🖼</ToolbarButton>
-        <Divider/>
+        <ToolbarButton title="Link" active={editor.isActive('link')} onClick={setLink}>
+          🔗
+        </ToolbarButton>
+        <ToolbarButton title="Image" onClick={addImage}>
+          🖼
+        </ToolbarButton>
+        <Divider />
         {/* History */}
-        <ToolbarButton title="Undo (Ctrl+Z)" disabled={!editor.can().undo()} onClick={() => editor.chain().focus().undo().run()}>↩</ToolbarButton>
-        <ToolbarButton title="Redo (Ctrl+Y)" disabled={!editor.can().redo()} onClick={() => editor.chain().focus().redo().run()}>↪</ToolbarButton>
+        <ToolbarButton
+          title="Undo (Ctrl+Z)"
+          disabled={!editor.can().undo()}
+          onClick={() => editor.chain().focus().undo().run()}
+        >
+          ↩
+        </ToolbarButton>
+        <ToolbarButton
+          title="Redo (Ctrl+Y)"
+          disabled={!editor.can().redo()}
+          onClick={() => editor.chain().focus().redo().run()}
+        >
+          ↪
+        </ToolbarButton>
       </div>
 
       {/* Editor area */}
       <div style={{ position: 'relative' }}>
-        <EditorContent editor={editor}/>
+        <EditorContent editor={editor} />
       </div>
 
       {/* Footer */}
-      <div style={{
-        borderTop: `1px solid ${BORDER}`, padding: '8px 16px',
-        display: 'flex', justifyContent: 'flex-end',
-        background: SURF,
-      }}>
+      <div
+        style={{
+          borderTop: `1px solid ${BORDER}`,
+          padding: '8px 16px',
+          display: 'flex',
+          justifyContent: 'flex-end',
+          background: SURF,
+        }}
+      >
         <span style={{ fontSize: 12, color: SUB, fontFamily: 'Inter, system-ui, sans-serif' }}>
           {wordCount} {wordCount === 1 ? 'word' : 'words'}
         </span>

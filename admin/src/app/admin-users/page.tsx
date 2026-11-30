@@ -16,19 +16,25 @@ type AdminUser = {
 
 const ROLE_CONFIG: Record<string, { label: string; bg: string }> = {
   super_admin: { label: 'Super Admin', bg: '#C84000' },
-  support:     { label: 'Support',     bg: '#3b82f6' },
-  growth:      { label: 'Growth',      bg: '#10b981' },
+  support: { label: 'Support', bg: '#3b82f6' },
+  growth: { label: 'Growth', bg: '#10b981' },
 };
 
 function RoleBadge({ role }: { role: string }) {
   const cfg = ROLE_CONFIG[role] ?? { label: role, bg: '#9ca3af' };
   return (
-    <span style={{
-      fontSize: 10, fontWeight: 700, letterSpacing: '0.05em',
-      padding: '2px 8px', borderRadius: 20,
-      background: cfg.bg, color: '#fff',
-      display: 'inline-block',
-    }}>
+    <span
+      style={{
+        fontSize: 10,
+        fontWeight: 700,
+        letterSpacing: '0.05em',
+        padding: '2px 8px',
+        borderRadius: 20,
+        background: cfg.bg,
+        color: '#fff',
+        display: 'inline-block',
+      }}
+    >
       {cfg.label}
     </span>
   );
@@ -54,7 +60,9 @@ export default function AdminUsersPage() {
   const [deactivating, setDeactivating] = useState<string | null>(null);
   const [resending, setResending] = useState<string | null>(null);
 
-  useEffect(() => { setSuperAdmin(isSuperAdmin()); }, []);
+  useEffect(() => {
+    setSuperAdmin(isSuperAdmin());
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -69,7 +77,9 @@ export default function AdminUsersPage() {
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -106,8 +116,8 @@ export default function AdminUsersPage() {
         method: 'PATCH',
         body: JSON.stringify({ role: newRole }),
       });
-      setUsers(prev => prev.map(u => u.id === user.id ? { ...u, role: newRole } : u));
-      setEditingRole(prev => {
+      setUsers((prev) => prev.map((u) => (u.id === user.id ? { ...u, role: newRole } : u)));
+      setEditingRole((prev) => {
         const next = { ...prev };
         delete next[user.id];
         return next;
@@ -150,14 +160,18 @@ export default function AdminUsersPage() {
   if (!superAdmin && !loading) {
     return (
       <div style={{ maxWidth: 520, marginTop: '2rem' }}>
-        <div style={{
-          background: '#FFF8F5', border: '1px solid #FECACA', borderRadius: 8,
-          padding: '1.25rem 1.5rem', fontSize: 14, color: '#92400E',
-        }}>
+        <div
+          style={{
+            background: '#FFF8F5',
+            border: '1px solid #FECACA',
+            borderRadius: 8,
+            padding: '1.25rem 1.5rem',
+            fontSize: 14,
+            color: '#92400E',
+          }}
+        >
           <strong>Super Admin access required.</strong>
-          <p style={{ margin: '0.5rem 0 0', color: '#666' }}>
-            Only Super Admins can view and manage the admin team.
-          </p>
+          <p style={{ margin: '0.5rem 0 0', color: '#666' }}>Only Super Admins can view and manage the admin team.</p>
         </div>
       </div>
     );
@@ -174,41 +188,79 @@ export default function AdminUsersPage() {
       </div>
 
       {/* Add form */}
-      <div style={{
-        background: '#fff', border: '1px solid #E5E3DF', borderRadius: 8,
-        padding: '1.25rem 1.5rem', marginBottom: '1.5rem',
-      }}>
-        <div style={{ fontSize: 13, fontWeight: 700, color: '#0F0E0C', marginBottom: '0.25rem' }}>Invite team member</div>
-        <div style={{ fontSize: 12, color: '#888', marginBottom: '1rem' }}>An email will be sent with a link to set up their account and choose their own password.</div>
-        <form onSubmit={e => void handleAdd(e)} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+      <div
+        style={{
+          background: '#fff',
+          border: '1px solid #E5E3DF',
+          borderRadius: 8,
+          padding: '1.25rem 1.5rem',
+          marginBottom: '1.5rem',
+        }}
+      >
+        <div style={{ fontSize: 13, fontWeight: 700, color: '#0F0E0C', marginBottom: '0.25rem' }}>
+          Invite team member
+        </div>
+        <div style={{ fontSize: 12, color: '#888', marginBottom: '1rem' }}>
+          An email will be sent with a link to set up their account and choose their own password.
+        </div>
+        <form
+          onSubmit={(e) => void handleAdd(e)}
+          style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}
+        >
           <div>
-            <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: '#555', marginBottom: 4 }}>Full name</label>
+            <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: '#555', marginBottom: 4 }}>
+              Full name
+            </label>
             <input
               type="text"
               required
               value={addName}
-              onChange={e => setAddName(e.target.value)}
+              onChange={(e) => setAddName(e.target.value)}
               placeholder="Jane Smith"
-              style={{ width: '100%', padding: '0.45rem 0.6rem', border: '1px solid #D1CEC9', borderRadius: 6, fontSize: 13, boxSizing: 'border-box' }}
+              style={{
+                width: '100%',
+                padding: '0.45rem 0.6rem',
+                border: '1px solid #D1CEC9',
+                borderRadius: 6,
+                fontSize: 13,
+                boxSizing: 'border-box',
+              }}
             />
           </div>
           <div>
-            <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: '#555', marginBottom: 4 }}>Email</label>
+            <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: '#555', marginBottom: 4 }}>
+              Email
+            </label>
             <input
               type="email"
               required
               value={addEmail}
-              onChange={e => setAddEmail(e.target.value)}
+              onChange={(e) => setAddEmail(e.target.value)}
               placeholder="admin@example.com"
-              style={{ width: '100%', padding: '0.45rem 0.6rem', border: '1px solid #D1CEC9', borderRadius: 6, fontSize: 13, boxSizing: 'border-box' }}
+              style={{
+                width: '100%',
+                padding: '0.45rem 0.6rem',
+                border: '1px solid #D1CEC9',
+                borderRadius: 6,
+                fontSize: 13,
+                boxSizing: 'border-box',
+              }}
             />
           </div>
           <div style={{ gridColumn: '1 / -1' }}>
-            <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: '#555', marginBottom: 4 }}>Role</label>
+            <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: '#555', marginBottom: 4 }}>
+              Role
+            </label>
             <select
               value={addRole}
-              onChange={e => setAddRole(e.target.value)}
-              style={{ width: '100%', padding: '0.45rem 0.6rem', border: '1px solid #D1CEC9', borderRadius: 6, fontSize: 13 }}
+              onChange={(e) => setAddRole(e.target.value)}
+              style={{
+                width: '100%',
+                padding: '0.45rem 0.6rem',
+                border: '1px solid #D1CEC9',
+                borderRadius: 6,
+                fontSize: 13,
+              }}
             >
               <option value="support">Support — can view and act on orgs</option>
               <option value="growth">Growth — growth views only</option>
@@ -220,9 +272,15 @@ export default function AdminUsersPage() {
               type="submit"
               disabled={adding}
               style={{
-                padding: '0.5rem 1.5rem', background: '#C84000', color: '#fff',
-                border: 'none', borderRadius: 6, fontWeight: 700, fontSize: 13,
-                cursor: adding ? 'not-allowed' : 'pointer', opacity: adding ? 0.7 : 1,
+                padding: '0.5rem 1.5rem',
+                background: '#C84000',
+                color: '#fff',
+                border: 'none',
+                borderRadius: 6,
+                fontWeight: 700,
+                fontSize: 13,
+                cursor: adding ? 'not-allowed' : 'pointer',
+                opacity: adding ? 0.7 : 1,
               }}
             >
               {adding ? 'Sending invite…' : 'Send invite'}
@@ -236,7 +294,17 @@ export default function AdminUsersPage() {
       {/* Users table */}
       {loading ? (
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: '#888', fontSize: 13 }}>
-          <div style={{ width: 18, height: 18, border: '3px solid #E5E3DF', borderTopColor: '#C84000', borderRadius: '50%', animation: '_spin 0.8s linear infinite', flexShrink: 0 }} />
+          <div
+            style={{
+              width: 18,
+              height: 18,
+              border: '3px solid #E5E3DF',
+              borderTopColor: '#C84000',
+              borderRadius: '50%',
+              animation: '_spin 0.8s linear infinite',
+              flexShrink: 0,
+            }}
+          />
           Loading team…
         </div>
       ) : error ? (
@@ -255,13 +323,16 @@ export default function AdminUsersPage() {
               </tr>
             </thead>
             <tbody>
-              {users.map(user => {
+              {users.map((user) => {
                 const isDeactivated = !!user.deactivatedAt;
                 const rowBg = isDeactivated ? '#FAFAFA' : undefined;
                 const pendingRole = editingRole[user.id];
                 const isDirty = pendingRole !== undefined && pendingRole !== user.role;
                 return (
-                  <tr key={user.id} style={{ borderBottom: '1px solid #E5E3DF', background: rowBg, opacity: isDeactivated ? 0.65 : 1 }}>
+                  <tr
+                    key={user.id}
+                    style={{ borderBottom: '1px solid #E5E3DF', background: rowBg, opacity: isDeactivated ? 0.65 : 1 }}
+                  >
                     <td style={{ padding: '0.75rem 1rem' }}>
                       <div style={{ fontWeight: 600, color: '#0F0E0C' }}>{user.name}</div>
                       <div style={{ fontSize: 11, color: '#888' }}>{user.email}</div>
@@ -271,8 +342,13 @@ export default function AdminUsersPage() {
                         {superAdmin && !isDeactivated ? (
                           <select
                             value={pendingRole ?? user.role}
-                            onChange={e => setEditingRole(prev => ({ ...prev, [user.id]: e.target.value }))}
-                            style={{ padding: '0.3rem 0.5rem', border: '1px solid #D1CEC9', borderRadius: 5, fontSize: 12 }}
+                            onChange={(e) => setEditingRole((prev) => ({ ...prev, [user.id]: e.target.value }))}
+                            style={{
+                              padding: '0.3rem 0.5rem',
+                              border: '1px solid #D1CEC9',
+                              borderRadius: 5,
+                              fontSize: 12,
+                            }}
                           >
                             <option value="support">Support</option>
                             <option value="growth">Growth</option>
@@ -286,8 +362,13 @@ export default function AdminUsersPage() {
                             onClick={() => void handleSaveRole(user)}
                             disabled={savingRole === user.id}
                             style={{
-                              padding: '0.25rem 0.6rem', background: '#C84000', color: '#fff',
-                              border: 'none', borderRadius: 5, fontSize: 11, fontWeight: 700,
+                              padding: '0.25rem 0.6rem',
+                              background: '#C84000',
+                              color: '#fff',
+                              border: 'none',
+                              borderRadius: 5,
+                              fontSize: 11,
+                              fontWeight: 700,
                               cursor: 'pointer',
                             }}
                           >
@@ -318,9 +399,13 @@ export default function AdminUsersPage() {
                             onClick={() => void handleResendInvite(user)}
                             disabled={resending === user.id}
                             style={{
-                              padding: '0.3rem 0.75rem', background: '#fff',
-                              color: '#D97706', border: '1px solid #FDE68A',
-                              borderRadius: 5, fontSize: 12, fontWeight: 600,
+                              padding: '0.3rem 0.75rem',
+                              background: '#fff',
+                              color: '#D97706',
+                              border: '1px solid #FDE68A',
+                              borderRadius: 5,
+                              fontSize: 12,
+                              fontWeight: 600,
                               cursor: resending === user.id ? 'not-allowed' : 'pointer',
                               opacity: resending === user.id ? 0.7 : 1,
                             }}
@@ -333,9 +418,13 @@ export default function AdminUsersPage() {
                             onClick={() => void handleDeactivate(user)}
                             disabled={deactivating === user.id}
                             style={{
-                              padding: '0.3rem 0.75rem', background: '#fff',
-                              color: '#DC2626', border: '1px solid #FECACA',
-                              borderRadius: 5, fontSize: 12, fontWeight: 600,
+                              padding: '0.3rem 0.75rem',
+                              background: '#fff',
+                              color: '#DC2626',
+                              border: '1px solid #FECACA',
+                              borderRadius: 5,
+                              fontSize: 12,
+                              fontWeight: 600,
                               cursor: 'pointer',
                             }}
                           >

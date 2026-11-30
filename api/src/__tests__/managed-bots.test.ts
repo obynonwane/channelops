@@ -63,7 +63,7 @@ vi.mock('../routes/admin.js', () => ({
 vi.mock('drizzle-orm', () => ({
   eq: vi.fn((a, b) => ({ eq: { a, b } })),
   and: vi.fn((...args) => ({ and: args })),
-  desc: vi.fn(a => ({ desc: a })),
+  desc: vi.fn((a) => ({ desc: a })),
 }));
 
 // ── App factory ─────────────────────────────────────────────────────────────
@@ -116,7 +116,7 @@ describe('POST /api/managed-bots/request', () => {
       body: JSON.stringify({ botDisplayName: 'Acme Bot', botUsername: 'AcmeBot' }),
     });
     expect(res.status).toBe(201);
-    const body = await res.json() as { ok: boolean; requestId: string };
+    const body = (await res.json()) as { ok: boolean; requestId: string };
     expect(body.ok).toBe(true);
     expect(body.requestId).toBe('req-001');
   });
@@ -161,7 +161,7 @@ describe('GET /api/managed-bots/my-request', () => {
     const app = await buildApp();
     const res = await app.request('/api/managed-bots/my-request', { headers: customerHeaders() });
     expect(res.status).toBe(200);
-    const body = await res.json() as { request: null };
+    const body = (await res.json()) as { request: null };
     expect(body.request).toBeNull();
   });
 
@@ -170,7 +170,7 @@ describe('GET /api/managed-bots/my-request', () => {
     const app = await buildApp();
     const res = await app.request('/api/managed-bots/my-request', { headers: customerHeaders() });
     expect(res.status).toBe(200);
-    const body = await res.json() as { request: typeof pendingRequest };
+    const body = (await res.json()) as { request: typeof pendingRequest };
     expect(body.request.status).toBe('pending');
     expect(body.request.botUsername).toBe('acmebot');
   });
@@ -184,7 +184,7 @@ describe('DELETE /api/managed-bots/my-request', () => {
     const app = await buildApp();
     const res = await app.request('/api/managed-bots/my-request', { method: 'DELETE', headers: customerHeaders() });
     expect(res.status).toBe(200);
-    const body = await res.json() as { ok: boolean };
+    const body = (await res.json()) as { ok: boolean };
     expect(body.ok).toBe(true);
   });
 
@@ -207,7 +207,7 @@ describe('GET /api/managed-bots/admin/requests', () => {
     const app = await buildApp();
     const res = await app.request('/api/managed-bots/admin/requests', { headers: adminHeaders() });
     expect(res.status).toBe(200);
-    const body = await res.json() as { requests: unknown[] };
+    const body = (await res.json()) as { requests: unknown[] };
     expect(body.requests).toHaveLength(1);
   });
 
@@ -248,7 +248,7 @@ describe('POST /api/managed-bots/admin/requests/:id/fulfil', () => {
       body: JSON.stringify({ botToken: '1234567890:ABCDefghIJKL', adminNotes: 'Done!' }),
     });
     expect(res.status).toBe(200);
-    const body = await res.json() as { ok: boolean; botUsername: string };
+    const body = (await res.json()) as { ok: boolean; botUsername: string };
     expect(body.ok).toBe(true);
     expect(body.botUsername).toBe('acmebot');
     expect(mockFetch).toHaveBeenCalledWith(expect.stringContaining('api.telegram.org/bot1234567890'));
@@ -302,7 +302,7 @@ describe('POST /api/managed-bots/admin/requests/:id/reject', () => {
       body: JSON.stringify({ adminNotes: 'Username already taken' }),
     });
     expect(res.status).toBe(200);
-    const body = await res.json() as { ok: boolean };
+    const body = (await res.json()) as { ok: boolean };
     expect(body.ok).toBe(true);
   });
 

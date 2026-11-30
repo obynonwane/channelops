@@ -13,21 +13,14 @@
 import { webAppUrl } from './web-url.js';
 const GROWTH_PLANS = new Set(['growth', 'scale', 'enterprise']);
 
-export function orgBaseUrl(org: {
-  slug: string;
-  plan?: string | null;
-  customDomain?: string | null;
-}): string {
+export function orgBaseUrl(org: { slug: string; plan?: string | null; customDomain?: string | null }): string {
   const appUrl = webAppUrl('http://localhost:3000');
 
   if (org.customDomain) {
     return `https://${org.customDomain}`;
   }
 
-  if (
-    GROWTH_PLANS.has(org.plan ?? '') &&
-    process.env['NODE_ENV'] === 'production'
-  ) {
+  if (GROWTH_PLANS.has(org.plan ?? '') && process.env['NODE_ENV'] === 'production') {
     const base = process.env['CHANNELOPS_BASE_DOMAIN'] ?? 'channelops.io';
     return `https://${org.slug}.${base}`;
   }
@@ -54,10 +47,7 @@ export function orgFromEmail(org: {
 
   // On Growth+ use the org slug subdomain as the From domain only for Growth+ plans —
   // lower plans use the shared platform address to avoid unverified subdomain bounces.
-  if (
-    GROWTH_PLANS.has(org.plan ?? '') &&
-    process.env['NODE_ENV'] === 'production'
-  ) {
+  if (GROWTH_PLANS.has(org.plan ?? '') && process.env['NODE_ENV'] === 'production') {
     const baseFrom = process.env['CHANNELOPS_BASE_DOMAIN'] ?? 'channelops.io';
     return `noreply@${org.slug}.${baseFrom}`;
   }

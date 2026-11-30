@@ -2,8 +2,15 @@ import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { app } from '../app.js';
 import { getDb } from '../database.js';
 import {
-  baUser, baSession, users, orgs, spaces, spaceMembers,
-  announcements, ackEscalationConfigs, ackEscalationContacts,
+  baUser,
+  baSession,
+  users,
+  orgs,
+  spaces,
+  spaceMembers,
+  announcements,
+  ackEscalationConfigs,
+  ackEscalationContacts,
 } from '../db/index.js';
 import { eq } from 'drizzle-orm';
 
@@ -25,17 +32,21 @@ async function apiGet(path: string): Promise<Response> {
   return app.fetch(new Request(`http://localhost${path}`, { headers: { Cookie: sessionCookie } }));
 }
 async function apiPut(path: string, body: unknown): Promise<Response> {
-  return app.fetch(new Request(`http://localhost${path}`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json', Cookie: sessionCookie },
-    body: JSON.stringify(body),
-  }));
+  return app.fetch(
+    new Request(`http://localhost${path}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Cookie: sessionCookie },
+      body: JSON.stringify(body),
+    }),
+  );
 }
 async function apiDelete(path: string): Promise<Response> {
-  return app.fetch(new Request(`http://localhost${path}`, {
-    method: 'DELETE',
-    headers: { Cookie: sessionCookie },
-  }));
+  return app.fetch(
+    new Request(`http://localhost${path}`, {
+      method: 'DELETE',
+      headers: { Cookie: sessionCookie },
+    }),
+  );
 }
 
 beforeAll(async () => {
@@ -47,7 +58,7 @@ beforeAll(async () => {
     }),
   );
   expect(signUpRes.status, 'sign-up must succeed').toBe(200);
-  const signUpBody = await signUpRes.json() as { user: { id: string } };
+  const signUpBody = (await signUpRes.json()) as { user: { id: string } };
   createdUserId = signUpBody.user.id;
 
   const setCookieHeader = signUpRes.headers.get('set-cookie') ?? '';
@@ -62,14 +73,17 @@ beforeAll(async () => {
   const space = await db.query.spaces.findFirst({ where: eq(spaces.orgId, createdOrgId) });
   if (!space) throw new Error('No space after sign-up');
 
-  const [ann] = await db.insert(announcements).values({
-    orgId: createdOrgId,
-    spaceId: space.id,
-    title: 'Ack Escalation Test Announcement',
-    source: 'Test source content.',
-    status: 'sent',
-    createdBy: createdUserId,
-  }).returning();
+  const [ann] = await db
+    .insert(announcements)
+    .values({
+      orgId: createdOrgId,
+      spaceId: space.id,
+      title: 'Ack Escalation Test Announcement',
+      source: 'Test source content.',
+      status: 'sent',
+      createdBy: createdUserId,
+    })
+    .returning();
   createdAnnouncementId = ann!.id;
 });
 
@@ -98,16 +112,16 @@ describe('GET /api/announcements/:id/ack-escalation', () => {
   it('returns null config and empty events for real announcement (no config)', async () => {
     const res = await apiGet(`/api/announcements/${createdAnnouncementId}/ack-escalation`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { config: null | object; events: unknown[] };
+    const body = (await res.json()) as { config: null | object; events: unknown[] };
     expect(body.config).toBeNull();
     expect(Array.isArray(body.events)).toBe(true);
     expect(body.events).toHaveLength(0);
   });
 
   it('requires auth', async () => {
-    const res = await app.fetch(new Request(
-      `http://localhost/api/announcements/${createdAnnouncementId}/ack-escalation`,
-    ));
+    const res = await app.fetch(
+      new Request(`http://localhost/api/announcements/${createdAnnouncementId}/ack-escalation`),
+    );
     expect(res.status).toBe(401);
   });
 });
@@ -121,7 +135,7 @@ describe('GET /api/announcements/:id/ack-progress', () => {
   it('returns progress summary for real announcement', async () => {
     const res = await apiGet(`/api/announcements/${createdAnnouncementId}/ack-progress`);
     expect(res.status).toBe(200);
-    const body = await res.json() as {
+    const body = (await res.json()) as {
       announcementId: string;
       total: number;
       acknowledged: number;
@@ -158,7 +172,7 @@ describe('PUT /api/announcements/:id/ack-escalation', () => {
       ],
     });
     expect(res.status).toBe(200);
-    const body = await res.json() as {
+    const body = (await res.json()) as {
       config: {
         id: string;
         delayHours: number;
@@ -177,7 +191,10 @@ describe('GET /api/announcements/:id/ack-escalation (after creation)', () => {
   it('returns the saved config and contacts', async () => {
     const res = await apiGet(`/api/announcements/${createdAnnouncementId}/ack-escalation`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { config: { delayHours: number; contacts: unknown[] } | null; events: unknown[] };
+    const body = (await res.json()) as {
+      config: { delayHours: number; contacts: unknown[] } | null;
+      events: unknown[];
+    };
     expect(body.config).not.toBeNull();
     expect(body.config!.delayHours).toBe(48);
     expect(body.config!.contacts).toHaveLength(2);
@@ -192,7 +209,7 @@ describe('PUT /api/announcements/:id/ack-escalation (update — replaces contact
       contacts: [{ name: 'Carol Davis', email: 'carol@example.com' }],
     });
     expect(res.status).toBe(200);
-    const body = await res.json() as { config: { contacts: unknown[] } };
+    const body = (await res.json()) as { config: { contacts: unknown[] } };
     expect(body.config.contacts).toHaveLength(1);
   });
 });
@@ -201,14 +218,14 @@ describe('DELETE /api/announcements/:id/ack-escalation', () => {
   it('deletes the escalation config', async () => {
     const res = await apiDelete(`/api/announcements/${createdAnnouncementId}/ack-escalation`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { ok: boolean };
+    const body = (await res.json()) as { ok: boolean };
     expect(body.ok).toBe(true);
   });
 
   it('GET returns null config after deletion', async () => {
     const res = await apiGet(`/api/announcements/${createdAnnouncementId}/ack-escalation`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { config: null | object; events: unknown[] };
+    const body = (await res.json()) as { config: null | object; events: unknown[] };
     expect(body.config).toBeNull();
     expect(body.events).toHaveLength(0);
   });

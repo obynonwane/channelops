@@ -3,7 +3,8 @@ import type { NextRequest } from 'next/server';
 
 // `||` not `??`: the Docker build sets this to an empty string when no base domain is configured.
 const BASE_DOMAIN = process.env['NEXT_PUBLIC_CHANNELOPS_BASE_DOMAIN'] || 'channelops.io';
-const INTERNAL_API_URL = process.env['INTERNAL_API_URL'] ?? process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
+const INTERNAL_API_URL =
+  process.env['INTERNAL_API_URL'] ?? process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
 
 // Subdomains that belong to ChannelOps itself, not a tenant org
 const RESERVED = new Set(['www', 'app', 'api', 'mail', 'status', 'docs']);
@@ -34,10 +35,10 @@ export async function middleware(request: NextRequest) {
     try {
       const orgRes = await fetch(
         `${INTERNAL_API_URL}/api/internal/org-by-domain?domain=${encodeURIComponent(hostname)}`,
-        { signal: AbortSignal.timeout(2000) }
+        { signal: AbortSignal.timeout(2000) },
       );
       if (orgRes.ok) {
-        const data = await orgRes.json() as { orgId: string; branding: { appName: string; logoUrl: string | null } };
+        const data = (await orgRes.json()) as { orgId: string; branding: { appName: string; logoUrl: string | null } };
         response.headers.set('x-org-id', data.orgId);
         response.headers.set('x-org-branding', JSON.stringify(data.branding));
       }

@@ -32,7 +32,7 @@ function getSaml(orgId: string, config: typeof ssoConfigs.$inferSelect): SAML {
 }
 
 // GET /api/auth/saml/discover?email=user@company.com — find org SSO by email domain
-samlRoute.get('/discover', async c => {
+samlRoute.get('/discover', async (c) => {
   const email = c.req.query('email') ?? '';
   const domain = email.split('@')[1]?.toLowerCase();
   if (!domain) return c.json({ error: 'Invalid email' }, 400);
@@ -50,7 +50,7 @@ samlRoute.get('/discover', async c => {
 });
 
 // GET /api/auth/saml/metadata/:orgId — SP metadata XML
-samlRoute.get('/metadata/:orgId', async c => {
+samlRoute.get('/metadata/:orgId', async (c) => {
   const orgId = c.req.param('orgId');
   const acsUrl = `${BASE_URL}/api/auth/saml/callback/${orgId}`;
   const entityId = `${BASE_URL}/api/auth/saml/metadata/${orgId}`;
@@ -73,7 +73,7 @@ samlRoute.get('/metadata/:orgId', async c => {
 });
 
 // GET /api/auth/saml/login/:orgId — redirect user to IdP
-samlRoute.get('/login/:orgId', async c => {
+samlRoute.get('/login/:orgId', async (c) => {
   const orgId = c.req.param('orgId');
   const db = getDb();
 
@@ -91,7 +91,7 @@ samlRoute.get('/login/:orgId', async c => {
 });
 
 // POST /api/auth/saml/callback/:orgId — handle IdP assertion
-samlRoute.post('/callback/:orgId', async c => {
+samlRoute.post('/callback/:orgId', async (c) => {
   const orgId = c.req.param('orgId');
   const db = getDb();
 
@@ -160,7 +160,18 @@ samlRoute.post('/callback/:orgId', async c => {
       });
     }
 
-    existingBaUser = { id: userId, name: displayName, firstName: '', lastName: '', email, emailVerified: true, image: null, twoFactorEnabled: false, createdAt: new Date(), updatedAt: new Date() };
+    existingBaUser = {
+      id: userId,
+      name: displayName,
+      firstName: '',
+      lastName: '',
+      email,
+      emailVerified: true,
+      image: null,
+      twoFactorEnabled: false,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
   } else {
     // Verify they belong to this org
     const appUser = await db.query.users.findFirst({ where: eq(users.id, existingBaUser.id) });

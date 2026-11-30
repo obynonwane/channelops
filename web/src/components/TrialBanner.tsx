@@ -18,8 +18,10 @@ export function TrialBanner() {
 
   useEffect(() => {
     fetch(`${BASE}/api/billing`, { credentials: 'include' })
-      .then(r => r.ok ? r.json() : null)
-      .then((data: BillingInfo | null) => { if (data) setBilling(data); })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: BillingInfo | null) => {
+        if (data) setBilling(data);
+      })
       .catch(() => null);
   }, []);
 
@@ -32,7 +34,9 @@ export function TrialBanner() {
   const now = new Date();
   const trialEnd = billing.trialEndsAt ? new Date(billing.trialEndsAt) : null;
   const expired = trialEnd != null && trialEnd < now;
-  const daysLeft = trialEnd ? Math.max(0, Math.ceil((trialEnd.getTime() - now.getTime()) / (1000 * 60 * 60 * 24))) : null;
+  const daysLeft = trialEnd
+    ? Math.max(0, Math.ceil((trialEnd.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)))
+    : null;
 
   // Don't show banner if trial end date not yet set (legacy orgs) and not expired
   if (!trialEnd) return null;
@@ -69,9 +73,14 @@ export function TrialBanner() {
         <button
           onClick={() => router.push('/settings/billing')}
           style={{
-            fontSize: 12, fontWeight: 600, padding: '4px 12px',
-            borderRadius: 5, border: 'none', cursor: 'pointer',
-            background: '#C84000', color: '#fff',
+            fontSize: 12,
+            fontWeight: 600,
+            padding: '4px 12px',
+            borderRadius: 5,
+            border: 'none',
+            cursor: 'pointer',
+            background: '#C84000',
+            color: '#fff',
           }}
         >
           {expired ? 'Subscribe now' : 'View plans'}
@@ -81,8 +90,13 @@ export function TrialBanner() {
             onClick={() => setDismissed(true)}
             aria-label="Dismiss"
             style={{
-              background: 'none', border: 'none', cursor: 'pointer',
-              color: 'rgba(255,255,255,0.4)', fontSize: 16, lineHeight: 1, padding: 2,
+              background: 'none',
+              border: 'none',
+              cursor: 'pointer',
+              color: 'rgba(255,255,255,0.4)',
+              fontSize: 16,
+              lineHeight: 1,
+              padding: 2,
             }}
           >
             ×

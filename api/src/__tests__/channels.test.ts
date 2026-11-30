@@ -11,16 +11,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { app } from '../app.js';
 import { getDb } from '../database.js';
-import {
-  baUser,
-  baSession,
-  users,
-  orgs,
-  spaces,
-  spaceMembers,
-  platformConnections,
-  channels,
-} from '../db/index.js';
+import { baUser, baSession, users, orgs, spaces, spaceMembers, platformConnections, channels } from '../db/index.js';
 import { eq } from 'drizzle-orm';
 
 const TEST_EMAIL = `vitest-channels-${Date.now()}@example.com`;
@@ -76,7 +67,7 @@ beforeAll(async () => {
     }),
   );
   expect(signUpRes.status, 'sign-up must succeed in beforeAll').toBe(200);
-  const signUpBody = await signUpRes.json() as { user: { id: string } };
+  const signUpBody = (await signUpRes.json()) as { user: { id: string } };
   createdUserId = signUpBody.user.id;
 
   const setCookieHeader = signUpRes.headers.get('set-cookie') ?? '';
@@ -135,9 +126,9 @@ describe('GET /api/channels', () => {
   it('returns 200 and includes the created channel', async () => {
     const res = await apiGet('/api/channels');
     expect(res.status).toBe(200);
-    const body = await res.json() as { channels: { id: string }[] };
+    const body = (await res.json()) as { channels: { id: string }[] };
     expect(Array.isArray(body.channels)).toBe(true);
-    const ids = body.channels.map(c => c.id);
+    const ids = body.channels.map((c) => c.id);
     expect(ids).toContain(testChannelId);
   });
 
@@ -149,7 +140,7 @@ describe('GET /api/channels', () => {
   it('filters by spaceId', async () => {
     const res = await apiGet(`/api/channels?spaceId=${createdSpaceId}`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { channels: unknown[] };
+    const body = (await res.json()) as { channels: unknown[] };
     expect(Array.isArray(body.channels)).toBe(true);
     // No assignment made, so result may be empty — just check shape
   });
@@ -159,14 +150,14 @@ describe('PATCH /api/channels/:channelId', () => {
   it('updates the channel name', async () => {
     const res = await apiPatch(`/api/channels/${testChannelId}`, { name: 'renamed-channel' });
     expect(res.status).toBe(200);
-    const body = await res.json() as { channel: { name: string } };
+    const body = (await res.json()) as { channel: { name: string } };
     expect(body.channel.name).toBe('renamed-channel');
   });
 
   it('updates the env field', async () => {
     const res = await apiPatch(`/api/channels/${testChannelId}`, { env: 'live' });
     expect(res.status).toBe(200);
-    const body = await res.json() as { channel: { env: string } };
+    const body = (await res.json()) as { channel: { env: string } };
     expect(body.channel.env).toBe('live');
   });
 
@@ -180,7 +171,7 @@ describe('GET /api/channels/:id/effectiveness', () => {
   it('returns effectiveness score and rates', async () => {
     const res = await apiGet(`/api/channels/${testChannelId}/effectiveness`);
     expect(res.status).toBe(200);
-    const body = await res.json() as {
+    const body = (await res.json()) as {
       score: number;
       deliveredRate: number;
       confirmationRate: number;
@@ -203,7 +194,7 @@ describe('GET /api/channels/:channelId/onboarding-kit', () => {
   it('returns onboarding kit with subject and body', async () => {
     const res = await apiGet(`/api/channels/${testChannelId}/onboarding-kit`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { platform: string; channelName: string; subject: string; body: string };
+    const body = (await res.json()) as { platform: string; channelName: string; subject: string; body: string };
     expect(typeof body.subject).toBe('string');
     expect(typeof body.body).toBe('string');
     expect(body.platform).toBe('slack');
@@ -219,7 +210,7 @@ describe('POST /api/channels/:id/reset-circuit', () => {
   it('resets the circuit breaker', async () => {
     const res = await apiPost(`/api/channels/${testChannelId}/reset-circuit`, {});
     expect(res.status).toBe(200);
-    const body = await res.json() as { reset: boolean };
+    const body = (await res.json()) as { reset: boolean };
     expect(body.reset).toBe(true);
   });
 
@@ -238,7 +229,7 @@ describe('DELETE /api/channels/:channelId', () => {
   it('deletes the channel and returns deleted: true', async () => {
     const res = await apiDelete(`/api/channels/${testChannelId}`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { deleted: boolean };
+    const body = (await res.json()) as { deleted: boolean };
     expect(body.deleted).toBe(true);
     // Clear so afterAll cleanup doesn't try to re-delete
     testChannelId = '';

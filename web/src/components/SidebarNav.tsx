@@ -68,7 +68,10 @@ const WORKSPACE_NAV: NavItem[] = [
     label: 'Conversations',
     icon: (
       <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
-        <path d="M1 3.5A1.5 1.5 0 0 1 2.5 2h8A1.5 1.5 0 0 1 12 3.5v5A1.5 1.5 0 0 1 10.5 10H8l-3 2.5V10H2.5A1.5 1.5 0 0 1 1 8.5z" strokeLinejoin="round" />
+        <path
+          d="M1 3.5A1.5 1.5 0 0 1 2.5 2h8A1.5 1.5 0 0 1 12 3.5v5A1.5 1.5 0 0 1 10.5 10H8l-3 2.5V10H2.5A1.5 1.5 0 0 1 1 8.5z"
+          strokeLinejoin="round"
+        />
       </svg>
     ),
   },
@@ -180,7 +183,10 @@ const ADMIN_TOOLS_NAV: NavItem[] = [
     icon: (
       <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
         <circle cx="8" cy="8" r="2.5" />
-        <path d="M8 1.5v1M8 13.5v1M1.5 8h1M13.5 8h1M3.4 3.4l.7.7M11.9 11.9l.7.7M3.4 12.6l.7-.7M11.9 4.1l.7-.7" strokeLinecap="round" />
+        <path
+          d="M8 1.5v1M8 13.5v1M1.5 8h1M13.5 8h1M3.4 3.4l.7.7M11.9 11.9l.7.7M3.4 12.6l.7-.7M11.9 4.1l.7-.7"
+          strokeLinecap="round"
+        />
       </svg>
     ),
   },
@@ -201,9 +207,7 @@ const SECTION_LABEL_STYLE: React.CSSProperties = {
 function NavLink({ item, onClose }: { item: NavItem; onClose?: () => void }) {
   const pathname = usePathname();
   const isActive =
-    item.href === '/dashboard' || item.href === '/settings'
-      ? pathname === item.href
-      : pathname.startsWith(item.href);
+    item.href === '/dashboard' || item.href === '/settings' ? pathname === item.href : pathname.startsWith(item.href);
 
   return (
     <Link
@@ -225,11 +229,15 @@ function UserBlock() {
   const [userOrgRole, setUserOrgRole] = useState<string | null | undefined>(undefined);
 
   useEffect(() => {
-    auth.session()
-      .then(s => { if (s.user) setUser(s.user); })
+    auth
+      .session()
+      .then((s) => {
+        if (s.user) setUser(s.user);
+      })
       .catch(() => {});
-    auth.me()
-      .then(r => setUserOrgRole(r.orgRole))
+    auth
+      .me()
+      .then((r) => setUserOrgRole(r.orgRole))
       .catch(() => setUserOrgRole(null));
   }, []);
 
@@ -244,13 +252,18 @@ function UserBlock() {
   }
 
   const initials = user
-    ? user.name.split(' ').map((w: string) => w[0] ?? '').join('').slice(0, 2).toUpperCase()
+    ? user.name
+        .split(' ')
+        .map((w: string) => w[0] ?? '')
+        .join('')
+        .slice(0, 2)
+        .toUpperCase()
     : '..';
 
   return (
     <div style={{ position: 'relative' }}>
       <button
-        onClick={() => setMenuOpen(v => !v)}
+        onClick={() => setMenuOpen((v) => !v)}
         style={{
           display: 'flex',
           alignItems: 'center',
@@ -264,17 +277,28 @@ function UserBlock() {
           textAlign: 'left',
           transition: 'background 100ms',
         }}
-        onMouseEnter={e => { if (!menuOpen) (e.currentTarget as HTMLElement).style.background = 'rgba(255,255,255,0.06)'; }}
-        onMouseLeave={e => { if (!menuOpen) (e.currentTarget as HTMLElement).style.background = 'transparent'; }}
+        onMouseEnter={(e) => {
+          if (!menuOpen) (e.currentTarget as HTMLElement).style.background = 'rgba(255,255,255,0.06)';
+        }}
+        onMouseLeave={(e) => {
+          if (!menuOpen) (e.currentTarget as HTMLElement).style.background = 'transparent';
+        }}
       >
         <div
           style={{
-            width: 28, height: 28, borderRadius: 7,
+            width: 28,
+            height: 28,
+            borderRadius: 7,
             background: 'rgba(200,64,0,0.3)',
             border: '1px solid rgba(200,64,0,0.4)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            fontSize: 10, fontWeight: 700, color: '#F4956A',
-            flexShrink: 0, letterSpacing: '0.03em',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontSize: 10,
+            fontWeight: 700,
+            color: '#F4956A',
+            flexShrink: 0,
+            letterSpacing: '0.03em',
           }}
         >
           {initials}
@@ -282,21 +306,55 @@ function UserBlock() {
         <div style={{ minWidth: 0, flex: 1 }}>
           {user ? (
             <>
-              <p style={{ fontSize: 12, fontWeight: 600, color: 'rgba(255,255,255,0.85)', margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <p
+                style={{
+                  fontSize: 12,
+                  fontWeight: 600,
+                  color: 'rgba(255,255,255,0.85)',
+                  margin: 0,
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
                 {user.name}
               </p>
-              <p style={{ fontSize: 10, color: 'rgba(255,255,255,0.35)', margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <p
+                style={{
+                  fontSize: 10,
+                  color: 'rgba(255,255,255,0.35)',
+                  margin: 0,
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
                 {user.email}
               </p>
             </>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-              <div className="skeleton" style={{ width: 80, height: 11, borderRadius: 3, background: 'rgba(255,255,255,0.08)' }} />
-              <div className="skeleton" style={{ width: 120, height: 9, borderRadius: 3, background: 'rgba(255,255,255,0.05)' }} />
+              <div
+                className="skeleton"
+                style={{ width: 80, height: 11, borderRadius: 3, background: 'rgba(255,255,255,0.08)' }}
+              />
+              <div
+                className="skeleton"
+                style={{ width: 120, height: 9, borderRadius: 3, background: 'rgba(255,255,255,0.05)' }}
+              />
             </div>
           )}
         </div>
-        <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="rgba(255,255,255,0.3)" strokeWidth="1.5" strokeLinecap="round" style={{ flexShrink: 0 }}>
+        <svg
+          width="10"
+          height="10"
+          viewBox="0 0 10 10"
+          fill="none"
+          stroke="rgba(255,255,255,0.3)"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          style={{ flexShrink: 0 }}
+        >
           <path d={menuOpen ? 'M2 7l3-3 3 3' : 'M2 3l3 3 3-3'} />
         </svg>
       </button>
@@ -305,31 +363,55 @@ function UserBlock() {
         <>
           {/* backdrop */}
           <div style={{ position: 'fixed', inset: 0, zIndex: 10 }} onClick={() => setMenuOpen(false)} />
-          <div style={{
-            position: 'absolute', bottom: '100%', left: 0, right: 0,
-            marginBottom: 6, zIndex: 20,
-            background: '#1A1B1F',
-            border: '1px solid rgba(255,255,255,0.12)',
-            borderRadius: 8,
-            padding: 4,
-            boxShadow: '0 -4px 20px rgba(0,0,0,0.4)',
-          }}>
+          <div
+            style={{
+              position: 'absolute',
+              bottom: '100%',
+              left: 0,
+              right: 0,
+              marginBottom: 6,
+              zIndex: 20,
+              background: '#1A1B1F',
+              border: '1px solid rgba(255,255,255,0.12)',
+              borderRadius: 8,
+              padding: 4,
+              boxShadow: '0 -4px 20px rgba(0,0,0,0.4)',
+            }}
+          >
             {isAdminRole(userOrgRole) && (
               <>
                 <Link
                   href="/settings"
                   onClick={() => setMenuOpen(false)}
                   style={{
-                    display: 'flex', alignItems: 'center', gap: 8,
-                    padding: '8px 10px', borderRadius: 5,
-                    fontSize: 13, color: 'rgba(255,255,255,0.7)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    padding: '8px 10px',
+                    borderRadius: 5,
+                    fontSize: 13,
+                    color: 'rgba(255,255,255,0.7)',
                     textDecoration: 'none',
                     transition: 'background 100ms, color 100ms',
                   }}
-                  onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(255,255,255,0.07)'; (e.currentTarget as HTMLElement).style.color = 'rgba(255,255,255,0.9)'; }}
-                  onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'transparent'; (e.currentTarget as HTMLElement).style.color = 'rgba(255,255,255,0.7)'; }}
+                  onMouseEnter={(e) => {
+                    (e.currentTarget as HTMLElement).style.background = 'rgba(255,255,255,0.07)';
+                    (e.currentTarget as HTMLElement).style.color = 'rgba(255,255,255,0.9)';
+                  }}
+                  onMouseLeave={(e) => {
+                    (e.currentTarget as HTMLElement).style.background = 'transparent';
+                    (e.currentTarget as HTMLElement).style.color = 'rgba(255,255,255,0.7)';
+                  }}
                 >
-                  <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+                  <svg
+                    width="13"
+                    height="13"
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                  >
                     <circle cx="8" cy="8" r="2.5" />
                     <path d="M8 1.5v1M8 13.5v1M1.5 8h1M13.5 8h1M3.4 3.4l.7.7M11.9 11.9l.7.7M3.4 12.6l.7-.7M11.9 4.1l.7-.7" />
                   </svg>
@@ -342,17 +424,38 @@ function UserBlock() {
               onClick={handleSignOut}
               disabled={signingOut}
               style={{
-                display: 'flex', alignItems: 'center', gap: 8,
-                padding: '8px 10px', borderRadius: 5, width: '100%',
-                fontSize: 13, color: '#F87171',
-                background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                padding: '8px 10px',
+                borderRadius: 5,
+                width: '100%',
+                fontSize: 13,
+                color: '#F87171',
+                background: 'none',
+                border: 'none',
+                cursor: 'pointer',
+                textAlign: 'left',
                 transition: 'background 100ms',
                 opacity: signingOut ? 0.5 : 1,
               }}
-              onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(239,68,68,0.1)'; }}
-              onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'transparent'; }}
+              onMouseEnter={(e) => {
+                (e.currentTarget as HTMLElement).style.background = 'rgba(239,68,68,0.1)';
+              }}
+              onMouseLeave={(e) => {
+                (e.currentTarget as HTMLElement).style.background = 'transparent';
+              }}
             >
-              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+              <svg
+                width="13"
+                height="13"
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
                 <path d="M6 2H3a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3M11 11l3-3-3-3M14 8H6" />
               </svg>
               {signingOut ? 'Signing out…' : 'Sign out'}
@@ -369,8 +472,9 @@ export function SidebarNav({ onClose }: { onClose?: () => void }) {
   const [orgRole, setOrgRole] = useState<string | null | undefined>(undefined);
 
   useEffect(() => {
-    auth.me()
-      .then(r => setOrgRole(r.orgRole))
+    auth
+      .me()
+      .then((r) => setOrgRole(r.orgRole))
       .catch(() => setOrgRole(null));
   }, []);
 
@@ -390,12 +494,26 @@ export function SidebarNav({ onClose }: { onClose?: () => void }) {
         style={{ borderBottom: '1px solid rgba(255,255,255,0.07)' }}
       >
         <div className="flex items-center gap-2.5">
-          <div style={{
-            width: 22, height: 22, borderRadius: 5,
-            background: '#C84000',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-          }}>
-            <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round">
+          <div
+            style={{
+              width: 22,
+              height: 22,
+              borderRadius: 5,
+              background: '#C84000',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <svg
+              width="11"
+              height="11"
+              viewBox="0 0 12 12"
+              fill="none"
+              stroke="white"
+              strokeWidth="2"
+              strokeLinecap="round"
+            >
               <path d="M1 3h10M1 6h7M1 9h4" />
             </svg>
           </div>
@@ -408,11 +526,23 @@ export function SidebarNav({ onClose }: { onClose?: () => void }) {
             onClick={onClose}
             aria-label="Close navigation"
             style={{
-              background: 'none', border: 'none', cursor: 'pointer',
-              color: 'rgba(255,255,255,0.4)', padding: 4, borderRadius: 4,
+              background: 'none',
+              border: 'none',
+              cursor: 'pointer',
+              color: 'rgba(255,255,255,0.4)',
+              padding: 4,
+              borderRadius: 4,
             }}
           >
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+            >
               <path d="M3 3l10 10M13 3L3 13" />
             </svg>
           </button>
@@ -425,16 +555,36 @@ export function SidebarNav({ onClose }: { onClose?: () => void }) {
           href="/announcements/new"
           {...(onClose ? { onClick: onClose } : {})}
           style={{
-            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7,
-            padding: '8px 12px', borderRadius: 6, width: '100%',
-            background: '#C84000', color: '#fff',
-            fontSize: 13, fontWeight: 600, textDecoration: 'none',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 7,
+            padding: '8px 12px',
+            borderRadius: 6,
+            width: '100%',
+            background: '#C84000',
+            color: '#fff',
+            fontSize: 13,
+            fontWeight: 600,
+            textDecoration: 'none',
             transition: 'background 150ms',
           }}
-          onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = '#A33500'; }}
-          onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = '#C84000'; }}
+          onMouseEnter={(e) => {
+            (e.currentTarget as HTMLElement).style.background = '#A33500';
+          }}
+          onMouseLeave={(e) => {
+            (e.currentTarget as HTMLElement).style.background = '#C84000';
+          }}
         >
-          <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+          <svg
+            width="12"
+            height="12"
+            viewBox="0 0 12 12"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+          >
             <path d="M6 1v10M1 6h10" />
           </svg>
           New announcement
@@ -444,21 +594,49 @@ export function SidebarNav({ onClose }: { onClose?: () => void }) {
       {/* Space switcher */}
       {joinedSpaces.length > 0 && (
         <div style={{ padding: '8px 12px', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
-          <p style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.08em', color: 'rgba(255,255,255,0.35)', margin: '0 0 4px', textTransform: 'uppercase' }}>Space</p>
+          <p
+            style={{
+              fontSize: 10,
+              fontWeight: 700,
+              letterSpacing: '0.08em',
+              color: 'rgba(255,255,255,0.35)',
+              margin: '0 0 4px',
+              textTransform: 'uppercase',
+            }}
+          >
+            Space
+          </p>
           <select
             value={activeSpace?.id ?? ''}
-            onChange={e => setActiveSpaceId(e.target.value)}
+            onChange={(e) => setActiveSpaceId(e.target.value)}
             style={{
-              width: '100%', padding: '5px 8px', borderRadius: 6, fontSize: 13, fontWeight: 600,
-              background: 'rgba(255,255,255,0.08)', color: '#fff', border: '1px solid rgba(255,255,255,0.15)',
+              width: '100%',
+              padding: '5px 8px',
+              borderRadius: 6,
+              fontSize: 13,
+              fontWeight: 600,
+              background: 'rgba(255,255,255,0.08)',
+              color: '#fff',
+              border: '1px solid rgba(255,255,255,0.15)',
               cursor: 'pointer',
             }}
           >
-            {joinedSpaces.map(s => (
-              <option key={s.id} value={s.id} style={{ background: '#1a1a1a' }}>{s.name}</option>
+            {joinedSpaces.map((s) => (
+              <option key={s.id} value={s.id} style={{ background: '#1a1a1a' }}>
+                {s.name}
+              </option>
             ))}
           </select>
-          <Link href="/spaces" style={{ display: 'block', fontSize: 11, color: 'rgba(255,255,255,0.4)', marginTop: 4, textDecoration: 'none' }}>
+          <Link
+            href="/spaces"
+            style={{
+              display: 'block',
+              fontSize: 11,
+              color: 'rgba(255,255,255,0.4)',
+              marginTop: 4,
+              textDecoration: 'none',
+            }}
+          >
             Browse spaces →
           </Link>
         </div>
@@ -468,26 +646,25 @@ export function SidebarNav({ onClose }: { onClose?: () => void }) {
       <nav className="flex flex-col p-3 flex-1 overflow-y-auto" style={{ gap: 0 }}>
         <span style={SECTION_LABEL_STYLE}>Workspace</span>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 1, marginBottom: 16 }}>
-          {WORKSPACE_NAV.map(item => (
+          {WORKSPACE_NAV.map((item) => (
             <NavLink key={item.href} item={item} {...(onClose ? { onClose } : {})} />
           ))}
         </div>
 
         <span style={SECTION_LABEL_STYLE}>People</span>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 1, marginBottom: 16 }}>
-          {PEOPLE_NAV.map(item => (
+          {PEOPLE_NAV.map((item) => (
             <NavLink key={item.href} item={item} {...(onClose ? { onClose } : {})} />
           ))}
         </div>
 
         <span style={SECTION_LABEL_STYLE}>Tools</span>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-          {TOOLS_NAV.map(item => (
+          {TOOLS_NAV.map((item) => (
             <NavLink key={item.href} item={item} {...(onClose ? { onClose } : {})} />
           ))}
-          {isAdminRole(orgRole) && ADMIN_TOOLS_NAV.map(item => (
-            <NavLink key={item.href} item={item} {...(onClose ? { onClose } : {})} />
-          ))}
+          {isAdminRole(orgRole) &&
+            ADMIN_TOOLS_NAV.map((item) => <NavLink key={item.href} item={item} {...(onClose ? { onClose } : {})} />)}
         </div>
       </nav>
 
@@ -503,53 +680,116 @@ export function SidebarNav({ onClose }: { onClose?: () => void }) {
 }
 
 function OnboardingChecklist() {
-  const [status, setStatus] = useState<{ channelConnected: boolean; testSent: boolean; teammateInvited: boolean; complete: boolean } | null>(null);
+  const [status, setStatus] = useState<{
+    channelConnected: boolean;
+    testSent: boolean;
+    teammateInvited: boolean;
+    complete: boolean;
+  } | null>(null);
   const [dismissed, setDismissed] = useState(false);
   const [checklistOrgRole, setChecklistOrgRole] = useState<string | null | undefined>(undefined);
 
   useEffect(() => {
     try {
       const d = localStorage.getItem('onboarding_checklist_dismissed');
-      if (d === '1') { setDismissed(true); return; }
-    } catch { /* ignore */ }
-    onboarding.status().then(s => setStatus(s)).catch(() => {});
-    auth.me().then(r => setChecklistOrgRole(r.orgRole)).catch(() => setChecklistOrgRole(null));
+      if (d === '1') {
+        setDismissed(true);
+        return;
+      }
+    } catch {
+      /* ignore */
+    }
+    onboarding
+      .status()
+      .then((s) => setStatus(s))
+      .catch(() => {});
+    auth
+      .me()
+      .then((r) => setChecklistOrgRole(r.orgRole))
+      .catch(() => setChecklistOrgRole(null));
   }, []);
 
   if (dismissed || !status || status.complete) return null;
 
   function dismiss() {
-    try { localStorage.setItem('onboarding_checklist_dismissed', '1'); } catch { /* ignore */ }
+    try {
+      localStorage.setItem('onboarding_checklist_dismissed', '1');
+    } catch {
+      /* ignore */
+    }
     setDismissed(true);
   }
 
   const isAdmin = isAdminRole(checklistOrgRole);
   const steps = [
     ...(isAdmin ? [{ done: status.channelConnected, label: 'Connect a channel', href: '/settings/integrations' }] : []),
-    { done: status.testSent,         label: 'Add a test channel', href: '/channels' },
+    { done: status.testSent, label: 'Add a test channel', href: '/channels' },
     ...(isAdmin ? [{ done: status.teammateInvited, label: 'Invite a teammate', href: '/settings/team' }] : []),
   ];
 
-  const doneCount = steps.filter(s => s.done).length;
+  const doneCount = steps.filter((s) => s.done).length;
 
   return (
-    <div style={{ margin: '8px 8px 0', padding: '10px 12px', borderRadius: 8, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)' }}>
+    <div
+      style={{
+        margin: '8px 8px 0',
+        padding: '10px 12px',
+        borderRadius: 8,
+        background: 'rgba(255,255,255,0.04)',
+        border: '1px solid rgba(255,255,255,0.08)',
+      }}
+    >
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-        <span style={{ fontSize: 11, fontWeight: 600, color: 'rgba(255,255,255,0.5)', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+        <span
+          style={{
+            fontSize: 11,
+            fontWeight: 600,
+            color: 'rgba(255,255,255,0.5)',
+            letterSpacing: '0.06em',
+            textTransform: 'uppercase',
+          }}
+        >
           Setup ({doneCount}/{steps.length})
         </span>
-        <button onClick={dismiss} style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.25)', cursor: 'pointer', fontSize: 14, lineHeight: 1, padding: '0 2px' }} title="Dismiss">×</button>
+        <button
+          onClick={dismiss}
+          style={{
+            background: 'none',
+            border: 'none',
+            color: 'rgba(255,255,255,0.25)',
+            cursor: 'pointer',
+            fontSize: 14,
+            lineHeight: 1,
+            padding: '0 2px',
+          }}
+          title="Dismiss"
+        >
+          ×
+        </button>
       </div>
-      {steps.map(step => (
+      {steps.map((step) => (
         <Link
           key={step.href}
           href={step.href}
           style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 0', textDecoration: 'none' }}
         >
-          <span style={{ fontSize: 13, color: step.done ? '#4ADE80' : 'rgba(255,255,255,0.3)', lineHeight: 1, flexShrink: 0 }}>
+          <span
+            style={{
+              fontSize: 13,
+              color: step.done ? '#4ADE80' : 'rgba(255,255,255,0.3)',
+              lineHeight: 1,
+              flexShrink: 0,
+            }}
+          >
             {step.done ? '✓' : '○'}
           </span>
-          <span style={{ fontSize: 12, color: step.done ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.65)', textDecoration: step.done ? 'line-through' : 'none' }}>
+          <span
+            style={{
+              fontSize: 12,
+              color: step.done ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.65)',
+              textDecoration: step.done ? 'line-through' : 'none',
+            }}
+          >
             {step.label}
           </span>
         </Link>

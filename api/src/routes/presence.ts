@@ -26,7 +26,7 @@ function userColor(userId: string): string {
 function userInitials(name: string): string {
   return name
     .split(' ')
-    .map(w => w[0] ?? '')
+    .map((w) => w[0] ?? '')
     .join('')
     .slice(0, 2)
     .toUpperCase();
@@ -41,7 +41,7 @@ function broadcastPresence(announcementId: string): void {
   const connections = sseStreams.get(announcementId);
   if (!connections) return;
   const presenceUsers = room
-    ? [...room.values()].map(u => ({ userId: u.userId, name: u.name, initials: u.initials, color: u.color }))
+    ? [...room.values()].map((u) => ({ userId: u.userId, name: u.name, initials: u.initials, color: u.color }))
     : [];
   const payload = JSON.stringify({ type: 'presence', users: presenceUsers });
   for (const entry of connections) {
@@ -78,7 +78,7 @@ export const presenceRoute = new Hono<HonoEnv>();
 presenceRoute.use('*', orgContext);
 
 // POST /api/presence/join
-presenceRoute.post('/join', async c => {
+presenceRoute.post('/join', async (c) => {
   const userId = c.get('userId');
   const db = getDb();
   const user = await db.query.users.findFirst({ where: eq(users.id, userId) });
@@ -101,7 +101,7 @@ presenceRoute.post('/join', async c => {
 });
 
 // POST /api/presence/leave
-presenceRoute.post('/leave', async c => {
+presenceRoute.post('/leave', async (c) => {
   const userId = c.get('userId');
   const body = await c.req.json<{ announcementId?: string }>();
   const { announcementId } = body;
@@ -113,7 +113,7 @@ presenceRoute.post('/leave', async c => {
 });
 
 // POST /api/presence/heartbeat
-presenceRoute.post('/heartbeat', async c => {
+presenceRoute.post('/heartbeat', async (c) => {
   const userId = c.get('userId');
   const body = await c.req.json<{ announcementId?: string }>();
   const { announcementId } = body;
@@ -125,11 +125,11 @@ presenceRoute.post('/heartbeat', async c => {
 });
 
 // GET /api/presence/:announcementId/stream — SSE
-presenceRoute.get('/:announcementId/stream', async c => {
+presenceRoute.get('/:announcementId/stream', async (c) => {
   const userId = c.get('userId');
   const announcementId = c.req.param('announcementId');
 
-  return streamSSE(c, async stream => {
+  return streamSSE(c, async (stream) => {
     const entry = { stream: stream as unknown as SseStream, userId };
     if (!sseStreams.has(announcementId)) sseStreams.set(announcementId, new Set());
     sseStreams.get(announcementId)!.add(entry);
@@ -137,7 +137,7 @@ presenceRoute.get('/:announcementId/stream', async c => {
     // Send current state immediately
     const room = presenceStore.get(announcementId);
     const presenceUsers = room
-      ? [...room.values()].map(u => ({ userId: u.userId, name: u.name, initials: u.initials, color: u.color }))
+      ? [...room.values()].map((u) => ({ userId: u.userId, name: u.name, initials: u.initials, color: u.color }))
       : [];
     await stream.writeSSE({ data: JSON.stringify({ type: 'presence', users: presenceUsers }) });
 
@@ -147,7 +147,7 @@ presenceRoute.get('/:announcementId/stream', async c => {
     }, 20_000);
 
     // Hold connection open; clean up when the client disconnects
-    await new Promise<void>(resolve => {
+    await new Promise<void>((resolve) => {
       (stream as unknown as SseStream).onAbort(() => {
         clearInterval(ping);
         sseStreams.get(announcementId)?.delete(entry);

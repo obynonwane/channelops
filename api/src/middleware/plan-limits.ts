@@ -38,12 +38,26 @@ type PlanConfig = {
 };
 
 const PLAN_LIMITS: Record<PlanKey, PlanConfig> = {
-  trial:      { channels: 5,        seats: 3,        spaces: 1,        features: STARTER_FEATURES, label: 'Trial',      upgradeTo: 'Starter' },
-  starter:    { channels: 20,       seats: 3,        spaces: 1,        features: STARTER_FEATURES, label: 'Starter',    upgradeTo: 'Pro' },
-  pro:        { channels: 75,       seats: 10,       spaces: 3,        features: PRO_FEATURES,     label: 'Pro',        upgradeTo: 'Growth' },
-  growth:     { channels: 250,      seats: 25,       spaces: 10,       features: GROWTH_FEATURES,  label: 'Growth',     upgradeTo: 'Scale' },
-  scale:      { channels: 750,      seats: 75,       spaces: Infinity, features: SCALE_FEATURES,   label: 'Scale',      upgradeTo: 'Enterprise' },
-  enterprise: { channels: Infinity, seats: Infinity, spaces: Infinity, features: 'all',            label: 'Enterprise', upgradeTo: null },
+  trial: { channels: 5, seats: 3, spaces: 1, features: STARTER_FEATURES, label: 'Trial', upgradeTo: 'Starter' },
+  starter: { channels: 20, seats: 3, spaces: 1, features: STARTER_FEATURES, label: 'Starter', upgradeTo: 'Pro' },
+  pro: { channels: 75, seats: 10, spaces: 3, features: PRO_FEATURES, label: 'Pro', upgradeTo: 'Growth' },
+  growth: { channels: 250, seats: 25, spaces: 10, features: GROWTH_FEATURES, label: 'Growth', upgradeTo: 'Scale' },
+  scale: {
+    channels: 750,
+    seats: 75,
+    spaces: Infinity,
+    features: SCALE_FEATURES,
+    label: 'Scale',
+    upgradeTo: 'Enterprise',
+  },
+  enterprise: {
+    channels: Infinity,
+    seats: Infinity,
+    spaces: Infinity,
+    features: 'all',
+    label: 'Enterprise',
+    upgradeTo: null,
+  },
 };
 
 type OrgOverrides = {
@@ -64,21 +78,23 @@ async function getOrgPlan(db: Db, orgId: string): Promise<{ config: PlanConfig; 
   const hardcoded = PLAN_LIMITS[key]!;
 
   // Try to load DB-driven limits; fall back to hardcoded if row missing.
-  const dbConfig = await db.query.planConfigs.findFirst({
-    where: eq(planConfigs.plan, org.plan),
-  }).catch(() => null);
+  const dbConfig = await db.query.planConfigs
+    .findFirst({
+      where: eq(planConfigs.plan, org.plan),
+    })
+    .catch(() => null);
 
   if (dbConfig) {
     const dbFeatures = Array.isArray(dbConfig.features)
       ? (dbConfig.features as string[]).filter((f): f is PlanFeature => f in ({} as Record<PlanFeature, 1>))
       : hardcoded.features;
     const config: PlanConfig = {
-      channels:  dbConfig.maxChannels === -1 ? Infinity : dbConfig.maxChannels,
-      seats:     dbConfig.maxSeats    === -1 ? Infinity : dbConfig.maxSeats,
-      spaces:    dbConfig.maxSpaces   === -1 ? Infinity : dbConfig.maxSpaces,
-      features:      dbFeatures.length > 0 ? dbFeatures : hardcoded.features,
-      label:         hardcoded.label,
-      upgradeTo:     hardcoded.upgradeTo,
+      channels: dbConfig.maxChannels === -1 ? Infinity : dbConfig.maxChannels,
+      seats: dbConfig.maxSeats === -1 ? Infinity : dbConfig.maxSeats,
+      spaces: dbConfig.maxSpaces === -1 ? Infinity : dbConfig.maxSpaces,
+      features: dbFeatures.length > 0 ? dbFeatures : hardcoded.features,
+      label: hardcoded.label,
+      upgradeTo: hardcoded.upgradeTo,
     };
     return { config, org };
   }
@@ -126,10 +142,7 @@ export async function checkSpaceLimit(db: Db, orgId: string): Promise<void> {
   const cap = org.planOverrideSpaces ?? config.spaces;
   if (cap === Infinity) return;
 
-  const [row] = await db
-    .select({ n: count() })
-    .from(spaces)
-    .where(eq(spaces.orgId, orgId));
+  const [row] = await db.select({ n: count() }).from(spaces).where(eq(spaces.orgId, orgId));
 
   const current = row?.n ?? 0;
   if (current >= cap) {
@@ -145,15 +158,15 @@ export async function checkFeature(db: Db, orgId: string, feature: PlanFeature):
 
   const FEATURE_LABELS: Record<PlanFeature, string> = {
     approval_workflow: 'Approval workflow',
-    multiple_spaces:   'Multiple spaces',
-    white_label:       'White-label branding',
-    branding:          'Custom branding (display name and logo)',
-    crm_sync:          'CRM sync',
-    sso:               'Single sign-on (SSO)',
-    scim:              'SCIM provisioning',
-    agent_triggers:    'Agent triggers',
-    custom_domain:     'Custom domain',
-    api_access:        'API access',
+    multiple_spaces: 'Multiple spaces',
+    white_label: 'White-label branding',
+    branding: 'Custom branding (display name and logo)',
+    crm_sync: 'CRM sync',
+    sso: 'Single sign-on (SSO)',
+    scim: 'SCIM provisioning',
+    agent_triggers: 'Agent triggers',
+    custom_domain: 'Custom domain',
+    api_access: 'API access',
   };
 
   const label = FEATURE_LABELS[feature];

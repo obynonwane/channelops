@@ -19,14 +19,14 @@ const connectSchema = z.object({
   fromNumber: z.string().regex(/^\+[1-9]\d{7,14}$/, 'Must be E.164 format, e.g. +15005550006'),
 });
 
-smsRoute.get('/connections', orgContext, async c => {
+smsRoute.get('/connections', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
   const connections = await getPlatformConnectionsByOrg(db, orgId, 'sms');
   return c.json({ connections });
 });
 
-smsRoute.post('/connect', orgContext, zValidator('json', connectSchema), async c => {
+smsRoute.post('/connect', orgContext, zValidator('json', connectSchema), async (c) => {
   const orgId = c.get('orgId');
   const { accountSid, authToken, fromNumber } = c.req.valid('json');
   const db = getDb();
@@ -41,7 +41,7 @@ smsRoute.post('/connect', orgContext, zValidator('json', connectSchema), async c
 
 // Twilio posts form-encoded data here for inbound SMS.
 // Signature is HMAC-SHA1 of (URL + sorted params) using the AuthToken.
-smsRoute.post('/webhook', async c => {
+smsRoute.post('/webhook', async (c) => {
   const db = getDb();
   const rawBody = await c.req.text();
   const twilioSig = c.req.header('x-twilio-signature') ?? '';
@@ -57,7 +57,7 @@ smsRoute.post('/webhook', async c => {
       where: eq(platformConnections.platform, 'sms'),
     });
 
-    const match = allSmsConnections.find(conn => {
+    const match = allSmsConnections.find((conn) => {
       const meta = conn.meta as Record<string, string> | null;
       return meta?.['fromNumber'] === to;
     });

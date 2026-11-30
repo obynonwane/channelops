@@ -28,12 +28,48 @@ type CrmPlatformDef = {
 };
 
 const CRM_DEFS: CrmPlatformDef[] = [
-  { id: 'hubspot',    name: 'HubSpot',    logo: '🟠', description: 'Sync contacts and companies. Auto-tag partners from HubSpot deals.',              connectType: 'oauth' },
-  { id: 'salesforce', name: 'Salesforce', logo: '☁️', description: 'Pull partner accounts from Salesforce. Keep partner lists in sync automatically.', connectType: 'oauth' },
-  { id: 'pipedrive',  name: 'Pipedrive',  logo: '🎯', description: 'Sync deals and contacts. Map deal stage to partner status.',                      connectType: 'oauth' },
-  { id: 'attio',      name: 'Attio',      logo: '🔷', description: 'Pull workspace members from Attio lists as ChannelOps partners.',                  connectType: 'oauth' },
-  { id: 'notion',     name: 'Notion',     logo: '⬜', description: 'Sync a Notion database of contacts directly as ChannelOps partners.',              connectType: 'oauth' },
-  { id: 'airtable',   name: 'Airtable',   logo: '🟦', description: 'Connect an Airtable base and table. Contacts sync as ChannelOps partners.',        connectType: 'pat' },
+  {
+    id: 'hubspot',
+    name: 'HubSpot',
+    logo: '🟠',
+    description: 'Sync contacts and companies. Auto-tag partners from HubSpot deals.',
+    connectType: 'oauth',
+  },
+  {
+    id: 'salesforce',
+    name: 'Salesforce',
+    logo: '☁️',
+    description: 'Pull partner accounts from Salesforce. Keep partner lists in sync automatically.',
+    connectType: 'oauth',
+  },
+  {
+    id: 'pipedrive',
+    name: 'Pipedrive',
+    logo: '🎯',
+    description: 'Sync deals and contacts. Map deal stage to partner status.',
+    connectType: 'oauth',
+  },
+  {
+    id: 'attio',
+    name: 'Attio',
+    logo: '🔷',
+    description: 'Pull workspace members from Attio lists as ChannelOps partners.',
+    connectType: 'oauth',
+  },
+  {
+    id: 'notion',
+    name: 'Notion',
+    logo: '⬜',
+    description: 'Sync a Notion database of contacts directly as ChannelOps partners.',
+    connectType: 'oauth',
+  },
+  {
+    id: 'airtable',
+    name: 'Airtable',
+    logo: '🟦',
+    description: 'Connect an Airtable base and table. Contacts sync as ChannelOps partners.',
+    connectType: 'pat',
+  },
 ];
 
 type AirtableForm = { accessToken: string; baseId: string; tableName: string };
@@ -55,10 +91,10 @@ export default function CrmPage() {
     try {
       const res = await fetch(`${BASE}/api/crm`, { credentials: 'include' });
       if (!res.ok) {
-        const body = await res.json().catch(() => ({})) as { error?: string };
+        const body = (await res.json().catch(() => ({}))) as { error?: string };
         throw new Error(body.error ?? `Failed to load (${res.status})`);
       }
-      const data = await res.json() as { connections: CrmConnection[] };
+      const data = (await res.json()) as { connections: CrmConnection[] };
       setConnections(data.connections ?? []);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load CRM connections');
@@ -67,7 +103,9 @@ export default function CrmPage() {
     }
   }
 
-  useEffect(() => { void loadConnections(); }, []);
+  useEffect(() => {
+    void loadConnections();
+  }, []);
 
   // Check URL for post-OAuth success/error
   useEffect(() => {
@@ -82,7 +120,7 @@ export default function CrmPage() {
   }, []);
 
   function getConnection(provider: string): CrmConnection | undefined {
-    return connections.find(c => c.provider === provider);
+    return connections.find((c) => c.provider === provider);
   }
 
   async function handleConnect(platform: CrmPlatformDef) {
@@ -101,7 +139,7 @@ export default function CrmPage() {
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
       });
-      const data = await res.json() as { authUrl?: string; error?: string };
+      const data = (await res.json()) as { authUrl?: string; error?: string };
       if (data.authUrl) {
         window.location.href = data.authUrl;
       } else {
@@ -129,7 +167,7 @@ export default function CrmPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ accessToken: accessToken.trim(), baseId: baseId.trim(), tableName: tableName.trim() }),
       });
-      const data = await res.json() as { ok?: boolean; error?: string };
+      const data = (await res.json()) as { ok?: boolean; error?: string };
       if (data.error) {
         setAirtableError(data.error);
       } else {
@@ -161,7 +199,7 @@ export default function CrmPage() {
     setError(null);
     try {
       const res = await fetch(`${BASE}/api/crm/sync`, { method: 'POST', credentials: 'include' });
-      const data = await res.json() as { ok?: boolean; error?: string };
+      const data = (await res.json()) as { ok?: boolean; error?: string };
       if (data.error) setError(data.error);
       else await loadConnections();
     } catch {
@@ -171,17 +209,25 @@ export default function CrmPage() {
     }
   }
 
-  const hasConnected = connections.some(c => c.status === 'connected');
+  const hasConnected = connections.some((c) => c.status === 'connected');
 
   return (
     <div className="max-w-2xl">
       <h1 className="text-2xl font-bold mb-2">CRM Integration</h1>
-      <p className="text-slate-400 text-sm mb-8">
-        Connect your CRM to keep partner lists in sync automatically.
-      </p>
+      <p className="text-slate-400 text-sm mb-8">Connect your CRM to keep partner lists in sync automatically.</p>
 
       {error && (
-        <div style={{ background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 8, padding: '10px 14px', marginBottom: 16, fontSize: 13, color: '#DC2626' }}>
+        <div
+          style={{
+            background: '#FEF2F2',
+            border: '1px solid #FECACA',
+            borderRadius: 8,
+            padding: '10px 14px',
+            marginBottom: 16,
+            fontSize: 13,
+            color: '#DC2626',
+          }}
+        >
           {error}
         </div>
       )}
@@ -194,7 +240,7 @@ export default function CrmPage() {
             { step: '1', label: 'Connect', desc: 'Authorise your CRM account' },
             { step: '2', label: 'Sync contacts', desc: 'Contacts import as ChannelOps partners' },
             { step: '3', label: 'Auto-updated', desc: 'Partners stay in sync automatically' },
-          ].map(s => (
+          ].map((s) => (
             <div key={s.step} className="flex items-start gap-3 flex-1 min-w-[140px]">
               <div
                 className="w-6 h-6 rounded-full flex items-center justify-center shrink-0 text-xs font-bold"
@@ -217,7 +263,16 @@ export default function CrmPage() {
           <button
             onClick={handleSync}
             disabled={syncLoading}
-            style={{ fontSize: 13, color: '#60A5FA', background: 'none', border: '1px solid rgba(96,165,250,0.3)', borderRadius: 6, padding: '6px 14px', cursor: 'pointer', opacity: syncLoading ? 0.6 : 1 }}
+            style={{
+              fontSize: 13,
+              color: '#60A5FA',
+              background: 'none',
+              border: '1px solid rgba(96,165,250,0.3)',
+              borderRadius: 6,
+              padding: '6px 14px',
+              cursor: 'pointer',
+              opacity: syncLoading ? 0.6 : 1,
+            }}
           >
             {syncLoading ? 'Syncing…' : 'Sync now'}
           </button>
@@ -229,7 +284,7 @@ export default function CrmPage() {
         <p style={{ color: 'var(--color-text-secondary)', fontSize: 14 }}>Loading…</p>
       ) : (
         <div className="space-y-3">
-          {CRM_DEFS.map(platform => {
+          {CRM_DEFS.map((platform) => {
             const conn = getConnection(platform.id);
             const isConnected = conn?.status === 'connected';
             const isPending = conn?.status === 'pending';
@@ -249,24 +304,32 @@ export default function CrmPage() {
                     <span
                       className="text-xs px-1.5 py-0.5 rounded-full"
                       style={{
-                        background: isConnected ? 'rgba(74,222,128,0.12)' : isPending ? 'rgba(251,191,36,0.12)' : 'rgba(100,116,139,0.15)',
+                        background: isConnected
+                          ? 'rgba(74,222,128,0.12)'
+                          : isPending
+                            ? 'rgba(251,191,36,0.12)'
+                            : 'rgba(100,116,139,0.15)',
                         color: isConnected ? '#4ADE80' : isPending ? '#FCD34D' : '#64748B',
                       }}
                     >
                       {isConnected ? 'Connected' : isPending ? 'Pending setup' : 'Not connected'}
                     </span>
                     {platform.connectType === 'pat' && (
-                      <span className="text-xs px-1.5 py-0.5 rounded-full" style={{ background: 'rgba(100,116,139,0.15)', color: '#94A3B8' }}>
+                      <span
+                        className="text-xs px-1.5 py-0.5 rounded-full"
+                        style={{ background: 'rgba(100,116,139,0.15)', color: '#94A3B8' }}
+                      >
                         API key
                       </span>
                     )}
                   </div>
                   <p className="text-xs text-slate-500 truncate">{platform.description}</p>
-                  {lastSynced && (
-                    <p className="text-xs text-slate-600 mt-0.5">Last synced: {lastSynced}</p>
-                  )}
+                  {lastSynced && <p className="text-xs text-slate-600 mt-0.5">Last synced: {lastSynced}</p>}
                   {isPending && platform.id === 'notion' && (
-                    <a href="/settings/crm/notion/pick" className="text-xs text-blue-400 hover:text-blue-300 mt-0.5 block">
+                    <a
+                      href="/settings/crm/notion/pick"
+                      className="text-xs text-blue-400 hover:text-blue-300 mt-0.5 block"
+                    >
                       Select a Notion database →
                     </a>
                   )}
@@ -276,7 +339,14 @@ export default function CrmPage() {
                     onClick={() => handleDisconnect(platform.id)}
                     disabled={busy}
                     className="text-xs text-red-400 hover:text-red-300 transition-colors shrink-0"
-                    style={{ border: '1px solid #FECACA', borderRadius: 6, padding: '5px 10px', background: 'none', cursor: 'pointer', opacity: busy ? 0.6 : 1 }}
+                    style={{
+                      border: '1px solid #FECACA',
+                      borderRadius: 6,
+                      padding: '5px 10px',
+                      background: 'none',
+                      cursor: 'pointer',
+                      opacity: busy ? 0.6 : 1,
+                    }}
                   >
                     {busy ? '…' : 'Disconnect'}
                   </button>
@@ -286,7 +356,13 @@ export default function CrmPage() {
                       <a
                         href="/settings/crm/notion/pick"
                         className="text-xs font-medium"
-                        style={{ background: '#C84000', color: '#fff', borderRadius: 6, padding: '5px 12px', textDecoration: 'none' }}
+                        style={{
+                          background: '#C84000',
+                          color: '#fff',
+                          borderRadius: 6,
+                          padding: '5px 12px',
+                          textDecoration: 'none',
+                        }}
                       >
                         Pick database
                       </a>
@@ -294,7 +370,13 @@ export default function CrmPage() {
                     <button
                       onClick={() => handleDisconnect(platform.id)}
                       className="text-xs text-slate-400"
-                      style={{ border: '1px solid rgba(100,116,139,0.3)', borderRadius: 6, padding: '5px 10px', background: 'none', cursor: 'pointer' }}
+                      style={{
+                        border: '1px solid rgba(100,116,139,0.3)',
+                        borderRadius: 6,
+                        padding: '5px 10px',
+                        background: 'none',
+                        cursor: 'pointer',
+                      }}
                     >
                       Cancel
                     </button>
@@ -304,7 +386,14 @@ export default function CrmPage() {
                     onClick={() => handleConnect(platform)}
                     disabled={busy}
                     className="text-xs font-medium transition-colors shrink-0 disabled:opacity-50"
-                    style={{ background: '#C84000', color: '#fff', borderRadius: 6, padding: '5px 12px', border: 'none', cursor: 'pointer' }}
+                    style={{
+                      background: '#C84000',
+                      color: '#fff',
+                      borderRadius: 6,
+                      padding: '5px 12px',
+                      border: 'none',
+                      cursor: 'pointer',
+                    }}
                   >
                     {busy ? 'Connecting…' : 'Connect'}
                   </button>
@@ -317,25 +406,57 @@ export default function CrmPage() {
 
       <p className="text-xs text-slate-600 mt-6">
         Need a different integration?{' '}
-        <a href="mailto:hello@channelops.io" className="text-blue-400 hover:text-blue-300">Let us know →</a>
+        <a href="mailto:hello@channelops.io" className="text-blue-400 hover:text-blue-300">
+          Let us know →
+        </a>
       </p>
 
       {/* Airtable PAT modal */}
       {airtableModal && (
         <div
-          style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}
-          onClick={e => { if (e.target === e.currentTarget) setAirtableModal(false); }}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(0,0,0,0.6)',
+            zIndex: 50,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 16,
+          }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setAirtableModal(false);
+          }}
         >
-          <div style={{ background: 'var(--surface)', border: '1px solid var(--surface-border)', borderRadius: 16, padding: 28, width: '100%', maxWidth: 480 }}>
+          <div
+            style={{
+              background: 'var(--surface)',
+              border: '1px solid var(--surface-border)',
+              borderRadius: 16,
+              padding: 28,
+              width: '100%',
+              maxWidth: 480,
+            }}
+          >
             <h2 className="text-lg font-semibold mb-1">Connect Airtable</h2>
             <p className="text-xs text-slate-500 mb-6">
               Create a Personal Access Token in your{' '}
-              <span className="text-slate-400">Airtable account → Developer hub → Personal access tokens</span>.
-              Grant it <strong>data.records:read</strong> scope on the base you want to sync.
+              <span className="text-slate-400">Airtable account → Developer hub → Personal access tokens</span>. Grant
+              it <strong>data.records:read</strong> scope on the base you want to sync.
             </p>
 
             {airtableError && (
-              <div style={{ background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 8, padding: '10px 14px', marginBottom: 16, fontSize: 13, color: '#DC2626' }}>
+              <div
+                style={{
+                  background: '#FEF2F2',
+                  border: '1px solid #FECACA',
+                  borderRadius: 8,
+                  padding: '10px 14px',
+                  marginBottom: 16,
+                  fontSize: 13,
+                  color: '#DC2626',
+                }}
+              >
                 {airtableError}
               </div>
             )}
@@ -347,8 +468,18 @@ export default function CrmPage() {
                   type="password"
                   placeholder="pat••••••••••••••••"
                   value={airtableForm.accessToken}
-                  onChange={e => setAirtableForm(f => ({ ...f, accessToken: e.target.value }))}
-                  style={{ width: '100%', background: 'var(--surface-raised)', border: '1px solid var(--surface-border)', borderRadius: 8, padding: '8px 12px', fontSize: 13, color: 'inherit', outline: 'none', boxSizing: 'border-box' }}
+                  onChange={(e) => setAirtableForm((f) => ({ ...f, accessToken: e.target.value }))}
+                  style={{
+                    width: '100%',
+                    background: 'var(--surface-raised)',
+                    border: '1px solid var(--surface-border)',
+                    borderRadius: 8,
+                    padding: '8px 12px',
+                    fontSize: 13,
+                    color: 'inherit',
+                    outline: 'none',
+                    boxSizing: 'border-box',
+                  }}
                 />
               </div>
               <div>
@@ -357,8 +488,18 @@ export default function CrmPage() {
                   type="text"
                   placeholder="appXXXXXXXXXXXXXX"
                   value={airtableForm.baseId}
-                  onChange={e => setAirtableForm(f => ({ ...f, baseId: e.target.value }))}
-                  style={{ width: '100%', background: 'var(--surface-raised)', border: '1px solid var(--surface-border)', borderRadius: 8, padding: '8px 12px', fontSize: 13, color: 'inherit', outline: 'none', boxSizing: 'border-box' }}
+                  onChange={(e) => setAirtableForm((f) => ({ ...f, baseId: e.target.value }))}
+                  style={{
+                    width: '100%',
+                    background: 'var(--surface-raised)',
+                    border: '1px solid var(--surface-border)',
+                    borderRadius: 8,
+                    padding: '8px 12px',
+                    fontSize: 13,
+                    color: 'inherit',
+                    outline: 'none',
+                    boxSizing: 'border-box',
+                  }}
                 />
                 <p className="text-xs text-slate-600 mt-1">Found in airtable.com/appXXX in your base URL.</p>
               </div>
@@ -368,8 +509,18 @@ export default function CrmPage() {
                   type="text"
                   placeholder="Contacts"
                   value={airtableForm.tableName}
-                  onChange={e => setAirtableForm(f => ({ ...f, tableName: e.target.value }))}
-                  style={{ width: '100%', background: 'var(--surface-raised)', border: '1px solid var(--surface-border)', borderRadius: 8, padding: '8px 12px', fontSize: 13, color: 'inherit', outline: 'none', boxSizing: 'border-box' }}
+                  onChange={(e) => setAirtableForm((f) => ({ ...f, tableName: e.target.value }))}
+                  style={{
+                    width: '100%',
+                    background: 'var(--surface-raised)',
+                    border: '1px solid var(--surface-border)',
+                    borderRadius: 8,
+                    padding: '8px 12px',
+                    fontSize: 13,
+                    color: 'inherit',
+                    outline: 'none',
+                    boxSizing: 'border-box',
+                  }}
                 />
                 <p className="text-xs text-slate-600 mt-1">The table must have a "Name" or "Full Name" column.</p>
               </div>
@@ -378,14 +529,32 @@ export default function CrmPage() {
             <div className="flex gap-3 mt-6 justify-end">
               <button
                 onClick={() => setAirtableModal(false)}
-                style={{ fontSize: 13, color: '#94A3B8', background: 'none', border: '1px solid rgba(100,116,139,0.3)', borderRadius: 8, padding: '8px 16px', cursor: 'pointer' }}
+                style={{
+                  fontSize: 13,
+                  color: '#94A3B8',
+                  background: 'none',
+                  border: '1px solid rgba(100,116,139,0.3)',
+                  borderRadius: 8,
+                  padding: '8px 16px',
+                  cursor: 'pointer',
+                }}
               >
                 Cancel
               </button>
               <button
                 onClick={handleAirtableSave}
                 disabled={airtableSaving}
-                style={{ fontSize: 13, fontWeight: 500, background: '#C84000', color: '#fff', border: 'none', borderRadius: 8, padding: '8px 18px', cursor: 'pointer', opacity: airtableSaving ? 0.7 : 1 }}
+                style={{
+                  fontSize: 13,
+                  fontWeight: 500,
+                  background: '#C84000',
+                  color: '#fff',
+                  border: 'none',
+                  borderRadius: 8,
+                  padding: '8px 18px',
+                  cursor: 'pointer',
+                  opacity: airtableSaving ? 0.7 : 1,
+                }}
               >
                 {airtableSaving ? 'Verifying…' : 'Connect'}
               </button>

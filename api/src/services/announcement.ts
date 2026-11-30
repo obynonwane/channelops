@@ -18,7 +18,20 @@ import { getChannelsBySpace } from '../repositories/channels.js';
 import { initDeliveryRows } from '../repositories/delivery.js';
 import { formatForPlatforms } from './formatter.js';
 import { dispatchAnnouncement } from './dispatcher.js';
-import { orgs, frequencyLog, partners, spaces, users, approvalVotes, announcements, announcementAcks, platformConnections, smsCreditAccounts, variants, getSystemSetting } from '../db/index.js';
+import {
+  orgs,
+  frequencyLog,
+  partners,
+  spaces,
+  users,
+  approvalVotes,
+  announcements,
+  announcementAcks,
+  platformConnections,
+  smsCreditAccounts,
+  variants,
+  getSystemSetting,
+} from '../db/index.js';
 import { sendPushToOrg } from '../lib/push-notify.js';
 import { checkWaCredits } from './wa-credits.js';
 import type { WaCategory } from './wa-credits.js';
@@ -36,11 +49,11 @@ async function notifyAdminsUrgent(db: Db, orgId: string, announcementId: string,
     where: and(eq(users.orgId, orgId)),
     columns: { email: true, name: true, orgRole: true },
   });
-  const targets = admins.filter(u => u.orgRole === 'org_owner' || u.orgRole === 'org_admin');
+  const targets = admins.filter((u) => u.orgRole === 'org_owner' || u.orgRole === 'org_admin');
   const appUrl = webAppUrl('https://app.channelops.io');
 
   await Promise.all(
-    targets.map(t =>
+    targets.map((t) =>
       fetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: {
@@ -55,8 +68,10 @@ async function notifyAdminsUrgent(db: Db, orgId: string, announcementId: string,
 <p>An urgent announcement <strong>"${title}"</strong> is waiting for your immediate approval.</p>
 <p><a href="${appUrl}/announcements/${announcementId}">Review and approve now →</a></p>`,
         }),
-      }).catch(() => { /* non-fatal */ })
-    )
+      }).catch(() => {
+        /* non-fatal */
+      }),
+    ),
   );
 }
 
@@ -72,7 +87,7 @@ export async function createDraft(
     emailSubject?: string;
     emailDomainId?: string;
     attachmentUrls?: string[];
-  }
+  },
 ) {
   return createAnnouncement(db, data);
 }
@@ -81,11 +96,7 @@ export async function createDraft(
  * Format the announcement source for all platforms that have channels in the space.
  * Creates/updates variants rows.
  */
-export async function formatAnnouncement(
-  db: Db,
-  id: string,
-  orgId: string
-): Promise<{ platforms: Platform[] }> {
+export async function formatAnnouncement(db: Db, id: string, orgId: string): Promise<{ platforms: Platform[] }> {
   const announcement = await getAnnouncement(db, id, orgId);
   if (!announcement) throw new Error('Announcement not found');
   if (announcement.status !== 'draft') {
@@ -94,18 +105,14 @@ export async function formatAnnouncement(
 
   // Discover which platforms have channels in the space.
   const channels = await getChannelsBySpace(db, announcement.spaceId, orgId);
-  const platforms = [...new Set(channels.map(ch => ch.platform))] as Platform[];
+  const platforms = [...new Set(channels.map((ch) => ch.platform))] as Platform[];
 
   if (platforms.length === 0) {
     throw new Error('No channels connected to this space');
   }
 
   // Format in parallel.
-  const results = await formatForPlatforms(
-    announcement.source,
-    announcement.title,
-    platforms
-  );
+  const results = await formatForPlatforms(announcement.source, announcement.title, platforms);
 
   // Persist variants.
   for (const result of results) {
@@ -119,11 +126,7 @@ export async function formatAnnouncement(
  * Send to test channels immediately (env='test').
  * Does not change announcement status.
  */
-export async function testSendAnnouncement(
-  db: Db,
-  id: string,
-  orgId: string
-): Promise<{ jobId: string }> {
+export async function testSendAnnouncement(db: Db, id: string, orgId: string): Promise<{ jobId: string }> {
   const announcement = await getAnnouncement(db, id, orgId);
   if (!announcement) throw new Error('Announcement not found');
 
@@ -137,7 +140,11 @@ export async function testSendAnnouncement(
   if (testChannels.length === 0) {
     throw new Error('No test channels configured in this space');
   }
-  await initDeliveryRows(db, id, testChannels.map(ch => ch.id));
+  await initDeliveryRows(
+    db,
+    id,
+    testChannels.map((ch) => ch.id),
+  );
 
   const jobId = await dispatchAnnouncement(id, 'test');
   return { jobId };
@@ -151,7 +158,7 @@ export async function submitAnnouncement(
   id: string,
   orgId: string,
   spaceApprovalMode: boolean,
-  opts?: { urgent?: boolean; escalationTimeoutHours?: number; escalationAction?: string }
+  opts?: { urgent?: boolean; escalationTimeoutHours?: number; escalationAction?: string },
 ): Promise<{ status: string }> {
   const announcement = await getAnnouncement(db, id, orgId);
   if (!announcement) throw new Error('Announcement not found');
@@ -172,7 +179,10 @@ export async function submitAnnouncement(
     if (opts?.escalationAction !== undefined) extra['escalationAction'] = opts.escalationAction;
 
     if (Object.keys(extra).length > 0) {
-      await db.update(announcements).set(extra).where(and(eq(announcements.id, id), eq(announcements.orgId, orgId)));
+      await db
+        .update(announcements)
+        .set(extra)
+        .where(and(eq(announcements.id, id), eq(announcements.orgId, orgId)));
     }
 
     const updated = await updateAnnouncementStatus(db, id, orgId, 'pending_approval');
@@ -207,7 +217,7 @@ export async function castApprovalVote(
   orgId: string,
   approverId: string,
   vote: 'approved' | 'rejected',
-  note?: string
+  note?: string,
 ): Promise<{
   status: string;
   vote: string;
@@ -237,7 +247,8 @@ export async function castApprovalVote(
   }
 
   // Upsert vote (ON CONFLICT replaces prior vote from same approver)
-  await db.insert(approvalVotes)
+  await db
+    .insert(approvalVotes)
     .values({ announcementId: id, approverId, vote, note })
     .onConflictDoUpdate({
       target: [approvalVotes.announcementId, approvalVotes.approverId],
@@ -258,7 +269,13 @@ export async function castApprovalVote(
 
   if (approvedCount >= quorum) {
     const result = await approveAndSend(db, id, orgId, approverId);
-    return { status: result.status, vote: 'approved', approvedCount, quorum, ...(result.warnings && { warnings: result.warnings }) };
+    return {
+      status: result.status,
+      vote: 'approved',
+      approvedCount,
+      quorum,
+      ...(result.warnings && { warnings: result.warnings }),
+    };
   }
 
   return { status: 'pending_quorum', vote: 'approved', approvedCount, quorum };
@@ -272,7 +289,7 @@ export async function approveAndSend(
   db: Db,
   id: string,
   orgId: string,
-  approvedBy: string
+  approvedBy: string,
 ): Promise<{ status: string; warnings?: string[] }> {
   const announcement = await getAnnouncement(db, id, orgId);
   if (!announcement) throw new Error('Announcement not found');
@@ -285,7 +302,14 @@ export async function approveAndSend(
   // ── Emergency stop gate ──────────────────────────────────────────────────────
   const org = await db.query.orgs.findFirst({
     where: eq(orgs.id, orgId),
-    columns: { emergencyStopActive: true, freqWarnWeekly: true, freqBlockWeekly: true, plan: true, trialEndsAt: true, stripeSubscriptionStatus: true },
+    columns: {
+      emergencyStopActive: true,
+      freqWarnWeekly: true,
+      freqBlockWeekly: true,
+      plan: true,
+      trialEndsAt: true,
+      stripeSubscriptionStatus: true,
+    },
   });
   if (org?.emergencyStopActive) {
     throw new Error('All outbound sends are paused. Deactivate the emergency stop before sending.');
@@ -302,7 +326,7 @@ export async function approveAndSend(
 
   // ── Frequency capping ────────────────────────────────────────────────────────
   const liveChannels = await getChannelsBySpace(db, announcement.spaceId, orgId, 'live');
-  const partnerIds = [...new Set(liveChannels.map(ch => ch.partnerId).filter((p): p is string => p != null))];
+  const partnerIds = [...new Set(liveChannels.map((ch) => ch.partnerId).filter((p): p is string => p != null))];
 
   const warnings: string[] = [];
   const freqWindowDaysStr = await getSystemSetting('freq_cap_window_days');
@@ -322,7 +346,7 @@ export async function approveAndSend(
         columns: { name: true },
       });
       throw new Error(
-        `Partner "${partner?.name ?? partnerId}" has reached the weekly send limit (${org.freqBlockWeekly}). Remove them or raise the limit.`
+        `Partner "${partner?.name ?? partnerId}" has reached the weekly send limit (${org.freqBlockWeekly}). Remove them or raise the limit.`,
       );
     }
 
@@ -332,7 +356,7 @@ export async function approveAndSend(
         columns: { name: true },
       });
       warnings.push(
-        `Partner "${partner?.name ?? partnerId}" has received ${n} messages this week (warn threshold: ${org.freqWarnWeekly}).`
+        `Partner "${partner?.name ?? partnerId}" has received ${n} messages this week (warn threshold: ${org.freqWarnWeekly}).`,
       );
     }
   }
@@ -348,7 +372,7 @@ export async function approveAndSend(
   // Count credits-path SMS channels (no BYOK accountSid). Must have enough credits
   // before queuing — otherwise the send fan-out would partially succeed and leave
   // a mix of sent + failed rows with no clean recovery path.
-  const smsChannels = liveChannels.filter(ch => ch.platform === 'sms');
+  const smsChannels = liveChannels.filter((ch) => ch.platform === 'sms');
   if (smsChannels.length > 0) {
     let creditsNeeded = 0;
     for (const ch of smsChannels) {
@@ -367,48 +391,52 @@ export async function approveAndSend(
       const balance = acct?.balance ?? 0;
       if (balance < creditsNeeded) {
         throw new Error(
-          `Insufficient SMS credits. You need ${creditsNeeded} credit${creditsNeeded !== 1 ? 's' : ''} to reach all ${creditsNeeded} SMS contact${creditsNeeded !== 1 ? 's' : ''}, but your balance is ${balance}. Top up in Settings → SMS Credits.`
+          `Insufficient SMS credits. You need ${creditsNeeded} credit${creditsNeeded !== 1 ? 's' : ''} to reach all ${creditsNeeded} SMS contact${creditsNeeded !== 1 ? 's' : ''}, but your balance is ${balance}. Top up in Settings → SMS Credits.`,
         );
       }
     }
   }
 
   // ── WhatsApp credit pre-flight gate ─────────────────────────────────────────
-  const waChannels = liveChannels.filter(ch => ch.platform === 'whatsapp');
+  const waChannels = liveChannels.filter((ch) => ch.platform === 'whatsapp');
   if (waChannels.length > 0) {
     const waVariant = await db.query.variants.findFirst({
       where: and(eq(variants.announcementId, id), eq(variants.platform, 'whatsapp')),
       columns: { waCategory: true },
     });
-    const waCategory = ((waVariant?.waCategory ?? 'marketing') as WaCategory);
+    const waCategory = (waVariant?.waCategory ?? 'marketing') as WaCategory;
     await checkWaCredits(db, orgId, waChannels, waCategory);
   }
 
   // ── Viber credit pre-flight gate ─────────────────────────────────────────────
-  const viberChannels = liveChannels.filter(ch => ch.platform === 'viber');
+  const viberChannels = liveChannels.filter((ch) => ch.platform === 'viber');
   if (viberChannels.length > 0) {
     const viberVariant = await db.query.variants.findFirst({
       where: and(eq(variants.announcementId, id), eq(variants.platform, 'viber')),
       columns: { viberCategory: true },
     });
-    const viberCategory = ((viberVariant?.viberCategory ?? 'promotional') as ViberCategory);
+    const viberCategory = (viberVariant?.viberCategory ?? 'promotional') as ViberCategory;
     await checkViberCredits(db, orgId, viberChannels, viberCategory);
   }
 
   // ── LINE credit pre-flight gate ──────────────────────────────────────────────
-  const lineChannels = liveChannels.filter(ch => ch.platform === 'line');
+  const lineChannels = liveChannels.filter((ch) => ch.platform === 'line');
   if (lineChannels.length > 0) {
     await checkLineCredits(db, orgId, lineChannels.length);
   }
 
   // ── Email quota pre-flight gate ───────────────────────────────────────────────
-  const emailChannels = liveChannels.filter(ch => ch.platform === 'email');
+  const emailChannels = liveChannels.filter((ch) => ch.platform === 'email');
   if (emailChannels.length > 0) {
     await checkEmailQuota(db, orgId, emailChannels.length);
   }
 
   // Prepare delivery rows for live channels.
-  await initDeliveryRows(db, id, liveChannels.map(ch => ch.id));
+  await initDeliveryRows(
+    db,
+    id,
+    liveChannels.map((ch) => ch.id),
+  );
 
   const delayMs = isScheduled ? sendAt!.getTime() - now.getTime() : 0;
   await dispatchAnnouncement(id, 'live', delayMs > 0 ? delayMs : undefined);
@@ -442,12 +470,7 @@ export async function approveAndSend(
  * Reject a pending_approval announcement — moves it back to draft.
  * @deprecated Use castApprovalVote with vote='rejected' for quorum-aware flow.
  */
-export async function rejectAnnouncement(
-  db: Db,
-  id: string,
-  orgId: string,
-  _note?: string
-): Promise<void> {
+export async function rejectAnnouncement(db: Db, id: string, orgId: string, _note?: string): Promise<void> {
   const announcement = await getAnnouncement(db, id, orgId);
   if (!announcement) throw new Error('Announcement not found');
   if (announcement.status !== 'pending_approval') {
@@ -459,11 +482,7 @@ export async function rejectAnnouncement(
 /**
  * Cancel a scheduled announcement.
  */
-export async function cancelAnnouncement(
-  db: Db,
-  id: string,
-  orgId: string
-): Promise<void> {
+export async function cancelAnnouncement(db: Db, id: string, orgId: string): Promise<void> {
   const announcement = await getAnnouncement(db, id, orgId);
   if (!announcement) throw new Error('Announcement not found');
   if (announcement.status !== 'scheduled') {

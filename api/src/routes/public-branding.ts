@@ -9,7 +9,7 @@ export const publicBrandingRoute = new Hono();
  * This is deliberately NOT /api/branding. That address belongs to the signed-in organisation branding
  * settings (routes/branding.ts), and a public handler on the same path would shadow it.
  */
-publicBrandingRoute.get('/', async c => {
+publicBrandingRoute.get('/', async (c) => {
   const appName = await getAppName();
   return c.json({ appName });
 });

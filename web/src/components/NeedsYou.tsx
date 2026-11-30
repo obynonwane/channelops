@@ -20,10 +20,28 @@ function Row({ item }: { item: NeedsYouItem }) {
       }}
     >
       <span style={{ flex: 1, minWidth: 0 }}>
-        <span style={{ display: 'block', fontSize: 14, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        <span
+          style={{
+            display: 'block',
+            fontSize: 14,
+            fontWeight: 600,
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+          }}
+        >
           {item.title}
         </span>
-        <span style={{ display: 'block', fontSize: 12, color: 'var(--color-text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        <span
+          style={{
+            display: 'block',
+            fontSize: 12,
+            color: 'var(--color-text-secondary)',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+          }}
+        >
           {item.detail}
         </span>
       </span>
@@ -50,10 +68,7 @@ export default function NeedsYou({ spaceId }: { spaceId: string }) {
 
   useEffect(() => {
     let live = true;
-    Promise.all([
-      announcements.list(spaceId),
-      conversations.list({ status: 'open', spaceId }),
-    ])
+    Promise.all([announcements.list(spaceId), conversations.list({ status: 'open', spaceId })])
       .then(([a, c]) => {
         if (live) setItems(pickNeedsYou(a.announcements, c.conversations));
       })
@@ -93,14 +108,20 @@ export default function NeedsYou({ spaceId }: { spaceId: string }) {
         </p>
       ) : (
         <>
-          {shown.map(item => (
+          {shown.map((item) => (
             <Row key={`${item.kind}-${item.id}`} item={item} />
           ))}
           {more > 0 && (
             <Link
               href="/announcements"
               className="flex items-center justify-center no-underline"
-              style={{ minHeight: 44, borderTop: '1px solid var(--color-border)', fontSize: 13, fontWeight: 600, color: 'var(--color-brand)' }}
+              style={{
+                minHeight: 44,
+                borderTop: '1px solid var(--color-border)',
+                fontSize: 13,
+                fontWeight: 600,
+                color: 'var(--color-brand)',
+              }}
             >
               See {more} more
             </Link>

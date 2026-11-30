@@ -44,16 +44,26 @@ const mockResendResponse = {
   name: 'mail.example.com',
   status: 'pending',
   records: [
-    { record: 'SPF', name: 'mail.example.com', type: 'TXT', value: 'v=spf1 include:resend.com ~all', ttl: '3600', status: 'pending' },
+    {
+      record: 'SPF',
+      name: 'mail.example.com',
+      type: 'TXT',
+      value: 'v=spf1 include:resend.com ~all',
+      ttl: '3600',
+      status: 'pending',
+    },
   ],
 };
 
 function mockFetch(ok = true, data = mockResendResponse) {
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
-    ok,
-    json: () => Promise.resolve(data),
-    text: () => Promise.resolve(JSON.stringify(data)),
-  }));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue({
+      ok,
+      json: () => Promise.resolve(data),
+      text: () => Promise.resolve(JSON.stringify(data)),
+    }),
+  );
 }
 
 // ── setup ─────────────────────────────────────────────────────────────────────
@@ -106,7 +116,7 @@ describe('GET /api/email-domains', () => {
     const app = await buildApp();
     const res = await app.request('/api/email-domains');
     expect(res.status).toBe(200);
-    const json = await res.json() as { domains: unknown[] };
+    const json = (await res.json()) as { domains: unknown[] };
     expect(json.domains).toEqual([]);
   });
 
@@ -120,7 +130,7 @@ describe('GET /api/email-domains', () => {
     const app = await buildApp();
     const res = await app.request('/api/email-domains');
     expect(res.status).toBe(200);
-    const json = await res.json() as { domains: typeof mockDomainRow[] };
+    const json = (await res.json()) as { domains: (typeof mockDomainRow)[] };
     expect(json.domains).toHaveLength(1);
     expect(json.domains[0]!.domain).toBe('mail.example.com');
   });
@@ -150,7 +160,7 @@ describe('POST /api/email-domains', () => {
     });
 
     expect(res.status).toBe(201);
-    const json = await res.json() as { domain: typeof mockDomainRow };
+    const json = (await res.json()) as { domain: typeof mockDomainRow };
     expect(json.domain.domain).toBe('mail.example.com');
   });
 
@@ -210,7 +220,7 @@ describe('GET /api/email-domains/:id/dns', () => {
     const app = await buildApp();
     const res = await app.request('/api/email-domains/domain-1/dns');
     expect(res.status).toBe(200);
-    const json = await res.json() as { verified: boolean; records: unknown[] };
+    const json = (await res.json()) as { verified: boolean; records: unknown[] };
     expect(json.verified).toBe(true);
     expect(json.records).toHaveLength(1);
   });
@@ -226,9 +236,14 @@ describe('GET /api/email-domains/:id/dns', () => {
 describe('POST /api/email-domains/:id/verify', () => {
   it('triggers verification and returns updated status', async () => {
     db.query.orgEmailDomains.findFirst.mockResolvedValue(mockDomainRow);
-    const verifyFetch = vi.fn()
+    const verifyFetch = vi
+      .fn()
       .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve({}), text: () => Promise.resolve('') }) // POST /verify
-      .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve({ ...mockResendResponse, status: 'verified' }), text: () => Promise.resolve('') }); // GET /domain
+      .mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({ ...mockResendResponse, status: 'verified' }),
+        text: () => Promise.resolve(''),
+      }); // GET /domain
     vi.stubGlobal('fetch', verifyFetch);
 
     const updateChain = { set: vi.fn(), where: vi.fn() };
@@ -239,7 +254,7 @@ describe('POST /api/email-domains/:id/verify', () => {
     const app = await buildApp();
     const res = await app.request('/api/email-domains/domain-1/verify', { method: 'POST' });
     expect(res.status).toBe(200);
-    const json = await res.json() as { verified: boolean };
+    const json = (await res.json()) as { verified: boolean };
     expect(json.verified).toBe(true);
   });
 });

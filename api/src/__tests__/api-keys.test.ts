@@ -43,7 +43,7 @@ beforeAll(async () => {
     }),
   );
   expect(signUpRes.status, 'sign-up must succeed').toBe(200);
-  const signUpBody = await signUpRes.json() as { user: { id: string } };
+  const signUpBody = (await signUpRes.json()) as { user: { id: string } };
   createdUserId = signUpBody.user.id;
 
   const setCookieHeader = signUpRes.headers.get('set-cookie') ?? '';
@@ -70,7 +70,7 @@ describe('GET /api/api-keys (empty)', () => {
   it('returns an empty list for a new org', async () => {
     const res = await apiGet('/api/api-keys');
     expect(res.status).toBe(200);
-    const body = await res.json() as { keys: unknown[] };
+    const body = (await res.json()) as { keys: unknown[] };
     expect(Array.isArray(body.keys)).toBe(true);
   });
 });
@@ -83,7 +83,7 @@ describe('POST /api/api-keys', () => {
     });
 
     expect(res.status).toBe(201);
-    const body = await res.json() as {
+    const body = (await res.json()) as {
       key: string;
       id: string;
       name: string;
@@ -129,9 +129,9 @@ describe('GET /api/api-keys (after create)', () => {
   it('lists the created key without exposing the raw key', async () => {
     const res = await apiGet('/api/api-keys');
     expect(res.status).toBe(200);
-    const body = await res.json() as { keys: Record<string, unknown>[] };
+    const body = (await res.json()) as { keys: Record<string, unknown>[] };
 
-    const found = body.keys.find(k => k['id'] === createdKeyId);
+    const found = body.keys.find((k) => k['id'] === createdKeyId);
     expect(found).toBeTruthy();
     expect(found!['name']).toBe('CI Deploy Key');
     expect(found!['keyPreview']).toBe(`...${createdKeyRaw.slice(-4)}`);
@@ -144,15 +144,15 @@ describe('DELETE /api/api-keys/:id', () => {
   it('deletes the key and returns ok', async () => {
     const res = await apiDelete(`/api/api-keys/${createdKeyId}`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { ok: boolean };
+    const body = (await res.json()) as { ok: boolean };
     expect(body.ok).toBe(true);
   });
 
   it('key is no longer in the list after deletion', async () => {
     const res = await apiGet('/api/api-keys');
     expect(res.status).toBe(200);
-    const body = await res.json() as { keys: { id: string }[] };
-    const ids = body.keys.map(k => k.id);
+    const body = (await res.json()) as { keys: { id: string }[] };
+    const ids = body.keys.map((k) => k.id);
     expect(ids).not.toContain(createdKeyId);
   });
 

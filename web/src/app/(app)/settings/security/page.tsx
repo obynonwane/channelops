@@ -19,39 +19,75 @@ function Section({ title, description, children }: { title: string; description?
   );
 }
 
-function Toggle({ checked, onChange, disabled }: { checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
+function Toggle({
+  checked,
+  onChange,
+  disabled,
+}: {
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  disabled?: boolean;
+}) {
   return (
     <button
       type="button"
       onClick={() => !disabled && onChange(!checked)}
       disabled={disabled}
       style={{
-        width: 40, height: 22, borderRadius: 11, border: 'none', cursor: disabled ? 'not-allowed' : 'pointer',
+        width: 40,
+        height: 22,
+        borderRadius: 11,
+        border: 'none',
+        cursor: disabled ? 'not-allowed' : 'pointer',
         background: checked ? 'var(--color-brand, #C84000)' : 'var(--color-border, #E0DDD7)',
-        position: 'relative', transition: 'background 150ms', flexShrink: 0,
+        position: 'relative',
+        transition: 'background 150ms',
+        flexShrink: 0,
       }}
       aria-checked={checked}
       role="switch"
     >
-      <span style={{
-        position: 'absolute', top: 3, left: checked ? 21 : 3,
-        width: 16, height: 16, borderRadius: '50%', background: '#fff',
-        transition: 'left 150ms',
-      }}/>
+      <span
+        style={{
+          position: 'absolute',
+          top: 3,
+          left: checked ? 21 : 3,
+          width: 16,
+          height: 16,
+          borderRadius: '50%',
+          background: '#fff',
+          transition: 'left 150ms',
+        }}
+      />
     </button>
   );
 }
 
 function StatusBadge({ ok }: { ok: boolean }) {
   return (
-    <span style={{
-      display: 'inline-flex', alignItems: 'center', gap: 4,
-      fontSize: 12, fontWeight: 500, padding: '2px 8px', borderRadius: 4,
-      background: ok ? '#DCFCE7' : 'var(--color-surface)',
-      color: ok ? '#166534' : 'var(--color-text-secondary)',
-      border: `1px solid ${ok ? '#BBF7D0' : 'var(--color-border)'}`,
-    }}>
-      <span style={{ width: 6, height: 6, borderRadius: '50%', background: ok ? '#16A34A' : '#D1D5DB', display: 'inline-block' }}/>
+    <span
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 4,
+        fontSize: 12,
+        fontWeight: 500,
+        padding: '2px 8px',
+        borderRadius: 4,
+        background: ok ? '#DCFCE7' : 'var(--color-surface)',
+        color: ok ? '#166534' : 'var(--color-text-secondary)',
+        border: `1px solid ${ok ? '#BBF7D0' : 'var(--color-border)'}`,
+      }}
+    >
+      <span
+        style={{
+          width: 6,
+          height: 6,
+          borderRadius: '50%',
+          background: ok ? '#16A34A' : '#D1D5DB',
+          display: 'inline-block',
+        }}
+      />
       {ok ? 'Configured' : 'Not configured'}
     </span>
   );
@@ -66,8 +102,9 @@ function MfaSection() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    security.getMfaEnforcement()
-      .then(d => setMfaRequired(d.mfaRequired))
+    security
+      .getMfaEnforcement()
+      .then((d) => setMfaRequired(d.mfaRequired))
       .catch(() => setError('Failed to load MFA settings'))
       .finally(() => setLoading(false));
   }, []);
@@ -94,10 +131,8 @@ function MfaSection() {
         <p style={{ fontSize: 13, color: 'var(--color-text-secondary)' }}>Loading…</p>
       ) : (
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <Toggle checked={mfaRequired} onChange={toggle} disabled={saving}/>
-          <span style={{ fontSize: 13 }}>
-            {mfaRequired ? 'MFA is required for all members' : 'MFA is optional'}
-          </span>
+          <Toggle checked={mfaRequired} onChange={toggle} disabled={saving} />
+          <span style={{ fontSize: 13 }}>{mfaRequired ? 'MFA is required for all members' : 'MFA is optional'}</span>
         </div>
       )}
       {error && <p style={{ fontSize: 13, color: 'var(--color-error)', marginTop: 8 }}>{error}</p>}
@@ -135,13 +170,22 @@ function BackupCodesSection() {
           <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', marginBottom: 12 }}>
             Save these codes somewhere safe. Each code can only be used once.
           </p>
-          <div style={{
-            display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 6,
-            background: 'var(--color-surface)', border: '1px solid var(--color-border)',
-            borderRadius: 6, padding: 16, marginBottom: 12,
-          }}>
-            {codes.map(code => (
-              <code key={code} style={{ fontSize: 13, fontFamily: 'monospace', letterSpacing: '0.05em' }}>{code}</code>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(2, 1fr)',
+              gap: 6,
+              background: 'var(--color-surface)',
+              border: '1px solid var(--color-border)',
+              borderRadius: 6,
+              padding: 16,
+              marginBottom: 12,
+            }}
+          >
+            {codes.map((code) => (
+              <code key={code} style={{ fontSize: 13, fontFamily: 'monospace', letterSpacing: '0.05em' }}>
+                {code}
+              </code>
             ))}
           </div>
           <button
@@ -153,12 +197,7 @@ function BackupCodesSection() {
           </button>
         </div>
       ) : (
-        <button
-          onClick={generate}
-          disabled={loading}
-          className="btn"
-          style={{ fontSize: 13, padding: '8px 14px' }}
-        >
+        <button onClick={generate} disabled={loading} className="btn" style={{ fontSize: 13, padding: '8px 14px' }}>
           {loading ? 'Generating…' : 'Generate backup codes'}
         </button>
       )}
@@ -255,11 +294,14 @@ function SsoSection() {
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <StatusBadge ok={!!config}/>
+            <StatusBadge ok={!!config} />
             {config && (
               <>
                 <button
-                  onClick={() => { setShowForm(true); setSuccess(''); }}
+                  onClick={() => {
+                    setShowForm(true);
+                    setSuccess('');
+                  }}
                   className="btn"
                   style={{ fontSize: 12, padding: '4px 10px' }}
                 >
@@ -276,25 +318,60 @@ function SsoSection() {
               </>
             )}
             {!config && !showForm && (
-              <button onClick={() => setShowForm(true)} className="btn btn-primary" style={{ fontSize: 13, padding: '7px 14px' }}>
+              <button
+                onClick={() => setShowForm(true)}
+                className="btn btn-primary"
+                style={{ fontSize: 13, padding: '7px 14px' }}
+              >
                 Configure SAML
               </button>
             )}
           </div>
 
           {config && (
-            <div style={{ fontSize: 13, color: 'var(--color-text-secondary)', display: 'flex', flexDirection: 'column', gap: 4 }}>
-              {config.idpEntityId && <span>IdP Entity ID: <code style={{ fontSize: 12 }}>{config.idpEntityId}</code></span>}
-              {config.idpSsoUrl && <span>SSO URL: <code style={{ fontSize: 12 }}>{config.idpSsoUrl}</code></span>}
-              {config.emailDomain
-                ? <span>Email domain: <code style={{ fontSize: 12 }}>{config.emailDomain}</code></span>
-                : <span style={{ color: '#B45309' }}>No email domain set — users cannot discover SSO from the sign-in page.</span>
-              }
+            <div
+              style={{
+                fontSize: 13,
+                color: 'var(--color-text-secondary)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 4,
+              }}
+            >
+              {config.idpEntityId && (
+                <span>
+                  IdP Entity ID: <code style={{ fontSize: 12 }}>{config.idpEntityId}</code>
+                </span>
+              )}
+              {config.idpSsoUrl && (
+                <span>
+                  SSO URL: <code style={{ fontSize: 12 }}>{config.idpSsoUrl}</code>
+                </span>
+              )}
+              {config.emailDomain ? (
+                <span>
+                  Email domain: <code style={{ fontSize: 12 }}>{config.emailDomain}</code>
+                </span>
+              ) : (
+                <span style={{ color: '#B45309' }}>
+                  No email domain set — users cannot discover SSO from the sign-in page.
+                </span>
+              )}
             </div>
           )}
 
           {showForm && (
-            <div style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 6, padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div
+              style={{
+                background: 'var(--color-surface)',
+                border: '1px solid var(--color-border)',
+                borderRadius: 6,
+                padding: 16,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 12,
+              }}
+            >
               <div>
                 <label style={{ display: 'block', fontSize: 13, fontWeight: 500, marginBottom: 4 }}>
                   IdP Metadata URL
@@ -302,7 +379,7 @@ function SsoSection() {
                 <input
                   type="url"
                   value={metadataUrl}
-                  onChange={e => setMetadataUrl(e.target.value)}
+                  onChange={(e) => setMetadataUrl(e.target.value)}
                   className="input"
                   placeholder="https://your-idp.example.com/metadata"
                   style={{ fontSize: 13 }}
@@ -318,22 +395,23 @@ function SsoSection() {
                 </label>
                 <textarea
                   value={metadataXml}
-                  onChange={e => setMetadataXml(e.target.value)}
+                  onChange={(e) => setMetadataXml(e.target.value)}
                   rows={4}
                   className="input"
-                  placeholder="<?xml version=&quot;1.0&quot;?>..."
+                  placeholder='<?xml version="1.0"?>...'
                   style={{ fontSize: 12, fontFamily: 'monospace', resize: 'vertical' }}
                 />
               </div>
 
               <div>
                 <label style={{ display: 'block', fontSize: 13, fontWeight: 500, marginBottom: 4 }}>
-                  Email domain <span style={{ fontWeight: 400, color: 'var(--color-text-secondary)' }}>(for SSO discovery)</span>
+                  Email domain{' '}
+                  <span style={{ fontWeight: 400, color: 'var(--color-text-secondary)' }}>(for SSO discovery)</span>
                 </label>
                 <input
                   type="text"
                   value={emailDomain}
-                  onChange={e => setEmailDomain(e.target.value)}
+                  onChange={(e) => setEmailDomain(e.target.value)}
                   className="input"
                   placeholder="company.com"
                   style={{ fontSize: 13 }}
@@ -344,10 +422,23 @@ function SsoSection() {
               </div>
 
               <div style={{ display: 'flex', gap: 8 }}>
-                <button onClick={save} disabled={saving || (!metadataUrl && !metadataXml)} className="btn btn-primary" style={{ fontSize: 13, padding: '8px 14px' }}>
+                <button
+                  onClick={save}
+                  disabled={saving || (!metadataUrl && !metadataXml)}
+                  className="btn btn-primary"
+                  style={{ fontSize: 13, padding: '8px 14px' }}
+                >
                   {saving ? 'Saving…' : 'Save configuration'}
                 </button>
-                <button onClick={() => { setShowForm(false); setMetadataUrl(''); setMetadataXml(''); }} className="btn" style={{ fontSize: 13, padding: '8px 14px' }}>
+                <button
+                  onClick={() => {
+                    setShowForm(false);
+                    setMetadataUrl('');
+                    setMetadataXml('');
+                  }}
+                  className="btn"
+                  style={{ fontSize: 13, padding: '8px 14px' }}
+                >
                   Cancel
                 </button>
               </div>
@@ -389,8 +480,10 @@ function SsoSection() {
                 Disable email/password sign-in. All members must use SAML SSO.
               </p>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <Toggle checked={ssoOnly} onChange={toggleSsoOnly}/>
-                <span style={{ fontSize: 13 }}>{ssoOnly ? 'SSO-only is enabled' : 'Email/password sign-in is allowed'}</span>
+                <Toggle checked={ssoOnly} onChange={toggleSsoOnly} />
+                <span style={{ fontSize: 13 }}>
+                  {ssoOnly ? 'SSO-only is enabled' : 'Email/password sign-in is allowed'}
+                </span>
               </div>
             </div>
           )}
@@ -417,8 +510,9 @@ function ScimSection() {
   const scimBase = `${BASE}/scim/v2`;
 
   useEffect(() => {
-    security.listScimTokens()
-      .then(d => setTokens(d.tokens))
+    security
+      .listScimTokens()
+      .then((d) => setTokens(d.tokens))
       .catch(() => setError('Failed to load SCIM tokens'))
       .finally(() => setLoading(false));
   }, []);
@@ -429,7 +523,7 @@ function ScimSection() {
     setError('');
     try {
       const result = await security.createScimToken(newName.trim());
-      setTokens(prev => [...prev, result.token]);
+      setTokens((prev) => [...prev, result.token]);
       setNewToken(result.token.rawToken);
       setNewName('');
     } catch (err) {
@@ -443,7 +537,7 @@ function ScimSection() {
     if (!confirm('Revoke this SCIM token? Any IdP using it will immediately lose access.')) return;
     try {
       await security.deleteScimToken(id);
-      setTokens(prev => prev.filter(t => t.id !== id));
+      setTokens((prev) => prev.filter((t) => t.id !== id));
       if (newToken) setNewToken('');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to revoke token');
@@ -456,18 +550,33 @@ function ScimSection() {
       description="Automatically provision and deprovision users from your identity provider."
     >
       <div style={{ fontSize: 13, color: 'var(--color-text-secondary)', marginBottom: 12 }}>
-        SCIM endpoint: <code style={{ fontSize: 12, background: 'var(--color-surface)', padding: '1px 5px', borderRadius: 3 }}>{scimBase}/Users</code>
+        SCIM endpoint:{' '}
+        <code style={{ fontSize: 12, background: 'var(--color-surface)', padding: '1px 5px', borderRadius: 3 }}>
+          {scimBase}/Users
+        </code>
       </div>
 
       {newToken && (
-        <div style={{
-          background: '#FEF9C3', border: '1px solid #FDE047', borderRadius: 6, padding: 12, marginBottom: 12,
-          fontSize: 13,
-        }}>
+        <div
+          style={{
+            background: '#FEF9C3',
+            border: '1px solid #FDE047',
+            borderRadius: 6,
+            padding: 12,
+            marginBottom: 12,
+            fontSize: 13,
+          }}
+        >
           <p style={{ fontWeight: 500, margin: '0 0 6px' }}>Token created — copy it now. It won't be shown again.</p>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             <code style={{ fontSize: 12, wordBreak: 'break-all', flex: 1 }}>{newToken}</code>
-            <button onClick={() => navigator.clipboard.writeText(newToken)} className="btn" style={{ fontSize: 11, padding: '3px 8px', flexShrink: 0 }}>Copy</button>
+            <button
+              onClick={() => navigator.clipboard.writeText(newToken)}
+              className="btn"
+              style={{ fontSize: 11, padding: '3px 8px', flexShrink: 0 }}
+            >
+              Copy
+            </button>
           </div>
         </div>
       )}
@@ -477,13 +586,21 @@ function ScimSection() {
       ) : (
         <>
           {tokens.length > 0 && (
-            <div style={{ border: '1px solid var(--color-border)', borderRadius: 6, overflow: 'hidden', marginBottom: 12 }}>
+            <div
+              style={{ border: '1px solid var(--color-border)', borderRadius: 6, overflow: 'hidden', marginBottom: 12 }}
+            >
               {tokens.map((t, i) => (
-                <div key={t.id} style={{
-                  display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                  padding: '10px 14px', fontSize: 13,
-                  borderTop: i > 0 ? '1px solid var(--color-border)' : undefined,
-                }}>
+                <div
+                  key={t.id}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '10px 14px',
+                    fontSize: 13,
+                    borderTop: i > 0 ? '1px solid var(--color-border)' : undefined,
+                  }}
+                >
                   <div>
                     <span style={{ fontWeight: 500 }}>{t.name}</span>
                     <span style={{ color: 'var(--color-text-secondary)', marginLeft: 10 }}>
@@ -507,8 +624,8 @@ function ScimSection() {
             <input
               type="text"
               value={newName}
-              onChange={e => setNewName(e.target.value)}
-              onKeyDown={e => e.key === 'Enter' && create()}
+              onChange={(e) => setNewName(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && create()}
               className="input"
               placeholder="Token name (e.g. Okta)"
               style={{ fontSize: 13, flex: 1 }}
@@ -542,10 +659,10 @@ export default function SecurityPage() {
         </p>
       </div>
 
-      <MfaSection/>
-      <BackupCodesSection/>
-      <SsoSection/>
-      <ScimSection/>
+      <MfaSection />
+      <BackupCodesSection />
+      <SsoSection />
+      <ScimSection />
     </div>
   );
 }

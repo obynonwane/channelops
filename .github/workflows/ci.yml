@@ -156,6 +156,8 @@ jobs:
       # Import cycles, `any` and cross-app imports are errors. File size, complexity and (in the api) routes that
       # import the database are warnings held at a ceiling by --max-warnings in package.json: see ADR 0016.
       - run: npm run lint
+      # Prettier: one formatting style (ADR 0016). Run `npm run format` to fix a failure.
+      - run: npm run format:check
 
   prd-html:
     name: prd-html (generated file is current)

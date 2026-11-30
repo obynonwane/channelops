@@ -1,10 +1,5 @@
 import { eq, and } from 'drizzle-orm';
-import {
-  createDb,
-  channels,
-  channelHealth,
-  platformConnections,
-} from '../db/index.js';
+import { createDb, channels, channelHealth, platformConnections } from '../db/index.js';
 import { emitWebhookEvent } from '../lib/emit-webhook.js';
 import { notifyOrgAdmins } from '../lib/notify-org.js';
 import { webAppUrl } from '../lib/web-app-url.js';
@@ -36,18 +31,15 @@ export async function processChannelHealth(data: ChannelHealthJob): Promise<void
       const res = await fetch('https://slack.com/api/auth.test', {
         headers: { Authorization: `Bearer ${decrypted}` },
       });
-      const body = await res.json() as { ok: boolean; error?: string };
+      const body = (await res.json()) as { ok: boolean; error?: string };
       isHealthy = body.ok;
       // Token was revoked — mark the platform connection as revoked so the UI shows a reconnect banner.
       if (!body.ok && (body.error === 'invalid_auth' || body.error === 'token_revoked')) {
-        await db
-          .update(platformConnections)
-          .set({ status: 'revoked' })
-          .where(eq(platformConnections.id, conn.id));
+        await db.update(platformConnections).set({ status: 'revoked' }).where(eq(platformConnections.id, conn.id));
       }
     } else if (channel.platform === 'telegram') {
       const res = await fetch(`https://api.telegram.org/bot${token}/getMe`);
-      const body = await res.json() as { ok: boolean };
+      const body = (await res.json()) as { ok: boolean };
       isHealthy = body.ok;
     } else if (channel.platform === 'discord') {
       const res = await fetch('https://discord.com/api/v10/users/@me', {
@@ -64,10 +56,7 @@ export async function processChannelHealth(data: ChannelHealthJob): Promise<void
         });
         isHealthy = res.ok;
         if (!res.ok && (res.status === 401 || res.status === 403)) {
-          await db
-            .update(platformConnections)
-            .set({ status: 'revoked' })
-            .where(eq(platformConnections.id, conn.id));
+          await db.update(platformConnections).set({ status: 'revoked' }).where(eq(platformConnections.id, conn.id));
         }
       } else {
         isHealthy = !!token;
@@ -82,10 +71,7 @@ export async function processChannelHealth(data: ChannelHealthJob): Promise<void
         });
         isHealthy = res.ok;
         if (!res.ok && res.status === 401) {
-          await db
-            .update(platformConnections)
-            .set({ status: 'revoked' })
-            .where(eq(platformConnections.id, conn.id));
+          await db.update(platformConnections).set({ status: 'revoked' }).where(eq(platformConnections.id, conn.id));
         }
       } else {
         isHealthy = !!token;
@@ -113,14 +99,14 @@ export async function processChannelHealth(data: ChannelHealthJob): Promise<void
       channelId: channel.id,
       status,
       lastCheckedAt: now,
-      ...((!isHealthy) && { disconnectedAt: now }),
+      ...(!isHealthy && { disconnectedAt: now }),
     })
     .onConflictDoUpdate({
       target: channelHealth.channelId,
       set: {
         status,
         lastCheckedAt: now,
-        ...((!isHealthy) && { disconnectedAt: now }),
+        ...(!isHealthy && { disconnectedAt: now }),
       },
     });
 
@@ -144,9 +130,7 @@ export async function processChannelHealth(data: ChannelHealthJob): Promise<void
 }
 
 /** Enqueue health-check jobs for all live channels. Called on a repeatable schedule. */
-export async function scheduleChannelHealthChecks(
-  queue: import('bullmq').Queue<ChannelHealthJob>
-): Promise<void> {
+export async function scheduleChannelHealthChecks(queue: import('bullmq').Queue<ChannelHealthJob>): Promise<void> {
   const db = createDb(process.env['DATABASE_URL']!);
 
   const liveChannels = await db.query.channels.findMany({
@@ -154,9 +138,5 @@ export async function scheduleChannelHealthChecks(
     where: eq(channels.env, 'live'),
   });
 
-  await Promise.all(
-    liveChannels.map(ch =>
-      queue.add('check', { channelId: ch.id }, { jobId: `health-${ch.id}` })
-    )
-  );
+  await Promise.all(liveChannels.map((ch) => queue.add('check', { channelId: ch.id }, { jobId: `health-${ch.id}` })));
 }

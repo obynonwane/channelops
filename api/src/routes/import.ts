@@ -12,7 +12,7 @@ importRoute.use(orgContext);
 
 /** Parse a simple CSV. Returns header array + rows as string arrays. */
 function parseCsv(text: string): { headers: string[]; rows: string[][] } {
-  const lines = text.split(/\r?\n/).filter(l => l.trim());
+  const lines = text.split(/\r?\n/).filter((l) => l.trim());
   if (lines.length < 2) return { headers: [], rows: [] };
 
   function splitLine(line: string): string[] {
@@ -34,7 +34,7 @@ function parseCsv(text: string): { headers: string[]; rows: string[][] } {
     return result;
   }
 
-  const headers = splitLine(lines[0]!).map(h => h.toLowerCase());
+  const headers = splitLine(lines[0]!).map((h) => h.toLowerCase());
   const rows = lines.slice(1).map(splitLine);
   return { headers, rows };
 }
@@ -53,7 +53,7 @@ function normalisePhone(phone: string): string | null {
 
 // ── POST /api/import/:spaceId/partners ───────────────────────────────────────
 // CSV columns: name, email (opt), phone (opt), tags (opt, comma-sep)
-importRoute.post('/:spaceId/partners', async c => {
+importRoute.post('/:spaceId/partners', async (c) => {
   const orgId = c.get('orgId');
   const spaceId = c.req.param('spaceId');
 
@@ -77,19 +77,30 @@ importRoute.post('/:spaceId/partners', async c => {
 
   for (const [idx, row] of rows.entries()) {
     const name = col(headers, row, 'name');
-    if (!name) { skipped++; continue; }
+    if (!name) {
+      skipped++;
+      continue;
+    }
 
     try {
-      await db.insert(partners).values({
-        orgId,
-        spaceId,
-        name,
-        meta: {
-          ...(col(headers, row, 'email') && { email: col(headers, row, 'email') }),
-          ...(col(headers, row, 'phone') && { phone: col(headers, row, 'phone') }),
-          ...(col(headers, row, 'tags') && { tags: col(headers, row, 'tags').split(';').map(t => t.trim()).filter(Boolean) }),
-        },
-      }).onConflictDoNothing();
+      await db
+        .insert(partners)
+        .values({
+          orgId,
+          spaceId,
+          name,
+          meta: {
+            ...(col(headers, row, 'email') && { email: col(headers, row, 'email') }),
+            ...(col(headers, row, 'phone') && { phone: col(headers, row, 'phone') }),
+            ...(col(headers, row, 'tags') && {
+              tags: col(headers, row, 'tags')
+                .split(';')
+                .map((t) => t.trim())
+                .filter(Boolean),
+            }),
+          },
+        })
+        .onConflictDoNothing();
       imported++;
     } catch (err) {
       errors.push(`Row ${idx + 2}: ${err instanceof Error ? err.message : String(err)}`);
@@ -102,7 +113,7 @@ importRoute.post('/:spaceId/partners', async c => {
 
 // ── POST /api/import/:spaceId/email-channels ─────────────────────────────────
 // CSV columns: name, email, partner_name (opt)
-importRoute.post('/:spaceId/email-channels', async c => {
+importRoute.post('/:spaceId/email-channels', async (c) => {
   const orgId = c.get('orgId');
   const spaceId = c.req.param('spaceId');
 
@@ -119,36 +130,48 @@ importRoute.post('/:spaceId/email-channels', async c => {
   const db = getDb();
 
   // Find the org's email platform connection
-  const emailConn = await db.select().from(platformConnections)
+  const emailConn = await db
+    .select()
+    .from(platformConnections)
     .where(and(eq(platformConnections.orgId, orgId), eq(platformConnections.platform, 'email')))
     .limit(1)
-    .then(r => r[0]);
+    .then((r) => r[0]);
   if (!emailConn) return c.json({ error: 'No email connection found. Connect an email channel first.' }, 400);
 
-  let imported = 0, skipped = 0;
+  let imported = 0,
+    skipped = 0;
   const errors: string[] = [];
 
   for (const [idx, row] of rows.entries()) {
     const email = col(headers, row, 'email');
     const name = col(headers, row, 'name') || email;
     const partnerName = col(headers, row, 'partner_name') || name;
-    if (!email || !email.includes('@')) { skipped++; continue; }
+    if (!email || !email.includes('@')) {
+      skipped++;
+      continue;
+    }
 
     try {
       // Upsert partner
-      const [partner] = await db.insert(partners).values({ orgId, spaceId, name: partnerName })
-        .onConflictDoNothing().returning();
+      const [partner] = await db
+        .insert(partners)
+        .values({ orgId, spaceId, name: partnerName })
+        .onConflictDoNothing()
+        .returning();
       const partnerId = partner?.id;
 
-      await db.insert(channels).values({
-        orgId,
-        platformConnectionId: emailConn.id,
-        ...(partnerId ? { partnerId } : {}),
-        platform: 'email',
-        externalId: email,
-        name,
-        env: 'live',
-      }).onConflictDoNothing();
+      await db
+        .insert(channels)
+        .values({
+          orgId,
+          platformConnectionId: emailConn.id,
+          ...(partnerId ? { partnerId } : {}),
+          platform: 'email',
+          externalId: email,
+          name,
+          env: 'live',
+        })
+        .onConflictDoNothing();
       imported++;
     } catch (err) {
       errors.push(`Row ${idx + 2}: ${err instanceof Error ? err.message : String(err)}`);
@@ -161,7 +184,7 @@ importRoute.post('/:spaceId/email-channels', async c => {
 
 // ── POST /api/import/:spaceId/sms-channels ───────────────────────────────────
 // CSV columns: name, phone_number, partner_name (opt)
-importRoute.post('/:spaceId/sms-channels', async c => {
+importRoute.post('/:spaceId/sms-channels', async (c) => {
   const orgId = c.get('orgId');
   const spaceId = c.req.param('spaceId');
 
@@ -176,37 +199,50 @@ importRoute.post('/:spaceId/sms-channels', async c => {
   if (!headers.includes('phone_number')) return c.json({ error: 'CSV must have a "phone_number" column' }, 422);
 
   const db = getDb();
-  const smsConn = await db.select().from(platformConnections)
+  const smsConn = await db
+    .select()
+    .from(platformConnections)
     .where(and(eq(platformConnections.orgId, orgId), eq(platformConnections.platform, 'sms')))
     .limit(1)
-    .then(r => r[0]);
+    .then((r) => r[0]);
   if (!smsConn) return c.json({ error: 'No SMS connection found. Connect an SMS channel first.' }, 400);
 
-  let imported = 0, skipped = 0;
+  let imported = 0,
+    skipped = 0;
   const errors: string[] = [];
 
   for (const [idx, row] of rows.entries()) {
     const rawPhone = col(headers, row, 'phone_number');
     const phone = normalisePhone(rawPhone);
-    if (!phone) { skipped++; errors.push(`Row ${idx + 2}: invalid phone "${rawPhone}"`); continue; }
+    if (!phone) {
+      skipped++;
+      errors.push(`Row ${idx + 2}: invalid phone "${rawPhone}"`);
+      continue;
+    }
 
     const name = col(headers, row, 'name') || phone;
     const partnerName = col(headers, row, 'partner_name') || name;
 
     try {
-      const [partner] = await db.insert(partners).values({ orgId, spaceId, name: partnerName })
-        .onConflictDoNothing().returning();
+      const [partner] = await db
+        .insert(partners)
+        .values({ orgId, spaceId, name: partnerName })
+        .onConflictDoNothing()
+        .returning();
       const partnerId = partner?.id;
 
-      await db.insert(channels).values({
-        orgId,
-        platformConnectionId: smsConn.id,
-        ...(partnerId ? { partnerId } : {}),
-        platform: 'sms',
-        externalId: phone,
-        name,
-        env: 'live',
-      }).onConflictDoNothing();
+      await db
+        .insert(channels)
+        .values({
+          orgId,
+          platformConnectionId: smsConn.id,
+          ...(partnerId ? { partnerId } : {}),
+          platform: 'sms',
+          externalId: phone,
+          name,
+          env: 'live',
+        })
+        .onConflictDoNothing();
       imported++;
     } catch (err) {
       errors.push(`Row ${idx + 2}: ${err instanceof Error ? err.message : String(err)}`);
@@ -220,43 +256,53 @@ importRoute.post('/:spaceId/sms-channels', async c => {
 // ── POST /api/import/:spaceId/email-contacts ─────────────────────────────────
 // JSON body: { contacts: [{ email, name?, partnerName? }] }
 const emailContactsSchema = z.object({
-  contacts: z.array(z.object({
-    email: z.string().email('Invalid email address'),
-    name: z.string().optional(),
-    partnerName: z.string().optional(),
-  })).min(1, 'At least one contact is required').max(500, 'Maximum 500 contacts per request'),
+  contacts: z
+    .array(
+      z.object({
+        email: z.string().email('Invalid email address'),
+        name: z.string().optional(),
+        partnerName: z.string().optional(),
+      }),
+    )
+    .min(1, 'At least one contact is required')
+    .max(500, 'Maximum 500 contacts per request'),
 });
 
-importRoute.post(
-  '/:spaceId/email-contacts',
-  zValidator('json', emailContactsSchema),
-  async c => {
-    const orgId = c.get('orgId');
-    const spaceId = c.req.param('spaceId');
-    const { contacts } = c.req.valid('json');
+importRoute.post('/:spaceId/email-contacts', zValidator('json', emailContactsSchema), async (c) => {
+  const orgId = c.get('orgId');
+  const spaceId = c.req.param('spaceId');
+  const { contacts } = c.req.valid('json');
 
-    const db = getDb();
+  const db = getDb();
 
-    const emailConn = await db.select().from(platformConnections)
-      .where(and(eq(platformConnections.orgId, orgId), eq(platformConnections.platform, 'email')))
-      .limit(1)
-      .then(r => r[0]);
-    if (!emailConn) return c.json({ error: 'No email connection found. Connect an email channel first.' }, 400);
+  const emailConn = await db
+    .select()
+    .from(platformConnections)
+    .where(and(eq(platformConnections.orgId, orgId), eq(platformConnections.platform, 'email')))
+    .limit(1)
+    .then((r) => r[0]);
+  if (!emailConn) return c.json({ error: 'No email connection found. Connect an email channel first.' }, 400);
 
-    let imported = 0, skipped = 0;
-    const errors: string[] = [];
+  let imported = 0,
+    skipped = 0;
+  const errors: string[] = [];
 
-    for (const [idx, contact] of contacts.entries()) {
-      const email = contact.email.trim().toLowerCase();
-      const name = (contact.name?.trim()) || email.split('@')[0] || email;
-      const partnerName = (contact.partnerName?.trim()) || name;
+  for (const [idx, contact] of contacts.entries()) {
+    const email = contact.email.trim().toLowerCase();
+    const name = contact.name?.trim() || email.split('@')[0] || email;
+    const partnerName = contact.partnerName?.trim() || name;
 
-      try {
-        const [partner] = await db.insert(partners).values({ orgId, spaceId, name: partnerName })
-          .onConflictDoNothing().returning();
-        const partnerId = partner?.id;
+    try {
+      const [partner] = await db
+        .insert(partners)
+        .values({ orgId, spaceId, name: partnerName })
+        .onConflictDoNothing()
+        .returning();
+      const partnerId = partner?.id;
 
-        await db.insert(channels).values({
+      await db
+        .insert(channels)
+        .values({
           orgId,
           platformConnectionId: emailConn.id,
           ...(partnerId ? { partnerId } : {}),
@@ -264,63 +310,73 @@ importRoute.post(
           externalId: email,
           name,
           env: 'live',
-        }).onConflictDoNothing();
-        imported++;
-      } catch (err) {
-        errors.push(`Contact ${idx + 1} (${contact.email}): ${err instanceof Error ? err.message : String(err)}`);
-        skipped++;
-      }
+        })
+        .onConflictDoNothing();
+      imported++;
+    } catch (err) {
+      errors.push(`Contact ${idx + 1} (${contact.email}): ${err instanceof Error ? err.message : String(err)}`);
+      skipped++;
     }
-
-    return c.json({ imported, skipped, errors });
   }
-);
+
+  return c.json({ imported, skipped, errors });
+});
 
 // ── POST /api/import/:spaceId/sms-contacts ───────────────────────────────────
 // JSON body: { contacts: [{ phone, name?, partnerName? }] }
 const smsContactsSchema = z.object({
-  contacts: z.array(z.object({
-    phone: z.string().min(7, 'Phone number too short'),
-    name: z.string().optional(),
-    partnerName: z.string().optional(),
-  })).min(1, 'At least one contact is required').max(500, 'Maximum 500 contacts per request'),
+  contacts: z
+    .array(
+      z.object({
+        phone: z.string().min(7, 'Phone number too short'),
+        name: z.string().optional(),
+        partnerName: z.string().optional(),
+      }),
+    )
+    .min(1, 'At least one contact is required')
+    .max(500, 'Maximum 500 contacts per request'),
 });
 
-importRoute.post(
-  '/:spaceId/sms-contacts',
-  zValidator('json', smsContactsSchema),
-  async c => {
-    const orgId = c.get('orgId');
-    const spaceId = c.req.param('spaceId');
-    const { contacts } = c.req.valid('json');
+importRoute.post('/:spaceId/sms-contacts', zValidator('json', smsContactsSchema), async (c) => {
+  const orgId = c.get('orgId');
+  const spaceId = c.req.param('spaceId');
+  const { contacts } = c.req.valid('json');
 
-    const db = getDb();
+  const db = getDb();
 
-    const smsConn = await db.select().from(platformConnections)
-      .where(and(eq(platformConnections.orgId, orgId), eq(platformConnections.platform, 'sms')))
-      .limit(1)
-      .then(r => r[0]);
-    if (!smsConn) return c.json({ error: 'No SMS connection found. Connect an SMS channel first in Integrations.' }, 400);
+  const smsConn = await db
+    .select()
+    .from(platformConnections)
+    .where(and(eq(platformConnections.orgId, orgId), eq(platformConnections.platform, 'sms')))
+    .limit(1)
+    .then((r) => r[0]);
+  if (!smsConn) return c.json({ error: 'No SMS connection found. Connect an SMS channel first in Integrations.' }, 400);
 
-    let imported = 0, skipped = 0;
-    const errors: string[] = [];
+  let imported = 0,
+    skipped = 0;
+  const errors: string[] = [];
 
-    for (const [idx, contact] of contacts.entries()) {
-      const phone = normalisePhone(contact.phone);
-      if (!phone) {
-        errors.push(`Contact ${idx + 1}: invalid phone number "${contact.phone}"`);
-        skipped++;
-        continue;
-      }
-      const name = (contact.name?.trim()) || phone;
-      const partnerName = (contact.partnerName?.trim()) || name;
+  for (const [idx, contact] of contacts.entries()) {
+    const phone = normalisePhone(contact.phone);
+    if (!phone) {
+      errors.push(`Contact ${idx + 1}: invalid phone number "${contact.phone}"`);
+      skipped++;
+      continue;
+    }
+    const name = contact.name?.trim() || phone;
+    const partnerName = contact.partnerName?.trim() || name;
 
-      try {
-        const [partner] = await db.insert(partners).values({ orgId, spaceId, name: partnerName })
-          .onConflictDoNothing().returning();
-        const partnerId = partner?.id;
+    try {
+      const [partner] = await db
+        .insert(partners)
+        .values({ orgId, spaceId, name: partnerName })
+        .onConflictDoNothing()
+        .returning();
+      const partnerId = partner?.id;
 
-        await db.insert(channels).values({
+      await db
+        .insert(channels)
+        .values({
           orgId,
           platformConnectionId: smsConn.id,
           ...(partnerId ? { partnerId } : {}),
@@ -328,26 +384,27 @@ importRoute.post(
           externalId: phone,
           name,
           env: 'live',
-        }).onConflictDoNothing();
-        imported++;
-      } catch (err) {
-        errors.push(`Contact ${idx + 1} (${contact.phone}): ${err instanceof Error ? err.message : String(err)}`);
-        skipped++;
-      }
+        })
+        .onConflictDoNothing();
+      imported++;
+    } catch (err) {
+      errors.push(`Contact ${idx + 1} (${contact.phone}): ${err instanceof Error ? err.message : String(err)}`);
+      skipped++;
     }
-
-    return c.json({ imported, skipped, errors });
   }
-);
+
+  return c.json({ imported, skipped, errors });
+});
 
 // ── GET /api/import/templates/:type ──────────────────────────────────────────
 // Returns a CSV template for download
-importRoute.get('/templates/:type', c => {
+importRoute.get('/templates/:type', (c) => {
   const type = c.req.param('type');
   const templates: Record<string, { filename: string; content: string }> = {
     partners: {
       filename: 'partners-template.csv',
-      content: 'name,email,phone,tags\nAcme Corp,contact@acme.com,+14155550100,enterprise;west-coast\nBeta Ltd,info@beta.io,,',
+      content:
+        'name,email,phone,tags\nAcme Corp,contact@acme.com,+14155550100,enterprise;west-coast\nBeta Ltd,info@beta.io,,',
     },
     'email-channels': {
       filename: 'email-channels-template.csv',

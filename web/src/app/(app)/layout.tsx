@@ -9,9 +9,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   return (
     <AuthGuard>
       <SpaceProvider>
-        <AppShell>
-          {children}
-        </AppShell>
+        <AppShell>{children}</AppShell>
         <AskBar />
         <GlobalSearch />
       </SpaceProvider>

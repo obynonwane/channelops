@@ -9,11 +9,18 @@ export const auditRoute = new Hono<HonoEnv>();
 
 auditRoute.use(orgContext);
 
-auditRoute.get('/', async c => {
+auditRoute.get('/', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
-  const { from, to, search, limit: limitStr, offset: offsetStr, spaceId } = c.req.query() as {
+  const {
+    from,
+    to,
+    search,
+    limit: limitStr,
+    offset: offsetStr,
+    spaceId,
+  } = c.req.query() as {
     from?: string;
     to?: string;
     search?: string;
@@ -31,10 +38,7 @@ auditRoute.get('/', async c => {
   if (to) conditions.push(lte(auditLog.createdAt, new Date(to)));
   if (search) {
     conditions.push(
-      or(
-        ilike(auditLog.action, `%${search}%`),
-        ilike(auditLog.targetType, `%${search}%`)
-      ) as ReturnType<typeof eq>
+      or(ilike(auditLog.action, `%${search}%`), ilike(auditLog.targetType, `%${search}%`)) as ReturnType<typeof eq>,
     );
   }
 

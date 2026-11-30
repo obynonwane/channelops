@@ -44,10 +44,7 @@ scimRoute.use('*', async (c, next) => {
   if (!tokenRow) return c.json(scimError(401, 'Invalid token'), 401);
 
   // Update last used
-  await db
-    .update(scimTokens)
-    .set({ lastUsedAt: new Date() })
-    .where(eq(scimTokens.id, tokenRow.id));
+  await db.update(scimTokens).set({ lastUsedAt: new Date() }).where(eq(scimTokens.id, tokenRow.id));
 
   c.set('scimOrgId' as never, tokenRow.orgId);
   await next();
@@ -86,7 +83,7 @@ function toScimUser(user: typeof users.$inferSelect) {
 
 // ─── GET /scim/v2/Users ───────────────────────────────────────────────────────
 
-scimRoute.get('/', async c => {
+scimRoute.get('/', async (c) => {
   const orgId = c.get('scimOrgId' as never) as string;
   const db = getDb();
 
@@ -117,7 +114,7 @@ scimRoute.get('/', async c => {
 
 // ─── POST /scim/v2/Users — provision a new user ───────────────────────────────
 
-scimRoute.post('/', async c => {
+scimRoute.post('/', async (c) => {
   const orgId = c.get('scimOrgId' as never) as string;
   const body = await c.req.json<{
     userName?: string;
@@ -126,7 +123,7 @@ scimRoute.post('/', async c => {
     active?: boolean;
   }>();
 
-  const email = body.userName ?? body.emails?.find(e => e.primary)?.value ?? body.emails?.[0]?.value;
+  const email = body.userName ?? body.emails?.find((e) => e.primary)?.value ?? body.emails?.[0]?.value;
   if (!email) return c.json(scimError(400, 'userName or emails[].value is required'), 400);
 
   const name =
@@ -187,7 +184,7 @@ scimRoute.post('/', async c => {
 
 // ─── GET /scim/v2/Users/:id ───────────────────────────────────────────────────
 
-scimRoute.get('/:id', async c => {
+scimRoute.get('/:id', async (c) => {
   const orgId = c.get('scimOrgId' as never) as string;
   const id = c.req.param('id');
   const db = getDb();
@@ -202,7 +199,7 @@ scimRoute.get('/:id', async c => {
 
 // ─── PATCH /scim/v2/Users/:id — activate / deactivate / rename ───────────────
 
-scimRoute.patch('/:id', async c => {
+scimRoute.patch('/:id', async (c) => {
   const orgId = c.get('scimOrgId' as never) as string;
   const id = c.req.param('id');
   const db = getDb();
@@ -225,11 +222,12 @@ scimRoute.patch('/:id', async c => {
   for (const op of body.Operations ?? []) {
     const operation = op.op.toLowerCase();
 
-    if (op.path === 'active' || (typeof op.value === 'object' && op.value !== null && 'active' in (op.value as object))) {
+    if (
+      op.path === 'active' ||
+      (typeof op.value === 'object' && op.value !== null && 'active' in (op.value as object))
+    ) {
       const active =
-        op.path === 'active'
-          ? Boolean(op.value)
-          : Boolean((op.value as Record<string, unknown>)['active']);
+        op.path === 'active' ? Boolean(op.value) : Boolean((op.value as Record<string, unknown>)['active']);
 
       updates.deactivatedAt = active ? null : new Date();
     }
@@ -252,7 +250,7 @@ scimRoute.patch('/:id', async c => {
 
 // ─── DELETE /scim/v2/Users/:id — deactivate (soft delete) ────────────────────
 
-scimRoute.delete('/:id', async c => {
+scimRoute.delete('/:id', async (c) => {
   const orgId = c.get('scimOrgId' as never) as string;
   const id = c.req.param('id');
   const db = getDb();

@@ -8,7 +8,7 @@ export async function connectViberBot(
     orgId: string;
     botToken: string;
     botName: string;
-  }
+  },
 ): Promise<{ connectionId: string; webhookRegistered: boolean }> {
   // Verify the bot token
   const accountRes = await fetch('https://chatapi.viber.com/pa/get_account_info', {

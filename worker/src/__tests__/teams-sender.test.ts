@@ -28,22 +28,17 @@ describe('Teams sender — Adaptive Card format', () => {
   });
 
   it('sends Adaptive Card via Graph API (oauth mode)', async () => {
-    await sendTeamsMessage(
-      '',
-      { title: 'Hello', text: 'World' },
-      undefined,
-      {
-        meta: {
-          authType: 'oauth',
-          teamId: 'team-1',
-          channelId: 'chan-1',
-          accessToken: 'tok',
-          refreshToken: 'ref',
-          expiresAt: Date.now() + 3600 * 1000,
-        },
-        decryptFn: (s: string) => s,
-      }
-    );
+    await sendTeamsMessage('', { title: 'Hello', text: 'World' }, undefined, {
+      meta: {
+        authType: 'oauth',
+        teamId: 'team-1',
+        channelId: 'chan-1',
+        accessToken: 'tok',
+        refreshToken: 'ref',
+        expiresAt: Date.now() + 3600 * 1000,
+      },
+      decryptFn: (s: string) => s,
+    });
 
     expect(mockFetch).toHaveBeenCalledTimes(1);
     const [url, init] = mockFetch.mock.calls[0] as [string, RequestInit];
@@ -58,29 +53,24 @@ describe('Teams sender — Adaptive Card format', () => {
   });
 
   it('includes title as TextBlock Bolder in card body', async () => {
-    await sendTeamsMessage(
-      '',
-      { title: 'Partner update', text: 'See the new docs' },
-      undefined,
-      {
-        meta: {
-          authType: 'oauth',
-          teamId: 'team-1',
-          channelId: 'chan-1',
-          accessToken: 'tok',
-          refreshToken: 'ref',
-          expiresAt: Date.now() + 3600 * 1000,
-        },
-        decryptFn: (s: string) => s,
-      }
-    );
+    await sendTeamsMessage('', { title: 'Partner update', text: 'See the new docs' }, undefined, {
+      meta: {
+        authType: 'oauth',
+        teamId: 'team-1',
+        channelId: 'chan-1',
+        accessToken: 'tok',
+        refreshToken: 'ref',
+        expiresAt: Date.now() + 3600 * 1000,
+      },
+      decryptFn: (s: string) => s,
+    });
 
     const [, init] = mockFetch.mock.calls[0] as [string, RequestInit];
     const body = JSON.parse(init.body as string) as {
       attachments: Array<{ content: { body: Array<{ type: string; weight?: string; text: string }> } }>;
     };
     const cardBody = body.attachments[0]!.content.body;
-    const titleBlock = cardBody.find(b => b.weight === 'Bolder');
+    const titleBlock = cardBody.find((b) => b.weight === 'Bolder');
     expect(titleBlock).toBeDefined();
     expect(titleBlock?.text).toBe('Partner update');
   });
@@ -100,7 +90,7 @@ describe('Teams sender — Adaptive Card format', () => {
           expiresAt: Date.now() + 3600 * 1000,
         },
         decryptFn: (s: string) => s,
-      }
+      },
     );
 
     const [, init] = mockFetch.mock.calls[0] as [string, RequestInit];
@@ -110,10 +100,7 @@ describe('Teams sender — Adaptive Card format', () => {
   });
 
   it('sends MessageCard via webhook mode', async () => {
-    await sendTeamsMessage(
-      'https://outlook.office.com/webhook/abc',
-      { title: 'Update', text: 'Body text' }
-    );
+    await sendTeamsMessage('https://outlook.office.com/webhook/abc', { title: 'Update', text: 'Body text' });
 
     const [url, init] = mockFetch.mock.calls[0] as [string, RequestInit];
     expect(url).toBe('https://outlook.office.com/webhook/abc');
@@ -122,22 +109,17 @@ describe('Teams sender — Adaptive Card format', () => {
   });
 
   it('does not include HTML body in Graph API mode', async () => {
-    await sendTeamsMessage(
-      '',
-      { title: 'Test', text: 'Some message' },
-      undefined,
-      {
-        meta: {
-          authType: 'oauth',
-          teamId: 'team-1',
-          channelId: 'chan-1',
-          accessToken: 'tok',
-          refreshToken: 'ref',
-          expiresAt: Date.now() + 3600 * 1000,
-        },
-        decryptFn: (s: string) => s,
-      }
-    );
+    await sendTeamsMessage('', { title: 'Test', text: 'Some message' }, undefined, {
+      meta: {
+        authType: 'oauth',
+        teamId: 'team-1',
+        channelId: 'chan-1',
+        accessToken: 'tok',
+        refreshToken: 'ref',
+        expiresAt: Date.now() + 3600 * 1000,
+      },
+      decryptFn: (s: string) => s,
+    });
 
     const [, init] = mockFetch.mock.calls[0] as [string, RequestInit];
     const body = JSON.parse(init.body as string) as { body?: unknown };

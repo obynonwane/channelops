@@ -14,7 +14,7 @@ const router = new Hono<HonoEnv>();
 
 router.use(orgContext);
 
-router.get('/', async c => {
+router.get('/', async (c) => {
   const db = getDb();
   const orgId = c.get('orgId');
   const rows = await db.query.orgByokCredentials.findMany({
@@ -24,83 +24,109 @@ router.get('/', async c => {
   return c.json({ credentials: rows });
 });
 
-router.put('/:provider', zValidator('json', z.object({
-  key: z.string().min(1),
-})), async c => {
-  const db = getDb();
-  const orgId = c.get('orgId');
-  const provider = c.req.param('provider');
-  if (!(PROVIDERS as readonly string[]).includes(provider)) {
-    return c.json({ error: 'Unknown provider' }, 400);
-  }
-  const { key } = c.req.valid('json');
-
-  let encryptedKey: string;
-  try {
-    encryptedKey = encryptSecret(key);
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : '';
-    if (msg.includes('BYOK_ENCRYPTION_KEY')) {
-      return c.json({ error: 'BYOK encryption is not configured on this server. Add BYOK_ENCRYPTION_KEY to the API environment.' }, 503);
+router.put(
+  '/:provider',
+  zValidator(
+    'json',
+    z.object({
+      key: z.string().min(1),
+    }),
+  ),
+  async (c) => {
+    const db = getDb();
+    const orgId = c.get('orgId');
+    const provider = c.req.param('provider');
+    if (!(PROVIDERS as readonly string[]).includes(provider)) {
+      return c.json({ error: 'Unknown provider' }, 400);
     }
-    return c.json({ error: 'Failed to encrypt credential. Please try again.' }, 500);
-  }
-  const keyHint = makeKeyHint(key);
+    const { key } = c.req.valid('json');
 
-  let verified = false;
-  if (provider === 'anthropic') {
+    let encryptedKey: string;
     try {
-      const r = await fetch('https://api.anthropic.com/v1/models', {
-        headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01' },
-      });
-      verified = r.ok;
-    } catch { verified = false; }
-  } else if (provider === 'resend') {
-    try {
-      const r = await fetch('https://api.resend.com/domains', {
-        headers: { Authorization: `Bearer ${key}` },
-      });
-      verified = r.ok;
-    } catch { verified = false; }
-  } else if (provider === 'twilio') {
-    const parts = key.split(':');
-    const sid = parts[0];
-    const token = parts[1];
-    if (sid && token) {
+      encryptedKey = encryptSecret(key);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      if (msg.includes('BYOK_ENCRYPTION_KEY')) {
+        return c.json(
+          {
+            error: 'BYOK encryption is not configured on this server. Add BYOK_ENCRYPTION_KEY to the API environment.',
+          },
+          503,
+        );
+      }
+      return c.json({ error: 'Failed to encrypt credential. Please try again.' }, 500);
+    }
+    const keyHint = makeKeyHint(key);
+
+    let verified = false;
+    if (provider === 'anthropic') {
       try {
-        const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}.json`, {
-          headers: { Authorization: `Basic ${Buffer.from(`${sid}:${token}`).toString('base64')}` },
+        const r = await fetch('https://api.anthropic.com/v1/models', {
+          headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01' },
         });
         verified = r.ok;
-      } catch { verified = false; }
+      } catch {
+        verified = false;
+      }
+    } else if (provider === 'resend') {
+      try {
+        const r = await fetch('https://api.resend.com/domains', {
+          headers: { Authorization: `Bearer ${key}` },
+        });
+        verified = r.ok;
+      } catch {
+        verified = false;
+      }
+    } else if (provider === 'twilio') {
+      const parts = key.split(':');
+      const sid = parts[0];
+      const token = parts[1];
+      if (sid && token) {
+        try {
+          const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}.json`, {
+            headers: { Authorization: `Basic ${Buffer.from(`${sid}:${token}`).toString('base64')}` },
+          });
+          verified = r.ok;
+        } catch {
+          verified = false;
+        }
+      }
+    } else {
+      // Slack tokens verified on first use
+      verified = true;
     }
-  } else {
-    // Slack tokens verified on first use
-    verified = true;
-  }
 
-  const [row] = await db.insert(orgByokCredentials).values({
-    orgId, provider, encryptedKey, keyHint, verified,
-  }).onConflictDoUpdate({
-    target: [orgByokCredentials.orgId, orgByokCredentials.provider],
-    set: { encryptedKey, keyHint, verified, updatedAt: new Date() },
-  }).returning({
-    id: orgByokCredentials.id,
-    provider: orgByokCredentials.provider,
-    keyHint: orgByokCredentials.keyHint,
-    verified: orgByokCredentials.verified,
-  });
+    const [row] = await db
+      .insert(orgByokCredentials)
+      .values({
+        orgId,
+        provider,
+        encryptedKey,
+        keyHint,
+        verified,
+      })
+      .onConflictDoUpdate({
+        target: [orgByokCredentials.orgId, orgByokCredentials.provider],
+        set: { encryptedKey, keyHint, verified, updatedAt: new Date() },
+      })
+      .returning({
+        id: orgByokCredentials.id,
+        provider: orgByokCredentials.provider,
+        keyHint: orgByokCredentials.keyHint,
+        verified: orgByokCredentials.verified,
+      });
 
-  return c.json({ credential: row });
-});
+    return c.json({ credential: row });
+  },
+);
 
-router.delete('/:provider', async c => {
+router.delete('/:provider', async (c) => {
   const db = getDb();
   const orgId = c.get('orgId');
   const provider = c.req.param('provider');
-  await db.delete(orgByokCredentials).where(
-    and(eq(orgByokCredentials.orgId, orgId), eq(orgByokCredentials.provider, provider))
-  );
+  await db
+    .delete(orgByokCredentials)
+    .where(and(eq(orgByokCredentials.orgId, orgId), eq(orgByokCredentials.provider, provider)));
   return c.json({ ok: true });
 });
 

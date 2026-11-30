@@ -35,7 +35,7 @@ function verifyHmac(secret: string | undefined, sigHeader: string | undefined, b
 
 // Linear webhook — POST /api/inbound-webhooks/linear
 // Receives issue comment events. Routes [customer-reply]-tagged comments to partner.
-inboundWebhooksRoute.post('/linear', async c => {
+inboundWebhooksRoute.post('/linear', async (c) => {
   const rawBody = await c.req.text();
   const linearSecret = process.env['LINEAR_WEBHOOK_SECRET'];
   const sig = c.req.header('linear-signature') ?? c.req.header('x-hub-signature-256');
@@ -73,7 +73,7 @@ inboundWebhooksRoute.post('/linear', async c => {
   // Look up the conversation by the issue's ChannelOps metadata label
   // Linear issues created by ChannelOps include a label: channelops_conversation_id:{uuid}
   const labels = (data['labels'] as Array<Record<string, unknown>> | undefined) ?? [];
-  const conversationLabel = labels.find(l => String(l['name'] ?? '').startsWith('channelops_conversation_id:'));
+  const conversationLabel = labels.find((l) => String(l['name'] ?? '').startsWith('channelops_conversation_id:'));
   if (!conversationLabel) return c.json({ ok: true });
 
   const conversationId = String(conversationLabel['name']).replace('channelops_conversation_id:', '').trim();
@@ -96,7 +96,7 @@ inboundWebhooksRoute.post('/linear', async c => {
 
 // Jira webhook — POST /api/inbound-webhooks/jira
 // Receives issue comment events. Routes [customer-reply]-tagged comments to partner.
-inboundWebhooksRoute.post('/jira', async c => {
+inboundWebhooksRoute.post('/jira', async (c) => {
   const rawBody = await c.req.text();
   const jiraSecret = process.env['JIRA_WEBHOOK_SECRET'];
   const sig = c.req.header('x-hub-signature-256') ?? c.req.header('x-hub-signature');
@@ -153,7 +153,7 @@ inboundWebhooksRoute.post('/jira', async c => {
 // Generic resolve endpoint — POST /api/inbound-webhooks/resolve
 // Allows external systems to mark a conversation resolved via webhook.
 // Requires Authorization: Bearer <INBOUND_WEBHOOK_SECRET> header.
-inboundWebhooksRoute.post('/resolve', async c => {
+inboundWebhooksRoute.post('/resolve', async (c) => {
   const secret = process.env['INBOUND_WEBHOOK_SECRET'];
   if (secret) {
     const auth = c.req.header('authorization') ?? '';
@@ -182,10 +182,7 @@ inboundWebhooksRoute.post('/resolve', async c => {
 
   const db = getDb();
   const existing = await db.query.monitoredMessages.findFirst({
-    where: and(
-      eq(monitoredMessages.id, body.conversationId),
-      eq(monitoredMessages.orgId, body.orgId),
-    ),
+    where: and(eq(monitoredMessages.id, body.conversationId), eq(monitoredMessages.orgId, body.orgId)),
   });
   if (!existing) return c.json({ error: 'Conversation not found' }, 404);
 

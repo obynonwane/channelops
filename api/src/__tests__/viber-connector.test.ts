@@ -52,7 +52,7 @@ describe('connectViberBot', () => {
 
   it('creates a platform connection on success', async () => {
     vi.spyOn(global, 'fetch').mockResolvedValueOnce(
-      new Response(JSON.stringify({ status: 0, name: 'My Viber Bot' }), { status: 200 })
+      new Response(JSON.stringify({ status: 0, name: 'My Viber Bot' }), { status: 200 }),
     );
 
     const result = await connectViberBot(mockDb, {
@@ -67,13 +67,13 @@ describe('connectViberBot', () => {
       expect.objectContaining({
         platform: 'viber',
         orgId: 'org-1',
-      })
+      }),
     );
   });
 
   it('uses name from Viber API response as bot name', async () => {
     vi.spyOn(global, 'fetch').mockResolvedValueOnce(
-      new Response(JSON.stringify({ status: 0, name: 'Official Bot' }), { status: 200 })
+      new Response(JSON.stringify({ status: 0, name: 'Official Bot' }), { status: 200 }),
     );
 
     await connectViberBot(mockDb, {
@@ -82,16 +82,11 @@ describe('connectViberBot', () => {
       botName: 'Fallback',
     });
 
-    expect(createPlatformConnection).toHaveBeenCalledWith(
-      mockDb,
-      expect.objectContaining({ name: 'Official Bot' })
-    );
+    expect(createPlatformConnection).toHaveBeenCalledWith(mockDb, expect.objectContaining({ name: 'Official Bot' }));
   });
 
   it('falls back to botName when API returns no name', async () => {
-    vi.spyOn(global, 'fetch').mockResolvedValueOnce(
-      new Response(JSON.stringify({ status: 0 }), { status: 200 })
-    );
+    vi.spyOn(global, 'fetch').mockResolvedValueOnce(new Response(JSON.stringify({ status: 0 }), { status: 200 }));
 
     await connectViberBot(mockDb, {
       orgId: 'org-1',
@@ -99,25 +94,22 @@ describe('connectViberBot', () => {
       botName: 'My Bot',
     });
 
-    expect(createPlatformConnection).toHaveBeenCalledWith(
-      mockDb,
-      expect.objectContaining({ name: 'My Bot' })
-    );
+    expect(createPlatformConnection).toHaveBeenCalledWith(mockDb, expect.objectContaining({ name: 'My Bot' }));
   });
 
   it('throws when Viber API returns non-zero status', async () => {
     vi.spyOn(global, 'fetch').mockResolvedValueOnce(
-      new Response(JSON.stringify({ status: 1, status_message: 'badToken' }), { status: 200 })
+      new Response(JSON.stringify({ status: 1, status_message: 'badToken' }), { status: 200 }),
     );
 
-    await expect(
-      connectViberBot(mockDb, { orgId: 'org-1', botToken: 'bad', botName: 'Bot' })
-    ).rejects.toThrow('Invalid Viber bot token');
+    await expect(connectViberBot(mockDb, { orgId: 'org-1', botToken: 'bad', botName: 'Bot' })).rejects.toThrow(
+      'Invalid Viber bot token',
+    );
   });
 
   it('encrypts the bot token in meta', async () => {
     vi.spyOn(global, 'fetch').mockResolvedValueOnce(
-      new Response(JSON.stringify({ status: 0, name: 'Bot' }), { status: 200 })
+      new Response(JSON.stringify({ status: 0, name: 'Bot' }), { status: 200 }),
     );
 
     await connectViberBot(mockDb, {
@@ -130,13 +122,14 @@ describe('connectViberBot', () => {
       mockDb,
       expect.objectContaining({
         meta: expect.objectContaining({ token: 'enc:secret-viber-token' }),
-      })
+      }),
     );
   });
 
   it('registers webhook when APP_URL is set', async () => {
     process.env['APP_URL'] = 'https://app.channelops.io';
-    const fetchSpy = vi.spyOn(global, 'fetch')
+    const fetchSpy = vi
+      .spyOn(global, 'fetch')
       .mockResolvedValueOnce(new Response(JSON.stringify({ status: 0, name: 'Bot' }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ status: 0 }), { status: 200 }));
 
@@ -154,7 +147,7 @@ describe('connectViberBot', () => {
   it('webhookRegistered is false when APP_URL is not set', async () => {
     delete process.env['APP_URL'];
     vi.spyOn(global, 'fetch').mockResolvedValueOnce(
-      new Response(JSON.stringify({ status: 0, name: 'Bot' }), { status: 200 })
+      new Response(JSON.stringify({ status: 0, name: 'Bot' }), { status: 200 }),
     );
 
     const result = await connectViberBot(mockDb, {

@@ -31,17 +31,19 @@ const card: React.CSSProperties = {
 
 function ScopeBadge({ scope }: { scope: string }) {
   return (
-    <span style={{
-      display: 'inline-block',
-      padding: '2px 7px',
-      borderRadius: 4,
-      fontSize: 11,
-      fontWeight: 600,
-      background: 'var(--surface-sub, #F0EEE9)',
-      color: 'var(--color-text-secondary)',
-      marginRight: 4,
-      marginBottom: 2,
-    }}>
+    <span
+      style={{
+        display: 'inline-block',
+        padding: '2px 7px',
+        borderRadius: 4,
+        fontSize: 11,
+        fontWeight: 600,
+        background: 'var(--surface-sub, #F0EEE9)',
+        color: 'var(--color-text-secondary)',
+        marginRight: 4,
+        marginBottom: 2,
+      }}
+    >
       {scope}
     </span>
   );
@@ -61,21 +63,22 @@ export default function ApiKeysPage() {
 
   useEffect(() => {
     fetch(`${BASE}/api/api-keys`, { credentials: 'include' })
-      .then(r => r.json())
+      .then((r) => r.json())
       .then((d: { keys: ApiKey[] }) => setKeys(d.keys ?? []))
       .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
 
   function toggleScope(scope: string) {
-    setSelectedScopes(prev =>
-      prev.includes(scope) ? prev.filter(s => s !== scope) : [...prev, scope]
-    );
+    setSelectedScopes((prev) => (prev.includes(scope) ? prev.filter((s) => s !== scope) : [...prev, scope]));
   }
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
-    if (selectedScopes.length === 0) { setFormError('Select at least one scope.'); return; }
+    if (selectedScopes.length === 0) {
+      setFormError('Select at least one scope.');
+      return;
+    }
     setCreating(true);
     setFormError('');
     try {
@@ -85,18 +88,29 @@ export default function ApiKeysPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, scopes: selectedScopes }),
       });
-      const data = await res.json() as { key?: string; id?: string; name?: string; scopes?: string[]; keyPreview?: string; createdAt?: string; error?: string };
+      const data = (await res.json()) as {
+        key?: string;
+        id?: string;
+        name?: string;
+        scopes?: string[];
+        keyPreview?: string;
+        createdAt?: string;
+        error?: string;
+      };
       if (!res.ok) throw new Error(data.error ?? 'Failed');
       setNewKey(data.key ?? null);
       if (data.id && data.name && data.scopes && data.keyPreview && data.createdAt) {
-        setKeys(prev => [...prev, {
-          id: data.id!,
-          name: data.name!,
-          scopes: data.scopes!,
-          keyPreview: data.keyPreview!,
-          lastUsedAt: null,
-          createdAt: data.createdAt!,
-        }]);
+        setKeys((prev) => [
+          ...prev,
+          {
+            id: data.id!,
+            name: data.name!,
+            scopes: data.scopes!,
+            keyPreview: data.keyPreview!,
+            lastUsedAt: null,
+            createdAt: data.createdAt!,
+          },
+        ]);
       }
       setShowForm(false);
       setName('');
@@ -110,7 +124,7 @@ export default function ApiKeysPage() {
 
   async function handleRevoke(id: string) {
     await fetch(`${BASE}/api/api-keys/${id}`, { method: 'DELETE', credentials: 'include' }).catch(() => {});
-    setKeys(prev => prev.filter(k => k.id !== id));
+    setKeys((prev) => prev.filter((k) => k.id !== id));
     setRevokeConfirm(null);
   }
 
@@ -131,7 +145,10 @@ export default function ApiKeysPage() {
           </p>
         </div>
         <button
-          onClick={() => { setShowForm(v => !v); setFormError(''); }}
+          onClick={() => {
+            setShowForm((v) => !v);
+            setFormError('');
+          }}
           className="btn btn-primary"
           style={{ padding: '8px 16px', fontSize: 13 }}
         >
@@ -141,39 +158,46 @@ export default function ApiKeysPage() {
 
       {/* New key revealed */}
       {newKey && (
-        <div style={{
-          ...card,
-          border: '1px solid rgba(34,197,94,0.4)',
-          background: 'rgba(34,197,94,0.06)',
-          padding: 18,
-          marginBottom: 20,
-        }}>
+        <div
+          style={{
+            ...card,
+            border: '1px solid rgba(34,197,94,0.4)',
+            background: 'rgba(34,197,94,0.06)',
+            padding: 18,
+            marginBottom: 20,
+          }}
+        >
           <p style={{ margin: '0 0 8px', fontSize: 13, fontWeight: 600, color: '#15803D' }}>
             Key created — copy it now. It will not be shown again.
           </p>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <code style={{
-              flex: 1,
-              padding: '8px 12px',
-              background: 'rgba(0,0,0,0.08)',
-              borderRadius: 6,
-              fontSize: 12,
-              fontFamily: 'monospace',
-              wordBreak: 'break-all',
-              color: 'var(--color-text)',
-            }}>
+            <code
+              style={{
+                flex: 1,
+                padding: '8px 12px',
+                background: 'rgba(0,0,0,0.08)',
+                borderRadius: 6,
+                fontSize: 12,
+                fontFamily: 'monospace',
+                wordBreak: 'break-all',
+                color: 'var(--color-text)',
+              }}
+            >
               {newKey}
             </code>
-            <button
-              onClick={handleCopy}
-              className="btn"
-              style={{ padding: '8px 14px', fontSize: 12, flexShrink: 0 }}
-            >
+            <button onClick={handleCopy} className="btn" style={{ padding: '8px 14px', fontSize: 12, flexShrink: 0 }}>
               {copied ? 'Copied!' : 'Copy'}
             </button>
             <button
               onClick={() => setNewKey(null)}
-              style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-text-secondary)', fontSize: 18, padding: '0 4px' }}
+              style={{
+                background: 'none',
+                border: 'none',
+                cursor: 'pointer',
+                color: 'var(--color-text-secondary)',
+                fontSize: 18,
+                padding: '0 4px',
+              }}
             >
               ×
             </button>
@@ -184,27 +208,37 @@ export default function ApiKeysPage() {
       {/* Create form */}
       {showForm && (
         <div style={{ ...card, padding: 20, marginBottom: 20 }}>
-          <p style={{ margin: '0 0 14px', fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--color-text-secondary)' }}>
+          <p
+            style={{
+              margin: '0 0 14px',
+              fontSize: 12,
+              fontWeight: 700,
+              textTransform: 'uppercase',
+              letterSpacing: '0.07em',
+              color: 'var(--color-text-secondary)',
+            }}
+          >
             New API key
           </p>
           <form onSubmit={handleCreate} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 500, marginBottom: 5 }}>
-                Key name
-              </label>
+              <label style={{ display: 'block', fontSize: 13, fontWeight: 500, marginBottom: 5 }}>Key name</label>
               <input
                 required
                 className="input"
                 placeholder="e.g. CI pipeline, Zapier integration"
                 value={name}
-                onChange={e => setName(e.target.value)}
+                onChange={(e) => setName(e.target.value)}
               />
             </div>
             <div>
               <p style={{ margin: '0 0 8px', fontSize: 13, fontWeight: 500 }}>Scopes</p>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {AVAILABLE_SCOPES.map(s => (
-                  <label key={s.value} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer' }}>
+                {AVAILABLE_SCOPES.map((s) => (
+                  <label
+                    key={s.value}
+                    style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer' }}
+                  >
                     <input
                       type="checkbox"
                       checked={selectedScopes.includes(s.value)}
@@ -219,7 +253,16 @@ export default function ApiKeysPage() {
               </div>
             </div>
             {formError && (
-              <div style={{ padding: '10px 12px', background: '#FEE2E2', border: '1px solid #FECACA', borderRadius: 6, fontSize: 13, color: '#DC2626' }}>
+              <div
+                style={{
+                  padding: '10px 12px',
+                  background: '#FEE2E2',
+                  border: '1px solid #FECACA',
+                  borderRadius: 6,
+                  fontSize: 13,
+                  color: '#DC2626',
+                }}
+              >
                 {formError}
               </div>
             )}
@@ -238,18 +281,35 @@ export default function ApiKeysPage() {
       {/* Keys list */}
       <div style={card}>
         <div style={{ padding: '14px 18px', borderBottom: '1px solid var(--surface-border, #E0DDD7)' }}>
-          <p style={{ margin: 0, fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--color-text-secondary)' }}>
+          <p
+            style={{
+              margin: 0,
+              fontSize: 12,
+              fontWeight: 700,
+              textTransform: 'uppercase',
+              letterSpacing: '0.07em',
+              color: 'var(--color-text-secondary)',
+            }}
+          >
             Active keys
           </p>
         </div>
         {loading ? (
           <div style={{ padding: 18 }}>
-            {[1, 2].map(i => (
+            {[1, 2].map((i) => (
               <div key={i} className="skeleton" style={{ height: 20, marginBottom: 10, borderRadius: 4 }} />
             ))}
           </div>
         ) : keys.length === 0 ? (
-          <p style={{ padding: '28px 18px', fontSize: 13, color: 'var(--color-text-secondary)', margin: 0, textAlign: 'center' }}>
+          <p
+            style={{
+              padding: '28px 18px',
+              fontSize: 13,
+              color: 'var(--color-text-secondary)',
+              margin: 0,
+              textAlign: 'center',
+            }}
+          >
             No API keys yet. Create your first key to access ChannelOps programmatically.
           </p>
         ) : (
@@ -270,7 +330,9 @@ export default function ApiKeysPage() {
                     </code>
                   </div>
                   <div style={{ marginBottom: 4 }}>
-                    {k.scopes.map(s => <ScopeBadge key={s} scope={s} />)}
+                    {k.scopes.map((s) => (
+                      <ScopeBadge key={s} scope={s} />
+                    ))}
                   </div>
                   <p style={{ margin: 0, fontSize: 11, color: 'var(--color-text-secondary)' }}>
                     Created {new Date(k.createdAt).toLocaleDateString()}
@@ -283,13 +345,29 @@ export default function ApiKeysPage() {
                       <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>Revoke?</span>
                       <button
                         onClick={() => handleRevoke(k.id)}
-                        style={{ fontSize: 12, background: 'none', border: '1px solid #FECACA', borderRadius: 6, padding: '4px 10px', cursor: 'pointer', color: '#DC2626' }}
+                        style={{
+                          fontSize: 12,
+                          background: 'none',
+                          border: '1px solid #FECACA',
+                          borderRadius: 6,
+                          padding: '4px 10px',
+                          cursor: 'pointer',
+                          color: '#DC2626',
+                        }}
                       >
                         Yes, revoke
                       </button>
                       <button
                         onClick={() => setRevokeConfirm(null)}
-                        style={{ fontSize: 12, background: 'none', border: '1px solid var(--surface-border, #E0DDD7)', borderRadius: 6, padding: '4px 10px', cursor: 'pointer', color: 'var(--color-text-secondary)' }}
+                        style={{
+                          fontSize: 12,
+                          background: 'none',
+                          border: '1px solid var(--surface-border, #E0DDD7)',
+                          borderRadius: 6,
+                          padding: '4px 10px',
+                          cursor: 'pointer',
+                          color: 'var(--color-text-secondary)',
+                        }}
                       >
                         Cancel
                       </button>
@@ -297,7 +375,15 @@ export default function ApiKeysPage() {
                   ) : (
                     <button
                       onClick={() => setRevokeConfirm(k.id)}
-                      style={{ fontSize: 12, background: 'none', border: '1px solid rgba(248,113,113,0.3)', borderRadius: 6, padding: '5px 12px', cursor: 'pointer', color: '#EF4444' }}
+                      style={{
+                        fontSize: 12,
+                        background: 'none',
+                        border: '1px solid rgba(248,113,113,0.3)',
+                        borderRadius: 6,
+                        padding: '5px 12px',
+                        cursor: 'pointer',
+                        color: '#EF4444',
+                      }}
                     >
                       Revoke
                     </button>
@@ -310,8 +396,7 @@ export default function ApiKeysPage() {
       </div>
 
       <p style={{ fontSize: 12, color: 'var(--color-text-secondary)', marginTop: 12 }}>
-        Keys grant access scoped to your organisation. Revoke unused keys promptly.
-        Never commit keys to source control.
+        Keys grant access scoped to your organisation. Revoke unused keys promptly. Never commit keys to source control.
       </p>
     </div>
   );

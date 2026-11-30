@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import localFont from 'next/font/local';
 import './globals.css';
-import { cn } from "@/lib/utils";
+import { cn } from '@/lib/utils';
 
 // Fonts are self-hosted from npm (@fontsource-variable/*), not fetched from Google Fonts.
 // next/font/google downloads at build time, which made image builds fail whenever Google
@@ -21,8 +21,14 @@ const inter = localFont({
 
 const fraunces = localFont({
   src: [
-    { path: '../../node_modules/@fontsource-variable/fraunces/files/fraunces-latin-wght-normal.woff2', style: 'normal' },
-    { path: '../../node_modules/@fontsource-variable/fraunces/files/fraunces-latin-wght-italic.woff2', style: 'italic' },
+    {
+      path: '../../node_modules/@fontsource-variable/fraunces/files/fraunces-latin-wght-normal.woff2',
+      style: 'normal',
+    },
+    {
+      path: '../../node_modules/@fontsource-variable/fraunces/files/fraunces-latin-wght-italic.woff2',
+      style: 'italic',
+    },
   ],
   variable: '--font-fraunces',
   display: 'swap',
@@ -44,10 +50,12 @@ async function fetchAppName(): Promise<string> {
       signal: AbortSignal.timeout(3000),
     });
     if (res.ok) {
-      const data = await res.json() as { appName?: string };
+      const data = (await res.json()) as { appName?: string };
       if (data.appName) return data.appName;
     }
-  } catch { /* fall through */ }
+  } catch {
+    /* fall through */
+  }
   return fallback;
 }
 
@@ -55,8 +63,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const name = await fetchAppName();
   return {
     title: `${name} — Write once. Every channel. Every confirmation.`,
-    description:
-      'Multi-tenant B2B communication platform. Write once, deliver everywhere, track every response.',
+    description: 'Multi-tenant B2B communication platform. Write once, deliver everywhere, track every response.',
     other: {
       'theme-color': '#C84000',
       'apple-mobile-web-app-capable': 'yes',
@@ -67,7 +74,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={cn("font-sans", geist.variable, inter.variable, fraunces.variable)}>
+    <html lang="en" className={cn('font-sans', geist.variable, inter.variable, fraunces.variable)}>
       <head>
         <link rel="manifest" href="/manifest.json" />
         <link rel="apple-touch-icon" href="/icon-192.svg" />

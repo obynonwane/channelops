@@ -45,11 +45,9 @@ describe('connectRocketchatServer', () => {
 
   it('creates a platform connection on success', async () => {
     vi.spyOn(global, 'fetch')
+      .mockResolvedValueOnce(new Response(JSON.stringify({ info: { version: '6.5.0' } }), { status: 200 }))
       .mockResolvedValueOnce(
-        new Response(JSON.stringify({ info: { version: '6.5.0' } }), { status: 200 })
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ channel: { name: 'general', _id: 'chan-1' } }), { status: 200 })
+        new Response(JSON.stringify({ channel: { name: 'general', _id: 'chan-1' } }), { status: 200 }),
       );
 
     const result = await connectRocketchatServer(mockDb, {
@@ -66,21 +64,19 @@ describe('connectRocketchatServer', () => {
     expect(result.serverVersion).toBe('6.5.0');
     expect(createPlatformConnection).toHaveBeenCalledWith(
       mockDb,
-      expect.objectContaining({ platform: 'rocketchat', orgId: 'org-1' })
+      expect.objectContaining({ platform: 'rocketchat', orgId: 'org-1' }),
     );
     expect(upsertChannel).toHaveBeenCalledWith(
       mockDb,
-      expect.objectContaining({ platform: 'rocketchat', externalId: 'chan-1' })
+      expect.objectContaining({ platform: 'rocketchat', externalId: 'chan-1' }),
     );
   });
 
   it('uses channel name from channels.info API', async () => {
     vi.spyOn(global, 'fetch')
+      .mockResolvedValueOnce(new Response(JSON.stringify({ info: { version: '7.0.0' } }), { status: 200 }))
       .mockResolvedValueOnce(
-        new Response(JSON.stringify({ info: { version: '7.0.0' } }), { status: 200 })
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ channel: { name: 'announcements', _id: 'c2' } }), { status: 200 })
+        new Response(JSON.stringify({ channel: { name: 'announcements', _id: 'c2' } }), { status: 200 }),
       );
 
     await connectRocketchatServer(mockDb, {
@@ -92,20 +88,13 @@ describe('connectRocketchatServer', () => {
       channelName: 'fallback',
     });
 
-    expect(createPlatformConnection).toHaveBeenCalledWith(
-      mockDb,
-      expect.objectContaining({ name: 'announcements' })
-    );
+    expect(createPlatformConnection).toHaveBeenCalledWith(mockDb, expect.objectContaining({ name: 'announcements' }));
   });
 
   it('falls back to channelName when channel API fails', async () => {
     vi.spyOn(global, 'fetch')
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ info: { version: '6.0.0' } }), { status: 200 })
-      )
-      .mockResolvedValueOnce(
-        new Response('Not Found', { status: 404 })
-      );
+      .mockResolvedValueOnce(new Response(JSON.stringify({ info: { version: '6.0.0' } }), { status: 200 }))
+      .mockResolvedValueOnce(new Response('Not Found', { status: 404 }));
 
     await connectRocketchatServer(mockDb, {
       orgId: 'org-1',
@@ -116,16 +105,11 @@ describe('connectRocketchatServer', () => {
       channelName: 'my-channel',
     });
 
-    expect(createPlatformConnection).toHaveBeenCalledWith(
-      mockDb,
-      expect.objectContaining({ name: 'my-channel' })
-    );
+    expect(createPlatformConnection).toHaveBeenCalledWith(mockDb, expect.objectContaining({ name: 'my-channel' }));
   });
 
   it('throws when server info returns 401', async () => {
-    vi.spyOn(global, 'fetch').mockResolvedValueOnce(
-      new Response('Unauthorized', { status: 401 })
-    );
+    vi.spyOn(global, 'fetch').mockResolvedValueOnce(new Response('Unauthorized', { status: 401 }));
 
     await expect(
       connectRocketchatServer(mockDb, {
@@ -135,13 +119,13 @@ describe('connectRocketchatServer', () => {
         userId: 'uid',
         channelId: 'c1',
         channelName: 'ch',
-      })
+      }),
     ).rejects.toThrow('Could not connect to Rocket.Chat');
   });
 
   it('throws for Rocket.Chat version below 6.0.0', async () => {
     vi.spyOn(global, 'fetch').mockResolvedValueOnce(
-      new Response(JSON.stringify({ info: { version: '5.4.2' } }), { status: 200 })
+      new Response(JSON.stringify({ info: { version: '5.4.2' } }), { status: 200 }),
     );
 
     await expect(
@@ -152,18 +136,14 @@ describe('connectRocketchatServer', () => {
         userId: 'uid',
         channelId: 'c1',
         channelName: 'ch',
-      })
+      }),
     ).rejects.toThrow('not supported');
   });
 
   it('accepts Rocket.Chat version exactly 6.0.0', async () => {
     vi.spyOn(global, 'fetch')
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ info: { version: '6.0.0' } }), { status: 200 })
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ channel: { name: 'ch' } }), { status: 200 })
-      );
+      .mockResolvedValueOnce(new Response(JSON.stringify({ info: { version: '6.0.0' } }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ channel: { name: 'ch' } }), { status: 200 }));
 
     const result = await connectRocketchatServer(mockDb, {
       orgId: 'org-1',
@@ -179,12 +159,8 @@ describe('connectRocketchatServer', () => {
 
   it('encrypts bot token in meta', async () => {
     vi.spyOn(global, 'fetch')
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ info: { version: '6.5.0' } }), { status: 200 })
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ channel: { name: 'ch' } }), { status: 200 })
-      );
+      .mockResolvedValueOnce(new Response(JSON.stringify({ info: { version: '6.5.0' } }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ channel: { name: 'ch' } }), { status: 200 }));
 
     await connectRocketchatServer(mockDb, {
       orgId: 'org-1',
@@ -199,18 +175,14 @@ describe('connectRocketchatServer', () => {
       mockDb,
       expect.objectContaining({
         meta: expect.objectContaining({ token: 'enc:my-secret-token' }),
-      })
+      }),
     );
   });
 
   it('stores userId in meta', async () => {
     vi.spyOn(global, 'fetch')
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ info: { version: '6.5.0' } }), { status: 200 })
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ channel: { name: 'ch' } }), { status: 200 })
-      );
+      .mockResolvedValueOnce(new Response(JSON.stringify({ info: { version: '6.5.0' } }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ channel: { name: 'ch' } }), { status: 200 }));
 
     await connectRocketchatServer(mockDb, {
       orgId: 'org-1',
@@ -225,7 +197,7 @@ describe('connectRocketchatServer', () => {
       mockDb,
       expect.objectContaining({
         meta: expect.objectContaining({ userId: 'user-bot-123' }),
-      })
+      }),
     );
   });
 });

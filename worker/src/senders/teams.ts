@@ -77,7 +77,7 @@ async function sendViaGraphApi(opts: {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(card),
-    }
+    },
   );
 
   if (!res.ok) {
@@ -85,7 +85,7 @@ async function sendViaGraphApi(opts: {
     throw new Error(`Teams Graph API error ${res.status}: ${text}`);
   }
 
-  const data = await res.json() as { id: string };
+  const data = (await res.json()) as { id: string };
   return { messageId: data.id };
 }
 
@@ -96,7 +96,7 @@ async function sendViaGraphApi(opts: {
 async function sendViaWebhook(
   webhookUrl: string,
   payload: SendPayload,
-  branding?: Branding
+  branding?: Branding,
 ): Promise<{ messageId: string }> {
   const card = {
     '@type': 'MessageCard',
@@ -146,7 +146,7 @@ export async function sendTeamsMessage(
     meta?: Record<string, unknown>;
     decryptFn?: (encrypted: string) => string;
     updateMetaFn?: (updates: Record<string, unknown>) => Promise<void>;
-  }
+  },
 ): Promise<{ messageId: string }> {
   const meta = opts?.meta;
 
@@ -163,11 +163,15 @@ export async function sendTeamsMessage(
       accessToken = refreshed.accessToken;
       // Persist the new token if an updater is provided
       if (opts?.updateMetaFn) {
-        await opts.updateMetaFn({
-          ...meta,
-          accessToken: accessToken,
-          expiresAt: refreshed.expiresAt,
-        }).catch(() => { /* non-critical */ });
+        await opts
+          .updateMetaFn({
+            ...meta,
+            accessToken: accessToken,
+            expiresAt: refreshed.expiresAt,
+          })
+          .catch(() => {
+            /* non-critical */
+          });
       }
     }
 

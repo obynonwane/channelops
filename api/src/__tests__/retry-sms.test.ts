@@ -27,9 +27,9 @@ vi.mock('../db/index.js', () => ({
 vi.mock('../database.js', () => ({
   getDb: vi.fn(() => ({
     query: {
-      deliveryLog:         { findMany: mockFindMany },
+      deliveryLog: { findMany: mockFindMany },
       platformConnections: { findFirst: mockFindFirst },
-      smsCreditAccounts:   { findFirst: mockFindFirst },
+      smsCreditAccounts: { findFirst: mockFindFirst },
     },
     update: mockUpdate,
   })),
@@ -76,11 +76,17 @@ import { announcementsRoute } from '../routes/announcements.js';
 const app = new Hono().route('/api/announcements', announcementsRoute);
 
 const baseAnnouncement = {
-  id: 'ann-1', orgId: 'org-1', spaceId: 'sp-1', status: 'sent',
-  sendAt: null, requestAck: false, source: 'Hello', title: 'Test',
+  id: 'ann-1',
+  orgId: 'org-1',
+  spaceId: 'sp-1',
+  status: 'sent',
+  sendAt: null,
+  requestAck: false,
+  source: 'Hello',
+  title: 'Test',
 };
 
-const smsChannel  = { id: 'ch-1', platform: 'sms', platformConnectionId: 'pc-1' };
+const smsChannel = { id: 'ch-1', platform: 'sms', platformConnectionId: 'pc-1' };
 const slackChannel = { id: 'ch-2', platform: 'slack', platformConnectionId: 'pc-2' };
 
 function makeDeliveryRow(channelId: string, channel: object, status = 'failed') {
@@ -104,12 +110,12 @@ describe('POST /api/announcements/:id/retry-sms-failed', () => {
     // The DB filters by status='failed', so only failed rows come back.
     // This models: one failed Slack row + no failed SMS rows.
     mockFindMany.mockResolvedValue([
-      makeDeliveryRow('ch-1', slackChannel, 'failed'),  // slack, not SMS → filtered out
+      makeDeliveryRow('ch-1', slackChannel, 'failed'), // slack, not SMS → filtered out
     ]);
 
     const res = await app.request('/api/announcements/ann-1/retry-sms-failed', { method: 'POST' });
     expect(res.status).toBe(200);
-    const body = await res.json() as { retried: number };
+    const body = (await res.json()) as { retried: number };
     expect(body.retried).toBe(0);
     expect(addMock).not.toHaveBeenCalled();
   });
@@ -119,14 +125,14 @@ describe('POST /api/announcements/:id/retry-sms-failed', () => {
     let call = 0;
     mockFindFirst.mockImplementation(() => {
       call++;
-      if (call === 1) return Promise.resolve({ meta: {} });      // platformConnection: credits path
-      if (call === 2) return Promise.resolve({ balance: 0 });    // smsCreditAccounts
+      if (call === 1) return Promise.resolve({ meta: {} }); // platformConnection: credits path
+      if (call === 2) return Promise.resolve({ balance: 0 }); // smsCreditAccounts
       return Promise.resolve(null);
     });
 
     const res = await app.request('/api/announcements/ann-1/retry-sms-failed', { method: 'POST' });
     expect(res.status).toBe(402);
-    const body = await res.json() as { error: string };
+    const body = (await res.json()) as { error: string };
     expect(body.error).toContain('Insufficient SMS credits');
   });
 
@@ -135,14 +141,14 @@ describe('POST /api/announcements/:id/retry-sms-failed', () => {
     let call = 0;
     mockFindFirst.mockImplementation(() => {
       call++;
-      if (call === 1) return Promise.resolve({ meta: {} });       // platformConnection: credits path
-      if (call === 2) return Promise.resolve({ balance: 5 });     // smsCreditAccounts
+      if (call === 1) return Promise.resolve({ meta: {} }); // platformConnection: credits path
+      if (call === 2) return Promise.resolve({ balance: 5 }); // smsCreditAccounts
       return Promise.resolve(null);
     });
 
     const res = await app.request('/api/announcements/ann-1/retry-sms-failed', { method: 'POST' });
     expect(res.status).toBe(200);
-    const body = await res.json() as { retried: number };
+    const body = (await res.json()) as { retried: number };
     expect(body.retried).toBe(1);
 
     // channelDispatchQueue.add was called with the correct job
@@ -163,28 +169,25 @@ describe('POST /api/announcements/:id/retry-sms-failed', () => {
 
     const res = await app.request('/api/announcements/ann-1/retry-sms-failed', { method: 'POST' });
     expect(res.status).toBe(200);
-    const body = await res.json() as { retried: number };
+    const body = (await res.json()) as { retried: number };
     expect(body.retried).toBe(0);
     expect(addMock).not.toHaveBeenCalled();
   });
 
   it('retries multiple failed SMS channels when balance is sufficient', async () => {
     const ch2 = { id: 'ch-2', platform: 'sms', platformConnectionId: 'pc-2' };
-    mockFindMany.mockResolvedValue([
-      makeDeliveryRow('ch-1', smsChannel),
-      makeDeliveryRow('ch-2', ch2),
-    ]);
+    mockFindMany.mockResolvedValue([makeDeliveryRow('ch-1', smsChannel), makeDeliveryRow('ch-2', ch2)]);
     let call = 0;
     mockFindFirst.mockImplementation(() => {
       call++;
-      if (call <= 2) return Promise.resolve({ meta: {} });       // 2 platformConnections
-      if (call === 3) return Promise.resolve({ balance: 10 });   // smsCreditAccounts
+      if (call <= 2) return Promise.resolve({ meta: {} }); // 2 platformConnections
+      if (call === 3) return Promise.resolve({ balance: 10 }); // smsCreditAccounts
       return Promise.resolve(null);
     });
 
     const res = await app.request('/api/announcements/ann-1/retry-sms-failed', { method: 'POST' });
     expect(res.status).toBe(200);
-    const body = await res.json() as { retried: number };
+    const body = (await res.json()) as { retried: number };
     expect(body.retried).toBe(2);
     expect(addMock).toHaveBeenCalledTimes(2);
   });

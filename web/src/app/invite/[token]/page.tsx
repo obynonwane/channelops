@@ -7,11 +7,11 @@ import { invites, type InviteDetails } from '../../../lib/api';
 import { AuthPage, ErrorBanner, PasswordInput } from '../../../components/AuthShell';
 
 const ROLE_LABELS: Record<string, string> = {
-  space_admin:    'Admin',
+  space_admin: 'Admin',
   space_operator: 'Operator',
-  space_drafter:  'Drafter',
-  space_viewer:   'Viewer',
-  org_admin:      'Org Admin',
+  space_drafter: 'Drafter',
+  space_viewer: 'Viewer',
+  org_admin: 'Org Admin',
 };
 
 export default function InvitePage() {
@@ -35,7 +35,7 @@ export default function InvitePage() {
     invites
       .get(token)
       .then(setDetails)
-      .catch(err => setLoadError(err instanceof Error ? err.message : 'Invalid or expired invite'))
+      .catch((err) => setLoadError(err instanceof Error ? err.message : 'Invalid or expired invite'))
       .finally(() => setLoading(false));
   }, [token]);
 
@@ -92,7 +92,6 @@ export default function InvitePage() {
 
   return (
     <AuthPage cardWidth={400}>
-
       <p style={{ fontSize: 13, color: '#6B6560', margin: '0 0 4px' }}>
         {details.inviter.name} has invited you to join
       </p>
@@ -101,18 +100,32 @@ export default function InvitePage() {
       </h1>
 
       {details.spaces.length > 0 && (
-        <div style={{
-          background: '#F7F6F3',
-          border: '1px solid #E0DDD7',
-          borderRadius: 8,
-          padding: '12px 16px',
-          marginBottom: 24,
-        }}>
-          <p style={{ margin: '0 0 8px', fontSize: 11, fontWeight: 700, color: '#A09A93', textTransform: 'uppercase', letterSpacing: '0.07em' }}>
+        <div
+          style={{
+            background: '#F7F6F3',
+            border: '1px solid #E0DDD7',
+            borderRadius: 8,
+            padding: '12px 16px',
+            marginBottom: 24,
+          }}
+        >
+          <p
+            style={{
+              margin: '0 0 8px',
+              fontSize: 11,
+              fontWeight: 700,
+              color: '#A09A93',
+              textTransform: 'uppercase',
+              letterSpacing: '0.07em',
+            }}
+          >
             Your access
           </p>
-          {details.spaces.map(s => (
-            <div key={s.spaceId} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 4 }}>
+          {details.spaces.map((s) => (
+            <div
+              key={s.spaceId}
+              style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 4 }}
+            >
               <span style={{ fontWeight: 600, color: '#0F0E0C' }}>{s.name}</span>
               <span style={{ color: '#6B6560' }}>{ROLE_LABELS[s.role] ?? s.role}</span>
             </div>
@@ -121,19 +134,21 @@ export default function InvitePage() {
       )}
 
       {/* Platform capability disclosure */}
-      <div style={{
-        background: '#F0FDF4',
-        border: '1px solid #86EFAC',
-        borderRadius: 8,
-        padding: '12px 16px',
-        marginBottom: 20,
-        fontSize: 13,
-        color: '#166534',
-        lineHeight: 1.5,
-      }}>
+      <div
+        style={{
+          background: '#F0FDF4',
+          border: '1px solid #86EFAC',
+          borderRadius: 8,
+          padding: '12px 16px',
+          marginBottom: 20,
+          fontSize: 13,
+          color: '#166534',
+          lineHeight: 1.5,
+        }}
+      >
         <strong style={{ display: 'block', marginBottom: 4 }}>What you&apos;ll be able to do</strong>
-        Send announcements to your team&apos;s partner channels and track delivery confirmations.
-        Your account does not store or read private messages.
+        Send announcements to your team&apos;s partner channels and track delivery confirmations. Your account does not
+        store or read private messages.
       </div>
 
       <form onSubmit={handleAccept} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -146,23 +161,56 @@ export default function InvitePage() {
 
         <div style={{ display: 'flex', gap: 10 }}>
           <div style={{ flex: 1 }}>
-            <label style={{ display: 'block', fontSize: 13, fontWeight: 500, marginBottom: 5, color: '#0F0E0C' }}>First name</label>
-            <input type="text" required className="input" placeholder="Ada" value={firstName} onChange={e => setFirstName(e.target.value)} autoComplete="given-name"/>
+            <label style={{ display: 'block', fontSize: 13, fontWeight: 500, marginBottom: 5, color: '#0F0E0C' }}>
+              First name
+            </label>
+            <input
+              type="text"
+              required
+              className="input"
+              placeholder="Ada"
+              value={firstName}
+              onChange={(e) => setFirstName(e.target.value)}
+              autoComplete="given-name"
+            />
           </div>
           <div style={{ flex: 1 }}>
-            <label style={{ display: 'block', fontSize: 13, fontWeight: 500, marginBottom: 5, color: '#0F0E0C' }}>Last name</label>
-            <input type="text" required className="input" placeholder="Lovelace" value={lastName} onChange={e => setLastName(e.target.value)} autoComplete="family-name"/>
+            <label style={{ display: 'block', fontSize: 13, fontWeight: 500, marginBottom: 5, color: '#0F0E0C' }}>
+              Last name
+            </label>
+            <input
+              type="text"
+              required
+              className="input"
+              placeholder="Lovelace"
+              value={lastName}
+              onChange={(e) => setLastName(e.target.value)}
+              autoComplete="family-name"
+            />
           </div>
         </div>
 
         <div>
-          <label style={{ display: 'block', fontSize: 13, fontWeight: 500, marginBottom: 5, color: '#0F0E0C' }}>Password</label>
-          <PasswordInput value={password} onChange={setPassword} placeholder="At least 8 characters" autoComplete="new-password" minLength={8}/>
+          <label style={{ display: 'block', fontSize: 13, fontWeight: 500, marginBottom: 5, color: '#0F0E0C' }}>
+            Password
+          </label>
+          <PasswordInput
+            value={password}
+            onChange={setPassword}
+            placeholder="At least 8 characters"
+            autoComplete="new-password"
+            minLength={8}
+          />
         </div>
 
-        <ErrorBanner message={submitError}/>
+        <ErrorBanner message={submitError} />
 
-        <button type="submit" disabled={submitting} className="btn btn-primary" style={{ justifyContent: 'center', padding: '10px 14px' }}>
+        <button
+          type="submit"
+          disabled={submitting}
+          className="btn btn-primary"
+          style={{ justifyContent: 'center', padding: '10px 14px' }}
+        >
           {submitting ? 'Creating account…' : 'Accept invite →'}
         </button>
       </form>
@@ -183,7 +231,15 @@ export default function InvitePage() {
             type="button"
             onClick={handleDecline}
             disabled={declining}
-            style={{ background: 'none', border: 'none', fontSize: 12, color: '#A09A93', cursor: 'pointer', padding: 0, marginTop: 2 }}
+            style={{
+              background: 'none',
+              border: 'none',
+              fontSize: 12,
+              color: '#A09A93',
+              cursor: 'pointer',
+              padding: 0,
+              marginTop: 2,
+            }}
           >
             {declining ? 'Declining…' : 'Decline this invite'}
           </button>

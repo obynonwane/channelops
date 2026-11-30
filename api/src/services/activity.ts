@@ -11,7 +11,7 @@ export async function logActivity(
     targetType?: string | null | undefined;
     targetId?: string | null | undefined;
     metadata?: Record<string, unknown> | null | undefined;
-  }
+  },
 ) {
   try {
     await db.insert(auditLog).values({

@@ -3,14 +3,18 @@ import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { eq, and, sql, count } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { channels, channelSpaceAssignments, channelHealth, platformConnections, orgs, deliveryLog, announcementAcks } from '../db/index.js';
+import {
+  channels,
+  channelSpaceAssignments,
+  channelHealth,
+  platformConnections,
+  orgs,
+  deliveryLog,
+  announcementAcks,
+} from '../db/index.js';
 import { orgContext } from '../middleware/org-context.js';
 import { checkChannelLimit } from '../middleware/plan-limits.js';
-import {
-  getChannelsByOrg,
-  getChannelsBySpace,
-  assignChannelToSpace,
-} from '../repositories/channels.js';
+import { getChannelsByOrg, getChannelsBySpace, assignChannelToSpace } from '../repositories/channels.js';
 import type { HonoEnv } from '../hono-types.js';
 
 export const channelsRoute = new Hono<HonoEnv>();
@@ -18,14 +22,12 @@ export const channelsRoute = new Hono<HonoEnv>();
 channelsRoute.use(orgContext);
 
 // List all channels in the org (optionally filtered by space).
-channelsRoute.get('/', async c => {
+channelsRoute.get('/', async (c) => {
   const orgId = c.get('orgId');
   const { spaceId } = c.req.query() as { spaceId?: string };
   const db = getDb();
 
-  const rows = spaceId
-    ? await getChannelsBySpace(db, spaceId, orgId)
-    : await getChannelsByOrg(db, orgId);
+  const rows = spaceId ? await getChannelsBySpace(db, spaceId, orgId) : await getChannelsByOrg(db, orgId);
 
   return c.json({ channels: rows });
 });
@@ -36,7 +38,7 @@ const assignSchema = z.object({
 });
 
 // Assign a channel to a space (counts against channel cap).
-channelsRoute.post('/:channelId/assign', zValidator('json', assignSchema), async c => {
+channelsRoute.post('/:channelId/assign', zValidator('json', assignSchema), async (c) => {
   const orgId = c.get('orgId');
   const userId = c.get('userId');
   const channelId = c.req.param('channelId');
@@ -49,13 +51,7 @@ channelsRoute.post('/:channelId/assign', zValidator('json', assignSchema), async
     return c.json({ error: String(err) }, 402);
   }
 
-  const assignment = await assignChannelToSpace(
-    db,
-    channelId,
-    spaceId,
-    userId,
-    isPrimary
-  );
+  const assignment = await assignChannelToSpace(db, channelId, spaceId, userId, isPrimary);
   return c.json({ assignment }, 201);
 });
 
@@ -69,7 +65,7 @@ const patchChannelSchema = z.object({
 });
 
 // Update channel settings.
-channelsRoute.patch('/:channelId', zValidator('json', patchChannelSchema), async c => {
+channelsRoute.patch('/:channelId', zValidator('json', patchChannelSchema), async (c) => {
   const orgId = c.get('orgId');
   const channelId = c.req.param('channelId');
   const body = c.req.valid('json');
@@ -97,7 +93,7 @@ channelsRoute.patch('/:channelId', zValidator('json', patchChannelSchema), async
 });
 
 // Delete a channel.
-channelsRoute.delete('/:channelId', async c => {
+channelsRoute.delete('/:channelId', async (c) => {
   const orgId = c.get('orgId');
   const channelId = c.req.param('channelId');
   const db = getDb();
@@ -120,7 +116,7 @@ const channelSpaceSchema = z.object({
 });
 
 // POST /channels/:id/spaces — assign channel to an additional space
-channelsRoute.post('/:channelId/spaces', zValidator('json', channelSpaceSchema), async c => {
+channelsRoute.post('/:channelId/spaces', zValidator('json', channelSpaceSchema), async (c) => {
   const orgId = c.get('orgId');
   const userId = c.get('userId');
   const channelId = c.req.param('channelId');
@@ -133,26 +129,26 @@ channelsRoute.post('/:channelId/spaces', zValidator('json', channelSpaceSchema),
   if (!channel) return c.json({ error: 'Channel not found' }, 404);
 
   const existing = await db.query.channelSpaceAssignments.findFirst({
-    where: and(
-      eq(channelSpaceAssignments.channelId, channelId),
-      eq(channelSpaceAssignments.spaceId, spaceId),
-    ),
+    where: and(eq(channelSpaceAssignments.channelId, channelId), eq(channelSpaceAssignments.spaceId, spaceId)),
   });
   if (existing) return c.json({ error: 'Channel already assigned to this space' }, 409);
 
-  const [assignment] = await db.insert(channelSpaceAssignments).values({
-    channelId,
-    spaceId,
-    isPrimary,
-    ...(shareMode !== undefined && { shareMode }),
-    assignedBy: userId,
-  }).returning();
+  const [assignment] = await db
+    .insert(channelSpaceAssignments)
+    .values({
+      channelId,
+      spaceId,
+      isPrimary,
+      ...(shareMode !== undefined && { shareMode }),
+      assignedBy: userId,
+    })
+    .returning();
 
   return c.json({ assignment }, 201);
 });
 
 // DELETE /channels/:id/spaces/:spaceId — remove assignment
-channelsRoute.delete('/:channelId/spaces/:spaceId', async c => {
+channelsRoute.delete('/:channelId/spaces/:spaceId', async (c) => {
   const orgId = c.get('orgId');
   const channelId = c.req.param('channelId');
   const spaceId = c.req.param('spaceId');
@@ -164,25 +160,19 @@ channelsRoute.delete('/:channelId/spaces/:spaceId', async c => {
   if (!channel) return c.json({ error: 'Channel not found' }, 404);
 
   const existing = await db.query.channelSpaceAssignments.findFirst({
-    where: and(
-      eq(channelSpaceAssignments.channelId, channelId),
-      eq(channelSpaceAssignments.spaceId, spaceId),
-    ),
+    where: and(eq(channelSpaceAssignments.channelId, channelId), eq(channelSpaceAssignments.spaceId, spaceId)),
   });
   if (!existing) return c.json({ error: 'Assignment not found' }, 404);
 
   await db
     .delete(channelSpaceAssignments)
-    .where(and(
-      eq(channelSpaceAssignments.channelId, channelId),
-      eq(channelSpaceAssignments.spaceId, spaceId),
-    ));
+    .where(and(eq(channelSpaceAssignments.channelId, channelId), eq(channelSpaceAssignments.spaceId, spaceId)));
 
   return c.json({ deleted: true });
 });
 
 // GET /channels/:channelId/onboarding-kit — partner onboarding instructions (§5.15)
-channelsRoute.get('/:channelId/onboarding-kit', async c => {
+channelsRoute.get('/:channelId/onboarding-kit', async (c) => {
   const orgId = c.get('orgId');
   const channelId = c.req.param('channelId');
   const db = getDb();
@@ -238,7 +228,8 @@ channelsRoute.get('/:channelId/onboarding-kit', async c => {
     case 'line': {
       const lineOfficialAccountId = connMeta?.['officialAccountId'] ?? '';
       deeplink = lineOfficialAccountId ? `https://line.me/R/ti/p/${lineOfficialAccountId}` : undefined;
-      body = `Hi,\n\nTo receive updates from ${orgName} on LINE:\n\n` +
+      body =
+        `Hi,\n\nTo receive updates from ${orgName} on LINE:\n\n` +
         `1. Add our Official Account as a friend${deeplink ? `: ${deeplink}` : '.'}\n` +
         `2. If you're a group admin, add the account to the group by tapping the ＋ icon inside the group and searching for "${orgName}".\n\n` +
         `Once added, you'll receive announcements directly in your group or DMs.`;
@@ -247,7 +238,8 @@ channelsRoute.get('/:channelId/onboarding-kit', async c => {
     case 'viber': {
       const viberUri = connMeta?.['botUri'] ?? '';
       deeplink = viberUri ? `viber://pa?chatURI=${viberUri}` : undefined;
-      body = `Hi,\n\nTo receive updates from ${orgName} on Viber:\n\n` +
+      body =
+        `Hi,\n\nTo receive updates from ${orgName} on Viber:\n\n` +
         `1. Open Viber and search for "${channel.name}".\n` +
         (deeplink ? `   Or tap this link to add us directly: ${deeplink}\n` : '') +
         `2. Tap Subscribe or Send Message to start the connection.\n\n` +
@@ -273,9 +265,8 @@ channelsRoute.get('/:channelId/onboarding-kit', async c => {
   });
 });
 
-
 // GET /channels/:id/effectiveness — effectiveness score (0–100) based on delivery + confirmation + response time
-channelsRoute.get('/:id/effectiveness', async c => {
+channelsRoute.get('/:id/effectiveness', async (c) => {
   const orgId = c.get('orgId');
   const channelId = c.req.param('id');
   const db = getDb();
@@ -317,7 +308,7 @@ channelsRoute.get('/:id/effectiveness', async c => {
 });
 
 // POST /channels/:id/reset-circuit — reset a circuit-broken channel so sends resume
-channelsRoute.post('/:id/reset-circuit', async c => {
+channelsRoute.post('/:id/reset-circuit', async (c) => {
   const orgId = c.get('orgId');
   const channelId = c.req.param('id');
   const db = getDb();

@@ -6,13 +6,7 @@ const API_BASE = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
 
 type PresenceUser = { userId: string; name: string; initials: string; color: string };
 
-export function PresenceAvatars({
-  announcementId,
-  currentUserId,
-}: {
-  announcementId: string;
-  currentUserId: string;
-}) {
+export function PresenceAvatars({ announcementId, currentUserId }: { announcementId: string; currentUserId: string }) {
   const [others, setOthers] = useState<PresenceUser[]>([]);
   const esRef = useRef<EventSource | null>(null);
 
@@ -25,30 +19,37 @@ export function PresenceAvatars({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ announcementId }),
         credentials: 'include',
-      }).catch(() => {/* ignore network errors */});
+      }).catch(() => {
+        /* ignore network errors */
+      });
 
     post('/join');
 
     // withCredentials: true sends cookies cross-origin (needed when API is on a different port/domain)
-    const es = new EventSource(
-      `${API_BASE}/api/presence/${encodeURIComponent(announcementId)}/stream`,
-      { withCredentials: true },
-    );
+    const es = new EventSource(`${API_BASE}/api/presence/${encodeURIComponent(announcementId)}/stream`, {
+      withCredentials: true,
+    });
     esRef.current = es;
 
     // Fail silently if the API is unreachable — don't loop-reconnect
-    es.onerror = () => { es.close(); };
+    es.onerror = () => {
+      es.close();
+    };
 
-    es.onmessage = e => {
+    es.onmessage = (e) => {
       try {
         const msg = JSON.parse(e.data as string) as { type: string; users?: PresenceUser[] };
         if (msg.type === 'presence' && msg.users) {
-          setOthers(msg.users.filter(u => u.userId !== currentUserId));
+          setOthers(msg.users.filter((u) => u.userId !== currentUserId));
         }
-      } catch {/* ignore */}
+      } catch {
+        /* ignore */
+      }
     };
 
-    const hb = setInterval(() => { post('/heartbeat'); }, 15_000);
+    const hb = setInterval(() => {
+      post('/heartbeat');
+    }, 15_000);
 
     return () => {
       clearInterval(hb);

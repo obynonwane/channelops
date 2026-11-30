@@ -57,7 +57,7 @@ async function start(): Promise<void> {
 }
 
 if (process.env['NODE_ENV'] !== 'test') {
-  start().catch(err => {
+  start().catch((err) => {
     console.error('failed to start:', err);
     process.exit(1);
   });

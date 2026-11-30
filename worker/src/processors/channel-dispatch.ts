@@ -61,11 +61,20 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
 
   const org = await db.query.orgs.findFirst({
     where: eq(orgs.id, announcement.orgId),
-    columns: { name: true, displayName: true, logoUrl: true, emailFromName: true, emailDomain: true, emailDomainVerified: true, emergencyStopActive: true },
+    columns: {
+      name: true,
+      displayName: true,
+      logoUrl: true,
+      emailFromName: true,
+      emailDomain: true,
+      emailDomainVerified: true,
+      emergencyStopActive: true,
+    },
   });
 
   if (org?.emergencyStopActive && env === 'live') {
-    await db.update(deliveryLog)
+    await db
+      .update(deliveryLog)
       .set({ status: 'skipped', error: 'Emergency stop active' })
       .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channelId)));
     return;
@@ -87,7 +96,8 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
     columns: { circuitOpen: true },
   });
   if (health?.circuitOpen) {
-    await db.update(deliveryLog)
+    await db
+      .update(deliveryLog)
       .set({ status: 'skipped', error: 'Channel circuit breaker open — paused until operator resets' })
       .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channelId)));
     return;
@@ -98,7 +108,8 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
   });
 
   if (!variant) {
-    await db.update(deliveryLog)
+    await db
+      .update(deliveryLog)
       .set({ status: 'skipped' })
       .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channelId)));
     return;
@@ -142,7 +153,10 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
     ? await db.query.spaces.findFirst({ where: eq(spaces.id, announcement.spaceId) })
     : null;
   const sender = announcement.createdBy
-    ? await db.query.users.findFirst({ where: eq(users.id, announcement.createdBy), columns: { name: true, email: true } })
+    ? await db.query.users.findFirst({
+        where: eq(users.id, announcement.createdBy),
+        columns: { name: true, email: true },
+      })
     : null;
 
   const announcementSendAt = announcement.sendAt;
@@ -152,12 +166,15 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
       .replace(/\{\{org_name\}\}/g, orgName)
       .replace(/\{\{sender_name\}\}/g, sender?.name ?? sender?.email ?? '')
       .replace(/\{\{space_name\}\}/g, space?.name ?? '')
-      .replace(/\{\{deadline\}\}/g, announcementSendAt
-        ? new Date(announcementSendAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
-        : '');
+      .replace(
+        /\{\{deadline\}\}/g,
+        announcementSendAt
+          ? new Date(announcementSendAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
+          : '',
+      );
 
     // Custom partner fields
-    const remaining = [...resolved.matchAll(/\{\{([a-z0-9_]+)\}\}/g)].map(m => m[1]);
+    const remaining = [...resolved.matchAll(/\{\{([a-z0-9_]+)\}\}/g)].map((m) => m[1]);
     if (remaining.length > 0 && partner) {
       const slugList = remaining as [string, ...string[]];
       const defs = await db.query.partnerFieldDefinitions.findMany({
@@ -167,11 +184,14 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
         const fieldValues = await db.query.partnerCustomFields.findMany({
           where: and(
             eq(partnerCustomFields.partnerId, partner.id),
-            inArray(partnerCustomFields.fieldDefId, defs.map(d => d.id))
+            inArray(
+              partnerCustomFields.fieldDefId,
+              defs.map((d) => d.id),
+            ),
           ),
         });
         for (const def of defs) {
-          const fv = fieldValues.find(fv => fv.fieldDefId === def.id);
+          const fv = fieldValues.find((fv) => fv.fieldDefId === def.id);
           resolved = resolved.replace(new RegExp(`\\{\\{${def.slug}\\}\\}`, 'g'), fv?.value ?? '');
         }
       }
@@ -188,12 +208,30 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
   };
 
   // Fetch branded reach subscription once — non-critical, fall back gracefully on error
-  let orgBrandedReach: { isActive: boolean; alphaSenderId: string | null; alphaSenderApproved: boolean; showLogoInEmail: boolean; showBrandInEmail: boolean; customEmailFooter: string | null } | null = null;
+  let orgBrandedReach: {
+    isActive: boolean;
+    alphaSenderId: string | null;
+    alphaSenderApproved: boolean;
+    showLogoInEmail: boolean;
+    showBrandInEmail: boolean;
+    customEmailFooter: string | null;
+  } | null = null;
   try {
-    orgBrandedReach = await db.query.brandedReachSubscriptions.findFirst({
-      where: and(eq(brandedReachSubscriptions.orgId, announcement.orgId), eq(brandedReachSubscriptions.isActive, true)),
-      columns: { isActive: true, alphaSenderId: true, alphaSenderApproved: true, showLogoInEmail: true, showBrandInEmail: true, customEmailFooter: true },
-    }) ?? null;
+    orgBrandedReach =
+      (await db.query.brandedReachSubscriptions.findFirst({
+        where: and(
+          eq(brandedReachSubscriptions.orgId, announcement.orgId),
+          eq(brandedReachSubscriptions.isActive, true),
+        ),
+        columns: {
+          isActive: true,
+          alphaSenderId: true,
+          alphaSenderApproved: true,
+          showLogoInEmail: true,
+          showBrandInEmail: true,
+          customEmailFooter: true,
+        },
+      })) ?? null;
   } catch {
     // Non-critical — proceed without branded reach features
   }
@@ -209,18 +247,13 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
       ({ messageId } = await sendDiscordMessage(encryptedToken ?? '', channel.externalId, payload));
     } else if (channel.platform === 'teams') {
       const { decryptSecret } = await import('../db/index.js');
-      ({ messageId } = await sendTeamsMessage(
-        encryptedToken ? decryptSecret(encryptedToken) : '',
-        payload,
-        branding,
-        {
-          ...(meta != null ? { meta } : {}),
-          decryptFn: decryptSecret,
-          updateMetaFn: async updates => {
-            await db.update(platformConnections).set({ meta: updates }).where(eq(platformConnections.id, conn.id));
-          },
-        }
-      ));
+      ({ messageId } = await sendTeamsMessage(encryptedToken ? decryptSecret(encryptedToken) : '', payload, branding, {
+        ...(meta != null ? { meta } : {}),
+        decryptFn: decryptSecret,
+        updateMetaFn: async (updates) => {
+          await db.update(platformConnections).set({ meta: updates }).where(eq(platformConnections.id, conn.id));
+        },
+      }));
     } else if (channel.platform === 'whatsapp') {
       const phoneNumberId = String(meta?.['phoneNumberId'] ?? '');
       if (!phoneNumberId) throw new Error('WhatsApp phoneNumberId missing');
@@ -233,38 +266,43 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
       if (!windowOpen) {
         // Session window closed — must use an approved template
         const approvedTemplate = await db.query.whatsappTemplates.findFirst({
-          where: and(
-            eq(whatsappTemplates.orgId, announcement.orgId),
-            eq(whatsappTemplates.status, 'APPROVED')
-          ),
+          where: and(eq(whatsappTemplates.orgId, announcement.orgId), eq(whatsappTemplates.status, 'APPROVED')),
         });
         if (!approvedTemplate) {
-          await db.update(deliveryLog)
-            .set({ status: 'failed', error: 'WhatsApp 24h session window closed and no approved template available. Submit a template in Settings → WhatsApp Templates.' })
+          await db
+            .update(deliveryLog)
+            .set({
+              status: 'failed',
+              error:
+                'WhatsApp 24h session window closed and no approved template available. Submit a template in Settings → WhatsApp Templates.',
+            })
             .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channelId)));
           return;
         }
-        const res = await fetch(
-          `https://graph.facebook.com/v19.0/${phoneNumberId}/messages`,
-          {
-            method: 'POST',
-            headers: { Authorization: `Bearer ${encryptedToken ?? ''}`, 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              messaging_product: 'whatsapp',
-              to: channel.externalId,
-              type: 'template',
-              template: {
-                name: approvedTemplate.templateName,
-                language: { code: approvedTemplate.language },
-                components: [{ type: 'body', parameters: [{ type: 'text', text: payload.text }] }],
-              },
-            }),
-          }
-        );
-        const json = await res.json() as { messages?: Array<{ id: string }> };
+        const res = await fetch(`https://graph.facebook.com/v19.0/${phoneNumberId}/messages`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${encryptedToken ?? ''}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            messaging_product: 'whatsapp',
+            to: channel.externalId,
+            type: 'template',
+            template: {
+              name: approvedTemplate.templateName,
+              language: { code: approvedTemplate.language },
+              components: [{ type: 'body', parameters: [{ type: 'text', text: payload.text }] }],
+            },
+          }),
+        });
+        const json = (await res.json()) as { messages?: Array<{ id: string }> };
         messageId = json.messages?.[0]?.id ?? '';
       } else {
-        ({ messageId } = await sendWhatsAppMessage(encryptedToken ?? '', phoneNumberId, channel.externalId, payload, orgName));
+        ({ messageId } = await sendWhatsAppMessage(
+          encryptedToken ?? '',
+          phoneNumberId,
+          channel.externalId,
+          payload,
+          orgName,
+        ));
         // PRD §8.7: send first attachment as media message (image or document)
         if (attachmentUrls.length > 0 && attachmentUrls[0]) {
           const firstUrl = attachmentUrls[0];
@@ -280,7 +318,9 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
                 [isImage ? 'image' : 'document']: { link: firstUrl },
               }),
             });
-          } catch { /* Non-fatal */ }
+          } catch {
+            /* Non-fatal */
+          }
         }
       }
     } else if (channel.platform === 'sms') {
@@ -296,7 +336,8 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
         ),
       });
       if (suppressed) {
-        await db.update(deliveryLog)
+        await db
+          .update(deliveryLog)
           .set({ status: 'skipped', error: `Suppressed: ${suppressed.reason ?? 'manual'}` })
           .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channelId)));
         return;
@@ -304,8 +345,16 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
 
       if (accountSid && fromNumber) {
         // BYOK path — customer provided their own Twilio credentials
-        const alphaSenderId = orgBrandedReach?.alphaSenderApproved ? orgBrandedReach.alphaSenderId ?? null : null;
-        ({ messageId } = await sendSmsMessage(accountSid, encryptedToken ?? '', fromNumber, channel.externalId, payload, orgName, alphaSenderId));
+        const alphaSenderId = orgBrandedReach?.alphaSenderApproved ? (orgBrandedReach.alphaSenderId ?? null) : null;
+        ({ messageId } = await sendSmsMessage(
+          accountSid,
+          encryptedToken ?? '',
+          fromNumber,
+          channel.externalId,
+          payload,
+          orgName,
+          alphaSenderId,
+        ));
       } else {
         // Credits path — ChannelOps-managed Twilio + dedicated number
         const smsNum = await db.query.smsNumbers.findFirst({
@@ -322,36 +371,40 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
 
         const platformSid = process.env['TWILIO_ACCOUNT_SID'] ?? '';
         const platformToken = process.env['TWILIO_AUTH_TOKEN'] ?? '';
-        const alphaSenderId = orgBrandedReach?.alphaSenderApproved ? orgBrandedReach.alphaSenderId ?? null : null;
+        const alphaSenderId = orgBrandedReach?.alphaSenderApproved ? (orgBrandedReach.alphaSenderId ?? null) : null;
         const prefix = orgName ? `[${orgName}] ` : '';
-        const attachmentText = payload.attachmentUrls && payload.attachmentUrls.length > 0
-          ? '\n\nAttachments:\n' + payload.attachmentUrls.join('\n')
-          : '';
-        const smsBody = (prefix + [payload.title, payload.text].filter(Boolean).join('\n\n') + attachmentText).slice(0, 1600);
+        const attachmentText =
+          payload.attachmentUrls && payload.attachmentUrls.length > 0
+            ? '\n\nAttachments:\n' + payload.attachmentUrls.join('\n')
+            : '';
+        const smsBody = (prefix + [payload.title, payload.text].filter(Boolean).join('\n\n') + attachmentText).slice(
+          0,
+          1600,
+        );
         const isUSNumber = channel.externalId.startsWith('+1');
-        const from = (!isUSNumber && alphaSenderId) ? alphaSenderId : smsNum.phoneNumber;
+        const from = !isUSNumber && alphaSenderId ? alphaSenderId : smsNum.phoneNumber;
         const creds = Buffer.from(`${platformSid}:${platformToken}`).toString('base64');
 
-        const smsRes = await fetch(
-          `https://api.twilio.com/2010-04-01/Accounts/${platformSid}/Messages.json`,
-          {
-            method: 'POST',
-            headers: { Authorization: `Basic ${creds}`, 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: new URLSearchParams({ From: from, To: channel.externalId, Body: smsBody }).toString(),
-          }
-        );
+        const smsRes = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${platformSid}/Messages.json`, {
+          method: 'POST',
+          headers: { Authorization: `Basic ${creds}`, 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({ From: from, To: channel.externalId, Body: smsBody }).toString(),
+        });
         if (!smsRes.ok) {
-          const errData = await smsRes.json().catch(() => ({})) as Record<string, unknown>;
+          const errData = (await smsRes.json().catch(() => ({}))) as Record<string, unknown>;
           throw new Error(`Twilio SMS error ${smsRes.status}: ${String(errData['message'] ?? smsRes.statusText)}`);
         }
-        const smsData = await smsRes.json() as Record<string, unknown>;
+        const smsData = (await smsRes.json()) as Record<string, unknown>;
         messageId = String(smsData['sid'] ?? '');
 
         // Deduct 1 credit atomically (optimistic: balance checked above, re-check inside tx)
-        await db.transaction(async tx => {
-          await tx.update(smsCreditAccounts)
+        await db.transaction(async (tx) => {
+          await tx
+            .update(smsCreditAccounts)
             .set({ balance: creditAcct.balance - 1, updatedAt: new Date() })
-            .where(and(eq(smsCreditAccounts.orgId, announcement.orgId), eq(smsCreditAccounts.balance, creditAcct.balance)));
+            .where(
+              and(eq(smsCreditAccounts.orgId, announcement.orgId), eq(smsCreditAccounts.balance, creditAcct.balance)),
+            );
           await tx.insert(smsCreditTransactions).values({
             orgId: announcement.orgId,
             type: 'send',
@@ -367,53 +420,53 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
       const fromName = String(meta?.['fromName'] ?? '');
       if (!connFromEmail) throw new Error('Email missing fromEmail');
       const fromEmail = org?.emailDomain && org.emailDomainVerified ? `noreply@${org.emailDomain}` : connFromEmail;
-      ({ messageId } = await sendEmailMessage(fromEmail, fromName, channel.externalId, payload, branding.emailFromName, announcement.orgId, branding, undefined, orgBrandedReach));
+      ({ messageId } = await sendEmailMessage(
+        fromEmail,
+        fromName,
+        channel.externalId,
+        payload,
+        branding.emailFromName,
+        announcement.orgId,
+        branding,
+        undefined,
+        orgBrandedReach,
+      ));
     } else if (channel.platform === 'line') {
       ({ messageId } = await sendLineMessage(encryptedToken ?? '', channel.externalId, payload, orgName));
     } else if (channel.platform === 'viber') {
       ({ messageId } = await sendViberMessage(encryptedToken ?? '', channel.externalId, payload, orgName));
     } else if (channel.platform === 'google_chat') {
       const { decryptSecret } = await import('../db/index.js');
-      ({ messageId } = await sendGoogleChatMessage(
-        encryptedToken ? decryptSecret(encryptedToken) : '',
-        payload,
-        {
-          ...(meta != null ? { meta } : {}),
-          decryptFn: decryptSecret,
-          updateMetaFn: async updates => {
-            await db.update(platformConnections).set({ meta: updates }).where(eq(platformConnections.id, conn.id));
-          },
-        }
-      ));
+      ({ messageId } = await sendGoogleChatMessage(encryptedToken ? decryptSecret(encryptedToken) : '', payload, {
+        ...(meta != null ? { meta } : {}),
+        decryptFn: decryptSecret,
+        updateMetaFn: async (updates) => {
+          await db.update(platformConnections).set({ meta: updates }).where(eq(platformConnections.id, conn.id));
+        },
+      }));
     } else if (channel.platform === 'mattermost') {
       const { decryptSecret } = await import('../db/index.js');
-      ({ messageId } = await sendMattermostMessage(
-        decryptSecret(encryptedToken ?? ''),
-        payload,
-        {
-          serverUrl: String(meta?.['serverUrl'] ?? ''),
-          channelId: channel.externalId,
-        },
-      ));
+      ({ messageId } = await sendMattermostMessage(decryptSecret(encryptedToken ?? ''), payload, {
+        serverUrl: String(meta?.['serverUrl'] ?? ''),
+        channelId: channel.externalId,
+      }));
     } else if (channel.platform === 'rocketchat') {
       const { decryptSecret } = await import('../db/index.js');
-      ({ messageId } = await sendRocketchatMessage(
-        decryptSecret(encryptedToken ?? ''),
-        payload,
-        {
-          serverUrl: String(meta?.['serverUrl'] ?? ''),
-          channelId: channel.externalId,
-          userId: String(meta?.['userId'] ?? ''),
-        },
-      ));
+      ({ messageId } = await sendRocketchatMessage(decryptSecret(encryptedToken ?? ''), payload, {
+        serverUrl: String(meta?.['serverUrl'] ?? ''),
+        channelId: channel.externalId,
+        userId: String(meta?.['userId'] ?? ''),
+      }));
     } else {
-      await db.update(deliveryLog)
+      await db
+        .update(deliveryLog)
         .set({ status: 'skipped' })
         .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channelId)));
       return;
     }
 
-    await db.update(deliveryLog)
+    await db
+      .update(deliveryLog)
       .set({ status: 'sent', sentAt: new Date(), messageId })
       .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channelId)));
 
@@ -426,7 +479,8 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
       });
     }
   } catch (err) {
-    await db.update(deliveryLog)
+    await db
+      .update(deliveryLog)
       .set({ status: 'failed', error: err instanceof Error ? err.message : String(err) })
       .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channelId)));
     throw err;
@@ -440,14 +494,19 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
       .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.status, 'pending')));
 
     if ((pending?.cnt ?? 0) === 0) {
-      await db.update(announcements)
+      await db
+        .update(announcements)
         .set({ status: 'sent', updatedAt: new Date() })
         .where(eq(announcements.id, announcementId));
 
       // Count outcomes for webhook + notification
-      const [sentCount] = await db.select({ cnt: count() }).from(deliveryLog)
+      const [sentCount] = await db
+        .select({ cnt: count() })
+        .from(deliveryLog)
         .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.status, 'sent')));
-      const [failedCount] = await db.select({ cnt: count() }).from(deliveryLog)
+      const [failedCount] = await db
+        .select({ cnt: count() })
+        .from(deliveryLog)
         .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.status, 'failed')));
 
       const successCount = sentCount?.cnt ?? 0;
@@ -475,7 +534,7 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
           .from(deliveryLog)
           .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.status, 'failed')));
 
-        const channelNames = failedRows.map(r => r.channelId).join(', ');
+        const channelNames = failedRows.map((r) => r.channelId).join(', ');
         await notifyOrgAdmins(
           announcement.orgId,
           `Delivery alert — ${announcement.title}`,
