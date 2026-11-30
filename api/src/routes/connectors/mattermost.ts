@@ -5,7 +5,7 @@ import { getDb } from '../../database.js';
 import { orgContext } from '../../middleware/org-context.js';
 import { connectMattermostServer } from '../../services/mattermost-connector.js';
 import { getPlatformConnectionsByOrg, deletePlatformConnection } from '../../repositories/platform-connections.js';
-import { findMonitoredChannelsAcrossOrgs } from '../../repositories/channels.js';
+import { resolveMonitoringOrg } from '../../services/inbound-attribution.js';
 import { ingestMessage } from '../../services/monitoring.js';
 import type { HonoEnv } from '../../hono-types.js';
 
@@ -76,17 +76,11 @@ export async function handleMattermostInbound(rawBody: string): Promise<void> {
   const { getDb: getDbInner } = await import('../../database.js');
   const db = getDbInner();
 
-  // The channel the message names says whose it is. Act only when exactly one organisation monitors it: a channel nobody
-  // monitors is ignored, and a channel two organisations claim cannot be attributed safely, so it is dropped too.
-  const owners = await findMonitoredChannelsAcrossOrgs(db, 'mattermost', channelId);
-  if (owners.length !== 1 || !owners[0]) {
-    if (owners.length > 1)
-      console.warn('[webhooks/mattermost] channel monitored by more than one organisation; message dropped');
-    return;
-  }
+  const orgId = await resolveMonitoringOrg(db, 'mattermost', channelId);
+  if (!orgId) return;
 
   await ingestMessage(db, {
-    orgId: owners[0].orgId,
+    orgId,
     platform: 'mattermost',
     externalChannelId: channelId,
     externalMsgId: postId,

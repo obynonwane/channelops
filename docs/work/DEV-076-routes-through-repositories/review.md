@@ -44,3 +44,13 @@ Range reviewed: `origin/main..chore/combined-fixes` (`/code-review medium`).
 
 - The review found no problem in the tenant-isolation check of the moved queries; the two tenant findings were already in the code before it moved.
 - The review run did not switch branches this time.
+
+## #134 fix added to #133 (2026-11-30)
+
+Not reviewed by `/code-review` separately; it is in the same pull request. Found while writing it: the inbound handlers did not leak
+messages the way the finding described. `ingestMessage` only stores a message when the chosen organisation has a monitored channel
+with that id, so with two organisations the first one's channels worked and every other organisation's messages were silently lost;
+a leak needed the same channel id in two organisations. The fix attributes by the monitored channel and drops anything ambiguous.
+A separate, worse gap was found: the two webhook endpoints verify no secret, so anyone who knows a monitored channel id can inject a
+message into that organisation (filed as #137).
+
