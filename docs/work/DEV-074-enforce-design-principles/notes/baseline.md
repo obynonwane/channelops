@@ -12,7 +12,7 @@ Each app's `npm run lint` is `eslint . --max-warnings N`; N below is that ceilin
 
 Errors (must be zero): import cycles, `any`, cross-app imports. Before this unit the api had 1 cycle group
 (`database.ts`, `db/index.ts`, `db/lib/system-settings.ts`) and the worker 1 (`db/index.ts`, `db/lib/system-settings.ts`);
-both are fixed by importing from `client.ts` and `schema.ts` instead of the `db/index.ts` barrel. web and admin had none.
+both are fixed by importing from `client.ts` and `schema.ts` (api: `system-settings-table.ts`) instead of the `db/index.ts` barrel. web and admin had none.
 
 ## Choosing the complexity limit
 All functions measured (threshold 0): api 3,482, worker 839, web 3,233, admin 330 (7,884 in all).

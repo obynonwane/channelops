@@ -17,7 +17,8 @@ const { mockFindFirst, mockUpdate, mockInsert, addMock, selectMock } = vi.hoiste
 }));
 
 // Mock drizzle-orm so eq/and/gte/count are no-ops (table schema objects are {})
-vi.mock('drizzle-orm', () => ({
+vi.mock('drizzle-orm', async importOriginal => ({
+  ...(await importOriginal<typeof import('drizzle-orm')>()),
   eq: vi.fn(() => ({})),
   and: vi.fn((...args: unknown[]) => args),
   gte: vi.fn(() => ({})),

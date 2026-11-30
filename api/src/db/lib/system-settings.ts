@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { systemSettings } from '../schema.js';
+import { systemSettings } from '../system-settings-table.js';
 import { getDb } from '../../database.js';
 
 const DEFAULTS: Record<string, string> = {
