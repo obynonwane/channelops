@@ -70,3 +70,11 @@ message into that organisation (filed as #137).
   Rocket.Chat UI, so these connections can only be made through the API today. Nothing in the web app shows the secret yet;
   that mismatch needs its own issue.
 - Tests: `inbound-webhook-attribution.test.ts` (14 cases across both platforms), `webhook-routes.test.ts` (401 vs 200).
+
+## #135 — unsubscribe org setting
+
+- `addUnsubscribeBlock` now sets `app.org_id` and inserts inside one transaction with `set_config(..., true)`, so the
+  setting ends with the transaction and cannot reach the next request on a pooled connection. The swallowed `catch` is gone:
+  a failure to set the org stops the insert and surfaces as an error.
+- Tests: `block-list-repository.test.ts` (transaction-local, order, both failures surface); the existing
+  `unsubscribe.test.ts` covers the endpoint against a real database in CI.
