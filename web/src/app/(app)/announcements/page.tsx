@@ -119,6 +119,12 @@ export default function AnnouncementsPage() {
                     <span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {r.title}
                     </span>
+                    {r.status === 'sent' && typeof r.deliveredCount === 'number' && (
+                      <span className="block sm:hidden" style={{ fontSize: 12, fontWeight: 400, color: 'var(--color-text-secondary)' }}>
+                        {r.deliveredCount} channel{r.deliveredCount !== 1 ? 's' : ''}
+                        {(r.confirmedCount ?? 0) > 0 ? ` · ${r.confirmedCount} confirmed` : ''}
+                      </span>
+                    )}
                   </td>
                   <td style={{ padding: '0 16px' }}>
                     <span className={`badge ${STATUS_BADGE[r.status] ?? 'badge-draft'}`}>
