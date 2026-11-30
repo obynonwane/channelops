@@ -8,7 +8,8 @@ name: docker
 #   - push to main            -> :sha-<commit> and :latest
 #   - push of a tag v*        -> :<tag> (this is what cloud deployments should pin)
 #   - manual (Run workflow)   -> :sha-<commit> (and :latest if run on main)
-# Pull requests only BUILD (both architectures, no login, no push) so Dockerfile breakage shows up before merge.
+# Pull requests only BUILD (both architectures, no login, no push) so Dockerfile breakage shows up before merge, and only
+# the apps whose folder changed (the `changes` job). Changing this workflow builds all four.
 #
 # THE GATE: anything that publishes (push to main, a v* tag, a manual run) first runs the `ci` workflow
 # (typecheck, tests, Trivy) through the `checks` job below, and the images are only built and pushed if it
@@ -51,22 +52,52 @@ permissions:
   packages: write
 
 jobs:
+  # Which apps need an image build. A pull request only builds the apps it changed (the Arm half is emulated and
+  # slow, and Actions minutes are limited); a push to main, a tag or a manual run always builds all four.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      apps: ${{ steps.apps.outputs.apps }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: apps
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          all='["api","worker","web","admin"]'
+          if [ "$EVENT" != "pull_request" ]; then
+            echo "apps=$all" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files=$(git diff --name-only "$BASE" "$HEAD")
+          # A change to this workflow rebuilds everything so the change itself is exercised.
+          if echo "$files" | grep -qx '.github/workflows/docker.yml'; then
+            echo "apps=$all" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          apps=$(for a in api worker web admin; do echo "$files" | grep -q "^$a/" && echo "$a"; done | jq -R . | jq -sc .)
+          echo "apps=$apps" >> "$GITHUB_OUTPUT"
+
   # Required checks for every run that publishes. Reuses .github/workflows/ci.yml as is.
   checks:
     if: github.event_name != 'pull_request'
     uses: ./.github/workflows/ci.yml
 
   build:
-    needs: checks
+    needs: [checks, changes]
     # Run when the checks passed. Never run if they failed or the run was cancelled.
     # `skipped` is accepted ONLY for pull requests. On a push, tag or manual run the checks must have succeeded,
     # so a skipped or cancelled `checks` job can never let a publish through.
-    if: ${{ !cancelled() && (needs.checks.result == 'success' || (github.event_name == 'pull_request' && needs.checks.result == 'skipped')) }}
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.apps != '[]' && (needs.checks.result == 'success' || (github.event_name == 'pull_request' && needs.checks.result == 'skipped')) }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        app: [api, worker, web, admin]
+        app: ${{ fromJSON(needs.changes.outputs.apps) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
