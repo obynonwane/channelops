@@ -43,6 +43,7 @@ export default function AnnouncementDetailPage() {
   const [cancelling, setCancelling] = useState(false);
   const [approving, setApproving] = useState(false);
   const [rejecting, setRejecting] = useState(false);
+  const [rejectNote, setRejectNote] = useState('');
   const [showHistory, setShowHistory] = useState(false);
   const [versions, setVersions] = useState<AnnouncementVersion[]>([]);
   const [versionsLoading, setVersionsLoading] = useState(false);
@@ -103,7 +104,7 @@ export default function AnnouncementDetailPage() {
     setRejecting(true);
     setActionError('');
     try {
-      await announcementsApi.reject(id);
+      await announcementsApi.reject(id, rejectNote.trim() || undefined);
       setAnn({ ...ann, status: 'draft' });
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Could not reject. Please try again.');
@@ -242,7 +243,7 @@ export default function AnnouncementDetailPage() {
   }
 
   return (
-    <div className="p-8 max-w-3xl">
+    <div className="p-4 md:p-8 max-w-3xl">
       {/* Back */}
       <button
         onClick={() => router.push('/announcements')}
@@ -270,15 +271,15 @@ export default function AnnouncementDetailPage() {
       )}
 
       {/* Header */}
-      <div className="flex items-start justify-between gap-4 mb-8">
-        <div>
-          <h1 className="text-2xl font-bold mb-1">{ann.title}</h1>
+      <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between md:gap-4 mb-6 md:mb-8">
+        <div className="min-w-0">
+          <h1 className="text-xl md:text-2xl font-bold mb-1 break-words">{ann.title}</h1>
           <p className="text-slate-400 text-sm">
             {ANN_STATUS_LABEL[ann.status] ?? ann.status}
             {ann.sendAt ? ` · Scheduled for ${fmtDatetime(ann.sendAt)}` : ''}
           </p>
         </div>
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="flex flex-wrap items-center gap-3 md:shrink-0">
           {ann.status === 'draft' && id && currentUserId && (
             <PresenceAvatars announcementId={id} currentUserId={currentUserId} />
           )}
@@ -295,7 +296,7 @@ export default function AnnouncementDetailPage() {
                 <button
                   onClick={() => handleApprove()}
                   disabled={approving || rejecting}
-                  className="text-sm px-4 py-2 rounded-lg font-medium disabled:opacity-50 transition-colors"
+                  className="hidden md:block text-sm px-4 py-2 rounded-lg font-medium disabled:opacity-50 transition-colors"
                   style={{ background: 'rgba(74,222,128,0.15)', color: '#4ADE80', border: '1px solid rgba(74,222,128,0.3)' }}
                 >
                   {approving ? 'Approving…' : 'Approve & send'}
@@ -303,7 +304,7 @@ export default function AnnouncementDetailPage() {
                 <button
                   onClick={handleReject}
                   disabled={approving || rejecting}
-                  className="text-sm px-4 py-2 rounded-lg text-red-400 hover:text-red-300 transition-colors disabled:opacity-50"
+                  className="hidden md:block text-sm px-4 py-2 rounded-lg text-red-400 hover:text-red-300 transition-colors disabled:opacity-50"
                   style={{ border: '1px solid rgba(248,113,113,0.3)' }}
                 >
                   {rejecting ? 'Rejecting…' : 'Send back'}
@@ -477,7 +478,7 @@ export default function AnnouncementDetailPage() {
       {/* Approval banner */}
       {ann.status === 'pending_approval' && (
         <div
-          className="rounded-xl p-4 mb-6 flex items-start gap-3"
+          className="hidden md:flex rounded-xl p-4 mb-6 items-start gap-3"
           style={{ background: 'rgba(250,204,21,0.08)', border: '1px solid rgba(250,204,21,0.2)' }}
         >
           <span className="text-yellow-400 text-lg leading-none shrink-0">⏳</span>
@@ -491,9 +492,54 @@ export default function AnnouncementDetailPage() {
         </div>
       )}
 
+      {/* Approval panel (phones): message, optional note, one tap each */}
+      {ann.status === 'pending_approval' && (
+        <section
+          className="md:hidden rounded-xl p-4 mb-6"
+          aria-label="Approve this announcement"
+          style={{ background: 'rgba(250,204,21,0.08)', border: '1px solid rgba(250,204,21,0.2)' }}
+        >
+          <p className="text-sm font-semibold mb-3" style={{ color: 'var(--color-text)' }}>Waiting for your approval</p>
+          <pre
+            className="text-sm whitespace-pre-wrap break-words leading-relaxed mb-4 overflow-auto"
+            style={{ maxHeight: '26vh', color: 'var(--color-text)', fontFamily: 'inherit' }}
+          >
+            {ann.source}
+          </pre>
+          <label htmlFor="reject-note" className="block text-xs mb-1" style={{ color: 'var(--color-text-secondary)' }}>
+            Note if you send it back (optional)
+          </label>
+          <textarea
+            id="reject-note"
+            value={rejectNote}
+            onChange={e => setRejectNote(e.target.value)}
+            maxLength={2000}
+            rows={2}
+            className="w-full rounded-lg mb-4 p-3 text-sm"
+            style={{ border: '1px solid var(--surface-border)', background: 'var(--color-surface-subtle)', color: 'var(--color-text)', fontFamily: 'inherit', boxSizing: 'border-box' }}
+          />
+          <button
+            onClick={() => handleApprove()}
+            disabled={approving || rejecting}
+            className="w-full rounded-lg font-semibold text-base disabled:opacity-50 mb-3"
+            style={{ minHeight: 48, background: '#C84000', color: '#fff', border: 'none' }}
+          >
+            {approving ? 'Approving…' : 'Approve & send'}
+          </button>
+          <button
+            onClick={handleReject}
+            disabled={approving || rejecting}
+            className="w-full rounded-lg font-medium text-base disabled:opacity-50"
+            style={{ minHeight: 48, color: '#B91C1C', background: 'transparent', border: '1px solid rgba(185,28,28,0.5)' }}
+          >
+            {rejecting ? 'Sending back…' : 'Send back'}
+          </button>
+        </section>
+      )}
+
       {/* Delivery summary */}
       {totalCount > 0 && (
-        <div className="grid grid-cols-3 gap-3 mb-8">
+        <div className="grid grid-cols-3 gap-2 md:gap-3 mb-6 md:mb-8">
           {[
             { label: 'Total channels', value: totalCount },
             { label: 'Delivered',      value: sentCount,   color: '#4ADE80' },
@@ -501,7 +547,7 @@ export default function AnnouncementDetailPage() {
           ].map(card => (
             <div
               key={card.label}
-              className="rounded-xl p-4"
+              className="rounded-xl p-3 md:p-4"
               style={{ background: 'var(--surface)', border: '1px solid var(--surface-border)' }}
             >
               <p className="text-slate-500 text-xs mb-1">{card.label}</p>
@@ -518,11 +564,11 @@ export default function AnnouncementDetailPage() {
 
       {/* Source */}
       <div
-        className="rounded-xl p-5 mb-6"
+        className={`rounded-xl p-4 md:p-5 mb-6 ${ann.status === 'pending_approval' ? 'hidden md:block' : ''}`}
         style={{ background: 'var(--surface)', border: '1px solid var(--surface-border)' }}
       >
         <p className="text-xs text-slate-500 font-medium uppercase tracking-wide mb-3">Message</p>
-        <pre className="text-sm text-slate-300 font-mono whitespace-pre-wrap leading-relaxed">
+        <pre className="text-sm font-mono whitespace-pre-wrap break-words leading-relaxed" style={{ color: 'var(--color-text)' }}>
           {ann.source}
         </pre>
       </div>
@@ -576,14 +622,14 @@ export default function AnnouncementDetailPage() {
               return (
                 <div
                   key={row.id}
-                  className="rounded-xl px-4 py-3 flex items-center gap-3"
+                  className="rounded-xl px-4 py-3 flex flex-wrap items-center gap-x-3 gap-y-1"
                   style={{ background: 'var(--surface)', border: '1px solid var(--surface-border)' }}
                 >
                   <span
                     className="w-2 h-2 rounded-full shrink-0"
                     style={{ background: platformColor }}
                   />
-                  <span className="font-medium text-sm flex-1">{row.channel.name}</span>
+                  <span className="font-medium text-sm flex-1 min-w-[8rem] break-words">{row.channel.name}</span>
                   <span className="text-xs text-slate-500 capitalize">{row.channel.platform}</span>
                   <span
                     className={`text-xs px-2 py-0.5 rounded-full font-medium ${
@@ -601,7 +647,7 @@ export default function AnnouncementDetailPage() {
                     {row.status}
                   </span>
                   {row.error && (
-                    <span className="text-xs text-red-400 truncate max-w-[180px]" title={row.error}>
+                    <span className="text-xs text-red-400 truncate max-w-full md:max-w-[180px]" title={row.error}>
                       {row.error}
                     </span>
                   )}

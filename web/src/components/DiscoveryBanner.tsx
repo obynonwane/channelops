@@ -33,13 +33,13 @@ export function DiscoveryBanner({ id, icon, title, description, ctaLabel, ctaHre
 
   return (
     <div style={{
-      display: 'flex', alignItems: 'center', gap: 14,
+      display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 14,
       padding: '14px 18px', borderRadius: 10, marginBottom: 20,
       background: 'color-mix(in srgb, var(--color-brand) 8%, var(--color-bg))',
       border: '1px solid color-mix(in srgb, var(--color-brand) 20%, transparent)',
     }}>
       <span style={{ fontSize: 22, flexShrink: 0 }}>{icon}</span>
-      <div style={{ flex: 1, minWidth: 0 }}>
+      <div style={{ flex: '1 1 200px', minWidth: 0 }}>
         <p style={{ margin: 0, fontSize: 14, fontWeight: 600, color: 'var(--color-text)' }}>{title}</p>
         <p style={{ margin: '2px 0 0', fontSize: 13, color: 'var(--color-text-secondary)' }}>{description}</p>
       </div>
