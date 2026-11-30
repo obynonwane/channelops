@@ -6,6 +6,9 @@ const API = process.env['INTERNAL_API_URL'] || (process.env['NEXT_PUBLIC_API_URL
 
 const apiOutage = createOutageGuard();
 
+// Pre-rendering at build time can meet a cold api, so it gets the longer timeout the lookup used to have.
+const isBuild = process.env['NEXT_PHASE'] === 'phase-production-build';
+
 export function defaultAppName(): string {
   return process.env['NEXT_PUBLIC_APP_NAME'] ?? 'ChannelOps';
 }
@@ -22,7 +25,7 @@ export async function fetchAppName(): Promise<string> {
   return apiOutage(async () => {
     const res = await fetch(`${API}/api/public/branding`, {
       next: { revalidate: 60 },
-      signal: AbortSignal.timeout(1000),
+      signal: AbortSignal.timeout(isBuild ? 3000 : 1000),
     });
     if (!res.ok) throw new Error(`branding lookup failed: ${res.status}`);
     const data = (await res.json()) as { appName?: string };

@@ -1,0 +1,46 @@
+---
+stage: review
+status: open
+plan: ./plan.md
+author: Obinna Johnson
+created: 2026-11-30
+---
+
+# Review: Route queries move into repositories
+
+One section per pull request, appended in order. Passes and severities come from `REVIEW.md` at the repo root. Disposition: **fix**
+(addressed on this branch), **accept** (kept as is, reason given), **later** (tracked, name the issue that owns it).
+
+## PR #133 (combined: migration round trip, home-page fix, test-DB guard, 404 fix, DEV-076 PR 1 and batch A) (2026-11-30)
+
+Range reviewed: `origin/main..chore/combined-fixes` (`/code-review medium`).
+
+### Important
+
+| # | Where | Finding | Disposition |
+|---|-------|---------|-------------|
+| 1 | `repositories/announcements.ts` | The new doc comment said `listRecentAckTimes` returns the most recent rows, but the query has no `orderBy` (as in the route it came from). | **fix**: comment corrected; the query is unchanged because this PR moves queries, it does not change them |
+| 2 | `web/src/app/not-found.tsx` | A comment claimed a `<title>` was hoisted that no longer existed, and the tab title lost the organisation name (a white-label regression). | **fix**: `generateMetadata` now returns `Page not found — <name>`; checked in dev (title `Page not found — ChannelOps`); comment corrected |
+| 3 | `web/src/middleware.ts` | One shared outage guard turned the custom-domain lookup off for every tenant for 30 s after a single failure. | **fix**: one guard per hostname, with the map capped at 500 entries (Host headers are caller-controlled) |
+
+### Nits
+
+| # | Where | Finding | Disposition |
+|---|-------|---------|-------------|
+| 1 | `web/src/lib/app-name.ts` | The 1 s timeout could bake the fallback name into pages pre-rendered during `next build`. | **fix**: 3 s timeout when `NEXT_PHASE` is the production build, 1 s otherwise |
+| 2 | ADR 0016 | A "Later changes" section was appended to an Accepted ADR, and it quotes 264 where the file now says 239. | **accept**: the ADR README allows a Later-changes section, and 264 is the value at the moment of that change (the rule narrowing); 239 is after batch A |
+| 3 | `routes/push.ts` | Unsubscribe now also filters by `orgId`; the subscribe upsert does not update `orgId` or `userId` on conflict, so a device re-subscribed under another org keeps its old owner. | **later**: pre-existing behaviour; changing the upsert changes who owns a device, which needs a decision of its own |
+| 4 | `ci.yml` | The rollback check only looks at tables and enum types. | **later**: #136 (compare schema dumps) |
+| 5 | `routes/whatsapp-profile.ts` | Still imports `decryptSecret` from `db/index.js`. | **accept**: crypto helper, not a query; the helpers get a home outside `db/` in a later step (noted in `notes/baseline.md`) |
+
+### Pre-existing findings raised by the review (not caused by this PR)
+
+| # | Where | Finding | Disposition |
+|---|-------|---------|-------------|
+| 1 | `connectors/mattermost.ts`, `connectors/rocketchat.ts` | Inbound webhooks pick the first organisation's connection, so a message can be stored under the wrong tenant. | **later**: #134 (priority p1) |
+| 2 | `repositories/block-list.ts` | Unsubscribe sets a session-level RLS setting on a pooled connection and swallows errors. | **later**: #135 |
+
+### Process
+
+- The review found no problem in the tenant-isolation check of the moved queries; the two tenant findings were already in the code before it moved.
+- The review run did not switch branches this time.

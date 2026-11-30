@@ -3,18 +3,26 @@ import Link from 'next/link';
 
 import { fetchAppName } from '@/lib/app-name';
 
-export const metadata = { title: 'Page not found' };
+type Branding = { appName?: string; logoUrl?: string | null };
+
+async function loadBranding() {
+  const brandingRaw = (await headers()).get('x-org-branding');
+  const branding = brandingRaw ? (JSON.parse(brandingRaw) as Branding) : null;
+  // Org-level branding takes priority; fall back to the platform name, then the default.
+  const appName = branding?.appName || (await fetchAppName());
+  return { branding, appName };
+}
+
+export async function generateMetadata() {
+  const { appName } = await loadBranding();
+  return { title: `Page not found — ${appName}` };
+}
 
 export default async function NotFound() {
-  const headerStore = await headers();
-  const brandingRaw = headerStore.get('x-org-branding');
-  const branding = brandingRaw ? (JSON.parse(brandingRaw) as { appName?: string; logoUrl?: string | null }) : null;
-
-  // Org-level branding takes priority; fall back to system platform name, then env.
-  const appName = branding?.appName || (await fetchAppName());
+  const { branding, appName } = await loadBranding();
 
   // The root layout already renders <html> and <body>; a second pair here made the server and client markup differ
-  // (a hydration warning). React hoists this <title> into the head.
+  // (a hydration warning).
   return (
     <div
       style={{
