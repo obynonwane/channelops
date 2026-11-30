@@ -29,6 +29,10 @@ the author approves their own work without the other.
 7. **Docs currency.** Do `CLAUDE.md`, `CONTRIBUTING.md`, the `deploy/` docs and each app's `.env.example` still
    describe what the code does? Is a measured number in a doc still true?
 
+A pull request that only reformats (the output of `npm run format`) is reviewed by running `npm run format:check`,
+`npm run typecheck` and the tests, not by reading the diff; a logic change hidden in one is Important. Its commit is listed in
+`.git-blame-ignore-revs`.
+
 ## Severity
 
 - **Important:** a contradicted ADR, a secret leak path, a tenant data leak, a port or firewall opened without a

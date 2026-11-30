@@ -62,4 +62,4 @@ where the original did not name one.
 - [0013. Monitoring as its own Compose project, on a 4 GB server](0013-monitoring-as-its-own-compose-project-on-a-4-gb-server.md): Accepted
 - [0014. Decisions are recorded as ADRs and reviewed against REVIEW.md](0014-adrs-and-review-policy.md): Accepted
 - [0015. Multi-PR product work follows the ai-sdlc stages](0015-ai-sdlc-for-multi-pr-work.md): Accepted
-- [0016. Design principles are enforced in CI, strict where met and as a ceiling where not](0016-enforce-design-principles-in-ci.md): Proposed
+- [0016. Design principles are enforced in CI, strict where met and as a ceiling where not](0016-enforce-design-principles-in-ci.md): Accepted

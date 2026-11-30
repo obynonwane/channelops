@@ -350,8 +350,8 @@ cd api    && npm run typecheck
 cd web    && npm run typecheck
 cd worker && npm run typecheck
 ```
-Zero errors. Do not suppress errors with `as any` or `@ts-ignore`. Also run `npm run lint` in each app you changed;
-it must exit 0 without raising its `--max-warnings` ceiling.
+Zero errors. Do not suppress errors with `as any` or `@ts-ignore`. Also run `npm run lint` and `npm run format:check` in each app you changed (`npm run format` fixes formatting);
+both must exit 0, and lint must not raise its `--max-warnings` ceiling.
 
 ### 5. Tests pass
 ```

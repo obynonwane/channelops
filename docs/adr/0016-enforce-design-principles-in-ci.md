@@ -1,6 +1,6 @@
 # 0016. Design principles are enforced in CI, strict where the code already complies and as a ceiling where it does not
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-30
 - Issue: #119
 
