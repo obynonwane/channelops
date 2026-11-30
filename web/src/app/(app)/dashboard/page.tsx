@@ -629,7 +629,7 @@ export default function DashboardPage() {
         <h2 style={{ fontSize: 14, fontWeight: 600, color: 'var(--color-text)', marginBottom: 12 }}>
           Quick actions
         </h2>
-        <div className="grid grid-cols-2" style={{ gap: 10 }}>
+        <div className="grid grid-cols-1 sm:grid-cols-2" style={{ gap: 10 }}>
           <QuickActionCard
             href="/announcements/new"
             iconBg="var(--color-brand-light)"
