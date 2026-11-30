@@ -94,6 +94,6 @@ export async function upsertChannelHealth(db: Db, channelId: string, status: str
 export async function findMonitoredChannelsAcrossOrgs(db: Db, platform: Platform, externalId: string) {
   return db.query.channels.findMany({
     where: and(eq(channels.platform, platform), eq(channels.externalId, externalId), eq(channels.monitor, true)),
-    columns: { id: true, orgId: true },
+    columns: { id: true, orgId: true, platformConnectionId: true },
   });
 }

@@ -65,3 +65,12 @@ export async function getWhatsAppConnection(db: Db, id: string, orgId: string) {
     ),
   });
 }
+
+/** Cross-organisation: the webhook secret check runs before the organisation is known. Returns only what that check needs. */
+export async function getPlatformConnectionMetaAcrossOrgs(db: Db, id: string) {
+  const row = await db.query.platformConnections.findFirst({
+    where: eq(platformConnections.id, id),
+    columns: { meta: true },
+  });
+  return row?.meta ?? null;
+}

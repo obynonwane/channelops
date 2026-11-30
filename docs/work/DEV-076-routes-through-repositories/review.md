@@ -54,3 +54,19 @@ a leak needed the same channel id in two organisations. The fix attributes by th
 A separate, worse gap was found: the two webhook endpoints verify no secret, so anyone who knows a monitored channel id can inject a
 message into that organisation (filed as #137).
 
+
+## #137 — webhook secret for Mattermost and Rocket.Chat
+
+- Each connection now gets a random secret at connect time, stored encrypted in the connection's `meta.webhookSecret` (no
+  migration) and returned once in the connect response. Both platforms send the outgoing webhook's token in the body;
+  `resolveMonitoringOrg` accepts only a channel whose connection's secret matches (constant-time compare).
+- A missing or wrong secret, an unmonitored channel, and a connection with no secret all give the same 401 and store
+  nothing, so the endpoint does not reveal which channels are monitored. The secret also picks the organisation when two
+  share a channel id.
+- Existing connections have no secret, so their webhooks are rejected until one is issued:
+  `POST /api/connectors/{mattermost|rocketchat}/connections/:id/webhook-secret` (org member, returns the secret once;
+  calling it again replaces it). Paste it as the token of the outgoing webhook on the chat server.
+- The web app's Mattermost modal sends `{ webhookUrl, channelName }`, which this API route does not accept, and there is no
+  Rocket.Chat UI, so these connections can only be made through the API today. Nothing in the web app shows the secret yet;
+  that mismatch needs its own issue.
+- Tests: `inbound-webhook-attribution.test.ts` (14 cases across both platforms), `webhook-routes.test.ts` (401 vs 200).
