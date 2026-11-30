@@ -6,4 +6,5 @@ One folder per piece of multi-PR product work, named `DEV-NNN-<slug>` after its 
 
 Units:
 
-- (none yet)
+- [DEV-073 Mobile-responsive dashboard](DEV-073-mobile-responsive-dashboard/): approve, view and reply on a phone (#117)
+- [DEV-074 Enforce design principles](DEV-074-enforce-design-principles/): lint, cycles, ceilings, formatting (#119)

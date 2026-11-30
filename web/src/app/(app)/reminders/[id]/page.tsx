@@ -50,7 +50,7 @@ export default function ReminderDetailPage() {
   const pending  = targets.filter(t => t.status === 'pending').length;
 
   return (
-    <div className="p-8 max-w-3xl">
+    <div className="p-4 md:p-8 max-w-3xl">
       <button
         onClick={() => router.push('/reminders')}
         className="text-slate-500 text-sm hover:text-slate-300 transition-colors mb-6 flex items-center gap-1"
@@ -59,15 +59,15 @@ export default function ReminderDetailPage() {
       </button>
 
       {/* Header */}
-      <div className="flex items-start justify-between gap-4 mb-8">
-        <div>
-          <h1 className="text-2xl font-bold mb-1">{reminder.title}</h1>
+      <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between md:gap-4 mb-6 md:mb-8">
+        <div className="min-w-0">
+          <h1 className="text-xl md:text-2xl font-bold mb-1 break-words">{reminder.title}</h1>
           <p className="text-slate-400 text-sm">
             Every {reminder.intervalHours}h · max {reminder.maxSends} sends
             {reminder.deadlineAt ? ` · Deadline ${fmtDatetime(reminder.deadlineAt)}` : ''}
           </p>
         </div>
-        <div className="flex flex-col items-end gap-2 shrink-0">
+        <div className="flex flex-col md:items-end gap-2 md:shrink-0">
           {actError && (
             <p style={{ fontSize: 12, color: '#f87171', margin: 0 }}>{actError}</p>
           )}
@@ -106,7 +106,7 @@ export default function ReminderDetailPage() {
       </div>
 
       {/* Summary */}
-      <div className="grid grid-cols-3 gap-3 mb-8">
+      <div className="grid grid-cols-3 gap-2 md:gap-3 mb-6 md:mb-8">
         {[
           { label: 'Targets',      value: targets.length },
           { label: 'Acknowledged', value: acked,   color: acked > 0 ? '#4ADE80' : undefined },
@@ -114,7 +114,7 @@ export default function ReminderDetailPage() {
         ].map(card => (
           <div
             key={card.label}
-            className="rounded-xl p-4"
+            className="rounded-xl p-3 md:p-4"
             style={{ background: 'var(--surface)', border: '1px solid var(--surface-border)' }}
           >
             <p className="text-slate-500 text-xs mb-1">{card.label}</p>
@@ -127,11 +127,11 @@ export default function ReminderDetailPage() {
 
       {/* Message */}
       <div
-        className="rounded-xl p-5 mb-6"
+        className="rounded-xl p-4 md:p-5 mb-6"
         style={{ background: 'var(--surface)', border: '1px solid var(--surface-border)' }}
       >
         <p className="text-xs text-slate-500 font-medium uppercase tracking-wide mb-3">Message</p>
-        <pre className="text-sm text-slate-300 font-mono whitespace-pre-wrap leading-relaxed">
+        <pre className="text-sm font-mono whitespace-pre-wrap break-words leading-relaxed" style={{ color: 'var(--color-text)' }}>
           {reminder.message}
         </pre>
       </div>
@@ -147,11 +147,11 @@ export default function ReminderDetailPage() {
               return (
                 <div
                   key={t.id}
-                  className="rounded-xl px-4 py-3 flex items-center gap-3"
+                  className="rounded-xl px-4 py-3 flex flex-wrap items-center gap-x-3 gap-y-1"
                   style={{ background: 'var(--surface)', border: '1px solid var(--surface-border)' }}
                 >
                   <span className="w-2 h-2 rounded-full shrink-0" style={{ background: color }} />
-                  <span className="font-medium text-sm flex-1">{t.channel.name}</span>
+                  <span className="font-medium text-sm flex-1 min-w-[8rem] break-words">{t.channel.name}</span>
                   <span className="text-xs text-slate-500 capitalize">{t.channel.platform}</span>
                   <span className="text-xs text-slate-600">Sent {t.sendCount}×</span>
                   <span className="text-xs text-slate-600">{fmtDatetime(t.lastSentAt)}</span>
