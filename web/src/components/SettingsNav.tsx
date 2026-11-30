@@ -79,7 +79,7 @@ const NAV: { section: string; items: NavItem[] }[] = [
 ];
 
 function isActiveHref(pathname: string, href: string): boolean {
-  return href === '/settings' ? pathname === '/settings' : pathname.startsWith(href);
+  return href === '/settings' ? pathname === '/settings' : pathname === href || pathname.startsWith(`${href}/`);
 }
 
 export function SettingsNav() {
@@ -97,14 +97,16 @@ export function SettingsNav() {
         className="md:hidden w-full flex items-center justify-between px-4 text-sm font-semibold"
         style={{ minHeight: 44, color: 'var(--color-text)', background: 'transparent', border: 'none' }}
         aria-expanded={open}
+        aria-controls="settings-menu-list"
         onClick={() => setOpen(o => !o)}
       >
         <span>Settings: {current}</span>
         <span aria-hidden>{open ? '▲' : '▼'}</span>
       </button>
       <div
+        id="settings-menu-list"
         className={`${open ? 'block' : 'hidden'} md:block max-h-[60vh] md:max-h-none overflow-y-auto md:overflow-visible`}
-        onClick={() => setOpen(false)}
+        onClick={e => { if ((e.target as HTMLElement).closest('a')) setOpen(false); }}
       >
       {NAV.map(group => (
         <div key={group.section} style={{ marginBottom: 20 }}>

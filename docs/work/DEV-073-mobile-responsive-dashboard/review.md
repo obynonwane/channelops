@@ -64,3 +64,27 @@ None.
 
 - The review run did not switch branches this time.
 
+## PR #123: reminder progress, phone settings menu and PRD update (2026-11-30)
+
+Range reviewed: `origin/main..feat/dev-073-reminders-and-prd` (`/code-review medium`).
+
+### Important
+
+None.
+
+### Nits
+
+| # | Where | Finding | Disposition |
+|---|-------|---------|-------------|
+| 1 | `SAAS_PRD.md` | The roadmap box was ticked while the real-phone check is still open. | **fix**: left unticked with "built, ticked after the real-phone check"; the HTML was regenerated |
+| 2 | `reminders/[id]/page.tsx` | The page was restyled without being opened in a browser. | **fix**: opened with a stubbed reminder at 375px and 700px; recorded in `notes/pr4-sweep.md` |
+| 3 | `reminders/[id]/page.tsx` | The message colour change also applies on desktop and was unchecked. | **fix**: checked in the same run (readable on the card); the same colour was already used on the announcement page |
+| 4 | `SettingsNav.tsx` | The toggle had no `aria-controls`, and the menu closed on any click inside it. | **fix**: `aria-controls` added; the menu closes only when a link is clicked |
+| 5 | `SettingsNav.tsx` | A bare `startsWith` match could pick the wrong label for prefix-sharing hrefs. | **fix**: matches the exact path or the path plus `/` |
+| 6 | `docs/work/README.md` | The README links DEV-074, which might not be on `main`. | **accept**: the DEV-074 folder is on `main` (merged in #120) |
+
+### Process
+
+- The review run did not switch branches this time.
+- Plan step 9 (real-phone check) is open; the plan stays `in-progress` until it is done.
+

@@ -15,9 +15,11 @@ No page showed an error screen, and none scrolled sideways at 375px once loaded.
 ## Reminder progress (plan step 7)
 
 `reminders/[id]`: padding, header, the three summary tiles, the message and the target rows use the same classes as the
-announcement page (PR 2). Not opened in the browser: it needs a real reminder, and the sweep's last pages were sent to the
-sign-in page because the signed-in session was dropped after many requests. Checked by typecheck and by the identical
-pattern only.
+announcement page (PR 2). Opened in the browser with a stubbed reminder after `/code-review` flagged it: at 375px the title wraps,
+the three tiles stay in one row, the message is readable (normal text colour), target rows wrap with the channel name on its own
+line, no sideways scroll; at a 700px iframe (below the 768px breakpoint, so still the phone layout) the same page lays out
+cleanly with no sideways scroll. At 768px and above the page keeps its previous padding and row layout by construction (`md:` classes);
+not re-measured at 1400px. The Pause button is faint in light mode (existing slate colour, not changed).
 
 ## Not checked
 

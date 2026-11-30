@@ -7807,7 +7807,7 @@ CREATE INDEX audit_log_actor_idx ON audit_log (actor_id, created_at DESC);
       - Deadline-passed summary email + post-deadline manual send option
       - CSV export of full acknowledgment report
 - [ ] Shared sender display name + logo (Growth+)
-- [x] Mobile-responsive dashboard (send/approve/view)
+- [ ] Mobile-responsive dashboard (send/approve/view): built, ticked after the real-phone check
       - Built for phone widths (375 and 390 px) in the web app: a "Needs you" list on the dashboard,
         approve and send back (with an optional note) on the announcement page, reply to a partner,
         reminder progress, and a collapsible settings menu
