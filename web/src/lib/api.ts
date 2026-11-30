@@ -129,9 +129,10 @@ export const announcements = {
       ...(opts ? { body: JSON.stringify(opts), headers: { 'Content-Type': 'application/json' } } : {}),
     }),
 
-  reject: (id: string) =>
+  reject: (id: string, note?: string) =>
     req<{ status: string }>(`/api/announcements/${id}/reject`, {
       method: 'POST',
+      ...(note ? { body: JSON.stringify({ note }), headers: { 'Content-Type': 'application/json' } } : {}),
     }),
 
   cancel: (id: string) =>

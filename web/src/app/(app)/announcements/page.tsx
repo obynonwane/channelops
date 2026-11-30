@@ -66,7 +66,7 @@ export default function AnnouncementsPage() {
   const hasSent = rows.some(r => r.status === 'sent');
 
   return (
-    <div style={{ padding: 32, maxWidth: 960 }}>
+    <div className="p-4 md:p-8" style={{ maxWidth: 960 }}>
       {hasSent && (
         <DiscoveryBanner
           id="discovery-reminders"
@@ -104,7 +104,7 @@ export default function AnnouncementsPage() {
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead>
               <tr style={{ borderBottom: '1px solid var(--color-border)' }}>
-                {['Title', 'Status', 'Delivery', 'Created'].map(h => <th key={h} style={TH}>{h}</th>)}
+                {['Title', 'Status', 'Delivery', 'Created'].map(h => <th key={h} style={TH} className={h === 'Delivery' || h === 'Created' ? 'hidden sm:table-cell' : undefined}>{h}</th>)}
               </tr>
             </thead>
             <tbody>
@@ -115,7 +115,7 @@ export default function AnnouncementsPage() {
                   style={{ cursor: 'pointer' }}
                   onClick={() => { window.location.href = `/announcements/${r.id}`; }}
                 >
-                  <td style={{ padding: '0 16px', fontSize: 13, fontWeight: 500, color: 'var(--color-text)', maxWidth: 360 }}>
+                  <td className="max-w-[170px] sm:max-w-[360px]" style={{ padding: '0 16px', fontSize: 13, fontWeight: 500, color: 'var(--color-text)' }}>
                     <span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {r.title}
                     </span>
@@ -126,7 +126,7 @@ export default function AnnouncementsPage() {
                       {STATUS_LABEL[r.status] ?? r.status}
                     </span>
                   </td>
-                  <td style={{ padding: '0 16px', fontSize: 12, color: 'var(--color-text-secondary)', whiteSpace: 'nowrap' }}>
+                  <td className="hidden sm:table-cell" style={{ padding: '0 16px', fontSize: 12, color: 'var(--color-text-secondary)', whiteSpace: 'nowrap' }}>
                     {r.status === 'sent' && typeof r.deliveredCount === 'number' ? (
                       <span>
                         {r.deliveredCount} channel{r.deliveredCount !== 1 ? 's' : ''}
@@ -136,7 +136,7 @@ export default function AnnouncementsPage() {
                       </span>
                     ) : '—'}
                   </td>
-                  <td style={{ padding: '0 16px', fontSize: 13, color: 'var(--color-text-secondary)', fontVariantNumeric: 'tabular-nums' }}>
+                  <td className="hidden sm:table-cell" style={{ padding: '0 16px', fontSize: 13, color: 'var(--color-text-secondary)', fontVariantNumeric: 'tabular-nums' }}>
                     {fmtDate(r.createdAt)}
                   </td>
                 </tr>
