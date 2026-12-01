@@ -8,5 +8,7 @@ ALTER TABLE plan_configs ADD COLUMN IF NOT EXISTS email_monthly_cap INTEGER NOT 
 ALTER TABLE orgs ADD COLUMN IF NOT EXISTS plan_override_email_monthly_cap INTEGER;
 
 -- DOWN
--- Intentionally a no-op: these columns may pre-date this migration, so they are not dropped here.
-SELECT 1;
+-- Roll back to the state 0055_email_contacts_separate expects: its own DOWN renames max_email_contacts and
+-- plan_override_email_contacts back to these names, so they must not exist yet or the rename collides.
+ALTER TABLE plan_configs DROP COLUMN IF EXISTS email_monthly_cap;
+ALTER TABLE orgs DROP COLUMN IF EXISTS plan_override_email_monthly_cap;
