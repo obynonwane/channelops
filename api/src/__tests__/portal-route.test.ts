@@ -97,6 +97,7 @@ describe('GET /api/portal/:token', () => {
 
 describe('POST /api/portal/:token/ack/:announcementId', () => {
   it("marks the announcement acknowledged on each of the partner's channels only", async () => {
+    q.announcements.findFirst.mockResolvedValueOnce({ id: 'a-1' });
     q.channels.findMany.mockResolvedValueOnce([{ id: 'ch-1' }, { id: 'ch-2' }]);
     const a = chain(undefined);
     const b = chain(undefined);
@@ -104,6 +105,12 @@ describe('POST /api/portal/:token/ack/:announcementId', () => {
     expect((await portalRoute.request('/abc/ack/a-1', { method: 'POST' })).status).toBe(200);
     expect(update).toHaveBeenCalledTimes(2);
     expect(setOf(a.calls)).toEqual({ status: 'acked' });
+  });
+
+  it("refuses an announcement that is not in the token's organisation, changing nothing", async () => {
+    q.announcements.findFirst.mockResolvedValueOnce(undefined);
+    expect((await portalRoute.request('/abc/ack/a-9', { method: 'POST' })).status).toBe(404);
+    expect(update).not.toHaveBeenCalled();
   });
 
   it('404s for an unknown link', async () => {

@@ -133,6 +133,15 @@ describe('who may archive or unarchive a space', () => {
   }
 });
 
+describe('archiving through the update call', () => {
+  it('refuses to archive the last active space, like the archive endpoint', async () => {
+    as(orgAdmin);
+    q.spaces.findMany.mockResolvedValue([{ id: 's-1' }]);
+    expect((await send('PATCH', '/s-1', { status: 'archived' })).status).toBe(400);
+    expect(update).not.toHaveBeenCalled();
+  });
+});
+
 describe('who may create a space', () => {
   it.each([...members, spaceAdmin])('$name may NOT', async (actor) => {
     as(actor);
@@ -162,6 +171,12 @@ describe('joining and leaving', () => {
       role: 'space_viewer',
       addedBy: 'user-1',
     });
+  });
+
+  it('answers ok, changing nothing, when a member of a closed space joins again', async () => {
+    as(members[1]!); // a space viewer: already a member of s-1
+    expect((await send('POST', '/s-1/join')).status).toBe(200);
+    expect(insert).not.toHaveBeenCalled();
   });
 
   it('lets the org owner join any space, with full rights in it', async () => {

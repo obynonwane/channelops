@@ -109,6 +109,11 @@ const updateSpaceSchema = z.object({
   status: z.enum(['active', 'archived']).optional(),
 });
 
+/** True when archiving would leave the organisation without an active Space. */
+async function isLastActiveSpace(db: ReturnType<typeof getDb>, orgId: string): Promise<boolean> {
+  return (await listNonArchivedSpaces(db, orgId)).length <= 1;
+}
+
 spacesRoute.patch('/:id', requireSpaceUpdateAccess, zValidator('json', updateSpaceSchema), async (c) => {
   const orgId = c.get('orgId');
   const id = c.req.param('id');
@@ -117,6 +122,10 @@ spacesRoute.patch('/:id', requireSpaceUpdateAccess, zValidator('json', updateSpa
 
   const existing = await getSpace(db, id, orgId);
   if (!existing) return c.json({ error: 'Not found' }, 404);
+
+  if (body.status === 'archived' && (await isLastActiveSpace(db, orgId))) {
+    return c.json({ error: 'You cannot archive your last active Space. Create another Space first.' }, 400);
+  }
 
   const updated = await updateSpace(db, orgId, id, {
     ...(body.name !== undefined && { name: body.name }),
@@ -145,6 +154,9 @@ spacesRoute.post('/:id/join', async (c) => {
 
   // The Org Owner may join any Space and has full rights in it. Anyone else may only join a Space an admin has opened,
   // and joins read-only until an admin gives them a role that can send.
+  if (await getSpaceMember(db, id, userId)) {
+    return c.json({ ok: true });
+  }
   if (isOrgOwner(c.get('orgRole'))) {
     await joinSpace(db, id, userId, 'space_admin');
   } else if (space.openToJoin) {

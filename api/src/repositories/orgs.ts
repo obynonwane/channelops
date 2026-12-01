@@ -54,7 +54,11 @@ export async function setSsoOnly(db: Db, orgId: string, ssoOnly: boolean) {
   await db.update(orgs).set({ ssoOnly }).where(eq(orgs.id, orgId));
 }
 
-export async function updateOrgBranding(db: Db, orgId: string, updates: Record<string, string | null>) {
+export async function updateOrgBranding(
+  db: Db,
+  orgId: string,
+  updates: Record<string, string | boolean | Date | null>,
+) {
   const [updated] = await db.update(orgs).set(updates).where(eq(orgs.id, orgId)).returning({
     displayName: orgs.displayName,
     logoUrl: orgs.logoUrl,
@@ -99,16 +103,16 @@ export async function clearOrgCustomDomain(db: Db, orgId: string) {
     .where(eq(orgs.id, orgId));
 }
 
-/** The organisation row, read with a plain select (the SMS brand registration reads it this way). */
+/** The organisation row, read with a plain select. */
 export async function selectOrgRow(db: Db, orgId: string) {
   const [org] = await db.select().from(orgs).where(eq(orgs.id, orgId)).limit(1);
   return org;
 }
 
-/** Cross-organisation: whichever organisation has already set this custom domain (compared without regard to case). */
+/** Cross-organisation: the organisation that has set this custom domain, and whether it proved ownership by DNS (compared without regard to case). */
 export async function findOrgByCustomDomainAcrossOrgs(db: Db, domain: string) {
   return db.query.orgs.findFirst({
     where: sql`lower(${orgs.customDomain}) = ${domain.toLowerCase()}`,
-    columns: { id: true },
+    columns: { id: true, customDomainVerified: true },
   });
 }

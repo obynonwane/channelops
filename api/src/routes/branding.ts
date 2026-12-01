@@ -68,7 +68,7 @@ function nameLogoAndSenderUpdates(body: {
 
 async function domainClaimedByAnother(db: ReturnType<typeof getDb>, orgId: string, domain: string) {
   const claimedBy = await findOrgByCustomDomainAcrossOrgs(db, domain);
-  return !!claimedBy && claimedBy.id !== orgId;
+  return !!claimedBy && claimedBy.id !== orgId && claimedBy.customDomainVerified;
 }
 
 brandingRoute.patch('/', requireBrandingEditAccess, zValidator('json', patchSchema), async (c) => {
@@ -82,7 +82,7 @@ brandingRoute.patch('/', requireBrandingEditAccess, zValidator('json', patchSche
     return c.json({ error: err instanceof Error ? err.message : 'Plan limit exceeded' }, 402);
   }
 
-  const updates = nameLogoAndSenderUpdates(body);
+  const updates: Record<string, string | boolean | Date | null> = nameLogoAndSenderUpdates(body);
   if (body.customDomain !== undefined) {
     // Custom domain is Enterprise-only — enforce separately from the base branding gate
     try {
@@ -94,6 +94,9 @@ brandingRoute.patch('/', requireBrandingEditAccess, zValidator('json', patchSche
       return c.json({ error: 'That domain is already used by another organisation' }, 409);
     }
     updates['customDomain'] = body.customDomain;
+    // A different domain has not been proven yet, whatever the previous one was.
+    updates['customDomainVerified'] = false;
+    updates['customDomainVerifiedAt'] = null;
   }
 
   if (Object.keys(updates).length === 0) {

@@ -7,10 +7,7 @@ export async function findPortalTokenAcrossOrgs(db: Db, token: string) {
   return db.query.partnerPortalTokens.findFirst({ where: eq(partnerPortalTokens.token, token) });
 }
 
-/**
- * Sets the row-level-security organisation for the connection. Session-level, as it always was here: on a pooled
- * connection it stays set after the request.
- */
+/** Sets the row-level-security organisation for the connection. Session-level: on a pooled connection it stays set after the request. */
 export async function setSessionOrgContext(db: Db, orgId: string) {
   await db.execute(sql`SELECT set_config('app.org_id', ${orgId}, false)`);
 }

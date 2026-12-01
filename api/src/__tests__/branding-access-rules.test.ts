@@ -100,9 +100,29 @@ describe('branding: who may change what', () => {
 describe('custom domain: one organisation per domain', () => {
   it('refuses a domain another organisation already uses, whatever the letter case', async () => {
     ctx.orgRole = owner.role;
-    orgFindFirst.mockResolvedValueOnce({ id: 'org-other' });
+    orgFindFirst.mockResolvedValueOnce({ id: 'org-other', customDomainVerified: true });
     expect((await send('PATCH', '', { customDomain: 'Portal.Acme.com' })).status).toBe(409);
     expect(update).not.toHaveBeenCalled();
+  });
+
+  it('does not let an unverified claim block the real owner of the domain', async () => {
+    ctx.orgRole = owner.role;
+    orgFindFirst.mockResolvedValueOnce({ id: 'org-other', customDomainVerified: false });
+    expect((await send('PATCH', '', { customDomain: 'portal.acme.com' })).status).toBe(200);
+  });
+
+  it('treats a changed domain as not yet verified', async () => {
+    ctx.orgRole = owner.role;
+    orgFindFirst.mockResolvedValueOnce(undefined);
+    const saved = chain([{ customDomain: 'new.acme.com' }]);
+    update.mockReset();
+    update.mockReturnValueOnce(saved.builder);
+    expect((await send('PATCH', '', { customDomain: 'new.acme.com' })).status).toBe(200);
+    expect(saved.calls.find(([m]) => m === 'set')?.[1][0]).toEqual({
+      customDomain: 'new.acme.com',
+      customDomainVerified: false,
+      customDomainVerifiedAt: null,
+    });
   });
 
   it("accepts a free domain, or the organisation's own", async () => {

@@ -116,35 +116,40 @@ export async function fetchPublicHttpsText(raw: string, options: SafeFetchOption
 type Hop = { kind: 'body'; body: string } | { kind: 'redirect'; location: string };
 
 function requestOnce(url: URL, timeoutMs: number, maxBytes: number): Promise<Hop> {
-  return new Promise((resolve, reject) => {
-    const req = https.get(
-      url,
-      { lookup: guardedLookup as unknown as https.RequestOptions['lookup'], timeout: timeoutMs },
-      (res) => {
-        const status = res.statusCode ?? 0;
-        if (status >= 300 && status < 400 && res.headers.location) {
-          res.resume();
-          return resolve({ kind: 'redirect', location: res.headers.location });
+  return new Promise((resolveHop, rejectHop) => {
+    // One deadline for the whole hop: a socket idle timeout alone is never reached by a server that drips bytes.
+    const deadline = setTimeout(() => req.destroy(new Error('The server took too long to answer.')), timeoutMs);
+    const resolve = (hop: Hop) => {
+      clearTimeout(deadline);
+      resolveHop(hop);
+    };
+    const reject = (error: Error) => {
+      clearTimeout(deadline);
+      rejectHop(error);
+    };
+    const req = https.get(url, { lookup: guardedLookup as unknown as https.RequestOptions['lookup'] }, (res) => {
+      const status = res.statusCode ?? 0;
+      if (status >= 300 && status < 400 && res.headers.location) {
+        res.resume();
+        return resolve({ kind: 'redirect', location: res.headers.location });
+      }
+      if (status < 200 || status >= 300) {
+        res.resume();
+        return reject(new Error(`The server answered with status ${status}.`));
+      }
+      const chunks: Buffer[] = [];
+      let size = 0;
+      res.on('data', (chunk: Buffer) => {
+        size += chunk.length;
+        if (size > maxBytes) {
+          req.destroy(new Error('The response is too large.'));
+          return;
         }
-        if (status < 200 || status >= 300) {
-          res.resume();
-          return reject(new Error(`The server answered with status ${status}.`));
-        }
-        const chunks: Buffer[] = [];
-        let size = 0;
-        res.on('data', (chunk: Buffer) => {
-          size += chunk.length;
-          if (size > maxBytes) {
-            req.destroy(new Error('The response is too large.'));
-            return;
-          }
-          chunks.push(chunk);
-        });
-        res.on('end', () => resolve({ kind: 'body', body: Buffer.concat(chunks).toString('utf8') }));
-        res.on('error', reject);
-      },
-    );
-    req.on('timeout', () => req.destroy(new Error('The server took too long to answer.')));
+        chunks.push(chunk);
+      });
+      res.on('end', () => resolve({ kind: 'body', body: Buffer.concat(chunks).toString('utf8') }));
+      res.on('error', reject);
+    });
     req.on('error', reject);
   });
 }

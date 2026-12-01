@@ -108,6 +108,9 @@ app.post('/:token/ack/:announcementId', async (c) => {
   if (!portalToken) return c.json({ error: 'Portal link not found' }, 404);
 
   // Update all delivery_log rows for this partner's channels + this announcement to 'acked'
+  const announcement = await getAnnouncement(db, announcementId, portalToken.orgId);
+  if (!announcement) return c.json({ error: 'Announcement not found' }, 404);
+
   const partnerChannels = await listPartnerChannels(db, portalToken.orgId, portalToken.partnerId);
 
   for (const ch of partnerChannels) {
