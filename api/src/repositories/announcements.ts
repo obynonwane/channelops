@@ -139,3 +139,16 @@ export async function getVariantForPlatform(db: Db, announcementId: string, plat
     where: and(eq(variants.announcementId, announcementId), eq(variants.platform, platform)),
   });
 }
+
+/**
+ * Up to `limit` acknowledgement times for an organisation's announcements (joined through announcements to filter by org).
+ * No ordering, as in the route this came from: which rows are returned past `limit` is not defined.
+ */
+export async function listRecentAckTimes(db: Db, orgId: string, limit: number) {
+  return db
+    .select({ acknowledgedAt: announcementAcks.acknowledgedAt })
+    .from(announcementAcks)
+    .innerJoin(announcements, eq(announcements.id, announcementAcks.announcementId))
+    .where(eq(announcements.orgId, orgId))
+    .limit(limit);
+}

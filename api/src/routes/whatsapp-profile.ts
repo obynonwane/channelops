@@ -1,10 +1,10 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import { eq, and } from 'drizzle-orm';
 import { getDb } from '../database.js';
 import { orgContext } from '../middleware/org-context.js';
-import { platformConnections, decryptSecret } from '../db/index.js';
+import { decryptSecret } from '../db/index.js';
+import { getWhatsAppConnection } from '../repositories/platform-connections.js';
 import type { HonoEnv } from '../hono-types.js';
 
 const META_API = 'https://graph.facebook.com/v19.0';
@@ -16,13 +16,7 @@ async function getWAContext(
   connectionId: string,
   orgId: string,
 ): Promise<{ token: string; phoneNumberId: string } | null> {
-  const conn = await db.query.platformConnections.findFirst({
-    where: and(
-      eq(platformConnections.id, connectionId),
-      eq(platformConnections.orgId, orgId),
-      eq(platformConnections.platform, 'whatsapp'),
-    ),
-  });
+  const conn = await getWhatsAppConnection(db, connectionId, orgId);
   if (!conn) return null;
   const meta = conn.meta as Record<string, string> | null;
   const encToken = meta?.['token'] ?? '';

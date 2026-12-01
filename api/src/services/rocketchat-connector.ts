@@ -1,4 +1,5 @@
 import { encryptSecret } from '../db/index.js';
+import { newWebhookSecret } from './webhook-secret.js';
 import { createPlatformConnection } from '../repositories/platform-connections.js';
 import { upsertChannel } from '../repositories/channels.js';
 import type { Db } from '../db/index.js';
@@ -24,7 +25,7 @@ export async function connectRocketchatServer(
     channelId: string;
     channelName: string;
   },
-): Promise<{ connectionId: string; channelId: string; serverVersion: string }> {
+): Promise<{ connectionId: string; channelId: string; serverVersion: string; webhookSecret: string }> {
   const base = opts.serverUrl.replace(/\/$/, '');
 
   // Verify credentials and get server version
@@ -56,6 +57,7 @@ export async function connectRocketchatServer(
       )
     : opts.channelName;
 
+  const webhook = newWebhookSecret();
   const connection = await createPlatformConnection(db, {
     orgId: opts.orgId,
     platform: 'rocketchat',
@@ -67,6 +69,7 @@ export async function connectRocketchatServer(
       userId: opts.userId,
       channelName: resolvedChannelName,
       token: encryptSecret(opts.botToken),
+      webhookSecret: webhook.stored,
     },
   });
 
@@ -79,5 +82,5 @@ export async function connectRocketchatServer(
     env: 'live',
   });
 
-  return { connectionId: connection.id, channelId: channel.id, serverVersion };
+  return { connectionId: connection.id, channelId: channel.id, serverVersion, webhookSecret: webhook.secret };
 }

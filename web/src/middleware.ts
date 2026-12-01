@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
+import { createOutageGuard } from './lib/outage-guard';
 
 // `||` not `??`: the Docker build sets this to an empty string when no base domain is configured.
 const BASE_DOMAIN = process.env['NEXT_PUBLIC_CHANNELOPS_BASE_DOMAIN'] || 'channelops.io';
@@ -8,6 +9,19 @@ const INTERNAL_API_URL =
 
 // Subdomains that belong to ChannelOps itself, not a tenant org
 const RESERVED = new Set(['www', 'app', 'api', 'mail', 'status', 'docs']);
+
+// One cooldown per hostname, so a slow answer for one tenant's domain does not switch the lookup off for the others.
+// Host headers are caller-controlled, so the map is capped.
+const guards = new Map<string, ReturnType<typeof createOutageGuard>>();
+function apiOutageFor(hostname: string) {
+  let guard = guards.get(hostname);
+  if (!guard) {
+    if (guards.size >= 500) guards.clear();
+    guard = createOutageGuard();
+    guards.set(hostname, guard);
+  }
+  return guard;
+}
 
 export async function middleware(request: NextRequest) {
   const rawHost = request.headers.get('host') ?? '';
@@ -32,18 +46,19 @@ export async function middleware(request: NextRequest) {
     response.headers.set('x-custom-domain', hostname);
 
     // Look up org by verified custom domain and inject branding headers
-    try {
+    // Non-fatal: a failed lookup still lets the request through, and for 30 s after a failure the lookup is
+    // skipped, so a short api outage does not make every request wait for the timeout.
+    const data = await apiOutageFor(hostname)(async () => {
       const orgRes = await fetch(
         `${INTERNAL_API_URL}/api/internal/org-by-domain?domain=${encodeURIComponent(hostname)}`,
-        { signal: AbortSignal.timeout(2000) },
+        { signal: AbortSignal.timeout(1000) },
       );
-      if (orgRes.ok) {
-        const data = (await orgRes.json()) as { orgId: string; branding: { appName: string; logoUrl: string | null } };
-        response.headers.set('x-org-id', data.orgId);
-        response.headers.set('x-org-branding', JSON.stringify(data.branding));
-      }
-    } catch {
-      // Non-fatal — custom domain lookup failure still lets the request through
+      if (!orgRes.ok) return null;
+      return (await orgRes.json()) as { orgId: string; branding: { appName: string; logoUrl: string | null } };
+    }, null);
+    if (data) {
+      response.headers.set('x-org-id', data.orgId);
+      response.headers.set('x-org-branding', JSON.stringify(data.branding));
     }
   }
 

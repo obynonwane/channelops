@@ -12,6 +12,7 @@ import {
   connectDiscordWebhook,
 } from '../../services/discord-connector.js';
 import { getPlatformConnectionsByOrg, getPlatformConnection } from '../../repositories/platform-connections.js';
+import { getUserById } from '../../repositories/users.js';
 import { decryptSecret } from '../../db/index.js';
 import type { HonoEnv } from '../../hono-types.js';
 import { webAppUrl } from '../../lib/web-url.js';
@@ -44,11 +45,7 @@ discordRoute.get('/callback', async (c) => {
   }
 
   const db = getDb();
-  const { users } = await import('../../db/index.js');
-  const { eq } = await import('drizzle-orm');
-  const user = await db.query.users.findFirst({
-    where: eq(users.id, session.user.id),
-  });
+  const user = await getUserById(db, session.user.id);
   if (!user) return c.redirect(`${WEB_URL()}/settings/integrations?error=discord_nouser`);
 
   try {

@@ -4,10 +4,15 @@ import { z } from 'zod';
 import { getDb } from '../../database.js';
 import { orgContext } from '../../middleware/org-context.js';
 import { connectMattermostServer } from '../../services/mattermost-connector.js';
-import { getPlatformConnectionsByOrg, deletePlatformConnection } from '../../repositories/platform-connections.js';
+import {
+  getPlatformConnection,
+  getPlatformConnectionsByOrg,
+  deletePlatformConnection,
+  updatePlatformConnectionMeta,
+} from '../../repositories/platform-connections.js';
+import { newWebhookSecret } from '../../services/webhook-secret.js';
+import { resolveMonitoringOrg } from '../../services/inbound-attribution.js';
 import { ingestMessage } from '../../services/monitoring.js';
-import { platformConnections } from '../../db/index.js';
-import { eq } from 'drizzle-orm';
 import type { HonoEnv } from '../../hono-types.js';
 
 export const mattermostRoute = new Hono<HonoEnv>();
@@ -31,6 +36,7 @@ mattermostRoute.post('/connect', orgContext, zValidator('json', connectSchema), 
         connectionId: result.connectionId,
         channelId: result.channelId,
         serverVersion: result.serverVersion,
+        webhookSecret: result.webhookSecret,
         message: `Connected to Mattermost ${result.serverVersion}.`,
       },
       201,
@@ -56,6 +62,18 @@ mattermostRoute.delete('/connections/:id', orgContext, async (c) => {
   return c.json({ ok: true });
 });
 
+// Existing connections made before webhook secrets, or a leaked secret: issue a new one. It is returned this once.
+mattermostRoute.post('/connections/:id/webhook-secret', orgContext, async (c) => {
+  const orgId = c.get('orgId');
+  const db = getDb();
+  const connection = await getPlatformConnection(db, c.req.param('id'), orgId);
+  if (!connection || connection.platform !== 'mattermost') return c.json({ error: 'Connection not found' }, 404);
+  const webhook = newWebhookSecret();
+  const meta = { ...((connection.meta as Record<string, unknown> | null) ?? {}), webhookSecret: webhook.stored };
+  await updatePlatformConnectionMeta(db, connection.id, orgId, meta);
+  return c.json({ webhookSecret: webhook.secret });
+});
+
 /**
  * Inbound monitoring webhook — called by Mattermost outgoing webhooks when
  * new messages are posted in monitored channels. This is the firewall-safe
@@ -63,40 +81,33 @@ mattermostRoute.delete('/connections/:id', orgContext, async (c) => {
  *
  * Set up in Mattermost Admin Console → Integrations → Outgoing Webhooks:
  *   Callback URL: https://api.channelops.io/webhooks/mattermost
+ * Mattermost sends the webhook's token in the body; it must equal the secret ChannelOps showed when the connection was made.
+ * Resolves false when the request does not carry a valid secret for a monitored channel.
  */
-export async function handleMattermostInbound(rawBody: string): Promise<void> {
+export async function handleMattermostInbound(rawBody: string): Promise<boolean> {
   // Mattermost outgoing webhooks send application/x-www-form-urlencoded
   const params = new URLSearchParams(rawBody);
   const text = params.get('text') ?? '';
   const channelId = params.get('channel_id') ?? '';
   const userId = params.get('user_id') ?? '';
-  const teamId = params.get('team_id') ?? '';
   const postId = params.get('post_id') ?? '';
+  const secret = params.get('token') ?? '';
 
-  if (!text || !channelId) return;
+  if (!text || !channelId) return true;
 
   const { getDb: getDbInner } = await import('../../database.js');
   const db = getDbInner();
 
-  const conns = await db.query.platformConnections.findMany({
-    where: eq(platformConnections.platform, 'mattermost'),
-  });
-
-  // Match connection by team_id stored in meta (if available) or fall back to first matching org
-  const match =
-    conns.find((conn) => {
-      const meta = conn.meta as Record<string, string> | null;
-      return !meta?.['teamId'] || meta['teamId'] === teamId;
-    }) ?? conns[0];
-
-  if (!match) return;
+  const orgId = await resolveMonitoringOrg(db, 'mattermost', channelId, secret);
+  if (!orgId) return false;
 
   await ingestMessage(db, {
-    orgId: match.orgId,
+    orgId,
     platform: 'mattermost',
     externalChannelId: channelId,
     externalMsgId: postId,
     senderId: userId,
     body: text,
   });
+  return true;
 }

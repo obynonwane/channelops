@@ -55,3 +55,22 @@ export async function deletePlatformConnection(db: Db, id: string, orgId: string
     .returning({ id: platformConnections.id });
   return result.length > 0;
 }
+
+export async function getWhatsAppConnection(db: Db, id: string, orgId: string) {
+  return db.query.platformConnections.findFirst({
+    where: and(
+      eq(platformConnections.id, id),
+      eq(platformConnections.orgId, orgId),
+      eq(platformConnections.platform, 'whatsapp'),
+    ),
+  });
+}
+
+/** Cross-organisation: the webhook secret check runs before the organisation is known. Returns only what that check needs. */
+export async function getPlatformConnectionMetaAcrossOrgs(db: Db, id: string) {
+  const row = await db.query.platformConnections.findFirst({
+    where: eq(platformConnections.id, id),
+    columns: { meta: true },
+  });
+  return row?.meta ?? null;
+}

@@ -1,0 +1,80 @@
+---
+stage: review
+status: open
+plan: ./plan.md
+author: Obinna Johnson
+created: 2026-11-30
+---
+
+# Review: Route queries move into repositories
+
+One section per pull request, appended in order. Passes and severities come from `REVIEW.md` at the repo root. Disposition: **fix**
+(addressed on this branch), **accept** (kept as is, reason given), **later** (tracked, name the issue that owns it).
+
+## PR #133 (combined: migration round trip, home-page fix, test-DB guard, 404 fix, DEV-076 PR 1 and batch A) (2026-11-30)
+
+Range reviewed: `origin/main..chore/combined-fixes` (`/code-review medium`).
+
+### Important
+
+| # | Where | Finding | Disposition |
+|---|-------|---------|-------------|
+| 1 | `repositories/announcements.ts` | The new doc comment said `listRecentAckTimes` returns the most recent rows, but the query has no `orderBy` (as in the route it came from). | **fix**: comment corrected; the query is unchanged because this PR moves queries, it does not change them |
+| 2 | `web/src/app/not-found.tsx` | A comment claimed a `<title>` was hoisted that no longer existed, and the tab title lost the organisation name (a white-label regression). | **fix**: `generateMetadata` now returns `Page not found — <name>`; checked in dev (title `Page not found — ChannelOps`); comment corrected |
+| 3 | `web/src/middleware.ts` | One shared outage guard turned the custom-domain lookup off for every tenant for 30 s after a single failure. | **fix**: one guard per hostname, with the map capped at 500 entries (Host headers are caller-controlled) |
+
+### Nits
+
+| # | Where | Finding | Disposition |
+|---|-------|---------|-------------|
+| 1 | `web/src/lib/app-name.ts` | The 1 s timeout could bake the fallback name into pages pre-rendered during `next build`. | **fix**: 3 s timeout when `NEXT_PHASE` is the production build, 1 s otherwise |
+| 2 | ADR 0016 | A "Later changes" section was appended to an Accepted ADR, and it quotes 264 where the file now says 239. | **accept**: the ADR README allows a Later-changes section, and 264 is the value at the moment of that change (the rule narrowing); 239 is after batch A |
+| 3 | `routes/push.ts` | Unsubscribe now also filters by `orgId`; the subscribe upsert does not update `orgId` or `userId` on conflict, so a device re-subscribed under another org keeps its old owner. | **later**: pre-existing behaviour; changing the upsert changes who owns a device, which needs a decision of its own |
+| 4 | `ci.yml` | The rollback check only looks at tables and enum types. | **later**: #136 (compare schema dumps) |
+| 5 | `routes/whatsapp-profile.ts` | Still imports `decryptSecret` from `db/index.js`. | **accept**: crypto helper, not a query; the helpers get a home outside `db/` in a later step (noted in `notes/baseline.md`) |
+
+### Pre-existing findings raised by the review (not caused by this PR)
+
+| # | Where | Finding | Disposition |
+|---|-------|---------|-------------|
+| 1 | `connectors/mattermost.ts`, `connectors/rocketchat.ts` | Inbound webhooks pick the first organisation's connection, so a message can be stored under the wrong tenant. | **later**: #134 (priority p1) |
+| 2 | `repositories/block-list.ts` | Unsubscribe sets a session-level RLS setting on a pooled connection and swallows errors. | **later**: #135 |
+
+### Process
+
+- The review found no problem in the tenant-isolation check of the moved queries; the two tenant findings were already in the code before it moved.
+- The review run did not switch branches this time.
+
+## #134 fix added to #133 (2026-11-30)
+
+Not reviewed by `/code-review` separately; it is in the same pull request. Found while writing it: the inbound handlers did not leak
+messages the way the finding described. `ingestMessage` only stores a message when the chosen organisation has a monitored channel
+with that id, so with two organisations the first one's channels worked and every other organisation's messages were silently lost;
+a leak needed the same channel id in two organisations. The fix attributes by the monitored channel and drops anything ambiguous.
+A separate, worse gap was found: the two webhook endpoints verify no secret, so anyone who knows a monitored channel id can inject a
+message into that organisation (filed as #137).
+
+
+## #137 — webhook secret for Mattermost and Rocket.Chat
+
+- Each connection now gets a random secret at connect time, stored encrypted in the connection's `meta.webhookSecret` (no
+  migration) and returned once in the connect response. Both platforms send the outgoing webhook's token in the body;
+  `resolveMonitoringOrg` accepts only a channel whose connection's secret matches (constant-time compare).
+- A missing or wrong secret, an unmonitored channel, and a connection with no secret all give the same 401 and store
+  nothing, so the endpoint does not reveal which channels are monitored. The secret also picks the organisation when two
+  share a channel id.
+- Existing connections have no secret, so their webhooks are rejected until one is issued:
+  `POST /api/connectors/{mattermost|rocketchat}/connections/:id/webhook-secret` (org member, returns the secret once;
+  calling it again replaces it). Paste it as the token of the outgoing webhook on the chat server.
+- The web app's Mattermost modal sends `{ webhookUrl, channelName }`, which this API route does not accept, and there is no
+  Rocket.Chat UI, so these connections can only be made through the API today. Nothing in the web app shows the secret yet;
+  that mismatch needs its own issue.
+- Tests: `inbound-webhook-attribution.test.ts` (14 cases across both platforms), `webhook-routes.test.ts` (401 vs 200).
+
+## #135 — unsubscribe org setting
+
+- `addUnsubscribeBlock` now sets `app.org_id` and inserts inside one transaction with `set_config(..., true)`, so the
+  setting ends with the transaction and cannot reach the next request on a pooled connection. The swallowed `catch` is gone:
+  a failure to set the org stops the insert and surfaces as an error.
+- Tests: `block-list-repository.test.ts` (transaction-local, order, both failures surface); the existing
+  `unsubscribe.test.ts` covers the endpoint against a real database in CI.

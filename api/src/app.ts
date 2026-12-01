@@ -583,14 +583,22 @@ app.route('/v1/status', statusRoute);
 // ── Mattermost outgoing webhook (inbound monitoring) ─────────────────────────
 app.post('/webhooks/mattermost', async (c) => {
   const rawBody = await c.req.text();
-  await handleMattermostInbound(rawBody).catch((err) => console.error('[webhooks/mattermost]', err));
+  const accepted = await handleMattermostInbound(rawBody).catch((err) => {
+    console.error('[webhooks/mattermost]', err);
+    return true;
+  });
+  if (!accepted) return c.json({ error: 'Invalid webhook secret' }, 401);
   return c.text(''); // Mattermost expects an empty 200 response
 });
 
 // ── Rocket.Chat outgoing webhook (inbound monitoring) ─────────────────────────
 app.post('/webhooks/rocketchat', async (c) => {
   const rawBody = await c.req.text();
-  await handleRocketchatInbound(rawBody).catch((err) => console.error('[webhooks/rocketchat]', err));
+  const accepted = await handleRocketchatInbound(rawBody).catch((err) => {
+    console.error('[webhooks/rocketchat]', err);
+    return true;
+  });
+  if (!accepted) return c.json({ error: 'Invalid webhook secret' }, 401);
   return c.json({ ok: true });
 });
 

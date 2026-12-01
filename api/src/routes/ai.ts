@@ -2,9 +2,8 @@ import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import Anthropic from '@anthropic-ai/sdk';
-import { eq, and } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { announcements, announcementAcks } from '../db/index.js';
+import { getAnnouncement, listRecentAckTimes } from '../repositories/announcements.js';
 import { orgContext } from '../middleware/org-context.js';
 import type { HonoEnv } from '../hono-types.js';
 
@@ -39,9 +38,7 @@ aiRoute.post('/announcements/:id/review', async (c) => {
   if (!apiKey) return c.json({ suggestions: [] });
 
   const db = getDb();
-  const ann = await db.query.announcements.findFirst({
-    where: and(eq(announcements.id, id), eq(announcements.orgId, orgId)),
-  });
+  const ann = await getAnnouncement(db, id, orgId);
   if (!ann) return c.json({ error: 'Not found' }, 404);
 
   // (ack history used for context — not currently referenced in the prompt but available)
@@ -93,18 +90,10 @@ aiRoute.get('/announcements/:id/smart-schedule', async (c) => {
   const id = c.req.param('id');
   const db = getDb();
 
-  const ann = await db.query.announcements.findFirst({
-    where: and(eq(announcements.id, id), eq(announcements.orgId, orgId)),
-  });
+  const ann = await getAnnouncement(db, id, orgId);
   if (!ann) return c.json({ error: 'Not found' }, 404);
 
-  // Join through announcements to filter by org
-  const recentAcks = await db
-    .select({ acknowledgedAt: announcementAcks.acknowledgedAt })
-    .from(announcementAcks)
-    .innerJoin(announcements, eq(announcements.id, announcementAcks.announcementId))
-    .where(eq(announcements.orgId, orgId))
-    .limit(500);
+  const recentAcks = await listRecentAckTimes(db, orgId, 500);
 
   // Bucket acks by hour-of-day (UTC)
   const hourCounts: Record<number, number> = {};

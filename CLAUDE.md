@@ -84,7 +84,9 @@ apps/api/src/
 ```
 
 Routes handle HTTP only. Services hold all logic. Repositories hold all queries.
-This is non-negotiable from commit one.
+This is non-negotiable from commit one. The repository conventions (required `orgId` on every tenant query, staff
+queries in `repositories/admin/`) are in `docs/adr/0017-repositories-own-queries-and-tenant-scope.md`; the routes that
+still query directly are being moved one batch at a time (`docs/work/DEV-076-routes-through-repositories/`).
 
 ### Why Better Auth over Clerk/Auth0
 
@@ -362,7 +364,8 @@ All tests green. If a pre-existing test breaks, fix it — do not skip or commen
 
 **Never run `api` tests against a hosted or production database.** Integration tests sign up and delete real
 users and orgs in whatever `DATABASE_URL` points to. Use a throwaway local Postgres (the root
-`docker-compose.yml` has one).
+`docker-compose.yml` has one). The test setup refuses any `DATABASE_URL` that is not localhost, a loopback address or a
+container service name, unless `ALLOW_REMOTE_TEST_DB=1` is set on purpose.
 
 ### 6. UI changes (web only)
 If any page or component changed:

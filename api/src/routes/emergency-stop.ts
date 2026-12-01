@@ -1,9 +1,8 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import { eq } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { orgs } from '../db/index.js';
+import { getEmergencyStop, activateEmergencyStop, deactivateEmergencyStop } from '../repositories/orgs.js';
 import { orgContext } from '../middleware/org-context.js';
 import type { HonoEnv } from '../hono-types.js';
 
@@ -16,10 +15,7 @@ emergencyStopRoute.get('/', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
-  const org = await db.query.orgs.findFirst({
-    where: eq(orgs.id, orgId),
-    columns: { emergencyStopActive: true, emergencyStopAt: true },
-  });
+  const org = await getEmergencyStop(db, orgId);
 
   if (!org) return c.json({ error: 'Organisation not found' }, 404);
 
@@ -38,7 +34,7 @@ emergencyStopRoute.post('/activate', zValidator('json', activateSchema), async (
   const orgId = c.get('orgId');
   const db = getDb();
 
-  await db.update(orgs).set({ emergencyStopActive: true, emergencyStopAt: new Date() }).where(eq(orgs.id, orgId));
+  await activateEmergencyStop(db, orgId);
 
   return c.json({ active: true });
 });
@@ -48,7 +44,7 @@ emergencyStopRoute.post('/deactivate', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
-  await db.update(orgs).set({ emergencyStopActive: false }).where(eq(orgs.id, orgId));
+  await deactivateEmergencyStop(db, orgId);
 
   return c.json({ active: false });
 });
