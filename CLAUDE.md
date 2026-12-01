@@ -362,10 +362,11 @@ cd worker && npm test
 ```
 All tests green. If a pre-existing test breaks, fix it — do not skip or comment it out.
 
-**Never run `api` tests against a hosted or production database.** Integration tests sign up and delete real
-users and orgs in whatever `DATABASE_URL` points to. Use a throwaway local Postgres (the root
-`docker-compose.yml` has one). The test setup refuses any `DATABASE_URL` that is not localhost, a loopback address or a
-container service name, unless `ALLOW_REMOTE_TEST_DB=1` is set on purpose.
+**Never run `api` tests against a production database.** Integration tests sign up and delete real users and orgs in
+whatever `DATABASE_URL` points to. The hosted Supabase database is the project's shared **test** database: run the api
+tests against it with `ALLOW_REMOTE_TEST_DB=1`. Never run `migrate.ts down` against it (the migration round trip runs in
+CI, or in a throwaway local Postgres from the root `docker-compose.yml`). The test setup refuses any `DATABASE_URL` that
+is not localhost, a loopback address or a container service name, unless `ALLOW_REMOTE_TEST_DB=1` is set on purpose.
 
 ### 6. UI changes (web only)
 If any page or component changed:
