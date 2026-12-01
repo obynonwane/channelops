@@ -116,3 +116,11 @@ export async function findChannelByExternalIdAcrossOrgs(db: Db, externalId: stri
     columns: { id: true, orgId: true },
   });
 }
+
+/** External ids of the organisation's live channels on one platform. */
+export async function listLiveChannelExternalIds(db: Db, orgId: string, platform: Platform) {
+  return db
+    .select({ externalId: channels.externalId })
+    .from(channels)
+    .where(and(eq(channels.orgId, orgId), eq(channels.platform, platform), eq(channels.env, 'live')));
+}

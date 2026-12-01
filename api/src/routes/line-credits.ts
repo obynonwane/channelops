@@ -1,9 +1,8 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { zValidator } from '@hono/zod-validator';
-import { eq, desc } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { lineCreditAccounts, lineCreditTransactions } from '../db/index.js';
+import { addPurchasedCredits, getCreditAccount, listCreditTransactions } from '../repositories/credit-accounts.js';
 import { orgContext } from '../middleware/org-context.js';
 import { getLineMonthlyUsage, LINE_FREE_MONTHLY_QUOTA, LINE_CREDIT_RATE } from '../services/line-credits.js';
 import type { HonoEnv } from '../hono-types.js';
@@ -23,17 +22,9 @@ lineCreditRoute.get('/', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
-  const [acct] = await db.select().from(lineCreditAccounts).where(eq(lineCreditAccounts.orgId, orgId)).limit(1);
+  const acct = await getCreditAccount(db, 'line', orgId);
 
-  const transactions = acct
-    ? await db
-        .select()
-        .from(lineCreditTransactions)
-        .where(eq(lineCreditTransactions.orgId, orgId))
-        .orderBy(desc(lineCreditTransactions.createdAt))
-        .limit(20)
-    : [];
-
+  const transactions = acct ? await listCreditTransactions(db, 'line', orgId) : [];
   const monthlyUsed = await getLineMonthlyUsage(db, orgId);
 
   return c.json({
@@ -57,29 +48,13 @@ lineCreditRoute.post('/purchase', orgContext, zValidator('json', purchaseSchema)
   const db = getDb();
   const added = CREDIT_BLOCKS[block]!;
 
-  let newBalance = added;
-
-  await db.transaction(async (tx) => {
-    const [existing] = await tx.select().from(lineCreditAccounts).where(eq(lineCreditAccounts.orgId, orgId)).limit(1);
-    if (existing) {
-      newBalance = existing.balance + added;
-      await tx
-        .update(lineCreditAccounts)
-        .set({ balance: newBalance, updatedAt: new Date() })
-        .where(eq(lineCreditAccounts.orgId, orgId));
-    } else {
-      await tx.insert(lineCreditAccounts).values({ orgId, balance: added });
-      newBalance = added;
-    }
-
-    await tx.insert(lineCreditTransactions).values({
-      orgId,
-      type: 'purchase',
-      amount: added,
-      balanceAfter: newBalance,
-      description: `Purchased ${added} LINE credits (${block} package)`,
-    });
-  });
+  const newBalance = await addPurchasedCredits(
+    db,
+    'line',
+    orgId,
+    added,
+    `Purchased ${added} LINE credits (${block} package)`,
+  );
 
   return c.json({ balance: newBalance, added });
 });

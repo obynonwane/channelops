@@ -1,10 +1,15 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import { eq } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { users, baUser, orgInvites } from '../db/index.js';
-import { getInviteByToken, acceptInvite } from '../repositories/team.js';
+import { getUserById } from '../repositories/users.js';
+import {
+  acceptInvite,
+  createAppUser,
+  declineInvite,
+  findAuthUserByEmailAcrossOrgs,
+  getInviteByToken,
+} from '../repositories/team.js';
 import { getAuth, markInviteAccept } from '../auth.js';
 
 export const inviteRoute = new Hono();
@@ -56,27 +61,21 @@ inviteRoute.post('/:token/accept', zValidator('json', acceptSchema), async (c) =
   if (invite.expiresAt < new Date()) return c.json({ error: 'This invite has expired' }, 410);
 
   // Check if BA user already exists for this email
-  const existingBaUser = await db.query.baUser.findFirst({
-    where: eq(baUser.email, invite.email),
-  });
-
+  const existingBaUser = await findAuthUserByEmailAcrossOrgs(db, invite.email);
   let userId: string;
 
   if (existingBaUser) {
     userId = existingBaUser.id;
 
     // Check their app user record
-    const existingUser = await db.query.users.findFirst({
-      where: eq(users.id, existingBaUser.id),
-    });
-
+    const existingUser = await getUserById(db, existingBaUser.id);
     if (existingUser && existingUser.orgId !== invite.orgId) {
       return c.json({ error: 'This email already belongs to another workspace. Contact support to transfer.' }, 409);
     }
 
     // If app user doesn't exist yet (edge case), create it
     if (!existingUser) {
-      await db.insert(users).values({
+      await createAppUser(db, {
         id: existingBaUser.id,
         email: invite.email,
         name: existingBaUser.name,
@@ -98,15 +97,13 @@ inviteRoute.post('/:token/accept', zValidator('json', acceptSchema), async (c) =
     }
 
     // Get the newly created BA user
-    const newBaUser = await db.query.baUser.findFirst({
-      where: eq(baUser.email, invite.email),
-    });
+    const newBaUser = await findAuthUserByEmailAcrossOrgs(db, invite.email);
     if (!newBaUser) return c.json({ error: 'Account creation failed' }, 500);
 
     userId = newBaUser.id;
 
     // Create the app user record (hook was skipped, so we do it here)
-    await db.insert(users).values({
+    await createAppUser(db, {
       id: userId,
       email: invite.email,
       name,
@@ -143,11 +140,7 @@ inviteRoute.post(
     if (invite.expiresAt < new Date()) return c.json({ error: 'This invite has expired' }, 410);
 
     try {
-      await db
-        .update(orgInvites)
-        .set({ declinedAt: new Date(), declineReason: reason ?? null })
-        .where(eq(orgInvites.id, invite.id));
-
+      await declineInvite(db, invite.id, reason ?? null);
       return c.json({ ok: true });
     } catch {
       return c.json({ error: 'Failed to record decline' }, 500);

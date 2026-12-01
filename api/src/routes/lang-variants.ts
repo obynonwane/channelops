@@ -1,8 +1,14 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import { eq, and } from 'drizzle-orm';
-import { announcements, announcementLangVariants, partners } from '../db/index.js';
+import { getAnnouncement } from '../repositories/announcements.js';
+import {
+  deleteLangVariant,
+  listLangVariants,
+  upsertAiLangVariant,
+  upsertManualLangVariant,
+} from '../repositories/lang-variants.js';
+import { setPartnerLanguage } from '../repositories/partners.js';
 import { getDb } from '../database.js';
 import type { HonoEnv } from '../hono-types.js';
 import Anthropic from '@anthropic-ai/sdk';
@@ -12,14 +18,10 @@ const router = new Hono<HonoEnv>();
 router.get('/:id/lang-variants', async (c) => {
   const db = getDb();
   const orgId = c.get('orgId');
-  const ann = await db.query.announcements.findFirst({
-    where: and(eq(announcements.id, c.req.param('id')), eq(announcements.orgId, orgId)),
-  });
+  const ann = await getAnnouncement(db, c.req.param('id'), orgId);
   if (!ann) return c.json({ error: 'Not found' }, 404);
 
-  const variantList = await db.query.announcementLangVariants.findMany({
-    where: eq(announcementLangVariants.announcementId, ann.id),
-  });
+  const variantList = await listLangVariants(db, ann.id);
   return c.json({ variants: variantList });
 });
 
@@ -36,25 +38,10 @@ router.post(
     const db = getDb();
     const orgId = c.get('orgId');
     const { language, source } = c.req.valid('json');
-    const ann = await db.query.announcements.findFirst({
-      where: and(eq(announcements.id, c.req.param('id')), eq(announcements.orgId, orgId)),
-    });
+    const ann = await getAnnouncement(db, c.req.param('id'), orgId);
     if (!ann) return c.json({ error: 'Not found' }, 404);
 
-    const [variant] = await db
-      .insert(announcementLangVariants)
-      .values({
-        announcementId: ann.id,
-        language,
-        source,
-        status: 'draft',
-        translatedBy: 'manual',
-      })
-      .onConflictDoUpdate({
-        target: [announcementLangVariants.announcementId, announcementLangVariants.language],
-        set: { source, updatedAt: new Date() },
-      })
-      .returning();
+    const variant = await upsertManualLangVariant(db, ann.id, language, source);
     return c.json({ variant });
   },
 );
@@ -71,9 +58,7 @@ router.post(
     const db = getDb();
     const orgId = c.get('orgId');
     const { targetLanguage } = c.req.valid('json');
-    const ann = await db.query.announcements.findFirst({
-      where: and(eq(announcements.id, c.req.param('id')), eq(announcements.orgId, orgId)),
-    });
+    const ann = await getAnnouncement(db, c.req.param('id'), orgId);
     if (!ann) return c.json({ error: 'Not found' }, 404);
 
     const anthropicKey = process.env['ANTHROPIC_API_KEY'];
@@ -93,20 +78,7 @@ router.post(
 
     const translated = msg.content[0]?.type === 'text' ? msg.content[0].text : '';
 
-    const [variant] = await db
-      .insert(announcementLangVariants)
-      .values({
-        announcementId: ann.id,
-        language: targetLanguage,
-        source: translated,
-        status: 'draft',
-        translatedBy: 'ai',
-      })
-      .onConflictDoUpdate({
-        target: [announcementLangVariants.announcementId, announcementLangVariants.language],
-        set: { source: translated, translatedBy: 'ai', updatedAt: new Date() },
-      })
-      .returning();
+    const variant = await upsertAiLangVariant(db, ann.id, targetLanguage, translated);
 
     return c.json({ variant });
   },
@@ -115,19 +87,10 @@ router.post(
 router.delete('/:id/lang-variants/:language', async (c) => {
   const db = getDb();
   const orgId = c.get('orgId');
-  const ann = await db.query.announcements.findFirst({
-    where: and(eq(announcements.id, c.req.param('id')), eq(announcements.orgId, orgId)),
-  });
+  const ann = await getAnnouncement(db, c.req.param('id'), orgId);
   if (!ann) return c.json({ error: 'Not found' }, 404);
 
-  await db
-    .delete(announcementLangVariants)
-    .where(
-      and(
-        eq(announcementLangVariants.announcementId, ann.id),
-        eq(announcementLangVariants.language, c.req.param('language')),
-      ),
-    );
+  await deleteLangVariant(db, ann.id, c.req.param('language'));
   return c.json({ ok: true });
 });
 
@@ -144,11 +107,7 @@ partnerLanguageRouter.put(
     const db = getDb();
     const orgId = c.get('orgId');
     const { preferredLanguage } = c.req.valid('json');
-    const [updated] = await db
-      .update(partners)
-      .set({ preferredLanguage })
-      .where(and(eq(partners.id, c.req.param('id')), eq(partners.orgId, orgId)))
-      .returning({ id: partners.id });
+    const updated = await setPartnerLanguage(db, orgId, c.req.param('id'), preferredLanguage);
     if (!updated) return c.json({ error: 'Not found' }, 404);
     return c.json({ ok: true });
   },

@@ -115,3 +115,22 @@ additions to users. Per-query `orgId` check (requirement 10):
 - Tests: the existing tests for five routes (68 including the others) pass; `approval-availability-route.test.ts` and
   `monitor-partner-mappings.test.ts` (15) were written first, pass on the old code and again after the move; they use the new
   `helpers/db-chain.ts` stand-in for a query builder. Lint ceiling 221 to 207.
+
+## Batch B3 (5 routes), checked locally
+
+Moved line-credits, viber-credits, whatsapp-credits, lang-variants (including the partner-language route) and invite into repositories.
+The three credit routes were near copies, so they share `credit-accounts.ts` keyed by platform (`line`, `viber`, `whatsapp`); the table lookup is
+lazy so tests that mock only one platform's tables keep working. New: credit-accounts, lang-variants, partners; additions to channels,
+plan-limits and team. Reused: `getAnnouncement`, `getVariantForPlatform`, `getUserById`.
+
+Per-query `orgId` check (requirement 10):
+
+- Copied unchanged: every credit account, transaction and live-channel query filters by `orgId`; lang-variants checks the announcement's
+  organisation first (the variant tables have no organisation column of their own, noted in the repository).
+- Cross-organisation, named `...AcrossOrgs`: `findAuthUserByEmailAcrossOrgs` (sign-in accounts are global; the public invite flow uses it).
+- Findings, not changed here (move-only): the credit `estimate` routes read the announcement's variant by id without checking the
+  announcement belongs to the organisation (`variants` has no `orgId`), so the viber or WhatsApp category of another organisation's
+  announcement could be read if its id is known; the credit purchase reads the balance and writes the new one without locking, so two
+  purchases at the same moment can lose one.
+- Tests: whatsapp-credits (13, derived from the viber route test) and invite (8, mocking the database handle so they pass on the old code
+  and the new) were written first. line, viber and lang-variants tests pass unchanged. Lint ceiling 207 to 197.

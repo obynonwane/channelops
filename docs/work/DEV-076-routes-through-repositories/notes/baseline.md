@@ -9,6 +9,7 @@ api ceiling (`--max-warnings`), with the warning mix, measured by `npx eslint .`
 | Batch A (PR 2): 14 route files moved | 239 | 87 | 4 | 148 |
 | Batch B1: 9 route files moved | 221 | 87 | 4 | 130 |
 | Batch B2: 7 route files moved | 207 | 87 | 4 | 116 |
+| Batch B3: 5 route files moved | 197 | 87 | 4 | 106 |
 
 Batch A moved the queries out of ai, audit, me, push, unsubscribe, link-tracking, emergency-stop, health, whatsapp-profile and the
 discord, google-chat, mattermost, rocketchat and teams connectors (25 warnings fewer). What is left in those files that are still
@@ -23,3 +24,8 @@ fewer). presence and resend-webhook had no test and got one first. byok stays fo
 Batch B2 moved routing-rules, scheduled-reports, legal-hold, sla, announcement-templates, approval-availability and monitor-partner-mappings
 (14 warnings fewer). approval-availability and monitor-partner-mappings had no test and got one first. inbound-webhooks and the WhatsApp
 connector are held back: they look up organisations on unauthenticated webhook requests and get their own pass.
+
+Batch B3 moved line-credits, viber-credits, whatsapp-credits, lang-variants (with the partner language route) and invite (10 warnings fewer). The three
+credit routes now share one repository (`credit-accounts.ts`). whatsapp-credits and invite had no route test and got one first. `ack`,
+`conversations`, `inbound-webhooks` and the WhatsApp connector are held back: the first and last two do organisation lookups on public or
+unauthenticated requests, and conversations is larger.

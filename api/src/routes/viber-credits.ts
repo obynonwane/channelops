@@ -1,9 +1,16 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { zValidator } from '@hono/zod-validator';
-import { eq, and, desc } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { viberCreditAccounts, viberCreditTransactions, variants, channels, planConfigs } from '../db/index.js';
+import {
+  addPurchasedCredits,
+  getCreditAccount,
+  getCreditBalance,
+  listCreditTransactions,
+} from '../repositories/credit-accounts.js';
+import { getVariantForPlatform } from '../repositories/announcements.js';
+import { listLiveChannelExternalIds } from '../repositories/channels.js';
+import { getPlanCreditMonthly } from '../repositories/plan-limits.js';
 import { orgContext } from '../middleware/org-context.js';
 import { classifyViberMessage } from '../services/viber-classifier.js';
 import { estimateViberCost } from '../services/viber-credits.js';
@@ -27,12 +34,8 @@ const CREDIT_BLOCK_DEFAULTS: Record<string, number> = {
 
 async function getViberBlockSize(db: ReturnType<typeof getDb>, block: string): Promise<number> {
   const planName = BLOCK_TO_PLAN[block] ?? 'starter';
-  const [cfg] = await db
-    .select({ credits: planConfigs.viberCreditMonthly })
-    .from(planConfigs)
-    .where(eq(planConfigs.plan, planName))
-    .limit(1);
-  return cfg?.credits ?? CREDIT_BLOCK_DEFAULTS[block] ?? 500;
+  const credits = await getPlanCreditMonthly(db, planName, 'viber');
+  return credits ?? CREDIT_BLOCK_DEFAULTS[block] ?? 500;
 }
 
 // ─── GET /api/viber-credits ───────────────────────────────────────────────────
@@ -41,15 +44,9 @@ viberCreditRoute.get('/', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
-  const [acct] = await db.select().from(viberCreditAccounts).where(eq(viberCreditAccounts.orgId, orgId)).limit(1);
+  const acct = await getCreditAccount(db, 'viber', orgId);
   if (!acct) return c.json({ balance: 0, transactions: [] });
-
-  const transactions = await db
-    .select()
-    .from(viberCreditTransactions)
-    .where(eq(viberCreditTransactions.orgId, orgId))
-    .orderBy(desc(viberCreditTransactions.createdAt))
-    .limit(20);
+  const transactions = await listCreditTransactions(db, 'viber', orgId);
 
   return c.json({ balance: acct.balance, transactions });
 });
@@ -66,29 +63,13 @@ viberCreditRoute.post('/purchase', orgContext, zValidator('json', purchaseSchema
   const db = getDb();
   const added = await getViberBlockSize(db, block);
 
-  let newBalance = added;
-
-  await db.transaction(async (tx) => {
-    const [existing] = await tx.select().from(viberCreditAccounts).where(eq(viberCreditAccounts.orgId, orgId)).limit(1);
-    if (existing) {
-      newBalance = existing.balance + added;
-      await tx
-        .update(viberCreditAccounts)
-        .set({ balance: newBalance, updatedAt: new Date() })
-        .where(eq(viberCreditAccounts.orgId, orgId));
-    } else {
-      await tx.insert(viberCreditAccounts).values({ orgId, balance: added });
-      newBalance = added;
-    }
-
-    await tx.insert(viberCreditTransactions).values({
-      orgId,
-      type: 'purchase',
-      amount: added,
-      balanceAfter: newBalance,
-      description: `Purchased ${added} Viber credits (${block} package)`,
-    });
-  });
+  const newBalance = await addPurchasedCredits(
+    db,
+    'viber',
+    orgId,
+    added,
+    `Purchased ${added} Viber credits (${block} package)`,
+  );
 
   return c.json({ balance: newBalance, added });
 });
@@ -112,30 +93,19 @@ viberCreditRoute.post('/estimate', orgContext, zValidator('json', estimateSchema
   const { announcementId } = c.req.valid('json');
   const db = getDb();
 
-  const viberVariant = await db.query.variants.findFirst({
-    where: and(eq(variants.announcementId, announcementId), eq(variants.platform, 'viber')),
-    columns: { viberCategory: true },
-  });
+  const variant = await getVariantForPlatform(db, announcementId, 'viber');
+  const category = (variant?.viberCategory ?? 'promotional') as ViberCategory;
 
-  const category = (viberVariant?.viberCategory ?? 'promotional') as ViberCategory;
-
-  const viberChannels = await db
-    .select({ externalId: channels.externalId })
-    .from(channels)
-    .where(and(eq(channels.orgId, orgId), eq(channels.platform, 'viber'), eq(channels.env, 'live')));
+  const viberChannels = await listLiveChannelExternalIds(db, orgId, 'viber');
 
   const totalCredits = await estimateViberCost(db, viberChannels, category);
 
-  const [acct] = await db
-    .select({ balance: viberCreditAccounts.balance })
-    .from(viberCreditAccounts)
-    .where(eq(viberCreditAccounts.orgId, orgId))
-    .limit(1);
+  const currentBalance = await getCreditBalance(db, 'viber', orgId);
 
   return c.json({
     category,
     totalCredits,
     channelCount: viberChannels.length,
-    currentBalance: acct?.balance ?? 0,
+    currentBalance,
   });
 });
