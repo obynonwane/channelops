@@ -1,8 +1,13 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import { eq } from 'drizzle-orm';
-import { brandedReachSubscriptions } from '../db/index.js';
+import {
+  activateBrandedReach,
+  deactivateBrandedReach,
+  getBrandedReach,
+  updateBrandedReach,
+} from '../repositories/branded-reach.js';
+import type { BrandedReachChanges } from '../repositories/branded-reach.js';
 import { getDb } from '../database.js';
 import { orgContext } from '../middleware/org-context.js';
 import type { HonoEnv } from '../hono-types.js';
@@ -15,9 +20,7 @@ brandedReachRoute.use(orgContext);
 brandedReachRoute.get('/', async (c) => {
   const db = getDb();
   const orgId = c.get('orgId');
-  const row = await db.query.brandedReachSubscriptions.findFirst({
-    where: eq(brandedReachSubscriptions.orgId, orgId),
-  });
+  const row = await getBrandedReach(db, orgId);
   if (!row) return c.json({ isActive: false, hasSubscription: false });
   return c.json({ ...row, hasSubscription: true });
 });
@@ -26,21 +29,7 @@ brandedReachRoute.get('/', async (c) => {
 brandedReachRoute.post('/activate', async (c) => {
   const db = getDb();
   const orgId = c.get('orgId');
-  const existing = await db.query.brandedReachSubscriptions.findFirst({
-    where: eq(brandedReachSubscriptions.orgId, orgId),
-  });
-  if (existing) {
-    await db
-      .update(brandedReachSubscriptions)
-      .set({ isActive: true, activatedAt: new Date() })
-      .where(eq(brandedReachSubscriptions.orgId, orgId));
-  } else {
-    await db.insert(brandedReachSubscriptions).values({
-      orgId,
-      isActive: true,
-      activatedAt: new Date(),
-    });
-  }
+  await activateBrandedReach(db, orgId);
   return c.json({ ok: true });
 });
 
@@ -48,7 +37,7 @@ brandedReachRoute.post('/activate', async (c) => {
 brandedReachRoute.post('/deactivate', async (c) => {
   const db = getDb();
   const orgId = c.get('orgId');
-  await db.update(brandedReachSubscriptions).set({ isActive: false }).where(eq(brandedReachSubscriptions.orgId, orgId));
+  await deactivateBrandedReach(db, orgId);
   return c.json({ ok: true });
 });
 
@@ -73,14 +62,12 @@ brandedReachRoute.patch('/', zValidator('json', updateSchema), async (c) => {
   const orgId = c.get('orgId');
   const body = c.req.valid('json');
 
-  const existing = await db.query.brandedReachSubscriptions.findFirst({
-    where: eq(brandedReachSubscriptions.orgId, orgId),
-  });
+  const existing = await getBrandedReach(db, orgId);
   if (!existing || !existing.isActive) {
     return c.json({ error: 'Branded Reach add-on is not active' }, 403);
   }
 
-  const updates: Partial<typeof brandedReachSubscriptions.$inferInsert> = {};
+  const updates: BrandedReachChanges = {};
   if (body.showBrandInEmail !== undefined) updates.showBrandInEmail = body.showBrandInEmail;
   if (body.showLogoInEmail !== undefined) updates.showLogoInEmail = body.showLogoInEmail;
   if ('customEmailFooter' in body) updates.customEmailFooter = body.customEmailFooter ?? null;
@@ -94,7 +81,7 @@ brandedReachRoute.patch('/', zValidator('json', updateSchema), async (c) => {
   if ('dedicatedWhatsappNumber' in body) updates.dedicatedWhatsappNumber = body.dedicatedWhatsappNumber ?? null;
   if ('dedicatedSmsNumber' in body) updates.dedicatedSmsNumber = body.dedicatedSmsNumber ?? null;
 
-  await db.update(brandedReachSubscriptions).set(updates).where(eq(brandedReachSubscriptions.orgId, orgId));
+  await updateBrandedReach(db, orgId, updates);
   return c.json({ ok: true });
 });
 
@@ -115,9 +102,7 @@ brandedReachRoute.post(
     const db = getDb();
     const orgId = c.get('orgId');
 
-    const existing = await db.query.brandedReachSubscriptions.findFirst({
-      where: eq(brandedReachSubscriptions.orgId, orgId),
-    });
+    const existing = await getBrandedReach(db, orgId);
     if (!existing || !existing.isActive) {
       return c.json({ error: 'Branded Reach add-on is not active' }, 403);
     }
@@ -126,11 +111,7 @@ brandedReachRoute.post(
 
     // In production this would call Twilio to register the alphanumeric sender ID.
     // We mark it approved immediately — non-US markets activate without Twilio review.
-    await db
-      .update(brandedReachSubscriptions)
-      .set({ alphaSenderId: senderId, alphaSenderApproved: true })
-      .where(eq(brandedReachSubscriptions.orgId, orgId));
-
+    await updateBrandedReach(db, orgId, { alphaSenderId: senderId, alphaSenderApproved: true });
     return c.json({
       ok: true,
       note: 'Alphanumeric sender IDs are not supported in the US. They are approved for UK, EU, and most international markets.',

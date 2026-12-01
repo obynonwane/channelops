@@ -134,3 +134,23 @@ Per-query `orgId` check (requirement 10):
   purchases at the same moment can lose one.
 - Tests: whatsapp-credits (13, derived from the viber route test) and invite (8, mocking the database handle so they pass on the old code
   and the new) were written first. line, viber and lang-variants tests pass unchanged. Lint ceiling 207 to 197.
+
+## Batch B4 (6 routes), checked locally
+
+Moved ack-config, ack-escalation, agent-triggers, archive, branded-reach and campaigns. New repositories: ack-configs, ack-escalation,
+agent-trigger-rules, message-archive, branded-reach, campaigns; additions to orgs. Reused `getAnnouncement` for the nine announcement
+lookups that repeated the same id-and-organisation condition.
+
+Per-query `orgId` check (requirement 10):
+
+- Copied unchanged: configs, triggers, campaigns, archive rows and branded-reach rows keep their `orgId` condition.
+- Tightened, same behaviour: `archiveAnnouncement` loaded the announcement by id only; it now uses `getAnnouncement(db, id, orgId)` (the
+  caller already passes the organisation). Agent-trigger `lastFiredAt` and webhook-url updates now also filter by `orgId`.
+- Cross-organisation, named `...AcrossOrgs`: `findAgentTriggerByIdAcrossOrgs` (the public trigger webhook is identified by the trigger id and
+  then its secret, so it cannot filter by organisation first).
+- Children without an organisation column (`announcement_acks`, `ack_escalation_contacts/events`, `campaign_announcements`) stay scoped
+  through the parent the route checked.
+- Finding, fixed in the next commit: `PATCH /api/announcements/:id/ack/:partnerId` looked the confirmation up by announcement and partner id
+  only, so a user in one organisation who knew another's announcement and partner ids could mark it done, remove it or nudge it.
+- Tests: ack-config, ack-escalation and campaigns tests pass unchanged (they exercise the real database); archive (8), branded-reach (6) and
+  agent-triggers (5) were written first, pass on the old code and again after the move. Lint ceiling 197 to 184.

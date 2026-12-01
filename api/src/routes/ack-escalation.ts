@@ -6,16 +6,16 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { zValidator } from '@hono/zod-validator';
-import { eq, and } from 'drizzle-orm';
 import { getDb } from '../database.js';
+import { getAnnouncement } from '../repositories/announcements.js';
 import {
-  ackEscalationConfigs,
-  ackEscalationContacts,
-  ackEscalationEvents,
-  announcementAcks,
-  announcements,
-  partners,
-} from '../db/index.js';
+  deleteEscalationConfig,
+  getEscalationConfig,
+  listAcksWithPartner,
+  listEscalationEvents,
+  replaceEscalationContacts,
+  upsertEscalationConfig,
+} from '../repositories/ack-escalation.js';
 import { orgContext } from '../middleware/org-context.js';
 import type { HonoEnv } from '../hono-types.js';
 
@@ -46,19 +46,9 @@ ackEscalationRoute.get('/:id/ack-escalation', async (c) => {
   const orgId = c.get('orgId') as string;
   const db = getDb();
 
-  const config = await db.query.ackEscalationConfigs.findFirst({
-    where: and(eq(ackEscalationConfigs.announcementId, id), eq(ackEscalationConfigs.orgId, orgId)),
-    with: { contacts: true },
-  });
+  const config = await getEscalationConfig(db, orgId, id);
 
-  const events = config
-    ? await db.query.ackEscalationEvents.findMany({
-        where: eq(ackEscalationEvents.configId, config.id),
-        with: { partner: { columns: { id: true, name: true } } },
-        orderBy: (e, { desc }) => [desc(e.escalatedAt)],
-      })
-    : [];
-
+  const events = config ? await listEscalationEvents(db, config.id) : [];
   return c.json({ config: config ?? null, events });
 });
 
@@ -69,50 +59,22 @@ ackEscalationRoute.put('/:id/ack-escalation', zValidator('json', configSchema), 
   const body = c.req.valid('json');
   const db = getDb();
 
-  const ann = await db.query.announcements.findFirst({
-    where: and(eq(announcements.id, id), eq(announcements.orgId, orgId)),
-    columns: { id: true },
-  });
+  const ann = await getAnnouncement(db, id, orgId);
   if (!ann) return c.json({ error: 'Announcement not found' }, 404);
 
   // Upsert config
-  const [config] = await db
-    .insert(ackEscalationConfigs)
-    .values({
-      announcementId: id,
-      orgId,
-      delayHours: body.delayHours,
-      createTicket: body.createTicket,
-      ticketProvider: body.ticketProvider ?? null,
-      ticketProject: body.ticketProject ?? null,
-      emailSubject: body.emailSubject ?? null,
-      emailBody: body.emailBody ?? null,
-    })
-    .onConflictDoUpdate({
-      target: ackEscalationConfigs.announcementId,
-      set: {
-        delayHours: body.delayHours,
-        createTicket: body.createTicket,
-        ticketProvider: body.ticketProvider ?? null,
-        ticketProject: body.ticketProject ?? null,
-        emailSubject: body.emailSubject ?? null,
-        emailBody: body.emailBody ?? null,
-      },
-    })
-    .returning();
-
+  const config = await upsertEscalationConfig(db, orgId, id, {
+    delayHours: body.delayHours,
+    createTicket: body.createTicket,
+    ticketProvider: body.ticketProvider ?? null,
+    ticketProject: body.ticketProject ?? null,
+    emailSubject: body.emailSubject ?? null,
+    emailBody: body.emailBody ?? null,
+  });
   if (!config) return c.json({ error: 'Failed to save config' }, 500);
 
   // Replace contacts
-  await db.delete(ackEscalationContacts).where(eq(ackEscalationContacts.configId, config.id));
-  if (body.contacts.length > 0) {
-    await db.insert(ackEscalationContacts).values(body.contacts.map((ct) => ({ configId: config.id, ...ct })));
-  }
-
-  const contacts = await db.query.ackEscalationContacts.findMany({
-    where: eq(ackEscalationContacts.configId, config.id),
-  });
-
+  const contacts = await replaceEscalationContacts(db, config.id, body.contacts);
   return c.json({ config: { ...config, contacts } });
 });
 
@@ -122,9 +84,7 @@ ackEscalationRoute.delete('/:id/ack-escalation', async (c) => {
   const orgId = c.get('orgId') as string;
   const db = getDb();
 
-  await db
-    .delete(ackEscalationConfigs)
-    .where(and(eq(ackEscalationConfigs.announcementId, id), eq(ackEscalationConfigs.orgId, orgId)));
+  await deleteEscalationConfig(db, orgId, id);
   return c.json({ ok: true });
 });
 
@@ -134,20 +94,10 @@ ackEscalationRoute.get('/:id/ack-progress', async (c) => {
   const orgId = c.get('orgId') as string;
   const db = getDb();
 
-  const ann = await db.query.announcements.findFirst({
-    where: and(eq(announcements.id, id), eq(announcements.orgId, orgId)),
-    columns: { id: true, ackDeadlineAt: true },
-  });
+  const ann = await getAnnouncement(db, id, orgId);
   if (!ann) return c.json({ error: 'Announcement not found' }, 404);
 
-  const acks = await db.query.announcementAcks.findMany({
-    where: eq(announcementAcks.announcementId, id),
-    with: {
-      partner: { columns: { id: true, name: true } },
-    },
-    orderBy: (a, { asc }) => [asc(a.createdAt)],
-  });
-
+  const acks = await listAcksWithPartner(db, id);
   const total = acks.length;
   const acknowledged = acks.filter((a) => a.status === 'acknowledged').length;
   const extended = acks.filter((a) => a.status === 'extended').length;

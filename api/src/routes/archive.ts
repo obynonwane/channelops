@@ -1,11 +1,12 @@
 import { Hono } from 'hono';
 import { createHash } from 'node:crypto';
-import { eq, desc, and } from 'drizzle-orm';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { orgContext } from '../middleware/org-context.js';
 import { getDb } from '../database.js';
-import { orgs, announcements, messageArchive } from '../db/index.js';
+import { getAnnouncement } from '../repositories/announcements.js';
+import { createArchiveEntry, getArchiveEntry, listArchiveEntries } from '../repositories/message-archive.js';
+import { getOrg, updateArchiveSettings } from '../repositories/orgs.js';
 import type { HonoEnv } from '../hono-types.js';
 
 export const archiveRoute = new Hono<HonoEnv>();
@@ -16,9 +17,8 @@ archiveRoute.use(orgContext);
 archiveRoute.get('/settings', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
-  const org = await db.query.orgs.findFirst({ where: eq(orgs.id, orgId) });
+  const org = await getOrg(db, orgId);
   if (!org) return c.json({ error: 'Org not found' }, 404);
-
   return c.json({
     enabled: org.archiveEnabled,
     retentionYears: org.archiveRetentionYears ?? 7,
@@ -40,24 +40,19 @@ archiveRoute.patch('/settings', zValidator('json', archiveSettingsPatchSchema), 
   const body = c.req.valid('json');
   const db = getDb();
 
-  const org = await db.query.orgs.findFirst({ where: eq(orgs.id, orgId) });
+  const org = await getOrg(db, orgId);
   if (!org) return c.json({ error: 'Org not found' }, 404);
-
   const plan = (org.plan ?? 'starter') as string;
   if (!['scale', 'enterprise'].includes(plan)) {
     return c.json({ error: 'Message archive is available on Scale and Enterprise plans.' }, 403);
   }
 
-  await db
-    .update(orgs)
-    .set({
-      ...(body.enabled !== undefined && { archiveEnabled: body.enabled }),
-      ...(body.retentionYears !== undefined && { archiveRetentionYears: body.retentionYears }),
-      ...('s3Bucket' in body && { archiveS3Bucket: body.s3Bucket ?? null }),
-      ...('s3Prefix' in body && { archiveS3Prefix: body.s3Prefix ?? null }),
-    })
-    .where(eq(orgs.id, orgId));
-
+  await updateArchiveSettings(db, orgId, {
+    ...(body.enabled !== undefined && { archiveEnabled: body.enabled }),
+    ...(body.retentionYears !== undefined && { archiveRetentionYears: body.retentionYears }),
+    ...('s3Bucket' in body && { archiveS3Bucket: body.s3Bucket ?? null }),
+    ...('s3Prefix' in body && { archiveS3Prefix: body.s3Prefix ?? null }),
+  });
   return c.json({ ok: true });
 });
 
@@ -68,14 +63,7 @@ archiveRoute.get('/', async (c) => {
   const offset = parseInt(c.req.query('offset') ?? '0');
   const db = getDb();
 
-  const rows = await db
-    .select()
-    .from(messageArchive)
-    .where(eq(messageArchive.orgId, orgId))
-    .orderBy(desc(messageArchive.archivedAt))
-    .limit(limit)
-    .offset(offset);
-
+  const rows = await listArchiveEntries(db, orgId, limit, offset);
   return c.json({ archive: rows, limit, offset });
 });
 
@@ -85,13 +73,7 @@ archiveRoute.get('/:announcementId', async (c) => {
   const announcementId = c.req.param('announcementId');
   const db = getDb();
 
-  const row = await db
-    .select()
-    .from(messageArchive)
-    .where(and(eq(messageArchive.orgId, orgId), eq(messageArchive.announcementId, announcementId)))
-    .limit(1)
-    .then((r) => r[0] ?? null);
-
+  const row = await getArchiveEntry(db, orgId, announcementId);
   if (!row) return c.json({ error: 'Not found' }, 404);
   return c.json({ entry: row });
 });
@@ -99,10 +81,9 @@ archiveRoute.get('/:announcementId', async (c) => {
 // Internal helper — called by worker after announcement is sent
 export async function archiveAnnouncement(orgId: string, announcementId: string): Promise<void> {
   const db = getDb();
-  const org = await db.query.orgs.findFirst({ where: eq(orgs.id, orgId) });
+  const org = await getOrg(db, orgId);
   if (!org?.archiveEnabled) return;
-
-  const ann = await db.query.announcements.findFirst({ where: eq(announcements.id, announcementId) });
+  const ann = await getAnnouncement(db, announcementId, orgId);
   if (!ann) return;
 
   const payload = {
@@ -118,11 +99,5 @@ export async function archiveAnnouncement(orgId: string, announcementId: string)
   };
   const tamperHash = createHash('sha256').update(JSON.stringify(payload)).digest('hex');
 
-  await db.insert(messageArchive).values({
-    orgId,
-    announcementId,
-    payload,
-    tamperHash,
-    s3Key: null,
-  });
+  await createArchiveEntry(db, { orgId, announcementId, payload, tamperHash, s3Key: null });
 }

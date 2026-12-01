@@ -31,3 +31,17 @@ export async function completeOrgSetup(db: Db, orgId: string, data: { name: stri
     .returning({ id: orgs.id, name: orgs.name, displayName: orgs.displayName });
   return updated;
 }
+
+export async function getOrg(db: Db, orgId: string) {
+  return db.query.orgs.findFirst({ where: eq(orgs.id, orgId) });
+}
+
+export async function updateArchiveSettings(
+  db: Db,
+  orgId: string,
+  changes: Partial<
+    Pick<typeof orgs.$inferInsert, 'archiveEnabled' | 'archiveRetentionYears' | 'archiveS3Bucket' | 'archiveS3Prefix'>
+  >,
+) {
+  await db.update(orgs).set(changes).where(eq(orgs.id, orgId));
+}

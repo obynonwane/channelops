@@ -1,13 +1,21 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { zValidator } from '@hono/zod-validator';
-import { and, eq, asc, count } from 'drizzle-orm';
 import { getDb } from '../database.js';
 import { orgContext } from '../middleware/org-context.js';
 import { logActivity } from '../services/activity.js';
 import type { HonoEnv } from '../hono-types.js';
-import { campaigns, campaignAnnouncements, announcements } from '../db/schema.js';
-
+import { getAnnouncement } from '../repositories/announcements.js';
+import {
+  addCampaignAnnouncement,
+  createCampaign,
+  deleteCampaign,
+  getCampaign,
+  listCampaignAnnouncements,
+  listCampaigns,
+  removeCampaignAnnouncement,
+  updateCampaign,
+} from '../repositories/campaigns.js';
 export const campaignsRoute = new Hono<HonoEnv>();
 campaignsRoute.use(orgContext);
 
@@ -34,26 +42,7 @@ campaignsRoute.get('/', zValidator('query', z.object({ spaceId: z.string().uuid(
   const { spaceId } = c.req.valid('query');
   const db = getDb();
 
-  const conditions = spaceId
-    ? and(eq(campaigns.orgId, orgId), eq(campaigns.spaceId, spaceId))
-    : eq(campaigns.orgId, orgId);
-
-  const rows = await db
-    .select({
-      id: campaigns.id,
-      name: campaigns.name,
-      description: campaigns.description,
-      status: campaigns.status,
-      spaceId: campaigns.spaceId,
-      createdAt: campaigns.createdAt,
-      announcementCount: count(campaignAnnouncements.id),
-    })
-    .from(campaigns)
-    .leftJoin(campaignAnnouncements, eq(campaignAnnouncements.campaignId, campaigns.id))
-    .where(conditions)
-    .groupBy(campaigns.id)
-    .orderBy(asc(campaigns.createdAt));
-
+  const rows = await listCampaigns(db, orgId, spaceId);
   return c.json({ campaigns: rows });
 });
 
@@ -64,17 +53,13 @@ campaignsRoute.post('/', zValidator('json', createSchema), async (c) => {
   const { name, description, spaceId } = c.req.valid('json');
   const db = getDb();
 
-  const [campaign] = await db
-    .insert(campaigns)
-    .values({
-      orgId,
-      spaceId,
-      name,
-      ...(description && { description }),
-      createdBy: userId,
-    })
-    .returning();
-
+  const campaign = await createCampaign(db, {
+    orgId,
+    spaceId,
+    name,
+    ...(description && { description }),
+    createdBy: userId,
+  });
   await logActivity(db, {
     orgId,
     actorId: userId,
@@ -93,25 +78,10 @@ campaignsRoute.get('/:id', async (c) => {
   const id = c.req.param('id');
   const db = getDb();
 
-  const campaign = await db.query.campaigns.findFirst({
-    where: and(eq(campaigns.id, id), eq(campaigns.orgId, orgId)),
-  });
+  const campaign = await getCampaign(db, orgId, id);
   if (!campaign) return c.json({ error: 'Not found' }, 404);
 
-  const items = await db
-    .select({
-      id: campaignAnnouncements.id,
-      announcementId: campaignAnnouncements.announcementId,
-      sendOrder: campaignAnnouncements.sendOrder,
-      title: announcements.title,
-      status: announcements.status,
-      createdAt: announcements.createdAt,
-    })
-    .from(campaignAnnouncements)
-    .innerJoin(announcements, eq(campaignAnnouncements.announcementId, announcements.id))
-    .where(eq(campaignAnnouncements.campaignId, id))
-    .orderBy(asc(campaignAnnouncements.sendOrder));
-
+  const items = await listCampaignAnnouncements(db, id);
   return c.json({ campaign, announcements: items });
 });
 
@@ -123,17 +93,10 @@ campaignsRoute.put('/:id', zValidator('json', updateSchema), async (c) => {
   const body = c.req.valid('json');
   const db = getDb();
 
-  const existing = await db.query.campaigns.findFirst({
-    where: and(eq(campaigns.id, id), eq(campaigns.orgId, orgId)),
-  });
+  const existing = await getCampaign(db, orgId, id);
   if (!existing) return c.json({ error: 'Not found' }, 404);
 
-  const [updated] = await db
-    .update(campaigns)
-    .set({ ...body, updatedAt: new Date() })
-    .where(and(eq(campaigns.id, id), eq(campaigns.orgId, orgId)))
-    .returning();
-
+  const updated = await updateCampaign(db, orgId, id, body);
   await logActivity(db, {
     orgId,
     actorId: userId,
@@ -153,12 +116,10 @@ campaignsRoute.delete('/:id', async (c) => {
   const id = c.req.param('id');
   const db = getDb();
 
-  const existing = await db.query.campaigns.findFirst({
-    where: and(eq(campaigns.id, id), eq(campaigns.orgId, orgId)),
-  });
+  const existing = await getCampaign(db, orgId, id);
   if (!existing) return c.json({ error: 'Not found' }, 404);
 
-  await db.delete(campaigns).where(and(eq(campaigns.id, id), eq(campaigns.orgId, orgId)));
+  await deleteCampaign(db, orgId, id);
   await logActivity(db, {
     orgId,
     actorId: userId,
@@ -178,25 +139,13 @@ campaignsRoute.post('/:id/announcements', zValidator('json', addAnnouncementSche
   const { announcementId, sendOrder } = c.req.valid('json');
   const db = getDb();
 
-  const campaign = await db.query.campaigns.findFirst({
-    where: and(eq(campaigns.id, campaignId), eq(campaigns.orgId, orgId)),
-  });
+  const campaign = await getCampaign(db, orgId, campaignId);
   if (!campaign) return c.json({ error: 'Not found' }, 404);
 
-  const ann = await db.query.announcements.findFirst({
-    where: and(eq(announcements.id, announcementId), eq(announcements.orgId, orgId)),
-  });
+  const ann = await getAnnouncement(db, announcementId, orgId);
   if (!ann) return c.json({ error: 'Announcement not found' }, 404);
 
-  const [item] = await db
-    .insert(campaignAnnouncements)
-    .values({ campaignId, announcementId, sendOrder: sendOrder ?? 0 })
-    .onConflictDoUpdate({
-      target: [campaignAnnouncements.campaignId, campaignAnnouncements.announcementId],
-      set: { sendOrder: sendOrder ?? 0 },
-    })
-    .returning();
-
+  const item = await addCampaignAnnouncement(db, campaignId, announcementId, sendOrder ?? 0);
   return c.json({ item }, 201);
 });
 
@@ -207,13 +156,9 @@ campaignsRoute.delete('/:id/announcements/:annId', async (c) => {
   const annId = c.req.param('annId');
   const db = getDb();
 
-  const campaign = await db.query.campaigns.findFirst({
-    where: and(eq(campaigns.id, campaignId), eq(campaigns.orgId, orgId)),
-  });
+  const campaign = await getCampaign(db, orgId, campaignId);
   if (!campaign) return c.json({ error: 'Not found' }, 404);
 
-  await db
-    .delete(campaignAnnouncements)
-    .where(and(eq(campaignAnnouncements.campaignId, campaignId), eq(campaignAnnouncements.announcementId, annId)));
+  await removeCampaignAnnouncement(db, campaignId, annId);
   return c.json({ ok: true });
 });

@@ -1,10 +1,18 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import { eq, and } from 'drizzle-orm';
 import { randomBytes, timingSafeEqual } from 'crypto';
 import { getDb } from '../database.js';
-import { agentTriggerRules } from '../db/index.js';
+import {
+  createAgentTrigger,
+  deleteAgentTrigger,
+  findAgentTriggerByIdAcrossOrgs,
+  getAgentTrigger,
+  listAgentTriggers,
+  markAgentTriggerFired,
+  setAgentTriggerWebhookUrl,
+  updateAgentTrigger,
+} from '../repositories/agent-trigger-rules.js';
 import { orgContext } from '../middleware/org-context.js';
 import { checkFeature } from '../middleware/plan-limits.js';
 import type { HonoEnv } from '../hono-types.js';
@@ -22,8 +30,7 @@ agentTriggersRoute.post('/webhook/:id', async (c) => {
   const triggerId = c.req.param('id');
   const db = getDb();
 
-  const [trigger] = await db.select().from(agentTriggerRules).where(eq(agentTriggerRules.id, triggerId));
-
+  const trigger = await findAgentTriggerByIdAcrossOrgs(db, triggerId);
   if (!trigger) return c.json({ error: 'Not found' }, 404);
 
   // Validate secret via header
@@ -39,8 +46,7 @@ agentTriggersRoute.post('/webhook/:id', async (c) => {
 
   const job = await autopilotQueue.add('draft', { triggerId, payload });
 
-  await db.update(agentTriggerRules).set({ lastFiredAt: new Date() }).where(eq(agentTriggerRules.id, triggerId));
-
+  await markAgentTriggerFired(db, trigger.orgId, triggerId);
   return c.json({ queued: true, jobId: job.id });
 });
 
@@ -62,12 +68,7 @@ const updateSchema = z.object({
 agentTriggersRoute.get('/', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
-  const rows = await db
-    .select()
-    .from(agentTriggerRules)
-    .where(eq(agentTriggerRules.orgId, orgId))
-    .orderBy(agentTriggerRules.createdAt);
-
+  const rows = await listAgentTriggers(db, orgId);
   return c.json({
     triggers: rows.map((t) => ({
       id: t.id,
@@ -97,28 +98,18 @@ agentTriggersRoute.post('/', zValidator('json', createSchema), async (c) => {
   const secret = body.webhookSecret ?? randomBytes(24).toString('hex');
 
   // We'll set webhook_url after insert (needs id).
-  const [created] = await db
-    .insert(agentTriggerRules)
-    .values({
-      orgId,
-      spaceId: body.spaceId,
-      name: body.name,
-      source: body.source,
-      autoApprove: body.autoApprove,
-      webhookUrl: 'pending',
-      webhookSecret: secret,
-    })
-    .returning();
-
+  const created = await createAgentTrigger(db, orgId, {
+    spaceId: body.spaceId,
+    name: body.name,
+    source: body.source,
+    autoApprove: body.autoApprove,
+    webhookUrl: 'pending',
+    webhookSecret: secret,
+  });
   if (!created) return c.json({ error: 'Failed to create trigger' }, 500);
 
   const webhookUrl = `${APP_URL}/api/agent-triggers/webhook/${created.id}`;
-  const [updated] = await db
-    .update(agentTriggerRules)
-    .set({ webhookUrl })
-    .where(eq(agentTriggerRules.id, created.id))
-    .returning();
-
+  const updated = await setAgentTriggerWebhookUrl(db, orgId, created.id, webhookUrl);
   if (!updated) return c.json({ error: 'Failed to update trigger URL' }, 500);
 
   return c.json(
@@ -145,15 +136,10 @@ agentTriggersRoute.patch('/:id', zValidator('json', updateSchema), async (c) => 
   const body = c.req.valid('json');
   const db = getDb();
 
-  const [updated] = await db
-    .update(agentTriggerRules)
-    .set({
-      ...(body.name !== undefined && { name: body.name }),
-      ...(body.autoApprove !== undefined && { autoApprove: body.autoApprove }),
-    })
-    .where(and(eq(agentTriggerRules.id, id), eq(agentTriggerRules.orgId, orgId)))
-    .returning();
-
+  const updated = await updateAgentTrigger(db, orgId, id, {
+    ...(body.name !== undefined && { name: body.name }),
+    ...(body.autoApprove !== undefined && { autoApprove: body.autoApprove }),
+  });
   if (!updated) return c.json({ error: 'Not found' }, 404);
   return c.json({ trigger: updated });
 });
@@ -163,12 +149,9 @@ agentTriggersRoute.delete('/:id', async (c) => {
   const id = c.req.param('id');
   const db = getDb();
 
-  const deleted = await db
-    .delete(agentTriggerRules)
-    .where(and(eq(agentTriggerRules.id, id), eq(agentTriggerRules.orgId, orgId)))
-    .returning();
+  const deleted = await deleteAgentTrigger(db, orgId, id);
 
-  if (deleted.length === 0) return c.json({ error: 'Not found' }, 404);
+  if (!deleted) return c.json({ error: 'Not found' }, 404);
   return c.json({ deleted: true });
 });
 
@@ -177,10 +160,7 @@ agentTriggersRoute.post('/:id/test', async (c) => {
   const id = c.req.param('id');
   const db = getDb();
 
-  const [trigger] = await db
-    .select()
-    .from(agentTriggerRules)
-    .where(and(eq(agentTriggerRules.id, id), eq(agentTriggerRules.orgId, orgId)));
+  const trigger = await getAgentTrigger(db, orgId, id);
 
   if (!trigger) return c.json({ error: 'Not found' }, 404);
 
@@ -219,8 +199,7 @@ agentTriggersRoute.post('/:id/test', async (c) => {
     deliveryError = err instanceof Error ? err.message : String(err);
   }
 
-  await db.update(agentTriggerRules).set({ lastFiredAt: new Date() }).where(eq(agentTriggerRules.id, id));
-
+  await markAgentTriggerFired(db, orgId, id);
   return c.json({
     ok: deliveryStatus === 'ok',
     status: deliveryStatus,
