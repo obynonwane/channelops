@@ -24,5 +24,6 @@ END
 $$;
 
 -- DOWN
--- Intentionally a no-op: re-adding the legacy column is not needed to roll back.
-SELECT 1;
+-- The UP can drop plan_configs.max_email_contacts, and the DOWNs of 0042_remove_email_contact_limit and
+-- 0042_ensure_max_email_contacts run later and expect it, so put it back. IF NOT EXISTS: a no-op if the UP did nothing.
+ALTER TABLE plan_configs ADD COLUMN IF NOT EXISTS max_email_contacts integer NOT NULL DEFAULT 500;
