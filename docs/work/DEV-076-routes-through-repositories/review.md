@@ -239,3 +239,19 @@ Per-query `orgId` check (requirement 10):
 - Channels: `assign` and `spaces` now check the channel and the space against the caller's organisation, and `PATCH` checks `partnerId`; each answers 404
   otherwise. Test: `channels-ownership.test.ts` (7); the five refusal cases fail on the old routes. `channels-route.test.ts` was updated for the new
   lookups. Found while moving; filed as a p1.
+
+## Batch B9 (3 routes), checked locally
+
+Moved spaces, branding and endpoint-monitors. New: `endpoint-monitors`; additions to spaces (active and non-archived lists, member functions, approval
+settings, `spaceExistsInOrg`), announcements (`createDraftCopy`) and orgs (branding, sending domain, custom domain).
+
+Per-query `orgId` check (requirement 10):
+
+- Copied unchanged: space reads and updates, member reads and writes (scoped through the space the route checked), branding and domain updates, monitor
+  CRUD, pause, resume, results, history, incidents and maintenance windows (scoped through the monitor the route checked).
+- Tightened, same behaviour: maintenance window delete and member lookups keep the parent check; the announcement copy reuses `getAnnouncement` with `orgId`.
+- Tests: the existing endpoint-monitors (18, real database), branding (8, real database) and spaces tests pass; spaces needed its repository mocks widened
+  and one lookup (`spaceExistsInOrg`) kept as a direct database query because the leave test drives it that way. New tests that pass on both the old and the
+  new code: `spaces-management.test.ts` (10) and `branding-domains.test.ts` (6).
+- Findings, not changed here (they need a policy decision): the space member, approval and archive endpoints have no role check, so any member can make
+  themselves a space admin (p1); branding has no role check and no custom-domain uniqueness check (p2).

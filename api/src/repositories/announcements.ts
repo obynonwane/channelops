@@ -152,3 +152,22 @@ export async function listRecentAckTimes(db: Db, orgId: string, limit: number) {
     .where(eq(announcements.orgId, orgId))
     .limit(limit);
 }
+
+/** A draft copy of an announcement in another space, for the cross-space send. Returns the new id. */
+export async function createDraftCopy(
+  db: Db,
+  data: {
+    orgId: string;
+    spaceId: string;
+    createdBy: string;
+    title: string;
+    source: string;
+    emailSubject: string | null;
+  },
+) {
+  const [copy] = await db
+    .insert(announcements)
+    .values({ ...data, status: 'draft' })
+    .returning({ id: announcements.id });
+  return copy?.id;
+}

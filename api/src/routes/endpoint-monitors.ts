@@ -1,10 +1,23 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import { eq, and, desc, gte, sql } from 'drizzle-orm';
 import { getDb } from '../database.js';
 import { orgContext } from '../middleware/org-context.js';
-import { endpointMonitors, endpointMonitorResults, endpointMonitorMaintenanceWindows, users } from '../db/index.js';
+import { getEndpointMonitor } from '../repositories/endpoint-monitor-mappings.js';
+import {
+  createEndpointMonitor,
+  createMaintenanceWindow,
+  deleteEndpointMonitor,
+  deleteMaintenanceWindow,
+  getMaintenanceWindow,
+  getMonitorDailyUptime,
+  listEndpointMonitors,
+  listMaintenanceWindows,
+  listMonitorResultsSince,
+  listRecentMonitorResults,
+  setEndpointMonitorPaused,
+  updateEndpointMonitor,
+} from '../repositories/endpoint-monitors.js';
 import type { HonoEnv } from '../hono-types.js';
 
 export const endpointMonitorsRoute = new Hono<HonoEnv>();
@@ -54,10 +67,7 @@ const maintenanceWindowSchema = z.object({
 endpointMonitorsRoute.get('/', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
-  const monitors = await db.query.endpointMonitors.findMany({
-    where: eq(endpointMonitors.orgId, orgId),
-    orderBy: [desc(endpointMonitors.createdAt)],
-  });
+  const monitors = await listEndpointMonitors(db, orgId);
   return c.json({ monitors });
 });
 
@@ -67,39 +77,35 @@ endpointMonitorsRoute.post('/', orgContext, zValidator('json', createMonitorSche
   const body = c.req.valid('json');
   const db = getDb();
 
-  const [monitor] = await db
-    .insert(endpointMonitors)
-    .values({
-      orgId,
-      name: body.name,
-      url: body.url,
-      method: body.method,
-      intervalSeconds: body.intervalSeconds,
-      timeoutMs: body.timeoutMs,
-      expectedStatus: body.expectedStatus,
-      ...(body.headers && { headers: body.headers }),
-      ...(body.body !== undefined && { body: body.body }),
-      ...(body.alertContacts && { alertContacts: body.alertContacts }),
-      alertOnRecovery: body.alertOnRecovery,
-      failThreshold: body.failThreshold,
-      alertCooldownMinutes: body.alertCooldownMinutes,
-      checkType: body.checkType,
-      ...(body.checkBodyContains && { checkBodyContains: body.checkBodyContains }),
-      ...(body.checkJsonPath && { checkJsonPath: body.checkJsonPath }),
-      ...(body.checkJsonOperator && { checkJsonOperator: body.checkJsonOperator }),
-      ...(body.checkJsonValue && { checkJsonValue: body.checkJsonValue }),
-      ...(body.checkResponseTimeMs && { checkResponseTimeMs: body.checkResponseTimeMs }),
-      authType: body.authType,
-      ...(body.authHeaderName && { authHeaderName: body.authHeaderName }),
-      ...(body.authHeaderValue && { authHeaderValue: body.authHeaderValue }),
-      ...(body.authUsername && { authUsername: body.authUsername }),
-      ...(body.authPassword && { authPassword: body.authPassword }),
-      ...(body.authQueryParam && { authQueryParam: body.authQueryParam }),
-      ...(body.authQueryValue && { authQueryValue: body.authQueryValue }),
-      ...(body.alertChannelIds && { alertChannelIds: body.alertChannelIds }),
-      ...(body.partnerId && { partnerId: body.partnerId }),
-    })
-    .returning();
+  const monitor = await createEndpointMonitor(db, orgId, {
+    name: body.name,
+    url: body.url,
+    method: body.method,
+    intervalSeconds: body.intervalSeconds,
+    timeoutMs: body.timeoutMs,
+    expectedStatus: body.expectedStatus,
+    ...(body.headers && { headers: body.headers }),
+    ...(body.body !== undefined && { body: body.body }),
+    ...(body.alertContacts && { alertContacts: body.alertContacts }),
+    alertOnRecovery: body.alertOnRecovery,
+    failThreshold: body.failThreshold,
+    alertCooldownMinutes: body.alertCooldownMinutes,
+    checkType: body.checkType,
+    ...(body.checkBodyContains && { checkBodyContains: body.checkBodyContains }),
+    ...(body.checkJsonPath && { checkJsonPath: body.checkJsonPath }),
+    ...(body.checkJsonOperator && { checkJsonOperator: body.checkJsonOperator }),
+    ...(body.checkJsonValue && { checkJsonValue: body.checkJsonValue }),
+    ...(body.checkResponseTimeMs && { checkResponseTimeMs: body.checkResponseTimeMs }),
+    authType: body.authType,
+    ...(body.authHeaderName && { authHeaderName: body.authHeaderName }),
+    ...(body.authHeaderValue && { authHeaderValue: body.authHeaderValue }),
+    ...(body.authUsername && { authUsername: body.authUsername }),
+    ...(body.authPassword && { authPassword: body.authPassword }),
+    ...(body.authQueryParam && { authQueryParam: body.authQueryParam }),
+    ...(body.authQueryValue && { authQueryValue: body.authQueryValue }),
+    ...(body.alertChannelIds && { alertChannelIds: body.alertChannelIds }),
+    ...(body.partnerId && { partnerId: body.partnerId }),
+  });
 
   return c.json({ monitor }, 201);
 });
@@ -110,21 +116,12 @@ endpointMonitorsRoute.get('/:id', orgContext, async (c) => {
   const { id } = c.req.param();
   const db = getDb();
 
-  const monitor = await db.query.endpointMonitors.findFirst({
-    where: and(eq(endpointMonitors.id, id), eq(endpointMonitors.orgId, orgId)),
-  });
+  const monitor = await getEndpointMonitor(db, orgId, id);
   if (!monitor) return c.json({ error: 'Not found' }, 404);
 
-  const results = await db.query.endpointMonitorResults.findMany({
-    where: eq(endpointMonitorResults.monitorId, id),
-    orderBy: [desc(endpointMonitorResults.checkedAt)],
-    limit: 100,
-  });
+  const results = await listRecentMonitorResults(db, id, 100);
 
-  const windows = await db.query.endpointMonitorMaintenanceWindows.findMany({
-    where: eq(endpointMonitorMaintenanceWindows.monitorId, id),
-    orderBy: [desc(endpointMonitorMaintenanceWindows.startsAt)],
-  });
+  const windows = await listMaintenanceWindows(db, id);
 
   return c.json({ monitor, results, maintenanceWindows: windows });
 });
@@ -136,28 +133,22 @@ endpointMonitorsRoute.patch('/:id', orgContext, zValidator('json', updateMonitor
   const body = c.req.valid('json');
   const db = getDb();
 
-  const existing = await db.query.endpointMonitors.findFirst({
-    where: and(eq(endpointMonitors.id, id), eq(endpointMonitors.orgId, orgId)),
-  });
+  const existing = await getEndpointMonitor(db, orgId, id);
   if (!existing) return c.json({ error: 'Not found' }, 404);
 
-  const [updated] = await db
-    .update(endpointMonitors)
-    .set({
-      ...(body.name !== undefined && { name: body.name }),
-      ...(body.url !== undefined && { url: body.url }),
-      ...(body.method !== undefined && { method: body.method }),
-      ...(body.intervalSeconds !== undefined && { intervalSeconds: body.intervalSeconds }),
-      ...(body.timeoutMs !== undefined && { timeoutMs: body.timeoutMs }),
-      ...(body.expectedStatus !== undefined && { expectedStatus: body.expectedStatus }),
-      ...(body.headers !== undefined && { headers: body.headers }),
-      ...(body.body !== undefined && { body: body.body }),
-      ...(body.alertContacts !== undefined && { alertContacts: body.alertContacts }),
-      ...(body.alertOnRecovery !== undefined && { alertOnRecovery: body.alertOnRecovery }),
-      ...(body.failThreshold !== undefined && { failThreshold: body.failThreshold }),
-    })
-    .where(and(eq(endpointMonitors.id, id), eq(endpointMonitors.orgId, orgId)))
-    .returning();
+  const updated = await updateEndpointMonitor(db, orgId, id, {
+    ...(body.name !== undefined && { name: body.name }),
+    ...(body.url !== undefined && { url: body.url }),
+    ...(body.method !== undefined && { method: body.method }),
+    ...(body.intervalSeconds !== undefined && { intervalSeconds: body.intervalSeconds }),
+    ...(body.timeoutMs !== undefined && { timeoutMs: body.timeoutMs }),
+    ...(body.expectedStatus !== undefined && { expectedStatus: body.expectedStatus }),
+    ...(body.headers !== undefined && { headers: body.headers }),
+    ...(body.body !== undefined && { body: body.body }),
+    ...(body.alertContacts !== undefined && { alertContacts: body.alertContacts }),
+    ...(body.alertOnRecovery !== undefined && { alertOnRecovery: body.alertOnRecovery }),
+    ...(body.failThreshold !== undefined && { failThreshold: body.failThreshold }),
+  });
 
   return c.json({ monitor: updated });
 });
@@ -168,12 +159,10 @@ endpointMonitorsRoute.delete('/:id', orgContext, async (c) => {
   const { id } = c.req.param();
   const db = getDb();
 
-  const existing = await db.query.endpointMonitors.findFirst({
-    where: and(eq(endpointMonitors.id, id), eq(endpointMonitors.orgId, orgId)),
-  });
+  const existing = await getEndpointMonitor(db, orgId, id);
   if (!existing) return c.json({ error: 'Not found' }, 404);
 
-  await db.delete(endpointMonitors).where(and(eq(endpointMonitors.id, id), eq(endpointMonitors.orgId, orgId)));
+  await deleteEndpointMonitor(db, orgId, id);
   return c.json({ ok: true });
 });
 
@@ -183,15 +172,10 @@ endpointMonitorsRoute.post('/:id/pause', orgContext, async (c) => {
   const { id } = c.req.param();
   const db = getDb();
 
-  const existing = await db.query.endpointMonitors.findFirst({
-    where: and(eq(endpointMonitors.id, id), eq(endpointMonitors.orgId, orgId)),
-  });
+  const existing = await getEndpointMonitor(db, orgId, id);
   if (!existing) return c.json({ error: 'Not found' }, 404);
 
-  await db
-    .update(endpointMonitors)
-    .set({ paused: true })
-    .where(and(eq(endpointMonitors.id, id), eq(endpointMonitors.orgId, orgId)));
+  await setEndpointMonitorPaused(db, orgId, id, true);
 
   return c.json({ ok: true, paused: true });
 });
@@ -202,15 +186,10 @@ endpointMonitorsRoute.post('/:id/resume', orgContext, async (c) => {
   const { id } = c.req.param();
   const db = getDb();
 
-  const existing = await db.query.endpointMonitors.findFirst({
-    where: and(eq(endpointMonitors.id, id), eq(endpointMonitors.orgId, orgId)),
-  });
+  const existing = await getEndpointMonitor(db, orgId, id);
   if (!existing) return c.json({ error: 'Not found' }, 404);
 
-  await db
-    .update(endpointMonitors)
-    .set({ paused: false })
-    .where(and(eq(endpointMonitors.id, id), eq(endpointMonitors.orgId, orgId)));
+  await setEndpointMonitorPaused(db, orgId, id, false);
 
   return c.json({ ok: true, paused: false });
 });
@@ -221,25 +200,13 @@ endpointMonitorsRoute.get('/:id/history', orgContext, async (c) => {
   const { id } = c.req.param();
   const db = getDb();
 
-  const monitor = await db.query.endpointMonitors.findFirst({
-    where: and(eq(endpointMonitors.id, id), eq(endpointMonitors.orgId, orgId)),
-  });
+  const monitor = await getEndpointMonitor(db, orgId, id);
   if (!monitor) return c.json({ error: 'Not found' }, 404);
 
   const since = new Date();
   since.setDate(since.getDate() - 90);
 
-  const rows = await db
-    .select({
-      day: sql<string>`DATE(checked_at AT TIME ZONE 'UTC')`,
-      total: sql<number>`COUNT(*)::int`,
-      upCount: sql<number>`SUM(CASE WHEN is_up THEN 1 ELSE 0 END)::int`,
-      avgResponseMs: sql<number>`ROUND(AVG(response_time_ms))::int`,
-    })
-    .from(endpointMonitorResults)
-    .where(and(eq(endpointMonitorResults.monitorId, id), gte(endpointMonitorResults.checkedAt, since)))
-    .groupBy(sql`DATE(checked_at AT TIME ZONE 'UTC')`)
-    .orderBy(sql`DATE(checked_at AT TIME ZONE 'UTC')`);
+  const rows = await getMonitorDailyUptime(db, id, since);
 
   const history = rows.map((r) => ({
     day: r.day,
@@ -257,19 +224,14 @@ endpointMonitorsRoute.get('/:id/incidents', orgContext, async (c) => {
   const { id } = c.req.param();
   const db = getDb();
 
-  const monitor = await db.query.endpointMonitors.findFirst({
-    where: and(eq(endpointMonitors.id, id), eq(endpointMonitors.orgId, orgId)),
-  });
+  const monitor = await getEndpointMonitor(db, orgId, id);
   if (!monitor) return c.json({ error: 'Not found' }, 404);
 
   // Pull results ordered chronologically, find contiguous down runs
   const since = new Date();
   since.setDate(since.getDate() - 90);
 
-  const results = await db.query.endpointMonitorResults.findMany({
-    where: and(eq(endpointMonitorResults.monitorId, id), gte(endpointMonitorResults.checkedAt, since)),
-    orderBy: [endpointMonitorResults.checkedAt],
-  });
+  const results = await listMonitorResultsSince(db, id, since);
 
   type Incident = { start: Date; end: Date | null; durationMs: number | null };
   const incidents: Incident[] = [];
@@ -303,25 +265,20 @@ endpointMonitorsRoute.post('/:id/maintenance', orgContext, zValidator('json', ma
   const body = c.req.valid('json');
   const db = getDb();
 
-  const monitor = await db.query.endpointMonitors.findFirst({
-    where: and(eq(endpointMonitors.id, id), eq(endpointMonitors.orgId, orgId)),
-  });
+  const monitor = await getEndpointMonitor(db, orgId, id);
   if (!monitor) return c.json({ error: 'Not found' }, 404);
 
   if (new Date(body.endsAt) <= new Date(body.startsAt)) {
     return c.json({ error: 'ends_at must be after starts_at' }, 400);
   }
 
-  const [window] = await db
-    .insert(endpointMonitorMaintenanceWindows)
-    .values({
-      monitorId: id,
-      ...(body.label && { label: body.label }),
-      startsAt: new Date(body.startsAt),
-      endsAt: new Date(body.endsAt),
-      createdBy: userId,
-    })
-    .returning();
+  const window = await createMaintenanceWindow(db, {
+    monitorId: id,
+    ...(body.label && { label: body.label }),
+    startsAt: new Date(body.startsAt),
+    endsAt: new Date(body.endsAt),
+    createdBy: userId,
+  });
 
   return c.json({ window }, 201);
 });
@@ -331,17 +288,13 @@ endpointMonitorsRoute.delete('/:id/maintenance/:windowId', orgContext, async (c)
   const { id, windowId } = c.req.param();
   const db = getDb();
 
-  const monitor = await db.query.endpointMonitors.findFirst({
-    where: and(eq(endpointMonitors.id, id), eq(endpointMonitors.orgId, orgId)),
-  });
+  const monitor = await getEndpointMonitor(db, orgId, id);
   if (!monitor) return c.json({ error: 'Not found' }, 404);
 
-  const existing = await db.query.endpointMonitorMaintenanceWindows.findFirst({
-    where: and(eq(endpointMonitorMaintenanceWindows.id, windowId), eq(endpointMonitorMaintenanceWindows.monitorId, id)),
-  });
+  const existing = await getMaintenanceWindow(db, id, windowId);
   if (!existing) return c.json({ error: 'Maintenance window not found' }, 404);
 
-  await db.delete(endpointMonitorMaintenanceWindows).where(eq(endpointMonitorMaintenanceWindows.id, windowId));
+  await deleteMaintenanceWindow(db, id, windowId);
 
   return c.json({ ok: true });
 });
@@ -352,9 +305,7 @@ endpointMonitorsRoute.post('/:id/test', orgContext, async (c) => {
   const { id } = c.req.param();
   const db = getDb();
 
-  const monitor = await db.query.endpointMonitors.findFirst({
-    where: and(eq(endpointMonitors.id, id), eq(endpointMonitors.orgId, orgId)),
-  });
+  const monitor = await getEndpointMonitor(db, orgId, id);
   if (!monitor) return c.json({ error: 'Not found' }, 404);
 
   // Build headers with auth

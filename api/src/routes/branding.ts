@@ -1,10 +1,17 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import { eq, and } from 'drizzle-orm';
 import { resolveTxt } from 'node:dns/promises';
 import { getDb } from '../database.js';
-import { orgs } from '../db/index.js';
+import {
+  clearOrgCustomDomain,
+  clearOrgEmailDomain,
+  getOrg,
+  markOrgCustomDomainVerified,
+  registerOrgEmailDomain,
+  setOrgEmailDomainVerified,
+  updateOrgBranding,
+} from '../repositories/orgs.js';
 import { orgContext } from '../middleware/org-context.js';
 import { checkFeature } from '../middleware/plan-limits.js';
 import type { HonoEnv } from '../hono-types.js';
@@ -19,18 +26,7 @@ brandingRoute.get('/', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
-  const org = await db.query.orgs.findFirst({
-    where: eq(orgs.id, orgId),
-    columns: {
-      displayName: true,
-      logoUrl: true,
-      emailFromName: true,
-      emailDomain: true,
-      emailDomainVerified: true,
-      customDomain: true,
-      plan: true,
-    },
-  });
+  const org = await getOrg(db, orgId);
 
   if (!org) return c.json({ error: 'Organisation not found' }, 404);
 
@@ -85,14 +81,7 @@ brandingRoute.patch('/', zValidator('json', patchSchema), async (c) => {
     return c.json({ error: 'No fields to update' }, 400);
   }
 
-  const [updated] = await db.update(orgs).set(updates).where(eq(orgs.id, orgId)).returning({
-    displayName: orgs.displayName,
-    logoUrl: orgs.logoUrl,
-    emailFromName: orgs.emailFromName,
-    emailDomain: orgs.emailDomain,
-    emailDomainVerified: orgs.emailDomainVerified,
-    customDomain: orgs.customDomain,
-  });
+  const updated = await updateOrgBranding(db, orgId, updates);
 
   return c.json({ branding: updated });
 });
@@ -156,10 +145,7 @@ brandingRoute.post('/email-domain', zValidator('json', emailDomainSchema), async
     return c.json({ error: err instanceof Error ? err.message : 'Plan limit exceeded' }, 402);
   }
 
-  const org = await db.query.orgs.findFirst({
-    where: eq(orgs.id, orgId),
-    columns: { emailDomainResendId: true },
-  });
+  const org = await getOrg(db, orgId);
 
   // Remove existing Resend domain if one was already registered
   const resendKey = process.env['RESEND_API_KEY'];
@@ -181,14 +167,7 @@ brandingRoute.post('/email-domain', zValidator('json', emailDomainSchema), async
     return c.json({ error: err instanceof Error ? err.message : 'Failed to register domain' }, 502);
   }
 
-  await db
-    .update(orgs)
-    .set({
-      emailDomain: domain,
-      emailDomainVerified: false,
-      emailDomainResendId: resendDomain.id,
-    })
-    .where(eq(orgs.id, orgId));
+  await registerOrgEmailDomain(db, orgId, domain, resendDomain.id);
 
   return c.json({ domain: resendDomain }, 201);
 });
@@ -197,10 +176,7 @@ brandingRoute.get('/email-domain/dns', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
-  const org = await db.query.orgs.findFirst({
-    where: eq(orgs.id, orgId),
-    columns: { emailDomain: true, emailDomainVerified: true, emailDomainResendId: true },
-  });
+  const org = await getOrg(db, orgId);
 
   if (!org?.emailDomainResendId) {
     return c.json({ error: 'No email domain registered' }, 404);
@@ -216,7 +192,7 @@ brandingRoute.get('/email-domain/dns', async (c) => {
   // Sync verified state to DB
   const isVerified = resendDomain.status === 'verified';
   if (isVerified !== org.emailDomainVerified) {
-    await db.update(orgs).set({ emailDomainVerified: isVerified }).where(eq(orgs.id, orgId));
+    await setOrgEmailDomainVerified(db, orgId, isVerified);
   }
 
   return c.json({
@@ -231,10 +207,7 @@ brandingRoute.post('/email-domain/verify', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
-  const org = await db.query.orgs.findFirst({
-    where: eq(orgs.id, orgId),
-    columns: { emailDomain: true, emailDomainResendId: true },
-  });
+  const org = await getOrg(db, orgId);
 
   if (!org?.emailDomainResendId) {
     return c.json({ error: 'No email domain registered' }, 404);
@@ -253,8 +226,7 @@ brandingRoute.post('/email-domain/verify', async (c) => {
   }
 
   const isVerified = resendDomain.status === 'verified';
-  await db.update(orgs).set({ emailDomainVerified: isVerified }).where(eq(orgs.id, orgId));
-
+  await setOrgEmailDomainVerified(db, orgId, isVerified);
   return c.json({ domain: org.emailDomain, status: resendDomain.status, verified: isVerified });
 });
 
@@ -262,10 +234,7 @@ brandingRoute.delete('/email-domain', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
-  const org = await db.query.orgs.findFirst({
-    where: eq(orgs.id, orgId),
-    columns: { emailDomainResendId: true },
-  });
+  const org = await getOrg(db, orgId);
 
   const deleteKey = process.env['RESEND_API_KEY'];
   if (deleteKey && org?.emailDomainResendId) {
@@ -279,10 +248,7 @@ brandingRoute.delete('/email-domain', async (c) => {
     }
   }
 
-  await db
-    .update(orgs)
-    .set({ emailDomain: null, emailDomainVerified: false, emailDomainResendId: null })
-    .where(eq(orgs.id, orgId));
+  await clearOrgEmailDomain(db, orgId);
 
   return c.json({ ok: true });
 });
@@ -293,10 +259,7 @@ brandingRoute.get('/custom-domain', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
-  const org = await db.query.orgs.findFirst({
-    where: eq(orgs.id, orgId),
-    columns: { customDomain: true, customDomainVerified: true, customDomainVerifiedAt: true },
-  });
+  const org = await getOrg(db, orgId);
 
   if (!org) return c.json({ error: 'Organisation not found' }, 404);
 
@@ -337,10 +300,7 @@ brandingRoute.post('/custom-domain/verify', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
-  const org = await db.query.orgs.findFirst({
-    where: eq(orgs.id, orgId),
-    columns: { customDomain: true },
-  });
+  const org = await getOrg(db, orgId);
 
   if (!org?.customDomain) {
     return c.json({ error: 'No custom domain configured' }, 400);
@@ -358,10 +318,7 @@ brandingRoute.post('/custom-domain/verify', async (c) => {
     verified = flat.some((r) => r === expectedTxt);
     if (verified) {
       message = 'Domain verified successfully.';
-      await db
-        .update(orgs)
-        .set({ customDomainVerified: true, customDomainVerifiedAt: new Date() })
-        .where(eq(orgs.id, orgId));
+      await markOrgCustomDomainVerified(db, orgId);
     }
   } catch {
     message = 'Could not look up DNS record. Make sure the TXT record has been added.';
@@ -376,10 +333,7 @@ brandingRoute.delete('/custom-domain', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
-  await db
-    .update(orgs)
-    .set({ customDomain: null, customDomainVerified: false, customDomainVerifiedAt: null })
-    .where(eq(orgs.id, orgId));
+  await clearOrgCustomDomain(db, orgId);
 
   return c.json({ ok: true });
 });

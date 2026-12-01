@@ -1,12 +1,31 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import { eq, and, ne, isNull, asc } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { spaces, spaceMembers, users, channels, announcements, orgEmailDomains } from '../db/index.js';
+import { createDraftCopy, getAnnouncement } from '../repositories/announcements.js';
+import { getEmailDomain } from '../repositories/org-email-domains.js';
+import { getUserInOrg, getUserOrgRole, listOrgUsers } from '../repositories/users.js';
 import { orgContext } from '../middleware/org-context.js';
 import { checkSpaceLimit } from '../middleware/plan-limits.js';
-import { listSpacesForUser, createSpace, getSpace } from '../repositories/spaces.js';
+import {
+  createSpace,
+  createSpaceMember,
+  getActiveSpace,
+  getSpace,
+  getSpaceMember,
+  joinSpaceAsOperator,
+  listActiveSpaces,
+  listNonArchivedSpaces,
+  listSpaceMembers,
+  listSpacesForUser,
+  listUserSpaceIds,
+  removeSpaceMember,
+  spaceExistsInOrg,
+  updateSpace,
+  updateSpaceApprovalSettings,
+  updateSpaceMemberRole,
+} from '../repositories/spaces.js';
+import type { SpaceChanges } from '../repositories/spaces.js';
 import type { HonoEnv } from '../hono-types.js';
 
 export const spacesRoute = new Hono<HonoEnv>();
@@ -27,15 +46,9 @@ spacesRoute.get('/directory', async (c) => {
   const userId = c.get('userId');
   const db = getDb();
 
-  const allSpaces = await db.query.spaces.findMany({
-    where: and(eq(spaces.orgId, orgId), eq(spaces.status, 'active')),
-    orderBy: asc(spaces.createdAt),
-  });
+  const allSpaces = await listActiveSpaces(db, orgId);
 
-  const memberships = await db.query.spaceMembers.findMany({
-    where: eq(spaceMembers.userId, userId),
-    columns: { spaceId: true },
-  });
+  const memberships = await listUserSpaceIds(db, userId);
   const memberSet = new Set(memberships.map((m) => m.spaceId));
 
   return c.json({
@@ -97,19 +110,15 @@ spacesRoute.patch('/:id', zValidator('json', updateSpaceSchema), async (c) => {
   const existing = await getSpace(db, id, orgId);
   if (!existing) return c.json({ error: 'Not found' }, 404);
 
-  const [updated] = await db
-    .update(spaces)
-    .set({
-      ...(body.name !== undefined && { name: body.name }),
-      ...(body.description !== undefined && { description: body.description }),
-      ...(body.approvalMode !== undefined && { approvalMode: body.approvalMode }),
-      ...(body.status !== undefined && {
-        status: body.status,
-        archivedAt: body.status === 'archived' ? new Date() : null,
-      }),
-    })
-    .where(and(eq(spaces.id, id), eq(spaces.orgId, orgId)))
-    .returning();
+  const updated = await updateSpace(db, orgId, id, {
+    ...(body.name !== undefined && { name: body.name }),
+    ...(body.description !== undefined && { description: body.description }),
+    ...(body.approvalMode !== undefined && { approvalMode: body.approvalMode }),
+    ...(body.status !== undefined && {
+      status: body.status,
+      archivedAt: body.status === 'archived' ? new Date() : null,
+    }),
+  });
 
   return c.json({ space: updated });
 });
@@ -122,15 +131,10 @@ spacesRoute.post('/:id/join', async (c) => {
   const id = c.req.param('id');
   const db = getDb();
 
-  const space = await db.query.spaces.findFirst({
-    where: and(eq(spaces.id, id), eq(spaces.orgId, orgId), eq(spaces.status, 'active')),
-  });
+  const space = await getActiveSpace(db, orgId, id);
   if (!space) return c.json({ error: 'Space not found' }, 404);
 
-  await db
-    .insert(spaceMembers)
-    .values({ spaceId: id, userId, role: 'space_operator', addedBy: userId })
-    .onConflictDoNothing();
+  await joinSpaceAsOperator(db, id, userId);
 
   return c.json({ ok: true });
 });
@@ -143,12 +147,9 @@ spacesRoute.post('/:id/leave', async (c) => {
   const id = c.req.param('id');
   const db = getDb();
 
-  const space = await db.query.spaces.findFirst({
-    where: and(eq(spaces.id, id), eq(spaces.orgId, orgId)),
-  });
-  if (!space) return c.json({ error: 'Space not found' }, 404);
+  if (!(await spaceExistsInOrg(db, orgId, id))) return c.json({ error: 'Space not found' }, 404);
 
-  await db.delete(spaceMembers).where(and(eq(spaceMembers.spaceId, id), eq(spaceMembers.userId, userId)));
+  await removeSpaceMember(db, id, userId);
 
   return c.json({ ok: true });
 });
@@ -166,12 +167,10 @@ spacesRoute.get('/:id/members', async (c) => {
   const space = await getSpace(db, spaceId, orgId);
   if (!space) return c.json({ error: 'Not found' }, 404);
 
-  const members = await db.query.spaceMembers.findMany({
-    where: eq(spaceMembers.spaceId, spaceId),
-  });
+  const members = await listSpaceMembers(db, spaceId);
 
   const userIds = members.map((m) => m.userId);
-  const memberUsers = userIds.length > 0 ? await db.query.users.findMany({ where: eq(users.orgId, orgId) }) : [];
+  const memberUsers = userIds.length > 0 ? await listOrgUsers(db, orgId) : [];
   const userMap = new Map(memberUsers.map((u) => [u.id, u]));
 
   const result = members.map((m) => {
@@ -204,25 +203,13 @@ spacesRoute.post('/:id/members', zValidator('json', addMemberSchema), async (c) 
   const space = await getSpace(db, spaceId, orgId);
   if (!space) return c.json({ error: 'Not found' }, 404);
 
-  const targetUser = await db.query.users.findFirst({
-    where: and(eq(users.id, userId), eq(users.orgId, orgId)),
-  });
+  const targetUser = await getUserInOrg(db, orgId, userId);
   if (!targetUser) return c.json({ error: 'User not found in this organisation' }, 404);
 
-  const existing = await db.query.spaceMembers.findFirst({
-    where: and(eq(spaceMembers.spaceId, spaceId), eq(spaceMembers.userId, userId)),
-  });
+  const existing = await getSpaceMember(db, spaceId, userId);
   if (existing) return c.json({ error: 'User is already a member of this space' }, 409);
 
-  const [member] = await db
-    .insert(spaceMembers)
-    .values({
-      spaceId,
-      userId,
-      role,
-      addedBy: currentUserId,
-    })
-    .returning();
+  const member = await createSpaceMember(db, { spaceId, userId, role, addedBy: currentUserId });
 
   return c.json({ member }, 201);
 });
@@ -242,16 +229,10 @@ spacesRoute.patch('/:id/members/:userId', zValidator('json', updateMemberSchema)
   const space = await getSpace(db, spaceId, orgId);
   if (!space) return c.json({ error: 'Not found' }, 404);
 
-  const existing = await db.query.spaceMembers.findFirst({
-    where: and(eq(spaceMembers.spaceId, spaceId), eq(spaceMembers.userId, targetUserId)),
-  });
+  const existing = await getSpaceMember(db, spaceId, targetUserId);
   if (!existing) return c.json({ error: 'Member not found' }, 404);
 
-  const [updated] = await db
-    .update(spaceMembers)
-    .set({ role })
-    .where(and(eq(spaceMembers.spaceId, spaceId), eq(spaceMembers.userId, targetUserId)))
-    .returning();
+  const updated = await updateSpaceMemberRole(db, spaceId, targetUserId, role);
 
   return c.json({ member: updated });
 });
@@ -266,12 +247,10 @@ spacesRoute.delete('/:id/members/:userId', async (c) => {
   const space = await getSpace(db, spaceId, orgId);
   if (!space) return c.json({ error: 'Not found' }, 404);
 
-  const existing = await db.query.spaceMembers.findFirst({
-    where: and(eq(spaceMembers.spaceId, spaceId), eq(spaceMembers.userId, targetUserId)),
-  });
+  const existing = await getSpaceMember(db, spaceId, targetUserId);
   if (!existing) return c.json({ error: 'Member not found' }, 404);
 
-  await db.delete(spaceMembers).where(and(eq(spaceMembers.spaceId, spaceId), eq(spaceMembers.userId, targetUserId)));
+  await removeSpaceMember(db, spaceId, targetUserId);
 
   return c.json({ deleted: true });
 });
@@ -284,10 +263,7 @@ spacesRoute.get('/:id/approval-settings', async (c) => {
   const spaceId = c.req.param('id');
   const db = getDb();
 
-  const space = await db.query.spaces.findFirst({
-    where: and(eq(spaces.id, spaceId), eq(spaces.orgId, orgId)),
-    columns: { approvalMode: true, approvalQuorum: true, approvalDesignated: true },
-  });
+  const space = await getSpace(db, spaceId, orgId);
   if (!space) return c.json({ error: 'Not found' }, 404);
 
   const designated = space.approvalDesignated ? (JSON.parse(space.approvalDesignated) as string[]) : null;
@@ -312,9 +288,7 @@ spacesRoute.patch('/:id/approval-settings', zValidator('json', approvalSettingsS
   const db = getDb();
   const body = c.req.valid('json');
 
-  const space = await db.query.spaces.findFirst({
-    where: and(eq(spaces.id, spaceId), eq(spaces.orgId, orgId)),
-  });
+  const space = await getSpace(db, spaceId, orgId);
   if (!space) return c.json({ error: 'Not found' }, 404);
 
   const updates: Record<string, unknown> = {};
@@ -326,15 +300,7 @@ spacesRoute.patch('/:id/approval-settings', zValidator('json', approvalSettingsS
 
   if (Object.keys(updates).length === 0) return c.json({ error: 'Nothing to update' }, 400);
 
-  const [updated] = await db
-    .update(spaces)
-    .set(updates)
-    .where(and(eq(spaces.id, spaceId), eq(spaces.orgId, orgId)))
-    .returning({
-      approvalMode: spaces.approvalMode,
-      approvalQuorum: spaces.approvalQuorum,
-      approvalDesignated: spaces.approvalDesignated,
-    });
+  const updated = await updateSpaceApprovalSettings(db, orgId, spaceId, updates);
 
   if (!updated) return c.json({ error: 'Update failed' }, 500);
 
@@ -361,19 +327,16 @@ spacesRoute.post('/:id/archive', async (c) => {
   if (space.status === 'archived') return c.json({ error: 'Space is already archived' }, 400);
 
   // Cannot archive the last active space
-  const activeSpaces = await db.query.spaces.findMany({
-    where: and(eq(spaces.orgId, orgId), ne(spaces.status, 'archived')),
-    columns: { id: true },
-  });
+  const activeSpaces = await listNonArchivedSpaces(db, orgId);
   if (activeSpaces.length <= 1) {
     return c.json({ error: 'You cannot archive your last active Space. Create another Space first.' }, 400);
   }
 
-  const [updated] = await db
-    .update(spaces)
-    .set({ status: 'archived', archivedAt: new Date(), archivedBy: userId })
-    .where(and(eq(spaces.id, spaceId), eq(spaces.orgId, orgId)))
-    .returning();
+  const updated = await updateSpace(db, orgId, spaceId, {
+    status: 'archived',
+    archivedAt: new Date(),
+    archivedBy: userId,
+  });
 
   return c.json({ space: updated });
 });
@@ -388,11 +351,7 @@ spacesRoute.post('/:id/unarchive', async (c) => {
   if (!space) return c.json({ error: 'Not found' }, 404);
   if (space.status !== 'archived') return c.json({ error: 'Space is not archived' }, 400);
 
-  const [updated] = await db
-    .update(spaces)
-    .set({ status: 'active', archivedAt: null, archivedBy: null })
-    .where(and(eq(spaces.id, spaceId), eq(spaces.orgId, orgId)))
-    .returning();
+  const updated = await updateSpace(db, orgId, spaceId, { status: 'active', archivedAt: null, archivedBy: null });
 
   return c.json({ space: updated });
 });
@@ -412,29 +371,20 @@ spacesRoute.post('/cross-space-send', zValidator('json', crossSpaceSendSchema), 
   const db = getDb();
 
   // Only org admins/owners may cross-space send
-  const user = await db.query.users.findFirst({
-    where: and(eq(users.id, userId), eq(users.orgId, orgId)),
-    columns: { orgRole: true },
-  });
+  const user = await getUserOrgRole(db, userId, orgId);
   if (!user?.orgRole || !['org_owner', 'org_admin'].includes(user.orgRole)) {
     return c.json({ error: 'Only Org Admins and Owners can send to all Spaces' }, 403);
   }
 
   // Validate the source announcement belongs to this org
-  const source = await db.query.announcements.findFirst({
-    where: and(eq(announcements.id, announcementId), eq(announcements.orgId, orgId)),
-  });
+  const source = await getAnnouncement(db, announcementId, orgId);
   if (!source) return c.json({ error: 'Announcement not found' }, 404);
   if (!['draft', 'approved'].includes(source.status)) {
     return c.json({ error: 'Only draft or approved announcements can be cross-space sent' }, 400);
   }
 
   // Get all active spaces
-  const activeSpaces = await db.query.spaces.findMany({
-    where: and(eq(spaces.orgId, orgId), ne(spaces.status, 'archived')),
-    columns: { id: true, name: true },
-  });
-
+  const activeSpaces = await listNonArchivedSpaces(db, orgId);
   if (activeSpaces.length === 0) {
     return c.json({ error: 'No active Spaces found' }, 400);
   }
@@ -448,19 +398,15 @@ spacesRoute.post('/cross-space-send', zValidator('json', crossSpaceSendSchema), 
       continue;
     }
     // Insert a copy for this space
-    const [copy] = await db
-      .insert(announcements)
-      .values({
-        orgId,
-        spaceId: sp.id,
-        createdBy: userId,
-        title: source.title,
-        source: source.source,
-        status: 'draft',
-        emailSubject: source.emailSubject,
-      })
-      .returning({ id: announcements.id });
-    if (copy) created.push(copy.id);
+    const copyId = await createDraftCopy(db, {
+      orgId,
+      spaceId: sp.id,
+      createdBy: userId,
+      title: source.title,
+      source: source.source,
+      emailSubject: source.emailSubject,
+    });
+    if (copyId) created.push(copyId);
   }
 
   return c.json(
@@ -492,22 +438,16 @@ spacesRoute.patch('/:id/email-sender', zValidator('json', emailSenderSchema), as
 
   // If a domain ID is given, verify it belongs to this org
   if (body.emailDomainId) {
-    const domain = await db.query.orgEmailDomains.findFirst({
-      where: and(eq(orgEmailDomains.id, body.emailDomainId), eq(orgEmailDomains.orgId, orgId)),
-    });
+    const domain = await getEmailDomain(db, orgId, body.emailDomainId);
     if (!domain) return c.json({ error: 'Domain not found in this organisation' }, 404);
   }
 
-  const updates: Partial<typeof spaces.$inferInsert> = {};
+  const updates: SpaceChanges = {};
   if ('emailDomainId' in body) updates.emailDomainId = body.emailDomainId ?? null;
   if ('emailFromAddress' in body) updates.emailFromAddress = body.emailFromAddress ?? '';
   if ('emailFromName' in body) updates.emailFromName = body.emailFromName ?? '';
 
-  const [updated] = await db
-    .update(spaces)
-    .set(updates)
-    .where(and(eq(spaces.id, id), eq(spaces.orgId, orgId)))
-    .returning();
+  const updated = await updateSpace(db, orgId, id, updates);
 
   return c.json({ space: updated });
 });

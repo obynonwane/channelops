@@ -53,3 +53,48 @@ export async function setMfaRequired(db: Db, orgId: string, mfaRequired: boolean
 export async function setSsoOnly(db: Db, orgId: string, ssoOnly: boolean) {
   await db.update(orgs).set({ ssoOnly }).where(eq(orgs.id, orgId));
 }
+
+export async function updateOrgBranding(db: Db, orgId: string, updates: Record<string, string | null>) {
+  const [updated] = await db.update(orgs).set(updates).where(eq(orgs.id, orgId)).returning({
+    displayName: orgs.displayName,
+    logoUrl: orgs.logoUrl,
+    emailFromName: orgs.emailFromName,
+    emailDomain: orgs.emailDomain,
+    emailDomainVerified: orgs.emailDomainVerified,
+    customDomain: orgs.customDomain,
+  });
+  return updated;
+}
+
+/** Records a newly registered sending domain, not yet verified. */
+export async function registerOrgEmailDomain(db: Db, orgId: string, domain: string, resendDomainId: string) {
+  await db
+    .update(orgs)
+    .set({ emailDomain: domain, emailDomainVerified: false, emailDomainResendId: resendDomainId })
+    .where(eq(orgs.id, orgId));
+}
+
+export async function setOrgEmailDomainVerified(db: Db, orgId: string, verified: boolean) {
+  await db.update(orgs).set({ emailDomainVerified: verified }).where(eq(orgs.id, orgId));
+}
+
+export async function clearOrgEmailDomain(db: Db, orgId: string) {
+  await db
+    .update(orgs)
+    .set({ emailDomain: null, emailDomainVerified: false, emailDomainResendId: null })
+    .where(eq(orgs.id, orgId));
+}
+
+export async function markOrgCustomDomainVerified(db: Db, orgId: string) {
+  await db
+    .update(orgs)
+    .set({ customDomainVerified: true, customDomainVerifiedAt: new Date() })
+    .where(eq(orgs.id, orgId));
+}
+
+export async function clearOrgCustomDomain(db: Db, orgId: string) {
+  await db
+    .update(orgs)
+    .set({ customDomain: null, customDomainVerified: false, customDomainVerifiedAt: null })
+    .where(eq(orgs.id, orgId));
+}

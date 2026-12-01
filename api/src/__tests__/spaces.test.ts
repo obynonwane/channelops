@@ -68,7 +68,8 @@ vi.mock('../middleware/plan-limits.js', () => ({
   checkSpaceLimit: vi.fn().mockResolvedValue(undefined),
 }));
 
-vi.mock('../repositories/spaces.js', () => ({
+vi.mock('../repositories/spaces.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   listSpacesForUser: vi.fn().mockResolvedValue([]),
   createSpace: vi.fn(),
   getSpace: vi.fn(),
