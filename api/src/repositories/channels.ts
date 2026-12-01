@@ -219,3 +219,32 @@ export async function findChannelByExternalId(db: Db, orgId: string, platform: P
     where: and(eq(channels.orgId, orgId), eq(channels.platform, platform), eq(channels.externalId, externalId)),
   });
 }
+
+/** Cross-organisation: the first channel on the platform with this external id, as a platform event names only the channel. */
+export async function findChannelOnPlatformAcrossOrgs(db: Db, platform: Platform, externalId: string) {
+  return db.query.channels.findFirst({
+    where: and(eq(channels.externalId, externalId), eq(channels.platform, platform)),
+  });
+}
+
+export async function listChannelSummariesByConnection(db: Db, platformConnectionId: string) {
+  return db
+    .select({ id: channels.id, name: channels.name, env: channels.env, externalId: channels.externalId })
+    .from(channels)
+    .where(eq(channels.platformConnectionId, platformConnectionId));
+}
+
+/** Cross-organisation: every channel on the platform with this external id. */
+export async function listChannelsOnPlatformAcrossOrgs(db: Db, platform: Platform, externalId: string) {
+  return db.query.channels.findMany({
+    where: and(eq(channels.platform, platform), eq(channels.externalId, externalId)),
+    columns: { id: true },
+  });
+}
+
+export async function markChannelDisconnected(db: Db, channelId: string) {
+  await db
+    .update(channelHealth)
+    .set({ status: 'disconnected', disconnectedAt: new Date() })
+    .where(eq(channelHealth.channelId, channelId));
+}

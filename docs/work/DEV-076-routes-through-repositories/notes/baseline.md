@@ -74,3 +74,5 @@ and passes on the old and the new code.
 The crypto helpers (`encryptSecret`, `decryptSecret`, `generateOAuthState`, `verifyOAuthState`) moved from `db/lib/` to `lib/secrets.ts` and `lib/oauth-state.ts`.
 They are not queries, and every connector route and service imported them through `db/index.js`, which the route rule flags. 23 source files changed their import and
 nine tests that mocked them through the database module now mock the two lib modules. Eleven warnings fewer.
+
+LINE, Viber, SMS, WhatsApp, Slack and Telegram connector routes moved (B14). Lint ceiling 115 to 103.

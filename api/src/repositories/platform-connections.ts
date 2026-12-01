@@ -89,3 +89,23 @@ export async function findConnectionForPlatform(db: Db, orgId: string, platform:
 export async function listConnectionsForPlatformAcrossOrgs(db: Db, platform: Platform) {
   return db.query.platformConnections.findMany({ where: eq(platformConnections.platform, platform) });
 }
+
+export async function listConnectionSummariesByOrg(db: Db, orgId: string, platform: Platform) {
+  return db
+    .select({ id: platformConnections.id, name: platformConnections.name, meta: platformConnections.meta })
+    .from(platformConnections)
+    .where(and(eq(platformConnections.orgId, orgId), eq(platformConnections.platform, platform)));
+}
+
+export async function renamePlatformConnectionWithMeta(
+  db: Db,
+  id: string,
+  orgId: string,
+  name: string,
+  meta: Record<string, unknown>,
+) {
+  await db
+    .update(platformConnections)
+    .set({ meta, name })
+    .where(and(eq(platformConnections.id, id), eq(platformConnections.orgId, orgId)));
+}

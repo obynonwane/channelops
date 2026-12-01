@@ -321,3 +321,17 @@ organisation column; every handler checks the space or partner against the organ
 and service files now import them from `lib/`; three that loaded `decryptSecret` with a dynamic `import('../db/index.js')` import it statically. The nine tests that mocked
 them through `../db/index.js` mock `../lib/secrets.js` and `../lib/oauth-state.js` instead (same functions, same behaviour). `lib/encrypt.ts` (the BYOK key, a different
 format) is separate and untouched. Lint ceiling 126 to 115.
+
+## B14: connector routes (LINE, Viber, SMS, WhatsApp, Slack, Telegram)
+
+The six connector routes no longer import the database or `drizzle-orm`. New repository functions: `listConnectionsForPlatformAcrossOrgs`, `listConnectionSummariesByOrg`,
+`renamePlatformConnectionWithMeta` (platform-connections); `addStopBlock` (block-list); `findChannelByExternalId`, `findChannelOnPlatformAcrossOrgs`,
+`listChannelSummariesByConnection`, `listChannelsOnPlatformAcrossOrgs`, `markChannelDisconnected` (channels); `repositories/whatsapp.ts` (template status by Meta id, session extension).
+Tests written first and passing on the old and the new code: `line-route.test.ts`, `viber-route.test.ts`, `telegram-route.test.ts` (14). `whatsapp-connector.test.ts` and
+`telegram-webhook.test.ts` keep their strict repository mocks through `importOriginal`. Slack events were already covered by `slack-events.test.ts`.
+
+- Findings, not changed here (each needs its own `fix:` commit with a test that fails first): the LINE webhook accepts unsigned events when no channel secret is set and attributes
+  the message to the first organisation's LINE connection; the SMS webhook signature is optional, so a forged inbound or STOP can be recorded; the Telegram and Slack inbound
+  handlers pick the first matching channel across organisations instead of requiring exactly one (`findMonitoredChannelsAcrossOrgs` says the caller must).
+- Behaviour kept: the plan lookup for Telegram now uses `getOrgPlan`, whose default is `trial` rather than `starter`; both fall outside the gated plans, so the answers are the same.
+- Lint ceiling 115 to 103.

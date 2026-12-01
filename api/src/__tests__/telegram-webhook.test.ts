@@ -17,7 +17,7 @@ const mockUpdate = vi.fn();
 vi.mock('../database.js', () => ({
   getDb: () => ({
     query: {
-      channels: { findFirst: mockFindFirst },
+      channels: { findFirst: mockFindFirst, findMany: vi.fn().mockResolvedValue([]) },
       platformConnections: { findFirst: vi.fn().mockResolvedValue(null) },
     },
     select: mockSelect,
@@ -35,12 +35,14 @@ vi.mock('../services/monitoring.js', () => ({ ingestMessage: vi.fn() }));
 const mockFetch = vi.fn();
 vi.stubGlobal('fetch', mockFetch);
 
-vi.mock('../repositories/platform-connections.js', () => ({
+vi.mock('../repositories/platform-connections.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   createPlatformConnection: vi.fn().mockResolvedValue({ id: 'conn-1' }),
   getPlatformConnectionsByOrg: vi.fn().mockResolvedValue([]),
   getPlatformConnection: vi.fn().mockResolvedValue(null),
 }));
-vi.mock('../repositories/channels.js', () => ({
+vi.mock('../repositories/channels.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   upsertChannel: vi.fn().mockResolvedValue({ id: 'chan-1', name: 'Test Group' }),
 }));
 vi.mock('../repositories/plan-limits.js', () => ({

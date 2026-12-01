@@ -1,7 +1,6 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import { eq, and } from 'drizzle-orm';
 import { createHmac, timingSafeEqual as cryptoTimingSafeEqual } from 'crypto';
 
 function timingSafeEqual(a: string, b: string): boolean {
@@ -10,7 +9,8 @@ function timingSafeEqual(a: string, b: string): boolean {
   if (bufA.length !== bufB.length) return false;
   return cryptoTimingSafeEqual(bufA, bufB);
 }
-import { channels, platformConnections, users } from '../../db/index.js';
+import { findChannelOnPlatformAcrossOrgs } from '../../repositories/channels.js';
+import { getUserById, getUserContact } from '../../repositories/users.js';
 import { getDb } from '../../database.js';
 import { getAuth } from '../../auth.js';
 import { orgContext } from '../../middleware/org-context.js';
@@ -61,11 +61,7 @@ slackRoute.get('/callback', async (c) => {
   }
 
   const db = getDb();
-  const { users } = await import('../../db/index.js');
-  const { eq } = await import('drizzle-orm');
-  const user = await db.query.users.findFirst({
-    where: eq(users.id, session.user.id),
-  });
+  const user = await getUserById(db, session.user.id);
   if (!user) return c.redirect(`${WEB_URL()}/settings/integrations?error=slack_nouser`);
 
   try {
@@ -206,7 +202,7 @@ slackRoute.post(
     const { adminEmail, workspaceName } = c.req.valid('json');
     const db = getDb();
 
-    const user = await db.query.users.findFirst({ where: eq(users.id, userId), columns: { email: true, name: true } });
+    const user = await getUserContact(db, orgId, userId);
     const senderName = (user as { name?: string } | undefined)?.name ?? user?.email ?? 'A team member';
 
     const apiKey = process.env['RESEND_API_KEY'];
@@ -273,14 +269,10 @@ slackRoute.post('/events', async (c) => {
 
       if (channelId && text.trim()) {
         const db = getDb();
-        const chan = await db.query.channels.findFirst({
-          where: and(eq(channels.externalId, channelId), eq(channels.platform, 'slack')),
-        });
+        const chan = await findChannelOnPlatformAcrossOrgs(db, 'slack', channelId);
 
         if (chan?.monitor) {
-          const conn = await db.query.platformConnections.findFirst({
-            where: eq(platformConnections.id, chan.platformConnectionId),
-          });
+          const conn = await getPlatformConnection(db, chan.platformConnectionId, chan.orgId);
           if (conn) {
             const { ingestMessage } = await import('../../services/monitoring.js');
             await ingestMessage(db, {
