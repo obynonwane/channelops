@@ -5,6 +5,8 @@ import { getDb } from '../database.js';
 import { createDraftCopy, getAnnouncement } from '../repositories/announcements.js';
 import { getEmailDomain } from '../repositories/org-email-domains.js';
 import { getUserInOrg, getUserOrgRole, listOrgUsers } from '../repositories/users.js';
+import { isOrgOwner } from '../lib/space-access.js';
+import { requireOrgAdmin, requireSpaceManager, requireSpaceUpdateAccess } from '../middleware/space-access.js';
 import { orgContext } from '../middleware/org-context.js';
 import { checkSpaceLimit } from '../middleware/plan-limits.js';
 import {
@@ -13,7 +15,7 @@ import {
   getActiveSpace,
   getSpace,
   getSpaceMember,
-  joinSpaceAsOperator,
+  joinSpace,
   listActiveSpaces,
   listNonArchivedSpaces,
   listSpaceMembers,
@@ -70,38 +72,44 @@ const createSchema = z.object({
   description: z.string().max(500).optional(),
 });
 
-spacesRoute.post('/', zValidator('json', createSchema), async (c) => {
-  const { userId, orgId } = { userId: c.get('userId'), orgId: c.get('orgId') };
-  const { name, description } = c.req.valid('json');
-  const db = getDb();
+spacesRoute.post(
+  '/',
+  requireOrgAdmin('Only Org Owners and Org Admins can create Spaces'),
+  zValidator('json', createSchema),
+  async (c) => {
+    const { userId, orgId } = { userId: c.get('userId'), orgId: c.get('orgId') };
+    const { name, description } = c.req.valid('json');
+    const db = getDb();
 
-  try {
-    await checkSpaceLimit(db, orgId);
-  } catch (err) {
-    return c.json({ error: String(err) }, 402);
-  }
+    try {
+      await checkSpaceLimit(db, orgId);
+    } catch (err) {
+      return c.json({ error: String(err) }, 402);
+    }
 
-  try {
-    const space = await createSpace(db, {
-      orgId,
-      name,
-      createdBy: userId,
-      ...(description !== undefined && { description }),
-    });
-    return c.json({ space }, 201);
-  } catch (err) {
-    return c.json({ error: String(err) }, 400);
-  }
-});
+    try {
+      const space = await createSpace(db, {
+        orgId,
+        name,
+        createdBy: userId,
+        ...(description !== undefined && { description }),
+      });
+      return c.json({ space }, 201);
+    } catch (err) {
+      return c.json({ error: String(err) }, 400);
+    }
+  },
+);
 
 const updateSpaceSchema = z.object({
   name: z.string().min(1).max(100).optional(),
   description: z.string().max(500).nullable().optional(),
   approvalMode: z.boolean().optional(),
+  openToJoin: z.boolean().optional(),
   status: z.enum(['active', 'archived']).optional(),
 });
 
-spacesRoute.patch('/:id', zValidator('json', updateSpaceSchema), async (c) => {
+spacesRoute.patch('/:id', requireSpaceUpdateAccess, zValidator('json', updateSpaceSchema), async (c) => {
   const orgId = c.get('orgId');
   const id = c.req.param('id');
   const body = c.req.valid('json');
@@ -114,6 +122,7 @@ spacesRoute.patch('/:id', zValidator('json', updateSpaceSchema), async (c) => {
     ...(body.name !== undefined && { name: body.name }),
     ...(body.description !== undefined && { description: body.description }),
     ...(body.approvalMode !== undefined && { approvalMode: body.approvalMode }),
+    ...(body.openToJoin !== undefined && { openToJoin: body.openToJoin }),
     ...(body.status !== undefined && {
       status: body.status,
       archivedAt: body.status === 'archived' ? new Date() : null,
@@ -134,7 +143,15 @@ spacesRoute.post('/:id/join', async (c) => {
   const space = await getActiveSpace(db, orgId, id);
   if (!space) return c.json({ error: 'Space not found' }, 404);
 
-  await joinSpaceAsOperator(db, id, userId);
+  // The Org Owner may join any Space and has full rights in it. Anyone else may only join a Space an admin has opened,
+  // and joins read-only until an admin gives them a role that can send.
+  if (isOrgOwner(c.get('orgRole'))) {
+    await joinSpace(db, id, userId, 'space_admin');
+  } else if (space.openToJoin) {
+    await joinSpace(db, id, userId, 'space_viewer');
+  } else {
+    return c.json({ error: 'This Space is not open to join. Ask a Space Admin to add you.' }, 403);
+  }
 
   return c.json({ ok: true });
 });
@@ -193,67 +210,81 @@ const addMemberSchema = z.object({
 });
 
 // POST /spaces/:id/members
-spacesRoute.post('/:id/members', zValidator('json', addMemberSchema), async (c) => {
-  const orgId = c.get('orgId');
-  const currentUserId = c.get('userId');
-  const spaceId = c.req.param('id');
-  const { userId, role } = c.req.valid('json');
-  const db = getDb();
+spacesRoute.post(
+  '/:id/members',
+  requireSpaceManager('Only a Space Admin of this Space, an Org Admin or the Org Owner can manage its members'),
+  zValidator('json', addMemberSchema),
+  async (c) => {
+    const orgId = c.get('orgId');
+    const currentUserId = c.get('userId');
+    const spaceId = c.req.param('id');
+    const { userId, role } = c.req.valid('json');
+    const db = getDb();
 
-  const space = await getSpace(db, spaceId, orgId);
-  if (!space) return c.json({ error: 'Not found' }, 404);
+    const space = await getSpace(db, spaceId, orgId);
+    if (!space) return c.json({ error: 'Not found' }, 404);
 
-  const targetUser = await getUserInOrg(db, orgId, userId);
-  if (!targetUser) return c.json({ error: 'User not found in this organisation' }, 404);
+    const targetUser = await getUserInOrg(db, orgId, userId);
+    if (!targetUser) return c.json({ error: 'User not found in this organisation' }, 404);
 
-  const existing = await getSpaceMember(db, spaceId, userId);
-  if (existing) return c.json({ error: 'User is already a member of this space' }, 409);
+    const existing = await getSpaceMember(db, spaceId, userId);
+    if (existing) return c.json({ error: 'User is already a member of this space' }, 409);
 
-  const member = await createSpaceMember(db, { spaceId, userId, role, addedBy: currentUserId });
+    const member = await createSpaceMember(db, { spaceId, userId, role, addedBy: currentUserId });
 
-  return c.json({ member }, 201);
-});
+    return c.json({ member }, 201);
+  },
+);
 
 const updateMemberSchema = z.object({
   role: z.enum(VALID_SPACE_ROLES),
 });
 
 // PATCH /spaces/:id/members/:userId
-spacesRoute.patch('/:id/members/:userId', zValidator('json', updateMemberSchema), async (c) => {
-  const orgId = c.get('orgId');
-  const spaceId = c.req.param('id');
-  const targetUserId = c.req.param('userId');
-  const { role } = c.req.valid('json');
-  const db = getDb();
+spacesRoute.patch(
+  '/:id/members/:userId',
+  requireSpaceManager('Only a Space Admin of this Space, an Org Admin or the Org Owner can manage its members'),
+  zValidator('json', updateMemberSchema),
+  async (c) => {
+    const orgId = c.get('orgId');
+    const spaceId = c.req.param('id');
+    const targetUserId = c.req.param('userId');
+    const { role } = c.req.valid('json');
+    const db = getDb();
 
-  const space = await getSpace(db, spaceId, orgId);
-  if (!space) return c.json({ error: 'Not found' }, 404);
+    const space = await getSpace(db, spaceId, orgId);
+    if (!space) return c.json({ error: 'Not found' }, 404);
 
-  const existing = await getSpaceMember(db, spaceId, targetUserId);
-  if (!existing) return c.json({ error: 'Member not found' }, 404);
+    const existing = await getSpaceMember(db, spaceId, targetUserId);
+    if (!existing) return c.json({ error: 'Member not found' }, 404);
 
-  const updated = await updateSpaceMemberRole(db, spaceId, targetUserId, role);
+    const updated = await updateSpaceMemberRole(db, spaceId, targetUserId, role);
 
-  return c.json({ member: updated });
-});
+    return c.json({ member: updated });
+  },
+);
 
 // DELETE /spaces/:id/members/:userId
-spacesRoute.delete('/:id/members/:userId', async (c) => {
-  const orgId = c.get('orgId');
-  const spaceId = c.req.param('id');
-  const targetUserId = c.req.param('userId');
-  const db = getDb();
+spacesRoute.delete(
+  '/:id/members/:userId',
+  requireSpaceManager('Only a Space Admin of this Space, an Org Admin or the Org Owner can manage its members'),
+  async (c) => {
+    const orgId = c.get('orgId');
+    const spaceId = c.req.param('id');
+    const targetUserId = c.req.param('userId');
+    const db = getDb();
 
-  const space = await getSpace(db, spaceId, orgId);
-  if (!space) return c.json({ error: 'Not found' }, 404);
+    const space = await getSpace(db, spaceId, orgId);
+    if (!space) return c.json({ error: 'Not found' }, 404);
 
-  const existing = await getSpaceMember(db, spaceId, targetUserId);
-  if (!existing) return c.json({ error: 'Member not found' }, 404);
+    const existing = await getSpaceMember(db, spaceId, targetUserId);
+    if (!existing) return c.json({ error: 'Member not found' }, 404);
 
-  await removeSpaceMember(db, spaceId, targetUserId);
+    await removeSpaceMember(db, spaceId, targetUserId);
 
-  return c.json({ deleted: true });
-});
+    return c.json({ deleted: true });
+  },
+);
 
 // ── Approval settings ─────────────────────────────────────────────────────────
 
@@ -282,79 +313,96 @@ const approvalSettingsSchema = z.object({
   designated: z.array(z.string().uuid()).nullable().optional(),
 });
 
-spacesRoute.patch('/:id/approval-settings', zValidator('json', approvalSettingsSchema), async (c) => {
-  const orgId = c.get('orgId');
-  const spaceId = c.req.param('id');
-  const db = getDb();
-  const body = c.req.valid('json');
+spacesRoute.patch(
+  '/:id/approval-settings',
+  requireSpaceManager(
+    'Only a Space Admin of this Space, an Org Admin or the Org Owner can change its approval settings',
+  ),
+  zValidator('json', approvalSettingsSchema),
+  async (c) => {
+    const orgId = c.get('orgId');
+    const spaceId = c.req.param('id');
+    const db = getDb();
+    const body = c.req.valid('json');
 
-  const space = await getSpace(db, spaceId, orgId);
-  if (!space) return c.json({ error: 'Not found' }, 404);
+    const space = await getSpace(db, spaceId, orgId);
+    if (!space) return c.json({ error: 'Not found' }, 404);
 
-  const updates: Record<string, unknown> = {};
-  if (body.approvalMode !== undefined) updates['approvalMode'] = body.approvalMode;
-  if (body.quorum !== undefined) updates['approvalQuorum'] = body.quorum;
-  if (body.designated !== undefined) {
-    updates['approvalDesignated'] = body.designated !== null ? JSON.stringify(body.designated) : null;
-  }
+    const updates: Record<string, unknown> = {};
+    if (body.approvalMode !== undefined) updates['approvalMode'] = body.approvalMode;
+    if (body.quorum !== undefined) updates['approvalQuorum'] = body.quorum;
+    if (body.designated !== undefined) {
+      updates['approvalDesignated'] = body.designated !== null ? JSON.stringify(body.designated) : null;
+    }
 
-  if (Object.keys(updates).length === 0) return c.json({ error: 'Nothing to update' }, 400);
+    if (Object.keys(updates).length === 0) return c.json({ error: 'Nothing to update' }, 400);
 
-  const updated = await updateSpaceApprovalSettings(db, orgId, spaceId, updates);
+    const updated = await updateSpaceApprovalSettings(db, orgId, spaceId, updates);
 
-  if (!updated) return c.json({ error: 'Update failed' }, 500);
+    if (!updated) return c.json({ error: 'Update failed' }, 500);
 
-  const designated = updated.approvalDesignated ? (JSON.parse(updated.approvalDesignated) as string[]) : null;
+    const designated = updated.approvalDesignated ? (JSON.parse(updated.approvalDesignated) as string[]) : null;
 
-  return c.json({
-    approvalMode: updated.approvalMode,
-    quorum: updated.approvalQuorum,
-    designated,
-  });
-});
+    return c.json({
+      approvalMode: updated.approvalMode,
+      quorum: updated.approvalQuorum,
+      designated,
+    });
+  },
+);
 
 // ── Archive / Unarchive ───────────────────────────────────────────────────────
 
 // POST /spaces/:id/archive
-spacesRoute.post('/:id/archive', async (c) => {
-  const orgId = c.get('orgId');
-  const userId = c.get('userId');
-  const spaceId = c.req.param('id');
-  const db = getDb();
+spacesRoute.post(
+  '/:id/archive',
+  requireOrgAdmin('Only Org Owners and Org Admins can archive or unarchive a Space'),
+  async (c) => {
+    const orgId = c.get('orgId');
+    const userId = c.get('userId');
+    const spaceId = c.req.param('id');
+    const db = getDb();
 
-  const space = await getSpace(db, spaceId, orgId);
-  if (!space) return c.json({ error: 'Not found' }, 404);
-  if (space.status === 'archived') return c.json({ error: 'Space is already archived' }, 400);
+    const space = await getSpace(db, spaceId, orgId);
+    if (!space) return c.json({ error: 'Not found' }, 404);
 
-  // Cannot archive the last active space
-  const activeSpaces = await listNonArchivedSpaces(db, orgId);
-  if (activeSpaces.length <= 1) {
-    return c.json({ error: 'You cannot archive your last active Space. Create another Space first.' }, 400);
-  }
+    if (space.status === 'archived') return c.json({ error: 'Space is already archived' }, 400);
 
-  const updated = await updateSpace(db, orgId, spaceId, {
-    status: 'archived',
-    archivedAt: new Date(),
-    archivedBy: userId,
-  });
+    // Cannot archive the last active space
+    const activeSpaces = await listNonArchivedSpaces(db, orgId);
+    if (activeSpaces.length <= 1) {
+      return c.json({ error: 'You cannot archive your last active Space. Create another Space first.' }, 400);
+    }
 
-  return c.json({ space: updated });
-});
+    const updated = await updateSpace(db, orgId, spaceId, {
+      status: 'archived',
+      archivedAt: new Date(),
+      archivedBy: userId,
+    });
+
+    return c.json({ space: updated });
+  },
+);
 
 // POST /spaces/:id/unarchive
-spacesRoute.post('/:id/unarchive', async (c) => {
-  const orgId = c.get('orgId');
-  const spaceId = c.req.param('id');
-  const db = getDb();
+spacesRoute.post(
+  '/:id/unarchive',
+  requireOrgAdmin('Only Org Owners and Org Admins can archive or unarchive a Space'),
+  async (c) => {
+    const orgId = c.get('orgId');
+    const spaceId = c.req.param('id');
+    const db = getDb();
 
-  const space = await getSpace(db, spaceId, orgId);
-  if (!space) return c.json({ error: 'Not found' }, 404);
-  if (space.status !== 'archived') return c.json({ error: 'Space is not archived' }, 400);
+    const space = await getSpace(db, spaceId, orgId);
+    if (!space) return c.json({ error: 'Not found' }, 404);
 
-  const updated = await updateSpace(db, orgId, spaceId, { status: 'active', archivedAt: null, archivedBy: null });
+    if (space.status !== 'archived') return c.json({ error: 'Space is not archived' }, 400);
 
-  return c.json({ space: updated });
-});
+    const updated = await updateSpace(db, orgId, spaceId, { status: 'active', archivedAt: null, archivedBy: null });
+
+    return c.json({ space: updated });
+  },
+);
 
 // ── Cross-Space Send ──────────────────────────────────────────────────────────
 
@@ -427,27 +475,32 @@ const emailSenderSchema = z.object({
   emailFromName: z.string().max(80).optional(),
 });
 
-spacesRoute.patch('/:id/email-sender', zValidator('json', emailSenderSchema), async (c) => {
-  const orgId = c.get('orgId');
-  const id = c.req.param('id');
-  const body = c.req.valid('json');
-  const db = getDb();
+spacesRoute.patch(
+  '/:id/email-sender',
+  requireSpaceManager('Only a Space Admin of this Space, an Org Admin or the Org Owner can change its email sender'),
+  zValidator('json', emailSenderSchema),
+  async (c) => {
+    const orgId = c.get('orgId');
+    const id = c.req.param('id');
+    const body = c.req.valid('json');
+    const db = getDb();
 
-  const space = await getSpace(db, id, orgId);
-  if (!space) return c.json({ error: 'Not found' }, 404);
+    const space = await getSpace(db, id, orgId);
+    if (!space) return c.json({ error: 'Not found' }, 404);
 
-  // If a domain ID is given, verify it belongs to this org
-  if (body.emailDomainId) {
-    const domain = await getEmailDomain(db, orgId, body.emailDomainId);
-    if (!domain) return c.json({ error: 'Domain not found in this organisation' }, 404);
-  }
+    // If a domain ID is given, verify it belongs to this org
+    if (body.emailDomainId) {
+      const domain = await getEmailDomain(db, orgId, body.emailDomainId);
+      if (!domain) return c.json({ error: 'Domain not found in this organisation' }, 404);
+    }
 
-  const updates: SpaceChanges = {};
-  if ('emailDomainId' in body) updates.emailDomainId = body.emailDomainId ?? null;
-  if ('emailFromAddress' in body) updates.emailFromAddress = body.emailFromAddress ?? '';
-  if ('emailFromName' in body) updates.emailFromName = body.emailFromName ?? '';
+    const updates: SpaceChanges = {};
+    if ('emailDomainId' in body) updates.emailDomainId = body.emailDomainId ?? null;
+    if ('emailFromAddress' in body) updates.emailFromAddress = body.emailFromAddress ?? '';
+    if ('emailFromName' in body) updates.emailFromName = body.emailFromName ?? '';
 
-  const updated = await updateSpace(db, orgId, id, updates);
+    const updated = await updateSpace(db, orgId, id, updates);
 
-  return c.json({ space: updated });
-});
+    return c.json({ space: updated });
+  },
+);

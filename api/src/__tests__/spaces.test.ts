@@ -60,6 +60,7 @@ vi.mock('../middleware/org-context.js', () => ({
   orgContext: vi.fn(async (c: { set: (k: string, v: string) => void }, next: () => Promise<void>) => {
     c.set('orgId', ORG_ID);
     c.set('userId', USER_ID);
+    c.set('orgRole', 'org_owner');
     await next();
   }),
 }));

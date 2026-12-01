@@ -104,12 +104,9 @@ export async function getSpaceMember(db: Db, spaceId: string, userId: string) {
   });
 }
 
-/** Adds the user to the space; already being a member is not an error. */
-export async function joinSpaceAsOperator(db: Db, spaceId: string, userId: string) {
-  await db
-    .insert(spaceMembers)
-    .values({ spaceId, userId, role: 'space_operator', addedBy: userId })
-    .onConflictDoNothing();
+/** Adds the user to the space with `role`; already being a member is not an error. */
+export async function joinSpace(db: Db, spaceId: string, userId: string, role: 'space_viewer' | 'space_admin') {
+  await db.insert(spaceMembers).values({ spaceId, userId, role, addedBy: userId }).onConflictDoNothing();
 }
 
 export async function createSpaceMember(

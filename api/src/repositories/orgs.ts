@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { orgs } from '../db/index.js';
 import type { Db } from '../db/index.js';
 
@@ -103,4 +103,12 @@ export async function clearOrgCustomDomain(db: Db, orgId: string) {
 export async function selectOrgRow(db: Db, orgId: string) {
   const [org] = await db.select().from(orgs).where(eq(orgs.id, orgId)).limit(1);
   return org;
+}
+
+/** Cross-organisation: whichever organisation has already set this custom domain (compared without regard to case). */
+export async function findOrgByCustomDomainAcrossOrgs(db: Db, domain: string) {
+  return db.query.orgs.findFirst({
+    where: sql`lower(${orgs.customDomain}) = ${domain.toLowerCase()}`,
+    columns: { id: true },
+  });
 }

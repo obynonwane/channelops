@@ -10,6 +10,7 @@ vi.mock('../database.js', () => ({ getDb: () => ({ query: { orgs: { findFirst: o
 vi.mock('../middleware/org-context.js', () => ({
   orgContext: async (c: { set: (k: string, v: string) => void }, next: () => Promise<void>) => {
     c.set('orgId', 'org-1');
+    c.set('orgRole', 'org_owner');
     await next();
   },
 }));

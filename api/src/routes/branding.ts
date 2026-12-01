@@ -6,6 +6,7 @@ import { getDb } from '../database.js';
 import {
   clearOrgCustomDomain,
   clearOrgEmailDomain,
+  findOrgByCustomDomainAcrossOrgs,
   getOrg,
   markOrgCustomDomainVerified,
   registerOrgEmailDomain,
@@ -14,6 +15,7 @@ import {
 } from '../repositories/orgs.js';
 import { orgContext } from '../middleware/org-context.js';
 import { checkFeature } from '../middleware/plan-limits.js';
+import { requireBrandingEditAccess, requireOrgAdmin, requireOrgOwner } from '../middleware/space-access.js';
 import type { HonoEnv } from '../hono-types.js';
 
 export const brandingRoute = new Hono<HonoEnv>();
@@ -52,7 +54,24 @@ const patchSchema = z.object({
   customDomain: z.string().max(253).nullable().optional(),
 });
 
-brandingRoute.patch('/', zValidator('json', patchSchema), async (c) => {
+function nameLogoAndSenderUpdates(body: {
+  displayName?: string | null | undefined;
+  logoUrl?: string | null | undefined;
+  emailFromName?: string | null | undefined;
+}) {
+  const updates: Record<string, string | null> = {};
+  if (body.displayName !== undefined) updates['displayName'] = body.displayName;
+  if (body.logoUrl !== undefined) updates['logoUrl'] = body.logoUrl;
+  if (body.emailFromName !== undefined) updates['emailFromName'] = body.emailFromName;
+  return updates;
+}
+
+async function domainClaimedByAnother(db: ReturnType<typeof getDb>, orgId: string, domain: string) {
+  const claimedBy = await findOrgByCustomDomainAcrossOrgs(db, domain);
+  return !!claimedBy && claimedBy.id !== orgId;
+}
+
+brandingRoute.patch('/', requireBrandingEditAccess, zValidator('json', patchSchema), async (c) => {
   const orgId = c.get('orgId');
   const body = c.req.valid('json');
   const db = getDb();
@@ -63,16 +82,16 @@ brandingRoute.patch('/', zValidator('json', patchSchema), async (c) => {
     return c.json({ error: err instanceof Error ? err.message : 'Plan limit exceeded' }, 402);
   }
 
-  const updates: Record<string, string | null> = {};
-  if (body.displayName !== undefined) updates['displayName'] = body.displayName;
-  if (body.logoUrl !== undefined) updates['logoUrl'] = body.logoUrl;
-  if (body.emailFromName !== undefined) updates['emailFromName'] = body.emailFromName;
+  const updates = nameLogoAndSenderUpdates(body);
   if (body.customDomain !== undefined) {
     // Custom domain is Enterprise-only — enforce separately from the base branding gate
     try {
       await checkFeature(db, orgId, 'custom_domain');
     } catch (err) {
       return c.json({ error: err instanceof Error ? err.message : 'Plan limit exceeded' }, 402);
+    }
+    if (body.customDomain && (await domainClaimedByAnother(db, orgId, body.customDomain))) {
+      return c.json({ error: 'That domain is already used by another organisation' }, 409);
     }
     updates['customDomain'] = body.customDomain;
   }
@@ -134,206 +153,235 @@ const emailDomainSchema = z.object({
   domain: z.string().min(3).max(253),
 });
 
-brandingRoute.post('/email-domain', zValidator('json', emailDomainSchema), async (c) => {
-  const orgId = c.get('orgId');
-  const { domain } = c.req.valid('json');
-  const db = getDb();
+brandingRoute.post(
+  '/email-domain',
+  requireOrgAdmin('Only Org Owners and Org Admins can change the email sending domain'),
+  zValidator('json', emailDomainSchema),
+  async (c) => {
+    const orgId = c.get('orgId');
+    const { domain } = c.req.valid('json');
+    const db = getDb();
 
-  try {
-    await checkFeature(db, orgId, 'branding');
-  } catch (err) {
-    return c.json({ error: err instanceof Error ? err.message : 'Plan limit exceeded' }, 402);
-  }
-
-  const org = await getOrg(db, orgId);
-
-  // Remove existing Resend domain if one was already registered
-  const resendKey = process.env['RESEND_API_KEY'];
-  if (resendKey && org?.emailDomainResendId) {
     try {
-      await fetch(`https://api.resend.com/domains/${org.emailDomainResendId}`, {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${resendKey}` },
-      });
-    } catch {
-      // Non-fatal — Resend domain may already be gone
+      await checkFeature(db, orgId, 'branding');
+    } catch (err) {
+      return c.json({ error: err instanceof Error ? err.message : 'Plan limit exceeded' }, 402);
     }
-  }
 
-  let resendDomain: ResendDomainResponse;
-  try {
-    resendDomain = await resendDomainRequest('POST', '/domains', { name: domain });
-  } catch (err) {
-    return c.json({ error: err instanceof Error ? err.message : 'Failed to register domain' }, 502);
-  }
+    const org = await getOrg(db, orgId);
 
-  await registerOrgEmailDomain(db, orgId, domain, resendDomain.id);
+    // Remove existing Resend domain if one was already registered
+    const resendKey = process.env['RESEND_API_KEY'];
+    if (resendKey && org?.emailDomainResendId) {
+      try {
+        await fetch(`https://api.resend.com/domains/${org.emailDomainResendId}`, {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${resendKey}` },
+        });
+      } catch {
+        // Non-fatal — Resend domain may already be gone
+      }
+    }
 
-  return c.json({ domain: resendDomain }, 201);
-});
+    let resendDomain: ResendDomainResponse;
+    try {
+      resendDomain = await resendDomainRequest('POST', '/domains', { name: domain });
+    } catch (err) {
+      return c.json({ error: err instanceof Error ? err.message : 'Failed to register domain' }, 502);
+    }
 
-brandingRoute.get('/email-domain/dns', async (c) => {
-  const orgId = c.get('orgId');
-  const db = getDb();
+    await registerOrgEmailDomain(db, orgId, domain, resendDomain.id);
 
-  const org = await getOrg(db, orgId);
+    return c.json({ domain: resendDomain }, 201);
+  },
+);
 
-  if (!org?.emailDomainResendId) {
-    return c.json({ error: 'No email domain registered' }, 404);
-  }
+brandingRoute.get(
+  '/email-domain/dns',
+  requireOrgAdmin('Only Org Owners and Org Admins can manage the email sending domain'),
+  async (c) => {
+    const orgId = c.get('orgId');
+    const db = getDb();
 
-  let resendDomain: ResendDomainResponse;
-  try {
-    resendDomain = await resendDomainRequest('GET', `/domains/${org.emailDomainResendId}`);
-  } catch (err) {
-    return c.json({ error: err instanceof Error ? err.message : 'Failed to fetch DNS status' }, 502);
-  }
+    const org = await getOrg(db, orgId);
 
-  // Sync verified state to DB
-  const isVerified = resendDomain.status === 'verified';
-  if (isVerified !== org.emailDomainVerified) {
-    await setOrgEmailDomainVerified(db, orgId, isVerified);
-  }
+    if (!org?.emailDomainResendId) {
+      return c.json({ error: 'No email domain registered' }, 404);
+    }
 
-  return c.json({
-    domain: org.emailDomain,
-    status: resendDomain.status,
-    verified: isVerified,
-    records: resendDomain.records,
-  });
-});
+    let resendDomain: ResendDomainResponse;
+    try {
+      resendDomain = await resendDomainRequest('GET', `/domains/${org.emailDomainResendId}`);
+    } catch (err) {
+      return c.json({ error: err instanceof Error ? err.message : 'Failed to fetch DNS status' }, 502);
+    }
 
-brandingRoute.post('/email-domain/verify', async (c) => {
-  const orgId = c.get('orgId');
-  const db = getDb();
+    // Sync verified state to DB
+    const isVerified = resendDomain.status === 'verified';
+    if (isVerified !== org.emailDomainVerified) {
+      await setOrgEmailDomainVerified(db, orgId, isVerified);
+    }
 
-  const org = await getOrg(db, orgId);
-
-  if (!org?.emailDomainResendId) {
-    return c.json({ error: 'No email domain registered' }, 404);
-  }
-
-  let resendDomain: ResendDomainResponse;
-  try {
-    // Trigger re-verification, then fetch updated status
-    await fetch(`https://api.resend.com/domains/${org.emailDomainResendId}/verify`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${process.env['RESEND_API_KEY']}` },
+    return c.json({
+      domain: org.emailDomain,
+      status: resendDomain.status,
+      verified: isVerified,
+      records: resendDomain.records,
     });
-    resendDomain = await resendDomainRequest('GET', `/domains/${org.emailDomainResendId}`);
-  } catch (err) {
-    return c.json({ error: err instanceof Error ? err.message : 'Verification check failed' }, 502);
-  }
+  },
+);
 
-  const isVerified = resendDomain.status === 'verified';
-  await setOrgEmailDomainVerified(db, orgId, isVerified);
-  return c.json({ domain: org.emailDomain, status: resendDomain.status, verified: isVerified });
-});
+brandingRoute.post(
+  '/email-domain/verify',
+  requireOrgAdmin('Only Org Owners and Org Admins can manage the email sending domain'),
+  async (c) => {
+    const orgId = c.get('orgId');
+    const db = getDb();
 
-brandingRoute.delete('/email-domain', async (c) => {
-  const orgId = c.get('orgId');
-  const db = getDb();
+    const org = await getOrg(db, orgId);
 
-  const org = await getOrg(db, orgId);
-
-  const deleteKey = process.env['RESEND_API_KEY'];
-  if (deleteKey && org?.emailDomainResendId) {
-    try {
-      await fetch(`https://api.resend.com/domains/${org.emailDomainResendId}`, {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${deleteKey}` },
-      });
-    } catch {
-      // Non-fatal
+    if (!org?.emailDomainResendId) {
+      return c.json({ error: 'No email domain registered' }, 404);
     }
-  }
 
-  await clearOrgEmailDomain(db, orgId);
+    let resendDomain: ResendDomainResponse;
+    try {
+      // Trigger re-verification, then fetch updated status
+      await fetch(`https://api.resend.com/domains/${org.emailDomainResendId}/verify`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${process.env['RESEND_API_KEY']}` },
+      });
+      resendDomain = await resendDomainRequest('GET', `/domains/${org.emailDomainResendId}`);
+    } catch (err) {
+      return c.json({ error: err instanceof Error ? err.message : 'Verification check failed' }, 502);
+    }
 
-  return c.json({ ok: true });
-});
+    const isVerified = resendDomain.status === 'verified';
+    await setOrgEmailDomainVerified(db, orgId, isVerified);
+    return c.json({ domain: org.emailDomain, status: resendDomain.status, verified: isVerified });
+  },
+);
+
+brandingRoute.delete(
+  '/email-domain',
+  requireOrgAdmin('Only Org Owners and Org Admins can manage the email sending domain'),
+  async (c) => {
+    const orgId = c.get('orgId');
+    const db = getDb();
+
+    const org = await getOrg(db, orgId);
+
+    const deleteKey = process.env['RESEND_API_KEY'];
+    if (deleteKey && org?.emailDomainResendId) {
+      try {
+        await fetch(`https://api.resend.com/domains/${org.emailDomainResendId}`, {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${deleteKey}` },
+        });
+      } catch {
+        // Non-fatal
+      }
+    }
+
+    await clearOrgEmailDomain(db, orgId);
+
+    return c.json({ ok: true });
+  },
+);
 
 // ── GET /api/branding/custom-domain — get custom domain status + DNS instructions ─
 
-brandingRoute.get('/custom-domain', async (c) => {
-  const orgId = c.get('orgId');
-  const db = getDb();
+brandingRoute.get(
+  '/custom-domain',
+  requireOrgAdmin('Only Org Owners and Org Admins can view the custom domain setup'),
+  async (c) => {
+    const orgId = c.get('orgId');
+    const db = getDb();
 
-  const org = await getOrg(db, orgId);
+    const org = await getOrg(db, orgId);
 
-  if (!org) return c.json({ error: 'Organisation not found' }, 404);
+    if (!org) return c.json({ error: 'Organisation not found' }, 404);
 
-  const domain = org.customDomain;
-  const cnameTarget = process.env['CNAME_TARGET'] ?? 'custom.channelops.app';
+    const domain = org.customDomain;
+    const cnameTarget = process.env['CNAME_TARGET'] ?? 'custom.channelops.app';
 
-  const dnsRecords = domain
-    ? [
-        {
-          type: 'CNAME',
-          host: domain,
-          value: cnameTarget,
-          ttl: 3600,
-          purpose: 'Route your domain to ChannelOps',
-        },
-        {
-          type: 'TXT',
-          host: `_channelops.${domain}`,
-          value: `channelops-verify=${orgId}`,
-          ttl: 3600,
-          purpose: 'Verify domain ownership',
-        },
-      ]
-    : [];
+    const dnsRecords = domain
+      ? [
+          {
+            type: 'CNAME',
+            host: domain,
+            value: cnameTarget,
+            ttl: 3600,
+            purpose: 'Route your domain to ChannelOps',
+          },
+          {
+            type: 'TXT',
+            host: `_channelops.${domain}`,
+            value: `channelops-verify=${orgId}`,
+            ttl: 3600,
+            purpose: 'Verify domain ownership',
+          },
+        ]
+      : [];
 
-  return c.json({
-    domain,
-    verified: org.customDomainVerified,
-    verifiedAt: org.customDomainVerifiedAt,
-    dnsRecords,
-    cnameTarget,
-  });
-});
+    return c.json({
+      domain,
+      verified: org.customDomainVerified,
+      verifiedAt: org.customDomainVerifiedAt,
+      dnsRecords,
+      cnameTarget,
+    });
+  },
+);
 
 // ── POST /api/branding/custom-domain/verify — check TXT ownership record ────────
 
-brandingRoute.post('/custom-domain/verify', async (c) => {
-  const orgId = c.get('orgId');
-  const db = getDb();
+brandingRoute.post(
+  '/custom-domain/verify',
+  requireOrgOwner('Only the Org Owner can manage the custom domain'),
+  async (c) => {
+    const orgId = c.get('orgId');
+    const db = getDb();
 
-  const org = await getOrg(db, orgId);
+    const org = await getOrg(db, orgId);
 
-  if (!org?.customDomain) {
-    return c.json({ error: 'No custom domain configured' }, 400);
-  }
-
-  const expectedTxt = `channelops-verify=${orgId}`;
-  const txtHost = `_channelops.${org.customDomain}`;
-
-  let verified = false;
-  let message = 'TXT record not found. DNS changes can take up to 48 hours to propagate.';
-
-  try {
-    const records = await resolveTxt(txtHost);
-    const flat = records.flat();
-    verified = flat.some((r) => r === expectedTxt);
-    if (verified) {
-      message = 'Domain verified successfully.';
-      await markOrgCustomDomainVerified(db, orgId);
+    if (!org?.customDomain) {
+      return c.json({ error: 'No custom domain configured' }, 400);
     }
-  } catch {
-    message = 'Could not look up DNS record. Make sure the TXT record has been added.';
-  }
 
-  return c.json({ verified, message, domain: org.customDomain });
-});
+    const expectedTxt = `channelops-verify=${orgId}`;
+    const txtHost = `_channelops.${org.customDomain}`;
+
+    let verified = false;
+    let message = 'TXT record not found. DNS changes can take up to 48 hours to propagate.';
+
+    try {
+      const records = await resolveTxt(txtHost);
+      const flat = records.flat();
+      verified = flat.some((r) => r === expectedTxt);
+      if (verified) {
+        message = 'Domain verified successfully.';
+        await markOrgCustomDomainVerified(db, orgId);
+      }
+    } catch {
+      message = 'Could not look up DNS record. Make sure the TXT record has been added.';
+    }
+
+    return c.json({ verified, message, domain: org.customDomain });
+  },
+);
 
 // ── DELETE /api/branding/custom-domain — remove custom domain ───────────────────
 
-brandingRoute.delete('/custom-domain', async (c) => {
-  const orgId = c.get('orgId');
-  const db = getDb();
+brandingRoute.delete(
+  '/custom-domain',
+  requireOrgOwner('Only the Org Owner can manage the custom domain'),
+  async (c) => {
+    const orgId = c.get('orgId');
+    const db = getDb();
 
-  await clearOrgCustomDomain(db, orgId);
+    await clearOrgCustomDomain(db, orgId);
 
-  return c.json({ ok: true });
-});
+    return c.json({ ok: true });
+  },
+);
