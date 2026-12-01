@@ -1,24 +1,9 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import { eq, and, desc, max, gte, ne, count, sql } from 'drizzle-orm';
 import { getDb } from '../database.js';
 import { correctionQueue, channelDispatchQueue } from '../queues.js';
-import {
-  spaces,
-  announcementVersions,
-  correctionLog,
-  linkClicks,
-  approvalVotes,
-  users,
-  announcementAcks,
-  partners,
-  platformConnections,
-  smsCreditAccounts,
-  getSystemSetting,
-  announcements as announcementsTable,
-  deliveryLog,
-} from '../db/index.js';
+import { getSystemSetting } from '../db/index.js';
 import { orgContext } from '../middleware/org-context.js';
 import { logActivity } from '../services/activity.js';
 import { sendEmail } from '../services/mailer.js';
@@ -39,8 +24,23 @@ import {
   listAnnouncements,
   updateAnnouncementStatus,
   updateAnnouncement,
+  findRecentlySentWithTitle,
 } from '../repositories/announcements.js';
-import { getDeliveryStatus } from '../repositories/delivery.js';
+import {
+  countDeliveriesSince,
+  getDeliveryStatus,
+  listFailedDeliveries,
+  resetDeliveryToPending,
+} from '../repositories/delivery.js';
+import { getVersion, listVersions, saveVersion } from '../repositories/announcement-versions.js';
+import { listApprovalVotes } from '../repositories/approval-votes.js';
+import { createCorrection } from '../repositories/corrections.js';
+import { listLinkClicksForAnnouncement } from '../repositories/link-clicks.js';
+import { listAnnouncementAcks, listPendingAcksWithPartner } from '../repositories/ack.js';
+import { getSpace } from '../repositories/spaces.js';
+import { getUserContact } from '../repositories/users.js';
+import { getPlatformConnection } from '../repositories/platform-connections.js';
+import { getCreditBalance } from '../repositories/credit-accounts.js';
 import type { HonoEnv } from '../hono-types.js';
 
 export const announcementsRoute = new Hono<HonoEnv>();
@@ -145,14 +145,8 @@ announcementsRoute.patch('/:id', zValidator('json', updateSchema), async (c) => 
 
   // Auto-save version snapshot when source is being changed
   if (body.source !== undefined && body.source !== announcement.source) {
-    const maxVerRows = await db
-      .select({ maxVer: max(announcementVersions.version) })
-      .from(announcementVersions)
-      .where(eq(announcementVersions.announcementId, id));
-    const maxVer = maxVerRows[0]?.maxVer ?? 0;
-    await db.insert(announcementVersions).values({
+    await saveVersion(db, orgId, {
       announcementId: id,
-      version: maxVer + 1,
       source: announcement.source,
       savedBy: userId,
       saveType: 'auto',
@@ -233,26 +227,14 @@ announcementsRoute.post('/:id/submit', zValidator('json', submitSchemaFull), asy
   // Duplicate send guard — warn if same title was sent in the last 30 minutes
   if (!body.force) {
     const thirtyMinutesAgo = new Date(Date.now() - 30 * 60 * 1000);
-    const recent = await db
-      .select({ id: announcementsTable.id, title: announcementsTable.title, updatedAt: announcementsTable.updatedAt })
-      .from(announcementsTable)
-      .where(
-        and(
-          eq(announcementsTable.orgId, orgId),
-          eq(announcementsTable.title, announcement.title),
-          gte(announcementsTable.updatedAt, thirtyMinutesAgo),
-          ne(announcementsTable.id, id),
-          eq(announcementsTable.status, 'sent'),
-        ),
-      )
-      .limit(1);
+    const recent = await findRecentlySentWithTitle(db, orgId, announcement.title, id, thirtyMinutesAgo);
 
-    if (recent.length > 0) {
-      const minutesAgo = Math.round((Date.now() - recent[0]!.updatedAt.getTime()) / 60000);
+    if (recent) {
+      const minutesAgo = Math.round((Date.now() - recent.updatedAt.getTime()) / 60000);
       return c.json(
         {
           warning: `An announcement with the same title was sent ${minutesAgo} minute${minutesAgo === 1 ? '' : 's'} ago. Add force: true to send anyway.`,
-          conflictId: recent[0]!.id,
+          conflictId: recent.id,
           requiresConfirmation: true,
         },
         409,
@@ -265,20 +247,10 @@ announcementsRoute.post('/:id/submit', zValidator('json', submitSchemaFull), asy
     const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
     const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
 
-    const [thirtyDayResult] = await db
-      .select({ total: count() })
-      .from(deliveryLog)
-      .innerJoin(announcementsTable, eq(deliveryLog.announcementId, announcementsTable.id))
-      .where(and(eq(announcementsTable.orgId, orgId), gte(deliveryLog.sentAt, thirtyDaysAgo)));
-
-    const [dayResult] = await db
-      .select({ total: count() })
-      .from(deliveryLog)
-      .innerJoin(announcementsTable, eq(deliveryLog.announcementId, announcementsTable.id))
-      .where(and(eq(announcementsTable.orgId, orgId), gte(deliveryLog.sentAt, oneDayAgo)));
-
-    const thirtyDayTotal = thirtyDayResult?.total ?? 0;
-    const dayTotal = dayResult?.total ?? 0;
+    const [thirtyDayTotal, dayTotal] = await Promise.all([
+      countDeliveriesSince(db, orgId, thirtyDaysAgo),
+      countDeliveriesSince(db, orgId, oneDayAgo),
+    ]);
     const dailyAvg = thirtyDayTotal / 30;
 
     if (dailyAvg > 0 && dayTotal > dailyAvg * 3) {
@@ -299,9 +271,7 @@ announcementsRoute.post('/:id/submit', zValidator('json', submitSchemaFull), asy
     await updateAnnouncementStatus(db, id, orgId, 'draft', { sendAt: new Date(body.sendAt) });
   }
 
-  const space = await db.query.spaces.findFirst({
-    where: eq(spaces.id, announcement.spaceId),
-  });
+  const space = await getSpace(db, announcement.spaceId, orgId);
 
   // Optional AI content moderation — gated by CONTENT_MODERATION_ENABLED env var
   // Returns a 422 with a flag if content looks like spam/phishing/abuse
@@ -375,10 +345,7 @@ announcementsRoute.post('/:id/approve', async (c) => {
     });
 
     if (ann && result.status !== 'pending_quorum') {
-      const submitter =
-        ann.createdBy !== userId
-          ? await db.query.users.findFirst({ where: eq(users.id, ann.createdBy), columns: { email: true, name: true } })
-          : null;
+      const submitter = ann.createdBy !== userId ? await getUserContact(db, orgId, ann.createdBy) : null;
       if (submitter?.email) {
         Promise.all([getAppName(), getLogoUrl()])
           .then(([an, logo]) =>
@@ -430,8 +397,8 @@ announcementsRoute.post('/:id/reject', zValidator('json', rejectSchema), async (
 
     if (ann && ann.createdBy !== userId) {
       const [submitter, reviewer] = await Promise.all([
-        db.query.users.findFirst({ where: eq(users.id, ann.createdBy), columns: { email: true, name: true } }),
-        db.query.users.findFirst({ where: eq(users.id, userId), columns: { name: true } }),
+        getUserContact(db, orgId, ann.createdBy),
+        getUserContact(db, orgId, userId),
       ]);
       if (submitter?.email) {
         Promise.all([getAppName(), getLogoUrl()])
@@ -471,19 +438,7 @@ announcementsRoute.get('/:id/votes', async (c) => {
     const announcement = await getAnnouncement(db, id, orgId);
     if (!announcement) return c.json({ error: 'Not found' }, 404);
 
-    const votes = await db
-      .select({
-        id: approvalVotes.id,
-        approverId: approvalVotes.approverId,
-        approverName: users.name,
-        approverEmail: users.email,
-        vote: approvalVotes.vote,
-        note: approvalVotes.note,
-        votedAt: approvalVotes.votedAt,
-      })
-      .from(approvalVotes)
-      .leftJoin(users, eq(approvalVotes.approverId, users.id))
-      .where(eq(approvalVotes.announcementId, id));
+    const votes = await listApprovalVotes(db, orgId, id);
 
     return c.json({ votes });
   } catch {
@@ -557,9 +512,7 @@ announcementsRoute.get('/:id/link-stats', async (c) => {
   try {
     const announcement = await getAnnouncement(db, id, orgId);
     if (!announcement) return c.json({ error: 'Not found' }, 404);
-    const clicks = await db.query.linkClicks.findMany({
-      where: eq(linkClicks.announcementId, id),
-    });
+    const clicks = await listLinkClicksForAnnouncement(db, orgId, id);
     return c.json({ links: clicks });
   } catch {
     return c.json({ error: 'Failed to load link stats' }, 500);
@@ -578,10 +531,7 @@ announcementsRoute.get('/:id/versions', async (c) => {
     const announcement = await getAnnouncement(db, id, orgId);
     if (!announcement) return c.json({ error: 'Not found' }, 404);
 
-    const versions = await db.query.announcementVersions.findMany({
-      where: eq(announcementVersions.announcementId, id),
-      orderBy: [desc(announcementVersions.version)],
-    });
+    const versions = await listVersions(db, orgId, id);
 
     return c.json({ versions });
   } catch {
@@ -604,22 +554,12 @@ announcementsRoute.post('/:id/versions', zValidator('json', saveVersionSchema), 
   const announcement = await getAnnouncement(db, id, orgId);
   if (!announcement) return c.json({ error: 'Not found' }, 404);
 
-  const maxVerRows = await db
-    .select({ maxVer: max(announcementVersions.version) })
-    .from(announcementVersions)
-    .where(eq(announcementVersions.announcementId, id));
-  const maxVer = maxVerRows[0]?.maxVer ?? 0;
-
-  const [version] = await db
-    .insert(announcementVersions)
-    .values({
-      announcementId: id,
-      version: maxVer + 1,
-      source: announcement.source,
-      savedBy: userId,
-      saveType,
-    })
-    .returning();
+  const version = await saveVersion(db, orgId, {
+    announcementId: id,
+    source: announcement.source,
+    savedBy: userId,
+    saveType,
+  });
 
   return c.json({ version }, 201);
 });
@@ -637,9 +577,7 @@ announcementsRoute.post('/:id/versions/:version/restore', async (c) => {
     return c.json({ error: 'Can only restore on draft announcements' }, 400);
   }
 
-  const snap = await db.query.announcementVersions.findFirst({
-    where: and(eq(announcementVersions.announcementId, id), eq(announcementVersions.version, versionNum)),
-  });
+  const snap = await getVersion(db, orgId, id, versionNum);
   if (!snap) return c.json({ error: 'Version not found' }, 404);
 
   const updated = await updateAnnouncement(db, id, orgId, {
@@ -671,19 +609,13 @@ announcementsRoute.post('/:id/correct', zValidator('json', correctionSchema), as
     return c.json({ error: 'Corrections can only be submitted for sent announcements' }, 400);
   }
 
-  const rows = await db
-    .insert(correctionLog)
-    .values({
-      announcementId: id,
-      orgId,
-      correctedSource,
-      correctionType,
-      correctedBy: userId,
-      status: 'pending',
-    })
-    .returning({ id: correctionLog.id, status: correctionLog.status });
-
-  const correction = rows[0];
+  const correction = await createCorrection(db, {
+    orgId,
+    announcementId: id,
+    correctedSource,
+    correctionType,
+    correctedBy: userId,
+  });
   if (!correction) return c.json({ error: 'Failed to create correction' }, 500);
 
   // Enqueue the correction dispatch job — worker fans out to all channels
@@ -774,21 +706,7 @@ announcementsRoute.get('/:id/acks', async (c) => {
   const db = getDb();
 
   try {
-    const acks = await db
-      .select({
-        id: announcementAcks.id,
-        partnerId: announcementAcks.partnerId,
-        partnerName: partners.name,
-        channelId: announcementAcks.channelId,
-        status: announcementAcks.status,
-        acknowledgedAt: announcementAcks.acknowledgedAt,
-        extensionNote: announcementAcks.extensionNote,
-        platform: announcementAcks.platform,
-        createdAt: announcementAcks.createdAt,
-      })
-      .from(announcementAcks)
-      .innerJoin(partners, eq(announcementAcks.partnerId, partners.id))
-      .where(and(eq(announcementAcks.announcementId, id), eq(partners.orgId, orgId)));
+    const acks = await listAnnouncementAcks(db, orgId, id);
 
     return c.json({ acks });
   } catch {
@@ -802,17 +720,7 @@ announcementsRoute.post('/:id/acks/remind', async (c) => {
   const id = c.req.param('id');
   const db = getDb();
 
-  const pending = await db
-    .select({
-      partnerId: announcementAcks.partnerId,
-      ackToken: announcementAcks.ackToken,
-      partnerName: partners.name,
-    })
-    .from(announcementAcks)
-    .innerJoin(partners, eq(announcementAcks.partnerId, partners.id))
-    .where(
-      and(eq(announcementAcks.announcementId, id), eq(announcementAcks.status, 'pending'), eq(partners.orgId, orgId)),
-    );
+  const pending = await listPendingAcksWithPartner(db, orgId, id);
 
   const resendKey = process.env['RESEND_API_KEY'];
   const appUrl = process.env['APP_URL'] ?? 'https://app.channelops.io';
@@ -822,11 +730,7 @@ announcementsRoute.post('/:id/acks/remind', async (c) => {
     // Look up contact email for each pending partner from their meta field
     for (const row of pending) {
       if (!row.ackToken) continue;
-      const partnerRecord = await db.query.partners.findFirst({
-        where: eq(partners.id, row.partnerId),
-        columns: { meta: true },
-      });
-      const meta = (partnerRecord?.meta ?? {}) as Record<string, unknown>;
+      const meta = (row.partnerMeta ?? {}) as Record<string, unknown>;
       const contactEmail = typeof meta['contactEmail'] === 'string' ? meta['contactEmail'] : null;
       if (!contactEmail) continue; // skip partners with no email on file
       try {
@@ -865,20 +769,14 @@ announcementsRoute.post('/:id/retry-sms-failed', async (c) => {
   if (!announcement) return c.json({ error: 'Not found' }, 404);
 
   // Get all failed delivery rows with channel info
-  const failedRows = await db.query.deliveryLog.findMany({
-    where: and(eq(deliveryLog.announcementId, id), eq(deliveryLog.status, 'failed')),
-    with: { channel: true },
-  });
+  const failedRows = await listFailedDeliveries(db, orgId, id);
 
   // Filter to SMS channels using the credits path (no BYOK accountSid)
   const toRetry: Array<{ channelId: string; platformConnectionId: string }> = [];
   for (const row of failedRows) {
     const ch = (row as unknown as { channel: { platform: string; platformConnectionId: string } }).channel;
     if (ch?.platform !== 'sms') continue;
-    const conn = await db.query.platformConnections.findFirst({
-      where: eq(platformConnections.id, ch.platformConnectionId),
-      columns: { meta: true },
-    });
+    const conn = await getPlatformConnection(db, ch.platformConnectionId, orgId);
     const meta = conn?.meta as Record<string, unknown> | null;
     if (!meta?.['accountSid'])
       toRetry.push({ channelId: row.channelId, platformConnectionId: ch.platformConnectionId });
@@ -887,11 +785,7 @@ announcementsRoute.post('/:id/retry-sms-failed', async (c) => {
   if (toRetry.length === 0) return c.json({ retried: 0 });
 
   // Credit check
-  const acct = await db.query.smsCreditAccounts.findFirst({
-    where: eq(smsCreditAccounts.orgId, orgId),
-    columns: { balance: true },
-  });
-  const balance = acct?.balance ?? 0;
+  const balance = await getCreditBalance(db, 'sms', orgId);
   if (balance < toRetry.length) {
     return c.json(
       {
@@ -904,10 +798,7 @@ announcementsRoute.post('/:id/retry-sms-failed', async (c) => {
   // Re-queue each failed channel and reset its delivery status
   for (const { channelId } of toRetry) {
     await channelDispatchQueue.add('channel-dispatch', { announcementId: id, channelId, env: 'live' });
-    await db
-      .update(deliveryLog)
-      .set({ status: 'pending', error: null })
-      .where(and(eq(deliveryLog.announcementId, id), eq(deliveryLog.channelId, channelId)));
+    await resetDeliveryToPending(db, orgId, id, channelId);
   }
 
   return c.json({ retried: toRetry.length });

@@ -364,3 +364,14 @@ New `repositories/ack.ts` (look up and mark by token, cross-organisation by desi
 
 - Findings, not changed here: the Linear and Jira webhooks skip the signature check when their secret is unset (a warning is logged), and `POST /resolve` is unauthenticated when
   `INBOUND_WEBHOOK_SECRET` is unset, so anyone can reply as, or resolve, a conversation whose id they know. Same pattern as the LINE webhook fixed earlier.
+
+## B16: `announcements`
+
+The queries in `routes/announcements.ts` (draft versions, approval votes, link clicks, corrections, acknowledgements, the duplicate and volume send guards, SMS retry, the space and
+user lookups) moved into `repositories/announcement-versions.ts`, `approval-votes.ts`, `corrections.ts`, and additions to `announcements.ts`, `ack.ts`, `delivery.ts` and
+`link-clicks.ts`. `announcement-queries.test.ts` (14, real database) was written first and passed on the old code; the existing `announcement*.test.ts` pass unchanged.
+
+- Hardening while moving: every new function that reads by announcement id also matches the organisation (version, vote, click, acknowledgement and failed-delivery reads join
+  `announcements.orgId`), and the SMS retry now looks up the connection and the reminder partner contact scoped to the organisation. Reminders read the partner contact in the same
+  query instead of one query per partner.
+- Lint ceiling 91 to 89. Remaining in this file are complexity and size warnings only.

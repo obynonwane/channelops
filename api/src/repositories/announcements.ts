@@ -1,4 +1,4 @@
-import { eq, and, desc, inArray, count } from 'drizzle-orm';
+import { eq, and, desc, gte, inArray, count, ne } from 'drizzle-orm';
 import { announcements, variants, deliveryLog, announcementAcks } from '../db/index.js';
 import type { Db } from '../db/index.js';
 import type { AnnouncementStatus, Platform } from '../types/index.js';
@@ -170,4 +170,22 @@ export async function createDraftCopy(
     .values({ ...data, status: 'draft' })
     .returning({ id: announcements.id });
   return copy?.id;
+}
+
+/** A different announcement in the organisation with this title that was sent since `since`. */
+export async function findRecentlySentWithTitle(db: Db, orgId: string, title: string, exceptId: string, since: Date) {
+  const [row] = await db
+    .select({ id: announcements.id, updatedAt: announcements.updatedAt })
+    .from(announcements)
+    .where(
+      and(
+        eq(announcements.orgId, orgId),
+        eq(announcements.title, title),
+        gte(announcements.updatedAt, since),
+        ne(announcements.id, exceptId),
+        eq(announcements.status, 'sent'),
+      ),
+    )
+    .limit(1);
+  return row;
 }
