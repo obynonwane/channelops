@@ -345,3 +345,13 @@ Tests written first and passing on the old and the new code: `line-route.test.ts
   Tests that fail on the old code: `sms-webhook.test.ts` (unsigned reply, unsigned STOP, connection without token). `sms-connector.test.ts` used a wrong meta key (`encToken`),
   which the old code never read; it now uses `token` and signs the STOP.
 - Still open: Telegram and Slack inbound handlers take the first matching channel across organisations.
+
+## B14d: `byok`, `scim` and `whatsapp-templates`
+
+`repositories/byok.ts` (list without the key, upsert, delete) and the template functions in `repositories/whatsapp.ts` replace the queries in the two routes; `scim.ts` only imported
+a type from the database module and now derives it from the repository. BYOK key checking moved into `verifyProviderKey`, which also clears its complexity warning.
+`whatsapp-templates-route.test.ts` (10) was written first and passed on the old code; `byok.test.ts` and `scim.test.ts` (real database) pass unchanged.
+
+- Hardening while moving: deleting a template and applying a synced status now also match on `orgId` (before, delete matched on the template id alone after a separate check, and
+  sync matched on connection and name; the connection was already checked to be the organisation's).
+- Lint ceiling 103 to 97.

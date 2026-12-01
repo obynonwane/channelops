@@ -76,3 +76,5 @@ They are not queries, and every connector route and service imported them throug
 nine tests that mocked them through the database module now mock the two lib modules. Eleven warnings fewer.
 
 LINE, Viber, SMS, WhatsApp, Slack and Telegram connector routes moved (B14). Lint ceiling 115 to 103.
+
+`byok`, `scim` and `whatsapp-templates` moved (B14d). Lint ceiling 103 to 97.

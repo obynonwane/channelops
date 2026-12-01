@@ -15,7 +15,6 @@
 import { Hono } from 'hono';
 import { createHash } from 'crypto';
 import { getDb } from '../database.js';
-import type { users } from '../db/index.js';
 import { getOrg } from '../repositories/orgs.js';
 import { findScimTokenByHashAcrossOrgs, touchScimToken } from '../repositories/scim-tokens.js';
 import {
@@ -69,7 +68,9 @@ function scimError(status: number, detail: string) {
   };
 }
 
-function toScimUser(user: typeof users.$inferSelect) {
+type UserRow = NonNullable<Awaited<ReturnType<typeof getUserInOrg>>>;
+
+function toScimUser(user: UserRow) {
   return {
     schemas: [SCIM_SCHEMA],
     id: user.id,
@@ -160,7 +161,7 @@ scimRoute.post('/', async (c) => {
 
   // Create a placeholder user record. They'll complete sign-in via SSO.
   // We insert into users with no password (SSO-only) — BA account created on first SSO login.
-  let newUser: typeof users.$inferSelect | undefined;
+  let newUser: UserRow | undefined;
   try {
     newUser = await createOrgUser(db, { email, name, orgId, orgRole: null });
   } catch (err) {
@@ -204,7 +205,7 @@ scimRoute.patch('/:id', async (c) => {
     }>;
   }>();
 
-  const updates: Partial<typeof users.$inferInsert> = {};
+  const updates: Parameters<typeof updateOrgUser>[3] = {};
 
   for (const op of body.Operations ?? []) {
     const operation = op.op.toLowerCase();
