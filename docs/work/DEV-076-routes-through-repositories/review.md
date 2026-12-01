@@ -355,3 +355,12 @@ a type from the database module and now derives it from the repository. BYOK key
 - Hardening while moving: deleting a template and applying a synced status now also match on `orgId` (before, delete matched on the template id alone after a separate check, and
   sync matched on connection and name; the connection was already checked to be the organisation's).
 - Lint ceiling 103 to 97.
+
+## B15: `ack`, `conversations`, `inbound-webhooks`
+
+New `repositories/ack.ts` (look up and mark by token, cross-organisation by design: the token is the credential), `repositories/conversations.ts`, `repositories/rls-bypass.ts`
+(the `set_config('app.admin_bypass')` call the public ack link and the staff routes share). All three routes have real-database or mocked tests that pass unchanged
+(`ack.test.ts`, `conversations.test.ts` 13, `inbound-webhooks.test.ts` 15, `inbound-webhook-attribution.test.ts`). Lint ceiling 97 to 91.
+
+- Findings, not changed here: the Linear and Jira webhooks skip the signature check when their secret is unset (a warning is logged), and `POST /resolve` is unauthenticated when
+  `INBOUND_WEBHOOK_SECRET` is unset, so anyone can reply as, or resolve, a conversation whose id they know. Same pattern as the LINE webhook fixed earlier.

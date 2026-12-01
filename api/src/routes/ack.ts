@@ -1,26 +1,18 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import { eq, sql } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { announcementAcks } from '../db/index.js';
+import { getAckByTokenAcrossOrgs, markAckAcknowledgedByToken, markAckExtendedByToken } from '../repositories/ack.js';
+import { setRlsBypass } from '../repositories/rls-bypass.js';
 
 export const ackRoute = new Hono();
 
 // Ack routes are public token-validated endpoints — bypass RLS (app-level token validation is the gate)
 ackRoute.use('*', async (c, next) => {
   const db = getDb();
-  try {
-    await db.execute(sql`SELECT set_config('app.admin_bypass', 'true', false)`);
-  } catch {
-    /* non-fatal */
-  }
+  await setRlsBypass(db, true);
   await next();
-  try {
-    await db.execute(sql`SELECT set_config('app.admin_bypass', 'false', false)`);
-  } catch {
-    /* non-fatal */
-  }
+  await setRlsBypass(db, false);
 });
 
 const ACK_STYLE = `font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#F7F6F3;min-height:100vh;display:flex;align-items:center;justify-content:center;margin:0`;
@@ -31,9 +23,7 @@ ackRoute.get('/:token', async (c) => {
   const token = c.req.param('token');
   const db = getDb();
 
-  const ack = await db.query.announcementAcks.findFirst({
-    where: eq(announcementAcks.ackToken, token),
-  });
+  const ack = await getAckByTokenAcrossOrgs(db, token);
 
   if (!ack) {
     return c.html(
@@ -121,13 +111,10 @@ async function doExtend() {
 ackRoute.post('/confirm', zValidator('json', z.object({ token: z.string().min(1) })), async (c) => {
   const { token } = c.req.valid('json');
   const db = getDb();
-  const ack = await db.query.announcementAcks.findFirst({ where: eq(announcementAcks.ackToken, token) });
+  const ack = await getAckByTokenAcrossOrgs(db, token);
   if (!ack) return c.json({ error: 'Token not found' }, 404);
   if (ack.status === 'acknowledged') return c.json({ ok: true, status: 'acknowledged' });
-  await db
-    .update(announcementAcks)
-    .set({ status: 'acknowledged', acknowledgedAt: new Date(), platform: 'email' })
-    .where(eq(announcementAcks.ackToken, token));
+  await markAckAcknowledgedByToken(db, token);
   return c.json({ ok: true, status: 'acknowledged' });
 });
 
@@ -141,17 +128,12 @@ ackRoute.post('/extend', zValidator('json', extendSchema), async (c) => {
   const { token, note } = c.req.valid('json');
   const db = getDb();
 
-  const ack = await db.query.announcementAcks.findFirst({
-    where: eq(announcementAcks.ackToken, token),
-  });
+  const ack = await getAckByTokenAcrossOrgs(db, token);
 
   if (!ack) return c.json({ error: 'Token not found' }, 404);
   if (ack.status === 'acknowledged') return c.json({ error: 'Already acknowledged' }, 409);
 
-  await db
-    .update(announcementAcks)
-    .set({ status: 'extended', extensionNote: note ?? null })
-    .where(eq(announcementAcks.ackToken, token));
+  await markAckExtendedByToken(db, token, note ?? null);
 
   return c.json({ ok: true, status: 'extended' });
 });

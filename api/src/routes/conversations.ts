@@ -1,10 +1,10 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import { eq, and, desc, lt, isNull, or } from 'drizzle-orm';
 import Anthropic from '@anthropic-ai/sdk';
 import { getDb } from '../database.js';
-import { monitoredMessages, channels, users, orgs } from '../db/index.js';
+import { getConversation, listConversations, updateConversation } from '../repositories/conversations.js';
+import { getOrg } from '../repositories/orgs.js';
 import { orgContext } from '../middleware/org-context.js';
 import { dispatchReply } from '../services/reply-dispatcher.js';
 import type { HonoEnv } from '../hono-types.js';
@@ -37,41 +37,7 @@ conversationsRoute.get('/', async (c) => {
 
   try {
     const isHeld = held === '1' || held === 'true';
-    const rows = await db
-      .select({
-        id: monitoredMessages.id,
-        channelId: monitoredMessages.channelId,
-        channelName: channels.name,
-        channelPlatform: channels.platform,
-        senderId: monitoredMessages.senderId,
-        senderName: monitoredMessages.senderName,
-        body: monitoredMessages.body,
-        classification: monitoredMessages.classification,
-        confidence: monitoredMessages.confidence,
-        status: monitoredMessages.status,
-        priority: monitoredMessages.priority,
-        assigneeId: monitoredMessages.assigneeId,
-        assigneeName: users.name,
-        receivedAt: monitoredMessages.receivedAt,
-        resolvedAt: monitoredMessages.resolvedAt,
-      })
-      .from(monitoredMessages)
-      .leftJoin(channels, eq(channels.id, monitoredMessages.channelId))
-      .leftJoin(users, eq(users.id, monitoredMessages.assigneeId))
-      .where(
-        and(
-          eq(monitoredMessages.orgId, orgId),
-          // Held queue: confidence < 50 OR classification null (pending manual review)
-          ...(isHeld
-            ? [or(lt(monitoredMessages.confidence, 50), isNull(monitoredMessages.classification))]
-            : [
-                ...(status && status !== 'all' ? [eq(monitoredMessages.status, status)] : []),
-                ...(type && type !== 'all' ? [eq(monitoredMessages.classification, type)] : []),
-              ]),
-        ),
-      )
-      .orderBy(desc(monitoredMessages.receivedAt))
-      .limit(100);
+    const rows = await listConversations(db, orgId, { status, type, held: isHeld });
 
     return c.json({ conversations: rows, meta: { status: status ?? 'all', type: type ?? 'all', held: isHeld } });
   } catch {
@@ -85,9 +51,7 @@ conversationsRoute.get('/:id', async (c) => {
   const db = getDb();
 
   try {
-    const row = await db.query.monitoredMessages.findFirst({
-      where: and(eq(monitoredMessages.id, id), eq(monitoredMessages.orgId, orgId)),
-    });
+    const row = await getConversation(db, orgId, id);
 
     if (!row) return c.json({ error: 'Conversation not found' }, 404);
     return c.json({ conversation: row });
@@ -102,23 +66,17 @@ conversationsRoute.patch('/:id', zValidator('json', patchSchema), async (c) => {
   const body = c.req.valid('json');
   const db = getDb();
 
-  const existing = await db.query.monitoredMessages.findFirst({
-    where: and(eq(monitoredMessages.id, id), eq(monitoredMessages.orgId, orgId)),
-  });
+  const existing = await getConversation(db, orgId, id);
   if (!existing) return c.json({ error: 'Conversation not found' }, 404);
 
-  const [updated] = await db
-    .update(monitoredMessages)
-    .set({
-      ...(body.status !== undefined && {
-        status: body.status,
-        resolvedAt: body.status === 'resolved' ? new Date() : existing.resolvedAt,
-      }),
-      ...(body.assigneeId !== undefined && { assigneeId: body.assigneeId }),
-      ...(body.priority !== undefined && { priority: body.priority }),
-    })
-    .where(and(eq(monitoredMessages.id, id), eq(monitoredMessages.orgId, orgId)))
-    .returning();
+  const updated = await updateConversation(db, orgId, id, {
+    ...(body.status !== undefined && {
+      status: body.status,
+      resolvedAt: body.status === 'resolved' ? new Date() : existing.resolvedAt,
+    }),
+    ...(body.assigneeId !== undefined && { assigneeId: body.assigneeId }),
+    ...(body.priority !== undefined && { priority: body.priority }),
+  });
 
   return c.json({ conversation: updated });
 });
@@ -149,21 +107,15 @@ conversationsRoute.post('/:id/reclassify', zValidator('json', reclassifySchema),
   const { classification, reason } = c.req.valid('json');
   const db = getDb();
 
-  const existing = await db.query.monitoredMessages.findFirst({
-    where: and(eq(monitoredMessages.id, id), eq(monitoredMessages.orgId, orgId)),
-  });
+  const existing = await getConversation(db, orgId, id);
   if (!existing) return c.json({ error: 'Conversation not found' }, 404);
 
-  const [updated] = await db
-    .update(monitoredMessages)
-    .set({
-      classification,
-      reclassifiedBy: userId,
-      reclassifiedAt: new Date(),
-      status: classification === 'noise' ? 'ignored' : existing.status === 'ignored' ? 'pending' : existing.status,
-    })
-    .where(and(eq(monitoredMessages.id, id), eq(monitoredMessages.orgId, orgId)))
-    .returning();
+  const updated = await updateConversation(db, orgId, id, {
+    classification,
+    reclassifiedBy: userId,
+    reclassifiedAt: new Date(),
+    status: classification === 'noise' ? 'ignored' : existing.status === 'ignored' ? 'pending' : existing.status,
+  });
 
   return c.json({ conversation: updated });
 });
@@ -179,20 +131,14 @@ conversationsRoute.post('/:id/internal-note', zValidator('json', internalNoteSch
   const { note } = c.req.valid('json');
   const db = getDb();
 
-  const existing = await db.query.monitoredMessages.findFirst({
-    where: and(eq(monitoredMessages.id, id), eq(monitoredMessages.orgId, orgId)),
-  });
+  const existing = await getConversation(db, orgId, id);
   if (!existing) return c.json({ error: 'Conversation not found' }, 404);
 
   const currentNotes =
     (existing.internalNotes as Array<{ userId: string; note: string; createdAt: string }> | null) ?? [];
   const newNote = { userId, note, createdAt: new Date().toISOString() };
 
-  const [updated] = await db
-    .update(monitoredMessages)
-    .set({ internalNotes: [...currentNotes, newNote] })
-    .where(and(eq(monitoredMessages.id, id), eq(monitoredMessages.orgId, orgId)))
-    .returning();
+  const updated = await updateConversation(db, orgId, id, { internalNotes: [...currentNotes, newNote] });
 
   return c.json({ conversation: updated, note: newNote });
 });
@@ -207,12 +153,10 @@ conversationsRoute.post('/:id/suggest-reply', async (c) => {
   const db = getDb();
 
   try {
-    const conversation = await db.query.monitoredMessages.findFirst({
-      where: and(eq(monitoredMessages.id, id), eq(monitoredMessages.orgId, orgId)),
-    });
+    const conversation = await getConversation(db, orgId, id);
     if (!conversation) return c.json({ error: 'Conversation not found' }, 404);
 
-    const org = await db.query.orgs.findFirst({ where: eq(orgs.id, orgId) });
+    const org = await getOrg(db, orgId);
     const orgName = org?.name ?? 'ChannelOps';
 
     // Build context from available message data

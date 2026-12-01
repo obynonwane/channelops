@@ -11,9 +11,8 @@
  */
 import { Hono } from 'hono';
 import { createHmac, timingSafeEqual } from 'crypto';
-import { eq, and } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { monitoredMessages } from '../db/index.js';
+import { getConversation, getConversationAcrossOrgs, updateConversation } from '../repositories/conversations.js';
 import { dispatchReply } from '../services/reply-dispatcher.js';
 import type { HonoEnv } from '../hono-types.js';
 
@@ -80,9 +79,7 @@ inboundWebhooksRoute.post('/linear', async (c) => {
   if (!conversationId) return c.json({ ok: true });
 
   const db = getDb();
-  const conversation = await db.query.monitoredMessages.findFirst({
-    where: eq(monitoredMessages.id, conversationId),
-  });
+  const conversation = await getConversationAcrossOrgs(db, conversationId);
   if (!conversation) return c.json({ ok: true });
 
   try {
@@ -136,9 +133,7 @@ inboundWebhooksRoute.post('/jira', async (c) => {
   if (!conversationId) return c.json({ ok: true });
 
   const db = getDb();
-  const conversation = await db.query.monitoredMessages.findFirst({
-    where: eq(monitoredMessages.id, conversationId),
-  });
+  const conversation = await getConversationAcrossOrgs(db, conversationId);
   if (!conversation) return c.json({ ok: true });
 
   try {
@@ -181,15 +176,10 @@ inboundWebhooksRoute.post('/resolve', async (c) => {
   }
 
   const db = getDb();
-  const existing = await db.query.monitoredMessages.findFirst({
-    where: and(eq(monitoredMessages.id, body.conversationId), eq(monitoredMessages.orgId, body.orgId)),
-  });
+  const existing = await getConversation(db, body.orgId, body.conversationId);
   if (!existing) return c.json({ error: 'Conversation not found' }, 404);
 
-  await db
-    .update(monitoredMessages)
-    .set({ status: 'resolved', resolvedAt: new Date() })
-    .where(eq(monitoredMessages.id, body.conversationId));
+  await updateConversation(db, body.orgId, body.conversationId, { status: 'resolved', resolvedAt: new Date() });
 
   return c.json({ ok: true, status: 'resolved' });
 });
