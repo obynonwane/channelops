@@ -300,3 +300,17 @@ now also filter by `orgId`.
 - Findings (#161, p1; #162, p2): the MCP `create_announcement` tool and the import endpoints take a space id from the caller without checking it belongs
   to the organisation; fixed in the next commit. API key scopes are never checked by the MCP endpoint, and bulk import bypasses the plan channel limit; both open.
 - Tests: `mcp-route.test.ts` (11) and `import-route.test.ts` (11). Lint ceiling 135 to 130.
+
+## Batch B13 (personalization), checked locally
+
+Moved personalization. New repository: `personalization` (field definitions, custom field values, segments, designated contacts); `listAllPartners` in partners.
+Reused `getSpace` and `getPartner`, which now filter by `orgId` in the query where the route fetched by id and compared the organisation afterwards (same result).
+
+Per-query `orgId` check (requirement 10): field definitions and segments belong to a space, custom field values and designated contacts to a partner, none has an
+organisation column; every handler checks the space or partner against the organisation first, and the repository says so.
+
+- Findings, not changed here: `PUT /partners/:partnerId/custom-fields/:fieldDefId` does not check the field definition belongs to the partner's space, so a value can be
+  stored against a field definition of another organisation (only the caller's own partner is written); the personalization endpoints have no role check, so any member
+  can change field definitions and segments.
+- Tests: `personalization-contacts.test.ts` (16) written first, passing on the old and the new code; the existing `personalization.test.ts` (17, real database) passes.
+  Lint ceiling 130 to 126.

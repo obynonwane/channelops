@@ -154,3 +154,8 @@ export async function insertPartnerIfNew(db: Db, data: { orgId: string; spaceId:
   const [partner] = await db.insert(partners).values(data).onConflictDoNothing().returning();
   return partner?.id;
 }
+
+/** Every partner of the organisation, for evaluating a segment's rules. */
+export async function listAllPartners(db: Db, orgId: string) {
+  return db.query.partners.findMany({ where: eq(partners.orgId, orgId) });
+}

@@ -19,6 +19,7 @@ api ceiling (`--max-warnings`), with the warning mix, measured by `npx eslint .`
 | Batch B10: 3 route files moved | 139 | 87 | 4 | 48 |
 | Batch B11: 2 route files moved | 135 | 87 | 4 | 44 |
 | Batch B12: 2 route files moved | 130 | 87 | 4 | 39 |
+| Batch B13: personalization moved | 126 | 87 | 4 | 35 |
 
 Batch A moved the queries out of ai, audit, me, push, unsubscribe, link-tracking, emergency-stop, health, whatsapp-profile and the
 discord, google-chat, mattermost, rocketchat and teams connectors (25 warnings fewer). What is left in those files that are still
@@ -64,3 +65,7 @@ portal-route 8, ask-route 5).
 Batch B11 moved crm and sms-registration, both untested before: each got a test file first, passing on the old and the new code (crm-route 11, sms-registration-route 12).
 
 Batch B12 moved mcp and import, both untested before: each got a test file first, passing on the old and the new code (mcp-route 11, import-route 11).
+
+Batch B13 moved personalization (field definitions, custom field values, segments, designated contacts). Its existing test covered field definitions and segments
+against the real database; custom field values, designated contacts and the verification pings had none, so `personalization-contacts.test.ts` (16) was written first
+and passes on the old and the new code.
