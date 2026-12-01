@@ -286,3 +286,17 @@ Per-query `orgId` check (requirement 10): every connection and registration quer
   organisation can replace another organisation's CRM connection; fixed in the next commit with a check that the state is the caller's own organisation (a signed,
   single-use state and encrypting the stored tokens are still open). #160 (p2): SMS registration has no role check and stores the EIN in plain text.
 - Tests: `crm-route.test.ts` (11) and `sms-registration-route.test.ts` (12). Lint ceiling 139 to 135.
+
+## Batch B12 (2 routes), checked locally
+
+Moved mcp (the MCP endpoint for AI agents) and import (bulk CSV and JSON import of partners and channels). New: `workspace-summaries`; additions to api-keys
+(`findApiKeyByHashAcrossOrgs`, `touchApiKey`), partners (`importPartner`, `insertPartnerIfNew`), channels (`insertChannelIfNew`) and platform-connections
+(`findConnectionForPlatform`). Both routes had no test; a test file was written first for each and passes on the old and the new code.
+
+Per-query `orgId` check (requirement 10): every read filters by `orgId` (delivery and acknowledgement counts through an announcement loaded with `orgId`); the API key
+lookup by hash is cross-organisation by nature (a request carries only the key) and is named `...AcrossOrgs`. The key's last-used update and the submit-for-approval update
+now also filter by `orgId`.
+
+- Findings (#161, p1; #162, p2): the MCP `create_announcement` tool and the import endpoints take a space id from the caller without checking it belongs
+  to the organisation; fixed in the next commit. API key scopes are never checked by the MCP endpoint, and bulk import bypasses the plan channel limit; both open.
+- Tests: `mcp-route.test.ts` (11) and `import-route.test.ts` (11). Lint ceiling 135 to 130.

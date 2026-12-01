@@ -187,3 +187,29 @@ export async function resetChannelCircuit(db: Db, channelId: string) {
     .set({ circuitOpen: false, circuitOpenAt: null, circuitOpenReason: null, failureCount24h: 0, status: 'connected' })
     .where(eq(channelHealth.channelId, channelId));
 }
+
+/** Adds a live channel from an import; one that already exists is left alone. */
+export async function insertChannelIfNew(
+  db: Db,
+  data: {
+    orgId: string;
+    platformConnectionId: string;
+    partnerId?: string;
+    platform: 'email' | 'sms';
+    externalId: string;
+    name: string;
+  },
+) {
+  await db
+    .insert(channels)
+    .values({
+      orgId: data.orgId,
+      platformConnectionId: data.platformConnectionId,
+      ...(data.partnerId ? { partnerId: data.partnerId } : {}),
+      platform: data.platform,
+      externalId: data.externalId,
+      name: data.name,
+      env: 'live',
+    })
+    .onConflictDoNothing();
+}

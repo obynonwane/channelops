@@ -1,5 +1,5 @@
 import { and, count, eq, gte, sql } from 'drizzle-orm';
-import { channelHealth, channels, frequencyLog, partnerPortalTokens, partners } from '../db/schema.js';
+import { channelHealth, channels, frequencyLog, partnerPortalTokens, partners } from '../db/index.js';
 import type { Db } from '../db/index.js';
 
 export type EngagementStatus = 'active' | 'at_risk' | 'inactive';
@@ -139,4 +139,18 @@ export async function updatePartnerPreferences(
     .update(partners)
     .set(updates)
     .where(and(eq(partners.id, partnerId), eq(partners.orgId, orgId)));
+}
+
+/** Adds a partner from an import row; one with the same name already in the space is left alone. */
+export async function importPartner(
+  db: Db,
+  data: { orgId: string; spaceId: string; name: string; meta: Record<string, unknown> },
+) {
+  await db.insert(partners).values(data).onConflictDoNothing();
+}
+
+/** Adds the partner if new and returns its id; undefined when it already existed. */
+export async function insertPartnerIfNew(db: Db, data: { orgId: string; spaceId: string; name: string }) {
+  const [partner] = await db.insert(partners).values(data).onConflictDoNothing().returning();
+  return partner?.id;
 }

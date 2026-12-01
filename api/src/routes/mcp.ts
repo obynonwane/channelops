@@ -1,18 +1,19 @@
 import { Hono } from 'hono';
 import { createHash } from 'crypto';
-import { eq, and } from 'drizzle-orm';
-import { sql } from 'drizzle-orm';
 import { getDb } from '../database.js';
+import { getAnnouncement } from '../repositories/announcements.js';
+import { findApiKeyByHashAcrossOrgs, touchApiKey } from '../repositories/api-keys.js';
 import {
-  apiKeys,
-  channels,
-  partners,
-  announcements,
-  deliveryLog,
-  monitoredMessages,
-  spaces,
-  announcementAcks,
-} from '../db/index.js';
+  countConversationsByStatus,
+  countDeliveriesByStatus,
+  createDraftAnnouncement,
+  listAckStatuses,
+  listAnnouncementSummaries,
+  listChannelSummaries,
+  listSpaceSummaries,
+  markAnnouncementPendingApproval,
+  searchPartnerSummaries,
+} from '../repositories/workspace-summaries.js';
 
 export const mcpRoute = new Hono();
 
@@ -27,13 +28,11 @@ async function resolveApiKey(authHeader: string | undefined): Promise<McpContext
 
   const keyHash = createHash('sha256').update(raw).digest('hex');
   const db = getDb();
-  const row = await db.query.apiKeys.findFirst({
-    where: eq(apiKeys.keyHash, keyHash),
-  });
+  const row = await findApiKeyByHashAcrossOrgs(db, keyHash);
   if (!row) return null;
 
   // Update lastUsedAt asynchronously (fire-and-forget)
-  void db.update(apiKeys).set({ lastUsedAt: new Date() }).where(eq(apiKeys.id, row.id));
+  void touchApiKey(db, row.orgId, row.id);
 
   return { orgId: row.orgId, createdBy: row.createdBy };
 }
@@ -160,17 +159,7 @@ const TOOLS = [
 
 async function toolListChannels(orgId: string, args: Record<string, unknown>) {
   const db = getDb();
-  const rows = await db
-    .select({
-      id: channels.id,
-      name: channels.name,
-      platform: channels.platform,
-      env: channels.env,
-      createdAt: channels.createdAt,
-    })
-    .from(channels)
-    .where(eq(channels.orgId, orgId))
-    .limit(200);
+  const rows = await listChannelSummaries(db, orgId, 200);
 
   return textContent(JSON.stringify({ channels: rows }, null, 2));
 }
@@ -180,11 +169,7 @@ async function toolListPartners(orgId: string, args: Record<string, unknown>) {
   const limit = Math.min(Number(args['limit'] ?? 50), 100);
   const search = typeof args['search'] === 'string' ? args['search'] : undefined;
 
-  const rows = await db
-    .select({ id: partners.id, name: partners.name, timezone: partners.timezone, createdAt: partners.createdAt })
-    .from(partners)
-    .where(and(eq(partners.orgId, orgId), ...(search ? [sql`${partners.name} ILIKE ${'%' + search + '%'}`] : [])))
-    .limit(limit);
+  const rows = await searchPartnerSummaries(db, orgId, search, limit);
 
   return textContent(JSON.stringify({ partners: rows, count: rows.length }, null, 2));
 }
@@ -194,19 +179,7 @@ async function toolListAnnouncements(orgId: string, args: Record<string, unknown
   const limit = Math.min(Number(args['limit'] ?? 20), 30);
   const status = typeof args['status'] === 'string' ? args['status'] : undefined;
 
-  const rows = await db
-    .select({
-      id: announcements.id,
-      title: announcements.title,
-      status: announcements.status,
-      spaceId: announcements.spaceId,
-      sendAt: announcements.sendAt,
-      createdAt: announcements.createdAt,
-    })
-    .from(announcements)
-    .where(and(eq(announcements.orgId, orgId), ...(status ? [eq(announcements.status, status)] : [])))
-    .orderBy(sql`${announcements.createdAt} DESC`)
-    .limit(limit);
+  const rows = await listAnnouncementSummaries(db, orgId, status, limit);
 
   return textContent(JSON.stringify({ announcements: rows, count: rows.length }, null, 2));
 }
@@ -218,16 +191,10 @@ async function toolGetDeliveryStats(orgId: string, args: Record<string, unknown>
   const db = getDb();
 
   // Verify announcement belongs to org
-  const ann = await db.query.announcements.findFirst({
-    where: and(eq(announcements.id, announcementId), eq(announcements.orgId, orgId)),
-  });
+  const ann = await getAnnouncement(db, announcementId, orgId);
   if (!ann) return textContent(JSON.stringify({ error: 'Announcement not found' }));
 
-  const stats = await db
-    .select({ status: deliveryLog.status, count: sql<number>`count(*)::int` })
-    .from(deliveryLog)
-    .where(eq(deliveryLog.announcementId, announcementId))
-    .groupBy(deliveryLog.status);
+  const stats = await countDeliveriesByStatus(db, announcementId);
 
   const byStatus: Record<string, number> = {};
   let total = 0;
@@ -249,17 +216,13 @@ async function toolCreateAnnouncement(orgId: string, userId: string, args: Recor
   }
 
   const db = getDb();
-  const [created] = await db
-    .insert(announcements)
-    .values({
-      orgId,
-      spaceId,
-      title: subject,
-      source: body,
-      status: 'draft',
-      createdBy: userId,
-    })
-    .returning({ id: announcements.id, createdAt: announcements.createdAt });
+  const created = await createDraftAnnouncement(db, {
+    orgId,
+    spaceId,
+    title: subject,
+    source: body,
+    createdBy: userId,
+  });
 
   if (!created) return textContent(JSON.stringify({ error: 'Failed to create announcement' }));
 
@@ -269,11 +232,7 @@ async function toolCreateAnnouncement(orgId: string, userId: string, args: Recor
 async function toolGetConversationSummary(orgId: string, args: Record<string, unknown>) {
   const db = getDb();
 
-  const stats = await db
-    .select({ status: monitoredMessages.status, count: sql<number>`count(*)::int` })
-    .from(monitoredMessages)
-    .where(eq(monitoredMessages.orgId, orgId))
-    .groupBy(monitoredMessages.status);
+  const stats = await countConversationsByStatus(db, orgId);
 
   const byStatus: Record<string, number> = {};
   let total = 0;
@@ -287,11 +246,7 @@ async function toolGetConversationSummary(orgId: string, args: Record<string, un
 
 async function toolListSpaces(orgId: string) {
   const db = getDb();
-  const rows = await db
-    .select({ id: spaces.id, name: spaces.name, createdAt: spaces.createdAt })
-    .from(spaces)
-    .where(eq(spaces.orgId, orgId))
-    .limit(50);
+  const rows = await listSpaceSummaries(db, orgId, 50);
   return textContent(JSON.stringify({ spaces: rows, count: rows.length }, null, 2));
 }
 
@@ -300,14 +255,12 @@ async function toolSubmitForApproval(orgId: string, args: Record<string, unknown
   if (!announcementId) return textContent(JSON.stringify({ error: 'announcementId is required' }));
 
   const db = getDb();
-  const ann = await db.query.announcements.findFirst({
-    where: and(eq(announcements.id, announcementId), eq(announcements.orgId, orgId)),
-  });
+  const ann = await getAnnouncement(db, announcementId, orgId);
   if (!ann) return textContent(JSON.stringify({ error: 'Announcement not found' }));
   if (ann.status !== 'draft')
     return textContent(JSON.stringify({ error: `Cannot submit: announcement is already "${ann.status}"` }));
 
-  await db.update(announcements).set({ status: 'pending_approval' }).where(eq(announcements.id, announcementId));
+  await markAnnouncementPendingApproval(db, orgId, announcementId);
 
   return textContent(JSON.stringify({ ok: true, announcementId, status: 'pending_approval' }, null, 2));
 }
@@ -317,16 +270,10 @@ async function toolCheckAckProgress(orgId: string, args: Record<string, unknown>
   if (!announcementId) return textContent(JSON.stringify({ error: 'announcementId is required' }));
 
   const db = getDb();
-  const ann = await db.query.announcements.findFirst({
-    where: and(eq(announcements.id, announcementId), eq(announcements.orgId, orgId)),
-    columns: { id: true, title: true },
-  });
+  const ann = await getAnnouncement(db, announcementId, orgId);
   if (!ann) return textContent(JSON.stringify({ error: 'Announcement not found' }));
 
-  const acks = await db
-    .select({ status: announcementAcks.status })
-    .from(announcementAcks)
-    .where(eq(announcementAcks.announcementId, announcementId));
+  const acks = await listAckStatuses(db, announcementId);
 
   const total = acks.length;
   const confirmed = acks.filter((a) => a.status === 'acknowledged').length;

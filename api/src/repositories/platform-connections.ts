@@ -74,3 +74,13 @@ export async function getPlatformConnectionMetaAcrossOrgs(db: Db, id: string) {
   });
   return row?.meta ?? null;
 }
+
+/** The organisation's first connection on a platform, if it has one. */
+export async function findConnectionForPlatform(db: Db, orgId: string, platform: Platform) {
+  const rows = await db
+    .select()
+    .from(platformConnections)
+    .where(and(eq(platformConnections.orgId, orgId), eq(platformConnections.platform, platform)))
+    .limit(1);
+  return rows[0];
+}

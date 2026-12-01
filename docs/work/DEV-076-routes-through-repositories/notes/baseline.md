@@ -18,6 +18,7 @@ api ceiling (`--max-warnings`), with the warning mix, measured by `npx eslint .`
 | Batch B9: 3 route files moved | 145 | 87 | 4 | 54 |
 | Batch B10: 3 route files moved | 139 | 87 | 4 | 48 |
 | Batch B11: 2 route files moved | 135 | 87 | 4 | 44 |
+| Batch B12: 2 route files moved | 130 | 87 | 4 | 39 |
 
 Batch A moved the queries out of ai, audit, me, push, unsubscribe, link-tracking, emergency-stop, health, whatsapp-profile and the
 discord, google-chat, mattermost, rocketchat and teams connectors (25 warnings fewer). What is left in those files that are still
@@ -61,3 +62,5 @@ Batch B10 moved saml, portal and ask, all three untested before: each got a test
 portal-route 8, ask-route 5).
 
 Batch B11 moved crm and sms-registration, both untested before: each got a test file first, passing on the old and the new code (crm-route 11, sms-registration-route 12).
+
+Batch B12 moved mcp and import, both untested before: each got a test file first, passing on the old and the new code (mcp-route 11, import-route 11).

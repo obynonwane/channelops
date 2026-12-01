@@ -22,3 +22,15 @@ export async function deleteApiKey(db: Db, orgId: string, id: string): Promise<b
     .returning();
   return deleted.length > 0;
 }
+
+/** Cross-organisation: a request carries only the API key, whose hash identifies the organisation. */
+export async function findApiKeyByHashAcrossOrgs(db: Db, keyHash: string) {
+  return db.query.apiKeys.findFirst({ where: eq(apiKeys.keyHash, keyHash) });
+}
+
+export async function touchApiKey(db: Db, orgId: string, id: string) {
+  await db
+    .update(apiKeys)
+    .set({ lastUsedAt: new Date() })
+    .where(and(eq(apiKeys.id, id), eq(apiKeys.orgId, orgId)));
+}
