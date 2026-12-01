@@ -38,3 +38,44 @@ export async function hasUserWithEmailDomainInOtherOrgsAcrossOrgs(
     .limit(1);
   return !!existing;
 }
+
+export async function getApprovalAvailability(db: Db, orgId: string, userId: string) {
+  return db.query.users.findFirst({
+    where: and(eq(users.id, userId), eq(users.orgId, orgId)),
+    columns: { approvalUnavailableUntil: true, approvalBackupUserId: true },
+  });
+}
+
+export async function getUserContact(db: Db, orgId: string, userId: string) {
+  return db.query.users.findFirst({
+    where: and(eq(users.id, userId), eq(users.orgId, orgId)),
+    columns: { id: true, name: true, email: true },
+  });
+}
+
+/** A member of the organisation other than `exceptUserId`, if `userId` is one. */
+export async function findOtherMemberId(db: Db, orgId: string, exceptUserId: string, userId: string) {
+  return db.query.users.findFirst({
+    where: and(eq(users.id, userId), eq(users.orgId, orgId), ne(users.id, exceptUserId)),
+    columns: { id: true },
+  });
+}
+
+export async function setApprovalAvailability(
+  db: Db,
+  orgId: string,
+  userId: string,
+  updates: Record<string, Date | string | null>,
+) {
+  await db
+    .update(users)
+    .set(updates)
+    .where(and(eq(users.id, userId), eq(users.orgId, orgId)));
+}
+
+export async function listOtherMembers(db: Db, orgId: string, exceptUserId: string) {
+  return db.query.users.findMany({
+    where: and(eq(users.orgId, orgId), ne(users.id, exceptUserId)),
+    columns: { id: true, name: true, email: true, orgRole: true },
+  });
+}

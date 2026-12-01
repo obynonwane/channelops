@@ -97,3 +97,21 @@ block-list, orgs, channels, users). Per-query check of the `orgId` condition (re
   already authenticated; the repository comment explains why that function has no `orgId`.
 - Tests: the seven routes' existing tests (68, run against the Supabase test DB) pass; `presence-route.test.ts` and
   `resend-webhook.test.ts` (10) were written first, pass on the old code and again after the move. Lint ceiling 239 to 221.
+
+## Batch B2 (7 routes), checked locally
+
+Moved routing-rules, scheduled-reports, legal-hold, sla, announcement-templates, approval-availability and monitor-partner-mappings
+into new repositories (routing-rules, scheduled-reports, legal-holds, sla, announcement-templates, endpoint-monitor-mappings) and
+additions to users. Per-query `orgId` check (requirement 10):
+
+- Copied unchanged: every list, get and delete kept its `orgId` condition; the announcement-template visibility rule (shared with the
+  organisation, or created by the user) is one helper used by both reads.
+- Tightened, same behaviour: legal-hold release and record-count update, sla config update and delete, and the backup-user lookup in
+  approval-availability now also filter by `orgId`. The ids come from rows already read inside the organisation.
+- Children without an organisation column (`legal_hold_items`, `endpoint_monitor_partner_mappings`) stay scoped through the parent the
+  route already checked; the repository comments say so.
+- Findings, not changed here (move-only): `POST /api/monitors/:id/partner-mappings` accepts any `partnerId` without checking it belongs to
+  the organisation; routing-rules `PATCH` ignores `spaceId`.
+- Tests: the existing tests for five routes (68 including the others) pass; `approval-availability-route.test.ts` and
+  `monitor-partner-mappings.test.ts` (15) were written first, pass on the old code and again after the move; they use the new
+  `helpers/db-chain.ts` stand-in for a query builder. Lint ceiling 221 to 207.

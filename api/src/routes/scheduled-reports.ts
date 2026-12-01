@@ -1,9 +1,15 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import { eq, and, desc } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { scheduledReports } from '../db/index.js';
+import {
+  createScheduledReport,
+  deleteScheduledReport,
+  getScheduledReport,
+  listScheduledReports,
+  updateScheduledReport,
+} from '../repositories/scheduled-reports.js';
+import type { ScheduledReportChanges } from '../repositories/scheduled-reports.js';
 import { orgContext } from '../middleware/org-context.js';
 import type { HonoEnv } from '../hono-types.js';
 
@@ -46,11 +52,7 @@ scheduledReportsRoute.get('/', zValidator('query', z.object({ spaceId: z.string(
   const { spaceId } = c.req.valid('query');
   const db = getDb();
   try {
-    const rows = await db
-      .select()
-      .from(scheduledReports)
-      .where(and(eq(scheduledReports.orgId, orgId), ...(spaceId ? [eq(scheduledReports.spaceId, spaceId)] : [])))
-      .orderBy(desc(scheduledReports.createdAt));
+    const rows = await listScheduledReports(db, orgId, spaceId);
     return c.json({ reports: rows });
   } catch {
     return c.json({ error: 'Failed to load scheduled reports' }, 500);
@@ -62,18 +64,14 @@ scheduledReportsRoute.post('/', zValidator('json', createSchema), async (c) => {
   const body = c.req.valid('json');
   const db = getDb();
   try {
-    const [row] = await db
-      .insert(scheduledReports)
-      .values({
-        orgId,
-        spaceId: body.spaceId ?? null,
-        name: body.name,
-        frequency: body.frequency,
-        format: body.format,
-        recipientEmails: body.recipientEmails,
-        nextSendAt: nextSendAt(body.frequency),
-      })
-      .returning();
+    const row = await createScheduledReport(db, orgId, {
+      spaceId: body.spaceId ?? null,
+      name: body.name,
+      frequency: body.frequency,
+      format: body.format,
+      recipientEmails: body.recipientEmails,
+      nextSendAt: nextSendAt(body.frequency),
+    });
     return c.json({ report: row }, 201);
   } catch {
     return c.json({ error: 'Failed to create scheduled report' }, 500);
@@ -87,12 +85,10 @@ scheduledReportsRoute.patch('/:id', zValidator('json', patchSchema), async (c) =
   const db = getDb();
 
   try {
-    const existing = await db.query.scheduledReports.findFirst({
-      where: and(eq(scheduledReports.id, id), eq(scheduledReports.orgId, orgId)),
-    });
+    const existing = await getScheduledReport(db, orgId, id);
     if (!existing) return c.json({ error: 'Report not found' }, 404);
 
-    const updates: Partial<typeof existing> = {};
+    const updates: ScheduledReportChanges = {};
     if (body.name !== undefined) updates.name = body.name;
     if (body.recipientEmails !== undefined) updates.recipientEmails = body.recipientEmails;
     if (body.active !== undefined) updates.active = body.active;
@@ -101,11 +97,7 @@ scheduledReportsRoute.patch('/:id', zValidator('json', patchSchema), async (c) =
       updates.nextSendAt = nextSendAt(body.frequency);
     }
 
-    const [updated] = await db
-      .update(scheduledReports)
-      .set(updates)
-      .where(and(eq(scheduledReports.id, id), eq(scheduledReports.orgId, orgId)))
-      .returning();
+    const updated = await updateScheduledReport(db, orgId, id, updates);
     return c.json({ report: updated });
   } catch {
     return c.json({ error: 'Failed to update report' }, 500);
@@ -117,12 +109,10 @@ scheduledReportsRoute.delete('/:id', async (c) => {
   const id = c.req.param('id');
   const db = getDb();
   try {
-    const existing = await db.query.scheduledReports.findFirst({
-      where: and(eq(scheduledReports.id, id), eq(scheduledReports.orgId, orgId)),
-    });
+    const existing = await getScheduledReport(db, orgId, id);
     if (!existing) return c.json({ error: 'Report not found' }, 404);
 
-    await db.delete(scheduledReports).where(and(eq(scheduledReports.id, id), eq(scheduledReports.orgId, orgId)));
+    await deleteScheduledReport(db, orgId, id);
     return new Response(null, { status: 204 });
   } catch {
     return c.json({ error: 'Failed to delete report' }, 500);
