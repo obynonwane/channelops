@@ -1,10 +1,17 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import { eq, and } from 'drizzle-orm';
 import { Queue } from 'bullmq';
 import { getDb } from '../database.js';
-import { crmConnections } from '../db/index.js';
+import {
+  deleteCrmConnection,
+  getCrmConnection,
+  listConnectedCrmConnections,
+  listCrmConnections,
+  markCrmConnectionError,
+  setCrmConnectionSettings,
+  upsertCrmConnection,
+} from '../repositories/crm-connections.js';
 import { orgContext } from '../middleware/org-context.js';
 import type { HonoEnv } from '../hono-types.js';
 
@@ -95,10 +102,7 @@ crmRoute.use(orgContext);
 crmRoute.get('/', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
-  const connections = await db.query.crmConnections.findMany({
-    where: eq(crmConnections.orgId, orgId),
-    columns: { id: true, provider: true, status: true, lastSyncedAt: true, createdAt: true },
-  });
+  const connections = await listCrmConnections(db, orgId);
   return c.json({ connections });
 });
 
@@ -120,18 +124,11 @@ crmRoute.post('/airtable/connect', zValidator('json', airtableConnectSchema), as
     return c.json({ error: msg }, 400);
   }
 
-  await db
-    .insert(crmConnections)
-    .values({
-      orgId,
-      provider: 'airtable',
-      status: 'connected',
-      meta: { access_token: accessToken, base_id: baseId, table_name: tableName },
-    })
-    .onConflictDoUpdate({
-      target: [crmConnections.orgId, crmConnections.provider],
-      set: { status: 'connected', meta: { access_token: accessToken, base_id: baseId, table_name: tableName } },
-    });
+  await upsertCrmConnection(db, orgId, 'airtable', 'connected', {
+    access_token: accessToken,
+    base_id: baseId,
+    table_name: tableName,
+  });
 
   return c.json({ ok: true });
 });
@@ -156,13 +153,7 @@ crmRoute.post('/:provider/connect', async (c) => {
   }
 
   // Upsert a pending connection record
-  await db
-    .insert(crmConnections)
-    .values({ orgId, provider, status: 'pending' })
-    .onConflictDoUpdate({
-      target: [crmConnections.orgId, crmConnections.provider],
-      set: { status: 'pending' },
-    });
+  await upsertCrmConnection(db, orgId, provider, 'pending');
 
   return c.json({ authUrl: config.authUrl });
 });
@@ -263,34 +254,19 @@ crmRoute.get('/:provider/callback', async (c) => {
       accessToken = data.access_token ?? null;
     }
   } catch {
-    await db
-      .update(crmConnections)
-      .set({ status: 'error' })
-      .where(and(eq(crmConnections.orgId, orgId), eq(crmConnections.provider, provider)));
+    await markCrmConnectionError(db, orgId, provider);
     return c.redirect(`${appUrl}/settings/crm?error=oauth_failed`);
   }
 
   if (!accessToken) {
-    await db
-      .update(crmConnections)
-      .set({ status: 'error' })
-      .where(and(eq(crmConnections.orgId, orgId), eq(crmConnections.provider, provider)));
+    await markCrmConnectionError(db, orgId, provider);
     return c.redirect(`${appUrl}/settings/crm?error=no_token`);
   }
 
-  await db
-    .insert(crmConnections)
-    .values({
-      orgId,
-      provider,
-      // Notion stays 'pending' until a database is selected; others are fully connected
-      status: provider === 'notion' ? 'pending' : 'connected',
-      meta: { access_token: accessToken },
-    })
-    .onConflictDoUpdate({
-      target: [crmConnections.orgId, crmConnections.provider],
-      set: { status: provider === 'notion' ? 'pending' : 'connected', meta: { access_token: accessToken } },
-    });
+  // Notion stays 'pending' until a database is selected; others are fully connected
+  await upsertCrmConnection(db, orgId, provider, provider === 'notion' ? 'pending' : 'connected', {
+    access_token: accessToken,
+  });
 
   if (provider === 'notion') {
     return c.redirect(`${appUrl}/settings/crm/notion/pick`);
@@ -304,9 +280,7 @@ crmRoute.get('/notion/databases', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
-  const conn = await db.query.crmConnections.findFirst({
-    where: and(eq(crmConnections.orgId, orgId), eq(crmConnections.provider, 'notion')),
-  });
+  const conn = await getCrmConnection(db, orgId, 'notion');
 
   if (!conn) return c.json({ error: 'Notion not connected' }, 404);
 
@@ -342,17 +316,12 @@ crmRoute.post('/notion/select-database', zValidator('json', z.object({ databaseI
   const orgId = c.get('orgId');
   const db = getDb();
 
-  const conn = await db.query.crmConnections.findFirst({
-    where: and(eq(crmConnections.orgId, orgId), eq(crmConnections.provider, 'notion')),
-  });
+  const conn = await getCrmConnection(db, orgId, 'notion');
 
   if (!conn) return c.json({ error: 'Notion not connected' }, 404);
 
   const meta = conn.meta as Record<string, unknown> | null;
-  await db
-    .update(crmConnections)
-    .set({ status: 'connected', meta: { ...(meta ?? {}), database_id: databaseId } })
-    .where(and(eq(crmConnections.orgId, orgId), eq(crmConnections.provider, 'notion')));
+  await setCrmConnectionSettings(db, orgId, 'notion', 'connected', { ...(meta ?? {}), database_id: databaseId });
 
   return c.json({ ok: true });
 });
@@ -368,7 +337,7 @@ crmRoute.post('/:provider/disconnect', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
-  await db.delete(crmConnections).where(and(eq(crmConnections.orgId, orgId), eq(crmConnections.provider, provider)));
+  await deleteCrmConnection(db, orgId, provider);
   return c.json({ ok: true });
 });
 
@@ -378,9 +347,7 @@ crmRoute.post('/sync', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
-  const connections = await db.query.crmConnections.findMany({
-    where: and(eq(crmConnections.orgId, orgId), eq(crmConnections.status, 'connected')),
-  });
+  const connections = await listConnectedCrmConnections(db, orgId);
 
   if (connections.length === 0) return c.json({ error: 'No connected CRMs' }, 400);
 

@@ -98,3 +98,9 @@ export async function clearOrgCustomDomain(db: Db, orgId: string) {
     .set({ customDomain: null, customDomainVerified: false, customDomainVerifiedAt: null })
     .where(eq(orgs.id, orgId));
 }
+
+/** The organisation row, read with a plain select (the SMS brand registration reads it this way). */
+export async function selectOrgRow(db: Db, orgId: string) {
+  const [org] = await db.select().from(orgs).where(eq(orgs.id, orgId)).limit(1);
+  return org;
+}

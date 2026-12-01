@@ -274,3 +274,15 @@ Per-query `orgId` check (requirement 10):
   when the account has no app user (#156, p1); the portal sets the row-level-security organisation for the whole connection, as #135 did before its fix
   (#157, p2).
 - Tests written first and passing on the old and the new code: `saml-route.test.ts`, `portal-route.test.ts`, `ask-route.test.ts`. Lint ceiling 145 to 139.
+
+## Batch B11 (2 routes), checked locally
+
+Moved crm (CRM connections and OAuth) and sms-registration (Twilio 10DLC brand and campaign). New repositories: crm-connections, sms-registrations; `selectOrgRow` in
+orgs. Both routes had no test; a test file was written first for each and passes on the old and the new code.
+
+Per-query `orgId` check (requirement 10): every connection and registration query filters by `orgId`; the CRM connection upsert is keyed on `(orgId, provider)`.
+
+- Findings, #159 (p1): the CRM OAuth callback trusts `state`, which is only the organisation id, as the organisation to write to, so a signed-in user of one
+  organisation can replace another organisation's CRM connection; fixed in the next commit with a check that the state is the caller's own organisation (a signed,
+  single-use state and encrypting the stored tokens are still open). #160 (p2): SMS registration has no role check and stores the EIN in plain text.
+- Tests: `crm-route.test.ts` (11) and `sms-registration-route.test.ts` (12). Lint ceiling 139 to 135.
