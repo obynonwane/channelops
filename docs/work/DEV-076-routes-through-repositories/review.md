@@ -255,3 +255,22 @@ Per-query `orgId` check (requirement 10):
   new code: `spaces-management.test.ts` (10) and `branding-domains.test.ts` (6).
 - Findings, not changed here (they need a policy decision): the space member, approval and archive endpoints have no role check, so any member can make
   themselves a space admin (p1); branding has no role check and no custom-domain uniqueness check (p2).
+
+## Batch B10 (3 routes), checked locally
+
+Moved saml (sign-in), portal (public partner portal) and ask (AI workspace questions). New repositories: auth-accounts, partner-portal,
+workspace-snapshot; additions to sso-configs (`findSsoConfigByEmailDomainAcrossOrgs`, `SsoConfigRow`) and partners (`updatePartnerPreferences`). Reused
+`findAuthUserByEmailAcrossOrgs`, `createAppUser`, `findUserByEmailAcrossOrgs`, `getUserById`, `getChannel`, `getPartner`, `listPartnerChannels`,
+`getAnnouncement` and `getOrg`.
+
+Per-query `orgId` check (requirement 10):
+
+- Cross-organisation, named `...AcrossOrgs`: the SSO lookup by email domain, the sign-in account and user lookups by email, and the portal token lookup (the
+  token alone identifies the partner and organisation).
+- Tightened, same behaviour: the portal reads the partner, announcements and channels with the token's `orgId` (it read the partner and announcements by id
+  alone), and the token and partner updates also filter by `orgId`.
+- Sign-in accounts and sessions are global (authentication library tables); `auth-accounts.ts` says so.
+- Findings, not changed here: an organisation can claim any email domain for SSO discovery without proving ownership, and the SAML callback can issue a session
+  when the account has no app user (#156, p1); the portal sets the row-level-security organisation for the whole connection, as #135 did before its fix
+  (#157, p2).
+- Tests written first and passing on the old and the new code: `saml-route.test.ts`, `portal-route.test.ts`, `ask-route.test.ts`. Lint ceiling 145 to 139.

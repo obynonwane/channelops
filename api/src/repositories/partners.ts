@@ -127,3 +127,16 @@ export async function markContactVerificationSent(db: Db, orgId: string, id: str
     .set({ contactVerificationSentAt: new Date() })
     .where(and(eq(partners.id, id), eq(partners.orgId, orgId)));
 }
+
+/** Saves a partner's own language and preferred channel choices. */
+export async function updatePartnerPreferences(
+  db: Db,
+  orgId: string,
+  partnerId: string,
+  updates: Record<string, unknown>,
+) {
+  await db
+    .update(partners)
+    .set(updates)
+    .where(and(eq(partners.id, partnerId), eq(partners.orgId, orgId)));
+}

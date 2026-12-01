@@ -2,6 +2,8 @@ import { eq } from 'drizzle-orm';
 import { ssoConfigs } from '../db/index.js';
 import type { Db } from '../db/index.js';
 
+export type SsoConfigRow = typeof ssoConfigs.$inferSelect;
+
 export type SsoConfigValues = {
   idpMetadataUrl: string | undefined;
   idpMetadataXml: string | undefined;
@@ -30,4 +32,9 @@ export async function saveSsoConfig(db: Db, orgId: string, values: SsoConfigValu
 
 export async function deleteSsoConfig(db: Db, orgId: string) {
   await db.delete(ssoConfigs).where(eq(ssoConfigs.orgId, orgId));
+}
+
+/** Cross-organisation: sign-in has no organisation yet, so SSO is found from the email's domain. */
+export async function findSsoConfigByEmailDomainAcrossOrgs(db: Db, domain: string) {
+  return db.query.ssoConfigs.findFirst({ where: eq(ssoConfigs.emailDomain, domain) });
 }

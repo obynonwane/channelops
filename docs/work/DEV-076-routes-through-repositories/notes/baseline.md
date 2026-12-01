@@ -16,6 +16,7 @@ api ceiling (`--max-warnings`), with the warning mix, measured by `npx eslint .`
 | Batch B7: 3 route files moved | 156 | 87 | 4 | 65 |
 | Batch B8: 2 route files moved | 151 | 87 | 4 | 60 |
 | Batch B9: 3 route files moved | 145 | 87 | 4 | 54 |
+| Batch B10: 3 route files moved | 139 | 87 | 4 | 48 |
 
 Batch A moved the queries out of ai, audit, me, push, unsubscribe, link-tracking, emergency-stop, health, whatsapp-profile and the
 discord, google-chat, mattermost, rocketchat and teams connectors (25 warnings fewer). What is left in those files that are still
@@ -54,3 +55,6 @@ keeps the real functions it does not list (the same fix as the credit routes).
 Batch B9 moved spaces, branding and endpoint-monitors. spaces had mock-based tests for only part of its endpoints, and branding for most; tests for the
 uncovered endpoints (spaces members, approval settings, archive, unarchive, cross-space send; branding email-domain verify and delete, custom-domain
 get, verify and delete) were written first-class and pass on both the old and the new code.
+
+Batch B10 moved saml, portal and ask, all three untested before: each got a test file first, run against the old code and again after the move (saml-route 8,
+portal-route 8, ask-route 5).
