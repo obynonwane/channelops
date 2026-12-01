@@ -233,3 +233,9 @@ Per-query `orgId` check (requirement 10):
   and `POST /api/channels/:channelId/spaces` checked the channel but not the space, so a user could attach their channel to another
   organisation's space (or another organisation's channel to theirs); `PATCH /api/channels/:channelId` accepted any `partnerId`.
 - Tests: the existing partners and channels tests pass; `channels-route.test.ts` needed its repository mock widened. Lint ceiling 156 to 151.
+
+### B8 fix (next commit)
+
+- Channels: `assign` and `spaces` now check the channel and the space against the caller's organisation, and `PATCH` checks `partnerId`; each answers 404
+  otherwise. Test: `channels-ownership.test.ts` (7); the five refusal cases fail on the old routes. `channels-route.test.ts` was updated for the new
+  lookups. Found while moving; filed as a p1.

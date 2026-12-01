@@ -18,7 +18,9 @@ import {
 } from '../repositories/channels.js';
 import { countChannelConfirmations, getChannelDeliveryStats } from '../repositories/channel-stats.js';
 import { getOrg } from '../repositories/orgs.js';
+import { getPartner } from '../repositories/partners.js';
 import { getPlatformConnection } from '../repositories/platform-connections.js';
+import { getSpace } from '../repositories/spaces.js';
 import type { HonoEnv } from '../hono-types.js';
 
 export const channelsRoute = new Hono<HonoEnv>();
@@ -55,6 +57,11 @@ channelsRoute.post('/:channelId/assign', zValidator('json', assignSchema), async
     return c.json({ error: String(err) }, 402);
   }
 
+  const channel = await getChannel(db, orgId, channelId);
+  if (!channel) return c.json({ error: 'Channel not found' }, 404);
+  const space = await getSpace(db, spaceId, orgId);
+  if (!space) return c.json({ error: 'Space not found' }, 404);
+
   const assignment = await assignChannelToSpace(db, channelId, spaceId, userId, isPrimary);
   return c.json({ assignment }, 201);
 });
@@ -77,6 +84,11 @@ channelsRoute.patch('/:channelId', zValidator('json', patchChannelSchema), async
 
   const existing = await getChannel(db, orgId, channelId);
   if (!existing) return c.json({ error: 'Channel not found' }, 404);
+
+  if (body.partnerId) {
+    const partner = await getPartner(db, orgId, body.partnerId);
+    if (!partner) return c.json({ error: 'Partner not found' }, 404);
+  }
 
   const updated = await updateChannel(db, orgId, channelId, {
     ...(body.name !== undefined && { name: body.name }),
@@ -121,6 +133,9 @@ channelsRoute.post('/:channelId/spaces', zValidator('json', channelSpaceSchema),
 
   const channel = await getChannel(db, orgId, channelId);
   if (!channel) return c.json({ error: 'Channel not found' }, 404);
+
+  const space = await getSpace(db, spaceId, orgId);
+  if (!space) return c.json({ error: 'Space not found' }, 404);
 
   const existing = await getChannelSpaceAssignment(db, channelId, spaceId);
   if (existing) return c.json({ error: 'Channel already assigned to this space' }, 409);
