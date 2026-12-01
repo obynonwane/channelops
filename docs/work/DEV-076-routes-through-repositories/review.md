@@ -201,3 +201,18 @@ Per-query `orgId` check (requirement 10):
   request forgery, p1); the SMS number purchase buys the number before the database transaction and checks the balance without a lock (p2).
 - Tests: the existing security (14), scim, sms-credits (20) and email-domains (11) tests pass unchanged against the real database or mocks.
   Lint ceiling 171 to 163.
+
+## Batch B7 (3 routes), checked locally
+
+Moved billing, analytics and managed-bots. New repositories: billing, analytics, managed-bot-requests, `admin/managed-bots` (the first file in
+`repositories/admin/`, for the admin-token endpoints that work across organisations); `system-settings` also re-exports `getLogoUrl`.
+
+Per-query `orgId` check (requirement 10):
+
+- Copied unchanged: billing and analytics queries are scoped to the organisation (analytics through the joined channel or partner, noted in the
+  repository). The cancel flow read the organisation twice; it now reads once and uses that row's plan for the email.
+- Tightened, same behaviour: customer cancel of a managed-bot request, and the requester lookup, now also filter by `orgId`.
+- Staff queries, named `...ForStaff` and kept in `repositories/admin/`: list, get-pending, mark-fulfilled, mark-rejected, org name and the
+  newest-user contact, all used only by the admin-token handlers.
+- Finding, not changed here: the billing endpoints have no role check, so any member can start, confirm or cancel a subscription (#148, p2).
+- Tests: the existing billing, analytics and managed-bots tests pass unchanged. Lint ceiling 163 to 156.

@@ -6,11 +6,25 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import { eq, and, desc } from 'drizzle-orm';
 import { getDb } from '../database.js';
 import { orgContext } from '../middleware/org-context.js';
-import { managedBotRequests, platformConnections, channels, orgs, users } from '../db/index.js';
 import { encryptSecret } from '../db/index.js';
+import { getOrg } from '../repositories/orgs.js';
+import { getUserContact } from '../repositories/users.js';
+import {
+  cancelManagedBotRequest,
+  createManagedBotRequest,
+  getLatestManagedBotRequest,
+  getPendingManagedBotRequest,
+} from '../repositories/managed-bot-requests.js';
+import {
+  getNewestOrgUserContactForStaff,
+  getOrgNameForStaff,
+  getPendingManagedBotRequestForStaff,
+  listManagedBotRequestsForStaff,
+  markManagedBotRequestFulfilled,
+  markManagedBotRequestRejected,
+} from '../repositories/admin/managed-bots.js';
 import { sendEmail } from '../services/mailer.js';
 import type { HonoEnv } from '../hono-types.js';
 import { webAppUrl } from '../lib/web-url.js';
@@ -38,29 +52,23 @@ managedBotsRoute.post('/request', orgContext, zValidator('json', requestSchema),
   const db = getDb();
 
   // One pending request per org at a time
-  const existing = await db.query.managedBotRequests.findFirst({
-    where: and(eq(managedBotRequests.orgId, orgId), eq(managedBotRequests.status, 'pending')),
-  });
+  const existing = await getPendingManagedBotRequest(db, orgId);
   if (existing) {
     return c.json({ error: 'You already have a pending managed bot request. We will be in touch soon.' }, 409);
   }
 
-  const [req] = await db
-    .insert(managedBotRequests)
-    .values({
-      orgId,
-      platform: 'telegram',
-      botDisplayName,
-      botUsername: botUsername.toLowerCase(),
-      notes,
-    })
-    .returning();
+  const req = await createManagedBotRequest(db, {
+    orgId,
+    botDisplayName,
+    botUsername: botUsername.toLowerCase(),
+    notes,
+  });
 
   // Notify admin via email
   const adminEmail = process.env['ADMIN_NOTIFY_EMAIL'];
   const appUrl = process.env['APP_URL'] ?? 'http://localhost:3001';
-  const user = await db.query.users.findFirst({ where: eq(users.id, userId), columns: { email: true, name: true } });
-  const org = await db.query.orgs.findFirst({ where: eq(orgs.id, orgId), columns: { name: true } });
+  const user = await getUserContact(db, orgId, userId);
+  const org = await getOrg(db, orgId);
 
   if (adminEmail) {
     sendEmail({
@@ -90,11 +98,7 @@ managedBotsRoute.get('/my-request', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
-  const req = await db.query.managedBotRequests.findFirst({
-    where: eq(managedBotRequests.orgId, orgId),
-    orderBy: desc(managedBotRequests.requestedAt),
-  });
-
+  const req = await getLatestManagedBotRequest(db, orgId);
   if (!req) return c.json({ request: null });
   return c.json({
     request: {
@@ -116,15 +120,10 @@ managedBotsRoute.delete('/my-request', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
-  const req = await db.query.managedBotRequests.findFirst({
-    where: and(eq(managedBotRequests.orgId, orgId), eq(managedBotRequests.status, 'pending')),
-  });
+  const req = await getPendingManagedBotRequest(db, orgId);
   if (!req) return c.json({ error: 'No pending request found' }, 404);
 
-  await db
-    .update(managedBotRequests)
-    .set({ status: 'cancelled', updatedAt: new Date() })
-    .where(eq(managedBotRequests.id, req.id));
+  await cancelManagedBotRequest(db, orgId, req.id);
 
   return c.json({ ok: true });
 });
@@ -141,17 +140,13 @@ managedBotsRoute.get('/admin/requests', async (c) => {
   const db = getDb();
   const status = c.req.query('status') ?? 'pending';
 
-  const rows = await db.query.managedBotRequests.findMany({
-    where: status === 'all' ? undefined : eq(managedBotRequests.status, status),
-    orderBy: desc(managedBotRequests.requestedAt),
-    with: {},
-  });
+  const rows = await listManagedBotRequestsForStaff(db, status);
 
   // Enrich with org names
   const enriched = await Promise.all(
     rows.map(async (r) => {
-      const org = await db.query.orgs.findFirst({ where: eq(orgs.id, r.orgId), columns: { name: true } });
-      return { ...r, orgName: org?.name ?? r.orgId };
+      const orgName = await getOrgNameForStaff(db, r.orgId);
+      return { ...r, orgName: orgName ?? r.orgId };
     }),
   );
 
@@ -176,9 +171,7 @@ managedBotsRoute.post('/admin/requests/:id/fulfil', zValidator('json', fulfilSch
   const { botToken, adminNotes } = c.req.valid('json');
   const db = getDb();
 
-  const req = await db.query.managedBotRequests.findFirst({
-    where: and(eq(managedBotRequests.id, id), eq(managedBotRequests.status, 'pending')),
-  });
+  const req = await getPendingManagedBotRequestForStaff(db, id);
   if (!req) return c.json({ error: 'Request not found or already processed' }, 404);
 
   // Validate the bot token with Telegram
@@ -219,25 +212,10 @@ managedBotsRoute.post('/admin/requests/:id/fulfil', zValidator('json', fulfilSch
   });
 
   // Mark request fulfilled
-  await db
-    .update(managedBotRequests)
-    .set({
-      status: 'fulfilled',
-      encryptedToken: encToken,
-      channelId: ch.id,
-      adminNotes,
-      fulfilledAt: new Date(),
-      updatedAt: new Date(),
-    })
-    .where(eq(managedBotRequests.id, id));
+  await markManagedBotRequestFulfilled(db, id, { encryptedToken: encToken, channelId: ch.id, adminNotes });
 
   // Email the customer
-  const org = await db.query.orgs.findFirst({ where: eq(orgs.id, req.orgId), columns: { name: true } });
-  const user = await db.query.users.findFirst({
-    where: and(eq(users.orgId, req.orgId)),
-    columns: { email: true, name: true },
-    orderBy: desc(users.createdAt),
-  });
+  const user = await getNewestOrgUserContactForStaff(db, req.orgId);
 
   if (user?.email) {
     const appUrl = webAppUrl('https://app.channelops.io');
@@ -287,23 +265,13 @@ managedBotsRoute.post('/admin/requests/:id/reject', zValidator('json', rejectSch
   const { adminNotes } = c.req.valid('json');
   const db = getDb();
 
-  const req = await db.query.managedBotRequests.findFirst({
-    where: and(eq(managedBotRequests.id, id), eq(managedBotRequests.status, 'pending')),
-  });
+  const req = await getPendingManagedBotRequestForStaff(db, id);
   if (!req) return c.json({ error: 'Request not found or already processed' }, 404);
 
-  await db
-    .update(managedBotRequests)
-    .set({ status: 'rejected', adminNotes, fulfilledAt: new Date(), updatedAt: new Date() })
-    .where(eq(managedBotRequests.id, id));
+  await markManagedBotRequestRejected(db, id, adminNotes);
 
   // Email the customer
-  const user = await db.query.users.findFirst({
-    where: and(eq(users.orgId, req.orgId)),
-    columns: { email: true, name: true },
-    orderBy: desc(users.createdAt),
-  });
-
+  const user = await getNewestOrgUserContactForStaff(db, req.orgId);
   if (user?.email) {
     const appName = process.env['APP_NAME'] ?? 'ChannelOps';
     sendEmail({

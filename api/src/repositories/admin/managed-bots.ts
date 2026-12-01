@@ -1,0 +1,58 @@
+import { and, desc, eq } from 'drizzle-orm';
+import { managedBotRequests, orgs, users } from '../../db/index.js';
+import type { Db } from '../../db/index.js';
+
+// Staff queries: the admin panel works across every organisation. Only admin-authenticated routes import this file.
+
+export async function listManagedBotRequestsForStaff(db: Db, status: string) {
+  return db.query.managedBotRequests.findMany({
+    where: status === 'all' ? undefined : eq(managedBotRequests.status, status),
+    orderBy: desc(managedBotRequests.requestedAt),
+    with: {},
+  });
+}
+
+export async function getPendingManagedBotRequestForStaff(db: Db, id: string) {
+  return db.query.managedBotRequests.findFirst({
+    where: and(eq(managedBotRequests.id, id), eq(managedBotRequests.status, 'pending')),
+  });
+}
+
+export async function getOrgNameForStaff(db: Db, orgId: string) {
+  const org = await db.query.orgs.findFirst({ where: eq(orgs.id, orgId), columns: { name: true } });
+  return org?.name;
+}
+
+/** The organisation's most recently created user, who is told how the request went. */
+export async function getNewestOrgUserContactForStaff(db: Db, orgId: string) {
+  return db.query.users.findFirst({
+    where: and(eq(users.orgId, orgId)),
+    columns: { email: true, name: true },
+    orderBy: desc(users.createdAt),
+  });
+}
+
+export async function markManagedBotRequestFulfilled(
+  db: Db,
+  id: string,
+  data: { encryptedToken: string; channelId: string; adminNotes: string },
+) {
+  await db
+    .update(managedBotRequests)
+    .set({
+      status: 'fulfilled',
+      encryptedToken: data.encryptedToken,
+      channelId: data.channelId,
+      adminNotes: data.adminNotes,
+      fulfilledAt: new Date(),
+      updatedAt: new Date(),
+    })
+    .where(eq(managedBotRequests.id, id));
+}
+
+export async function markManagedBotRequestRejected(db: Db, id: string, adminNotes: string) {
+  await db
+    .update(managedBotRequests)
+    .set({ status: 'rejected', adminNotes, fulfilledAt: new Date(), updatedAt: new Date() })
+    .where(eq(managedBotRequests.id, id));
+}
