@@ -2,6 +2,8 @@ import { desc, eq } from 'drizzle-orm';
 import {
   lineCreditAccounts,
   lineCreditTransactions,
+  smsCreditAccounts,
+  smsCreditTransactions,
   viberCreditAccounts,
   viberCreditTransactions,
   waCreditAccounts,
@@ -10,7 +12,7 @@ import {
 import type { Db } from '../db/index.js';
 
 /** Prepaid credit balances: one account row per organisation and a ledger of transactions, per messaging platform. */
-export type CreditKind = 'line' | 'viber' | 'whatsapp';
+export type CreditKind = 'line' | 'viber' | 'whatsapp' | 'sms';
 
 function tables(kind: CreditKind) {
   switch (kind) {
@@ -20,6 +22,8 @@ function tables(kind: CreditKind) {
       return { accounts: viberCreditAccounts, transactions: viberCreditTransactions };
     case 'whatsapp':
       return { accounts: waCreditAccounts, transactions: waCreditTransactions };
+    case 'sms':
+      return { accounts: smsCreditAccounts, transactions: smsCreditTransactions };
   }
 }
 

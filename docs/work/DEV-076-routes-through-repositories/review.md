@@ -184,3 +184,20 @@ Per-query `orgId` check (requirement 10):
 - Monitor rules: `POST` checks the monitor belongs to the organisation first (#144). Tests: `team-invite-spaces.test.ts` (3),
   `monitor-rules-ownership.test.ts` (2); the two refusal cases fail on the old routes.
 - Not changed: ownership transfer atomicity and the public status page contents (#145).
+
+## Batch B6 (4 routes), checked locally
+
+Moved security, scim, sms-credits and email-domains. New repositories: sso-configs, scim-tokens, sms-numbers, org-email-domains; additions to
+orgs, users, credit-accounts (kind `sms`) and plan-limits. The `getUserById` comment was corrected: it is used by authenticated callers too.
+
+Per-query `orgId` check (requirement 10):
+
+- Copied unchanged: SSO, SCIM token and email-domain queries filter by `orgId`; sms-credits queries filter by `orgId`.
+- Tightened, same behaviour: the role checks in security now use `getUserOrgRole(db, userId, orgId)` (user and organisation) instead of the
+  user id alone; SCIM user updates, SCIM token `lastUsedAt`, email-domain updates and deletes, and SMS number updates also filter by `orgId`.
+- Cross-organisation, named `...AcrossOrgs`: `findScimTokenByHashAcrossOrgs` (a SCIM request carries only a bearer token) and
+  `findUserByEmailAcrossOrgs` (SCIM provisioning refuses an address another organisation owns).
+- Findings, not changed here (move-only): `PUT /api/security/sso` fetches any URL the caller supplies from the API server (server-side
+  request forgery, p1); the SMS number purchase buys the number before the database transaction and checks the balance without a lock (p2).
+- Tests: the existing security (14), scim, sms-credits (20) and email-domains (11) tests pass unchanged against the real database or mocks.
+  Lint ceiling 171 to 163.

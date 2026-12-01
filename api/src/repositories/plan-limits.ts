@@ -40,10 +40,15 @@ export async function assertChannelLimit(db: Db, orgId: string, adding = 1): Pro
 }
 
 /** The monthly credit block a plan includes for a messaging platform, or undefined when the plan has no such setting. */
-export async function getPlanCreditMonthly(db: Db, plan: string, kind: 'viber' | 'whatsapp') {
+export async function getPlanCreditMonthly(db: Db, plan: string, kind: 'viber' | 'whatsapp' | 'sms') {
   const [config] = await db
     .select({
-      credits: kind === 'viber' ? planConfigs.viberCreditMonthly : planConfigs.whatsappCreditMonthly,
+      credits:
+        kind === 'viber'
+          ? planConfigs.viberCreditMonthly
+          : kind === 'sms'
+            ? planConfigs.smsCreditMonthly
+            : planConfigs.whatsappCreditMonthly,
     })
     .from(planConfigs)
     .where(eq(planConfigs.plan, plan))

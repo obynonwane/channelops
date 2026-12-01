@@ -12,6 +12,7 @@ api ceiling (`--max-warnings`), with the warning mix, measured by `npx eslint .`
 | Batch B3: 5 route files moved | 197 | 87 | 4 | 106 |
 | Batch B4: 6 route files moved | 184 | 87 | 4 | 93 |
 | Batch B5: 7 route files moved | 171 | 87 | 4 | 80 |
+| Batch B6: 4 route files moved | 163 | 87 | 4 | 72 |
 
 Batch A moved the queries out of ai, audit, me, push, unsubscribe, link-tracking, emergency-stop, health, whatsapp-profile and the
 discord, google-chat, mattermost, rocketchat and teams connectors (25 warnings fewer). What is left in those files that are still
@@ -37,3 +38,6 @@ branded-reach had no test and got one first.
 
 Batch B5 moved public-branding, stats, search, status, export, monitor-rules and team (13 warnings fewer). status had no test and got one first; the
 others are covered by tests that run against the real test database.
+
+Batch B6 moved security, scim, sms-credits and email-domains (8 warnings fewer), all covered by existing tests. sms-credits shares `credit-accounts.ts`
+with the LINE, Viber and WhatsApp routes (kind `sms`). billing is next (Stripe-heavy).

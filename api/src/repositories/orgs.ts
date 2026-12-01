@@ -45,3 +45,11 @@ export async function updateArchiveSettings(
 ) {
   await db.update(orgs).set(changes).where(eq(orgs.id, orgId));
 }
+
+export async function setMfaRequired(db: Db, orgId: string, mfaRequired: boolean) {
+  await db.update(orgs).set({ mfaRequired }).where(eq(orgs.id, orgId));
+}
+
+export async function setSsoOnly(db: Db, orgId: string, ssoOnly: boolean) {
+  await db.update(orgs).set({ ssoOnly }).where(eq(orgs.id, orgId));
+}
