@@ -1,9 +1,8 @@
 import { Hono } from 'hono';
-import { eq } from 'drizzle-orm';
 import { zipSync } from 'fflate';
 import { orgContext } from '../middleware/org-context.js';
 import { getDb } from '../database.js';
-import { announcements, deliveryLog, partners, channels, auditLog, users } from '../db/index.js';
+import { loadOrgExportData } from '../repositories/data-export.js';
 import type { HonoEnv } from '../hono-types.js';
 
 export const exportRoute = new Hono<HonoEnv>();
@@ -35,76 +34,13 @@ exportRoute.post('/', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
-  // Load all data in parallel
-  const [annRows, dlRows, partnerRows, channelRows, auditRows] = await Promise.all([
-    // Announcements + creator email
-    db
-      .select({
-        id: announcements.id,
-        title: announcements.title,
-        status: announcements.status,
-        createdAt: announcements.createdAt,
-        sendAt: announcements.sendAt,
-        createdByEmail: users.email,
-      })
-      .from(announcements)
-      .leftJoin(users, eq(announcements.createdBy, users.id))
-      .where(eq(announcements.orgId, orgId)),
-
-    // Delivery log + announcement title + channel name + platform
-    db
-      .select({
-        announcementId: deliveryLog.announcementId,
-        announcementTitle: announcements.title,
-        channelName: channels.name,
-        platform: channels.platform,
-        status: deliveryLog.status,
-        sentAt: deliveryLog.sentAt,
-        error: deliveryLog.error,
-      })
-      .from(deliveryLog)
-      .innerJoin(announcements, eq(deliveryLog.announcementId, announcements.id))
-      .innerJoin(channels, eq(deliveryLog.channelId, channels.id))
-      .where(eq(announcements.orgId, orgId)),
-
-    // Partners
-    db
-      .select({
-        id: partners.id,
-        name: partners.name,
-        createdAt: partners.createdAt,
-      })
-      .from(partners)
-      .where(eq(partners.orgId, orgId)),
-
-    // Channels + partner name
-    db
-      .select({
-        id: channels.id,
-        partnerName: partners.name,
-        platform: channels.platform,
-        name: channels.name,
-        env: channels.env,
-        createdAt: channels.createdAt,
-      })
-      .from(channels)
-      .leftJoin(partners, eq(channels.partnerId, partners.id))
-      .where(eq(channels.orgId, orgId)),
-
-    // Audit log + actor email
-    db
-      .select({
-        action: auditLog.action,
-        actorEmail: users.email,
-        targetType: auditLog.targetType,
-        targetId: auditLog.targetId,
-        createdAt: auditLog.createdAt,
-        ipAddress: auditLog.ipAddress,
-      })
-      .from(auditLog)
-      .leftJoin(users, eq(auditLog.actorId, users.id))
-      .where(eq(auditLog.orgId, orgId)),
-  ]);
+  const {
+    announcementRows: annRows,
+    deliveryRows: dlRows,
+    partnerRows,
+    channelRows,
+    auditRows,
+  } = await loadOrgExportData(db, orgId);
 
   const announcementsCsv = toCsv(
     ['id', 'title', 'status', 'created_at', 'send_at', 'created_by_email'],

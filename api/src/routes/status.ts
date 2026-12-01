@@ -1,7 +1,11 @@
 import { Hono } from 'hono';
-import { desc, gte, sql, and, eq } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { endpointMonitors, endpointMonitorResults } from '../db/index.js';
+import {
+  getDailyUptimeAcrossOrgs,
+  getUptimeAggregateAcrossOrgs,
+  listMonitorsAcrossOrgs,
+  listRecentFailuresAcrossOrgs,
+} from '../repositories/platform-status.js';
 
 export const statusRoute = new Hono();
 
@@ -12,14 +16,7 @@ statusRoute.get('/', async (c) => {
   const since24 = new Date(Date.now() - 24 * 3600 * 1000);
 
   // Aggregate results across all monitors for the last 90 days
-  const [agg] = await db
-    .select({
-      total: sql<number>`count(*)::int`,
-      up: sql<number>`count(*) filter (where ${endpointMonitorResults.isUp})::int`,
-      avgMs: sql<number>`round(avg(${endpointMonitorResults.responseTimeMs}))::int`,
-    })
-    .from(endpointMonitorResults)
-    .where(gte(endpointMonitorResults.checkedAt, since90));
+  const agg = await getUptimeAggregateAcrossOrgs(db, since90);
 
   const total = agg?.total ?? 0;
   const up = agg?.up ?? 0;
@@ -27,28 +24,10 @@ statusRoute.get('/', async (c) => {
   const avgMs = agg?.avgMs ?? 0;
 
   // Recent failures (last 24h) = potential incidents
-  const recentFailures = await db
-    .select({
-      monitorId: endpointMonitorResults.monitorId,
-      checkedAt: endpointMonitorResults.checkedAt,
-      statusCode: endpointMonitorResults.statusCode,
-      error: endpointMonitorResults.error,
-      responseTimeMs: endpointMonitorResults.responseTimeMs,
-    })
-    .from(endpointMonitorResults)
-    .where(and(gte(endpointMonitorResults.checkedAt, since24), eq(endpointMonitorResults.isUp, false)))
-    .orderBy(desc(endpointMonitorResults.checkedAt))
-    .limit(20);
+  const recentFailures = await listRecentFailuresAcrossOrgs(db, since24);
 
   // Per-monitor current status (most recent result per monitor)
-  const monitors = await db
-    .select({
-      id: endpointMonitors.id,
-      name: endpointMonitors.name,
-      url: endpointMonitors.url,
-    })
-    .from(endpointMonitors)
-    .limit(50);
+  const monitors = await listMonitorsAcrossOrgs(db);
 
   return c.json({
     uptime: `${uptime}%`,
@@ -67,16 +46,7 @@ statusRoute.get('/history', async (c) => {
   const since = new Date(Date.now() - days * 24 * 3600 * 1000);
   const db = getDb();
 
-  const rows = await db
-    .select({
-      day: sql<string>`date_trunc('day', ${endpointMonitorResults.checkedAt})::date::text`,
-      total: sql<number>`count(*)::int`,
-      up: sql<number>`count(*) filter (where ${endpointMonitorResults.isUp})::int`,
-    })
-    .from(endpointMonitorResults)
-    .where(gte(endpointMonitorResults.checkedAt, since))
-    .groupBy(sql`date_trunc('day', ${endpointMonitorResults.checkedAt})`)
-    .orderBy(sql`date_trunc('day', ${endpointMonitorResults.checkedAt})`);
+  const rows = await getDailyUptimeAcrossOrgs(db, since);
 
   return c.json({ history: rows });
 });

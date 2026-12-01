@@ -154,3 +154,23 @@ Per-query `orgId` check (requirement 10):
   only, so a user in one organisation who knew another's announcement and partner ids could mark it done, remove it or nudge it.
 - Tests: ack-config, ack-escalation and campaigns tests pass unchanged (they exercise the real database); archive (8), branded-reach (6) and
   agent-triggers (5) were written first, pass on the old code and again after the move. Lint ceiling 197 to 184.
+
+## Batch B5 (7 routes), checked locally
+
+Moved public-branding (through a `system-settings` repository re-export), stats, search, status, export, monitor-rules and team. New
+repositories: system-settings, stats, search, platform-status, monitor-rules, data-export; additions to team, users and spaces.
+
+Per-query `orgId` check (requirement 10):
+
+- Copied unchanged: stats, search and the five export queries filter by `orgId` (delivery rows through the announcement join).
+- Tightened, same behaviour: monitor-rule update and re-fetch, and the two role updates in team transfer-ownership, now also filter by `orgId`.
+- Cross-organisation, named `...AcrossOrgs`: the four public status-page queries (the page summarises every organisation's monitors by
+  design) and `getSpaceByIdAcrossOrgs` (the invite email's space names).
+- Findings: (1) `POST /api/monitors/:monitorId/rules` never checked that the monitor belongs to the organisation, so a rule could be attached
+  to another organisation's monitor; (2) the team invite looked up space names by the `spaceId` in the request body with no organisation
+  check, putting another organisation's space name in the invite email; both fixed in the next commit. (3) transfer-ownership changes the old
+  and the new owner in two separate updates with no transaction, so a failure between them leaves the organisation without an owner; not
+  changed here. (4) The public `/api/status` page returns recent failures (monitor id, status code, error text) from every organisation's
+  monitors; not changed here.
+- Tests: the existing stats, search, export, team and monitor-rules tests pass against the real test database; `status-route.test.ts` (3) was
+  written first and passes before and after. Lint ceiling 184 to 171.

@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { getAppName } from '../db/lib/system-settings.js';
+import { getAppName } from '../repositories/system-settings.js';
 
 export const publicBrandingRoute = new Hono();
 

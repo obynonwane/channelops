@@ -143,3 +143,11 @@ export async function createAppUser(
 export async function declineInvite(db: Db, inviteId: string, reason: string | null) {
   await db.update(orgInvites).set({ declinedAt: new Date(), declineReason: reason }).where(eq(orgInvites.id, inviteId));
 }
+
+/** An invite in the organisation that has not been accepted yet. */
+export async function getPendingInvite(db: Db, orgId: string, id: string) {
+  return db.query.orgInvites.findFirst({
+    where: (t, { eq: equals, and: both, isNull: isEmpty }) =>
+      both(equals(t.id, id), equals(t.orgId, orgId), isEmpty(t.acceptedAt)),
+  });
+}

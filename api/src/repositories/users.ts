@@ -79,3 +79,10 @@ export async function listOtherMembers(db: Db, orgId: string, exceptUserId: stri
     columns: { id: true, name: true, email: true, orgRole: true },
   });
 }
+
+export async function setUserOrgRole(db: Db, orgId: string, userId: string, orgRole: 'org_owner' | 'org_admin') {
+  await db
+    .update(users)
+    .set({ orgRole })
+    .where(and(eq(users.id, userId), eq(users.orgId, orgId)));
+}
