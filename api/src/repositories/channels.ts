@@ -213,3 +213,9 @@ export async function insertChannelIfNew(
     })
     .onConflictDoNothing();
 }
+
+export async function findChannelByExternalId(db: Db, orgId: string, platform: Platform, externalId: string) {
+  return db.query.channels.findFirst({
+    where: and(eq(channels.orgId, orgId), eq(channels.platform, platform), eq(channels.externalId, externalId)),
+  });
+}

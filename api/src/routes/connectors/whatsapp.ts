@@ -2,12 +2,15 @@ import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import crypto from 'node:crypto';
-import { eq, and } from 'drizzle-orm';
 import { getDb } from '../../database.js';
 import { orgContext } from '../../middleware/org-context.js';
 import { addWhatsAppNumber } from '../../services/whatsapp-connector.js';
-import { getPlatformConnectionsByOrg } from '../../repositories/platform-connections.js';
-import { platformConnections, whatsappSessions, whatsappTemplates, channels } from '../../db/index.js';
+import {
+  getPlatformConnectionsByOrg,
+  listConnectionsForPlatformAcrossOrgs,
+} from '../../repositories/platform-connections.js';
+import { findChannelByExternalId } from '../../repositories/channels.js';
+import { extendWhatsappSession, updateTemplateStatusByMetaIdAcrossOrgs } from '../../repositories/whatsapp.js';
 import { ingestMessage } from '../../services/monitoring.js';
 import { pauseTrial } from '../../lib/trial-pause.js';
 import type { HonoEnv } from '../../hono-types.js';
@@ -105,10 +108,7 @@ whatsappRoute.post('/webhook', async (c) => {
                 : event === 'PAUSED'
                   ? 'PAUSED'
                   : 'PENDING';
-          await db
-            .update(whatsappTemplates)
-            .set({ status: newStatus, ...(reason ? { rejectionReason: reason } : {}), metaSyncedAt: new Date() })
-            .where(eq(whatsappTemplates.templateId, metaTemplateId));
+          await updateTemplateStatusByMetaIdAcrossOrgs(db, metaTemplateId, newStatus, reason);
         }
         continue;
       }
@@ -118,9 +118,7 @@ whatsappRoute.post('/webhook', async (c) => {
       if (!messages?.length) continue;
 
       // Find the platformConnection by phoneNumberId in meta.
-      const allConnections = await db.query.platformConnections.findMany({
-        where: eq(platformConnections.platform, 'whatsapp'),
-      });
+      const allConnections = await listConnectionsForPlatformAcrossOrgs(db, 'whatsapp');
       const conn = allConnections.find((c) => {
         const meta = c.meta as Record<string, string> | null;
         return meta?.['phoneNumberId'] === phoneNumberId;
@@ -138,19 +136,8 @@ whatsappRoute.post('/webhook', async (c) => {
 
         // Update WhatsApp session window: 24h from last inbound message
         const sessionExpiry = new Date(Date.now() + 24 * 60 * 60 * 1000);
-        const channel = await db.query.channels.findFirst({
-          where: and(eq(channels.orgId, conn.orgId), eq(channels.platform, 'whatsapp'), eq(channels.externalId, from)),
-        });
-        if (channel) {
-          await db
-            .insert(whatsappSessions)
-            .values({ channelId: channel.id, sessionExpiresAt: sessionExpiry })
-            .onConflictDoUpdate({
-              target: whatsappSessions.channelId,
-              set: { sessionExpiresAt: sessionExpiry, updatedAt: new Date() },
-            });
-        }
-
+        const channel = await findChannelByExternalId(db, conn.orgId, 'whatsapp', from);
+        if (channel) await extendWhatsappSession(db, channel.id, sessionExpiry);
         await ingestMessage(db, {
           orgId: conn.orgId,
           platform: 'whatsapp',

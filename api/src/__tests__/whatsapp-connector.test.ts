@@ -47,7 +47,8 @@ vi.mock('../services/whatsapp-connector.js', () => ({
   addWhatsAppNumber: vi.fn().mockResolvedValue({ connectionId: 'conn-1', channelId: 'ch-1' }),
 }));
 
-vi.mock('../repositories/platform-connections.js', () => ({
+vi.mock('../repositories/platform-connections.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   getPlatformConnectionsByOrg: vi.fn().mockResolvedValue([]),
 }));
 
