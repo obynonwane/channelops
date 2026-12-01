@@ -120,6 +120,16 @@ describe('OAuth callback', () => {
     expect((await callback('?code=x')).status).toBe(400);
   });
 
+  it("refuses a state that is another organisation's id, contacting the provider and changing nothing", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const res = await callback('?code=abc&state=org-other');
+    expect(res.status).toBe(400);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(insert).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+  });
+
   it('stores the token and sends the user back to the settings page', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce({ json: async () => ({ access_token: 'tok' }) }));
     const { builder, calls } = chain(undefined);

@@ -169,6 +169,9 @@ crmRoute.get('/:provider/callback', async (c) => {
   const code = c.req.query('code');
   const orgId = c.req.query('state');
   if (!code || !orgId) return c.json({ error: 'Missing code or state' }, 400);
+  // The state is the organisation that started the connection. It must be the caller's own, or one organisation could
+  // replace another's CRM connection.
+  if (orgId !== c.get('orgId')) return c.json({ error: 'Invalid state' }, 400);
 
   const db = getDb();
   const appUrl = process.env['APP_URL'] ?? 'http://localhost:3000';
