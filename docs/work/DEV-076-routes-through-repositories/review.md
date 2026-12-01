@@ -174,3 +174,13 @@ Per-query `orgId` check (requirement 10):
   monitors; not changed here.
 - Tests: the existing stats, search, export, team and monitor-rules tests pass against the real test database; `status-route.test.ts` (3) was
   written first and passes before and after. Lint ceiling 184 to 171.
+
+### B5 fixes (next commit)
+
+- Team invite: the spaces in the request body are now checked against the caller's organisation (`getSpace(db, spaceId, orgId)`) before the
+  invite is created; a foreign space answers 404 with no invite and no email. This was worse than the name leak noted above: accepting the
+  invite adds the person to those spaces with the chosen role, so an organisation admin could invite an email they control into another
+  organisation's space as `space_admin` (#143, p0). `getSpaceByIdAcrossOrgs` is removed.
+- Monitor rules: `POST` checks the monitor belongs to the organisation first (#144). Tests: `team-invite-spaces.test.ts` (3),
+  `monitor-rules-ownership.test.ts` (2); the two refusal cases fail on the old routes.
+- Not changed: ownership transfer atomicity and the public status page contents (#145).

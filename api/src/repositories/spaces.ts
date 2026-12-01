@@ -41,8 +41,3 @@ export async function createSpace(
 
   return row;
 }
-
-/** Cross-organisation: a space by id alone. Prefer `getSpace`, which also checks the organisation. */
-export async function getSpaceByIdAcrossOrgs(db: Db, id: string) {
-  return db.query.spaces.findFirst({ where: eq(spaces.id, id) });
-}

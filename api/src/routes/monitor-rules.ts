@@ -7,6 +7,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { zValidator } from '@hono/zod-validator';
 import { getDb } from '../database.js';
+import { getEndpointMonitor } from '../repositories/endpoint-monitor-mappings.js';
 import {
   createMonitorRule,
   deleteMonitorRule,
@@ -60,6 +61,9 @@ monitorRulesRoute.post('/:monitorId/rules', zValidator('json', ruleSchema), asyn
   const orgId = c.get('orgId') as string;
   const body = c.req.valid('json');
   const db = getDb();
+
+  const monitor = await getEndpointMonitor(db, orgId, monitorId);
+  if (!monitor) return c.json({ error: 'Monitor not found' }, 404);
 
   const created = await createMonitorRule(db, orgId, monitorId, {
     name: body.name,

@@ -14,7 +14,7 @@ import {
   getPendingInvite,
 } from '../repositories/team.js';
 import { getOrg } from '../repositories/orgs.js';
-import { getSpaceByIdAcrossOrgs } from '../repositories/spaces.js';
+import { getSpace } from '../repositories/spaces.js';
 import { getUserById, setUserOrgRole } from '../repositories/users.js';
 import { sendInviteEmail } from '../services/invite-email.js';
 import { orgBaseUrl, orgFromEmail } from '../lib/org-url.js';
@@ -23,6 +23,24 @@ import type { HonoEnv } from '../hono-types.js';
 export const teamRoute = new Hono<HonoEnv>();
 
 teamRoute.use(orgContext);
+
+/**
+ * Names and roles for the spaces an invite grants, or null when any of them is not in the organisation: accepting the
+ * invite adds the person to these spaces with these roles.
+ */
+async function resolveInviteSpaces(
+  db: ReturnType<typeof getDb>,
+  orgId: string,
+  spaces: { spaceId: string; role: string }[],
+) {
+  const details: { name: string; role: string }[] = [];
+  for (const sa of spaces) {
+    const space = await getSpace(db, sa.spaceId, orgId);
+    if (!space) return null;
+    details.push({ name: space.name, role: sa.role });
+  }
+  return details;
+}
 
 // GET /api/team — list org members
 teamRoute.get('/', async (c) => {
@@ -71,6 +89,8 @@ teamRoute.post('/invite', zValidator('json', inviteSchema), async (c) => {
 
   const inviter = await getUserById(db, userId);
 
+  const spaceDetails = await resolveInviteSpaces(db, orgId, body.spaces);
+  if (!spaceDetails) return c.json({ error: 'Space not found in this organisation' }, 404);
   const token = randomBytes(32).toString('hex');
 
   const invite = await createInvite(db, {
@@ -81,13 +101,6 @@ teamRoute.post('/invite', zValidator('json', inviteSchema), async (c) => {
     token,
     spaceAssignments: body.spaces,
   });
-
-  const spaceDetails = await Promise.all(
-    body.spaces.map(async (sa) => {
-      const space = await getSpaceByIdAcrossOrgs(db, sa.spaceId);
-      return { name: space?.name ?? sa.spaceId, role: sa.role };
-    }),
-  );
 
   try {
     await sendInviteEmail({
