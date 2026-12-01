@@ -2,12 +2,14 @@ import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import crypto from 'node:crypto';
-import { eq } from 'drizzle-orm';
 import { getDb } from '../../database.js';
-import { platformConnections, blockList } from '../../db/index.js';
+import { addStopBlock } from '../../repositories/block-list.js';
 import { orgContext } from '../../middleware/org-context.js';
 import { addSmsNumber } from '../../services/sms-connector.js';
-import { getPlatformConnectionsByOrg } from '../../repositories/platform-connections.js';
+import {
+  getPlatformConnectionsByOrg,
+  listConnectionsForPlatformAcrossOrgs,
+} from '../../repositories/platform-connections.js';
 import { ingestMessage } from '../../services/monitoring.js';
 import type { HonoEnv } from '../../hono-types.js';
 import { decryptSecret } from '../../lib/secrets.js';
@@ -54,9 +56,7 @@ smsRoute.post('/webhook', async (c) => {
   const msgSid = params.get('MessageSid') ?? '';
 
   if (msgBody && from && to) {
-    const allSmsConnections = await db.query.platformConnections.findMany({
-      where: eq(platformConnections.platform, 'sms'),
-    });
+    const allSmsConnections = await listConnectionsForPlatformAcrossOrgs(db, 'sms');
 
     const match = allSmsConnections.find((conn) => {
       const meta = conn.meta as Record<string, string> | null;
@@ -94,10 +94,7 @@ smsRoute.post('/webhook', async (c) => {
       // STOP reply detection — add sender to block list
       const stopWords = /^\s*(STOP|STOPALL|UNSUBSCRIBE|CANCEL|END|QUIT)\s*$/i;
       if (stopWords.test(msgBody)) {
-        await db
-          .insert(blockList)
-          .values({ orgId: match.orgId, identifier: from, platform: 'sms', reason: 'stop' })
-          .onConflictDoNothing();
+        await addStopBlock(db, match.orgId, from);
       } else {
         await ingestMessage(db, {
           orgId: match.orgId,

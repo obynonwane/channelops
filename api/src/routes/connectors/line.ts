@@ -5,9 +5,11 @@ import crypto from 'node:crypto';
 import { getDb } from '../../database.js';
 import { orgContext } from '../../middleware/org-context.js';
 import { connectLineChannel } from '../../services/line-connector.js';
-import { getPlatformConnectionsByOrg, deletePlatformConnection } from '../../repositories/platform-connections.js';
-import { platformConnections } from '../../db/index.js';
-import { eq } from 'drizzle-orm';
+import {
+  deletePlatformConnection,
+  getPlatformConnectionsByOrg,
+  listConnectionsForPlatformAcrossOrgs,
+} from '../../repositories/platform-connections.js';
 import { ingestMessage } from '../../services/monitoring.js';
 import type { HonoEnv } from '../../hono-types.js';
 import { decryptSecret } from '../../lib/secrets.js';
@@ -78,9 +80,7 @@ lineRoute.post('/webhook', async (c) => {
   if (!events?.length) return c.json({ ok: true });
 
   const db = getDb();
-  const allConns = await db.query.platformConnections.findMany({
-    where: eq(platformConnections.platform, 'line'),
-  });
+  const allConns = await listConnectionsForPlatformAcrossOrgs(db, 'line');
 
   for (const event of events) {
     const source = event['source'] as Record<string, unknown> | undefined;

@@ -49,3 +49,8 @@ export async function removeBlockedIdentifier(db: Db, orgId: string, id: string)
     .returning();
   return deleted.length > 0;
 }
+
+/** Blocks a number that replied STOP; already blocked is not an error. */
+export async function addStopBlock(db: Db, orgId: string, identifier: string) {
+  await db.insert(blockList).values({ orgId, identifier, platform: 'sms', reason: 'stop' }).onConflictDoNothing();
+}

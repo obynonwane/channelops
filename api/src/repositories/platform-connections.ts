@@ -84,3 +84,8 @@ export async function findConnectionForPlatform(db: Db, orgId: string, platform:
     .limit(1);
   return rows[0];
 }
+
+/** Cross-organisation: every organisation's connections on a platform. Inbound webhooks carry no organisation, so the caller must work out whose the message is. */
+export async function listConnectionsForPlatformAcrossOrgs(db: Db, platform: Platform) {
+  return db.query.platformConnections.findMany({ where: eq(platformConnections.platform, platform) });
+}

@@ -5,9 +5,11 @@ import crypto from 'node:crypto';
 import { getDb } from '../../database.js';
 import { orgContext } from '../../middleware/org-context.js';
 import { connectViberBot } from '../../services/viber-connector.js';
-import { getPlatformConnectionsByOrg, deletePlatformConnection } from '../../repositories/platform-connections.js';
-import { platformConnections } from '../../db/index.js';
-import { eq } from 'drizzle-orm';
+import {
+  deletePlatformConnection,
+  getPlatformConnectionsByOrg,
+  listConnectionsForPlatformAcrossOrgs,
+} from '../../repositories/platform-connections.js';
 import { ingestMessage } from '../../services/monitoring.js';
 import type { HonoEnv } from '../../hono-types.js';
 import { decryptSecret } from '../../lib/secrets.js';
@@ -74,9 +76,7 @@ viberRoute.post('/webhook', async (c) => {
   const msgToken = String(payload['message_token'] ?? '');
 
   const db = getDb();
-  const allConns = await db.query.platformConnections.findMany({
-    where: eq(platformConnections.platform, 'viber'),
-  });
+  const allConns = await listConnectionsForPlatformAcrossOrgs(db, 'viber');
 
   for (const conn of allConns) {
     const meta = conn.meta as Record<string, string> | null;
