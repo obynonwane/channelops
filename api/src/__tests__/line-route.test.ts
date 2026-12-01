@@ -3,6 +3,7 @@ import { createHmac } from 'node:crypto';
 import { Hono } from 'hono';
 
 const findMany = vi.fn();
+const findMonitored = vi.fn();
 const ingestMessage = vi.fn();
 const connectLineChannel = vi.fn();
 const getPlatformConnectionsByOrg = vi.fn();
@@ -23,11 +24,16 @@ vi.mock('../repositories/platform-connections.js', async (importOriginal) => ({
   getPlatformConnectionsByOrg,
   deletePlatformConnection,
 }));
+vi.mock('../repositories/channels.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  findMonitoredChannelsAcrossOrgs: findMonitored,
+}));
 
 const { lineRoute } = await import('../routes/connectors/line.js');
 const app = new Hono().route('/api/connectors/line', lineRoute);
 
-const webhook = (payload: unknown, headers: Record<string, string> = {}) =>
+const sign = (payload: unknown) => createHmac('sha256', 'secret').update(JSON.stringify(payload)).digest('base64');
+const webhook = (payload: unknown, headers: Record<string, string> = { 'x-line-signature': sign(payload) }) =>
   app.request('/api/connectors/line/webhook', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...headers },
@@ -42,7 +48,8 @@ const textEvent = (text: string, source: Record<string, string> = { userId: 'U1'
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.stubEnv('LINE_CHANNEL_SECRET', '');
+  vi.stubEnv('LINE_CHANNEL_SECRET', 'secret');
+  findMonitored.mockResolvedValue([{ id: 'ch-1', orgId: 'org-1', platformConnectionId: 'c-1' }]);
   findMany.mockResolvedValue([
     { id: 'c-1', orgId: 'org-1', platform: 'line' },
     { id: 'c-2', orgId: 'org-2', platform: 'line' },
@@ -91,19 +98,39 @@ describe('connections', () => {
 
 describe('webhook', () => {
   it('checks the signature when a channel secret is configured', async () => {
-    vi.stubEnv('LINE_CHANNEL_SECRET', 'secret');
     const body = { events: [textEvent('hi')] };
     expect((await webhook(body, { 'x-line-signature': 'nope' })).status).toBe(401);
-    expect((await webhook(body)).status).toBe(401);
+    expect((await webhook(body, {})).status).toBe(401);
     expect(ingestMessage).not.toHaveBeenCalled();
-    const signature = createHmac('sha256', 'secret').update(JSON.stringify(body)).digest('base64');
-    expect((await webhook(body, { 'x-line-signature': signature })).status).toBe(200);
+    expect((await webhook(body)).status).toBe(200);
     expect(ingestMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses every event when no channel secret is configured, so an unsigned event cannot be forged', async () => {
+    vi.stubEnv('LINE_CHANNEL_SECRET', '');
+    const res = await webhook({ events: [textEvent('hi')] }, {});
+    expect(res.status).toBe(503);
+    expect(ingestMessage).not.toHaveBeenCalled();
+  });
+
+  it('attributes the message to the organisation that owns the channel, not the first LINE connection', async () => {
+    findMonitored.mockResolvedValueOnce([{ id: 'ch-2', orgId: 'org-2', platformConnectionId: 'c-2' }]);
+    await webhook({ events: [textEvent('hello', { groupId: 'G2', userId: 'U1' })] });
+    expect(findMonitored).toHaveBeenCalledWith(expect.anything(), 'line', 'G2');
+    expect(ingestMessage.mock.calls[0]?.[1]).toMatchObject({ orgId: 'org-2' });
+  });
+
+  it('drops a message when two organisations monitor the same chat, since it cannot tell whose it is', async () => {
+    findMonitored.mockResolvedValueOnce([
+      { id: 'ch-1', orgId: 'org-1', platformConnectionId: 'c-1' },
+      { id: 'ch-2', orgId: 'org-2', platformConnectionId: 'c-2' },
+    ]);
+    await webhook({ events: [textEvent('hello', { groupId: 'G1', userId: 'U1' })] });
+    expect(ingestMessage).not.toHaveBeenCalled();
   });
 
   it('does nothing for a payload with no events', async () => {
     expect((await webhook({ events: [] })).status).toBe(200);
-    expect(findMany).not.toHaveBeenCalled();
     expect(ingestMessage).not.toHaveBeenCalled();
   });
 
