@@ -1,10 +1,12 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import { eq, and } from 'drizzle-orm';
 import { randomBytes, createHash } from 'crypto';
 import { getDb } from '../database.js';
-import { orgs, users, ssoConfigs, scimTokens } from '../db/index.js';
+import { getOrg, setMfaRequired, setSsoOnly } from '../repositories/orgs.js';
+import { createScimToken, deleteScimToken, listScimTokens } from '../repositories/scim-tokens.js';
+import { deleteSsoConfig, getSsoConfig, saveSsoConfig } from '../repositories/sso-configs.js';
+import { getUserOrgRole } from '../repositories/users.js';
 import { orgContext } from '../middleware/org-context.js';
 import { getAuth } from '../auth.js';
 import type { HonoEnv } from '../hono-types.js';
@@ -25,7 +27,7 @@ function hashToken(token: string): string {
 securityRoute.get('/mfa-enforcement', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
-  const org = await db.query.orgs.findFirst({ where: eq(orgs.id, orgId) });
+  const org = await getOrg(db, orgId);
   return c.json({ mfaRequired: org?.mfaRequired ?? false, ssoOnly: org?.ssoOnly ?? false });
 });
 
@@ -39,12 +41,12 @@ securityRoute.patch('/mfa-enforcement', zValidator('json', mfaEnforcementSchema)
   const { mfaRequired } = c.req.valid('json');
   const db = getDb();
 
-  const user = await db.query.users.findFirst({ where: eq(users.id, c.get('userId')) });
+  const user = await getUserOrgRole(db, c.get('userId'), orgId);
   if (!user?.orgRole || !['org_owner', 'org_admin'].includes(user.orgRole)) {
     return c.json({ error: 'Only org owners and admins can change MFA enforcement' }, 403);
   }
 
-  await db.update(orgs).set({ mfaRequired }).where(eq(orgs.id, orgId));
+  await setMfaRequired(db, orgId, mfaRequired);
   return c.json({ mfaRequired });
 });
 
@@ -54,8 +56,7 @@ securityRoute.patch('/mfa-enforcement', zValidator('json', mfaEnforcementSchema)
 securityRoute.get('/sso', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
-  const config = await db.query.ssoConfigs.findFirst({ where: eq(ssoConfigs.orgId, orgId) });
-
+  const config = await getSsoConfig(db, orgId);
   if (!config) return c.json({ config: null });
 
   // Never return private key
@@ -115,7 +116,7 @@ securityRoute.put('/sso', zValidator('json', ssoConfigSchema), async (c) => {
   const body = c.req.valid('json');
   const db = getDb();
 
-  const user = await db.query.users.findFirst({ where: eq(users.id, c.get('userId')) });
+  const user = await getUserOrgRole(db, c.get('userId'), orgId);
   if (!user?.orgRole || !['org_owner', 'org_admin'].includes(user.orgRole)) {
     return c.json({ error: 'Only org owners and admins can configure SSO' }, 403);
   }
@@ -144,32 +145,14 @@ securityRoute.put('/sso', zValidator('json', ssoConfigSchema), async (c) => {
     }
   }
 
-  const existing = await db.query.ssoConfigs.findFirst({ where: eq(ssoConfigs.orgId, orgId) });
-
-  if (existing) {
-    await db
-      .update(ssoConfigs)
-      .set({
-        idpMetadataUrl: body.idpMetadataUrl,
-        idpMetadataXml: resolvedMetadataXml,
-        idpEntityId: resolvedEntityId,
-        idpSsoUrl: resolvedSsoUrl,
-        idpCertificate: resolvedCertificate,
-        emailDomain: body.emailDomain ?? existing.emailDomain,
-        updatedAt: new Date(),
-      })
-      .where(eq(ssoConfigs.orgId, orgId));
-  } else {
-    await db.insert(ssoConfigs).values({
-      orgId,
-      idpMetadataUrl: body.idpMetadataUrl,
-      idpMetadataXml: resolvedMetadataXml,
-      idpEntityId: resolvedEntityId,
-      idpSsoUrl: resolvedSsoUrl,
-      idpCertificate: resolvedCertificate,
-      emailDomain: body.emailDomain,
-    });
-  }
+  await saveSsoConfig(db, orgId, {
+    idpMetadataUrl: body.idpMetadataUrl,
+    idpMetadataXml: resolvedMetadataXml,
+    idpEntityId: resolvedEntityId,
+    idpSsoUrl: resolvedSsoUrl,
+    idpCertificate: resolvedCertificate,
+    emailDomain: body.emailDomain,
+  });
 
   return c.json({ ok: true });
 });
@@ -179,14 +162,14 @@ securityRoute.delete('/sso', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
-  const user = await db.query.users.findFirst({ where: eq(users.id, c.get('userId')) });
+  const user = await getUserOrgRole(db, c.get('userId'), orgId);
   if (user?.orgRole !== 'org_owner') {
     return c.json({ error: 'Only the org owner can remove SSO configuration' }, 403);
   }
 
-  await db.delete(ssoConfigs).where(eq(ssoConfigs.orgId, orgId));
+  await deleteSsoConfig(db, orgId);
   // Also disable SSO-only mode when removing config
-  await db.update(orgs).set({ ssoOnly: false }).where(eq(orgs.id, orgId));
+  await setSsoOnly(db, orgId, false);
   return c.json({ ok: true });
 });
 
@@ -196,17 +179,17 @@ securityRoute.patch('/sso/sso-only', zValidator('json', z.object({ ssoOnly: z.bo
   const { ssoOnly } = c.req.valid('json');
   const db = getDb();
 
-  const user = await db.query.users.findFirst({ where: eq(users.id, c.get('userId')) });
+  const user = await getUserOrgRole(db, c.get('userId'), orgId);
   if (user?.orgRole !== 'org_owner') {
     return c.json({ error: 'Only the org owner can toggle SSO-only mode' }, 403);
   }
 
   if (ssoOnly) {
-    const config = await db.query.ssoConfigs.findFirst({ where: eq(ssoConfigs.orgId, orgId) });
+    const config = await getSsoConfig(db, orgId);
     if (!config) return c.json({ error: 'Configure SAML SSO before enabling SSO-only mode' }, 400);
   }
 
-  await db.update(orgs).set({ ssoOnly }).where(eq(orgs.id, orgId));
+  await setSsoOnly(db, orgId, ssoOnly);
   return c.json({ ssoOnly });
 });
 
@@ -247,10 +230,7 @@ securityRoute.get('/backup-codes/view', async (c) => {
 securityRoute.get('/scim/tokens', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
-  const tokens = await db.query.scimTokens.findMany({
-    where: eq(scimTokens.orgId, orgId),
-    columns: { tokenHash: false }, // never expose the hash
-  });
+  const tokens = await listScimTokens(db, orgId);
   return c.json({ tokens });
 });
 
@@ -264,7 +244,7 @@ securityRoute.post('/scim/tokens', zValidator('json', createScimTokenSchema), as
   const { name } = c.req.valid('json');
   const db = getDb();
 
-  const user = await db.query.users.findFirst({ where: eq(users.id, c.get('userId')) });
+  const user = await getUserOrgRole(db, c.get('userId'), orgId);
   if (!user?.orgRole || !['org_owner', 'org_admin'].includes(user.orgRole)) {
     return c.json({ error: 'Only org owners and admins can manage SCIM tokens' }, 403);
   }
@@ -272,10 +252,7 @@ securityRoute.post('/scim/tokens', zValidator('json', createScimTokenSchema), as
   const rawToken = `scim_${randomBytes(32).toString('hex')}`;
   const tokenHash = hashToken(rawToken);
 
-  const [token] = await db
-    .insert(scimTokens)
-    .values({ orgId, name, tokenHash })
-    .returning({ id: scimTokens.id, name: scimTokens.name, createdAt: scimTokens.createdAt });
+  const token = await createScimToken(db, orgId, name, tokenHash);
 
   // Return the raw token ONCE — it cannot be retrieved again
   return c.json({ token: { ...token, rawToken } }, 201);
@@ -287,11 +264,11 @@ securityRoute.delete('/scim/tokens/:id', async (c) => {
   const id = c.req.param('id');
   const db = getDb();
 
-  const user = await db.query.users.findFirst({ where: eq(users.id, c.get('userId')) });
+  const user = await getUserOrgRole(db, c.get('userId'), orgId);
   if (!user?.orgRole || !['org_owner', 'org_admin'].includes(user.orgRole)) {
     return c.json({ error: 'Only org owners and admins can manage SCIM tokens' }, 403);
   }
 
-  await db.delete(scimTokens).where(and(eq(scimTokens.id, id), eq(scimTokens.orgId, orgId)));
+  await deleteScimToken(db, orgId, id);
   return c.json({ ok: true });
 });

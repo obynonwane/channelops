@@ -1,5 +1,5 @@
 import { eq, and, isNull, gt } from 'drizzle-orm';
-import { users, orgs, spaces, orgInvites, orgInviteSpaces, spaceMembers } from '../db/index.js';
+import { users, baUser, orgs, spaces, orgInvites, orgInviteSpaces, spaceMembers } from '../db/index.js';
 import type { Db } from '../db/index.js';
 
 export async function listOrgMembers(db: Db, orgId: string) {
@@ -122,5 +122,32 @@ export async function acceptInvite(
         })
         .onConflictDoNothing();
     }
+  });
+}
+
+/**
+ * Cross-organisation: the sign-in account for an email address. Accounts are global; the invite flow uses this to tell
+ * a new person from one who already has an account.
+ */
+export async function findAuthUserByEmailAcrossOrgs(db: Db, email: string) {
+  return db.query.baUser.findFirst({ where: eq(baUser.email, email) });
+}
+
+export async function createAppUser(
+  db: Db,
+  data: Pick<typeof users.$inferInsert, 'id' | 'email' | 'name' | 'orgId' | 'orgRole'>,
+) {
+  await db.insert(users).values(data);
+}
+
+export async function declineInvite(db: Db, inviteId: string, reason: string | null) {
+  await db.update(orgInvites).set({ declinedAt: new Date(), declineReason: reason }).where(eq(orgInvites.id, inviteId));
+}
+
+/** An invite in the organisation that has not been accepted yet. */
+export async function getPendingInvite(db: Db, orgId: string, id: string) {
+  return db.query.orgInvites.findFirst({
+    where: (t, { eq: equals, and: both, isNull: isEmpty }) =>
+      both(equals(t.id, id), equals(t.orgId, orgId), isEmpty(t.acceptedAt)),
   });
 }

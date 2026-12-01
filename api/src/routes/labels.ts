@@ -1,9 +1,8 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import { eq, and } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { labels } from '../db/index.js';
+import { createLabel, deleteLabel, getLabel, listLabels, updateLabel } from '../repositories/labels.js';
 import { orgContext } from '../middleware/org-context.js';
 import type { HonoEnv } from '../hono-types.js';
 
@@ -25,7 +24,7 @@ labelsRoute.get('/', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
-  const rows = await db.select().from(labels).where(eq(labels.orgId, orgId)).orderBy(labels.name);
+  const rows = await listLabels(db, orgId);
 
   return c.json({ labels: rows });
 });
@@ -36,14 +35,7 @@ labelsRoute.post('/', zValidator('json', createSchema), async (c) => {
   const db = getDb();
 
   try {
-    const [created] = await db
-      .insert(labels)
-      .values({
-        orgId,
-        name: body.name,
-        ...(body.color && { color: body.color }),
-      })
-      .returning();
+    const created = await createLabel(db, orgId, { name: body.name, ...(body.color && { color: body.color }) });
 
     if (!created) return c.json({ error: 'Failed to create label' }, 500);
     return c.json({ label: created }, 201);
@@ -58,20 +50,14 @@ labelsRoute.patch('/:id', zValidator('json', updateSchema), async (c) => {
   const body = c.req.valid('json');
   const db = getDb();
 
-  const existing = await db.query.labels.findFirst({
-    where: and(eq(labels.id, id), eq(labels.orgId, orgId)),
-  });
+  const existing = await getLabel(db, orgId, id);
   if (!existing) return c.json({ error: 'Not found' }, 404);
 
   try {
-    const [updated] = await db
-      .update(labels)
-      .set({
-        ...(body.name !== undefined && { name: body.name }),
-        ...(body.color !== undefined && { color: body.color }),
-      })
-      .where(and(eq(labels.id, id), eq(labels.orgId, orgId)))
-      .returning();
+    const updated = await updateLabel(db, orgId, id, {
+      ...(body.name !== undefined && { name: body.name }),
+      ...(body.color !== undefined && { color: body.color }),
+    });
 
     return c.json({ label: updated });
   } catch {
@@ -84,11 +70,8 @@ labelsRoute.delete('/:id', async (c) => {
   const id = c.req.param('id');
   const db = getDb();
 
-  const deleted = await db
-    .delete(labels)
-    .where(and(eq(labels.id, id), eq(labels.orgId, orgId)))
-    .returning();
+  const deleted = await deleteLabel(db, orgId, id);
 
-  if (deleted.length === 0) return c.json({ error: 'Not found' }, 404);
+  if (!deleted) return c.json({ error: 'Not found' }, 404);
   return c.json({ deleted: true });
 });

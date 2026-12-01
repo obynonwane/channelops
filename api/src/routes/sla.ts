@@ -1,9 +1,15 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { eq, and, desc, gte, lte } from 'drizzle-orm';
 import { orgContext } from '../middleware/org-context.js';
 import { getDb } from '../database.js';
-import { slaConfigs, slaBreaches } from '../db/index.js';
+import {
+  createSlaConfig,
+  deleteSlaConfig,
+  getSlaConfig,
+  listSlaBreaches,
+  listSlaConfigs,
+  updateSlaConfig,
+} from '../repositories/sla.js';
 import type { HonoEnv } from '../hono-types.js';
 
 export const slaRoute = new Hono<HonoEnv>();
@@ -24,11 +30,7 @@ slaRoute.get('/configs', async (c) => {
   const { orgId } = c.var;
   const db = getDb();
   try {
-    const rows = await db
-      .select()
-      .from(slaConfigs)
-      .where(eq(slaConfigs.orgId, orgId))
-      .orderBy(desc(slaConfigs.createdAt));
+    const rows = await listSlaConfigs(db, orgId);
     return c.json({ data: rows });
   } catch {
     return c.json({ error: 'Failed to load SLA configurations' }, 500);
@@ -46,10 +48,7 @@ slaRoute.post('/configs', async (c) => {
   if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? 'Invalid input' }, 400);
   const db = getDb();
   try {
-    const [row] = await db
-      .insert(slaConfigs)
-      .values({ orgId, ...parsed.data })
-      .returning();
+    const row = await createSlaConfig(db, orgId, parsed.data);
     return c.json(row, 201);
   } catch {
     return c.json({ error: 'Failed to create SLA configuration' }, 500);
@@ -68,11 +67,9 @@ slaRoute.patch('/configs/:id', async (c) => {
   if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? 'Invalid input' }, 400);
   const db = getDb();
   try {
-    const existing = await db.query.slaConfigs.findFirst({
-      where: and(eq(slaConfigs.id, id), eq(slaConfigs.orgId, orgId)),
-    });
+    const existing = await getSlaConfig(db, orgId, id);
     if (!existing) return c.json({ error: 'SLA configuration not found' }, 404);
-    const [updated] = await db.update(slaConfigs).set(parsed.data).where(eq(slaConfigs.id, id)).returning();
+    const updated = await updateSlaConfig(db, orgId, id, parsed.data);
     return c.json(updated);
   } catch {
     return c.json({ error: 'Failed to update SLA configuration' }, 500);
@@ -88,11 +85,9 @@ slaRoute.delete('/configs/:id', async (c) => {
   const { id } = c.req.param();
   const db = getDb();
   try {
-    const existing = await db.query.slaConfigs.findFirst({
-      where: and(eq(slaConfigs.id, id), eq(slaConfigs.orgId, orgId)),
-    });
+    const existing = await getSlaConfig(db, orgId, id);
     if (!existing) return c.json({ error: 'SLA configuration not found' }, 404);
-    await db.delete(slaConfigs).where(eq(slaConfigs.id, id));
+    await deleteSlaConfig(db, orgId, id);
     return c.body(null, 204);
   } catch {
     return c.json({ error: 'Failed to delete SLA configuration' }, 500);
@@ -105,24 +100,19 @@ slaRoute.get('/breaches', async (c) => {
   const { from, to, conversationId } = c.req.query();
   const db = getDb();
   try {
-    const conditions = [eq(slaBreaches.orgId, orgId)];
+    const filter: { from?: Date; to?: Date; conversationId?: string } = {};
     if (from) {
       const d = new Date(from);
       if (isNaN(d.getTime())) return c.json({ error: 'Invalid from date' }, 400);
-      conditions.push(gte(slaBreaches.breachedAt, d));
+      filter.from = d;
     }
     if (to) {
       const d = new Date(to);
       if (isNaN(d.getTime())) return c.json({ error: 'Invalid to date' }, 400);
-      conditions.push(lte(slaBreaches.breachedAt, d));
+      filter.to = d;
     }
-    if (conversationId) conditions.push(eq(slaBreaches.conversationId, conversationId));
-    const rows = await db
-      .select()
-      .from(slaBreaches)
-      .where(and(...conditions))
-      .orderBy(desc(slaBreaches.breachedAt))
-      .limit(100);
+    if (conversationId) filter.conversationId = conversationId;
+    const rows = await listSlaBreaches(db, orgId, filter);
     return c.json({ data: rows });
   } catch {
     return c.json({ error: 'Failed to load SLA breaches' }, 500);

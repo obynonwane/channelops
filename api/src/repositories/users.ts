@@ -1,4 +1,4 @@
-import { eq, and } from 'drizzle-orm';
+import { eq, and, ilike, ne, sql } from 'drizzle-orm';
 import { users } from '../db/index.js';
 import type { Db } from '../db/index.js';
 
@@ -10,9 +10,113 @@ export async function getUserOrgRole(db: Db, userId: string, orgId: string) {
 }
 
 /**
- * Looks a user up by id alone. Only for the OAuth callbacks, which have a session user id and need to learn
- * which organisation that user belongs to before any org context exists.
+ * Looks a user up by id alone, without checking an organisation. For callers that already hold an authenticated user id
+ * (a session, or the authenticated request itself) and need that user's row, including the OAuth callbacks, which must
+ * learn the user's organisation before any org context exists.
  */
 export async function getUserById(db: Db, userId: string) {
   return db.query.users.findFirst({ where: eq(users.id, userId) });
+}
+
+export async function countUsersInOrg(db: Db, orgId: string): Promise<number> {
+  const [row] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(users)
+    .where(eq(users.orgId, orgId));
+  return row?.n ?? 1;
+}
+
+/** Cross-organisation: is there a user with this email domain in any organisation other than `orgId`? */
+export async function hasUserWithEmailDomainInOtherOrgsAcrossOrgs(
+  db: Db,
+  orgId: string,
+  domain: string,
+): Promise<boolean> {
+  const [existing] = await db
+    .select({ orgId: users.orgId })
+    .from(users)
+    .where(and(sql`lower(${users.email}) like ${'%@' + domain}`, ne(users.orgId, orgId)))
+    .limit(1);
+  return !!existing;
+}
+
+export async function getApprovalAvailability(db: Db, orgId: string, userId: string) {
+  return db.query.users.findFirst({
+    where: and(eq(users.id, userId), eq(users.orgId, orgId)),
+    columns: { approvalUnavailableUntil: true, approvalBackupUserId: true },
+  });
+}
+
+export async function getUserContact(db: Db, orgId: string, userId: string) {
+  return db.query.users.findFirst({
+    where: and(eq(users.id, userId), eq(users.orgId, orgId)),
+    columns: { id: true, name: true, email: true },
+  });
+}
+
+/** A member of the organisation other than `exceptUserId`, if `userId` is one. */
+export async function findOtherMemberId(db: Db, orgId: string, exceptUserId: string, userId: string) {
+  return db.query.users.findFirst({
+    where: and(eq(users.id, userId), eq(users.orgId, orgId), ne(users.id, exceptUserId)),
+    columns: { id: true },
+  });
+}
+
+export async function setApprovalAvailability(
+  db: Db,
+  orgId: string,
+  userId: string,
+  updates: Record<string, Date | string | null>,
+) {
+  await db
+    .update(users)
+    .set(updates)
+    .where(and(eq(users.id, userId), eq(users.orgId, orgId)));
+}
+
+export async function listOtherMembers(db: Db, orgId: string, exceptUserId: string) {
+  return db.query.users.findMany({
+    where: and(eq(users.orgId, orgId), ne(users.id, exceptUserId)),
+    columns: { id: true, name: true, email: true, orgRole: true },
+  });
+}
+
+export async function setUserOrgRole(db: Db, orgId: string, userId: string, orgRole: 'org_owner' | 'org_admin') {
+  await db
+    .update(users)
+    .set({ orgRole })
+    .where(and(eq(users.id, userId), eq(users.orgId, orgId)));
+}
+
+export async function getUserInOrg(db: Db, orgId: string, userId: string) {
+  return db.query.users.findFirst({ where: and(eq(users.id, userId), eq(users.orgId, orgId)) });
+}
+
+/** Users of the organisation, or only the one whose email matches (case-insensitive) when `email` is given. */
+export async function listOrgUsers(db: Db, orgId: string, email?: string) {
+  return db.query.users.findMany({
+    where: email ? and(eq(users.orgId, orgId), ilike(users.email, email)) : eq(users.orgId, orgId),
+  });
+}
+
+/** Cross-organisation: the user with this email in any organisation. SCIM provisioning uses it to refuse an address another organisation owns. */
+export async function findUserByEmailAcrossOrgs(db: Db, email: string) {
+  return db.query.users.findFirst({ where: eq(users.email, email) });
+}
+
+export async function createOrgUser(db: Db, data: { email: string; name: string; orgId: string; orgRole: null }) {
+  const [row] = await db.insert(users).values(data).returning();
+  return row;
+}
+
+export async function updateOrgUser(
+  db: Db,
+  orgId: string,
+  userId: string,
+  changes: Partial<typeof users.$inferInsert>,
+) {
+  await db
+    .update(users)
+    .set(changes)
+    .where(and(eq(users.id, userId), eq(users.orgId, orgId)));
 }

@@ -7,6 +7,13 @@ api ceiling (`--max-warnings`), with the warning mix, measured by `npx eslint .`
 | DEV-074 (start of this unit) | 347 | 87 | 4 | 256 (173 real + 83 `database.js`) |
 | PR 1 (rule narrowed, nothing moved) | 264 | 87 | 4 | 173 |
 | Batch A (PR 2): 14 route files moved | 239 | 87 | 4 | 148 |
+| Batch B1: 9 route files moved | 221 | 87 | 4 | 130 |
+| Batch B2: 7 route files moved | 207 | 87 | 4 | 116 |
+| Batch B3: 5 route files moved | 197 | 87 | 4 | 106 |
+| Batch B4: 6 route files moved | 184 | 87 | 4 | 93 |
+| Batch B5: 7 route files moved | 171 | 87 | 4 | 80 |
+| Batch B6: 4 route files moved | 163 | 87 | 4 | 72 |
+| Batch B7: 3 route files moved | 156 | 87 | 4 | 65 |
 
 Batch A moved the queries out of ai, audit, me, push, unsubscribe, link-tracking, emergency-stop, health, whatsapp-profile and the
 discord, google-chat, mattermost, rocketchat and teams connectors (25 warnings fewer). What is left in those files that are still
@@ -14,3 +21,27 @@ flagged: imports of `encryptSecret`, `decryptSecret`, `generateOAuthState` and `
 state helpers, not queries). They need a home outside `db/`, and the tests that mock `../db/index.js` need updating with them, so that
 is a separate step. Three routes had no test (ai, link-tracking, whatsapp-profile) and got route tests first.
 
+
+Batch B1 moved api-keys, dsar, labels, notification-preferences, onboarding, presence, resend-webhook, suppression and webhooks (18 warnings
+fewer). presence and resend-webhook had no test and got one first. byok stays for the crypto-helper step.
+
+Batch B2 moved routing-rules, scheduled-reports, legal-hold, sla, announcement-templates, approval-availability and monitor-partner-mappings
+(14 warnings fewer). approval-availability and monitor-partner-mappings had no test and got one first. inbound-webhooks and the WhatsApp
+connector are held back: they look up organisations on unauthenticated webhook requests and get their own pass.
+
+Batch B3 moved line-credits, viber-credits, whatsapp-credits, lang-variants (with the partner language route) and invite (10 warnings fewer). The three
+credit routes now share one repository (`credit-accounts.ts`). whatsapp-credits and invite had no route test and got one first. `ack`,
+`conversations`, `inbound-webhooks` and the WhatsApp connector are held back: the first and last two do organisation lookups on public or
+unauthenticated requests, and conversations is larger.
+
+Batch B4 moved ack-config, ack-escalation, agent-triggers, archive, branded-reach and campaigns (13 warnings fewer). agent-triggers, archive and
+branded-reach had no test and got one first.
+
+Batch B5 moved public-branding, stats, search, status, export, monitor-rules and team (13 warnings fewer). status had no test and got one first; the
+others are covered by tests that run against the real test database.
+
+Batch B6 moved security, scim, sms-credits and email-domains (8 warnings fewer), all covered by existing tests. sms-credits shares `credit-accounts.ts`
+with the LINE, Viber and WhatsApp routes (kind `sms`). billing is next (Stripe-heavy).
+
+Batch B7 moved billing, analytics (ten aggregate queries, mapping left in the route) and managed-bots (customer queries in `managed-bot-requests.ts`, staff
+queries in `repositories/admin/managed-bots.ts`), 7 warnings fewer, all covered by existing tests.

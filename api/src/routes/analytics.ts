@@ -1,21 +1,24 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { zValidator } from '@hono/zod-validator';
-import { and, eq, gte, lte, sql, count, sum, inArray } from 'drizzle-orm';
 import { getDb } from '../database.js';
 import { orgContext } from '../middleware/org-context.js';
-import type { HonoEnv } from '../hono-types.js';
 import {
-  deliveryLog,
-  channels,
-  channelSpaceAssignments,
-  announcementAcks,
-  partners,
-  linkClicks,
-  monitoredMessages,
-} from '../db/schema.js';
+  getAckByPartner,
+  getAckTotals,
+  getAckWeeklyTrend,
+  getClassificationByChannel,
+  getDeliveryByPlatform,
+  getDeliveryTrend,
+  getPlatformAcks,
+  getPlatformDelivery,
+  getTopLinks,
+  getTotalLinkClicks,
+} from '../repositories/analytics.js';
+import type { HonoEnv } from '../hono-types.js';
 
 export const analyticsRoute = new Hono<HonoEnv>();
+
 analyticsRoute.use(orgContext);
 
 const rangeSchema = z.object({
@@ -33,32 +36,8 @@ analyticsRoute.get('/delivery', zValidator('query', rangeSchema), async (c) => {
   const fromDate = from ? new Date(from) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
   const toDate = to ? new Date(to) : new Date();
 
-  const channelSubquery = spaceId
-    ? db
-        .select({ id: channelSpaceAssignments.channelId })
-        .from(channelSpaceAssignments)
-        .where(eq(channelSpaceAssignments.spaceId, spaceId))
-    : null;
-
   // Aggregate by platform
-  const byPlatformRaw = await db
-    .select({
-      platform: channels.platform,
-      sent: count(deliveryLog.id),
-      delivered: sql<number>`sum(case when ${deliveryLog.status} = 'sent' then 1 else 0 end)`,
-      failed: sql<number>`sum(case when ${deliveryLog.status} = 'failed' then 1 else 0 end)`,
-    })
-    .from(deliveryLog)
-    .innerJoin(channels, eq(deliveryLog.channelId, channels.id))
-    .where(
-      and(
-        eq(channels.orgId, orgId),
-        gte(deliveryLog.sentAt, fromDate),
-        lte(deliveryLog.sentAt, toDate),
-        ...(channelSubquery ? [inArray(channels.id, channelSubquery)] : []),
-      ),
-    )
-    .groupBy(channels.platform);
+  const byPlatformRaw = await getDeliveryByPlatform(db, orgId, fromDate, toDate, spaceId);
 
   const byPlatform = byPlatformRaw.map((row) => ({
     platform: row.platform,
@@ -69,24 +48,7 @@ analyticsRoute.get('/delivery', zValidator('query', rangeSchema), async (c) => {
   }));
 
   // Daily trend for last 30 days
-  const trendRaw = await db
-    .select({
-      date: sql<string>`date_trunc('day', ${deliveryLog.sentAt})::date::text`,
-      sent: count(deliveryLog.id),
-      delivered: sql<number>`sum(case when ${deliveryLog.status} = 'sent' then 1 else 0 end)`,
-    })
-    .from(deliveryLog)
-    .innerJoin(channels, eq(deliveryLog.channelId, channels.id))
-    .where(
-      and(
-        eq(channels.orgId, orgId),
-        gte(deliveryLog.sentAt, fromDate),
-        lte(deliveryLog.sentAt, toDate),
-        ...(channelSubquery ? [inArray(channels.id, channelSubquery)] : []),
-      ),
-    )
-    .groupBy(sql`date_trunc('day', ${deliveryLog.sentAt})::date`)
-    .orderBy(sql`date_trunc('day', ${deliveryLog.sentAt})::date`);
+  const trendRaw = await getDeliveryTrend(db, orgId, fromDate, toDate, spaceId);
 
   const trend = trendRaw.map((row) => ({
     date: row.date,
@@ -107,33 +69,12 @@ analyticsRoute.get('/acknowledgments', zValidator('query', rangeSchema), async (
   const { spaceId } = c.req.valid('query');
   const db = getDb();
 
-  const partnerFilter = and(eq(partners.orgId, orgId), ...(spaceId ? [eq(partners.spaceId, spaceId)] : []));
+  const totalRow = await getAckTotals(db, orgId, spaceId);
 
-  const totalRow = await db
-    .select({
-      requested: count(announcementAcks.id),
-      confirmed: sql<number>`sum(case when ${announcementAcks.status} = 'acknowledged' then 1 else 0 end)`,
-    })
-    .from(announcementAcks)
-    .innerJoin(partners, eq(announcementAcks.partnerId, partners.id))
-    .where(partnerFilter);
+  const requested = Number(totalRow?.requested ?? 0);
+  const confirmed = Number(totalRow?.confirmed ?? 0);
 
-  const requested = Number(totalRow[0]?.requested ?? 0);
-  const confirmed = Number(totalRow[0]?.confirmed ?? 0);
-
-  const byPartnerRaw = await db
-    .select({
-      partnerId: announcementAcks.partnerId,
-      name: partners.name,
-      confirmed: sql<number>`sum(case when ${announcementAcks.status} = 'acknowledged' then 1 else 0 end)`,
-      total: count(announcementAcks.id),
-    })
-    .from(announcementAcks)
-    .innerJoin(partners, eq(announcementAcks.partnerId, partners.id))
-    .where(partnerFilter)
-    .groupBy(announcementAcks.partnerId, partners.name)
-    .orderBy(sql`sum(case when ${announcementAcks.status} = 'acknowledged' then 1 else 0 end) desc`)
-    .limit(50);
+  const byPartnerRaw = await getAckByPartner(db, orgId, spaceId);
 
   const byPartner = byPartnerRaw.map((row) => ({
     partnerId: row.partnerId,
@@ -145,17 +86,7 @@ analyticsRoute.get('/acknowledgments', zValidator('query', rangeSchema), async (
 
   // Weekly trend — last 12 weeks
   const twelveWeeksAgo = new Date(Date.now() - 12 * 7 * 24 * 60 * 60 * 1000);
-  const trendRaw = await db
-    .select({
-      week: sql<string>`date_trunc('week', ${announcementAcks.createdAt})::date::text`,
-      requested: count(announcementAcks.id),
-      confirmed: sql<number>`sum(case when ${announcementAcks.status} = 'acknowledged' then 1 else 0 end)`,
-    })
-    .from(announcementAcks)
-    .innerJoin(partners, eq(announcementAcks.partnerId, partners.id))
-    .where(and(partnerFilter, gte(announcementAcks.createdAt, twelveWeeksAgo)))
-    .groupBy(sql`date_trunc('week', ${announcementAcks.createdAt})::date`)
-    .orderBy(sql`date_trunc('week', ${announcementAcks.createdAt})::date`);
+  const trendRaw = await getAckWeeklyTrend(db, orgId, twelveWeeksAgo, spaceId);
 
   const trend = trendRaw.map((row) => ({
     date: row.week,
@@ -178,42 +109,8 @@ analyticsRoute.get(
     const { spaceId } = c.req.valid('query');
     const db = getDb();
 
-    const channelSubquery = spaceId
-      ? db
-          .select({ id: channelSpaceAssignments.channelId })
-          .from(channelSpaceAssignments)
-          .where(eq(channelSpaceAssignments.spaceId, spaceId))
-      : null;
-
-    const deliveryRaw = await db
-      .select({
-        platform: channels.platform,
-        channelCount: sql<number>`count(distinct ${channels.id})`,
-        sent: count(deliveryLog.id),
-        delivered: sql<number>`sum(case when ${deliveryLog.status} = 'sent' then 1 else 0 end)`,
-        avgResponseMs: sql<number>`avg(extract(epoch from (${deliveryLog.sentAt} - ${deliveryLog.sentAt})) * 1000)`,
-      })
-      .from(channels)
-      .leftJoin(deliveryLog, eq(deliveryLog.channelId, channels.id))
-      .where(and(eq(channels.orgId, orgId), ...(channelSubquery ? [inArray(channels.id, channelSubquery)] : [])))
-      .groupBy(channels.platform);
-
-    const ackRaw = await db
-      .select({
-        platform: announcementAcks.platform,
-        total: count(announcementAcks.id),
-        confirmed: sql<number>`sum(case when ${announcementAcks.status} = 'acknowledged' then 1 else 0 end)`,
-      })
-      .from(announcementAcks)
-      .innerJoin(partners, eq(announcementAcks.partnerId, partners.id))
-      .where(
-        and(
-          eq(partners.orgId, orgId),
-          sql`${announcementAcks.platform} is not null`,
-          ...(spaceId ? [eq(partners.spaceId, spaceId)] : []),
-        ),
-      )
-      .groupBy(announcementAcks.platform);
+    const deliveryRaw = await getPlatformDelivery(db, orgId, spaceId);
+    const ackRaw = await getPlatformAcks(db, orgId, spaceId);
 
     const ackByPlatform = new Map(ackRaw.map((r) => [r.platform, r]));
 
@@ -240,39 +137,10 @@ analyticsRoute.get('/links', zValidator('query', z.object({ spaceId: z.string().
   const { spaceId } = c.req.valid('query');
   const db = getDb();
 
-  const channelSubquery = spaceId
-    ? db
-        .select({ id: channelSpaceAssignments.channelId })
-        .from(channelSpaceAssignments)
-        .where(eq(channelSpaceAssignments.spaceId, spaceId))
-    : null;
+  const topLinksRaw = await getTopLinks(db, orgId, spaceId);
+  const totalClicksRaw = await getTotalLinkClicks(db, orgId, spaceId);
 
-  const channelFilter = and(
-    eq(channels.orgId, orgId),
-    ...(channelSubquery ? [inArray(channels.id, channelSubquery)] : []),
-  );
-
-  const topLinksRaw = await db
-    .select({
-      shortCode: linkClicks.shortCode,
-      originalUrl: linkClicks.originalUrl,
-      clicks: sum(linkClicks.clickCount),
-      uniquePartners: sql<number>`count(distinct ${linkClicks.partnerId})`,
-    })
-    .from(linkClicks)
-    .innerJoin(channels, eq(linkClicks.channelId, channels.id))
-    .where(channelFilter)
-    .groupBy(linkClicks.shortCode, linkClicks.originalUrl)
-    .orderBy(sql`sum(${linkClicks.clickCount}) desc`)
-    .limit(20);
-
-  const totalClicksRaw = await db
-    .select({ total: sum(linkClicks.clickCount) })
-    .from(linkClicks)
-    .innerJoin(channels, eq(linkClicks.channelId, channels.id))
-    .where(channelFilter);
-
-  const totalClicks = Number(totalClicksRaw[0]?.total ?? 0);
+  const totalClicks = Number(totalClicksRaw?.total ?? 0);
 
   const topLinks = topLinksRaw.map((r) => ({
     shortCode: r.shortCode,
@@ -293,22 +161,7 @@ analyticsRoute.get(
     const db = getDb();
 
     try {
-      const rows = await db
-        .select({
-          channelId: monitoredMessages.channelId,
-          channelName: channels.name,
-          platform: channels.platform,
-          total: count(monitoredMessages.id),
-          urgent: sql<number>`sum(case when ${monitoredMessages.classification} = 'urgent' then 1 else 0 end)`,
-          followUp: sql<number>`sum(case when ${monitoredMessages.classification} = 'follow_up' then 1 else 0 end)`,
-          noise: sql<number>`sum(case when ${monitoredMessages.classification} = 'noise' then 1 else 0 end)`,
-          confirmation: sql<number>`sum(case when ${monitoredMessages.classification} = 'confirmation' then 1 else 0 end)`,
-          reclassified: sql<number>`sum(case when ${monitoredMessages.reclassifiedAt} is not null then 1 else 0 end)`,
-        })
-        .from(monitoredMessages)
-        .innerJoin(channels, eq(monitoredMessages.channelId, channels.id))
-        .where(eq(monitoredMessages.orgId, orgId))
-        .groupBy(monitoredMessages.channelId, channels.name, channels.platform);
+      const rows = await getClassificationByChannel(db, orgId);
 
       const data = rows.map((r) => {
         const total = Number(r.total);

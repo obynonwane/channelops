@@ -7,9 +7,14 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import { eq, and } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { endpointMonitorPartnerMappings, endpointMonitors } from '../db/index.js';
+import {
+  deleteMonitorMapping,
+  getEndpointMonitor,
+  listMonitorMappings,
+  updateMonitorMapping,
+  upsertMonitorMapping,
+} from '../repositories/endpoint-monitor-mappings.js';
 import { orgContext } from '../middleware/org-context.js';
 import type { HonoEnv } from '../hono-types.js';
 
@@ -29,15 +34,10 @@ monitorPartnerMappingsRoute.get('/:monitorId/partner-mappings', async (c) => {
   const monitorId = c.req.param('monitorId');
   const db = getDb();
 
-  const monitor = await db.query.endpointMonitors.findFirst({
-    where: and(eq(endpointMonitors.id, monitorId), eq(endpointMonitors.orgId, orgId)),
-  });
+  const monitor = await getEndpointMonitor(db, orgId, monitorId);
   if (!monitor) return c.json({ error: 'Monitor not found' }, 404);
 
-  const mappings = await db
-    .select()
-    .from(endpointMonitorPartnerMappings)
-    .where(eq(endpointMonitorPartnerMappings.monitorId, monitorId));
+  const mappings = await listMonitorMappings(db, monitorId);
 
   return c.json({ mappings });
 });
@@ -49,24 +49,10 @@ monitorPartnerMappingsRoute.post('/:monitorId/partner-mappings', zValidator('jso
   const body = c.req.valid('json');
   const db = getDb();
 
-  const monitor = await db.query.endpointMonitors.findFirst({
-    where: and(eq(endpointMonitors.id, monitorId), eq(endpointMonitors.orgId, orgId)),
-  });
+  const monitor = await getEndpointMonitor(db, orgId, monitorId);
   if (!monitor) return c.json({ error: 'Monitor not found' }, 404);
 
-  const [mapping] = await db
-    .insert(endpointMonitorPartnerMappings)
-    .values({ monitorId, ...body })
-    .onConflictDoUpdate({
-      target: [
-        endpointMonitorPartnerMappings.monitorId,
-        endpointMonitorPartnerMappings.arrayPath,
-        endpointMonitorPartnerMappings.idField,
-        endpointMonitorPartnerMappings.fieldValue,
-      ],
-      set: { partnerId: body.partnerId },
-    })
-    .returning();
+  const mapping = await upsertMonitorMapping(db, monitorId, body);
 
   return c.json({ mapping }, 201);
 });
@@ -81,19 +67,12 @@ monitorPartnerMappingsRoute.patch(
     const body = c.req.valid('json');
     const db = getDb();
 
-    const monitor = await db.query.endpointMonitors.findFirst({
-      where: and(eq(endpointMonitors.id, monitorId), eq(endpointMonitors.orgId, orgId)),
-    });
+    const monitor = await getEndpointMonitor(db, orgId, monitorId);
     if (!monitor) return c.json({ error: 'Monitor not found' }, 404);
 
-    const updated = await db
-      .update(endpointMonitorPartnerMappings)
-      .set(body)
-      .where(and(eq(endpointMonitorPartnerMappings.id, mId), eq(endpointMonitorPartnerMappings.monitorId, monitorId)))
-      .returning();
-
-    if (updated.length === 0) return c.json({ error: 'Mapping not found' }, 404);
-    return c.json({ mapping: updated[0] });
+    const updated = await updateMonitorMapping(db, monitorId, mId, body);
+    if (!updated) return c.json({ error: 'Mapping not found' }, 404);
+    return c.json({ mapping: updated });
   },
 );
 
@@ -103,16 +82,10 @@ monitorPartnerMappingsRoute.delete('/:monitorId/partner-mappings/:mId', async (c
   const { monitorId, mId } = c.req.param();
   const db = getDb();
 
-  const monitor = await db.query.endpointMonitors.findFirst({
-    where: and(eq(endpointMonitors.id, monitorId), eq(endpointMonitors.orgId, orgId)),
-  });
+  const monitor = await getEndpointMonitor(db, orgId, monitorId);
   if (!monitor) return c.json({ error: 'Monitor not found' }, 404);
 
-  const deleted = await db
-    .delete(endpointMonitorPartnerMappings)
-    .where(and(eq(endpointMonitorPartnerMappings.id, mId), eq(endpointMonitorPartnerMappings.monitorId, monitorId)))
-    .returning({ id: endpointMonitorPartnerMappings.id });
-
-  if (deleted.length === 0) return c.json({ error: 'Mapping not found' }, 404);
+  const deleted = await deleteMonitorMapping(db, monitorId, mId);
+  if (!deleted) return c.json({ error: 'Mapping not found' }, 404);
   return c.json({ deleted: true });
 });

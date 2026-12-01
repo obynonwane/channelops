@@ -2,18 +2,20 @@ import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { randomBytes } from 'crypto';
-import { eq } from 'drizzle-orm';
 import { orgContext } from '../middleware/org-context.js';
 import { checkSeatLimit } from '../middleware/plan-limits.js';
 import { getDb } from '../database.js';
-import { orgs, users, spaces } from '../db/index.js';
 import {
   listOrgMembers,
   listPendingInvites,
   createInvite,
   revokeInvite,
   getInviteByToken,
+  getPendingInvite,
 } from '../repositories/team.js';
+import { getOrg } from '../repositories/orgs.js';
+import { getSpace } from '../repositories/spaces.js';
+import { getUserById, setUserOrgRole } from '../repositories/users.js';
 import { sendInviteEmail } from '../services/invite-email.js';
 import { orgBaseUrl, orgFromEmail } from '../lib/org-url.js';
 import type { HonoEnv } from '../hono-types.js';
@@ -21,6 +23,24 @@ import type { HonoEnv } from '../hono-types.js';
 export const teamRoute = new Hono<HonoEnv>();
 
 teamRoute.use(orgContext);
+
+/**
+ * Names and roles for the spaces an invite grants, or null when any of them is not in the organisation: accepting the
+ * invite adds the person to these spaces with these roles.
+ */
+async function resolveInviteSpaces(
+  db: ReturnType<typeof getDb>,
+  orgId: string,
+  spaces: { spaceId: string; role: string }[],
+) {
+  const details: { name: string; role: string }[] = [];
+  for (const sa of spaces) {
+    const space = await getSpace(db, sa.spaceId, orgId);
+    if (!space) return null;
+    details.push({ name: space.name, role: sa.role });
+  }
+  return details;
+}
 
 // GET /api/team — list org members
 teamRoute.get('/', async (c) => {
@@ -64,14 +84,13 @@ teamRoute.post('/invite', zValidator('json', inviteSchema), async (c) => {
     return c.json({ error: String(err) }, 402);
   }
 
-  const org = await db.query.orgs.findFirst({ where: eq(orgs.id, orgId) });
+  const org = await getOrg(db, orgId);
   if (!org) return c.json({ error: 'Organisation not found' }, 404);
 
-  const inviter = await db.query.users.findFirst({
-    where: eq(users.id, userId),
-    columns: { name: true },
-  });
+  const inviter = await getUserById(db, userId);
 
+  const spaceDetails = await resolveInviteSpaces(db, orgId, body.spaces);
+  if (!spaceDetails) return c.json({ error: 'Space not found in this organisation' }, 404);
   const token = randomBytes(32).toString('hex');
 
   const invite = await createInvite(db, {
@@ -82,13 +101,6 @@ teamRoute.post('/invite', zValidator('json', inviteSchema), async (c) => {
     token,
     spaceAssignments: body.spaces,
   });
-
-  const spaceDetails = await Promise.all(
-    body.spaces.map(async (sa) => {
-      const space = await db.query.spaces.findFirst({ where: eq(spaces.id, sa.spaceId) });
-      return { name: space?.name ?? sa.spaceId, role: sa.role };
-    }),
-  );
 
   try {
     await sendInviteEmail({
@@ -127,18 +139,17 @@ teamRoute.post('/transfer-ownership', zValidator('json', z.object({ newOwnerId: 
 
   if (newOwnerId === userId) return c.json({ error: 'You cannot transfer ownership to yourself.' }, 400);
 
-  const currentUser = await db.query.users.findFirst({ where: eq(users.id, userId) });
+  const currentUser = await getUserById(db, userId);
   if (currentUser?.orgId !== orgId || currentUser?.orgRole !== 'org_owner') {
     return c.json({ error: 'Only the org owner can transfer ownership.' }, 403);
   }
 
-  const newOwner = await db.query.users.findFirst({ where: eq(users.id, newOwnerId) });
+  const newOwner = await getUserById(db, newOwnerId);
   if (!newOwner || newOwner.orgId !== orgId) return c.json({ error: 'User not found in this organisation.' }, 404);
   if (newOwner.orgRole !== 'org_admin') return c.json({ error: 'The new owner must currently be an org admin.' }, 400);
 
-  await db.update(users).set({ orgRole: 'org_admin' }).where(eq(users.id, userId));
-  await db.update(users).set({ orgRole: 'org_owner' }).where(eq(users.id, newOwnerId));
-
+  await setUserOrgRole(db, orgId, userId, 'org_admin');
+  await setUserOrgRole(db, orgId, newOwnerId, 'org_owner');
   return c.json({ ok: true });
 });
 
@@ -148,23 +159,16 @@ teamRoute.post('/invites/:id/resend', async (c) => {
   const id = c.req.param('id');
   const db = getDb();
 
-  const invite = await db.query.orgInvites.findFirst({
-    where: (t, { eq, and, isNull }) => and(eq(t.id, id), eq(t.orgId, orgId), isNull(t.acceptedAt)),
-  });
-
+  const invite = await getPendingInvite(db, orgId, id);
   if (!invite) return c.json({ error: 'Invite not found' }, 404);
 
   const now = new Date();
   if (invite.expiresAt < now) return c.json({ error: 'Invite has expired — please create a new one' }, 410);
 
-  const org = await db.query.orgs.findFirst({ where: eq(orgs.id, orgId) });
+  const org = await getOrg(db, orgId);
   if (!org) return c.json({ error: 'Organisation not found' }, 404);
 
-  const inviter = await db.query.users.findFirst({
-    where: eq(users.id, c.get('userId')),
-    columns: { name: true },
-  });
-
+  const inviter = await getUserById(db, c.get('userId'));
   const inviteData = await getInviteByToken(db, invite.token);
   const spaceDetails = inviteData?.inviteSpaces ?? [];
 

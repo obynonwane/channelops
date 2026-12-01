@@ -78,3 +78,141 @@ message into that organisation (filed as #137).
   a failure to set the org stops the insert and surfaces as an error.
 - Tests: `block-list-repository.test.ts` (transaction-local, order, both failures surface); the existing
   `unsubscribe.test.ts` covers the endpoint against a real database in CI.
+
+## Batch B1 (9 routes), checked locally
+
+Moved the queries of api-keys, dsar, labels, notification-preferences, onboarding, presence, resend-webhook, suppression and
+webhooks into repositories (new: api-keys, labels, notification-preferences, dsar, outbound-webhooks, email-bounces; added to
+block-list, orgs, channels, users). Per-query check of the `orgId` condition (requirement 10):
+
+- Copied unchanged: every list, get and delete in the nine files kept its `orgId` condition.
+- Tightened, same behaviour: five updates and one select that filtered only by an id that had already been read inside the
+  organisation now also filter by `orgId` (dsar completion updates, partner anonymisation, webhook `lastTriggeredAt`, delivery
+  list). The ids come from rows already scoped to the organisation, so results do not change.
+- Cross-organisation, named `...AcrossOrgs`: `hasUserWithEmailDomainInOtherOrgsAcrossOrgs` (onboarding domain check, meant to look
+  at other organisations) and `findChannelByExternalIdAcrossOrgs` (resend bounce webhook).
+- Finding, not changed here: the resend bounce webhook picks the first channel in any organisation whose external id equals the
+  bounced address, so two organisations that share an address can have a bounce recorded, and the address blocked, in the wrong one.
+- presence keeps `getUserById`, the existing lookup by id. Left as a user lookup without `orgId` because the route's caller is
+  already authenticated; the repository comment explains why that function has no `orgId`.
+- Tests: the seven routes' existing tests (68, run against the Supabase test DB) pass; `presence-route.test.ts` and
+  `resend-webhook.test.ts` (10) were written first, pass on the old code and again after the move. Lint ceiling 239 to 221.
+
+## Batch B2 (7 routes), checked locally
+
+Moved routing-rules, scheduled-reports, legal-hold, sla, announcement-templates, approval-availability and monitor-partner-mappings
+into new repositories (routing-rules, scheduled-reports, legal-holds, sla, announcement-templates, endpoint-monitor-mappings) and
+additions to users. Per-query `orgId` check (requirement 10):
+
+- Copied unchanged: every list, get and delete kept its `orgId` condition; the announcement-template visibility rule (shared with the
+  organisation, or created by the user) is one helper used by both reads.
+- Tightened, same behaviour: legal-hold release and record-count update, sla config update and delete, and the backup-user lookup in
+  approval-availability now also filter by `orgId`. The ids come from rows already read inside the organisation.
+- Children without an organisation column (`legal_hold_items`, `endpoint_monitor_partner_mappings`) stay scoped through the parent the
+  route already checked; the repository comments say so.
+- Findings, not changed here (move-only): `POST /api/monitors/:id/partner-mappings` accepts any `partnerId` without checking it belongs to
+  the organisation; routing-rules `PATCH` ignores `spaceId`.
+- Tests: the existing tests for five routes (68 including the others) pass; `approval-availability-route.test.ts` and
+  `monitor-partner-mappings.test.ts` (15) were written first, pass on the old code and again after the move; they use the new
+  `helpers/db-chain.ts` stand-in for a query builder. Lint ceiling 221 to 207.
+
+## Batch B3 (5 routes), checked locally
+
+Moved line-credits, viber-credits, whatsapp-credits, lang-variants (including the partner-language route) and invite into repositories.
+The three credit routes were near copies, so they share `credit-accounts.ts` keyed by platform (`line`, `viber`, `whatsapp`); the table lookup is
+lazy so tests that mock only one platform's tables keep working. New: credit-accounts, lang-variants, partners; additions to channels,
+plan-limits and team. Reused: `getAnnouncement`, `getVariantForPlatform`, `getUserById`.
+
+Per-query `orgId` check (requirement 10):
+
+- Copied unchanged: every credit account, transaction and live-channel query filters by `orgId`; lang-variants checks the announcement's
+  organisation first (the variant tables have no organisation column of their own, noted in the repository).
+- Cross-organisation, named `...AcrossOrgs`: `findAuthUserByEmailAcrossOrgs` (sign-in accounts are global; the public invite flow uses it).
+- Findings, not changed here (move-only): the credit `estimate` routes read the announcement's variant by id without checking the
+  announcement belongs to the organisation (`variants` has no `orgId`), so the viber or WhatsApp category of another organisation's
+  announcement could be read if its id is known; the credit purchase reads the balance and writes the new one without locking, so two
+  purchases at the same moment can lose one.
+- Tests: whatsapp-credits (13, derived from the viber route test) and invite (8, mocking the database handle so they pass on the old code
+  and the new) were written first. line, viber and lang-variants tests pass unchanged. Lint ceiling 207 to 197.
+
+## Batch B4 (6 routes), checked locally
+
+Moved ack-config, ack-escalation, agent-triggers, archive, branded-reach and campaigns. New repositories: ack-configs, ack-escalation,
+agent-trigger-rules, message-archive, branded-reach, campaigns; additions to orgs. Reused `getAnnouncement` for the nine announcement
+lookups that repeated the same id-and-organisation condition.
+
+Per-query `orgId` check (requirement 10):
+
+- Copied unchanged: configs, triggers, campaigns, archive rows and branded-reach rows keep their `orgId` condition.
+- Tightened, same behaviour: `archiveAnnouncement` loaded the announcement by id only; it now uses `getAnnouncement(db, id, orgId)` (the
+  caller already passes the organisation). Agent-trigger `lastFiredAt` and webhook-url updates now also filter by `orgId`.
+- Cross-organisation, named `...AcrossOrgs`: `findAgentTriggerByIdAcrossOrgs` (the public trigger webhook is identified by the trigger id and
+  then its secret, so it cannot filter by organisation first).
+- Children without an organisation column (`announcement_acks`, `ack_escalation_contacts/events`, `campaign_announcements`) stay scoped
+  through the parent the route checked.
+- Finding, fixed in the next commit: `PATCH /api/announcements/:id/ack/:partnerId` looked the confirmation up by announcement and partner id
+  only, so a user in one organisation who knew another's announcement and partner ids could mark it done, remove it or nudge it.
+- Tests: ack-config, ack-escalation and campaigns tests pass unchanged (they exercise the real database); archive (8), branded-reach (6) and
+  agent-triggers (5) were written first, pass on the old code and again after the move. Lint ceiling 197 to 184.
+
+## Batch B5 (7 routes), checked locally
+
+Moved public-branding (through a `system-settings` repository re-export), stats, search, status, export, monitor-rules and team. New
+repositories: system-settings, stats, search, platform-status, monitor-rules, data-export; additions to team, users and spaces.
+
+Per-query `orgId` check (requirement 10):
+
+- Copied unchanged: stats, search and the five export queries filter by `orgId` (delivery rows through the announcement join).
+- Tightened, same behaviour: monitor-rule update and re-fetch, and the two role updates in team transfer-ownership, now also filter by `orgId`.
+- Cross-organisation, named `...AcrossOrgs`: the four public status-page queries (the page summarises every organisation's monitors by
+  design) and `getSpaceByIdAcrossOrgs` (the invite email's space names).
+- Findings: (1) `POST /api/monitors/:monitorId/rules` never checked that the monitor belongs to the organisation, so a rule could be attached
+  to another organisation's monitor; (2) the team invite looked up space names by the `spaceId` in the request body with no organisation
+  check, putting another organisation's space name in the invite email; both fixed in the next commit. (3) transfer-ownership changes the old
+  and the new owner in two separate updates with no transaction, so a failure between them leaves the organisation without an owner; not
+  changed here. (4) The public `/api/status` page returns recent failures (monitor id, status code, error text) from every organisation's
+  monitors; not changed here.
+- Tests: the existing stats, search, export, team and monitor-rules tests pass against the real test database; `status-route.test.ts` (3) was
+  written first and passes before and after. Lint ceiling 184 to 171.
+
+### B5 fixes (next commit)
+
+- Team invite: the spaces in the request body are now checked against the caller's organisation (`getSpace(db, spaceId, orgId)`) before the
+  invite is created; a foreign space answers 404 with no invite and no email. This was worse than the name leak noted above: accepting the
+  invite adds the person to those spaces with the chosen role, so an organisation admin could invite an email they control into another
+  organisation's space as `space_admin` (#143, p0). `getSpaceByIdAcrossOrgs` is removed.
+- Monitor rules: `POST` checks the monitor belongs to the organisation first (#144). Tests: `team-invite-spaces.test.ts` (3),
+  `monitor-rules-ownership.test.ts` (2); the two refusal cases fail on the old routes.
+- Not changed: ownership transfer atomicity and the public status page contents (#145).
+
+## Batch B6 (4 routes), checked locally
+
+Moved security, scim, sms-credits and email-domains. New repositories: sso-configs, scim-tokens, sms-numbers, org-email-domains; additions to
+orgs, users, credit-accounts (kind `sms`) and plan-limits. The `getUserById` comment was corrected: it is used by authenticated callers too.
+
+Per-query `orgId` check (requirement 10):
+
+- Copied unchanged: SSO, SCIM token and email-domain queries filter by `orgId`; sms-credits queries filter by `orgId`.
+- Tightened, same behaviour: the role checks in security now use `getUserOrgRole(db, userId, orgId)` (user and organisation) instead of the
+  user id alone; SCIM user updates, SCIM token `lastUsedAt`, email-domain updates and deletes, and SMS number updates also filter by `orgId`.
+- Cross-organisation, named `...AcrossOrgs`: `findScimTokenByHashAcrossOrgs` (a SCIM request carries only a bearer token) and
+  `findUserByEmailAcrossOrgs` (SCIM provisioning refuses an address another organisation owns).
+- Findings, not changed here (move-only): `PUT /api/security/sso` fetches any URL the caller supplies from the API server (server-side
+  request forgery, p1); the SMS number purchase buys the number before the database transaction and checks the balance without a lock (p2).
+- Tests: the existing security (14), scim, sms-credits (20) and email-domains (11) tests pass unchanged against the real database or mocks.
+  Lint ceiling 171 to 163.
+
+## Batch B7 (3 routes), checked locally
+
+Moved billing, analytics and managed-bots. New repositories: billing, analytics, managed-bot-requests, `admin/managed-bots` (the first file in
+`repositories/admin/`, for the admin-token endpoints that work across organisations); `system-settings` also re-exports `getLogoUrl`.
+
+Per-query `orgId` check (requirement 10):
+
+- Copied unchanged: billing and analytics queries are scoped to the organisation (analytics through the joined channel or partner, noted in the
+  repository). The cancel flow read the organisation twice; it now reads once and uses that row's plan for the email.
+- Tightened, same behaviour: customer cancel of a managed-bot request, and the requester lookup, now also filter by `orgId`.
+- Staff queries, named `...ForStaff` and kept in `repositories/admin/`: list, get-pending, mark-fulfilled, mark-rejected, org name and the
+  newest-user contact, all used only by the admin-token handlers.
+- Finding, not changed here: the billing endpoints have no role check, so any member can start, confirm or cancel a subscription (#148, p2).
+- Tests: the existing billing, analytics and managed-bots tests pass unchanged. Lint ceiling 163 to 156.

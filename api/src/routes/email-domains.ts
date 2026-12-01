@@ -1,9 +1,20 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import { eq, and, asc } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { orgEmailDomains } from '../db/index.js';
+import {
+  countEmailDomains,
+  createEmailDomain,
+  deleteEmailDomain,
+  demotePrimaryEmailDomain,
+  findEmailDomainByName,
+  getEmailDomain,
+  listEmailDomains,
+  promoteOldestEmailDomain,
+  saveEmailDomainChanges,
+  updateEmailDomain,
+} from '../repositories/org-email-domains.js';
+import type { EmailDomainChanges } from '../repositories/org-email-domains.js';
 import { orgContext } from '../middleware/org-context.js';
 import type { HonoEnv } from '../hono-types.js';
 
@@ -67,11 +78,7 @@ emailDomainsRoute.get('/', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
-  const domains = await db
-    .select()
-    .from(orgEmailDomains)
-    .where(eq(orgEmailDomains.orgId, orgId))
-    .orderBy(asc(orgEmailDomains.createdAt));
+  const domains = await listEmailDomains(db, orgId);
 
   return c.json({ domains });
 });
@@ -90,17 +97,11 @@ emailDomainsRoute.post('/', zValidator('json', addDomainSchema), async (c) => {
   const db = getDb();
 
   // Check if domain already exists for this org
-  const existing = await db.query.orgEmailDomains.findFirst({
-    where: and(eq(orgEmailDomains.orgId, orgId), eq(orgEmailDomains.domain, domain)),
-  });
+  const existing = await findEmailDomainByName(db, orgId, domain);
   if (existing) return c.json({ error: 'Domain already registered' }, 409);
 
   // Determine if this will be the first (primary) domain
-  const count = await db
-    .select({ id: orgEmailDomains.id })
-    .from(orgEmailDomains)
-    .where(eq(orgEmailDomains.orgId, orgId));
-  const isPrimary = count.length === 0;
+  const isPrimary = (await countEmailDomains(db, orgId)) === 0;
 
   let resendDomain: ResendDomainResponse;
   try {
@@ -109,19 +110,16 @@ emailDomainsRoute.post('/', zValidator('json', addDomainSchema), async (c) => {
     return c.json({ error: err instanceof Error ? err.message : 'Failed to register domain with Resend' }, 502);
   }
 
-  const [row] = await db
-    .insert(orgEmailDomains)
-    .values({
-      orgId,
-      domain,
-      resendDomainId: resendDomain.id,
-      status: resendDomain.status,
-      fromName: fromName ?? '',
-      fromAddress: fromAddress ?? '',
-      dnsRecords: resendDomain.records as unknown as Record<string, unknown>[],
-      isPrimary,
-    })
-    .returning();
+  const row = await createEmailDomain(db, {
+    orgId,
+    domain,
+    resendDomainId: resendDomain.id,
+    status: resendDomain.status,
+    fromName: fromName ?? '',
+    fromAddress: fromAddress ?? '',
+    dnsRecords: resendDomain.records as unknown as Record<string, unknown>[],
+    isPrimary,
+  });
 
   return c.json({ domain: row }, 201);
 });
@@ -133,9 +131,7 @@ emailDomainsRoute.get('/:id/dns', async (c) => {
   const id = c.req.param('id');
   const db = getDb();
 
-  const row = await db.query.orgEmailDomains.findFirst({
-    where: and(eq(orgEmailDomains.id, id), eq(orgEmailDomains.orgId, orgId)),
-  });
+  const row = await getEmailDomain(db, orgId, id);
   if (!row) return c.json({ error: 'Domain not found' }, 404);
   if (!row.resendDomainId) return c.json({ error: 'Domain not yet registered with Resend' }, 409);
 
@@ -150,14 +146,11 @@ emailDomainsRoute.get('/:id/dns', async (c) => {
 
   // Sync status back to DB
   if (resendDomain.status !== row.status || isVerified !== (row.status === 'verified')) {
-    await db
-      .update(orgEmailDomains)
-      .set({
-        status: resendDomain.status,
-        dnsRecords: resendDomain.records as unknown as Record<string, unknown>[],
-        updatedAt: new Date(),
-      })
-      .where(eq(orgEmailDomains.id, id));
+    await saveEmailDomainChanges(db, orgId, id, {
+      status: resendDomain.status,
+      dnsRecords: resendDomain.records as unknown as Record<string, unknown>[],
+      updatedAt: new Date(),
+    });
   }
 
   return c.json({
@@ -176,9 +169,7 @@ emailDomainsRoute.post('/:id/verify', async (c) => {
   const id = c.req.param('id');
   const db = getDb();
 
-  const row = await db.query.orgEmailDomains.findFirst({
-    where: and(eq(orgEmailDomains.id, id), eq(orgEmailDomains.orgId, orgId)),
-  });
+  const row = await getEmailDomain(db, orgId, id);
   if (!row) return c.json({ error: 'Domain not found' }, 404);
   if (!row.resendDomainId) return c.json({ error: 'Domain not registered with Resend' }, 409);
 
@@ -199,14 +190,11 @@ emailDomainsRoute.post('/:id/verify', async (c) => {
     return c.json({ error: err instanceof Error ? err.message : 'Verification check failed' }, 502);
   }
 
-  await db
-    .update(orgEmailDomains)
-    .set({
-      status: resendDomain.status,
-      dnsRecords: resendDomain.records as unknown as Record<string, unknown>[],
-      updatedAt: new Date(),
-    })
-    .where(eq(orgEmailDomains.id, id));
+  await saveEmailDomainChanges(db, orgId, id, {
+    status: resendDomain.status,
+    dnsRecords: resendDomain.records as unknown as Record<string, unknown>[],
+    updatedAt: new Date(),
+  });
 
   return c.json({
     id: row.id,
@@ -230,25 +218,20 @@ emailDomainsRoute.patch('/:id', zValidator('json', patchDomainSchema), async (c)
   const body = c.req.valid('json');
   const db = getDb();
 
-  const row = await db.query.orgEmailDomains.findFirst({
-    where: and(eq(orgEmailDomains.id, id), eq(orgEmailDomains.orgId, orgId)),
-  });
+  const row = await getEmailDomain(db, orgId, id);
   if (!row) return c.json({ error: 'Domain not found' }, 404);
 
   // If promoting to primary, demote current primary first
   if (body.isPrimary) {
-    await db
-      .update(orgEmailDomains)
-      .set({ isPrimary: false, updatedAt: new Date() })
-      .where(and(eq(orgEmailDomains.orgId, orgId), eq(orgEmailDomains.isPrimary, true)));
+    await demotePrimaryEmailDomain(db, orgId);
   }
 
-  const updates: Partial<typeof orgEmailDomains.$inferInsert> = { updatedAt: new Date() };
+  const updates: EmailDomainChanges = { updatedAt: new Date() };
   if (body.fromName !== undefined) updates.fromName = body.fromName;
   if (body.fromAddress !== undefined) updates.fromAddress = body.fromAddress;
   if (body.isPrimary !== undefined) updates.isPrimary = body.isPrimary;
 
-  const [updated] = await db.update(orgEmailDomains).set(updates).where(eq(orgEmailDomains.id, id)).returning();
+  const updated = await updateEmailDomain(db, orgId, id, updates);
 
   return c.json({ domain: updated });
 });
@@ -260,9 +243,7 @@ emailDomainsRoute.delete('/:id', async (c) => {
   const id = c.req.param('id');
   const db = getDb();
 
-  const row = await db.query.orgEmailDomains.findFirst({
-    where: and(eq(orgEmailDomains.id, id), eq(orgEmailDomains.orgId, orgId)),
-  });
+  const row = await getEmailDomain(db, orgId, id);
   if (!row) return c.json({ error: 'Domain not found' }, 404);
 
   // Remove from Resend
@@ -278,23 +259,11 @@ emailDomainsRoute.delete('/:id', async (c) => {
     }
   }
 
-  await db.delete(orgEmailDomains).where(eq(orgEmailDomains.id, id));
+  await deleteEmailDomain(db, orgId, id);
 
   // Auto-promote the oldest remaining domain to primary if we removed the primary
   if (row.isPrimary) {
-    const remaining = await db
-      .select({ id: orgEmailDomains.id })
-      .from(orgEmailDomains)
-      .where(eq(orgEmailDomains.orgId, orgId))
-      .orderBy(asc(orgEmailDomains.createdAt))
-      .limit(1);
-
-    if (remaining[0]) {
-      await db
-        .update(orgEmailDomains)
-        .set({ isPrimary: true, updatedAt: new Date() })
-        .where(eq(orgEmailDomains.id, remaining[0].id));
-    }
+    await promoteOldestEmailDomain(db, orgId);
   }
 
   return c.json({ ok: true });

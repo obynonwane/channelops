@@ -51,9 +51,14 @@ permissions:
   contents: read
   packages: write
 
+concurrency:
+  # A new push to a pull request cancels that pull request's older image build. Anything that publishes (main, tags,
+  # manual runs) gets its own group per commit and is never cancelled, so a published commit always has its images.
+  group: docker-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'pull_request' && 'pr' || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  # Which apps need an image build. A pull request only builds the apps it changed (the Arm half is emulated and
-  # slow, and Actions minutes are limited); a push to main, a tag or a manual run always builds all four.
+  # Which apps need an image build. A pull request only builds the apps it changed (Actions minutes are limited); a push to main, a tag or a manual run always builds all four.
   changes:
     runs-on: ubuntu-latest
     outputs:
@@ -101,7 +106,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # QEMU lets the amd64 runner build the arm64 half of each image.
+      # The Dockerfiles compile and install on the runner's own CPU and only copy files into the final image, so nothing
+      # Arm runs while building. QEMU is kept so a RUN step added to a final stage still works, slowly.
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
         with:
           platforms: arm64

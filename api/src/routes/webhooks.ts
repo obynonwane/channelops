@@ -1,11 +1,19 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import { eq, and, desc } from 'drizzle-orm';
 import { randomBytes } from 'crypto';
 import { Queue } from 'bullmq';
 import { getDb } from '../database.js';
-import { outboundWebhooks, outboundWebhookDeliveries } from '../db/index.js';
+import {
+  createOutboundWebhook,
+  createPendingWebhookDelivery,
+  deleteOutboundWebhook,
+  getOutboundWebhook,
+  getWebhookDelivery,
+  listOutboundWebhooks,
+  listWebhookDeliveries,
+  markOutboundWebhookTriggered,
+} from '../repositories/outbound-webhooks.js';
 import { orgContext } from '../middleware/org-context.js';
 import type { HonoEnv } from '../hono-types.js';
 
@@ -36,11 +44,7 @@ const createSchema = z.object({
 webhooksRoute.get('/', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
-  const rows = await db
-    .select()
-    .from(outboundWebhooks)
-    .where(eq(outboundWebhooks.orgId, orgId))
-    .orderBy(outboundWebhooks.createdAt);
+  const rows = await listOutboundWebhooks(db, orgId);
 
   return c.json({
     webhooks: rows.map((w) => ({
@@ -60,16 +64,13 @@ webhooksRoute.post('/', zValidator('json', createSchema), async (c) => {
   const body = c.req.valid('json');
   const db = getDb();
 
-  const [created] = await db
-    .insert(outboundWebhooks)
-    .values({
-      orgId,
-      name: body.name,
-      url: body.url,
-      events: body.events,
-      secret: body.secret ?? randomBytes(24).toString('hex'),
-    })
-    .returning();
+  const created = await createOutboundWebhook(db, {
+    orgId,
+    name: body.name,
+    url: body.url,
+    events: body.events,
+    secret: body.secret ?? randomBytes(24).toString('hex'),
+  });
 
   if (!created) return c.json({ error: 'Failed to create webhook' }, 500);
 
@@ -81,12 +82,9 @@ webhooksRoute.delete('/:id', async (c) => {
   const id = c.req.param('id');
   const db = getDb();
 
-  const deleted = await db
-    .delete(outboundWebhooks)
-    .where(and(eq(outboundWebhooks.id, id), eq(outboundWebhooks.orgId, orgId)))
-    .returning();
+  const deleted = await deleteOutboundWebhook(db, orgId, id);
 
-  if (deleted.length === 0) return c.json({ error: 'Not found' }, 404);
+  if (!deleted) return c.json({ error: 'Not found' }, 404);
   return c.json({ deleted: true });
 });
 
@@ -95,10 +93,7 @@ webhooksRoute.post('/:id/test', async (c) => {
   const id = c.req.param('id');
   const db = getDb();
 
-  const [webhook] = await db
-    .select()
-    .from(outboundWebhooks)
-    .where(and(eq(outboundWebhooks.id, id), eq(outboundWebhooks.orgId, orgId)));
+  const webhook = await getOutboundWebhook(db, orgId, id);
 
   if (!webhook) return c.json({ error: 'Not found' }, 404);
 
@@ -131,7 +126,7 @@ webhooksRoute.post('/:id/test', async (c) => {
     deliveryError = err instanceof Error ? err.message : String(err);
   }
 
-  await db.update(outboundWebhooks).set({ lastTriggeredAt: new Date() }).where(eq(outboundWebhooks.id, id));
+  await markOutboundWebhookTriggered(db, orgId, id);
 
   return c.json({
     ok: deliveryStatus === 'ok',
@@ -149,20 +144,11 @@ webhooksRoute.get('/:id/deliveries', async (c) => {
   const offset = Number(c.req.query('offset') ?? 0);
   const db = getDb();
 
-  const [webhook] = await db
-    .select({ id: outboundWebhooks.id })
-    .from(outboundWebhooks)
-    .where(and(eq(outboundWebhooks.id, id), eq(outboundWebhooks.orgId, orgId)));
+  const webhook = await getOutboundWebhook(db, orgId, id);
 
   if (!webhook) return c.json({ error: 'Not found' }, 404);
 
-  const deliveries = await db
-    .select()
-    .from(outboundWebhookDeliveries)
-    .where(eq(outboundWebhookDeliveries.webhookId, id))
-    .orderBy(desc(outboundWebhookDeliveries.createdAt))
-    .limit(limit)
-    .offset(offset);
+  const deliveries = await listWebhookDeliveries(db, orgId, id, limit, offset);
 
   return c.json({
     deliveries: deliveries.map((d) => ({
@@ -186,25 +172,17 @@ webhooksRoute.post('/deliveries/:deliveryId/resend', async (c) => {
   const deliveryId = c.req.param('deliveryId');
   const db = getDb();
 
-  const [delivery] = await db
-    .select()
-    .from(outboundWebhookDeliveries)
-    .where(and(eq(outboundWebhookDeliveries.id, deliveryId), eq(outboundWebhookDeliveries.orgId, orgId)));
+  const delivery = await getWebhookDelivery(db, orgId, deliveryId);
 
   if (!delivery) return c.json({ error: 'Not found' }, 404);
 
   // Reset and re-enqueue as a new delivery record
-  const [fresh] = await db
-    .insert(outboundWebhookDeliveries)
-    .values({
-      webhookId: delivery.webhookId,
-      orgId,
-      eventType: delivery.eventType,
-      payload: delivery.payload as Record<string, unknown>,
-      status: 'pending',
-      attemptCount: 0,
-    })
-    .returning({ id: outboundWebhookDeliveries.id });
+  const fresh = await createPendingWebhookDelivery(db, {
+    orgId,
+    webhookId: delivery.webhookId,
+    eventType: delivery.eventType,
+    payload: delivery.payload as Record<string, unknown>,
+  });
 
   if (!fresh) return c.json({ error: 'Failed to create delivery' }, 500);
 

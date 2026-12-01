@@ -1,9 +1,16 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import { eq, and, or } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { announcementTemplates } from '../db/index.js';
+import {
+  createAnnouncementTemplate,
+  deleteAnnouncementTemplate,
+  getAnnouncementTemplate,
+  getVisibleAnnouncementTemplate,
+  listVisibleAnnouncementTemplates,
+  updateAnnouncementTemplate,
+} from '../repositories/announcement-templates.js';
+import type { AnnouncementTemplateChanges } from '../repositories/announcement-templates.js';
 import { orgContext } from '../middleware/org-context.js';
 import type { HonoEnv } from '../hono-types.js';
 
@@ -18,13 +25,7 @@ announcementTemplatesRoute.get('/', async (c) => {
   const userId = c.get('userId');
   const db = getDb();
 
-  const templates = await db.query.announcementTemplates.findMany({
-    where: and(
-      eq(announcementTemplates.orgId, orgId),
-      or(eq(announcementTemplates.visibility, 'org'), eq(announcementTemplates.createdBy, userId)),
-    ),
-  });
-
+  const templates = await listVisibleAnnouncementTemplates(db, orgId, userId);
   return c.json({ templates });
 });
 
@@ -36,14 +37,7 @@ announcementTemplatesRoute.get('/:id', async (c) => {
   const id = c.req.param('id');
   const db = getDb();
 
-  const template = await db.query.announcementTemplates.findFirst({
-    where: and(
-      eq(announcementTemplates.id, id),
-      eq(announcementTemplates.orgId, orgId),
-      or(eq(announcementTemplates.visibility, 'org'), eq(announcementTemplates.createdBy, userId)),
-    ),
-  });
-
+  const template = await getVisibleAnnouncementTemplate(db, orgId, userId, id);
   if (!template) return c.json({ error: 'Not found' }, 404);
   return c.json({ template });
 });
@@ -64,19 +58,13 @@ announcementTemplatesRoute.post('/', zValidator('json', createSchema), async (c)
   const body = c.req.valid('json');
   const db = getDb();
 
-  const [template] = await db
-    .insert(announcementTemplates)
-    .values({
-      orgId,
-      createdBy: userId,
-      name: body.name,
-      source: body.source,
-      ...(body.category !== undefined && { category: body.category }),
-      ...(body.description !== undefined && { description: body.description }),
-      visibility: body.visibility,
-    })
-    .returning();
-
+  const template = await createAnnouncementTemplate(db, orgId, userId, {
+    name: body.name,
+    source: body.source,
+    ...(body.category !== undefined && { category: body.category }),
+    ...(body.description !== undefined && { description: body.description }),
+    visibility: body.visibility,
+  });
   return c.json({ template }, 201);
 });
 
@@ -97,18 +85,14 @@ announcementTemplatesRoute.patch('/:id', zValidator('json', patchSchema), async 
   const body = c.req.valid('json');
   const db = getDb();
 
-  const template = await db.query.announcementTemplates.findFirst({
-    where: and(eq(announcementTemplates.id, id), eq(announcementTemplates.orgId, orgId)),
-  });
-
+  const template = await getAnnouncementTemplate(db, orgId, id);
   if (!template) return c.json({ error: 'Not found' }, 404);
-
   // Only the creator can edit personal templates; org admins can edit org templates too
   if (template.createdBy !== userId && template.visibility === 'personal') {
     return c.json({ error: 'Not authorised' }, 403);
   }
 
-  const updates: Partial<typeof template> = {};
+  const updates: AnnouncementTemplateChanges = {};
   if (body.name !== undefined) updates.name = body.name;
   if (body.source !== undefined) updates.source = body.source;
   if (body.category !== undefined) updates.category = body.category;
@@ -116,12 +100,7 @@ announcementTemplatesRoute.patch('/:id', zValidator('json', patchSchema), async 
   if (body.visibility !== undefined) updates.visibility = body.visibility;
   updates.updatedAt = new Date();
 
-  const [updated] = await db
-    .update(announcementTemplates)
-    .set(updates)
-    .where(and(eq(announcementTemplates.id, id), eq(announcementTemplates.orgId, orgId)))
-    .returning();
-
+  const updated = await updateAnnouncementTemplate(db, orgId, id, updates);
   return c.json({ template: updated });
 });
 
@@ -133,20 +112,13 @@ announcementTemplatesRoute.delete('/:id', async (c) => {
   const id = c.req.param('id');
   const db = getDb();
 
-  const template = await db.query.announcementTemplates.findFirst({
-    where: and(eq(announcementTemplates.id, id), eq(announcementTemplates.orgId, orgId)),
-  });
-
+  const template = await getAnnouncementTemplate(db, orgId, id);
   if (!template) return c.json({ error: 'Not found' }, 404);
-
   // Only the creator can delete; org-visible templates also deleteable by their creator
   if (template.createdBy !== userId) {
     return c.json({ error: 'Not authorised' }, 403);
   }
 
-  await db
-    .delete(announcementTemplates)
-    .where(and(eq(announcementTemplates.id, id), eq(announcementTemplates.orgId, orgId)));
-
+  await deleteAnnouncementTemplate(db, orgId, id);
   return c.json({ ok: true });
 });

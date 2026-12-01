@@ -1,9 +1,16 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { zValidator } from '@hono/zod-validator';
-import { eq, and, desc } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { smsCreditAccounts, smsCreditTransactions, smsNumbers, planConfigs, orgs } from '../db/index.js';
+import { addPurchasedCredits, getCreditAccount, listCreditTransactions } from '../repositories/credit-accounts.js';
+import { getPlanCreditMonthly } from '../repositories/plan-limits.js';
+import {
+  activateSmsNumber,
+  getActiveSmsNumber,
+  getSmsReservationCosts,
+  releaseSmsNumber,
+  renewSmsNumber,
+} from '../repositories/sms-numbers.js';
 import { orgContext } from '../middleware/org-context.js';
 import type { HonoEnv } from '../hono-types.js';
 
@@ -28,26 +35,12 @@ const CREDIT_BLOCK_DEFAULTS: Record<string, number> = {
 
 async function getSmsBlockSize(db: ReturnType<typeof getDb>, block: string): Promise<number> {
   const planName = BLOCK_TO_PLAN[block] ?? 'starter';
-  const [cfg] = await db
-    .select({ smsCredits: planConfigs.smsCreditMonthly })
-    .from(planConfigs)
-    .where(eq(planConfigs.plan, planName))
-    .limit(1);
-  return cfg?.smsCredits ?? CREDIT_BLOCK_DEFAULTS[block] ?? 500;
+  const credits = await getPlanCreditMonthly(db, planName, 'sms');
+  return credits ?? CREDIT_BLOCK_DEFAULTS[block] ?? 500;
 }
 
 async function getSmsReservationCost(db: ReturnType<typeof getDb>, orgId: string, months: number): Promise<number> {
-  const [org] = await db.select({ plan: orgs.plan }).from(orgs).where(eq(orgs.id, orgId)).limit(1);
-  const plan = org?.plan ?? 'starter';
-  const [cfg] = await db
-    .select({
-      cost3mo: planConfigs.smsReservationCost3mo,
-      cost6mo: planConfigs.smsReservationCost6mo,
-      cost12mo: planConfigs.smsReservationCost12mo,
-    })
-    .from(planConfigs)
-    .where(eq(planConfigs.plan, plan))
-    .limit(1);
+  const cfg = await getSmsReservationCosts(db, orgId);
   if (months === 3) return cfg?.cost3mo ?? 45;
   if (months === 6) return cfg?.cost6mo ?? 80;
   return cfg?.cost12mo ?? 150;
@@ -71,15 +64,10 @@ smsCreditRoute.get('/', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
-  const [acct] = await db.select().from(smsCreditAccounts).where(eq(smsCreditAccounts.orgId, orgId)).limit(1);
+  const acct = await getCreditAccount(db, 'sms', orgId);
   if (!acct) return c.json({ balance: 0, transactions: [] });
 
-  const transactions = await db
-    .select()
-    .from(smsCreditTransactions)
-    .where(eq(smsCreditTransactions.orgId, orgId))
-    .orderBy(desc(smsCreditTransactions.createdAt))
-    .limit(20);
+  const transactions = await listCreditTransactions(db, 'sms', orgId);
 
   return c.json({ balance: acct.balance, transactions });
 });
@@ -96,28 +84,7 @@ smsCreditRoute.post('/purchase', orgContext, zValidator('json', purchaseSchema),
   const db = getDb();
   const added = await getSmsBlockSize(db, block);
 
-  let newBalance = added;
-
-  await db.transaction(async (tx) => {
-    const [existing] = await tx.select().from(smsCreditAccounts).where(eq(smsCreditAccounts.orgId, orgId)).limit(1);
-    if (existing) {
-      newBalance = existing.balance + added;
-      await tx
-        .update(smsCreditAccounts)
-        .set({ balance: newBalance, updatedAt: new Date() })
-        .where(eq(smsCreditAccounts.orgId, orgId));
-    } else {
-      newBalance = added;
-      await tx.insert(smsCreditAccounts).values({ orgId, balance: added });
-    }
-    await tx.insert(smsCreditTransactions).values({
-      orgId,
-      type: 'purchase',
-      amount: added,
-      balanceAfter: newBalance,
-      description: `Purchased ${added} SMS credits`,
-    });
-  });
+  const newBalance = await addPurchasedCredits(db, 'sms', orgId, added, `Purchased ${added} SMS credits`);
 
   return c.json({ balance: newBalance, added });
 });
@@ -128,11 +95,7 @@ smsNumberRoute.get('/', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
-  const [num] = await db
-    .select()
-    .from(smsNumbers)
-    .where(and(eq(smsNumbers.orgId, orgId), eq(smsNumbers.status, 'active')))
-    .limit(1);
+  const num = await getActiveSmsNumber(db, orgId);
 
   if (!num) return c.json({ status: 'none' });
 
@@ -154,17 +117,13 @@ smsNumberRoute.post('/activate', orgContext, zValidator('json', activateSchema),
   const db = getDb();
 
   // Check for existing active number
-  const [existing] = await db
-    .select()
-    .from(smsNumbers)
-    .where(and(eq(smsNumbers.orgId, orgId), eq(smsNumbers.status, 'active')))
-    .limit(1);
+  const existing = await getActiveSmsNumber(db, orgId);
   if (existing) return c.json({ error: 'Already have an active SMS number' }, 409);
 
   const cost = await getSmsReservationCost(db, orgId, months);
 
   // Check credits
-  const [acct] = await db.select().from(smsCreditAccounts).where(eq(smsCreditAccounts.orgId, orgId)).limit(1);
+  const acct = await getCreditAccount(db, 'sms', orgId);
   if (!acct || acct.balance < cost) {
     return c.json({ error: 'Insufficient SMS credits' }, 402);
   }
@@ -201,26 +160,7 @@ smsNumberRoute.post('/activate', orgContext, zValidator('json', activateSchema),
   const expiresAt = addMonths(now, months);
   const newBalance = acct.balance - cost;
 
-  await db.transaction(async (tx) => {
-    await tx
-      .update(smsCreditAccounts)
-      .set({ balance: newBalance, updatedAt: now })
-      .where(eq(smsCreditAccounts.orgId, orgId));
-    await tx.insert(smsCreditTransactions).values({
-      orgId,
-      type: 'number_reservation',
-      amount: -cost,
-      balanceAfter: newBalance,
-      description: `Reserved SMS number for ${months} months`,
-    });
-    await tx.insert(smsNumbers).values({
-      orgId,
-      twilioNumberSid,
-      phoneNumber,
-      status: 'active',
-      expiresAt,
-    });
-  });
+  await activateSmsNumber(db, orgId, { cost, newBalance, months, twilioNumberSid, phoneNumber, expiresAt, now });
 
   return c.json({ phoneNumber, expiresAt, balance: newBalance });
 });
@@ -236,16 +176,12 @@ smsNumberRoute.post('/renew', orgContext, zValidator('json', renewSchema), async
   const { months } = c.req.valid('json');
   const db = getDb();
 
-  const [num] = await db
-    .select()
-    .from(smsNumbers)
-    .where(and(eq(smsNumbers.orgId, orgId), eq(smsNumbers.status, 'active')))
-    .limit(1);
+  const num = await getActiveSmsNumber(db, orgId);
   if (!num) return c.json({ error: 'No active SMS number' }, 404);
 
   const cost = await getSmsReservationCost(db, orgId, months);
 
-  const [acct] = await db.select().from(smsCreditAccounts).where(eq(smsCreditAccounts.orgId, orgId)).limit(1);
+  const acct = await getCreditAccount(db, 'sms', orgId);
   if (!acct || acct.balance < cost) {
     return c.json({ error: 'Insufficient SMS credits' }, 402);
   }
@@ -254,20 +190,7 @@ smsNumberRoute.post('/renew', orgContext, zValidator('json', renewSchema), async
   const newBalance = acct.balance - cost;
   const now = new Date();
 
-  await db.transaction(async (tx) => {
-    await tx
-      .update(smsCreditAccounts)
-      .set({ balance: newBalance, updatedAt: now })
-      .where(eq(smsCreditAccounts.orgId, orgId));
-    await tx.insert(smsCreditTransactions).values({
-      orgId,
-      type: 'number_renewal',
-      amount: -cost,
-      balanceAfter: newBalance,
-      description: `Renewed SMS number for ${months} months`,
-    });
-    await tx.update(smsNumbers).set({ expiresAt: newExpiresAt, updatedAt: now }).where(eq(smsNumbers.id, num.id));
-  });
+  await renewSmsNumber(db, orgId, { numberId: num.id, cost, newBalance, months, newExpiresAt, now });
 
   return c.json({ phoneNumber: num.phoneNumber, expiresAt: newExpiresAt, balance: newBalance });
 });
@@ -278,11 +201,7 @@ smsNumberRoute.delete('/', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
-  const [num] = await db
-    .select()
-    .from(smsNumbers)
-    .where(and(eq(smsNumbers.orgId, orgId), eq(smsNumbers.status, 'active')))
-    .limit(1);
+  const num = await getActiveSmsNumber(db, orgId);
   if (!num) return c.json({ error: 'No active SMS number' }, 404);
 
   const twilioSid = process.env['TWILIO_ACCOUNT_SID'] ?? '';
@@ -294,10 +213,7 @@ smsNumberRoute.delete('/', orgContext, async (c) => {
   }
 
   const now = new Date();
-  await db
-    .update(smsNumbers)
-    .set({ status: 'released', releasedAt: now, updatedAt: now })
-    .where(eq(smsNumbers.id, num.id));
+  await releaseSmsNumber(db, orgId, num.id, now);
 
   return c.json({ ok: true });
 });

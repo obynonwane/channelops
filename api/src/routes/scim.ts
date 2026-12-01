@@ -14,9 +14,17 @@
 
 import { Hono } from 'hono';
 import { createHash } from 'crypto';
-import { eq, and, isNull, ilike } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { users, orgs, scimTokens } from '../db/index.js';
+import type { users } from '../db/index.js';
+import { getOrg } from '../repositories/orgs.js';
+import { findScimTokenByHashAcrossOrgs, touchScimToken } from '../repositories/scim-tokens.js';
+import {
+  createOrgUser,
+  findUserByEmailAcrossOrgs,
+  getUserInOrg,
+  listOrgUsers,
+  updateOrgUser,
+} from '../repositories/users.js';
 import { checkSeatLimit } from '../middleware/plan-limits.js';
 
 export const scimRoute = new Hono();
@@ -37,14 +45,12 @@ scimRoute.use('*', async (c, next) => {
   const tokenHash = hashToken(rawToken);
   const db = getDb();
 
-  const tokenRow = await db.query.scimTokens.findFirst({
-    where: eq(scimTokens.tokenHash, tokenHash),
-  });
+  const tokenRow = await findScimTokenByHashAcrossOrgs(db, tokenHash);
 
   if (!tokenRow) return c.json(scimError(401, 'Invalid token'), 401);
 
   // Update last used
-  await db.update(scimTokens).set({ lastUsedAt: new Date() }).where(eq(scimTokens.id, tokenRow.id));
+  await touchScimToken(db, tokenRow.orgId, tokenRow.id);
 
   c.set('scimOrgId' as never, tokenRow.orgId);
   await next();
@@ -91,16 +97,10 @@ scimRoute.get('/', async (c) => {
   const count = parseInt(c.req.query('count') ?? '100', 10);
   const filter = c.req.query('filter') ?? '';
 
-  let where = eq(users.orgId, orgId);
-
   // Basic filter: userName eq "email@example.com"
   const emailMatch = filter.match(/userName\s+eq\s+"([^"]+)"/i);
-  if (emailMatch?.[1]) {
-    const email = emailMatch[1];
-    where = and(eq(users.orgId, orgId), ilike(users.email, email)) as typeof where;
-  }
 
-  const allUsers = await db.query.users.findMany({ where });
+  const allUsers = await listOrgUsers(db, orgId, emailMatch?.[1]);
   const page = allUsers.slice(startIndex - 1, startIndex - 1 + count);
 
   return c.json({
@@ -135,20 +135,20 @@ scimRoute.post('/', async (c) => {
   const db = getDb();
 
   // Check if user already exists in this org
-  const existing = await db.query.users.findFirst({ where: eq(users.email, email) });
+  const existing = await findUserByEmailAcrossOrgs(db, email);
   if (existing) {
     if (existing.orgId !== orgId) {
       return c.json(scimError(409, 'User belongs to another organisation'), 409);
     }
     // Re-activate if deactivated
     if (existing.deactivatedAt) {
-      await db.update(users).set({ deactivatedAt: null }).where(eq(users.id, existing.id));
+      await updateOrgUser(db, orgId, existing.id, { deactivatedAt: null });
     }
     return c.json(toScimUser({ ...existing, deactivatedAt: null }), 200);
   }
 
   // Get the org's default space for automatic membership
-  const org = await db.query.orgs.findFirst({ where: eq(orgs.id, orgId) });
+  const org = await getOrg(db, orgId);
   if (!org) return c.json(scimError(404, 'Organisation not found'), 404);
 
   // Enforce seat limits before creating a new user
@@ -162,16 +162,7 @@ scimRoute.post('/', async (c) => {
   // We insert into users with no password (SSO-only) — BA account created on first SSO login.
   let newUser: typeof users.$inferSelect | undefined;
   try {
-    const [row] = await db
-      .insert(users)
-      .values({
-        email,
-        name,
-        orgId,
-        orgRole: null,
-      })
-      .returning();
-    newUser = row;
+    newUser = await createOrgUser(db, { email, name, orgId, orgRole: null });
   } catch (err) {
     console.error('[scim] failed to insert user:', err);
     return c.json(scimError(500, 'Failed to create user'), 500);
@@ -189,9 +180,7 @@ scimRoute.get('/:id', async (c) => {
   const id = c.req.param('id');
   const db = getDb();
 
-  const user = await db.query.users.findFirst({
-    where: and(eq(users.id, id), eq(users.orgId, orgId)),
-  });
+  const user = await getUserInOrg(db, orgId, id);
 
   if (!user) return c.json(scimError(404, 'User not found'), 404);
   return c.json(toScimUser(user));
@@ -204,9 +193,7 @@ scimRoute.patch('/:id', async (c) => {
   const id = c.req.param('id');
   const db = getDb();
 
-  const user = await db.query.users.findFirst({
-    where: and(eq(users.id, id), eq(users.orgId, orgId)),
-  });
+  const user = await getUserInOrg(db, orgId, id);
   if (!user) return c.json(scimError(404, 'User not found'), 404);
 
   const body = await c.req.json<{
@@ -238,12 +225,10 @@ scimRoute.patch('/:id', async (c) => {
   }
 
   if (Object.keys(updates).length > 0) {
-    await db.update(users).set(updates).where(eq(users.id, id));
+    await updateOrgUser(db, orgId, id, updates);
   }
 
-  const updated = await db.query.users.findFirst({
-    where: eq(users.id, id),
-  });
+  const updated = await getUserInOrg(db, orgId, id);
 
   return c.json(toScimUser(updated!));
 });
@@ -255,11 +240,9 @@ scimRoute.delete('/:id', async (c) => {
   const id = c.req.param('id');
   const db = getDb();
 
-  const user = await db.query.users.findFirst({
-    where: and(eq(users.id, id), eq(users.orgId, orgId)),
-  });
+  const user = await getUserInOrg(db, orgId, id);
   if (!user) return c.json(scimError(404, 'User not found'), 404);
 
-  await db.update(users).set({ deactivatedAt: new Date() }).where(eq(users.id, id));
+  await updateOrgUser(db, orgId, id, { deactivatedAt: new Date() });
   return new Response(null, { status: 204 });
 });

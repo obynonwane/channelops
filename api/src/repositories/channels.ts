@@ -1,4 +1,4 @@
-import { eq, and, inArray } from 'drizzle-orm';
+import { eq, and, inArray, sql } from 'drizzle-orm';
 import { channels, channelHealth, channelSpaceAssignments } from '../db/index.js';
 import type { Db } from '../db/index.js';
 import type { Platform, ChannelEnv } from '../types/index.js';
@@ -96,4 +96,31 @@ export async function findMonitoredChannelsAcrossOrgs(db: Db, platform: Platform
     where: and(eq(channels.platform, platform), eq(channels.externalId, externalId), eq(channels.monitor, true)),
     columns: { id: true, orgId: true, platformConnectionId: true },
   });
+}
+
+export async function countChannelsByEnv(db: Db, orgId: string, env: ChannelEnv): Promise<number> {
+  const [row] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(channels)
+    .where(and(eq(channels.orgId, orgId), eq(channels.env, env)));
+  return row?.n ?? 0;
+}
+
+/**
+ * Cross-organisation: the first channel, in any organisation, whose external id is `externalId`. The email provider's
+ * bounce webhook names only the address, so this can pick the wrong organisation when two share an address.
+ */
+export async function findChannelByExternalIdAcrossOrgs(db: Db, externalId: string) {
+  return db.query.channels.findFirst({
+    where: eq(channels.externalId, externalId),
+    columns: { id: true, orgId: true },
+  });
+}
+
+/** External ids of the organisation's live channels on one platform. */
+export async function listLiveChannelExternalIds(db: Db, orgId: string, platform: Platform) {
+  return db
+    .select({ externalId: channels.externalId })
+    .from(channels)
+    .where(and(eq(channels.orgId, orgId), eq(channels.platform, platform), eq(channels.env, 'live')));
 }

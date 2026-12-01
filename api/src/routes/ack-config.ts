@@ -6,9 +6,20 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import { eq, and, inArray } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { announcementAckConfigs, announcementAcks, announcements, partners } from '../db/index.js';
+import { getAnnouncement } from '../repositories/announcements.js';
+import {
+  endAckConfig,
+  getAckConfig,
+  getAckForPartner,
+  listAcksForExport,
+  listPartnerNamesByIds,
+  listPendingAcks,
+  markAckDone,
+  markAckRemoved,
+  nudgeAck,
+  upsertAckConfig,
+} from '../repositories/ack-configs.js';
 import { orgContext } from '../middleware/org-context.js';
 import type { HonoEnv } from '../hono-types.js';
 
@@ -29,34 +40,15 @@ ackConfigRoute.post('/:id/ack-config', zValidator('json', upsertSchema), async (
   const body = c.req.valid('json');
   const db = getDb();
 
-  const ann = await db.query.announcements.findFirst({
-    where: and(eq(announcements.id, announcementId), eq(announcements.orgId, orgId)),
-  });
+  const ann = await getAnnouncement(db, announcementId, orgId);
   if (!ann) return c.json({ error: 'Announcement not found' }, 404);
 
-  const [cfg] = await db
-    .insert(announcementAckConfigs)
-    .values({
-      announcementId,
-      orgId,
-      intervalHours: body.intervalHours,
-      deadlineAt: new Date(body.deadlineAt),
-      maxReminders: body.maxReminders,
-      allowExtension: body.allowExtension,
-      status: 'active',
-    })
-    .onConflictDoUpdate({
-      target: announcementAckConfigs.announcementId,
-      set: {
-        intervalHours: body.intervalHours,
-        deadlineAt: new Date(body.deadlineAt),
-        maxReminders: body.maxReminders,
-        allowExtension: body.allowExtension,
-        updatedAt: new Date(),
-      },
-    })
-    .returning();
-
+  const cfg = await upsertAckConfig(db, orgId, announcementId, {
+    intervalHours: body.intervalHours,
+    deadlineAt: new Date(body.deadlineAt),
+    maxReminders: body.maxReminders,
+    allowExtension: body.allowExtension,
+  });
   return c.json({ config: cfg }, 200);
 });
 
@@ -66,9 +58,7 @@ ackConfigRoute.get('/:id/ack-config', async (c) => {
   const announcementId = c.req.param('id');
   const db = getDb();
 
-  const cfg = await db.query.announcementAckConfigs.findFirst({
-    where: and(eq(announcementAckConfigs.announcementId, announcementId), eq(announcementAckConfigs.orgId, orgId)),
-  });
+  const cfg = await getAckConfig(db, orgId, announcementId);
   if (!cfg) return c.json({ error: 'Not found' }, 404);
   return c.json({ config: cfg });
 });
@@ -79,13 +69,9 @@ ackConfigRoute.delete('/:id/ack-config', async (c) => {
   const announcementId = c.req.param('id');
   const db = getDb();
 
-  const updated = await db
-    .update(announcementAckConfigs)
-    .set({ status: 'ended', updatedAt: new Date() })
-    .where(and(eq(announcementAckConfigs.announcementId, announcementId), eq(announcementAckConfigs.orgId, orgId)))
-    .returning({ id: announcementAckConfigs.id });
+  const ended = await endAckConfig(db, orgId, announcementId);
 
-  if (updated.length === 0) return c.json({ error: 'Not found' }, 404);
+  if (!ended) return c.json({ error: 'Not found' }, 404);
   return c.json({ ok: true, status: 'ended' });
 });
 
@@ -101,24 +87,19 @@ ackConfigRoute.patch('/:id/ack/:partnerId', zValidator('json', partnerActionSche
   const { action } = c.req.valid('json');
   const db = getDb();
 
-  const ack = await db.query.announcementAcks.findFirst({
-    where: and(eq(announcementAcks.announcementId, announcementId), eq(announcementAcks.partnerId, partnerId)),
-  });
+  const ann = await getAnnouncement(db, announcementId, orgId);
+  if (!ann) return c.json({ error: 'Ack record not found' }, 404);
+
+  const ack = await getAckForPartner(db, announcementId, partnerId);
   if (!ack) return c.json({ error: 'Ack record not found' }, 404);
 
   if (action === 'mark_done') {
-    await db
-      .update(announcementAcks)
-      .set({ status: 'acknowledged', acknowledgedAt: new Date(), platform: 'manual' })
-      .where(eq(announcementAcks.id, ack.id));
+    await markAckDone(db, ack.id);
     return c.json({ ok: true, status: 'acknowledged' });
   }
 
   if (action === 'remove') {
-    await db
-      .update(announcementAcks)
-      .set({ status: 'removed' as string })
-      .where(eq(announcementAcks.id, ack.id));
+    await markAckRemoved(db, ack.id);
     return c.json({ ok: true, status: 'removed' });
   }
 
@@ -126,10 +107,7 @@ ackConfigRoute.patch('/:id/ack/:partnerId', zValidator('json', partnerActionSche
     // Immediate nudge — enqueue a one-off ack reminder for this partner
     // The worker's ack-poll processor handles the actual send; we flag it
     // by setting nudgeCount to signal the worker to prioritise this partner.
-    await db
-      .update(announcementAcks)
-      .set({ nudgeCount: (ack.nudgeCount ?? 0) + 1 })
-      .where(eq(announcementAcks.id, ack.id));
+    await nudgeAck(db, ack.id, ack.nudgeCount);
     return c.json({ ok: true, queued: true });
   }
 
@@ -142,30 +120,16 @@ ackConfigRoute.post('/:id/ack-followup', async (c) => {
   const announcementId = c.req.param('id');
   const db = getDb();
 
-  const cfg = await db.query.announcementAckConfigs.findFirst({
-    where: and(eq(announcementAckConfigs.announcementId, announcementId), eq(announcementAckConfigs.orgId, orgId)),
-  });
+  const cfg = await getAckConfig(db, orgId, announcementId);
   if (!cfg) return c.json({ error: 'No ack config found' }, 404);
   if (cfg.status === 'ended') return c.json({ error: 'Ack config is ended' }, 409);
 
   // Bump nudgeCount on all pending acks to signal the worker to send now
-  const pending = await db
-    .select({ id: announcementAcks.id, nudgeCount: announcementAcks.nudgeCount })
-    .from(announcementAcks)
-    .where(
-      and(
-        eq(announcementAcks.announcementId, announcementId),
-        inArray(announcementAcks.status, ['pending', 'extended']),
-      ),
-    );
-
+  const pending = await listPendingAcks(db, announcementId);
   if (pending.length === 0) return c.json({ ok: true, sent: 0, message: 'No pending acknowledgments' });
 
   for (const ack of pending) {
-    await db
-      .update(announcementAcks)
-      .set({ nudgeCount: (ack.nudgeCount ?? 0) + 1 })
-      .where(eq(announcementAcks.id, ack.id));
+    await nudgeAck(db, ack.id, ack.nudgeCount);
   }
 
   return c.json({ ok: true, sent: pending.length });
@@ -177,29 +141,13 @@ ackConfigRoute.get('/:id/ack-export', async (c) => {
   const announcementId = c.req.param('id');
   const db = getDb();
 
-  const ann = await db.query.announcements.findFirst({
-    where: and(eq(announcements.id, announcementId), eq(announcements.orgId, orgId)),
-  });
+  const ann = await getAnnouncement(db, announcementId, orgId);
   if (!ann) return c.json({ error: 'Not found' }, 404);
 
-  const acks = await db
-    .select({
-      partnerId: announcementAcks.partnerId,
-      status: announcementAcks.status,
-      acknowledgedAt: announcementAcks.acknowledgedAt,
-      platform: announcementAcks.platform,
-      nudgeCount: announcementAcks.nudgeCount,
-      createdAt: announcementAcks.createdAt,
-    })
-    .from(announcementAcks)
-    .where(eq(announcementAcks.announcementId, announcementId));
-
+  const acks = await listAcksForExport(db, announcementId);
   // Load partner names
   const partnerIds = [...new Set(acks.map((a) => a.partnerId).filter(Boolean))] as string[];
-  const partnerRows =
-    partnerIds.length > 0
-      ? await db.select({ id: partners.id, name: partners.name }).from(partners).where(inArray(partners.id, partnerIds))
-      : [];
+  const partnerRows = partnerIds.length > 0 ? await listPartnerNamesByIds(db, partnerIds) : [];
   const partnerMap = Object.fromEntries(partnerRows.map((p) => [p.id, p.name]));
 
   const headers = ['partner_id', 'partner_name', 'status', 'acknowledged_at', 'platform', 'nudge_count', 'created_at'];

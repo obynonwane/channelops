@@ -1,9 +1,14 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import { eq, and, ne } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { users } from '../db/index.js';
+import {
+  findOtherMemberId,
+  getApprovalAvailability,
+  getUserContact,
+  listOtherMembers,
+  setApprovalAvailability,
+} from '../repositories/users.js';
 import { orgContext } from '../middleware/org-context.js';
 import type { HonoEnv } from '../hono-types.js';
 
@@ -17,11 +22,7 @@ approvalAvailabilityRoute.get('/', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
-  const me = await db.query.users.findFirst({
-    where: and(eq(users.id, userId), eq(users.orgId, orgId)),
-    columns: { approvalUnavailableUntil: true, approvalBackupUserId: true },
-  });
-
+  const me = await getApprovalAvailability(db, orgId, userId);
   if (!me) return c.json({ error: 'User not found' }, 404);
 
   const now = new Date();
@@ -29,10 +30,7 @@ approvalAvailabilityRoute.get('/', async (c) => {
 
   let backupUser: { id: string; name: string; email: string } | null = null;
   if (me.approvalBackupUserId) {
-    const backup = await db.query.users.findFirst({
-      where: eq(users.id, me.approvalBackupUserId),
-      columns: { id: true, name: true, email: true },
-    });
+    const backup = await getUserContact(db, orgId, me.approvalBackupUserId);
     if (backup) backupUser = backup;
   }
 
@@ -57,10 +55,7 @@ approvalAvailabilityRoute.patch('/', zValidator('json', patchSchema), async (c) 
 
   // Validate backup user is in the same org
   if (body.backupUserId) {
-    const backup = await db.query.users.findFirst({
-      where: and(eq(users.id, body.backupUserId), eq(users.orgId, orgId), ne(users.id, userId)),
-      columns: { id: true },
-    });
+    const backup = await findOtherMemberId(db, orgId, userId, body.backupUserId);
     if (!backup) return c.json({ error: 'Backup user not found in this organisation' }, 404);
   }
 
@@ -72,11 +67,7 @@ approvalAvailabilityRoute.patch('/', zValidator('json', patchSchema), async (c) 
     updates['approvalBackupUserId'] = body.backupUserId;
   }
 
-  await db
-    .update(users)
-    .set(updates)
-    .where(and(eq(users.id, userId), eq(users.orgId, orgId)));
-
+  await setApprovalAvailability(db, orgId, userId, updates);
   return c.json({ ok: true });
 });
 
@@ -86,10 +77,6 @@ approvalAvailabilityRoute.get('/org-members', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
-  const members = await db.query.users.findMany({
-    where: and(eq(users.orgId, orgId), ne(users.id, userId)),
-    columns: { id: true, name: true, email: true, orgRole: true },
-  });
-
+  const members = await listOtherMembers(db, orgId, userId);
   return c.json({ members });
 });

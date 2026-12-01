@@ -12,27 +12,28 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import { eq, desc } from 'drizzle-orm';
 import { randomBytes } from 'crypto';
 import { getDb } from '../database.js';
-import { orgs, billingTransactions, planConfigs, users } from '../db/index.js';
+import {
+  activateSubscription,
+  cancelSubscription,
+  getOldestOrgUserContact,
+  getOrgBilling,
+  listBillingTransactions,
+  listPlanPriceRows,
+  recordBillingTransaction,
+} from '../repositories/billing.js';
 import { orgContext } from '../middleware/org-context.js';
 import type { HonoEnv } from '../hono-types.js';
 import { sendEmail } from '../services/mailer.js';
 import { planChangedEmail, planCancelledEmail } from '../services/email-templates.js';
-import { getAppName, getLogoUrl } from '../db/lib/system-settings.js';
+import { getAppName, getLogoUrl } from '../repositories/system-settings.js';
 
 // ─── Plan catalogue ───────────────────────────────────────────────────────────
 
 async function getPlanPrices(): Promise<Record<string, { monthly: number; annual: number }>> {
   const db = getDb();
-  const rows = await db
-    .select({
-      plan: planConfigs.plan,
-      monthly: planConfigs.monthlyPriceCents,
-      annualMonths: planConfigs.annualDiscountMonths,
-    })
-    .from(planConfigs);
+  const rows = await listPlanPriceRows(db);
   const result: Record<string, { monthly: number; annual: number }> = {};
   for (const row of rows) {
     result[row.plan] = {
@@ -88,17 +89,7 @@ billingRoute.get('/', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
-  const org = await db.query.orgs.findFirst({
-    where: eq(orgs.id, orgId),
-    columns: {
-      plan: true,
-      stripeSubscriptionId: true,
-      stripeSubscriptionStatus: true,
-      stripeCustomerId: true,
-      trialEndsAt: true,
-      subscriptionRenewsAt: true,
-    },
-  });
+  const org = await getOrgBilling(db, orgId);
   if (!org) return c.json({ error: 'Organisation not found' }, 404);
 
   const hasSubscription = !!org.stripeSubscriptionId;
@@ -180,18 +171,9 @@ billingRoute.post('/checkout/confirm', zValidator('json', confirmSchema), async 
   const customerId = simCustomerId(orgId);
   const subscriptionId = simSubscriptionId();
 
-  await db
-    .update(orgs)
-    .set({
-      plan,
-      stripeCustomerId: customerId,
-      stripeSubscriptionId: subscriptionId,
-      stripeSubscriptionStatus: 'active',
-      subscriptionRenewsAt: periodEnd,
-    })
-    .where(eq(orgs.id, orgId));
+  await activateSubscription(db, orgId, { plan, customerId, subscriptionId, renewsAt: periodEnd });
 
-  await db.insert(billingTransactions).values({
+  await recordBillingTransaction(db, {
     orgId,
     plan,
     period,
@@ -204,13 +186,7 @@ billingRoute.post('/checkout/confirm', zValidator('json', confirmSchema), async 
 
   // Notify org owner — non-blocking
   const webUrl = process.env['WEB_APP_URL'] ?? process.env['APP_URL'] ?? '';
-  const owner = await db.query.users
-    .findFirst({
-      where: eq(users.orgId, orgId),
-      columns: { email: true, name: true },
-      orderBy: (u, { asc }) => [asc(u.createdAt)],
-    })
-    .catch(() => null);
+  const owner = await getOldestOrgUserContact(db, orgId).catch(() => null);
   if (owner?.email) {
     Promise.all([getAppName(), getLogoUrl()])
       .then(([an, logo]) =>
@@ -239,39 +215,16 @@ billingRoute.post('/cancel', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
-  const org = await db.query.orgs.findFirst({
-    where: eq(orgs.id, orgId),
-    columns: { stripeSubscriptionId: true, stripeSubscriptionStatus: true },
-  });
+  const org = await getOrgBilling(db, orgId);
   if (!org?.stripeSubscriptionId) {
     return c.json({ error: 'No active subscription to cancel' }, 400);
   }
 
-  const orgRow = await db.query.orgs.findFirst({
-    where: eq(orgs.id, orgId),
-    columns: { plan: true },
-  });
-
-  await db
-    .update(orgs)
-    .set({
-      plan: 'trial',
-      stripeCustomerId: null,
-      stripeSubscriptionId: null,
-      stripeSubscriptionStatus: 'canceled',
-      subscriptionRenewsAt: null,
-    })
-    .where(eq(orgs.id, orgId));
+  await cancelSubscription(db, orgId);
 
   // Notify org owner — non-blocking
   const webUrl = process.env['WEB_APP_URL'] ?? process.env['APP_URL'] ?? '';
-  const cancelOwner = await db.query.users
-    .findFirst({
-      where: eq(users.orgId, orgId),
-      columns: { email: true, name: true },
-      orderBy: (u, { asc }) => [asc(u.createdAt)],
-    })
-    .catch(() => null);
+  const cancelOwner = await getOldestOrgUserContact(db, orgId).catch(() => null);
   if (cancelOwner?.email) {
     Promise.all([getAppName(), getLogoUrl()])
       .then(([an, logo]) =>
@@ -280,7 +233,7 @@ billingRoute.post('/cancel', async (c) => {
           subject: 'Your subscription has been cancelled',
           html: planCancelledEmail({
             recipientName: cancelOwner.name,
-            planName: orgRow?.plan ?? 'paid',
+            planName: org.plan ?? 'paid',
             billingUrl: `${webUrl}/settings/billing`,
             appName: an,
             ...(logo && { logoUrl: logo }),
@@ -305,11 +258,7 @@ billingRoute.get('/invoices', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
-  const rows = await db.query.billingTransactions.findMany({
-    where: eq(billingTransactions.orgId, orgId),
-    orderBy: [desc(billingTransactions.createdAt)],
-    limit: 50,
-  });
+  const rows = await listBillingTransactions(db, orgId, 50);
 
   return c.json({ invoices: rows });
 });
