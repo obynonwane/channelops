@@ -7359,6 +7359,12 @@ Admin in one Space and Viewer in another.
 | Create / archive Spaces           | ✓         | ✓         | —             | —              | —             | —            |
 | Invite org members                | ✓         | ✓         | —             | —              | —             | —            |
 | Assign members to Spaces          | ✓         | ✓         | ✓ their Space | —              | —             | —            |
+| Join an open Space (read-only until given a role) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Join any Space, with full rights  | ✓         | —         | —             | —              | —             | —            |
+| Open a Space so members can join  | ✓         | ✓         | ✓ their Space | —              | —             | —            |
+| Turn approval mode on or off, set approvers | ✓ | ✓       | ✓ their Space | —              | —             | —            |
+| Change branding and the email sending domain | ✓ | ✓      | —             | —              | —             | —            |
+| Set the custom (white-label) domain | ✓       | —         | —             | —              | —             | —            |
 | Connect new platform (org-level)  | ✓         | ✓         | —             | —              | —             | —            |
 | Assign connected channel to Space | ✓         | ✓         | ✓ their Space | —              | —             | —            |
 | Create announcement               | ✓         | ✓         | ✓             | ✓              | ✓             | —            |
@@ -7377,6 +7383,12 @@ Admin in one Space and Viewer in another.
 | Manage billing                    | ✓         | —         | —             | —              | —             | —            |
 | View audit log (org-wide)         | ✓         | ✓         | —             | —              | —             | —            |
 | Delete org                        | ✓         | —         | —             | —              | —             | —            |
+
+**Joining a Space.** A Space is closed by default. An admin can mark it *open*; any member of the organisation may then
+join it themselves, and joins as a **Space Viewer** (read-only) until a Space Admin, Org Admin or Org Owner gives them a
+role that can send. Anyone may leave a Space at any time. The Org Owner may join any Space, open or not, and joins as a
+Space Admin. Only the Org Owner and Org Admins can create, archive or unarchive Spaces. "Space Admin" is a role a person
+is given in a Space; anyone holding it in a Space has the Space Admin rights for that Space only.
 
 **Self-approval rule:** When a Space has approval mode on, even a Space Admin
 cannot approve their own announcements — a second Space Admin (or Org Admin)

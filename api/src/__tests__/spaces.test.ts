@@ -60,6 +60,7 @@ vi.mock('../middleware/org-context.js', () => ({
   orgContext: vi.fn(async (c: { set: (k: string, v: string) => void }, next: () => Promise<void>) => {
     c.set('orgId', ORG_ID);
     c.set('userId', USER_ID);
+    c.set('orgRole', 'org_owner');
     await next();
   }),
 }));
@@ -68,7 +69,8 @@ vi.mock('../middleware/plan-limits.js', () => ({
   checkSpaceLimit: vi.fn().mockResolvedValue(undefined),
 }));
 
-vi.mock('../repositories/spaces.js', () => ({
+vi.mock('../repositories/spaces.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   listSpacesForUser: vi.fn().mockResolvedValue([]),
   createSpace: vi.fn(),
   getSpace: vi.fn(),

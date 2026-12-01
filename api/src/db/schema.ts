@@ -121,6 +121,7 @@ export const spaces = pgTable(
     approvalQuorum: integer('approval_quorum').notNull().default(1),
     approvalDesignated: text('approval_designated'), // JSON array of user IDs; null = any admin
     approvalBackupApprover: uuid('approval_backup_approver').references(() => users.id),
+    openToJoin: boolean('open_to_join').notNull().default(false), // members may join as viewers without an admin
     createdBy: uuid('created_by')
       .notNull()
       .references(() => users.id),

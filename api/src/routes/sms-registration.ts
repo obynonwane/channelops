@@ -1,9 +1,15 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import { eq } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { smsRegistrations, orgs } from '../db/index.js';
+import { selectOrgRow } from '../repositories/orgs.js';
+import {
+  getSmsRegistration,
+  saveBrandRegistration,
+  saveBrandStatus,
+  saveCampaignRegistration,
+  saveCampaignStatus,
+} from '../repositories/sms-registrations.js';
 import { orgContext } from '../middleware/org-context.js';
 import { pauseTrial } from '../lib/trial-pause.js';
 import type { HonoEnv } from '../hono-types.js';
@@ -59,7 +65,7 @@ smsRegistrationRoute.get('/', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
-  const [reg] = await db.select().from(smsRegistrations).where(eq(smsRegistrations.orgId, orgId)).limit(1);
+  const reg = await getSmsRegistration(db, orgId);
   if (!reg) {
     return c.json({ brandStatus: 'unregistered', campaignStatus: 'unregistered' });
   }
@@ -84,7 +90,7 @@ smsRegistrationRoute.post('/brand', orgContext, zValidator('json', brandSchema),
   const credErr = checkTwilioCredentials();
   if (credErr) return c.json({ error: credErr }, 503);
 
-  const [org] = await db.select().from(orgs).where(eq(orgs.id, orgId)).limit(1);
+  const org = await selectOrgRow(db, orgId);
   if (!org) return c.json({ error: 'Org not found' }, 404);
 
   try {
@@ -104,34 +110,19 @@ smsRegistrationRoute.post('/brand', orgContext, zValidator('json', brandSchema),
     // Pause trial while 10DLC registration is pending
     await pauseTrial(db, orgId, '10dlc_registration_pending').catch(() => {});
 
-    await db
-      .insert(smsRegistrations)
-      .values({
-        orgId,
+    await saveBrandRegistration(
+      db,
+      orgId,
+      {
         brandSid,
-        brandStatus: 'pending',
         legalName: body.legalName,
         ein: body.ein,
         brandType: body.brandType,
         vertical: body.vertical,
         websiteUrl: body.websiteUrl,
-        brandSubmittedAt: now,
-        updatedAt: now,
-      })
-      .onConflictDoUpdate({
-        target: smsRegistrations.orgId,
-        set: {
-          brandSid,
-          brandStatus: 'pending',
-          legalName: body.legalName,
-          ein: body.ein,
-          brandType: body.brandType,
-          vertical: body.vertical,
-          websiteUrl: body.websiteUrl,
-          brandSubmittedAt: now,
-          updatedAt: now,
-        },
-      });
+      },
+      now,
+    );
 
     return c.json({ ok: true, brandSid });
   } catch (err) {
@@ -149,7 +140,7 @@ smsRegistrationRoute.post('/brand/check', orgContext, async (c) => {
   const credErr = checkTwilioCredentials();
   if (credErr) return c.json({ error: credErr }, 503);
 
-  const [reg] = await db.select().from(smsRegistrations).where(eq(smsRegistrations.orgId, orgId)).limit(1);
+  const reg = await getSmsRegistration(db, orgId);
   if (!reg?.brandSid) return c.json({ error: 'No brand registration submitted yet' }, 404);
 
   try {
@@ -173,10 +164,7 @@ smsRegistrationRoute.post('/brand/check', orgContext, async (c) => {
         ? ((result.data['errors'] as Array<{ message: string }> | undefined)?.[0]?.message ?? 'Registration failed')
         : null;
 
-    await db
-      .update(smsRegistrations)
-      .set({ brandStatus, brandFailureReason, lastCheckedAt: new Date(), updatedAt: new Date() })
-      .where(eq(smsRegistrations.orgId, orgId));
+    await saveBrandStatus(db, orgId, brandStatus, brandFailureReason);
 
     return c.json({ brandStatus, brandFailureReason });
   } catch (err) {
@@ -207,7 +195,7 @@ smsRegistrationRoute.post('/campaign', orgContext, zValidator('json', campaignSc
     return c.json({ error: 'TWILIO_MESSAGING_SERVICE_SID not configured' }, 503);
   }
 
-  const [reg] = await db.select().from(smsRegistrations).where(eq(smsRegistrations.orgId, orgId)).limit(1);
+  const reg = await getSmsRegistration(db, orgId);
   if (!reg?.brandSid) return c.json({ error: 'Complete brand registration first' }, 400);
   if (reg.brandStatus !== 'approved')
     return c.json({ error: 'Brand registration must be approved before submitting a campaign' }, 400);
@@ -237,19 +225,18 @@ smsRegistrationRoute.post('/campaign', orgContext, zValidator('json', campaignSc
 
     const campaignSid = (result.data['sid'] as string | undefined) ?? null;
     const now = new Date();
-    await db
-      .update(smsRegistrations)
-      .set({
+    await saveCampaignRegistration(
+      db,
+      orgId,
+      {
         campaignSid,
-        campaignStatus: 'pending',
         useCase: body.useCase,
         description: body.description,
         sampleMessage1: body.sampleMessage1,
         sampleMessage2: body.sampleMessage2,
-        campaignSubmittedAt: now,
-        updatedAt: now,
-      })
-      .where(eq(smsRegistrations.orgId, orgId));
+      },
+      now,
+    );
 
     return c.json({ ok: true, campaignSid });
   } catch (err) {
@@ -267,7 +254,7 @@ smsRegistrationRoute.post('/campaign/check', orgContext, async (c) => {
   const credErr = checkTwilioCredentials();
   if (credErr) return c.json({ error: credErr }, 503);
 
-  const [reg] = await db.select().from(smsRegistrations).where(eq(smsRegistrations.orgId, orgId)).limit(1);
+  const reg = await getSmsRegistration(db, orgId);
   if (!reg?.campaignSid) return c.json({ error: 'No campaign registration submitted yet' }, 404);
 
   const messagingServiceSid = process.env['TWILIO_MESSAGING_SERVICE_SID'] ?? '';
@@ -296,10 +283,7 @@ smsRegistrationRoute.post('/campaign/check', orgContext, async (c) => {
           'Campaign registration failed')
         : null;
 
-    await db
-      .update(smsRegistrations)
-      .set({ campaignStatus, campaignFailureReason, lastCheckedAt: new Date(), updatedAt: new Date() })
-      .where(eq(smsRegistrations.orgId, orgId));
+    await saveCampaignStatus(db, orgId, campaignStatus, campaignFailureReason);
 
     return c.json({ campaignStatus, campaignFailureReason });
   } catch (err) {

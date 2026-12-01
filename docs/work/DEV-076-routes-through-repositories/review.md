@@ -216,3 +216,87 @@ Per-query `orgId` check (requirement 10):
   newest-user contact, all used only by the admin-token handlers.
 - Finding, not changed here: the billing endpoints have no role check, so any member can start, confirm or cancel a subscription (#148, p2).
 - Tests: the existing billing, analytics and managed-bots tests pass unchanged. Lint ceiling 163 to 156.
+
+## Batch B8 (2 routes), checked locally
+
+Moved partners and channels. New: `channel-stats`; additions to partners, channels (`getChannel`, `updateChannel`, space assignments, circuit reset),
+reusing `getSpace`, `getOrg` and `getPlatformConnection`.
+
+Per-query `orgId` check (requirement 10):
+
+- Copied unchanged: partner list, get, create, update, delete, portal-token and remove queries; channel get, patch, delete and the onboarding kit.
+- Tightened, same behaviour: partner delete and verify-contact updates, the channels-of-a-partner read in delete (it had no `orgId`), and the platform
+  connection read in the onboarding kit now filter by `orgId`.
+- Children without an organisation column (`channel_space_assignments`, `frequency_log`, `partner_portal_tokens` reads) stay scoped through the
+  partner or channel the route checked; the repository comments say so.
+- Findings, fixed in the next commit: `POST /api/channels/:channelId/assign` never checked the channel or the space belongs to the organisation,
+  and `POST /api/channels/:channelId/spaces` checked the channel but not the space, so a user could attach their channel to another
+  organisation's space (or another organisation's channel to theirs); `PATCH /api/channels/:channelId` accepted any `partnerId`.
+- Tests: the existing partners and channels tests pass; `channels-route.test.ts` needed its repository mock widened. Lint ceiling 156 to 151.
+
+### B8 fix (next commit)
+
+- Channels: `assign` and `spaces` now check the channel and the space against the caller's organisation, and `PATCH` checks `partnerId`; each answers 404
+  otherwise. Test: `channels-ownership.test.ts` (7); the five refusal cases fail on the old routes. `channels-route.test.ts` was updated for the new
+  lookups. Found while moving; filed as a p1.
+
+## Batch B9 (3 routes), checked locally
+
+Moved spaces, branding and endpoint-monitors. New: `endpoint-monitors`; additions to spaces (active and non-archived lists, member functions, approval
+settings, `spaceExistsInOrg`), announcements (`createDraftCopy`) and orgs (branding, sending domain, custom domain).
+
+Per-query `orgId` check (requirement 10):
+
+- Copied unchanged: space reads and updates, member reads and writes (scoped through the space the route checked), branding and domain updates, monitor
+  CRUD, pause, resume, results, history, incidents and maintenance windows (scoped through the monitor the route checked).
+- Tightened, same behaviour: maintenance window delete and member lookups keep the parent check; the announcement copy reuses `getAnnouncement` with `orgId`.
+- Tests: the existing endpoint-monitors (18, real database), branding (8, real database) and spaces tests pass; spaces needed its repository mocks widened
+  and one lookup (`spaceExistsInOrg`) kept as a direct database query because the leave test drives it that way. New tests that pass on both the old and the
+  new code: `spaces-management.test.ts` (10) and `branding-domains.test.ts` (6).
+- Findings, not changed here (they need a policy decision): the space member, approval and archive endpoints have no role check, so any member can make
+  themselves a space admin (p1); branding has no role check and no custom-domain uniqueness check (p2).
+
+## Batch B10 (3 routes), checked locally
+
+Moved saml (sign-in), portal (public partner portal) and ask (AI workspace questions). New repositories: auth-accounts, partner-portal,
+workspace-snapshot; additions to sso-configs (`findSsoConfigByEmailDomainAcrossOrgs`, `SsoConfigRow`) and partners (`updatePartnerPreferences`). Reused
+`findAuthUserByEmailAcrossOrgs`, `createAppUser`, `findUserByEmailAcrossOrgs`, `getUserById`, `getChannel`, `getPartner`, `listPartnerChannels`,
+`getAnnouncement` and `getOrg`.
+
+Per-query `orgId` check (requirement 10):
+
+- Cross-organisation, named `...AcrossOrgs`: the SSO lookup by email domain, the sign-in account and user lookups by email, and the portal token lookup (the
+  token alone identifies the partner and organisation).
+- Tightened, same behaviour: the portal reads the partner, announcements and channels with the token's `orgId` (it read the partner and announcements by id
+  alone), and the token and partner updates also filter by `orgId`.
+- Sign-in accounts and sessions are global (authentication library tables); `auth-accounts.ts` says so.
+- Findings, not changed here: an organisation can claim any email domain for SSO discovery without proving ownership, and the SAML callback can issue a session
+  when the account has no app user (#156, p1); the portal sets the row-level-security organisation for the whole connection, as #135 did before its fix
+  (#157, p2).
+- Tests written first and passing on the old and the new code: `saml-route.test.ts`, `portal-route.test.ts`, `ask-route.test.ts`. Lint ceiling 145 to 139.
+
+## Batch B11 (2 routes), checked locally
+
+Moved crm (CRM connections and OAuth) and sms-registration (Twilio 10DLC brand and campaign). New repositories: crm-connections, sms-registrations; `selectOrgRow` in
+orgs. Both routes had no test; a test file was written first for each and passes on the old and the new code.
+
+Per-query `orgId` check (requirement 10): every connection and registration query filters by `orgId`; the CRM connection upsert is keyed on `(orgId, provider)`.
+
+- Findings, #159 (p1): the CRM OAuth callback trusts `state`, which is only the organisation id, as the organisation to write to, so a signed-in user of one
+  organisation can replace another organisation's CRM connection; fixed in the next commit with a check that the state is the caller's own organisation (a signed,
+  single-use state and encrypting the stored tokens are still open). #160 (p2): SMS registration has no role check and stores the EIN in plain text.
+- Tests: `crm-route.test.ts` (11) and `sms-registration-route.test.ts` (12). Lint ceiling 139 to 135.
+
+## Batch B12 (2 routes), checked locally
+
+Moved mcp (the MCP endpoint for AI agents) and import (bulk CSV and JSON import of partners and channels). New: `workspace-summaries`; additions to api-keys
+(`findApiKeyByHashAcrossOrgs`, `touchApiKey`), partners (`importPartner`, `insertPartnerIfNew`), channels (`insertChannelIfNew`) and platform-connections
+(`findConnectionForPlatform`). Both routes had no test; a test file was written first for each and passes on the old and the new code.
+
+Per-query `orgId` check (requirement 10): every read filters by `orgId` (delivery and acknowledgement counts through an announcement loaded with `orgId`); the API key
+lookup by hash is cross-organisation by nature (a request carries only the key) and is named `...AcrossOrgs`. The key's last-used update and the submit-for-approval update
+now also filter by `orgId`.
+
+- Findings (#161, p1; #162, p2): the MCP `create_announcement` tool and the import endpoints take a space id from the caller without checking it belongs
+  to the organisation; fixed in the next commit. API key scopes are never checked by the MCP endpoint, and bulk import bypasses the plan channel limit; both open.
+- Tests: `mcp-route.test.ts` (11) and `import-route.test.ts` (11). Lint ceiling 135 to 130.

@@ -22,7 +22,12 @@ const getChannelsBySpace = vi.fn();
 const assignChannelToSpace = vi.fn();
 const checkChannelLimit = vi.fn().mockResolvedValue(undefined);
 
-vi.mock('../repositories/channels.js', () => ({ getChannelsByOrg, getChannelsBySpace, assignChannelToSpace }));
+vi.mock('../repositories/channels.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  getChannelsByOrg,
+  getChannelsBySpace,
+  assignChannelToSpace,
+}));
 vi.mock('../middleware/plan-limits.js', () => ({ checkChannelLimit }));
 
 const db = {
@@ -31,6 +36,7 @@ const db = {
     channelSpaceAssignments: { findFirst: vi.fn() },
     platformConnections: { findFirst: vi.fn() },
     orgs: { findFirst: vi.fn() },
+    spaces: { findFirst: vi.fn() },
   },
   select: vi.fn().mockReturnThis(),
   from: vi.fn().mockReturnThis(),
@@ -88,6 +94,8 @@ describe('POST /api/channels/:channelId/assign', () => {
   beforeEach(() => vi.clearAllMocks());
 
   it('assigns a channel to a space', async () => {
+    db.query.channels.findFirst.mockResolvedValueOnce(mockChannel);
+    db.query.spaces.findFirst.mockResolvedValueOnce({ id: 'space-1' });
     assignChannelToSpace.mockResolvedValueOnce(mockAssignment);
     const app = await buildApp();
     const res = await app.request('/api/channels/ch-1/assign', {
@@ -176,6 +184,7 @@ describe('POST /api/channels/:channelId/spaces', () => {
 
   it('assigns channel to an additional space', async () => {
     db.query.channels.findFirst.mockResolvedValueOnce(mockChannel);
+    db.query.spaces.findFirst.mockResolvedValueOnce({ id: 'space-1' });
     db.query.channelSpaceAssignments.findFirst.mockResolvedValueOnce(null);
     db.returning.mockResolvedValueOnce([mockAssignment]);
     const app = await buildApp();
@@ -189,6 +198,7 @@ describe('POST /api/channels/:channelId/spaces', () => {
 
   it('returns 409 when already assigned', async () => {
     db.query.channels.findFirst.mockResolvedValueOnce(mockChannel);
+    db.query.spaces.findFirst.mockResolvedValueOnce({ id: 'space-1' });
     db.query.channelSpaceAssignments.findFirst.mockResolvedValueOnce(mockAssignment);
     const app = await buildApp();
     const res = await app.request('/api/channels/ch-1/spaces', {

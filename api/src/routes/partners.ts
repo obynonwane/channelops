@@ -1,12 +1,26 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import { eq, and, sql, gte, count } from 'drizzle-orm';
 import { randomBytes } from 'node:crypto';
 import { getDb } from '../database.js';
 import { orgContext } from '../middleware/org-context.js';
 import { logActivity } from '../services/activity.js';
-import { partners, channels, channelHealth, frequencyLog, partnerPortalTokens, spaces } from '../db/schema.js';
+import { getSpace } from '../repositories/spaces.js';
+import {
+  countPartnerSendsSince,
+  createPartner,
+  createPartnerPortalToken,
+  deletePartner,
+  getPartner,
+  getPartnerPortalToken,
+  listPartnerChannels,
+  listPartnersWithChannelCount,
+  markChannelDisconnected,
+  markContactVerificationSent,
+  replacePartnerPortalToken,
+  suppressPartner,
+  updatePartner,
+} from '../repositories/partners.js';
 import type { HonoEnv } from '../hono-types.js';
 import { webAppUrl } from '../lib/web-url.js';
 
@@ -35,30 +49,11 @@ partnersRoute.get('/', async (c) => {
   if (!spaceId) return c.json({ error: 'spaceId query param is required' }, 400);
 
   // Verify space belongs to this org
-  const space = await db.query.spaces.findFirst({ where: and(eq(spaces.id, spaceId), eq(spaces.orgId, orgId)) });
+  const space = await getSpace(db, spaceId, orgId);
   if (!space) return c.json({ error: 'Space not found' }, 404);
 
   try {
-    const baseConditions = [eq(partners.orgId, orgId), eq(partners.spaceId, spaceId)];
-    if (engagement && ['active', 'at_risk', 'inactive'].includes(engagement)) {
-      baseConditions.push(eq(partners.engagementStatus, engagement));
-    }
-
-    const rows = await db
-      .select({
-        id: partners.id,
-        name: partners.name,
-        meta: partners.meta,
-        createdAt: partners.createdAt,
-        engagementStatus: partners.engagementStatus,
-        lastContactedAt: partners.lastContactedAt,
-        channelCount: sql<number>`count(${channels.id})::int`,
-      })
-      .from(partners)
-      .leftJoin(channels, eq(channels.partnerId, partners.id))
-      .where(and(...baseConditions))
-      .groupBy(partners.id)
-      .orderBy(partners.name);
+    const rows = await listPartnersWithChannelCount(db, orgId, spaceId, engagement);
 
     const result = rows.map((r) => {
       const meta = (r.meta ?? {}) as Record<string, unknown>;
@@ -90,15 +85,11 @@ partnersRoute.get('/:id', async (c) => {
   const db = getDb();
 
   try {
-    const partner = await db.query.partners.findFirst({
-      where: and(eq(partners.id, partnerId), eq(partners.orgId, orgId)),
-    });
+    const partner = await getPartner(db, orgId, partnerId);
 
     if (!partner) return c.json({ error: 'Partner not found' }, 404);
 
-    const partnerChannels = await db.query.channels.findMany({
-      where: and(eq(channels.partnerId, partnerId), eq(channels.orgId, orgId)),
-    });
+    const partnerChannels = await listPartnerChannels(db, orgId, partnerId);
 
     const meta = (partner.meta ?? {}) as Record<string, unknown>;
 
@@ -132,26 +123,23 @@ partnersRoute.post('/', zValidator('json', createSchema), async (c) => {
   const db = getDb();
 
   // Verify space belongs to this org
-  const space = await db.query.spaces.findFirst({ where: and(eq(spaces.id, body.spaceId), eq(spaces.orgId, orgId)) });
+  const space = await getSpace(db, body.spaceId, orgId);
   if (!space) return c.json({ error: 'Space not found' }, 404);
 
   try {
     const userId = c.get('userId');
-    const [created] = await db
-      .insert(partners)
-      .values({
-        orgId,
-        spaceId: body.spaceId,
-        name: body.name,
-        meta: {
-          description: body.description,
-          contactName: body.contactName,
-          contactEmail: body.contactEmail,
-          website: body.website,
-          tags: body.tags ?? [],
-        },
-      })
-      .returning();
+    const created = await createPartner(db, {
+      orgId,
+      spaceId: body.spaceId,
+      name: body.name,
+      meta: {
+        description: body.description,
+        contactName: body.contactName,
+        contactEmail: body.contactEmail,
+        website: body.website,
+        tags: body.tags ?? [],
+      },
+    });
 
     await logActivity(db, {
       orgId,
@@ -175,9 +163,7 @@ partnersRoute.patch('/:id', zValidator('json', updateSchema), async (c) => {
   const body = c.req.valid('json');
   const db = getDb();
 
-  const existing = await db.query.partners.findFirst({
-    where: and(eq(partners.id, partnerId), eq(partners.orgId, orgId)),
-  });
+  const existing = await getPartner(db, orgId, partnerId);
   if (!existing) return c.json({ error: 'Partner not found' }, 404);
 
   const existingMeta = (existing.meta ?? {}) as Record<string, unknown>;
@@ -191,14 +177,7 @@ partnersRoute.patch('/:id', zValidator('json', updateSchema), async (c) => {
   };
 
   const userId = c.get('userId');
-  const [updated] = await db
-    .update(partners)
-    .set({
-      ...(body.name && { name: body.name }),
-      meta: newMeta,
-    })
-    .where(and(eq(partners.id, partnerId), eq(partners.orgId, orgId)))
-    .returning();
+  const updated = await updatePartner(db, orgId, partnerId, { ...(body.name && { name: body.name }), meta: newMeta });
 
   await logActivity(db, {
     orgId,
@@ -218,19 +197,13 @@ partnersRoute.get('/:id/frequency', async (c) => {
   const partnerId = c.req.param('id');
   const db = getDb();
 
-  const partner = await db.query.partners.findFirst({
-    where: and(eq(partners.id, partnerId), eq(partners.orgId, orgId)),
-    columns: { id: true, name: true },
-  });
+  const partner = await getPartner(db, orgId, partnerId);
   if (!partner) return c.json({ error: 'Partner not found' }, 404);
 
   const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-  const [row] = await db
-    .select({ n: count() })
-    .from(frequencyLog)
-    .where(and(eq(frequencyLog.partnerId, partnerId), gte(frequencyLog.sentAt, sevenDaysAgo)));
+  const sends = await countPartnerSendsSince(db, partnerId, sevenDaysAgo);
 
-  return c.json({ partnerId, name: partner.name, sendsLastSevenDays: Number(row?.n ?? 0) });
+  return c.json({ partnerId, name: partner.name, sendsLastSevenDays: sends });
 });
 
 // Get or create a partner portal token.
@@ -239,15 +212,10 @@ partnersRoute.get('/:id/portal-token', async (c) => {
   const partnerId = c.req.param('id');
   const db = getDb();
 
-  const partner = await db.query.partners.findFirst({
-    where: and(eq(partners.id, partnerId), eq(partners.orgId, orgId)),
-    columns: { id: true },
-  });
+  const partner = await getPartner(db, orgId, partnerId);
   if (!partner) return c.json({ error: 'Partner not found' }, 404);
 
-  const existing = await db.query.partnerPortalTokens.findFirst({
-    where: eq(partnerPortalTokens.partnerId, partnerId),
-  });
+  const existing = await getPartnerPortalToken(db, partnerId);
 
   if (existing) {
     return c.json({
@@ -257,7 +225,7 @@ partnersRoute.get('/:id/portal-token', async (c) => {
   }
 
   const token = randomBytes(32).toString('hex');
-  const [created] = await db.insert(partnerPortalTokens).values({ orgId, partnerId, token }).returning();
+  const created = await createPartnerPortalToken(db, orgId, partnerId, token);
 
   return c.json(
     {
@@ -274,21 +242,12 @@ partnersRoute.post('/:id/portal-token/regenerate', async (c) => {
   const partnerId = c.req.param('id');
   const db = getDb();
 
-  const partner = await db.query.partners.findFirst({
-    where: and(eq(partners.id, partnerId), eq(partners.orgId, orgId)),
-    columns: { id: true },
-  });
+  const partner = await getPartner(db, orgId, partnerId);
   if (!partner) return c.json({ error: 'Partner not found' }, 404);
 
   const newToken = randomBytes(32).toString('hex');
 
-  await db
-    .insert(partnerPortalTokens)
-    .values({ orgId, partnerId, token: newToken })
-    .onConflictDoUpdate({
-      target: partnerPortalTokens.partnerId,
-      set: { token: newToken, createdAt: new Date() },
-    });
+  await replacePartnerPortalToken(db, orgId, partnerId, newToken);
 
   return c.json({
     token: newToken,
@@ -302,20 +261,16 @@ partnersRoute.delete('/:id', async (c) => {
   const partnerId = c.req.param('id');
   const db = getDb();
 
-  const existing = await db.query.partners.findFirst({
-    where: and(eq(partners.id, partnerId), eq(partners.orgId, orgId)),
-  });
+  const existing = await getPartner(db, orgId, partnerId);
   if (!existing) return c.json({ error: 'Partner not found' }, 404);
 
-  const partnerChannels = await db.query.channels.findMany({
-    where: eq(channels.partnerId, partnerId),
-  });
+  const partnerChannels = await listPartnerChannels(db, orgId, partnerId);
   if (partnerChannels.length > 0) {
     return c.json({ error: 'Remove all channels from this partner before deleting.' }, 400);
   }
 
   const userId = c.get('userId');
-  await db.delete(partners).where(and(eq(partners.id, partnerId), eq(partners.orgId, orgId)));
+  await deletePartner(db, orgId, partnerId);
 
   await logActivity(db, {
     orgId,
@@ -341,41 +296,26 @@ partnersRoute.post('/:id/remove', zValidator('json', removeSchema), async (c) =>
   const { sendFarewell } = c.req.valid('json');
   const db = getDb();
 
-  const partner = await db.query.partners.findFirst({
-    where: and(eq(partners.id, partnerId), eq(partners.orgId, orgId)),
-  });
+  const partner = await getPartner(db, orgId, partnerId);
   if (!partner) return c.json({ error: 'Partner not found' }, 404);
 
-  const partnerChannels = await db.query.channels.findMany({
-    where: and(eq(channels.partnerId, partnerId), eq(channels.orgId, orgId)),
-  });
+  const partnerChannels = await listPartnerChannels(db, orgId, partnerId);
 
   // Deactivate all partner channels via channelHealth
   if (partnerChannels.length > 0) {
     for (const ch of partnerChannels) {
-      await db
-        .insert(channelHealth)
-        .values({ channelId: ch.id, status: 'disconnected', disconnectedAt: new Date() })
-        .onConflictDoUpdate({
-          target: channelHealth.channelId,
-          set: { status: 'disconnected', disconnectedAt: new Date() },
-        });
+      await markChannelDisconnected(db, ch.id);
     }
   }
 
   // Mark partner as suppressed in meta
   const existingMeta = (partner.meta ?? {}) as Record<string, unknown>;
-  await db
-    .update(partners)
-    .set({
-      meta: {
-        ...existingMeta,
-        suppressed: true,
-        suppressedAt: new Date().toISOString(),
-        farewellRequested: sendFarewell,
-      },
-    })
-    .where(and(eq(partners.id, partnerId), eq(partners.orgId, orgId)));
+  await suppressPartner(db, orgId, partnerId, {
+    ...existingMeta,
+    suppressed: true,
+    suppressedAt: new Date().toISOString(),
+    farewellRequested: sendFarewell,
+  });
 
   // Farewell sending would be picked up by the worker via a job;
   // for now we log the intent (worker integration point for future async farewell sends).
@@ -390,15 +330,11 @@ partnersRoute.post('/:id/verify-contact', async (c) => {
   const partnerId = c.req.param('id');
   const db = getDb();
 
-  const partner = await db.query.partners.findFirst({
-    where: and(eq(partners.id, partnerId), eq(partners.orgId, orgId)),
-  });
+  const partner = await getPartner(db, orgId, partnerId);
   if (!partner) return c.json({ error: 'Partner not found' }, 404);
 
   // Find the preferred channel or first active channel for this partner
-  const partnerChannels = await db.query.channels.findMany({
-    where: and(eq(channels.orgId, orgId), eq(channels.partnerId, partnerId)),
-  });
+  const partnerChannels = await listPartnerChannels(db, orgId, partnerId);
   if (partnerChannels.length === 0) {
     return c.json({ error: 'No channels connected for this partner' }, 400);
   }
@@ -411,7 +347,7 @@ partnersRoute.post('/:id/verify-contact', async (c) => {
 
   // Record verification attempt
   try {
-    await db.update(partners).set({ contactVerificationSentAt: new Date() }).where(eq(partners.id, partnerId));
+    await markContactVerificationSent(db, orgId, partnerId);
 
     return c.json({ sent: true, channel: targetChannel.name, platform: targetChannel.platform });
   } catch {

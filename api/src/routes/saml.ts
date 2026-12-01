@@ -7,10 +7,13 @@
  */
 
 import { Hono } from 'hono';
-import { eq } from 'drizzle-orm';
 import { SAML, type Profile } from '@node-saml/node-saml';
 import { getDb } from '../database.js';
-import { ssoConfigs, users, orgs, spaces, spaceMembers, baUser, baSession } from '../db/index.js';
+import { createAuthSession, createAuthUser } from '../repositories/auth-accounts.js';
+import { findSsoConfigByEmailDomainAcrossOrgs, getSsoConfig } from '../repositories/sso-configs.js';
+import type { SsoConfigRow } from '../repositories/sso-configs.js';
+import { createAppUser, findAuthUserByEmailAcrossOrgs } from '../repositories/team.js';
+import { findUserByEmailAcrossOrgs, getUserById } from '../repositories/users.js';
 import { randomBytes } from 'crypto';
 import { getAuth } from '../auth.js';
 import { webAppUrl } from '../lib/web-url.js';
@@ -20,7 +23,7 @@ export const samlRoute = new Hono();
 const APP_URL = webAppUrl('http://localhost:3000');
 const BASE_URL = process.env['BETTER_AUTH_URL'] ?? 'http://localhost:3001';
 
-function getSaml(orgId: string, config: typeof ssoConfigs.$inferSelect): SAML {
+function getSaml(orgId: string, config: SsoConfigRow): SAML {
   return new SAML({
     callbackUrl: `${BASE_URL}/api/auth/saml/callback/${orgId}`,
     entryPoint: config.idpSsoUrl ?? '',
@@ -38,9 +41,7 @@ samlRoute.get('/discover', async (c) => {
   if (!domain) return c.json({ error: 'Invalid email' }, 400);
 
   const db = getDb();
-  const config = await db.query.ssoConfigs.findFirst({
-    where: eq(ssoConfigs.emailDomain, domain),
-  });
+  const config = await findSsoConfigByEmailDomainAcrossOrgs(db, domain);
 
   if (!config?.idpSsoUrl || !config.idpCertificate) {
     return c.json({ error: 'No SSO configured for this domain' }, 404);
@@ -77,9 +78,7 @@ samlRoute.get('/login/:orgId', async (c) => {
   const orgId = c.req.param('orgId');
   const db = getDb();
 
-  const config = await db.query.ssoConfigs.findFirst({
-    where: eq(ssoConfigs.orgId, orgId),
-  });
+  const config = await getSsoConfig(db, orgId);
 
   if (!config?.idpSsoUrl || !config.idpCertificate) {
     return c.json({ error: 'SAML SSO is not configured for this organisation' }, 400);
@@ -95,9 +94,7 @@ samlRoute.post('/callback/:orgId', async (c) => {
   const orgId = c.req.param('orgId');
   const db = getDb();
 
-  const config = await db.query.ssoConfigs.findFirst({
-    where: eq(ssoConfigs.orgId, orgId),
-  });
+  const config = await getSsoConfig(db, orgId);
 
   if (!config?.idpSsoUrl || !config.idpCertificate) {
     return c.redirect(`${APP_URL}/sign-in?error=saml_not_configured`);
@@ -122,17 +119,13 @@ samlRoute.post('/callback/:orgId', async (c) => {
   if (!email) return c.redirect(`${APP_URL}/sign-in?error=saml_no_email`);
 
   // Find or create the user
-  let existingBaUser = await db.query.baUser.findFirst({
-    where: eq(baUser.email, email),
-  });
+  let existingBaUser = await findAuthUserByEmailAcrossOrgs(db, email);
 
   const auth = getAuth();
 
   if (!existingBaUser) {
     // First-time SAML login — check if a placeholder user was provisioned via SCIM
-    const scimUser = await db.query.users.findFirst({
-      where: eq(users.email, email),
-    });
+    const scimUser = await findUserByEmailAcrossOrgs(db, email);
 
     if (scimUser && scimUser.orgId !== orgId) {
       return c.redirect(`${APP_URL}/sign-in?error=org_mismatch`);
@@ -142,22 +135,11 @@ samlRoute.post('/callback/:orgId', async (c) => {
     const userId = scimUser?.id ?? randomBytes(16).toString('hex');
     const displayName = (profile?.['displayName'] as string | undefined) ?? email.split('@')[0] ?? 'User';
 
-    await db.insert(baUser).values({
-      id: userId,
-      name: displayName,
-      email,
-      emailVerified: true,
-    });
+    await createAuthUser(db, { id: userId, name: displayName, email, emailVerified: true });
 
     if (!scimUser) {
       // Not SCIM-provisioned — create app user and bootstrap org membership
-      await db.insert(users).values({
-        id: userId,
-        email,
-        name: displayName,
-        orgId,
-        orgRole: null,
-      });
+      await createAppUser(db, { id: userId, email, name: displayName, orgId, orgRole: null });
     }
 
     existingBaUser = {
@@ -174,7 +156,7 @@ samlRoute.post('/callback/:orgId', async (c) => {
     };
   } else {
     // Verify they belong to this org
-    const appUser = await db.query.users.findFirst({ where: eq(users.id, existingBaUser.id) });
+    const appUser = await getUserById(db, existingBaUser.id);
     if (appUser && appUser.orgId !== orgId) {
       return c.redirect(`${APP_URL}/sign-in?error=org_mismatch`);
     }
@@ -186,7 +168,7 @@ samlRoute.post('/callback/:orgId', async (c) => {
   if (!existingBaUser) return c.redirect(`${APP_URL}/sign-in?error=saml_user_missing`);
 
   try {
-    await db.insert(baSession).values({
+    await createAuthSession(db, {
       id: randomBytes(16).toString('hex'),
       token: sessionToken,
       userId: existingBaUser.id,

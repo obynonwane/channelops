@@ -51,10 +51,12 @@ vi.mock('../database.js', () => ({ getDb: () => db }));
 vi.mock('../middleware/org-context.js', () => ({
   orgContext: vi.fn(async (c: { set: (k: string, v: string) => void }, next: () => Promise<void>) => {
     c.set('orgId', 'org-1');
+    c.set('orgRole', 'org_owner');
     await next();
   }),
 }));
-vi.mock('../repositories/spaces.js', () => ({
+vi.mock('../repositories/spaces.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   getSpace: vi.fn(),
   listSpacesForUser: vi.fn(),
   createSpace: vi.fn(),

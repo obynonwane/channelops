@@ -23,12 +23,14 @@ vi.mock('../db/index.js', () => ({
   partners: {},
   channels: {},
   platformConnections: {},
+  spaces: {},
 }));
 
 vi.mock('../database.js', () => ({
   getDb: vi.fn(() => ({
     select: mockSelect,
     insert: mockInsert,
+    query: { spaces: { findFirst: vi.fn(async () => ({ id: 'space-1', orgId: 'org-1' })) } },
   })),
 }));
 

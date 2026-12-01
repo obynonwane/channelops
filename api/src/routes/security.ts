@@ -9,6 +9,7 @@ import { deleteSsoConfig, getSsoConfig, saveSsoConfig } from '../repositories/ss
 import { getUserOrgRole } from '../repositories/users.js';
 import { orgContext } from '../middleware/org-context.js';
 import { getAuth } from '../auth.js';
+import { fetchPublicHttpsText } from '../lib/safe-fetch.js';
 import type { HonoEnv } from '../hono-types.js';
 
 export const securityRoute = new Hono<HonoEnv>();
@@ -129,19 +130,17 @@ securityRoute.put('/sso', zValidator('json', ssoConfigSchema), async (c) => {
 
   if (body.idpMetadataUrl) {
     try {
-      const res = await fetch(body.idpMetadataUrl);
-      if (res.ok) {
-        resolvedMetadataXml = await res.text();
-        // Basic XML parsing for common fields
-        const entityMatch = resolvedMetadataXml.match(/entityID="([^"]+)"/);
-        const ssoMatch = resolvedMetadataXml.match(/SingleSignOnService[^>]+Location="([^"]+)"/);
-        const certMatch = resolvedMetadataXml.match(/<X509Certificate[^>]*>([^<]+)<\/X509Certificate>/);
-        if (entityMatch?.[1]) resolvedEntityId = entityMatch[1];
-        if (ssoMatch?.[1]) resolvedSsoUrl = ssoMatch[1];
-        if (certMatch?.[1]) resolvedCertificate = certMatch[1].trim();
-      }
-    } catch {
-      return c.json({ error: 'Failed to fetch IdP metadata URL' }, 400);
+      resolvedMetadataXml = await fetchPublicHttpsText(body.idpMetadataUrl);
+      // Basic XML parsing for common fields
+      const entityMatch = resolvedMetadataXml.match(/entityID="([^"]+)"/);
+      const ssoMatch = resolvedMetadataXml.match(/SingleSignOnService[^>]+Location="([^"]+)"/);
+      const certMatch = resolvedMetadataXml.match(/<X509Certificate[^>]*>([^<]+)<\/X509Certificate>/);
+      if (entityMatch?.[1]) resolvedEntityId = entityMatch[1];
+      if (ssoMatch?.[1]) resolvedSsoUrl = ssoMatch[1];
+      if (certMatch?.[1]) resolvedCertificate = certMatch[1].trim();
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : 'Failed to fetch IdP metadata URL';
+      return c.json({ error: `Could not read the IdP metadata address. ${reason}` }, 400);
     }
   }
 

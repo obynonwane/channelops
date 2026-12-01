@@ -14,6 +14,11 @@ api ceiling (`--max-warnings`), with the warning mix, measured by `npx eslint .`
 | Batch B5: 7 route files moved | 171 | 87 | 4 | 80 |
 | Batch B6: 4 route files moved | 163 | 87 | 4 | 72 |
 | Batch B7: 3 route files moved | 156 | 87 | 4 | 65 |
+| Batch B8: 2 route files moved | 151 | 87 | 4 | 60 |
+| Batch B9: 3 route files moved | 145 | 87 | 4 | 54 |
+| Batch B10: 3 route files moved | 139 | 87 | 4 | 48 |
+| Batch B11: 2 route files moved | 135 | 87 | 4 | 44 |
+| Batch B12: 2 route files moved | 130 | 87 | 4 | 39 |
 
 Batch A moved the queries out of ai, audit, me, push, unsubscribe, link-tracking, emergency-stop, health, whatsapp-profile and the
 discord, google-chat, mattermost, rocketchat and teams connectors (25 warnings fewer). What is left in those files that are still
@@ -45,3 +50,17 @@ with the LINE, Viber and WhatsApp routes (kind `sms`). billing is next (Stripe-h
 
 Batch B7 moved billing, analytics (ten aggregate queries, mapping left in the route) and managed-bots (customer queries in `managed-bot-requests.ts`, staff
 queries in `repositories/admin/managed-bots.ts`), 7 warnings fewer, all covered by existing tests.
+
+Batch B8 moved partners and channels (5 warnings fewer), both covered by tests. `channels-route.test.ts` mocked the whole channels repository, so its mock now
+keeps the real functions it does not list (the same fix as the credit routes).
+
+Batch B9 moved spaces, branding and endpoint-monitors. spaces had mock-based tests for only part of its endpoints, and branding for most; tests for the
+uncovered endpoints (spaces members, approval settings, archive, unarchive, cross-space send; branding email-domain verify and delete, custom-domain
+get, verify and delete) were written first-class and pass on both the old and the new code.
+
+Batch B10 moved saml, portal and ask, all three untested before: each got a test file first, run against the old code and again after the move (saml-route 8,
+portal-route 8, ask-route 5).
+
+Batch B11 moved crm and sms-registration, both untested before: each got a test file first, passing on the old and the new code (crm-route 11, sms-registration-route 12).
+
+Batch B12 moved mcp and import, both untested before: each got a test file first, passing on the old and the new code (mcp-route 11, import-route 11).

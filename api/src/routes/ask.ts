@@ -1,20 +1,10 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { zValidator } from '@hono/zod-validator';
-import { and, eq, gte, count, sql, inArray } from 'drizzle-orm';
 import Anthropic from '@anthropic-ai/sdk';
 import { orgContext } from '../middleware/org-context.js';
 import { getDb } from '../database.js';
-import {
-  orgs,
-  announcements,
-  deliveryLog,
-  partners,
-  channels,
-  monitoredMessages,
-  frequencyLog,
-  askLog,
-} from '../db/schema.js';
+import { loadWorkspaceSnapshotData, recordAsk } from '../repositories/workspace-snapshot.js';
 import type { HonoEnv } from '../hono-types.js';
 
 const askSchema = z.object({
@@ -32,65 +22,8 @@ askRoute.post('/', zValidator('json', askSchema), async (c) => {
   const orgId = c.get('orgId');
 
   const db = getDb();
-  const org = await db.query.orgs.findFirst({ where: eq(orgs.id, orgId) });
-
-  const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-  const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-
-  // Recent announcements (last 30 days)
-  const recentAnnouncements = await db.query.announcements.findMany({
-    where: and(
-      eq(announcements.orgId, orgId),
-      gte(announcements.createdAt, thirtyDaysAgo),
-      ...(spaceId ? [eq(announcements.spaceId, spaceId)] : []),
-    ),
-    columns: {
-      id: true,
-      title: true,
-      emailSubject: true,
-      status: true,
-      createdAt: true,
-      sendAt: true,
-    },
-    limit: 50,
-  });
-
-  // Delivery stats per announcement
-  const announcementIds = recentAnnouncements.map((a) => a.id);
-  const deliveryStats =
-    announcementIds.length > 0
-      ? await db
-          .select({
-            announcementId: deliveryLog.announcementId,
-            total: count(),
-            delivered: sql<number>`cast(count(*) filter (where ${deliveryLog.status} = 'sent' or ${deliveryLog.status} = 'delivered') as int)`,
-            failed: sql<number>`cast(count(*) filter (where ${deliveryLog.status} = 'failed' or ${deliveryLog.status} = 'permanently_failed') as int)`,
-            pending: sql<number>`cast(count(*) filter (where ${deliveryLog.status} = 'pending' or ${deliveryLog.status} = 'sending') as int)`,
-          })
-          .from(deliveryLog)
-          .where(inArray(deliveryLog.announcementId, announcementIds))
-          .groupBy(deliveryLog.announcementId)
-      : [];
-
-  // Totals
-  const [partnerCount] = await db.select({ total: count() }).from(partners).where(eq(partners.orgId, orgId));
-
-  const [channelCount] = await db.select({ total: count() }).from(channels).where(eq(channels.orgId, orgId));
-
-  const [openConvs] = await db
-    .select({ total: count() })
-    .from(monitoredMessages)
-    .where(and(eq(monitoredMessages.orgId, orgId), eq(monitoredMessages.status, 'pending')));
-
-  const [resolvedConvs] = await db
-    .select({ total: count() })
-    .from(monitoredMessages)
-    .where(and(eq(monitoredMessages.orgId, orgId), eq(monitoredMessages.status, 'resolved')));
-
-  const [freqHits] = await db
-    .select({ total: count() })
-    .from(frequencyLog)
-    .where(and(eq(frequencyLog.orgId, orgId), gte(frequencyLog.sentAt, sevenDaysAgo)));
+  const { org, recentAnnouncements, deliveryStats, partnerCount, channelCount, openConvs, resolvedConvs, freqHits } =
+    await loadWorkspaceSnapshotData(db, orgId, spaceId);
 
   const snapshot = {
     org: { name: org?.name, plan: org?.plan },
@@ -156,13 +89,7 @@ Today's date: ${new Date().toISOString().split('T')[0]}`,
     return c.json({ error: `AI assistant failed: ${msg}` }, 502);
   }
 
-  await db.insert(askLog).values({
-    orgId,
-    ...(spaceId && { spaceId }),
-    userId,
-    question,
-    answer,
-  });
+  await recordAsk(db, { orgId, ...(spaceId && { spaceId }), userId, question, answer });
 
   return c.json({ answer, queryType: 'nl_workspace_query' });
 });
