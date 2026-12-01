@@ -124,3 +124,66 @@ export async function listLiveChannelExternalIds(db: Db, orgId: string, platform
     .from(channels)
     .where(and(eq(channels.orgId, orgId), eq(channels.platform, platform), eq(channels.env, 'live')));
 }
+
+export async function getChannel(db: Db, orgId: string, id: string) {
+  return db.query.channels.findFirst({ where: and(eq(channels.id, id), eq(channels.orgId, orgId)) });
+}
+
+export async function updateChannel(
+  db: Db,
+  orgId: string,
+  id: string,
+  changes: Partial<
+    Pick<typeof channels.$inferInsert, 'name' | 'env' | 'monitor' | 'sendOnly' | 'noiseThreshold' | 'partnerId'>
+  >,
+) {
+  const [updated] = await db
+    .update(channels)
+    .set(changes)
+    .where(and(eq(channels.id, id), eq(channels.orgId, orgId)))
+    .returning();
+  return updated;
+}
+
+export async function deleteChannel(db: Db, orgId: string, id: string) {
+  await db.delete(channels).where(and(eq(channels.id, id), eq(channels.orgId, orgId)));
+}
+
+// Space assignments have no organisation column: callers check the channel's organisation first.
+
+export async function getChannelSpaceAssignment(db: Db, channelId: string, spaceId: string) {
+  return db.query.channelSpaceAssignments.findFirst({
+    where: and(eq(channelSpaceAssignments.channelId, channelId), eq(channelSpaceAssignments.spaceId, spaceId)),
+  });
+}
+
+export async function createChannelSpaceAssignment(
+  db: Db,
+  data: { channelId: string; spaceId: string; isPrimary: boolean; shareMode?: string; assignedBy: string },
+) {
+  const [assignment] = await db
+    .insert(channelSpaceAssignments)
+    .values({
+      channelId: data.channelId,
+      spaceId: data.spaceId,
+      isPrimary: data.isPrimary,
+      ...(data.shareMode !== undefined && { shareMode: data.shareMode }),
+      assignedBy: data.assignedBy,
+    })
+    .returning();
+  return assignment;
+}
+
+export async function removeChannelSpaceAssignment(db: Db, channelId: string, spaceId: string) {
+  await db
+    .delete(channelSpaceAssignments)
+    .where(and(eq(channelSpaceAssignments.channelId, channelId), eq(channelSpaceAssignments.spaceId, spaceId)));
+}
+
+/** Clears the circuit breaker so sends resume. The caller has checked the channel's organisation. */
+export async function resetChannelCircuit(db: Db, channelId: string) {
+  await db
+    .update(channelHealth)
+    .set({ circuitOpen: false, circuitOpenAt: null, circuitOpenReason: null, failureCount24h: 0, status: 'connected' })
+    .where(eq(channelHealth.channelId, channelId));
+}

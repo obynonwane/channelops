@@ -1,6 +1,8 @@
-import { and, eq } from 'drizzle-orm';
-import { partners } from '../db/index.js';
+import { and, count, eq, gte, sql } from 'drizzle-orm';
+import { channelHealth, channels, frequencyLog, partnerPortalTokens, partners } from '../db/schema.js';
 import type { Db } from '../db/index.js';
+
+export type EngagementStatus = 'active' | 'at_risk' | 'inactive';
 
 /** Returns whether the partner exists in the organisation. */
 export async function setPartnerLanguage(
@@ -15,4 +17,113 @@ export async function setPartnerLanguage(
     .where(and(eq(partners.id, partnerId), eq(partners.orgId, orgId)))
     .returning({ id: partners.id });
   return !!updated;
+}
+
+/** Partners in one space with how many channels each has, optionally only one engagement status. */
+export async function listPartnersWithChannelCount(db: Db, orgId: string, spaceId: string, engagement?: string) {
+  const conditions = [eq(partners.orgId, orgId), eq(partners.spaceId, spaceId)];
+  if (engagement && ['active', 'at_risk', 'inactive'].includes(engagement)) {
+    conditions.push(eq(partners.engagementStatus, engagement));
+  }
+  return db
+    .select({
+      id: partners.id,
+      name: partners.name,
+      meta: partners.meta,
+      createdAt: partners.createdAt,
+      engagementStatus: partners.engagementStatus,
+      lastContactedAt: partners.lastContactedAt,
+      channelCount: sql<number>`count(${channels.id})::int`,
+    })
+    .from(partners)
+    .leftJoin(channels, eq(channels.partnerId, partners.id))
+    .where(and(...conditions))
+    .groupBy(partners.id)
+    .orderBy(partners.name);
+}
+
+export async function getPartner(db: Db, orgId: string, id: string) {
+  return db.query.partners.findFirst({ where: and(eq(partners.id, id), eq(partners.orgId, orgId)) });
+}
+
+export async function listPartnerChannels(db: Db, orgId: string, partnerId: string) {
+  return db.query.channels.findMany({ where: and(eq(channels.partnerId, partnerId), eq(channels.orgId, orgId)) });
+}
+
+export async function createPartner(
+  db: Db,
+  data: { orgId: string; spaceId: string; name: string; meta: Record<string, unknown> },
+) {
+  const [created] = await db.insert(partners).values(data).returning();
+  return created;
+}
+
+export async function updatePartner(
+  db: Db,
+  orgId: string,
+  id: string,
+  changes: { name?: string; meta: Record<string, unknown> },
+) {
+  const [updated] = await db
+    .update(partners)
+    .set(changes)
+    .where(and(eq(partners.id, id), eq(partners.orgId, orgId)))
+    .returning();
+  return updated;
+}
+
+export async function deletePartner(db: Db, orgId: string, id: string) {
+  await db.delete(partners).where(and(eq(partners.id, id), eq(partners.orgId, orgId)));
+}
+
+/** The caller has checked the partner's organisation; frequency rows have no organisation column of their own. */
+export async function countPartnerSendsSince(db: Db, partnerId: string, since: Date): Promise<number> {
+  const [row] = await db
+    .select({ n: count() })
+    .from(frequencyLog)
+    .where(and(eq(frequencyLog.partnerId, partnerId), gte(frequencyLog.sentAt, since)));
+  return Number(row?.n ?? 0);
+}
+
+/** The caller has checked the partner's organisation. */
+export async function getPartnerPortalToken(db: Db, partnerId: string) {
+  return db.query.partnerPortalTokens.findFirst({ where: eq(partnerPortalTokens.partnerId, partnerId) });
+}
+
+export async function createPartnerPortalToken(db: Db, orgId: string, partnerId: string, token: string) {
+  const [created] = await db.insert(partnerPortalTokens).values({ orgId, partnerId, token }).returning();
+  return created;
+}
+
+/** Replaces the partner's portal token (creating it if there is none). */
+export async function replacePartnerPortalToken(db: Db, orgId: string, partnerId: string, token: string) {
+  await db
+    .insert(partnerPortalTokens)
+    .values({ orgId, partnerId, token })
+    .onConflictDoUpdate({ target: partnerPortalTokens.partnerId, set: { token, createdAt: new Date() } });
+}
+
+/** Marks the channel disconnected in its health record. The caller has checked the channel's organisation. */
+export async function markChannelDisconnected(db: Db, channelId: string) {
+  await db
+    .insert(channelHealth)
+    .values({ channelId, status: 'disconnected', disconnectedAt: new Date() })
+    .onConflictDoUpdate({
+      target: channelHealth.channelId,
+      set: { status: 'disconnected', disconnectedAt: new Date() },
+    });
+}
+
+export async function suppressPartner(db: Db, orgId: string, id: string, meta: Record<string, unknown>) {
+  await db
+    .update(partners)
+    .set({ meta })
+    .where(and(eq(partners.id, id), eq(partners.orgId, orgId)));
+}
+
+export async function markContactVerificationSent(db: Db, orgId: string, id: string) {
+  await db
+    .update(partners)
+    .set({ contactVerificationSentAt: new Date() })
+    .where(and(eq(partners.id, id), eq(partners.orgId, orgId)));
 }

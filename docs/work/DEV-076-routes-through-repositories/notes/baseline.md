@@ -14,6 +14,7 @@ api ceiling (`--max-warnings`), with the warning mix, measured by `npx eslint .`
 | Batch B5: 7 route files moved | 171 | 87 | 4 | 80 |
 | Batch B6: 4 route files moved | 163 | 87 | 4 | 72 |
 | Batch B7: 3 route files moved | 156 | 87 | 4 | 65 |
+| Batch B8: 2 route files moved | 151 | 87 | 4 | 60 |
 
 Batch A moved the queries out of ai, audit, me, push, unsubscribe, link-tracking, emergency-stop, health, whatsapp-profile and the
 discord, google-chat, mattermost, rocketchat and teams connectors (25 warnings fewer). What is left in those files that are still
@@ -45,3 +46,6 @@ with the LINE, Viber and WhatsApp routes (kind `sms`). billing is next (Stripe-h
 
 Batch B7 moved billing, analytics (ten aggregate queries, mapping left in the route) and managed-bots (customer queries in `managed-bot-requests.ts`, staff
 queries in `repositories/admin/managed-bots.ts`), 7 warnings fewer, all covered by existing tests.
+
+Batch B8 moved partners and channels (5 warnings fewer), both covered by tests. `channels-route.test.ts` mocked the whole channels repository, so its mock now
+keeps the real functions it does not list (the same fix as the credit routes).

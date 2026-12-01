@@ -216,3 +216,20 @@ Per-query `orgId` check (requirement 10):
   newest-user contact, all used only by the admin-token handlers.
 - Finding, not changed here: the billing endpoints have no role check, so any member can start, confirm or cancel a subscription (#148, p2).
 - Tests: the existing billing, analytics and managed-bots tests pass unchanged. Lint ceiling 163 to 156.
+
+## Batch B8 (2 routes), checked locally
+
+Moved partners and channels. New: `channel-stats`; additions to partners, channels (`getChannel`, `updateChannel`, space assignments, circuit reset),
+reusing `getSpace`, `getOrg` and `getPlatformConnection`.
+
+Per-query `orgId` check (requirement 10):
+
+- Copied unchanged: partner list, get, create, update, delete, portal-token and remove queries; channel get, patch, delete and the onboarding kit.
+- Tightened, same behaviour: partner delete and verify-contact updates, the channels-of-a-partner read in delete (it had no `orgId`), and the platform
+  connection read in the onboarding kit now filter by `orgId`.
+- Children without an organisation column (`channel_space_assignments`, `frequency_log`, `partner_portal_tokens` reads) stay scoped through the
+  partner or channel the route checked; the repository comments say so.
+- Findings, fixed in the next commit: `POST /api/channels/:channelId/assign` never checked the channel or the space belongs to the organisation,
+  and `POST /api/channels/:channelId/spaces` checked the channel but not the space, so a user could attach their channel to another
+  organisation's space (or another organisation's channel to theirs); `PATCH /api/channels/:channelId` accepted any `partnerId`.
+- Tests: the existing partners and channels tests pass; `channels-route.test.ts` needed its repository mock widened. Lint ceiling 156 to 151.

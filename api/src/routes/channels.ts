@@ -1,20 +1,24 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import { eq, and, sql, count } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import {
-  channels,
-  channelSpaceAssignments,
-  channelHealth,
-  platformConnections,
-  orgs,
-  deliveryLog,
-  announcementAcks,
-} from '../db/index.js';
 import { orgContext } from '../middleware/org-context.js';
 import { checkChannelLimit } from '../middleware/plan-limits.js';
-import { getChannelsByOrg, getChannelsBySpace, assignChannelToSpace } from '../repositories/channels.js';
+import {
+  assignChannelToSpace,
+  createChannelSpaceAssignment,
+  deleteChannel,
+  getChannel,
+  getChannelSpaceAssignment,
+  getChannelsByOrg,
+  getChannelsBySpace,
+  removeChannelSpaceAssignment,
+  resetChannelCircuit,
+  updateChannel,
+} from '../repositories/channels.js';
+import { countChannelConfirmations, getChannelDeliveryStats } from '../repositories/channel-stats.js';
+import { getOrg } from '../repositories/orgs.js';
+import { getPlatformConnection } from '../repositories/platform-connections.js';
 import type { HonoEnv } from '../hono-types.js';
 
 export const channelsRoute = new Hono<HonoEnv>();
@@ -71,23 +75,17 @@ channelsRoute.patch('/:channelId', zValidator('json', patchChannelSchema), async
   const body = c.req.valid('json');
   const db = getDb();
 
-  const existing = await db.query.channels.findFirst({
-    where: and(eq(channels.id, channelId), eq(channels.orgId, orgId)),
-  });
+  const existing = await getChannel(db, orgId, channelId);
   if (!existing) return c.json({ error: 'Channel not found' }, 404);
 
-  const [updated] = await db
-    .update(channels)
-    .set({
-      ...(body.name !== undefined && { name: body.name }),
-      ...(body.env !== undefined && { env: body.env }),
-      ...(body.monitor !== undefined && { monitor: body.monitor }),
-      ...(body.sendOnly !== undefined && { sendOnly: body.sendOnly }),
-      ...(body.noiseThreshold !== undefined && { noiseThreshold: body.noiseThreshold }),
-      ...(body.partnerId !== undefined && { partnerId: body.partnerId }),
-    })
-    .where(and(eq(channels.id, channelId), eq(channels.orgId, orgId)))
-    .returning();
+  const updated = await updateChannel(db, orgId, channelId, {
+    ...(body.name !== undefined && { name: body.name }),
+    ...(body.env !== undefined && { env: body.env }),
+    ...(body.monitor !== undefined && { monitor: body.monitor }),
+    ...(body.sendOnly !== undefined && { sendOnly: body.sendOnly }),
+    ...(body.noiseThreshold !== undefined && { noiseThreshold: body.noiseThreshold }),
+    ...(body.partnerId !== undefined && { partnerId: body.partnerId }),
+  });
 
   return c.json({ channel: updated });
 });
@@ -98,12 +96,10 @@ channelsRoute.delete('/:channelId', async (c) => {
   const channelId = c.req.param('channelId');
   const db = getDb();
 
-  const existing = await db.query.channels.findFirst({
-    where: and(eq(channels.id, channelId), eq(channels.orgId, orgId)),
-  });
+  const existing = await getChannel(db, orgId, channelId);
   if (!existing) return c.json({ error: 'Channel not found' }, 404);
 
-  await db.delete(channels).where(and(eq(channels.id, channelId), eq(channels.orgId, orgId)));
+  await deleteChannel(db, orgId, channelId);
   return c.json({ deleted: true });
 });
 
@@ -123,26 +119,19 @@ channelsRoute.post('/:channelId/spaces', zValidator('json', channelSpaceSchema),
   const { spaceId, isPrimary, shareMode } = c.req.valid('json');
   const db = getDb();
 
-  const channel = await db.query.channels.findFirst({
-    where: and(eq(channels.id, channelId), eq(channels.orgId, orgId)),
-  });
+  const channel = await getChannel(db, orgId, channelId);
   if (!channel) return c.json({ error: 'Channel not found' }, 404);
 
-  const existing = await db.query.channelSpaceAssignments.findFirst({
-    where: and(eq(channelSpaceAssignments.channelId, channelId), eq(channelSpaceAssignments.spaceId, spaceId)),
-  });
+  const existing = await getChannelSpaceAssignment(db, channelId, spaceId);
   if (existing) return c.json({ error: 'Channel already assigned to this space' }, 409);
 
-  const [assignment] = await db
-    .insert(channelSpaceAssignments)
-    .values({
-      channelId,
-      spaceId,
-      isPrimary,
-      ...(shareMode !== undefined && { shareMode }),
-      assignedBy: userId,
-    })
-    .returning();
+  const assignment = await createChannelSpaceAssignment(db, {
+    channelId,
+    spaceId,
+    isPrimary,
+    ...(shareMode !== undefined && { shareMode }),
+    assignedBy: userId,
+  });
 
   return c.json({ assignment }, 201);
 });
@@ -154,19 +143,13 @@ channelsRoute.delete('/:channelId/spaces/:spaceId', async (c) => {
   const spaceId = c.req.param('spaceId');
   const db = getDb();
 
-  const channel = await db.query.channels.findFirst({
-    where: and(eq(channels.id, channelId), eq(channels.orgId, orgId)),
-  });
+  const channel = await getChannel(db, orgId, channelId);
   if (!channel) return c.json({ error: 'Channel not found' }, 404);
 
-  const existing = await db.query.channelSpaceAssignments.findFirst({
-    where: and(eq(channelSpaceAssignments.channelId, channelId), eq(channelSpaceAssignments.spaceId, spaceId)),
-  });
+  const existing = await getChannelSpaceAssignment(db, channelId, spaceId);
   if (!existing) return c.json({ error: 'Assignment not found' }, 404);
 
-  await db
-    .delete(channelSpaceAssignments)
-    .where(and(eq(channelSpaceAssignments.channelId, channelId), eq(channelSpaceAssignments.spaceId, spaceId)));
+  await removeChannelSpaceAssignment(db, channelId, spaceId);
 
   return c.json({ deleted: true });
 });
@@ -177,18 +160,11 @@ channelsRoute.get('/:channelId/onboarding-kit', async (c) => {
   const channelId = c.req.param('channelId');
   const db = getDb();
 
-  const channel = await db.query.channels.findFirst({
-    where: and(eq(channels.id, channelId), eq(channels.orgId, orgId)),
-  });
+  const channel = await getChannel(db, orgId, channelId);
   if (!channel) return c.json({ error: 'Channel not found' }, 404);
 
-  const conn = await db.query.platformConnections.findFirst({
-    where: eq(platformConnections.id, channel.platformConnectionId),
-  });
-  const org = await db.query.orgs.findFirst({
-    where: eq(orgs.id, orgId),
-    columns: { name: true, displayName: true },
-  });
+  const conn = await getPlatformConnection(db, channel.platformConnectionId, orgId);
+  const org = await getOrg(db, orgId);
   const orgName = org?.displayName ?? org?.name ?? 'Your partner';
   const connMeta = conn?.meta as Record<string, string> | null;
 
@@ -271,32 +247,17 @@ channelsRoute.get('/:id/effectiveness', async (c) => {
   const channelId = c.req.param('id');
   const db = getDb();
 
-  const channel = await db.query.channels.findFirst({
-    where: and(eq(channels.id, channelId), eq(channels.orgId, orgId)),
-    columns: { id: true },
-  });
+  const channel = await getChannel(db, orgId, channelId);
   if (!channel) return c.json({ error: 'Channel not found' }, 404);
 
   try {
-    const [stats] = await db
-      .select({
-        total: count(deliveryLog.id),
-        delivered: sql<number>`sum(case when ${deliveryLog.status} = 'sent' then 1 else 0 end)`,
-        failed: sql<number>`sum(case when ${deliveryLog.status} in ('failed','permanently_failed') then 1 else 0 end)`,
-      })
-      .from(deliveryLog)
-      .where(eq(deliveryLog.channelId, channelId));
+    const stats = await getChannelDeliveryStats(db, channelId);
 
     const total = Number(stats?.total ?? 0);
     const delivered = Number(stats?.delivered ?? 0);
     const deliveredRate = total > 0 ? delivered / total : 1;
 
-    const [ackStats] = await db
-      .select({ confirmed: count(announcementAcks.id) })
-      .from(announcementAcks)
-      .where(and(eq(announcementAcks.channelId, channelId), sql`${announcementAcks.status} = 'acknowledged'`));
-
-    const confirmed = Number(ackStats?.confirmed ?? 0);
+    const confirmed = await countChannelConfirmations(db, channelId);
     const confirmationRate = delivered > 0 ? Math.min(confirmed / delivered, 1) : 0;
 
     const score = Math.round(deliveredRate * 60 + confirmationRate * 40);
@@ -313,22 +274,10 @@ channelsRoute.post('/:id/reset-circuit', async (c) => {
   const channelId = c.req.param('id');
   const db = getDb();
 
-  const channel = await db.query.channels.findFirst({
-    where: and(eq(channels.id, channelId), eq(channels.orgId, orgId)),
-    columns: { id: true },
-  });
+  const channel = await getChannel(db, orgId, channelId);
   if (!channel) return c.json({ error: 'Channel not found' }, 404);
 
-  await db
-    .update(channelHealth)
-    .set({
-      circuitOpen: false,
-      circuitOpenAt: null,
-      circuitOpenReason: null,
-      failureCount24h: 0,
-      status: 'connected',
-    })
-    .where(eq(channelHealth.channelId, channelId));
+  await resetChannelCircuit(db, channelId);
 
   return c.json({ reset: true });
 });

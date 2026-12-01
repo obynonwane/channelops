@@ -22,7 +22,12 @@ const getChannelsBySpace = vi.fn();
 const assignChannelToSpace = vi.fn();
 const checkChannelLimit = vi.fn().mockResolvedValue(undefined);
 
-vi.mock('../repositories/channels.js', () => ({ getChannelsByOrg, getChannelsBySpace, assignChannelToSpace }));
+vi.mock('../repositories/channels.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  getChannelsByOrg,
+  getChannelsBySpace,
+  assignChannelToSpace,
+}));
 vi.mock('../middleware/plan-limits.js', () => ({ checkChannelLimit }));
 
 const db = {
