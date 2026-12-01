@@ -3,7 +3,7 @@ import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { eq, and, inArray } from 'drizzle-orm';
 import { getDb } from '../../database.js';
-import { platformConnections, channels, channelHealth, users, orgs, encryptSecret } from '../../db/index.js';
+import { platformConnections, channels, channelHealth, users, orgs } from '../../db/index.js';
 import { orgContext } from '../../middleware/org-context.js';
 import {
   getSharedBotInfo,
@@ -19,6 +19,7 @@ import {
 } from '../../services/telegram-connector.js';
 import type { HonoEnv } from '../../hono-types.js';
 import { apiPublicUrl } from '../../lib/public-url.js';
+import { encryptSecret } from '../../lib/secrets.js';
 
 export const telegramRoute = new Hono<HonoEnv>();
 

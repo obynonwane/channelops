@@ -3,9 +3,9 @@ import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { getDb } from '../database.js';
 import { orgContext } from '../middleware/org-context.js';
-import { decryptSecret } from '../db/index.js';
 import { getWhatsAppConnection } from '../repositories/platform-connections.js';
 import type { HonoEnv } from '../hono-types.js';
+import { decryptSecret } from '../lib/secrets.js';
 
 const META_API = 'https://graph.facebook.com/v19.0';
 

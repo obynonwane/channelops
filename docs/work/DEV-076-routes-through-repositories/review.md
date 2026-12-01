@@ -314,3 +314,10 @@ organisation column; every handler checks the space or partner against the organ
   can change field definitions and segments.
 - Tests: `personalization-contacts.test.ts` (16) written first, passing on the old and the new code; the existing `personalization.test.ts` (17, real database) passes.
   Lint ceiling 130 to 126.
+
+## Crypto helpers moved to `lib/`
+
+`db/lib/secrets.ts` and `db/lib/oauth-state.ts` became `lib/secrets.ts` and `lib/oauth-state.ts` (no change to their code). `db/index.ts` no longer re-exports them. 23 route
+and service files now import them from `lib/`; three that loaded `decryptSecret` with a dynamic `import('../db/index.js')` import it statically. The nine tests that mocked
+them through `../db/index.js` mock `../lib/secrets.js` and `../lib/oauth-state.js` instead (same functions, same behaviour). `lib/encrypt.ts` (the BYOK key, a different
+format) is separate and untouched. Lint ceiling 126 to 115.

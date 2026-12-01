@@ -3,11 +3,11 @@
  * Actual message sending happens in the worker.
  */
 
-import { encryptSecret } from '../db/index.js';
 import { createPlatformConnection } from '../repositories/platform-connections.js';
 import { upsertChannel } from '../repositories/channels.js';
 import type { Db } from '../db/index.js';
 import { apiPublicUrl } from '../lib/public-url.js';
+import { decryptSecret, encryptSecret } from '../lib/secrets.js';
 
 const getClientId = () => process.env['DISCORD_CLIENT_ID'] ?? '';
 const getClientSecret = () => process.env['DISCORD_CLIENT_SECRET'] ?? '';
@@ -86,7 +86,6 @@ export async function connectDiscordWebhook(
  * Requires the bot token (not available in webhook-only mode — that requires manual steps in Discord).
  */
 export async function regenerateDiscordWebhook(encryptedWebhookUrl: string): Promise<{ newWebhookUrl: string }> {
-  const { decryptSecret } = await import('../db/index.js');
   const webhookUrl = decryptSecret(encryptedWebhookUrl);
 
   // Extract webhook id and token from URL: .../webhooks/{id}/{token}

@@ -8,9 +8,9 @@ import { connectLineChannel } from '../../services/line-connector.js';
 import { getPlatformConnectionsByOrg, deletePlatformConnection } from '../../repositories/platform-connections.js';
 import { platformConnections } from '../../db/index.js';
 import { eq } from 'drizzle-orm';
-import { decryptSecret } from '../../db/index.js';
 import { ingestMessage } from '../../services/monitoring.js';
 import type { HonoEnv } from '../../hono-types.js';
+import { decryptSecret } from '../../lib/secrets.js';
 
 export const lineRoute = new Hono<HonoEnv>();
 

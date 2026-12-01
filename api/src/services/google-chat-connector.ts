@@ -1,8 +1,8 @@
 import crypto from 'node:crypto';
-import { encryptSecret } from '../db/index.js';
 import { createPlatformConnection } from '../repositories/platform-connections.js';
 import { upsertChannel } from '../repositories/channels.js';
 import type { Db } from '../db/index.js';
+import { encryptSecret } from '../lib/secrets.js';
 
 export async function addGoogleChatWebhook(
   db: Db,

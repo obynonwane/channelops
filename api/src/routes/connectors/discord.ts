@@ -1,7 +1,6 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { zValidator } from '@hono/zod-validator';
-import { generateOAuthState, verifyOAuthState } from '../../db/index.js';
 import { getDb } from '../../database.js';
 import { getAuth } from '../../auth.js';
 import { orgContext } from '../../middleware/org-context.js';
@@ -13,9 +12,10 @@ import {
 } from '../../services/discord-connector.js';
 import { getPlatformConnectionsByOrg, getPlatformConnection } from '../../repositories/platform-connections.js';
 import { getUserById } from '../../repositories/users.js';
-import { decryptSecret } from '../../db/index.js';
 import type { HonoEnv } from '../../hono-types.js';
 import { webAppUrl } from '../../lib/web-url.js';
+import { decryptSecret } from '../../lib/secrets.js';
+import { generateOAuthState, verifyOAuthState } from '../../lib/oauth-state.js';
 
 export const discordRoute = new Hono<HonoEnv>();
 

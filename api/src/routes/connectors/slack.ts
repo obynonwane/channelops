@@ -10,7 +10,7 @@ function timingSafeEqual(a: string, b: string): boolean {
   if (bufA.length !== bufB.length) return false;
   return cryptoTimingSafeEqual(bufA, bufB);
 }
-import { generateOAuthState, verifyOAuthState, channels, platformConnections, users } from '../../db/index.js';
+import { channels, platformConnections, users } from '../../db/index.js';
 import { getDb } from '../../database.js';
 import { getAuth } from '../../auth.js';
 import { orgContext } from '../../middleware/org-context.js';
@@ -24,6 +24,8 @@ import { getPlatformConnectionsByOrg, getPlatformConnection } from '../../reposi
 import { assertChannelLimit, countOrgChannels, getOrgPlan, getChannelLimit } from '../../repositories/plan-limits.js';
 import type { HonoEnv } from '../../hono-types.js';
 import { webAppUrl } from '../../lib/web-url.js';
+import { generateOAuthState, verifyOAuthState } from '../../lib/oauth-state.js';
+import { decryptSecret } from '../../lib/secrets.js';
 
 const MONITORING_SCOPES = ['channels:history', 'groups:history'];
 const ACK_SCOPES = ['reactions:read'];
@@ -123,7 +125,6 @@ slackRoute.get('/connections/:id/channels', orgContext, async (c) => {
   const meta = connection.meta as Record<string, string> | null;
   if (!meta?.['token']) return c.json({ error: 'No token on connection' }, 400);
 
-  const { decryptSecret } = await import('../../db/index.js');
   const token = decryptSecret(meta['token']);
   const slackChannels = await listSlackChannels(token);
   return c.json({ channels: slackChannels });

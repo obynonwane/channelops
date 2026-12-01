@@ -14,10 +14,12 @@ vi.mock('@slack/web-api', () => ({
   }),
 }));
 
-vi.mock('../db/index.js', () => ({
+vi.mock('../lib/secrets.js', () => ({
   encryptSecret: (s: string) => `enc:${s}`,
   decryptSecret: (s: string) => s.replace(/^enc:/, ''),
 }));
+
+vi.mock('../db/index.js', () => ({}));
 
 vi.mock('../repositories/platform-connections.js', () => ({
   createPlatformConnection: vi.fn().mockResolvedValue({ id: 'conn-slack-1' }),

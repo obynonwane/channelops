@@ -3,9 +3,9 @@
  * Actual sending happens in the worker.
  */
 
-import { encryptSecret } from '../db/index.js';
 import { createPlatformConnection } from '../repositories/platform-connections.js';
 import type { Db } from '../db/index.js';
+import { encryptSecret } from '../lib/secrets.js';
 
 export async function addSmsNumber(
   db: Db,

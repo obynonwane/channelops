@@ -4,12 +4,13 @@ import { z } from 'zod';
 import crypto from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { getDb } from '../../database.js';
-import { platformConnections, blockList, decryptSecret } from '../../db/index.js';
+import { platformConnections, blockList } from '../../db/index.js';
 import { orgContext } from '../../middleware/org-context.js';
 import { addSmsNumber } from '../../services/sms-connector.js';
 import { getPlatformConnectionsByOrg } from '../../repositories/platform-connections.js';
 import { ingestMessage } from '../../services/monitoring.js';
 import type { HonoEnv } from '../../hono-types.js';
+import { decryptSecret } from '../../lib/secrets.js';
 
 export const smsRoute = new Hono<HonoEnv>();
 

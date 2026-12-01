@@ -5,8 +5,8 @@ import { eq, and } from 'drizzle-orm';
 import { getDb } from '../database.js';
 import { orgContext } from '../middleware/org-context.js';
 import { platformConnections, whatsappTemplates } from '../db/index.js';
-import { decryptSecret } from '../db/index.js';
 import type { HonoEnv } from '../hono-types.js';
+import { decryptSecret } from '../lib/secrets.js';
 
 const META_API = 'https://graph.facebook.com/v19.0';
 

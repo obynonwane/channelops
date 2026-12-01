@@ -1,8 +1,8 @@
-import { encryptSecret } from '../db/index.js';
 import { newWebhookSecret } from './webhook-secret.js';
 import { createPlatformConnection } from '../repositories/platform-connections.js';
 import { upsertChannel } from '../repositories/channels.js';
 import type { Db } from '../db/index.js';
+import { encryptSecret } from '../lib/secrets.js';
 
 const MIN_MATTERMOST_VERSION = '7.0.0';
 

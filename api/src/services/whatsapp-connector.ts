@@ -4,10 +4,10 @@
  * Meta Business Manager. No OAuth flow — credentials are pasted directly.
  */
 
-import { encryptSecret } from '../db/index.js';
 import { createPlatformConnection } from '../repositories/platform-connections.js';
 import { upsertChannel } from '../repositories/channels.js';
 import type { Db } from '../db/index.js';
+import { encryptSecret } from '../lib/secrets.js';
 
 const META_API_BASE = 'https://graph.facebook.com/v19.0';
 
