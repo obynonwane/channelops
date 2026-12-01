@@ -1,9 +1,8 @@
 import { Hono } from 'hono';
 import { streamSSE } from 'hono/streaming';
-import { eq } from 'drizzle-orm';
 import { orgContext } from '../middleware/org-context.js';
 import { getDb } from '../database.js';
-import { users } from '../db/index.js';
+import { getUserById } from '../repositories/users.js';
 import type { HonoEnv } from '../hono-types.js';
 
 type PresenceUser = {
@@ -81,7 +80,7 @@ presenceRoute.use('*', orgContext);
 presenceRoute.post('/join', async (c) => {
   const userId = c.get('userId');
   const db = getDb();
-  const user = await db.query.users.findFirst({ where: eq(users.id, userId) });
+  const user = await getUserById(db, userId);
   const name = user?.name ?? 'Team member';
   const body = await c.req.json<{ announcementId?: string }>();
   const { announcementId } = body;

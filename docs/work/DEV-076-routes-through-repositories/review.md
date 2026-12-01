@@ -78,3 +78,22 @@ message into that organisation (filed as #137).
   a failure to set the org stops the insert and surfaces as an error.
 - Tests: `block-list-repository.test.ts` (transaction-local, order, both failures surface); the existing
   `unsubscribe.test.ts` covers the endpoint against a real database in CI.
+
+## Batch B1 (9 routes), checked locally
+
+Moved the queries of api-keys, dsar, labels, notification-preferences, onboarding, presence, resend-webhook, suppression and
+webhooks into repositories (new: api-keys, labels, notification-preferences, dsar, outbound-webhooks, email-bounces; added to
+block-list, orgs, channels, users). Per-query check of the `orgId` condition (requirement 10):
+
+- Copied unchanged: every list, get and delete in the nine files kept its `orgId` condition.
+- Tightened, same behaviour: five updates and one select that filtered only by an id that had already been read inside the
+  organisation now also filter by `orgId` (dsar completion updates, partner anonymisation, webhook `lastTriggeredAt`, delivery
+  list). The ids come from rows already scoped to the organisation, so results do not change.
+- Cross-organisation, named `...AcrossOrgs`: `hasUserWithEmailDomainInOtherOrgsAcrossOrgs` (onboarding domain check, meant to look
+  at other organisations) and `findChannelByExternalIdAcrossOrgs` (resend bounce webhook).
+- Finding, not changed here: the resend bounce webhook picks the first channel in any organisation whose external id equals the
+  bounced address, so two organisations that share an address can have a bounce recorded, and the address blocked, in the wrong one.
+- presence keeps `getUserById`, the existing lookup by id. Left as a user lookup without `orgId` because the route's caller is
+  already authenticated; the repository comment explains why that function has no `orgId`.
+- Tests: the seven routes' existing tests (68, run against the Supabase test DB) pass; `presence-route.test.ts` and
+  `resend-webhook.test.ts` (10) were written first, pass on the old code and again after the move. Lint ceiling 239 to 221.

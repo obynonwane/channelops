@@ -1,10 +1,9 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import { eq, and } from 'drizzle-orm';
 import { randomBytes, createHash } from 'crypto';
 import { getDb } from '../database.js';
-import { apiKeys } from '../db/index.js';
+import { createApiKey, deleteApiKey, listApiKeys } from '../repositories/api-keys.js';
 import { orgContext } from '../middleware/org-context.js';
 import type { HonoEnv } from '../hono-types.js';
 
@@ -20,7 +19,7 @@ function hashKey(key: string): string {
 apiKeysRoute.get('/', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
-  const rows = await db.select().from(apiKeys).where(eq(apiKeys.orgId, orgId)).orderBy(apiKeys.createdAt);
+  const rows = await listApiKeys(db, orgId);
 
   return c.json({
     keys: rows.map((k) => ({
@@ -50,17 +49,7 @@ apiKeysRoute.post('/', zValidator('json', createSchema), async (c) => {
   const keyHash = hashKey(rawKey);
   const keyPreview = `...${rawKey.slice(-4)}`;
 
-  const [created] = await db
-    .insert(apiKeys)
-    .values({
-      orgId,
-      createdBy: userId,
-      name,
-      scopes,
-      keyHash,
-      keyPreview,
-    })
-    .returning();
+  const created = await createApiKey(db, { orgId, createdBy: userId, name, scopes, keyHash, keyPreview });
 
   if (!created) return c.json({ error: 'Failed to create key' }, 500);
 
@@ -83,11 +72,8 @@ apiKeysRoute.delete('/:id', async (c) => {
   const id = c.req.param('id');
   const db = getDb();
 
-  const deleted = await db
-    .delete(apiKeys)
-    .where(and(eq(apiKeys.id, id), eq(apiKeys.orgId, orgId)))
-    .returning();
+  const deleted = await deleteApiKey(db, orgId, id);
 
-  if (deleted.length === 0) return c.json({ error: 'Key not found' }, 404);
+  if (!deleted) return c.json({ error: 'Key not found' }, 404);
   return c.json({ ok: true });
 });

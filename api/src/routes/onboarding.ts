@@ -1,10 +1,11 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import { sql, eq, and, ne } from 'drizzle-orm';
 import { orgContext } from '../middleware/org-context.js';
 import { getDb } from '../database.js';
-import { channels, users, orgs } from '../db/schema.js';
+import { countChannelsByEnv } from '../repositories/channels.js';
+import { completeOrgSetup, getOnboardingCompletedAt } from '../repositories/orgs.js';
+import { countUsersInOrg, hasUserWithEmailDomainInOtherOrgsAcrossOrgs } from '../repositories/users.js';
 import type { HonoEnv } from '../hono-types.js';
 
 export const onboardingRoute = new Hono<HonoEnv>();
@@ -17,29 +18,10 @@ onboardingRoute.get('/status', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
-  const org = await db.query.orgs.findFirst({
-    where: eq(orgs.id, orgId),
-    columns: { onboardingCompletedAt: true },
-  });
-  const orgSetupComplete = org?.onboardingCompletedAt != null;
-
-  const [chanRow] = await db
-    .select({ n: sql<number>`count(*)::int` })
-    .from(channels)
-    .where(and(eq(channels.orgId, orgId), eq(channels.env, 'live')));
-  const channelConnected = (chanRow?.n ?? 0) > 0;
-
-  const [testRow] = await db
-    .select({ n: sql<number>`count(*)::int` })
-    .from(channels)
-    .where(and(eq(channels.orgId, orgId), eq(channels.env, 'test')));
-  const testSent = (testRow?.n ?? 0) > 0;
-
-  const [memberRow] = await db
-    .select({ n: sql<number>`count(*)::int` })
-    .from(users)
-    .where(eq(users.orgId, orgId));
-  const teammateInvited = (memberRow?.n ?? 1) > 1;
+  const orgSetupComplete = (await getOnboardingCompletedAt(db, orgId)) != null;
+  const channelConnected = (await countChannelsByEnv(db, orgId, 'live')) > 0;
+  const testSent = (await countChannelsByEnv(db, orgId, 'test')) > 0;
+  const teammateInvited = (await countUsersInOrg(db, orgId)) > 1;
 
   const complete = channelConnected && testSent && teammateInvited;
 
@@ -58,11 +40,7 @@ onboardingRoute.patch('/org-setup', zValidator('json', orgSetupSchema), async (c
   const { name, displayName } = c.req.valid('json');
   const db = getDb();
 
-  const [updated] = await db
-    .update(orgs)
-    .set({ name, displayName, onboardingCompletedAt: new Date() })
-    .where(eq(orgs.id, orgId))
-    .returning({ id: orgs.id, name: orgs.name, displayName: orgs.displayName });
+  const updated = await completeOrgSetup(db, orgId, { name, displayName });
 
   if (!updated) return c.json({ error: 'Organisation not found' }, 404);
   return c.json({ ok: true, org: updated });
@@ -94,11 +72,7 @@ onboardingRoute.get('/check-domain', async (c) => {
   const db = getDb();
 
   // Find any other org that has at least one user with this email domain
-  const [existing] = await db
-    .select({ orgId: users.orgId })
-    .from(users)
-    .where(and(sql`lower(${users.email}) like ${'%@' + domain}`, ne(users.orgId, orgId)))
-    .limit(1);
+  const conflict = await hasUserWithEmailDomainInOtherOrgsAcrossOrgs(db, orgId, domain);
 
-  return c.json({ conflict: !!existing, domain });
+  return c.json({ conflict, domain });
 });

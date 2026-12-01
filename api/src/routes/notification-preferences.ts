@@ -1,9 +1,12 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import { eq, and } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { notificationPreferences } from '../db/index.js';
+import {
+  createNotificationPreferences,
+  getNotificationPreferences,
+  updateNotificationPreferences,
+} from '../repositories/notification-preferences.js';
 import { orgContext } from '../middleware/org-context.js';
 import type { HonoEnv } from '../hono-types.js';
 
@@ -35,9 +38,7 @@ notificationPreferencesRoute.get('/', async (c) => {
   const userId = c.get('userId');
   const db = getDb();
 
-  const prefs = await db.query.notificationPreferences.findFirst({
-    where: and(eq(notificationPreferences.userId, userId), eq(notificationPreferences.orgId, orgId)),
-  });
+  const prefs = await getNotificationPreferences(db, orgId, userId);
 
   return c.json({
     preferences: prefs ?? {
@@ -54,32 +55,20 @@ notificationPreferencesRoute.patch('/', zValidator('json', updateSchema), async 
   const body = c.req.valid('json');
   const db = getDb();
 
-  const existing = await db.query.notificationPreferences.findFirst({
-    where: and(eq(notificationPreferences.userId, userId), eq(notificationPreferences.orgId, orgId)),
-  });
+  const existing = await getNotificationPreferences(db, orgId, userId);
 
   if (existing) {
-    const [updated] = await db
-      .update(notificationPreferences)
-      .set({
-        ...(body.emailOn !== undefined && { emailOn: body.emailOn }),
-        ...(body.slackOn !== undefined && { slackOn: body.slackOn }),
-        updatedAt: new Date(),
-      })
-      .where(and(eq(notificationPreferences.userId, userId), eq(notificationPreferences.orgId, orgId)))
-      .returning();
+    const updated = await updateNotificationPreferences(db, orgId, userId, {
+      ...(body.emailOn !== undefined && { emailOn: body.emailOn }),
+      ...(body.slackOn !== undefined && { slackOn: body.slackOn }),
+    });
     return c.json({ preferences: updated });
   }
 
-  const [created] = await db
-    .insert(notificationPreferences)
-    .values({
-      userId,
-      orgId,
-      emailOn: body.emailOn ?? ['send_failed', 'channel_disconnected'],
-      slackOn: body.slackOn ?? [],
-    })
-    .returning();
+  const created = await createNotificationPreferences(db, orgId, userId, {
+    emailOn: body.emailOn ?? ['send_failed', 'channel_disconnected'],
+    slackOn: body.slackOn ?? [],
+  });
 
   return c.json({ preferences: created });
 });

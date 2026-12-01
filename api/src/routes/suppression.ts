@@ -1,9 +1,8 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import { eq, and } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { blockList } from '../db/index.js';
+import { addBlockedIdentifier, listBlockedIdentifiers, removeBlockedIdentifier } from '../repositories/block-list.js';
 import { orgContext } from '../middleware/org-context.js';
 import type { HonoEnv } from '../hono-types.js';
 
@@ -14,7 +13,7 @@ suppressionRoute.use(orgContext);
 suppressionRoute.get('/', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
-  const rows = await db.select().from(blockList).where(eq(blockList.orgId, orgId)).orderBy(blockList.createdAt);
+  const rows = await listBlockedIdentifiers(db, orgId);
 
   return c.json({ items: rows });
 });
@@ -30,16 +29,11 @@ suppressionRoute.post('/', zValidator('json', addSchema), async (c) => {
   const { identifier, platform, reason } = c.req.valid('json');
   const db = getDb();
 
-  const [created] = await db
-    .insert(blockList)
-    .values({
-      orgId,
-      identifier,
-      ...(platform !== undefined && { platform }),
-      ...(reason !== undefined && { reason }),
-    })
-    .onConflictDoNothing()
-    .returning();
+  const created = await addBlockedIdentifier(db, orgId, {
+    identifier,
+    ...(platform !== undefined && { platform }),
+    ...(reason !== undefined && { reason }),
+  });
 
   if (!created) {
     return c.json({ error: 'This identifier is already blocked on the selected platform.' }, 409);
@@ -53,11 +47,8 @@ suppressionRoute.delete('/:id', async (c) => {
   const id = c.req.param('id');
   const db = getDb();
 
-  const deleted = await db
-    .delete(blockList)
-    .where(and(eq(blockList.id, id), eq(blockList.orgId, orgId)))
-    .returning();
+  const removed = await removeBlockedIdentifier(db, orgId, id);
 
-  if (deleted.length === 0) return c.json({ error: 'Not found' }, 404);
+  if (!removed) return c.json({ error: 'Not found' }, 404);
   return c.json({ removed: true });
 });

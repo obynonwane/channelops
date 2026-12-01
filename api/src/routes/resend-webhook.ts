@@ -4,10 +4,11 @@
  */
 
 import { Hono } from 'hono';
-import { eq } from 'drizzle-orm';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { getDb } from '../database.js';
-import { channels, emailBounces, blockList } from '../db/index.js';
+import { findChannelByExternalIdAcrossOrgs } from '../repositories/channels.js';
+import { addBlockedIdentifier } from '../repositories/block-list.js';
+import { recordEmailBounce } from '../repositories/email-bounces.js';
 
 export const resendWebhookRoute = new Hono();
 
@@ -69,10 +70,7 @@ resendWebhookRoute.post('/resend', async (c) => {
   const db = getDb();
 
   // Try to find a matching email channel by its externalId (to address)
-  const channel = await db.query.channels.findFirst({
-    where: eq(channels.externalId, toAddress),
-    columns: { id: true, orgId: true },
-  });
+  const channel = await findChannelByExternalIdAcrossOrgs(db, toAddress);
 
   const orgId = channel?.orgId ?? null;
   if (!orgId) {
@@ -80,26 +78,17 @@ resendWebhookRoute.post('/resend', async (c) => {
     return c.json({ ok: true });
   }
 
-  await db.insert(emailBounces).values({
+  await recordEmailBounce(db, {
     orgId,
     ...(channel?.id && { channelId: channel.id }),
     email: toAddress,
     bounceType,
     ...(bounceCode && { bounceCode }),
-    attemptCount: 1,
   });
 
   // Hard bounces go on the block list to prevent future sends
   if (bounceType === 'hard') {
-    await db
-      .insert(blockList)
-      .values({
-        orgId,
-        identifier: toAddress,
-        platform: 'email',
-        reason: 'bounce',
-      })
-      .onConflictDoNothing();
+    await addBlockedIdentifier(db, orgId, { identifier: toAddress, platform: 'email', reason: 'bounce' });
   }
 
   return c.json({ ok: true });

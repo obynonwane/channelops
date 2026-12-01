@@ -1,9 +1,18 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { eq, and, desc, sql } from 'drizzle-orm';
 import { orgContext } from '../middleware/org-context.js';
 import { getDb } from '../database.js';
-import { dsarRequests, users, partners } from '../db/index.js';
+import {
+  anonymisePartner,
+  anonymiseUsersByEmail,
+  completeDsarDeletion,
+  completeDsarExport,
+  createDsarRequest,
+  findPartnersByContactEmail,
+  findUsersByEmail,
+  getDsarRequest,
+  listDsarRequests,
+} from '../repositories/dsar.js';
 import type { HonoEnv } from '../hono-types.js';
 
 export const dsarRoute = new Hono<HonoEnv>();
@@ -15,12 +24,7 @@ dsarRoute.get('/', async (c) => {
   const { orgId } = c.var;
   const db = getDb();
   try {
-    const rows = await db
-      .select()
-      .from(dsarRequests)
-      .where(eq(dsarRequests.orgId, orgId))
-      .orderBy(desc(dsarRequests.createdAt))
-      .limit(50);
+    const rows = await listDsarRequests(db, orgId);
     return c.json({ data: rows });
   } catch {
     return c.json({ error: 'Failed to load requests' }, 500);
@@ -40,16 +44,13 @@ dsarRoute.post('/export', async (c) => {
   const { subjectEmail } = parsed.data;
   const db = getDb();
   try {
-    const [req] = await db
-      .insert(dsarRequests)
-      .values({
-        orgId,
-        requestedBy: userId,
-        subjectEmail,
-        requestType: 'export',
-        status: 'pending',
-      })
-      .returning();
+    const req = await createDsarRequest(db, {
+      orgId,
+      requestedBy: userId,
+      subjectEmail,
+      requestType: 'export',
+      status: 'pending',
+    });
     // In production this would enqueue a BullMQ job; for now we process inline
     // and collect a JSON summary the operator can download.
     const data = await collectSubjectData(db, orgId, subjectEmail);
@@ -57,15 +58,7 @@ dsarRoute.post('/export', async (c) => {
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
     // Store inline as a data URL (small orgs); large orgs would upload to R2
     const downloadUrl = `data:application/json;charset=utf-8,${encodeURIComponent(json)}`;
-    await db
-      .update(dsarRequests)
-      .set({
-        status: 'completed',
-        downloadUrl,
-        expiresAt,
-        completedAt: new Date(),
-      })
-      .where(eq(dsarRequests.id, req!.id));
+    await completeDsarExport(db, orgId, req!.id, { downloadUrl, expiresAt });
     return c.json({ requestId: req!.id, estimatedMinutes: 0, ready: true }, 201);
   } catch (e) {
     return c.json({ error: 'Failed to process export request' }, 500);
@@ -88,45 +81,21 @@ dsarRoute.post('/delete', async (c) => {
   const { subjectEmail, reason } = parsed.data;
   const db = getDb();
   try {
-    const [req] = await db
-      .insert(dsarRequests)
-      .values({
-        orgId,
-        requestedBy: userId,
-        subjectEmail,
-        requestType: 'delete',
-        status: 'processing',
-      })
-      .returning();
+    const req = await createDsarRequest(db, {
+      orgId,
+      requestedBy: userId,
+      subjectEmail,
+      requestType: 'delete',
+      status: 'processing',
+    });
     // Anonymize user record (if they are a user in this org)
-    await db
-      .update(users)
-      .set({
-        name: '[deleted]',
-        email: `deleted+${req!.id}@erased.channelops.io`,
-      })
-      .where(and(eq(users.email, subjectEmail), eq(users.orgId, orgId)));
+    await anonymiseUsersByEmail(db, orgId, subjectEmail, req!.id);
     // Anonymize partner records where meta.contactEmail matches (stored in JSONB)
-    const partnerRows = await db
-      .select({ id: partners.id })
-      .from(partners)
-      .where(and(eq(partners.orgId, orgId), sql`meta->>'contactEmail' = ${subjectEmail}`));
+    const partnerRows = await findPartnersByContactEmail(db, orgId, subjectEmail);
     for (const p of partnerRows) {
-      await db
-        .update(partners)
-        .set({
-          name: '[deleted]',
-          meta: sql`meta - 'contactEmail'`,
-        })
-        .where(eq(partners.id, p.id));
+      await anonymisePartner(db, orgId, p.id);
     }
-    await db
-      .update(dsarRequests)
-      .set({
-        status: 'completed',
-        completedAt: new Date(),
-      })
-      .where(eq(dsarRequests.id, req!.id));
+    await completeDsarDeletion(db, orgId, req!.id);
     return c.json({ requestId: req!.id, completed: true }, 201);
   } catch {
     return c.json({ error: 'Failed to process deletion request' }, 500);
@@ -139,9 +108,7 @@ dsarRoute.get('/:id/download', async (c) => {
   const { id } = c.req.param();
   const db = getDb();
   try {
-    const row = await db.query.dsarRequests.findFirst({
-      where: and(eq(dsarRequests.id, id), eq(dsarRequests.orgId, orgId)),
-    });
+    const row = await getDsarRequest(db, orgId, id);
     if (!row) return c.json({ error: 'Request not found' }, 404);
     if (row.status !== 'completed' || !row.downloadUrl) {
       return c.json({ error: 'Export not ready yet' }, 409);
@@ -156,14 +123,8 @@ dsarRoute.get('/:id/download', async (c) => {
 });
 
 async function collectSubjectData(db: ReturnType<typeof getDb>, orgId: string, email: string) {
-  const userRows = await db
-    .select()
-    .from(users)
-    .where(and(eq(users.email, email), eq(users.orgId, orgId)));
-  const partnerRows = await db
-    .select()
-    .from(partners)
-    .where(and(eq(partners.orgId, orgId), sql`meta->>'contactEmail' = ${email}`));
+  const userRows = await findUsersByEmail(db, orgId, email);
+  const partnerRows = await findPartnersByContactEmail(db, orgId, email);
   return {
     exportedAt: new Date().toISOString(),
     subjectEmail: email,
