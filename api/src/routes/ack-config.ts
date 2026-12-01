@@ -87,6 +87,9 @@ ackConfigRoute.patch('/:id/ack/:partnerId', zValidator('json', partnerActionSche
   const { action } = c.req.valid('json');
   const db = getDb();
 
+  const ann = await getAnnouncement(db, announcementId, orgId);
+  if (!ann) return c.json({ error: 'Ack record not found' }, 404);
+
   const ack = await getAckForPartner(db, announcementId, partnerId);
   if (!ack) return c.json({ error: 'Ack record not found' }, 404);
 
