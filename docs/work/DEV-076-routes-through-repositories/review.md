@@ -335,3 +335,13 @@ Tests written first and passing on the old and the new code: `line-route.test.ts
   handlers pick the first matching channel across organisations instead of requiring exactly one (`findMonitoredChannelsAcrossOrgs` says the caller must).
 - Behaviour kept: the plan lookup for Telegram now uses `getOrgPlan`, whose default is `trial` rather than `starter`; both fall outside the gated plans, so the answers are the same.
 - Lint ceiling 115 to 103.
+
+## B14 follow-ups: LINE and SMS webhooks
+
+- LINE: the webhook now refuses every event (503) when `LINE_CHANNEL_SECRET` is unset instead of accepting unsigned ones, and attributes a message to the organisation that owns the
+  chat (`findMonitoredChannelsAcrossOrgs`), dropping it when none or more than one does. Before, it used the first LINE connection of any organisation. Tests that fail on the old
+  code: `line-route.test.ts` (no secret, owner attribution, two owners). Operators of an existing install must set `LINE_CHANNEL_SECRET`.
+- SMS: an inbound reply or STOP is stored only with a valid Twilio signature checked against the receiving connection's token; no signature, no token, or a bad one is ignored.
+  Tests that fail on the old code: `sms-webhook.test.ts` (unsigned reply, unsigned STOP, connection without token). `sms-connector.test.ts` used a wrong meta key (`encToken`),
+  which the old code never read; it now uses `token` and signs the STOP.
+- Still open: Telegram and Slack inbound handlers take the first matching channel across organisations.

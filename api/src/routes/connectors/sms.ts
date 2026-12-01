@@ -42,6 +42,28 @@ smsRoute.post('/connect', orgContext, zValidator('json', connectSchema), async (
   }
 });
 
+function hasValidTwilioSignature(meta: Record<string, string> | null, signature: string, params: URLSearchParams) {
+  const encryptedToken = meta?.['token'];
+  if (!encryptedToken || !signature) return false;
+  try {
+    const authToken = decryptSecret(encryptedToken);
+    const webhookUrl = (process.env['APP_URL'] ?? '') + '/api/connectors/sms/webhook';
+    const sortedParams = [...params.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([k, v]) => k + v)
+      .join('');
+    const expected = crypto
+      .createHmac('sha1', authToken)
+      .update(webhookUrl + sortedParams)
+      .digest('base64');
+    const sigBuf = Buffer.from(signature);
+    const expBuf = Buffer.from(expected);
+    return sigBuf.length === expBuf.length && crypto.timingSafeEqual(sigBuf, expBuf);
+  } catch {
+    return false;
+  }
+}
+
 // Twilio posts form-encoded data here for inbound SMS.
 // Signature is HMAC-SHA1 of (URL + sorted params) using the AuthToken.
 smsRoute.post('/webhook', async (c) => {
@@ -64,31 +86,9 @@ smsRoute.post('/webhook', async (c) => {
     });
 
     if (match) {
-      // Verify Twilio signature using this connection's AuthToken
-      const smsMeta = match.meta as Record<string, string> | null;
-      if (smsMeta?.['token'] && twilioSig) {
-        try {
-          const authToken = decryptSecret(smsMeta['token']);
-          const webhookUrl = (process.env['APP_URL'] ?? '') + '/api/connectors/sms/webhook';
-          const sortedParams = [...params.entries()]
-            .sort(([a], [b]) => a.localeCompare(b))
-            .map(([k, v]) => k + v)
-            .join('');
-          const expected = crypto
-            .createHmac('sha1', authToken)
-            .update(webhookUrl + sortedParams)
-            .digest('base64');
-          const sigBuf = Buffer.from(twilioSig);
-          const expBuf = Buffer.from(expected);
-          if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
-            c.header('Content-Type', 'text/xml');
-            return c.body('<Response></Response>');
-          }
-        } catch {
-          // Decryption failed — skip
-          c.header('Content-Type', 'text/xml');
-          return c.body('<Response></Response>');
-        }
+      if (!hasValidTwilioSignature(match.meta as Record<string, string> | null, twilioSig, params)) {
+        c.header('Content-Type', 'text/xml');
+        return c.body('<Response></Response>');
       }
 
       // STOP reply detection — add sender to block list
