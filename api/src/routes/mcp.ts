@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { createHash } from 'crypto';
 import { getDb } from '../database.js';
 import { getAnnouncement } from '../repositories/announcements.js';
+import { getSpace } from '../repositories/spaces.js';
 import { findApiKeyByHashAcrossOrgs, touchApiKey } from '../repositories/api-keys.js';
 import {
   countConversationsByStatus,
@@ -216,6 +217,8 @@ async function toolCreateAnnouncement(orgId: string, userId: string, args: Recor
   }
 
   const db = getDb();
+  const space = await getSpace(db, spaceId, orgId);
+  if (!space) return textContent(JSON.stringify({ error: 'Space not found' }));
   const created = await createDraftAnnouncement(db, {
     orgId,
     spaceId,

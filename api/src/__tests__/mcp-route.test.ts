@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { createHash } from 'node:crypto';
 import { chain } from './helpers/db-chain.js';
 
-const q = { apiKeys: { findFirst: vi.fn() }, announcements: { findFirst: vi.fn() } };
+const q = { apiKeys: { findFirst: vi.fn() }, announcements: { findFirst: vi.fn() }, spaces: { findFirst: vi.fn() } };
 const select = vi.fn();
 const insert = vi.fn();
 const update = vi.fn();
@@ -43,6 +43,7 @@ const valuesOf = (calls: [string, unknown[]][]) => calls.find(([m]) => m === 'va
 beforeEach(() => {
   vi.resetAllMocks();
   q.apiKeys.findFirst.mockResolvedValue({ id: 'k-1', orgId: 'org-1', createdBy: 'user-1' });
+  q.spaces.findFirst.mockResolvedValue({ id: 's-1', orgId: 'org-1' });
   update.mockImplementation(() => chain(undefined).builder);
 });
 
@@ -200,6 +201,14 @@ describe('write tools', () => {
       status: 'draft',
       createdBy: 'user-1',
     });
+  });
+
+  it("refuses a space that is not in the key's organisation, creating nothing", async () => {
+    q.spaces.findFirst.mockResolvedValueOnce(undefined);
+    expect((await tool('create_announcement', { subject: 'S', body: 'B', spaceId: 's-other' })).data).toEqual({
+      error: 'Space not found',
+    });
+    expect(insert).not.toHaveBeenCalled();
   });
 
   it('submits only a draft that belongs to the organisation for approval', async () => {

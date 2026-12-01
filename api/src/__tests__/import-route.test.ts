@@ -4,7 +4,10 @@ import { chain } from './helpers/db-chain.js';
 
 const select = vi.fn();
 const insert = vi.fn();
-vi.mock('../database.js', () => ({ getDb: () => ({ select, insert }) }));
+const spaceFindFirst = vi.fn();
+vi.mock('../database.js', () => ({
+  getDb: () => ({ select, insert, query: { spaces: { findFirst: spaceFindFirst } } }),
+}));
 vi.mock('../middleware/org-context.js', () => ({
   orgContext: async (c: { set: (k: string, v: string) => void }, next: () => Promise<void>) => {
     c.set('orgId', 'org-1');
@@ -41,6 +44,7 @@ beforeEach(() => {
   inserts.length = 0;
   partnerResult = [{ id: 'p-1' }];
   failOn = null;
+  spaceFindFirst.mockResolvedValue({ id: 's-1', orgId: 'org-1' });
   insert.mockImplementation((table: unknown) => ({
     values: (values: Record<string, unknown>) => {
       const record = { table, values };
@@ -174,5 +178,23 @@ describe('templates', () => {
     expect(res.headers.get('content-disposition')).toContain('partners-template.csv');
     expect(await res.text()).toContain('name,email,phone,tags');
     expect((await app.request('/api/import/templates/nope')).status).toBe(404);
+  });
+});
+
+describe("a space that is not in the caller's organisation", () => {
+  it.each(['/partners', '/email-channels', '/sms-channels'])('refuses %s, importing nothing', async (path) => {
+    spaceFindFirst.mockResolvedValueOnce(undefined);
+    expect((await upload(path, 'name,email,phone_number\nA,a@b.com,4155550100')).status).toBe(404);
+    expect(inserts).toHaveLength(0);
+    expect(select).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['/email-contacts', { contacts: [{ email: 'a@b.com' }] }],
+    ['/sms-contacts', { contacts: [{ phone: '4155550100' }] }],
+  ])('refuses %s, importing nothing', async (path, body) => {
+    spaceFindFirst.mockResolvedValueOnce(undefined);
+    expect((await json(path, body)).status).toBe(404);
+    expect(inserts).toHaveLength(0);
   });
 });

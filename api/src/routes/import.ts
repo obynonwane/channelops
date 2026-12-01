@@ -1,8 +1,10 @@
 import { Hono } from 'hono';
+import type { MiddlewareHandler } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { getDb } from '../database.js';
 import { insertChannelIfNew } from '../repositories/channels.js';
+import { getSpace } from '../repositories/spaces.js';
 import { findConnectionForPlatform } from '../repositories/platform-connections.js';
 import { importPartner, insertPartnerIfNew } from '../repositories/partners.js';
 import { orgContext } from '../middleware/org-context.js';
@@ -10,6 +12,13 @@ import type { HonoEnv } from '../hono-types.js';
 
 export const importRoute = new Hono<HonoEnv>();
 importRoute.use(orgContext);
+
+/** The space in the path must belong to the caller's organisation, or imported partners would point at someone else's space. */
+const requireSpaceInOrg: MiddlewareHandler<HonoEnv> = async (c, next) => {
+  const space = await getSpace(getDb(), c.req.param('spaceId') ?? '', c.get('orgId'));
+  if (!space) return c.json({ error: 'Space not found' }, 404);
+  await next();
+};
 
 /** Parse a simple CSV. Returns header array + rows as string arrays. */
 function parseCsv(text: string): { headers: string[]; rows: string[][] } {
@@ -54,7 +63,7 @@ function normalisePhone(phone: string): string | null {
 
 // ── POST /api/import/:spaceId/partners ───────────────────────────────────────
 // CSV columns: name, email (opt), phone (opt), tags (opt, comma-sep)
-importRoute.post('/:spaceId/partners', async (c) => {
+importRoute.post('/:spaceId/partners', requireSpaceInOrg, async (c) => {
   const orgId = c.get('orgId');
   const spaceId = c.req.param('spaceId');
 
@@ -111,7 +120,7 @@ importRoute.post('/:spaceId/partners', async (c) => {
 
 // ── POST /api/import/:spaceId/email-channels ─────────────────────────────────
 // CSV columns: name, email, partner_name (opt)
-importRoute.post('/:spaceId/email-channels', async (c) => {
+importRoute.post('/:spaceId/email-channels', requireSpaceInOrg, async (c) => {
   const orgId = c.get('orgId');
   const spaceId = c.req.param('spaceId');
 
@@ -168,7 +177,7 @@ importRoute.post('/:spaceId/email-channels', async (c) => {
 
 // ── POST /api/import/:spaceId/sms-channels ───────────────────────────────────
 // CSV columns: name, phone_number, partner_name (opt)
-importRoute.post('/:spaceId/sms-channels', async (c) => {
+importRoute.post('/:spaceId/sms-channels', requireSpaceInOrg, async (c) => {
   const orgId = c.get('orgId');
   const spaceId = c.req.param('spaceId');
 
@@ -238,7 +247,7 @@ const emailContactsSchema = z.object({
     .max(500, 'Maximum 500 contacts per request'),
 });
 
-importRoute.post('/:spaceId/email-contacts', zValidator('json', emailContactsSchema), async (c) => {
+importRoute.post('/:spaceId/email-contacts', requireSpaceInOrg, zValidator('json', emailContactsSchema), async (c) => {
   const orgId = c.get('orgId');
   const spaceId = c.req.param('spaceId');
   const { contacts } = c.req.valid('json');
@@ -293,7 +302,7 @@ const smsContactsSchema = z.object({
     .max(500, 'Maximum 500 contacts per request'),
 });
 
-importRoute.post('/:spaceId/sms-contacts', zValidator('json', smsContactsSchema), async (c) => {
+importRoute.post('/:spaceId/sms-contacts', requireSpaceInOrg, zValidator('json', smsContactsSchema), async (c) => {
   const orgId = c.get('orgId');
   const spaceId = c.req.param('spaceId');
   const { contacts } = c.req.valid('json');
