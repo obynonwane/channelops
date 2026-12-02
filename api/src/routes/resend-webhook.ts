@@ -1,12 +1,13 @@
 /**
  * POST /webhooks/resend — Resend email bounce/event webhook handler.
- * Registered without auth middleware — validated via signing secret if configured.
+ * Registered without auth middleware — validated with the signing secret; refused (503) while RESEND_WEBHOOK_SECRET is unset.
  */
 
 import { Hono } from 'hono';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { getDb } from '../database.js';
-import { findChannelByExternalIdAcrossOrgs } from '../repositories/channels.js';
+import { listEmailChannelsByAddressAcrossOrgs } from '../repositories/channels.js';
+import { soleOwner } from '../lib/sole-owner.js';
 import { addBlockedIdentifier } from '../repositories/block-list.js';
 import { recordEmailBounce } from '../repositories/email-bounces.js';
 
@@ -16,34 +17,29 @@ resendWebhookRoute.post('/resend', async (c) => {
   const signingSecret = process.env['RESEND_WEBHOOK_SECRET'];
   const rawBody = await c.req.text();
 
-  // Signature verification when secret is configured
-  if (signingSecret) {
-    const svixId = c.req.header('svix-id') ?? '';
-    const svixTimestamp = c.req.header('svix-timestamp') ?? '';
-    const svixSignature = c.req.header('svix-signature') ?? '';
+  if (!signingSecret) return c.json({ error: 'Resend webhook is not configured' }, 503);
 
-    if (!svixId || !svixTimestamp || !svixSignature) {
-      return c.json({ error: 'Missing webhook signature headers' }, 401);
-    }
+  const svixId = c.req.header('svix-id') ?? '';
+  const svixTimestamp = c.req.header('svix-timestamp') ?? '';
+  const svixSignature = c.req.header('svix-signature') ?? '';
 
-    const toSign = `${svixId}.${svixTimestamp}.${rawBody}`;
-    const expected = createHmac('sha256', signingSecret).update(toSign).digest('base64');
-    const expectedHeader = `v1,${expected}`;
-
-    // svix-signature may have multiple signatures separated by spaces
-    const signatures = svixSignature.split(' ');
-    const valid = signatures.some((sig) => {
-      try {
-        return timingSafeEqual(Buffer.from(sig), Buffer.from(expectedHeader));
-      } catch {
-        return false;
-      }
-    });
-
-    if (!valid) {
-      return c.json({ error: 'Invalid webhook signature' }, 401);
-    }
+  if (!svixId || !svixTimestamp || !svixSignature) {
+    return c.json({ error: 'Missing webhook signature headers' }, 401);
   }
+
+  const toSign = `${svixId}.${svixTimestamp}.${rawBody}`;
+  const expected = createHmac('sha256', signingSecret).update(toSign).digest('base64');
+  const expectedHeader = `v1,${expected}`;
+
+  // svix-signature may have multiple signatures separated by spaces
+  const valid = svixSignature.split(' ').some((sig) => {
+    try {
+      return timingSafeEqual(Buffer.from(sig), Buffer.from(expectedHeader));
+    } catch {
+      return false;
+    }
+  });
+  if (!valid) return c.json({ error: 'Invalid webhook signature' }, 401);
 
   let payload: Record<string, unknown>;
   try {
@@ -69,8 +65,8 @@ resendWebhookRoute.post('/resend', async (c) => {
 
   const db = getDb();
 
-  // Try to find a matching email channel by its externalId (to address)
-  const channel = await findChannelByExternalIdAcrossOrgs(db, toAddress);
+  // A bounce names only the address: attribute it only when exactly one organisation has an email channel for it.
+  const channel = soleOwner(await listEmailChannelsByAddressAcrossOrgs(db, toAddress));
 
   const orgId = channel?.orgId ?? null;
   if (!orgId) {

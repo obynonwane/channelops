@@ -106,13 +106,10 @@ export async function countChannelsByEnv(db: Db, orgId: string, env: ChannelEnv)
   return row?.n ?? 0;
 }
 
-/**
- * Cross-organisation: the first channel, in any organisation, whose external id is `externalId`. The email provider's
- * bounce webhook names only the address, so this can pick the wrong organisation when two share an address.
- */
-export async function findChannelByExternalIdAcrossOrgs(db: Db, externalId: string) {
-  return db.query.channels.findFirst({
-    where: eq(channels.externalId, externalId),
+/** Cross-organisation: every email channel that uses this address; a bounce names only the address. */
+export async function listEmailChannelsByAddressAcrossOrgs(db: Db, address: string) {
+  return db.query.channels.findMany({
+    where: and(eq(channels.platform, 'email'), eq(channels.externalId, address)),
     columns: { id: true, orgId: true },
   });
 }

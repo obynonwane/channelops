@@ -454,3 +454,10 @@ email and assert the stored value is its hash). Invites and resets that were pen
   without one), children first, in one transaction, then the organisation; the entry is marked approved only after that succeeds. The approval entry itself is kept as the record.
 - Tests that fail on the old code: `admin-staff-actions.test.ts` (shared key with another header, self-approval by a named admin, an organisation with members, spaces, partners, channels,
   announcements and deliveries). The approve and reject cases now sign in as a named super admin.
+
+## Security fix: Resend bounce webhook (#139)
+
+The bounce webhook now (1) answers 503 while `RESEND_WEBHOOK_SECRET` is unset (before, it skipped the signature check, so anyone could post a bounce and have an address blocked for an
+organisation), and (2) attributes a bounce only to the organisation that has an email channel for the address: it matches email channels only (before, any platform's channel with that
+external id) and drops the event when more than one organisation matches (before, the first). Tests that fail on the old code: the two-organisation and no-secret cases in
+`resend-webhook.test.ts`. Operators must set `RESEND_WEBHOOK_SECRET`.
