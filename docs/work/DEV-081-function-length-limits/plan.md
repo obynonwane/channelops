@@ -1,0 +1,65 @@
+---
+stage: plan
+status: draft
+spec: ./spec.md
+intent: ./intent.md
+author: Obinna Johnson
+created: 2026-12-02
+branch: feat/dev-081-function-length-limits
+---
+
+# Plan: Limit function length and related code smells
+
+Fix the 12 functions that nest too deep or take too many arguments, then switch on the function-length, depth and parameter rules, then
+cognitive complexity, then copied-code reporting. Each is its own pull request. The ceilings are measured on the day each rule is
+switched on, after the DEV-076 pull request has merged, so the numbers are not out of date. No behavior changes.
+
+## Execution detail
+
+### Files that change
+- `api/src/routes/connectors/slack.ts`, `api/src/routes/connectors/sms.ts`, `api/src/services/announcement.ts` (modified): remove depth and parameter offenders
+- `worker/src/processors/{ack-escalation,announcement,channel-dispatch,correction}.ts`, `worker/src/senders/{discord,email,sms}.ts` (modified): same
+- `{api,worker,web,admin}/eslint.config.mjs` (modified): new rules
+- `{api,worker,web,admin}/package.json` (modified): `--max-warnings` set to the measured count; sonarjs plugin (PR 3)
+- `.github/workflows/ci.yml` (modified): copied-code report step (PR 4)
+- `CLAUDE.md`, `CONTRIBUTING.md`, `REVIEW.md`, `.claude/skills/ai-sdlc/SKILL.md` (modified): the new limits
+- `docs/adr/README.md` (modified): index line for 0018; `docs/adr/0018-*.md` set to Accepted at merge
+- `docs/work/DEV-081-function-length-limits/notes/baseline.md` (modified): re-measured counts
+
+### Order of work
+1. Wait for the DEV-076 pull request to merge, then `git rebase origin/main`. Verify: `git log origin/main --oneline | head -3` shows it.
+2. Re-measure every rule on the rebased code and record it in `notes/baseline.md`. Verify: counts per app match the commands in that file.
+3. PR 1. Remove the 12 depth and parameter offenders (a long argument list becomes an options object; nested branches become early returns or
+   small functions). Add a test first where a function has none. Verify: `npm run typecheck`, `npm test`, `npm run lint` in api and worker, and
+   `--rule max-depth/max-params` reports zero.
+4. PR 1 also sets `max-depth` and `max-params` to errors in all four apps. Verify: adding a 5-deep nest or a sixth parameter on a scratch
+   change makes `npm run lint` exit 1; revert it.
+5. PR 2. Add `max-lines-per-function` (80 in api and worker, 200 in web and admin, tests excluded). Set each app's `--max-warnings` to the
+   re-measured total. Verify: `npm run lint` exits 0; adding one 81-line function exits 1; revert it.
+6. PR 3. After the owner approves `eslint-plugin-sonarjs` by name: install it, add `cognitive-complexity` 15 as a warning, measure,
+   set `--max-warnings`. Verify: as step 5.
+7. PR 4. After the owner approves `jscpd` by name: add a CI step that reports copied code, with a threshold from the measured result. It
+   reports only until a count is recorded. Verify: the CI job runs and prints the count.
+8. In each PR, update `CLAUDE.md`, `REVIEW.md`, `CONTRIBUTING.md` and the ai-sdlc skill for the rule it adds. In PR 2, add the ADR index line and
+   set ADR 0018 to Accepted. Verify: `grep -n 0018 docs/adr/README.md`.
+9. Close out: set this plan to `done` in the last PR, tick the issue's criteria with evidence. Verify: the issue checklist.
+
+### Pull requests
+- PR 1: steps 3 and 4 (refactor, then the two error rules). Gate: tests green, no behavior change.
+- PR 2: step 5 and the ADR. Gate: lint at the measured ceiling.
+- PR 3: step 6. Gate: owner approval of the dependency.
+- PR 4: step 7. Gate: owner approval of the dependency.
+
+### Risks and mitigations
+- DEV-076 changes the api counts -> the baseline is re-measured after it merges (steps 1 and 2) before any ceiling is set.
+- A refactor of an offender changes behavior -> a test first where none exists, no test edited, and the full suites run.
+- Ceiling rises hide a real regression -> the rise is exactly the measured count of the new rule, recorded in `notes/baseline.md`.
+- The shared warning count lets a removed warning offset a new one -> accepted in ADR 0018; per-rule ceilings are the named next step.
+- A new dependency is a supply-chain risk -> each needs the owner's named approval and a pinned version.
+
+### Proof
+- Tests: existing api and worker suites pass unchanged (requirement 8); new tests only for offenders that had none.
+- Manual: for each rule, add one offender, `npm run lint` exits 1; remove it, exit 0 (requirement 7).
+
+## Deviations log
+- none yet
