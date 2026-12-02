@@ -24,6 +24,36 @@ import {
   deliveryLog,
 } from '../db/index.js';
 import { sendEmail } from '../services/mailer.js';
+import {
+  activateAdminAccount,
+  anyActiveAdminExists,
+  appendAdminAudit,
+  createAdminInvite,
+  createAdminSession,
+  deactivateAdminUser,
+  findActiveAdminByEmail,
+  findActiveAdminById,
+  findActiveAdminByInviteToken,
+  findActiveAdminByResetToken,
+  findActiveAdminForReset,
+  findAdminByEmail,
+  findAdminById,
+  findAdminByInviteToken,
+  findAdminByResetToken,
+  findAdminSessionByJti,
+  getAdminSession,
+  listActiveAdminUsers,
+  listAdminAudit,
+  listLiveAdminSessions,
+  recordAdminLogin,
+  revokeAdminSession,
+  revokeAdminSessionByJti,
+  saveAdminInviteToken,
+  saveAdminResetToken,
+  setAdminPasswordFromReset,
+  touchAdminSessionByJti,
+  updateAdminUser,
+} from '../repositories/admin/admin-accounts.js';
 import { invalidateAppNameCache, invalidateLogoUrlCache, getAppName, getLogoUrl } from '../db/lib/system-settings.js';
 import { wrapEmail } from '../services/email-templates.js';
 import { webAppUrl } from '../lib/web-url.js';
@@ -106,10 +136,7 @@ export async function handleAdminAuthLogin(c: Context) {
   }
 
   const db = getDb();
-  const user = await db.query.adminUsers.findFirst({
-    where: and(eq(adminUsers.email, body.email.trim().toLowerCase()), isNull(adminUsers.deactivatedAt)),
-    columns: { id: true, email: true, name: true, role: true, passwordHash: true },
-  });
+  const user = await findActiveAdminByEmail(db, body.email.trim().toLowerCase());
 
   // Always bcrypt-compare to prevent timing-based user enumeration
   const dummyHash = '$2b$12$invalidsaltinvalidsaltinvalidsa.invalidhashpadding0123456';
@@ -191,23 +218,19 @@ export async function handleAdminAuthVerify(c: Context) {
   const token = signToken({ userId: payload.userId, email: payload.email ?? '', role }, sessionHours * 3600 * 1000);
 
   const db = getDb();
-  await db.update(adminUsers).set({ lastLoginAt: new Date() }).where(eq(adminUsers.id, payload.userId));
+  await recordAdminLogin(db, payload.userId);
 
   // Record session for revocation support
   type TokenPayload = { jti?: string; exp?: number };
   const tokenPayload = verifyToken<TokenPayload>(token);
   if (tokenPayload?.jti) {
-    await db
-      .insert(adminSessions)
-      .values({
-        jti: tokenPayload.jti,
-        userId: payload.userId,
-        email: payload.email ?? '',
-        role: role,
-        expiresAt: new Date(tokenPayload.exp ?? Date.now() + sessionHours * 3600 * 1000),
-      })
-      .onConflictDoNothing()
-      .catch(() => {});
+    await createAdminSession(db, {
+      jti: tokenPayload.jti,
+      userId: payload.userId,
+      email: payload.email ?? '',
+      role: role,
+      expiresAt: new Date(tokenPayload.exp ?? Date.now() + sessionHours * 3600 * 1000),
+    }).catch(() => {});
   }
 
   return c.json({ token, role, email: payload.email ?? '', name: payload.name ?? '' });
@@ -219,10 +242,7 @@ export async function handleAdminAuthVerify(c: Context) {
 
 export async function handleAdminAuthStatus(c: Context) {
   const db = getDb();
-  const anyAdmin = await db.query.adminUsers.findFirst({
-    where: isNull(adminUsers.deactivatedAt),
-    columns: { id: true },
-  });
+  const anyAdmin = await anyActiveAdminExists(db);
   return c.json({ bootstrapOnly: !anyAdmin });
 }
 
@@ -234,10 +254,7 @@ export async function handleAdminAuthSetupGet(c: Context) {
   if (!token) return c.json({ error: 'Token required' }, 400);
 
   const db = getDb();
-  const user = await db.query.adminUsers.findFirst({
-    where: eq(adminUsers.inviteToken, token),
-    columns: { name: true, email: true, role: true, inviteExpiresAt: true, passwordHash: true },
-  });
+  const user = await findAdminByInviteToken(db, token);
 
   if (!user) return c.json({ error: 'Invalid or expired invite link' }, 404);
   if (user.passwordHash) return c.json({ error: 'Account already set up. Sign in instead.' }, 409);
@@ -263,10 +280,7 @@ export async function handleAdminAuthSetupPost(c: Context) {
   if (body.password.length < 12) return c.json({ error: 'Password must be at least 12 characters' }, 400);
 
   const db = getDb();
-  const user = await db.query.adminUsers.findFirst({
-    where: and(eq(adminUsers.inviteToken, body.token), isNull(adminUsers.deactivatedAt)),
-    columns: { id: true, email: true, name: true, role: true, inviteExpiresAt: true, passwordHash: true },
-  });
+  const user = await findActiveAdminByInviteToken(db, body.token);
 
   if (!user) return c.json({ error: 'Invalid or expired invite link' }, 404);
   if (user.passwordHash) return c.json({ error: 'Account already set up. Sign in instead.' }, 409);
@@ -277,10 +291,7 @@ export async function handleAdminAuthSetupPost(c: Context) {
   const bcrypt = await import('bcryptjs');
   const passwordHash = await bcrypt.hash(body.password, 12);
 
-  await db
-    .update(adminUsers)
-    .set({ passwordHash, inviteToken: null, inviteExpiresAt: null, lastLoginAt: new Date() })
-    .where(eq(adminUsers.id, user.id));
+  await activateAdminAccount(db, user.id, passwordHash);
 
   return c.json({ ok: true, email: user.email });
 }
@@ -300,17 +311,14 @@ export async function handleAdminAuthForgot(c: Context) {
   if (!email) return c.json({ ok: true });
 
   const db = getDb();
-  const user = await db.query.adminUsers.findFirst({
-    where: and(eq(adminUsers.email, email), isNull(adminUsers.deactivatedAt)),
-    columns: { id: true, name: true, email: true, passwordHash: true },
-  });
+  const user = await findActiveAdminForReset(db, email);
 
   if (!user || !user.passwordHash) return c.json({ ok: true }); // no account or invite not accepted
 
   const resetToken = randomBytes(36).toString('base64url');
   const resetTokenExpiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
 
-  await db.update(adminUsers).set({ resetToken, resetTokenExpiresAt }).where(eq(adminUsers.id, user.id));
+  await saveAdminResetToken(db, user.id, resetToken, resetTokenExpiresAt);
 
   const appUrl = (process.env['ADMIN_APP_URL'] ?? process.env['APP_URL'] ?? '').replace(/\/$/, '');
   const resetUrl = `${appUrl}/reset-password?token=${resetToken}`;
@@ -348,10 +356,7 @@ export async function handleAdminAuthResetGet(c: Context) {
   if (!token) return c.json({ error: 'Token required' }, 400);
 
   const db = getDb();
-  const user = await db.query.adminUsers.findFirst({
-    where: eq(adminUsers.resetToken, token),
-    columns: { name: true, email: true, resetTokenExpiresAt: true },
-  });
+  const user = await findAdminByResetToken(db, token);
 
   if (!user) return c.json({ error: 'Invalid or expired reset link' }, 404);
   if (user.resetTokenExpiresAt && new Date() > user.resetTokenExpiresAt) {
@@ -376,10 +381,7 @@ export async function handleAdminAuthResetPost(c: Context) {
   if (body.password.length < 12) return c.json({ error: 'Password must be at least 12 characters' }, 400);
 
   const db = getDb();
-  const user = await db.query.adminUsers.findFirst({
-    where: and(eq(adminUsers.resetToken, body.token), isNull(adminUsers.deactivatedAt)),
-    columns: { id: true, email: true, resetTokenExpiresAt: true },
-  });
+  const user = await findActiveAdminByResetToken(db, body.token);
 
   if (!user) return c.json({ error: 'Invalid or expired reset link' }, 404);
   if (user.resetTokenExpiresAt && new Date() > user.resetTokenExpiresAt) {
@@ -389,10 +391,7 @@ export async function handleAdminAuthResetPost(c: Context) {
   const bcrypt = await import('bcryptjs');
   const passwordHash = await bcrypt.hash(body.password, 12);
 
-  await db
-    .update(adminUsers)
-    .set({ passwordHash, resetToken: null, resetTokenExpiresAt: null })
-    .where(eq(adminUsers.id, user.id));
+  await setAdminPasswordFromReset(db, user.id, passwordHash);
 
   return c.json({ ok: true });
 }
@@ -413,11 +412,7 @@ export async function handleAdminAuthLogout(c: Context) {
   const raw = verifyToken<JtiPayload>(bearer);
   if (raw?.jti) {
     const db = getDb();
-    await db
-      .update(adminSessions)
-      .set({ revokedAt: new Date() })
-      .where(eq(adminSessions.jti, raw.jti))
-      .catch(() => {});
+    await revokeAdminSessionByJti(db, raw.jti).catch(() => {});
   }
 
   return c.json({ ok: true });
@@ -448,18 +443,11 @@ adminRoute.use('*', async (c, next) => {
     const raw = verifyToken<JtiPayload>(bearer);
     if (raw?.jti) {
       const db2 = getDb();
-      const session = await db2.query.adminSessions.findFirst({
-        where: eq(adminSessions.jti, raw.jti),
-        columns: { revokedAt: true, id: true },
-      });
+      const session = await findAdminSessionByJti(db2, raw.jti);
       if (session?.revokedAt) return c.json({ error: 'Session has been revoked' }, 401);
       if (session?.id) {
         // Update last_seen_at periodically (non-blocking)
-        db2
-          .update(adminSessions)
-          .set({ lastSeenAt: new Date() })
-          .where(eq(adminSessions.jti, raw.jti))
-          .catch(() => {});
+        touchAdminSessionByJti(db2, raw.jti).catch(() => {});
       }
     }
 
@@ -499,7 +487,7 @@ async function logAction(params: {
 }) {
   try {
     const db = getDb();
-    await db.insert(adminAuditLog).values({
+    await appendAdminAudit(db, {
       actorRole: params.role,
       action: params.action,
       ...(params.actorEmail && { actorEmail: params.actorEmail }),
@@ -980,13 +968,7 @@ adminRoute.get('/audit-log', async (c) => {
   const targetId = c.req.query('targetId');
   const action = c.req.query('action');
 
-  let query = db.select().from(adminAuditLog).$dynamic();
-
-  if (targetId) {
-    query = query.where(eq(adminAuditLog.targetId, targetId));
-  }
-
-  const entries = await query.orderBy(desc(adminAuditLog.createdAt)).limit(limit);
+  const entries = await listAdminAudit(db, { limit, ...(targetId && { targetId }) });
   const filtered = action ? entries.filter((e) => e.action.startsWith(action)) : entries;
 
   return c.json({ entries: filtered, total: filtered.length });
@@ -1595,20 +1577,7 @@ adminRoute.post('/approval-queue/:id/reject', zValidator('json', approvalReviewS
 adminRoute.get('/admin-users', async (c) => {
   if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
   const db = getDb();
-  const rows = await db
-    .select({
-      id: adminUsers.id,
-      email: adminUsers.email,
-      name: adminUsers.name,
-      role: adminUsers.role,
-      lastLoginAt: adminUsers.lastLoginAt,
-      createdAt: adminUsers.createdAt,
-      deactivatedAt: adminUsers.deactivatedAt,
-      invitePending: sql<boolean>`(${adminUsers.inviteToken} IS NOT NULL)`,
-    })
-    .from(adminUsers)
-    .where(isNull(adminUsers.deactivatedAt))
-    .orderBy(desc(adminUsers.createdAt));
+  const rows = await listActiveAdminUsers(db);
 
   return c.json({ users: rows });
 });
@@ -1624,25 +1593,20 @@ adminRoute.post('/admin-users', zValidator('json', adminUserCreateSchema), async
   const db = getDb();
   const body = c.req.valid('json');
 
-  const existing = await db.query.adminUsers.findFirst({ where: eq(adminUsers.email, body.email) });
+  const existing = await findAdminByEmail(db, body.email);
   if (existing) return c.json({ error: 'Email already exists' }, 409);
 
   // Generate a 48-char URL-safe invite token (expires in 72 hours)
   const inviteToken = randomBytes(36).toString('base64url');
   const inviteExpiresAt = new Date(Date.now() + 72 * 3600 * 1000);
 
-  const insertedUser = await db
-    .insert(adminUsers)
-    .values({
-      email: body.email,
-      name: body.name,
-      role: body.role,
-      inviteToken,
-      inviteExpiresAt,
-    })
-    .returning({ id: adminUsers.id, email: adminUsers.email, name: adminUsers.name, role: adminUsers.role });
-
-  const created = insertedUser[0];
+  const created = await createAdminInvite(db, {
+    email: body.email,
+    name: body.name,
+    role: body.role,
+    inviteToken,
+    inviteExpiresAt,
+  });
   if (!created) return c.json({ error: 'Insert failed' }, 500);
 
   // Send invite email
@@ -1697,7 +1661,7 @@ adminRoute.patch('/admin-users/:id', zValidator('json', adminUserPatchSchema), a
   const id = c.req.param('id');
   const body = c.req.valid('json');
 
-  const existing = await db.query.adminUsers.findFirst({ where: eq(adminUsers.id, id) });
+  const existing = await findAdminById(db, id);
   if (!existing) return c.json({ error: 'Not found' }, 404);
 
   const updates: Record<string, unknown> = {};
@@ -1706,15 +1670,7 @@ adminRoute.patch('/admin-users/:id', zValidator('json', adminUserPatchSchema), a
   if (body.deactivate === true) updates['deactivatedAt'] = new Date();
   if (Object.keys(updates).length === 0) return c.json({ error: 'No fields to update' }, 400);
 
-  const [updated] = await db.update(adminUsers).set(updates).where(eq(adminUsers.id, id)).returning({
-    id: adminUsers.id,
-    email: adminUsers.email,
-    name: adminUsers.name,
-    role: adminUsers.role,
-    lastLoginAt: adminUsers.lastLoginAt,
-    createdAt: adminUsers.createdAt,
-    deactivatedAt: adminUsers.deactivatedAt,
-  });
+  const updated = await updateAdminUser(db, id, updates);
 
   await logAction({
     role: c.get('adminRole'),
@@ -1734,16 +1690,14 @@ adminRoute.post('/admin-users/:id/resend-invite', async (c) => {
   if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
   const db = getDb();
   const id = c.req.param('id');
-  const user = await db.query.adminUsers.findFirst({
-    where: and(eq(adminUsers.id, id), isNull(adminUsers.deactivatedAt)),
-    columns: { id: true, email: true, name: true, role: true, passwordHash: true },
-  });
+  const user = await findActiveAdminById(db, id);
+
   if (!user) return c.json({ error: 'Not found' }, 404);
   if (user.passwordHash) return c.json({ error: 'Account is already active — no invite to resend' }, 409);
 
   const inviteToken = randomBytes(36).toString('base64url');
   const inviteExpiresAt = new Date(Date.now() + 72 * 3600 * 1000);
-  await db.update(adminUsers).set({ inviteToken, inviteExpiresAt }).where(eq(adminUsers.id, id));
+  await saveAdminInviteToken(db, id, inviteToken, inviteExpiresAt);
 
   const appUrl = (process.env['ADMIN_APP_URL'] ?? process.env['APP_URL'] ?? '').replace(/\/$/, '');
   const setupUrl = `${appUrl}/setup?token=${inviteToken}`;
@@ -1787,10 +1741,10 @@ adminRoute.delete('/admin-users/:id', async (c) => {
   const db = getDb();
   const id = c.req.param('id');
 
-  const existing = await db.query.adminUsers.findFirst({ where: eq(adminUsers.id, id) });
+  const existing = await findAdminById(db, id);
   if (!existing) return c.json({ error: 'Not found' }, 404);
 
-  await db.update(adminUsers).set({ deactivatedAt: new Date() }).where(eq(adminUsers.id, id));
+  await deactivateAdminUser(db, id);
 
   await logAction({
     role: c.get('adminRole'),
@@ -1810,22 +1764,7 @@ adminRoute.get('/sessions', async (c) => {
   if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
   const db = getDb();
   const now = new Date();
-  const rows = await db
-    .select({
-      id: adminSessions.id,
-      jti: adminSessions.jti,
-      email: adminSessions.email,
-      role: adminSessions.role,
-      issuedAt: adminSessions.issuedAt,
-      expiresAt: adminSessions.expiresAt,
-      lastSeenAt: adminSessions.lastSeenAt,
-      userAgent: adminSessions.userAgent,
-      revokedAt: adminSessions.revokedAt,
-    })
-    .from(adminSessions)
-    .where(gte(adminSessions.expiresAt, now))
-    .orderBy(desc(adminSessions.issuedAt))
-    .limit(100);
+  const rows = await listLiveAdminSessions(db, now);
   return c.json({ sessions: rows });
 });
 
@@ -1833,9 +1772,9 @@ adminRoute.post('/sessions/:id/revoke', async (c) => {
   if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
   const db = getDb();
   const id = c.req.param('id');
-  const session = await db.query.adminSessions.findFirst({ where: eq(adminSessions.id, id) });
+  const session = await getAdminSession(db, id);
   if (!session) return c.json({ error: 'Session not found' }, 404);
-  await db.update(adminSessions).set({ revokedAt: new Date() }).where(eq(adminSessions.id, id));
+  await revokeAdminSession(db, id);
   await logAction({
     role: c.get('adminRole'),
     actorEmail: getActorEmail(c),

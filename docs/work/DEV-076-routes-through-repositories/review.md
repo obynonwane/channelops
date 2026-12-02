@@ -375,3 +375,11 @@ user lookups) moved into `repositories/announcement-versions.ts`, `approval-vote
   `announcements.orgId`), and the SMS retry now looks up the connection and the reminder partner contact scoped to the organisation. Reminders read the partner contact in the same
   query instead of one query per partner.
 - Lint ceiling 91 to 89. Remaining in this file are complexity and size warnings only.
+
+## B17: `admin` staff accounts, sessions and audit log
+
+`routes/admin.ts` had no tests. `admin-accounts.test.ts` (16, real database, API-key and OTP sign-in) was written first and passed on the old code. The sign-in, invite, reset, session,
+admin-user and audit-log queries moved into `repositories/admin/admin-accounts.ts`; the rest of the file (organisations, plans, flags, settings, moderation) still queries directly
+and follows in B18 to B20, so the lint ceiling is unchanged for now.
+
+- Finding, not changed here: invite and reset tokens are stored in plaintext in `admin_users`, so a read of that table lets someone set a staff password. They should be stored hashed.
