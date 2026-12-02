@@ -67,3 +67,5 @@ switched on, after the DEV-076 pull request has merged, so the numbers are not o
   assertions are unchanged; no test was skipped or loosened. All suites pass (api 1,982, worker 187).
 - 2026-12-02 (PR 1): the depth and parameter offenders on the rebased `main` were 1 and 2 in the api (not 2 and 1) and 6 and 3 in the
   worker, 12 in all, listed in `notes/baseline.md`. No `max-lines-per-function` rule or ceiling change is in PR 1.
+- 2026-12-02 (PR 2): the flat-config block that excludes tests must carry `files: ['src/**/*.{ts,tsx}']`; an `ignores`-only block is a global
+  ignore and would have silenced every rule for tests, and a `**/*.ts` pattern would have matched `next.config.ts`, which has no TypeScript parser.
