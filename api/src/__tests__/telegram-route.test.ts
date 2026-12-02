@@ -59,10 +59,14 @@ vi.mock('../services/telegram-connector.js', async (importOriginal) => ({
 const { telegramRoute } = await import('../routes/connectors/telegram.js');
 const app = new Hono().route('/t', telegramRoute);
 
-const webhook = (body: unknown) =>
+const WEBHOOK_SECRET = 'telegram-secret-token';
+const webhook = (
+  body: unknown,
+  headers: Record<string, string> = { 'x-telegram-bot-api-secret-token': WEBHOOK_SECRET },
+) =>
   app.request('/t/webhook', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...headers },
     body: JSON.stringify(body),
   });
 const groupMessage = {
@@ -76,6 +80,7 @@ const groupMessage = {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.stubEnv('TELEGRAM_WEBHOOK_SECRET', WEBHOOK_SECRET);
   findMonitored.mockResolvedValue([]);
   listChannelsOnPlatform.mockResolvedValue([]);
   getChannel.mockResolvedValue(null);
@@ -87,6 +92,20 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs());
 
 describe('webhook', () => {
+  it('refuses an update that does not carry the secret token Telegram was told to send', async () => {
+    findMonitored.mockResolvedValue([{ id: 'chan-1', orgId: 'org-1', platformConnectionId: 'conn-1' }]);
+    expect((await webhook(groupMessage, {})).status).toBe(401);
+    expect((await webhook(groupMessage, { 'x-telegram-bot-api-secret-token': 'wrong' })).status).toBe(401);
+    expect(ingestMessage).not.toHaveBeenCalled();
+  });
+
+  it('refuses every update while TELEGRAM_WEBHOOK_SECRET is not set', async () => {
+    vi.stubEnv('TELEGRAM_WEBHOOK_SECRET', '');
+    findMonitored.mockResolvedValue([{ id: 'chan-1', orgId: 'org-1', platformConnectionId: 'conn-1' }]);
+    expect((await webhook(groupMessage, {})).status).toBe(503);
+    expect(ingestMessage).not.toHaveBeenCalled();
+  });
+
   it('ingests a message from a monitored channel under the connection that owns it', async () => {
     findMonitored.mockResolvedValueOnce([{ id: 'chan-1', orgId: 'org-1', platformConnectionId: 'conn-1' }]);
     const res = await webhook(groupMessage);
@@ -132,6 +151,15 @@ describe('webhook', () => {
       my_chat_member: { new_chat_member: { status: 'administrator' }, chat: { id: -100, title: 'Group' } },
     });
     expect(markChannelDisconnected).not.toHaveBeenCalled();
+  });
+});
+
+describe('setup-webhook', () => {
+  it('refuses a caller without the admin key, including when no admin key is configured', async () => {
+    vi.stubEnv('ADMIN_API_KEY', undefined);
+    expect((await app.request('/t/setup-webhook')).status).toBe(403);
+    vi.stubEnv('ADMIN_API_KEY', 'admin-key');
+    expect((await app.request('/t/setup-webhook', { headers: { 'x-admin-key': 'nope' } })).status).toBe(403);
   });
 });
 

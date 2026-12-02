@@ -56,6 +56,7 @@ export async function registerSharedWebhook(apiBaseUrl: string): Promise<void> {
   const result = await telegramApi('setWebhook', {
     url: webhookUrl,
     allowed_updates: ['message', 'my_chat_member'],
+    secret_token: process.env['TELEGRAM_WEBHOOK_SECRET'],
   });
   if (!result['ok']) {
     throw new Error(`Failed to register Telegram webhook: ${String(result['description'])}`);

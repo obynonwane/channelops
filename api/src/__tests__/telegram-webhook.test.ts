@@ -58,7 +58,7 @@ async function post(body: unknown): Promise<Response> {
   return await app.fetch(
     new Request('http://localhost/webhooks/telegram', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'x-telegram-bot-api-secret-token': 'wh-secret' },
       body: JSON.stringify(body),
     }),
   );
@@ -74,6 +74,7 @@ function makeSelectChain(rows: unknown[] = []) {
 
 beforeEach(() => {
   process.env['TELEGRAM_BOT_TOKEN'] = 'fake-bot-token';
+  process.env['TELEGRAM_WEBHOOK_SECRET'] = 'wh-secret';
   mockFetch.mockResolvedValue({
     json: () => Promise.resolve({ ok: true, result: { id: 1, username: 'TestBot' } }),
   });
@@ -86,6 +87,7 @@ beforeEach(() => {
 
 afterEach(() => {
   delete process.env['TELEGRAM_BOT_TOKEN'];
+  delete process.env['TELEGRAM_WEBHOOK_SECRET'];
   vi.clearAllMocks();
 });
 

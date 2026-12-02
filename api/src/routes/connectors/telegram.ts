@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { timingSafeEqual } from 'crypto';
 import { soleOwner } from '../../lib/sole-owner.js';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
@@ -117,6 +118,14 @@ telegramRoute.get('/pending/:code', orgContext, async (c) => {
 
 // ── POST /webhook — Telegram pushes all updates here (single shared bot) ──────
 telegramRoute.post('/webhook', async (c) => {
+  const secret = process.env['TELEGRAM_WEBHOOK_SECRET'];
+  if (!secret) return c.json({ error: 'Telegram webhook is not configured' }, 503);
+  const sent = Buffer.from(c.req.header('x-telegram-bot-api-secret-token') ?? '');
+  const wanted = Buffer.from(secret);
+  if (sent.length !== wanted.length || !timingSafeEqual(sent, wanted)) {
+    return c.json({ error: 'Invalid secret token' }, 401);
+  }
+
   const update = (await c.req.json()) as Record<string, unknown>;
   const db = getDb();
 
@@ -235,13 +244,14 @@ telegramRoute.delete('/channels/:id', orgContext, async (c) => {
 // ── GET /setup-webhook — one-time admin call to register webhook with Telegram ─
 telegramRoute.get('/setup-webhook', async (c) => {
   // Simple secret check so this can't be called by anyone
-  const secret = c.req.header('x-admin-key');
-  if (secret !== process.env['ADMIN_API_KEY']) return c.json({ error: 'Forbidden' }, 403);
+  const adminKey = process.env['ADMIN_API_KEY'];
+  if (!adminKey || c.req.header('x-admin-key') !== adminKey) return c.json({ error: 'Forbidden' }, 403);
 
   try {
     const result = await telegramApi('setWebhook', {
       url: `${API_BASE}/webhooks/telegram`,
       allowed_updates: ['message', 'my_chat_member'],
+      secret_token: process.env['TELEGRAM_WEBHOOK_SECRET'],
     });
     return c.json(result);
   } catch (err) {
