@@ -1,3 +1,4 @@
+import { safeFetch } from '../lib/safe-fetch.js';
 import { newWebhookSecret } from './webhook-secret.js';
 import { createPlatformConnection } from '../repositories/platform-connections.js';
 import { upsertChannel } from '../repositories/channels.js';
@@ -28,7 +29,7 @@ export async function connectMattermostServer(
   const base = opts.serverUrl.replace(/\/$/, '');
 
   // Verify bot token and retrieve server version
-  const configRes = await fetch(`${base}/api/v4/config/client?format=old`, {
+  const configRes = await safeFetch(`${base}/api/v4/config/client?format=old`, {
     headers: { Authorization: `Bearer ${opts.botToken}` },
   });
   if (!configRes.ok) {
@@ -44,7 +45,7 @@ export async function connectMattermostServer(
   }
 
   // Verify the bot can access the channel
-  const channelRes = await fetch(`${base}/api/v4/channels/${opts.channelId}`, {
+  const channelRes = await safeFetch(`${base}/api/v4/channels/${opts.channelId}`, {
     headers: { Authorization: `Bearer ${opts.botToken}` },
   });
   const resolvedChannelName = channelRes.ok

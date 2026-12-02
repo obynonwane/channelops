@@ -9,6 +9,12 @@ const del = vi.fn();
 const queueAdd = vi.fn();
 const checkFeature = vi.fn();
 
+/** The connector calls safeFetch; these tests stub the global fetch, so safeFetch hands the call to it. */
+vi.mock('../lib/safe-fetch.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  safeFetch: (url: string, init?: object) => globalThis.fetch(url, init),
+}));
+
 vi.mock('bullmq', () => ({
   Queue: class {
     add = queueAdd;

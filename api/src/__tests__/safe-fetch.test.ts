@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { assertAllowedUrl, fetchPublicHttpsText, isPublicAddress } from '../lib/safe-fetch.js';
+import { assertAllowedUrl, fetchPublicHttpsText, isPublicAddress, safeFetch } from '../lib/safe-fetch.js';
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -73,5 +73,69 @@ describe('fetchPublicHttpsText', () => {
     expect(error).toBeInstanceOf(Error);
     expect(error.message).not.toMatch(/not allowed/);
     expect(error.code).toBe('ECONNREFUSED');
+  });
+});
+
+describe('safeFetch', () => {
+  it('refuses private, loopback and metadata addresses for any method, before connecting', async () => {
+    for (const url of [
+      'https://127.0.0.1/hook',
+      'https://10.0.0.5/hook',
+      'https://169.254.169.254/latest/meta-data/',
+    ]) {
+      await expect(safeFetch(url, { method: 'POST', body: '{}' })).rejects.toThrow(/not allowed/);
+    }
+    await expect(safeFetch('https://localhost/hook', { method: 'POST', body: '{}' })).rejects.toThrow(/not allowed/);
+  });
+
+  it('refuses http:// unless the caller allows it, and still refuses a private address when it does', async () => {
+    await expect(safeFetch('http://idp.example.com/x')).rejects.toThrow(/https/);
+    await expect(safeFetch('http://169.254.169.254/x', { allowHttp: true })).rejects.toThrow(/not allowed/);
+    await expect(safeFetch('http://localhost/x', { allowHttp: true })).rejects.toThrow(/not allowed/);
+    await expect(safeFetch('ftp://example.com/x', { allowHttp: true })).rejects.toThrow(/http/);
+  });
+
+  it('returns the answer of a server the install allows, whatever the status, with the body readable', async () => {
+    const { createServer } = await import('node:http');
+    const received: { method: string | undefined; body: string; type: string | undefined }[] = [];
+    const server = createServer((req, res) => {
+      let body = '';
+      req.on('data', (c) => (body += c));
+      req.on('end', () => {
+        received.push({ method: req.method, body, type: req.headers['content-type'] });
+        res.statusCode = body === 'fail' ? 500 : 201;
+        res.setHeader('x-test', 'yes');
+        res.end(JSON.stringify({ echoed: body }));
+      });
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const port = (server.address() as { port: number }).port;
+    vi.stubEnv('ALLOW_PRIVATE_OUTBOUND', '1');
+    try {
+      const ok = await safeFetch(`http://127.0.0.1:${port}/hook`, {
+        method: 'POST',
+        allowHttp: true,
+        headers: { 'Content-Type': 'application/json' },
+        body: '{"a":1}',
+      });
+      expect(ok.status).toBe(201);
+      expect(ok.ok).toBe(true);
+      expect(ok.headers.get('x-test')).toBe('yes');
+      expect(await ok.json()).toEqual({ echoed: '{"a":1}' });
+      const failed = await safeFetch(`http://127.0.0.1:${port}/hook`, {
+        method: 'POST',
+        allowHttp: true,
+        body: 'fail',
+      });
+      expect(failed.status).toBe(500);
+      expect(failed.ok).toBe(false);
+      const form = new FormData();
+      form.append('file', new Blob(['hello']), 'a.txt');
+      await safeFetch(`http://127.0.0.1:${port}/hook`, { method: 'POST', allowHttp: true, body: form });
+      expect(received.at(-1)?.type).toMatch(/^multipart\/form-data; boundary=/);
+      expect(received.map((r) => r.method)).toEqual(['POST', 'POST', 'POST']);
+    } finally {
+      server.close();
+    }
   });
 });

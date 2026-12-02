@@ -492,3 +492,14 @@ submit them for approval. The space ownership check from the earlier part of thi
   (worker `crm-sync`) decrypt it and pass plaintext through unchanged, so connections saved before this change keep working and become encrypted the next time they are connected.
 - Not done: single-use state (the state is stateless and can be replayed within its 10 minutes by the same user, who can only attach their own CRM to their own organisation).
 - Tests that fail on the old code: `crm-route.test.ts` (plain/foreign/forged state, encrypted storage, reading both forms) and the new worker `crm-sync-token.test.ts`.
+
+## Security fix: customer-supplied URLs in the API go through the private-address guard (#152, API side)
+
+`lib/safe-fetch.ts` gains `safeFetch(url, init)`: any method, headers and body (a `FormData` gets its boundary), a standard `Response` back, the same check as `fetchPublicHttpsText` on the address
+actually connected to (so a name that resolves to a private address, DNS rebinding included, is refused), https only unless the caller passes `allowHttp`, no redirects unless asked (a webhook that
+redirects is not followed). Now used for: the outbound-webhook test send, the agent-trigger test send, the endpoint monitor test (`allowHttp`, follows GET/HEAD redirects, each hop checked), and the Mattermost
+and Rocket.Chat server calls. Before, each used `fetch`, so a customer could point them at `127.0.0.1` or the cloud metadata address and read the answer. The Discord webhook connector now accepts only
+Discord's own webhook address (`discord.com`, `discordapp.com`, `ptb.` and `canary.`, https, under `/api/webhooks/`). Self-hosted Mattermost or Rocket.Chat on a private network needs
+`ALLOW_PRIVATE_OUTBOUND=1`, as the SSO metadata fetch already does. Tests that fail on the old code: the 17 cases in `ssrf-guard.test.ts`; `safe-fetch.test.ts` covers `safeFetch` itself.
+Also fixed: `email-contacts.test.ts` was missing a mock for the import channel limit added earlier (I had only run the `import*` files then).
+Worker side (monitor checks, senders, attachment downloads) follows in its own commit.

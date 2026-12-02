@@ -4,6 +4,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 // ─── Mock db/index helpers ────────────────────────────────────────────────────
+/** The connector calls safeFetch; these tests stub the global fetch, so safeFetch hands the call to it. */
+vi.mock('../lib/safe-fetch.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  safeFetch: (url: string, init?: object) => globalThis.fetch(url, init),
+}));
+
 vi.mock('../lib/secrets.js', () => ({
   encryptSecret: (s: string) => `enc:${s}`,
   decryptSecret: (s: string) => s.replace(/^enc:/, ''),

@@ -1,4 +1,5 @@
 import { lookup as dnsLookup } from 'node:dns';
+import http from 'node:http';
 import https from 'node:https';
 import { BlockList, isIP } from 'node:net';
 import type { LookupAddress } from 'node:dns';
@@ -77,15 +78,22 @@ function guardedLookup(hostname: string, options: { all?: boolean; family?: numb
 
 export type SafeFetchOptions = { timeoutMs?: number; maxBytes?: number; maxRedirects?: number };
 
-/** Throws a plain-English error when the URL is not one we are willing to call. */
-export function assertAllowedUrl(raw: string): URL {
+function checkProtocol(url: URL, allowHttp: boolean) {
+  if (url.protocol === 'https:' || (allowHttp && url.protocol === 'http:')) return;
+  throw new Error(
+    allowHttp ? 'The address must start with http:// or https://.' : 'The address must start with https://.',
+  );
+}
+
+/** Throws a plain-English error when the URL is not one we are willing to call. `allowHttp` also accepts http://. */
+export function assertAllowedUrl(raw: string, allowHttp = false): URL {
   let url: URL;
   try {
     url = new URL(raw);
   } catch {
     throw new Error('That is not a valid web address.');
   }
-  if (url.protocol !== 'https:') throw new Error('The address must start with https://.');
+  checkProtocol(url, allowHttp);
   if (url.username || url.password) throw new Error('The address must not contain a user name or password.');
   const host = url.hostname.replace(/^\[|\]$/g, '');
   if (isIP(host) !== 0 && !privateAllowed() && !isPublicAddress(host)) {
@@ -103,19 +111,43 @@ export async function fetchPublicHttpsText(raw: string, options: SafeFetchOption
   const { timeoutMs = 5000, maxBytes = 1_000_000, maxRedirects = 3 } = options;
   let url = assertAllowedUrl(raw);
   for (let hop = 0; hop <= maxRedirects; hop++) {
-    const result = await requestOnce(url, timeoutMs, maxBytes);
+    const result = await requestOnce(
+      url,
+      { method: 'GET', headers: {}, body: undefined, allowHttp: false },
+      timeoutMs,
+      maxBytes,
+      true,
+    );
     if (result.kind === 'redirect') {
       url = assertAllowedUrl(new URL(result.location, url).toString());
       continue;
     }
-    return result.body;
+    return result.body.toString('utf8');
   }
   throw new Error('Too many redirects.');
 }
 
-type Hop = { kind: 'body'; body: string } | { kind: 'redirect'; location: string };
+type Hop =
+  | { kind: 'body'; status: number; headers: Record<string, string>; body: Buffer }
+  | { kind: 'redirect'; status: number; headers: Record<string, string>; location: string };
 
-function requestOnce(url: URL, timeoutMs: number, maxBytes: number): Promise<Hop> {
+type RequestSpec = { method: string; headers: Record<string, string>; body: Buffer | undefined; allowHttp: boolean };
+
+function flattenHeaders(raw: http.IncomingHttpHeaders): Record<string, string> {
+  const headers: Record<string, string> = {};
+  for (const [name, value] of Object.entries(raw)) {
+    if (value !== undefined) headers[name] = Array.isArray(value) ? value.join(', ') : value;
+  }
+  return headers;
+}
+
+function requestOnce(
+  url: URL,
+  spec: RequestSpec,
+  timeoutMs: number,
+  maxBytes: number,
+  failOnStatus: boolean,
+): Promise<Hop> {
   return new Promise((resolveHop, rejectHop) => {
     // One deadline for the whole hop: a socket idle timeout alone is never reached by a server that drips bytes.
     const deadline = setTimeout(() => req.destroy(new Error('The server took too long to answer.')), timeoutMs);
@@ -127,29 +159,101 @@ function requestOnce(url: URL, timeoutMs: number, maxBytes: number): Promise<Hop
       clearTimeout(deadline);
       rejectHop(error);
     };
-    const req = https.get(url, { lookup: guardedLookup as unknown as https.RequestOptions['lookup'] }, (res) => {
-      const status = res.statusCode ?? 0;
-      if (status >= 300 && status < 400 && res.headers.location) {
-        res.resume();
-        return resolve({ kind: 'redirect', location: res.headers.location });
-      }
-      if (status < 200 || status >= 300) {
-        res.resume();
-        return reject(new Error(`The server answered with status ${status}.`));
-      }
-      const chunks: Buffer[] = [];
-      let size = 0;
-      res.on('data', (chunk: Buffer) => {
-        size += chunk.length;
-        if (size > maxBytes) {
-          req.destroy(new Error('The response is too large.'));
-          return;
+    const client = url.protocol === 'http:' ? http : https;
+    const req = client.request(
+      url,
+      {
+        method: spec.method,
+        headers: { ...spec.headers, ...(spec.body && { 'Content-Length': String(spec.body.length) }) },
+        lookup: guardedLookup as unknown as https.RequestOptions['lookup'],
+      },
+      (res) => {
+        const status = res.statusCode ?? 0;
+        const headers = flattenHeaders(res.headers);
+        if (status >= 300 && status < 400 && res.headers.location) {
+          res.resume();
+          return resolve({ kind: 'redirect', status, headers, location: res.headers.location });
         }
-        chunks.push(chunk);
-      });
-      res.on('end', () => resolve({ kind: 'body', body: Buffer.concat(chunks).toString('utf8') }));
-      res.on('error', reject);
-    });
+        if (failOnStatus && (status < 200 || status >= 300)) {
+          res.resume();
+          return reject(new Error(`The server answered with status ${status}.`));
+        }
+        const chunks: Buffer[] = [];
+        let size = 0;
+        res.on('data', (chunk: Buffer) => {
+          size += chunk.length;
+          if (size > maxBytes) {
+            req.destroy(new Error('The response is too large.'));
+            return;
+          }
+          chunks.push(chunk);
+        });
+        res.on('end', () => resolve({ kind: 'body', status, headers, body: Buffer.concat(chunks) }));
+        res.on('error', reject);
+      },
+    );
     req.on('error', reject);
+    req.end(spec.body);
+  });
+}
+
+export type SafeRequestInit = {
+  method?: string;
+  headers?: Record<string, string>;
+  body?: string | URLSearchParams | FormData | Buffer;
+  timeoutMs?: number;
+  maxBytes?: number;
+  allowHttp?: boolean;
+  /** Follow redirects (GET and HEAD only, a few hops, each checked). Off by default: a webhook that redirects is not followed. */
+  followRedirects?: boolean;
+};
+
+/** Turns any request body into bytes plus the content type it implies (a FormData gets its multipart boundary). */
+async function encodeBody(
+  body: SafeRequestInit['body'],
+): Promise<{ bytes: Buffer | undefined; contentType: string | null }> {
+  if (body === undefined) return { bytes: undefined, contentType: null };
+  if (Buffer.isBuffer(body)) return { bytes: body, contentType: null };
+  const wrapped = new Response(body);
+  return { bytes: Buffer.from(await wrapped.arrayBuffer()), contentType: wrapped.headers.get('content-type') };
+}
+
+function resolveOptions(init: SafeRequestInit) {
+  const method = (init.method ?? 'GET').toUpperCase();
+  return {
+    method,
+    timeoutMs: init.timeoutMs ?? 10_000,
+    maxBytes: init.maxBytes ?? 5_000_000,
+    allowHttp: init.allowHttp ?? false,
+    follow: Boolean(init.followRedirects) && (method === 'GET' || method === 'HEAD'),
+  };
+}
+
+/**
+ * `fetch` for a URL a customer supplied: the same private-address guard as `fetchPublicHttpsText`, any method, headers and
+ * body, and a standard `Response` back, so a call site changes only its function name. A non-2xx answer is returned, not
+ * thrown. Throws when the address is not allowed, the body is too large, or the server takes too long.
+ */
+export async function safeFetch(raw: string, init: SafeRequestInit = {}): Promise<Response> {
+  const { timeoutMs, maxBytes, allowHttp, method, follow } = resolveOptions(init);
+  const { bytes, contentType } = await encodeBody(init.body);
+  const headers = { ...(contentType && { 'Content-Type': contentType }), ...init.headers };
+  let url = assertAllowedUrl(raw, allowHttp);
+  for (let hop = 0; hop <= 3; hop++) {
+    const result = await requestOnce(url, { method, headers, body: bytes, allowHttp }, timeoutMs, maxBytes, false);
+    if (result.kind === 'redirect' && follow) {
+      url = assertAllowedUrl(new URL(result.location, url).toString(), allowHttp);
+      continue;
+    }
+    return toResponse(result);
+  }
+  throw new Error('Too many redirects.');
+}
+
+function toResponse(hop: Hop): Response {
+  const empty = hop.kind === 'redirect' || [204, 205, 304].includes(hop.status);
+  return new Response(empty ? null : new Uint8Array(hop.kind === 'body' ? hop.body : []), {
+    status: hop.status,
+    headers: hop.headers,
   });
 }

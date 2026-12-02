@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
+import { safeFetch } from '../lib/safe-fetch.js';
 import { getDb } from '../database.js';
 import { orgContext } from '../middleware/org-context.js';
 import { getEndpointMonitor } from '../repositories/endpoint-monitor-mappings.js';
@@ -339,8 +340,6 @@ endpointMonitorsRoute.post('/:id/test', orgContext, async (c) => {
       `${monitor.authQueryParam}=${encodeURIComponent(monitor.authQueryValue)}`;
   }
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), monitor.timeoutMs);
   const start = Date.now();
 
   let statusCode: number | null = null;
@@ -352,11 +351,13 @@ endpointMonitorsRoute.post('/:id/test', orgContext, async (c) => {
   const checkResults: Array<{ label: string; pass: boolean; detail: string }> = [];
 
   try {
-    const res = await fetch(finalUrl, {
+    const res = await safeFetch(finalUrl, {
       method: monitor.method,
       headers: reqHeaders,
       ...(monitor.body && monitor.method === 'POST' && { body: monitor.body }),
-      signal: controller.signal,
+      timeoutMs: monitor.timeoutMs,
+      allowHttp: true,
+      followRedirects: true,
     });
     responseTimeMs = Date.now() - start;
     statusCode = res.status;
@@ -436,8 +437,6 @@ endpointMonitorsRoute.post('/:id/test', orgContext, async (c) => {
     error = err instanceof Error ? err.message : String(err);
     isUp = false;
     checkResults.push({ label: 'HTTP request', pass: false, detail: error });
-  } finally {
-    clearTimeout(timer);
   }
 
   return c.json({
