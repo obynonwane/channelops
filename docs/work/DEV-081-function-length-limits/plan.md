@@ -79,4 +79,4 @@ switched on, after the DEV-076 pull request has merged, so the numbers are not o
   count of the new rule, the one-time adoption step the spec allows. `CLAUDE.md` did not name that exception; it now does.
 - 2026-12-02 (PR 3, review): PR 3 raises the ceilings again (api 91 to 109, worker 52 to 66, web 210 to 231, admin 32 to 36) for the same
   adoption reason. `eslint-plugin-sonarjs` is licensed LGPL-3.0-only (as is its dependency `@sonarsource/analyzer-commons-configurations`);
-  it is a devDependency and is not shipped. The owner approved the plugin by name; the licence is for the owner to accept in the PR.
+  it is a devDependency and is not shipped. The owner approved the plugin by name and accepted the licence on 2026-12-02.
