@@ -437,3 +437,9 @@ inbound cases now sign their requests. Operators of an existing install must set
 that value as `secret_token`. Also, `GET /setup-webhook` compared the caller's key with `ADMIN_API_KEY` without checking that one was set, so with no admin key configured a call
 with no header passed; it now refuses. Tests that fail on the old code: three cases in `telegram-route.test.ts`. Operators: set `TELEGRAM_WEBHOOK_SECRET`, then call
 `/setup-webhook` once to re-register the webhook with Telegram (until then Telegram sends no secret and every update is refused).
+
+## Security fix: admin invite and reset tokens stored hashed
+
+`admin_users.invite_token` and `reset_token` now hold a SHA-256 hash (`repositories/admin/admin-accounts.ts`); the raw token exists only in the emailed link and is hashed on lookup. A read of
+the table no longer yields a link that sets a staff password. Tests that fail on the old code: the invite and reset cases in `admin-accounts.test.ts` (they now take the token from the
+email and assert the stored value is its hash). Invites and resets that were pending before this change stop working; resend the invite or request a new reset.

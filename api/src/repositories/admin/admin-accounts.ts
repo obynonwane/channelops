@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import { and, desc, eq, gte, isNull, sql } from 'drizzle-orm';
 import { adminAuditLog, adminSessions, adminUsers } from '../../db/index.js';
 import type { Db } from '../../db/index.js';
@@ -5,6 +6,9 @@ import type { Db } from '../../db/index.js';
 // Staff queries: the admin panel's own accounts, sessions and audit log. They belong to no organisation.
 
 const active = isNull(adminUsers.deactivatedAt);
+
+/** Invite and reset tokens are stored as a SHA-256 hash, so a read of the table does not give a working link. */
+const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 
 export async function findActiveAdminByEmail(db: Db, email: string) {
   return db.query.adminUsers.findFirst({
@@ -20,14 +24,14 @@ export async function anyActiveAdminExists(db: Db): Promise<boolean> {
 
 export async function findAdminByInviteToken(db: Db, token: string) {
   return db.query.adminUsers.findFirst({
-    where: eq(adminUsers.inviteToken, token),
+    where: eq(adminUsers.inviteToken, hashToken(token)),
     columns: { name: true, email: true, role: true, inviteExpiresAt: true, passwordHash: true },
   });
 }
 
 export async function findActiveAdminByInviteToken(db: Db, token: string) {
   return db.query.adminUsers.findFirst({
-    where: and(eq(adminUsers.inviteToken, token), active),
+    where: and(eq(adminUsers.inviteToken, hashToken(token)), active),
     columns: { id: true, email: true, name: true, role: true, inviteExpiresAt: true, passwordHash: true },
   });
 }
@@ -47,19 +51,22 @@ export async function findActiveAdminForReset(db: Db, email: string) {
 }
 
 export async function saveAdminResetToken(db: Db, id: string, resetToken: string, resetTokenExpiresAt: Date) {
-  await db.update(adminUsers).set({ resetToken, resetTokenExpiresAt }).where(eq(adminUsers.id, id));
+  await db
+    .update(adminUsers)
+    .set({ resetToken: hashToken(resetToken), resetTokenExpiresAt })
+    .where(eq(adminUsers.id, id));
 }
 
 export async function findAdminByResetToken(db: Db, token: string) {
   return db.query.adminUsers.findFirst({
-    where: eq(adminUsers.resetToken, token),
+    where: eq(adminUsers.resetToken, hashToken(token)),
     columns: { name: true, email: true, resetTokenExpiresAt: true },
   });
 }
 
 export async function findActiveAdminByResetToken(db: Db, token: string) {
   return db.query.adminUsers.findFirst({
-    where: and(eq(adminUsers.resetToken, token), active),
+    where: and(eq(adminUsers.resetToken, hashToken(token)), active),
     columns: { id: true, email: true, resetTokenExpiresAt: true },
   });
 }
@@ -168,7 +175,7 @@ export async function createAdminInvite(
 ) {
   const [row] = await db
     .insert(adminUsers)
-    .values(data)
+    .values({ ...data, inviteToken: hashToken(data.inviteToken) })
     .returning({ id: adminUsers.id, email: adminUsers.email, name: adminUsers.name, role: adminUsers.role });
   return row;
 }
@@ -187,7 +194,10 @@ export async function updateAdminUser(db: Db, id: string, updates: Record<string
 }
 
 export async function saveAdminInviteToken(db: Db, id: string, inviteToken: string, inviteExpiresAt: Date) {
-  await db.update(adminUsers).set({ inviteToken, inviteExpiresAt }).where(eq(adminUsers.id, id));
+  await db
+    .update(adminUsers)
+    .set({ inviteToken: hashToken(inviteToken), inviteExpiresAt })
+    .where(eq(adminUsers.id, id));
 }
 
 export async function deactivateAdminUser(db: Db, id: string) {

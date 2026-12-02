@@ -8,6 +8,7 @@ import { app } from '../app.js';
 import { getDb } from '../database.js';
 import { adminUsers, adminAuditLog } from '../db/index.js';
 import { eq, like } from 'drizzle-orm';
+import { createHash } from 'crypto';
 
 const { sendEmail } = vi.hoisted(() => ({ sendEmail: vi.fn() }));
 vi.mock('../services/mailer.js', () => ({ sendEmail }));
@@ -52,12 +53,17 @@ beforeEach(() => {
   sendEmail.mockResolvedValue('id');
 });
 
+/** The link the person receives is the only place the raw token exists. */
+const tokenFromEmail = () => /\?token=([\w-]+)/.exec(sendEmail.mock.calls.at(-1)![0].text as string)![1]!;
+const sha256 = (v: string) => createHash('sha256').update(v).digest('hex');
+
 async function inviteAndActivate(name: string, role: 'super_admin' | 'support' | 'growth' = 'support') {
   const created = await asSuper('POST', '/admin/admin-users', { email: email(name), name, role });
   expect(created.status).toBe(201);
+  const token = tokenFromEmail();
   const row = await getDb().query.adminUsers.findFirst({ where: eq(adminUsers.email, email(name)) });
   const setup = await call('POST', '/admin/auth/setup', {
-    body: { token: row!.inviteToken, password: 'a-long-password-1' },
+    body: { token, password: 'a-long-password-1' },
   });
   expect(setup.status).toBe(200);
   return row!.id;
@@ -83,10 +89,11 @@ describe('inviting a staff member', () => {
     const { adminUser } = (await res.json()) as { adminUser: { id: string; email: string; role: string } };
     expect(adminUser).toMatchObject({ email: email('invitee'), role: 'growth' });
     const row = await getDb().query.adminUsers.findFirst({ where: eq(adminUsers.id, adminUser.id) });
-    expect(row?.inviteToken).toBeTruthy();
+    const inviteToken = tokenFromEmail();
+    expect(row?.inviteToken).toBe(sha256(inviteToken));
     expect(row?.passwordHash).toBeNull();
     expect(sendEmail.mock.calls[0]?.[0]).toMatchObject({ to: email('invitee') });
-    expect(sendEmail.mock.calls[0]?.[0].text).toContain(`https://admin.example.test/setup?token=${row!.inviteToken}`);
+    expect(sendEmail.mock.calls[0]?.[0].text).toContain(`https://admin.example.test/setup?token=${inviteToken}`);
     const audit = (await (await call('GET', `/admin/audit-log?targetId=${adminUser.id}`, { key: SUPPORT })).json()) as {
       entries: { action: string; actorEmail: string }[];
     };
@@ -153,8 +160,8 @@ describe('inviting a staff member', () => {
 describe('accepting an invite', () => {
   it('greets the invitee, sets the password, and then refuses the same link', async () => {
     await asSuper('POST', '/admin/admin-users', { email: email('setup'), name: 'Setup', role: 'support' });
+    const token = tokenFromEmail();
     const row = await getDb().query.adminUsers.findFirst({ where: eq(adminUsers.email, email('setup')) });
-    const token = row!.inviteToken!;
     expect(await (await call('GET', `/admin/auth/setup?token=${token}`)).json()).toEqual({
       name: 'Setup',
       email: email('setup'),
@@ -173,17 +180,17 @@ describe('accepting an invite', () => {
 
   it('refuses an expired invite', async () => {
     await asSuper('POST', '/admin/admin-users', { email: email('expired'), name: 'Expired', role: 'support' });
+    const token = tokenFromEmail();
     const db = getDb();
     const row = await db.query.adminUsers.findFirst({ where: eq(adminUsers.email, email('expired')) });
     await db
       .update(adminUsers)
       .set({ inviteExpiresAt: new Date(Date.now() - 1000) })
       .where(eq(adminUsers.id, row!.id));
-    expect((await call('GET', `/admin/auth/setup?token=${row!.inviteToken}`)).status).toBe(410);
-    expect(
-      (await call('POST', '/admin/auth/setup', { body: { token: row!.inviteToken, password: 'a-long-password-1' } }))
-        .status,
-    ).toBe(410);
+    expect((await call('GET', `/admin/auth/setup?token=${token}`)).status).toBe(410);
+    expect((await call('POST', '/admin/auth/setup', { body: { token, password: 'a-long-password-1' } })).status).toBe(
+      410,
+    );
   });
 });
 
@@ -267,7 +274,8 @@ describe('password reset', () => {
     sendEmail.mockClear();
     expect((await call('POST', '/admin/auth/forgot', { body: { email: email('reset') } })).status).toBe(200);
     const row = await getDb().query.adminUsers.findFirst({ where: eq(adminUsers.email, email('reset')) });
-    const token = row!.resetToken!;
+    const token = tokenFromEmail();
+    expect(row?.resetToken).toBe(sha256(token));
     expect(sendEmail.mock.calls[0]?.[0].text).toContain(`/reset-password?token=${token}`);
     expect(await (await call('GET', `/admin/auth/reset?token=${token}`)).json()).toEqual({
       name: 'reset',
@@ -297,16 +305,16 @@ describe('password reset', () => {
   it('refuses an expired or unknown reset link', async () => {
     await inviteAndActivate('reset-expired');
     await call('POST', '/admin/auth/forgot', { body: { email: email('reset-expired') } });
+    const token = tokenFromEmail();
     const db = getDb();
     const row = await db.query.adminUsers.findFirst({ where: eq(adminUsers.email, email('reset-expired')) });
     await db
       .update(adminUsers)
       .set({ resetTokenExpiresAt: new Date(Date.now() - 1000) })
       .where(eq(adminUsers.id, row!.id));
-    expect((await call('GET', `/admin/auth/reset?token=${row!.resetToken}`)).status).toBe(410);
+    expect((await call('GET', `/admin/auth/reset?token=${token}`)).status).toBe(410);
     expect(
-      (await call('POST', '/admin/auth/reset', { body: { token: row!.resetToken, password: 'brand-new-password-2' } }))
-        .status,
+      (await call('POST', '/admin/auth/reset', { body: { token, password: 'brand-new-password-2' } })).status,
     ).toBe(410);
     expect((await call('GET', '/admin/auth/reset?token=unknown')).status).toBe(404);
     expect((await call('GET', '/admin/auth/reset')).status).toBe(400);
