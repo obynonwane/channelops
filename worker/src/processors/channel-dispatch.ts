@@ -50,7 +50,7 @@ export type ChannelDispatchJob = {
   env: string;
 };
 
-async function sendWhatsAppMediaMessage(opts: {
+export async function sendWhatsAppMediaMessage(opts: {
   phoneNumberId: string;
   token: string;
   to: string;
