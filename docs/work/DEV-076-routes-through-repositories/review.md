@@ -383,3 +383,9 @@ admin-user and audit-log queries moved into `repositories/admin/admin-accounts.t
 and follows in B18 to B20, so the lint ceiling is unchanged for now.
 
 - Finding, not changed here: invite and reset tokens are stored in plaintext in `admin_users`, so a read of that table lets someone set a staff password. They should be stored hashed.
+
+## B18: `admin` organisations, trials, plan configs, users and analytics
+
+`admin-orgs.test.ts` (9, real database) was written first and passed on the old code; the queries moved into `repositories/admin/orgs.ts`. Role gating (support versus super admin),
+suspend and trial pause conflicts, trial extension arithmetic and the audit entries are covered. Flags, billing, deletion, impersonation, the approval queue, system settings and
+moderation remain (B19, B20); the lint ceiling is unchanged until the file is clean.
