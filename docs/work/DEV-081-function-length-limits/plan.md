@@ -67,9 +67,27 @@ switched on, after the DEV-076 pull request has merged, so the numbers are not o
   assertions are unchanged; no test was skipped or loosened. All suites pass (api 1,982, worker 187).
 - 2026-12-02 (PR 1): the depth and parameter offenders on the rebased `main` were 1 and 2 in the api (not 2 and 1) and 6 and 3 in the
   worker, 12 in all, listed in `notes/baseline.md`. No `max-lines-per-function` rule or ceiling change is in PR 1.
+- 2026-12-02 (PR 1): the offender counts in the spec (requirement 4) and ADR 0018 (functions over 80 lines: api 9) are the snapshot taken
+  before DEV-076 merged. `notes/baseline.md` holds the current counts (api 1 depth, 2 params and 7 over 80 lines). The spec and ADR are
+  not edited; this entry is the correction.
+- 2026-12-02 (PR 1, review): the helpers extracted in this PR had no tests of their own. Added `ack-escalation-linear.test.ts`,
+  `whatsapp-dispatch-helpers.test.ts` and attachment cases in `discord-sender.test.ts` (the three helpers are exported for this).
+  `ingestSlackMessageEvent` is covered through the route in `slack-events.test.ts`.
 - 2026-12-02 (PR 2): the flat-config block that excludes tests must carry `files: ['src/**/*.{ts,tsx}']`; an `ignores`-only block is a global
   ignore and would have silenced every rule for tests, and a `**/*.ts` pattern would have matched `next.config.ts`, which has no TypeScript parser.
+- 2026-12-02 (PR 2, review): PR 2 raises the four lint ceilings (api 84 to 91, worker 42 to 52, web 121 to 210, admin 19 to 32) to the measured
+  count of the new rule, the one-time adoption step the spec allows. `CLAUDE.md` did not name that exception; it now does.
+- 2026-12-02 (PR 3, review): PR 3 raises the ceilings again (api 91 to 109, worker 52 to 66, web 210 to 231, admin 32 to 36) for the same
+  adoption reason. `eslint-plugin-sonarjs` is licensed LGPL-3.0-only (as is its dependency `@sonarsource/analyzer-commons-configurations`);
+  it is a devDependency and is not shipped. The owner approved the plugin by name; the licence is for the owner to accept in the PR.
 - 2026-12-02 (PR 3): `eslint-plugin-sonarjs` is pinned at 4.2.2, not the latest 4.2.3, because 4.2.3 was a week old.
 - 2026-12-02 (PR 4): jscpd is not an app dependency. It is pinned in each app's `duplicates` script (`npx --yes jscpd@5.4.3`) with the
   threshold in `.jscpd.json`, and CI runs it as a new `duplicates` job per app. The thresholds are the measured shares, so the check is a
   gate from the start, not report-only.
+- 2026-12-02 (PR 4, review): `npx jscpd@5.4.3` pinned only the top-level package, so its dependencies could change between runs. jscpd now
+  lives in `tools/jscpd/` with a lockfile; each app's `duplicates` script runs `../tools/jscpd/node_modules/.bin/jscpd` and the CI job runs
+  `npm ci --ignore-scripts --prefix ../tools/jscpd` first. The earlier entry above describes the `npx` form this replaced.
+- 2026-12-02 (PR 4, review): the threshold is a share of all lines, so adding uncopied code leaves room for later copies (the web threshold
+  is 8.2%). Accepted: it is the measured starting point and the docs now say "raises the share" instead of "copies more code". Lowering the
+  thresholds as code is cleaned up is the ratchet. Code copied between apps (`safe-fetch.ts`, inlined `db/` and `types/`) is out of scope
+  because the check runs per app. The `migrations` ignore was removed from the four `.jscpd.json` files: migrations are outside `src`.

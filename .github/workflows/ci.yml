@@ -196,7 +196,8 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
-      # jscpd is pinned in package.json's script and run through npx; it is not a dependency of the app.
+      # jscpd and everything it pulls in come from tools/jscpd/package-lock.json; it is not a dependency of the app.
+      - run: npm ci --ignore-scripts --prefix ../tools/jscpd
       - run: npm run duplicates
 
   prd-html:

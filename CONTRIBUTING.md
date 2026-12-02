@@ -79,6 +79,8 @@ cd web    && npm run typecheck && npm run lint && npm run format:check && npm ru
 cd admin  && npm run typecheck && npm run lint && npm run format:check && npm run duplicates
 ```
 
+`npm run duplicates` needs the locked tool installed once: `cd tools/jscpd && npm ci --ignore-scripts`.
+
 - **Never run the API tests against a hosted or production database.** They create and delete real
   users and organisations in whatever `DATABASE_URL` points to. Use a throwaway local Postgres.
   CI does this safely: the `api` job runs the tests against a throwaway Postgres container that exists only for
@@ -97,7 +99,7 @@ The `ci` workflow (`.github/workflows/ci.yml`) runs on every pull request. It al
 | web    | typecheck, tests                                                    |
 | admin  | typecheck                                                           |
 | lint   | ESLint in each app (no import cycles, no `any`, no cross-app imports, depth and parameter limits, ceilings) and the Prettier format check |
-| duplicates | jscpd copied-code threshold in each app (ADR 0018) |
+| duplicates | jscpd (locked in `tools/jscpd`) copied-code threshold in each app (ADR 0018) |
 | trivy  | scan dependencies, secrets and configuration (policy below)         |
 
 Publishing waits for it: a push to `main`, a `v*` tag or a manual run of the `docker` workflow first runs these

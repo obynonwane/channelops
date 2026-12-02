@@ -17,7 +17,7 @@
     "lint": "eslint . --max-warnings 109",
     "format": "prettier --write \"src/**/*.{ts,tsx}\"",
     "format:check": "prettier --check \"src/**/*.{ts,tsx}\"",
-    "duplicates": "npx --yes jscpd@5.4.3"
+    "duplicates": "../tools/jscpd/node_modules/.bin/jscpd"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.51.0",

@@ -77,8 +77,8 @@ each app, `sonarjs/cognitive-complexity` at 15, source files only.
 
 ## Copied code (PR 4)
 
-`jscpd` 5.4.3 (published 2026-11-08; the owner approved it by name on 2026-12-02), pinned in each app's `duplicates` script and run
-through `npx`, not a dependency. Settings in each app's `.jscpd.json`: `src` only, at least 10 lines and 100 tokens, tests, migrations and
+`jscpd` 5.4.3 (published 2026-11-08; the owner approved it by name on 2026-12-02), pinned in `tools/jscpd/package.json` and run
+from `tools/jscpd/package-lock.json` (see the plan's deviations log), not an app dependency. Settings in each app's `.jscpd.json`: `src` only, at least 10 lines and 100 tokens, tests and
 `db/schema.ts` ignored. The threshold is the measured share of duplicated lines, rounded up to one decimal.
 
 | App | Files | Clones | Duplicated lines | Share | Threshold |

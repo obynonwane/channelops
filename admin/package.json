@@ -10,7 +10,7 @@
     "lint": "eslint . --max-warnings 36",
     "format": "prettier --write \"src/**/*.{ts,tsx}\"",
     "format:check": "prettier --check \"src/**/*.{ts,tsx}\"",
-    "duplicates": "npx --yes jscpd@5.4.3"
+    "duplicates": "../tools/jscpd/node_modules/.bin/jscpd"
   },
   "dependencies": {
     "next": "15.5.28",
