@@ -287,6 +287,9 @@ complexity (15, `eslint-plugin-sonarjs`) are warnings held at a ceiling: each ap
 pull request. The one exception is switching on a new rule: its first pull request sets N to the measured count (recorded
 in the unit's baseline) and nothing raises it afterwards. The measured counts are in
 `docs/work/DEV-074-enforce-design-principles/notes/baseline.md` and `docs/work/DEV-081-function-length-limits/notes/baseline.md`.
+Copied code is held by `npm run duplicates` (jscpd, installed from `tools/jscpd/package-lock.json`; the threshold is in each
+app's `.jscpd.json`): a change that raises the share of duplicated lines fails CI, and one that removes copies lowers the
+threshold in the same pull request. It runs per app, so code copied between apps is not counted.
 
 ## Code comments
 

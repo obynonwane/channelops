@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: in-progress
+status: done
 spec: ./spec.md
 intent: ./intent.md
 author: Obinna Johnson
@@ -80,3 +80,14 @@ switched on, after the DEV-076 pull request has merged, so the numbers are not o
 - 2026-12-02 (PR 3, review): PR 3 raises the ceilings again (api 91 to 109, worker 52 to 66, web 210 to 231, admin 32 to 36) for the same
   adoption reason. `eslint-plugin-sonarjs` is licensed LGPL-3.0-only (as is its dependency `@sonarsource/analyzer-commons-configurations`);
   it is a devDependency and is not shipped. The owner approved the plugin by name and accepted the licence on 2026-12-02.
+- 2026-12-02 (PR 3): `eslint-plugin-sonarjs` is pinned at 4.2.2, not the latest 4.2.3, because 4.2.3 was a week old.
+- 2026-12-02 (PR 4): jscpd is not an app dependency. It is pinned in each app's `duplicates` script (`npx --yes jscpd@5.4.3`) with the
+  threshold in `.jscpd.json`, and CI runs it as a new `duplicates` job per app. The thresholds are the measured shares, so the check is a
+  gate from the start, not report-only.
+- 2026-12-02 (PR 4, review): `npx jscpd@5.4.3` pinned only the top-level package, so its dependencies could change between runs. jscpd now
+  lives in `tools/jscpd/` with a lockfile; each app's `duplicates` script runs `../tools/jscpd/node_modules/.bin/jscpd` and the CI job runs
+  `npm ci --ignore-scripts --prefix ../tools/jscpd` first. The earlier entry above describes the `npx` form this replaced.
+- 2026-12-02 (PR 4, review): the threshold is a share of all lines, so adding uncopied code leaves room for later copies (the web threshold
+  is 8.2%). Accepted: it is the measured starting point and the docs now say "raises the share" instead of "copies more code". Lowering the
+  thresholds as code is cleaned up is the ratchet. Code copied between apps (`safe-fetch.ts`, inlined `db/` and `types/`) is out of scope
+  because the check runs per app. The `migrations` ignore was removed from the four `.jscpd.json` files: migrations are outside `src`.

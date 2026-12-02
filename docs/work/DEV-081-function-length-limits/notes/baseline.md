@@ -75,6 +75,22 @@ each app, `sonarjs/cognitive-complexity` at 15, source files only.
 | web | 210 | 21 | 231 |
 | admin | 32 | 4 | 36 |
 
+## Copied code (PR 4)
+
+`jscpd` 5.4.3 (published 2026-11-08; the owner approved it by name on 2026-12-02), pinned in `tools/jscpd/package.json` and run
+from `tools/jscpd/package-lock.json` (see the plan's deviations log), not an app dependency. Settings in each app's `.jscpd.json`: `src` only, at least 10 lines and 100 tokens, tests and
+`db/schema.ts` ignored. The threshold is the measured share of duplicated lines, rounded up to one decimal.
+
+| App | Files | Clones | Duplicated lines | Share | Threshold |
+|---|---|---|---|---|---|
+| api | 207 | 9 | 138 | 0.49% | 0.5 |
+| worker | 51 | 1 | 26 | 0.38% | 0.4 |
+| web | 163 | 123 | 5,110 | 8.17% | 8.2 |
+| admin | 18 | 7 | 151 | 2.20% | 2.2 |
+
+`api` and `worker` each carry a copy of `lib/safe-fetch.ts`; jscpd runs per app, so that pair is not seen. A threshold is a percentage, so
+it rises slightly with new code that is not copied, and falls only when a change lowers it by hand.
+
 ## Commands
 `cd <app> && npx eslint . --rule '{"max-lines-per-function":["warn",{"max":80,"skipBlankLines":true,"skipComments":true}]}' -f json`, then
 count messages whose `ruleId` is `max-lines-per-function` in files that are not under `__tests__` or named `*.test.*`. Same pattern for

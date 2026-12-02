@@ -10,7 +10,8 @@
     "test": "vitest run",
     "lint": "eslint . --max-warnings 231",
     "format": "prettier --write \"src/**/*.{ts,tsx}\"",
-    "format:check": "prettier --check \"src/**/*.{ts,tsx}\""
+    "format:check": "prettier --check \"src/**/*.{ts,tsx}\"",
+    "duplicates": "../tools/jscpd/node_modules/.bin/jscpd"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

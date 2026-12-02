@@ -1,0 +1,16 @@
+{
+  "path": [
+    "src"
+  ],
+  "minLines": 10,
+  "minTokens": 100,
+  "ignore": [
+    "**/__tests__/**",
+    "**/*.test.*",
+    "**/db/schema.ts"
+  ],
+  "reporters": [
+    "console"
+  ],
+  "threshold": 0.5
+}
