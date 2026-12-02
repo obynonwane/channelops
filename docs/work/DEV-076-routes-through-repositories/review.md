@@ -536,3 +536,12 @@ the old code: `worker/src/__tests__/ssrf-guard.test.ts` (nine sender cases; the 
   `domainVerification` for it.
 - Not done: prompting for a second Space Admin before turning on approval mode (the web has no approval-mode switch or Space member screen yet, so there is nowhere to put it); hiding the per-Space controls from a
   Space Admin who is not an Org Admin (those people cannot open Settings at all today). Not checked in a browser here: the pages were checked by component test, typecheck and lint only.
+
+## Web: per-Space settings page for Space Admins
+
+`/spaces/[id]/settings` is outside `/settings`, so a Space Admin who is not an Org Admin can reach it. It shows to the Space's Space Admins, Org Admins and the Org Owner (anyone else sees a plain notice and no controls) and has the
+details, "Open to join", "Require approval" (with a prompt for a second Space Admin when the Space has only one, which can be overridden with "Turn on anyway") and members (add, change role, remove, with the API's message
+when refused). Behind it: `GET /api/spaces` and `/directory` return the caller's `myRole`, and `GET /api/spaces/:id/member-candidates` lists the people a manager can add. The Spaces directory links to it for those
+who can manage a Space. Tests: `space-settings.test.tsx` (7), `spaces-directory.test.tsx`, `space-roles.test.ts` (api, real database).
+Checked in a browser against the local api and web with a throwaway account (since removed): the directory, the settings page layout, the second-Space-Admin prompt, and that "Turn on anyway" and "Open to join" save.
+Not exercised in the browser: adding, re-roling and removing a member, and a non-manager's view (covered by component tests only); the Settings → Branding and Security changes from the earlier commit were not opened.

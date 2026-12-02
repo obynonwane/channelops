@@ -429,7 +429,11 @@ export type Space = {
   emailDomainId: string | null;
   emailFromAddress: string;
   emailFromName: string;
+  /** The caller's role in this Space; null when they are not a member. */
+  myRole?: string | null;
 };
+
+export type SpaceRole = 'space_admin' | 'space_operator' | 'space_drafter' | 'space_viewer';
 
 export type SpaceMember = {
   userId: string;
@@ -480,6 +484,14 @@ export const spaces = {
   join: (id: string) => req<{ ok: boolean }>(`/api/spaces/${id}/join`, { method: 'POST' }),
   leave: (id: string) => req<{ ok: boolean }>(`/api/spaces/${id}/leave`, { method: 'POST' }),
   members: (id: string) => req<{ members: SpaceMember[] }>(`/api/spaces/${id}/members`),
+  memberCandidates: (id: string) =>
+    req<{ users: { id: string; name: string; email: string }[] }>(`/api/spaces/${id}/member-candidates`),
+  addMember: (id: string, body: { userId: string; role: SpaceRole }) =>
+    req<unknown>(`/api/spaces/${id}/members`, { method: 'POST', body: JSON.stringify(body) }),
+  setMemberRole: (id: string, userId: string, role: SpaceRole) =>
+    req<unknown>(`/api/spaces/${id}/members/${userId}`, { method: 'PATCH', body: JSON.stringify({ role }) }),
+  removeMember: (id: string, userId: string) =>
+    req<unknown>(`/api/spaces/${id}/members/${userId}`, { method: 'DELETE' }),
 };
 
 // ─── Reminders ─────────────────────────────────────────────────────────────

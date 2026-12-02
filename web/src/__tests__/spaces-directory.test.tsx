@@ -16,6 +16,9 @@ vi.mock('../lib/api', () => ({
   },
   auth: { me: (...a: unknown[]) => me(...a) },
 }));
+vi.mock('next/link', () => ({
+  default: ({ children, href }: { children: React.ReactNode; href: string }) => <a href={href}>{children}</a>,
+}));
 vi.mock('../contexts/SpaceContext', () => ({
   useSpace: () => ({ refresh: vi.fn(), setActiveSpaceId: vi.fn() }),
 }));
@@ -77,5 +80,24 @@ describe('Spaces directory', () => {
     render(<SpacesDirectoryPage />);
     fireEvent.click(await screen.findByRole('button', { name: 'Join' }));
     expect(await screen.findByText(/not open to join/)).toBeTruthy();
+  });
+
+  it('links to a Space’s settings for its Space Admin and for an Org Admin, and for nobody else', async () => {
+    directory.mockResolvedValue({
+      spaces: [
+        space('s-mine', 'Mine', { isMember: true, myRole: 'space_admin' }),
+        space('s-viewer', 'Viewer here', { isMember: true, myRole: 'space_viewer' }),
+      ],
+    });
+    me.mockResolvedValue({ orgRole: null });
+    const { unmount } = render(<SpacesDirectoryPage />);
+    await screen.findByText('Mine');
+    expect(screen.getAllByRole('link', { name: 'Settings' }).map((a) => a.getAttribute('href'))).toEqual([
+      '/spaces/s-mine/settings',
+    ]);
+    unmount();
+    me.mockResolvedValue({ orgRole: 'org_admin' });
+    render(<SpacesDirectoryPage />);
+    await waitFor(() => expect(screen.getAllByRole('link', { name: 'Settings' })).toHaveLength(2));
   });
 });

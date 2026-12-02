@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { auth, spaces as api, type Space } from '../../../lib/api';
 import { useSpace } from '../../../contexts/SpaceContext';
 
@@ -8,6 +9,62 @@ type DirectorySpace = Space & { isMember: boolean };
 
 const messageOf = (err: unknown, fallback: string) =>
   err instanceof Error ? err.message.replace(/^Error:\s*/i, '') : fallback;
+
+function SpaceActions({
+  space,
+  canManage,
+  canJoin,
+  busy,
+  onJoin,
+  onLeave,
+}: {
+  space: DirectorySpace;
+  canManage: boolean;
+  canJoin: boolean;
+  busy: boolean;
+  onJoin: () => void;
+  onLeave: () => void;
+}) {
+  const base = { padding: '6px 14px', fontSize: 13, fontWeight: 600, borderRadius: 6, cursor: 'pointer' } as const;
+  return (
+    <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+      {canManage && (
+        <Link
+          href={`/spaces/${space.id}/settings`}
+          style={{ fontSize: 13, fontWeight: 600, color: 'var(--color-text-secondary)' }}
+        >
+          Settings
+        </Link>
+      )}
+      {space.isMember && (
+        <button
+          onClick={onLeave}
+          disabled={busy}
+          style={{
+            ...base,
+            border: '1px solid var(--color-border)',
+            background: 'transparent',
+            color: 'var(--color-text-secondary)',
+          }}
+        >
+          {busy ? '…' : 'Leave'}
+        </button>
+      )}
+      {!space.isMember && !canJoin && (
+        <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>By invitation</span>
+      )}
+      {!space.isMember && canJoin && (
+        <button
+          onClick={onJoin}
+          disabled={busy}
+          style={{ ...base, border: 'none', background: '#C84000', color: '#fff' }}
+        >
+          {busy ? '…' : 'Join'}
+        </button>
+      )}
+    </div>
+  );
+}
 
 export default function SpacesDirectoryPage() {
   const [list, setList] = useState<DirectorySpace[]>([]);
@@ -251,45 +308,14 @@ export default function SpacesDirectoryPage() {
                 <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: 0 }}>{s.description}</p>
               )}
             </div>
-            <div>
-              {s.isMember ? (
-                <button
-                  onClick={() => void leave(s.id)}
-                  disabled={busy === s.id}
-                  style={{
-                    padding: '6px 14px',
-                    fontSize: 13,
-                    fontWeight: 600,
-                    borderRadius: 6,
-                    border: '1px solid var(--color-border)',
-                    background: 'transparent',
-                    color: 'var(--color-text-secondary)',
-                    cursor: 'pointer',
-                  }}
-                >
-                  {busy === s.id ? '…' : 'Leave'}
-                </button>
-              ) : !s.openToJoin && orgRole !== 'org_owner' ? (
-                <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>By invitation</span>
-              ) : (
-                <button
-                  onClick={() => void join(s.id)}
-                  disabled={busy === s.id}
-                  style={{
-                    padding: '6px 14px',
-                    fontSize: 13,
-                    fontWeight: 600,
-                    borderRadius: 6,
-                    border: 'none',
-                    background: '#C84000',
-                    color: '#fff',
-                    cursor: 'pointer',
-                  }}
-                >
-                  {busy === s.id ? '…' : 'Join'}
-                </button>
-              )}
-            </div>
+            <SpaceActions
+              space={s}
+              canManage={canCreate || s.myRole === 'space_admin'}
+              canJoin={s.openToJoin || orgRole === 'org_owner'}
+              busy={busy === s.id}
+              onJoin={() => void join(s.id)}
+              onLeave={() => void leave(s.id)}
+            />
           </div>
         ))}
 
