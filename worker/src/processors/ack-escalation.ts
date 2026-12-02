@@ -25,15 +25,22 @@ export async function createLinearTicket(opts: {
   const linearKey = process.env['LINEAR_API_KEY'];
   if (!linearKey) return null;
   const { teamId, partnerName, announcementTitle, announcementUrl } = opts;
-  const query = `mutation { issueCreate(input: { title: "Ack escalation: ${partnerName} — ${announcementTitle}", description: "Partner ${partnerName} has not acknowledged announcement '${announcementTitle}'. View: ${announcementUrl}", teamId: "${teamId}" }) { issue { url } } }`;
+  const query = 'mutation ($input: IssueCreateInput!) { issueCreate(input: $input) { issue { url } } }';
+  const input = {
+    title: `Ack escalation: ${partnerName} — ${announcementTitle}`,
+    description: `Partner ${partnerName} has not acknowledged announcement '${announcementTitle}'. View: ${announcementUrl}`,
+    teamId,
+  };
   const res = await fetch('https://api.linear.app/graphql', {
     method: 'POST',
     headers: { Authorization: linearKey, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ query }),
+    body: JSON.stringify({ query, variables: { input } }),
   }).catch(() => null);
   if (!res?.ok) return null;
-  const json = (await res.json()) as { data?: { issueCreate?: { issue?: { url?: string } } } };
-  return json.data?.issueCreate?.issue?.url ?? null;
+  const json = (await res.json().catch(() => null)) as {
+    data?: { issueCreate?: { issue?: { url?: string } } };
+  } | null;
+  return json?.data?.issueCreate?.issue?.url ?? null;
 }
 
 export async function processAckEscalation(): Promise<void> {
