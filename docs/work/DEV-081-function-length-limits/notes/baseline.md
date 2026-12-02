@@ -63,6 +63,18 @@ The 2026-12-02 table above (main at d29d153) is kept for the record. The ceiling
 The rise is exactly the count of functions over the new limit, the one-time adoption step the spec allows. The worker has 10, not 11, because
 PR 1's refactor split one long function. `max-depth` and `max-params` are errors, so they add nothing to any ceiling.
 
+## Cognitive complexity (PR 3)
+
+`eslint-plugin-sonarjs` 4.2.2 (published 2026-09-28; the owner approved it by name on 2026-12-02), exact-pinned as a dev dependency in
+each app, `sonarjs/cognitive-complexity` at 15, source files only.
+
+| App | Before | New offenders | Ceiling now |
+|---|---|---|---|
+| api | 91 | 18 | 109 |
+| worker | 52 | 14 | 66 |
+| web | 210 | 21 | 231 |
+| admin | 32 | 4 | 36 |
+
 ## Commands
 `cd <app> && npx eslint . --rule '{"max-lines-per-function":["warn",{"max":80,"skipBlankLines":true,"skipComments":true}]}' -f json`, then
 count messages whose `ruleId` is `max-lines-per-function` in files that are not under `__tests__` or named `*.test.*`. Same pattern for
