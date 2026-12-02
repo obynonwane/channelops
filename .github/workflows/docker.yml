@@ -152,7 +152,8 @@ jobs:
             NEXT_PUBLIC_APP_NAME=${{ vars.PUBLIC_APP_NAME }}
             NEXT_PUBLIC_STRIPE_MODE=${{ vars.PUBLIC_STRIPE_MODE }}
           cache-from: type=gha,scope=${{ matrix.app }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.app }}
+          # Pull requests read the cache but do not write it: saving all stages of the web image took about 7 minutes.
+          cache-to: ${{ github.event_name != 'pull_request' && format('type=gha,mode=max,scope={0}', matrix.app) || '' }}
 
       # The digest is the immutable identity of this build: pin it for deployments.
       - if: github.event_name != 'pull_request'

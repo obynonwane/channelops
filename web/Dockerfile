@@ -29,17 +29,20 @@ RUN npm run build
 
 # Production modules for the image's own CPU. The runner installs them without running any Arm code:
 # npm picks the optional native packages for the target (sharp, msgpackr-extract), and no install scripts run.
+# --omit=dev: the build tools (eslint, vitest, jsdom, playwright, typescript) are not needed to serve the site.
 FROM --platform=$BUILDPLATFORM node:22-alpine AS runtime-deps
 ARG TARGETARCH
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN set -e; \
     case "$TARGETARCH" in amd64) cpu=x64 ;; arm64) cpu=arm64 ;; *) echo "unsupported TARGETARCH $TARGETARCH" >&2; exit 1 ;; esac; \
-    npm ci --ignore-scripts --os=linux --libc=musl --cpu="$cpu"
+    npm ci --omit=dev --ignore-scripts --os=linux --libc=musl --cpu="$cpu"
 
 # web/next.config.ts sets outputFileTracingRoot to the parent dir, so
 # `output: 'standalone'` would nest the server under a monorepo path.
-# We run `next start` instead, which needs node_modules and .next.
+# We run `next start` instead, which needs node_modules and .next. The config file is not copied: Next reads a
+# .ts config through the typescript package, which the production modules leave out, and every option in it
+# applies at build time.
 FROM node:22-alpine AS runtime
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1
@@ -48,7 +51,6 @@ COPY --from=build --chown=node:node /app/package.json ./package.json
 COPY --from=runtime-deps --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/.next ./.next
 COPY --from=build --chown=node:node /app/public ./public
-COPY --from=build --chown=node:node /app/next.config.ts ./next.config.ts
 USER node
 EXPOSE 3000
 CMD ["npm", "run", "start"]
