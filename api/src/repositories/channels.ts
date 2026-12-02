@@ -122,6 +122,16 @@ export async function listLiveChannelExternalIds(db: Db, orgId: string, platform
     .where(and(eq(channels.orgId, orgId), eq(channels.platform, platform), eq(channels.env, 'live')));
 }
 
+/** How many of these channel ids belong to the organisation. */
+export async function countOrgChannelsAmong(db: Db, orgId: string, ids: string[]): Promise<number> {
+  if (ids.length === 0) return 0;
+  const [row] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(channels)
+    .where(and(eq(channels.orgId, orgId), inArray(channels.id, ids)));
+  return row?.n ?? 0;
+}
+
 export async function getChannel(db: Db, orgId: string, id: string) {
   return db.query.channels.findFirst({ where: and(eq(channels.id, id), eq(channels.orgId, orgId)) });
 }

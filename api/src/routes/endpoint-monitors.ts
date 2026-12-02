@@ -18,6 +18,8 @@ import {
   setEndpointMonitorPaused,
   updateEndpointMonitor,
 } from '../repositories/endpoint-monitors.js';
+import { getPartner } from '../repositories/partners.js';
+import { countOrgChannelsAmong } from '../repositories/channels.js';
 import type { HonoEnv } from '../hono-types.js';
 
 export const endpointMonitorsRoute = new Hono<HonoEnv>();
@@ -76,6 +78,17 @@ endpointMonitorsRoute.post('/', orgContext, zValidator('json', createMonitorSche
   const orgId = c.get('orgId');
   const body = c.req.valid('json');
   const db = getDb();
+
+  if (body.partnerId && !(await getPartner(db, orgId, body.partnerId))) {
+    return c.json({ error: 'Partner not found' }, 404);
+  }
+  const alertChannelIds = [...new Set(body.alertChannelIds ?? [])];
+  if (
+    alertChannelIds.length > 0 &&
+    (await countOrgChannelsAmong(db, orgId, alertChannelIds)) !== alertChannelIds.length
+  ) {
+    return c.json({ error: 'Alert channel not found' }, 404);
+  }
 
   const monitor = await createEndpointMonitor(db, orgId, {
     name: body.name,

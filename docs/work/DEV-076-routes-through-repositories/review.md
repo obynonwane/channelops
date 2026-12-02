@@ -461,3 +461,9 @@ The bounce webhook now (1) answers 503 while `RESEND_WEBHOOK_SECRET` is unset (b
 organisation), and (2) attributes a bounce only to the organisation that has an email channel for the address: it matches email channels only (before, any platform's channel with that
 external id) and drops the event when more than one organisation matches (before, the first). Tests that fail on the old code: the two-organisation and no-secret cases in
 `resend-webhook.test.ts`. Operators must set `RESEND_WEBHOOK_SECRET`.
+
+## Security fix: endpoint monitors check ownership of partner and alert channels (#164)
+
+`POST /api/endpoint-monitors` now looks up `partnerId` with the caller's organisation (`getPartner`) and counts the `alertChannelIds` among the organisation's channels
+(`countOrgChannelsAmong`), answering 404 otherwise; before, it stored whatever ids it was given. `PATCH` accepts the same two fields in its schema but never stores them, so it has
+nothing to check. Tests that fail on the old code: `endpoint-monitors-ownership.test.ts` (foreign or unknown partner, foreign or unknown channel).
