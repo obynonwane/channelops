@@ -1007,6 +1007,7 @@ export const ssoConfigs = pgTable('sso_configs', {
   idpSsoUrl: text('idp_sso_url'),
   idpCertificate: text('idp_certificate'),
   emailDomain: text('email_domain').unique(),
+  emailDomainVerified: boolean('email_domain_verified').notNull().default(false),
   spPrivateKey: text('sp_private_key'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

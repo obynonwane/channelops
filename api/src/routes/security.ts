@@ -2,10 +2,16 @@ import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { randomBytes, createHash } from 'crypto';
+import { resolveTxt } from 'node:dns/promises';
 import { getDb } from '../database.js';
 import { getOrg, setMfaRequired, setSsoOnly } from '../repositories/orgs.js';
 import { createScimToken, deleteScimToken, listScimTokens } from '../repositories/scim-tokens.js';
-import { deleteSsoConfig, getSsoConfig, saveSsoConfig } from '../repositories/sso-configs.js';
+import {
+  deleteSsoConfig,
+  getSsoConfig,
+  markSsoEmailDomainVerified,
+  saveSsoConfig,
+} from '../repositories/sso-configs.js';
 import { getUserOrgRole } from '../repositories/users.js';
 import { orgContext } from '../middleware/org-context.js';
 import { getAuth } from '../auth.js';
@@ -53,6 +59,11 @@ securityRoute.patch('/mfa-enforcement', zValidator('json', mfaEnforcementSchema)
 
 // ─── SSO Config (SAML) ───────────────────────────────────────────────────────
 
+/** The DNS record that proves the organisation owns the email domain it routes SAML sign-ins for. */
+function domainVerification(orgId: string, domain: string, verified: boolean) {
+  return { domain, host: `_channelops.${domain}`, value: `channelops-verify-sso=${orgId}`, verified };
+}
+
 // GET /api/security/sso
 securityRoute.get('/sso', async (c) => {
   const orgId = c.get('orgId');
@@ -69,6 +80,7 @@ securityRoute.get('/sso', async (c) => {
       idpMetadataUrl: config.idpMetadataUrl,
       idpSsoUrl: config.idpSsoUrl,
       emailDomain: config.emailDomain,
+      emailDomainVerified: config.emailDomainVerified,
       hasIdpMetadataXml: !!config.idpMetadataXml,
       hasIdpCertificate: !!config.idpCertificate,
       createdAt: config.createdAt,
@@ -144,16 +156,53 @@ securityRoute.put('/sso', zValidator('json', ssoConfigSchema), async (c) => {
     }
   }
 
-  await saveSsoConfig(db, orgId, {
-    idpMetadataUrl: body.idpMetadataUrl,
-    idpMetadataXml: resolvedMetadataXml,
-    idpEntityId: resolvedEntityId,
-    idpSsoUrl: resolvedSsoUrl,
-    idpCertificate: resolvedCertificate,
-    emailDomain: body.emailDomain,
-  });
+  try {
+    await saveSsoConfig(db, orgId, {
+      idpMetadataUrl: body.idpMetadataUrl,
+      idpMetadataXml: resolvedMetadataXml,
+      idpEntityId: resolvedEntityId,
+      idpSsoUrl: resolvedSsoUrl,
+      idpCertificate: resolvedCertificate,
+      emailDomain: body.emailDomain,
+    });
+  } catch (err) {
+    if (err instanceof Error && /already verified/.test(err.message)) return c.json({ error: err.message }, 409);
+    throw err;
+  }
 
-  return c.json({ ok: true });
+  const saved = await getSsoConfig(db, orgId);
+  return c.json({
+    ok: true,
+    ...(saved?.emailDomain && {
+      domainVerification: domainVerification(orgId, saved.emailDomain, saved.emailDomainVerified),
+    }),
+  });
+});
+
+// POST /api/security/sso/verify-domain — check the DNS record that proves the organisation owns its email domain
+securityRoute.post('/sso/verify-domain', async (c) => {
+  const orgId = c.get('orgId');
+  const db = getDb();
+
+  const user = await getUserOrgRole(db, c.get('userId'), orgId);
+  if (!user?.orgRole || !['org_owner', 'org_admin'].includes(user.orgRole)) {
+    return c.json({ error: 'Only org owners and admins can configure SSO' }, 403);
+  }
+  const config = await getSsoConfig(db, orgId);
+  if (!config?.emailDomain) return c.json({ error: 'Set an email domain for SSO first' }, 400);
+
+  const record = domainVerification(orgId, config.emailDomain, false);
+  let verified = config.emailDomainVerified;
+  let message = 'TXT record not found. DNS changes can take up to 48 hours to propagate.';
+  if (!verified) {
+    try {
+      verified = (await resolveTxt(record.host)).flat().includes(record.value);
+    } catch {
+      message = 'Could not look up the DNS record. Make sure the TXT record has been added.';
+    }
+    if (verified) await markSsoEmailDomainVerified(db, orgId);
+  }
+  return c.json({ ...record, verified, message: verified ? 'Domain verified.' : message });
 });
 
 // DELETE /api/security/sso — remove SAML config

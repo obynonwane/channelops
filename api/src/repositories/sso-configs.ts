@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { ssoConfigs } from '../db/index.js';
 import type { Db } from '../db/index.js';
 
@@ -17,24 +17,49 @@ export async function getSsoConfig(db: Db, orgId: string) {
   return db.query.ssoConfigs.findFirst({ where: eq(ssoConfigs.orgId, orgId) });
 }
 
-/** Creates the organisation's SAML config, or updates it (keeping the email domain when none is given). */
+/** Refuses a domain another organisation has verified; releases one that was only claimed, as a claim without proof carries no right to it. */
+async function takeDomain(db: Db, orgId: string, domain: string) {
+  const holder = await db.query.ssoConfigs.findFirst({ where: eq(ssoConfigs.emailDomain, domain) });
+  if (!holder || holder.orgId === orgId) return;
+  if (holder.emailDomainVerified) throw new Error('That email domain is already verified by another organisation.');
+  await db.update(ssoConfigs).set({ emailDomain: null }).where(eq(ssoConfigs.orgId, holder.orgId));
+}
+
+/**
+ * Creates the organisation's SAML config, or updates it (keeping the email domain when none is given). A new or changed
+ * domain starts unverified.
+ */
 export async function saveSsoConfig(db: Db, orgId: string, values: SsoConfigValues) {
   const existing = await getSsoConfig(db, orgId);
-  if (existing) {
-    await db
-      .update(ssoConfigs)
-      .set({ ...values, emailDomain: values.emailDomain ?? existing.emailDomain, updatedAt: new Date() })
-      .where(eq(ssoConfigs.orgId, orgId));
-  } else {
+  if (!existing) {
+    if (values.emailDomain) await takeDomain(db, orgId, values.emailDomain);
     await db.insert(ssoConfigs).values({ orgId, ...values });
+    return;
   }
+  const emailDomain = values.emailDomain ?? existing.emailDomain;
+  const domainChanged = emailDomain !== existing.emailDomain;
+  if (emailDomain && domainChanged) await takeDomain(db, orgId, emailDomain);
+  await db
+    .update(ssoConfigs)
+    .set({ ...values, emailDomain, ...(domainChanged && { emailDomainVerified: false }), updatedAt: new Date() })
+    .where(eq(ssoConfigs.orgId, orgId));
+}
+
+/** Marks the organisation's claimed domain as proven. */
+export async function markSsoEmailDomainVerified(db: Db, orgId: string) {
+  await db
+    .update(ssoConfigs)
+    .set({ emailDomainVerified: true, updatedAt: new Date() })
+    .where(eq(ssoConfigs.orgId, orgId));
 }
 
 export async function deleteSsoConfig(db: Db, orgId: string) {
   await db.delete(ssoConfigs).where(eq(ssoConfigs.orgId, orgId));
 }
 
-/** Cross-organisation: sign-in has no organisation yet, so SSO is found from the email's domain. */
+/** Cross-organisation: sign-in has no organisation yet, so SSO is found from the email's domain, if its owner proved it. */
 export async function findSsoConfigByEmailDomainAcrossOrgs(db: Db, domain: string) {
-  return db.query.ssoConfigs.findFirst({ where: eq(ssoConfigs.emailDomain, domain) });
+  return db.query.ssoConfigs.findFirst({
+    where: and(eq(ssoConfigs.emailDomain, domain), eq(ssoConfigs.emailDomainVerified, true)),
+  });
 }

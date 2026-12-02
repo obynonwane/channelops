@@ -43,7 +43,7 @@ samlRoute.get('/discover', async (c) => {
   const db = getDb();
   const config = await findSsoConfigByEmailDomainAcrossOrgs(db, domain);
 
-  if (!config?.idpSsoUrl || !config.idpCertificate) {
+  if (!config?.idpSsoUrl || !config.idpCertificate || !config.emailDomainVerified) {
     return c.json({ error: 'No SSO configured for this domain' }, 404);
   }
 
@@ -118,6 +118,12 @@ samlRoute.post('/callback/:orgId', async (c) => {
   const email = profile?.nameID ?? profile?.email;
   if (!email) return c.redirect(`${APP_URL}/sign-in?error=saml_no_email`);
 
+  // An organisation's identity provider may only sign in people at the email domain the organisation proved it owns.
+  const emailDomain = email.split('@').pop()?.toLowerCase();
+  if (!config.emailDomainVerified || !config.emailDomain || emailDomain !== config.emailDomain) {
+    return c.redirect(`${APP_URL}/sign-in?error=saml_domain_mismatch`);
+  }
+
   // Find or create the user
   let existingBaUser = await findAuthUserByEmailAcrossOrgs(db, email);
 
@@ -157,7 +163,7 @@ samlRoute.post('/callback/:orgId', async (c) => {
   } else {
     // Verify they belong to this org
     const appUser = await getUserById(db, existingBaUser.id);
-    if (appUser && appUser.orgId !== orgId) {
+    if (!appUser || appUser.orgId !== orgId) {
       return c.redirect(`${APP_URL}/sign-in?error=org_mismatch`);
     }
   }

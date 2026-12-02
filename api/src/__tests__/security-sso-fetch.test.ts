@@ -18,6 +18,7 @@ vi.mock('../lib/safe-fetch.js', () => ({ fetchPublicHttpsText }));
 vi.mock('../repositories/sso-configs.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   saveSsoConfig,
+  getSsoConfig: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock('../repositories/users.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),

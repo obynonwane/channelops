@@ -511,3 +511,16 @@ with each hop checked), the Mattermost, Rocket.Chat, Teams, Google Chat and Disc
 message edits that call a Mattermost or Rocket.Chat server or a Teams service URL. Fixed hosts (Slack, Telegram, Meta, Twilio, Microsoft Graph, Discord's API) stay on `fetch`. Tests that fail on
 the old code: `worker/src/__tests__/ssrf-guard.test.ts` (nine sender cases; the two `safeFetch` cases cover the helper); the existing sender tests route `safeFetch` to their stubbed `fetch`.
 `ALLOW_PRIVATE_OUTBOUND=1` (now documented in the worker and deploy env examples) lets a self-hosted install reach a private chat server. #152 is complete.
+
+## Security fix: SAML email domains need DNS proof, and the SAML callback checks the organisation (#156)
+
+- An organisation could claim any email domain (`PUT /api/security/sso` saved `emailDomain` from the request) and `GET /api/auth/saml/discover` then sent people at that domain to its identity provider. Now a
+  domain is saved unverified (new column `sso_configs.email_domain_verified`, migration 0074; existing claims start unverified, so each organisation re-verifies once), `PUT` answers with the TXT record to add
+  (`_channelops.<domain>` = `channelops-verify-sso=<orgId>`), `POST /api/security/sso/verify-domain` checks it, and `discover` only finds verified domains. A domain another organisation has verified is refused
+  (409); a claim that was never verified is released to the next claimant; changing the domain resets verification.
+- The callback now refuses (`saml_domain_mismatch`) any asserted email outside the organisation's verified domain, and an existing sign-in account with no app user row (before, that case skipped the organisation
+  check and a session was issued).
+- Also found and fixed: the SAML routes were mounted after Better Auth's `/api/auth/*` catch-all, so `discover`, `login` and `callback` never reached them in the running app (the route tests mounted the router
+  directly). They are now mounted before it, and `sso-domain-claim.test.ts` goes through the real app.
+- Tests that fail on the old code: four new cases in `saml-route.test.ts` and `sso-domain-claim.test.ts` (6, real database). Not done: the web SSO settings page does not yet show the DNS record or a verify button (it
+  belongs with #158's web work); until it does, an admin can read the record from the `PUT` and `GET /api/security/sso` responses.
