@@ -3,11 +3,12 @@
  * Actual message sending happens in the worker.
  */
 
-import { encryptSecret } from '../db/index.js';
+import { safeFetch } from '../lib/safe-fetch.js';
 import { createPlatformConnection } from '../repositories/platform-connections.js';
 import { upsertChannel } from '../repositories/channels.js';
 import type { Db } from '../db/index.js';
 import { apiPublicUrl } from '../lib/public-url.js';
+import { decryptSecret, encryptSecret } from '../lib/secrets.js';
 
 const getClientId = () => process.env['DISCORD_CLIENT_ID'] ?? '';
 const getClientSecret = () => process.env['DISCORD_CLIENT_SECRET'] ?? '';
@@ -33,6 +34,18 @@ export function buildDiscordInstallUrl(state: string): string {
   return `https://discord.com/api/oauth2/authorize?${params.toString()}`;
 }
 
+const DISCORD_HOSTS = new Set(['discord.com', 'discordapp.com', 'ptb.discord.com', 'canary.discord.com']);
+
+/** A Discord webhook address: https on one of Discord's own hosts, under /api/webhooks/. */
+export function isDiscordWebhookUrl(raw: string): boolean {
+  try {
+    const url = new URL(raw);
+    return url.protocol === 'https:' && DISCORD_HOSTS.has(url.hostname) && url.pathname.startsWith('/api/webhooks/');
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Create a send-only connection using a Discord webhook URL.
  * No bot install required — operator pastes the webhook URL from Discord channel settings.
@@ -43,8 +56,11 @@ export async function connectDiscordWebhook(
   webhookUrl: string,
   orgId: string,
 ): Promise<{ connectionId: string; channelId: string }> {
-  // Validate the webhook URL format and fetch its metadata
-  const res = await fetch(webhookUrl);
+  // Validate the webhook URL format and fetch its metadata. Only Discord's own webhook address is called.
+  if (!isDiscordWebhookUrl(webhookUrl)) {
+    throw new Error('Invalid webhook URL — it must be a Discord webhook address.');
+  }
+  const res = await safeFetch(webhookUrl);
   if (!res.ok) {
     throw new Error('Invalid webhook URL — could not reach Discord webhook endpoint.');
   }
@@ -86,7 +102,6 @@ export async function connectDiscordWebhook(
  * Requires the bot token (not available in webhook-only mode — that requires manual steps in Discord).
  */
 export async function regenerateDiscordWebhook(encryptedWebhookUrl: string): Promise<{ newWebhookUrl: string }> {
-  const { decryptSecret } = await import('../db/index.js');
   const webhookUrl = decryptSecret(encryptedWebhookUrl);
 
   // Extract webhook id and token from URL: .../webhooks/{id}/{token}

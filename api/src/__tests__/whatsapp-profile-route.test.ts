@@ -5,7 +5,7 @@ const getWhatsAppConnection = vi.fn();
 const decryptSecret = vi.fn((s: string) => `decrypted:${s}`);
 
 vi.mock('../repositories/platform-connections.js', () => ({ getWhatsAppConnection }));
-vi.mock('../db/index.js', () => ({ decryptSecret }));
+vi.mock('../lib/secrets.js', () => ({ decryptSecret }));
 vi.mock('../database.js', () => ({ getDb: () => ({}) }));
 vi.mock('../middleware/org-context.js', () => ({
   orgContext: vi.fn(async (c: { set: (k: string, v: string) => void }, next: () => Promise<void>) => {

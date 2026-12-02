@@ -8,9 +8,9 @@
 import { WebClient } from '@slack/web-api';
 import { eq, and } from 'drizzle-orm';
 import { channels, platformConnections, monitoredMessages } from '../db/index.js';
-import { decryptSecret } from '../db/index.js';
 import { sendEmail } from './mailer.js';
 import type { Db } from '../db/index.js';
+import { decryptSecret } from '../lib/secrets.js';
 
 export async function dispatchReply(
   db: Db,

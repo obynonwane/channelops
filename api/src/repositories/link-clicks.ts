@@ -1,5 +1,5 @@
-import { eq, sql } from 'drizzle-orm';
-import { linkClicks } from '../db/index.js';
+import { and, eq, sql } from 'drizzle-orm';
+import { announcements, linkClicks } from '../db/index.js';
 import type { Db } from '../db/index.js';
 
 /**
@@ -20,4 +20,13 @@ export async function recordLinkClick(db: Db, shortCode: string, firstClickedAt:
       ...(firstClickedAt == null && { firstClickedAt: now }),
     })
     .where(eq(linkClicks.shortCode, shortCode));
+}
+
+export async function listLinkClicksForAnnouncement(db: Db, orgId: string, announcementId: string) {
+  const rows = await db
+    .select({ click: linkClicks })
+    .from(linkClicks)
+    .innerJoin(announcements, eq(linkClicks.announcementId, announcements.id))
+    .where(and(eq(linkClicks.announcementId, announcementId), eq(announcements.orgId, orgId)));
+  return rows.map((r) => r.click);
 }

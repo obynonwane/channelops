@@ -232,6 +232,16 @@ export default function SpacesSettingsPage() {
     }
   }
 
+  async function handleOpenToJoin(id: string, openToJoin: boolean) {
+    setError('');
+    try {
+      const r = await spaces.update(id, { openToJoin });
+      setList((prev) => prev.map((s) => (s.id === id ? r.space : s)));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to change who can join this space');
+    }
+  }
+
   async function handleUnarchive(id: string) {
     setArchiving(id);
     try {
@@ -444,6 +454,29 @@ export default function SpacesSettingsPage() {
                     year: 'numeric',
                   })}
                 </p>
+                {space.status !== 'archived' && (
+                  <label
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 8,
+                      marginTop: 10,
+                      fontSize: 12,
+                      color: 'var(--color-text-secondary)',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={space.openToJoin}
+                      onChange={(e) => void handleOpenToJoin(space.id, e.target.checked)}
+                    />
+                    <span>
+                      <strong style={{ color: 'var(--color-text)' }}>Open to join</strong> — any member of your
+                      organisation can join as a read-only viewer
+                    </span>
+                  </label>
+                )}
               </div>
               <div style={{ display: 'flex', gap: 8, flexShrink: 0, alignItems: 'center' }}>
                 {space.status === 'archived' ? (

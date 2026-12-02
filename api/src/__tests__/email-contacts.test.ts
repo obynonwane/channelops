@@ -34,6 +34,10 @@ vi.mock('../database.js', () => ({
   })),
 }));
 
+vi.mock('../repositories/plan-limits.js', () => ({
+  getRemainingChannelCapacity: vi.fn().mockResolvedValue(Infinity),
+}));
+
 vi.mock('../middleware/plan-limits.js', () => ({
   checkChannelLimit: vi.fn().mockResolvedValue(undefined),
 }));

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { branding as api, type OrgBranding, type DnsRecord, type CnameDnsRecord } from '../../../../lib/api';
+import { auth, branding as api, type OrgBranding, type DnsRecord, type CnameDnsRecord } from '../../../../lib/api';
 
 function TelegramBrandingSection({ plan }: { plan?: string | null }) {
   const growthPlans = ['growth', 'scale', 'enterprise'];
@@ -171,6 +171,8 @@ export default function BrandingPage() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [saveError, setSaveError] = useState('');
+  const [orgRole, setOrgRole] = useState<string | null | undefined>(undefined);
+  const canEditCustomDomain = orgRole === 'org_owner';
 
   // Email domain state
   const [domainInput, setDomainInput] = useState('');
@@ -189,6 +191,10 @@ export default function BrandingPage() {
   const [customDomainMsg, setCustomDomainMsg] = useState('');
 
   useEffect(() => {
+    auth
+      .me()
+      .then((r) => setOrgRole(r.orgRole))
+      .catch(() => setOrgRole(null));
     api
       .get()
       .then((r) => {
@@ -459,160 +465,168 @@ export default function BrandingPage() {
           )}
         </div>
 
-        {/* Custom domain (Enterprise) */}
-        <div style={card}>
-          <p style={sectionTitle}>
-            Custom domain <span style={{ color: '#818CF8', fontWeight: 500, letterSpacing: 0 }}>Enterprise</span>
-          </p>
-          <p style={hint}>
-            Route partner invite links, the partner portal, and confirmation links through your own domain (e.g.{' '}
-            <code style={{ fontFamily: 'monospace' }}>comms.acmecorp.com</code>).
-          </p>
+        {/* Custom domain (Enterprise) — only the Org Owner can change it */}
+        <fieldset
+          disabled={!canEditCustomDomain}
+          style={{ border: 0, margin: 0, padding: 0, minWidth: 0, opacity: canEditCustomDomain ? 1 : 0.6 }}
+        >
+          <div style={card}>
+            <p style={sectionTitle}>
+              Custom domain <span style={{ color: '#818CF8', fontWeight: 500, letterSpacing: 0 }}>Enterprise</span>
+            </p>
+            <p style={hint}>
+              Route partner invite links, the partner portal, and confirmation links through your own domain (e.g.{' '}
+              <code style={{ fontFamily: 'monospace' }}>comms.acmecorp.com</code>).
+            </p>
 
-          {/* Input + save row */}
-          <div style={{ display: 'flex', gap: 10, marginTop: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-            <input
-              type="text"
-              value={values.customDomain ?? ''}
-              onChange={(e) => {
-                setValues((prev) => ({ ...prev, customDomain: e.target.value || null }));
-                setCustomDnsRecords(null);
-                setCustomDomainVerified(false);
-                setCustomDomainMsg('');
-              }}
-              placeholder="comms.acmecorp.com"
-              style={{ ...field, width: 280 }}
-            />
-            {values.customDomain && (
-              <button
-                type="button"
-                onClick={async () => {
+            {/* Input + save row */}
+            <div style={{ display: 'flex', gap: 10, marginTop: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+              <input
+                type="text"
+                value={values.customDomain ?? ''}
+                onChange={(e) => {
+                  setValues((prev) => ({ ...prev, customDomain: e.target.value || null }));
+                  setCustomDnsRecords(null);
+                  setCustomDomainVerified(false);
                   setCustomDomainMsg('');
-                  // Save first via form submit is handled by the outer Save button;
-                  // Fetch DNS instructions
-                  try {
-                    const d = await api.getCustomDomain();
-                    setCustomDnsRecords(d.dnsRecords);
-                    setCustomDomainVerified(d.verified);
-                  } catch {
-                    setCustomDomainMsg('Save branding first, then load DNS instructions.');
-                  }
                 }}
-                style={btn('secondary')}
-              >
-                Show DNS instructions
-              </button>
-            )}
-          </div>
-
-          {/* DNS records table */}
-          {customDnsRecords && customDnsRecords.length > 0 && (
-            <div style={{ marginTop: 16 }}>
-              <p style={{ fontSize: 12, fontWeight: 600, color: 'var(--color-text-secondary)', marginBottom: 8 }}>
-                Step 1 — Add these records to your DNS provider:
-              </p>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {customDnsRecords.map((r, i) => (
-                  <div
-                    key={i}
-                    style={{
-                      padding: '10px 14px',
-                      borderRadius: 8,
-                      fontSize: 12,
-                      fontFamily: 'monospace',
-                      background: 'var(--color-surface-subtle)',
-                      border: '1px solid var(--color-border)',
-                    }}
-                  >
-                    <div
-                      style={{
-                        fontWeight: 700,
-                        fontSize: 11,
-                        color: 'var(--color-text-secondary)',
-                        marginBottom: 4,
-                        fontFamily: 'inherit',
-                      }}
-                    >
-                      {r.type} · TTL {r.ttl}s — {r.purpose}
-                    </div>
-                    <div style={{ wordBreak: 'break-all', color: 'var(--color-text-secondary)' }}>
-                      <span style={{ color: 'var(--color-text-disabled)' }}>Host: </span>
-                      {r.host}
-                    </div>
-                    <div style={{ wordBreak: 'break-all', color: 'var(--color-text-secondary)', marginTop: 2 }}>
-                      <span style={{ color: 'var(--color-text-disabled)' }}>Value: </span>
-                      {r.value}
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Verify button */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 12 }}>
-                <p style={{ fontSize: 12, fontWeight: 600, color: 'var(--color-text-secondary)', margin: 0 }}>
-                  Step 2 — After adding the records:
-                </p>
+                placeholder="comms.acmecorp.com"
+                style={{ ...field, width: 280 }}
+              />
+              {values.customDomain && (
                 <button
                   type="button"
-                  disabled={customDomainVerifying || customDomainVerified}
                   onClick={async () => {
-                    setCustomDomainVerifying(true);
                     setCustomDomainMsg('');
+                    // Save first via form submit is handled by the outer Save button;
+                    // Fetch DNS instructions
                     try {
-                      const r = await api.verifyCustomDomain();
-                      setCustomDomainVerified(r.verified);
-                      setCustomDomainMsg(r.message);
-                    } catch (e) {
-                      setCustomDomainMsg(e instanceof Error ? e.message : 'Verification failed.');
-                    } finally {
-                      setCustomDomainVerifying(false);
+                      const d = await api.getCustomDomain();
+                      setCustomDnsRecords(d.dnsRecords);
+                      setCustomDomainVerified(d.verified);
+                    } catch {
+                      setCustomDomainMsg('Save branding first, then load DNS instructions.');
                     }
                   }}
-                  style={btn('primary', customDomainVerifying || customDomainVerified)}
+                  style={btn('secondary')}
                 >
-                  {customDomainVerifying ? 'Checking…' : customDomainVerified ? '✓ Verified' : 'Verify domain'}
+                  Show DNS instructions
                 </button>
-                {!customDomainVerified && (
+              )}
+            </div>
+
+            {/* DNS records table */}
+            {customDnsRecords && customDnsRecords.length > 0 && (
+              <div style={{ marginTop: 16 }}>
+                <p style={{ fontSize: 12, fontWeight: 600, color: 'var(--color-text-secondary)', marginBottom: 8 }}>
+                  Step 1 — Add these records to your DNS provider:
+                </p>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {customDnsRecords.map((r, i) => (
+                    <div
+                      key={i}
+                      style={{
+                        padding: '10px 14px',
+                        borderRadius: 8,
+                        fontSize: 12,
+                        fontFamily: 'monospace',
+                        background: 'var(--color-surface-subtle)',
+                        border: '1px solid var(--color-border)',
+                      }}
+                    >
+                      <div
+                        style={{
+                          fontWeight: 700,
+                          fontSize: 11,
+                          color: 'var(--color-text-secondary)',
+                          marginBottom: 4,
+                          fontFamily: 'inherit',
+                        }}
+                      >
+                        {r.type} · TTL {r.ttl}s — {r.purpose}
+                      </div>
+                      <div style={{ wordBreak: 'break-all', color: 'var(--color-text-secondary)' }}>
+                        <span style={{ color: 'var(--color-text-disabled)' }}>Host: </span>
+                        {r.host}
+                      </div>
+                      <div style={{ wordBreak: 'break-all', color: 'var(--color-text-secondary)', marginTop: 2 }}>
+                        <span style={{ color: 'var(--color-text-disabled)' }}>Value: </span>
+                        {r.value}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Verify button */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 12 }}>
+                  <p style={{ fontSize: 12, fontWeight: 600, color: 'var(--color-text-secondary)', margin: 0 }}>
+                    Step 2 — After adding the records:
+                  </p>
                   <button
                     type="button"
-                    disabled={customDomainRemoving}
+                    disabled={customDomainVerifying || customDomainVerified}
                     onClick={async () => {
-                      if (!confirm('Remove this custom domain?')) return;
-                      setCustomDomainRemoving(true);
+                      setCustomDomainVerifying(true);
+                      setCustomDomainMsg('');
                       try {
-                        await api.removeCustomDomain();
-                        setValues((prev) => ({ ...prev, customDomain: null }));
-                        setCustomDnsRecords(null);
-                        setCustomDomainVerified(false);
-                        setCustomDomainMsg('');
+                        const r = await api.verifyCustomDomain();
+                        setCustomDomainVerified(r.verified);
+                        setCustomDomainMsg(r.message);
+                      } catch (e) {
+                        setCustomDomainMsg(e instanceof Error ? e.message : 'Verification failed.');
                       } finally {
-                        setCustomDomainRemoving(false);
+                        setCustomDomainVerifying(false);
                       }
                     }}
-                    style={btn('danger', customDomainRemoving)}
+                    style={btn('primary', customDomainVerifying || customDomainVerified)}
                   >
-                    {customDomainRemoving ? 'Removing…' : 'Remove'}
+                    {customDomainVerifying ? 'Checking…' : customDomainVerified ? '✓ Verified' : 'Verify domain'}
                   </button>
-                )}
-              </div>
+                  {!customDomainVerified && (
+                    <button
+                      type="button"
+                      disabled={customDomainRemoving}
+                      onClick={async () => {
+                        if (!confirm('Remove this custom domain?')) return;
+                        setCustomDomainRemoving(true);
+                        try {
+                          await api.removeCustomDomain();
+                          setValues((prev) => ({ ...prev, customDomain: null }));
+                          setCustomDnsRecords(null);
+                          setCustomDomainVerified(false);
+                          setCustomDomainMsg('');
+                        } finally {
+                          setCustomDomainRemoving(false);
+                        }
+                      }}
+                      style={btn('danger', customDomainRemoving)}
+                    >
+                      {customDomainRemoving ? 'Removing…' : 'Remove'}
+                    </button>
+                  )}
+                </div>
 
-              {customDomainMsg && (
-                <p
-                  style={{
-                    fontSize: 13,
-                    marginTop: 10,
-                    color: customDomainVerified ? '#4ADE80' : '#F59E0B',
-                  }}
-                >
-                  {customDomainMsg}
+                {customDomainMsg && (
+                  <p
+                    style={{
+                      fontSize: 13,
+                      marginTop: 10,
+                      color: customDomainVerified ? '#4ADE80' : '#F59E0B',
+                    }}
+                  >
+                    {customDomainMsg}
+                  </p>
+                )}
+                <p style={{ ...hint, marginTop: 8 }}>
+                  DNS changes can take up to 48 hours to propagate. Check back if verification fails initially.
                 </p>
-              )}
-              <p style={{ ...hint, marginTop: 8 }}>
-                DNS changes can take up to 48 hours to propagate. Check back if verification fails initially.
-              </p>
-            </div>
+              </div>
+            )}
+          </div>
+          {!canEditCustomDomain && orgRole !== undefined && (
+            <p style={{ ...hint, marginTop: -8, marginBottom: 16 }}>Only the Org Owner can change the custom domain.</p>
           )}
-        </div>
+        </fieldset>
 
         {saveError && <p style={{ fontSize: 13, color: '#F87171', marginBottom: 12 }}>{saveError}</p>}
 

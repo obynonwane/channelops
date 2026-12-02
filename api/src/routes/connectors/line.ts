@@ -5,12 +5,11 @@ import crypto from 'node:crypto';
 import { getDb } from '../../database.js';
 import { orgContext } from '../../middleware/org-context.js';
 import { connectLineChannel } from '../../services/line-connector.js';
-import { getPlatformConnectionsByOrg, deletePlatformConnection } from '../../repositories/platform-connections.js';
-import { platformConnections } from '../../db/index.js';
-import { eq } from 'drizzle-orm';
-import { decryptSecret } from '../../db/index.js';
+import { deletePlatformConnection, getPlatformConnectionsByOrg } from '../../repositories/platform-connections.js';
+import { findMonitoredChannelsAcrossOrgs } from '../../repositories/channels.js';
 import { ingestMessage } from '../../services/monitoring.js';
 import type { HonoEnv } from '../../hono-types.js';
+import { decryptSecret } from '../../lib/secrets.js';
 
 export const lineRoute = new Hono<HonoEnv>();
 
@@ -58,19 +57,32 @@ lineRoute.delete('/connections/:id', orgContext, async (c) => {
   return c.json({ ok: true });
 });
 
-// LINE webhook — public, no auth
+async function ingestForOwner(
+  db: ReturnType<typeof getDb>,
+  chatId: string,
+  msgId: string,
+  senderId: string,
+  body: string,
+) {
+  const owners = await findMonitoredChannelsAcrossOrgs(db, 'line', chatId);
+  const orgIds = new Set(owners.map((o) => o.orgId));
+  const [orgId] = orgIds;
+  if (orgIds.size !== 1 || !orgId) return;
+  await ingestMessage(db, { orgId, platform: 'line', externalChannelId: chatId, externalMsgId: msgId, senderId, body });
+}
+
+// LINE webhook — public, signed with the channel secret
 lineRoute.post('/webhook', async (c) => {
   const channelSecret = process.env['LINE_CHANNEL_SECRET'];
   const rawBody = await c.req.text();
 
-  if (channelSecret) {
-    const sig = c.req.header('x-line-signature') ?? '';
-    const expected = crypto.createHmac('sha256', channelSecret).update(rawBody).digest('base64');
-    const sigBuf = Buffer.from(sig);
-    const expBuf = Buffer.from(expected);
-    if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
-      return c.json({ error: 'Invalid signature' }, 401);
-    }
+  if (!channelSecret) return c.json({ error: 'LINE webhook is not configured' }, 503);
+  const sig = c.req.header('x-line-signature') ?? '';
+  const expected = crypto.createHmac('sha256', channelSecret).update(rawBody).digest('base64');
+  const sigBuf = Buffer.from(sig);
+  const expBuf = Buffer.from(expected);
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+    return c.json({ error: 'Invalid signature' }, 401);
   }
 
   const payload = JSON.parse(rawBody) as Record<string, unknown>;
@@ -78,9 +90,6 @@ lineRoute.post('/webhook', async (c) => {
   if (!events?.length) return c.json({ ok: true });
 
   const db = getDb();
-  const allConns = await db.query.platformConnections.findMany({
-    where: eq(platformConnections.platform, 'line'),
-  });
 
   for (const event of events) {
     const source = event['source'] as Record<string, unknown> | undefined;
@@ -93,34 +102,14 @@ lineRoute.post('/webhook', async (c) => {
       if (msg?.['type'] !== 'text') continue;
       const text = String(msg?.['text'] ?? '');
 
-      for (const conn of allConns) {
-        await ingestMessage(db, {
-          orgId: conn.orgId,
-          platform: 'line',
-          externalChannelId: chatId,
-          externalMsgId: msgId,
-          senderId: userId,
-          body: text,
-        });
-        break;
-      }
+      await ingestForOwner(db, chatId, msgId, userId, text);
     } else if (event['type'] === 'postback') {
       // Postback events from ack buttons — route to monitoring as a confirmation signal
       const postback = event['postback'] as Record<string, unknown> | undefined;
       const data = String(postback?.['data'] ?? '');
       if (!data) continue;
 
-      for (const conn of allConns) {
-        await ingestMessage(db, {
-          orgId: conn.orgId,
-          platform: 'line',
-          externalChannelId: chatId,
-          externalMsgId: msgId,
-          senderId: userId,
-          body: `[postback] ${data}`,
-        });
-        break;
-      }
+      await ingestForOwner(db, chatId, msgId, userId, `[postback] ${data}`);
     }
   }
 

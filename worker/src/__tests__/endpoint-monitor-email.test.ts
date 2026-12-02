@@ -7,6 +7,11 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 const mockSendEmail = vi.fn();
 
+/** The sender calls safeFetch; these tests stub the global fetch, so safeFetch hands the call to it. */
+vi.mock('../lib/safe-fetch.js', () => ({
+  safeFetch: (url: string, init?: object) => globalThis.fetch(url, init),
+}));
+
 vi.mock('../services/mailer.js', () => ({ sendEmail: mockSendEmail }));
 vi.mock('../processors/monitor-rules.js', () => ({ evaluateMonitorRules: vi.fn().mockResolvedValue(undefined) }));
 

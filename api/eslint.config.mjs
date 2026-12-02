@@ -40,7 +40,7 @@ export default tseslint.config(
     files: ['src/routes/**/*.ts'],
     ignores: ['src/**/__tests__/**'],
     rules: {
-      'no-restricted-imports': ['warn', { patterns: [otherApps, ...layering] }],
+      'no-restricted-imports': ['error', { patterns: [otherApps, ...layering] }],
     },
   },
 );

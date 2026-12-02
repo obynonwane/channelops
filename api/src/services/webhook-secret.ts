@@ -1,5 +1,5 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
-import { decryptSecret, encryptSecret } from '../db/index.js';
+import { decryptSecret, encryptSecret } from '../lib/secrets.js';
 
 export function newWebhookSecret(): { secret: string; stored: string } {
   const secret = randomBytes(32).toString('hex');

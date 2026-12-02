@@ -2,33 +2,92 @@ import { Hono } from 'hono';
 import type { Context } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import { eq, desc, count, sql, ilike, and, isNull, gte } from 'drizzle-orm';
 import { randomBytes, createHmac, timingSafeEqual } from 'crypto';
 import { getDb } from '../database.js';
-import {
-  orgs,
-  users,
-  planConfigs,
-  adminAuditLog,
-  trialEvents,
-  adminUsers,
-  adminSessions,
-  orgOverrideHistory,
-  featureFlags,
-  orgFeatureOverrides,
-  adminApprovalQueue,
-  adminImpersonationSessions,
-  systemSettings,
-  blockList,
-  announcements as announcementsTable,
-  deliveryLog,
-} from '../db/index.js';
 import { sendEmail } from '../services/mailer.js';
-import { invalidateAppNameCache, invalidateLogoUrlCache, getAppName, getLogoUrl } from '../db/lib/system-settings.js';
+import {
+  activateAdminAccount,
+  anyActiveAdminExists,
+  appendAdminAudit,
+  createAdminInvite,
+  createAdminSession,
+  deactivateAdminUser,
+  findActiveAdminByEmail,
+  findActiveAdminById,
+  findActiveAdminByInviteToken,
+  findActiveAdminByResetToken,
+  findActiveAdminForReset,
+  findAdminByEmail,
+  findAdminById,
+  findAdminByInviteToken,
+  findAdminByResetToken,
+  findAdminSessionByJti,
+  getAdminSession,
+  listActiveAdminUsers,
+  listAdminAudit,
+  listLiveAdminSessions,
+  recordAdminLogin,
+  revokeAdminSession,
+  revokeAdminSessionByJti,
+  saveAdminInviteToken,
+  saveAdminResetToken,
+  setAdminPasswordFromReset,
+  touchAdminSessionByJti,
+  updateAdminUser,
+} from '../repositories/admin/admin-accounts.js';
+import {
+  getOrgForStaff,
+  getOrgTrialSummary,
+  getPlanConfig,
+  getPlatformStatsForStaff,
+  listOrgMembersForStaff,
+  listOrgsForStaff,
+  listPlanConfigs,
+  listTrialEventsForOrg,
+  recordTrialEvent,
+  searchUsersForStaff,
+  updateOrgForStaff,
+  updatePlanConfig,
+} from '../repositories/admin/orgs.js';
+import {
+  deleteOrgFeatureOverride,
+  getFeatureFlag,
+  listFeatureFlags,
+  listOrgFeatureOverrides,
+  listOrgOverrideHistory,
+  setFeatureFlag,
+  upsertOrgFeatureOverride,
+} from '../repositories/admin/feature-flags.js';
+import {
+  countDeliveriesByOrgSince,
+  deleteSuppression,
+  endImpersonation,
+  findAnyOrgMember,
+  findOrgOwner,
+  getApprovalEntry,
+  getSystemSettingRow,
+  getUserForStaff,
+  listApprovalQueue,
+  listRecentSuppressions,
+  listSystemSettings,
+  markOrgDeleting,
+  queueOrgDeletion,
+  reviewApprovalEntry,
+  startImpersonation,
+  updateSystemSettingValue,
+} from '../repositories/admin/staff-actions.js';
+import { purgeOrgAndAllData } from '../repositories/admin/org-purge.js';
+import {
+  invalidateAppNameCache,
+  invalidateLogoUrlCache,
+  getAppName,
+  getLogoUrl,
+} from '../repositories/system-settings.js';
+import { setRlsBypass } from '../repositories/rls-bypass.js';
 import { wrapEmail } from '../services/email-templates.js';
 import { webAppUrl } from '../lib/web-url.js';
 
-type AdminVars = { adminRole: 'admin' | 'superadmin' };
+type AdminVars = { adminRole: 'admin' | 'superadmin'; adminEmail: string };
 
 // ── JWT helpers ──────────────────────────────────────────────────────────────
 // ADMIN_JWT_SECRET must be set to a random secret (e.g. openssl rand -base64 32).
@@ -106,10 +165,7 @@ export async function handleAdminAuthLogin(c: Context) {
   }
 
   const db = getDb();
-  const user = await db.query.adminUsers.findFirst({
-    where: and(eq(adminUsers.email, body.email.trim().toLowerCase()), isNull(adminUsers.deactivatedAt)),
-    columns: { id: true, email: true, name: true, role: true, passwordHash: true },
-  });
+  const user = await findActiveAdminByEmail(db, body.email.trim().toLowerCase());
 
   // Always bcrypt-compare to prevent timing-based user enumeration
   const dummyHash = '$2b$12$invalidsaltinvalidsaltinvalidsa.invalidhashpadding0123456';
@@ -191,23 +247,19 @@ export async function handleAdminAuthVerify(c: Context) {
   const token = signToken({ userId: payload.userId, email: payload.email ?? '', role }, sessionHours * 3600 * 1000);
 
   const db = getDb();
-  await db.update(adminUsers).set({ lastLoginAt: new Date() }).where(eq(adminUsers.id, payload.userId));
+  await recordAdminLogin(db, payload.userId);
 
   // Record session for revocation support
   type TokenPayload = { jti?: string; exp?: number };
   const tokenPayload = verifyToken<TokenPayload>(token);
   if (tokenPayload?.jti) {
-    await db
-      .insert(adminSessions)
-      .values({
-        jti: tokenPayload.jti,
-        userId: payload.userId,
-        email: payload.email ?? '',
-        role: role,
-        expiresAt: new Date(tokenPayload.exp ?? Date.now() + sessionHours * 3600 * 1000),
-      })
-      .onConflictDoNothing()
-      .catch(() => {});
+    await createAdminSession(db, {
+      jti: tokenPayload.jti,
+      userId: payload.userId,
+      email: payload.email ?? '',
+      role: role,
+      expiresAt: new Date(tokenPayload.exp ?? Date.now() + sessionHours * 3600 * 1000),
+    }).catch(() => {});
   }
 
   return c.json({ token, role, email: payload.email ?? '', name: payload.name ?? '' });
@@ -219,10 +271,7 @@ export async function handleAdminAuthVerify(c: Context) {
 
 export async function handleAdminAuthStatus(c: Context) {
   const db = getDb();
-  const anyAdmin = await db.query.adminUsers.findFirst({
-    where: isNull(adminUsers.deactivatedAt),
-    columns: { id: true },
-  });
+  const anyAdmin = await anyActiveAdminExists(db);
   return c.json({ bootstrapOnly: !anyAdmin });
 }
 
@@ -234,10 +283,7 @@ export async function handleAdminAuthSetupGet(c: Context) {
   if (!token) return c.json({ error: 'Token required' }, 400);
 
   const db = getDb();
-  const user = await db.query.adminUsers.findFirst({
-    where: eq(adminUsers.inviteToken, token),
-    columns: { name: true, email: true, role: true, inviteExpiresAt: true, passwordHash: true },
-  });
+  const user = await findAdminByInviteToken(db, token);
 
   if (!user) return c.json({ error: 'Invalid or expired invite link' }, 404);
   if (user.passwordHash) return c.json({ error: 'Account already set up. Sign in instead.' }, 409);
@@ -263,10 +309,7 @@ export async function handleAdminAuthSetupPost(c: Context) {
   if (body.password.length < 12) return c.json({ error: 'Password must be at least 12 characters' }, 400);
 
   const db = getDb();
-  const user = await db.query.adminUsers.findFirst({
-    where: and(eq(adminUsers.inviteToken, body.token), isNull(adminUsers.deactivatedAt)),
-    columns: { id: true, email: true, name: true, role: true, inviteExpiresAt: true, passwordHash: true },
-  });
+  const user = await findActiveAdminByInviteToken(db, body.token);
 
   if (!user) return c.json({ error: 'Invalid or expired invite link' }, 404);
   if (user.passwordHash) return c.json({ error: 'Account already set up. Sign in instead.' }, 409);
@@ -277,10 +320,7 @@ export async function handleAdminAuthSetupPost(c: Context) {
   const bcrypt = await import('bcryptjs');
   const passwordHash = await bcrypt.hash(body.password, 12);
 
-  await db
-    .update(adminUsers)
-    .set({ passwordHash, inviteToken: null, inviteExpiresAt: null, lastLoginAt: new Date() })
-    .where(eq(adminUsers.id, user.id));
+  await activateAdminAccount(db, user.id, passwordHash);
 
   return c.json({ ok: true, email: user.email });
 }
@@ -300,17 +340,14 @@ export async function handleAdminAuthForgot(c: Context) {
   if (!email) return c.json({ ok: true });
 
   const db = getDb();
-  const user = await db.query.adminUsers.findFirst({
-    where: and(eq(adminUsers.email, email), isNull(adminUsers.deactivatedAt)),
-    columns: { id: true, name: true, email: true, passwordHash: true },
-  });
+  const user = await findActiveAdminForReset(db, email);
 
   if (!user || !user.passwordHash) return c.json({ ok: true }); // no account or invite not accepted
 
   const resetToken = randomBytes(36).toString('base64url');
   const resetTokenExpiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
 
-  await db.update(adminUsers).set({ resetToken, resetTokenExpiresAt }).where(eq(adminUsers.id, user.id));
+  await saveAdminResetToken(db, user.id, resetToken, resetTokenExpiresAt);
 
   const appUrl = (process.env['ADMIN_APP_URL'] ?? process.env['APP_URL'] ?? '').replace(/\/$/, '');
   const resetUrl = `${appUrl}/reset-password?token=${resetToken}`;
@@ -348,10 +385,7 @@ export async function handleAdminAuthResetGet(c: Context) {
   if (!token) return c.json({ error: 'Token required' }, 400);
 
   const db = getDb();
-  const user = await db.query.adminUsers.findFirst({
-    where: eq(adminUsers.resetToken, token),
-    columns: { name: true, email: true, resetTokenExpiresAt: true },
-  });
+  const user = await findAdminByResetToken(db, token);
 
   if (!user) return c.json({ error: 'Invalid or expired reset link' }, 404);
   if (user.resetTokenExpiresAt && new Date() > user.resetTokenExpiresAt) {
@@ -376,10 +410,7 @@ export async function handleAdminAuthResetPost(c: Context) {
   if (body.password.length < 12) return c.json({ error: 'Password must be at least 12 characters' }, 400);
 
   const db = getDb();
-  const user = await db.query.adminUsers.findFirst({
-    where: and(eq(adminUsers.resetToken, body.token), isNull(adminUsers.deactivatedAt)),
-    columns: { id: true, email: true, resetTokenExpiresAt: true },
-  });
+  const user = await findActiveAdminByResetToken(db, body.token);
 
   if (!user) return c.json({ error: 'Invalid or expired reset link' }, 404);
   if (user.resetTokenExpiresAt && new Date() > user.resetTokenExpiresAt) {
@@ -389,10 +420,7 @@ export async function handleAdminAuthResetPost(c: Context) {
   const bcrypt = await import('bcryptjs');
   const passwordHash = await bcrypt.hash(body.password, 12);
 
-  await db
-    .update(adminUsers)
-    .set({ passwordHash, resetToken: null, resetTokenExpiresAt: null })
-    .where(eq(adminUsers.id, user.id));
+  await setAdminPasswordFromReset(db, user.id, passwordHash);
 
   return c.json({ ok: true });
 }
@@ -413,11 +441,7 @@ export async function handleAdminAuthLogout(c: Context) {
   const raw = verifyToken<JtiPayload>(bearer);
   if (raw?.jti) {
     const db = getDb();
-    await db
-      .update(adminSessions)
-      .set({ revokedAt: new Date() })
-      .where(eq(adminSessions.jti, raw.jti))
-      .catch(() => {});
+    await revokeAdminSessionByJti(db, raw.jti).catch(() => {});
   }
 
   return c.json({ ok: true });
@@ -448,40 +472,26 @@ adminRoute.use('*', async (c, next) => {
     const raw = verifyToken<JtiPayload>(bearer);
     if (raw?.jti) {
       const db2 = getDb();
-      const session = await db2.query.adminSessions.findFirst({
-        where: eq(adminSessions.jti, raw.jti),
-        columns: { revokedAt: true, id: true },
-      });
+      const session = await findAdminSessionByJti(db2, raw.jti);
       if (session?.revokedAt) return c.json({ error: 'Session has been revoked' }, 401);
       if (session?.id) {
         // Update last_seen_at periodically (non-blocking)
-        db2
-          .update(adminSessions)
-          .set({ lastSeenAt: new Date() })
-          .where(eq(adminSessions.jti, raw.jti))
-          .catch(() => {});
+        touchAdminSessionByJti(db2, raw.jti).catch(() => {});
       }
     }
 
     // growth maps to admin at the API level; frontend gates growth-specific UI
     c.set('adminRole', payload.role === 'superadmin' ? 'superadmin' : 'admin');
+    if (payload.email) c.set('adminEmail', payload.email);
   }
 
   // Bypass RLS for admin routes — admin accesses cross-org data by design
   const db = getDb();
-  try {
-    await db.execute(sql`SELECT set_config('app.admin_bypass', 'true', false)`);
-  } catch {
-    /* non-fatal */
-  }
+  await setRlsBypass(db, true);
 
   await next();
 
-  try {
-    await db.execute(sql`SELECT set_config('app.admin_bypass', 'false', false)`);
-  } catch {
-    /* non-fatal */
-  }
+  await setRlsBypass(db, false);
 });
 
 // ── Helper: write audit log entry ───────────────────────────────────────────
@@ -499,7 +509,7 @@ async function logAction(params: {
 }) {
   try {
     const db = getDb();
-    await db.insert(adminAuditLog).values({
+    await appendAdminAudit(db, {
       actorRole: params.role,
       action: params.action,
       ...(params.actorEmail && { actorEmail: params.actorEmail }),
@@ -515,8 +525,12 @@ async function logAction(params: {
   }
 }
 
-function getActorEmail(c: { req: { header: (h: string) => string | undefined } }): string | undefined {
-  return c.req.header('X-Admin-Email') ?? undefined;
+/**
+ * Who is acting. A signed-in staff member is identified by the email in their verified session token. The shared API keys
+ * carry no identity, so the X-Admin-Email header is used for the audit log only and must not be trusted for approvals.
+ */
+function getActorEmail(c: Context<{ Variables: AdminVars }>): string | undefined {
+  return c.get('adminEmail') ?? c.req.header('X-Admin-Email') ?? undefined;
 }
 
 // ── GET /admin/orgs ─────────────────────────────────────────── both roles ──
@@ -524,27 +538,7 @@ function getActorEmail(c: { req: { header: (h: string) => string | undefined } }
 adminRoute.get('/orgs', async (c) => {
   const db = getDb();
   const search = c.req.query('search');
-  let query = db
-    .select({
-      id: orgs.id,
-      slug: orgs.slug,
-      name: orgs.name,
-      plan: orgs.plan,
-      trialEndsAt: orgs.trialEndsAt,
-      emergencyStopActive: orgs.emergencyStopActive,
-      suspendedAt: orgs.suspendedAt,
-      suspendedReason: orgs.suspendedReason,
-      stripeCustomerId: orgs.stripeCustomerId,
-      createdAt: orgs.createdAt,
-    })
-    .from(orgs)
-    .$dynamic();
-
-  if (search) {
-    query = query.where(ilike(orgs.name, `%${search}%`));
-  }
-
-  const allOrgs = await query.orderBy(desc(orgs.createdAt));
+  const allOrgs = await listOrgsForStaff(db, search);
   return c.json({ orgs: allOrgs, adminRole: c.get('adminRole') });
 });
 
@@ -552,12 +546,9 @@ adminRoute.get('/orgs', async (c) => {
 
 adminRoute.get('/orgs/:id', async (c) => {
   const db = getDb();
-  const org = await db.query.orgs.findFirst({ where: eq(orgs.id, c.req.param('id')) });
+  const org = await getOrgForStaff(db, c.req.param('id'));
   if (!org) return c.json({ error: 'Not found' }, 404);
-  const members = await db
-    .select({ id: users.id, email: users.email, name: users.name, orgRole: users.orgRole, createdAt: users.createdAt })
-    .from(users)
-    .where(eq(users.orgId, org.id));
+  const members = await listOrgMembersForStaff(db, org.id);
   return c.json({ org, members });
 });
 
@@ -590,7 +581,7 @@ adminRoute.patch('/orgs/:id', zValidator('json', orgPatchSchema), async (c) => {
     return c.json({ error: 'Super admin access required for limit overrides and emergency stop' }, 403);
   }
 
-  const current = await db.query.orgs.findFirst({ where: eq(orgs.id, orgId) });
+  const current = await getOrgForStaff(db, orgId);
   if (!current) return c.json({ error: 'Not found' }, 404);
 
   const updates: Record<string, unknown> = {};
@@ -604,7 +595,7 @@ adminRoute.patch('/orgs/:id', zValidator('json', orgPatchSchema), async (c) => {
   }
   if (Object.keys(updates).length === 0) return c.json({ error: 'No fields to update' }, 400);
 
-  const [updated] = await db.update(orgs).set(updates).where(eq(orgs.id, orgId)).returning();
+  const updated = await updateOrgForStaff(db, orgId, updates);
   if (!updated) return c.json({ error: 'Not found' }, 404);
 
   const beforeState: Record<string, unknown> = {};
@@ -643,16 +634,17 @@ adminRoute.post('/orgs/:id/suspend', zValidator('json', suspendSchema), async (c
   const orgId = c.req.param('id');
   const { reason } = c.req.valid('json');
 
-  const current = await db.query.orgs.findFirst({ where: eq(orgs.id, orgId) });
+  const current = await getOrgForStaff(db, orgId);
   if (!current) return c.json({ error: 'Not found' }, 404);
   if (current.suspendedAt) return c.json({ error: 'Organisation is already suspended' }, 409);
 
   const now = new Date();
-  const [updated] = await db
-    .update(orgs)
-    .set({ suspendedAt: now, suspendedReason: reason, emergencyStopActive: true, emergencyStopAt: now })
-    .where(eq(orgs.id, orgId))
-    .returning();
+  const updated = await updateOrgForStaff(db, orgId, {
+    suspendedAt: now,
+    suspendedReason: reason,
+    emergencyStopActive: true,
+    emergencyStopAt: now,
+  });
 
   await logAction({
     role: c.get('adminRole'),
@@ -677,14 +669,14 @@ adminRoute.delete('/orgs/:id/suspend', async (c) => {
   const db = getDb();
   const orgId = c.req.param('id');
 
-  const current = await db.query.orgs.findFirst({ where: eq(orgs.id, orgId) });
+  const current = await getOrgForStaff(db, orgId);
   if (!current) return c.json({ error: 'Not found' }, 404);
 
-  const [updated] = await db
-    .update(orgs)
-    .set({ suspendedAt: null, suspendedReason: null, emergencyStopActive: false })
-    .where(eq(orgs.id, orgId))
-    .returning();
+  const updated = await updateOrgForStaff(db, orgId, {
+    suspendedAt: null,
+    suspendedReason: null,
+    emergencyStopActive: false,
+  });
 
   await logAction({
     role: c.get('adminRole'),
@@ -712,19 +704,18 @@ adminRoute.post('/orgs/:id/trial/extend', zValidator('json', trialExtendSchema),
   const { days, reason } = c.req.valid('json');
   const role = c.get('adminRole');
 
-  const current = await db.query.orgs.findFirst({ where: eq(orgs.id, orgId) });
+  const current = await getOrgForStaff(db, orgId);
   if (!current) return c.json({ error: 'Not found' }, 404);
 
   const baseDate = current.trialEndsAt && current.trialEndsAt > new Date() ? current.trialEndsAt : new Date();
   const newTrialEnd = new Date(baseDate.getTime() + days * 24 * 60 * 60 * 1000);
 
-  const [updated] = await db
-    .update(orgs)
-    .set({ trialEndsAt: newTrialEnd, plan: current.plan === 'paid' ? current.plan : 'trial' })
-    .where(eq(orgs.id, orgId))
-    .returning();
+  const updated = await updateOrgForStaff(db, orgId, {
+    trialEndsAt: newTrialEnd,
+    plan: current.plan === 'paid' ? current.plan : 'trial',
+  });
 
-  await db.insert(trialEvents).values({
+  await recordTrialEvent(db, {
     orgId,
     eventType: 'extended',
     daysAdded: days,
@@ -763,18 +754,14 @@ adminRoute.post('/orgs/:id/trial/reset', zValidator('json', trialResetSchema), a
   const { days, reason } = c.req.valid('json');
   const role = c.get('adminRole');
 
-  const current = await db.query.orgs.findFirst({ where: eq(orgs.id, orgId) });
+  const current = await getOrgForStaff(db, orgId);
   if (!current) return c.json({ error: 'Not found' }, 404);
 
   const newTrialEnd = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
 
-  const [updated] = await db
-    .update(orgs)
-    .set({ trialEndsAt: newTrialEnd, plan: 'trial' })
-    .where(eq(orgs.id, orgId))
-    .returning();
+  const updated = await updateOrgForStaff(db, orgId, { trialEndsAt: newTrialEnd, plan: 'trial' });
 
-  await db.insert(trialEvents).values({
+  await recordTrialEvent(db, {
     orgId,
     eventType: 'reset',
     daysAdded: days,
@@ -803,18 +790,10 @@ adminRoute.get('/orgs/:id/trial', async (c) => {
   const db = getDb();
   const orgId = c.req.param('id');
 
-  const org = await db.query.orgs.findFirst({
-    where: eq(orgs.id, orgId),
-    columns: { id: true, name: true, plan: true, trialEndsAt: true },
-  });
+  const org = await getOrgTrialSummary(db, orgId);
   if (!org) return c.json({ error: 'Not found' }, 404);
 
-  const events = await db
-    .select()
-    .from(trialEvents)
-    .where(eq(trialEvents.orgId, orgId))
-    .orderBy(desc(trialEvents.createdAt))
-    .limit(50);
+  const events = await listTrialEventsForOrg(db, orgId, 50);
 
   const now = new Date();
   const daysRemaining = org.trialEndsAt
@@ -828,7 +807,7 @@ adminRoute.get('/orgs/:id/trial', async (c) => {
 
 adminRoute.get('/plan-configs', async (c) => {
   const db = getDb();
-  const configs = await db.select().from(planConfigs);
+  const configs = await listPlanConfigs(db);
   return c.json({ configs });
 });
 
@@ -851,7 +830,7 @@ adminRoute.patch('/plan-configs/:plan', zValidator('json', planConfigPatchSchema
   const body = c.req.valid('json');
   const plan = c.req.param('plan');
 
-  const current = await db.query.planConfigs.findFirst({ where: eq(planConfigs.plan, plan) });
+  const current = await getPlanConfig(db, plan);
   if (!current) return c.json({ error: 'Plan not found' }, 404);
 
   const updates: Record<string, unknown> = { updatedAt: new Date() };
@@ -862,7 +841,7 @@ adminRoute.patch('/plan-configs/:plan', zValidator('json', planConfigPatchSchema
   if (body.monthlyPriceCents !== undefined) updates['monthlyPriceCents'] = body.monthlyPriceCents;
   if (body.emailMonthlyCap !== undefined) updates['emailMonthlyCap'] = body.emailMonthlyCap;
 
-  const [updated] = await db.update(planConfigs).set(updates).where(eq(planConfigs.plan, plan)).returning();
+  const updated = await updatePlanConfig(db, plan, updates);
 
   const beforeState: Record<string, unknown> = {};
   const afterState: Record<string, unknown> = {};
@@ -890,30 +869,7 @@ adminRoute.patch('/plan-configs/:plan', zValidator('json', planConfigPatchSchema
 adminRoute.get('/users', async (c) => {
   const db = getDb();
   const email = c.req.query('email');
-  const rows = email
-    ? await db
-        .select({
-          id: users.id,
-          email: users.email,
-          name: users.name,
-          orgId: users.orgId,
-          orgRole: users.orgRole,
-          createdAt: users.createdAt,
-        })
-        .from(users)
-        .where(eq(users.email, email))
-    : await db
-        .select({
-          id: users.id,
-          email: users.email,
-          name: users.name,
-          orgId: users.orgId,
-          orgRole: users.orgRole,
-          createdAt: users.createdAt,
-        })
-        .from(users)
-        .orderBy(desc(users.createdAt))
-        .limit(100);
+  const rows = await searchUsersForStaff(db, email);
   return c.json({ users: rows });
 });
 
@@ -922,39 +878,7 @@ adminRoute.get('/users', async (c) => {
 adminRoute.get('/analytics', async (c) => {
   const db = getDb();
 
-  const [orgStats] = await db
-    .select({
-      total: count(),
-      paid: sql<number>`count(*) filter (where plan != 'trial')`,
-      trial: sql<number>`count(*) filter (where plan = 'trial')`,
-      suspended: sql<number>`count(*) filter (where suspended_at is not null)`,
-      emergency: sql<number>`count(*) filter (where emergency_stop_active = true)`,
-    })
-    .from(orgs);
-
-  const planCounts = await db.select({ plan: orgs.plan, count: count() }).from(orgs).groupBy(orgs.plan);
-
-  const [userStats] = await db.select({ total: count() }).from(users);
-
-  const recentOrgs = await db
-    .select({ id: orgs.id, name: orgs.name, plan: orgs.plan, createdAt: orgs.createdAt })
-    .from(orgs)
-    .orderBy(desc(orgs.createdAt))
-    .limit(5);
-
-  const recentTrialEvents = await db
-    .select({
-      id: trialEvents.id,
-      orgId: trialEvents.orgId,
-      eventType: trialEvents.eventType,
-      daysAdded: trialEvents.daysAdded,
-      actorRole: trialEvents.actorRole,
-      reason: trialEvents.reason,
-      createdAt: trialEvents.createdAt,
-    })
-    .from(trialEvents)
-    .orderBy(desc(trialEvents.createdAt))
-    .limit(10);
+  const { orgStats, planCounts, userTotal, recentOrgs, recentTrialEvents } = await getPlatformStatsForStaff(db);
 
   return c.json({
     orgs: {
@@ -965,7 +889,7 @@ adminRoute.get('/analytics', async (c) => {
       emergencyStop: Number(orgStats?.emergency ?? 0),
       byPlan: planCounts.map((r) => ({ plan: r.plan, count: Number(r.count) })),
     },
-    users: { total: Number(userStats?.total ?? 0) },
+    users: { total: Number(userTotal) },
     recentOrgs,
     recentTrialActivity: recentTrialEvents,
   });
@@ -980,13 +904,7 @@ adminRoute.get('/audit-log', async (c) => {
   const targetId = c.req.query('targetId');
   const action = c.req.query('action');
 
-  let query = db.select().from(adminAuditLog).$dynamic();
-
-  if (targetId) {
-    query = query.where(eq(adminAuditLog.targetId, targetId));
-  }
-
-  const entries = await query.orderBy(desc(adminAuditLog.createdAt)).limit(limit);
+  const entries = await listAdminAudit(db, { limit, ...(targetId && { targetId }) });
   const filtered = action ? entries.filter((e) => e.action.startsWith(action)) : entries;
 
   return c.json({ entries: filtered, total: filtered.length });
@@ -1002,16 +920,12 @@ adminRoute.post('/orgs/:id/trial/pause', zValidator('json', trialPauseSchema), a
   const orgId = c.req.param('id');
   const { reason } = c.req.valid('json');
 
-  const current = await db.query.orgs.findFirst({ where: eq(orgs.id, orgId) });
+  const current = await getOrgForStaff(db, orgId);
   if (!current) return c.json({ error: 'Not found' }, 404);
   if (current.trialPausedAt) return c.json({ error: 'Trial is already paused' }, 409);
 
   const now = new Date();
-  const [updated] = await db
-    .update(orgs)
-    .set({ trialPausedAt: now, trialPausedReason: reason })
-    .where(eq(orgs.id, orgId))
-    .returning();
+  const updated = await updateOrgForStaff(db, orgId, { trialPausedAt: now, trialPausedReason: reason });
 
   await logAction({
     role: c.get('adminRole'),
@@ -1032,15 +946,11 @@ adminRoute.post('/orgs/:id/trial/resume', async (c) => {
   const db = getDb();
   const orgId = c.req.param('id');
 
-  const current = await db.query.orgs.findFirst({ where: eq(orgs.id, orgId) });
+  const current = await getOrgForStaff(db, orgId);
   if (!current) return c.json({ error: 'Not found' }, 404);
   if (!current.trialPausedAt) return c.json({ error: 'Trial is not paused' }, 409);
 
-  const [updated] = await db
-    .update(orgs)
-    .set({ trialPausedAt: null, trialPausedReason: null })
-    .where(eq(orgs.id, orgId))
-    .returning();
+  const updated = await updateOrgForStaff(db, orgId, { trialPausedAt: null, trialPausedReason: null });
 
   await logAction({
     role: c.get('adminRole'),
@@ -1059,7 +969,7 @@ adminRoute.post('/orgs/:id/trial/resume', async (c) => {
 
 adminRoute.get('/feature-flags', async (c) => {
   const db = getDb();
-  const rows = await db.select().from(featureFlags).orderBy(featureFlags.flag, featureFlags.tier);
+  const rows = await listFeatureFlags(db);
   const flagNames = [...new Set(rows.map((r) => r.flag))];
   const tiers = [...new Set(rows.map((r) => r.tier))];
   const flags: Record<string, Record<string, boolean>> = {};
@@ -1083,17 +993,10 @@ adminRoute.put('/feature-flags', zValidator('json', flagPutBodySchema), async (c
   const { flag, tier, enabled, reason } = c.req.valid('json');
   const actorEmail = getActorEmail(c);
 
-  const current = await db.query.featureFlags.findFirst({
-    where: and(eq(featureFlags.flag, flag), eq(featureFlags.tier, tier)),
-  });
+  const current = await getFeatureFlag(db, flag, tier);
   if (!current) return c.json({ error: 'Flag/tier not found' }, 404);
 
-  const now = new Date();
-  const [updated] = await db
-    .update(featureFlags)
-    .set({ enabled, updatedBy: actorEmail ?? c.get('adminRole'), updatedAt: now })
-    .where(and(eq(featureFlags.flag, flag), eq(featureFlags.tier, tier)))
-    .returning();
+  const updated = await setFeatureFlag(db, flag, tier, enabled, actorEmail ?? c.get('adminRole'));
 
   await logAction({
     role: c.get('adminRole'),
@@ -1121,17 +1024,10 @@ adminRoute.patch('/feature-flags/:flag/:tier', zValidator('json', flagPatchSchem
   const { enabled, reason } = c.req.valid('json');
   const actorEmail = getActorEmail(c);
 
-  const current = await db.query.featureFlags.findFirst({
-    where: and(eq(featureFlags.flag, flag), eq(featureFlags.tier, tier)),
-  });
+  const current = await getFeatureFlag(db, flag, tier);
   if (!current) return c.json({ error: 'Flag/tier not found' }, 404);
 
-  const now = new Date();
-  const [updated] = await db
-    .update(featureFlags)
-    .set({ enabled, updatedBy: actorEmail ?? c.get('adminRole'), updatedAt: now })
-    .where(and(eq(featureFlags.flag, flag), eq(featureFlags.tier, tier)))
-    .returning();
+  const updated = await setFeatureFlag(db, flag, tier, enabled, actorEmail ?? c.get('adminRole'));
 
   await logAction({
     role: c.get('adminRole'),
@@ -1152,8 +1048,8 @@ adminRoute.patch('/feature-flags/:flag/:tier', zValidator('json', flagPatchSchem
 adminRoute.get('/orgs/:id/feature-flags', async (c) => {
   const db = getDb();
   const orgId = c.req.param('id');
-  const global = await db.select().from(featureFlags).orderBy(featureFlags.flag);
-  const overrides = await db.select().from(orgFeatureOverrides).where(eq(orgFeatureOverrides.orgId, orgId));
+  const global = await listFeatureFlags(db);
+  const overrides = await listOrgFeatureOverrides(db, orgId);
 
   const overrideMap = new Map(overrides.map((o) => [o.flag, o]));
   const merged = global.map((f) => ({
@@ -1179,31 +1075,14 @@ adminRoute.post('/orgs/:id/feature-flags', zValidator('json', orgFlagPostSchema)
   const body = c.req.valid('json');
   const actorEmail = getActorEmail(c) ?? c.get('adminRole');
 
-  const existing = await db.query.orgFeatureOverrides.findFirst({
-    where: and(eq(orgFeatureOverrides.orgId, orgId), eq(orgFeatureOverrides.flag, body.flag)),
-  });
-
-  const values = {
+  const override = await upsertOrgFeatureOverride(db, {
     orgId,
     flag: body.flag,
     enabled: body.enabled,
     reason: body.reason,
     actorEmail,
     ...(body.expiresAt && { expiresAt: new Date(body.expiresAt) }),
-  };
-
-  let override;
-  if (existing) {
-    const [updated] = await db
-      .update(orgFeatureOverrides)
-      .set(values)
-      .where(eq(orgFeatureOverrides.id, existing.id))
-      .returning();
-    override = updated;
-  } else {
-    const [inserted] = await db.insert(orgFeatureOverrides).values(values).returning();
-    override = inserted;
-  }
+  });
 
   await logAction({
     role: c.get('adminRole'),
@@ -1232,24 +1111,14 @@ adminRoute.put('/orgs/:id/feature-flags/:flag', zValidator('json', orgFlagOverri
   const body = c.req.valid('json');
   const actorEmail = getActorEmail(c) ?? c.get('adminRole');
 
-  const existing = await db.query.orgFeatureOverrides.findFirst({
-    where: and(eq(orgFeatureOverrides.orgId, orgId), eq(orgFeatureOverrides.flag, flag)),
-  });
-
-  const values = {
+  await upsertOrgFeatureOverride(db, {
     orgId,
     flag,
     enabled: body.enabled,
     reason: body.reason,
     actorEmail,
     ...(body.expiresAt && { expiresAt: new Date(body.expiresAt) }),
-  };
-
-  if (existing) {
-    await db.update(orgFeatureOverrides).set(values).where(eq(orgFeatureOverrides.id, existing.id));
-  } else {
-    await db.insert(orgFeatureOverrides).values(values);
-  }
+  });
 
   await logAction({
     role: c.get('adminRole'),
@@ -1270,9 +1139,7 @@ adminRoute.delete('/orgs/:id/feature-flags/:flag', async (c) => {
   const orgId = c.req.param('id');
   const flag = c.req.param('flag');
 
-  await db
-    .delete(orgFeatureOverrides)
-    .where(and(eq(orgFeatureOverrides.orgId, orgId), eq(orgFeatureOverrides.flag, flag)));
+  await deleteOrgFeatureOverride(db, orgId, flag);
 
   await logAction({
     role: c.get('adminRole'),
@@ -1291,12 +1158,7 @@ adminRoute.delete('/orgs/:id/feature-flags/:flag', async (c) => {
 adminRoute.get('/orgs/:id/overrides', async (c) => {
   const db = getDb();
   const orgId = c.req.param('id');
-  const rows = await db
-    .select()
-    .from(orgOverrideHistory)
-    .where(eq(orgOverrideHistory.orgId, orgId))
-    .orderBy(desc(orgOverrideHistory.createdAt))
-    .limit(100);
+  const rows = await listOrgOverrideHistory(db, orgId);
   return c.json({ history: rows });
 });
 
@@ -1313,7 +1175,7 @@ adminRoute.post('/orgs/:id/billing/add-credits', zValidator('json', addCreditsSc
   const orgId = c.req.param('id');
   const { amountCents, reason } = c.req.valid('json');
 
-  const org = await db.query.orgs.findFirst({ where: eq(orgs.id, orgId) });
+  const org = await getOrgForStaff(db, orgId);
   if (!org) return c.json({ error: 'Not found' }, 404);
   if (!org.stripeCustomerId) return c.json({ error: 'No Stripe customer on file' }, 422);
 
@@ -1355,7 +1217,7 @@ adminRoute.post('/orgs/:id/billing/waive-overages', zValidator('json', waiveOver
   const orgId = c.req.param('id');
   const { reason } = c.req.valid('json');
 
-  const org = await db.query.orgs.findFirst({ where: eq(orgs.id, orgId) });
+  const org = await getOrgForStaff(db, orgId);
   if (!org) return c.json({ error: 'Not found' }, 404);
 
   await logAction({
@@ -1384,30 +1246,23 @@ adminRoute.post('/orgs/:id/delete', zValidator('json', orgDeleteSchema), async (
   const { reason } = c.req.valid('json');
   const actorEmail = getActorEmail(c) ?? 'superadmin';
 
-  const org = await db.query.orgs.findFirst({ where: eq(orgs.id, orgId) });
+  const org = await getOrgForStaff(db, orgId);
   if (!org) return c.json({ error: 'Not found' }, 404);
   if (org.deleting) return c.json({ error: 'Deletion already queued for this org' }, 409);
 
   const approvalHours = parseInt(process.env['ADMIN_APPROVAL_EXPIRY_HOURS'] ?? '1', 10);
   const expiresAt = new Date(Date.now() + approvalHours * 60 * 60 * 1000);
 
-  const inserted = await db
-    .insert(adminApprovalQueue)
-    .values({
-      requestedBy: actorEmail,
-      actionType: 'org.delete',
-      actionPayload: { orgId, orgName: org.name },
-      reason,
-      orgId,
-      orgName: org.name,
-      expiresAt,
-    })
-    .returning();
-
-  const entry = inserted[0];
+  const entry = await queueOrgDeletion(db, {
+    requestedBy: actorEmail,
+    orgId,
+    orgName: org.name,
+    reason,
+    expiresAt,
+  });
   if (!entry) return c.json({ error: 'Failed to create approval entry' }, 500);
 
-  await db.update(orgs).set({ deleting: true, deletingAt: new Date() }).where(eq(orgs.id, orgId));
+  await markOrgDeleting(db, orgId, true);
 
   await logAction({
     role: c.get('adminRole'),
@@ -1436,16 +1291,14 @@ adminRoute.post('/orgs/:id/impersonate', zValidator('json', impersonateSchema), 
   const { userId, reason } = c.req.valid('json');
   const adminEmail = getActorEmail(c) ?? 'superadmin';
 
-  const org = await db.query.orgs.findFirst({ where: eq(orgs.id, orgId) });
+  const org = await getOrgForStaff(db, orgId);
   if (!org) return c.json({ error: 'Org not found' }, 404);
 
   let targetUserId = userId;
   if (!targetUserId) {
-    const owner = await db.query.users.findFirst({
-      where: and(eq(users.orgId, orgId), eq(users.orgRole, 'org_owner')),
-    });
+    const owner = await findOrgOwner(db, orgId);
     if (!owner) {
-      const anyMember = await db.query.users.findFirst({ where: eq(users.orgId, orgId) });
+      const anyMember = await findAnyOrgMember(db, orgId);
       if (!anyMember) return c.json({ error: 'No members in org to impersonate' }, 404);
       targetUserId = anyMember.id;
     } else {
@@ -1453,14 +1306,14 @@ adminRoute.post('/orgs/:id/impersonate', zValidator('json', impersonateSchema), 
     }
   }
 
-  const user = await db.query.users.findFirst({ where: eq(users.id, targetUserId) });
+  const user = await getUserForStaff(db, targetUserId);
   if (!user || user.orgId !== orgId) return c.json({ error: 'User not in org' }, 404);
 
   const token = randomBytes(32).toString('hex');
   const impersonationMinutes = parseInt(process.env['ADMIN_IMPERSONATION_MINUTES'] ?? '30', 10);
   const expiresAt = new Date(Date.now() + impersonationMinutes * 60 * 1000);
 
-  await db.insert(adminImpersonationSessions).values({
+  await startImpersonation(db, {
     token,
     adminEmail,
     orgId,
@@ -1490,10 +1343,7 @@ adminRoute.delete('/impersonation/:token', async (c) => {
   const db = getDb();
   const token = c.req.param('token');
 
-  await db
-    .update(adminImpersonationSessions)
-    .set({ endedAt: new Date() })
-    .where(eq(adminImpersonationSessions.token, token));
+  await endImpersonation(db, token);
 
   return c.json({ ok: true });
 });
@@ -1505,13 +1355,7 @@ adminRoute.get('/approval-queue', async (c) => {
   const db = getDb();
   const status = c.req.query('status');
 
-  let query = db.select().from(adminApprovalQueue).$dynamic();
-
-  if (status) {
-    query = query.where(eq(adminApprovalQueue.status, status));
-  }
-
-  const entries = await query.orderBy(desc(adminApprovalQueue.createdAt)).limit(100);
+  const entries = await listApprovalQueue(db, status);
 
   return c.json({ entries });
 });
@@ -1523,24 +1367,22 @@ adminRoute.post('/approval-queue/:id/approve', zValidator('json', approvalReview
   const db = getDb();
   const entryId = c.req.param('id');
   const { reason } = c.req.valid('json');
-  const reviewerEmail = getActorEmail(c) ?? 'superadmin';
+  const reviewerEmail = c.get('adminEmail');
+  if (!reviewerEmail) return c.json({ error: 'Approving needs a named admin sign-in, not a shared key' }, 403);
 
-  const entry = await db.query.adminApprovalQueue.findFirst({ where: eq(adminApprovalQueue.id, entryId) });
+  const entry = await getApprovalEntry(db, entryId);
   if (!entry) return c.json({ error: 'Not found' }, 404);
   if (entry.status !== 'pending') return c.json({ error: 'Entry is not pending' }, 409);
-  if (entry.requestedBy === reviewerEmail) return c.json({ error: 'Cannot approve your own request' }, 403);
+  if (entry.requestedBy.toLowerCase() === reviewerEmail.toLowerCase())
+    return c.json({ error: 'Cannot approve your own request' }, 403);
   if (entry.expiresAt < new Date()) return c.json({ error: 'Request has expired' }, 410);
 
-  const now = new Date();
-  await db
-    .update(adminApprovalQueue)
-    .set({ status: 'approved', reviewedBy: reviewerEmail, reviewedAt: now, reviewReason: reason })
-    .where(eq(adminApprovalQueue.id, entryId));
-
-  // Execute the approved action
+  // Run the approved action first: the entry is marked approved only once it has happened.
   if (entry.actionType === 'org.delete' && entry.orgId) {
-    await db.delete(orgs).where(eq(orgs.id, entry.orgId));
+    await purgeOrgAndAllData(db, entry.orgId);
   }
+
+  await reviewApprovalEntry(db, entryId, { status: 'approved', reviewedBy: reviewerEmail, reviewReason: reason });
 
   await logAction({
     role: c.get('adminRole'),
@@ -1562,19 +1404,15 @@ adminRoute.post('/approval-queue/:id/reject', zValidator('json', approvalReviewS
   const { reason } = c.req.valid('json');
   const reviewerEmail = getActorEmail(c) ?? 'superadmin';
 
-  const entry = await db.query.adminApprovalQueue.findFirst({ where: eq(adminApprovalQueue.id, entryId) });
+  const entry = await getApprovalEntry(db, entryId);
   if (!entry) return c.json({ error: 'Not found' }, 404);
   if (entry.status !== 'pending') return c.json({ error: 'Entry is not pending' }, 409);
 
-  const now = new Date();
-  await db
-    .update(adminApprovalQueue)
-    .set({ status: 'rejected', reviewedBy: reviewerEmail, reviewedAt: now, reviewReason: reason })
-    .where(eq(adminApprovalQueue.id, entryId));
+  await reviewApprovalEntry(db, entryId, { status: 'rejected', reviewedBy: reviewerEmail, reviewReason: reason });
 
   // Unmark deleting if this was an org delete request
   if (entry.actionType === 'org.delete' && entry.orgId) {
-    await db.update(orgs).set({ deleting: false, deletingAt: null }).where(eq(orgs.id, entry.orgId));
+    await markOrgDeleting(db, entry.orgId, false);
   }
 
   await logAction({
@@ -1595,20 +1433,7 @@ adminRoute.post('/approval-queue/:id/reject', zValidator('json', approvalReviewS
 adminRoute.get('/admin-users', async (c) => {
   if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
   const db = getDb();
-  const rows = await db
-    .select({
-      id: adminUsers.id,
-      email: adminUsers.email,
-      name: adminUsers.name,
-      role: adminUsers.role,
-      lastLoginAt: adminUsers.lastLoginAt,
-      createdAt: adminUsers.createdAt,
-      deactivatedAt: adminUsers.deactivatedAt,
-      invitePending: sql<boolean>`(${adminUsers.inviteToken} IS NOT NULL)`,
-    })
-    .from(adminUsers)
-    .where(isNull(adminUsers.deactivatedAt))
-    .orderBy(desc(adminUsers.createdAt));
+  const rows = await listActiveAdminUsers(db);
 
   return c.json({ users: rows });
 });
@@ -1624,25 +1449,20 @@ adminRoute.post('/admin-users', zValidator('json', adminUserCreateSchema), async
   const db = getDb();
   const body = c.req.valid('json');
 
-  const existing = await db.query.adminUsers.findFirst({ where: eq(adminUsers.email, body.email) });
+  const existing = await findAdminByEmail(db, body.email);
   if (existing) return c.json({ error: 'Email already exists' }, 409);
 
   // Generate a 48-char URL-safe invite token (expires in 72 hours)
   const inviteToken = randomBytes(36).toString('base64url');
   const inviteExpiresAt = new Date(Date.now() + 72 * 3600 * 1000);
 
-  const insertedUser = await db
-    .insert(adminUsers)
-    .values({
-      email: body.email,
-      name: body.name,
-      role: body.role,
-      inviteToken,
-      inviteExpiresAt,
-    })
-    .returning({ id: adminUsers.id, email: adminUsers.email, name: adminUsers.name, role: adminUsers.role });
-
-  const created = insertedUser[0];
+  const created = await createAdminInvite(db, {
+    email: body.email,
+    name: body.name,
+    role: body.role,
+    inviteToken,
+    inviteExpiresAt,
+  });
   if (!created) return c.json({ error: 'Insert failed' }, 500);
 
   // Send invite email
@@ -1697,7 +1517,7 @@ adminRoute.patch('/admin-users/:id', zValidator('json', adminUserPatchSchema), a
   const id = c.req.param('id');
   const body = c.req.valid('json');
 
-  const existing = await db.query.adminUsers.findFirst({ where: eq(adminUsers.id, id) });
+  const existing = await findAdminById(db, id);
   if (!existing) return c.json({ error: 'Not found' }, 404);
 
   const updates: Record<string, unknown> = {};
@@ -1706,15 +1526,7 @@ adminRoute.patch('/admin-users/:id', zValidator('json', adminUserPatchSchema), a
   if (body.deactivate === true) updates['deactivatedAt'] = new Date();
   if (Object.keys(updates).length === 0) return c.json({ error: 'No fields to update' }, 400);
 
-  const [updated] = await db.update(adminUsers).set(updates).where(eq(adminUsers.id, id)).returning({
-    id: adminUsers.id,
-    email: adminUsers.email,
-    name: adminUsers.name,
-    role: adminUsers.role,
-    lastLoginAt: adminUsers.lastLoginAt,
-    createdAt: adminUsers.createdAt,
-    deactivatedAt: adminUsers.deactivatedAt,
-  });
+  const updated = await updateAdminUser(db, id, updates);
 
   await logAction({
     role: c.get('adminRole'),
@@ -1734,16 +1546,14 @@ adminRoute.post('/admin-users/:id/resend-invite', async (c) => {
   if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
   const db = getDb();
   const id = c.req.param('id');
-  const user = await db.query.adminUsers.findFirst({
-    where: and(eq(adminUsers.id, id), isNull(adminUsers.deactivatedAt)),
-    columns: { id: true, email: true, name: true, role: true, passwordHash: true },
-  });
+  const user = await findActiveAdminById(db, id);
+
   if (!user) return c.json({ error: 'Not found' }, 404);
   if (user.passwordHash) return c.json({ error: 'Account is already active — no invite to resend' }, 409);
 
   const inviteToken = randomBytes(36).toString('base64url');
   const inviteExpiresAt = new Date(Date.now() + 72 * 3600 * 1000);
-  await db.update(adminUsers).set({ inviteToken, inviteExpiresAt }).where(eq(adminUsers.id, id));
+  await saveAdminInviteToken(db, id, inviteToken, inviteExpiresAt);
 
   const appUrl = (process.env['ADMIN_APP_URL'] ?? process.env['APP_URL'] ?? '').replace(/\/$/, '');
   const setupUrl = `${appUrl}/setup?token=${inviteToken}`;
@@ -1787,10 +1597,10 @@ adminRoute.delete('/admin-users/:id', async (c) => {
   const db = getDb();
   const id = c.req.param('id');
 
-  const existing = await db.query.adminUsers.findFirst({ where: eq(adminUsers.id, id) });
+  const existing = await findAdminById(db, id);
   if (!existing) return c.json({ error: 'Not found' }, 404);
 
-  await db.update(adminUsers).set({ deactivatedAt: new Date() }).where(eq(adminUsers.id, id));
+  await deactivateAdminUser(db, id);
 
   await logAction({
     role: c.get('adminRole'),
@@ -1810,22 +1620,7 @@ adminRoute.get('/sessions', async (c) => {
   if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
   const db = getDb();
   const now = new Date();
-  const rows = await db
-    .select({
-      id: adminSessions.id,
-      jti: adminSessions.jti,
-      email: adminSessions.email,
-      role: adminSessions.role,
-      issuedAt: adminSessions.issuedAt,
-      expiresAt: adminSessions.expiresAt,
-      lastSeenAt: adminSessions.lastSeenAt,
-      userAgent: adminSessions.userAgent,
-      revokedAt: adminSessions.revokedAt,
-    })
-    .from(adminSessions)
-    .where(gte(adminSessions.expiresAt, now))
-    .orderBy(desc(adminSessions.issuedAt))
-    .limit(100);
+  const rows = await listLiveAdminSessions(db, now);
   return c.json({ sessions: rows });
 });
 
@@ -1833,9 +1628,9 @@ adminRoute.post('/sessions/:id/revoke', async (c) => {
   if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
   const db = getDb();
   const id = c.req.param('id');
-  const session = await db.query.adminSessions.findFirst({ where: eq(adminSessions.id, id) });
+  const session = await getAdminSession(db, id);
   if (!session) return c.json({ error: 'Session not found' }, 404);
-  await db.update(adminSessions).set({ revokedAt: new Date() }).where(eq(adminSessions.id, id));
+  await revokeAdminSession(db, id);
   await logAction({
     role: c.get('adminRole'),
     actorEmail: getActorEmail(c),
@@ -1851,7 +1646,7 @@ adminRoute.post('/sessions/:id/revoke', async (c) => {
 
 adminRoute.get('/system-settings', async (c) => {
   const db = getDb();
-  const rows = await db.query.systemSettings.findMany({ orderBy: (t, { asc }) => [asc(t.key)] });
+  const rows = await listSystemSettings(db);
   return c.json({ settings: rows });
 });
 
@@ -1864,7 +1659,7 @@ adminRoute.patch('/system-settings/:key', async (c) => {
   const db = getDb();
   const key = c.req.param('key');
 
-  const existing = await db.query.systemSettings.findFirst({ where: eq(systemSettings.key, key) });
+  const existing = await getSystemSettingRow(db, key);
   if (!existing) return c.json({ error: 'Unknown setting key' }, 404);
 
   let body: z.infer<typeof systemSettingPatchSchema>;
@@ -1875,10 +1670,7 @@ adminRoute.patch('/system-settings/:key', async (c) => {
   }
 
   const actorEmail = getActorEmail(c) ?? 'superadmin';
-  await db
-    .update(systemSettings)
-    .set({ value: body.value, updatedBy: actorEmail, updatedAt: new Date() })
-    .where(eq(systemSettings.key, key));
+  await updateSystemSettingValue(db, key, body.value, actorEmail);
 
   if (key === 'app_name') invalidateAppNameCache();
   if (key === 'logo_url') invalidateLogoUrlCache();
@@ -1904,37 +1696,14 @@ adminRoute.get('/moderation/signals', async (c) => {
   const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
 
   // Recent STOP/bounce/unsubscribe events
-  const suppressionEvents = await db
-    .select({
-      id: blockList.id,
-      orgId: blockList.orgId,
-      identifier: blockList.identifier,
-      platform: blockList.platform,
-      reason: blockList.reason,
-      createdAt: blockList.createdAt,
-    })
-    .from(blockList)
-    .where(gte(blockList.createdAt, since))
-    .orderBy(desc(blockList.createdAt))
-    .limit(200);
+  const suppressionEvents = await listRecentSuppressions(db, since);
 
   // Per-org delivery counts last 24h vs last 30-day average (for volume anomaly flags)
   const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
   const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
 
-  const last24h = await db
-    .select({ orgId: announcementsTable.orgId, total: count() })
-    .from(deliveryLog)
-    .innerJoin(announcementsTable, eq(deliveryLog.announcementId, announcementsTable.id))
-    .where(gte(deliveryLog.sentAt, oneDayAgo))
-    .groupBy(announcementsTable.orgId);
-
-  const last30d = await db
-    .select({ orgId: announcementsTable.orgId, total: count() })
-    .from(deliveryLog)
-    .innerJoin(announcementsTable, eq(deliveryLog.announcementId, announcementsTable.id))
-    .where(gte(deliveryLog.sentAt, thirtyDaysAgo))
-    .groupBy(announcementsTable.orgId);
+  const last24h = await countDeliveriesByOrgSince(db, oneDayAgo);
+  const last30d = await countDeliveriesByOrgSince(db, thirtyDaysAgo);
 
   const avgByOrg = new Map(last30d.map((r) => [r.orgId, r.total / 30]));
 
@@ -1954,7 +1723,6 @@ adminRoute.get('/moderation/signals', async (c) => {
 adminRoute.delete('/moderation/suppression/:id', async (c) => {
   const db = getDb();
   const id = c.req.param('id');
-  const deleted = await db.delete(blockList).where(eq(blockList.id, id)).returning();
-  if (!deleted.length) return c.json({ error: 'Not found' }, 404);
+  if (!(await deleteSuppression(db, id))) return c.json({ error: 'Not found' }, 404);
   return c.json({ removed: true });
 });

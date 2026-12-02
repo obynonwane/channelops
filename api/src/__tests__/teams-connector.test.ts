@@ -11,11 +11,17 @@ const mockDb = {
 
 vi.mock('../database.js', () => ({ getDb: () => mockDb }));
 vi.mock('../auth.js', () => ({ getAuth: () => ({ api: { getSession: vi.fn() } }) }));
-vi.mock('../db/index.js', () => ({
+vi.mock('../lib/secrets.js', () => ({
   encryptSecret: (s: string) => `enc:${s}`,
   decryptSecret: (s: string) => s.replace(/^enc:/, ''),
+}));
+
+vi.mock('../lib/oauth-state.js', () => ({
   generateOAuthState: (userId: string) => `state:${userId}`,
   verifyOAuthState: (state: string, userId: string) => state === `state:${userId}`,
+}));
+
+vi.mock('../db/index.js', () => ({
   users: { id: 'id' },
 }));
 vi.mock('../repositories/platform-connections.js', () => ({

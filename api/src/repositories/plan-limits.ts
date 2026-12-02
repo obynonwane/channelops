@@ -39,6 +39,14 @@ export async function assertChannelLimit(db: Db, orgId: string, adding = 1): Pro
   }
 }
 
+/** How many more channels the organisation's plan allows; Infinity when the plan is unlimited. */
+export async function getRemainingChannelCapacity(db: Db, orgId: string): Promise<number> {
+  const plan = await getOrgPlan(db, orgId);
+  const limit = await getChannelLimit(db, plan);
+  if (limit === -1) return Infinity;
+  return Math.max(0, limit - (await countOrgChannels(db, orgId)));
+}
+
 /** The monthly credit block a plan includes for a messaging platform, or undefined when the plan has no such setting. */
 export async function getPlanCreditMonthly(db: Db, plan: string, kind: 'viber' | 'whatsapp' | 'sms') {
   const [config] = await db

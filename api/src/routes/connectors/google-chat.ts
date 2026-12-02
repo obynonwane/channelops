@@ -26,12 +26,12 @@ import {
   createPlatformConnection,
 } from '../../repositories/platform-connections.js';
 import { upsertChannel } from '../../repositories/channels.js';
-import { encryptSecret } from '../../db/index.js';
-import { generateOAuthState, verifyOAuthState } from '../../db/index.js';
 import { storeOAuthSession, getOAuthSession, deleteOAuthSession } from '../../lib/oauth-temp-sessions.js';
 import { getUserById } from '../../repositories/users.js';
 import type { HonoEnv } from '../../hono-types.js';
 import { webAppUrl } from '../../lib/web-url.js';
+import { encryptSecret } from '../../lib/secrets.js';
+import { generateOAuthState, verifyOAuthState } from '../../lib/oauth-state.js';
 
 export const googleChatRoute = new Hono<HonoEnv>();
 

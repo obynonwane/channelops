@@ -1,12 +1,18 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import { eq, and } from 'drizzle-orm';
 import { getDb } from '../database.js';
 import { orgContext } from '../middleware/org-context.js';
-import { platformConnections, whatsappTemplates } from '../db/index.js';
-import { decryptSecret } from '../db/index.js';
+import { getWhatsAppConnection } from '../repositories/platform-connections.js';
+import {
+  applyMetaTemplateStatus,
+  createTemplate,
+  deleteTemplate,
+  getTemplate,
+  listTemplatesForConnection,
+} from '../repositories/whatsapp.js';
 import type { HonoEnv } from '../hono-types.js';
+import { decryptSecret } from '../lib/secrets.js';
 
 const META_API = 'https://graph.facebook.com/v19.0';
 
@@ -19,18 +25,12 @@ async function getConnectionAndToken(
   connectionId: string,
   orgId: string,
 ): Promise<{
-  conn: typeof platformConnections.$inferSelect;
+  conn: NonNullable<Awaited<ReturnType<typeof getWhatsAppConnection>>>;
   token: string;
   wabaId: string;
   phoneNumberId: string;
 } | null> {
-  const conn = await db.query.platformConnections.findFirst({
-    where: and(
-      eq(platformConnections.id, connectionId),
-      eq(platformConnections.orgId, orgId),
-      eq(platformConnections.platform, 'whatsapp'),
-    ),
-  });
+  const conn = await getWhatsAppConnection(db, connectionId, orgId);
   if (!conn) return null;
   const meta = conn.meta as Record<string, string> | null;
   const encToken = meta?.['token'] ?? '';
@@ -48,10 +48,7 @@ whatsappTemplatesRoute.get('/:connectionId/templates', orgContext, async (c) => 
   const { connectionId } = c.req.param();
   const db = getDb();
 
-  const templates = await db.query.whatsappTemplates.findMany({
-    where: and(eq(whatsappTemplates.connectionId, connectionId), eq(whatsappTemplates.orgId, orgId)),
-    orderBy: (t, { desc }) => [desc(t.createdAt)],
-  });
+  const templates = await listTemplatesForConnection(db, orgId, connectionId);
 
   return c.json({ templates });
 });
@@ -115,21 +112,18 @@ whatsappTemplatesRoute.post(
       }
     }
 
-    const [template] = await db
-      .insert(whatsappTemplates)
-      .values({
-        orgId,
-        connectionId,
-        templateName: body.name,
-        templateId: metaTemplateId,
-        language: body.language,
-        category: body.category,
-        status,
-        headerText: body.headerText,
-        bodyText: body.bodyText,
-        footerText: body.footerText,
-      })
-      .returning();
+    const template = await createTemplate(db, {
+      orgId,
+      connectionId,
+      templateName: body.name,
+      templateId: metaTemplateId,
+      language: body.language,
+      category: body.category,
+      status,
+      headerText: body.headerText,
+      bodyText: body.bodyText,
+      footerText: body.footerText,
+    });
 
     return c.json({ template }, 201);
   },
@@ -168,10 +162,7 @@ whatsappTemplatesRoute.post('/:connectionId/templates/sync', orgContext, async (
       const metaId = mt['id'] as string;
       const newStatus = (mt['status'] as string | undefined) ?? 'PENDING';
 
-      await db
-        .update(whatsappTemplates)
-        .set({ status: newStatus, templateId: metaId, metaSyncedAt: new Date() })
-        .where(and(eq(whatsappTemplates.connectionId, connectionId), eq(whatsappTemplates.templateName, name)));
+      await applyMetaTemplateStatus(db, orgId, connectionId, name, newStatus, metaId);
       synced++;
     }
   } catch {
@@ -188,13 +179,7 @@ whatsappTemplatesRoute.delete('/:connectionId/templates/:templateId', orgContext
   const { connectionId, templateId } = c.req.param();
   const db = getDb();
 
-  const template = await db.query.whatsappTemplates.findFirst({
-    where: and(
-      eq(whatsappTemplates.id, templateId),
-      eq(whatsappTemplates.orgId, orgId),
-      eq(whatsappTemplates.connectionId, connectionId),
-    ),
-  });
+  const template = await getTemplate(db, orgId, connectionId, templateId);
   if (!template) return c.json({ error: 'Template not found' }, 404);
 
   const ctx = await getConnectionAndToken(db, connectionId, orgId);
@@ -209,6 +194,6 @@ whatsappTemplatesRoute.delete('/:connectionId/templates/:templateId', orgContext
     }
   }
 
-  await db.delete(whatsappTemplates).where(eq(whatsappTemplates.id, templateId));
+  await deleteTemplate(db, orgId, templateId);
   return c.json({ ok: true });
 });

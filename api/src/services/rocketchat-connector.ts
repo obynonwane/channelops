@@ -1,8 +1,9 @@
-import { encryptSecret } from '../db/index.js';
+import { safeFetch } from '../lib/safe-fetch.js';
 import { newWebhookSecret } from './webhook-secret.js';
 import { createPlatformConnection } from '../repositories/platform-connections.js';
 import { upsertChannel } from '../repositories/channels.js';
 import type { Db } from '../db/index.js';
+import { encryptSecret } from '../lib/secrets.js';
 
 const MIN_ROCKETCHAT_VERSION = '6.0.0';
 
@@ -29,7 +30,7 @@ export async function connectRocketchatServer(
   const base = opts.serverUrl.replace(/\/$/, '');
 
   // Verify credentials and get server version
-  const infoRes = await fetch(`${base}/api/v1/info`, {
+  const infoRes = await safeFetch(`${base}/api/v1/info`, {
     headers: { 'X-Auth-Token': opts.botToken, 'X-User-Id': opts.userId },
   });
   if (!infoRes.ok) {
@@ -46,7 +47,7 @@ export async function connectRocketchatServer(
   }
 
   // Resolve channel name
-  const channelRes = await fetch(`${base}/api/v1/channels.info?roomId=${encodeURIComponent(opts.channelId)}`, {
+  const channelRes = await safeFetch(`${base}/api/v1/channels.info?roomId=${encodeURIComponent(opts.channelId)}`, {
     headers: { 'X-Auth-Token': opts.botToken, 'X-User-Id': opts.userId },
   });
   const resolvedChannelName = channelRes.ok

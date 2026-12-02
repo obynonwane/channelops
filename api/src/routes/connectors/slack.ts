@@ -1,7 +1,6 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import { eq, and } from 'drizzle-orm';
 import { createHmac, timingSafeEqual as cryptoTimingSafeEqual } from 'crypto';
 
 function timingSafeEqual(a: string, b: string): boolean {
@@ -10,7 +9,9 @@ function timingSafeEqual(a: string, b: string): boolean {
   if (bufA.length !== bufB.length) return false;
   return cryptoTimingSafeEqual(bufA, bufB);
 }
-import { generateOAuthState, verifyOAuthState, channels, platformConnections, users } from '../../db/index.js';
+import { findMonitoredChannelsAcrossOrgs } from '../../repositories/channels.js';
+import { soleOwner } from '../../lib/sole-owner.js';
+import { getUserById, getUserContact } from '../../repositories/users.js';
 import { getDb } from '../../database.js';
 import { getAuth } from '../../auth.js';
 import { orgContext } from '../../middleware/org-context.js';
@@ -24,6 +25,8 @@ import { getPlatformConnectionsByOrg, getPlatformConnection } from '../../reposi
 import { assertChannelLimit, countOrgChannels, getOrgPlan, getChannelLimit } from '../../repositories/plan-limits.js';
 import type { HonoEnv } from '../../hono-types.js';
 import { webAppUrl } from '../../lib/web-url.js';
+import { consumeOAuthState, generateOAuthState } from '../../lib/oauth-state.js';
+import { decryptSecret } from '../../lib/secrets.js';
 
 const MONITORING_SCOPES = ['channels:history', 'groups:history'];
 const ACK_SCOPES = ['reactions:read'];
@@ -54,16 +57,12 @@ slackRoute.get('/callback', async (c) => {
   const session = await auth.api.getSession({ headers: c.req.raw.headers });
   if (!session) return c.redirect(`${WEB_URL()}/sign-in?redirect=/settings/integrations`);
 
-  if (!verifyOAuthState(state, session.user.id)) {
+  const db = getDb();
+  if (!(await consumeOAuthState(db, state, session.user.id))) {
     return c.redirect(`${WEB_URL()}/settings/integrations?error=slack_state`);
   }
 
-  const db = getDb();
-  const { users } = await import('../../db/index.js');
-  const { eq } = await import('drizzle-orm');
-  const user = await db.query.users.findFirst({
-    where: eq(users.id, session.user.id),
-  });
+  const user = await getUserById(db, session.user.id);
   if (!user) return c.redirect(`${WEB_URL()}/settings/integrations?error=slack_nouser`);
 
   try {
@@ -123,7 +122,6 @@ slackRoute.get('/connections/:id/channels', orgContext, async (c) => {
   const meta = connection.meta as Record<string, string> | null;
   if (!meta?.['token']) return c.json({ error: 'No token on connection' }, 400);
 
-  const { decryptSecret } = await import('../../db/index.js');
   const token = decryptSecret(meta['token']);
   const slackChannels = await listSlackChannels(token);
   return c.json({ channels: slackChannels });
@@ -205,7 +203,7 @@ slackRoute.post(
     const { adminEmail, workspaceName } = c.req.valid('json');
     const db = getDb();
 
-    const user = await db.query.users.findFirst({ where: eq(users.id, userId), columns: { email: true, name: true } });
+    const user = await getUserContact(db, orgId, userId);
     const senderName = (user as { name?: string } | undefined)?.name ?? user?.email ?? 'A team member';
 
     const apiKey = process.env['RESEND_API_KEY'];
@@ -237,19 +235,18 @@ slackRoute.post('/events', async (c) => {
   const signingSecret = process.env['SLACK_SIGNING_SECRET'];
   const rawBody = await c.req.text();
 
-  if (signingSecret) {
-    const timestamp = c.req.header('x-slack-request-timestamp') ?? '';
-    const slackSig = c.req.header('x-slack-signature') ?? '';
+  if (!signingSecret) return c.json({ error: 'Slack events are not configured' }, 503);
+  const timestamp = c.req.header('x-slack-request-timestamp') ?? '';
+  const slackSig = c.req.header('x-slack-signature') ?? '';
 
-    if (Math.abs(Date.now() / 1000 - Number(timestamp)) > 300) {
-      return c.json({ error: 'Request too old' }, 400);
-    }
+  if (Math.abs(Date.now() / 1000 - Number(timestamp)) > 300) {
+    return c.json({ error: 'Request too old' }, 400);
+  }
 
-    const baseString = `v0:${timestamp}:${rawBody}`;
-    const expected = 'v0=' + createHmac('sha256', signingSecret).update(baseString).digest('hex');
-    if (!timingSafeEqual(slackSig, expected)) {
-      return c.json({ error: 'Invalid signature' }, 403);
-    }
+  const baseString = `v0:${timestamp}:${rawBody}`;
+  const expected = 'v0=' + createHmac('sha256', signingSecret).update(baseString).digest('hex');
+  if (!timingSafeEqual(slackSig, expected)) {
+    return c.json({ error: 'Invalid signature' }, 403);
   }
 
   const body = JSON.parse(rawBody) as Record<string, unknown>;
@@ -272,14 +269,10 @@ slackRoute.post('/events', async (c) => {
 
       if (channelId && text.trim()) {
         const db = getDb();
-        const chan = await db.query.channels.findFirst({
-          where: and(eq(channels.externalId, channelId), eq(channels.platform, 'slack')),
-        });
+        const chan = soleOwner(await findMonitoredChannelsAcrossOrgs(db, 'slack', channelId));
 
-        if (chan?.monitor) {
-          const conn = await db.query.platformConnections.findFirst({
-            where: eq(platformConnections.id, chan.platformConnectionId),
-          });
+        if (chan) {
+          const conn = await getPlatformConnection(db, chan.platformConnectionId, chan.orgId);
           if (conn) {
             const { ingestMessage } = await import('../../services/monitoring.js');
             await ingestMessage(db, {

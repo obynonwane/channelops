@@ -3,6 +3,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const mockFetch = vi.fn();
 vi.stubGlobal('fetch', mockFetch);
 
+/** The sender calls safeFetch; these tests stub the global fetch, so safeFetch hands the call to it. */
+vi.mock('../lib/safe-fetch.js', () => ({
+  safeFetch: (url: string, init?: object) => globalThis.fetch(url, init),
+}));
+
 vi.mock('../lib/refresh-oauth-token.js', () => ({
   refreshTeamsToken: vi.fn().mockResolvedValue(null),
   refreshGoogleToken: vi.fn().mockResolvedValue(null),

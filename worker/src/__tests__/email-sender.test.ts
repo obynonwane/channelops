@@ -4,6 +4,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const { mockSendEmail } = vi.hoisted(() => ({
   mockSendEmail: vi.fn().mockResolvedValue('resend-msg-id'),
 }));
+/** The sender calls safeFetch; these tests stub the global fetch, so safeFetch hands the call to it. */
+vi.mock('../lib/safe-fetch.js', () => ({
+  safeFetch: (url: string, init?: object) => globalThis.fetch(url, init),
+}));
+
 vi.mock('../services/mailer.js', () => ({ sendEmail: mockSendEmail }));
 
 vi.mock('../lib/get-org-credentials.js', () => ({

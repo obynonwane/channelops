@@ -424,11 +424,16 @@ export type Space = {
   description: string | null;
   status: string;
   approvalMode: boolean;
+  openToJoin: boolean;
   createdAt: string;
   emailDomainId: string | null;
   emailFromAddress: string;
   emailFromName: string;
+  /** The caller's role in this Space; null when they are not a member. */
+  myRole?: string | null;
 };
+
+export type SpaceRole = 'space_admin' | 'space_operator' | 'space_drafter' | 'space_viewer';
 
 export type SpaceMember = {
   userId: string;
@@ -448,7 +453,13 @@ export const spaces = {
     }),
   update: (
     id: string,
-    body: { name?: string; description?: string | null; approvalMode?: boolean; status?: 'active' | 'archived' },
+    body: {
+      name?: string;
+      description?: string | null;
+      approvalMode?: boolean;
+      openToJoin?: boolean;
+      status?: 'active' | 'archived';
+    },
   ) =>
     req<{ space: Space }>(`/api/spaces/${id}`, {
       method: 'PATCH',
@@ -473,6 +484,14 @@ export const spaces = {
   join: (id: string) => req<{ ok: boolean }>(`/api/spaces/${id}/join`, { method: 'POST' }),
   leave: (id: string) => req<{ ok: boolean }>(`/api/spaces/${id}/leave`, { method: 'POST' }),
   members: (id: string) => req<{ members: SpaceMember[] }>(`/api/spaces/${id}/members`),
+  memberCandidates: (id: string) =>
+    req<{ users: { id: string; name: string; email: string }[] }>(`/api/spaces/${id}/member-candidates`),
+  addMember: (id: string, body: { userId: string; role: SpaceRole }) =>
+    req<unknown>(`/api/spaces/${id}/members`, { method: 'POST', body: JSON.stringify(body) }),
+  setMemberRole: (id: string, userId: string, role: SpaceRole) =>
+    req<unknown>(`/api/spaces/${id}/members/${userId}`, { method: 'PATCH', body: JSON.stringify({ role }) }),
+  removeMember: (id: string, userId: string) =>
+    req<unknown>(`/api/spaces/${id}/members/${userId}`, { method: 'DELETE' }),
 };
 
 // ─── Reminders ─────────────────────────────────────────────────────────────
@@ -596,11 +615,16 @@ export type SsoConfig = {
   idpMetadataUrl: string | null;
   idpSsoUrl: string | null;
   emailDomain: string | null;
+  emailDomainVerified: boolean;
+  domainVerification: SsoDomainVerification | null;
   hasIdpMetadataXml: boolean;
   hasIdpCertificate: boolean;
   createdAt: string;
   updatedAt: string;
 };
+
+/** The DNS record that proves the organisation owns the email domain it uses for SSO sign-in. */
+export type SsoDomainVerification = { domain: string; host: string; value: string; verified: boolean };
 
 export type ScimToken = {
   id: string;
@@ -630,10 +654,13 @@ export const security = {
     idpCertificate?: string;
     emailDomain?: string;
   }) =>
-    req<{ ok: boolean }>('/api/security/sso', {
+    req<{ ok: boolean; domainVerification?: SsoDomainVerification }>('/api/security/sso', {
       method: 'PUT',
       body: JSON.stringify(body),
     }),
+
+  verifySsoDomain: () =>
+    req<SsoDomainVerification & { message: string }>('/api/security/sso/verify-domain', { method: 'POST' }),
 
   deleteSso: () => req<{ ok: boolean }>('/api/security/sso', { method: 'DELETE' }),
 

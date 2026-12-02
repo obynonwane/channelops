@@ -106,13 +106,10 @@ export async function countChannelsByEnv(db: Db, orgId: string, env: ChannelEnv)
   return row?.n ?? 0;
 }
 
-/**
- * Cross-organisation: the first channel, in any organisation, whose external id is `externalId`. The email provider's
- * bounce webhook names only the address, so this can pick the wrong organisation when two share an address.
- */
-export async function findChannelByExternalIdAcrossOrgs(db: Db, externalId: string) {
-  return db.query.channels.findFirst({
-    where: eq(channels.externalId, externalId),
+/** Cross-organisation: every email channel that uses this address; a bounce names only the address. */
+export async function listEmailChannelsByAddressAcrossOrgs(db: Db, address: string) {
+  return db.query.channels.findMany({
+    where: and(eq(channels.platform, 'email'), eq(channels.externalId, address)),
     columns: { id: true, orgId: true },
   });
 }
@@ -123,6 +120,16 @@ export async function listLiveChannelExternalIds(db: Db, orgId: string, platform
     .select({ externalId: channels.externalId })
     .from(channels)
     .where(and(eq(channels.orgId, orgId), eq(channels.platform, platform), eq(channels.env, 'live')));
+}
+
+/** How many of these channel ids belong to the organisation. */
+export async function countOrgChannelsAmong(db: Db, orgId: string, ids: string[]): Promise<number> {
+  if (ids.length === 0) return 0;
+  const [row] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(channels)
+    .where(and(eq(channels.orgId, orgId), inArray(channels.id, ids)));
+  return row?.n ?? 0;
 }
 
 export async function getChannel(db: Db, orgId: string, id: string) {
@@ -200,7 +207,7 @@ export async function insertChannelIfNew(
     name: string;
   },
 ) {
-  await db
+  const inserted = await db
     .insert(channels)
     .values({
       orgId: data.orgId,
@@ -211,5 +218,35 @@ export async function insertChannelIfNew(
       name: data.name,
       env: 'live',
     })
-    .onConflictDoNothing();
+    .onConflictDoNothing()
+    .returning({ id: channels.id });
+  return inserted.length > 0;
+}
+
+export async function findChannelByExternalId(db: Db, orgId: string, platform: Platform, externalId: string) {
+  return db.query.channels.findFirst({
+    where: and(eq(channels.orgId, orgId), eq(channels.platform, platform), eq(channels.externalId, externalId)),
+  });
+}
+
+export async function listChannelSummariesByConnection(db: Db, platformConnectionId: string) {
+  return db
+    .select({ id: channels.id, name: channels.name, env: channels.env, externalId: channels.externalId })
+    .from(channels)
+    .where(eq(channels.platformConnectionId, platformConnectionId));
+}
+
+/** Cross-organisation: every channel on the platform with this external id. */
+export async function listChannelsOnPlatformAcrossOrgs(db: Db, platform: Platform, externalId: string) {
+  return db.query.channels.findMany({
+    where: and(eq(channels.platform, platform), eq(channels.externalId, externalId)),
+    columns: { id: true },
+  });
+}
+
+export async function markChannelDisconnected(db: Db, channelId: string) {
+  await db
+    .update(channelHealth)
+    .set({ status: 'disconnected', disconnectedAt: new Date() })
+    .where(eq(channelHealth.channelId, channelId));
 }

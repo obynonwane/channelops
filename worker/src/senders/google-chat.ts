@@ -1,3 +1,4 @@
+import { safeFetch } from '../lib/safe-fetch.js';
 import crypto from 'node:crypto';
 import { refreshGoogleToken } from '../lib/refresh-oauth-token.js';
 
@@ -80,7 +81,7 @@ async function sendViaChatApi(opts: {
 async function sendViaWebhook(webhookUrl: string, payload: SendPayload): Promise<{ messageId: string }> {
   const text = payload.title ? `**${payload.title}**\n\n${payload.text}` : payload.text;
 
-  const res = await fetch(webhookUrl, {
+  const res = await safeFetch(webhookUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ text }),

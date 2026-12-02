@@ -1,16 +1,79 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { spaces as api, type Space } from '../../../lib/api';
+import Link from 'next/link';
+import { auth, spaces as api, type Space } from '../../../lib/api';
 import { useSpace } from '../../../contexts/SpaceContext';
 
 type DirectorySpace = Space & { isMember: boolean };
+
+const messageOf = (err: unknown, fallback: string) =>
+  err instanceof Error ? err.message.replace(/^Error:\s*/i, '') : fallback;
+
+function SpaceActions({
+  space,
+  canManage,
+  canJoin,
+  busy,
+  onJoin,
+  onLeave,
+}: {
+  space: DirectorySpace;
+  canManage: boolean;
+  canJoin: boolean;
+  busy: boolean;
+  onJoin: () => void;
+  onLeave: () => void;
+}) {
+  const base = { padding: '6px 14px', fontSize: 13, fontWeight: 600, borderRadius: 6, cursor: 'pointer' } as const;
+  return (
+    <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+      {canManage && (
+        <Link
+          href={`/spaces/${space.id}/settings`}
+          style={{ fontSize: 13, fontWeight: 600, color: 'var(--color-text-secondary)' }}
+        >
+          Settings
+        </Link>
+      )}
+      {space.isMember && (
+        <button
+          onClick={onLeave}
+          disabled={busy}
+          style={{
+            ...base,
+            border: '1px solid var(--color-border)',
+            background: 'transparent',
+            color: 'var(--color-text-secondary)',
+          }}
+        >
+          {busy ? '…' : 'Leave'}
+        </button>
+      )}
+      {!space.isMember && !canJoin && (
+        <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>By invitation</span>
+      )}
+      {!space.isMember && canJoin && (
+        <button
+          onClick={onJoin}
+          disabled={busy}
+          style={{ ...base, border: 'none', background: '#C84000', color: '#fff' }}
+        >
+          {busy ? '…' : 'Join'}
+        </button>
+      )}
+    </div>
+  );
+}
 
 export default function SpacesDirectoryPage() {
   const [list, setList] = useState<DirectorySpace[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const { refresh, setActiveSpaceId } = useSpace();
+  const [orgRole, setOrgRole] = useState<string | null>(null);
+  const [error, setError] = useState('');
+  const canCreate = orgRole === 'org_owner' || orgRole === 'org_admin';
 
   // create form
   const [showCreate, setShowCreate] = useState(false);
@@ -32,27 +95,33 @@ export default function SpacesDirectoryPage() {
 
   useEffect(() => {
     void load();
+    auth
+      .me()
+      .then((r) => setOrgRole(r.orgRole))
+      .catch(() => {});
   }, []);
 
   const join = async (id: string) => {
     setBusy(id);
+    setError('');
     try {
       await api.join(id);
       await Promise.all([load(), refresh()]);
       setActiveSpaceId(id);
-    } catch {
-      /* silent */
+    } catch (err) {
+      setError(messageOf(err, 'Could not join this space.'));
     }
     setBusy(null);
   };
 
   const leave = async (id: string) => {
     setBusy(id);
+    setError('');
     try {
       await api.leave(id);
       await Promise.all([load(), refresh()]);
-    } catch {
-      /* silent */
+    } catch (err) {
+      setError(messageOf(err, 'Could not leave this space.'));
     }
     setBusy(null);
   };
@@ -73,8 +142,7 @@ export default function SpacesDirectoryPage() {
       setCreateName('');
       setCreateDesc('');
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Failed to create space';
-      setCreateError(msg.replace(/^Error:\s*/i, ''));
+      setCreateError(messageOf(err, 'Failed to create space'));
     }
     setCreating(false);
   };
@@ -83,31 +151,39 @@ export default function SpacesDirectoryPage() {
     <div style={{ padding: '32px 40px', maxWidth: 720 }}>
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 6 }}>
         <h1 style={{ fontSize: 22, fontWeight: 700, margin: 0, color: 'var(--color-text)' }}>Spaces</h1>
-        <button
-          onClick={() => {
-            setShowCreate((v) => !v);
-            setCreateError('');
-          }}
-          style={{
-            padding: '8px 16px',
-            borderRadius: 6,
-            border: 'none',
-            background: '#C84000',
-            color: '#fff',
-            fontWeight: 600,
-            fontSize: 13,
-            cursor: 'pointer',
-            flexShrink: 0,
-          }}
-        >
-          {showCreate ? 'Cancel' : '+ New Space'}
-        </button>
+        {canCreate && (
+          <button
+            onClick={() => {
+              setShowCreate((v) => !v);
+              setCreateError('');
+            }}
+            style={{
+              padding: '8px 16px',
+              borderRadius: 6,
+              border: 'none',
+              background: '#C84000',
+              color: '#fff',
+              fontWeight: 600,
+              fontSize: 13,
+              cursor: 'pointer',
+              flexShrink: 0,
+            }}
+          >
+            {showCreate ? 'Cancel' : '+ New Space'}
+          </button>
+        )}
       </div>
       <p style={{ fontSize: 14, color: 'var(--color-text-secondary)', margin: '0 0 20px' }}>
         Join the spaces relevant to your work. Each space has its own channels, contacts, and announcements.
       </p>
 
-      {showCreate && (
+      {error && (
+        <p role="alert" style={{ fontSize: 13, color: '#F87171', margin: '0 0 14px' }}>
+          {error}
+        </p>
+      )}
+
+      {canCreate && showCreate && (
         <div
           style={{
             padding: '20px',
@@ -232,43 +308,14 @@ export default function SpacesDirectoryPage() {
                 <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: 0 }}>{s.description}</p>
               )}
             </div>
-            <div>
-              {s.isMember ? (
-                <button
-                  onClick={() => void leave(s.id)}
-                  disabled={busy === s.id}
-                  style={{
-                    padding: '6px 14px',
-                    fontSize: 13,
-                    fontWeight: 600,
-                    borderRadius: 6,
-                    border: '1px solid var(--color-border)',
-                    background: 'transparent',
-                    color: 'var(--color-text-secondary)',
-                    cursor: 'pointer',
-                  }}
-                >
-                  {busy === s.id ? '…' : 'Leave'}
-                </button>
-              ) : (
-                <button
-                  onClick={() => void join(s.id)}
-                  disabled={busy === s.id}
-                  style={{
-                    padding: '6px 14px',
-                    fontSize: 13,
-                    fontWeight: 600,
-                    borderRadius: 6,
-                    border: 'none',
-                    background: '#C84000',
-                    color: '#fff',
-                    cursor: 'pointer',
-                  }}
-                >
-                  {busy === s.id ? '…' : 'Join'}
-                </button>
-              )}
-            </div>
+            <SpaceActions
+              space={s}
+              canManage={canCreate || s.myRole === 'space_admin'}
+              canJoin={s.openToJoin || orgRole === 'org_owner'}
+              busy={busy === s.id}
+              onJoin={() => void join(s.id)}
+              onLeave={() => void leave(s.id)}
+            />
           </div>
         ))}
 

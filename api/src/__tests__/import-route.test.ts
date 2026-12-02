@@ -5,8 +5,13 @@ import { chain } from './helpers/db-chain.js';
 const select = vi.fn();
 const insert = vi.fn();
 const spaceFindFirst = vi.fn();
+const remainingCapacity = vi.fn();
 vi.mock('../database.js', () => ({
   getDb: () => ({ select, insert, query: { spaces: { findFirst: spaceFindFirst } } }),
+}));
+vi.mock('../repositories/plan-limits.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  getRemainingChannelCapacity: remainingCapacity,
 }));
 vi.mock('../middleware/org-context.js', () => ({
   orgContext: async (c: { set: (k: string, v: string) => void }, next: () => Promise<void>) => {
@@ -45,12 +50,13 @@ beforeEach(() => {
   partnerResult = [{ id: 'p-1' }];
   failOn = null;
   spaceFindFirst.mockResolvedValue({ id: 's-1', orgId: 'org-1' });
+  remainingCapacity.mockResolvedValue(Infinity);
   insert.mockImplementation((table: unknown) => ({
     values: (values: Record<string, unknown>) => {
       const record = { table, values };
       const error = failOn?.(record) ?? null;
       inserts.push(record);
-      const result = table === partners ? partnerResult : [];
+      const result = table === partners ? partnerResult : [{ id: 'new-row' }];
       const builder = {
         onConflictDoNothing: () => builder,
         returning: () => (error ? Promise.reject(error) : Promise.resolve(result)),
@@ -196,5 +202,43 @@ describe("a space that is not in the caller's organisation", () => {
     spaceFindFirst.mockResolvedValueOnce(undefined);
     expect((await json(path, body)).status).toBe(404);
     expect(inserts).toHaveLength(0);
+  });
+});
+
+describe('plan channel limit', () => {
+  const contacts = (n: number) => ({
+    contacts: Array.from({ length: n }, (_, i) => ({ email: `c${i}@example.com` })),
+  });
+
+  it('imports only as many email contacts as the plan has room for, and reports the rest', async () => {
+    remainingCapacity.mockResolvedValue(2);
+    connection('email');
+    const res = await json('/email-contacts', contacts(3));
+    expect(await res.json()).toEqual({
+      imported: 2,
+      skipped: 1,
+      errors: ['Contact 3: channel limit reached for your plan, upgrade to import more'],
+    });
+    expect(inserts.filter((i) => i.table === channels)).toHaveLength(2);
+    expect(inserts.filter((i) => i.table === partners)).toHaveLength(2);
+  });
+
+  it('imports nothing when the plan is already full', async () => {
+    remainingCapacity.mockResolvedValue(0);
+    connection('sms');
+    const res = await json('/sms-contacts', { contacts: [{ phone: '+14155550100' }] });
+    expect(await res.json()).toMatchObject({ imported: 0, skipped: 1 });
+    expect(inserts).toHaveLength(0);
+  });
+
+  it('applies the same limit to CSV channel imports', async () => {
+    remainingCapacity.mockResolvedValue(1);
+    connection('email');
+    const res = await upload('/email-channels', 'name,email\nA,a@x.com\nB,b@x.com');
+    expect(await res.json()).toMatchObject({ imported: 1, skipped: 1 });
+    remainingCapacity.mockResolvedValue(1);
+    connection('sms');
+    const sms = await upload('/sms-channels', 'name,phone_number\nA,+14155550100\nB,+14155550101');
+    expect(await sms.json()).toMatchObject({ imported: 1, skipped: 1 });
   });
 });

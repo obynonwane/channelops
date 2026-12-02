@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Hono } from 'hono';
 
@@ -21,6 +22,11 @@ mockValues.mockReturnValue({ onConflictDoNothing: mockOnConflict });
 mockOnConflict.mockResolvedValue([]);
 
 vi.mock('../database.js', () => ({ getDb: () => dbMock }));
+vi.mock('../lib/secrets.js', () => ({
+  decryptSecret: (s: string) => `dec:${s}`,
+  encryptSecret: (s: string) => `enc:${s}`,
+}));
+
 vi.mock('../db/index.js', async () => {
   const actual = await vi.importActual<typeof import('../db/index.js')>('../db/index.js');
   return {
@@ -111,24 +117,29 @@ describe('SMS webhook — STOP keyword handling', () => {
         id: 'conn-1',
         orgId: 'org-1',
         platform: 'sms',
-        meta: { accountSid: 'AC123', encToken: 'enc:tok', fromNumber: '+14155551234' },
+        meta: { accountSid: 'AC123', token: 'enc:tok', fromNumber: '+14155551234' },
       },
     ]);
     mockFindFirst.mockResolvedValue(null);
   });
 
   it('inserts STOP into blockList', async () => {
-    const stopPayload = new URLSearchParams({
-      From: '+447700900002',
-      To: '+14155551234',
-      Body: 'STOP',
-      MessageSid: 'SM456',
-    }).toString();
+    const params = { From: '+447700900002', To: '+14155551234', Body: 'STOP', MessageSid: 'SM456' };
+    const stopPayload = new URLSearchParams(params).toString();
+    const signature = createHmac('sha1', 'dec:enc:tok')
+      .update(
+        `${process.env['APP_URL'] ?? ''}/api/connectors/sms/webhook` +
+          Object.entries(params)
+            .sort(([a], [b]) => a.localeCompare(b))
+            .map(([k, v]) => k + v)
+            .join(''),
+      )
+      .digest('base64');
 
     const app = makeApp();
     const res = await app.request('/api/sms/webhook', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'x-twilio-signature': signature },
       body: stopPayload,
     });
     expect(res.status).toBe(200);

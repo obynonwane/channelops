@@ -8,7 +8,6 @@ import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { getDb } from '../database.js';
 import { orgContext } from '../middleware/org-context.js';
-import { encryptSecret } from '../db/index.js';
 import { getOrg } from '../repositories/orgs.js';
 import { getUserContact } from '../repositories/users.js';
 import {
@@ -28,6 +27,7 @@ import {
 import { sendEmail } from '../services/mailer.js';
 import type { HonoEnv } from '../hono-types.js';
 import { webAppUrl } from '../lib/web-url.js';
+import { encryptSecret } from '../lib/secrets.js';
 
 export const managedBotsRoute = new Hono<HonoEnv>();
 

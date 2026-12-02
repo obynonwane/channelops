@@ -1,15 +1,28 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { eq, and } from 'drizzle-orm';
 import { getDb } from '../database.js';
+import { getPartner, listAllPartners } from '../repositories/partners.js';
 import {
-  partnerFieldDefinitions,
-  partnerCustomFields,
-  partnerSegments,
-  designatedContacts,
-  partners,
-  spaces,
-} from '../db/index.js';
+  clearPrimaryContact,
+  createDesignatedContact,
+  createFieldDefinition,
+  createSegment,
+  deleteDesignatedContact,
+  deleteFieldDefinition,
+  deleteSegment,
+  getDesignatedContact,
+  getFieldDefinition,
+  getSegment,
+  listDesignatedContacts,
+  listFieldDefinitions,
+  listPartnerCustomFields,
+  listSegments,
+  updateDesignatedContact,
+  updateFieldDefinition,
+  updateSegment,
+  upsertPartnerCustomField,
+} from '../repositories/personalization.js';
+import { getSpace } from '../repositories/spaces.js';
 import { orgContext } from '../middleware/org-context.js';
 import { logActivity } from '../services/activity.js';
 import type { HonoEnv } from '../hono-types.js';
@@ -34,12 +47,9 @@ personalizationRoute.get('/spaces/:spaceId/field-definitions', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
   const { spaceId } = c.req.param();
-  const space = await db.query.spaces.findFirst({ where: eq(spaces.id, spaceId) });
-  if (!space || space.orgId !== orgId) return c.json({ error: 'Not found' }, 404);
-  const defs = await db.query.partnerFieldDefinitions.findMany({
-    where: eq(partnerFieldDefinitions.spaceId, spaceId),
-    orderBy: (t, { asc }) => [asc(t.label)],
-  });
+  const space = await getSpace(db, spaceId, orgId);
+  if (!space) return c.json({ error: 'Not found' }, 404);
+  const defs = await listFieldDefinitions(db, spaceId);
   return c.json({ fieldDefinitions: defs });
 });
 
@@ -48,21 +58,18 @@ personalizationRoute.post('/spaces/:spaceId/field-definitions', async (c) => {
   const userId = c.get('userId');
   const db = getDb();
   const { spaceId } = c.req.param();
-  const space = await db.query.spaces.findFirst({ where: eq(spaces.id, spaceId) });
-  if (!space || space.orgId !== orgId) return c.json({ error: 'Not found' }, 404);
+  const space = await getSpace(db, spaceId, orgId);
+  if (!space) return c.json({ error: 'Not found' }, 404);
   const parsed = fieldDefBodySchema.safeParse(await c.req.json());
   if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? 'Invalid input' }, 400);
   try {
-    const [def] = await db
-      .insert(partnerFieldDefinitions)
-      .values({
-        spaceId,
-        slug: parsed.data.slug,
-        label: parsed.data.label,
-        fieldType: parsed.data.fieldType,
-        required: parsed.data.required,
-      })
-      .returning();
+    const def = await createFieldDefinition(db, {
+      spaceId,
+      slug: parsed.data.slug,
+      label: parsed.data.label,
+      fieldType: parsed.data.fieldType,
+      required: parsed.data.required,
+    });
     await logActivity(db, {
       orgId,
       actorId: userId,
@@ -82,15 +89,14 @@ personalizationRoute.put('/spaces/:spaceId/field-definitions/:id', async (c) => 
   const orgId = c.get('orgId');
   const db = getDb();
   const { spaceId, id } = c.req.param();
-  const space = await db.query.spaces.findFirst({ where: eq(spaces.id, spaceId) });
-  if (!space || space.orgId !== orgId) return c.json({ error: 'Not found' }, 404);
+  const space = await getSpace(db, spaceId, orgId);
+  if (!space) return c.json({ error: 'Not found' }, 404);
   const parsed = z.object({ label: z.string().min(1).max(100), required: z.boolean() }).safeParse(await c.req.json());
   if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? 'Invalid input' }, 400);
-  const [updated] = await db
-    .update(partnerFieldDefinitions)
-    .set({ label: parsed.data.label, required: parsed.data.required })
-    .where(and(eq(partnerFieldDefinitions.id, id), eq(partnerFieldDefinitions.spaceId, spaceId)))
-    .returning();
+  const updated = await updateFieldDefinition(db, spaceId, id, {
+    label: parsed.data.label,
+    required: parsed.data.required,
+  });
   if (!updated) return c.json({ error: 'Not found' }, 404);
   return c.json({ fieldDefinition: updated });
 });
@@ -100,14 +106,10 @@ personalizationRoute.delete('/spaces/:spaceId/field-definitions/:id', async (c) 
   const userId = c.get('userId');
   const db = getDb();
   const { spaceId, id } = c.req.param();
-  const space = await db.query.spaces.findFirst({ where: eq(spaces.id, spaceId) });
-  if (!space || space.orgId !== orgId) return c.json({ error: 'Not found' }, 404);
-  const def = await db.query.partnerFieldDefinitions.findFirst({
-    where: and(eq(partnerFieldDefinitions.id, id), eq(partnerFieldDefinitions.spaceId, spaceId)),
-  });
-  await db
-    .delete(partnerFieldDefinitions)
-    .where(and(eq(partnerFieldDefinitions.id, id), eq(partnerFieldDefinitions.spaceId, spaceId)));
+  const space = await getSpace(db, spaceId, orgId);
+  if (!space) return c.json({ error: 'Not found' }, 404);
+  const def = await getFieldDefinition(db, spaceId, id);
+  await deleteFieldDefinition(db, spaceId, id);
   await logActivity(db, {
     orgId,
     actorId: userId,
@@ -126,22 +128,9 @@ personalizationRoute.get('/partners/:partnerId/custom-fields', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
   const { partnerId } = c.req.param();
-  const partner = await db.query.partners.findFirst({ where: eq(partners.id, partnerId) });
-  if (!partner || partner.orgId !== orgId) return c.json({ error: 'Not found' }, 404);
-  const values = await db
-    .select({
-      id: partnerCustomFields.id,
-      fieldDefId: partnerCustomFields.fieldDefId,
-      value: partnerCustomFields.value,
-      updatedAt: partnerCustomFields.updatedAt,
-      slug: partnerFieldDefinitions.slug,
-      label: partnerFieldDefinitions.label,
-      fieldType: partnerFieldDefinitions.fieldType,
-      required: partnerFieldDefinitions.required,
-    })
-    .from(partnerCustomFields)
-    .innerJoin(partnerFieldDefinitions, eq(partnerCustomFields.fieldDefId, partnerFieldDefinitions.id))
-    .where(eq(partnerCustomFields.partnerId, partnerId));
+  const partner = await getPartner(db, orgId, partnerId);
+  if (!partner) return c.json({ error: 'Not found' }, 404);
+  const values = await listPartnerCustomFields(db, partnerId);
   return c.json({ customFields: values });
 });
 
@@ -149,18 +138,11 @@ personalizationRoute.put('/partners/:partnerId/custom-fields/:fieldDefId', async
   const orgId = c.get('orgId');
   const db = getDb();
   const { partnerId, fieldDefId } = c.req.param();
-  const partner = await db.query.partners.findFirst({ where: eq(partners.id, partnerId) });
-  if (!partner || partner.orgId !== orgId) return c.json({ error: 'Not found' }, 404);
+  const partner = await getPartner(db, orgId, partnerId);
+  if (!partner) return c.json({ error: 'Not found' }, 404);
   const parsed = z.object({ value: z.string().nullable() }).safeParse(await c.req.json());
   if (!parsed.success) return c.json({ error: 'Invalid input' }, 400);
-  const [upserted] = await db
-    .insert(partnerCustomFields)
-    .values({ partnerId, fieldDefId, value: parsed.data.value, updatedAt: new Date() })
-    .onConflictDoUpdate({
-      target: [partnerCustomFields.partnerId, partnerCustomFields.fieldDefId],
-      set: { value: parsed.data.value, updatedAt: new Date() },
-    })
-    .returning();
+  const upserted = await upsertPartnerCustomField(db, partnerId, fieldDefId, parsed.data.value);
   return c.json({ customField: upserted });
 });
 
@@ -183,12 +165,9 @@ personalizationRoute.get('/spaces/:spaceId/segments', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
   const { spaceId } = c.req.param();
-  const space = await db.query.spaces.findFirst({ where: eq(spaces.id, spaceId) });
-  if (!space || space.orgId !== orgId) return c.json({ error: 'Not found' }, 404);
-  const segs = await db.query.partnerSegments.findMany({
-    where: eq(partnerSegments.spaceId, spaceId),
-    orderBy: (t, { asc }) => [asc(t.name)],
-  });
+  const space = await getSpace(db, spaceId, orgId);
+  if (!space) return c.json({ error: 'Not found' }, 404);
+  const segs = await listSegments(db, spaceId);
   return c.json({ segments: segs });
 });
 
@@ -197,18 +176,11 @@ personalizationRoute.post('/spaces/:spaceId/segments', async (c) => {
   const userId = c.get('userId');
   const db = getDb();
   const { spaceId } = c.req.param();
-  const space = await db.query.spaces.findFirst({ where: eq(spaces.id, spaceId) });
-  if (!space || space.orgId !== orgId) return c.json({ error: 'Not found' }, 404);
+  const space = await getSpace(db, spaceId, orgId);
+  if (!space) return c.json({ error: 'Not found' }, 404);
   const parsed = segmentBodySchema.safeParse(await c.req.json());
   if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? 'Invalid input' }, 400);
-  const [seg] = await db
-    .insert(partnerSegments)
-    .values({
-      spaceId,
-      name: parsed.data.name,
-      rules: parsed.data.rules,
-    })
-    .returning();
+  const seg = await createSegment(db, { spaceId, name: parsed.data.name, rules: parsed.data.rules });
   await logActivity(db, {
     orgId,
     actorId: userId,
@@ -225,15 +197,11 @@ personalizationRoute.put('/spaces/:spaceId/segments/:id', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
   const { spaceId, id } = c.req.param();
-  const space = await db.query.spaces.findFirst({ where: eq(spaces.id, spaceId) });
-  if (!space || space.orgId !== orgId) return c.json({ error: 'Not found' }, 404);
+  const space = await getSpace(db, spaceId, orgId);
+  if (!space) return c.json({ error: 'Not found' }, 404);
   const parsed = segmentBodySchema.safeParse(await c.req.json());
   if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? 'Invalid input' }, 400);
-  const [updated] = await db
-    .update(partnerSegments)
-    .set({ name: parsed.data.name, rules: parsed.data.rules })
-    .where(and(eq(partnerSegments.id, id), eq(partnerSegments.spaceId, spaceId)))
-    .returning();
+  const updated = await updateSegment(db, spaceId, id, { name: parsed.data.name, rules: parsed.data.rules });
   if (!updated) return c.json({ error: 'Not found' }, 404);
   return c.json({ segment: updated });
 });
@@ -243,12 +211,10 @@ personalizationRoute.delete('/spaces/:spaceId/segments/:id', async (c) => {
   const userId = c.get('userId');
   const db = getDb();
   const { spaceId, id } = c.req.param();
-  const space = await db.query.spaces.findFirst({ where: eq(spaces.id, spaceId) });
-  if (!space || space.orgId !== orgId) return c.json({ error: 'Not found' }, 404);
-  const seg = await db.query.partnerSegments.findFirst({
-    where: and(eq(partnerSegments.id, id), eq(partnerSegments.spaceId, spaceId)),
-  });
-  await db.delete(partnerSegments).where(and(eq(partnerSegments.id, id), eq(partnerSegments.spaceId, spaceId)));
+  const space = await getSpace(db, spaceId, orgId);
+  if (!space) return c.json({ error: 'Not found' }, 404);
+  const seg = await getSegment(db, spaceId, id);
+  await deleteSegment(db, spaceId, id);
   await logActivity(db, {
     orgId,
     actorId: userId,
@@ -266,14 +232,12 @@ personalizationRoute.get('/spaces/:spaceId/segments/:id/partners', async (c) => 
   const orgId = c.get('orgId');
   const db = getDb();
   const { spaceId, id } = c.req.param();
-  const space = await db.query.spaces.findFirst({ where: eq(spaces.id, spaceId) });
-  if (!space || space.orgId !== orgId) return c.json({ error: 'Not found' }, 404);
-  const seg = await db.query.partnerSegments.findFirst({
-    where: and(eq(partnerSegments.id, id), eq(partnerSegments.spaceId, spaceId)),
-  });
+  const space = await getSpace(db, spaceId, orgId);
+  if (!space) return c.json({ error: 'Not found' }, 404);
+  const seg = await getSegment(db, spaceId, id);
   if (!seg) return c.json({ error: 'Not found' }, 404);
 
-  const allPartners = await db.query.partners.findMany({ where: eq(partners.orgId, orgId) });
+  const allPartners = await listAllPartners(db, orgId);
   const rules = seg.rules as Array<{ field: string; op: string; value?: string }>;
 
   const matched = allPartners.filter((p) => {
@@ -325,12 +289,9 @@ personalizationRoute.get('/partners/:partnerId/designated-contacts', async (c) =
   const orgId = c.get('orgId');
   const db = getDb();
   const { partnerId } = c.req.param();
-  const partner = await db.query.partners.findFirst({ where: eq(partners.id, partnerId) });
-  if (!partner || partner.orgId !== orgId) return c.json({ error: 'Not found' }, 404);
-  const contacts = await db.query.designatedContacts.findMany({
-    where: eq(designatedContacts.partnerId, partnerId),
-    orderBy: (t, { desc, asc }) => [desc(t.isPrimary), asc(t.name)],
-  });
+  const partner = await getPartner(db, orgId, partnerId);
+  if (!partner) return c.json({ error: 'Not found' }, 404);
+  const contacts = await listDesignatedContacts(db, partnerId);
   return c.json({ contacts });
 });
 
@@ -338,26 +299,15 @@ personalizationRoute.post('/partners/:partnerId/designated-contacts', async (c) 
   const orgId = c.get('orgId');
   const db = getDb();
   const { partnerId } = c.req.param();
-  const partner = await db.query.partners.findFirst({ where: eq(partners.id, partnerId) });
-  if (!partner || partner.orgId !== orgId) return c.json({ error: 'Not found' }, 404);
+  const partner = await getPartner(db, orgId, partnerId);
+  if (!partner) return c.json({ error: 'Not found' }, 404);
   const parsed = contactBodySchema.safeParse(await c.req.json());
   if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? 'Invalid input' }, 400);
   if (parsed.data.isPrimary) {
     // Clear existing primary
-    await db.update(designatedContacts).set({ isPrimary: false }).where(eq(designatedContacts.partnerId, partnerId));
+    await clearPrimaryContact(db, partnerId);
   }
-  const [contact] = await db
-    .insert(designatedContacts)
-    .values({
-      partnerId,
-      name: parsed.data.name,
-      ...(parsed.data.email !== undefined && { email: parsed.data.email }),
-      ...(parsed.data.phone !== undefined && { phone: parsed.data.phone }),
-      ...(parsed.data.platform !== undefined && { platform: parsed.data.platform }),
-      ...(parsed.data.platformId !== undefined && { platformId: parsed.data.platformId }),
-      isPrimary: parsed.data.isPrimary,
-    })
-    .returning();
+  const contact = await createDesignatedContact(db, partnerId, parsed.data);
   return c.json({ contact }, 201);
 });
 
@@ -365,28 +315,14 @@ personalizationRoute.put('/partners/:partnerId/designated-contacts/:id', async (
   const orgId = c.get('orgId');
   const db = getDb();
   const { partnerId, id } = c.req.param();
-  const partner = await db.query.partners.findFirst({ where: eq(partners.id, partnerId) });
-  if (!partner || partner.orgId !== orgId) return c.json({ error: 'Not found' }, 404);
+  const partner = await getPartner(db, orgId, partnerId);
+  if (!partner) return c.json({ error: 'Not found' }, 404);
   const parsed = contactBodySchema.safeParse(await c.req.json());
   if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? 'Invalid input' }, 400);
   if (parsed.data.isPrimary) {
-    await db
-      .update(designatedContacts)
-      .set({ isPrimary: false })
-      .where(and(eq(designatedContacts.partnerId, partnerId)));
+    await clearPrimaryContact(db, partnerId);
   }
-  const [updated] = await db
-    .update(designatedContacts)
-    .set({
-      name: parsed.data.name,
-      ...(parsed.data.email !== undefined && { email: parsed.data.email }),
-      ...(parsed.data.phone !== undefined && { phone: parsed.data.phone }),
-      ...(parsed.data.platform !== undefined && { platform: parsed.data.platform }),
-      ...(parsed.data.platformId !== undefined && { platformId: parsed.data.platformId }),
-      isPrimary: parsed.data.isPrimary,
-    })
-    .where(and(eq(designatedContacts.id, id), eq(designatedContacts.partnerId, partnerId)))
-    .returning();
+  const updated = await updateDesignatedContact(db, partnerId, id, parsed.data);
   if (!updated) return c.json({ error: 'Not found' }, 404);
   return c.json({ contact: updated });
 });
@@ -395,11 +331,9 @@ personalizationRoute.delete('/partners/:partnerId/designated-contacts/:id', asyn
   const orgId = c.get('orgId');
   const db = getDb();
   const { partnerId, id } = c.req.param();
-  const partner = await db.query.partners.findFirst({ where: eq(partners.id, partnerId) });
-  if (!partner || partner.orgId !== orgId) return c.json({ error: 'Not found' }, 404);
-  await db
-    .delete(designatedContacts)
-    .where(and(eq(designatedContacts.id, id), eq(designatedContacts.partnerId, partnerId)));
+  const partner = await getPartner(db, orgId, partnerId);
+  if (!partner) return c.json({ error: 'Not found' }, 404);
+  await deleteDesignatedContact(db, partnerId, id);
   return c.json({ ok: true });
 });
 
@@ -410,12 +344,10 @@ personalizationRoute.post('/partners/:partnerId/designated-contacts/:id/verify',
   const db = getDb();
   const { partnerId, id } = c.req.param();
 
-  const partner = await db.query.partners.findFirst({ where: eq(partners.id, partnerId) });
-  if (!partner || partner.orgId !== orgId) return c.json({ error: 'Not found' }, 404);
+  const partner = await getPartner(db, orgId, partnerId);
+  if (!partner) return c.json({ error: 'Not found' }, 404);
 
-  const contact = await db.query.designatedContacts.findFirst({
-    where: and(eq(designatedContacts.id, id), eq(designatedContacts.partnerId, partnerId)),
-  });
+  const contact = await getDesignatedContact(db, partnerId, id);
   if (!contact) return c.json({ error: 'Contact not found' }, 404);
 
   const platform = contact.platform;

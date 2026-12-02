@@ -20,7 +20,7 @@ export const mcpRoute = new Hono();
 
 // ── Auth: Bearer token → resolve orgId ──────────────────────────────────────
 
-type McpContext = { orgId: string; createdBy: string };
+type McpContext = { orgId: string; createdBy: string; scopes: string[] };
 
 async function resolveApiKey(authHeader: string | undefined): Promise<McpContext | null> {
   if (!authHeader?.startsWith('Bearer ')) return null;
@@ -35,7 +35,7 @@ async function resolveApiKey(authHeader: string | undefined): Promise<McpContext
   // Update lastUsedAt asynchronously (fire-and-forget)
   void touchApiKey(db, row.orgId, row.id);
 
-  return { orgId: row.orgId, createdBy: row.createdBy };
+  return { orgId: row.orgId, createdBy: row.createdBy, scopes: row.scopes };
 }
 
 // ── JSON-RPC helpers ──────────────────────────────────────────────────────────
@@ -51,6 +51,19 @@ function rpcErr(id: unknown, code: number, message: string) {
 function textContent(text: string) {
   return { content: [{ type: 'text', text }] };
 }
+
+/** The API key scope each tool needs (the scopes offered when a key is created in Settings). */
+const TOOL_SCOPE: Record<string, string> = {
+  list_announcements: 'read:announcements',
+  get_delivery_stats: 'read:announcements',
+  check_ack_progress: 'read:announcements',
+  get_conversation_summary: 'read:announcements',
+  list_channels: 'read:channels',
+  list_partners: 'read:channels',
+  list_spaces: 'read:channels',
+  create_announcement: 'write:announcements',
+  submit_for_approval: 'write:announcements',
+};
 
 // ── Tool definitions ──────────────────────────────────────────────────────────
 
@@ -303,13 +316,19 @@ function handleInitialize(id: unknown) {
   });
 }
 
-function handleToolsList(id: unknown) {
-  return rpcOk(id, { tools: TOOLS });
+function handleToolsList(id: unknown, scopes: string[]) {
+  return rpcOk(id, { tools: TOOLS.filter((t) => scopes.includes(TOOL_SCOPE[t.name] ?? '')) });
 }
 
-async function handleToolsCall(id: unknown, params: Record<string, unknown>, orgId: string, userId: string) {
+async function handleToolsCall(id: unknown, params: Record<string, unknown>, ctx: McpContext) {
+  const { orgId, createdBy: userId } = ctx;
   const name = params['name'] as string | undefined;
   const args = (params['arguments'] ?? {}) as Record<string, unknown>;
+
+  const needed = name ? TOOL_SCOPE[name] : undefined;
+  if (needed && !ctx.scopes.includes(needed)) {
+    return rpcErr(id, -32001, `This API key does not have the "${needed}" scope needed for ${String(name)}`);
+  }
 
   try {
     let content: { content: { type: string; text: string }[] };
@@ -378,10 +397,10 @@ mcpRoute.post('/', async (c) => {
       result = handleInitialize(id);
       break;
     case 'tools/list':
-      result = handleToolsList(id);
+      result = handleToolsList(id, ctx.scopes);
       break;
     case 'tools/call':
-      result = await handleToolsCall(id, params, ctx.orgId, ctx.createdBy);
+      result = await handleToolsCall(id, params, ctx);
       break;
     default:
       result = rpcErr(id, -32601, `Method not found: ${method}`);

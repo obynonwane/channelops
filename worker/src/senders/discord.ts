@@ -1,3 +1,4 @@
+import { safeFetch } from '../lib/safe-fetch.js';
 import { decryptSecret } from '../db/index.js';
 
 // ChannelOps brand colour as Discord embed colour (burnt orange #C84000 → decimal)
@@ -36,7 +37,7 @@ export async function sendDiscordMessage(
       let idx = 0;
       for (const url of attachments) {
         try {
-          const fileRes = await fetch(url);
+          const fileRes = await safeFetch(url, { maxBytes: 25_000_000 });
           if (!fileRes.ok) continue;
           const blob = await fileRes.blob();
           const filename = url.split('/').pop() ?? `attachment_${idx}`;
@@ -46,9 +47,9 @@ export async function sendDiscordMessage(
           // Skip failed downloads
         }
       }
-      res = await fetch(secret, { method: 'POST', body: form });
+      res = await safeFetch(secret, { method: 'POST', body: form, maxBytes: 1_000_000 });
     } else {
-      res = await fetch(secret, {
+      res = await safeFetch(secret, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ embeds: [embed], wait: true }),
@@ -63,7 +64,7 @@ export async function sendDiscordMessage(
       let idx = 0;
       for (const url of attachments) {
         try {
-          const fileRes = await fetch(url);
+          const fileRes = await safeFetch(url, { maxBytes: 25_000_000 });
           if (!fileRes.ok) continue;
           const blob = await fileRes.blob();
           const filename = url.split('/').pop() ?? `attachment_${idx}`;

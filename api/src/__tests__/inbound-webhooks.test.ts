@@ -1,10 +1,9 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { createHmac } from 'crypto';
 
 // Must mock before importing app
-vi.mock('../services/reply-dispatcher.js', () => ({
-  dispatchReply: vi.fn().mockResolvedValue(undefined),
-}));
+const { dispatchReply } = vi.hoisted(() => ({ dispatchReply: vi.fn() }));
+vi.mock('../services/reply-dispatcher.js', () => ({ dispatchReply }));
 
 vi.mock('../queues.js', () => ({
   announcementQueue: { add: vi.fn() },
@@ -14,12 +13,35 @@ vi.mock('../queues.js', () => ({
 
 import { app } from '../app.js';
 
+const SECRETS = {
+  LINEAR_WEBHOOK_SECRET: 'linear-secret',
+  JIRA_WEBHOOK_SECRET: 'jira-secret',
+  INBOUND_WEBHOOK_SECRET: 'resolve-secret',
+};
+
+beforeEach(() => {
+  dispatchReply.mockReset();
+  dispatchReply.mockResolvedValue(undefined);
+  for (const [k, v] of Object.entries(SECRETS)) vi.stubEnv(k, v);
+});
+afterEach(() => vi.unstubAllEnvs());
+
+/** Posts as the real sender would: Linear and Jira sign the body, the resolve endpoint carries a bearer token. */
 async function post(path: string, body: unknown, headers?: Record<string, string>): Promise<Response> {
+  const raw = JSON.stringify(body);
+  const auth: Record<string, string> = path.endsWith('/linear')
+    ? { 'linear-signature': 'sha256=' + createHmac('sha256', SECRETS.LINEAR_WEBHOOK_SECRET).update(raw).digest('hex') }
+    : path.endsWith('/jira')
+      ? {
+          'x-hub-signature-256':
+            'sha256=' + createHmac('sha256', SECRETS.JIRA_WEBHOOK_SECRET).update(raw).digest('hex'),
+        }
+      : { Authorization: `Bearer ${SECRETS.INBOUND_WEBHOOK_SECRET}` };
   return app.fetch(
     new Request(`http://localhost${path}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...headers },
-      body: JSON.stringify(body),
+      headers: { 'Content-Type': 'application/json', ...auth, ...headers },
+      body: raw,
     }),
   );
 }
@@ -65,7 +87,10 @@ describe('POST /api/inbound-webhooks/linear', () => {
     const res = await app.fetch(
       new Request('http://localhost/api/inbound-webhooks/linear', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'linear-signature': createHmac('sha256', SECRETS.LINEAR_WEBHOOK_SECRET).update('not-json').digest('hex'),
+        },
         body: 'not-json',
       }),
     );
@@ -142,7 +167,10 @@ describe('POST /api/inbound-webhooks/jira', () => {
     const res = await app.fetch(
       new Request('http://localhost/api/inbound-webhooks/jira', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-hub-signature-256': createHmac('sha256', SECRETS.JIRA_WEBHOOK_SECRET).update('{broken json').digest('hex'),
+        },
         body: '{broken json',
       }),
     );
@@ -174,11 +202,11 @@ describe('POST /api/inbound-webhooks/resolve', () => {
   });
 
   it('returns 401 when INBOUND_WEBHOOK_SECRET is set and Bearer is wrong', async () => {
-    vi.stubEnv('INBOUND_WEBHOOK_SECRET', 'my-secret-123');
-    const res = await post('/api/inbound-webhooks/resolve', {
-      conversationId: '00000000-0000-0000-0000-000000000000',
-      orgId: '00000000-0000-0000-0000-000000000000',
-    });
+    const res = await post(
+      '/api/inbound-webhooks/resolve',
+      { conversationId: '00000000-0000-0000-0000-000000000000', orgId: '00000000-0000-0000-0000-000000000000' },
+      { Authorization: 'Bearer wrong' },
+    );
     expect(res.status).toBe(401);
     vi.unstubAllEnvs();
   });
@@ -202,5 +230,69 @@ describe('POST /api/inbound-webhooks/resolve', () => {
     // 404 means auth passed (conversation just doesn't exist)
     expect(res.status).toBe(404);
     vi.unstubAllEnvs();
+  });
+});
+
+describe('when a signing secret is not configured', () => {
+  const replyPayload = {
+    type: 'Comment',
+    action: 'create',
+    data: { body: '[customer-reply] hello', labels: [{ name: 'channelops_conversation_id:c-1' }] },
+  };
+
+  it('refuses a Linear event instead of accepting it unsigned', async () => {
+    vi.stubEnv('LINEAR_WEBHOOK_SECRET', '');
+    const res = await app.fetch(
+      new Request('http://localhost/api/inbound-webhooks/linear', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(replyPayload),
+      }),
+    );
+    expect(res.status).toBe(503);
+    expect(dispatchReply).not.toHaveBeenCalled();
+  });
+
+  it('refuses a Jira event instead of accepting it unsigned', async () => {
+    vi.stubEnv('JIRA_WEBHOOK_SECRET', '');
+    const res = await app.fetch(
+      new Request('http://localhost/api/inbound-webhooks/jira', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          webhookEvent: 'comment_created',
+          comment: { body: '[customer-reply] hello' },
+          issue: { fields: { customfield_channelops_conversation_id: 'c-1' } },
+        }),
+      }),
+    );
+    expect(res.status).toBe(503);
+    expect(dispatchReply).not.toHaveBeenCalled();
+  });
+
+  it('refuses to resolve a conversation without a configured bearer token', async () => {
+    vi.stubEnv('INBOUND_WEBHOOK_SECRET', '');
+    const res = await app.fetch(
+      new Request('http://localhost/api/inbound-webhooks/resolve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          conversationId: '00000000-0000-0000-0000-000000000000',
+          orgId: '00000000-0000-0000-0000-000000000000',
+        }),
+      }),
+    );
+    expect(res.status).toBe(503);
+  });
+
+  it('refuses an unsigned Linear event even when a secret is configured', async () => {
+    const res = await app.fetch(
+      new Request('http://localhost/api/inbound-webhooks/linear', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(replyPayload),
+      }),
+    );
+    expect(res.status).toBe(401);
   });
 });

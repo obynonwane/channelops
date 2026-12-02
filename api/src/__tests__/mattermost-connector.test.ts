@@ -4,12 +4,23 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 // ─── Mock db/index helpers ────────────────────────────────────────────────────
-vi.mock('../db/index.js', () => ({
+/** The connector calls safeFetch; these tests stub the global fetch, so safeFetch hands the call to it. */
+vi.mock('../lib/safe-fetch.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  safeFetch: (url: string, init?: object) => globalThis.fetch(url, init),
+}));
+
+vi.mock('../lib/secrets.js', () => ({
   encryptSecret: (s: string) => `enc:${s}`,
   decryptSecret: (s: string) => s.replace(/^enc:/, ''),
+}));
+
+vi.mock('../lib/oauth-state.js', () => ({
   generateOAuthState: vi.fn(() => 'mock-state'),
   verifyOAuthState: vi.fn(() => true),
 }));
+
+vi.mock('../db/index.js', () => ({}));
 
 vi.mock('../repositories/platform-connections.js', () => ({
   createPlatformConnection: vi.fn().mockResolvedValue({ id: 'conn-mm-1' }),

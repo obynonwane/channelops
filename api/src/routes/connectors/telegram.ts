@@ -1,9 +1,24 @@
 import { Hono } from 'hono';
+import { timingSafeEqual } from 'crypto';
+import { soleOwner } from '../../lib/sole-owner.js';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import { eq, and, inArray } from 'drizzle-orm';
 import { getDb } from '../../database.js';
-import { platformConnections, channels, channelHealth, users, orgs, encryptSecret } from '../../db/index.js';
+import {
+  findConnectionForPlatform,
+  listConnectionSummariesByOrg,
+  renamePlatformConnectionWithMeta,
+  updatePlatformConnectionMeta,
+} from '../../repositories/platform-connections.js';
+import {
+  getChannel,
+  listChannelSummariesByConnection,
+  listChannelsOnPlatformAcrossOrgs,
+  findMonitoredChannelsAcrossOrgs,
+  markChannelDisconnected,
+} from '../../repositories/channels.js';
+import { getUserContact } from '../../repositories/users.js';
+import { getOrgPlan } from '../../repositories/plan-limits.js';
 import { orgContext } from '../../middleware/org-context.js';
 import {
   getSharedBotInfo,
@@ -19,6 +34,7 @@ import {
 } from '../../services/telegram-connector.js';
 import type { HonoEnv } from '../../hono-types.js';
 import { apiPublicUrl } from '../../lib/public-url.js';
+import { encryptSecret } from '../../lib/secrets.js';
 
 export const telegramRoute = new Hono<HonoEnv>();
 
@@ -29,18 +45,12 @@ telegramRoute.get('/connections', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
-  const conns = await db
-    .select({ id: platformConnections.id, name: platformConnections.name, meta: platformConnections.meta })
-    .from(platformConnections)
-    .where(and(eq(platformConnections.orgId, orgId), eq(platformConnections.platform, 'telegram')));
+  const conns = await listConnectionSummariesByOrg(db, orgId, 'telegram');
 
   // Attach channel count
   const result = await Promise.all(
     conns.map(async (conn) => {
-      const chans = await db
-        .select({ id: channels.id, name: channels.name, env: channels.env, externalId: channels.externalId })
-        .from(channels)
-        .where(eq(channels.platformConnectionId, conn.id));
+      const chans = await listChannelSummariesByConnection(db, conn.id);
       return { ...conn, channels: chans };
     }),
   );
@@ -77,7 +87,7 @@ telegramRoute.post(
 
     // Fetch the operator's email for group-detected notification
     const db = getDb();
-    const user = await db.query.users.findFirst({ where: eq(users.id, userId), columns: { email: true } });
+    const user = await getUserContact(db, orgId, userId);
     const notifyEmail = user?.email ?? null;
 
     const code = createInviteSession(orgId, spaceId ?? null, notifyEmail);
@@ -99,9 +109,7 @@ telegramRoute.get('/pending/:code', orgContext, async (c) => {
 
   if (session.detectedChannelId) {
     const db = getDb();
-    const channel = await db.query.channels.findFirst({
-      where: eq(channels.id, session.detectedChannelId),
-    });
+    const channel = await getChannel(db, orgId, session.detectedChannelId);
     return c.json({ detected: true, channel });
   }
 
@@ -110,6 +118,14 @@ telegramRoute.get('/pending/:code', orgContext, async (c) => {
 
 // ── POST /webhook — Telegram pushes all updates here (single shared bot) ──────
 telegramRoute.post('/webhook', async (c) => {
+  const secret = process.env['TELEGRAM_WEBHOOK_SECRET'];
+  if (!secret) return c.json({ error: 'Telegram webhook is not configured' }, 503);
+  const sent = Buffer.from(c.req.header('x-telegram-bot-api-secret-token') ?? '');
+  const wanted = Buffer.from(secret);
+  if (sent.length !== wanted.length || !timingSafeEqual(sent, wanted)) {
+    return c.json({ error: 'Invalid secret token' }, 401);
+  }
+
   const update = (await c.req.json()) as Record<string, unknown>;
   const db = getDb();
 
@@ -144,21 +160,11 @@ telegramRoute.post('/webhook', async (c) => {
 
     // Ingest as a monitored message for any already-registered channel
     if (chatId && text.trim() && !startMatch) {
-      // Look up all Telegram platform connections and find matching channel
-      const allConns = await db
-        .select({ id: platformConnections.id, orgId: platformConnections.orgId })
-        .from(platformConnections)
-        .where(eq(platformConnections.platform, 'telegram'));
-
-      for (const conn of allConns) {
-        const chan = await db.query.channels.findFirst({
-          where: and(eq(channels.platformConnectionId, conn.id), eq(channels.externalId, chatId)),
-        });
-        if (!chan || !chan.monitor) continue;
-
+      const chan = soleOwner(await findMonitoredChannelsAcrossOrgs(db, 'telegram', chatId));
+      if (chan) {
         const { ingestMessage } = await import('../../services/monitoring.js');
         await ingestMessage(db, {
-          orgId: conn.orgId,
+          orgId: chan.orgId,
           platform: 'telegram',
           externalChannelId: chatId,
           externalMsgId: msgId,
@@ -167,7 +173,6 @@ telegramRoute.post('/webhook', async (c) => {
             [from?.['first_name'], from?.['last_name']].filter(Boolean).join(' ') || String(from?.['username'] ?? ''),
           body: text,
         });
-        break;
       }
     }
   }
@@ -186,22 +191,8 @@ telegramRoute.post('/webhook', async (c) => {
 
     // If bot was kicked/left, mark channel health as disconnected
     if ((status === 'kicked' || status === 'left') && chatId) {
-      const allConns = await db
-        .select({ id: platformConnections.id })
-        .from(platformConnections)
-        .where(eq(platformConnections.platform, 'telegram'));
-
-      for (const conn of allConns) {
-        const chan = await db.query.channels.findFirst({
-          where: and(eq(channels.platformConnectionId, conn.id), eq(channels.externalId, chatId)),
-        });
-        if (chan) {
-          await db
-            .update(channelHealth)
-            .set({ status: 'disconnected', disconnectedAt: new Date() })
-            .where(eq(channelHealth.channelId, chan.id));
-        }
-      }
+      const chans = await listChannelsOnPlatformAcrossOrgs(db, 'telegram', chatId);
+      for (const chan of chans) await markChannelDisconnected(db, chan.id);
     }
   }
 
@@ -239,20 +230,13 @@ telegramRoute.delete('/channels/:id', orgContext, async (c) => {
   const channelId = c.req.param('id');
   const db = getDb();
 
-  const conn = await db.query.platformConnections.findFirst({
-    where: and(eq(platformConnections.orgId, orgId), eq(platformConnections.platform, 'telegram')),
-  });
+  const conn = await findConnectionForPlatform(db, orgId, 'telegram');
   if (!conn) return c.json({ error: 'No Telegram connection found' }, 404);
 
-  const chan = await db.query.channels.findFirst({
-    where: and(eq(channels.id, channelId), eq(channels.platformConnectionId, conn.id)),
-  });
-  if (!chan) return c.json({ error: 'Channel not found' }, 404);
+  const chan = await getChannel(db, orgId, channelId);
+  if (!chan || chan.platformConnectionId !== conn.id) return c.json({ error: 'Channel not found' }, 404);
 
-  await db
-    .update(channelHealth)
-    .set({ status: 'disconnected', disconnectedAt: new Date() })
-    .where(eq(channelHealth.channelId, chan.id));
+  await markChannelDisconnected(db, chan.id);
 
   return c.json({ ok: true });
 });
@@ -260,13 +244,14 @@ telegramRoute.delete('/channels/:id', orgContext, async (c) => {
 // ── GET /setup-webhook — one-time admin call to register webhook with Telegram ─
 telegramRoute.get('/setup-webhook', async (c) => {
   // Simple secret check so this can't be called by anyone
-  const secret = c.req.header('x-admin-key');
-  if (secret !== process.env['ADMIN_API_KEY']) return c.json({ error: 'Forbidden' }, 403);
+  const adminKey = process.env['ADMIN_API_KEY'];
+  if (!adminKey || c.req.header('x-admin-key') !== adminKey) return c.json({ error: 'Forbidden' }, 403);
 
   try {
     const result = await telegramApi('setWebhook', {
       url: `${API_BASE}/webhooks/telegram`,
       allowed_updates: ['message', 'my_chat_member'],
+      secret_token: process.env['TELEGRAM_WEBHOOK_SECRET'],
     });
     return c.json(result);
   } catch (err) {
@@ -279,15 +264,12 @@ telegramRoute.get('/branding', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
-  const orgRow = await db.query.orgs.findFirst({ where: eq(orgs.id, orgId), columns: { plan: true } });
-  const plan = orgRow?.plan ?? 'starter';
+  const plan = await getOrgPlan(db, orgId);
   if (!['growth', 'scale', 'enterprise'].includes(plan)) {
     return c.json({ error: 'Bot branding requires the Growth plan or higher.' }, 403);
   }
 
-  const conn = await db.query.platformConnections.findFirst({
-    where: and(eq(platformConnections.orgId, orgId), eq(platformConnections.platform, 'telegram')),
-  });
+  const conn = await findConnectionForPlatform(db, orgId, 'telegram');
   const meta = (conn?.meta ?? {}) as Record<string, string>;
   return c.json({ displayName: meta['brandDisplayName'] ?? '', aboutText: meta['brandAboutText'] ?? '' });
 });
@@ -302,8 +284,7 @@ telegramRoute.patch(
     const { displayName, aboutText } = c.req.valid('json');
     const db = getDb();
 
-    const orgRow = await db.query.orgs.findFirst({ where: eq(orgs.id, orgId), columns: { plan: true } });
-    const plan = orgRow?.plan ?? 'starter';
+    const plan = await getOrgPlan(db, orgId);
     if (!['growth', 'scale', 'enterprise'].includes(plan)) {
       return c.json({ error: 'Bot branding requires the Growth plan or higher.' }, 403);
     }
@@ -314,15 +295,14 @@ telegramRoute.patch(
       return c.json({ error: `Failed to update bot name: ${String(err)}` }, 502);
     }
 
-    const conn = await db.query.platformConnections.findFirst({
-      where: and(eq(platformConnections.orgId, orgId), eq(platformConnections.platform, 'telegram')),
-    });
+    const conn = await findConnectionForPlatform(db, orgId, 'telegram');
     if (conn) {
       const meta = (conn.meta ?? {}) as Record<string, string>;
-      await db
-        .update(platformConnections)
-        .set({ meta: { ...meta, brandDisplayName: displayName, brandAboutText: aboutText } })
-        .where(eq(platformConnections.id, conn.id));
+      await updatePlatformConnectionMeta(db, conn.id, orgId, {
+        ...meta,
+        brandDisplayName: displayName,
+        brandAboutText: aboutText,
+      });
     }
 
     return c.json({ ok: true });
@@ -339,8 +319,7 @@ telegramRoute.post(
     const { botToken } = c.req.valid('json');
     const db = getDb();
 
-    const orgRow = await db.query.orgs.findFirst({ where: eq(orgs.id, orgId), columns: { plan: true } });
-    const plan = orgRow?.plan ?? 'starter';
+    const plan = await getOrgPlan(db, orgId);
     if (!['scale', 'enterprise'].includes(plan)) {
       return c.json({ error: 'Custom bot tokens require the Scale or Enterprise plan.' }, 403);
     }
@@ -354,18 +333,17 @@ telegramRoute.post(
     const result = data['result'] as Record<string, unknown>;
     const botUsername = String(result['username'] ?? '');
 
-    const existing = await db.query.platformConnections.findFirst({
-      where: and(eq(platformConnections.orgId, orgId), eq(platformConnections.platform, 'telegram')),
-    });
+    const existing = await findConnectionForPlatform(db, orgId, 'telegram');
 
     const encryptedToken = encryptSecret(botToken);
 
     if (existing) {
       const meta = (existing.meta ?? {}) as Record<string, string>;
-      await db
-        .update(platformConnections)
-        .set({ meta: { ...meta, customBotToken: encryptedToken, botUsername }, name: `@${botUsername}` })
-        .where(eq(platformConnections.id, existing.id));
+      await renamePlatformConnectionWithMeta(db, existing.id, orgId, `@${botUsername}`, {
+        ...meta,
+        customBotToken: encryptedToken,
+        botUsername,
+      });
       return c.json({ connectionId: existing.id, botUsername });
     }
 
@@ -383,6 +361,3 @@ telegramRoute.post(
 
 // Re-export for app.ts webhook handler (no auth, called by Telegram directly)
 export { telegramRoute as telegramConnectorRoute };
-
-// suppress unused import
-void inArray;

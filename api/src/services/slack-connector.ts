@@ -4,11 +4,11 @@
  */
 
 import { WebClient } from '@slack/web-api';
-import { encryptSecret } from '../db/index.js';
 import { createPlatformConnection, updatePlatformConnectionMeta } from '../repositories/platform-connections.js';
 import { upsertChannel } from '../repositories/channels.js';
 import type { Db } from '../db/index.js';
 import { apiPublicUrl } from '../lib/public-url.js';
+import { decryptSecret, encryptSecret } from '../lib/secrets.js';
 
 const SLACK_REDIRECT_URI = () => `${apiPublicUrl()}/api/connectors/slack/callback`;
 
@@ -117,7 +117,6 @@ export async function syncSlackChannels(
   encryptedToken: string,
   options?: { channelIds?: string[]; limit?: number },
 ): Promise<{ imported: number; skipped: number }> {
-  const { decryptSecret } = await import('../db/index.js');
   const token = decryptSecret(encryptedToken);
   const client = new WebClient(token);
 

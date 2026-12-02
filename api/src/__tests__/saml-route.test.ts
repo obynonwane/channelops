@@ -34,6 +34,7 @@ const config = {
   idpSsoUrl: 'https://idp.example.com/sso',
   idpCertificate: 'CERT',
   emailDomain: 'acme.com',
+  emailDomainVerified: true,
 };
 const inserts: { table: unknown; values: unknown }[] = [];
 const callback = (orgId = 'org-1') =>
@@ -66,6 +67,11 @@ describe('discover, metadata and login', () => {
       orgId: 'org-1',
       loginUrl: '/api/auth/saml/login/org-1',
     });
+  });
+
+  it('does not send people at a domain to an organisation that has not proved it owns the domain', async () => {
+    ssoFindFirst.mockResolvedValueOnce({ ...config, emailDomainVerified: false });
+    expect((await samlRoute.request('/discover?email=dana@acme.com')).status).toBe(404);
   });
 
   it('serves service-provider metadata that names the organisation', async () => {
@@ -124,6 +130,31 @@ describe('callback', () => {
     expect(location(await callback())).toContain('error=org_mismatch');
     baFindFirst.mockResolvedValueOnce({ id: 'u-y', email: 'dana@acme.com' });
     usersFindFirst.mockResolvedValueOnce({ id: 'u-y', orgId: 'org-other' });
+    expect(location(await callback())).toContain('error=org_mismatch');
+    expect(inserts).toHaveLength(0);
+  });
+
+  it('refuses an email outside the domain the organisation proved it owns, creating nothing', async () => {
+    validatePostResponseAsync.mockResolvedValue({ profile: { nameID: 'victim@gmail.com' } });
+    baFindFirst.mockResolvedValue(undefined);
+    usersFindFirst.mockResolvedValue(undefined);
+    expect(location(await callback())).toContain('error=saml_domain_mismatch');
+    validatePostResponseAsync.mockResolvedValue({ profile: { nameID: 'dana@evil-acme.com' } });
+    expect(location(await callback())).toContain('error=saml_domain_mismatch');
+    expect(inserts).toHaveLength(0);
+  });
+
+  it('refuses every sign-in while the organisation has not verified its domain', async () => {
+    ssoFindFirst.mockResolvedValue({ ...config, emailDomainVerified: false });
+    baFindFirst.mockResolvedValue(undefined);
+    usersFindFirst.mockResolvedValue(undefined);
+    expect(location(await callback())).toContain('error=saml_domain_mismatch');
+    expect(inserts).toHaveLength(0);
+  });
+
+  it('refuses a sign-in account that has no app user, instead of issuing it a session', async () => {
+    baFindFirst.mockResolvedValueOnce({ id: 'u-z', email: 'dana@acme.com' });
+    usersFindFirst.mockResolvedValueOnce(undefined);
     expect(location(await callback())).toContain('error=org_mismatch');
     expect(inserts).toHaveLength(0);
   });

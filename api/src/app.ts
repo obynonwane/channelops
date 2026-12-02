@@ -222,6 +222,9 @@ app.use(
   rateLimit(() => _authRpm),
 );
 
+// SAML sign-in. Mounted before Better Auth's /api/auth/* catch-all, which would otherwise answer these paths first.
+app.route('/api/auth/saml', samlRoute);
+
 // Better Auth — handles /api/auth/* (sign-in, sign-up, session, MFA, etc.)
 app.on(['GET', 'POST'], '/api/auth/*', (c) => {
   const auth = getAuth();
@@ -510,7 +513,6 @@ app.route('/api/audit', auditRoute);
 app.route('/api/invite', inviteRoute);
 app.route('/api/security', securityRoute);
 app.route('/api/api-keys', apiKeysRoute);
-app.route('/api/auth/saml', samlRoute);
 app.route('/scim/v2/Users', scimRoute);
 app.route('/api/routing-rules', routingRulesRoute);
 app.route('/api/notification-preferences', notificationPreferencesRoute);

@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { randomBytes, timingSafeEqual } from 'crypto';
+import { safeFetch } from '../lib/safe-fetch.js';
 import { getDb } from '../database.js';
 import {
   createAgentTrigger,
@@ -180,7 +181,7 @@ agentTriggersRoute.post('/:id/test', async (c) => {
   let deliveryError: string | null = null;
 
   try {
-    const res = await fetch(trigger.webhookUrl, {
+    const res = await safeFetch(trigger.webhookUrl, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -188,7 +189,7 @@ agentTriggersRoute.post('/:id/test', async (c) => {
         'X-ChannelOps-Source': trigger.source,
       },
       body: JSON.stringify(testPayload),
-      signal: AbortSignal.timeout(10_000),
+      timeoutMs: 10_000,
     });
     if (!res.ok) {
       deliveryStatus = 'error';

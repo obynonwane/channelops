@@ -300,3 +300,257 @@ now also filter by `orgId`.
 - Findings (#161, p1; #162, p2): the MCP `create_announcement` tool and the import endpoints take a space id from the caller without checking it belongs
   to the organisation; fixed in the next commit. API key scopes are never checked by the MCP endpoint, and bulk import bypasses the plan channel limit; both open.
 - Tests: `mcp-route.test.ts` (11) and `import-route.test.ts` (11). Lint ceiling 135 to 130.
+
+## Batch B13 (personalization), checked locally
+
+Moved personalization. New repository: `personalization` (field definitions, custom field values, segments, designated contacts); `listAllPartners` in partners.
+Reused `getSpace` and `getPartner`, which now filter by `orgId` in the query where the route fetched by id and compared the organisation afterwards (same result).
+
+Per-query `orgId` check (requirement 10): field definitions and segments belong to a space, custom field values and designated contacts to a partner, none has an
+organisation column; every handler checks the space or partner against the organisation first, and the repository says so.
+
+- Findings, not changed here: `PUT /partners/:partnerId/custom-fields/:fieldDefId` does not check the field definition belongs to the partner's space, so a value can be
+  stored against a field definition of another organisation (only the caller's own partner is written); the personalization endpoints have no role check, so any member
+  can change field definitions and segments.
+- Tests: `personalization-contacts.test.ts` (16) written first, passing on the old and the new code; the existing `personalization.test.ts` (17, real database) passes.
+  Lint ceiling 130 to 126.
+
+## Crypto helpers moved to `lib/`
+
+`db/lib/secrets.ts` and `db/lib/oauth-state.ts` became `lib/secrets.ts` and `lib/oauth-state.ts` (no change to their code). `db/index.ts` no longer re-exports them. 23 route
+and service files now import them from `lib/`; three that loaded `decryptSecret` with a dynamic `import('../db/index.js')` import it statically. The nine tests that mocked
+them through `../db/index.js` mock `../lib/secrets.js` and `../lib/oauth-state.js` instead (same functions, same behaviour). `lib/encrypt.ts` (the BYOK key, a different
+format) is separate and untouched. Lint ceiling 126 to 115.
+
+## B14: connector routes (LINE, Viber, SMS, WhatsApp, Slack, Telegram)
+
+The six connector routes no longer import the database or `drizzle-orm`. New repository functions: `listConnectionsForPlatformAcrossOrgs`, `listConnectionSummariesByOrg`,
+`renamePlatformConnectionWithMeta` (platform-connections); `addStopBlock` (block-list); `findChannelByExternalId`, `findChannelOnPlatformAcrossOrgs`,
+`listChannelSummariesByConnection`, `listChannelsOnPlatformAcrossOrgs`, `markChannelDisconnected` (channels); `repositories/whatsapp.ts` (template status by Meta id, session extension).
+Tests written first and passing on the old and the new code: `line-route.test.ts`, `viber-route.test.ts`, `telegram-route.test.ts` (14). `whatsapp-connector.test.ts` and
+`telegram-webhook.test.ts` keep their strict repository mocks through `importOriginal`. Slack events were already covered by `slack-events.test.ts`.
+
+- Findings, not changed here (each needs its own `fix:` commit with a test that fails first): the LINE webhook accepts unsigned events when no channel secret is set and attributes
+  the message to the first organisation's LINE connection; the SMS webhook signature is optional, so a forged inbound or STOP can be recorded; the Telegram and Slack inbound
+  handlers pick the first matching channel across organisations instead of requiring exactly one (`findMonitoredChannelsAcrossOrgs` says the caller must).
+- Behaviour kept: the plan lookup for Telegram now uses `getOrgPlan`, whose default is `trial` rather than `starter`; both fall outside the gated plans, so the answers are the same.
+- Lint ceiling 115 to 103.
+
+## B14 follow-ups: LINE and SMS webhooks
+
+- LINE: the webhook now refuses every event (503) when `LINE_CHANNEL_SECRET` is unset instead of accepting unsigned ones, and attributes a message to the organisation that owns the
+  chat (`findMonitoredChannelsAcrossOrgs`), dropping it when none or more than one does. Before, it used the first LINE connection of any organisation. Tests that fail on the old
+  code: `line-route.test.ts` (no secret, owner attribution, two owners). Operators of an existing install must set `LINE_CHANNEL_SECRET`.
+- SMS: an inbound reply or STOP is stored only with a valid Twilio signature checked against the receiving connection's token; no signature, no token, or a bad one is ignored.
+  Tests that fail on the old code: `sms-webhook.test.ts` (unsigned reply, unsigned STOP, connection without token). `sms-connector.test.ts` used a wrong meta key (`encToken`),
+  which the old code never read; it now uses `token` and signs the STOP.
+- Still open: Telegram and Slack inbound handlers take the first matching channel across organisations.
+
+## B14d: `byok`, `scim` and `whatsapp-templates`
+
+`repositories/byok.ts` (list without the key, upsert, delete) and the template functions in `repositories/whatsapp.ts` replace the queries in the two routes; `scim.ts` only imported
+a type from the database module and now derives it from the repository. BYOK key checking moved into `verifyProviderKey`, which also clears its complexity warning.
+`whatsapp-templates-route.test.ts` (10) was written first and passed on the old code; `byok.test.ts` and `scim.test.ts` (real database) pass unchanged.
+
+- Hardening while moving: deleting a template and applying a synced status now also match on `orgId` (before, delete matched on the template id alone after a separate check, and
+  sync matched on connection and name; the connection was already checked to be the organisation's).
+- Lint ceiling 103 to 97.
+
+## B15: `ack`, `conversations`, `inbound-webhooks`
+
+New `repositories/ack.ts` (look up and mark by token, cross-organisation by design: the token is the credential), `repositories/conversations.ts`, `repositories/rls-bypass.ts`
+(the `set_config('app.admin_bypass')` call the public ack link and the staff routes share). All three routes have real-database or mocked tests that pass unchanged
+(`ack.test.ts`, `conversations.test.ts` 13, `inbound-webhooks.test.ts` 15, `inbound-webhook-attribution.test.ts`). Lint ceiling 97 to 91.
+
+- Findings, not changed here: the Linear and Jira webhooks skip the signature check when their secret is unset (a warning is logged), and `POST /resolve` is unauthenticated when
+  `INBOUND_WEBHOOK_SECRET` is unset, so anyone can reply as, or resolve, a conversation whose id they know. Same pattern as the LINE webhook fixed earlier.
+
+## B16: `announcements`
+
+The queries in `routes/announcements.ts` (draft versions, approval votes, link clicks, corrections, acknowledgements, the duplicate and volume send guards, SMS retry, the space and
+user lookups) moved into `repositories/announcement-versions.ts`, `approval-votes.ts`, `corrections.ts`, and additions to `announcements.ts`, `ack.ts`, `delivery.ts` and
+`link-clicks.ts`. `announcement-queries.test.ts` (14, real database) was written first and passed on the old code; the existing `announcement*.test.ts` pass unchanged.
+
+- Hardening while moving: every new function that reads by announcement id also matches the organisation (version, vote, click, acknowledgement and failed-delivery reads join
+  `announcements.orgId`), and the SMS retry now looks up the connection and the reminder partner contact scoped to the organisation. Reminders read the partner contact in the same
+  query instead of one query per partner.
+- Lint ceiling 91 to 89. Remaining in this file are complexity and size warnings only.
+
+## B17: `admin` staff accounts, sessions and audit log
+
+`routes/admin.ts` had no tests. `admin-accounts.test.ts` (16, real database, API-key and OTP sign-in) was written first and passed on the old code. The sign-in, invite, reset, session,
+admin-user and audit-log queries moved into `repositories/admin/admin-accounts.ts`; the rest of the file (organisations, plans, flags, settings, moderation) still queries directly
+and follows in B18 to B20, so the lint ceiling is unchanged for now.
+
+- Finding, not changed here: invite and reset tokens are stored in plaintext in `admin_users`, so a read of that table lets someone set a staff password. They should be stored hashed.
+
+## B18: `admin` organisations, trials, plan configs, users and analytics
+
+`admin-orgs.test.ts` (9, real database) was written first and passed on the old code; the queries moved into `repositories/admin/orgs.ts`. Role gating (support versus super admin),
+suspend and trial pause conflicts, trial extension arithmetic and the audit entries are covered. Flags, billing, deletion, impersonation, the approval queue, system settings and
+moderation remain (B19, B20); the lint ceiling is unchanged until the file is clean.
+
+## B19: `admin` feature flags, organisation overrides and billing actions
+
+`admin-flags-billing.test.ts` (8, real database, its own flag rows) was written first and passed on the old code; the flag and override queries moved into
+`repositories/admin/feature-flags.ts`, and the organisation lookups in the billing routes use `getOrgForStaff`. Deletion, impersonation, the approval queue, system settings and
+moderation remain (B20).
+
+## B20: `admin` deletion, impersonation, approval queue, system settings and moderation; rule becomes an error
+
+`admin-staff-actions.test.ts` (7, real database) was written first and passed on the old code; the queries moved into `repositories/admin/staff-actions.ts`. The system-settings
+helpers (`getSystemSetting`, the app name and logo, and the cache invalidation) are now exported from `repositories/system-settings.ts`, which also fixes `announcements.ts`
+(B16 had left it importing those from the `db` folder). `admin.ts` uses `setRlsBypass`.
+
+- No route imports `drizzle-orm` or the `db` folder. The `no-restricted-imports` layering rule for `src/routes` is now an error (it was a warning, as ADR 0017 planned), so a new
+  violation fails CI instead of needing the ceiling. Lint ceiling 89 to 84. `CLAUDE.md` updated. DEV-076 is complete.
+- Findings, not changed here: (1) the dual approval for deleting an organisation compares the requester and reviewer by the `X-Admin-Email` header, which the caller sets, so one
+  holder of the shared super-admin key can approve their own request by sending a different value; (2) invite and reset tokens are stored in plaintext (see B17); (3) approving a
+  deletion runs `delete from orgs` directly, which fails on foreign keys for an organisation with data.
+
+## Security fix: inbound webhooks fail closed
+
+The Linear and Jira endpoints now answer 503 while `LINEAR_WEBHOOK_SECRET` / `JIRA_WEBHOOK_SECRET` is unset (before, they accepted any payload and logged a warning), and
+`POST /resolve` answers 503 while `INBOUND_WEBHOOK_SECRET` is unset (before, it was open, so anyone who knew a conversation id and its org id could resolve it, and anyone could post
+a Linear or Jira event to send a reply to a partner). Tests that fail on the old code: the three "secret not configured" cases in `inbound-webhooks.test.ts`; the existing cases now
+sign their requests. Operators must set the three variables (`.env.example` and `deploy/backend.env.example` say so).
+
+## Security fix: Slack and Telegram inbound handlers
+
+- Slack: `POST /events` now answers 503 while `SLACK_SIGNING_SECRET` is unset (before, it skipped the signature check and accepted any event), and a message is ingested only when exactly one
+  organisation monitors the channel (before, the first channel with that id on any organisation won).
+- Telegram: a message is ingested only when exactly one organisation monitors the chat (`lib/sole-owner.ts`, shared with Slack).
+- Tests that fail on the old code: `slack-events.test.ts` (no secret, two owners), `telegram-route.test.ts` (two owners). The existing Slack cases now sign their requests.
+- Still open: the Telegram `/webhook` has no secret-token check at all (`setWebhook` is called without `secret_token`), so anyone who can reach it can post an update for a chat that is
+  monitored by exactly one organisation and have it stored as a partner message. A fix needs a `TELEGRAM_WEBHOOK_SECRET`, passed to every `setWebhook` call (including the custom bots),
+  and existing custom bots re-registered, so it is a separate change.
+
+## Security fix: WhatsApp webhook fails closed
+
+`POST /webhook` answers 503 while `WHATSAPP_APP_SECRET` is unset (before, it skipped the signature check, so anyone who knew the URL could post a message for any connected number, or
+change a template's approval status). Test that fails on the old code: `whatsapp-connector.test.ts` ("refuses every delivery while WHATSAPP_APP_SECRET is not set"); the existing
+inbound cases now sign their requests. Operators of an existing install must set `WHATSAPP_APP_SECRET`.
+
+## Security fix: Telegram webhook secret token
+
+`POST /webhook` now requires the `X-Telegram-Bot-Api-Secret-Token` header to equal `TELEGRAM_WEBHOOK_SECRET` (401 otherwise, 503 while the variable is unset), and both `setWebhook` calls pass
+that value as `secret_token`. Also, `GET /setup-webhook` compared the caller's key with `ADMIN_API_KEY` without checking that one was set, so with no admin key configured a call
+with no header passed; it now refuses. Tests that fail on the old code: three cases in `telegram-route.test.ts`. Operators: set `TELEGRAM_WEBHOOK_SECRET`, then call
+`/setup-webhook` once to re-register the webhook with Telegram (until then Telegram sends no secret and every update is refused).
+
+## Security fix: admin invite and reset tokens stored hashed
+
+`admin_users.invite_token` and `reset_token` now hold a SHA-256 hash (`repositories/admin/admin-accounts.ts`); the raw token exists only in the emailed link and is hashed on lookup. A read of
+the table no longer yields a link that sets a staff password. Tests that fail on the old code: the invite and reset cases in `admin-accounts.test.ts` (they now take the token from the
+email and assert the stored value is its hash). Invites and resets that were pending before this change stop working; resend the invite or request a new reset.
+
+## Security fix: admin deletion approval identity, and deleting an organisation with data
+
+- Approving an organisation deletion now identifies the reviewer from the verified session token (`adminEmail`), never from the `X-Admin-Email` header, and refuses the shared API keys
+  (they carry no identity): before, one holder of the shared super-admin key could request a deletion and approve it by sending a different header. The requester is compared with the
+  reviewer case-insensitively. The audit log prefers the verified email too.
+- Approving a deletion used to mark the entry approved and then run `delete from orgs`, which failed on foreign keys for any organisation with data, leaving an "approved" entry and an
+  organisation still flagged as deleting. `repositories/admin/org-purge.ts` now deletes the organisation's rows from every table with an `orgId` (and from tables that block them
+  without one), children first, in one transaction, then the organisation; the entry is marked approved only after that succeeds. The approval entry itself is kept as the record.
+- Tests that fail on the old code: `admin-staff-actions.test.ts` (shared key with another header, self-approval by a named admin, an organisation with members, spaces, partners, channels,
+  announcements and deliveries). The approve and reject cases now sign in as a named super admin.
+
+## Security fix: Resend bounce webhook (#139)
+
+The bounce webhook now (1) answers 503 while `RESEND_WEBHOOK_SECRET` is unset (before, it skipped the signature check, so anyone could post a bounce and have an address blocked for an
+organisation), and (2) attributes a bounce only to the organisation that has an email channel for the address: it matches email channels only (before, any platform's channel with that
+external id) and drops the event when more than one organisation matches (before, the first). Tests that fail on the old code: the two-organisation and no-secret cases in
+`resend-webhook.test.ts`. Operators must set `RESEND_WEBHOOK_SECRET`.
+
+## Security fix: endpoint monitors check ownership of partner and alert channels (#164)
+
+`POST /api/endpoint-monitors` now looks up `partnerId` with the caller's organisation (`getPartner`) and counts the `alertChannelIds` among the organisation's channels
+(`countOrgChannelsAmong`), answering 404 otherwise; before, it stored whatever ids it was given. `PATCH` accepts the same two fields in its schema but never stores them, so it has
+nothing to check. Tests that fail on the old code: `endpoint-monitors-ownership.test.ts` (foreign or unknown partner, foreign or unknown channel).
+
+## Security fix: bulk import respects the plan channel limit (#162)
+
+The four channel imports (`email-channels`, `sms-channels`, `email-contacts`, `sms-contacts`) now start from the room the plan has left (`getRemainingChannelCapacity`), use one slot per channel
+actually inserted (`insertChannelIfNew` now says whether it inserted), and refuse the remaining rows with "channel limit reached for your plan, upgrade to import more" (no partner is created
+for a refused row). Before, up to 500 channels per request were added with no limit, so the Starter 20-channel cap could be bypassed. The space check from the earlier part of this
+issue was already in place. Tests that fail on the old code: the three "plan channel limit" cases in `import-route.test.ts`.
+
+## Security fix: MCP tools check the API key's scopes (#161)
+
+Each MCP tool now needs a scope on the key (`read:announcements`: list_announcements, get_delivery_stats, check_ack_progress, get_conversation_summary; `read:channels`: list_channels,
+list_partners, list_spaces; `write:announcements`: create_announcement, submit_for_approval, the scopes offered in Settings → API keys). A call without the scope is refused (JSON-RPC
+-32001) before any query, and `tools/list` shows only the tools the key may call. Before, scopes were stored and never read, so a key made read-only could still create announcements and
+submit them for approval. The space ownership check from the earlier part of this issue was already in place. Tests that fail on the old code: the four "API key scopes" cases in
+`mcp-route.test.ts`. Existing keys keep working for the tools their scopes cover; a key that only has `read:reminders` or `write:reminders` can no longer call any MCP tool.
+
+## Security fix: CRM OAuth state is signed, and CRM tokens are encrypted (#159)
+
+- The OAuth `state` was the organisation id, so a signed-in user could finish a CRM connection onto another organisation if they knew its id (the earlier partial fix only required the id to equal the
+  caller's own). It is now `generateOAuthState(userId)`: signed, valid 10 minutes, and accepted only for the same signed-in user, who lands on their own organisation. A plain organisation id,
+  another user's state and a forged signature are all refused before the provider is contacted.
+- `crm_connections.meta.access_token` (OAuth tokens and Airtable personal access tokens) is stored with `encryptSecret`, like the chat connectors. `decryptStoredSecret` (api) and `readToken`
+  (worker `crm-sync`) decrypt it and pass plaintext through unchanged, so connections saved before this change keep working and become encrypted the next time they are connected.
+- Not done: single-use state (the state is stateless and can be replayed within its 10 minutes by the same user, who can only attach their own CRM to their own organisation).
+- Tests that fail on the old code: `crm-route.test.ts` (plain/foreign/forged state, encrypted storage, reading both forms) and the new worker `crm-sync-token.test.ts`.
+
+## Security fix: customer-supplied URLs in the API go through the private-address guard (#152, API side)
+
+`lib/safe-fetch.ts` gains `safeFetch(url, init)`: any method, headers and body (a `FormData` gets its boundary), a standard `Response` back, the same check as `fetchPublicHttpsText` on the address
+actually connected to (so a name that resolves to a private address, DNS rebinding included, is refused), https only unless the caller passes `allowHttp`, no redirects unless asked (a webhook that
+redirects is not followed). Now used for: the outbound-webhook test send, the agent-trigger test send, the endpoint monitor test (`allowHttp`, follows GET/HEAD redirects, each hop checked), and the Mattermost
+and Rocket.Chat server calls. Before, each used `fetch`, so a customer could point them at `127.0.0.1` or the cloud metadata address and read the answer. The Discord webhook connector now accepts only
+Discord's own webhook address (`discord.com`, `discordapp.com`, `ptb.` and `canary.`, https, under `/api/webhooks/`). Self-hosted Mattermost or Rocket.Chat on a private network needs
+`ALLOW_PRIVATE_OUTBOUND=1`, as the SSO metadata fetch already does. Tests that fail on the old code: the 17 cases in `ssrf-guard.test.ts`; `safe-fetch.test.ts` covers `safeFetch` itself.
+Also fixed: `email-contacts.test.ts` was missing a mock for the import channel limit added earlier (I had only run the `import*` files then).
+Worker side (monitor checks, senders, attachment downloads) follows in its own commit.
+
+## Security fix: customer-supplied URLs in the worker go through the same guard (#152, worker side)
+
+`worker/src/lib/safe-fetch.ts` (the same guard, inlined as each app is self-contained) now carries: outbound webhook deliveries, endpoint monitor checks (`allowHttp`, GET/HEAD redirects followed
+with each hop checked), the Mattermost, Rocket.Chat, Teams, Google Chat and Discord webhook and server sends, the attachment downloads in the Discord and email senders (up to 25 MB), and the
+message edits that call a Mattermost or Rocket.Chat server or a Teams service URL. Fixed hosts (Slack, Telegram, Meta, Twilio, Microsoft Graph, Discord's API) stay on `fetch`. Tests that fail on
+the old code: `worker/src/__tests__/ssrf-guard.test.ts` (nine sender cases; the two `safeFetch` cases cover the helper); the existing sender tests route `safeFetch` to their stubbed `fetch`.
+`ALLOW_PRIVATE_OUTBOUND=1` (now documented in the worker and deploy env examples) lets a self-hosted install reach a private chat server. #152 is complete.
+
+## Security fix: SAML email domains need DNS proof, and the SAML callback checks the organisation (#156)
+
+- An organisation could claim any email domain (`PUT /api/security/sso` saved `emailDomain` from the request) and `GET /api/auth/saml/discover` then sent people at that domain to its identity provider. Now a
+  domain is saved unverified (new column `sso_configs.email_domain_verified`, migration 0074; existing claims start unverified, so each organisation re-verifies once), `PUT` answers with the TXT record to add
+  (`_channelops.<domain>` = `channelops-verify-sso=<orgId>`), `POST /api/security/sso/verify-domain` checks it, and `discover` only finds verified domains. A domain another organisation has verified is refused
+  (409); a claim that was never verified is released to the next claimant; changing the domain resets verification.
+- The callback now refuses (`saml_domain_mismatch`) any asserted email outside the organisation's verified domain, and an existing sign-in account with no app user row (before, that case skipped the organisation
+  check and a session was issued).
+- Also found and fixed: the SAML routes were mounted after Better Auth's `/api/auth/*` catch-all, so `discover`, `login` and `callback` never reached them in the running app (the route tests mounted the router
+  directly). They are now mounted before it, and `sso-domain-claim.test.ts` goes through the real app.
+- Tests that fail on the old code: four new cases in `saml-route.test.ts` and `sso-domain-claim.test.ts` (6, real database). Not done: the web SSO settings page does not yet show the DNS record or a verify button (it
+  belongs with #158's web work); until it does, an admin can read the record from the `PUT` and `GET /api/security/sso` responses.
+
+## Web: Space access rules, custom domain, SSO domain proof (#158, and the web part of #156)
+
+- Spaces directory (`/spaces`): Join shows only on a Space that is open to join (the Org Owner can join any), the others say "By invitation"; "+ New Space" shows only to an Org Owner or Admin; a refused join, leave
+  or create now shows the API's message instead of failing silently. `spaces-directory.test.tsx` (4) fails on the old page.
+- Settings → Spaces: an "Open to join" switch on each active Space (`openToJoin` added to the `Space` type and to `spaces.update`), with the API's message on a 403.
+- Settings → Branding: the custom domain section is disabled for anyone but the Org Owner, with a note (the rest of Settings is already limited to Org Owners and Admins by the settings layout, so the branding and
+  email-domain controls need no further hiding).
+- Settings → Security: the SSO email domain shows Verified or Not verified yet, with the DNS host and value to add and a "Check DNS record" button (`security.verifySsoDomain`); `GET /api/security/sso` now returns
+  `domainVerification` for it.
+- Not done: prompting for a second Space Admin before turning on approval mode (the web has no approval-mode switch or Space member screen yet, so there is nowhere to put it); hiding the per-Space controls from a
+  Space Admin who is not an Org Admin (those people cannot open Settings at all today). Not checked in a browser here: the pages were checked by component test, typecheck and lint only.
+
+## Web: per-Space settings page for Space Admins
+
+`/spaces/[id]/settings` is outside `/settings`, so a Space Admin who is not an Org Admin can reach it. It shows to the Space's Space Admins, Org Admins and the Org Owner (anyone else sees a plain notice and no controls) and has the
+details, "Open to join", "Require approval" (with a prompt for a second Space Admin when the Space has only one, which can be overridden with "Turn on anyway") and members (add, change role, remove, with the API's message
+when refused). Behind it: `GET /api/spaces` and `/directory` return the caller's `myRole`, and `GET /api/spaces/:id/member-candidates` lists the people a manager can add. The Spaces directory links to it for those
+who can manage a Space. Tests: `space-settings.test.tsx` (7), `spaces-directory.test.tsx`, `space-roles.test.ts` (api, real database).
+Checked in a browser against the local api and web with a throwaway account (since removed): the directory, the settings page layout, the second-Space-Admin prompt, and that "Turn on anyway" and "Open to join" save.
+Later checked in a browser too (throwaway accounts, since purged): adding a member, changing a role and removing a member all persisted; a Drafter opening the page sees only the plain notice; Settings → Security shows
+the unverified domain with the DNS record and "Check DNS record" reports that the record could not be found; Settings → Branding loads (the custom domain is plan-gated on the test organisation, so the owner-only rule
+there is covered by the component test only).
+
+## OAuth state is single-use (CRM and Slack callbacks)
+
+The OAuth `state` was stateless and valid for 10 minutes, so a captured callback URL could be replayed within that window. `consumeOAuthState` (`lib/oauth-state.ts`) now verifies the state and records its hash in the new
+`oauth_state_uses` table (migration 0075; `repositories/oauth-states.ts`); a second use of the same state is refused. Rows older than an hour are deleted as new ones are written. Wired into `routes/crm.ts` and the
+Slack callback. Tests: `oauth-state-single-use.test.ts` (real database), a replay case in `crm-route.test.ts` and the new `slack-callback.test.ts`. The other connectors take a different path (they do not use this state).
+Deploy: run migration 0075.

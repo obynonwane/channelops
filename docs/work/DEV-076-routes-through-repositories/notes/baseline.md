@@ -19,6 +19,8 @@ api ceiling (`--max-warnings`), with the warning mix, measured by `npx eslint .`
 | Batch B10: 3 route files moved | 139 | 87 | 4 | 48 |
 | Batch B11: 2 route files moved | 135 | 87 | 4 | 44 |
 | Batch B12: 2 route files moved | 130 | 87 | 4 | 39 |
+| Batch B13: personalization moved | 126 | 87 | 4 | 35 |
+| Crypto helpers moved from `db/` to `lib/` (23 files import them) | 115 | 87 | 4 | 24 |
 
 Batch A moved the queries out of ai, audit, me, push, unsubscribe, link-tracking, emergency-stop, health, whatsapp-profile and the
 discord, google-chat, mattermost, rocketchat and teams connectors (25 warnings fewer). What is left in those files that are still
@@ -64,3 +66,19 @@ portal-route 8, ask-route 5).
 Batch B11 moved crm and sms-registration, both untested before: each got a test file first, passing on the old and the new code (crm-route 11, sms-registration-route 12).
 
 Batch B12 moved mcp and import, both untested before: each got a test file first, passing on the old and the new code (mcp-route 11, import-route 11).
+
+Batch B13 moved personalization (field definitions, custom field values, segments, designated contacts). Its existing test covered field definitions and segments
+against the real database; custom field values, designated contacts and the verification pings had none, so `personalization-contacts.test.ts` (16) was written first
+and passes on the old and the new code.
+
+The crypto helpers (`encryptSecret`, `decryptSecret`, `generateOAuthState`, `verifyOAuthState`) moved from `db/lib/` to `lib/secrets.ts` and `lib/oauth-state.ts`.
+They are not queries, and every connector route and service imported them through `db/index.js`, which the route rule flags. 23 source files changed their import and
+nine tests that mocked them through the database module now mock the two lib modules. Eleven warnings fewer.
+
+LINE, Viber, SMS, WhatsApp, Slack and Telegram connector routes moved (B14). Lint ceiling 115 to 103.
+
+`byok`, `scim` and `whatsapp-templates` moved (B14d). Lint ceiling 103 to 97.
+
+`ack`, `conversations` and `inbound-webhooks` moved (B15). Lint ceiling 97 to 91.
+
+`announcements` (B16) and the whole of `admin` (B17 to B20) moved. No route imports `drizzle-orm` or the `db` folder any more. Lint ceiling 91 to 84; the route restriction is now an error.

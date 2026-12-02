@@ -1,5 +1,5 @@
-import { eq, and, sql } from 'drizzle-orm';
-import { deliveryLog } from '../db/index.js';
+import { eq, and, count, gte, inArray, sql } from 'drizzle-orm';
+import { announcements, deliveryLog } from '../db/index.js';
 import type { Db } from '../db/index.js';
 import type { DeliveryStatus } from '../types/index.js';
 
@@ -33,4 +33,50 @@ export async function getDeliveryStatus(db: Db, announcementId: string) {
     where: eq(deliveryLog.announcementId, announcementId),
     with: { channel: true },
   });
+}
+
+export async function listFailedDeliveries(db: Db, orgId: string, announcementId: string) {
+  return db.query.deliveryLog.findMany({
+    where: and(
+      eq(deliveryLog.announcementId, announcementId),
+      eq(deliveryLog.status, 'failed'),
+      inArray(
+        deliveryLog.announcementId,
+        db
+          .select({ id: announcements.id })
+          .from(announcements)
+          .where(and(eq(announcements.id, announcementId), eq(announcements.orgId, orgId))),
+      ),
+    ),
+    with: { channel: true },
+  });
+}
+
+export async function resetDeliveryToPending(db: Db, orgId: string, announcementId: string, channelId: string) {
+  await db
+    .update(deliveryLog)
+    .set({ status: 'pending', error: null })
+    .where(
+      and(
+        eq(deliveryLog.announcementId, announcementId),
+        eq(deliveryLog.channelId, channelId),
+        inArray(
+          deliveryLog.announcementId,
+          db
+            .select({ id: announcements.id })
+            .from(announcements)
+            .where(and(eq(announcements.id, announcementId), eq(announcements.orgId, orgId))),
+        ),
+      ),
+    );
+}
+
+/** How many deliveries the organisation's announcements have made since `since`. */
+export async function countDeliveriesSince(db: Db, orgId: string, since: Date): Promise<number> {
+  const [row] = await db
+    .select({ total: count() })
+    .from(deliveryLog)
+    .innerJoin(announcements, eq(deliveryLog.announcementId, announcements.id))
+    .where(and(eq(announcements.orgId, orgId), gte(deliveryLog.sentAt, since)));
+  return row?.total ?? 0;
 }

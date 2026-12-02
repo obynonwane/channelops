@@ -3,6 +3,7 @@ import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { randomBytes } from 'crypto';
 import { Queue } from 'bullmq';
+import { safeFetch } from '../lib/safe-fetch.js';
 import { getDb } from '../database.js';
 import {
   createOutboundWebhook,
@@ -107,7 +108,7 @@ webhooksRoute.post('/:id/test', async (c) => {
   let deliveryError: string | null = null;
 
   try {
-    const res = await fetch(webhook.url, {
+    const res = await safeFetch(webhook.url, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -115,7 +116,7 @@ webhooksRoute.post('/:id/test', async (c) => {
         'X-ChannelOps-Event': 'test',
       },
       body: JSON.stringify(testPayload),
-      signal: AbortSignal.timeout(10_000),
+      timeoutMs: 10_000,
     });
     if (!res.ok) {
       deliveryStatus = 'error';

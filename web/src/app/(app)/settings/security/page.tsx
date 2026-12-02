@@ -221,6 +221,8 @@ function SsoSection() {
   const [metadataXml, setMetadataXml] = useState('');
   const [emailDomain, setEmailDomain] = useState('');
   const [spMetadata, setSpMetadata] = useState('');
+  const [verifying, setVerifying] = useState(false);
+  const [verifyMessage, setVerifyMessage] = useState('');
 
   useEffect(() => {
     Promise.all([security.getSso(), security.getMfaEnforcement()])
@@ -231,6 +233,20 @@ function SsoSection() {
       .catch(() => setError('Failed to load SSO settings'))
       .finally(() => setLoading(false));
   }, []);
+
+  async function verifyDomain() {
+    setVerifying(true);
+    setVerifyMessage('');
+    try {
+      const r = await security.verifySsoDomain();
+      setVerifyMessage(r.message);
+      if (r.verified) setConfig((c) => (c ? { ...c, emailDomainVerified: true } : c));
+    } catch (err) {
+      setVerifyMessage(err instanceof Error ? err.message : 'Could not check the DNS record');
+    } finally {
+      setVerifying(false);
+    }
+  }
 
   async function loadSpMetadata() {
     const xml = await security.getSpMetadata();
@@ -350,12 +366,56 @@ function SsoSection() {
               )}
               {config.emailDomain ? (
                 <span>
-                  Email domain: <code style={{ fontSize: 12 }}>{config.emailDomain}</code>
+                  Email domain: <code style={{ fontSize: 12 }}>{config.emailDomain}</code>{' '}
+                  {config.emailDomainVerified ? (
+                    <span style={{ color: '#15803D', fontWeight: 600 }}>✓ Verified</span>
+                  ) : (
+                    <span style={{ color: '#B45309', fontWeight: 600 }}>Not verified yet</span>
+                  )}
                 </span>
               ) : (
                 <span style={{ color: '#B45309' }}>
                   No email domain set — users cannot discover SSO from the sign-in page.
                 </span>
+              )}
+              {config.emailDomain && !config.emailDomainVerified && (
+                <div
+                  style={{
+                    marginTop: 8,
+                    padding: '10px 12px',
+                    borderRadius: 6,
+                    border: '1px solid #FDE68A',
+                    background: 'rgba(253, 230, 138, 0.15)',
+                  }}
+                >
+                  <p style={{ margin: '0 0 6px', fontSize: 12, fontWeight: 600 }}>
+                    Prove you own {config.emailDomain} to turn on SSO sign-in for it
+                  </p>
+                  <p style={{ margin: '0 0 6px', fontSize: 12, color: 'var(--color-text-secondary)' }}>
+                    Add this TXT record at your DNS provider, then check it. DNS changes can take a while to appear.
+                  </p>
+                  <p style={{ margin: '0 0 8px', fontSize: 12 }}>
+                    Host: <code>{config.domainVerification?.host}</code>
+                    <br />
+                    Value: <code>{config.domainVerification?.value}</code>
+                  </p>
+                  <button
+                    onClick={() => void verifyDomain()}
+                    disabled={verifying}
+                    style={{
+                      padding: '5px 12px',
+                      fontSize: 12,
+                      fontWeight: 600,
+                      borderRadius: 6,
+                      border: '1px solid var(--color-border)',
+                      background: 'transparent',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {verifying ? 'Checking…' : 'Check DNS record'}
+                  </button>
+                  {verifyMessage && <span style={{ marginLeft: 10, fontSize: 12 }}>{verifyMessage}</span>}
+                </div>
               )}
             </div>
           )}
