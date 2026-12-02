@@ -41,8 +41,8 @@ RUN set -e; \
 # web/next.config.ts sets outputFileTracingRoot to the parent dir, so
 # `output: 'standalone'` would nest the server under a monorepo path.
 # We run `next start` instead, which needs node_modules and .next. The config file is not copied: Next reads a
-# .ts config through the typescript package, which the production modules leave out, and every option in it
-# applies at build time.
+# .ts config through the typescript package, which the production modules leave out. Options that only apply at
+# runtime cannot go in next.config.ts for that reason.
 FROM node:22-alpine AS runtime
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1

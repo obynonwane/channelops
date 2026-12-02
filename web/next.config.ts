@@ -3,7 +3,7 @@ import path from 'node:path';
 
 const config: NextConfig = {
   outputFileTracingRoot: path.join(__dirname, '../'),
-  // `npm run lint` and `npm run typecheck` already gate every change in CI, so the build does not repeat them.
+  // The build does not repeat lint and typecheck: the ci workflow runs both, and publishing an image requires it to pass.
   eslint: { ignoreDuringBuilds: true },
   typescript: { ignoreBuildErrors: true },
 };
