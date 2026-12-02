@@ -23,6 +23,7 @@ vi.mock('../database.js', () => ({ getDb: () => ({ query: q, select, insert, upd
 const { mcpRoute } = await import('../routes/mcp.js');
 
 const KEY = 'co_secret';
+const ALL_SCOPES = ['read:announcements', 'write:announcements', 'read:channels'];
 const rpc = (body: unknown, headers: Record<string, string> = { Authorization: `Bearer ${KEY}` }) =>
   mcpRoute.request('/', {
     method: 'POST',
@@ -42,7 +43,7 @@ const valuesOf = (calls: [string, unknown[]][]) => calls.find(([m]) => m === 'va
 
 beforeEach(() => {
   vi.resetAllMocks();
-  q.apiKeys.findFirst.mockResolvedValue({ id: 'k-1', orgId: 'org-1', createdBy: 'user-1' });
+  q.apiKeys.findFirst.mockResolvedValue({ id: 'k-1', orgId: 'org-1', createdBy: 'user-1', scopes: ALL_SCOPES });
   q.spaces.findFirst.mockResolvedValue({ id: 's-1', orgId: 'org-1' });
   update.mockImplementation(() => chain(undefined).builder);
 });
@@ -234,5 +235,40 @@ describe('write tools', () => {
       status: 'pending_approval',
     });
     expect(setOf(calls)).toEqual({ status: 'pending_approval' });
+  });
+});
+
+describe('API key scopes', () => {
+  const keyWith = (...scopes: string[]) =>
+    q.apiKeys.findFirst.mockResolvedValue({ id: 'k-1', orgId: 'org-1', createdBy: 'user-1', scopes });
+
+  it('refuses the write tools to a read-only key, without touching the database', async () => {
+    keyWith('read:announcements', 'read:channels');
+    const created = await tool('create_announcement', { spaceId: 's-1', title: 't', source: 's' });
+    expect(created.body.error?.message).toContain('write:announcements');
+    const submitted = await tool('submit_for_approval', { announcementId: 'a-1' });
+    expect(submitted.body.error?.message).toContain('write:announcements');
+    expect(insert).not.toHaveBeenCalled();
+  });
+
+  it('refuses a read tool whose scope the key lacks, and allows it when granted', async () => {
+    keyWith('write:announcements');
+    expect((await tool('list_channels')).body.error?.message).toContain('read:channels');
+    expect((await tool('list_announcements')).body.error?.message).toContain('read:announcements');
+    keyWith('read:channels');
+    select.mockReturnValueOnce(chain([]).builder);
+    expect((await tool('list_channels')).body.error).toBeUndefined();
+  });
+
+  it('refuses everything to a key with no matching scope', async () => {
+    keyWith('read:reminders');
+    expect((await tool('list_spaces')).body.error?.message).toContain('read:channels');
+  });
+
+  it('lists only the tools the key may call', async () => {
+    keyWith('read:channels');
+    const res = await rpc({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
+    const names = ((await res.json()) as { result: { tools: { name: string }[] } }).result.tools.map((t) => t.name);
+    expect(names.sort()).toEqual(['list_channels', 'list_partners', 'list_spaces']);
   });
 });

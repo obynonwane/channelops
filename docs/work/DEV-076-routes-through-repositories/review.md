@@ -474,3 +474,11 @@ The four channel imports (`email-channels`, `sms-channels`, `email-contacts`, `s
 actually inserted (`insertChannelIfNew` now says whether it inserted), and refuse the remaining rows with "channel limit reached for your plan, upgrade to import more" (no partner is created
 for a refused row). Before, up to 500 channels per request were added with no limit, so the Starter 20-channel cap could be bypassed. The space check from the earlier part of this
 issue was already in place. Tests that fail on the old code: the three "plan channel limit" cases in `import-route.test.ts`.
+
+## Security fix: MCP tools check the API key's scopes (#161)
+
+Each MCP tool now needs a scope on the key (`read:announcements`: list_announcements, get_delivery_stats, check_ack_progress, get_conversation_summary; `read:channels`: list_channels,
+list_partners, list_spaces; `write:announcements`: create_announcement, submit_for_approval, the scopes offered in Settings → API keys). A call without the scope is refused (JSON-RPC
+-32001) before any query, and `tools/list` shows only the tools the key may call. Before, scopes were stored and never read, so a key made read-only could still create announcements and
+submit them for approval. The space ownership check from the earlier part of this issue was already in place. Tests that fail on the old code: the four "API key scopes" cases in
+`mcp-route.test.ts`. Existing keys keep working for the tools their scopes cover; a key that only has `read:reminders` or `write:reminders` can no longer call any MCP tool.
