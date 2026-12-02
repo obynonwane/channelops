@@ -50,6 +50,30 @@ export type ChannelDispatchJob = {
   env: string;
 };
 
+async function sendWhatsAppMediaMessage(opts: {
+  phoneNumberId: string;
+  token: string;
+  to: string;
+  url: string;
+}): Promise<void> {
+  const { phoneNumberId, token, to, url } = opts;
+  const isImage = /\.(jpg|jpeg|png|gif|webp)$/i.test(url);
+  try {
+    await fetch(`https://graph.facebook.com/v19.0/${phoneNumberId}/messages`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        messaging_product: 'whatsapp',
+        to,
+        type: isImage ? 'image' : 'document',
+        [isImage ? 'image' : 'document']: { link: url },
+      }),
+    });
+  } catch {
+    /* Non-fatal */
+  }
+}
+
 export async function processChannelDispatch(data: ChannelDispatchJob): Promise<void> {
   const db = createDb(process.env['DATABASE_URL']!);
   const { announcementId, channelId, env } = data;
@@ -304,23 +328,13 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
           orgName,
         ));
         // PRD §8.7: send first attachment as media message (image or document)
-        if (attachmentUrls.length > 0 && attachmentUrls[0]) {
-          const firstUrl = attachmentUrls[0];
-          const isImage = /\.(jpg|jpeg|png|gif|webp)$/i.test(firstUrl);
-          try {
-            await fetch(`https://graph.facebook.com/v19.0/${phoneNumberId}/messages`, {
-              method: 'POST',
-              headers: { Authorization: `Bearer ${encryptedToken ?? ''}`, 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                messaging_product: 'whatsapp',
-                to: channel.externalId,
-                type: isImage ? 'image' : 'document',
-                [isImage ? 'image' : 'document']: { link: firstUrl },
-              }),
-            });
-          } catch {
-            /* Non-fatal */
-          }
+        if (attachmentUrls[0]) {
+          await sendWhatsAppMediaMessage({
+            phoneNumberId,
+            token: encryptedToken ?? '',
+            to: channel.externalId,
+            url: attachmentUrls[0],
+          });
         }
       }
     } else if (channel.platform === 'sms') {
@@ -347,13 +361,10 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
         // BYOK path — customer provided their own Twilio credentials
         const alphaSenderId = orgBrandedReach?.alphaSenderApproved ? (orgBrandedReach.alphaSenderId ?? null) : null;
         ({ messageId } = await sendSmsMessage(
-          accountSid,
-          encryptedToken ?? '',
-          fromNumber,
+          { accountSid, encryptedAuthToken: encryptedToken ?? '', fromNumber },
           channel.externalId,
           payload,
-          orgName,
-          alphaSenderId,
+          { orgName, alphaSenderId },
         ));
       } else {
         // Credits path — ChannelOps-managed Twilio + dedicated number
@@ -420,17 +431,12 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
       const fromName = String(meta?.['fromName'] ?? '');
       if (!connFromEmail) throw new Error('Email missing fromEmail');
       const fromEmail = org?.emailDomain && org.emailDomainVerified ? `noreply@${org.emailDomain}` : connFromEmail;
-      ({ messageId } = await sendEmailMessage(
-        fromEmail,
-        fromName,
-        channel.externalId,
-        payload,
-        branding.emailFromName,
-        announcement.orgId,
+      ({ messageId } = await sendEmailMessage(fromEmail, fromName, channel.externalId, payload, {
+        orgFromName: branding.emailFromName,
+        orgId: announcement.orgId,
         branding,
-        undefined,
-        orgBrandedReach,
-      ));
+        brandedReach: orgBrandedReach,
+      }));
     } else if (channel.platform === 'line') {
       ({ messageId } = await sendLineMessage(encryptedToken ?? '', channel.externalId, payload, orgName));
     } else if (channel.platform === 'viber') {

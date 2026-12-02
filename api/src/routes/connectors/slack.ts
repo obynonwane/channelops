@@ -230,6 +230,31 @@ slackRoute.post(
   },
 );
 
+async function ingestSlackMessageEvent(event: Record<string, unknown>): Promise<void> {
+  if (String(event['type'] ?? '') !== 'message' || event['bot_id']) return;
+  const channelId = String(event['channel'] ?? '');
+  const text = String(event['text'] ?? '');
+  if (!channelId || !text.trim()) return;
+
+  const db = getDb();
+  const chan = soleOwner(await findMonitoredChannelsAcrossOrgs(db, 'slack', channelId));
+  if (!chan) return;
+  const conn = await getPlatformConnection(db, chan.platformConnectionId, chan.orgId);
+  if (!conn) return;
+
+  const userId = String(event['user'] ?? '');
+  const { ingestMessage } = await import('../../services/monitoring.js');
+  await ingestMessage(db, {
+    orgId: conn.orgId,
+    platform: 'slack',
+    externalChannelId: channelId,
+    externalMsgId: String(event['ts'] ?? ''),
+    senderId: userId,
+    senderName: userId,
+    body: text,
+  });
+}
+
 // POST /events — Slack Events API (no auth — called by Slack directly).
 slackRoute.post('/events', async (c) => {
   const signingSecret = process.env['SLACK_SIGNING_SECRET'];
@@ -260,34 +285,7 @@ slackRoute.post('/events', async (c) => {
     const event = body['event'] as Record<string, unknown> | undefined;
     if (!event) return c.json({ ok: true });
 
-    const eventType = String(event['type'] ?? '');
-    if (eventType === 'message' && !event['bot_id']) {
-      const channelId = String(event['channel'] ?? '');
-      const userId = String(event['user'] ?? '');
-      const text = String(event['text'] ?? '');
-      const ts = String(event['ts'] ?? '');
-
-      if (channelId && text.trim()) {
-        const db = getDb();
-        const chan = soleOwner(await findMonitoredChannelsAcrossOrgs(db, 'slack', channelId));
-
-        if (chan) {
-          const conn = await getPlatformConnection(db, chan.platformConnectionId, chan.orgId);
-          if (conn) {
-            const { ingestMessage } = await import('../../services/monitoring.js');
-            await ingestMessage(db, {
-              orgId: conn.orgId,
-              platform: 'slack',
-              externalChannelId: channelId,
-              externalMsgId: ts,
-              senderId: userId,
-              senderName: userId,
-              body: text,
-            });
-          }
-        }
-      }
-    }
+    await ingestSlackMessageEvent(event);
   }
 
   return c.json({ ok: true });

@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: approved
+status: in-progress
 spec: ./spec.md
 intent: ./intent.md
 author: Obinna Johnson
@@ -62,4 +62,8 @@ switched on, after the DEV-076 pull request has merged, so the numbers are not o
 - Manual: for each rule, add one offender, `npm run lint` exits 1; remove it, exit 0 (requirement 7).
 
 ## Deviations log
-- none yet
+- 2026-12-02 (PR 1): the plan said no existing test is edited. Changing `sendEmailMessage`, `sendSmsMessage` to an options object changes
+  their call shape, so the 13 call sites in `email-sender.test.ts` and 9 in `sms-sender.test.ts` were rewritten to the new shape. The
+  assertions are unchanged; no test was skipped or loosened. All suites pass (api 1,982, worker 187).
+- 2026-12-02 (PR 1): the depth and parameter offenders on the rebased `main` were 1 and 2 in the api (not 2 and 1) and 6 and 3 in the
+  worker, 12 in all, listed in `notes/baseline.md`. No `max-lines-per-function` rule or ceiling change is in PR 1.

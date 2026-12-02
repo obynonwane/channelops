@@ -32,6 +32,8 @@ export default tseslint.config(
       '@typescript-eslint/no-explicit-any': 'error',
       'max-lines': ['warn', { max: 500, skipBlankLines: true, skipComments: true }],
       complexity: ['warn', 10],
+      'max-depth': ['error', 4],
+      'max-params': ['error', 5],
       'no-restricted-imports': ['error', { patterns: [otherApps] }],
     },
   },

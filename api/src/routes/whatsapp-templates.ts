@@ -162,7 +162,11 @@ whatsappTemplatesRoute.post('/:connectionId/templates/sync', orgContext, async (
       const metaId = mt['id'] as string;
       const newStatus = (mt['status'] as string | undefined) ?? 'PENDING';
 
-      await applyMetaTemplateStatus(db, orgId, connectionId, name, newStatus, metaId);
+      await applyMetaTemplateStatus(db, orgId, connectionId, {
+        templateName: name,
+        status: newStatus,
+        metaTemplateId: metaId,
+      });
       synced++;
     }
   } catch {

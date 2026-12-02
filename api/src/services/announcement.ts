@@ -215,9 +215,7 @@ export async function castApprovalVote(
   db: Db,
   id: string,
   orgId: string,
-  approverId: string,
-  vote: 'approved' | 'rejected',
-  note?: string,
+  cast: { approverId: string; vote: 'approved' | 'rejected'; note?: string | undefined },
 ): Promise<{
   status: string;
   vote: string;
@@ -225,6 +223,7 @@ export async function castApprovalVote(
   quorum: number;
   warnings?: string[];
 }> {
+  const { approverId, vote, note } = cast;
   const announcement = await getAnnouncement(db, id, orgId);
   if (!announcement) throw new Error('Announcement not found');
   if (announcement.status !== 'pending_approval') {

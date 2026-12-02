@@ -61,12 +61,15 @@ export async function sendEmailMessage(
   fromName: string,
   toEmail: string,
   payload: { title: string; text: string; subject?: string; attachmentUrls?: string[] },
-  orgFromName: string | null | undefined,
-  orgId: string,
-  branding: { displayName: string | null; logoUrl: string | null },
-  ackToken?: string | null,
-  brandedReach?: { showLogoInEmail: boolean; showBrandInEmail: boolean; customEmailFooter: string | null } | null,
+  ctx: {
+    orgFromName: string | null | undefined;
+    orgId: string;
+    branding: { displayName: string | null; logoUrl: string | null };
+    ackToken?: string | null;
+    brandedReach?: { showLogoInEmail: boolean; showBrandInEmail: boolean; customEmailFooter: string | null } | null;
+  },
 ): Promise<{ messageId: string }> {
+  const { orgFromName, orgId, branding, ackToken, brandedReach } = ctx;
   const effectiveFromName = orgFromName || fromName;
   const subject = payload.subject || payload.title || '(no subject)';
   const orgDisplayName = branding.displayName || orgFromName || fromName || process.env['APP_NAME'] || 'ChannelOps';

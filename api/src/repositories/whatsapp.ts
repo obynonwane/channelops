@@ -53,10 +53,9 @@ export async function applyMetaTemplateStatus(
   db: Db,
   orgId: string,
   connectionId: string,
-  templateName: string,
-  status: string,
-  metaTemplateId: string,
+  update: { templateName: string; status: string; metaTemplateId: string },
 ) {
+  const { templateName, status, metaTemplateId } = update;
   await db
     .update(whatsappTemplates)
     .set({ status, templateId: metaTemplateId, metaSyncedAt: new Date() })

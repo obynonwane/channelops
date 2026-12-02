@@ -1,14 +1,13 @@
 import { decryptSecret } from '../db/index.js';
 
 export async function sendSmsMessage(
-  accountSid: string,
-  encryptedAuthToken: string,
-  fromNumber: string,
+  account: { accountSid: string; encryptedAuthToken: string; fromNumber: string },
   toNumber: string,
   payload: { title: string; text: string; attachmentUrls?: string[] },
-  orgName?: string,
-  alphaSenderId?: string | null,
+  opts: { orgName?: string | undefined; alphaSenderId?: string | null | undefined } = {},
 ): Promise<{ messageId: string }> {
+  const { accountSid, encryptedAuthToken, fromNumber } = account;
+  const { orgName, alphaSenderId } = opts;
   const authToken = decryptSecret(encryptedAuthToken);
   const prefix = orgName ? `[${orgName}] ` : '';
   // For SMS: append attachment URLs as short links (PRD §8.7)
