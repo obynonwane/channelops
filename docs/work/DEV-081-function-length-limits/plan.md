@@ -79,7 +79,7 @@ switched on, after the DEV-076 pull request has merged, so the numbers are not o
   count of the new rule, the one-time adoption step the spec allows. `CLAUDE.md` did not name that exception; it now does.
 - 2026-12-02 (PR 3, review): PR 3 raises the ceilings again (api 91 to 109, worker 52 to 66, web 210 to 231, admin 32 to 36) for the same
   adoption reason. `eslint-plugin-sonarjs` is licensed LGPL-3.0-only (as is its dependency `@sonarsource/analyzer-commons-configurations`);
-  it is a devDependency and is not shipped. The owner approved the plugin by name; the licence is for the owner to accept in the PR.
+  it is a devDependency and is not shipped. The owner approved the plugin by name and accepted the licence on 2026-12-02.
 - 2026-12-02 (PR 3): `eslint-plugin-sonarjs` is pinned at 4.2.2, not the latest 4.2.3, because 4.2.3 was a week old.
 - 2026-12-02 (PR 4): jscpd is not an app dependency. It is pinned in each app's `duplicates` script (`npx --yes jscpd@5.4.3`) with the
   threshold in `.jscpd.json`, and CI runs it as a new `duplicates` job per app. The thresholds are the measured shares, so the check is a
