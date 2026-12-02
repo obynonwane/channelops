@@ -1,6 +1,6 @@
 ---
 stage: intent
-status: draft
+status: accepted
 author: Obinna Johnson
 created: 2026-12-02
 branch: feat/dev-081-function-length-limits
