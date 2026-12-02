@@ -162,3 +162,42 @@ describe('pollDiscordReactions', () => {
     expect(result.reactorIds).toHaveLength(0);
   });
 });
+
+describe('Discord sender — attachments', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('downloads each attachment and sends the embed and the files as one multipart request', async () => {
+    mockFetch
+      .mockResolvedValueOnce({ ok: true, blob: async () => new Blob(['a']) })
+      .mockResolvedValueOnce({ ok: false })
+      .mockResolvedValueOnce({ ok: true, blob: async () => new Blob(['c']) })
+      .mockResolvedValueOnce(msgResponse());
+    await sendDiscordMessage('enc:https://discord.com/api/webhooks/1/x', '', {
+      title: 'T',
+      text: 'body',
+      attachmentUrls: ['https://f.test/a.png', 'https://f.test/missing.png', 'https://f.test/c.pdf'],
+      isWebhookMode: true,
+    });
+    const [, init] = mockFetch.mock.calls[3] as [string, RequestInit];
+    const form = init.body as FormData;
+    expect(form).toBeInstanceOf(FormData);
+    expect(JSON.parse(String(form.get('payload_json')))).toMatchObject({ embeds: [{ description: 'body' }] });
+    expect((form.get('files[0]') as File).name).toBe('a.png');
+    expect((form.get('files[1]') as File).name).toBe('c.pdf');
+    expect(form.get('files[2]')).toBeNull();
+  });
+
+  it('skips an attachment whose download throws and still sends the message', async () => {
+    mockFetch.mockRejectedValueOnce(new Error('timeout')).mockResolvedValueOnce(msgResponse());
+    const result = await sendDiscordMessage('enc:https://discord.com/api/webhooks/1/x', '', {
+      title: '',
+      text: 'body',
+      attachmentUrls: ['https://f.test/a.png'],
+      isWebhookMode: true,
+    });
+    expect(result.messageId).toBe('msg-1');
+    expect((mockFetch.mock.calls[1] as [string, RequestInit])[1].body).toBeInstanceOf(FormData);
+  });
+});

@@ -16,7 +16,7 @@ import {
 } from '../db/index.js';
 import { webAppUrl } from '../lib/web-app-url.js';
 
-async function createLinearTicket(opts: {
+export async function createLinearTicket(opts: {
   teamId: string;
   partnerName: string;
   announcementTitle: string;

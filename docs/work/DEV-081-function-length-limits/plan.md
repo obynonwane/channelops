@@ -67,3 +67,9 @@ switched on, after the DEV-076 pull request has merged, so the numbers are not o
   assertions are unchanged; no test was skipped or loosened. All suites pass (api 1,982, worker 187).
 - 2026-12-02 (PR 1): the depth and parameter offenders on the rebased `main` were 1 and 2 in the api (not 2 and 1) and 6 and 3 in the
   worker, 12 in all, listed in `notes/baseline.md`. No `max-lines-per-function` rule or ceiling change is in PR 1.
+- 2026-12-02 (PR 1): the offender counts in the spec (requirement 4) and ADR 0018 (functions over 80 lines: api 9) are the snapshot taken
+  before DEV-076 merged. `notes/baseline.md` holds the current counts (api 1 depth, 2 params and 7 over 80 lines). The spec and ADR are
+  not edited; this entry is the correction.
+- 2026-12-02 (PR 1, review): the helpers extracted in this PR had no tests of their own. Added `ack-escalation-linear.test.ts`,
+  `whatsapp-dispatch-helpers.test.ts` and attachment cases in `discord-sender.test.ts` (the three helpers are exported for this).
+  `ingestSlackMessageEvent` is covered through the route in `slack-events.test.ts`.
