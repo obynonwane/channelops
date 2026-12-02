@@ -280,10 +280,12 @@ in Phase 2.
 
 The principles and which ones are strict or goals are in `docs/adr/0016-enforce-design-principles-in-ci.md`. In short:
 no import cycles, no `any`, no imports across app folders and no route that imports the database fail CI (`npm run lint`
-in each app). Nesting deeper than 4 and more than 5 parameters are errors (use an options object). File size (500 lines), function length (80 lines in api and worker, 200 in web and admin; tests excluded) function complexity and cognitive complexity (15, `eslint-plugin-sonarjs`) are warnings held at a ceiling:
+in each app). Nesting deeper than 4 and more than 5 parameters are errors (use an options object). File size (500 lines), function length (80 lines in api and worker, 200 in web and admin; tests excluded), function complexity and cognitive complexity (15, `eslint-plugin-sonarjs`) are warnings held at a ceiling:
 each app's lint script runs `eslint . --max-warnings N`. **Never raise N to make a build pass.** A change that
 removes warnings lowers N in the same pull request. The measured counts are in
-`docs/work/DEV-074-enforce-design-principles/notes/baseline.md`.
+`docs/work/DEV-074-enforce-design-principles/notes/baseline.md` and `docs/work/DEV-081-function-length-limits/notes/baseline.md`.
+Copied code is held by `npm run duplicates` (jscpd, pinned; the threshold is in each app's `.jscpd.json`): a change that copies more
+code fails CI, and one that removes copies lowers the threshold in the same pull request.
 
 ## Code comments
 

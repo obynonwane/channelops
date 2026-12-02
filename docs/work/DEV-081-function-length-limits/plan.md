@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: in-progress
+status: done
 spec: ./spec.md
 intent: ./intent.md
 author: Obinna Johnson
@@ -69,3 +69,7 @@ switched on, after the DEV-076 pull request has merged, so the numbers are not o
   worker, 12 in all, listed in `notes/baseline.md`. No `max-lines-per-function` rule or ceiling change is in PR 1.
 - 2026-12-02 (PR 2): the flat-config block that excludes tests must carry `files: ['src/**/*.{ts,tsx}']`; an `ignores`-only block is a global
   ignore and would have silenced every rule for tests, and a `**/*.ts` pattern would have matched `next.config.ts`, which has no TypeScript parser.
+- 2026-12-02 (PR 3): `eslint-plugin-sonarjs` is pinned at 4.2.2, not the latest 4.2.3, because 4.2.3 was a week old.
+- 2026-12-02 (PR 4): jscpd is not an app dependency. It is pinned in each app's `duplicates` script (`npx --yes jscpd@5.4.3`) with the
+  threshold in `.jscpd.json`, and CI runs it as a new `duplicates` job per app. The thresholds are the measured shares, so the check is a
+  gate from the start, not report-only.

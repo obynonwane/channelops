@@ -73,10 +73,10 @@ step, so they were merged into three.)
 ## Checks before a PR
 
 ```bash
-cd api    && npm run typecheck && npm run lint && npm run format:check && npm test
-cd worker && npm run typecheck && npm run lint && npm run format:check && npm test
-cd web    && npm run typecheck && npm run lint && npm run format:check && npm test
-cd admin  && npm run typecheck && npm run lint && npm run format:check
+cd api    && npm run typecheck && npm run lint && npm run format:check && npm run duplicates && npm test
+cd worker && npm run typecheck && npm run lint && npm run format:check && npm run duplicates && npm test
+cd web    && npm run typecheck && npm run lint && npm run format:check && npm run duplicates && npm test
+cd admin  && npm run typecheck && npm run lint && npm run format:check && npm run duplicates
 ```
 
 - **Never run the API tests against a hosted or production database.** They create and delete real
@@ -96,7 +96,8 @@ The `ci` workflow (`.github/workflows/ci.yml`) runs on every pull request. It al
 | worker | typecheck, tests                                                    |
 | web    | typecheck, tests                                                    |
 | admin  | typecheck                                                           |
-| lint   | ESLint in each app (no import cycles, no `any`, no cross-app imports, ceilings) and the Prettier format check |
+| lint   | ESLint in each app (no import cycles, no `any`, no cross-app imports, depth and parameter limits, ceilings) and the Prettier format check |
+| duplicates | jscpd copied-code threshold in each app (ADR 0018) |
 | trivy  | scan dependencies, secrets and configuration (policy below)         |
 
 Publishing waits for it: a push to `main`, a `v*` tag or a manual run of the `docker` workflow first runs these

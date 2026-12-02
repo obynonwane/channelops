@@ -178,6 +178,27 @@ jobs:
       # Prettier: one formatting style (ADR 0016). Run `npm run format` to fix a failure.
       - run: npm run format:check
 
+  # Copied code (ADR 0018). Each app's .jscpd.json holds the threshold: the share of duplicated lines measured when the
+  # check was switched on. A change that copies more code fails; one that removes copies lowers the threshold in the same PR.
+  duplicates:
+    name: duplicates (${{ matrix.app }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [api, worker, web, admin]
+    defaults:
+      run:
+        working-directory: ${{ matrix.app }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      # jscpd is pinned in package.json's script and run through npx; it is not a dependency of the app.
+      - run: npm run duplicates
+
   prd-html:
     name: prd-html (generated file is current)
     if: github.event_name == 'pull_request'
