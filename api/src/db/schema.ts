@@ -992,6 +992,11 @@ export const deliveryLogRelations = relations(deliveryLog, ({ one }) => ({
   channel: one(channels, { fields: [deliveryLog.channelId], references: [channels.id] }),
 }));
 
+export const oauthStateUses = pgTable('oauth_state_uses', {
+  stateHash: text('state_hash').primaryKey(),
+  usedAt: timestamp('used_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
 // ─── SSO CONFIG (Growth+) ────────────────────────────────────────────────────
 
 export const ssoConfigs = pgTable('sso_configs', {

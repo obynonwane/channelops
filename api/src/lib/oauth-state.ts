@@ -1,10 +1,12 @@
 /**
  * Stateless CSRF state tokens for OAuth flows.
  * Format (base64url): userId:timestamp:hmac_hex
- * Valid for 10 minutes.
+ * Valid for 10 minutes. `consumeOAuthState` also makes a state single-use.
  */
 
-import { createHmac } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
+import type { Db } from '../db/index.js';
+import { markOAuthStateUsed } from '../repositories/oauth-states.js';
 
 const EXPIRY_MS = 10 * 60 * 1000; // 10 minutes
 
@@ -33,4 +35,10 @@ export function verifyOAuthState(state: string, expectedUserId: string): boolean
   } catch {
     return false;
   }
+}
+
+/** Verifies the state and spends it: the same state completes only one connection. */
+export async function consumeOAuthState(db: Db, state: string, expectedUserId: string): Promise<boolean> {
+  if (!verifyOAuthState(state, expectedUserId)) return false;
+  return markOAuthStateUsed(db, createHash('sha256').update(state).digest('hex'));
 }

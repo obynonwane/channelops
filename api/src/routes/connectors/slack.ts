@@ -25,7 +25,7 @@ import { getPlatformConnectionsByOrg, getPlatformConnection } from '../../reposi
 import { assertChannelLimit, countOrgChannels, getOrgPlan, getChannelLimit } from '../../repositories/plan-limits.js';
 import type { HonoEnv } from '../../hono-types.js';
 import { webAppUrl } from '../../lib/web-url.js';
-import { generateOAuthState, verifyOAuthState } from '../../lib/oauth-state.js';
+import { consumeOAuthState, generateOAuthState } from '../../lib/oauth-state.js';
 import { decryptSecret } from '../../lib/secrets.js';
 
 const MONITORING_SCOPES = ['channels:history', 'groups:history'];
@@ -57,11 +57,11 @@ slackRoute.get('/callback', async (c) => {
   const session = await auth.api.getSession({ headers: c.req.raw.headers });
   if (!session) return c.redirect(`${WEB_URL()}/sign-in?redirect=/settings/integrations`);
 
-  if (!verifyOAuthState(state, session.user.id)) {
+  const db = getDb();
+  if (!(await consumeOAuthState(db, state, session.user.id))) {
     return c.redirect(`${WEB_URL()}/settings/integrations?error=slack_state`);
   }
 
-  const db = getDb();
   const user = await getUserById(db, session.user.id);
   if (!user) return c.redirect(`${WEB_URL()}/settings/integrations?error=slack_nouser`);
 

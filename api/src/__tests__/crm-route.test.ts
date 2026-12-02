@@ -7,6 +7,7 @@ const insert = vi.fn();
 const update = vi.fn();
 const del = vi.fn();
 const queueAdd = vi.fn();
+const markUsed = vi.fn();
 
 vi.mock('bullmq', () => ({
   Queue: class {
@@ -14,6 +15,7 @@ vi.mock('bullmq', () => ({
   },
 }));
 vi.mock('../database.js', () => ({ getDb: () => ({ query: q, insert, update, delete: del }) }));
+vi.mock('../repositories/oauth-states.js', () => ({ markOAuthStateUsed: markUsed }));
 vi.mock('../middleware/org-context.js', () => ({
   orgContext: async (c: { set: (k: string, v: string) => void }, next: () => Promise<void>) => {
     c.set('orgId', 'org-1');
@@ -38,6 +40,7 @@ const location = (res: Response) => res.headers.get('location') ?? '';
 
 beforeEach(() => {
   vi.resetAllMocks();
+  markUsed.mockResolvedValue(true);
   vi.stubEnv('HUBSPOT_CLIENT_ID', 'hub-id');
   vi.stubEnv('HUBSPOT_CLIENT_SECRET', 'hub-secret');
   vi.stubEnv('APP_URL', 'https://app.example.com');
@@ -140,6 +143,22 @@ describe('OAuth callback', () => {
     expect(fetchMock).not.toHaveBeenCalled();
     expect(insert).not.toHaveBeenCalled();
     expect(update).not.toHaveBeenCalled();
+  });
+
+  it('refuses a state that was already used, contacting the provider and changing nothing', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    markUsed.mockResolvedValueOnce(false);
+    const res = await callback(`?code=abc&state=${state()}`);
+    expect(res.status).toBe(400);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(insert).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('spends the state only when its signature is good', async () => {
+    await callback(`?code=abc&state=${generateOAuthState('user-2')}`);
+    expect(markUsed).not.toHaveBeenCalled();
   });
 
   it('stores the token and sends the user back to the settings page', async () => {

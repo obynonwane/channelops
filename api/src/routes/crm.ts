@@ -13,7 +13,7 @@ import {
   upsertCrmConnection,
 } from '../repositories/crm-connections.js';
 import { orgContext } from '../middleware/org-context.js';
-import { generateOAuthState, verifyOAuthState } from '../lib/oauth-state.js';
+import { consumeOAuthState, generateOAuthState } from '../lib/oauth-state.js';
 import { decryptStoredSecret, encryptSecret } from '../lib/secrets.js';
 import type { HonoEnv } from '../hono-types.js';
 
@@ -173,10 +173,10 @@ crmRoute.get('/:provider/callback', async (c) => {
   if (!code || !state) return c.json({ error: 'Missing code or state' }, 400);
   // The state is signed for the user who started the connection, so only that user's own sign-in can complete it, and
   // the connection always lands on that user's organisation.
-  if (!verifyOAuthState(state, c.get('userId'))) return c.json({ error: 'Invalid state' }, 400);
+  const db = getDb();
+  if (!(await consumeOAuthState(db, state, c.get('userId')))) return c.json({ error: 'Invalid state' }, 400);
   const orgId = c.get('orgId');
 
-  const db = getDb();
   const appUrl = process.env['APP_URL'] ?? 'http://localhost:3000';
   const redirectUri = `${appUrl}/api/crm/${provider}/callback`;
 

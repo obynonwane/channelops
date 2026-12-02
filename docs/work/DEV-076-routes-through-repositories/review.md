@@ -544,4 +544,13 @@ details, "Open to join", "Require approval" (with a prompt for a second Space Ad
 when refused). Behind it: `GET /api/spaces` and `/directory` return the caller's `myRole`, and `GET /api/spaces/:id/member-candidates` lists the people a manager can add. The Spaces directory links to it for those
 who can manage a Space. Tests: `space-settings.test.tsx` (7), `spaces-directory.test.tsx`, `space-roles.test.ts` (api, real database).
 Checked in a browser against the local api and web with a throwaway account (since removed): the directory, the settings page layout, the second-Space-Admin prompt, and that "Turn on anyway" and "Open to join" save.
-Not exercised in the browser: adding, re-roling and removing a member, and a non-manager's view (covered by component tests only); the Settings → Branding and Security changes from the earlier commit were not opened.
+Later checked in a browser too (throwaway accounts, since purged): adding a member, changing a role and removing a member all persisted; a Drafter opening the page sees only the plain notice; Settings → Security shows
+the unverified domain with the DNS record and "Check DNS record" reports that the record could not be found; Settings → Branding loads (the custom domain is plan-gated on the test organisation, so the owner-only rule
+there is covered by the component test only).
+
+## OAuth state is single-use (CRM and Slack callbacks)
+
+The OAuth `state` was stateless and valid for 10 minutes, so a captured callback URL could be replayed within that window. `consumeOAuthState` (`lib/oauth-state.ts`) now verifies the state and records its hash in the new
+`oauth_state_uses` table (migration 0075; `repositories/oauth-states.ts`); a second use of the same state is refused. Rows older than an hour are deleted as new ones are written. Wired into `routes/crm.ts` and the
+Slack callback. Tests: `oauth-state-single-use.test.ts` (real database), a replay case in `crm-route.test.ts` and the new `slack-callback.test.ts`. The other connectors take a different path (they do not use this state).
+Deploy: run migration 0075.
