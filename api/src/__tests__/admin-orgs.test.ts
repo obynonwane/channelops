@@ -172,10 +172,14 @@ describe('trials', () => {
 
 describe('plan configs', () => {
   it('lists plans and lets only a super admin edit one, recording what changed', async () => {
+    // A plan of its own: other test files read the real plans while this one runs.
+    const plan = `admin-orgs-test-plan-${suffix}`;
+    await getDb().insert(planConfigs).values({ plan, emailMonthlyCap: 100 });
     const list = (await (await asSupport('GET', '/admin/plan-configs')).json()) as {
       configs: { plan: string; emailMonthlyCap: number }[];
     };
-    const before = list.configs[0]!;
+    const before = list.configs.find((c) => c.plan === plan)!;
+    expect(before.emailMonthlyCap).toBe(100);
     expect((await asSupport('PATCH', `/admin/plan-configs/${before.plan}`, { emailMonthlyCap: 1 })).status).toBe(403);
     expect((await asSuper('PATCH', '/admin/plan-configs/no-such-plan', { emailMonthlyCap: 1 })).status).toBe(404);
     try {
@@ -193,10 +197,7 @@ describe('plan configs', () => {
         beforeState: { emailMonthlyCap: before.emailMonthlyCap },
       });
     } finally {
-      await getDb()
-        .update(planConfigs)
-        .set({ emailMonthlyCap: before.emailMonthlyCap })
-        .where(eq(planConfigs.plan, before.plan));
+      await getDb().delete(planConfigs).where(eq(planConfigs.plan, plan));
       await getDb().delete(adminAuditLog).where(eq(adminAuditLog.targetId, before.plan));
     }
   });
