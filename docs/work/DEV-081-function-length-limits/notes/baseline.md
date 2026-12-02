@@ -32,9 +32,24 @@ components and pages, and even 120 flags 149 and 20, so they need a higher limit
 Cognitive complexity needs `eslint-plugin-sonarjs` and duplicate code needs `jscpd`; neither is a dependency, and adding one needs the
 owner's approval. The measurement is part of the spec once they are chosen.
 
-## Caveat
-On the DEV-076 branch (4343463) the api has 7 functions over 80 lines and 3 over 120, because that work moved logic out of route handlers.
-Re-measure after DEV-076 merges, before the plan fixes the ceilings.
+## Re-measured on main at 13dd01e (after DEV-076 merged)
+
+Ceilings today: api 84, worker 42, web 121, admin 19.
+
+| Rule | api | worker | web | admin |
+|---|---|---|---|---|
+| lines over 50 | 44 | 25 | 242 | 26 |
+| lines over 80 | 7 | 11 | 182 | 23 |
+| lines over 120 | 3 | 4 | 150 | 20 |
+| lines over 200 | 1 | not measured | 89 | 13 |
+| lines over 300 | 0 | not measured | 34 | 5 |
+| max-depth 4 | 1 | 6 | 0 | 0 |
+| max-params 5 | 2 | 3 | 0 | 0 |
+
+The 12 offenders PR 1 fixes: api `routes/connectors/slack.ts:276` (depth), `repositories/whatsapp.ts:52` and `services/announcement.ts:214`
+(parameters); worker `processors/ack-escalation.ts:109`, `processors/announcement.ts:250` and `:266`, `processors/channel-dispatch.ts:310`,
+`senders/discord.ts:41` and `:68` (depth), `processors/correction.ts:103`, `senders/email.ts:59`, `senders/sms.ts:3` (parameters).
+The 2026-12-02 table above (main at d29d153) is kept for the record. The ceilings in the plan are set from this table.
 
 ## Commands
 `cd <app> && npx eslint . --rule '{"max-lines-per-function":["warn",{"max":80,"skipBlankLines":true,"skipComments":true}]}' -f json`, then
