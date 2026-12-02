@@ -207,7 +207,7 @@ export async function insertChannelIfNew(
     name: string;
   },
 ) {
-  await db
+  const inserted = await db
     .insert(channels)
     .values({
       orgId: data.orgId,
@@ -218,7 +218,9 @@ export async function insertChannelIfNew(
       name: data.name,
       env: 'live',
     })
-    .onConflictDoNothing();
+    .onConflictDoNothing()
+    .returning({ id: channels.id });
+  return inserted.length > 0;
 }
 
 export async function findChannelByExternalId(db: Db, orgId: string, platform: Platform, externalId: string) {

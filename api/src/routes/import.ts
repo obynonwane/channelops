@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { getDb } from '../database.js';
 import { insertChannelIfNew } from '../repositories/channels.js';
 import { getSpace } from '../repositories/spaces.js';
+import { getRemainingChannelCapacity } from '../repositories/plan-limits.js';
 import { findConnectionForPlatform } from '../repositories/platform-connections.js';
 import { importPartner, insertPartnerIfNew } from '../repositories/partners.js';
 import { orgContext } from '../middleware/org-context.js';
@@ -19,6 +20,18 @@ const requireSpaceInOrg: MiddlewareHandler<HonoEnv> = async (c, next) => {
   if (!space) return c.json({ error: 'Space not found' }, 404);
   await next();
 };
+
+/** The channels the plan still allows: each new channel an import adds uses one, and an import past the limit is refused row by row. */
+async function channelBudget(db: ReturnType<typeof getDb>, orgId: string) {
+  let remaining = await getRemainingChannelCapacity(db, orgId);
+  return {
+    exhausted: () => remaining <= 0,
+    add: (inserted: boolean) => {
+      if (inserted) remaining--;
+    },
+  };
+}
+const LIMIT_REACHED = 'channel limit reached for your plan, upgrade to import more';
 
 /** Parse a simple CSV. Returns header array + rows as string arrays. */
 function parseCsv(text: string): { headers: string[]; rows: string[][] } {
@@ -140,6 +153,7 @@ importRoute.post('/:spaceId/email-channels', requireSpaceInOrg, async (c) => {
   const emailConn = await findConnectionForPlatform(db, orgId, 'email');
   if (!emailConn) return c.json({ error: 'No email connection found. Connect an email channel first.' }, 400);
 
+  const budget = await channelBudget(db, orgId);
   let imported = 0,
     skipped = 0;
   const errors: string[] = [];
@@ -153,18 +167,26 @@ importRoute.post('/:spaceId/email-channels', requireSpaceInOrg, async (c) => {
       continue;
     }
 
+    if (budget.exhausted()) {
+      errors.push(`Row ${idx + 2}: ${LIMIT_REACHED}`);
+      skipped++;
+      continue;
+    }
+
     try {
       // Upsert partner
       const partnerId = await insertPartnerIfNew(db, { orgId, spaceId, name: partnerName });
 
-      await insertChannelIfNew(db, {
-        orgId,
-        platformConnectionId: emailConn.id,
-        ...(partnerId ? { partnerId } : {}),
-        platform: 'email',
-        externalId: email,
-        name,
-      });
+      budget.add(
+        await insertChannelIfNew(db, {
+          orgId,
+          platformConnectionId: emailConn.id,
+          ...(partnerId ? { partnerId } : {}),
+          platform: 'email',
+          externalId: email,
+          name,
+        }),
+      );
       imported++;
     } catch (err) {
       errors.push(`Row ${idx + 2}: ${err instanceof Error ? err.message : String(err)}`);
@@ -195,6 +217,7 @@ importRoute.post('/:spaceId/sms-channels', requireSpaceInOrg, async (c) => {
   const smsConn = await findConnectionForPlatform(db, orgId, 'sms');
   if (!smsConn) return c.json({ error: 'No SMS connection found. Connect an SMS channel first.' }, 400);
 
+  const budget = await channelBudget(db, orgId);
   let imported = 0,
     skipped = 0;
   const errors: string[] = [];
@@ -211,17 +234,25 @@ importRoute.post('/:spaceId/sms-channels', requireSpaceInOrg, async (c) => {
     const name = col(headers, row, 'name') || phone;
     const partnerName = col(headers, row, 'partner_name') || name;
 
+    if (budget.exhausted()) {
+      errors.push(`Row ${idx + 2}: ${LIMIT_REACHED}`);
+      skipped++;
+      continue;
+    }
+
     try {
       const partnerId = await insertPartnerIfNew(db, { orgId, spaceId, name: partnerName });
 
-      await insertChannelIfNew(db, {
-        orgId,
-        platformConnectionId: smsConn.id,
-        ...(partnerId ? { partnerId } : {}),
-        platform: 'sms',
-        externalId: phone,
-        name,
-      });
+      budget.add(
+        await insertChannelIfNew(db, {
+          orgId,
+          platformConnectionId: smsConn.id,
+          ...(partnerId ? { partnerId } : {}),
+          platform: 'sms',
+          externalId: phone,
+          name,
+        }),
+      );
       imported++;
     } catch (err) {
       errors.push(`Row ${idx + 2}: ${err instanceof Error ? err.message : String(err)}`);
@@ -257,6 +288,7 @@ importRoute.post('/:spaceId/email-contacts', requireSpaceInOrg, zValidator('json
   const emailConn = await findConnectionForPlatform(db, orgId, 'email');
   if (!emailConn) return c.json({ error: 'No email connection found. Connect an email channel first.' }, 400);
 
+  const budget = await channelBudget(db, orgId);
   let imported = 0,
     skipped = 0;
   const errors: string[] = [];
@@ -266,17 +298,25 @@ importRoute.post('/:spaceId/email-contacts', requireSpaceInOrg, zValidator('json
     const name = contact.name?.trim() || email.split('@')[0] || email;
     const partnerName = contact.partnerName?.trim() || name;
 
+    if (budget.exhausted()) {
+      errors.push(`Contact ${idx + 1}: ${LIMIT_REACHED}`);
+      skipped++;
+      continue;
+    }
+
     try {
       const partnerId = await insertPartnerIfNew(db, { orgId, spaceId, name: partnerName });
 
-      await insertChannelIfNew(db, {
-        orgId,
-        platformConnectionId: emailConn.id,
-        ...(partnerId ? { partnerId } : {}),
-        platform: 'email',
-        externalId: email,
-        name,
-      });
+      budget.add(
+        await insertChannelIfNew(db, {
+          orgId,
+          platformConnectionId: emailConn.id,
+          ...(partnerId ? { partnerId } : {}),
+          platform: 'email',
+          externalId: email,
+          name,
+        }),
+      );
       imported++;
     } catch (err) {
       errors.push(`Contact ${idx + 1} (${contact.email}): ${err instanceof Error ? err.message : String(err)}`);
@@ -312,6 +352,7 @@ importRoute.post('/:spaceId/sms-contacts', requireSpaceInOrg, zValidator('json',
   const smsConn = await findConnectionForPlatform(db, orgId, 'sms');
   if (!smsConn) return c.json({ error: 'No SMS connection found. Connect an SMS channel first in Integrations.' }, 400);
 
+  const budget = await channelBudget(db, orgId);
   let imported = 0,
     skipped = 0;
   const errors: string[] = [];
@@ -326,17 +367,25 @@ importRoute.post('/:spaceId/sms-contacts', requireSpaceInOrg, zValidator('json',
     const name = contact.name?.trim() || phone;
     const partnerName = contact.partnerName?.trim() || name;
 
+    if (budget.exhausted()) {
+      errors.push(`Contact ${idx + 1}: ${LIMIT_REACHED}`);
+      skipped++;
+      continue;
+    }
+
     try {
       const partnerId = await insertPartnerIfNew(db, { orgId, spaceId, name: partnerName });
 
-      await insertChannelIfNew(db, {
-        orgId,
-        platformConnectionId: smsConn.id,
-        ...(partnerId ? { partnerId } : {}),
-        platform: 'sms',
-        externalId: phone,
-        name,
-      });
+      budget.add(
+        await insertChannelIfNew(db, {
+          orgId,
+          platformConnectionId: smsConn.id,
+          ...(partnerId ? { partnerId } : {}),
+          platform: 'sms',
+          externalId: phone,
+          name,
+        }),
+      );
       imported++;
     } catch (err) {
       errors.push(`Contact ${idx + 1} (${contact.phone}): ${err instanceof Error ? err.message : String(err)}`);

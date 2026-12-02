@@ -467,3 +467,10 @@ external id) and drops the event when more than one organisation matches (before
 `POST /api/endpoint-monitors` now looks up `partnerId` with the caller's organisation (`getPartner`) and counts the `alertChannelIds` among the organisation's channels
 (`countOrgChannelsAmong`), answering 404 otherwise; before, it stored whatever ids it was given. `PATCH` accepts the same two fields in its schema but never stores them, so it has
 nothing to check. Tests that fail on the old code: `endpoint-monitors-ownership.test.ts` (foreign or unknown partner, foreign or unknown channel).
+
+## Security fix: bulk import respects the plan channel limit (#162)
+
+The four channel imports (`email-channels`, `sms-channels`, `email-contacts`, `sms-contacts`) now start from the room the plan has left (`getRemainingChannelCapacity`), use one slot per channel
+actually inserted (`insertChannelIfNew` now says whether it inserted), and refuse the remaining rows with "channel limit reached for your plan, upgrade to import more" (no partner is created
+for a refused row). Before, up to 500 channels per request were added with no limit, so the Starter 20-channel cap could be bypassed. The space check from the earlier part of this
+issue was already in place. Tests that fail on the old code: the three "plan channel limit" cases in `import-route.test.ts`.
