@@ -43,3 +43,13 @@ export function decryptSecret(ciphertext: string): string {
   decipher.setAuthTag(tag);
   return Buffer.concat([decipher.update(enc), decipher.final()]).toString('utf8');
 }
+
+const CIPHERTEXT = /^[0-9a-f]{24}:[0-9a-f]*:[0-9a-f]{32}$/;
+
+/**
+ * Decrypts a stored credential, or returns it unchanged when it is not ciphertext. Credentials saved before they were
+ * encrypted are still plaintext; they become ciphertext the next time the connection is saved.
+ */
+export function decryptStoredSecret(value: string): string {
+  return CIPHERTEXT.test(value) ? decryptSecret(value) : value;
+}

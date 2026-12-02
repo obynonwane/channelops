@@ -23,6 +23,8 @@ vi.mock('../middleware/org-context.js', () => ({
 }));
 
 const { crmRoute } = await import('../routes/crm.js');
+const { generateOAuthState, verifyOAuthState } = await import('../lib/oauth-state.js');
+const { encryptSecret, decryptSecret } = await import('../lib/secrets.js');
 const app = new Hono().route('/api/crm', crmRoute);
 const send = (method: string, path: string, body?: unknown) =>
   app.request(`/api/crm${path}`, {
@@ -85,11 +87,14 @@ describe('connecting', () => {
     expect((await send('POST', '/airtable/connect', { accessToken: 't', baseId: 'b', tableName: 'T' })).status).toBe(
       200,
     );
+    const stored = valuesOf(calls) as { meta: Record<string, string> };
+    expect(stored.meta['access_token']).not.toBe('t');
+    expect(decryptSecret(stored.meta['access_token']!)).toBe('t');
     expect(valuesOf(calls)).toEqual({
       orgId: 'org-1',
       provider: 'airtable',
       status: 'connected',
-      meta: { access_token: 't', base_id: 'b', table_name: 'T' },
+      meta: { access_token: stored.meta['access_token'], base_id: 'b', table_name: 'T' },
     });
     expect(calls.some(([m]) => m === 'onConflictDoUpdate')).toBe(true);
   });
@@ -105,7 +110,8 @@ describe('connecting', () => {
     const url = new URL(body.authUrl);
     expect(url.hostname).toBe('app.hubspot.com');
     expect(url.searchParams.get('client_id')).toBe('hub-id');
-    expect(url.searchParams.get('state')).toBe('org-1');
+    expect(verifyOAuthState(url.searchParams.get('state') ?? '', 'user-1')).toBe(true);
+    expect(verifyOAuthState(url.searchParams.get('state') ?? '', 'user-2')).toBe(false);
     expect(valuesOf(calls)).toEqual({ orgId: 'org-1', provider: 'hubspot', status: 'pending' });
     expect(setOf(calls)).toBeUndefined();
   });
@@ -113,17 +119,23 @@ describe('connecting', () => {
 
 describe('OAuth callback', () => {
   const callback = (query: string, provider = 'hubspot') => send('GET', `/${provider}/callback${query}`);
+  const state = () => generateOAuthState('user-1');
 
   it('rejects an unknown provider and a missing code or state', async () => {
-    expect((await callback('?code=x&state=org-1', 'zendesk')).status).toBe(400);
-    expect((await callback('?state=org-1')).status).toBe(400);
+    expect((await callback(`?code=x&state=${state()}`, 'zendesk')).status).toBe(400);
+    expect((await callback(`?state=${state()}`)).status).toBe(400);
     expect((await callback('?code=x')).status).toBe(400);
   });
 
-  it("refuses a state that is another organisation's id, contacting the provider and changing nothing", async () => {
+  it.each([
+    ['a plain organisation id, even the caller’s own', 'org-1'],
+    ['another organisation’s id', 'org-other'],
+    ['a state signed for a different user', generateOAuthState('user-2')],
+    ['a state with a forged signature', Buffer.from('user-1:' + Date.now() + ':deadbeef').toString('base64url')],
+  ])('refuses %s as state, contacting the provider and changing nothing', async (_label, badState) => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
-    const res = await callback('?code=abc&state=org-other');
+    const res = await callback(`?code=abc&state=${badState}`);
     expect(res.status).toBe(400);
     expect(fetchMock).not.toHaveBeenCalled();
     expect(insert).not.toHaveBeenCalled();
@@ -134,27 +146,25 @@ describe('OAuth callback', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce({ json: async () => ({ access_token: 'tok' }) }));
     const { builder, calls } = chain(undefined);
     insert.mockReturnValueOnce(builder);
-    const res = await callback('?code=abc&state=org-1');
+    const res = await callback(`?code=abc&state=${state()}`);
     expect(location(res)).toBe('https://app.example.com/settings/crm?connected=hubspot');
-    expect(valuesOf(calls)).toEqual({
-      orgId: 'org-1',
-      provider: 'hubspot',
-      status: 'connected',
-      meta: { access_token: 'tok' },
-    });
+    const stored = valuesOf(calls) as { meta: { access_token: string } };
+    expect(stored.meta.access_token).not.toBe('tok');
+    expect(decryptSecret(stored.meta.access_token)).toBe('tok');
+    expect(valuesOf(calls)).toMatchObject({ orgId: 'org-1', provider: 'hubspot', status: 'connected' });
   });
 
   it('marks the connection as failed when the provider gives no token or errors', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce({ json: async () => ({}) }));
     const noToken = chain(undefined);
     update.mockReturnValueOnce(noToken.builder);
-    expect(location(await callback('?code=abc&state=org-1'))).toContain('error=no_token');
+    expect(location(await callback(`?code=abc&state=${state()}`))).toContain('error=no_token');
     expect(setOf(noToken.calls)).toEqual({ status: 'error' });
 
     vi.stubGlobal('fetch', vi.fn().mockRejectedValueOnce(new Error('network')));
     const failed = chain(undefined);
     update.mockReturnValueOnce(failed.builder);
-    expect(location(await callback('?code=abc&state=org-1'))).toContain('error=oauth_failed');
+    expect(location(await callback(`?code=abc&state=${state()}`))).toContain('error=oauth_failed');
     expect(setOf(failed.calls)).toEqual({ status: 'error' });
     expect(insert).not.toHaveBeenCalled();
   });
@@ -164,7 +174,7 @@ describe('OAuth callback', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce({ json: async () => ({ access_token: 'tok' }) }));
     const { builder, calls } = chain(undefined);
     insert.mockReturnValueOnce(builder);
-    const res = await callback('?code=abc&state=org-1', 'notion');
+    const res = await callback(`?code=abc&state=${state()}`, 'notion');
     expect(location(res)).toBe('https://app.example.com/settings/crm/notion/pick');
     expect(valuesOf(calls)).toMatchObject({ status: 'pending' });
   });
@@ -172,6 +182,18 @@ describe('OAuth callback', () => {
 
 describe('Notion database choice', () => {
   const connected = { meta: { access_token: 'tok', other: 1 } };
+
+  it('reads a stored token that is encrypted, and still one stored before tokens were encrypted', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ results: [] }) });
+    vi.stubGlobal('fetch', fetchMock);
+    q.crmConnections.findFirst.mockResolvedValueOnce({ meta: { access_token: encryptSecret('secret-tok') } });
+    await send('GET', '/notion/databases');
+    q.crmConnections.findFirst.mockResolvedValueOnce({ meta: { access_token: 'legacy-plain-tok' } });
+    await send('GET', '/notion/databases');
+    expect(
+      fetchMock.mock.calls.map((c) => (c[1] as { headers: Record<string, string> }).headers['Authorization']),
+    ).toEqual(['Bearer secret-tok', 'Bearer legacy-plain-tok']);
+  });
 
   it('lists the databases the token can see', async () => {
     q.crmConnections.findFirst.mockResolvedValueOnce(undefined);

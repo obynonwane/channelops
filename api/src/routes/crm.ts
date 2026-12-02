@@ -13,6 +13,8 @@ import {
   upsertCrmConnection,
 } from '../repositories/crm-connections.js';
 import { orgContext } from '../middleware/org-context.js';
+import { generateOAuthState, verifyOAuthState } from '../lib/oauth-state.js';
+import { decryptStoredSecret, encryptSecret } from '../lib/secrets.js';
 import type { HonoEnv } from '../hono-types.js';
 
 const crmSyncQueue = new Queue('crm-sync', {
@@ -22,7 +24,7 @@ const crmSyncQueue = new Queue('crm-sync', {
 const PROVIDERS = ['hubspot', 'salesforce', 'pipedrive', 'attio', 'notion'] as const;
 type Provider = (typeof PROVIDERS)[number];
 
-function getOAuthConfig(provider: Provider, orgId: string): { authUrl: string } | null {
+function getOAuthConfig(provider: Provider, state: string): { authUrl: string } | null {
   const appUrl = process.env['APP_URL'] ?? 'http://localhost:3000';
   const redirectUri = `${appUrl}/api/crm/${provider}/callback`;
 
@@ -33,7 +35,7 @@ function getOAuthConfig(provider: Provider, orgId: string): { authUrl: string } 
     url.searchParams.set('client_id', clientId);
     url.searchParams.set('scope', 'crm.objects.contacts.read crm.objects.companies.read');
     url.searchParams.set('redirect_uri', redirectUri);
-    url.searchParams.set('state', orgId);
+    url.searchParams.set('state', state);
     return { authUrl: url.toString() };
   }
 
@@ -44,7 +46,7 @@ function getOAuthConfig(provider: Provider, orgId: string): { authUrl: string } 
     url.searchParams.set('response_type', 'code');
     url.searchParams.set('client_id', clientId);
     url.searchParams.set('redirect_uri', redirectUri);
-    url.searchParams.set('state', orgId);
+    url.searchParams.set('state', state);
     return { authUrl: url.toString() };
   }
 
@@ -54,7 +56,7 @@ function getOAuthConfig(provider: Provider, orgId: string): { authUrl: string } 
     const url = new URL('https://oauth.pipedrive.com/oauth/authorize');
     url.searchParams.set('client_id', clientId);
     url.searchParams.set('redirect_uri', redirectUri);
-    url.searchParams.set('state', orgId);
+    url.searchParams.set('state', state);
     return { authUrl: url.toString() };
   }
 
@@ -65,7 +67,7 @@ function getOAuthConfig(provider: Provider, orgId: string): { authUrl: string } 
     url.searchParams.set('client_id', clientId);
     url.searchParams.set('redirect_uri', redirectUri);
     url.searchParams.set('response_type', 'code');
-    url.searchParams.set('state', orgId);
+    url.searchParams.set('state', state);
     return { authUrl: url.toString() };
   }
 
@@ -77,7 +79,7 @@ function getOAuthConfig(provider: Provider, orgId: string): { authUrl: string } 
     url.searchParams.set('redirect_uri', redirectUri);
     url.searchParams.set('response_type', 'code');
     url.searchParams.set('owner', 'user');
-    url.searchParams.set('state', orgId);
+    url.searchParams.set('state', state);
     return { authUrl: url.toString() };
   }
 
@@ -125,7 +127,7 @@ crmRoute.post('/airtable/connect', zValidator('json', airtableConnectSchema), as
   }
 
   await upsertCrmConnection(db, orgId, 'airtable', 'connected', {
-    access_token: accessToken,
+    access_token: encryptSecret(accessToken),
     base_id: baseId,
     table_name: tableName,
   });
@@ -147,7 +149,7 @@ crmRoute.post('/:provider/connect', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
-  const config = getOAuthConfig(provider, orgId);
+  const config = getOAuthConfig(provider, generateOAuthState(c.get('userId')));
   if (!config) {
     return c.json({ error: `${provider} OAuth credentials not configured on this server` }, 503);
   }
@@ -167,11 +169,12 @@ crmRoute.get('/:provider/callback', async (c) => {
   const { provider } = result.data;
 
   const code = c.req.query('code');
-  const orgId = c.req.query('state');
-  if (!code || !orgId) return c.json({ error: 'Missing code or state' }, 400);
-  // The state is the organisation that started the connection. It must be the caller's own, or one organisation could
-  // replace another's CRM connection.
-  if (orgId !== c.get('orgId')) return c.json({ error: 'Invalid state' }, 400);
+  const state = c.req.query('state');
+  if (!code || !state) return c.json({ error: 'Missing code or state' }, 400);
+  // The state is signed for the user who started the connection, so only that user's own sign-in can complete it, and
+  // the connection always lands on that user's organisation.
+  if (!verifyOAuthState(state, c.get('userId'))) return c.json({ error: 'Invalid state' }, 400);
+  const orgId = c.get('orgId');
 
   const db = getDb();
   const appUrl = process.env['APP_URL'] ?? 'http://localhost:3000';
@@ -268,7 +271,7 @@ crmRoute.get('/:provider/callback', async (c) => {
 
   // Notion stays 'pending' until a database is selected; others are fully connected
   await upsertCrmConnection(db, orgId, provider, provider === 'notion' ? 'pending' : 'connected', {
-    access_token: accessToken,
+    access_token: encryptSecret(accessToken),
   });
 
   if (provider === 'notion') {
@@ -288,8 +291,9 @@ crmRoute.get('/notion/databases', async (c) => {
   if (!conn) return c.json({ error: 'Notion not connected' }, 404);
 
   const meta = conn.meta as Record<string, unknown> | null;
-  const accessToken = meta?.['access_token'];
-  if (typeof accessToken !== 'string') return c.json({ error: 'Missing token' }, 400);
+  const storedToken = meta?.['access_token'];
+  if (typeof storedToken !== 'string') return c.json({ error: 'Missing token' }, 400);
+  const accessToken = decryptStoredSecret(storedToken);
 
   const res = await fetch('https://api.notion.com/v1/search', {
     method: 'POST',

@@ -482,3 +482,13 @@ list_partners, list_spaces; `write:announcements`: create_announcement, submit_f
 -32001) before any query, and `tools/list` shows only the tools the key may call. Before, scopes were stored and never read, so a key made read-only could still create announcements and
 submit them for approval. The space ownership check from the earlier part of this issue was already in place. Tests that fail on the old code: the four "API key scopes" cases in
 `mcp-route.test.ts`. Existing keys keep working for the tools their scopes cover; a key that only has `read:reminders` or `write:reminders` can no longer call any MCP tool.
+
+## Security fix: CRM OAuth state is signed, and CRM tokens are encrypted (#159)
+
+- The OAuth `state` was the organisation id, so a signed-in user could finish a CRM connection onto another organisation if they knew its id (the earlier partial fix only required the id to equal the
+  caller's own). It is now `generateOAuthState(userId)`: signed, valid 10 minutes, and accepted only for the same signed-in user, who lands on their own organisation. A plain organisation id,
+  another user's state and a forged signature are all refused before the provider is contacted.
+- `crm_connections.meta.access_token` (OAuth tokens and Airtable personal access tokens) is stored with `encryptSecret`, like the chat connectors. `decryptStoredSecret` (api) and `readToken`
+  (worker `crm-sync`) decrypt it and pass plaintext through unchanged, so connections saved before this change keep working and become encrypted the next time they are connected.
+- Not done: single-use state (the state is stateless and can be replayed within its 10 minutes by the same user, who can only attach their own CRM to their own organisation).
+- Tests that fail on the old code: `crm-route.test.ts` (plain/foreign/forged state, encrypted storage, reading both forms) and the new worker `crm-sync-token.test.ts`.

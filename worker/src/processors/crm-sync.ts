@@ -6,7 +6,7 @@
  */
 
 import { eq, and } from 'drizzle-orm';
-import { createDb, crmConnections, partners } from '../db/index.js';
+import { createDb, crmConnections, decryptSecret, partners } from '../db/index.js';
 import type { Db } from '../db/client.js';
 
 export type CrmSyncJob = {
@@ -103,13 +103,21 @@ async function fetchAttio(accessToken: string): Promise<PartnerRecord[]> {
   });
 }
 
+const CIPHERTEXT = /^[0-9a-f]{24}:[0-9a-f]*:[0-9a-f]{32}$/;
+
+/** Decrypts a stored token, or returns it as is when it was saved before tokens were encrypted. */
+function readToken(value: string): string {
+  return CIPHERTEXT.test(value) ? decryptSecret(value) : value;
+}
+
 async function fetchAirtable(meta: Record<string, unknown>): Promise<PartnerRecord[]> {
-  const accessToken = meta['access_token'];
+  const storedToken = meta['access_token'];
   const baseId = meta['base_id'];
   const tableName = meta['table_name'];
-  if (typeof accessToken !== 'string' || typeof baseId !== 'string' || typeof tableName !== 'string') {
+  if (typeof storedToken !== 'string' || typeof baseId !== 'string' || typeof tableName !== 'string') {
     throw new Error('Airtable connection missing required meta fields');
   }
+  const accessToken = readToken(storedToken);
 
   const res = await fetch(
     `https://api.airtable.com/v0/${encodeURIComponent(baseId)}/${encodeURIComponent(tableName)}?maxRecords=200`,
@@ -135,11 +143,12 @@ async function fetchAirtable(meta: Record<string, unknown>): Promise<PartnerReco
 }
 
 async function fetchNotion(meta: Record<string, unknown>): Promise<PartnerRecord[]> {
-  const accessToken = meta['access_token'];
+  const storedToken = meta['access_token'];
   const databaseId = meta['database_id'];
-  if (typeof accessToken !== 'string' || typeof databaseId !== 'string') {
+  if (typeof storedToken !== 'string' || typeof databaseId !== 'string') {
     throw new Error('Notion connection missing access_token or database_id');
   }
+  const accessToken = readToken(storedToken);
 
   const res = await fetch(`https://api.notion.com/v1/databases/${databaseId}/query`, {
     method: 'POST',
@@ -221,12 +230,13 @@ export async function processCrmSync(data: CrmSyncJob): Promise<void> {
   }
 
   const meta: Record<string, unknown> = (conn.meta as Record<string, unknown> | null) ?? {};
-  const accessToken = meta['access_token'];
-  if (typeof accessToken !== 'string') {
+  const storedToken = meta['access_token'];
+  if (typeof storedToken !== 'string') {
     console.error(`[crm-sync] no access_token for connection ${connectionId}`);
     await db.update(crmConnections).set({ status: 'error' }).where(eq(crmConnections.id, connectionId));
     return;
   }
+  const accessToken = readToken(storedToken);
 
   let records: PartnerRecord[];
   try {
