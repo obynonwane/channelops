@@ -16,6 +16,26 @@ import {
 } from '../db/index.js';
 import { webAppUrl } from '../lib/web-app-url.js';
 
+export async function createLinearTicket(opts: {
+  teamId: string;
+  partnerName: string;
+  announcementTitle: string;
+  announcementUrl: string;
+}): Promise<string | null> {
+  const linearKey = process.env['LINEAR_API_KEY'];
+  if (!linearKey) return null;
+  const { teamId, partnerName, announcementTitle, announcementUrl } = opts;
+  const query = `mutation { issueCreate(input: { title: "Ack escalation: ${partnerName} — ${announcementTitle}", description: "Partner ${partnerName} has not acknowledged announcement '${announcementTitle}'. View: ${announcementUrl}", teamId: "${teamId}" }) { issue { url } } }`;
+  const res = await fetch('https://api.linear.app/graphql', {
+    method: 'POST',
+    headers: { Authorization: linearKey, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ query }),
+  }).catch(() => null);
+  if (!res?.ok) return null;
+  const json = (await res.json()) as { data?: { issueCreate?: { issue?: { url?: string } } } };
+  return json.data?.issueCreate?.issue?.url ?? null;
+}
+
 export async function processAckEscalation(): Promise<void> {
   const db = createDb(process.env['DATABASE_URL']!);
   const now = new Date();
@@ -94,24 +114,15 @@ export async function processAckEscalation(): Promise<void> {
     for (const { partner } of unconfirmedPartners) {
       if (!partner) continue;
 
-      let ticketUrl: string | null = null;
-      if (config.createTicket && config.ticketProvider === 'linear') {
-        const linearKey = process.env['LINEAR_API_KEY'];
-        if (linearKey && config.ticketProject) {
-          const ticketBody = {
-            query: `mutation { issueCreate(input: { title: "Ack escalation: ${partner.name} — ${ann.title}", description: "Partner ${partner.name} has not acknowledged announcement '${ann.title}'. View: ${appUrl}/announcements/${ann.id}", teamId: "${config.ticketProject}" }) { issue { url } } }`,
-          };
-          const res = await fetch('https://api.linear.app/graphql', {
-            method: 'POST',
-            headers: { Authorization: linearKey, 'Content-Type': 'application/json' },
-            body: JSON.stringify(ticketBody),
-          }).catch(() => null);
-          if (res?.ok) {
-            const json = (await res.json()) as { data?: { issueCreate?: { issue?: { url?: string } } } };
-            ticketUrl = json.data?.issueCreate?.issue?.url ?? null;
-          }
-        }
-      }
+      const ticketUrl =
+        config.createTicket && config.ticketProvider === 'linear' && config.ticketProject
+          ? await createLinearTicket({
+              teamId: config.ticketProject,
+              partnerName: partner.name,
+              announcementTitle: ann.title,
+              announcementUrl: `${appUrl}/announcements/${ann.id}`,
+            })
+          : null;
 
       await db
         .insert(ackEscalationEvents)

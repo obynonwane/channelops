@@ -66,10 +66,12 @@ export async function processCorrection(data: CorrectionJob): Promise<void> {
         row.messageId
       ) {
         await editMessage(
-          channel.platform,
-          encryptedToken,
-          channel.externalId,
-          row.messageId,
+          {
+            platform: channel.platform,
+            encryptedToken,
+            channelId: channel.externalId,
+            messageId: row.messageId,
+          },
           correction.correctedSource,
           conn.meta as Record<string, unknown>,
         );
@@ -101,13 +103,11 @@ export async function processCorrection(data: CorrectionJob): Promise<void> {
 }
 
 async function editMessage(
-  platform: string,
-  encryptedToken: string,
-  channelId: string,
-  messageId: string,
+  target: { platform: string; encryptedToken: string; channelId: string; messageId: string },
   correctedSource: string,
   meta: Record<string, unknown>,
 ): Promise<void> {
+  const { platform, encryptedToken, channelId, messageId } = target;
   const token = encryptedToken ? decryptSecret(encryptedToken) : (process.env['TELEGRAM_BOT_TOKEN'] ?? '');
 
   if (platform === 'slack') {

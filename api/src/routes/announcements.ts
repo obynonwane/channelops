@@ -331,7 +331,7 @@ announcementsRoute.post('/:id/approve', async (c) => {
   const db = getDb();
 
   try {
-    const result = await castApprovalVote(db, id, orgId, userId, 'approved');
+    const result = await castApprovalVote(db, id, orgId, { approverId: userId, vote: 'approved' });
     const ann = await getAnnouncement(db, id, orgId);
     await logActivity(db, {
       orgId,
@@ -382,7 +382,7 @@ announcementsRoute.post('/:id/reject', zValidator('json', rejectSchema), async (
   const { note } = c.req.valid('json');
 
   try {
-    const result = await castApprovalVote(db, id, orgId, userId, 'rejected', note);
+    const result = await castApprovalVote(db, id, orgId, { approverId: userId, vote: 'rejected', note });
     const ann = await getAnnouncement(db, id, orgId);
     await logActivity(db, {
       orgId,

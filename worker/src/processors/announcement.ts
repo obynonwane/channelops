@@ -23,6 +23,7 @@ import {
   spaces,
   orgEmailDomains,
 } from '../db/index.js';
+import type { Db } from '../db/client.js';
 import { channelDispatchQueue } from '../queues/index.js';
 import { getSystemSetting } from '../db/index.js';
 
@@ -55,6 +56,50 @@ import { sendRocketchatMessage } from '../senders/rocketchat.js';
 import { webAppUrl } from '../lib/web-app-url.js';
 
 export type { DispatchJob };
+
+export async function handleExpiredWhatsAppSession(
+  db: Db,
+  ctx: {
+    session: typeof whatsappSessions.$inferSelect;
+    conn: typeof platformConnections.$inferSelect;
+    channel: typeof channels.$inferSelect;
+    payload: { title: string };
+    encryptedToken: string;
+    announcementId: string;
+  },
+): Promise<void> {
+  const { session, conn, channel, payload, encryptedToken, announcementId } = ctx;
+  const logRow = and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channel.id));
+  if (!session.fallbackTemplateId) {
+    await db
+      .update(deliveryLog)
+      .set({ status: 'failed', error: 'WhatsApp session expired — renew in platform connections' })
+      .where(logRow);
+    return;
+  }
+  const phoneNumberId = (conn.meta as Record<string, string> | null)?.['phoneNumberId'] ?? '';
+  const res = await fetch(`https://graph.facebook.com/v18.0/${phoneNumberId}/messages`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${encryptedToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      messaging_product: 'whatsapp',
+      to: channel.externalId,
+      type: 'template',
+      template: {
+        name: session.fallbackTemplateId,
+        language: { code: 'en_US' },
+        components: [{ type: 'body', parameters: [{ type: 'text', text: payload.title }] }],
+      },
+    }),
+  });
+  if (!res.ok) throw new Error(`WhatsApp template fallback failed: ${await res.text()}`);
+  const json = (await res.json()) as { messages?: Array<{ id: string }> };
+  const messageId = json.messages?.[0]?.id ?? '';
+  await db
+    .update(deliveryLog)
+    .set({ status: 'sent', sentAt: new Date(), messageId, error: 'Fallback template used (session expired)' })
+    .where(logRow);
+}
 
 export async function processAnnouncement(data: DispatchJob): Promise<void> {
   const db = createDb(process.env['DATABASE_URL']!);
@@ -247,35 +292,7 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
           where: eq(whatsappSessions.channelId, channel.id),
         });
         if (session?.sessionExpiresAt && session.sessionExpiresAt < new Date()) {
-          if (session.fallbackTemplateId) {
-            const phoneNumberId = (conn.meta as Record<string, string> | null)?.['phoneNumberId'] ?? '';
-            const res = await fetch(`https://graph.facebook.com/v18.0/${phoneNumberId}/messages`, {
-              method: 'POST',
-              headers: { Authorization: `Bearer ${encryptedToken}`, 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                messaging_product: 'whatsapp',
-                to: channel.externalId,
-                type: 'template',
-                template: {
-                  name: session.fallbackTemplateId,
-                  language: { code: 'en_US' },
-                  components: [{ type: 'body', parameters: [{ type: 'text', text: payload.title }] }],
-                },
-              }),
-            });
-            if (!res.ok) throw new Error(`WhatsApp template fallback failed: ${await res.text()}`);
-            const json = (await res.json()) as { messages?: Array<{ id: string }> };
-            messageId = json.messages?.[0]?.id ?? '';
-            await db
-              .update(deliveryLog)
-              .set({ status: 'sent', sentAt: new Date(), messageId, error: 'Fallback template used (session expired)' })
-              .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channel.id)));
-            continue;
-          }
-          await db
-            .update(deliveryLog)
-            .set({ status: 'failed', error: 'WhatsApp session expired — renew in platform connections' })
-            .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channel.id)));
+          await handleExpiredWhatsAppSession(db, { session, conn, channel, payload, encryptedToken, announcementId });
           continue;
         }
         const phoneNumberId = (conn.meta as Record<string, string> | null)?.['phoneNumberId'] ?? '';
@@ -293,12 +310,10 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
         const fromNumber = smsMeta?.['fromNumber'] ?? '';
         if (!accountSid || !fromNumber) throw new Error('SMS connection missing accountSid or fromNumber');
         ({ messageId } = await sendSmsMessage(
-          accountSid,
-          encryptedToken,
-          fromNumber,
+          { accountSid, encryptedAuthToken: encryptedToken, fromNumber },
           channel.externalId,
           payload,
-          orgName,
+          { orgName },
         ));
       } else if (channel.platform === 'email') {
         // Resolve sender: announcement override → space config → org primary domain → connection fallback
@@ -353,10 +368,7 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
           fromName,
           channel.externalId,
           { ...payload, ...(announcement.emailSubject != null && { subject: announcement.emailSubject }) },
-          branding.emailFromName,
-          announcement.orgId,
-          branding,
-          ackToken,
+          { orgFromName: branding.emailFromName, orgId: announcement.orgId, branding, ackToken },
         ));
       } else if (channel.platform === 'line') {
         ({ messageId } = await sendLineMessage(encryptedToken, channel.externalId, payload, orgName));

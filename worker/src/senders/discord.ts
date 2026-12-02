@@ -6,6 +6,25 @@ const EMBED_COLOR = 0xc84000;
 // Ack reaction emoji — white check mark (✅)
 const ACK_REACTION = '%E2%9C%85';
 
+async function buildAttachmentForm(embed: Record<string, unknown>, attachments: string[]): Promise<FormData> {
+  const form = new FormData();
+  form.append('payload_json', JSON.stringify({ embeds: [embed] }));
+  let idx = 0;
+  for (const url of attachments) {
+    try {
+      const fileRes = await safeFetch(url, { maxBytes: 25_000_000 });
+      if (!fileRes.ok) continue;
+      const blob = await fileRes.blob();
+      const filename = url.split('/').pop() ?? `attachment_${idx}`;
+      form.append(`files[${idx}]`, blob, filename);
+      idx++;
+    } catch {
+      // Skip failed downloads
+    }
+  }
+  return form;
+}
+
 export async function sendDiscordMessage(
   encryptedTokenOrWebhookUrl: string,
   channelExternalId: string,
@@ -32,21 +51,7 @@ export async function sendDiscordMessage(
   if (payload.isWebhookMode) {
     // Webhook mode: POST to the webhook URL directly (send-only, no bot token)
     if (attachments.length > 0) {
-      const form = new FormData();
-      form.append('payload_json', JSON.stringify({ embeds: [embed] }));
-      let idx = 0;
-      for (const url of attachments) {
-        try {
-          const fileRes = await safeFetch(url, { maxBytes: 25_000_000 });
-          if (!fileRes.ok) continue;
-          const blob = await fileRes.blob();
-          const filename = url.split('/').pop() ?? `attachment_${idx}`;
-          form.append(`files[${idx}]`, blob, filename);
-          idx++;
-        } catch {
-          // Skip failed downloads
-        }
-      }
+      const form = await buildAttachmentForm(embed, attachments);
       res = await safeFetch(secret, { method: 'POST', body: form, maxBytes: 1_000_000 });
     } else {
       res = await safeFetch(secret, {
@@ -59,21 +64,7 @@ export async function sendDiscordMessage(
     // Full bot mode: POST to channel via bot token
     const botToken = secret;
     if (attachments.length > 0) {
-      const form = new FormData();
-      form.append('payload_json', JSON.stringify({ embeds: [embed] }));
-      let idx = 0;
-      for (const url of attachments) {
-        try {
-          const fileRes = await safeFetch(url, { maxBytes: 25_000_000 });
-          if (!fileRes.ok) continue;
-          const blob = await fileRes.blob();
-          const filename = url.split('/').pop() ?? `attachment_${idx}`;
-          form.append(`files[${idx}]`, blob, filename);
-          idx++;
-        } catch {
-          // Skip failed downloads
-        }
-      }
+      const form = await buildAttachmentForm(embed, attachments);
       res = await fetch(`https://discord.com/api/v10/channels/${channelExternalId}/messages`, {
         method: 'POST',
         headers: { Authorization: `Bot ${botToken}` },
