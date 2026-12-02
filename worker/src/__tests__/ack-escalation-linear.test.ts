@@ -49,4 +49,26 @@ describe('createLinearTicket', () => {
     mockFetch.mockResolvedValue({ ok: true, json: async () => ({ data: { issueCreate: null } }) });
     expect(await createLinearTicket(opts)).toBeNull();
   });
+
+  it('sends the partner and announcement names as variables, so a quote in a name cannot break the query', async () => {
+    mockFetch.mockResolvedValue({ ok: true, json: async () => ({ data: { issueCreate: { issue: { url: 'u' } } } }) });
+    await createLinearTicket({ ...opts, partnerName: 'Acme "North"', announcementTitle: 'a\\b' });
+    const body = JSON.parse(String((mockFetch.mock.calls[0] as [string, RequestInit])[1].body)) as {
+      query: string;
+      variables: { input: { title: string; description: string; teamId: string } };
+    };
+    expect(body.query).not.toContain('Acme');
+    expect(body.variables.input.title).toBe('Ack escalation: Acme "North" — a\\b');
+    expect(body.variables.input.teamId).toBe('team-1');
+  });
+
+  it('returns null when the answer is not JSON', async () => {
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: async () => {
+        throw new SyntaxError('Unexpected token <');
+      },
+    });
+    expect(await createLinearTicket(opts)).toBeNull();
+  });
 });
