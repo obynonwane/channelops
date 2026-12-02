@@ -85,8 +85,8 @@ apps/api/src/
 
 Routes handle HTTP only. Services hold all logic. Repositories hold all queries.
 This is non-negotiable from commit one. The repository conventions (required `orgId` on every tenant query, staff
-queries in `repositories/admin/`) are in `docs/adr/0017-repositories-own-queries-and-tenant-scope.md`; the routes that
-still query directly are being moved one batch at a time (`docs/work/DEV-076-routes-through-repositories/`).
+queries in `repositories/admin/`) are in `docs/adr/0017-repositories-own-queries-and-tenant-scope.md`. A route that
+imports `drizzle-orm` or the `db` folder fails lint (`api/eslint.config.mjs`).
 
 ### Why Better Auth over Clerk/Auth0
 
@@ -279,8 +279,8 @@ in Phase 2.
 ### Design principles and how they are enforced
 
 The principles and which ones are strict or goals are in `docs/adr/0016-enforce-design-principles-in-ci.md`. In short:
-no import cycles, no `any` and no imports across app folders fail CI (`npm run lint` in each app). File size
-(500 lines), function complexity and routes that import the database are warnings held at a ceiling:
+no import cycles, no `any`, no imports across app folders and no route that imports the database fail CI (`npm run lint`
+in each app). File size (500 lines) and function complexity are warnings held at a ceiling:
 each app's lint script runs `eslint . --max-warnings N`. **Never raise N to make a build pass.** A change that
 removes warnings lowers N in the same pull request. The measured counts are in
 `docs/work/DEV-074-enforce-design-principles/notes/baseline.md`.

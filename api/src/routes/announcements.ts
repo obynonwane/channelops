@@ -3,12 +3,11 @@ import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { getDb } from '../database.js';
 import { correctionQueue, channelDispatchQueue } from '../queues.js';
-import { getSystemSetting } from '../db/index.js';
 import { orgContext } from '../middleware/org-context.js';
 import { logActivity } from '../services/activity.js';
 import { sendEmail } from '../services/mailer.js';
 import { announcementApprovedEmail, announcementRejectedEmail } from '../services/email-templates.js';
-import { getAppName, getLogoUrl } from '../db/lib/system-settings.js';
+import { getAppName, getLogoUrl, getSystemSetting } from '../repositories/system-settings.js';
 import {
   createDraft,
   formatAnnouncement,

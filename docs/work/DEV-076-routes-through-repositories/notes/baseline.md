@@ -80,3 +80,5 @@ LINE, Viber, SMS, WhatsApp, Slack and Telegram connector routes moved (B14). Lin
 `byok`, `scim` and `whatsapp-templates` moved (B14d). Lint ceiling 103 to 97.
 
 `ack`, `conversations` and `inbound-webhooks` moved (B15). Lint ceiling 97 to 91.
+
+`announcements` (B16) and the whole of `admin` (B17 to B20) moved. No route imports `drizzle-orm` or the `db` folder any more. Lint ceiling 91 to 84; the route restriction is now an error.

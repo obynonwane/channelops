@@ -395,3 +395,15 @@ moderation remain (B19, B20); the lint ceiling is unchanged until the file is cl
 `admin-flags-billing.test.ts` (8, real database, its own flag rows) was written first and passed on the old code; the flag and override queries moved into
 `repositories/admin/feature-flags.ts`, and the organisation lookups in the billing routes use `getOrgForStaff`. Deletion, impersonation, the approval queue, system settings and
 moderation remain (B20).
+
+## B20: `admin` deletion, impersonation, approval queue, system settings and moderation; rule becomes an error
+
+`admin-staff-actions.test.ts` (7, real database) was written first and passed on the old code; the queries moved into `repositories/admin/staff-actions.ts`. The system-settings
+helpers (`getSystemSetting`, the app name and logo, and the cache invalidation) are now exported from `repositories/system-settings.ts`, which also fixes `announcements.ts`
+(B16 had left it importing those from the `db` folder). `admin.ts` uses `setRlsBypass`.
+
+- No route imports `drizzle-orm` or the `db` folder. The `no-restricted-imports` layering rule for `src/routes` is now an error (it was a warning, as ADR 0017 planned), so a new
+  violation fails CI instead of needing the ceiling. Lint ceiling 89 to 84. `CLAUDE.md` updated. DEV-076 is complete.
+- Findings, not changed here: (1) the dual approval for deleting an organisation compares the requester and reviewer by the `X-Admin-Email` header, which the caller sets, so one
+  holder of the shared super-admin key can approve their own request by sending a different value; (2) invite and reset tokens are stored in plaintext (see B17); (3) approving a
+  deletion runs `delete from orgs` directly, which fails on foreign keys for an organisation with data.
