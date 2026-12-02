@@ -1,5 +1,5 @@
 import { eq, and, ne, asc } from 'drizzle-orm';
-import { spaces, spaceMembers } from '../db/index.js';
+import { spaces, spaceMembers, users } from '../db/index.js';
 import type { Db } from '../db/index.js';
 
 export async function listSpacesForUser(db: Db, userId: string, orgId: string) {
@@ -7,7 +7,9 @@ export async function listSpacesForUser(db: Db, userId: string, orgId: string) {
     where: eq(spaceMembers.userId, userId),
     with: { space: true },
   });
-  return memberships.map((m) => m.space).filter((s) => s.orgId === orgId && s.status === 'active');
+  return memberships
+    .filter((m) => m.space.orgId === orgId && m.space.status === 'active')
+    .map((m) => ({ ...m.space, myRole: m.role }));
 }
 
 export async function getSpace(db: Db, id: string, orgId: string) {
@@ -91,7 +93,10 @@ export async function updateSpaceApprovalSettings(db: Db, orgId: string, id: str
 // Space members have no organisation column: callers check the space's organisation first.
 
 export async function listUserSpaceIds(db: Db, userId: string) {
-  return db.query.spaceMembers.findMany({ where: eq(spaceMembers.userId, userId), columns: { spaceId: true } });
+  return db.query.spaceMembers.findMany({
+    where: eq(spaceMembers.userId, userId),
+    columns: { spaceId: true, role: true },
+  });
 }
 
 export async function listSpaceMembers(db: Db, spaceId: string) {
@@ -102,6 +107,14 @@ export async function getSpaceMember(db: Db, spaceId: string, userId: string) {
   return db.query.spaceMembers.findFirst({
     where: and(eq(spaceMembers.spaceId, spaceId), eq(spaceMembers.userId, userId)),
   });
+}
+
+/** The organisation's people who are not members of the space. */
+export async function listNonMembers(db: Db, orgId: string, spaceId: string) {
+  const members = await listSpaceMembers(db, spaceId);
+  const inSpace = new Set(members.map((m) => m.userId));
+  const everyone = await db.query.users.findMany({ where: eq(users.orgId, orgId) });
+  return everyone.filter((u) => !inSpace.has(u.id));
 }
 
 /** Adds the user to the space with `role`; already being a member is not an error. */

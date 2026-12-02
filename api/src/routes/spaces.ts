@@ -20,6 +20,7 @@ import {
   listNonArchivedSpaces,
   listSpaceMembers,
   listSpacesForUser,
+  listNonMembers,
   listUserSpaceIds,
   removeSpaceMember,
   spaceExistsInOrg,
@@ -51,10 +52,10 @@ spacesRoute.get('/directory', async (c) => {
   const allSpaces = await listActiveSpaces(db, orgId);
 
   const memberships = await listUserSpaceIds(db, userId);
-  const memberSet = new Set(memberships.map((m) => m.spaceId));
+  const roleBySpace = new Map(memberships.map((m) => [m.spaceId, m.role]));
 
   return c.json({
-    spaces: allSpaces.map((s) => ({ ...s, isMember: memberSet.has(s.id) })),
+    spaces: allSpaces.map((s) => ({ ...s, isMember: roleBySpace.has(s.id), myRole: roleBySpace.get(s.id) ?? null })),
   });
 });
 
@@ -215,6 +216,19 @@ spacesRoute.get('/:id/members', async (c) => {
 
   return c.json({ members: result });
 });
+
+// GET /spaces/:id/member-candidates — the organisation's people who could be added to this Space
+spacesRoute.get(
+  '/:id/member-candidates',
+  requireSpaceManager('Only a Space Admin of this Space, an Org Admin or the Org Owner can manage its members'),
+  async (c) => {
+    const db = getDb();
+    const space = await getSpace(db, c.req.param('id'), c.get('orgId'));
+    if (!space) return c.json({ error: 'Not found' }, 404);
+    const candidates = await listNonMembers(db, c.get('orgId'), space.id);
+    return c.json({ users: candidates.map((u) => ({ id: u.id, name: u.name, email: u.email })) });
+  },
+);
 
 const addMemberSchema = z.object({
   userId: z.string().uuid(),
