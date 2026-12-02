@@ -1,6 +1,6 @@
 # 0018. Function length, nesting, parameters, cognitive complexity and copied code are limited in CI
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-02
 - Issue: #165
 

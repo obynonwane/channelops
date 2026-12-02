@@ -51,6 +51,18 @@ The 12 offenders PR 1 fixes: api `routes/connectors/slack.ts:276` (depth), `repo
 `senders/discord.ts:41` and `:68` (depth), `processors/correction.ts:103`, `senders/email.ts:59`, `senders/sms.ts:3` (parameters).
 The 2026-12-02 table above (main at d29d153) is kept for the record. The ceilings in the plan are set from this table.
 
+## Ceilings set when the rules were switched on (PR 2)
+
+| App | Before | New offenders | Ceiling now | Function length limit |
+|---|---|---|---|---|
+| api | 84 | 7 | 91 | 80 |
+| worker | 42 | 10 | 52 | 80 |
+| web | 121 | 89 | 210 | 200 |
+| admin | 19 | 13 | 32 | 200 |
+
+The rise is exactly the count of functions over the new limit, the one-time adoption step the spec allows. The worker has 10, not 11, because
+PR 1's refactor split one long function. `max-depth` and `max-params` are errors, so they add nothing to any ceiling.
+
 ## Commands
 `cd <app> && npx eslint . --rule '{"max-lines-per-function":["warn",{"max":80,"skipBlankLines":true,"skipComments":true}]}' -f json`, then
 count messages whose `ruleId` is `max-lines-per-function` in files that are not under `__tests__` or named `*.test.*`. Same pattern for

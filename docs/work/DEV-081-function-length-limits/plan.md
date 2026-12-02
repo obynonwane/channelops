@@ -73,3 +73,7 @@ switched on, after the DEV-076 pull request has merged, so the numbers are not o
 - 2026-12-02 (PR 1, review): the helpers extracted in this PR had no tests of their own. Added `ack-escalation-linear.test.ts`,
   `whatsapp-dispatch-helpers.test.ts` and attachment cases in `discord-sender.test.ts` (the three helpers are exported for this).
   `ingestSlackMessageEvent` is covered through the route in `slack-events.test.ts`.
+- 2026-12-02 (PR 2): the flat-config block that excludes tests must carry `files: ['src/**/*.{ts,tsx}']`; an `ignores`-only block is a global
+  ignore and would have silenced every rule for tests, and a `**/*.ts` pattern would have matched `next.config.ts`, which has no TypeScript parser.
+- 2026-12-02 (PR 2, review): PR 2 raises the four lint ceilings (api 84 to 91, worker 42 to 52, web 121 to 210, admin 19 to 32) to the measured
+  count of the new rule, the one-time adoption step the spec allows. `CLAUDE.md` did not name that exception; it now does.

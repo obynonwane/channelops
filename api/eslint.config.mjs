@@ -45,4 +45,11 @@ export default tseslint.config(
       'no-restricted-imports': ['error', { patterns: [otherApps, ...layering] }],
     },
   },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['**/__tests__/**', '**/*.test.{ts,tsx}'],
+    rules: {
+      'max-lines-per-function': ['warn', { max: 80, skipBlankLines: true, skipComments: true }],
+    },
+  },
 );
