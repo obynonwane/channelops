@@ -389,3 +389,9 @@ and follows in B18 to B20, so the lint ceiling is unchanged for now.
 `admin-orgs.test.ts` (9, real database) was written first and passed on the old code; the queries moved into `repositories/admin/orgs.ts`. Role gating (support versus super admin),
 suspend and trial pause conflicts, trial extension arithmetic and the audit entries are covered. Flags, billing, deletion, impersonation, the approval queue, system settings and
 moderation remain (B19, B20); the lint ceiling is unchanged until the file is clean.
+
+## B19: `admin` feature flags, organisation overrides and billing actions
+
+`admin-flags-billing.test.ts` (8, real database, its own flag rows) was written first and passed on the old code; the flag and override queries moved into
+`repositories/admin/feature-flags.ts`, and the organisation lookups in the billing routes use `getOrgForStaff`. Deletion, impersonation, the approval queue, system settings and
+moderation remain (B20).

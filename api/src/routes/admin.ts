@@ -68,6 +68,15 @@ import {
   updateOrgForStaff,
   updatePlanConfig,
 } from '../repositories/admin/orgs.js';
+import {
+  deleteOrgFeatureOverride,
+  getFeatureFlag,
+  listFeatureFlags,
+  listOrgFeatureOverrides,
+  listOrgOverrideHistory,
+  setFeatureFlag,
+  upsertOrgFeatureOverride,
+} from '../repositories/admin/feature-flags.js';
 import { invalidateAppNameCache, invalidateLogoUrlCache, getAppName, getLogoUrl } from '../db/lib/system-settings.js';
 import { wrapEmail } from '../services/email-templates.js';
 import { webAppUrl } from '../lib/web-url.js';
@@ -957,7 +966,7 @@ adminRoute.post('/orgs/:id/trial/resume', async (c) => {
 
 adminRoute.get('/feature-flags', async (c) => {
   const db = getDb();
-  const rows = await db.select().from(featureFlags).orderBy(featureFlags.flag, featureFlags.tier);
+  const rows = await listFeatureFlags(db);
   const flagNames = [...new Set(rows.map((r) => r.flag))];
   const tiers = [...new Set(rows.map((r) => r.tier))];
   const flags: Record<string, Record<string, boolean>> = {};
@@ -981,17 +990,10 @@ adminRoute.put('/feature-flags', zValidator('json', flagPutBodySchema), async (c
   const { flag, tier, enabled, reason } = c.req.valid('json');
   const actorEmail = getActorEmail(c);
 
-  const current = await db.query.featureFlags.findFirst({
-    where: and(eq(featureFlags.flag, flag), eq(featureFlags.tier, tier)),
-  });
+  const current = await getFeatureFlag(db, flag, tier);
   if (!current) return c.json({ error: 'Flag/tier not found' }, 404);
 
-  const now = new Date();
-  const [updated] = await db
-    .update(featureFlags)
-    .set({ enabled, updatedBy: actorEmail ?? c.get('adminRole'), updatedAt: now })
-    .where(and(eq(featureFlags.flag, flag), eq(featureFlags.tier, tier)))
-    .returning();
+  const updated = await setFeatureFlag(db, flag, tier, enabled, actorEmail ?? c.get('adminRole'));
 
   await logAction({
     role: c.get('adminRole'),
@@ -1019,17 +1021,10 @@ adminRoute.patch('/feature-flags/:flag/:tier', zValidator('json', flagPatchSchem
   const { enabled, reason } = c.req.valid('json');
   const actorEmail = getActorEmail(c);
 
-  const current = await db.query.featureFlags.findFirst({
-    where: and(eq(featureFlags.flag, flag), eq(featureFlags.tier, tier)),
-  });
+  const current = await getFeatureFlag(db, flag, tier);
   if (!current) return c.json({ error: 'Flag/tier not found' }, 404);
 
-  const now = new Date();
-  const [updated] = await db
-    .update(featureFlags)
-    .set({ enabled, updatedBy: actorEmail ?? c.get('adminRole'), updatedAt: now })
-    .where(and(eq(featureFlags.flag, flag), eq(featureFlags.tier, tier)))
-    .returning();
+  const updated = await setFeatureFlag(db, flag, tier, enabled, actorEmail ?? c.get('adminRole'));
 
   await logAction({
     role: c.get('adminRole'),
@@ -1050,8 +1045,8 @@ adminRoute.patch('/feature-flags/:flag/:tier', zValidator('json', flagPatchSchem
 adminRoute.get('/orgs/:id/feature-flags', async (c) => {
   const db = getDb();
   const orgId = c.req.param('id');
-  const global = await db.select().from(featureFlags).orderBy(featureFlags.flag);
-  const overrides = await db.select().from(orgFeatureOverrides).where(eq(orgFeatureOverrides.orgId, orgId));
+  const global = await listFeatureFlags(db);
+  const overrides = await listOrgFeatureOverrides(db, orgId);
 
   const overrideMap = new Map(overrides.map((o) => [o.flag, o]));
   const merged = global.map((f) => ({
@@ -1077,31 +1072,14 @@ adminRoute.post('/orgs/:id/feature-flags', zValidator('json', orgFlagPostSchema)
   const body = c.req.valid('json');
   const actorEmail = getActorEmail(c) ?? c.get('adminRole');
 
-  const existing = await db.query.orgFeatureOverrides.findFirst({
-    where: and(eq(orgFeatureOverrides.orgId, orgId), eq(orgFeatureOverrides.flag, body.flag)),
-  });
-
-  const values = {
+  const override = await upsertOrgFeatureOverride(db, {
     orgId,
     flag: body.flag,
     enabled: body.enabled,
     reason: body.reason,
     actorEmail,
     ...(body.expiresAt && { expiresAt: new Date(body.expiresAt) }),
-  };
-
-  let override;
-  if (existing) {
-    const [updated] = await db
-      .update(orgFeatureOverrides)
-      .set(values)
-      .where(eq(orgFeatureOverrides.id, existing.id))
-      .returning();
-    override = updated;
-  } else {
-    const [inserted] = await db.insert(orgFeatureOverrides).values(values).returning();
-    override = inserted;
-  }
+  });
 
   await logAction({
     role: c.get('adminRole'),
@@ -1130,24 +1108,14 @@ adminRoute.put('/orgs/:id/feature-flags/:flag', zValidator('json', orgFlagOverri
   const body = c.req.valid('json');
   const actorEmail = getActorEmail(c) ?? c.get('adminRole');
 
-  const existing = await db.query.orgFeatureOverrides.findFirst({
-    where: and(eq(orgFeatureOverrides.orgId, orgId), eq(orgFeatureOverrides.flag, flag)),
-  });
-
-  const values = {
+  await upsertOrgFeatureOverride(db, {
     orgId,
     flag,
     enabled: body.enabled,
     reason: body.reason,
     actorEmail,
     ...(body.expiresAt && { expiresAt: new Date(body.expiresAt) }),
-  };
-
-  if (existing) {
-    await db.update(orgFeatureOverrides).set(values).where(eq(orgFeatureOverrides.id, existing.id));
-  } else {
-    await db.insert(orgFeatureOverrides).values(values);
-  }
+  });
 
   await logAction({
     role: c.get('adminRole'),
@@ -1168,9 +1136,7 @@ adminRoute.delete('/orgs/:id/feature-flags/:flag', async (c) => {
   const orgId = c.req.param('id');
   const flag = c.req.param('flag');
 
-  await db
-    .delete(orgFeatureOverrides)
-    .where(and(eq(orgFeatureOverrides.orgId, orgId), eq(orgFeatureOverrides.flag, flag)));
+  await deleteOrgFeatureOverride(db, orgId, flag);
 
   await logAction({
     role: c.get('adminRole'),
@@ -1189,12 +1155,7 @@ adminRoute.delete('/orgs/:id/feature-flags/:flag', async (c) => {
 adminRoute.get('/orgs/:id/overrides', async (c) => {
   const db = getDb();
   const orgId = c.req.param('id');
-  const rows = await db
-    .select()
-    .from(orgOverrideHistory)
-    .where(eq(orgOverrideHistory.orgId, orgId))
-    .orderBy(desc(orgOverrideHistory.createdAt))
-    .limit(100);
+  const rows = await listOrgOverrideHistory(db, orgId);
   return c.json({ history: rows });
 });
 
@@ -1211,7 +1172,7 @@ adminRoute.post('/orgs/:id/billing/add-credits', zValidator('json', addCreditsSc
   const orgId = c.req.param('id');
   const { amountCents, reason } = c.req.valid('json');
 
-  const org = await db.query.orgs.findFirst({ where: eq(orgs.id, orgId) });
+  const org = await getOrgForStaff(db, orgId);
   if (!org) return c.json({ error: 'Not found' }, 404);
   if (!org.stripeCustomerId) return c.json({ error: 'No Stripe customer on file' }, 422);
 
@@ -1253,7 +1214,7 @@ adminRoute.post('/orgs/:id/billing/waive-overages', zValidator('json', waiveOver
   const orgId = c.req.param('id');
   const { reason } = c.req.valid('json');
 
-  const org = await db.query.orgs.findFirst({ where: eq(orgs.id, orgId) });
+  const org = await getOrgForStaff(db, orgId);
   if (!org) return c.json({ error: 'Not found' }, 404);
 
   await logAction({
@@ -1282,7 +1243,7 @@ adminRoute.post('/orgs/:id/delete', zValidator('json', orgDeleteSchema), async (
   const { reason } = c.req.valid('json');
   const actorEmail = getActorEmail(c) ?? 'superadmin';
 
-  const org = await db.query.orgs.findFirst({ where: eq(orgs.id, orgId) });
+  const org = await getOrgForStaff(db, orgId);
   if (!org) return c.json({ error: 'Not found' }, 404);
   if (org.deleting) return c.json({ error: 'Deletion already queued for this org' }, 409);
 
@@ -1334,7 +1295,7 @@ adminRoute.post('/orgs/:id/impersonate', zValidator('json', impersonateSchema), 
   const { userId, reason } = c.req.valid('json');
   const adminEmail = getActorEmail(c) ?? 'superadmin';
 
-  const org = await db.query.orgs.findFirst({ where: eq(orgs.id, orgId) });
+  const org = await getOrgForStaff(db, orgId);
   if (!org) return c.json({ error: 'Org not found' }, 404);
 
   let targetUserId = userId;
