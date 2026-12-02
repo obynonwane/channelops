@@ -1,3 +1,4 @@
+import { safeFetch } from '../lib/safe-fetch.js';
 import { sendEmail } from '../services/mailer.js';
 import { getOrgCredential } from '../lib/get-org-credentials.js';
 import { webAppUrl } from '../lib/web-app-url.js';
@@ -99,7 +100,7 @@ export async function sendEmailMessage(
   if (payload.attachmentUrls && payload.attachmentUrls.length > 0) {
     for (const url of payload.attachmentUrls) {
       try {
-        const fileRes = await fetch(url);
+        const fileRes = await safeFetch(url, { maxBytes: 25_000_000 });
         if (!fileRes.ok) continue;
         const buffer = Buffer.from(await fileRes.arrayBuffer());
         const filename = url.split('/').pop()?.split('?')[0] ?? 'attachment';

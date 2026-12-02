@@ -1,3 +1,4 @@
+import { safeFetch } from '../lib/safe-fetch.js';
 import { eq, and, lte, gte, desc } from 'drizzle-orm';
 import { createDb, endpointMonitors, endpointMonitorResults, endpointMonitorMaintenanceWindows } from '../db/index.js';
 import { sendEmail } from '../services/mailer.js';
@@ -164,8 +165,6 @@ export async function processEndpointMonitorCheck(data: EndpointMonitorJob): Pro
     finalUrl += (monitor.url.includes('?') ? '&' : '?') + urlSuffix;
   }
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), monitor.timeoutMs);
   const start = Date.now();
 
   let statusCode: number | null = null;
@@ -175,11 +174,13 @@ export async function processEndpointMonitorCheck(data: EndpointMonitorJob): Pro
   let responseBody = '';
 
   try {
-    const res = await fetch(finalUrl, {
+    const res = await safeFetch(finalUrl, {
       method: monitor.method,
       headers,
       ...(monitor.body && monitor.method === 'POST' && { body: monitor.body }),
-      signal: controller.signal,
+      timeoutMs: monitor.timeoutMs,
+      allowHttp: true,
+      followRedirects: true,
     });
     responseTimeMs = Date.now() - start;
     statusCode = res.status;
@@ -193,8 +194,6 @@ export async function processEndpointMonitorCheck(data: EndpointMonitorJob): Pro
     responseTimeMs = Date.now() - start;
     error = err instanceof Error ? err.message : String(err);
     isUp = false;
-  } finally {
-    clearTimeout(timer);
   }
 
   await db.insert(endpointMonitorResults).values({

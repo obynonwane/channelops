@@ -4,6 +4,7 @@
  * Mattermost, Rocket.Chat) receive an edit. All others receive a "CORRECTION: …" follow-up.
  */
 
+import { safeFetch } from '../lib/safe-fetch.js';
 import { eq, and } from 'drizzle-orm';
 import { createDb, announcements, channels, deliveryLog, platformConnections, correctionLog } from '../db/index.js';
 import { WebClient } from '@slack/web-api';
@@ -152,7 +153,7 @@ async function editMessage(
       // Bot Framework webhook path — use the serviceUrl activity update endpoint
       const serviceUrl = (meta['serviceUrl'] as string | undefined) ?? 'https://smba.trafficmanager.net/teams/';
       const conversationId = (meta['conversationId'] as string | undefined) ?? channelId;
-      const res = await fetch(`${serviceUrl}v3/conversations/${conversationId}/activities/${messageId}`, {
+      const res = await safeFetch(`${serviceUrl}v3/conversations/${conversationId}/activities/${messageId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ type: 'message', text: correctedSource }),
@@ -161,7 +162,7 @@ async function editMessage(
     }
   } else if (platform === 'mattermost') {
     const serverUrl = (meta['serverUrl'] as string | undefined) ?? '';
-    const res = await fetch(`${serverUrl}/api/v4/posts/${messageId}`, {
+    const res = await safeFetch(`${serverUrl}/api/v4/posts/${messageId}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify({ id: messageId, message: correctedSource }),
@@ -170,7 +171,7 @@ async function editMessage(
   } else if (platform === 'rocketchat') {
     const serverUrl = (meta['serverUrl'] as string | undefined) ?? '';
     const userId = (meta['userId'] as string | undefined) ?? '';
-    const res = await fetch(`${serverUrl}/api/v1/chat.update`, {
+    const res = await safeFetch(`${serverUrl}/api/v1/chat.update`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Auth-Token': token, 'X-User-Id': userId },
       body: JSON.stringify({ roomId: channelId, msgId: messageId, text: correctedSource }),

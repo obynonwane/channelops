@@ -1,3 +1,4 @@
+import { safeFetch } from '../lib/safe-fetch.js';
 import { refreshTeamsToken } from '../lib/refresh-oauth-token.js';
 
 type SendPayload = { title: string; text: string; attachmentUrls?: string[] };
@@ -115,7 +116,7 @@ async function sendViaWebhook(
     ],
   };
 
-  const res = await fetch(webhookUrl, {
+  const res = await safeFetch(webhookUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(card),

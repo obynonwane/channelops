@@ -503,3 +503,11 @@ Discord's own webhook address (`discord.com`, `discordapp.com`, `ptb.` and `cana
 `ALLOW_PRIVATE_OUTBOUND=1`, as the SSO metadata fetch already does. Tests that fail on the old code: the 17 cases in `ssrf-guard.test.ts`; `safe-fetch.test.ts` covers `safeFetch` itself.
 Also fixed: `email-contacts.test.ts` was missing a mock for the import channel limit added earlier (I had only run the `import*` files then).
 Worker side (monitor checks, senders, attachment downloads) follows in its own commit.
+
+## Security fix: customer-supplied URLs in the worker go through the same guard (#152, worker side)
+
+`worker/src/lib/safe-fetch.ts` (the same guard, inlined as each app is self-contained) now carries: outbound webhook deliveries, endpoint monitor checks (`allowHttp`, GET/HEAD redirects followed
+with each hop checked), the Mattermost, Rocket.Chat, Teams, Google Chat and Discord webhook and server sends, the attachment downloads in the Discord and email senders (up to 25 MB), and the
+message edits that call a Mattermost or Rocket.Chat server or a Teams service URL. Fixed hosts (Slack, Telegram, Meta, Twilio, Microsoft Graph, Discord's API) stay on `fetch`. Tests that fail on
+the old code: `worker/src/__tests__/ssrf-guard.test.ts` (nine sender cases; the two `safeFetch` cases cover the helper); the existing sender tests route `safeFetch` to their stubbed `fetch`.
+`ALLOW_PRIVATE_OUTBOUND=1` (now documented in the worker and deploy env examples) lets a self-hosted install reach a private chat server. #152 is complete.

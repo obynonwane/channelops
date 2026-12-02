@@ -2,6 +2,8 @@
  * Mattermost sender — posts via the Mattermost REST API using a bot token.
  * The bot must be a member of the target channel.
  */
+import { safeFetch } from '../lib/safe-fetch.js';
+
 export async function sendMattermostMessage(
   botToken: string,
   payload: { title: string; text: string; attachmentUrls?: string[] },
@@ -18,7 +20,7 @@ export async function sendMattermostMessage(
 
   if (!serverUrl || !channelId) {
     // Fallback for legacy connections: treat botToken as incoming webhook URL
-    const res = await fetch(botToken, {
+    const res = await safeFetch(botToken, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text: message, username: process.env['APP_NAME'] ?? 'ChannelOps' }),
@@ -30,7 +32,7 @@ export async function sendMattermostMessage(
     return { messageId: `mm-${Date.now()}` };
   }
 
-  const res = await fetch(`${serverUrl}/api/v4/posts`, {
+  const res = await safeFetch(`${serverUrl}/api/v4/posts`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',

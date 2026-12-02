@@ -1,6 +1,8 @@
 /**
  * Rocket.Chat sender — posts via the Rocket.Chat REST API using a bot token + user ID.
  */
+import { safeFetch } from '../lib/safe-fetch.js';
+
 export async function sendRocketchatMessage(
   botToken: string,
   payload: { title: string; text: string; attachmentUrls?: string[] },
@@ -18,7 +20,7 @@ export async function sendRocketchatMessage(
 
   if (!serverUrl || !channelId) {
     // Fallback for legacy connections: treat botToken as incoming webhook URL
-    const res = await fetch(botToken, {
+    const res = await safeFetch(botToken, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text, username: process.env['APP_NAME'] ?? 'ChannelOps' }),
@@ -30,7 +32,7 @@ export async function sendRocketchatMessage(
     return { messageId: `rc-${Date.now()}` };
   }
 
-  const res = await fetch(`${serverUrl}/api/v1/chat.postMessage`, {
+  const res = await safeFetch(`${serverUrl}/api/v1/chat.postMessage`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',

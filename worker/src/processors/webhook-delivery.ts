@@ -4,6 +4,7 @@
  * Retry delays: immediate → 10 min → 1 hr → 6 hr (4 attempts total).
  */
 
+import { safeFetch } from '../lib/safe-fetch.js';
 import { createHmac } from 'crypto';
 import { eq, and } from 'drizzle-orm';
 import { createDb, outboundWebhookDeliveries, outboundWebhooks, getSystemSetting } from '../db/index.js';
@@ -63,7 +64,7 @@ export async function processWebhookDelivery(data: WebhookDeliveryJob): Promise<
   let succeeded = false;
 
   try {
-    const res = await fetch(webhook.url, {
+    const res = await safeFetch(webhook.url, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -73,7 +74,7 @@ export async function processWebhookDelivery(data: WebhookDeliveryJob): Promise<
         'X-ChannelOps-Delivery': deliveryId,
       },
       body,
-      signal: AbortSignal.timeout(10_000),
+      timeoutMs: 10_000,
     });
     responseMs = Date.now() - start;
     responseStatus = res.status;
