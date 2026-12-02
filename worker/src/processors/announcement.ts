@@ -57,7 +57,7 @@ import { webAppUrl } from '../lib/web-app-url.js';
 
 export type { DispatchJob };
 
-async function handleExpiredWhatsAppSession(
+export async function handleExpiredWhatsAppSession(
   db: Db,
   ctx: {
     session: typeof whatsappSessions.$inferSelect;

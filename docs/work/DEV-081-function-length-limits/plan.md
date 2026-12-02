@@ -67,5 +67,13 @@ switched on, after the DEV-076 pull request has merged, so the numbers are not o
   assertions are unchanged; no test was skipped or loosened. All suites pass (api 1,982, worker 187).
 - 2026-12-02 (PR 1): the depth and parameter offenders on the rebased `main` were 1 and 2 in the api (not 2 and 1) and 6 and 3 in the
   worker, 12 in all, listed in `notes/baseline.md`. No `max-lines-per-function` rule or ceiling change is in PR 1.
+- 2026-12-02 (PR 1): the offender counts in the spec (requirement 4) and ADR 0018 (functions over 80 lines: api 9) are the snapshot taken
+  before DEV-076 merged. `notes/baseline.md` holds the current counts (api 1 depth, 2 params and 7 over 80 lines). The spec and ADR are
+  not edited; this entry is the correction.
+- 2026-12-02 (PR 1, review): the helpers extracted in this PR had no tests of their own. Added `ack-escalation-linear.test.ts`,
+  `whatsapp-dispatch-helpers.test.ts` and attachment cases in `discord-sender.test.ts` (the three helpers are exported for this).
+  `ingestSlackMessageEvent` is covered through the route in `slack-events.test.ts`.
 - 2026-12-02 (PR 2): the flat-config block that excludes tests must carry `files: ['src/**/*.{ts,tsx}']`; an `ignores`-only block is a global
   ignore and would have silenced every rule for tests, and a `**/*.ts` pattern would have matched `next.config.ts`, which has no TypeScript parser.
+- 2026-12-02 (PR 2, review): PR 2 raises the four lint ceilings (api 84 to 91, worker 42 to 52, web 121 to 210, admin 19 to 32) to the measured
+  count of the new rule, the one-time adoption step the spec allows. `CLAUDE.md` did not name that exception; it now does.
