@@ -443,3 +443,14 @@ with no header passed; it now refuses. Tests that fail on the old code: three ca
 `admin_users.invite_token` and `reset_token` now hold a SHA-256 hash (`repositories/admin/admin-accounts.ts`); the raw token exists only in the emailed link and is hashed on lookup. A read of
 the table no longer yields a link that sets a staff password. Tests that fail on the old code: the invite and reset cases in `admin-accounts.test.ts` (they now take the token from the
 email and assert the stored value is its hash). Invites and resets that were pending before this change stop working; resend the invite or request a new reset.
+
+## Security fix: admin deletion approval identity, and deleting an organisation with data
+
+- Approving an organisation deletion now identifies the reviewer from the verified session token (`adminEmail`), never from the `X-Admin-Email` header, and refuses the shared API keys
+  (they carry no identity): before, one holder of the shared super-admin key could request a deletion and approve it by sending a different header. The requester is compared with the
+  reviewer case-insensitively. The audit log prefers the verified email too.
+- Approving a deletion used to mark the entry approved and then run `delete from orgs`, which failed on foreign keys for any organisation with data, leaving an "approved" entry and an
+  organisation still flagged as deleting. `repositories/admin/org-purge.ts` now deletes the organisation's rows from every table with an `orgId` (and from tables that block them
+  without one), children first, in one transaction, then the organisation; the entry is marked approved only after that succeeds. The approval entry itself is kept as the record.
+- Tests that fail on the old code: `admin-staff-actions.test.ts` (shared key with another header, self-approval by a named admin, an organisation with members, spaces, partners, channels,
+  announcements and deliveries). The approve and reject cases now sign in as a named super admin.

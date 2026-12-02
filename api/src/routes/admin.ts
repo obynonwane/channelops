@@ -60,7 +60,6 @@ import {
 } from '../repositories/admin/feature-flags.js';
 import {
   countDeliveriesByOrgSince,
-  deleteOrgForStaff,
   deleteSuppression,
   endImpersonation,
   findAnyOrgMember,
@@ -77,6 +76,7 @@ import {
   startImpersonation,
   updateSystemSettingValue,
 } from '../repositories/admin/staff-actions.js';
+import { purgeOrgAndAllData } from '../repositories/admin/org-purge.js';
 import {
   invalidateAppNameCache,
   invalidateLogoUrlCache,
@@ -87,7 +87,7 @@ import { setRlsBypass } from '../repositories/rls-bypass.js';
 import { wrapEmail } from '../services/email-templates.js';
 import { webAppUrl } from '../lib/web-url.js';
 
-type AdminVars = { adminRole: 'admin' | 'superadmin' };
+type AdminVars = { adminRole: 'admin' | 'superadmin'; adminEmail: string };
 
 // ── JWT helpers ──────────────────────────────────────────────────────────────
 // ADMIN_JWT_SECRET must be set to a random secret (e.g. openssl rand -base64 32).
@@ -482,6 +482,7 @@ adminRoute.use('*', async (c, next) => {
 
     // growth maps to admin at the API level; frontend gates growth-specific UI
     c.set('adminRole', payload.role === 'superadmin' ? 'superadmin' : 'admin');
+    if (payload.email) c.set('adminEmail', payload.email);
   }
 
   // Bypass RLS for admin routes — admin accesses cross-org data by design
@@ -524,8 +525,12 @@ async function logAction(params: {
   }
 }
 
-function getActorEmail(c: { req: { header: (h: string) => string | undefined } }): string | undefined {
-  return c.req.header('X-Admin-Email') ?? undefined;
+/**
+ * Who is acting. A signed-in staff member is identified by the email in their verified session token. The shared API keys
+ * carry no identity, so the X-Admin-Email header is used for the audit log only and must not be trusted for approvals.
+ */
+function getActorEmail(c: Context<{ Variables: AdminVars }>): string | undefined {
+  return c.get('adminEmail') ?? c.req.header('X-Admin-Email') ?? undefined;
 }
 
 // ── GET /admin/orgs ─────────────────────────────────────────── both roles ──
@@ -1362,20 +1367,22 @@ adminRoute.post('/approval-queue/:id/approve', zValidator('json', approvalReview
   const db = getDb();
   const entryId = c.req.param('id');
   const { reason } = c.req.valid('json');
-  const reviewerEmail = getActorEmail(c) ?? 'superadmin';
+  const reviewerEmail = c.get('adminEmail');
+  if (!reviewerEmail) return c.json({ error: 'Approving needs a named admin sign-in, not a shared key' }, 403);
 
   const entry = await getApprovalEntry(db, entryId);
   if (!entry) return c.json({ error: 'Not found' }, 404);
   if (entry.status !== 'pending') return c.json({ error: 'Entry is not pending' }, 409);
-  if (entry.requestedBy === reviewerEmail) return c.json({ error: 'Cannot approve your own request' }, 403);
+  if (entry.requestedBy.toLowerCase() === reviewerEmail.toLowerCase())
+    return c.json({ error: 'Cannot approve your own request' }, 403);
   if (entry.expiresAt < new Date()) return c.json({ error: 'Request has expired' }, 410);
 
-  await reviewApprovalEntry(db, entryId, { status: 'approved', reviewedBy: reviewerEmail, reviewReason: reason });
-
-  // Execute the approved action
+  // Run the approved action first: the entry is marked approved only once it has happened.
   if (entry.actionType === 'org.delete' && entry.orgId) {
-    await deleteOrgForStaff(db, entry.orgId);
+    await purgeOrgAndAllData(db, entry.orgId);
   }
+
+  await reviewApprovalEntry(db, entryId, { status: 'approved', reviewedBy: reviewerEmail, reviewReason: reason });
 
   await logAction({
     role: c.get('adminRole'),

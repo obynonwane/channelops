@@ -40,10 +40,6 @@ export async function markOrgDeleting(db: Db, orgId: string, deleting: boolean) 
     .where(eq(orgs.id, orgId));
 }
 
-export async function deleteOrgForStaff(db: Db, orgId: string) {
-  await db.delete(orgs).where(eq(orgs.id, orgId));
-}
-
 export async function listApprovalQueue(db: Db, status?: string) {
   let query = db.select().from(adminApprovalQueue).$dynamic();
   if (status) query = query.where(eq(adminApprovalQueue.status, status));
