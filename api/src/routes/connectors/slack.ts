@@ -9,7 +9,8 @@ function timingSafeEqual(a: string, b: string): boolean {
   if (bufA.length !== bufB.length) return false;
   return cryptoTimingSafeEqual(bufA, bufB);
 }
-import { findChannelOnPlatformAcrossOrgs } from '../../repositories/channels.js';
+import { findMonitoredChannelsAcrossOrgs } from '../../repositories/channels.js';
+import { soleOwner } from '../../lib/sole-owner.js';
 import { getUserById, getUserContact } from '../../repositories/users.js';
 import { getDb } from '../../database.js';
 import { getAuth } from '../../auth.js';
@@ -234,19 +235,18 @@ slackRoute.post('/events', async (c) => {
   const signingSecret = process.env['SLACK_SIGNING_SECRET'];
   const rawBody = await c.req.text();
 
-  if (signingSecret) {
-    const timestamp = c.req.header('x-slack-request-timestamp') ?? '';
-    const slackSig = c.req.header('x-slack-signature') ?? '';
+  if (!signingSecret) return c.json({ error: 'Slack events are not configured' }, 503);
+  const timestamp = c.req.header('x-slack-request-timestamp') ?? '';
+  const slackSig = c.req.header('x-slack-signature') ?? '';
 
-    if (Math.abs(Date.now() / 1000 - Number(timestamp)) > 300) {
-      return c.json({ error: 'Request too old' }, 400);
-    }
+  if (Math.abs(Date.now() / 1000 - Number(timestamp)) > 300) {
+    return c.json({ error: 'Request too old' }, 400);
+  }
 
-    const baseString = `v0:${timestamp}:${rawBody}`;
-    const expected = 'v0=' + createHmac('sha256', signingSecret).update(baseString).digest('hex');
-    if (!timingSafeEqual(slackSig, expected)) {
-      return c.json({ error: 'Invalid signature' }, 403);
-    }
+  const baseString = `v0:${timestamp}:${rawBody}`;
+  const expected = 'v0=' + createHmac('sha256', signingSecret).update(baseString).digest('hex');
+  if (!timingSafeEqual(slackSig, expected)) {
+    return c.json({ error: 'Invalid signature' }, 403);
   }
 
   const body = JSON.parse(rawBody) as Record<string, unknown>;
@@ -269,9 +269,9 @@ slackRoute.post('/events', async (c) => {
 
       if (channelId && text.trim()) {
         const db = getDb();
-        const chan = await findChannelOnPlatformAcrossOrgs(db, 'slack', channelId);
+        const chan = soleOwner(await findMonitoredChannelsAcrossOrgs(db, 'slack', channelId));
 
-        if (chan?.monitor) {
+        if (chan) {
           const conn = await getPlatformConnection(db, chan.platformConnectionId, chan.orgId);
           if (conn) {
             const { ingestMessage } = await import('../../services/monitoring.js');

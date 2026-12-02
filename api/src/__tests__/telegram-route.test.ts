@@ -103,6 +103,15 @@ describe('webhook', () => {
     });
   });
 
+  it('drops a message when two organisations monitor the same chat, since it cannot tell whose it is', async () => {
+    findMonitored.mockResolvedValueOnce([
+      { id: 'chan-1', orgId: 'org-1', platformConnectionId: 'conn-1' },
+      { id: 'chan-2', orgId: 'org-2', platformConnectionId: 'conn-2' },
+    ]);
+    await webhook(groupMessage);
+    expect(ingestMessage).not.toHaveBeenCalled();
+  });
+
   it('ignores a message from a channel that is not monitored', async () => {
     findMonitored.mockResolvedValueOnce([]);
     await webhook(groupMessage);

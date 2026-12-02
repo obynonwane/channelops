@@ -414,3 +414,13 @@ The Linear and Jira endpoints now answer 503 while `LINEAR_WEBHOOK_SECRET` / `JI
 `POST /resolve` answers 503 while `INBOUND_WEBHOOK_SECRET` is unset (before, it was open, so anyone who knew a conversation id and its org id could resolve it, and anyone could post
 a Linear or Jira event to send a reply to a partner). Tests that fail on the old code: the three "secret not configured" cases in `inbound-webhooks.test.ts`; the existing cases now
 sign their requests. Operators must set the three variables (`.env.example` and `deploy/backend.env.example` say so).
+
+## Security fix: Slack and Telegram inbound handlers
+
+- Slack: `POST /events` now answers 503 while `SLACK_SIGNING_SECRET` is unset (before, it skipped the signature check and accepted any event), and a message is ingested only when exactly one
+  organisation monitors the channel (before, the first channel with that id on any organisation won).
+- Telegram: a message is ingested only when exactly one organisation monitors the chat (`lib/sole-owner.ts`, shared with Slack).
+- Tests that fail on the old code: `slack-events.test.ts` (no secret, two owners), `telegram-route.test.ts` (two owners). The existing Slack cases now sign their requests.
+- Still open: the Telegram `/webhook` has no secret-token check at all (`setWebhook` is called without `secret_token`), so anyone who can reach it can post an update for a chat that is
+  monitored by exactly one organisation and have it stored as a partner message. A fix needs a `TELEGRAM_WEBHOOK_SECRET`, passed to every `setWebhook` call (including the custom bots),
+  and existing custom bots re-registered, so it is a separate change.

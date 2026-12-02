@@ -11,11 +11,12 @@ vi.mock('../queues.js', () => ({
 }));
 
 const mockFindFirst = vi.fn();
+const mockFindMany = vi.fn();
 const mockPlatformConnFindFirst = vi.fn().mockResolvedValue({ id: 'conn-1', orgId: 'org-1' });
 vi.mock('../database.js', () => ({
   getDb: () => ({
     query: {
-      channels: { findFirst: mockFindFirst },
+      channels: { findFirst: mockFindFirst, findMany: mockFindMany },
       platformConnections: { findFirst: mockPlatformConnFindFirst },
     },
   }),
@@ -28,22 +29,39 @@ vi.stubGlobal('fetch', mockFetch);
 
 import { app } from '../app.js';
 
+const SIGNING_SECRET = 'events-test-secret';
+
+/** Posts a correctly signed Slack event. */
 async function post(body: unknown): Promise<Response> {
+  const raw = JSON.stringify(body);
+  const ts = String(Math.floor(Date.now() / 1000));
   return await app.fetch(
     new Request('http://localhost/api/connectors/slack/events', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
+      headers: {
+        'Content-Type': 'application/json',
+        'x-slack-request-timestamp': ts,
+        'x-slack-signature': 'v0=' + createHmac('sha256', SIGNING_SECRET).update(`v0:${ts}:${raw}`).digest('hex'),
+      },
+      body: raw,
     }),
   );
 }
 
+/** A channel row as the database returns it; the mocks answer both the first-match and the all-matches lookups. */
+function givenChannels(...rows: Array<Record<string, unknown>>) {
+  mockFindFirst.mockResolvedValue(rows[0] ?? null);
+  mockFindMany.mockResolvedValue(rows);
+}
+
 beforeEach(() => {
-  mockFindFirst.mockResolvedValue(null);
+  vi.stubEnv('SLACK_SIGNING_SECRET', SIGNING_SECRET);
+  givenChannels();
 });
 
 afterEach(() => {
   vi.clearAllMocks();
+  vi.unstubAllEnvs();
 });
 
 describe('POST /api/connectors/slack/events', () => {
@@ -69,8 +87,9 @@ describe('POST /api/connectors/slack/events', () => {
   });
 
   it('ingests from monitored channels', async () => {
-    mockFindFirst.mockResolvedValue({
+    givenChannels({
       id: 'chan-s-1',
+      orgId: 'org-1',
       monitor: true,
       externalId: 'C001',
       platform: 'slack',
@@ -95,18 +114,37 @@ describe('POST /api/connectors/slack/events', () => {
   });
 
   it('does not ingest from non-monitored channels', async () => {
-    mockFindFirst.mockResolvedValue({
-      id: 'chan-s-2',
-      monitor: false,
-      externalId: 'C002',
-      platform: 'slack',
-      platformConnectionId: 'conn-1',
-    });
+    givenChannels();
 
     const { ingestMessage } = await import('../services/monitoring.js');
     await post({
       type: 'event_callback',
       event: { type: 'message', channel: 'C002', user: 'U200', text: 'Hello', ts: '1700000002.1' },
+    });
+    expect(ingestMessage).not.toHaveBeenCalled();
+  });
+
+  it('attributes the message to the organisation that owns the channel', async () => {
+    mockPlatformConnFindFirst.mockResolvedValueOnce({ id: 'conn-2', orgId: 'org-2' });
+    givenChannels({ id: 'chan-s-3', orgId: 'org-2', monitor: true, platformConnectionId: 'conn-2' });
+    const { ingestMessage } = await import('../services/monitoring.js');
+    await post({
+      type: 'event_callback',
+      event: { type: 'message', channel: 'C003', user: 'U3', text: 'hi', ts: '3.1' },
+    });
+    expect(ingestMessage).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ orgId: 'org-2' }));
+  });
+
+  it('drops a message when two organisations monitor the same channel, since it cannot tell whose it is', async () => {
+    mockFindFirst.mockResolvedValue({ id: 'a', orgId: 'org-1', monitor: true, platformConnectionId: 'conn-1' });
+    mockFindMany.mockResolvedValue([
+      { id: 'a', orgId: 'org-1', platformConnectionId: 'conn-1' },
+      { id: 'b', orgId: 'org-2', platformConnectionId: 'conn-2' },
+    ]);
+    const { ingestMessage } = await import('../services/monitoring.js');
+    await post({
+      type: 'event_callback',
+      event: { type: 'message', channel: 'C004', user: 'U4', text: 'hi', ts: '4.1' },
     });
     expect(ingestMessage).not.toHaveBeenCalled();
   });
@@ -184,17 +222,21 @@ describe('POST /api/connectors/slack/events - signature verification', () => {
     expect(res.status).toBe(400);
   });
 
-  it('skips verification when SLACK_SIGNING_SECRET is not set', async () => {
-    delete process.env['SLACK_SIGNING_SECRET'];
+  it('refuses every event while SLACK_SIGNING_SECRET is not set, so an unsigned event cannot be forged', async () => {
+    vi.stubEnv('SLACK_SIGNING_SECRET', '');
+    givenChannels({ id: 'chan-s-1', orgId: 'org-1', monitor: true, platformConnectionId: 'conn-1' });
     const res = await app.fetch(
       new Request('http://localhost/api/connectors/slack/events', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ type: 'url_verification', challenge: 'abc' }),
+        body: JSON.stringify({
+          type: 'event_callback',
+          event: { type: 'message', channel: 'C001', user: 'U1', text: 'forged', ts: '1.1' },
+        }),
       }),
     );
-    expect(res.status).toBe(200);
-    const data = (await res.json()) as { challenge: string };
-    expect(data.challenge).toBe('abc');
+    expect(res.status).toBe(503);
+    const { ingestMessage } = await import('../services/monitoring.js');
+    expect(ingestMessage).not.toHaveBeenCalled();
   });
 });

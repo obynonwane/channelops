@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { soleOwner } from '../../lib/sole-owner.js';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { getDb } from '../../database.js';
@@ -150,7 +151,7 @@ telegramRoute.post('/webhook', async (c) => {
 
     // Ingest as a monitored message for any already-registered channel
     if (chatId && text.trim() && !startMatch) {
-      const [chan] = await findMonitoredChannelsAcrossOrgs(db, 'telegram', chatId);
+      const chan = soleOwner(await findMonitoredChannelsAcrossOrgs(db, 'telegram', chatId));
       if (chan) {
         const { ingestMessage } = await import('../../services/monitoring.js');
         await ingestMessage(db, {

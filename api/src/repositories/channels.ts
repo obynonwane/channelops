@@ -220,13 +220,6 @@ export async function findChannelByExternalId(db: Db, orgId: string, platform: P
   });
 }
 
-/** Cross-organisation: the first channel on the platform with this external id, as a platform event names only the channel. */
-export async function findChannelOnPlatformAcrossOrgs(db: Db, platform: Platform, externalId: string) {
-  return db.query.channels.findFirst({
-    where: and(eq(channels.externalId, externalId), eq(channels.platform, platform)),
-  });
-}
-
 export async function listChannelSummariesByConnection(db: Db, platformConnectionId: string) {
   return db
     .select({ id: channels.id, name: channels.name, env: channels.env, externalId: channels.externalId })
