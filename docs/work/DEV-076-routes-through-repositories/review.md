@@ -407,3 +407,10 @@ helpers (`getSystemSetting`, the app name and logo, and the cache invalidation) 
 - Findings, not changed here: (1) the dual approval for deleting an organisation compares the requester and reviewer by the `X-Admin-Email` header, which the caller sets, so one
   holder of the shared super-admin key can approve their own request by sending a different value; (2) invite and reset tokens are stored in plaintext (see B17); (3) approving a
   deletion runs `delete from orgs` directly, which fails on foreign keys for an organisation with data.
+
+## Security fix: inbound webhooks fail closed
+
+The Linear and Jira endpoints now answer 503 while `LINEAR_WEBHOOK_SECRET` / `JIRA_WEBHOOK_SECRET` is unset (before, they accepted any payload and logged a warning), and
+`POST /resolve` answers 503 while `INBOUND_WEBHOOK_SECRET` is unset (before, it was open, so anyone who knew a conversation id and its org id could resolve it, and anyone could post
+a Linear or Jira event to send a reply to a partner). Tests that fail on the old code: the three "secret not configured" cases in `inbound-webhooks.test.ts`; the existing cases now
+sign their requests. Operators must set the three variables (`.env.example` and `deploy/backend.env.example` say so).

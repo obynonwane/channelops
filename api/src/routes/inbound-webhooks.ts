@@ -4,7 +4,7 @@
  * Linear / Jira: when a comment tagged [customer-reply] is added to an issue,
  * route it back to the partner's original channel as a reply.
  *
- * Required env vars:
+ * Required env vars (an endpoint refuses every request with 503 while its secret is unset):
  *   LINEAR_WEBHOOK_SECRET  — Linear webhook signing secret (Settings → API → Webhooks)
  *   JIRA_WEBHOOK_SECRET    — Jira webhook secret token
  *   INBOUND_WEBHOOK_SECRET — Bearer token for the generic /resolve endpoint
@@ -18,9 +18,8 @@ import type { HonoEnv } from '../hono-types.js';
 
 export const inboundWebhooksRoute = new Hono<HonoEnv>();
 
-// Verify HMAC-SHA256 signature. Returns false if secret not configured (warn-only in dev).
-function verifyHmac(secret: string | undefined, sigHeader: string | undefined, body: string): boolean {
-  if (!secret) return true; // no secret configured — skip (log warning in prod via caller)
+// Verify HMAC-SHA256 signature. The caller refuses the request when no secret is configured.
+function verifyHmac(secret: string, sigHeader: string | undefined, body: string): boolean {
   if (!sigHeader) return false;
   // Strip 'sha256=' prefix if present (Linear format)
   const incoming = sigHeader.startsWith('sha256=') ? sigHeader.slice(7) : sigHeader;
@@ -38,12 +37,8 @@ inboundWebhooksRoute.post('/linear', async (c) => {
   const rawBody = await c.req.text();
   const linearSecret = process.env['LINEAR_WEBHOOK_SECRET'];
   const sig = c.req.header('linear-signature') ?? c.req.header('x-hub-signature-256');
-  if (linearSecret && !verifyHmac(linearSecret, sig, rawBody)) {
-    return c.json({ error: 'Invalid signature' }, 401);
-  }
-  if (!linearSecret) {
-    console.warn('[inbound-webhooks/linear] LINEAR_WEBHOOK_SECRET not set — signature verification skipped');
-  }
+  if (!linearSecret) return c.json({ error: 'Linear webhook is not configured' }, 503);
+  if (!verifyHmac(linearSecret, sig, rawBody)) return c.json({ error: 'Invalid signature' }, 401);
 
   let payload: Record<string, unknown>;
   try {
@@ -97,12 +92,8 @@ inboundWebhooksRoute.post('/jira', async (c) => {
   const rawBody = await c.req.text();
   const jiraSecret = process.env['JIRA_WEBHOOK_SECRET'];
   const sig = c.req.header('x-hub-signature-256') ?? c.req.header('x-hub-signature');
-  if (jiraSecret && !verifyHmac(jiraSecret, sig, rawBody)) {
-    return c.json({ error: 'Invalid signature' }, 401);
-  }
-  if (!jiraSecret) {
-    console.warn('[inbound-webhooks/jira] JIRA_WEBHOOK_SECRET not set — signature verification skipped');
-  }
+  if (!jiraSecret) return c.json({ error: 'Jira webhook is not configured' }, 503);
+  if (!verifyHmac(jiraSecret, sig, rawBody)) return c.json({ error: 'Invalid signature' }, 401);
 
   let payload: Record<string, unknown>;
   try {
@@ -150,19 +141,16 @@ inboundWebhooksRoute.post('/jira', async (c) => {
 // Requires Authorization: Bearer <INBOUND_WEBHOOK_SECRET> header.
 inboundWebhooksRoute.post('/resolve', async (c) => {
   const secret = process.env['INBOUND_WEBHOOK_SECRET'];
-  if (secret) {
-    const auth = c.req.header('authorization') ?? '';
-    const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
-    let valid = false;
-    try {
-      valid = token.length > 0 && timingSafeEqual(Buffer.from(token), Buffer.from(secret));
-    } catch {
-      valid = false;
-    }
-    if (!valid) return c.json({ error: 'Unauthorized' }, 401);
-  } else {
-    console.warn('[inbound-webhooks/resolve] INBOUND_WEBHOOK_SECRET not set — endpoint is unauthenticated');
+  if (!secret) return c.json({ error: 'Resolve endpoint is not configured' }, 503);
+  const auth = c.req.header('authorization') ?? '';
+  const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
+  let valid = false;
+  try {
+    valid = token.length > 0 && timingSafeEqual(Buffer.from(token), Buffer.from(secret));
+  } catch {
+    valid = false;
   }
+  if (!valid) return c.json({ error: 'Unauthorized' }, 401);
 
   let body: { conversationId?: string; orgId?: string };
   try {
