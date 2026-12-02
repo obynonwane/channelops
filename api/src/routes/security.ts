@@ -81,6 +81,9 @@ securityRoute.get('/sso', async (c) => {
       idpSsoUrl: config.idpSsoUrl,
       emailDomain: config.emailDomain,
       emailDomainVerified: config.emailDomainVerified,
+      domainVerification: config.emailDomain
+        ? domainVerification(orgId, config.emailDomain, config.emailDomainVerified)
+        : null,
       hasIdpMetadataXml: !!config.idpMetadataXml,
       hasIdpCertificate: !!config.idpCertificate,
       createdAt: config.createdAt,

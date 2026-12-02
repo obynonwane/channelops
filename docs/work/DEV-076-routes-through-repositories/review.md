@@ -524,3 +524,15 @@ the old code: `worker/src/__tests__/ssrf-guard.test.ts` (nine sender cases; the 
   directly). They are now mounted before it, and `sso-domain-claim.test.ts` goes through the real app.
 - Tests that fail on the old code: four new cases in `saml-route.test.ts` and `sso-domain-claim.test.ts` (6, real database). Not done: the web SSO settings page does not yet show the DNS record or a verify button (it
   belongs with #158's web work); until it does, an admin can read the record from the `PUT` and `GET /api/security/sso` responses.
+
+## Web: Space access rules, custom domain, SSO domain proof (#158, and the web part of #156)
+
+- Spaces directory (`/spaces`): Join shows only on a Space that is open to join (the Org Owner can join any), the others say "By invitation"; "+ New Space" shows only to an Org Owner or Admin; a refused join, leave
+  or create now shows the API's message instead of failing silently. `spaces-directory.test.tsx` (4) fails on the old page.
+- Settings → Spaces: an "Open to join" switch on each active Space (`openToJoin` added to the `Space` type and to `spaces.update`), with the API's message on a 403.
+- Settings → Branding: the custom domain section is disabled for anyone but the Org Owner, with a note (the rest of Settings is already limited to Org Owners and Admins by the settings layout, so the branding and
+  email-domain controls need no further hiding).
+- Settings → Security: the SSO email domain shows Verified or Not verified yet, with the DNS host and value to add and a "Check DNS record" button (`security.verifySsoDomain`); `GET /api/security/sso` now returns
+  `domainVerification` for it.
+- Not done: prompting for a second Space Admin before turning on approval mode (the web has no approval-mode switch or Space member screen yet, so there is nowhere to put it); hiding the per-Space controls from a
+  Space Admin who is not an Org Admin (those people cannot open Settings at all today). Not checked in a browser here: the pages were checked by component test, typecheck and lint only.

@@ -87,6 +87,12 @@ describe('claiming an email domain for SAML', () => {
     const config = ((await (await call('GET', '/api/security/sso')).json()) as { config: Record<string, unknown> })
       .config;
     expect(config).toMatchObject({ emailDomain: DOMAIN, emailDomainVerified: false });
+    expect(config['domainVerification']).toEqual({
+      domain: DOMAIN,
+      host: `_channelops.${DOMAIN}`,
+      value: `channelops-verify-sso=${orgId}`,
+      verified: false,
+    });
     expect((await discover(`someone@${DOMAIN}`)).status).toBe(404);
   });
 
