@@ -69,14 +69,13 @@ whatsappRoute.post('/webhook', async (c) => {
   const appSecret = process.env['WHATSAPP_APP_SECRET'];
   const rawBody = await c.req.text();
 
-  if (appSecret) {
-    const sig = c.req.header('x-hub-signature-256') ?? '';
-    const expected = 'sha256=' + crypto.createHmac('sha256', appSecret).update(rawBody).digest('hex');
-    const sigBuf = Buffer.from(sig);
-    const expBuf = Buffer.from(expected);
-    if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
-      return c.json({ error: 'Invalid signature' }, 401);
-    }
+  if (!appSecret) return c.json({ error: 'WhatsApp webhook is not configured' }, 503);
+  const sig = c.req.header('x-hub-signature-256') ?? '';
+  const expected = 'sha256=' + crypto.createHmac('sha256', appSecret).update(rawBody).digest('hex');
+  const sigBuf = Buffer.from(sig);
+  const expBuf = Buffer.from(expected);
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+    return c.json({ error: 'Invalid signature' }, 401);
   }
 
   const payload = JSON.parse(rawBody) as Record<string, unknown>;

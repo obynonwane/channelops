@@ -424,3 +424,9 @@ sign their requests. Operators must set the three variables (`.env.example` and 
 - Still open: the Telegram `/webhook` has no secret-token check at all (`setWebhook` is called without `secret_token`), so anyone who can reach it can post an update for a chat that is
   monitored by exactly one organisation and have it stored as a partner message. A fix needs a `TELEGRAM_WEBHOOK_SECRET`, passed to every `setWebhook` call (including the custom bots),
   and existing custom bots re-registered, so it is a separate change.
+
+## Security fix: WhatsApp webhook fails closed
+
+`POST /webhook` answers 503 while `WHATSAPP_APP_SECRET` is unset (before, it skipped the signature check, so anyone who knew the URL could post a message for any connected number, or
+change a template's approval status). Test that fails on the old code: `whatsapp-connector.test.ts` ("refuses every delivery while WHATSAPP_APP_SECRET is not set"); the existing
+inbound cases now sign their requests. Operators of an existing install must set `WHATSAPP_APP_SECRET`.

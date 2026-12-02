@@ -42,7 +42,8 @@ vi.mock('../db/index.js', async () => {
 });
 
 vi.mock('../lib/trial-pause.js', () => ({ pauseTrial: vi.fn().mockResolvedValue(undefined) }));
-vi.mock('../services/monitoring.js', () => ({ ingestMessage: vi.fn().mockResolvedValue(undefined) }));
+const mockIngestMessage = vi.hoisted(() => vi.fn());
+vi.mock('../services/monitoring.js', () => ({ ingestMessage: mockIngestMessage }));
 vi.mock('../services/whatsapp-connector.js', () => ({
   addWhatsAppNumber: vi.fn().mockResolvedValue({ connectionId: 'conn-1', channelId: 'ch-1' }),
 }));
@@ -116,8 +117,19 @@ describe('WhatsApp webhook — POST inbound', () => {
     ],
   });
 
+  const APP_SECRET = 'webhook-app-secret';
+  const signed = async (body: string) => {
+    const { createHmac } = await import('node:crypto');
+    return {
+      'Content-Type': 'application/json',
+      'x-hub-signature-256': 'sha256=' + createHmac('sha256', APP_SECRET).update(body).digest('hex'),
+    };
+  };
+
   beforeEach(() => {
-    delete process.env['WHATSAPP_APP_SECRET'];
+    mockIngestMessage.mockReset();
+    mockIngestMessage.mockResolvedValue(undefined);
+    process.env['WHATSAPP_APP_SECRET'] = APP_SECRET;
     mockFindMany.mockResolvedValue([
       {
         id: 'conn-1',
@@ -133,12 +145,24 @@ describe('WhatsApp webhook — POST inbound', () => {
     const app = makeApp();
     const res = await app.request('/api/whatsapp/webhook', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: await signed(inboundPayload),
       body: inboundPayload,
     });
     expect(res.status).toBe(200);
     const json = (await res.json()) as Record<string, unknown>;
     expect(json['ok']).toBe(true);
+  });
+
+  it('refuses every delivery while WHATSAPP_APP_SECRET is not set, so an unsigned message cannot be forged', async () => {
+    delete process.env['WHATSAPP_APP_SECRET'];
+    const app = makeApp();
+    const res = await app.request('/api/whatsapp/webhook', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: inboundPayload,
+    });
+    expect(res.status).toBe(503);
+    expect(mockIngestMessage).not.toHaveBeenCalled();
   });
 
   it('returns 401 when App Secret set and signature missing', async () => {
@@ -186,7 +210,7 @@ describe('WhatsApp webhook — POST inbound', () => {
     const app = makeApp();
     const res = await app.request('/api/whatsapp/webhook', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: await signed(templatePayload),
       body: templatePayload,
     });
     expect(res.status).toBe(200);
