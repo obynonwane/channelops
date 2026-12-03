@@ -1,6 +1,6 @@
 ---
 stage: intent
-status: draft
+status: accepted
 author: Claude Sonnet 5.5
 created: 2026-12-03
 branch: chore/dev-085-enforce-sdlc-steps
