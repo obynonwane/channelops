@@ -11,6 +11,7 @@ import {
 import { setPartnerLanguage } from '../repositories/partners.js';
 import { getDb } from '../database.js';
 import type { HonoEnv } from '../hono-types.js';
+import { aiMaxTokens, aiModel } from '../lib/ai-models.js';
 import Anthropic from '@anthropic-ai/sdk';
 
 const router = new Hono<HonoEnv>();
@@ -66,8 +67,8 @@ router.post(
 
     const client = new Anthropic({ apiKey: anthropicKey });
     const msg = await client.messages.create({
-      model: 'claude-haiku-4-5',
-      max_tokens: 2048,
+      model: aiModel('translate'),
+      max_tokens: aiMaxTokens('translate'),
       messages: [
         {
           role: 'user',

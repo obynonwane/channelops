@@ -2,6 +2,7 @@ import { serve } from '@hono/node-server';
 import { runMigrations } from './db/index.js';
 import { app, setRateLimits } from './app.js';
 import { getSystemSetting } from './db/lib/system-settings.js';
+import { validateAiConfig } from './lib/ai-models.js';
 
 async function start(): Promise<void> {
   const databaseUrl = process.env['DATABASE_URL'];
@@ -13,6 +14,7 @@ async function start(): Promise<void> {
   if (process.env['BETTER_AUTH_SECRET'] === 'change-me-to-a-32-char-random-string') {
     console.warn('[WARN] BETTER_AUTH_SECRET is using the default placeholder value — change it before deploying');
   }
+  validateAiConfig();
   if (!process.env['REDIS_URL']) {
     console.warn('[WARN] REDIS_URL not set — BullMQ will attempt to connect to redis://localhost:6379');
   }

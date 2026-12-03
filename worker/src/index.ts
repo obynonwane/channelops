@@ -28,6 +28,7 @@ import { processRetry, type RetryJob } from './processors/retry.js';
 import { processCrmSync, type CrmSyncJob } from './processors/crm-sync.js';
 import { processCrmSyncSweep } from './processors/crm-sync-sweep.js';
 import { processOwnerSuccession } from './processors/owner-succession.js';
+import { validateAiConfig } from './lib/ai-models.js';
 import { processAutopilotDraft, type AutopilotDraftJob } from './processors/autopilot-draft.js';
 import { processTrialNotifications } from './processors/trial-notifications.js';
 import { processSmsNumberExpiry } from './processors/sms-number-expiry.js';
@@ -68,6 +69,8 @@ if (missing.length > 0) {
   process.exit(1);
 }
 // ─────────────────────────────────────────────────────────────────────────────
+
+validateAiConfig();
 
 const connection = { url: process.env['REDIS_URL'] ?? 'redis://localhost:6379' };
 

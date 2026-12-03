@@ -1,12 +1,13 @@
 import { eq } from 'drizzle-orm';
 import { createDb } from '../client.js';
 import { systemSettings } from '../schema.js';
+import { aiMaxTokens, aiModel } from '../../lib/ai-models.js';
 
 const DEFAULTS: Record<string, string> = {
-  ai_format_model: 'claude-sonnet-4-6',
-  ai_format_max_tokens: '2048',
-  ai_classify_model: 'claude-haiku-4-5-20251001',
-  ai_classify_max_tokens: '256',
+  ai_format_model: aiModel('compose'),
+  ai_format_max_tokens: String(aiMaxTokens('compose')),
+  ai_classify_model: aiModel('classify'),
+  ai_classify_max_tokens: String(aiMaxTokens('classify')),
   local_time_send_hour: '9',
   freq_cap_window_days: '7',
   link_preview_timeout_ms: '5000',

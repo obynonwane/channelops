@@ -13,6 +13,7 @@
 
 import { eq, and, desc } from 'drizzle-orm';
 import { createDb, channels, platformConnections, monitoredMessages, decryptSecret } from '../db/index.js';
+import { aiMaxTokens, aiModel } from '../lib/ai-models.js';
 
 type Classification = 'question' | 'incident' | 'status' | 'ack' | 'noise';
 type Priority = 'urgent' | 'normal' | 'low';
@@ -44,8 +45,8 @@ async function classifyMessage(
         'content-type': 'application/json',
       },
       body: JSON.stringify({
-        model: 'claude-haiku-4-5',
-        max_tokens: 100,
+        model: aiModel('monitor'),
+        max_tokens: aiMaxTokens('monitor'),
         system: CLASSIFY_PROMPT,
         messages: [{ role: 'user', content: body.slice(0, 1000) }],
       }),

@@ -1,4 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk';
+import { aiMaxTokens, aiModel } from '../lib/ai-models.js';
 import type { WaCategory } from './wa-credits.js';
 export type { WaCategory };
 
@@ -23,8 +24,8 @@ Respond with JSON only: {"category": "marketing"|"utility"|"authentication", "co
 
   try {
     const response = await client.messages.create({
-      model: 'claude-haiku-4-5-20251001',
-      max_tokens: 128,
+      model: aiModel('inboundClassify'),
+      max_tokens: aiMaxTokens('inboundClassify'),
       system: systemPrompt,
       messages: [{ role: 'user', content: text.slice(0, 2000) }],
     });

@@ -27,4 +27,17 @@ export default tseslint.config(
       'no-restricted-imports': ['error', { patterns: [otherApps] }],
     },
   },
+  {
+    files: ['src/**/*.ts'],
+    ignores: ['src/lib/ai-models.ts', 'src/**/__tests__/**'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'Literal[value=/^claude-/]',
+          message: 'Name a tier and read the model from lib/ai-models.ts instead of writing a model ID here.',
+        },
+      ],
+    },
+  },
 );

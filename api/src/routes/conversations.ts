@@ -8,6 +8,7 @@ import { getOrg } from '../repositories/orgs.js';
 import { orgContext } from '../middleware/org-context.js';
 import { dispatchReply } from '../services/reply-dispatcher.js';
 import type { HonoEnv } from '../hono-types.js';
+import { aiMaxTokens, aiModel } from '../lib/ai-models.js';
 
 function getAnthropicClient(): Anthropic {
   if (!process.env['ANTHROPIC_API_KEY']) {
@@ -172,8 +173,8 @@ conversationsRoute.post('/:id/suggest-reply', async (c) => {
 
     const client = getAnthropicClient();
     const response = await client.messages.create({
-      model: 'claude-haiku-4-5',
-      max_tokens: 300,
+      model: aiModel('replyDraft'),
+      max_tokens: aiMaxTokens('replyDraft'),
       messages: [
         {
           role: 'user',
