@@ -34,7 +34,7 @@ where that feature is not available. So it works by agreement. Follow it anyway.
 4. **Run the checks** for every app you touched (see below). They must pass before you open the PR.
 5. **Commit** with the format in `CLAUDE.md`: `type: short summary`, then bullets that name the test files.
 6. **Push the branch and open a PR into `main`.** Fill in the PR template. Link the issue by its number, for
-   example `Refs #73` (`Closes #73` closes it when the PR merges). Older PRs link to the previous repository; the issues were moved with `gh issue transfer`, so those links redirect to the new issue (checked for DEV-046, old #46, now #73).
+   example `Refs #73` (`Closes #73` closes it when the PR merges), or a line `No issue: <reason>` when there is none. The `process` workflow checks this. Older PRs link to the previous repository; the issues were moved with `gh issue transfer`, so those links redirect to the new issue (checked for DEV-046, old #46, now #73).
 7. **Review.** Run `/code-review` on the PR in Claude Code. It applies `REVIEW.md` (passes and Important/Nit severities). Read the findings. Fix what is real, and say
    in the PR what you accepted or declined and why. Wait for the PR checks (`ci`: api, worker, web, admin and Trivy; the image builds; the secret scan).
 8. **Merge it yourself** once checks are green and you have reviewed it. Delete the branch.
@@ -101,6 +101,22 @@ The `ci` workflow (`.github/workflows/ci.yml`) runs on every pull request. It al
 | lint   | ESLint in each app (no import cycles, no `any`, no cross-app imports, depth and parameter limits, ceilings) and the Prettier format check |
 | duplicates | jscpd (locked in `tools/jscpd`) copied-code threshold in each app (ADR 0018) |
 | trivy  | scan dependencies, secrets and configuration (policy below)         |
+
+A second workflow, `process` (`.github/workflows/pr-process.yml`), runs on pull requests only and checks the process, not the code:
+
+| Job | Fails when |
+| --- | --- |
+| issue link | the PR body has no `Refs #N` / `Closes #N` / `Fixes #N` / `Resolves #N` for a real issue (not a PR), and no `No issue: <reason>` line. Dependabot is skipped |
+| fix has test first | on a `fix/` branch that changes source (`api`, `worker`, `web`, `admin` `src/`): no test file changed, or the first commit that changes a test is not before the first commit that changes source. The owner can skip it with the `no-test-needed` label |
+
+The logic is in `tools/process-checks/`; run `bash tools/process-checks/test.sh` and `bash tools/process-checks/test-hook.sh`
+locally. The checks prove the order of commits, not that the test failed before the fix: show that run in the PR.
+`.claude/hooks/guard-git.sh` also stops the assistant from committing without `(#N)`, merging, or applying the label.
+
+Branch protection is not available on this private repository on the free plan, so these checks are advisory like the rest:
+a red mark does not block the merge button. If the repository goes public or moves to a paid plan, require `ci`'s jobs and
+`process / issue link` and `process / fix has test first` on `main`. The assistant and the owner use one GitHub login, so a
+required review would not separate them; the hook is what keeps the assistant from merging.
 
 Publishing waits for it: a push to `main`, a `v*` tag or a manual run of the `docker` workflow first runs these
 same checks, and the images are only built and pushed if they pass. If they fail, nothing is published; fix the

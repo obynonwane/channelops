@@ -30,6 +30,25 @@ Governance that never changes:
 - **ADR required:** a new architectural decision, or a change to one an accepted ADR or the locked stack in
   `CLAUDE.md` makes. This is about decisions, not files. The spec's policy table is where the call is recorded.
 
+## PR-only checklist
+
+Work below the threshold has no folder, but it still has steps. Do them in this order and say so in the first message:
+
+1. **State the stage and the call:** "PR-only", and whether an ADR is needed and why not (the spec's policy table
+   does this for a unit; here it is one sentence).
+2. **Backlog issue:** find it or create it first (`CONTRIBUTING.md` step 1). No issue number, no commit.
+3. **Branch** from a pulled `main`, one purpose.
+4. **Bug fix:** commit the failing test alone, and show it failing, before the fix. A commit that changes both
+   does not count (the `process` workflow checks the order).
+5. **Fix or build**, then run the checks for every app touched (`CLAUDE.md` rules 4 to 6).
+6. **Commit** with `(#N)` in the subject. The commit hook blocks one without it.
+7. **Open the PR** only when the owner says push, with `Refs #N` or `Closes #N` in the body (or `No issue: <reason>`).
+8. **Review** with `/code-review`, handle the findings, wait for the checks.
+9. **Never merge** and never apply the `no-test-needed` label. The owner does both.
+
+Enforced by `.github/workflows/pr-process.yml` (the issue link, test before fix) and `.claude/hooks/guard-git.sh`
+(commit reference, merge, label). On this repository plan a red check cannot block a merge, so the owner reads it.
+
 ## Layout
 
 ```

@@ -315,6 +315,9 @@ Do not commit, do not report completion, do not move on until every box is check
 
 ### 1. Read the PRD first, and have an issue
 Every change links a backlog issue, or states why none is needed. Create it first if it is missing (`CONTRIBUTING.md` step 1).
+The `process` workflow fails a PR whose body has no `Refs #N` / `Closes #N` (or `No issue: <reason>`), and the commit hook
+(`.claude/hooks/guard-git.sh`) blocks a commit without `(#N)`. Work below the unit threshold follows the PR-only checklist
+in the `ai-sdlc` skill.
 
 Decisions are recorded in `docs/adr/` (one immutable file each, see its README). A change that makes a new architectural
 decision, or changes one an accepted ADR or the locked stack above already makes, needs a new ADR in the same PR. Do not
@@ -394,6 +397,9 @@ Commit message format:
 Co-Authored-By: Claude Sonnet 4.6 <noreply@anthropic.com>
 ```
 Types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`
+
+The subject ends with the issue number, like `fix: thing (#184)`. On a `fix/` branch that changes source, commit the
+failing test first and on its own; a later commit holds the fix. A commit that holds both fails the `process` check.
 
 Commit on a feature branch, never on `main`. Branch names: `feat/`, `fix/`, `docs/`, `chore/`, `refactor/`, `test/`.
 
