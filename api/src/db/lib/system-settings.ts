@@ -6,10 +6,18 @@ import { aiMaxTokens, aiModel } from '../../lib/ai-models.js';
 const DEFAULTS: Record<string, string> = {
   app_name: 'ChannelOps',
   logo_url: '',
-  ai_format_model: aiModel('compose'),
-  ai_format_max_tokens: String(aiMaxTokens('compose')),
-  ai_classify_model: aiModel('classify'),
-  ai_classify_max_tokens: String(aiMaxTokens('classify')),
+  get ai_format_model() {
+    return aiModel('compose');
+  },
+  get ai_format_max_tokens() {
+    return String(aiMaxTokens('compose'));
+  },
+  get ai_classify_model() {
+    return aiModel('classify');
+  },
+  get ai_classify_max_tokens() {
+    return String(aiMaxTokens('classify'));
+  },
   local_time_send_hour: '9',
   freq_cap_window_days: '7',
   link_preview_timeout_ms: '5000',

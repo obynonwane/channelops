@@ -4,7 +4,6 @@ import { aiModel, aiMaxTokens, validateAiConfig, type AiTier } from '../lib/ai-m
 const HAIKU = 'claude-haiku-4-5-20251001';
 const SONNET = 'claude-sonnet-4-6';
 
-// The model and limit each call site used before they moved into lib/ai-models.ts.
 const TODAY: Record<AiTier, [string, number]> = {
   compose: [SONNET, 2048],
   classify: [HAIKU, 256],
@@ -53,5 +52,11 @@ describe('ai-models', () => {
     expect(() => validateAiConfig()).not.toThrow();
     vi.stubEnv('AI_MAX_TOKENS_MONITOR', '-1');
     expect(() => validateAiConfig()).toThrow('AI_MAX_TOKENS_MONITOR');
+  });
+
+  it('importing the system settings does not read the AI variables', async () => {
+    vi.stubEnv('AI_MAX_TOKENS_COMPOSE', 'abc');
+    vi.resetModules();
+    await expect(import('../db/lib/system-settings.js')).resolves.toBeDefined();
   });
 });

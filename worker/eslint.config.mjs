@@ -47,6 +47,10 @@ export default tseslint.config(
           selector: 'Literal[value=/^claude-/]',
           message: 'Name a tier and read the model from lib/ai-models.ts instead of writing a model ID here.',
         },
+        {
+          selector: 'TemplateElement[value.raw=/^claude-/]',
+          message: 'Name a tier and read the model from lib/ai-models.ts instead of writing a model ID here.',
+        },
       ],
     },
   },
