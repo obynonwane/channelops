@@ -1,4 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk';
+import { aiMaxTokens, aiModel } from '../lib/ai-models.js';
 
 export type ViberCategory = 'promotional' | 'transactional';
 
@@ -26,8 +27,8 @@ export async function classifyViberMessage(text: string): Promise<ViberClassific
   try {
     const client = new Anthropic({ apiKey: process.env['ANTHROPIC_API_KEY'] });
     const msg = await client.messages.create({
-      model: 'claude-haiku-4-5-20251001',
-      max_tokens: 128,
+      model: aiModel('inboundClassify'),
+      max_tokens: aiMaxTokens('inboundClassify'),
       system: SYSTEM_PROMPT,
       messages: [{ role: 'user', content: text.slice(0, 2000) }],
     });

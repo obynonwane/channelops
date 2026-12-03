@@ -1,14 +1,23 @@
 import { eq } from 'drizzle-orm';
 import { systemSettings } from '../system-settings-table.js';
 import { getDb } from '../../database.js';
+import { aiMaxTokens, aiModel } from '../../lib/ai-models.js';
 
 const DEFAULTS: Record<string, string> = {
   app_name: 'ChannelOps',
   logo_url: '',
-  ai_format_model: 'claude-sonnet-4-6',
-  ai_format_max_tokens: '2048',
-  ai_classify_model: 'claude-haiku-4-5-20251001',
-  ai_classify_max_tokens: '256',
+  get ai_format_model() {
+    return aiModel('compose');
+  },
+  get ai_format_max_tokens() {
+    return String(aiMaxTokens('compose'));
+  },
+  get ai_classify_model() {
+    return aiModel('classify');
+  },
+  get ai_classify_max_tokens() {
+    return String(aiMaxTokens('classify'));
+  },
   local_time_send_hour: '9',
   freq_cap_window_days: '7',
   link_preview_timeout_ms: '5000',

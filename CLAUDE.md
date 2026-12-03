@@ -271,6 +271,8 @@ in Phase 2.
 - TypeScript throughout — no JavaScript files in any app
 - No `any` types — use `unknown` and narrow
 - Zod for all external input validation (API boundaries, env vars, webhook payloads)
+- Claude model names and `max_tokens` are never written at a call site: use `aiModel(tier)` and `aiMaxTokens(tier)` from
+  `src/lib/ai-models.ts` (api and worker each have one). Override with `AI_MODEL_<TIER>` / `AI_MAX_TOKENS_<TIER>`; lint rejects a `claude-` literal elsewhere
 - Drizzle for all DB queries — no raw SQL except in migrations
 - All dates stored and compared in UTC
 - Error messages are plain English — no stack traces, no HTTP codes in customer-facing surfaces

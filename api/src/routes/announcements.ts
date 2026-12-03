@@ -41,6 +41,7 @@ import { getUserContact } from '../repositories/users.js';
 import { getPlatformConnection } from '../repositories/platform-connections.js';
 import { getCreditBalance } from '../repositories/credit-accounts.js';
 import type { HonoEnv } from '../hono-types.js';
+import { aiMaxTokens, aiModel } from '../lib/ai-models.js';
 
 export const announcementsRoute = new Hono<HonoEnv>();
 
@@ -279,8 +280,8 @@ announcementsRoute.post('/:id/submit', zValidator('json', submitSchemaFull), asy
       const Anthropic = (await import('@anthropic-ai/sdk')).default;
       const ai = new Anthropic({ apiKey: process.env['ANTHROPIC_API_KEY'] });
       const resp = await ai.messages.create({
-        model: 'claude-haiku-4-5',
-        max_tokens: 128,
+        model: aiModel('moderate'),
+        max_tokens: aiMaxTokens('moderate'),
         messages: [
           {
             role: 'user',

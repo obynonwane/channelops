@@ -6,6 +6,7 @@ import { orgContext } from '../middleware/org-context.js';
 import { getDb } from '../database.js';
 import { loadWorkspaceSnapshotData, recordAsk } from '../repositories/workspace-snapshot.js';
 import type { HonoEnv } from '../hono-types.js';
+import { aiMaxTokens, aiModel } from '../lib/ai-models.js';
 
 const askSchema = z.object({
   question: z.string().min(1).max(500),
@@ -61,14 +62,14 @@ askRoute.post('/', zValidator('json', askSchema), async (c) => {
   }
 
   const appName = process.env['APP_NAME'] ?? 'ChannelOps';
-  const model = process.env['AI_ASK_MODEL'] ?? 'claude-haiku-4-5-20251001';
+  const model = aiModel('ask');
 
   let answer: string;
   try {
     const client = new Anthropic({ apiKey });
     const aiResponse = await client.messages.create({
       model,
-      max_tokens: 512,
+      max_tokens: aiMaxTokens('ask'),
       system: `You are a data assistant for ${appName}, a B2B communication platform.
 You have access to the operator's workspace data (provided below) and answer questions about their announcements, delivery performance, partners, and channels.
 Be concise and factual. Format numbers clearly. Use plain text only — no markdown.

@@ -2,9 +2,7 @@
  * Claude-powered message formatter.
  * Converts operator-authored Markdown to platform-native formats.
  *
- * Models per CLAUDE.md:
- *   - haiku (claude-haiku-4-5-20251001) for fast classification
- *   - sonnet (claude-sonnet-4-6) for composition / formatting
+ * Models come from the `classify` and `compose` tiers in `lib/ai-models.ts`, which the admin system settings override.
  */
 
 import Anthropic from '@anthropic-ai/sdk';

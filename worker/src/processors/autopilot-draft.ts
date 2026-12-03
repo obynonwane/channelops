@@ -1,6 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { eq } from 'drizzle-orm';
 import { createDb, agentTriggerRules, announcements, users, spaceMembers } from '../db/index.js';
+import { aiMaxTokens, aiModel } from '../lib/ai-models.js';
 import { notifyOrgAdmins } from '../lib/notify-org.js';
 import { webAppUrl } from '../lib/web-app-url.js';
 
@@ -45,8 +46,8 @@ export async function processAutopilotDraft(data: AutopilotDraftJob): Promise<vo
   const appName = process.env['APP_NAME'] ?? 'ChannelOps';
 
   const response = await client.messages.create({
-    model: process.env['AI_FORMAT_MODEL'] ?? 'claude-sonnet-4-6',
-    max_tokens: 1024,
+    model: aiModel('draft'),
+    max_tokens: aiMaxTokens('draft'),
     system: `You are a communication assistant for ${appName}, a B2B communication platform.
 Generate a clear, professional announcement based on the event data provided.
 Write it as if it will be sent to business partners. Keep it concise (under 200 words).

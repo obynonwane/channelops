@@ -7,6 +7,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { eq, and } from 'drizzle-orm';
 import { channels, monitoredMessages } from '../db/index.js';
 import type { Db } from '../db/index.js';
+import { aiMaxTokens, aiModel } from '../lib/ai-models.js';
 
 type Classification = 'question' | 'incident' | 'status' | 'ack' | 'noise';
 type Priority = 'urgent' | 'normal' | 'low';
@@ -61,8 +62,8 @@ export async function ingestMessage(
     try {
       const client = new Anthropic({ apiKey });
       const resp = await client.messages.create({
-        model: 'claude-haiku-4-5',
-        max_tokens: 100,
+        model: aiModel('monitor'),
+        max_tokens: aiMaxTokens('monitor'),
         system: CLASSIFY_PROMPT,
         messages: [{ role: 'user', content: opts.body.slice(0, 1000) }],
       });

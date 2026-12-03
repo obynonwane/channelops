@@ -6,6 +6,7 @@ import { getDb } from '../database.js';
 import { getAnnouncement, listRecentAckTimes } from '../repositories/announcements.js';
 import { orgContext } from '../middleware/org-context.js';
 import type { HonoEnv } from '../hono-types.js';
+import { aiMaxTokens, aiModel } from '../lib/ai-models.js';
 
 export const aiRoute = new Hono<HonoEnv>();
 
@@ -44,7 +45,7 @@ aiRoute.post('/announcements/:id/review', async (c) => {
   // (ack history used for context — not currently referenced in the prompt but available)
 
   const client = new Anthropic({ apiKey });
-  const model = process.env['AI_REVIEW_MODEL'] ?? 'claude-haiku-4-5-20251001';
+  const model = aiModel('review');
 
   const prompt = `You are reviewing a B2B announcement for quality. Return a JSON array of suggestions.
 
@@ -72,7 +73,7 @@ If the announcement is good, return [].`;
   try {
     const resp = await client.messages.create({
       model,
-      max_tokens: 512,
+      max_tokens: aiMaxTokens('review'),
       messages: [{ role: 'user', content: prompt }],
     });
     const raw = resp.content[0]?.type === 'text' ? resp.content[0].text : '[]';
@@ -137,10 +138,10 @@ aiRoute.post('/chat', zValidator('json', chatSchema), async (c) => {
 
   try {
     const client = new Anthropic({ apiKey });
-    const model = process.env['AI_CHAT_MODEL'] ?? 'claude-haiku-4-5-20251001';
+    const model = aiModel('chat');
     const response = await client.messages.create({
       model,
-      max_tokens: 1024,
+      max_tokens: aiMaxTokens('chat'),
       system: SYSTEM_PROMPT,
       messages: [{ role: 'user', content: message }],
     });
@@ -166,7 +167,7 @@ aiRoute.post('/compose', zValidator('json', composeSchema), async (c) => {
 
   const { mode, brief, existingContent } = c.req.valid('json');
   const client = new Anthropic({ apiKey });
-  const model = process.env['AI_HAIKU_MODEL'] ?? 'claude-haiku-4-5-20251001';
+  const model = aiModel('assist');
 
   let prompt: string;
 
@@ -202,7 +203,7 @@ RULES:
   try {
     const resp = await client.messages.create({
       model,
-      max_tokens: 1024,
+      max_tokens: aiMaxTokens('assist'),
       messages: [{ role: 'user', content: prompt }],
     });
     const block = resp.content[0];
