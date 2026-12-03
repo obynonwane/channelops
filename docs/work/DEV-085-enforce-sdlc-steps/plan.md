@@ -106,3 +106,7 @@ hook is its own commit so it can be removed without touching the rest.
 - 2026-12-03: spec requirement 12 (branch protection) cannot be applied on a private repository on the free plan.
   Replaced by an advisory note in `CONTRIBUTING.md`; the assistant-merge guard rests on the hook alone. Recorded here at
   plan time; the owner approves it by approving this plan.
+- 2026-12-03: spec requirement 4 read literally fails any `fix/` pull request with no test file. A fix that changes no
+  source file (docs, workflow or config only) has nothing to test, so `fix-has-test.sh` passes it; the test and order
+  checks apply only when a file under `api/src`, `worker/src`, `web/src` or `admin/src` (not a test) changes. The
+  `test.sh` case "fix that changes no source file" pins it.
