@@ -91,3 +91,6 @@ switched on, after the DEV-076 pull request has merged, so the numbers are not o
   is 8.2%). Accepted: it is the measured starting point and the docs now say "raises the share" instead of "copies more code". Lowering the
   thresholds as code is cleaned up is the ratchet. Code copied between apps (`safe-fetch.ts`, inlined `db/` and `types/`) is out of scope
   because the check runs per app. The `migrations` ignore was removed from the four `.jscpd.json` files: migrations are outside `src`.
+- 2026-12-03 (final PR): #169, #170, #171 and #173 were merged into their stack branches, not `main`; one pull request brings them in. The
+  Linear ticket fix (#173: GraphQL variables, tolerant JSON parse, with tests) is outside the lint scope and rides in it. The ceiling
+  exception in `CLAUDE.md` now says it covers each rule's adoption even when several land together.

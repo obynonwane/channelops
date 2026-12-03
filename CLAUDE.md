@@ -284,8 +284,8 @@ in each app). Nesting deeper than 4 and more than 5 parameters are errors (use a
 function length (80 lines in api and worker, 200 in web and admin; tests excluded), function complexity and cognitive
 complexity (15, `eslint-plugin-sonarjs`) are warnings held at a ceiling: each app's lint script runs
 `eslint . --max-warnings N`. **Never raise N to make a build pass.** A change that removes warnings lowers N in the same
-pull request. The one exception is switching on a new rule: its first pull request sets N to the measured count (recorded
-in the unit's baseline) and nothing raises it afterwards. The measured counts are in
+pull request. The one exception is switching on a new rule: the pull request that switches it on sets N to the measured count (recorded
+in the unit's baseline), also when several rules land together, and nothing raises it afterwards. The measured counts are in
 `docs/work/DEV-074-enforce-design-principles/notes/baseline.md` and `docs/work/DEV-081-function-length-limits/notes/baseline.md`.
 Copied code is held by `npm run duplicates` (jscpd, installed from `tools/jscpd/package-lock.json`; the threshold is in each
 app's `.jscpd.json`): a change that raises the share of duplicated lines fails CI, and one that removes copies lowers the

@@ -89,7 +89,7 @@ from `tools/jscpd/package-lock.json` (see the plan's deviations log), not an app
 | admin | 18 | 7 | 151 | 2.20% | 2.2 |
 
 `api` and `worker` each carry a copy of `lib/safe-fetch.ts`; jscpd runs per app, so that pair is not seen. A threshold is a percentage, so
-it rises slightly with new code that is not copied, and falls only when a change lowers it by hand.
+new code that is not copied lowers the share and leaves room for later copies, so the threshold only tightens when a change lowers it by hand.
 
 ## Commands
 `cd <app> && npx eslint . --rule '{"max-lines-per-function":["warn",{"max":80,"skipBlankLines":true,"skipComments":true}]}' -f json`, then
