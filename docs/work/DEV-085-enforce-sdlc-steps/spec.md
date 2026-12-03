@@ -1,6 +1,6 @@
 ---
 stage: spec
-status: draft
+status: accepted
 intent: ./intent.md
 author: Claude Sonnet 5.5
 created: 2026-12-03
