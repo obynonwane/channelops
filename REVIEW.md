@@ -20,7 +20,11 @@ the author approves their own work without the other.
    `--max-warnings` ceiling, is Important); `send_at` in UTC; the
    `env` gate between test and production targets; Zod on every external input; no `any`. Does a comment
    contradict the code, restate it, or narrate the change (the comment rules in `CLAUDE.md`)? A comment that
-   contradicts the code is Important; the others are Nits.
+   contradicts the code is Important; the others are Nits. Does a function exceed the length, nesting,
+   parameter or cognitive-complexity limit, or hide it behind an `eslint-disable` with no reason? Does the diff
+   raise the share of duplicated lines (`npm run duplicates`), or write a Claude model ID or `max_tokens` at a
+   call site instead of using `lib/ai-models.ts`? A new offender that a raised ceiling or a disable comment
+   hides is Important.
 5. **Safety.** Can this put a secret into code, a log, an image or telemetry? Does it open a port, widen the
    security group, or bind a service to something other than `127.0.0.1`? Does it weaken a Trivy rule or add an
    exception without a reason, an owner and an expiry date? Does it make tenants able to see each other's data?
