@@ -1,0 +1,8 @@
+{
+  "name": "channelops-jscpd",
+  "private": true,
+  "description": "Copied-code check (DEV-081). Installed from the lockfile so CI runs exactly these versions.",
+  "devDependencies": {
+    "jscpd": "5.4.3"
+  }
+}
