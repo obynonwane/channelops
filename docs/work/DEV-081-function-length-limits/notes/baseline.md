@@ -51,6 +51,46 @@ The 12 offenders PR 1 fixes: api `routes/connectors/slack.ts:276` (depth), `repo
 `senders/discord.ts:41` and `:68` (depth), `processors/correction.ts:103`, `senders/email.ts:59`, `senders/sms.ts:3` (parameters).
 The 2026-12-02 table above (main at d29d153) is kept for the record. The ceilings in the plan are set from this table.
 
+## Ceilings set when the rules were switched on (PR 2)
+
+| App | Before | New offenders | Ceiling now | Function length limit |
+|---|---|---|---|---|
+| api | 84 | 7 | 91 | 80 |
+| worker | 42 | 10 | 52 | 80 |
+| web | 121 | 89 | 210 | 200 |
+| admin | 19 | 13 | 32 | 200 |
+
+The rise is exactly the count of functions over the new limit, the one-time adoption step the spec allows. The worker has 10, not 11, because
+PR 1's refactor split one long function. `max-depth` and `max-params` are errors, so they add nothing to any ceiling.
+
+## Cognitive complexity (PR 3)
+
+`eslint-plugin-sonarjs` 4.2.2 (published 2026-09-28; the owner approved it by name on 2026-12-02), exact-pinned as a dev dependency in
+each app, `sonarjs/cognitive-complexity` at 15, source files only.
+
+| App | Before | New offenders | Ceiling now |
+|---|---|---|---|
+| api | 91 | 18 | 109 |
+| worker | 52 | 14 | 66 |
+| web | 210 | 21 | 231 |
+| admin | 32 | 4 | 36 |
+
+## Copied code (PR 4)
+
+`jscpd` 5.4.3 (published 2026-11-08; the owner approved it by name on 2026-12-02), pinned in `tools/jscpd/package.json` and run
+from `tools/jscpd/package-lock.json` (see the plan's deviations log), not an app dependency. Settings in each app's `.jscpd.json`: `src` only, at least 10 lines and 100 tokens, tests and
+`db/schema.ts` ignored. The threshold is the measured share of duplicated lines, rounded up to one decimal.
+
+| App | Files | Clones | Duplicated lines | Share | Threshold |
+|---|---|---|---|---|---|
+| api | 207 | 9 | 138 | 0.49% | 0.5 |
+| worker | 51 | 1 | 26 | 0.38% | 0.4 |
+| web | 163 | 123 | 5,110 | 8.17% | 8.2 |
+| admin | 18 | 7 | 151 | 2.20% | 2.2 |
+
+`api` and `worker` each carry a copy of `lib/safe-fetch.ts`; jscpd runs per app, so that pair is not seen. A threshold is a percentage, so
+new code that is not copied lowers the share and leaves room for later copies, so the threshold only tightens when a change lowers it by hand.
+
 ## Commands
 `cd <app> && npx eslint . --rule '{"max-lines-per-function":["warn",{"max":80,"skipBlankLines":true,"skipComments":true}]}' -f json`, then
 count messages whose `ruleId` is `max-lines-per-function` in files that are not under `__tests__` or named `*.test.*`. Same pattern for

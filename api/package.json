@@ -14,9 +14,10 @@
     "migrate:prod": "node dist/db/migrate.js up",
     "test": "vitest run",
     "test:watch": "vitest",
-    "lint": "eslint . --max-warnings 84",
+    "lint": "eslint . --max-warnings 109",
     "format": "prettier --write \"src/**/*.{ts,tsx}\"",
-    "format:check": "prettier --check \"src/**/*.{ts,tsx}\""
+    "format:check": "prettier --check \"src/**/*.{ts,tsx}\"",
+    "duplicates": "../tools/jscpd/node_modules/.bin/jscpd"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.51.0",
@@ -47,6 +48,7 @@
     "eslint": "9.39.5",
     "eslint-import-resolver-typescript": "4.4.5",
     "eslint-plugin-import-x": "4.18.1",
+    "eslint-plugin-sonarjs": "4.2.2",
     "prettier": "3.10.1",
     "tsx": "^4.19.0",
     "typescript": "^5.7.0",

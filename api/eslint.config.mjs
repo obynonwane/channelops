@@ -1,6 +1,7 @@
 import tseslint from 'typescript-eslint';
 import importX from 'eslint-plugin-import-x';
 import { createTypeScriptImportResolver } from 'eslint-import-resolver-typescript';
+import sonarjs from 'eslint-plugin-sonarjs';
 
 const otherApps = {
   regex: '\\.\\./(web|api|worker|admin)/src',
@@ -43,6 +44,15 @@ export default tseslint.config(
     ignores: ['src/**/__tests__/**'],
     rules: {
       'no-restricted-imports': ['error', { patterns: [otherApps, ...layering] }],
+    },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['**/__tests__/**', '**/*.test.{ts,tsx}'],
+    plugins: { sonarjs },
+    rules: {
+      'sonarjs/cognitive-complexity': ['warn', 15],
+      'max-lines-per-function': ['warn', { max: 80, skipBlankLines: true, skipComments: true }],
     },
   },
   {

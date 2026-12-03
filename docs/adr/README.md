@@ -64,3 +64,4 @@ where the original did not name one.
 - [0015. Multi-PR product work follows the ai-sdlc stages](0015-ai-sdlc-for-multi-pr-work.md): Accepted
 - [0016. Design principles are enforced in CI, strict where met and as a ceiling where not](0016-enforce-design-principles-in-ci.md): Accepted
 - [0017. Repositories own the queries, and tenant scope is a required argument](0017-repositories-own-queries-and-tenant-scope.md): Accepted
+- [0018. Function length, nesting, parameters, cognitive complexity and copied code are limited in CI](0018-limit-function-length-and-related-smells.md): Accepted
