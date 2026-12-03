@@ -8,6 +8,8 @@ const ingestMessage = vi.fn();
 const connectLineChannel = vi.fn();
 const getPlatformConnectionsByOrg = vi.fn();
 const deletePlatformConnection = vi.fn();
+const getPlatformConnection = vi.fn();
+const listChannelSummariesByConnection = vi.fn();
 
 vi.mock('../database.js', () => ({ getDb: () => ({ query: { platformConnections: { findMany } } }) }));
 vi.mock('../middleware/org-context.js', () => ({
@@ -22,11 +24,13 @@ vi.mock('../services/monitoring.js', () => ({ ingestMessage }));
 vi.mock('../repositories/platform-connections.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getPlatformConnectionsByOrg,
+  getPlatformConnection,
   deletePlatformConnection,
 }));
 vi.mock('../repositories/channels.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   findMonitoredChannelsAcrossOrgs: findMonitored,
+  listChannelSummariesByConnection,
 }));
 
 const { lineRoute } = await import('../routes/connectors/line.js');
@@ -89,8 +93,10 @@ describe('connections', () => {
       connections: [{ id: 'c-1' }],
     });
     expect(getPlatformConnectionsByOrg).toHaveBeenCalledWith(expect.anything(), 'org-1', 'line');
-    deletePlatformConnection.mockResolvedValueOnce(false);
+    getPlatformConnection.mockResolvedValueOnce(undefined);
     expect((await app.request('/api/connectors/line/connections/c-9', { method: 'DELETE' })).status).toBe(404);
+    getPlatformConnection.mockResolvedValueOnce({ id: 'c-1', platform: 'line' });
+    listChannelSummariesByConnection.mockResolvedValueOnce([]);
     deletePlatformConnection.mockResolvedValueOnce(true);
     expect((await app.request('/api/connectors/line/connections/c-1', { method: 'DELETE' })).status).toBe(200);
   });
