@@ -128,6 +128,9 @@ Implementing:
 - Never run api tests against a hosted or production database; use a throwaway local Postgres.
 - A page changed: run it and check the golden path in a browser, light and dark mode.
 - A migration added: apply it up, down and up again on an empty database.
+- For every app touched: `npm run lint` (its `--max-warnings` ceiling must not rise; a change that removes warnings lowers it) and, in
+  api, worker, web and admin, `npm run duplicates`. Nesting over 4 and more than 5 parameters are errors; function length, cognitive
+  complexity (15) and copied code are held at a ceiling. The limits are in `CLAUDE.md`.
 - **Bug fixes:** write a test that fails on `main` first and commit it, then fix. Do not edit existing tests
   during the fix; a test change is its own commit with its own justification in the PR.
 - Never skip tests, widen types, or loosen a check to make a run pass.
@@ -163,6 +166,8 @@ its `notes/`.
 - Read `CLAUDE.md` at session start. When a mistake happens twice, the correction goes into its rules in the
   same PR.
 - Knowledge that is enforced inconsistently becomes a skill, a lint or a CI gate, not a chat reminder.
+- A new function stays within the limits in `CLAUDE.md`. Split it rather than raise a ceiling, and write a Claude model ID or
+  `max_tokens` only in `lib/ai-models.ts`.
 - Plain English for humans: short sentences, bullets, no preamble. Technical depth goes below the summary.
 - Prefer the smallest change that satisfies the spec. No speculative abstractions.
 - The locked stack is settled. A unit implements it; it changes it only through a new ADR.
