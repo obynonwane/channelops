@@ -7,7 +7,6 @@ import { getDb } from '../../database.js';
 import {
   findConnectionForPlatform,
   listConnectionSummariesByOrg,
-  deletePlatformConnection,
   getPlatformConnection,
   updatePlatformConnectionMeta,
 } from '../../repositories/platform-connections.js';
@@ -39,7 +38,7 @@ import {
   ownBotUsernameOf,
   publicConnectionMeta,
   readTelegramMessage,
-  removeCustomBotWebhook,
+  disconnectOwnBot,
 } from '../../services/telegram-connector.js';
 import type { HonoEnv } from '../../hono-types.js';
 import { apiPublicUrl } from '../../lib/public-url.js';
@@ -344,10 +343,9 @@ telegramRoute.delete('/connections/:id', orgContext, async (c) => {
   const conn = await getPlatformConnection(db, c.req.param('id'), orgId);
   if (!conn || conn.platform !== 'telegram') return c.json({ error: 'Connection not found' }, 404);
 
-  const token = ownBotTokenOf(conn.meta);
-  if (token) await removeCustomBotWebhook(token).catch(() => undefined);
-  await deletePlatformConnection(db, conn.id, orgId);
-  return c.json({ ok: true });
+  const result = await disconnectOwnBot(db, orgId, conn);
+  if (!result.ok) return c.json({ error: result.error }, result.status);
+  return c.json({ ok: true, groupsKept: result.groupsKept });
 });
 
 // ── POST /webhook/:connectionId — updates for an organisation's own bot ──────

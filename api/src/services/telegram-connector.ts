@@ -24,6 +24,7 @@ import {
   upsertChannel,
   findMonitoredChannelsAcrossOrgs,
   listChannelsOnPlatformAcrossOrgs,
+  listChannelSummariesByConnection,
   markChannelDisconnected,
 } from '../repositories/channels.js';
 import { soleOwner } from '../lib/sole-owner.js';
@@ -411,6 +412,44 @@ export async function connectCustomBot(db: Db, orgId: string, botToken: string):
 
 export async function removeCustomBotWebhook(botToken: string): Promise<void> {
   await telegramApi('deleteWebhook', {}, botToken);
+}
+
+export type DisconnectOwnBotResult = { ok: true; groupsKept: boolean } | { ok: false; status: 400; error: string };
+
+/**
+ * Disconnect the organisation's own bot. A connection with groups cannot be deleted (channels and their history refer
+ * to it), so it goes back to the shared-bot state that connecting an own bot converted it from; one with no groups is deleted.
+ */
+export async function disconnectOwnBot(
+  db: Db,
+  orgId: string,
+  conn: { id: string; meta: unknown },
+): Promise<DisconnectOwnBotResult> {
+  const token = ownBotToken(conn.meta);
+  if (!token) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'This connection uses the ChannelOps bot, so there is no bot of your own to disconnect.',
+    };
+  }
+  await removeCustomBotWebhook(token).catch(() => undefined);
+
+  if ((await listChannelSummariesByConnection(db, conn.id)).length === 0) {
+    await deletePlatformConnection(db, conn.id, orgId);
+    return { ok: true, groupsKept: false };
+  }
+
+  const shared = await getSharedBotInfo().catch(() => undefined);
+  const meta = withoutBotSecrets(conn.meta);
+  delete meta['botUsername'];
+  delete meta['managedByChannelOps'];
+  await renamePlatformConnectionWithMeta(db, conn.id, orgId, shared ? `@${shared.username}` : 'Telegram', {
+    ...meta,
+    sharedBot: true,
+    ...(shared && { botUsername: shared.username }),
+  });
+  return { ok: true, groupsKept: true };
 }
 
 function ownBotToken(meta: unknown): string | undefined {
