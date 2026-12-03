@@ -9,6 +9,7 @@ import { eq, and } from 'drizzle-orm';
 import { createDb, announcements, channels, deliveryLog, platformConnections, correctionLog } from '../db/index.js';
 import { WebClient } from '@slack/web-api';
 import { decryptSecret } from '../db/index.js';
+import { connectionToken } from '../lib/telegram-token.js';
 
 export type CorrectionJob = {
   correctionId: string;
@@ -56,7 +57,7 @@ export async function processCorrection(data: CorrectionJob): Promise<void> {
     if (!conn) continue;
 
     const connMeta = conn.meta as Record<string, unknown> | null;
-    const encryptedToken = (connMeta?.['token'] as string | undefined) ?? '';
+    const encryptedToken = connectionToken(channel.platform, connMeta) ?? '';
     const correctionType = correction.correctionType;
 
     try {

@@ -43,6 +43,7 @@ import { sendRocketchatMessage } from '../senders/rocketchat.js';
 import { emitWebhookEvent } from '../lib/emit-webhook.js';
 import { notifyOrgAdmins } from '../lib/notify-org.js';
 import { webAppUrl } from '../lib/web-app-url.js';
+import { connectionToken } from '../lib/telegram-token.js';
 
 export type ChannelDispatchJob = {
   announcementId: string;
@@ -147,7 +148,7 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
   const meta = conn.meta as Record<string, unknown> | null;
   const isOAuth = meta?.['authType'] === 'oauth';
   const isSharedBot = meta?.['sharedBot'] === true; // Telegram shared-bot model
-  const encryptedToken = meta?.['token'] as string | undefined;
+  const encryptedToken = connectionToken(channel.platform, meta);
   // OAuth and shared-bot connections have no stored token — both are valid.
   // SMS credits-path connections also have no token (they use platform-level Twilio env creds).
   if (!encryptedToken && !isOAuth && !isSharedBot && channel.platform !== 'sms') return;

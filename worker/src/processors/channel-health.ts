@@ -2,6 +2,7 @@ import { eq, and } from 'drizzle-orm';
 import { createDb, channels, channelHealth, platformConnections } from '../db/index.js';
 import { emitWebhookEvent } from '../lib/emit-webhook.js';
 import { notifyOrgAdmins } from '../lib/notify-org.js';
+import { telegramBotToken } from '../lib/telegram-token.js';
 import { webAppUrl } from '../lib/web-app-url.js';
 
 export type ChannelHealthJob = { channelId: string };
@@ -38,7 +39,10 @@ export async function processChannelHealth(data: ChannelHealthJob): Promise<void
         await db.update(platformConnections).set({ status: 'revoked' }).where(eq(platformConnections.id, conn.id));
       }
     } else if (channel.platform === 'telegram') {
-      const res = await fetch(`https://api.telegram.org/bot${token}/getMe`);
+      const own = telegramBotToken(meta);
+      const { decryptSecret } = await import('../db/index.js');
+      const botToken = own ? decryptSecret(own) : (process.env['TELEGRAM_BOT_TOKEN'] ?? '');
+      const res = await fetch(`https://api.telegram.org/bot${botToken}/getMe`);
       const body = (await res.json()) as { ok: boolean };
       isHealthy = body.ok;
     } else if (channel.platform === 'discord') {

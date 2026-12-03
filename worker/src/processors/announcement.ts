@@ -54,6 +54,7 @@ import { sendGoogleChatMessage } from '../senders/google-chat.js';
 import { sendMattermostMessage } from '../senders/mattermost.js';
 import { sendRocketchatMessage } from '../senders/rocketchat.js';
 import { webAppUrl } from '../lib/web-app-url.js';
+import { telegramBotToken } from '../lib/telegram-token.js';
 
 export type { DispatchJob };
 
@@ -215,7 +216,11 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
     const meta = conn.meta as Record<string, unknown> | null;
     // Discord webhook-mode connections store the secret in webhookUrl, not token.
     const isDiscordWebhook = channel.platform === 'discord' && !!meta?.['webhookUrl'] && !meta?.['token'];
-    const encryptedToken = isDiscordWebhook ? String(meta?.['webhookUrl'] ?? '') : String(meta?.['token'] ?? '');
+    const encryptedToken = isDiscordWebhook
+      ? String(meta?.['webhookUrl'] ?? '')
+      : channel.platform === 'telegram'
+        ? (telegramBotToken(meta) ?? '')
+        : String(meta?.['token'] ?? '');
     // Teams and Google Chat OAuth connections store tokens in meta.accessToken/refreshToken,
     // not meta.token — skip the token guard for them so they reach the OAuth dispatch path.
     const isOAuthConnection =

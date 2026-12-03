@@ -35,7 +35,7 @@ export async function getNewestOrgUserContactForStaff(db: Db, orgId: string) {
 export async function markManagedBotRequestFulfilled(
   db: Db,
   id: string,
-  data: { encryptedToken: string; channelId: string; adminNotes: string },
+  data: { encryptedToken: string; channelId: string | null; adminNotes: string },
 ) {
   await db
     .update(managedBotRequests)
