@@ -4,8 +4,9 @@ import { z } from 'zod';
 import crypto from 'node:crypto';
 import { getDb } from '../../database.js';
 import { orgContext } from '../../middleware/org-context.js';
+import { disconnectHandler } from './disconnect.js';
 import { connectLineChannel } from '../../services/line-connector.js';
-import { deletePlatformConnection, getPlatformConnectionsByOrg } from '../../repositories/platform-connections.js';
+import { getPlatformConnectionsByOrg } from '../../repositories/platform-connections.js';
 import { findMonitoredChannelsAcrossOrgs } from '../../repositories/channels.js';
 import { ingestMessage } from '../../services/monitoring.js';
 import type { HonoEnv } from '../../hono-types.js';
@@ -48,14 +49,7 @@ lineRoute.get('/connections', orgContext, async (c) => {
   return c.json({ connections });
 });
 
-lineRoute.delete('/connections/:id', orgContext, async (c) => {
-  const orgId = c.get('orgId');
-  const { id } = c.req.param();
-  const db = getDb();
-  const deleted = await deletePlatformConnection(db, id, orgId);
-  if (!deleted) return c.json({ error: 'Connection not found' }, 404);
-  return c.json({ ok: true });
-});
+lineRoute.delete('/connections/:id', orgContext, disconnectHandler('line'));
 
 async function ingestForOwner(
   db: ReturnType<typeof getDb>,

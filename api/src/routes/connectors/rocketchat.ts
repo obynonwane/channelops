@@ -3,11 +3,11 @@ import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { getDb } from '../../database.js';
 import { orgContext } from '../../middleware/org-context.js';
+import { disconnectHandler } from './disconnect.js';
 import { connectRocketchatServer } from '../../services/rocketchat-connector.js';
 import {
   getPlatformConnection,
   getPlatformConnectionsByOrg,
-  deletePlatformConnection,
   updatePlatformConnectionMeta,
 } from '../../repositories/platform-connections.js';
 import { newWebhookSecret } from '../../services/webhook-secret.js';
@@ -54,14 +54,7 @@ rocketchatRoute.get('/connections', orgContext, async (c) => {
   return c.json({ connections });
 });
 
-rocketchatRoute.delete('/connections/:id', orgContext, async (c) => {
-  const orgId = c.get('orgId');
-  const { id } = c.req.param();
-  const db = getDb();
-  const deleted = await deletePlatformConnection(db, id, orgId);
-  if (!deleted) return c.json({ error: 'Connection not found' }, 404);
-  return c.json({ ok: true });
-});
+rocketchatRoute.delete('/connections/:id', orgContext, disconnectHandler('rocketchat'));
 
 // Existing connections made before webhook secrets, or a leaked secret: issue a new one. It is returned this once.
 rocketchatRoute.post('/connections/:id/webhook-secret', orgContext, async (c) => {

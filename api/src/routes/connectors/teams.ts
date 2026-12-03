@@ -19,12 +19,9 @@ import { z } from 'zod';
 import { getDb } from '../../database.js';
 import { getAuth } from '../../auth.js';
 import { orgContext } from '../../middleware/org-context.js';
+import { disconnectHandler } from './disconnect.js';
 import { addTeamsChannel } from '../../services/teams-connector.js';
-import {
-  getPlatformConnectionsByOrg,
-  deletePlatformConnection,
-  createPlatformConnection,
-} from '../../repositories/platform-connections.js';
+import { getPlatformConnectionsByOrg, createPlatformConnection } from '../../repositories/platform-connections.js';
 import { upsertChannel } from '../../repositories/channels.js';
 import { storeOAuthSession, getOAuthSession, deleteOAuthSession } from '../../lib/oauth-temp-sessions.js';
 import { getUserById } from '../../repositories/users.js';
@@ -288,14 +285,7 @@ teamsRoute.get('/connections', orgContext, async (c) => {
   return c.json({ connections });
 });
 
-teamsRoute.delete('/connections/:id', orgContext, async (c) => {
-  const orgId = c.get('orgId');
-  const { id } = c.req.param();
-  const db = getDb();
-  const deleted = await deletePlatformConnection(db, id, orgId);
-  if (!deleted) return c.json({ error: 'Connection not found' }, 404);
-  return c.json({ ok: true });
-});
+teamsRoute.delete('/connections/:id', orgContext, disconnectHandler('teams'));
 
 // ── IT admin approval request ─────────────────────────────────────────────────
 // Sends an email to the IT admin with a link to approve the Teams app in the

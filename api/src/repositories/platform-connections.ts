@@ -56,6 +56,14 @@ export async function deletePlatformConnection(db: Db, id: string, orgId: string
   return result.length > 0;
 }
 
+/** Credentials are removed with the status change: a disconnected connection keeps nothing that could send. */
+export async function markConnectionDisconnected(db: Db, id: string, orgId: string) {
+  await db
+    .update(platformConnections)
+    .set({ status: 'disconnected', meta: {} })
+    .where(and(eq(platformConnections.id, id), eq(platformConnections.orgId, orgId)));
+}
+
 export async function getWhatsAppConnection(db: Db, id: string, orgId: string) {
   return db.query.platformConnections.findFirst({
     where: and(
