@@ -5,7 +5,8 @@
 
 import Anthropic from '@anthropic-ai/sdk';
 import { eq, and } from 'drizzle-orm';
-import { channels, channelHealth, monitoredMessages } from '../db/index.js';
+import { channels, monitoredMessages } from '../db/index.js';
+import { isChannelDisconnected } from '../repositories/channels.js';
 import type { Db } from '../db/index.js';
 import { aiMaxTokens, aiModel } from '../lib/ai-models.js';
 
@@ -39,7 +40,7 @@ export async function ingestMessage(
     senderName?: string;
     body: string;
   },
-): Promise<{ stored: boolean; id?: string }> {
+): Promise<{ stored: boolean; id?: string; skipped?: 'unknown_channel' | 'not_monitored' | 'disconnected' | 'noise' }> {
   // Find the ChannelOps channel record for this incoming message
   const channel = await db.query.channels.findFirst({
     where: and(
@@ -49,14 +50,10 @@ export async function ingestMessage(
     ),
   });
 
-  if (!channel) return { stored: false };
-  if (!channel.monitor) return { stored: false };
+  if (!channel) return { stored: false, skipped: 'unknown_channel' };
+  if (!channel.monitor) return { stored: false, skipped: 'not_monitored' };
 
-  const health = await db.query.channelHealth.findFirst({
-    where: eq(channelHealth.channelId, channel.id),
-    columns: { status: true },
-  });
-  if (health?.status === 'disconnected') return { stored: false };
+  if (await isChannelDisconnected(db, channel.id)) return { stored: false, skipped: 'disconnected' };
 
   // Classify with Claude Haiku
   let classification: Classification = 'noise';
@@ -89,7 +86,7 @@ export async function ingestMessage(
 
   // Drop noise on strict-threshold channels
   if (classification === 'noise' && channel.noiseThreshold === 'strict') {
-    return { stored: false };
+    return { stored: false, skipped: 'noise' };
   }
 
   const [row] = await db

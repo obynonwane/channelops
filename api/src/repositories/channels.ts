@@ -257,9 +257,21 @@ export async function listChannelsOnPlatformAcrossOrgs(db: Db, platform: Platfor
   });
 }
 
+/** Marks the channel disconnected in its health record, creating the record if the channel has none yet. */
 export async function markChannelDisconnected(db: Db, channelId: string) {
   await db
-    .update(channelHealth)
-    .set({ status: 'disconnected', disconnectedAt: new Date() })
-    .where(eq(channelHealth.channelId, channelId));
+    .insert(channelHealth)
+    .values({ channelId, status: 'disconnected', disconnectedAt: new Date() })
+    .onConflictDoUpdate({
+      target: channelHealth.channelId,
+      set: { status: 'disconnected', disconnectedAt: new Date() },
+    });
+}
+
+export async function isChannelDisconnected(db: Db, channelId: string): Promise<boolean> {
+  const health = await db.query.channelHealth.findFirst({
+    where: eq(channelHealth.channelId, channelId),
+    columns: { status: true },
+  });
+  return health?.status === 'disconnected';
 }
