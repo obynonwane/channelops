@@ -17,6 +17,7 @@ import {
   findMonitoredChannelsAcrossOrgs,
   markChannelDisconnected,
 } from '../../repositories/channels.js';
+import { getSpace } from '../../repositories/spaces.js';
 import { getUserContact } from '../../repositories/users.js';
 import { getOrgPlan } from '../../repositories/plan-limits.js';
 import { orgContext } from '../../middleware/org-context.js';
@@ -85,12 +86,16 @@ telegramRoute.post(
       return c.json({ error: 'Telegram bot is not configured on this server.' }, 503);
     }
 
-    // Fetch the operator's email for group-detected notification
     const db = getDb();
+    if (spaceId && !(await getSpace(db, spaceId, orgId))) {
+      return c.json({ error: 'That team was not found.' }, 400);
+    }
+
+    // Fetch the operator's email for group-detected notification
     const user = await getUserContact(db, orgId, userId);
     const notifyEmail = user?.email ?? null;
 
-    const code = createInviteSession(orgId, spaceId ?? null, notifyEmail);
+    const code = createInviteSession(orgId, spaceId ?? null, notifyEmail, userId);
     const startgroupLink = `https://t.me/${botUsername}?startgroup=${code}`;
 
     return c.json({ code, botUsername, startgroupLink });

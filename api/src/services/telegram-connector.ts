@@ -14,7 +14,8 @@
 
 import { randomUUID } from 'crypto';
 import { createPlatformConnection } from '../repositories/platform-connections.js';
-import { upsertChannel } from '../repositories/channels.js';
+import { upsertChannel, assignChannelToSpace } from '../repositories/channels.js';
+import { getSpace } from '../repositories/spaces.js';
 import { assertChannelLimit } from '../repositories/plan-limits.js';
 import type { Db } from '../db/index.js';
 import { platformConnections, channels } from '../db/index.js';
@@ -70,6 +71,7 @@ interface InviteSession {
   spaceId: string | null;
   expiresAt: number;
   notifyEmail: string | null;
+  createdBy: string | null;
   detectedChannelId?: string; // set when the group is auto-registered
 }
 
@@ -83,13 +85,19 @@ setInterval(() => {
   }
 }, 10 * 60_000);
 
-export function createInviteSession(orgId: string, spaceId: string | null, notifyEmail: string | null = null): string {
+export function createInviteSession(
+  orgId: string,
+  spaceId: string | null,
+  notifyEmail: string | null = null,
+  createdBy: string | null = null,
+): string {
   const code = randomUUID().replace(/-/g, '').slice(0, 16); // short alphanumeric
   inviteSessions.set(code, {
     orgId,
     spaceId,
     expiresAt: Date.now() + 24 * 60 * 60_000,
     notifyEmail,
+    createdBy,
   });
   return code;
 }
@@ -149,6 +157,14 @@ export async function getOrCreateTelegramConnection(db: Db, orgId: string, botUs
   return conn.id;
 }
 
+/** The Space is looked up again here: the invite is held in memory and the Space may have been removed since. */
+async function assignInvitedChannelToSpace(db: Db, session: InviteSession, channelId: string): Promise<void> {
+  if (!session.spaceId || !session.createdBy) return;
+  const space = await getSpace(db, session.spaceId, session.orgId);
+  if (!space) return;
+  await assignChannelToSpace(db, channelId, space.id, session.createdBy);
+}
+
 // ─── auto-register a group when the bot receives /start <code> ───────────────
 
 export async function handleStartCommand(
@@ -177,6 +193,7 @@ export async function handleStartCommand(
   });
 
   markSessionDetected(code, channel.id);
+  await assignInvitedChannelToSpace(db, session, channel.id);
   await sendBotMessage(chatId, 'ChannelOps is now connected to this group. 🎉');
 
   if (session.notifyEmail) {
@@ -260,9 +277,10 @@ export async function handleMyChatMember(
     env: 'live',
   });
   markSessionDetected(matchedCode, channel.id);
+  const matchedSession = inviteSessions.get(matchedCode);
+  if (matchedSession) await assignInvitedChannelToSpace(db, matchedSession, channel.id);
   await sendBotMessage(chatId, 'ChannelOps is now connected to this group. 🎉');
 
-  const matchedSession = inviteSessions.get(matchedCode);
   if (matchedSession?.notifyEmail) {
     await sendGroupDetectedEmail(matchedSession.notifyEmail, chatTitle || `Group ${chatId}`, channel.id);
   }
