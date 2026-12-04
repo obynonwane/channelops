@@ -43,14 +43,12 @@ export async function dispatchReply(
   // OAuth connections (Teams, Google Chat) store tokens in meta.accessToken rather than meta.token.
   // Webhook connections store the URL/token in meta.token.
   const isOAuthConnection = meta?.['authType'] === 'oauth';
-  const usesSharedTelegramBot = channel.platform === 'telegram' && !meta?.['token'] && meta?.['sharedBot'] === true;
-  if (!meta?.['token'] && !isOAuthConnection && !usesSharedTelegramBot) throw new Error('No token on connection');
+  const storedToken = (meta?.['token'] ?? (channel.platform === 'telegram' ? meta?.['customBotToken'] : undefined)) as
+    string | undefined;
+  const usesSharedTelegramBot = channel.platform === 'telegram' && !storedToken && meta?.['sharedBot'] === true;
+  if (!storedToken && !isOAuthConnection && !usesSharedTelegramBot) throw new Error('No token on connection');
 
-  const token = meta?.['token']
-    ? decryptSecret(meta['token'] as string)
-    : usesSharedTelegramBot
-      ? sharedTelegramToken()
-      : '';
+  const token = storedToken ? decryptSecret(storedToken) : usesSharedTelegramBot ? sharedTelegramToken() : '';
 
   switch (channel.platform) {
     case 'slack': {
