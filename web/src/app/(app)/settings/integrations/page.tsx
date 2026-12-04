@@ -3,6 +3,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { connectors, managedBots, type ManagedBotRequest } from '../../../../lib/api';
+import { TelegramAddByChatId } from './telegram-add-by-chat-id';
 
 async function connectWhatsApp(accountSid: string, authToken: string): Promise<void> {
   await connectors.whatsapp.connect({ accountSid, authToken });
@@ -962,6 +963,17 @@ export default function IntegrationsPage() {
                     Add another group
                   </button>
                 </div>
+              )}
+
+              {tgStep === 'idle' && (
+                <TelegramAddByChatId
+                  onAdded={() =>
+                    connectors.telegram
+                      .connections()
+                      .then((r) => setTgConns(r.connections))
+                      .catch(() => {})
+                  }
+                />
               )}
 
               {/* Divider */}

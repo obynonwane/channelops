@@ -27,7 +27,10 @@ import {
   listChannelSummariesByConnection,
   markChannelDisconnected,
   upsertChannelHealth,
+  assignChannelToSpace,
+  channelHasSpaceAssignment,
 } from '../repositories/channels.js';
+import { getSpace } from '../repositories/spaces.js';
 import { soleOwner } from '../lib/sole-owner.js';
 import { assertChannelLimit } from '../repositories/plan-limits.js';
 import type { Db } from '../db/index.js';
@@ -86,6 +89,7 @@ interface InviteSession {
   spaceId: string | null;
   expiresAt: number;
   notifyEmail: string | null;
+  createdBy: string | null;
   detectedChannelId?: string; // set when the group is auto-registered
 }
 
@@ -99,13 +103,19 @@ setInterval(() => {
   }
 }, 10 * 60_000);
 
-export function createInviteSession(orgId: string, spaceId: string | null, notifyEmail: string | null = null): string {
+export function createInviteSession(
+  orgId: string,
+  spaceId: string | null,
+  notifyEmail: string | null = null,
+  createdBy: string | null = null,
+): string {
   const code = randomUUID().replace(/-/g, '').slice(0, 16); // short alphanumeric
   inviteSessions.set(code, {
     orgId,
     spaceId,
     expiresAt: Date.now() + 24 * 60 * 60_000,
     notifyEmail,
+    createdBy,
   });
   return code;
 }
@@ -165,6 +175,23 @@ export async function getOrCreateTelegramConnection(db: Db, orgId: string, botUs
   return conn.id;
 }
 
+/**
+ * The Space is looked up again here: the invite is held in memory and the Space may have been removed since. A group
+ * that already has a Space keeps it, and a failure here must not stop the group being confirmed: the channel exists
+ * and can be assigned from the channels page.
+ */
+async function assignInvitedChannelToSpace(db: Db, session: InviteSession, channelId: string): Promise<void> {
+  if (!session.spaceId || !session.createdBy) return;
+  try {
+    if (await channelHasSpaceAssignment(db, channelId)) return;
+    const space = await getSpace(db, session.spaceId, session.orgId);
+    if (!space) return;
+    await assignChannelToSpace(db, channelId, space.id, session.createdBy);
+  } catch (err) {
+    console.error('Could not assign the invited Telegram group to its Space', err);
+  }
+}
+
 // ─── auto-register a group when the bot receives /start <code> ───────────────
 
 export async function handleStartCommand(
@@ -194,6 +221,7 @@ export async function handleStartCommand(
   });
 
   markSessionDetected(code, channel.id);
+  await assignInvitedChannelToSpace(db, session, channel.id);
   await sendBotMessage(chatId, 'ChannelOps is now connected to this group. 🎉', bot?.token);
 
   if (session.notifyEmail) {

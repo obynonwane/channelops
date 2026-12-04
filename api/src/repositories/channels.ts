@@ -48,6 +48,15 @@ export async function assignChannelToSpace(
   return row;
 }
 
+export async function channelHasSpaceAssignment(db: Db, channelId: string): Promise<boolean> {
+  const rows = await db
+    .select({ id: channelSpaceAssignments.id })
+    .from(channelSpaceAssignments)
+    .where(eq(channelSpaceAssignments.channelId, channelId))
+    .limit(1);
+  return rows.length > 0;
+}
+
 export async function getChannelsBySpace(db: Db, spaceId: string, orgId: string, env?: ChannelEnv) {
   const conditions = [
     eq(channelSpaceAssignments.spaceId, spaceId),
