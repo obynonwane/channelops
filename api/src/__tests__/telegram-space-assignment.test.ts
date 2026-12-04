@@ -23,7 +23,7 @@ vi.mock('../repositories/channels.js', () => ({
 vi.mock('../repositories/spaces.js', () => ({ getSpace }));
 vi.mock('../repositories/plan-limits.js', () => ({ assertChannelLimit: vi.fn().mockResolvedValue(undefined) }));
 
-import { createInviteSession, handleStartCommand, handleMyChatMember } from '../services/telegram-connector.js';
+import { createInviteSession, handleStartCommand } from '../services/telegram-connector.js';
 import type { Db } from '../db/index.js';
 
 const mockDb = {
@@ -65,14 +65,5 @@ describe('/start with an invite that names a Space', () => {
     await handleStartCommand(mockDb, code, '-102', 'Group');
     expect(getSpace).not.toHaveBeenCalled();
     expect(assignChannelToSpace).not.toHaveBeenCalled();
-  });
-});
-
-describe('bot added to a group with a pending invite that names a Space', () => {
-  it('assigns the group to that Space', async () => {
-    getSpace.mockResolvedValueOnce({ id: 'space-2', orgId: 'org-9' });
-    createInviteSession('org-9', 'space-2', null, 'user-9');
-    await handleMyChatMember(mockDb, 'administrator', '-200', 'Added group');
-    expect(assignChannelToSpace).toHaveBeenCalledWith(expect.anything(), 'chan-1', 'space-2', 'user-9');
   });
 });

@@ -922,8 +922,8 @@ export default function IntegrationsPage() {
                         </li>
                         <li>Some corporate Telegram accounts block bots by policy — check with your IT team</li>
                         <li>
-                          If the bot was already in the group, type <code className="text-slate-300">/connect</code> in
-                          the group
+                          If the bot was already in the group, type{' '}
+                          <code className="text-slate-300">/connect {tgInviteCode}</code> in the group
                         </li>
                       </ul>
                       <div className="flex items-center gap-3 pt-1">
