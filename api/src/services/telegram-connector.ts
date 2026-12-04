@@ -223,51 +223,12 @@ export async function handleMyChatMember(
     }
   }
 
-  // Not registered — find first pending invite session without a detected channel
-  let matchedCode: string | null = null;
-  let matchedOrgId: string | null = null;
-  for (const [code, session] of inviteSessions) {
-    if (!session.detectedChannelId && Date.now() < session.expiresAt) {
-      matchedCode = code;
-      matchedOrgId = session.orgId;
-      break;
-    }
-  }
-
-  if (!matchedCode || !matchedOrgId) {
-    await sendBotMessage(
-      chatId,
-      'ChannelOps bot added. To link this group to your account, use the group invite link from your ChannelOps dashboard.',
-    );
-    return null;
-  }
-
-  try {
-    await assertChannelLimit(db, matchedOrgId);
-  } catch (err) {
-    await sendBotMessage(chatId, String(err));
-    return null;
-  }
-
-  const { username: botUsername } = await getSharedBotInfo();
-  const connectionId = await getOrCreateTelegramConnection(db, matchedOrgId, botUsername);
-  const channel = await upsertChannel(db, {
-    orgId: matchedOrgId,
-    platformConnectionId: connectionId,
-    platform: 'telegram',
-    externalId: chatId,
-    name: chatTitle || `Group ${chatId}`,
-    env: 'live',
-  });
-  markSessionDetected(matchedCode, channel.id);
-  await sendBotMessage(chatId, 'ChannelOps is now connected to this group. 🎉');
-
-  const matchedSession = inviteSessions.get(matchedCode);
-  if (matchedSession?.notifyEmail) {
-    await sendGroupDetectedEmail(matchedSession.notifyEmail, chatTitle || `Group ${chatId}`, channel.id);
-  }
-
-  return { channelId: channel.id };
+  // Adding the bot proves nothing about who added it, so a chat is linked only by /start or /connect with an invite code.
+  await sendBotMessage(
+    chatId,
+    'ChannelOps bot added. To link this group to your account, use the group invite link from your ChannelOps dashboard.',
+  );
+  return null;
 }
 
 // ─── handle /connect without a code ──────────────────────────────────────────

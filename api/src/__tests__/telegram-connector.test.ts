@@ -35,7 +35,9 @@ import {
   telegramApi,
   getSharedBotInfo,
   handleStartCommand,
+  handleMyChatMember,
 } from '../services/telegram-connector.js';
+import { upsertChannel } from '../repositories/channels.js';
 import type { Db } from '../db/index.js';
 
 const mockDb = {
@@ -170,5 +172,37 @@ describe('handleStartCommand', () => {
     const result = await handleStartCommand(mockDb, code, '-2001', 'FastCo Group');
     expect(result).not.toBeNull();
     expect(result?.channelId).toBeTruthy();
+  });
+});
+
+describe('handleMyChatMember', () => {
+  beforeEach(() => {
+    process.env['TELEGRAM_BOT_TOKEN'] = 'test-token';
+    mockFetch.mockResolvedValue({
+      json: () => Promise.resolve({ ok: true, result: { id: 1, username: 'TestBot' } }),
+    });
+  });
+  afterEach(() => {
+    delete process.env['TELEGRAM_BOT_TOKEN'];
+    vi.clearAllMocks();
+  });
+
+  it("does not register an unknown chat to another organisation's pending invite", async () => {
+    const codeA = createInviteSession('org-a', null);
+    const codeB = createInviteSession('org-b', null);
+
+    const result = await handleMyChatMember(mockDb, 'administrator', '-3001', "Someone else's group");
+
+    expect(result).toBeNull();
+    expect(upsertChannel).not.toHaveBeenCalled();
+    expect(getInviteSession(codeA)?.detectedChannelId).toBeUndefined();
+    expect(getInviteSession(codeB)?.detectedChannelId).toBeUndefined();
+  });
+
+  it('tells the group how to link it', async () => {
+    createInviteSession('org-c', null);
+    await handleMyChatMember(mockDb, 'member', '-3002', 'Group');
+    const sent = mockFetch.mock.calls.map((c) => String(c[1]?.body ?? '')).join(' ');
+    expect(sent).toContain('invite link');
   });
 });
