@@ -15,7 +15,7 @@ name: docker
 # tests, Trivy) through the `checks` job below. The images are built at the same time, and pushed only under the
 # temporary tag pending-<commit>, which no deployment uses. The `publish` job gives them their real tags (sha-<commit>,
 # latest, the release tag) only if `checks` AND the build succeeded. If `ci` fails, no real tag is ever created.
-# Pull requests do not call `checks` from here, because ci.yml already runs on every pull request by itself.
+# (ADR 0019.) Pull requests do not call `checks` from here, because ci.yml already runs on every pull request by itself.
 # To publish after a failure: fix the cause, then re-run the failed jobs (or push again). There is deliberately no
 # switch to skip the checks. Every action below is pinned to a commit SHA, because this workflow holds the
 # permission to push images (see CONTRIBUTING.md).
@@ -52,6 +52,13 @@ on:
 permissions:
   contents: read
   packages: write
+
+env:
+  # The real tags an image gets. `build` uses them for labels and pull request tags, `publish` for the real tags.
+  TAG_RULES: |
+    type=sha
+    type=ref,event=tag
+    type=raw,value=latest,enable={{is_default_branch}}
 
 concurrency:
   # A new push to a pull request cancels that pull request's older image build. Anything that publishes (main, tags,
@@ -129,10 +136,7 @@ jobs:
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ steps.image.outputs.name }}
-          tags: |
-            type=sha
-            type=ref,event=tag
-            type=raw,value=latest,enable={{is_default_branch}}
+          tags: ${{ env.TAG_RULES }}
 
       - id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -182,19 +186,26 @@ jobs:
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ steps.image.outputs.name }}
-          tags: |
-            type=sha
-            type=ref,event=tag
-            type=raw,value=latest,enable={{is_default_branch}}
+          tags: ${{ env.TAG_RULES }}
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Two quick merges can finish out of order, so `latest` moves only if this commit is still the head of the branch.
+      - id: head
+        if: github.ref_type == 'branch'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "sha=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_REF_NAME}" --jq .sha)" >> "$GITHUB_OUTPUT"
 
       - id: retag
         env:
           IMAGE: ${{ steps.image.outputs.name }}
           TAGS: ${{ steps.meta.outputs.tags }}
           SHA: ${{ github.sha }}
+          HEAD_SHA: ${{ steps.head.outputs.sha }}
         run: |
           args=()
-          while read -r tag; do [ -n "$tag" ] && args+=(-t "$tag"); done <<< "$TAGS"
+          while IFS= read -r tag; do args+=(-t "$tag"); done < <(bash tools/ci/select-tags.sh)
           docker buildx imagetools create "${args[@]}" "$IMAGE:pending-$SHA"
           echo "digest=$(docker buildx imagetools inspect "$IMAGE:pending-$SHA" --format '{{json .Manifest.Digest}}' | tr -d '"')" >> "$GITHUB_OUTPUT"
 
@@ -212,3 +223,28 @@ jobs:
             echo "tags: \`$TAGS\`" | tr '\n' ' '
             echo ""
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # When the checks fail the image was already pushed as pending-<commit>; delete that version so an image that did not
+  # pass is not left in the registry. On success the pending tag shares its version with the real tags and stays.
+  discard:
+    needs: [checks, build, changes]
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.build.result == 'success' && needs.checks.result != 'success' }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJSON(needs.changes.outputs.apps) }}
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
+          APP: ${{ matrix.app }}
+          SHA: ${{ github.sha }}
+        run: |
+          package="channelops-$APP"
+          ids=$(gh api --paginate "/users/${OWNER}/packages/container/${package}/versions" \
+            --jq ".[] | select(.metadata.container.tags | index(\"pending-${SHA}\")) | .id")
+          for id in $ids; do
+            gh api -X DELETE "/users/${OWNER}/packages/container/${package}/versions/${id}"
+            echo "deleted ${package} version ${id} (pending-${SHA})"
+          done
