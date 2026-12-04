@@ -19,6 +19,7 @@ import { z } from 'zod';
 import { getDb } from '../../database.js';
 import { getAuth } from '../../auth.js';
 import { orgContext } from '../../middleware/org-context.js';
+import { requireConnectorAdmin } from '../../middleware/space-access.js';
 import { disconnectHandler } from './disconnect.js';
 import { addGoogleChatWebhook } from '../../services/google-chat-connector.js';
 import { getPlatformConnectionsByOrg, createPlatformConnection } from '../../repositories/platform-connections.js';
@@ -168,45 +169,51 @@ const oauthConnectSchema = z.object({
   displayName: z.string().min(1),
 });
 
-googleChatRoute.post('/oauth/connect', orgContext, zValidator('json', oauthConnectSchema), async (c) => {
-  const orgId = c.get('orgId');
-  const { session: sessionId, spaceName, displayName } = c.req.valid('json');
+googleChatRoute.post(
+  '/oauth/connect',
+  orgContext,
+  requireConnectorAdmin,
+  zValidator('json', oauthConnectSchema),
+  async (c) => {
+    const orgId = c.get('orgId');
+    const { session: sessionId, spaceName, displayName } = c.req.valid('json');
 
-  const oauthSession = getOAuthSession(sessionId);
-  if (!oauthSession || oauthSession.provider !== 'google_chat' || oauthSession.orgId !== orgId) {
-    return c.json({ error: 'Session expired or invalid. Please reconnect via Google.' }, 401);
-  }
+    const oauthSession = getOAuthSession(sessionId);
+    if (!oauthSession || oauthSession.provider !== 'google_chat' || oauthSession.orgId !== orgId) {
+      return c.json({ error: 'Session expired or invalid. Please reconnect via Google.' }, 401);
+    }
 
-  const db = getDb();
-  const externalId = crypto.createHash('sha256').update(spaceName).digest('hex').slice(0, 40);
+    const db = getDb();
+    const externalId = crypto.createHash('sha256').update(spaceName).digest('hex').slice(0, 40);
 
-  const connection = await createPlatformConnection(db, {
-    orgId,
-    platform: 'google_chat',
-    name: displayName,
-    status: 'active',
-    meta: {
-      authType: 'oauth',
-      spaceName,
-      displayName,
-      accessToken: encryptSecret(oauthSession.accessToken),
-      refreshToken: encryptSecret(oauthSession.refreshToken),
-      expiresAt: oauthSession.expiresAt,
-    },
-  });
+    const connection = await createPlatformConnection(db, {
+      orgId,
+      platform: 'google_chat',
+      name: displayName,
+      status: 'active',
+      meta: {
+        authType: 'oauth',
+        spaceName,
+        displayName,
+        accessToken: encryptSecret(oauthSession.accessToken),
+        refreshToken: encryptSecret(oauthSession.refreshToken),
+        expiresAt: oauthSession.expiresAt,
+      },
+    });
 
-  await upsertChannel(db, {
-    orgId,
-    platformConnectionId: connection.id,
-    platform: 'google_chat',
-    externalId,
-    name: displayName,
-    env: 'live',
-  });
+    await upsertChannel(db, {
+      orgId,
+      platformConnectionId: connection.id,
+      platform: 'google_chat',
+      externalId,
+      name: displayName,
+      env: 'live',
+    });
 
-  deleteOAuthSession(sessionId);
-  return c.json({ ok: true, connectionId: connection.id }, 201);
-});
+    deleteOAuthSession(sessionId);
+    return c.json({ ok: true, connectionId: connection.id }, 201);
+  },
+);
 
 // ── Webhook (basic): connect ──────────────────────────────────────────────────
 
@@ -215,7 +222,7 @@ const connectSchema = z.object({
   spaceName: z.string().min(1).max(200),
 });
 
-googleChatRoute.post('/connect', orgContext, zValidator('json', connectSchema), async (c) => {
+googleChatRoute.post('/connect', orgContext, requireConnectorAdmin, zValidator('json', connectSchema), async (c) => {
   const orgId = c.get('orgId');
   const { webhookUrl, spaceName } = c.req.valid('json');
   const db = getDb();
@@ -237,7 +244,7 @@ googleChatRoute.get('/connections', orgContext, async (c) => {
   return c.json({ connections });
 });
 
-googleChatRoute.delete('/connections/:id', orgContext, disconnectHandler('google_chat'));
+googleChatRoute.delete('/connections/:id', orgContext, requireConnectorAdmin, disconnectHandler('google_chat'));
 
 // ── Workspace admin approval request ─────────────────────────────────────────
 // Sends an email to the Google Workspace admin with a link to allow third-party

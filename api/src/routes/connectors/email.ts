@@ -4,6 +4,7 @@ import { z } from 'zod';
 import dns from 'node:dns/promises';
 import { getDb } from '../../database.js';
 import { orgContext } from '../../middleware/org-context.js';
+import { requireConnectorAdmin } from '../../middleware/space-access.js';
 import {
   createPlatformConnection,
   getPlatformConnection,
@@ -29,7 +30,7 @@ emailRoute.get('/connections', async (c) => {
   return c.json({ connections });
 });
 
-emailRoute.post('/connect', zValidator('json', connectSchema), async (c) => {
+emailRoute.post('/connect', requireConnectorAdmin, zValidator('json', connectSchema), async (c) => {
   const orgId = c.get('orgId');
   const { domain, fromName, fromEmail } = c.req.valid('json');
   const db = getDb();

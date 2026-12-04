@@ -49,3 +49,8 @@ export const requireBrandingEditAccess: MiddlewareHandler<HonoEnv> = async (c, n
   }
   await next();
 };
+
+/** Connecting or disconnecting a platform is org-level: Org Owners and Org Admins only (SAAS_PRD.md section 16.3). */
+export const requireConnectorAdmin = requireOrgAdmin(
+  'Only Org Owners and Org Admins can connect or disconnect a platform',
+);

@@ -22,6 +22,7 @@ import { canManageSpace } from '../../lib/space-access.js';
 import { getUserContact } from '../../repositories/users.js';
 import { getOrgPlan } from '../../repositories/plan-limits.js';
 import { orgContext } from '../../middleware/org-context.js';
+import { requireConnectorAdmin } from '../../middleware/space-access.js';
 import {
   getSharedBotInfo,
   createInviteSession,
@@ -328,6 +329,7 @@ telegramRoute.patch(
 telegramRoute.post(
   '/connect-custom-bot',
   orgContext,
+  requireConnectorAdmin,
   zValidator('json', z.object({ botToken: z.string().min(1) })),
   async (c) => {
     const orgId = c.get('orgId');
@@ -346,7 +348,7 @@ telegramRoute.post(
 );
 
 // ── DELETE /connections/:id — disconnect the organisation's Telegram connection ──
-telegramRoute.delete('/connections/:id', orgContext, async (c) => {
+telegramRoute.delete('/connections/:id', orgContext, requireConnectorAdmin, async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
   const conn = await getPlatformConnection(db, c.req.param('id'), orgId);

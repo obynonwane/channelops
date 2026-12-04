@@ -4,6 +4,7 @@ import { z } from 'zod';
 import crypto from 'node:crypto';
 import { getDb } from '../../database.js';
 import { orgContext } from '../../middleware/org-context.js';
+import { requireConnectorAdmin } from '../../middleware/space-access.js';
 import { addWhatsAppNumber } from '../../services/whatsapp-connector.js';
 import {
   getPlatformConnectionsByOrg,
@@ -24,7 +25,7 @@ const connectSchema = z.object({
 });
 
 // Connect a WhatsApp Business number.
-whatsappRoute.post('/connect', orgContext, zValidator('json', connectSchema), async (c) => {
+whatsappRoute.post('/connect', orgContext, requireConnectorAdmin, zValidator('json', connectSchema), async (c) => {
   const orgId = c.get('orgId');
   const { phoneNumberId, accessToken, phoneNumber } = c.req.valid('json');
   const db = getDb();
