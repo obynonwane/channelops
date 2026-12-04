@@ -11,3 +11,6 @@ Build amd64 and arm64 images in GitHub Actions, push them to GHCR, and deploy by
 
 ## Consequences
 Arm64 builds run under emulation and are slow when the web and admin images rebuild (up to about 22 minutes). The browser-facing API address is baked into the web and admin images at build time, so the repository variables must be right before tagging.
+
+## Later changes
+- 2026-12-04: the Dockerfiles compile on the build machine's own CPU, so the Consequences note about emulation no longer describes where build time goes (measured on run 47280282995: copying and exporting layers). When the real tags are created is decided in ADR 0019.

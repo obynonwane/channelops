@@ -118,9 +118,11 @@ a red mark does not block the merge button. If the repository goes public or mov
 `process / issue link` and `process / fix has test first` on `main`. The assistant and the owner use one GitHub login, so a
 required review would not separate them; the hook is what keeps the assistant from merging.
 
-Publishing waits for it: a push to `main`, a `v*` tag or a manual run of the `docker` workflow first runs these
-same checks, and the images are only built and pushed if they pass. If they fail, nothing is published; fix the
-cause and re-run the failed jobs. There is no switch to skip them.
+Publishing waits for it: a push to `main`, a `v*` tag or a manual run of the `docker` workflow runs these same
+checks while the images build. The build pushes only a temporary `pending-<commit>` tag; the `publish` job adds the
+real tags (`sha-<commit>`, `latest`, the release tag) once the checks and the build have both passed. If they fail,
+no real tag exists; fix the cause and re-run the failed jobs. There is no switch to skip them. Nothing deploys from a
+`pending-` tag; if the checks fail, a `discard` job deletes it (ADR 0019).
 
 After a merge, the result for `main` is under **Actions, then `docker`, then the latest run on `main`**, in the
 jobs named `checks / api ...`. The `ci` workflow's own run list only shows pull request runs.
