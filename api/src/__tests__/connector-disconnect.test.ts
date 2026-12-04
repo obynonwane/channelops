@@ -7,6 +7,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { eq, inArray } from 'drizzle-orm';
 import { app } from '../app.js';
 import { getDb } from '../database.js';
+import { upsertChannel } from '../repositories/channels.js';
 import {
   baUser,
   baSession,
@@ -156,5 +157,45 @@ describe.each(ROUTES)('DELETE /api/connectors/$path/connections/:id', ({ platfor
     const { connectionId } = await seed(other, platform, false);
     expect((await disconnect(mine, path, connectionId)).status).toBe(404);
     expect((await row(connectionId))?.status).toBe('active');
+  });
+});
+
+describe.each(ROUTES)('after a disconnect: $path', ({ platform, path }) => {
+  it('disconnecting twice is harmless and keeps the connection disconnected', async () => {
+    const { connectionId } = await seed(mine, platform, true);
+    expect((await disconnect(mine, path, connectionId)).status).toBe(200);
+    expect((await disconnect(mine, path, connectionId)).status).toBe(200);
+    expect((await row(connectionId))?.status).toBe('disconnected');
+  });
+
+  it('does not list a disconnected connection', async () => {
+    const { connectionId } = await seed(mine, platform, true);
+    await disconnect(mine, path, connectionId);
+    const res = await app.fetch(
+      new Request(`http://localhost/api/connectors/${path}/connections`, { headers: { Cookie: mine.cookie } }),
+    );
+    const listed = ((await res.json()) as { connections: { id: string }[] }).connections;
+    expect(listed.map((c) => c.id)).not.toContain(connectionId);
+  });
+
+  it('adding the same chat again moves the channel to the new connection and marks it connected', async () => {
+    const old = await seed(mine, platform, true);
+    await disconnect(mine, path, old.connectionId);
+    const [fresh] = await getDb()
+      .insert(platformConnections)
+      .values({ orgId: mine.orgId, platform, name: 'again', status: 'active', meta: { token: 'new' } })
+      .returning();
+    const channel = await getDb().query.channels.findFirst({ where: eq(channels.id, old.channelId!) });
+    await upsertChannel(getDb(), {
+      orgId: mine.orgId,
+      platformConnectionId: fresh!.id,
+      platform,
+      externalId: channel!.externalId,
+      name: 'group',
+    });
+    const moved = await getDb().query.channels.findFirst({ where: eq(channels.id, old.channelId!) });
+    expect(moved?.platformConnectionId).toBe(fresh!.id);
+    const health = await getDb().query.channelHealth.findFirst({ where: eq(channelHealth.channelId, old.channelId!) });
+    expect(health?.status).toBe('connected');
   });
 });
