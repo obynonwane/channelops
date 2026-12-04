@@ -28,6 +28,7 @@ import { sendEmail } from '../services/mailer.js';
 import type { HonoEnv } from '../hono-types.js';
 import { webAppUrl } from '../lib/web-url.js';
 import { encryptSecret } from '../lib/secrets.js';
+import { customBotMeta, newWebhookSecret, registerCustomBotWebhook } from '../services/telegram-connector.js';
 
 export const managedBotsRoute = new Hono<HonoEnv>();
 
@@ -183,36 +184,31 @@ managedBotsRoute.post('/admin/requests/:id/fulfil', zValidator('json', fulfilSch
   const result = tgData['result'] as Record<string, unknown>;
   const verifiedUsername = String(result['username'] ?? '');
 
-  // Create platform connection for the org
+  // Create platform connection for the org, with its own webhook so groups added to the bot are detected
+  const secret = newWebhookSecret();
   const encToken = encryptSecret(botToken);
-  const { createPlatformConnection } = await import('../repositories/platform-connections.js');
-  const { upsertChannel } = await import('../repositories/channels.js');
+  const { createPlatformConnection, deletePlatformConnection } =
+    await import('../repositories/platform-connections.js');
 
   const conn = await createPlatformConnection(db, {
     orgId: req.orgId,
     platform: 'telegram',
     name: `@${verifiedUsername}`,
     status: 'active',
-    meta: {
-      sharedBot: false,
-      botUsername: verifiedUsername,
+    meta: customBotMeta(verifiedUsername, botToken, secret, {
       botDisplayName: req.botDisplayName,
-      customBotToken: encToken,
       managedByChannelOps: true,
-    },
+    }),
   });
-
-  const ch = await upsertChannel(db, {
-    orgId: req.orgId,
-    platformConnectionId: conn.id,
-    platform: 'telegram',
-    externalId: `managed:${req.orgId}`,
-    name: `@${verifiedUsername} (${req.botDisplayName})`,
-    env: 'live',
-  });
+  try {
+    await registerCustomBotWebhook(botToken, conn.id, secret);
+  } catch (err) {
+    await deletePlatformConnection(db, conn.id, req.orgId);
+    return c.json({ error: (err as Error).message }, 502);
+  }
 
   // Mark request fulfilled
-  await markManagedBotRequestFulfilled(db, id, { encryptedToken: encToken, channelId: ch.id, adminNotes });
+  await markManagedBotRequestFulfilled(db, id, { encryptedToken: encToken, channelId: null, adminNotes });
 
   // Email the customer
   const user = await getNewestOrgUserContactForStaff(db, req.orgId);
@@ -233,8 +229,8 @@ managedBotsRoute.post('/admin/requests/:id/fulfil', zValidator('json', fulfilSch
         '',
         adminNotes ? `Note from our team: ${adminNotes}` : '',
         '',
-        `Next step: invite @${verifiedUsername} to your Telegram groups as an admin,`,
-        `then come back to ${appUrl}/settings/integrations to connect those groups.`,
+        `Next step: open ${appUrl}/settings/integrations, click "Add a Telegram group", and add`,
+        `@${verifiedUsername} to each group with the link we give you. Make it an admin so it can post.`,
         '',
         `— The ${appName} team`,
       ]
@@ -245,7 +241,7 @@ managedBotsRoute.post('/admin/requests/:id/fulfil', zValidator('json', fulfilSch
     }).catch(() => {});
   }
 
-  return c.json({ ok: true, connectionId: conn.id, channelId: ch.id, botUsername: verifiedUsername });
+  return c.json({ ok: true, connectionId: conn.id, botUsername: verifiedUsername });
 });
 
 // ── Admin: reject a request ───────────────────────────────────────────────────

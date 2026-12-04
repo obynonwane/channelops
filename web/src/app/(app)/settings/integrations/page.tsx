@@ -375,7 +375,7 @@ export default function IntegrationsPage() {
         setTgCustomError(data.error ?? 'Connection failed.');
         return;
       }
-      setTgCustomDone(`@${data.botUsername} connected! Now invite it to your Telegram groups.`);
+      setTgCustomDone(`@${data.botUsername} connected! Click “Add a Telegram group” to link its groups.`);
       setTgCustomToken('');
       setTgCustomStep(0);
       connectors.telegram

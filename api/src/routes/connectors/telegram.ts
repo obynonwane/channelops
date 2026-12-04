@@ -7,7 +7,7 @@ import { getDb } from '../../database.js';
 import {
   findConnectionForPlatform,
   listConnectionSummariesByOrg,
-  renamePlatformConnectionWithMeta,
+  getPlatformConnection,
   updatePlatformConnectionMeta,
 } from '../../repositories/platform-connections.js';
 import {
@@ -31,10 +31,17 @@ import {
   getOrCreateTelegramConnection,
   telegramApi,
   setTelegramBotBranding,
+  connectCustomBot,
+  getCustomBotForWebhook,
+  handleCustomBotUpdate,
+  ownBotTokenOf,
+  ownBotUsernameOf,
+  publicConnectionMeta,
+  readTelegramMessage,
+  disconnectOwnBot,
 } from '../../services/telegram-connector.js';
 import type { HonoEnv } from '../../hono-types.js';
 import { apiPublicUrl } from '../../lib/public-url.js';
-import { encryptSecret } from '../../lib/secrets.js';
 
 export const telegramRoute = new Hono<HonoEnv>();
 
@@ -51,7 +58,7 @@ telegramRoute.get('/connections', orgContext, async (c) => {
   const result = await Promise.all(
     conns.map(async (conn) => {
       const chans = await listChannelSummariesByConnection(db, conn.id);
-      return { ...conn, channels: chans };
+      return { ...conn, meta: publicConnectionMeta(conn.meta), channels: chans };
     }),
   );
 
@@ -61,8 +68,9 @@ telegramRoute.get('/connections', orgContext, async (c) => {
 // ── GET /bot-info — shared bot username (shown in UI instructions) ────────────
 telegramRoute.get('/bot-info', orgContext, async (c) => {
   try {
-    const info = await getSharedBotInfo();
-    return c.json({ botUsername: info.username, startgroupBase: `https://t.me/${info.username}?startgroup=` });
+    const conn = await findConnectionForPlatform(getDb(), c.get('orgId'), 'telegram');
+    const username = ownBotUsernameOf(conn?.meta) ?? (await getSharedBotInfo()).username;
+    return c.json({ botUsername: username, startgroupBase: `https://t.me/${username}?startgroup=` });
   } catch {
     return c.json({ error: 'TELEGRAM_BOT_TOKEN not configured' }, 503);
   }
@@ -78,15 +86,16 @@ telegramRoute.post(
     const userId = c.get('userId');
     const { spaceId } = c.req.valid('json');
 
+    const db = getDb();
+    const own = ownBotUsernameOf((await findConnectionForPlatform(db, orgId, 'telegram'))?.meta);
     let botUsername: string;
     try {
-      ({ username: botUsername } = await getSharedBotInfo());
+      botUsername = own ?? (await getSharedBotInfo()).username;
     } catch {
       return c.json({ error: 'Telegram bot is not configured on this server.' }, 503);
     }
 
     // Fetch the operator's email for group-detected notification
-    const db = getDb();
     const user = await getUserContact(db, orgId, userId);
     const notifyEmail = user?.email ?? null;
 
@@ -132,13 +141,8 @@ telegramRoute.post('/webhook', async (c) => {
   // Auto-detect group when bot receives /start <code> message
   const message = update['message'] as Record<string, unknown> | undefined;
   if (message) {
-    const text = typeof message['text'] === 'string' ? message['text'] : '';
-    const chat = message['chat'] as Record<string, unknown> | undefined;
-    const from = message['from'] as Record<string, unknown> | undefined;
-    const chatId = String(chat?.['id'] ?? '');
-    const chatTitle = String(chat?.['title'] ?? chat?.['first_name'] ?? '');
-    const chatType = String(chat?.['type'] ?? '');
-    const msgId = String(message['message_id'] ?? '');
+    const m = readTelegramMessage(message);
+    const { text, chatId, chatTitle, chatType, msgId } = m;
 
     // /connect command — re-registration with optional code
     const connectMatch = text.match(/^\/connect(?:@\S+)?(?:\s+([A-Za-z0-9]+))?/);
@@ -168,9 +172,8 @@ telegramRoute.post('/webhook', async (c) => {
           platform: 'telegram',
           externalChannelId: chatId,
           externalMsgId: msgId,
-          senderId: String(from?.['id'] ?? ''),
-          senderName:
-            [from?.['first_name'], from?.['last_name']].filter(Boolean).join(' ') || String(from?.['username'] ?? ''),
+          senderId: m.senderId,
+          senderName: m.senderName,
           body: text,
         });
       }
@@ -289,13 +292,16 @@ telegramRoute.patch(
       return c.json({ error: 'Bot branding requires the Growth plan or higher.' }, 403);
     }
 
-    try {
-      await setTelegramBotBranding(displayName, aboutText);
-    } catch (err) {
-      return c.json({ error: `Failed to update bot name: ${String(err)}` }, 502);
+    const conn = await findConnectionForPlatform(db, orgId, 'telegram');
+    const ownToken = ownBotTokenOf(conn?.meta);
+    if (ownToken) {
+      try {
+        await setTelegramBotBranding(displayName, aboutText, ownToken);
+      } catch (err) {
+        return c.json({ error: `Failed to update bot name: ${String(err)}` }, 502);
+      }
     }
 
-    const conn = await findConnectionForPlatform(db, orgId, 'telegram');
     if (conn) {
       const meta = (conn.meta ?? {}) as Record<string, string>;
       await updatePlatformConnectionMeta(db, conn.id, orgId, {
@@ -324,40 +330,47 @@ telegramRoute.post(
       return c.json({ error: 'Custom bot tokens require the Scale or Enterprise plan.' }, 403);
     }
 
-    // Validate token by calling getMe
-    const res = await fetch(`https://api.telegram.org/bot${botToken}/getMe`);
-    const data = (await res.json()) as Record<string, unknown>;
-    if (!data['ok']) {
-      return c.json({ error: 'Invalid bot token — could not verify with Telegram.' }, 400);
-    }
-    const result = data['result'] as Record<string, unknown>;
-    const botUsername = String(result['username'] ?? '');
-
-    const existing = await findConnectionForPlatform(db, orgId, 'telegram');
-
-    const encryptedToken = encryptSecret(botToken);
-
-    if (existing) {
-      const meta = (existing.meta ?? {}) as Record<string, string>;
-      await renamePlatformConnectionWithMeta(db, existing.id, orgId, `@${botUsername}`, {
-        ...meta,
-        customBotToken: encryptedToken,
-        botUsername,
-      });
-      return c.json({ connectionId: existing.id, botUsername });
-    }
-
-    const { createPlatformConnection } = await import('../../repositories/platform-connections.js');
-    const conn = await createPlatformConnection(db, {
-      orgId,
-      platform: 'telegram',
-      name: `@${botUsername}`,
-      status: 'active',
-      meta: { sharedBot: false, botUsername, customBotToken: encryptedToken },
-    });
-    return c.json({ connectionId: conn.id, botUsername }, 201);
+    const result = await connectCustomBot(db, orgId, botToken);
+    if (!result.ok) return c.json({ error: result.error }, result.status);
+    return c.json({ connectionId: result.connectionId, botUsername: result.botUsername }, 201);
   },
 );
+
+// ── DELETE /connections/:id — disconnect the organisation's Telegram connection ──
+telegramRoute.delete('/connections/:id', orgContext, async (c) => {
+  const orgId = c.get('orgId');
+  const db = getDb();
+  const conn = await getPlatformConnection(db, c.req.param('id'), orgId);
+  if (!conn || conn.platform !== 'telegram') return c.json({ error: 'Connection not found' }, 404);
+
+  const result = await disconnectOwnBot(db, orgId, conn);
+  if (!result.ok) return c.json({ error: result.error }, result.status);
+  return c.json({ ok: true, groupsKept: result.groupsKept });
+});
+
+// ── POST /webhook/:connectionId — updates for an organisation's own bot ──────
+telegramRoute.post('/webhook/:connectionId', async (c) => {
+  const id = c.req.param('connectionId');
+  const bot = z.string().uuid().safeParse(id).success ? await getCustomBotForWebhook(getDb(), id) : null;
+  const sent = Buffer.from(c.req.header('x-telegram-bot-api-secret-token') ?? '');
+  const wanted = Buffer.from(bot?.webhookSecret ?? '');
+  if (!bot || sent.length !== wanted.length || !timingSafeEqual(sent, wanted)) {
+    return c.json({ error: 'Invalid secret token' }, 401);
+  }
+
+  let update: Record<string, unknown>;
+  try {
+    update = (await c.req.json()) as Record<string, unknown>;
+  } catch {
+    return c.json({ error: 'Invalid body' }, 400);
+  }
+  try {
+    await handleCustomBotUpdate(getDb(), bot, update);
+  } catch (err) {
+    console.error('Telegram own-bot update failed', err);
+  }
+  return c.json({ ok: true });
+});
 
 // Re-export for app.ts webhook handler (no auth, called by Telegram directly)
 export { telegramRoute as telegramConnectorRoute };

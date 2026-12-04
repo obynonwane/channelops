@@ -50,6 +50,10 @@ vi.mock('../services/mailer.js', () => ({
 
 vi.mock('../repositories/platform-connections.js', () => ({
   createPlatformConnection: vi.fn().mockResolvedValue({ id: 'conn-789' }),
+  deletePlatformConnection: vi.fn().mockResolvedValue(true),
+  findConnectionForPlatform: vi.fn(),
+  getTelegramConnectionAcrossOrgs: vi.fn(),
+  renamePlatformConnectionWithMeta: vi.fn(),
 }));
 
 vi.mock('../repositories/channels.js', () => ({
@@ -252,6 +256,23 @@ describe('POST /api/managed-bots/admin/requests/:id/fulfil', () => {
     expect(body.ok).toBe(true);
     expect(body.botUsername).toBe('acmebot');
     expect(mockFetch).toHaveBeenCalledWith(expect.stringContaining('api.telegram.org/bot1234567890'));
+  });
+
+  it("registers the bot's own webhook and does not create a placeholder channel", async () => {
+    const { upsertChannel } = await import('../repositories/channels.js');
+    const app = await buildApp();
+    const res = await app.request('/api/managed-bots/admin/requests/req-001/fulfil', {
+      method: 'POST',
+      headers: adminHeaders(),
+      body: JSON.stringify({ botToken: '1234567890:ABCDefghIJKL', adminNotes: '' }),
+    });
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(res.status).toBe(200);
+    expect(body['channelId']).toBeUndefined();
+    expect(upsertChannel).not.toHaveBeenCalled();
+    const hook = mockFetch.mock.calls.find((c) => String(c[0]).includes('/setWebhook'));
+    expect(String(hook?.[0])).toContain('bot1234567890:ABCDefghIJKL/setWebhook');
+    expect(JSON.parse(String((hook?.[1] as RequestInit).body))['url']).toMatch(/\/webhooks\/telegram\/conn-789$/);
   });
 
   it('returns 400 if Telegram rejects the token', async () => {
