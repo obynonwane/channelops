@@ -2,8 +2,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Hono } from 'hono';
 
-const { getSpace, createInviteSession, getUserContact } = vi.hoisted(() => ({
+const { getSpace, createInviteSession, getUserContact, canManageSpace } = vi.hoisted(() => ({
   getSpace: vi.fn(),
+  canManageSpace: vi.fn(),
   createInviteSession: vi.fn().mockReturnValue('code-1'),
   getUserContact: vi.fn(),
 }));
@@ -13,6 +14,10 @@ vi.mock('../repositories/spaces.js', async (importOriginal) => ({ ...(await impo
 vi.mock('../repositories/users.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getUserContact,
+}));
+vi.mock('../lib/space-access.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  canManageSpace,
 }));
 vi.mock('../middleware/org-context.js', () => ({
   orgContext: async (c: { set: (k: string, v: string) => void }, next: () => Promise<void>) => {
@@ -40,10 +45,19 @@ const invite = (body: object) =>
 beforeEach(() => {
   vi.clearAllMocks();
   createInviteSession.mockReturnValue('code-1');
+  canManageSpace.mockResolvedValue(true);
   getUserContact.mockResolvedValue({ email: 'op@example.com' });
 });
 
 describe('POST /invite with a Space', () => {
+  it('refuses a caller who cannot manage that Space and creates no invite', async () => {
+    getSpace.mockResolvedValueOnce({ id: '11111111-1111-4111-8111-111111111111', orgId: 'org-1' });
+    canManageSpace.mockResolvedValueOnce(false);
+    const res = await invite({ spaceId: '11111111-1111-4111-8111-111111111111' });
+    expect(res.status).toBe(403);
+    expect(createInviteSession).not.toHaveBeenCalled();
+  });
+
   it('refuses a Space that is not the organisation’s and creates no invite', async () => {
     getSpace.mockResolvedValueOnce(undefined);
     const res = await invite({ spaceId: '11111111-1111-4111-8111-111111111111' });

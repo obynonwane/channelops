@@ -7,9 +7,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const mockFetch = vi.fn();
 vi.stubGlobal('fetch', mockFetch);
 
-const { assignChannelToSpace, getSpace } = vi.hoisted(() => ({
+const { assignChannelToSpace, getSpace, channelHasSpaceAssignment } = vi.hoisted(() => ({
   assignChannelToSpace: vi.fn(),
   getSpace: vi.fn(),
+  channelHasSpaceAssignment: vi.fn(),
 }));
 
 vi.mock('../db/index.js', () => ({ platformConnections: {}, channels: {}, orgs: {}, eq: vi.fn(), and: vi.fn() }));
@@ -19,6 +20,7 @@ vi.mock('../repositories/platform-connections.js', () => ({
 vi.mock('../repositories/channels.js', () => ({
   upsertChannel: vi.fn().mockResolvedValue({ id: 'chan-1', name: 'Group' }),
   assignChannelToSpace,
+  channelHasSpaceAssignment,
 }));
 vi.mock('../repositories/spaces.js', () => ({ getSpace }));
 vi.mock('../repositories/plan-limits.js', () => ({ assertChannelLimit: vi.fn().mockResolvedValue(undefined) }));
@@ -39,6 +41,7 @@ const mockDb = {
 beforeEach(() => {
   vi.clearAllMocks();
   assignChannelToSpace.mockResolvedValue({});
+  channelHasSpaceAssignment.mockResolvedValue(false);
   process.env['TELEGRAM_BOT_TOKEN'] = 'test-token';
   mockFetch.mockResolvedValue({ json: () => Promise.resolve({ ok: true, result: { id: 1, username: 'TestBot' } }) });
 });
@@ -64,6 +67,32 @@ describe('/start with an invite that names a Space', () => {
     const code = createInviteSession('org-1', null, null, 'user-1');
     await handleStartCommand(mockDb, code, '-102', 'Group');
     expect(getSpace).not.toHaveBeenCalled();
+    expect(assignChannelToSpace).not.toHaveBeenCalled();
+  });
+});
+
+describe('when the Space cannot be assigned', () => {
+  it('still confirms to the group when the assignment fails', async () => {
+    getSpace.mockResolvedValueOnce({ id: 'space-1', orgId: 'org-1' });
+    assignChannelToSpace.mockRejectedValueOnce(new Error('database error'));
+    const code = createInviteSession('org-1', 'space-1', null, 'user-1');
+    const result = await handleStartCommand(mockDb, code, '-103', 'Group');
+    expect(result?.channelId).toBe('chan-1');
+    const sentMessages = mockFetch.mock.calls.filter(([url]) => String(url).endsWith('/sendMessage'));
+    expect(sentMessages.length).toBe(1);
+  });
+
+  it('leaves a group that already has a Space where it is', async () => {
+    channelHasSpaceAssignment.mockResolvedValueOnce(true);
+    getSpace.mockResolvedValueOnce({ id: 'space-2', orgId: 'org-1' });
+    const code = createInviteSession('org-1', 'space-2', null, 'user-1');
+    await handleStartCommand(mockDb, code, '-104', 'Group');
+    expect(assignChannelToSpace).not.toHaveBeenCalled();
+  });
+
+  it('assigns nothing when the invite has no recorded user', async () => {
+    const code = createInviteSession('org-1', 'space-1', null, null);
+    await handleStartCommand(mockDb, code, '-105', 'Group');
     expect(assignChannelToSpace).not.toHaveBeenCalled();
   });
 });
