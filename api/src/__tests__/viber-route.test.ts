@@ -6,8 +6,7 @@ const findMany = vi.fn();
 const ingestMessage = vi.fn();
 const connectViberBot = vi.fn();
 const getPlatformConnectionsByOrg = vi.fn();
-const deletePlatformConnection = vi.fn();
-const getPlatformConnection = vi.fn();
+const disconnectConnectionAtomically = vi.fn();
 
 vi.mock('../database.js', () => ({ getDb: () => ({ query: { platformConnections: { findMany } } }) }));
 vi.mock('../middleware/org-context.js', () => ({
@@ -28,8 +27,7 @@ vi.mock('../services/monitoring.js', () => ({ ingestMessage }));
 vi.mock('../repositories/platform-connections.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getPlatformConnectionsByOrg,
-  getPlatformConnection,
-  deletePlatformConnection,
+  disconnectConnectionAtomically,
 }));
 
 const { viberRoute } = await import('../routes/connectors/viber.js');
@@ -75,7 +73,7 @@ describe('connections', () => {
     expect(await (await app.request('/api/connectors/viber/connections')).json()).toEqual({
       connections: [{ id: 'c-1' }],
     });
-    getPlatformConnection.mockResolvedValueOnce(undefined);
+    disconnectConnectionAtomically.mockResolvedValueOnce('not_found');
     expect((await app.request('/api/connectors/viber/connections/c-9', { method: 'DELETE' })).status).toBe(404);
   });
 });
