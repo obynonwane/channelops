@@ -63,6 +63,16 @@ expect "a commit message that mentions the label" 0 "$(run fix/x 'git commit -m 
 expect "reading the repository" 0 "$(run fix/x 'git status && git log --oneline')"
 expect "searching for the words" 0 "$(run fix/x 'grep -rn "git commit" docs')"
 
+expect "commenting that names the label" 0 "$(run fix/x 'gh pr comment 5 --body "no test possible; owner may add no-test-needed"')"
+expect "creating a PR whose body names the label" 0 "$(run fix/x 'gh pr create --title t --body "explains no-test-needed"')"
+expect "applying the label with -l" 2 "$(run fix/x 'gh pr edit 5 -l no-test-needed')"
+expect "commit with git -C and no number" 2 "$(run fix/x 'git -C . commit -m "fix: thing"')"
+expect "commit with git -c and no number" 2 "$(run fix/x 'git -c user.name=x commit -m "fix: thing"')"
+expect "a message that mentions amend and no-edit" 2 "$(run fix/x 'git commit -m "fix: thing --amend --no-edit"')"
+expect "a commit chained before an amend" 2 "$(run fix/x 'git commit -m "fix: thing" && git commit --amend --no-edit')"
+expect "new branch then commit in one command" 2 "$(run main 'git checkout -b fix/y && git commit -m "fix: thing"')"
+expect "new branch then commit with the number" 0 "$(run main 'git checkout -b fix/y && git commit -m "fix: thing (#184)"')"
+
 invalid="$(cd "$WORK" && printf 'not json' | bash "$HOOK" >/dev/null 2>&1; echo $?)"
 expect "input that is not JSON passes" 0 "$invalid"
 

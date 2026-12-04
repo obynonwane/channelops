@@ -24,6 +24,7 @@ cat >"$WORK/lookup.sh" <<'EOF'
 case "$1" in
   183|184) echo issue ;;
   99) echo pr ;;
+  503) echo error ;;
   *) exit 1 ;;
 esac
 EOF
@@ -51,6 +52,13 @@ expect "bare DEV id" 1 "$(issue 'Implements DEV-085')"
 expect "No issue with a reason" 0 "$(issue 'No issue: typo in a doc')"
 expect "No issue with no reason" 1 "$(issue 'No issue:')"
 expect "dependabot with an empty body" 0 "$(issue '' 'dependabot[bot]')"
+
+expect "word ending in a keyword (prefs #184)" 1 "$(issue 'Updated user prefs #184')"
+expect "word ending in a keyword (suffixes #183)" 1 "$(issue 'suffixes #183')"
+expect "word ending in a keyword (bugfixes #184)" 1 "$(issue 'bugfixes #184')"
+expect "keyword after a bullet" 0 "$(issue '- Refs #184')"
+lookup_failure="$(PR_BODY='Refs #503' PR_AUTHOR=obynonwane ISSUE_LOOKUP="$WORK/lookup.sh" bash "$HERE/issue-link.sh" 2>&1 >/dev/null | grep -c 'could not look up')"
+expect "a failed lookup says so, not 'not an issue'" 1 "$lookup_failure"
 
 new_repo() {
   REPO="$WORK/repo-$1"
@@ -131,6 +139,14 @@ expect "a .test.tsx file counts as a test" 0 "$(fixcheck fix/x)"
 new_repo k
 (cd "$REPO" && git checkout -q -b fix/x && add test admin/src/__tests__/a.ts && add fix admin/src/a.ts)
 expect "a file under __tests__ counts as a test" 0 "$(fixcheck fix/x)"
+
+new_repo l
+(cd "$REPO" && git checkout -q -b fix/x && add test api/src/a.spec.ts && add fix api/src/a.ts)
+expect "a .spec.ts file counts as a test" 0 "$(fixcheck fix/x)"
+
+new_repo m
+(cd "$REPO" && git checkout -q -b fix/x && add fix api/src/é.ts)
+expect "a source file with a non-ASCII name is still source" 1 "$(fixcheck fix/x)"
 
 echo
 echo "$PASSED passed, $FAILED failed"
