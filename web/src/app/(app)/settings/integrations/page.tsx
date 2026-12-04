@@ -851,8 +851,8 @@ export default function IntegrationsPage() {
               {tgStep === 'idle' && (
                 <>
                   <p className="text-slate-400 text-sm mb-3">
-                    Add the ChannelOps bot{tgBotUsername ? ` (@${tgBotUsername})` : ''} to your Telegram group as an
-                    admin. We detect the group automatically — no chat ID needed.
+                    Add the ChannelOps bot{tgBotUsername ? ` (@${tgBotUsername})` : ''} to your Telegram group with the
+                    link we give you, and make it an admin. We detect the group automatically — no chat ID needed.
                   </p>
                   <button
                     onClick={startTelegramInvite}
@@ -916,8 +916,8 @@ export default function IntegrationsPage() {
                       <p className="text-slate-400 font-medium">Still not detected?</p>
                       <ul className="text-slate-500 space-y-1 list-disc list-inside leading-relaxed">
                         <li>
-                          Make sure you added the bot as <strong className="text-slate-400">admin</strong> — not just a
-                          member
+                          Make sure you added the bot with the link above, as an{' '}
+                          <strong className="text-slate-400">admin</strong> — not just a member
                         </li>
                         <li>Some corporate Telegram accounts block bots by policy — check with your IT team</li>
                         <li>
