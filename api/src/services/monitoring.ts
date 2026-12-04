@@ -5,7 +5,7 @@
 
 import Anthropic from '@anthropic-ai/sdk';
 import { eq, and } from 'drizzle-orm';
-import { channels, monitoredMessages } from '../db/index.js';
+import { channels, channelHealth, monitoredMessages } from '../db/index.js';
 import type { Db } from '../db/index.js';
 import { aiMaxTokens, aiModel } from '../lib/ai-models.js';
 
@@ -51,6 +51,12 @@ export async function ingestMessage(
 
   if (!channel) return { stored: false };
   if (!channel.monitor) return { stored: false };
+
+  const health = await db.query.channelHealth.findFirst({
+    where: eq(channelHealth.channelId, channel.id),
+    columns: { status: true },
+  });
+  if (health?.status === 'disconnected') return { stored: false };
 
   // Classify with Claude Haiku
   let classification: Classification = 'noise';
