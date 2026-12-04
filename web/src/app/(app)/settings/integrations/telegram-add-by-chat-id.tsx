@@ -25,8 +25,13 @@ export function TelegramAddByChatId({ onAdded }: { onAdded: () => void }) {
       setChatName('');
       setOpen(false);
       onAdded();
-    } catch {
-      setError('We could not add that chat. Check the chat ID, and that the bot is an admin of it.');
+    } catch (err) {
+      const reason = err instanceof Error ? err.message.replace(/^Error: /, '') : '';
+      setError(
+        reason && !/^(HTTP )?\d+$/.test(reason)
+          ? reason
+          : 'We could not add that chat. Check the chat ID, and that the bot is an admin of it.',
+      );
     } finally {
       setBusy(false);
     }
@@ -41,7 +46,10 @@ export function TelegramAddByChatId({ onAdded }: { onAdded: () => void }) {
           </p>
         )}
         <button
-          onClick={() => setOpen(true)}
+          onClick={() => {
+            setAdded('');
+            setOpen(true);
+          }}
           className="text-sm text-slate-400 hover:text-slate-200 underline underline-offset-2"
         >
           Add a channel or group by chat ID →

@@ -14,7 +14,7 @@
 
 import { randomUUID } from 'crypto';
 import { createPlatformConnection } from '../repositories/platform-connections.js';
-import { upsertChannel, assignChannelToSpace } from '../repositories/channels.js';
+import { upsertChannel, assignChannelToSpace, channelHasSpaceAssignment } from '../repositories/channels.js';
 import { getSpace } from '../repositories/spaces.js';
 import { assertChannelLimit } from '../repositories/plan-limits.js';
 import type { Db } from '../db/index.js';
@@ -157,12 +157,21 @@ export async function getOrCreateTelegramConnection(db: Db, orgId: string, botUs
   return conn.id;
 }
 
-/** The Space is looked up again here: the invite is held in memory and the Space may have been removed since. */
+/**
+ * The Space is looked up again here: the invite is held in memory and the Space may have been removed since. A group
+ * that already has a Space keeps it, and a failure here must not stop the group being confirmed: the channel exists
+ * and can be assigned from the channels page.
+ */
 async function assignInvitedChannelToSpace(db: Db, session: InviteSession, channelId: string): Promise<void> {
   if (!session.spaceId || !session.createdBy) return;
-  const space = await getSpace(db, session.spaceId, session.orgId);
-  if (!space) return;
-  await assignChannelToSpace(db, channelId, space.id, session.createdBy);
+  try {
+    if (await channelHasSpaceAssignment(db, channelId)) return;
+    const space = await getSpace(db, session.spaceId, session.orgId);
+    if (!space) return;
+    await assignChannelToSpace(db, channelId, space.id, session.createdBy);
+  } catch (err) {
+    console.error('Could not assign the invited Telegram group to its Space', err);
+  }
 }
 
 // ─── auto-register a group when the bot receives /start <code> ───────────────

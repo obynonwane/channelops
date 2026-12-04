@@ -18,6 +18,7 @@ import {
   markChannelDisconnected,
 } from '../../repositories/channels.js';
 import { getSpace } from '../../repositories/spaces.js';
+import { canManageSpace } from '../../lib/space-access.js';
 import { getUserContact } from '../../repositories/users.js';
 import { getOrgPlan } from '../../repositories/plan-limits.js';
 import { orgContext } from '../../middleware/org-context.js';
@@ -87,8 +88,11 @@ telegramRoute.post(
     }
 
     const db = getDb();
-    if (spaceId && !(await getSpace(db, spaceId, orgId))) {
-      return c.json({ error: 'That team was not found.' }, 400);
+    if (spaceId) {
+      if (!(await getSpace(db, spaceId, orgId))) return c.json({ error: 'That team was not found.' }, 400);
+      if (!(await canManageSpace(db, userId, c.get('orgRole'), spaceId))) {
+        return c.json({ error: 'You do not have access to add groups to that team.' }, 403);
+      }
     }
 
     // Fetch the operator's email for group-detected notification
