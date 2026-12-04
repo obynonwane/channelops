@@ -13,6 +13,7 @@ vi.mock('../database.js', () => ({ getDb: () => ({ query: { platformConnections:
 vi.mock('../middleware/org-context.js', () => ({
   orgContext: async (c: { set: (k: string, v: string) => void }, next: () => Promise<void>) => {
     c.set('orgId', 'org-1');
+    c.set('orgRole', 'org_admin');
     c.set('userId', 'user-1');
     await next();
   },

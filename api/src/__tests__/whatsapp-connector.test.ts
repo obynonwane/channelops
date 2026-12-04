@@ -56,6 +56,7 @@ vi.mock('../repositories/platform-connections.js', async (importOriginal) => ({
 vi.mock('../middleware/org-context.js', () => ({
   orgContext: vi.fn(async (c: { set: (k: string, v: unknown) => void }, next: () => Promise<void>) => {
     c.set('orgId', 'org-1');
+    c.set('orgRole', 'org_admin');
     c.set('session', { userId: 'u1', orgId: 'org-1' });
     await next();
   }),
