@@ -11,12 +11,14 @@ name: docker
 # Pull requests only BUILD (both architectures, no login, no push) so Dockerfile breakage shows up before merge, and only
 # the apps whose folder changed (the `changes` job). Changing this workflow builds all four.
 #
-# THE GATE: anything that publishes (push to main, a v* tag, a manual run) first runs the `ci` workflow
-# (typecheck, tests, Trivy) through the `checks` job below, and the images are only built and pushed if it
-# passes. If `ci` fails, nothing is published. Pull requests do not call it from here, because ci.yml already
-# runs on every pull request by itself. To publish after a failure: fix the cause, then re-run the failed jobs
-# (or push again). There is deliberately no switch to skip the checks. Every action below is pinned to a commit
-# SHA, because this workflow holds the permission to push images (see CONTRIBUTING.md).
+# THE GATE: anything that publishes (push to main, a v* tag, a manual run) runs the `ci` workflow (typecheck,
+# tests, Trivy) through the `checks` job below. The images are built at the same time, and pushed only under the
+# temporary tag pending-<commit>, which no deployment uses. The `publish` job gives them their real tags (sha-<commit>,
+# latest, the release tag) only if `checks` AND the build succeeded. If `ci` fails, no real tag is ever created.
+# Pull requests do not call `checks` from here, because ci.yml already runs on every pull request by itself.
+# To publish after a failure: fix the cause, then re-run the failed jobs (or push again). There is deliberately no
+# switch to skip the checks. Every action below is pinned to a commit SHA, because this workflow holds the
+# permission to push images (see CONTRIBUTING.md).
 #
 # NEXT_PUBLIC_* values are inlined into the web/admin browser bundles at build time, so they come from
 # repository VARIABLES (Settings -> Secrets and variables -> Actions -> Variables), never secrets:
@@ -92,12 +94,10 @@ jobs:
     if: github.event_name != 'pull_request'
     uses: ./.github/workflows/ci.yml
 
+  # Runs alongside `checks`. On a push, tag or manual run it only ever pushes pending-<commit>; real tags come from `publish`.
   build:
-    needs: [checks, changes]
-    # Run when the checks passed. Never run if they failed or the run was cancelled.
-    # `skipped` is accepted ONLY for pull requests. On a push, tag or manual run the checks must have succeeded,
-    # so a skipped or cancelled `checks` job can never let a publish through.
-    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.apps != '[]' && (needs.checks.result == 'success' || (github.event_name == 'pull_request' && needs.checks.result == 'skipped')) }}
+    needs: [changes]
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.apps != '[]' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -142,7 +142,7 @@ jobs:
           platforms: linux/amd64,linux/arm64
           # Plain image index (amd64 + arm64) without the extra "unknown/unknown" attestation entries.
           provenance: false
-          tags: ${{ steps.meta.outputs.tags }}
+          tags: ${{ github.event_name == 'pull_request' && steps.meta.outputs.tags || format('{0}:pending-{1}', steps.image.outputs.name, github.sha) }}
           labels: ${{ steps.meta.outputs.labels }}
           # Args a Dockerfile does not declare are ignored with a warning, so one list serves all apps.
           build-args: |
@@ -155,14 +155,60 @@ jobs:
           # Pull requests read the cache but do not write it.
           cache-to: ${{ github.event_name != 'pull_request' && format('type=gha,mode=max,scope={0}', matrix.app) || '' }}
 
+  # Gives the images their real tags once the checks and the build have both succeeded. Nothing is rebuilt: the tags
+  # are added to the image that was already pushed as pending-<commit>, so the digest does not change.
+  publish:
+    needs: [checks, build, changes]
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.checks.result == 'success' && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJSON(needs.changes.outputs.apps) }}
+    steps:
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # GHCR image names must be lowercase.
+      - id: image
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/channelops-${{ matrix.app }}" >> "$GITHUB_OUTPUT"
+
+      - id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ steps.image.outputs.name }}
+          tags: |
+            type=sha
+            type=ref,event=tag
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - id: retag
+        env:
+          IMAGE: ${{ steps.image.outputs.name }}
+          TAGS: ${{ steps.meta.outputs.tags }}
+          SHA: ${{ github.sha }}
+        run: |
+          args=()
+          while read -r tag; do [ -n "$tag" ] && args+=(-t "$tag"); done <<< "$TAGS"
+          docker buildx imagetools create "${args[@]}" "$IMAGE:pending-$SHA"
+          echo "digest=$(docker buildx imagetools inspect "$IMAGE:pending-$SHA" --format '{{json .Manifest.Digest}}' | tr -d '"')" >> "$GITHUB_OUTPUT"
+
       # The digest is the immutable identity of this build: pin it for deployments.
-      - if: github.event_name != 'pull_request'
+      - env:
+          IMAGE: ${{ steps.image.outputs.name }}
+          DIGEST: ${{ steps.retag.outputs.digest }}
+          TAGS: ${{ steps.meta.outputs.tags }}
         run: |
           {
             echo "### ${{ matrix.app }}"
             echo ""
-            echo "\`${{ steps.image.outputs.name }}@${{ steps.build.outputs.digest }}\`"
+            echo "\`$IMAGE@$DIGEST\`"
             echo ""
-            echo "tags: \`${{ steps.meta.outputs.tags }}\`" | tr '\n' ' '
+            echo "tags: \`$TAGS\`" | tr '\n' ' '
             echo ""
           } >> "$GITHUB_STEP_SUMMARY"
