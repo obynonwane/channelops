@@ -1,0 +1,102 @@
+'use client';
+
+import { useState } from 'react';
+import { connectors } from '@/lib/api';
+
+export function TelegramAddByChatId({ onAdded }: { onAdded: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [chatId, setChatId] = useState('');
+  const [chatName, setChatName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [added, setAdded] = useState('');
+
+  async function submit() {
+    setBusy(true);
+    setError('');
+    try {
+      const { channel } = await connectors.telegram.addChannel({
+        chatId: chatId.trim(),
+        chatName: chatName.trim(),
+        env: 'live',
+      });
+      setAdded(channel.name);
+      setChatId('');
+      setChatName('');
+      setOpen(false);
+      onAdded();
+    } catch (err) {
+      const reason = err instanceof Error ? err.message.replace(/^Error: /, '') : '';
+      setError(
+        reason && !/^(HTTP )?\d+$/.test(reason)
+          ? reason
+          : 'We could not add that chat. Check the chat ID, and that the bot is an admin of it.',
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!open) {
+    return (
+      <div className="mt-3">
+        {added && (
+          <p className="text-green-400 text-sm mb-2">
+            ✓ <strong>{added}</strong> added.
+          </p>
+        )}
+        <button
+          onClick={() => {
+            setAdded('');
+            setOpen(true);
+          }}
+          className="text-sm text-slate-400 hover:text-slate-200 underline underline-offset-2"
+        >
+          Add a channel or group by chat ID →
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className="mt-3 rounded-lg p-4 text-sm space-y-3"
+      style={{ background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)' }}
+    >
+      <p className="text-slate-400 leading-relaxed">
+        Use this for a broadcast channel, where the invite link cannot be used. First make the ChannelOps bot an{' '}
+        <strong className="text-slate-300">admin</strong> of the channel, then enter its chat ID. It looks like{' '}
+        <code className="text-slate-300">-1001234567890</code>.
+      </p>
+      <label className="block">
+        <span className="text-slate-400">Chat ID</span>
+        <input
+          value={chatId}
+          onChange={(e) => setChatId(e.target.value)}
+          className="mt-1 w-full rounded-lg px-3 py-2 bg-transparent border border-[var(--color-border)]"
+        />
+      </label>
+      <label className="block">
+        <span className="text-slate-400">Name</span>
+        <input
+          value={chatName}
+          onChange={(e) => setChatName(e.target.value)}
+          className="mt-1 w-full rounded-lg px-3 py-2 bg-transparent border border-[var(--color-border)]"
+        />
+      </label>
+      {error && <p className="text-red-400">{error}</p>}
+      <div className="flex items-center gap-3">
+        <button
+          onClick={submit}
+          disabled={busy || !chatId.trim() || !chatName.trim()}
+          className="gradient-btn px-4 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-50"
+        >
+          {busy ? 'Adding…' : 'Add'}
+        </button>
+        <button onClick={() => setOpen(false)} className="text-slate-500 text-xs underline underline-offset-2">
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+}

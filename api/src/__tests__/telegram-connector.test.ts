@@ -197,6 +197,8 @@ describe('handleMyChatMember', () => {
     expect(upsertChannel).not.toHaveBeenCalled();
     expect(getInviteSession(codeA)?.detectedChannelId).toBeUndefined();
     expect(getInviteSession(codeB)?.detectedChannelId).toBeUndefined();
+    const sent = mockFetch.mock.calls.map((c) => String(c[1]?.body ?? '')).join(' ');
+    expect(sent).toContain('invite link');
   });
 
   it('tells the group how to link it', async () => {

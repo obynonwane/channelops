@@ -12,14 +12,33 @@
  * stored per-org in platform_connections (future: POST /connect-custom-bot).
  */
 
-import { randomUUID } from 'crypto';
-import { createPlatformConnection } from '../repositories/platform-connections.js';
-import { upsertChannel } from '../repositories/channels.js';
+import { randomBytes, randomUUID } from 'crypto';
+import {
+  createPlatformConnection,
+  deletePlatformConnection,
+  findConnectionForPlatform,
+  getTelegramConnectionAcrossOrgs,
+  renamePlatformConnectionWithMeta,
+} from '../repositories/platform-connections.js';
+import {
+  upsertChannel,
+  findMonitoredChannelsAcrossOrgs,
+  listChannelsOnPlatformAcrossOrgs,
+  listChannelSummariesByConnection,
+  markChannelDisconnected,
+  upsertChannelHealth,
+  assignChannelToSpace,
+  channelHasSpaceAssignment,
+} from '../repositories/channels.js';
+import { getSpace } from '../repositories/spaces.js';
+import { soleOwner } from '../lib/sole-owner.js';
 import { assertChannelLimit } from '../repositories/plan-limits.js';
 import type { Db } from '../db/index.js';
 import { platformConnections, channels } from '../db/index.js';
 import { eq, and } from 'drizzle-orm';
 import { webAppUrl } from '../lib/web-url.js';
+import { apiPublicUrl } from '../lib/public-url.js';
+import { decryptSecret, encryptSecret } from '../lib/secrets.js';
 
 // ─── shared bot token ────────────────────────────────────────────────────────
 
@@ -70,6 +89,7 @@ interface InviteSession {
   spaceId: string | null;
   expiresAt: number;
   notifyEmail: string | null;
+  createdBy: string | null;
   detectedChannelId?: string; // set when the group is auto-registered
 }
 
@@ -83,13 +103,19 @@ setInterval(() => {
   }
 }, 10 * 60_000);
 
-export function createInviteSession(orgId: string, spaceId: string | null, notifyEmail: string | null = null): string {
+export function createInviteSession(
+  orgId: string,
+  spaceId: string | null,
+  notifyEmail: string | null = null,
+  createdBy: string | null = null,
+): string {
   const code = randomUUID().replace(/-/g, '').slice(0, 16); // short alphanumeric
   inviteSessions.set(code, {
     orgId,
     spaceId,
     expiresAt: Date.now() + 24 * 60 * 60_000,
     notifyEmail,
+    createdBy,
   });
   return code;
 }
@@ -149,6 +175,23 @@ export async function getOrCreateTelegramConnection(db: Db, orgId: string, botUs
   return conn.id;
 }
 
+/**
+ * The Space is looked up again here: the invite is held in memory and the Space may have been removed since. A group
+ * that already has a Space keeps it, and a failure here must not stop the group being confirmed: the channel exists
+ * and can be assigned from the channels page.
+ */
+async function assignInvitedChannelToSpace(db: Db, session: InviteSession, channelId: string): Promise<void> {
+  if (!session.spaceId || !session.createdBy) return;
+  try {
+    if (await channelHasSpaceAssignment(db, channelId)) return;
+    const space = await getSpace(db, session.spaceId, session.orgId);
+    if (!space) return;
+    await assignChannelToSpace(db, channelId, space.id, session.createdBy);
+  } catch (err) {
+    console.error('Could not assign the invited Telegram group to its Space', err);
+  }
+}
+
 // ─── auto-register a group when the bot receives /start <code> ───────────────
 
 export async function handleStartCommand(
@@ -156,16 +199,17 @@ export async function handleStartCommand(
   code: string,
   chatId: string,
   chatTitle: string,
+  bot?: CustomBot,
 ): Promise<{ channelId: string } | null> {
   const session = getInviteSession(code);
   if (!session) return null;
+  if (bot && session.orgId !== bot.orgId) return null;
 
   await assertChannelLimit(db, session.orgId);
 
-  const { id: botId, username: botUsername } = await getSharedBotInfo();
-  void botId;
-
-  const connectionId = await getOrCreateTelegramConnection(db, session.orgId, botUsername);
+  const connectionId = bot
+    ? bot.connectionId
+    : await getOrCreateTelegramConnection(db, session.orgId, (await getSharedBotInfo()).username);
 
   const channel = await upsertChannel(db, {
     orgId: session.orgId,
@@ -177,7 +221,8 @@ export async function handleStartCommand(
   });
 
   markSessionDetected(code, channel.id);
-  await sendBotMessage(chatId, 'ChannelOps is now connected to this group. 🎉');
+  await assignInvitedChannelToSpace(db, session, channel.id);
+  await sendBotMessage(chatId, 'ChannelOps is now connected to this group. 🎉', bot?.token);
 
   if (session.notifyEmail) {
     await sendGroupDetectedEmail(session.notifyEmail, chatTitle || `Group ${chatId}`, channel.id);
@@ -255,6 +300,283 @@ export async function handleConnectWithoutCode(db: Db, chatId: string): Promise<
     chatId,
     'To link this group to your ChannelOps account, use the group invite link from your dashboard.',
   );
+}
+
+// ─── a bot of the organisation's own (custom, or managed by ChannelOps) ──────
+
+/** A connected bot of the organisation's own, with its token decrypted. */
+export interface CustomBot {
+  connectionId: string;
+  orgId: string;
+  token: string;
+}
+
+const WEBHOOK_UPDATES = ['message', 'my_chat_member'];
+
+export function newWebhookSecret(): string {
+  return randomBytes(32).toString('hex');
+}
+
+/** What the connection keeps about a bot of the organisation's own. The token and webhook secret are saved encrypted. */
+export function customBotMeta(
+  botUsername: string,
+  botToken: string,
+  webhookSecret: string,
+  extra: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    ...extra,
+    sharedBot: false,
+    botUsername,
+    token: encryptSecret(botToken),
+    webhookSecret: encryptSecret(webhookSecret),
+  };
+}
+
+export async function registerCustomBotWebhook(
+  botToken: string,
+  connectionId: string,
+  webhookSecret: string,
+): Promise<void> {
+  const result = await telegramApi(
+    'setWebhook',
+    {
+      url: `${apiPublicUrl()}/webhooks/telegram/${connectionId}`,
+      allowed_updates: WEBHOOK_UPDATES,
+      secret_token: webhookSecret,
+    },
+    botToken,
+  );
+  if (!result['ok']) {
+    throw new Error(`Telegram would not accept the webhook for this bot: ${String(result['description'])}`);
+  }
+}
+
+export type ConnectCustomBotResult =
+  { ok: true; connectionId: string; botUsername: string } | { ok: false; status: 400 | 502; error: string };
+
+function withoutBotSecrets(meta: unknown): Record<string, unknown> {
+  const rest = { ...((meta ?? {}) as Record<string, unknown>) };
+  delete rest['token'];
+  delete rest['customBotToken'];
+  delete rest['webhookSecret'];
+  return rest;
+}
+
+/** Connect the organisation's own bot: verify the token, save it encrypted, and point the bot's webhook at this server. */
+export async function connectCustomBot(db: Db, orgId: string, botToken: string): Promise<ConnectCustomBotResult> {
+  const check = await fetch(`https://api.telegram.org/bot${botToken}/getMe`);
+  const data = (await check.json()) as Record<string, unknown>;
+  if (!data['ok']) return { ok: false, status: 400, error: 'Invalid bot token — could not verify with Telegram.' };
+  const botUsername = String((data['result'] as Record<string, unknown>)['username'] ?? '');
+
+  const secret = newWebhookSecret();
+  const existing = await findConnectionForPlatform(db, orgId, 'telegram');
+  const meta = customBotMeta(botUsername, botToken, secret, withoutBotSecrets(existing?.meta));
+
+  if (existing) {
+    const previousToken = ownBotTokenOf(existing.meta);
+    await renamePlatformConnectionWithMeta(db, existing.id, orgId, `@${botUsername}`, meta);
+    try {
+      await registerCustomBotWebhook(botToken, existing.id, secret);
+    } catch (err) {
+      await renamePlatformConnectionWithMeta(
+        db,
+        existing.id,
+        orgId,
+        existing.name,
+        (existing.meta ?? {}) as Record<string, unknown>,
+      );
+      return { ok: false, status: 502, error: (err as Error).message };
+    }
+    if (previousToken && previousToken !== botToken) await removeCustomBotWebhook(previousToken).catch(() => undefined);
+    return { ok: true, connectionId: existing.id, botUsername };
+  }
+
+  const conn = await createPlatformConnection(db, {
+    orgId,
+    platform: 'telegram',
+    name: `@${botUsername}`,
+    status: 'active',
+    meta,
+  });
+  try {
+    await registerCustomBotWebhook(botToken, conn.id, secret);
+  } catch (err) {
+    await deletePlatformConnection(db, conn.id, orgId);
+    return { ok: false, status: 502, error: (err as Error).message };
+  }
+  return { ok: true, connectionId: conn.id, botUsername };
+}
+
+export async function removeCustomBotWebhook(botToken: string): Promise<void> {
+  await telegramApi('deleteWebhook', {}, botToken);
+}
+
+export type DisconnectOwnBotResult = { ok: true; groupsKept: boolean } | { ok: false; status: 400; error: string };
+
+/**
+ * Disconnect the organisation's own bot. A connection with groups cannot be deleted (channels and their history refer
+ * to it), so it goes back to the shared-bot state that connecting an own bot converted it from; one with no groups is deleted.
+ */
+export async function disconnectOwnBot(
+  db: Db,
+  orgId: string,
+  conn: { id: string; meta: unknown },
+): Promise<DisconnectOwnBotResult> {
+  const token = ownBotTokenOf(conn.meta);
+  if (!token) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'This connection uses the ChannelOps bot, so there is no bot of your own to disconnect.',
+    };
+  }
+  await removeCustomBotWebhook(token).catch(() => undefined);
+
+  const groups = await listChannelSummariesByConnection(db, conn.id);
+  if (groups.length === 0) {
+    await deletePlatformConnection(db, conn.id, orgId);
+    return { ok: true, groupsKept: false };
+  }
+
+  const shared = await getSharedBotInfo().catch(() => undefined);
+  const meta = withoutBotSecrets(conn.meta);
+  delete meta['botUsername'];
+  delete meta['managedByChannelOps'];
+  await renamePlatformConnectionWithMeta(db, conn.id, orgId, shared ? `@${shared.username}` : 'Telegram', {
+    ...meta,
+    sharedBot: true,
+    ...(shared && { botUsername: shared.username }),
+  });
+  for (const group of groups) await upsertChannelHealth(db, group.id, 'disconnected');
+  return { ok: true, groupsKept: true };
+}
+
+/** The decrypted token of the organisation's own bot, if the connection is one. */
+export function ownBotTokenOf(meta: unknown): string | undefined {
+  const m = (meta ?? {}) as Record<string, unknown>;
+  const encrypted = m['sharedBot'] === false ? (m['token'] ?? m['customBotToken']) : undefined;
+  return typeof encrypted === 'string' && encrypted !== '' ? decryptSecret(encrypted) : undefined;
+}
+
+/** The username to show for an organisation's own bot, if the connection is one. */
+export function ownBotUsernameOf(meta: unknown): string | undefined {
+  const m = (meta ?? {}) as Record<string, unknown>;
+  return m['sharedBot'] === false && typeof m['botUsername'] === 'string' ? m['botUsername'] : undefined;
+}
+
+/** What a client may see of a connection. Never the token or the webhook secret. */
+export function publicConnectionMeta(meta: unknown): Record<string, unknown> {
+  const m = (meta ?? {}) as Record<string, unknown>;
+  return {
+    sharedBot: m['sharedBot'],
+    botUsername: m['botUsername'],
+    botDisplayName: m['botDisplayName'],
+    managedByChannelOps: m['managedByChannelOps'],
+  };
+}
+
+/** The bot behind a webhook call, with its webhook secret. Cross-organisation: the secret is checked before the organisation is trusted. */
+export async function getCustomBotForWebhook(
+  db: Db,
+  connectionId: string,
+): Promise<(CustomBot & { webhookSecret: string }) | null> {
+  const conn = await getTelegramConnectionAcrossOrgs(db, connectionId);
+  const meta = (conn?.meta ?? {}) as Record<string, unknown>;
+  const token = ownBotTokenOf(meta);
+  const secret = meta['webhookSecret'];
+  if (!conn || !token || typeof secret !== 'string' || secret === '') return null;
+  return { connectionId: conn.id, orgId: conn.orgId, token, webhookSecret: decryptSecret(secret) };
+}
+
+export interface TelegramMessage {
+  text: string;
+  chatId: string;
+  chatTitle: string;
+  chatType: string;
+  msgId: string;
+  senderId: string;
+  senderName: string;
+}
+
+function asText(value: unknown): string {
+  return value == null ? '' : String(value);
+}
+
+export function readTelegramMessage(message: Record<string, unknown>): TelegramMessage {
+  const chat = (message['chat'] ?? {}) as Record<string, unknown>;
+  const from = (message['from'] ?? {}) as Record<string, unknown>;
+  const fullName = [from['first_name'], from['last_name']].filter(Boolean).join(' ');
+  return {
+    text: typeof message['text'] === 'string' ? message['text'] : '',
+    chatId: asText(chat['id']),
+    chatTitle: asText(chat['title'] ?? chat['first_name']),
+    chatType: asText(chat['type']),
+    msgId: asText(message['message_id']),
+    senderId: asText(from['id']),
+    senderName: fullName || asText(from['username']),
+  };
+}
+
+/** The code in "/start <code>" (groups only) or "/connect <code>". */
+export function inviteCodeFrom(text: string, chatType: string): string | undefined {
+  const connect = text.match(/^\/connect(?:@\S+)?\s+([A-Za-z0-9]+)/);
+  if (connect) return connect[1];
+  const start = text.match(/^\/start(?:@\S+)?\s+([A-Za-z0-9]+)/);
+  return start && chatType !== 'private' ? start[1] : undefined;
+}
+
+async function ingestForBot(db: Db, bot: CustomBot, m: TelegramMessage): Promise<void> {
+  const known = (await findMonitoredChannelsAcrossOrgs(db, 'telegram', m.chatId)).filter(
+    (c) => c.platformConnectionId === bot.connectionId,
+  );
+  const chan = soleOwner(known);
+  if (!chan) return;
+  const { ingestMessage } = await import('./monitoring.js');
+  await ingestMessage(db, {
+    orgId: chan.orgId,
+    platform: 'telegram',
+    externalChannelId: m.chatId,
+    externalMsgId: m.msgId,
+    senderId: m.senderId,
+    senderName: m.senderName,
+    body: m.text,
+  });
+}
+
+async function handleCustomBotMessage(db: Db, bot: CustomBot, message: Record<string, unknown>): Promise<void> {
+  const m = readTelegramMessage(message);
+  const code = inviteCodeFrom(m.text, m.chatType);
+  if (code) {
+    await handleStartCommand(db, code, m.chatId, m.chatTitle, bot);
+  } else if (m.chatId && m.text.trim()) {
+    await ingestForBot(db, bot, m);
+  }
+}
+
+async function handleCustomBotMembership(db: Db, bot: CustomBot, member: Record<string, unknown>): Promise<void> {
+  const newMember = (member['new_chat_member'] ?? {}) as Record<string, unknown>;
+  const status = asText(newMember['status']);
+  const chatId = asText(((member['chat'] ?? {}) as Record<string, unknown>)['id']);
+  if (status !== 'kicked' && status !== 'left') return;
+  if (!chatId) return;
+  const chans = await listChannelsOnPlatformAcrossOrgs(db, 'telegram', chatId);
+  for (const chan of chans) {
+    if (chan.platformConnectionId === bot.connectionId) await markChannelDisconnected(db, chan.id);
+  }
+}
+
+/**
+ * An update sent to a bot of the organisation's own. It only ever acts for that bot's organisation: a group is linked by
+ * an invite code of that organisation, messages are read only for that bot's channels, and being removed from a group
+ * marks that bot's channel disconnected.
+ */
+export async function handleCustomBotUpdate(db: Db, bot: CustomBot, update: Record<string, unknown>): Promise<void> {
+  const message = update['message'] as Record<string, unknown> | undefined;
+  if (message) await handleCustomBotMessage(db, bot, message);
+  const member = update['my_chat_member'] as Record<string, unknown> | undefined;
+  if (member) await handleCustomBotMembership(db, bot, member);
 }
 
 // ─── manual channel addition (fallback / Enterprise) ─────────────────────────

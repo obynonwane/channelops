@@ -1,7 +1,10 @@
-import { eq, and } from 'drizzle-orm';
-import { platformConnections } from '../db/index.js';
+import { eq, and, ne } from 'drizzle-orm';
+import { platformConnections, channels, channelHealth } from '../db/index.js';
 import type { Db } from '../db/index.js';
 import type { Platform } from '../types/index.js';
+
+/** A disconnected connection is kept only as history; lists and lookups for sending leave it out. */
+const IN_USE = ne(platformConnections.status, 'disconnected');
 
 export type NewPlatformConnection = {
   orgId: string;
@@ -26,8 +29,8 @@ export async function getPlatformConnection(db: Db, id: string, orgId: string) {
 export async function getPlatformConnectionsByOrg(db: Db, orgId: string, platform?: Platform) {
   return db.query.platformConnections.findMany({
     where: platform
-      ? and(eq(platformConnections.orgId, orgId), eq(platformConnections.platform, platform))
-      : eq(platformConnections.orgId, orgId),
+      ? and(eq(platformConnections.orgId, orgId), eq(platformConnections.platform, platform), IN_USE)
+      : and(eq(platformConnections.orgId, orgId), IN_USE),
   });
 }
 
@@ -56,6 +59,49 @@ export async function deletePlatformConnection(db: Db, id: string, orgId: string
   return result.length > 0;
 }
 
+/**
+ * Delete a connection that has no channels; otherwise keep its row, remove its credentials and mark it and its
+ * channels disconnected. All in one transaction. The connection row is locked first: adding a channel takes a share
+ * lock on it through the foreign key, so none can appear between the count and the delete.
+ */
+export async function disconnectConnectionAtomically(
+  db: Db,
+  orgId: string,
+  platform: Platform,
+  connectionId: string,
+): Promise<'not_found' | 'deleted' | 'disconnected'> {
+  return db.transaction(async (tx) => {
+    const [conn] = await tx
+      .select({ id: platformConnections.id, platform: platformConnections.platform })
+      .from(platformConnections)
+      .where(and(eq(platformConnections.id, connectionId), eq(platformConnections.orgId, orgId)))
+      .for('update');
+    if (!conn || conn.platform !== platform) return 'not_found';
+
+    const owned = await tx.select({ id: channels.id }).from(channels).where(eq(channels.platformConnectionId, conn.id));
+    if (owned.length === 0) {
+      await tx.delete(platformConnections).where(eq(platformConnections.id, conn.id));
+      return 'deleted';
+    }
+
+    await tx
+      .update(platformConnections)
+      .set({ status: 'disconnected', meta: {} })
+      .where(eq(platformConnections.id, conn.id));
+    const now = new Date();
+    for (const channel of owned) {
+      await tx
+        .insert(channelHealth)
+        .values({ channelId: channel.id, status: 'disconnected', lastCheckedAt: now, disconnectedAt: now })
+        .onConflictDoUpdate({
+          target: channelHealth.channelId,
+          set: { status: 'disconnected', lastCheckedAt: now, disconnectedAt: now },
+        });
+    }
+    return 'disconnected';
+  });
+}
+
 export async function getWhatsAppConnection(db: Db, id: string, orgId: string) {
   return db.query.platformConnections.findFirst({
     where: and(
@@ -75,26 +121,34 @@ export async function getPlatformConnectionMetaAcrossOrgs(db: Db, id: string) {
   return row?.meta ?? null;
 }
 
+/** Cross-organisation: a Telegram bot's webhook names the connection but not the organisation, which is read from it after the secret is checked. */
+export async function getTelegramConnectionAcrossOrgs(db: Db, id: string) {
+  return db.query.platformConnections.findFirst({
+    where: and(eq(platformConnections.id, id), eq(platformConnections.platform, 'telegram')),
+    columns: { id: true, orgId: true, meta: true },
+  });
+}
+
 /** The organisation's first connection on a platform, if it has one. */
 export async function findConnectionForPlatform(db: Db, orgId: string, platform: Platform) {
   const rows = await db
     .select()
     .from(platformConnections)
-    .where(and(eq(platformConnections.orgId, orgId), eq(platformConnections.platform, platform)))
+    .where(and(eq(platformConnections.orgId, orgId), eq(platformConnections.platform, platform), IN_USE))
     .limit(1);
   return rows[0];
 }
 
 /** Cross-organisation: every organisation's connections on a platform. Inbound webhooks carry no organisation, so the caller must work out whose the message is. */
 export async function listConnectionsForPlatformAcrossOrgs(db: Db, platform: Platform) {
-  return db.query.platformConnections.findMany({ where: eq(platformConnections.platform, platform) });
+  return db.query.platformConnections.findMany({ where: and(eq(platformConnections.platform, platform), IN_USE) });
 }
 
 export async function listConnectionSummariesByOrg(db: Db, orgId: string, platform: Platform) {
   return db
     .select({ id: platformConnections.id, name: platformConnections.name, meta: platformConnections.meta })
     .from(platformConnections)
-    .where(and(eq(platformConnections.orgId, orgId), eq(platformConnections.platform, platform)));
+    .where(and(eq(platformConnections.orgId, orgId), eq(platformConnections.platform, platform), IN_USE));
 }
 
 export async function renamePlatformConnectionWithMeta(

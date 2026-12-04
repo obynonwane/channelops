@@ -19,10 +19,14 @@ export async function upsertChannel(db: Db, data: NewChannel) {
     .values(data)
     .onConflictDoUpdate({
       target: [channels.orgId, channels.platform, channels.externalId],
-      set: { name: data.name },
+      set: { name: data.name, platformConnectionId: data.platformConnectionId },
     })
     .returning();
   if (!row) throw new Error('upsert returned no rows');
+  await db
+    .update(channelHealth)
+    .set({ status: 'connected', disconnectedAt: null })
+    .where(and(eq(channelHealth.channelId, row.id), eq(channelHealth.status, 'disconnected')));
   return row;
 }
 
@@ -42,6 +46,15 @@ export async function assignChannelToSpace(
     })
     .returning();
   return row;
+}
+
+export async function channelHasSpaceAssignment(db: Db, channelId: string): Promise<boolean> {
+  const rows = await db
+    .select({ id: channelSpaceAssignments.id })
+    .from(channelSpaceAssignments)
+    .where(eq(channelSpaceAssignments.channelId, channelId))
+    .limit(1);
+  return rows.length > 0;
 }
 
 export async function getChannelsBySpace(db: Db, spaceId: string, orgId: string, env?: ChannelEnv) {
@@ -240,7 +253,7 @@ export async function listChannelSummariesByConnection(db: Db, platformConnectio
 export async function listChannelsOnPlatformAcrossOrgs(db: Db, platform: Platform, externalId: string) {
   return db.query.channels.findMany({
     where: and(eq(channels.platform, platform), eq(channels.externalId, externalId)),
-    columns: { id: true },
+    columns: { id: true, platformConnectionId: true },
   });
 }
 

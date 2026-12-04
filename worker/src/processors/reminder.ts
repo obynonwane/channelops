@@ -13,6 +13,7 @@ import { eq, and, lt } from 'drizzle-orm';
 import { createDb, reminderConfigs, reminderTargets, channels, platformConnections } from '../db/index.js';
 import { sendSlackMessage } from '../senders/slack.js';
 import { sendTelegramMessage } from '../senders/telegram.js';
+import { connectionToken } from '../lib/telegram-token.js';
 import { sendDiscordMessage } from '../senders/discord.js';
 
 export type ReminderJob = {
@@ -62,7 +63,7 @@ export async function processReminder(data: ReminderJob): Promise<void> {
     if (!conn) continue;
 
     const meta = conn.meta as Record<string, unknown> | null;
-    const encryptedToken = meta?.['token'] as string | undefined;
+    const encryptedToken = connectionToken(ch.platform, meta);
     const isSharedBot = meta?.['sharedBot'] === true;
     if (!encryptedToken && !isSharedBot) continue;
 
