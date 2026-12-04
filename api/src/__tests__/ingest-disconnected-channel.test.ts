@@ -7,6 +7,7 @@ import { eq } from 'drizzle-orm';
 import { app } from '../app.js';
 import { getDb } from '../database.js';
 import { ingestMessage } from '../services/monitoring.js';
+import { markChannelDisconnected } from '../repositories/channels.js';
 import {
   baUser,
   baSession,
@@ -101,5 +102,11 @@ describe('ingestMessage and channel health', () => {
     expect(await getDb().query.monitoredMessages.findFirst({ where: eq(monitoredMessages.channelId, ch.id) })).toBe(
       undefined,
     );
+  });
+
+  it('does not store a message for a channel with no health row that was then marked disconnected', async () => {
+    const ch = await channel('gone-2');
+    await markChannelDisconnected(getDb(), ch.id);
+    expect((await message('gone-2')).stored).toBe(false);
   });
 });
