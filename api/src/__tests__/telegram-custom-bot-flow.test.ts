@@ -4,7 +4,7 @@
  * Only Telegram is stubbed (a fake api.telegram.org); the routes, the database and the encryption are real.
  */
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { app } from '../app.js';
 import { getDb } from '../database.js';
 import {
@@ -16,6 +16,7 @@ import {
   spaceMembers,
   monitoredMessages,
   channels,
+  channelHealth,
   platformConnections,
 } from '../db/index.js';
 import { decryptSecret } from '../lib/secrets.js';
@@ -106,12 +107,19 @@ beforeAll(async () => {
   otherCalls.length = 0;
 });
 
+async function deleteChannelsOf(orgId: string) {
+  const db = getDb();
+  const owned = db.select({ id: channels.id }).from(channels).where(eq(channels.orgId, orgId));
+  await db.delete(channelHealth).where(inArray(channelHealth.channelId, owned));
+  await db.delete(channels).where(eq(channels.orgId, orgId));
+}
+
 afterAll(async () => {
   if (!userId) return;
   const db = getDb();
   if (orgId) {
     await db.delete(monitoredMessages).where(eq(monitoredMessages.orgId, orgId));
-    await db.delete(channels).where(eq(channels.orgId, orgId));
+    await deleteChannelsOf(orgId);
     await db.delete(platformConnections).where(eq(platformConnections.orgId, orgId));
     await db.delete(spaceMembers).where(eq(spaceMembers.userId, userId));
     await db.delete(spaces).where(eq(spaces.orgId, orgId));
@@ -314,7 +322,7 @@ describe('disconnecting', () => {
   it('deletes the connection when it has no groups', async () => {
     const db = getDb();
     await db.delete(monitoredMessages).where(eq(monitoredMessages.orgId, orgId));
-    await db.delete(channels).where(eq(channels.orgId, orgId));
+    await deleteChannelsOf(orgId);
     const res = await asUser('DELETE', `/api/connectors/telegram/connections/${connectionId}`);
     expect(res.status).toBe(200);
     expect(((await res.json()) as { groupsKept: boolean }).groupsKept).toBe(false);
