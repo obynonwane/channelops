@@ -1,0 +1,51 @@
+# Process checks for pull requests: a linked backlog issue, and a test committed before a bug fix.
+# Separate from ci.yml so editing a pull request body or label does not re-run the app checks.
+# The logic is in tools/process-checks/ and runs the same locally (bash tools/process-checks/test.sh).
+# A pull request body, branch name and label are untrusted text: they reach the scripts only through env: below,
+# never inside a run: line. On this repository plan a red check cannot block a merge (see CONTRIBUTING.md).
+name: process
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+  pull-requests: read
+  issues: read
+
+concurrency:
+  group: process-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  issue-link:
+    name: issue link
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: bash tools/process-checks/test.sh
+      - run: bash tools/process-checks/test-hook.sh
+      - run: bash tools/process-checks/issue-link.sh
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+
+  fix-has-test:
+    name: fix has test first
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - run: bash tools/process-checks/test.sh
+      - run: bash tools/process-checks/fix-has-test.sh
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+          BASE: origin/${{ github.base_ref }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
