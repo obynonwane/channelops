@@ -19,10 +19,14 @@ export async function upsertChannel(db: Db, data: NewChannel) {
     .values(data)
     .onConflictDoUpdate({
       target: [channels.orgId, channels.platform, channels.externalId],
-      set: { name: data.name },
+      set: { name: data.name, platformConnectionId: data.platformConnectionId },
     })
     .returning();
   if (!row) throw new Error('upsert returned no rows');
+  await db
+    .update(channelHealth)
+    .set({ status: 'connected', disconnectedAt: null })
+    .where(and(eq(channelHealth.channelId, row.id), eq(channelHealth.status, 'disconnected')));
   return row;
 }
 

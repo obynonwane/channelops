@@ -143,6 +143,13 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
     where: eq(platformConnections.id, channel.platformConnectionId),
   });
   if (!conn) return;
+  if (conn.status === 'disconnected') {
+    await db
+      .update(deliveryLog)
+      .set({ status: 'failed', error: 'This connection was disconnected. Connect it again to send here.' })
+      .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channelId)));
+    return;
+  }
 
   const meta = conn.meta as Record<string, unknown> | null;
   const isOAuth = meta?.['authType'] === 'oauth';
