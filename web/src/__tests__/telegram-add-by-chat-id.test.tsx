@@ -47,4 +47,23 @@ describe('TelegramAddByChatId', () => {
     await waitFor(() => expect(screen.getByText(/could not add that chat/)).toBeTruthy());
     expect(onAdded).not.toHaveBeenCalled();
   });
+
+  it("shows the server's own reason when it gives one", async () => {
+    addChannel.mockRejectedValueOnce(new Error('You have reached the channel limit for your plan.'));
+    render(<TelegramAddByChatId onAdded={vi.fn()} />);
+    fillAndOpen();
+    fireEvent.click(screen.getByText('Add'));
+    await waitFor(() => expect(screen.getByText(/channel limit for your plan/)).toBeTruthy());
+  });
+
+  it('forgets the earlier confirmation when the form is opened again', async () => {
+    addChannel.mockResolvedValueOnce({ channel: { id: 'c-1', name: 'Partner news' } });
+    render(<TelegramAddByChatId onAdded={vi.fn()} />);
+    fillAndOpen();
+    fireEvent.click(screen.getByText('Add'));
+    await waitFor(() => expect(screen.getByText('Partner news')).toBeTruthy());
+    fireEvent.click(screen.getByText(/Add a channel or group by chat ID/));
+    fireEvent.click(screen.getByText('Cancel'));
+    expect(screen.queryByText('Partner news')).toBeNull();
+  });
 });
