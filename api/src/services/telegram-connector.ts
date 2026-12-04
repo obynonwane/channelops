@@ -26,6 +26,7 @@ import {
   listChannelsOnPlatformAcrossOrgs,
   listChannelSummariesByConnection,
   markChannelDisconnected,
+  upsertChannelHealth,
 } from '../repositories/channels.js';
 import { soleOwner } from '../lib/sole-owner.js';
 import { assertChannelLimit } from '../repositories/plan-limits.js';
@@ -346,12 +347,21 @@ export async function connectCustomBot(db: Db, orgId: string, botToken: string):
   const meta = customBotMeta(botUsername, botToken, secret, withoutBotSecrets(existing?.meta));
 
   if (existing) {
+    const previousToken = ownBotTokenOf(existing.meta);
+    await renamePlatformConnectionWithMeta(db, existing.id, orgId, `@${botUsername}`, meta);
     try {
       await registerCustomBotWebhook(botToken, existing.id, secret);
     } catch (err) {
+      await renamePlatformConnectionWithMeta(
+        db,
+        existing.id,
+        orgId,
+        existing.name,
+        (existing.meta ?? {}) as Record<string, unknown>,
+      );
       return { ok: false, status: 502, error: (err as Error).message };
     }
-    await renamePlatformConnectionWithMeta(db, existing.id, orgId, `@${botUsername}`, meta);
+    if (previousToken && previousToken !== botToken) await removeCustomBotWebhook(previousToken).catch(() => undefined);
     return { ok: true, connectionId: existing.id, botUsername };
   }
 
@@ -386,7 +396,7 @@ export async function disconnectOwnBot(
   orgId: string,
   conn: { id: string; meta: unknown },
 ): Promise<DisconnectOwnBotResult> {
-  const token = ownBotToken(conn.meta);
+  const token = ownBotTokenOf(conn.meta);
   if (!token) {
     return {
       ok: false,
@@ -396,7 +406,8 @@ export async function disconnectOwnBot(
   }
   await removeCustomBotWebhook(token).catch(() => undefined);
 
-  if ((await listChannelSummariesByConnection(db, conn.id)).length === 0) {
+  const groups = await listChannelSummariesByConnection(db, conn.id);
+  if (groups.length === 0) {
     await deletePlatformConnection(db, conn.id, orgId);
     return { ok: true, groupsKept: false };
   }
@@ -410,18 +421,15 @@ export async function disconnectOwnBot(
     sharedBot: true,
     ...(shared && { botUsername: shared.username }),
   });
+  for (const group of groups) await upsertChannelHealth(db, group.id, 'disconnected');
   return { ok: true, groupsKept: true };
-}
-
-function ownBotToken(meta: unknown): string | undefined {
-  const m = (meta ?? {}) as Record<string, unknown>;
-  const encrypted = m['sharedBot'] === false ? (m['token'] ?? m['customBotToken']) : undefined;
-  return typeof encrypted === 'string' && encrypted !== '' ? decryptSecret(encrypted) : undefined;
 }
 
 /** The decrypted token of the organisation's own bot, if the connection is one. */
 export function ownBotTokenOf(meta: unknown): string | undefined {
-  return ownBotToken(meta);
+  const m = (meta ?? {}) as Record<string, unknown>;
+  const encrypted = m['sharedBot'] === false ? (m['token'] ?? m['customBotToken']) : undefined;
+  return typeof encrypted === 'string' && encrypted !== '' ? decryptSecret(encrypted) : undefined;
 }
 
 /** The username to show for an organisation's own bot, if the connection is one. */
@@ -448,7 +456,7 @@ export async function getCustomBotForWebhook(
 ): Promise<(CustomBot & { webhookSecret: string }) | null> {
   const conn = await getTelegramConnectionAcrossOrgs(db, connectionId);
   const meta = (conn?.meta ?? {}) as Record<string, unknown>;
-  const token = ownBotToken(meta);
+  const token = ownBotTokenOf(meta);
   const secret = meta['webhookSecret'];
   if (!conn || !token || typeof secret !== 'string' || secret === '') return null;
   return { connectionId: conn.id, orgId: conn.orgId, token, webhookSecret: decryptSecret(secret) };

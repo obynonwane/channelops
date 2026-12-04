@@ -358,7 +358,17 @@ telegramRoute.post('/webhook/:connectionId', async (c) => {
     return c.json({ error: 'Invalid secret token' }, 401);
   }
 
-  await handleCustomBotUpdate(getDb(), bot, (await c.req.json()) as Record<string, unknown>);
+  let update: Record<string, unknown>;
+  try {
+    update = (await c.req.json()) as Record<string, unknown>;
+  } catch {
+    return c.json({ error: 'Invalid body' }, 400);
+  }
+  try {
+    await handleCustomBotUpdate(getDb(), bot, update);
+  } catch (err) {
+    console.error('Telegram own-bot update failed', err);
+  }
   return c.json({ ok: true });
 });
 

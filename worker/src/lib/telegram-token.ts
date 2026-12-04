@@ -1,4 +1,4 @@
-// A bot of the organisation's own keeps its token in `token`; connections made before that were saved as `customBotToken`.
+// `customBotToken` is the field name older own-bot connections still use.
 export function telegramBotToken(meta: Record<string, unknown> | null | undefined): string | undefined {
   const token = meta?.['token'] ?? meta?.['customBotToken'];
   return typeof token === 'string' && token !== '' ? token : undefined;
