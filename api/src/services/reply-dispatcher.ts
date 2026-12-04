@@ -12,6 +12,12 @@ import { sendEmail } from './mailer.js';
 import type { Db } from '../db/index.js';
 import { decryptSecret } from '../lib/secrets.js';
 
+function sharedTelegramToken(): string {
+  const token = process.env['TELEGRAM_BOT_TOKEN'];
+  if (!token) throw new Error('TELEGRAM_BOT_TOKEN env var is not set');
+  return token;
+}
+
 export async function dispatchReply(
   db: Db,
   msgId: string,
@@ -37,9 +43,12 @@ export async function dispatchReply(
   // OAuth connections (Teams, Google Chat) store tokens in meta.accessToken rather than meta.token.
   // Webhook connections store the URL/token in meta.token.
   const isOAuthConnection = meta?.['authType'] === 'oauth';
-  if (!meta?.['token'] && !isOAuthConnection) throw new Error('No token on connection');
+  const storedToken = (meta?.['token'] ?? (channel.platform === 'telegram' ? meta?.['customBotToken'] : undefined)) as
+    string | undefined;
+  const usesSharedTelegramBot = channel.platform === 'telegram' && !storedToken && meta?.['sharedBot'] === true;
+  if (!storedToken && !isOAuthConnection && !usesSharedTelegramBot) throw new Error('No token on connection');
 
-  const token = meta?.['token'] ? decryptSecret(meta['token'] as string) : '';
+  const token = storedToken ? decryptSecret(storedToken) : usesSharedTelegramBot ? sharedTelegramToken() : '';
 
   switch (channel.platform) {
     case 'slack': {

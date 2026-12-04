@@ -261,6 +261,18 @@ app.post('/webhooks/telegram', async (c) => {
   );
 });
 
+// ── Telegram inbound webhook for an organisation's own bot ───────────────────
+app.post('/webhooks/telegram/:connectionId', async (c) => {
+  const rawBody = await c.req.text();
+  return telegramRoute.fetch(
+    new Request(`http://localhost/webhook/${c.req.param('connectionId')}`, {
+      method: 'POST',
+      body: rawBody,
+      headers: c.req.raw.headers,
+    }),
+  );
+});
+
 // ── Slack Events API ─────────────────────────────────────────────────────────
 app.post('/webhooks/slack/events', async (c) => {
   const signingSecret = process.env['SLACK_SIGNING_SECRET'];

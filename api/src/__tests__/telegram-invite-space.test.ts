@@ -10,6 +10,10 @@ const { getSpace, createInviteSession, getUserContact, canManageSpace } = vi.hoi
 }));
 
 vi.mock('../database.js', () => ({ getDb: () => ({}) }));
+vi.mock('../repositories/platform-connections.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  findConnectionForPlatform: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock('../repositories/spaces.js', async (importOriginal) => ({ ...(await importOriginal<object>()), getSpace }));
 vi.mock('../repositories/users.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
