@@ -66,4 +66,12 @@ describe('dispatchReply on Telegram', () => {
       'No token on connection',
     );
   });
+
+  it('replies through a bot saved by the older connect flow, as the worker sends with it', async () => {
+    for (const sharedBot of [false, true]) {
+      fetchMock.mockClear();
+      await dispatchReply(fakeDb({ sharedBot, customBotToken: encryptSecret('legacy-token') }), 'm1', 'o1', 'hello');
+      expect(fetchMock.mock.calls[0]?.[0]).toBe('https://api.telegram.org/botlegacy-token/sendMessage');
+    }
+  });
 });
