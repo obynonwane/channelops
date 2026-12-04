@@ -24,6 +24,7 @@ const findMonitored = vi.fn();
 const listChannelsOnPlatform = vi.fn();
 const markChannelDisconnected = vi.fn();
 const listChannelSummaries = vi.fn();
+const upsertChannelHealth = vi.fn();
 const getOrgPlan = vi.fn();
 const ingestMessage = vi.fn();
 
@@ -46,6 +47,7 @@ vi.mock('../repositories/channels.js', async (importOriginal) => ({
   listChannelsOnPlatformAcrossOrgs: listChannelsOnPlatform,
   markChannelDisconnected,
   listChannelSummariesByConnection: listChannelSummaries,
+  upsertChannelHealth,
 }));
 vi.mock('../repositories/plan-limits.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -308,5 +310,64 @@ describe("connections, invite, branding and disconnect with a bot of the organis
     const res = await app.request(`/t/connections/${CONN_ID}`, { method: 'DELETE' });
     expect(res.status).toBe(404);
     expect(deleteConnection).not.toHaveBeenCalled();
+  });
+});
+
+describe('failures around an own bot', () => {
+  const group = (text: string) => ({
+    message: { message_id: 9, text, chat: { id: -1001, title: 'Partners', type: 'supergroup' }, from: { id: 5 } },
+  });
+  const OLD_META = { sharedBot: true, brandDisplayName: 'Acme' };
+
+  it('answers 200 for an update it could not handle, so Telegram does not redeliver it', async () => {
+    upsertChannel.mockRejectedValueOnce(new Error('database error'));
+    const code = createInviteSession('org-1', null);
+    const res = await post(`/webhook/${CONN_ID}`, group(`/start ${code}`), { [SECRET_HEADER]: WEBHOOK_SECRET });
+    expect(res.status).toBe(200);
+  });
+
+  it('answers 400 for a body that is not JSON', async () => {
+    const res = await app.request(`/t/webhook/${CONN_ID}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', [SECRET_HEADER]: WEBHOOK_SECRET },
+      body: 'not json',
+    });
+    expect(res.status).toBe(400);
+  });
+
+  it('saves the new settings before registering the webhook, so a failed save leaves no webhook behind', async () => {
+    findConnection.mockResolvedValue({ id: CONN_ID, name: 'Telegram', meta: OLD_META });
+    renameConnection.mockRejectedValueOnce(new Error('database error'));
+    const res = await post('/connect-custom-bot', { botToken: BOT_TOKEN });
+    expect(res.status).toBeGreaterThanOrEqual(400);
+    expect(fetchedUrls().some((u) => u.includes('setWebhook'))).toBe(false);
+  });
+
+  it('puts the earlier settings back when Telegram refuses the webhook for an existing connection', async () => {
+    findConnection.mockResolvedValue({ id: CONN_ID, name: 'Telegram', meta: OLD_META });
+    mockFetch.mockResolvedValueOnce(ok({ username: 'AcmeBot' })).mockResolvedValueOnce({
+      json: async () => ({ ok: false, description: 'bad webhook' }),
+    });
+    const res = await post('/connect-custom-bot', { botToken: BOT_TOKEN });
+    expect(res.status).toBe(502);
+    const last = renameConnection.mock.calls.at(-1)!;
+    expect(last[3]).toBe('Telegram');
+    expect(last[4]).toEqual(OLD_META);
+  });
+
+  it("deletes the old bot's webhook when the own bot is replaced by another", async () => {
+    findConnection.mockResolvedValue({ id: CONN_ID, name: '@OldBot', meta: ownMeta() });
+    const res = await post('/connect-custom-bot', { botToken: '999:NEW-BOT-TOKEN' });
+    expect(res.status).toBe(201);
+    expect(fetchedUrls().some((u) => u.includes(`bot${BOT_TOKEN}/deleteWebhook`))).toBe(true);
+  });
+
+  it('marks the groups it keeps as disconnected, because the shared bot is not in them', async () => {
+    getConnection.mockResolvedValue({ id: CONN_ID, platform: 'telegram', meta: ownMeta() });
+    listChannelSummaries.mockResolvedValue([{ id: 'chan-1' }, { id: 'chan-2' }]);
+    const res = await app.request(`/t/connections/${CONN_ID}`, { method: 'DELETE' });
+    expect(res.status).toBe(200);
+    expect(upsertChannelHealth).toHaveBeenCalledWith({}, 'chan-1', 'disconnected');
+    expect(upsertChannelHealth).toHaveBeenCalledWith({}, 'chan-2', 'disconnected');
   });
 });
