@@ -25,21 +25,38 @@ if at_command 'gh[[:space:]]+pr[[:space:]]+merge([[:space:]]|$)'; then
 fi
 
 if at_command 'gh[[:space:]]' && printf '%s' "$command" | grep -Fq 'no-test-needed'; then
-  block "Blocked: only the owner applies the no-test-needed label. Say in the PR why no test is possible and ask the owner."
+  # Only applying the label is blocked; a comment or PR body that names it is how the assistant asks the owner.
+  if printf '%s' "$command" | grep -Eq '(--add-label|--label|[[:space:]]-l)[[:space:]=]+[^;&|]*no-test-needed|/labels'; then
+    block "Blocked: only the owner applies the no-test-needed label. Say in the PR why no test is possible and ask the owner."
+  fi
 fi
 
-if at_command 'git[[:space:]]+commit([[:space:]]|$)'; then
-  if printf '%s' "$command" | grep -Eq -- '--amend' && printf '%s' "$command" | grep -Eq -- '--no-edit'; then
-    exit 0
-  fi
-  branch="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
-  case "$branch" in
-    feat/* | fix/* | refactor/* | chore/* | docs/*)
-      if ! printf '%s' "$command" | grep -Eq '\(#[0-9]+\)'; then
+branch="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
+# A branch created earlier in the same command is the one the commit lands on.
+created="$(printf '%s' "$command" | sed -nE 's/.*git[[:space:]]+(checkout[[:space:]]+-b|switch[[:space:]]+-c)[[:space:]]+([^[:space:];&|]+).*/\2/p' | tail -1)"
+[ -n "$created" ] && branch="$created"
+
+case "$branch" in
+  feat/* | fix/* | refactor/* | chore/* | docs/*)
+    if ! printf '%s' "$command" | grep -Eq '\(#[0-9]+\)'; then
+      # Every `git commit` in the command, with any -C or -c option before it. An amend that keeps its message is exempt;
+      # quoted text (a message mentioning the flags) is removed before the flags are looked for.
+      needs_number="$(python3 - "$command" <<'PY'
+import re, sys
+command = sys.argv[1]
+pattern = re.compile(r"(?:^|[;&|(])\s*git((?:\s+-[Cc]\s+\S+)*)\s+commit(?=\s|$)([^;&|]*)", re.M)
+for match in pattern.finditer(command):
+    args = re.sub(r"\"[^\"]*\"|'[^']*'", "", match.group(2))
+    if not ("--amend" in args and "--no-edit" in args):
+        print("yes")
+        break
+PY
+)"
+      if [ "$needs_number" = "yes" ]; then
         block "Blocked: the commit message needs the backlog issue number, like (#184), in its subject. Create the issue first if there is none (CONTRIBUTING.md step 1)."
       fi
-      ;;
-  esac
-fi
+    fi
+    ;;
+esac
 
 exit 0

@@ -23,7 +23,7 @@ fi
 
 is_test() {
   case "$1" in
-    */__tests__/* | *.test.ts | *.test.tsx) return 0 ;;
+    */__tests__/* | *.test.ts | *.test.tsx | *.spec.ts | *.spec.tsx) return 0 ;;
     *) return 1 ;;
   esac
 }
@@ -36,9 +36,9 @@ is_source() {
 }
 
 has_source=0
-for file in $(git diff --name-only "$BASE...$HEAD"); do
+while IFS= read -r -d '' file; do
   if is_source "$file"; then has_source=1; fi
-done
+done < <(git diff --name-only -z "$BASE...$HEAD")
 
 if [ "$has_source" -eq 0 ]; then
   echo "fix has test first: no source file changed, nothing to test"
@@ -52,10 +52,10 @@ for commit in $(git log --reverse --no-merges --format=%H "$BASE..$HEAD"); do
   index=$((index + 1))
   touched_test=0
   touched_source=0
-  for file in $(git diff-tree --no-commit-id --name-only -r --root "$commit"); do
+  while IFS= read -r -d '' file; do
     if is_test "$file"; then touched_test=1; fi
     if is_source "$file"; then touched_source=1; fi
-  done
+  done < <(git diff-tree --no-commit-id --name-only -r -z --root "$commit")
   if [ "$touched_test" -eq 1 ] && [ "$first_test" -eq 0 ]; then first_test=$index; fi
   if [ "$touched_source" -eq 1 ] && [ "$first_source" -eq 0 ]; then first_source=$index; fi
 done
@@ -64,6 +64,11 @@ if [ "$first_test" -eq 0 ]; then
   echo "fix has test first: this fix changes source code but no test file." >&2
   echo "Add a test that fails without the fix, committed before the fix. If none is possible, the owner can add the no-test-needed label." >&2
   exit 1
+fi
+
+if [ "$first_source" -eq 0 ]; then
+  echo "fix has test first: the source change arrives only through a merge, so the order cannot be checked; a test file is present"
+  exit 0
 fi
 
 if [ "$first_test" -ge "$first_source" ]; then

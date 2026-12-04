@@ -409,4 +409,4 @@ branch, and do not branch off another unmerged branch unless the change truly de
 ### 8. Push the branch and open a pull request
 `git push -u origin <branch>`, then open a PR into `main` using the template. **Never push to `main` directly:**
 a push to `main` builds and publishes images. Run `/code-review` on the PR, handle the findings, wait for the
-checks, then merge it. The full workflow, including releases, is in `CONTRIBUTING.md`.
+checks; the owner merges it, never the assistant. The full workflow, including releases, is in `CONTRIBUTING.md`.

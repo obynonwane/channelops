@@ -37,7 +37,7 @@ where that feature is not available. So it works by agreement. Follow it anyway.
    example `Refs #73` (`Closes #73` closes it when the PR merges), or a line `No issue: <reason>` when there is none. The `process` workflow checks this. Older PRs link to the previous repository; the issues were moved with `gh issue transfer`, so those links redirect to the new issue (checked for DEV-046, old #46, now #73).
 7. **Review.** Run `/code-review` on the PR in Claude Code. It applies `REVIEW.md` (passes and Important/Nit severities). Read the findings. Fix what is real, and say
    in the PR what you accepted or declined and why. Wait for the PR checks (`ci`: api, worker, web, admin and Trivy; the image builds; the secret scan).
-8. **Merge it yourself** once checks are green and you have reviewed it. Delete the branch.
+8. **The owner merges** once checks are green and the review is handled. The assistant never merges a PR. Delete the branch after.
 9. **Update the backlog issue.** Move it on the board and add the PR link as evidence.
 
 ## Keeping the board honest
@@ -154,7 +154,7 @@ A newly published CVE can fail Trivy and stop a release. There is no switch to s
 
 1. **Preferred:** upgrade the dependency and merge that PR. The checks then pass.
 2. **If no fix can ship in time:** open a PR that adds a time-boxed exception to `.trivyignore.yaml` (reason,
-   owner, a short `expired_at`). The PR passes Trivy, you merge it, and then you tag. The exception is a reviewed,
+   owner, a short `expired_at`). The PR passes Trivy, the owner merges it, and then you tag. The exception is a reviewed,
    dated entry in the history, which is the audit trail. Remove it as soon as the fix lands.
 
 ## Releasing

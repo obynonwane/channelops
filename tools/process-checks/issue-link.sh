@@ -10,23 +10,35 @@ if [ "${PR_AUTHOR:-}" = "dependabot[bot]" ]; then
   exit 0
 fi
 
+# Prints issue, pr, missing (no such number) or error (the lookup itself failed).
 lookup() {
   if [ -n "${ISSUE_LOOKUP:-}" ]; then
-    "$ISSUE_LOOKUP" "$1"
+    "$ISSUE_LOOKUP" "$1" 2>/dev/null || echo missing
+    return
+  fi
+  local out
+  if out="$(gh api "repos/${GITHUB_REPOSITORY}/issues/$1" --jq 'if .pull_request then "pr" else "issue" end' 2>&1)"; then
+    echo "$out"
+  elif printf '%s' "$out" | grep -q 'HTTP 404'; then
+    echo missing
   else
-    gh api "repos/${GITHUB_REPOSITORY}/issues/$1" --jq 'if .pull_request then "pr" else "issue" end'
+    echo error
   fi
 }
 
 body="$(printf '%s' "${PR_BODY:-}" | perl -0777 -pe 's/<!--.*?-->//gs')"
 
-for number in $(printf '%s\n' "$body" | grep -Eio '(closes|fixes|resolves|refs) +#[0-9]+' | grep -Eo '[0-9]+'); do
-  kind="$(lookup "$number" 2>/dev/null)"
+for number in $(printf '%s\n' "$body" | grep -Eio '(^|[^[:alnum:]_])(closes|fixes|resolves|refs) +#[0-9]+' | grep -Eo '[0-9]+'); do
+  kind="$(lookup "$number")"
   if [ "$kind" = "issue" ]; then
     echo "issue link: #$number is an issue"
     exit 0
   fi
-  echo "issue link: #$number is not an issue of this repository" >&2
+  if [ "$kind" = "error" ]; then
+    echo "issue link: could not look up #$number (GitHub did not answer); re-run the check" >&2
+  else
+    echo "issue link: #$number is not an issue of this repository" >&2
+  fi
 done
 
 if printf '%s\n' "$body" | grep -Eiq '^[[:space:]]*no issue:[[:space:]]*[^[:space:]]'; then

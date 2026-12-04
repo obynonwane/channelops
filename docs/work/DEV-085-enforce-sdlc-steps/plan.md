@@ -110,3 +110,7 @@ hook is its own commit so it can be removed without touching the rest.
   source file (docs, workflow or config only) has nothing to test, so `fix-has-test.sh` passes it; the test and order
   checks apply only when a file under `api/src`, `worker/src`, `web/src` or `admin/src` (not a test) changes. The
   `test.sh` case "fix that changes no source file" pins it.
+- 2026-12-04: after `/code-review` of the PR: the issue keyword must not be the end of a longer word; a failed GitHub
+  lookup is reported as such; `*.spec.ts` counts as a test; file names are read null-delimited; the hook blocks only
+  applying the label, sees `git -C` and chained commits, and reads a branch created in the same command. Each has a
+  case in `test.sh` or `test-hook.sh`.
