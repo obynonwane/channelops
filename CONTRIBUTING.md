@@ -113,6 +113,11 @@ The logic is in `tools/process-checks/`; run `bash tools/process-checks/test.sh`
 locally. The checks prove the order of commits, not that the test failed before the fix: show that run in the PR.
 `.claude/hooks/guard-git.sh` also stops the assistant from committing without `(#N)`, merging, or applying the label.
 
+A third workflow, `secret-scan` (`.github/workflows/secret-scan.yml`), runs gitleaks over the commits a pull request adds.
+Trivy scans only the files at the tip, so a secret that was committed and then deleted passes Trivy and fails here. The
+rules, and the fake test values they allow, are in `.gitleaks.toml`. Run it over the full history from the Actions tab
+(`workflow_dispatch`), or locally with `gitleaks git . --redact`.
+
 Branch protection is not available on this private repository on the free plan, so these checks are advisory like the rest:
 a red mark does not block the merge button. If the repository goes public or moves to a paid plan, require `ci`'s jobs and
 `process / issue link` and `process / fix has test first` on `main`. The assistant and the owner use one GitHub login, so a
