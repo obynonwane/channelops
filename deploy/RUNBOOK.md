@@ -69,6 +69,8 @@ step has no retry left if the limit is hit.
 Show the repo layout and the `deploy/` folder: `terraform/`, `ansible/`, `scripts/`, `docker-compose.yml`.
 Show GitHub → Packages: the four images and the `v0.1.1` tag.
 
+check myip = curl -s https://checkip.amazonaws.com
+
 > "The application is already built. This is only about getting it running."
 
 ### 2. Create the infrastructure (about 2 min)
@@ -81,8 +83,10 @@ Point out: `13 to add, 0 to change, 0 to destroy`. Resources: network, firewall,
 SSH is open only to your IP. Web ports 80 and 443 are open to everyone.
 
 ```bash
-terraform apply
+terraform apply  
 ```
+> or terraform apply -var availability_zone_index=2
+> or terraform apply -var availability_zone_index=2 -var instance_type=t4g.small
 Type `yes`. About 40 seconds. At the end it prints the outputs. Show the DNS table:
 
 ```bash
@@ -134,6 +138,7 @@ Optional check that SSH works: `ssh -i ~/.ssh/channelops ubuntu@<new ip> uname -
 ```bash
 ansible-playbook site.yml --ask-vault-pass
 ```
+> if ansible fail - ssh -i ~/.ssh/channelops ubuntu@<Instance_IP> true
 (You are still in `deploy/ansible` from step 4. For a timed rehearsal, wrap it: `date -u +%T; ansible-playbook site.yml --ask-vault-pass; date -u +%T`.)
 Type the vault password (it does not show on screen). While it runs, narrate the roles as they scroll:
 
