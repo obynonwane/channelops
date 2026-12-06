@@ -1,0 +1,13 @@
+# Rules for the secret-scan workflow and for running gitleaks by hand. The default rules apply; the only
+# exceptions are the fake values below, which are test fixtures and not credentials for any service.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Fake values used as test fixtures"
+targetRules = ["generic-api-key"]
+regexes = [
+  '''abcdef12345[67]''',
+  '''test-secret-32-chars-long-enough''',
+  '''re_test_123456789''',
+]
