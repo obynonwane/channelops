@@ -74,3 +74,7 @@ cd admin  && npm run typecheck
 
 Pushing to `main` builds and publishes images. Tagging `vX.Y.Z` publishes a release to deploy.
 See `CONTRIBUTING.md` for the workflow and `deploy/README.md` for how a release reaches the server.
+
+## License
+
+All rights reserved. The code is public so it can be read and reviewed, not reused. See `LICENSE`.
