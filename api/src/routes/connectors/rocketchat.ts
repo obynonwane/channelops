@@ -3,6 +3,7 @@ import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { getDb } from '../../database.js';
 import { orgContext } from '../../middleware/org-context.js';
+import { requireConnectorAdmin } from '../../middleware/space-access.js';
 import { disconnectHandler } from './disconnect.js';
 import { connectRocketchatServer } from '../../services/rocketchat-connector.js';
 import {
@@ -25,7 +26,7 @@ const connectSchema = z.object({
   channelName: z.string().min(1).max(200).default('general'),
 });
 
-rocketchatRoute.post('/connect', orgContext, zValidator('json', connectSchema), async (c) => {
+rocketchatRoute.post('/connect', orgContext, requireConnectorAdmin, zValidator('json', connectSchema), async (c) => {
   const orgId = c.get('orgId');
   const { serverUrl, botToken, userId, channelId, channelName } = c.req.valid('json');
   const db = getDb();
@@ -54,7 +55,7 @@ rocketchatRoute.get('/connections', orgContext, async (c) => {
   return c.json({ connections });
 });
 
-rocketchatRoute.delete('/connections/:id', orgContext, disconnectHandler('rocketchat'));
+rocketchatRoute.delete('/connections/:id', orgContext, requireConnectorAdmin, disconnectHandler('rocketchat'));
 
 // Existing connections made before webhook secrets, or a leaked secret: issue a new one. It is returned this once.
 rocketchatRoute.post('/connections/:id/webhook-secret', orgContext, async (c) => {

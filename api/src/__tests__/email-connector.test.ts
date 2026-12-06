@@ -24,6 +24,7 @@ vi.mock('../middleware/org-context.js', () => ({
   orgContext: vi.fn(
     async (c: { get: (k: string) => string; set: (k: string, v: string) => void }, next: () => Promise<void>) => {
       c.set('orgId', 'org-test');
+      c.set('orgRole', 'org_admin');
       c.set('userId', 'user-test');
       await next();
     },

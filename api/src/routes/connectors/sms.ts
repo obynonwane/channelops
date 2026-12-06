@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import { getDb } from '../../database.js';
 import { addStopBlock } from '../../repositories/block-list.js';
 import { orgContext } from '../../middleware/org-context.js';
+import { requireConnectorAdmin } from '../../middleware/space-access.js';
 import { addSmsNumber } from '../../services/sms-connector.js';
 import {
   getPlatformConnectionsByOrg,
@@ -29,7 +30,7 @@ smsRoute.get('/connections', orgContext, async (c) => {
   return c.json({ connections });
 });
 
-smsRoute.post('/connect', orgContext, zValidator('json', connectSchema), async (c) => {
+smsRoute.post('/connect', orgContext, requireConnectorAdmin, zValidator('json', connectSchema), async (c) => {
   const orgId = c.get('orgId');
   const { accountSid, authToken, fromNumber } = c.req.valid('json');
   const db = getDb();

@@ -4,6 +4,7 @@ import { z } from 'zod';
 import crypto from 'node:crypto';
 import { getDb } from '../../database.js';
 import { orgContext } from '../../middleware/org-context.js';
+import { requireConnectorAdmin } from '../../middleware/space-access.js';
 import { disconnectHandler } from './disconnect.js';
 import { connectViberBot } from '../../services/viber-connector.js';
 import {
@@ -21,7 +22,7 @@ const connectSchema = z.object({
   botName: z.string().min(1),
 });
 
-viberRoute.post('/connect', orgContext, zValidator('json', connectSchema), async (c) => {
+viberRoute.post('/connect', orgContext, requireConnectorAdmin, zValidator('json', connectSchema), async (c) => {
   const orgId = c.get('orgId');
   const { botToken, botName } = c.req.valid('json');
   const db = getDb();
@@ -49,7 +50,7 @@ viberRoute.get('/connections', orgContext, async (c) => {
   return c.json({ connections });
 });
 
-viberRoute.delete('/connections/:id', orgContext, disconnectHandler('viber'));
+viberRoute.delete('/connections/:id', orgContext, requireConnectorAdmin, disconnectHandler('viber'));
 
 // Viber webhook — public, no auth
 viberRoute.post('/webhook', async (c) => {

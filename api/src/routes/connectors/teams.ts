@@ -19,6 +19,7 @@ import { z } from 'zod';
 import { getDb } from '../../database.js';
 import { getAuth } from '../../auth.js';
 import { orgContext } from '../../middleware/org-context.js';
+import { requireConnectorAdmin } from '../../middleware/space-access.js';
 import { disconnectHandler } from './disconnect.js';
 import { addTeamsChannel } from '../../services/teams-connector.js';
 import { getPlatformConnectionsByOrg, createPlatformConnection } from '../../repositories/platform-connections.js';
@@ -214,47 +215,53 @@ const oauthConnectSchema = z.object({
   channelName: z.string().min(1),
 });
 
-teamsRoute.post('/oauth/connect', orgContext, zValidator('json', oauthConnectSchema), async (c) => {
-  const orgId = c.get('orgId');
-  const { session: sessionId, teamId, teamName, channelId, channelName } = c.req.valid('json');
+teamsRoute.post(
+  '/oauth/connect',
+  orgContext,
+  requireConnectorAdmin,
+  zValidator('json', oauthConnectSchema),
+  async (c) => {
+    const orgId = c.get('orgId');
+    const { session: sessionId, teamId, teamName, channelId, channelName } = c.req.valid('json');
 
-  const oauthSession = getOAuthSession(sessionId);
-  if (!oauthSession || oauthSession.provider !== 'teams' || oauthSession.orgId !== orgId) {
-    return c.json({ error: 'Session expired or invalid. Please reconnect via Microsoft.' }, 401);
-  }
+    const oauthSession = getOAuthSession(sessionId);
+    if (!oauthSession || oauthSession.provider !== 'teams' || oauthSession.orgId !== orgId) {
+      return c.json({ error: 'Session expired or invalid. Please reconnect via Microsoft.' }, 401);
+    }
 
-  const db = getDb();
-  const externalId = `${teamId}:${channelId}`;
+    const db = getDb();
+    const externalId = `${teamId}:${channelId}`;
 
-  const connection = await createPlatformConnection(db, {
-    orgId,
-    platform: 'teams',
-    name: `${teamName} / ${channelName}`,
-    status: 'active',
-    meta: {
-      authType: 'oauth',
-      teamId,
-      teamName,
-      channelId,
-      channelName,
-      accessToken: encryptSecret(oauthSession.accessToken),
-      refreshToken: encryptSecret(oauthSession.refreshToken),
-      expiresAt: oauthSession.expiresAt,
-    },
-  });
+    const connection = await createPlatformConnection(db, {
+      orgId,
+      platform: 'teams',
+      name: `${teamName} / ${channelName}`,
+      status: 'active',
+      meta: {
+        authType: 'oauth',
+        teamId,
+        teamName,
+        channelId,
+        channelName,
+        accessToken: encryptSecret(oauthSession.accessToken),
+        refreshToken: encryptSecret(oauthSession.refreshToken),
+        expiresAt: oauthSession.expiresAt,
+      },
+    });
 
-  await upsertChannel(db, {
-    orgId,
-    platformConnectionId: connection.id,
-    platform: 'teams',
-    externalId,
-    name: `${teamName} / ${channelName}`,
-    env: 'live',
-  });
+    await upsertChannel(db, {
+      orgId,
+      platformConnectionId: connection.id,
+      platform: 'teams',
+      externalId,
+      name: `${teamName} / ${channelName}`,
+      env: 'live',
+    });
 
-  deleteOAuthSession(sessionId);
-  return c.json({ ok: true, connectionId: connection.id }, 201);
-});
+    deleteOAuthSession(sessionId);
+    return c.json({ ok: true, connectionId: connection.id }, 201);
+  },
+);
 
 // ── Webhook (basic): connect ──────────────────────────────────────────────────
 
@@ -263,7 +270,7 @@ const connectSchema = z.object({
   channelName: z.string().min(1).max(200),
 });
 
-teamsRoute.post('/connect', orgContext, zValidator('json', connectSchema), async (c) => {
+teamsRoute.post('/connect', orgContext, requireConnectorAdmin, zValidator('json', connectSchema), async (c) => {
   const orgId = c.get('orgId');
   const { webhookUrl, channelName } = c.req.valid('json');
   const db = getDb();
@@ -285,7 +292,7 @@ teamsRoute.get('/connections', orgContext, async (c) => {
   return c.json({ connections });
 });
 
-teamsRoute.delete('/connections/:id', orgContext, disconnectHandler('teams'));
+teamsRoute.delete('/connections/:id', orgContext, requireConnectorAdmin, disconnectHandler('teams'));
 
 // ── IT admin approval request ─────────────────────────────────────────────────
 // Sends an email to the IT admin with a link to approve the Teams app in the

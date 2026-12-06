@@ -3,6 +3,7 @@ import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { getDb } from '../../database.js';
 import { orgContext } from '../../middleware/org-context.js';
+import { requireConnectorAdmin } from '../../middleware/space-access.js';
 import { disconnectHandler } from './disconnect.js';
 import { connectMattermostServer } from '../../services/mattermost-connector.js';
 import {
@@ -24,7 +25,7 @@ const connectSchema = z.object({
   channelName: z.string().min(1).max(200).default('General'),
 });
 
-mattermostRoute.post('/connect', orgContext, zValidator('json', connectSchema), async (c) => {
+mattermostRoute.post('/connect', orgContext, requireConnectorAdmin, zValidator('json', connectSchema), async (c) => {
   const orgId = c.get('orgId');
   const { serverUrl, botToken, channelId, channelName } = c.req.valid('json');
   const db = getDb();
@@ -53,7 +54,7 @@ mattermostRoute.get('/connections', orgContext, async (c) => {
   return c.json({ connections });
 });
 
-mattermostRoute.delete('/connections/:id', orgContext, disconnectHandler('mattermost'));
+mattermostRoute.delete('/connections/:id', orgContext, requireConnectorAdmin, disconnectHandler('mattermost'));
 
 // Existing connections made before webhook secrets, or a leaked secret: issue a new one. It is returned this once.
 mattermostRoute.post('/connections/:id/webhook-secret', orgContext, async (c) => {

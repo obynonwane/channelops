@@ -39,6 +39,7 @@ vi.mock('../services/monitoring.js', () => ({ ingestMessage: vi.fn().mockResolve
 vi.mock('../middleware/org-context.js', () => ({
   orgContext: vi.fn(async (c: { set: (k: string, v: unknown) => void }, next: () => Promise<void>) => {
     c.set('orgId', 'org-1');
+    c.set('orgRole', 'org_admin');
     await next();
   }),
 }));

@@ -4,6 +4,7 @@ import { z } from 'zod';
 import crypto from 'node:crypto';
 import { getDb } from '../../database.js';
 import { orgContext } from '../../middleware/org-context.js';
+import { requireConnectorAdmin } from '../../middleware/space-access.js';
 import { disconnectHandler } from './disconnect.js';
 import { connectLineChannel } from '../../services/line-connector.js';
 import { getPlatformConnectionsByOrg } from '../../repositories/platform-connections.js';
@@ -20,7 +21,7 @@ const connectSchema = z.object({
   chatId: z.string().min(1),
 });
 
-lineRoute.post('/connect', orgContext, zValidator('json', connectSchema), async (c) => {
+lineRoute.post('/connect', orgContext, requireConnectorAdmin, zValidator('json', connectSchema), async (c) => {
   const orgId = c.get('orgId');
   const { channelAccessToken, channelName, chatId } = c.req.valid('json');
   const db = getDb();
@@ -49,7 +50,7 @@ lineRoute.get('/connections', orgContext, async (c) => {
   return c.json({ connections });
 });
 
-lineRoute.delete('/connections/:id', orgContext, disconnectHandler('line'));
+lineRoute.delete('/connections/:id', orgContext, requireConnectorAdmin, disconnectHandler('line'));
 
 async function ingestForOwner(
   db: ReturnType<typeof getDb>,
