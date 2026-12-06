@@ -103,17 +103,6 @@ export async function replacePartnerPortalToken(db: Db, orgId: string, partnerId
     .onConflictDoUpdate({ target: partnerPortalTokens.partnerId, set: { token, createdAt: new Date() } });
 }
 
-/** Marks the channel disconnected in its health record. The caller has checked the channel's organisation. */
-export async function markChannelDisconnected(db: Db, channelId: string) {
-  await db
-    .insert(channelHealth)
-    .values({ channelId, status: 'disconnected', disconnectedAt: new Date() })
-    .onConflictDoUpdate({
-      target: channelHealth.channelId,
-      set: { status: 'disconnected', disconnectedAt: new Date() },
-    });
-}
-
 export async function suppressPartner(db: Db, orgId: string, id: string, meta: Record<string, unknown>) {
   await db
     .update(partners)

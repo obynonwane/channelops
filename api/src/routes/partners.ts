@@ -15,12 +15,12 @@ import {
   getPartnerPortalToken,
   listPartnerChannels,
   listPartnersWithChannelCount,
-  markChannelDisconnected,
   markContactVerificationSent,
   replacePartnerPortalToken,
   suppressPartner,
   updatePartner,
 } from '../repositories/partners.js';
+import { markChannelDisconnected } from '../repositories/channels.js';
 import type { HonoEnv } from '../hono-types.js';
 import { webAppUrl } from '../lib/web-url.js';
 
