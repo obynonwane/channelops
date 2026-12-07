@@ -76,7 +76,14 @@ beforeEach(() => {
     trackLinks: false,
   } as never);
   vi.mocked(getChannelsBySpace).mockResolvedValue([
-    { id: 'ch-tg', platform: 'telegram', env: 'live', partnerId: 'p-1', platformConnectionId: 'pc-1', externalId: '-100' },
+    {
+      id: 'ch-tg',
+      platform: 'telegram',
+      env: 'live',
+      partnerId: 'p-1',
+      platformConnectionId: 'pc-1',
+      externalId: '-100',
+    },
   ] as never);
   mockFindFirst.mockResolvedValue({ emergencyStopActive: false, plan: 'pro', stripeSubscriptionStatus: 'active' });
   mockUpdate.mockReturnValue({ set: vi.fn(() => ({ where: vi.fn().mockResolvedValue([]) })) });
