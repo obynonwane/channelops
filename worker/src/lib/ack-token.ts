@@ -1,0 +1,17 @@
+import { and, eq } from 'drizzle-orm';
+import { announcementAcks, createDb } from '../db/index.js';
+
+/** The partner's confirmation token for this announcement, or null when confirmation was not asked for. */
+export async function ackTokenFor(
+  db: ReturnType<typeof createDb>,
+  announcement: { requestAck: boolean },
+  announcementId: string,
+  partnerId: string | null,
+): Promise<string | null> {
+  if (!announcement.requestAck || !partnerId) return null;
+  const row = await db.query.announcementAcks.findFirst({
+    where: and(eq(announcementAcks.announcementId, announcementId), eq(announcementAcks.partnerId, partnerId)),
+    columns: { ackToken: true },
+  });
+  return row?.ackToken ?? null;
+}

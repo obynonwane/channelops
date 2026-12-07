@@ -36,13 +36,14 @@ import {
   setTelegramBotBranding,
   connectCustomBot,
   getCustomBotForWebhook,
-  handleCustomBotUpdate,
   ownBotTokenOf,
   ownBotUsernameOf,
   publicConnectionMeta,
   readTelegramMessage,
   disconnectOwnBot,
+  WEBHOOK_UPDATES,
 } from '../../services/telegram-connector.js';
+import { handleOwnBotUpdate, handleTelegramCallbackQuery } from '../../services/telegram-ack.js';
 import type { HonoEnv } from '../../hono-types.js';
 import { apiPublicUrl } from '../../lib/public-url.js';
 
@@ -147,6 +148,16 @@ telegramRoute.post('/webhook', async (c) => {
 
   const update = (await c.req.json()) as Record<string, unknown>;
   const db = getDb();
+
+  const callbackQuery = update['callback_query'] as Record<string, unknown> | undefined;
+  if (callbackQuery) {
+    try {
+      await handleTelegramCallbackQuery(db, callbackQuery);
+    } catch (err) {
+      console.error('Telegram confirmation tap failed', err instanceof Error ? err.message : 'unknown error');
+    }
+    return c.json({ ok: true });
+  }
 
   // Auto-detect group when bot receives /start <code> message
   const message = update['message'] as Record<string, unknown> | undefined;
@@ -263,7 +274,7 @@ telegramRoute.get('/setup-webhook', async (c) => {
   try {
     const result = await telegramApi('setWebhook', {
       url: `${API_BASE}/webhooks/telegram`,
-      allowed_updates: ['message', 'my_chat_member'],
+      allowed_updates: WEBHOOK_UPDATES,
       secret_token: process.env['TELEGRAM_WEBHOOK_SECRET'],
     });
     return c.json(result);
@@ -376,7 +387,7 @@ telegramRoute.post('/webhook/:connectionId', async (c) => {
     return c.json({ error: 'Invalid body' }, 400);
   }
   try {
-    await handleCustomBotUpdate(getDb(), bot, update);
+    await handleOwnBotUpdate(getDb(), bot, update);
   } catch (err) {
     console.error('Telegram own-bot update failed', err);
   }

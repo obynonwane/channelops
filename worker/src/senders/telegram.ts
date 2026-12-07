@@ -5,6 +5,7 @@ export async function sendTelegramMessage(
   chatId: string,
   payload: { title: string; text: string; attachmentUrls?: string[] },
   branding?: { displayName?: string | null },
+  options?: { ackToken?: string | null },
 ): Promise<{ messageId: string }> {
   // Shared-bot model: no per-org encrypted token — use the server env var.
   const token = encryptedToken ? decryptSecret(encryptedToken) : (process.env['TELEGRAM_BOT_TOKEN'] ?? '');
@@ -21,6 +22,9 @@ export async function sendTelegramMessage(
       chat_id: chatId,
       text,
       parse_mode: 'HTML',
+      ...(options?.ackToken && {
+        reply_markup: { inline_keyboard: [[{ text: 'Confirm', callback_data: `ack:${options.ackToken}` }]] },
+      }),
     }),
   });
 

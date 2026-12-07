@@ -40,6 +40,8 @@ import { webAppUrl } from '../lib/web-url.js';
 import { apiPublicUrl } from '../lib/public-url.js';
 import { decryptSecret, encryptSecret } from '../lib/secrets.js';
 
+export const WEBHOOK_UPDATES = ['message', 'my_chat_member', 'callback_query'];
+
 // ─── shared bot token ────────────────────────────────────────────────────────
 
 export function getSharedBotToken(): string {
@@ -74,7 +76,7 @@ export async function registerSharedWebhook(apiBaseUrl: string): Promise<void> {
   const webhookUrl = `${apiBaseUrl}/webhooks/telegram`;
   const result = await telegramApi('setWebhook', {
     url: webhookUrl,
-    allowed_updates: ['message', 'my_chat_member'],
+    allowed_updates: WEBHOOK_UPDATES,
     secret_token: process.env['TELEGRAM_WEBHOOK_SECRET'],
   });
   if (!result['ok']) {
@@ -310,8 +312,6 @@ export interface CustomBot {
   orgId: string;
   token: string;
 }
-
-const WEBHOOK_UPDATES = ['message', 'my_chat_member'];
 
 export function newWebhookSecret(): string {
   return randomBytes(32).toString('hex');

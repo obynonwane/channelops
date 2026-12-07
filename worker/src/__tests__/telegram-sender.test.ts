@@ -125,7 +125,8 @@ describe('Telegram sender', () => {
 });
 
 describe('Telegram sender: Confirm button', () => {
-  const bodyOf = () => JSON.parse((mockFetch.mock.calls[0] as [string, RequestInit])[1].body as string) as Record<string, unknown>;
+  const bodyOf = () =>
+    JSON.parse((mockFetch.mock.calls[0] as [string, RequestInit])[1].body as string) as Record<string, unknown>;
 
   beforeEach(() => {
     vi.clearAllMocks();

@@ -7,10 +7,10 @@ export async function getAckByTokenAcrossOrgs(db: Db, token: string) {
   return db.query.announcementAcks.findFirst({ where: eq(announcementAcks.ackToken, token) });
 }
 
-export async function markAckAcknowledgedByToken(db: Db, token: string) {
+export async function markAckAcknowledgedByToken(db: Db, token: string, platform = 'email') {
   await db
     .update(announcementAcks)
-    .set({ status: 'acknowledged', acknowledgedAt: new Date(), platform: 'email' })
+    .set({ status: 'acknowledged', acknowledgedAt: new Date(), platform })
     .where(eq(announcementAcks.ackToken, token));
 }
 
