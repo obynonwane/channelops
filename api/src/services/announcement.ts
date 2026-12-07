@@ -439,19 +439,15 @@ export async function approveAndSend(
 
   // The send reads its partner's token, so the rows must exist before it is queued.
   if (announcement.requestAck) {
-    for (const ch of liveChannels) {
-      if (!ch.partnerId) continue;
-      const ackToken = crypto.randomBytes(16).toString('hex');
-      await db
-        .insert(announcementAcks)
-        .values({
-          announcementId: id,
-          partnerId: ch.partnerId,
-          channelId: ch.id,
-          ackToken,
-        })
-        .onConflictDoNothing(); // one row per partner per announcement
-    }
+    const rows = liveChannels
+      .filter((ch) => ch.partnerId)
+      .map((ch) => ({
+        announcementId: id,
+        partnerId: ch.partnerId!,
+        channelId: ch.id,
+        ackToken: crypto.randomBytes(16).toString('hex'),
+      }));
+    if (rows.length > 0) await db.insert(announcementAcks).values(rows).onConflictDoNothing(); // one row per partner per announcement
   }
 
   const delayMs = isScheduled ? sendAt!.getTime() - now.getTime() : 0;

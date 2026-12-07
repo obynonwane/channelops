@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import { announcementAcks, createDb } from '../db/index.js';
 
-/** The partner's confirmation token for this announcement, or null when confirmation was not asked for. */
+/** The partner's confirmation token for this announcement, or null when confirmation was not asked for or cannot be read. */
 export async function ackTokenFor(
   db: ReturnType<typeof createDb>,
   announcement: { requestAck: boolean },
@@ -9,9 +9,14 @@ export async function ackTokenFor(
   partnerId: string | null,
 ): Promise<string | null> {
   if (!announcement.requestAck || !partnerId) return null;
-  const row = await db.query.announcementAcks.findFirst({
-    where: and(eq(announcementAcks.announcementId, announcementId), eq(announcementAcks.partnerId, partnerId)),
-    columns: { ackToken: true },
-  });
-  return row?.ackToken ?? null;
+  try {
+    const row = await db.query.announcementAcks.findFirst({
+      where: and(eq(announcementAcks.announcementId, announcementId), eq(announcementAcks.partnerId, partnerId)),
+      columns: { ackToken: true },
+    });
+    return row?.ackToken ?? null;
+  } catch {
+    // The message is worth sending without its button.
+    return null;
+  }
 }

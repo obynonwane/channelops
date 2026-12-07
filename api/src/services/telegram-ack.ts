@@ -36,7 +36,11 @@ async function belongsToChat(db: Db, partnerId: string, chatId: string, bot?: Ac
 export async function handleTelegramCallbackQuery(db: Db, query: Record<string, unknown>, bot?: AckBot): Promise<void> {
   const data = asText(query['data']);
   const queryId = asText(query['id']);
-  if (!queryId || !data.startsWith(ACK_PREFIX)) return;
+  if (!queryId) return;
+  if (!data.startsWith(ACK_PREFIX)) {
+    await tellTelegram('answerCallbackQuery', { callback_query_id: queryId }, bot);
+    return;
+  }
 
   const message = (query['message'] ?? {}) as Record<string, unknown>;
   const chatId = asText(((message['chat'] ?? {}) as Record<string, unknown>)['id']);

@@ -113,6 +113,7 @@ describe('Confirm button on the shared bot', () => {
     expect(res.status).toBe(200);
     expect(getAck).not.toHaveBeenCalled();
     expect(markAck).not.toHaveBeenCalled();
+    expect(called('answerCallbackQuery')).toHaveLength(1);
   });
 
   it('still answers 200 when Telegram cannot be reached, so Telegram does not resend the tap', async () => {
@@ -151,6 +152,18 @@ describe('secrets', () => {
     expect(logged).not.toContain(TOKEN);
     expect(logged).not.toContain('SHARED-BOT-TOKEN');
     expect(logged).not.toContain('OWN-BOT-TOKEN');
+    errors.mockRestore();
+  });
+
+  it('logs only the message when the confirmation lookup fails', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    getAck.mockRejectedValue(new Error('db down'));
+    await post('/webhook', tap(`ack:${TOKEN}`), 'shared-webhook-secret');
+    const res = await post(`/webhook/${CONN_ID}`, tap(`ack:${TOKEN}`), OWN_SECRET);
+
+    expect(res.status).toBe(200);
+    expect(errors).toHaveBeenCalledTimes(2);
+    for (const call of errors.mock.calls) expect(call.every((a) => typeof a === 'string')).toBe(true);
     errors.mockRestore();
   });
 });

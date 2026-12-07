@@ -47,6 +47,11 @@ import { handleOwnBotUpdate, handleTelegramCallbackQuery } from '../../services/
 import type { HonoEnv } from '../../hono-types.js';
 import { apiPublicUrl } from '../../lib/public-url.js';
 
+/** Logs the message only: a database error can carry the query's parameters, which include confirmation tokens. */
+function logFailure(what: string, err: unknown): void {
+  console.error(what, err instanceof Error ? err.message : 'unknown error');
+}
+
 export const telegramRoute = new Hono<HonoEnv>();
 
 const API_BASE = apiPublicUrl();
@@ -154,7 +159,7 @@ telegramRoute.post('/webhook', async (c) => {
     try {
       await handleTelegramCallbackQuery(db, callbackQuery);
     } catch (err) {
-      console.error('Telegram confirmation tap failed', err instanceof Error ? err.message : 'unknown error');
+      logFailure('Telegram confirmation tap failed', err);
     }
     return c.json({ ok: true });
   }
@@ -389,7 +394,7 @@ telegramRoute.post('/webhook/:connectionId', async (c) => {
   try {
     await handleOwnBotUpdate(getDb(), bot, update);
   } catch (err) {
-    console.error('Telegram own-bot update failed', err);
+    logFailure('Telegram own-bot update failed', err);
   }
   return c.json({ ok: true });
 });
