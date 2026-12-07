@@ -27,6 +27,8 @@ import type { HonoEnv } from '../../hono-types.js';
 import { webAppUrl } from '../../lib/web-url.js';
 import { consumeOAuthState, generateOAuthState } from '../../lib/oauth-state.js';
 import { decryptSecret } from '../../lib/secrets.js';
+import { requireConnectorAdmin } from '../../middleware/space-access.js';
+import { disconnectHandler } from './disconnect.js';
 
 const MONITORING_SCOPES = ['channels:history', 'groups:history'];
 const ACK_SCOPES = ['reactions:read'];
@@ -36,7 +38,7 @@ export const slackRoute = new Hono<HonoEnv>();
 const WEB_URL = () => webAppUrl('http://localhost:3000');
 
 // Start OAuth — redirect the browser to Slack.
-slackRoute.get('/install', orgContext, async (c) => {
+slackRoute.get('/install', orgContext, requireConnectorAdmin, async (c) => {
   if (!process.env['SLACK_CLIENT_ID'] || !process.env['SLACK_CLIENT_SECRET']) {
     return c.json({ error: 'Slack OAuth not configured. Set SLACK_CLIENT_ID and SLACK_CLIENT_SECRET.' }, 503);
   }
@@ -290,3 +292,5 @@ slackRoute.post('/events', async (c) => {
 
   return c.json({ ok: true });
 });
+
+slackRoute.delete('/connections/:id', orgContext, requireConnectorAdmin, disconnectHandler('slack'));

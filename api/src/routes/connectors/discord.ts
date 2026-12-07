@@ -16,12 +16,14 @@ import type { HonoEnv } from '../../hono-types.js';
 import { webAppUrl } from '../../lib/web-url.js';
 import { decryptSecret } from '../../lib/secrets.js';
 import { generateOAuthState, verifyOAuthState } from '../../lib/oauth-state.js';
+import { requireConnectorAdmin } from '../../middleware/space-access.js';
+import { disconnectHandler } from './disconnect.js';
 
 export const discordRoute = new Hono<HonoEnv>();
 
 const WEB_URL = () => webAppUrl('http://localhost:3000');
 
-discordRoute.get('/install', orgContext, async (c) => {
+discordRoute.get('/install', orgContext, requireConnectorAdmin, async (c) => {
   if (!process.env['DISCORD_CLIENT_ID'] || !process.env['DISCORD_CLIENT_SECRET']) {
     return c.json({ error: 'Discord OAuth not configured. Set DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET.' }, 503);
   }
@@ -157,3 +159,5 @@ discordRoute.post('/connections/:id/webhook/reveal', orgContext, async (c) => {
   const fullUrl = decryptSecret(meta['webhookUrl']);
   return c.json({ webhookUrl: fullUrl });
 });
+
+discordRoute.delete('/connections/:id', orgContext, requireConnectorAdmin, disconnectHandler('discord'));

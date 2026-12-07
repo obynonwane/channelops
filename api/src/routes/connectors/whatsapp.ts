@@ -15,6 +15,7 @@ import { extendWhatsappSession, updateTemplateStatusByMetaIdAcrossOrgs } from '.
 import { ingestMessage } from '../../services/monitoring.js';
 import { pauseTrial } from '../../lib/trial-pause.js';
 import type { HonoEnv } from '../../hono-types.js';
+import { disconnectHandler } from './disconnect.js';
 
 export const whatsappRoute = new Hono<HonoEnv>();
 
@@ -152,3 +153,5 @@ whatsappRoute.post('/webhook', async (c) => {
 
   return c.json({ ok: true });
 });
+
+whatsappRoute.delete('/connections/:id', orgContext, requireConnectorAdmin, disconnectHandler('whatsapp'));
