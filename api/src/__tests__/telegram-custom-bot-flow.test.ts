@@ -159,7 +159,7 @@ describe('connecting an own bot', () => {
     const [set] = callsTo('/setWebhook');
     expect(set?.url).toBe(`https://api.telegram.org/bot${BOT_TOKEN}/setWebhook`);
     expect(set?.body['url']).toBe(`https://api.example.com/webhooks/telegram/${connectionId}`);
-    expect(set?.body['allowed_updates']).toEqual(['message', 'my_chat_member']);
+    expect(set?.body['allowed_updates']).toEqual(['message', 'my_chat_member', 'callback_query']);
     webhookSecret = String(set?.body['secret_token']);
     expect(webhookSecret.length).toBeGreaterThanOrEqual(16);
   });

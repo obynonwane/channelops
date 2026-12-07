@@ -36,15 +36,21 @@ import {
   setTelegramBotBranding,
   connectCustomBot,
   getCustomBotForWebhook,
-  handleCustomBotUpdate,
   ownBotTokenOf,
   ownBotUsernameOf,
   publicConnectionMeta,
   readTelegramMessage,
   disconnectOwnBot,
+  WEBHOOK_UPDATES,
 } from '../../services/telegram-connector.js';
+import { handleOwnBotUpdate, handleTelegramCallbackQuery } from '../../services/telegram-ack.js';
 import type { HonoEnv } from '../../hono-types.js';
 import { apiPublicUrl } from '../../lib/public-url.js';
+
+/** Logs the message only: a database error can carry the query's parameters, which include confirmation tokens. */
+function logFailure(what: string, err: unknown): void {
+  console.error(what, err instanceof Error ? err.message : 'unknown error');
+}
 
 export const telegramRoute = new Hono<HonoEnv>();
 
@@ -147,6 +153,16 @@ telegramRoute.post('/webhook', async (c) => {
 
   const update = (await c.req.json()) as Record<string, unknown>;
   const db = getDb();
+
+  const callbackQuery = update['callback_query'] as Record<string, unknown> | undefined;
+  if (callbackQuery) {
+    try {
+      await handleTelegramCallbackQuery(db, callbackQuery);
+    } catch (err) {
+      logFailure('Telegram confirmation tap failed', err);
+    }
+    return c.json({ ok: true });
+  }
 
   // Auto-detect group when bot receives /start <code> message
   const message = update['message'] as Record<string, unknown> | undefined;
@@ -263,7 +279,7 @@ telegramRoute.get('/setup-webhook', async (c) => {
   try {
     const result = await telegramApi('setWebhook', {
       url: `${API_BASE}/webhooks/telegram`,
-      allowed_updates: ['message', 'my_chat_member'],
+      allowed_updates: WEBHOOK_UPDATES,
       secret_token: process.env['TELEGRAM_WEBHOOK_SECRET'],
     });
     return c.json(result);
@@ -376,9 +392,9 @@ telegramRoute.post('/webhook/:connectionId', async (c) => {
     return c.json({ error: 'Invalid body' }, 400);
   }
   try {
-    await handleCustomBotUpdate(getDb(), bot, update);
+    await handleOwnBotUpdate(getDb(), bot, update);
   } catch (err) {
-    console.error('Telegram own-bot update failed', err);
+    logFailure('Telegram own-bot update failed', err);
   }
   return c.json({ ok: true });
 });

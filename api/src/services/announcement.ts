@@ -437,29 +437,25 @@ export async function approveAndSend(
     liveChannels.map((ch) => ch.id),
   );
 
+  // The send reads its partner's token, so the rows must exist before it is queued.
+  if (announcement.requestAck) {
+    const rows = liveChannels
+      .filter((ch) => ch.partnerId)
+      .map((ch) => ({
+        announcementId: id,
+        partnerId: ch.partnerId!,
+        channelId: ch.id,
+        ackToken: crypto.randomBytes(16).toString('hex'),
+      }));
+    if (rows.length > 0) await db.insert(announcementAcks).values(rows).onConflictDoNothing(); // one row per partner per announcement
+  }
+
   const delayMs = isScheduled ? sendAt!.getTime() - now.getTime() : 0;
   await dispatchAnnouncement(id, 'live', delayMs > 0 ? delayMs : undefined);
 
   // Record email sends against the org's monthly quota (fire-and-forget on error)
   if (emailChannels.length > 0) {
     recordEmailSends(db, orgId, emailChannels.length).catch(() => void 0);
-  }
-
-  // Seed ack rows if acknowledgment tracking is enabled
-  if (announcement.requestAck) {
-    for (const ch of liveChannels) {
-      if (!ch.partnerId) continue;
-      const ackToken = crypto.randomBytes(16).toString('hex');
-      await db
-        .insert(announcementAcks)
-        .values({
-          announcementId: id,
-          partnerId: ch.partnerId,
-          channelId: ch.id,
-          ackToken,
-        })
-        .onConflictDoNothing(); // one row per partner per announcement
-    }
   }
 
   return { status: newStatus, ...(warnings.length > 0 && { warnings }) };

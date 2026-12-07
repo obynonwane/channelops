@@ -253,7 +253,7 @@ export async function listChannelSummariesByConnection(db: Db, platformConnectio
 export async function listChannelsOnPlatformAcrossOrgs(db: Db, platform: Platform, externalId: string) {
   return db.query.channels.findMany({
     where: and(eq(channels.platform, platform), eq(channels.externalId, externalId)),
-    columns: { id: true, platformConnectionId: true },
+    columns: { id: true, platformConnectionId: true, partnerId: true },
   });
 }
 

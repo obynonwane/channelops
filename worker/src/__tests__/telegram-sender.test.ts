@@ -123,3 +123,30 @@ describe('Telegram sender', () => {
     expect(result.messageId).toBe('99');
   });
 });
+
+describe('Telegram sender: Confirm button', () => {
+  const bodyOf = () =>
+    JSON.parse((mockFetch.mock.calls[0] as [string, RequestInit])[1].body as string) as Record<string, unknown>;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockFetch.mockResolvedValue(makeOkResponse(42));
+  });
+
+  it('adds an inline Confirm button that carries the confirmation token', async () => {
+    await sendTelegramMessage('enc:TOK', '-100', { title: 'T', text: 'B' }, undefined, { ackToken: 'tok123' });
+
+    expect(bodyOf()['reply_markup']).toEqual({
+      inline_keyboard: [[{ text: 'Confirm', callback_data: 'ack:tok123' }]],
+    });
+  });
+
+  it('sends no button when no confirmation was asked for', async () => {
+    await sendTelegramMessage('enc:TOK', '-100', { title: 'T', text: 'B' }, undefined, { ackToken: null });
+    expect(bodyOf()['reply_markup']).toBeUndefined();
+
+    mockFetch.mockClear();
+    await sendTelegramMessage('enc:TOK', '-100', { title: 'T', text: 'B' });
+    expect(bodyOf()['reply_markup']).toBeUndefined();
+  });
+});

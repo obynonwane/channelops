@@ -30,6 +30,7 @@ import {
 } from '../db/index.js';
 import { sendSlackMessage } from '../senders/slack.js';
 import { sendTelegramMessage } from '../senders/telegram.js';
+import { ackTokenFor } from '../lib/ack-token.js';
 import { sendDiscordMessage } from '../senders/discord.js';
 import { sendWhatsAppMessage } from '../senders/whatsapp.js';
 import { sendTeamsMessage } from '../senders/teams.js';
@@ -274,7 +275,10 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
     if (channel.platform === 'slack') {
       ({ messageId } = await sendSlackMessage(encryptedToken ?? '', channel.externalId, payload, branding));
     } else if (channel.platform === 'telegram') {
-      ({ messageId } = await sendTelegramMessage(encryptedToken ?? '', channel.externalId, payload, branding));
+      const ackToken = await ackTokenFor(db, announcement, announcementId, channel.partnerId);
+      ({ messageId } = await sendTelegramMessage(encryptedToken ?? '', channel.externalId, payload, branding, {
+        ackToken,
+      }));
     } else if (channel.platform === 'discord') {
       ({ messageId } = await sendDiscordMessage(encryptedToken ?? '', channel.externalId, payload));
     } else if (channel.platform === 'teams') {

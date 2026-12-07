@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, ne } from 'drizzle-orm';
 import { announcementAcks, partners } from '../db/index.js';
 import type { Db } from '../db/index.js';
 
@@ -7,11 +7,11 @@ export async function getAckByTokenAcrossOrgs(db: Db, token: string) {
   return db.query.announcementAcks.findFirst({ where: eq(announcementAcks.ackToken, token) });
 }
 
-export async function markAckAcknowledgedByToken(db: Db, token: string) {
+export async function markAckAcknowledgedByToken(db: Db, token: string, platform = 'email') {
   await db
     .update(announcementAcks)
-    .set({ status: 'acknowledged', acknowledgedAt: new Date(), platform: 'email' })
-    .where(eq(announcementAcks.ackToken, token));
+    .set({ status: 'acknowledged', acknowledgedAt: new Date(), platform })
+    .where(and(eq(announcementAcks.ackToken, token), ne(announcementAcks.status, 'acknowledged')));
 }
 
 export async function markAckExtendedByToken(db: Db, token: string, note: string | null) {
