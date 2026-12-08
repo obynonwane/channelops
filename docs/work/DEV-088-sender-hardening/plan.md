@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: in-progress
+status: done
 spec: ./spec.md
 intent: ./intent.md
 author: Claude (for Obinna Johnson)
@@ -73,4 +73,7 @@ Pull request D, a channel that is gone (independent of B and C, after A):
 - 2026-12-08 (PR B): if a later part of a split message fails, the send does not fail; it returns a note ("Sent, but part 2 of 3 did not arrive: ..."). Failing would make the retry send the earlier parts again, so the partner would get duplicates. The first part still fails the send. A consequence: if the last part fails, the Confirm button (which is on the last part) does not arrive, and the note says so.
 - 2026-12-08 (PR B): a message with no text at all now fails with "This announcement has no text to send to Telegram." (before, Telegram rejected it); it is not reported as sent.
 - 2026-12-08 (PR B): worker lint ceiling lowered from 65 to 64 (the rewritten sender removed a warning).
-
+- 2026-12-08 (PR C): the Slack client is created with `rejectRateLimitedCalls: true`. The spec said the client's own retry is kept, but the client's retry waits inside the job (up to about 30 minutes) and never reaches the plain message. The job queue's backoff takes its place.
+- 2026-12-08 (PR D): in `announcement.ts` a channel that is gone is marked disconnected and the loop goes on to the next channel. Throwing would stop the other channels, and BullMQ does not retry an `UnrecoverableError`. `channel-dispatch.ts` still throws, and the retry processor treats it as permanent.
+- 2026-12-08 (PR D): when a later part of a split Telegram message hits a gone chat, it is a note on a sent delivery (PR B's rule), not a disconnect. Only a first-part failure disconnects the channel.
+- 2026-12-08 (PR D): three existing sender tests asserted the platform's raw error text (`channel_not_found`, `chat not found`, `Forbidden: bot was kicked`). They now assert the plain reasons this PR adds. Worker lint stays at 64.

@@ -1,4 +1,5 @@
 import { decryptSecret } from '../db/index.js';
+import { deadTelegramChat } from '../lib/send-errors.js';
 import { attachmentNote, fileNameOf, type SendResult } from '../lib/send-result.js';
 import { sanitizeTelegramHtml, splitTelegramHtml, stripTelegramHtml } from '../lib/telegram-text.js';
 
@@ -60,7 +61,7 @@ async function sendPart(
     } else if (!plainText && description(data).includes("can't parse entities")) {
       plainText = true;
     } else {
-      throw new Error(`Telegram send error: ${description(data)}`);
+      throw sendFailure(data);
     }
   }
 }
@@ -69,10 +70,15 @@ function description(data: Record<string, unknown>): string {
   return typeof data['description'] === 'string' ? data['description'] : 'Telegram did not give a reason';
 }
 
+function sendFailure(data: Record<string, unknown>): Error {
+  const reason = description(data);
+  return deadTelegramChat(Number(data['error_code'] ?? 0), reason) ?? new Error(`Telegram send error: ${reason}`);
+}
+
 function missingPartsNote(failedAt: number, total: number, err: unknown, lostButton: boolean): string {
   const reason = err instanceof Error ? err.message : String(err);
   const which = failedAt === total ? `part ${total} of ${total}` : `parts ${failedAt} to ${total} of ${total}`;
-  return `Sent, but ${which} did not arrive: ${reason.replace(/^Telegram send error: /, '')}.${lostButton ? ' The Confirm button did not arrive.' : ''}`;
+  return `Sent, but ${which} did not arrive: ${reason.replace(/^Telegram send error: /, '').replace(/\.$/, '')}.${lostButton ? ' The Confirm button did not arrive.' : ''}`;
 }
 
 /** The first part must go out, or the send fails. A later part that fails is reported, so a retry does not repeat what was already sent. */

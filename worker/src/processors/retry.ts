@@ -19,6 +19,7 @@ import { createDb, deliveryLog, channelHealth, channels, getSystemSetting } from
 import { processChannelDispatch, type ChannelDispatchJob } from './channel-dispatch.js';
 import { retryQueue } from '../queues/index.js';
 import { notifyOrgAdmins } from '../lib/notify-org.js';
+import { isDeadChannel } from '../lib/send-errors.js';
 import { webAppUrl } from '../lib/web-app-url.js';
 
 export type RetryJob = ChannelDispatchJob & { attemptNumber: number };
@@ -47,7 +48,8 @@ async function getRetryConfig(): Promise<{
 // HTTP status codes that indicate retrying is pointless — mark permanently_failed immediately
 const NON_RETRYABLE_STATUS = [401, 403, 404];
 
-function isNonRetryable(err: unknown): boolean {
+export function isNonRetryable(err: unknown): boolean {
+  if (isDeadChannel(err)) return true;
   if (!(err instanceof Error)) return false;
   const msg = err.message;
   return NON_RETRYABLE_STATUS.some((code) => msg.includes(String(code)));

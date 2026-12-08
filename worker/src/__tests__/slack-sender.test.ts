@@ -77,7 +77,7 @@ describe('Slack sender', () => {
   it('throws when Slack API returns ok: false', async () => {
     mockPostMessage.mockResolvedValue({ ok: false, error: 'channel_not_found' });
     await expect(sendSlackMessage('enc:token', 'CBAD', { title: 'Hi', text: 'Body' })).rejects.toThrow(
-      'channel_not_found',
+      'Slack could not find this channel',
     );
   });
 

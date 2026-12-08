@@ -80,7 +80,7 @@ describe('Telegram sender', () => {
       json: async () => ({ ok: false, description: 'chat not found' }),
     });
     await expect(sendTelegramMessage('enc:TOK', 'BAD_CHAT', { title: '', text: 'Hi' })).rejects.toThrow(
-      'chat not found',
+      'Telegram could not find this chat',
     );
   });
 
@@ -351,7 +351,9 @@ describe('Telegram sender: long messages, unreadable formatting and rate limits'
       text: ['A'.repeat(3000), 'B'.repeat(3000)].join('\n\n'),
     });
     expect(result.messageId).toBe('21');
-    expect(result.note).toBe('Sent, but part 2 of 2 did not arrive: Forbidden: bot was kicked.');
+    expect(result.note).toBe(
+      'Sent, but part 2 of 2 did not arrive: The bot was removed from this Telegram group or blocked. Add it again to send here.',
+    );
   });
 
   it('fails clearly, and sends nothing, when there is no text at all', async () => {

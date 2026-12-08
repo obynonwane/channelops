@@ -41,6 +41,7 @@ function getDelayToTargetHour(timezone: string, now: Date, targetHour: number): 
 import type { DispatchJob } from './types.js';
 import { sendEmail } from '../services/mailer.js';
 import { deliveryFailureSummaryEmail } from '../services/email-templates.js';
+import { recordFailedSend } from '../lib/channel-disconnect.js';
 import { sendSlackMessage } from '../senders/slack.js';
 import { sendTelegramMessage } from '../senders/telegram.js';
 import { ackTokenFor } from '../lib/ack-token.js';
@@ -431,13 +432,7 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
         });
       }
     } catch (err) {
-      await db
-        .update(deliveryLog)
-        .set({
-          status: 'failed',
-          error: err instanceof Error ? err.message : String(err),
-        })
-        .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channel.id)));
+      if (await recordFailedSend(db, channel, announcementId, err)) continue;
       // Re-throw so BullMQ retries the job.
       throw err;
     }

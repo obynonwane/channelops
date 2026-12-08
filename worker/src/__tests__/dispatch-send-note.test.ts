@@ -1,14 +1,16 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const { mockFindFirst, mockUpdate, mockInsert, sendTelegram, markDisconnected } = vi.hoisted(() => ({
-  markDisconnected: vi.fn(),
+const { mockFindFirst, mockUpdate, mockInsert, sendTelegram, emit, notify } = vi.hoisted(() => ({
+  emit: vi.fn().mockResolvedValue(undefined),
+  notify: vi.fn().mockResolvedValue(undefined),
   mockFindFirst: vi.fn(),
   mockUpdate: vi.fn(),
   mockInsert: vi.fn(),
   sendTelegram: vi.fn(),
 }));
 
-vi.mock('../lib/channel-disconnect.js', () => ({ markChannelDisconnected: markDisconnected }));
+vi.mock('../lib/emit-webhook.js', () => ({ emitWebhookEvent: emit }));
+vi.mock('../lib/notify-org.js', () => ({ notifyOrgAdmins: notify }));
 vi.mock('../senders/telegram.js', () => ({ sendTelegramMessage: sendTelegram }));
 vi.mock('../db/index.js', () => ({
   createDb: vi.fn(() => ({
@@ -102,7 +104,14 @@ describe('channel-dispatch: a sender that reports a note', () => {
 });
 
 describe('channel-dispatch: a channel that is gone', () => {
-  it('records the reason, marks the channel disconnected, and still fails the job', async () => {
+  const healthValues = vi.fn();
+
+  beforeEach(() => {
+    healthValues.mockReturnValue({ onConflictDoUpdate: vi.fn().mockResolvedValue([]) });
+    mockInsert.mockReturnValue({ values: healthValues });
+  });
+
+  it('records the reason, marks the channel disconnected, tells the org once, and still fails the job', async () => {
     sendTelegram.mockRejectedValue(new DeadChannelError('The bot was removed from this Telegram group.'));
     await expect(
       processChannelDispatch({ announcementId: 'ann-1', channelId: 'ch-1', env: 'test' }),
@@ -111,8 +120,9 @@ describe('channel-dispatch: a channel that is gone', () => {
       status: 'failed',
       error: 'The bot was removed from this Telegram group.',
     });
-    expect(markDisconnected).toHaveBeenCalledOnce();
-    expect(markDisconnected.mock.calls[0]![1]).toMatchObject({ id: 'ch-1', platform: 'telegram' });
+    expect(healthValues).toHaveBeenCalledWith(expect.objectContaining({ channelId: 'ch-1', status: 'disconnected' }));
+    expect(emit).toHaveBeenCalledOnce();
+    expect(notify).toHaveBeenCalledOnce();
   });
 
   it('does not mark the channel disconnected for an ordinary failure', async () => {
@@ -120,6 +130,7 @@ describe('channel-dispatch: a channel that is gone', () => {
     await expect(processChannelDispatch({ announcementId: 'ann-1', channelId: 'ch-1', env: 'test' })).rejects.toThrow(
       'boom',
     );
-    expect(markDisconnected).not.toHaveBeenCalled();
+    expect(healthValues).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 });
