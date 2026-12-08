@@ -70,4 +70,7 @@ Pull request D, a channel that is gone (independent of B and C, after A):
 - 2026-12-08 (PR A): a Telegram attachment counts as failed when the HTTP answer is not ok or the body says `ok: false`, not whenever `ok` is missing. Telegram always sends `ok`, and this keeps older test stubs that omit it from producing false notes.
 - 2026-12-08 (PR A): the `sentUpdate` import sits at the end of the import block in `announcement.ts`, so its imports no longer match `channel-dispatch.ts` line for line and trip the copied-code check.
 - 2026-12-08 (PR A): the web change is not checked in a browser (no seeded `sent` delivery with a note was available locally); it is one class name and passes `npm run typecheck` and prettier.
+- 2026-12-08 (PR B): if a later part of a split message fails, the send does not fail; it returns a note ("Sent, but part 2 of 3 did not arrive: ..."). Failing would make the retry send the earlier parts again, so the partner would get duplicates. The first part still fails the send. A consequence: if the last part fails, the Confirm button (which is on the last part) does not arrive, and the note says so.
+- 2026-12-08 (PR B): a message with no text at all now fails with "This announcement has no text to send to Telegram." (before, Telegram rejected it); it is not reported as sent.
+- 2026-12-08 (PR B): worker lint ceiling lowered from 65 to 64 (the rewritten sender removed a warning).
 

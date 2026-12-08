@@ -352,4 +352,11 @@ describe('Telegram sender: long messages, unreadable formatting and rate limits'
     expect(result.messageId).toBe('21');
     expect(result.note).toBe('Sent, but part 2 of 2 did not arrive: Forbidden: bot was kicked.');
   });
+
+  it('fails clearly, and sends nothing, when there is no text at all', async () => {
+    await expect(sendTelegramMessage('enc:TOK', '-100', { title: '', text: '  ' })).rejects.toThrow(
+      'This announcement has no text to send to Telegram.',
+    );
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
 });
