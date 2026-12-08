@@ -73,7 +73,7 @@ export function TelegramAddByChatId({ onAdded }: { onAdded: () => void }) {
         <input
           value={chatId}
           onChange={(e) => setChatId(e.target.value)}
-          className="mt-1 w-full rounded-lg px-3 py-2 bg-white border border-slate-300 text-slate-900 focus:outline-none focus:border-[#C84000]"
+          className="mt-1 w-full rounded-lg px-3 py-2 bg-white border border-slate-300 text-slate-900 focus:outline-none focus:border-[var(--color-brand)]"
         />
       </label>
       <label className="block">
@@ -81,7 +81,7 @@ export function TelegramAddByChatId({ onAdded }: { onAdded: () => void }) {
         <input
           value={chatName}
           onChange={(e) => setChatName(e.target.value)}
-          className="mt-1 w-full rounded-lg px-3 py-2 bg-white border border-slate-300 text-slate-900 focus:outline-none focus:border-[#C84000]"
+          className="mt-1 w-full rounded-lg px-3 py-2 bg-white border border-slate-300 text-slate-900 focus:outline-none focus:border-[var(--color-brand)]"
         />
       </label>
       {error && <p className="text-red-600">{error}</p>}

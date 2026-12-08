@@ -15,10 +15,10 @@ const REASON_LABELS: Record<Reason, string> = {
 };
 
 const REASON_COLORS: Record<Reason, string> = {
-  unsubscribe: '#94a3b8',
-  bounce: '#f87171',
-  manual: '#94a3b8',
-  stop: '#fb923c',
+  unsubscribe: 'var(--color-text-secondary)',
+  bounce: 'var(--color-error)',
+  manual: 'var(--color-text-secondary)',
+  stop: 'var(--color-warning)',
 };
 
 export default function SuppressionPage() {
@@ -85,7 +85,7 @@ export default function SuppressionPage() {
       <div className="flex items-start justify-between gap-4 mb-8">
         <div>
           <h1 className="text-2xl font-bold mb-1">Suppression List</h1>
-          <p className="text-slate-400 text-sm">Channels and contacts that will not receive messages.</p>
+          <p className="text-slate-600 text-sm">Channels and contacts that will not receive messages.</p>
         </div>
         <button
           onClick={() => {
@@ -93,7 +93,7 @@ export default function SuppressionPage() {
             setError('');
           }}
           className="text-sm px-4 py-2 rounded-lg font-medium shrink-0 transition-colors"
-          style={{ background: '#1d4ed8', color: '#fff' }}
+          style={{ background: 'var(--color-brand)', color: '#fff' }}
         >
           {showForm ? 'Cancel' : '+ Add to suppression list'}
         </button>
@@ -102,10 +102,10 @@ export default function SuppressionPage() {
       {/* Info banner */}
       <div
         className="rounded-xl p-4 mb-6 flex gap-3 items-start"
-        style={{ background: 'rgba(250,204,21,0.07)', border: '1px solid rgba(250,204,21,0.2)' }}
+        style={{ background: 'var(--color-warning-light)', border: '1px solid var(--color-border)' }}
       >
-        <span className="text-yellow-400 shrink-0">ℹ</span>
-        <p className="text-sm text-yellow-200">
+        <span className="text-amber-700 shrink-0">ℹ</span>
+        <p className="text-sm text-amber-800">
           Suppressed identifiers are excluded from all sends and reminders. Remove them from this list to re-enable.
         </p>
       </div>
@@ -116,7 +116,7 @@ export default function SuppressionPage() {
           <p className="text-xs text-slate-500 font-medium uppercase tracking-wide mb-4">Add to suppression list</p>
           <div className="space-y-3">
             <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1">Identifier</label>
+              <label className="block text-xs font-medium text-slate-600 mb-1">Identifier</label>
               <input
                 type="text"
                 value={identifier}
@@ -124,14 +124,14 @@ export default function SuppressionPage() {
                 placeholder="Channel ID, email, phone, or external ID"
                 className="w-full rounded-lg px-3 py-2 text-sm"
                 style={{
-                  background: 'rgba(255,255,255,0.05)',
+                  background: 'var(--surface)',
                   border: '1px solid var(--surface-border)',
-                  color: 'inherit',
+                  color: 'var(--color-text)',
                 }}
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1">Platform (optional)</label>
+              <label className="block text-xs font-medium text-slate-600 mb-1">Platform (optional)</label>
               <input
                 type="text"
                 value={platform}
@@ -139,22 +139,22 @@ export default function SuppressionPage() {
                 placeholder="slack, telegram, email, sms…"
                 className="w-full rounded-lg px-3 py-2 text-sm"
                 style={{
-                  background: 'rgba(255,255,255,0.05)',
+                  background: 'var(--surface)',
                   border: '1px solid var(--surface-border)',
-                  color: 'inherit',
+                  color: 'var(--color-text)',
                 }}
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1">Reason</label>
+              <label className="block text-xs font-medium text-slate-600 mb-1">Reason</label>
               <select
                 value={reason}
                 onChange={(e) => setReason(e.target.value as Reason)}
                 className="rounded-lg px-3 py-2 text-sm"
                 style={{
-                  background: 'rgba(255,255,255,0.05)',
+                  background: 'var(--surface)',
                   border: '1px solid var(--surface-border)',
-                  color: 'inherit',
+                  color: 'var(--color-text)',
                 }}
               >
                 <option value="manual">Manual</option>
@@ -163,12 +163,12 @@ export default function SuppressionPage() {
                 <option value="stop">STOP reply</option>
               </select>
             </div>
-            {error && <p className="text-xs text-red-400">{error}</p>}
+            {error && <p className="text-xs text-red-600">{error}</p>}
             <button
               onClick={handleAdd}
               disabled={saving || !identifier.trim()}
               className="text-sm px-4 py-2 rounded-lg font-medium disabled:opacity-50 transition-colors"
-              style={{ background: '#1d4ed8', color: '#fff' }}
+              style={{ background: 'var(--color-brand)', color: '#fff' }}
             >
               {saving ? 'Adding…' : 'Add to suppression list'}
             </button>
@@ -181,8 +181,8 @@ export default function SuppressionPage() {
         <p className="text-slate-500 text-sm">Loading…</p>
       ) : items.length === 0 ? (
         <div style={{ ...card, padding: 48, textAlign: 'center' }}>
-          <p className="text-slate-400 text-sm">No suppressed identifiers.</p>
-          <p className="text-slate-600 text-xs mt-1">Entries removed from sends will appear here.</p>
+          <p className="text-slate-600 text-sm">No suppressed identifiers.</p>
+          <p className="text-slate-500 text-xs mt-1">Entries removed from sends will appear here.</p>
         </div>
       ) : (
         <div style={card}>
@@ -205,7 +205,7 @@ export default function SuppressionPage() {
                 return (
                   <tr key={item.id} style={{ borderBottom: '1px solid var(--surface-border)' }}>
                     <td className="px-4 py-3 font-mono text-sm">{item.identifier}</td>
-                    <td className="px-4 py-3 text-slate-400 text-sm">{item.platform ?? '—'}</td>
+                    <td className="px-4 py-3 text-slate-600 text-sm">{item.platform ?? '—'}</td>
                     <td className="px-4 py-3">
                       <span
                         className="text-xs px-2 py-0.5 rounded-full font-medium"
@@ -214,14 +214,14 @@ export default function SuppressionPage() {
                         {REASON_LABELS[r as Reason] ?? r}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-slate-400 text-xs">
+                    <td className="px-4 py-3 text-slate-600 text-xs">
                       {new Date(item.createdAt).toLocaleDateString()}
                     </td>
                     <td className="px-4 py-3">
                       <button
                         onClick={() => handleRemove(item.id)}
                         disabled={removingId === item.id}
-                        className="text-xs text-red-400 hover:text-red-300 transition-colors disabled:opacity-50"
+                        className="text-xs text-red-600 hover:text-red-700 transition-colors disabled:opacity-50"
                       >
                         {removingId === item.id ? 'Removing…' : 'Remove'}
                       </button>

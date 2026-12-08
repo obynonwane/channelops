@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: in-progress
+status: done
 spec: ./spec.md
 intent: ./intent.md
 author: Claude (for Obinna Johnson)
@@ -63,3 +63,5 @@ PR 3 (web): the remaining screens from the audit, and the Slack Disconnect confi
 - 2026-12-08 (PR 2): the pale text and blue buttons came from dark-theme Tailwind colours on a light page, so the fix is a colour mapping in the integrations and announcement pages (and the Telegram add-by-chat-id form), plus the shared `gradient-btn` class now using the brand colour. Code blocks on a dark background were left alone. `--color-accent` and `--color-text-muted` were used but never defined; they are now defined.
 - 2026-12-08 (PR 2): the message on the announcement page is shown as written, in the page font, labelled "as you wrote it". Rendering Markdown needs a library or a hand-written renderer, so it is later. Telegram no longer shows a 4096 limit because longer messages are split. The setup checklist overlap (audit 24) is not a defect: the sidebar scrolls above it.
 - 2026-12-08 (PR 2, after review): the connect dialogs had a dark background, which the text change made unreadable. They are now light (surface variables). Also: `gradient-btn` renamed `primary-btn`, the settings menu item reads "Platforms" (the section is already "Integrations"), link hover colours differ from rest, and the Telegram add-by-chat-id form uses the same inputs as the other forms. Reminder form inputs are dark-themed (audit 34) and left for PR 3.
+- 2026-12-08 (PR 3): the partner detail page showed "undefined" channels because the single-partner endpoint returns a list, not a count; it now lists the channels with their health (new `listPartnerChannelsWithHealth`, since existing tests mock `listPartnerChannels`). The reminder, suppression and branding screens and the CRM, webhook and agent-trigger settings were moved from dark-theme colours to the light palette. Onboarding and the Slack Disconnect confirmation were not reviewed in this PR and stay open as a follow-up (#232).
+- 2026-12-08 (PR 3, after review): remaining dark inline colours (agent triggers, webhooks, suppression, reminder detail) moved to CSS variables; `PartnerChannel` type moved into `lib/api.ts`; partner channels ordered by name.

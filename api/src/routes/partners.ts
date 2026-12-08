@@ -14,6 +14,7 @@ import {
   getPartner,
   getPartnerPortalToken,
   listPartnerChannels,
+  listPartnerChannelsWithHealth,
   listPartnersWithChannelCount,
   markContactVerificationSent,
   replacePartnerPortalToken,
@@ -89,7 +90,7 @@ partnersRoute.get('/:id', async (c) => {
 
     if (!partner) return c.json({ error: 'Partner not found' }, 404);
 
-    const partnerChannels = await listPartnerChannels(db, orgId, partnerId);
+    const partnerChannels = await listPartnerChannelsWithHealth(db, orgId, partnerId);
 
     const meta = (partner.meta ?? {}) as Record<string, unknown>;
 
@@ -108,6 +109,8 @@ partnersRoute.get('/:id', async (c) => {
           name: ch.name,
           platform: ch.platform,
           env: ch.env,
+          healthStatus: ch.healthStatus,
+          disconnectedAt: ch.disconnectedAt,
         })),
       },
     });

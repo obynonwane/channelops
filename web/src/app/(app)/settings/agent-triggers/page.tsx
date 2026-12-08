@@ -161,7 +161,7 @@ export default function AgentTriggersPage() {
       <div className="flex items-start justify-between gap-4 mb-6">
         <div>
           <h1 className="text-2xl font-bold mb-1">Agent Triggers</h1>
-          <p className="text-slate-400 text-sm">Automatically draft announcements when external systems alert.</p>
+          <p className="text-slate-600 text-sm">Automatically draft announcements when external systems alert.</p>
         </div>
         <button
           onClick={() => {
@@ -169,7 +169,7 @@ export default function AgentTriggersPage() {
             setNewlyCreated(null);
           }}
           className="text-sm px-4 py-2 rounded-lg font-medium shrink-0"
-          style={{ background: '#C84000', color: '#fff' }}
+          style={{ background: 'var(--color-brand)', color: '#fff' }}
         >
           + Add trigger
         </button>
@@ -179,13 +179,13 @@ export default function AgentTriggersPage() {
       <div
         className="rounded-lg p-4 mb-6 text-sm"
         style={{
-          background: 'rgba(59,130,246,0.08)',
-          border: '1px solid rgba(59,130,246,0.2)',
-          color: 'rgba(147,197,253,1)',
+          background: 'var(--color-info-light)',
+          border: '1px solid var(--color-border)',
+          color: 'var(--color-text)',
         }}
       >
         Starter plan includes 1 trigger rule.{' '}
-        <a href="/settings/billing" style={{ color: '#60A5FA', textDecoration: 'underline' }}>
+        <a href="/settings/billing" style={{ color: 'var(--color-info)', textDecoration: 'underline' }}>
           Upgrade to Pro
         </a>{' '}
         for unlimited rules.
@@ -197,21 +197,21 @@ export default function AgentTriggersPage() {
           style={{
             ...card,
             marginBottom: 20,
-            borderColor: 'rgba(74,222,128,0.3)',
-            background: 'rgba(74,222,128,0.05)',
+            borderColor: 'var(--color-success)',
+            background: 'var(--color-success-light)',
           }}
         >
-          <p className="text-sm font-semibold text-green-400 mb-2">
+          <p className="text-sm font-semibold text-green-700 mb-2">
             {SOURCE_META[newlyCreated.source as TriggerSource]?.emoji ?? '🪝'} Trigger created — copy the webhook URL
             into {SOURCE_META[newlyCreated.source as TriggerSource]?.label}
           </p>
-          <p className="text-xs text-slate-400 mb-3">
+          <p className="text-xs text-slate-600 mb-3">
             {SOURCE_META[newlyCreated.source as TriggerSource]?.instructions}
           </p>
           <div className="flex items-center gap-2">
             <code
               className="text-xs flex-1 rounded px-3 py-2 truncate"
-              style={{ background: 'rgba(0,0,0,0.3)', color: '#A5B4FC' }}
+              style={{ background: 'var(--color-surface-subtle)', color: 'var(--color-text)' }}
             >
               {newlyCreated.webhookUrl}
             </code>
@@ -232,7 +232,7 @@ export default function AgentTriggersPage() {
           <p className="text-sm font-semibold mb-4">New trigger</p>
           <div className="flex flex-col gap-3">
             <div>
-              <label className="text-xs text-slate-400 block mb-1">Name</label>
+              <label className="text-xs text-slate-600 block mb-1">Name</label>
               <input
                 style={input}
                 value={newName}
@@ -241,7 +241,7 @@ export default function AgentTriggersPage() {
               />
             </div>
             <div>
-              <label className="text-xs text-slate-400 block mb-1">Source</label>
+              <label className="text-xs text-slate-600 block mb-1">Source</label>
               <select style={input} value={newSource} onChange={(e) => setNewSource(e.target.value as TriggerSource)}>
                 {(Object.entries(SOURCE_META) as [TriggerSource, { label: string; emoji: string }][]).map(([k, v]) => (
                   <option key={k} value={k}>
@@ -252,7 +252,7 @@ export default function AgentTriggersPage() {
             </div>
             {spaceList.length > 0 && (
               <div>
-                <label className="text-xs text-slate-400 block mb-1">Space</label>
+                <label className="text-xs text-slate-600 block mb-1">Space</label>
                 <select style={input} value={newSpaceId} onChange={(e) => setNewSpaceId(e.target.value)}>
                   {spaceList.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -272,23 +272,23 @@ export default function AgentTriggersPage() {
               <div>
                 <p className="text-sm">Auto-approve drafts</p>
                 {newAutoApprove && (
-                  <p className="text-xs text-yellow-400 mt-0.5">⚠ Messages will be sent without human review.</p>
+                  <p className="text-xs text-amber-700 mt-0.5">⚠ Messages will be sent without human review.</p>
                 )}
               </div>
             </label>
-            {createError && <p className="text-xs text-red-400">{createError}</p>}
+            {createError && <p className="text-xs text-red-600">{createError}</p>}
             <div className="flex gap-2">
               <button
                 onClick={handleCreate}
                 disabled={creating || !newName.trim()}
                 className="text-sm px-4 py-2 rounded-lg font-medium disabled:opacity-50"
-                style={{ background: '#C84000', color: '#fff' }}
+                style={{ background: 'var(--color-brand)', color: '#fff' }}
               >
                 {creating ? 'Creating…' : 'Create trigger'}
               </button>
               <button
                 onClick={() => setShowForm(false)}
-                className="text-sm px-4 py-2 rounded-lg text-slate-400"
+                className="text-sm px-4 py-2 rounded-lg text-slate-600"
                 style={{ border: '1px solid var(--surface-border)' }}
               >
                 Cancel
@@ -323,8 +323,8 @@ export default function AgentTriggersPage() {
                       className="text-xs px-2 py-0.5 rounded-full font-medium"
                       style={
                         trigger.autoApprove
-                          ? { background: 'rgba(250,204,21,0.12)', color: '#FDE68A' }
-                          : { background: 'rgba(100,116,139,0.15)', color: '#94A3B8' }
+                          ? { background: 'var(--color-warning-light)', color: 'var(--color-text)' }
+                          : { background: 'var(--color-surface-subtle)', color: 'var(--color-text-secondary)' }
                       }
                     >
                       {trigger.autoApprove ? 'Auto-approve' : 'Requires approval'}
@@ -337,7 +337,11 @@ export default function AgentTriggersPage() {
                   <div className="flex items-center gap-2">
                     <code
                       className="text-xs rounded px-2 py-1 flex-1 truncate"
-                      style={{ background: 'rgba(0,0,0,0.25)', color: '#94A3B8', maxWidth: 280 }}
+                      style={{
+                        background: 'var(--color-surface-subtle)',
+                        color: 'var(--color-text-secondary)',
+                        maxWidth: 280,
+                      }}
                       title={trigger.webhookUrl}
                     >
                       {maskUrl(trigger.webhookUrl)}
@@ -353,7 +357,7 @@ export default function AgentTriggersPage() {
                 </div>
                 <button
                   onClick={() => handleDelete(trigger.id)}
-                  className="text-xs text-red-400 hover:text-red-300 shrink-0"
+                  className="text-xs text-red-600 hover:text-red-700 shrink-0"
                 >
                   Delete
                 </button>

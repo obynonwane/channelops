@@ -608,7 +608,7 @@ export default function IntegrationsPage() {
   }
 
   const inputCls =
-    'w-full px-3 py-2 rounded-lg text-sm bg-white border border-slate-300 text-slate-900 focus:outline-none focus:border-[#C84000] transition-colors';
+    'w-full px-3 py-2 rounded-lg text-sm bg-white border border-slate-300 text-slate-900 focus:outline-none focus:border-[var(--color-brand)] transition-colors';
 
   return (
     <div className="max-w-3xl">
@@ -928,7 +928,7 @@ export default function IntegrationsPage() {
                           href={tgStartgroupLink}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-[#C84000] underline underline-offset-2"
+                          className="text-[var(--color-brand)] underline underline-offset-2"
                         >
                           Open Telegram → Add @{tgBotUsername} to a group
                         </a>
@@ -977,7 +977,7 @@ export default function IntegrationsPage() {
                             setTgStep('idle');
                             setTgInviteCode('');
                           }}
-                          className="text-[#C84000] text-xs font-medium hover:underline"
+                          className="text-[var(--color-brand)] text-xs font-medium hover:underline"
                         >
                           Retry →
                         </button>
@@ -1036,7 +1036,7 @@ export default function IntegrationsPage() {
                   </button>
                   <button
                     onClick={() => setTgManagedOpen(true)}
-                    className="text-sm text-[#C84000] hover:underline underline-offset-2"
+                    className="text-sm text-[var(--color-brand)] hover:underline underline-offset-2"
                   >
                     Need a custom bot? We'll create it for you →
                   </button>

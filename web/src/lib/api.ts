@@ -400,13 +400,21 @@ export type Partner = {
   createdAt: string;
 };
 
+export type PartnerChannel = {
+  id: string;
+  name: string;
+  platform: string;
+  env: string;
+  healthStatus?: string | undefined;
+  disconnectedAt?: string | null | undefined;
+};
+
+export type PartnerDetail = Partner & { channels: PartnerChannel[] };
+
 export const partners = {
   list: (spaceId: string, engagement?: 'active' | 'at_risk' | 'inactive') =>
     req<{ partners: Partner[] }>(`/api/partners?spaceId=${spaceId}${engagement ? `&engagement=${engagement}` : ''}`),
-  get: (id: string) =>
-    req<{ partner: Partner & { channels: { id: string; name: string; platform: string; env: string }[] } }>(
-      `/api/partners/${id}`,
-    ),
+  get: (id: string) => req<{ partner: PartnerDetail }>(`/api/partners/${id}`),
   create: (body: {
     spaceId: string;
     name: string;

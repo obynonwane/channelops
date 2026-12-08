@@ -134,7 +134,11 @@ function TelegramBrandingSection({ plan }: { plan?: string | null }) {
           >
             {saving ? 'Saving…' : 'Save bot name'}
           </button>
-          {msg && <span style={{ fontSize: 13, color: msg === 'Saved' ? '#4ADE80' : '#F87171' }}>{msg}</span>}
+          {msg && (
+            <span style={{ fontSize: 13, color: msg === 'Saved' ? 'var(--color-success)' : 'var(--color-error)' }}>
+              {msg}
+            </span>
+          )}
         </div>
       </div>
     </div>
@@ -151,9 +155,9 @@ const PLATFORM_ROWS = [
 ];
 
 const STATUS_COLOR: Record<string, string> = {
-  verified: '#4ADE80',
-  pending: '#F59E0B',
-  failed: '#F87171',
+  verified: 'var(--color-success)',
+  pending: 'var(--color-warning)',
+  failed: 'var(--color-error)',
   not_started: '#94A3B8',
 };
 
@@ -351,13 +355,8 @@ export default function BrandingPage() {
     cursor: disabled ? 'not-allowed' : 'pointer',
     opacity: disabled ? 0.5 : 1,
     border: 'none',
-    background:
-      variant === 'primary'
-        ? '#C84000'
-        : variant === 'danger'
-          ? 'rgba(248,113,113,0.12)'
-          : 'var(--color-surface-subtle)',
-    color: variant === 'primary' ? '#fff' : variant === 'danger' ? '#F87171' : 'var(--color-text-secondary)',
+    background: variant === 'primary' ? '#C84000' : variant === 'danger' ? '#FEF2F2' : 'var(--color-surface-subtle)',
+    color: variant === 'primary' ? '#fff' : variant === 'danger' ? 'var(--color-error)' : 'var(--color-text-secondary)',
   });
 
   if (loading) {
@@ -381,8 +380,8 @@ export default function BrandingPage() {
       {!['growth', 'scale', 'enterprise'].includes(values.plan ?? '') && (
         <div
           style={{
-            background: 'rgba(250,204,21,0.06)',
-            border: '1px solid rgba(250,204,21,0.2)',
+            background: '#FFFBEB',
+            border: '1px solid #FDE68A',
             borderRadius: 10,
             padding: '14px 18px',
             marginBottom: 24,
@@ -393,11 +392,11 @@ export default function BrandingPage() {
         >
           <span style={{ fontSize: 16, flexShrink: 0 }}>⭐</span>
           <div>
-            <p style={{ fontSize: 13, fontWeight: 600, color: '#FDE68A', margin: '0 0 4px' }}>Growth plan and above</p>
-            <p style={{ fontSize: 12, color: '#CA8A04', margin: 0, lineHeight: 1.6 }}>
+            <p style={{ fontSize: 13, fontWeight: 600, color: '#92400E', margin: '0 0 4px' }}>Growth plan and above</p>
+            <p style={{ fontSize: 12, color: '#B45309', margin: 0, lineHeight: 1.6 }}>
               Custom display name, logo, and email domain are available on Growth, Scale, and Enterprise. Messages
               currently show as sent from <strong>ChannelOps</strong> on shared infrastructure.{' '}
-              <a href="/settings/billing" style={{ color: '#FDE68A' }}>
+              <a href="/settings/billing" style={{ color: '#92400E' }}>
                 Upgrade →
               </a>
             </p>
@@ -472,7 +471,7 @@ export default function BrandingPage() {
         >
           <div style={card}>
             <p style={sectionTitle}>
-              Custom domain <span style={{ color: '#818CF8', fontWeight: 500, letterSpacing: 0 }}>Enterprise</span>
+              Custom domain <span style={{ color: '#4F46E5', fontWeight: 500, letterSpacing: 0 }}>Enterprise</span>
             </p>
             <p style={hint}>
               Route partner invite links, the partner portal, and confirmation links through your own domain (e.g.{' '}
@@ -611,7 +610,7 @@ export default function BrandingPage() {
                     style={{
                       fontSize: 13,
                       marginTop: 10,
-                      color: customDomainVerified ? '#4ADE80' : '#F59E0B',
+                      color: customDomainVerified ? 'var(--color-success)' : 'var(--color-warning)',
                     }}
                   >
                     {customDomainMsg}
@@ -628,20 +627,21 @@ export default function BrandingPage() {
           )}
         </fieldset>
 
-        {saveError && <p style={{ fontSize: 13, color: '#F87171', marginBottom: 12 }}>{saveError}</p>}
+        {saveError && <p style={{ fontSize: 13, color: 'var(--color-error)', marginBottom: 12 }}>{saveError}</p>}
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 28 }}>
           <button type="submit" disabled={saving} style={btn('primary', saving)}>
             {saving ? 'Saving…' : 'Save branding'}
           </button>
-          {saved && <span style={{ fontSize: 13, color: '#4ADE80' }}>Saved ✓</span>}
+          {saved && <span style={{ fontSize: 13, color: 'var(--color-success)' }}>Saved ✓</span>}
         </div>
       </form>
 
       {/* Email sending domain */}
       <div style={card}>
         <p style={sectionTitle}>
-          Email sending domain <span style={{ color: '#34D399', fontWeight: 500, letterSpacing: 0 }}>Growth+</span>
+          Email sending domain{' '}
+          <span style={{ color: 'var(--color-success)', fontWeight: 500, letterSpacing: 0 }}>Growth+</span>
         </p>
 
         {values.emailDomain ? (
@@ -678,8 +678,8 @@ export default function BrandingPage() {
                     fontWeight: 600,
                     padding: '2px 8px',
                     borderRadius: 4,
-                    background: values.emailDomainVerified ? 'rgba(74,222,128,0.12)' : 'rgba(245,158,11,0.12)',
-                    color: values.emailDomainVerified ? '#4ADE80' : '#F59E0B',
+                    background: values.emailDomainVerified ? '#ECFDF5' : '#FFFBEB',
+                    color: values.emailDomainVerified ? 'var(--color-success)' : 'var(--color-warning)',
                   }}
                 >
                   {values.emailDomainVerified ? 'Verified' : 'Pending DNS'}
@@ -749,7 +749,7 @@ export default function BrandingPage() {
               </div>
             )}
 
-            {domainError && <p style={{ fontSize: 13, color: '#F87171', marginTop: 10 }}>{domainError}</p>}
+            {domainError && <p style={{ fontSize: 13, color: 'var(--color-error)', marginTop: 10 }}>{domainError}</p>}
           </div>
         ) : (
           <div>
@@ -776,7 +776,7 @@ export default function BrandingPage() {
                 {domainLoading ? 'Registering…' : 'Add domain'}
               </button>
             </div>
-            {domainError && <p style={{ fontSize: 13, color: '#F87171', marginTop: 8 }}>{domainError}</p>}
+            {domainError && <p style={{ fontSize: 13, color: 'var(--color-error)', marginTop: 8 }}>{domainError}</p>}
           </div>
         )}
       </div>

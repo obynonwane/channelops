@@ -50,6 +50,25 @@ export async function listPartnerChannels(db: Db, orgId: string, partnerId: stri
   return db.query.channels.findMany({ where: and(eq(channels.partnerId, partnerId), eq(channels.orgId, orgId)) });
 }
 
+/** The partner's channels, each with its health; a channel nobody has checked yet reads connected. */
+export async function listPartnerChannelsWithHealth(db: Db, orgId: string, partnerId: string) {
+  const rows = await db
+    .select({
+      channel: channels,
+      healthStatus: channelHealth.status,
+      disconnectedAt: channelHealth.disconnectedAt,
+    })
+    .from(channels)
+    .leftJoin(channelHealth, eq(channelHealth.channelId, channels.id))
+    .where(and(eq(channels.partnerId, partnerId), eq(channels.orgId, orgId)))
+    .orderBy(channels.name);
+  return rows.map(({ channel, healthStatus, disconnectedAt }) => ({
+    ...channel,
+    healthStatus: healthStatus ?? 'connected',
+    disconnectedAt,
+  }));
+}
+
 export async function createPartner(
   db: Db,
   data: { orgId: string; spaceId: string; name: string; meta: Record<string, unknown> },
