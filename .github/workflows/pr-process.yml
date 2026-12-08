@@ -1,4 +1,4 @@
-# Process checks for pull requests: a linked backlog issue, and a test committed before a bug fix.
+# Process checks for pull requests: a linked backlog issue, a test committed before a bug fix, and a recorded /code-review.
 # Separate from ci.yml so editing a pull request body or label does not re-run the app checks.
 # The logic is in tools/process-checks/ and runs the same locally (bash tools/process-checks/test.sh).
 # A pull request body, branch name and label are untrusted text: they reach the scripts only through env: below,
@@ -49,3 +49,17 @@ jobs:
           LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
           BASE: origin/${{ github.base_ref }}
           HEAD: ${{ github.event.pull_request.head.sha }}
+
+  review-recorded:
+    name: review recorded
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: bash tools/process-checks/review-recorded.sh
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}

@@ -36,7 +36,12 @@ where that feature is not available. So it works by agreement. Follow it anyway.
 6. **Push the branch and open a PR into `main`.** Fill in the PR template. Link the issue by its number, for
    example `Refs #73` (`Closes #73` closes it when the PR merges), or a line `No issue: <reason>` when there is none. The `process` workflow checks this. Older PRs link to the previous repository; the issues were moved with `gh issue transfer`, so those links redirect to the new issue (checked for DEV-046, old #46, now #73).
 7. **Review.** Run `/code-review` on the PR in Claude Code. It applies `REVIEW.md` (passes and Important/Nit severities). Read the findings. Fix what is real, and say
-   in the PR what you accepted or declined and why. Wait for the PR checks (`ci`: api, worker, web, admin and Trivy; the image builds; the secret scan).
+   in the PR what you accepted or declined and why.
+   The `review recorded` check fails the PR until the review is on record. In this order: post the dispositions as a PR
+   comment whose first line starts with `## /code-review`, then edit the PR body to tick the "I ran `/code-review`" box
+   (editing the body is what re-runs the check; a new comment does not). The check shows that a review was recorded, not
+   that it covers the latest commit: push after the review and the check stays green, so re-run `/code-review` then. A change with nothing to review adds a line
+   `No review: <reason>` instead. Like every check here it is red, not a block: do not merge a red PR. Wait for the PR checks (`ci`: api, worker, web, admin and Trivy; the image builds; the secret scan).
 8. **The owner merges** once checks are green and the review is handled. The assistant never merges a PR. Delete the branch after.
 9. **Update the backlog issue.** Move it on the board and add the PR link as evidence.
 
