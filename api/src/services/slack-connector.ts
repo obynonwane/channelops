@@ -4,7 +4,13 @@
  */
 
 import { WebClient } from '@slack/web-api';
-import { createPlatformConnection, updatePlatformConnectionMeta } from '../repositories/platform-connections.js';
+import {
+  createPlatformConnection,
+  getPlatformConnection,
+  listSlackConnectionsForTeamAcrossOrgs,
+  updatePlatformConnectionMeta,
+} from '../repositories/platform-connections.js';
+import { disconnectConnection } from './connection-disconnect.js';
 import { upsertChannel } from '../repositories/channels.js';
 import type { Db } from '../db/index.js';
 import { apiPublicUrl } from '../lib/public-url.js';
@@ -167,4 +173,56 @@ export async function syncSlackChannels(
   } while (cursor);
 
   return { imported, skipped };
+}
+
+async function revokeSlackToken(token: string): Promise<boolean> {
+  try {
+    const res = await fetch('https://slack.com/api/auth.revoke', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(10_000),
+    });
+    return ((await res.json()) as { ok?: unknown }).ok === true;
+  } catch {
+    return false;
+  }
+}
+
+function storedSlackToken(meta: unknown): string | undefined {
+  const encrypted = (meta as { token?: unknown } | null)?.token;
+  if (typeof encrypted !== 'string' || encrypted === '') return undefined;
+  try {
+    return decryptSecret(encrypted);
+  } catch {
+    return '';
+  }
+}
+
+async function sharedWithOthers(db: Db, connectionId: string, meta: unknown): Promise<boolean> {
+  const teamId = (meta as { teamId?: unknown } | null)?.teamId;
+  if (typeof teamId !== 'string' || teamId === '') return false;
+  const sameWorkspace = await listSlackConnectionsForTeamAcrossOrgs(db, teamId);
+  return sameWorkspace.some((other) => other.id !== connectionId && other.status !== 'disconnected');
+}
+
+export type SlackDisconnect = { tokenRevoked: boolean; keptForOthers?: boolean };
+
+/**
+ * Disconnects a Slack connection, then removes the access at Slack. Slack gives every organisation that installs the
+ * app in one workspace the same token, so the token is kept while another connection uses that workspace. If Slack
+ * cannot be reached or refuses, the connection is still disconnected and the caller is told the access may be live.
+ */
+export async function disconnectSlackConnection(
+  db: Db,
+  orgId: string,
+  connectionId: string,
+): Promise<'not_found' | SlackDisconnect> {
+  const connection = await getPlatformConnection(db, connectionId, orgId);
+  if (!connection || connection.platform !== 'slack') return 'not_found';
+  const token = storedSlackToken(connection.meta);
+  const keptForOthers = token !== undefined && (await sharedWithOthers(db, connectionId, connection.meta));
+  const result = await disconnectConnection(db, orgId, 'slack', connectionId);
+  if (result === 'not_found') return 'not_found';
+  if (keptForOthers) return { tokenRevoked: false, keptForOthers };
+  return { tokenRevoked: token === undefined || (token !== '' && (await revokeSlackToken(token))) };
 }

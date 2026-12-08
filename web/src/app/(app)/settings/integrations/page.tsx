@@ -84,6 +84,7 @@ export default function IntegrationsPage() {
 
   // Slack admin install request
   const [slackAdminOpen, setSlackAdminOpen] = useState(false);
+  const [slackNotice, setSlackNotice] = useState('');
   const [slackAdminEmail, setSlackAdminEmail] = useState('');
   const [slackWorkspaceName, setSlackWorkspaceName] = useState('');
   const [slackAdminSending, setSlackAdminSending] = useState(false);
@@ -288,6 +289,27 @@ export default function IntegrationsPage() {
       .finally(() => setSlackPickerLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [justConnectedId]);
+
+  async function disconnectSlack(id: string) {
+    try {
+      const result = await connectors.slack.disconnect(id);
+      if (result.keptForOthers) {
+        setSlackNotice(
+          'Disconnected. The app stays installed in Slack, because another connection uses the same workspace.',
+        );
+      } else if (result.tokenRevoked === true) {
+        setSlackNotice('Disconnected. The access was removed at Slack.');
+      } else {
+        setSlackNotice(
+          'Disconnected. Slack did not confirm that the access was removed. Remove the app in Slack as well.',
+        );
+      }
+    } catch {
+      setSlackNotice('Could not disconnect this workspace. Try again.');
+    } finally {
+      refreshConnections();
+    }
+  }
 
   async function handleSync(platform: 'slack' | 'discord', id: string) {
     setSyncing(id);
@@ -651,10 +673,16 @@ export default function IntegrationsPage() {
           connections={slackConns}
           connectHref={`${API_URL}/api/connectors/slack/install`}
           onSync={(id) => handleSync('slack', id)}
+          onDisconnect={disconnectSlack}
           syncing={syncing}
           syncMsg={syncMsg}
           scopeChecks={slackScopeChecks}
         />
+        {slackNotice && (
+          <p className="text-xs text-slate-400" role="status">
+            {slackNotice}
+          </p>
+        )}
         {/* Slack admin install request */}
         <div
           className="rounded-xl"
@@ -2518,7 +2546,58 @@ type PlatformCardProps = {
   syncing: string | null;
   syncMsg: Record<string, string>;
   scopeChecks?: Record<string, { needsMonitoringReauth: boolean }>;
+  onDisconnect?: (id: string) => Promise<unknown>;
 };
+
+function DisconnectControl({
+  onDisconnect,
+  connectionId,
+}: {
+  onDisconnect: (id: string) => Promise<unknown>;
+  connectionId: string;
+}) {
+  const [confirming, setConfirming] = React.useState(false);
+  const [busy, setBusy] = React.useState(false);
+
+  async function confirm() {
+    setBusy(true);
+    try {
+      await onDisconnect(connectionId);
+    } finally {
+      setBusy(false);
+      setConfirming(false);
+    }
+  }
+
+  if (!confirming) {
+    return (
+      <button
+        onClick={() => setConfirming(true)}
+        className="text-xs text-slate-500 hover:text-red-400 transition-colors"
+      >
+        Disconnect
+      </button>
+    );
+  }
+  return (
+    <span className="flex items-center gap-2">
+      <span className="text-xs text-slate-400">Disconnect?</span>
+      <button
+        onClick={confirm}
+        disabled={busy}
+        className="text-xs px-2 py-1 rounded text-red-400 border border-red-400/30 hover:bg-red-500/10 transition-colors disabled:opacity-40"
+      >
+        {busy ? 'Removing…' : 'Yes'}
+      </button>
+      <button
+        onClick={() => setConfirming(false)}
+        className="text-xs px-2 py-1 rounded text-slate-500 border border-white/10 hover:text-white transition-colors"
+      >
+        Cancel
+      </button>
+    </span>
+  );
+}
 
 function PlatformCard({
   id,
@@ -2530,6 +2609,7 @@ function PlatformCard({
   syncing,
   syncMsg,
   scopeChecks,
+  onDisconnect,
 }: PlatformCardProps) {
   return (
     <div className="rounded-xl p-5" style={{ background: 'var(--surface)', border: '1px solid var(--surface-border)' }}>
@@ -2581,6 +2661,7 @@ function PlatformCard({
                     {syncing === conn.id ? 'Syncing…' : 'Sync channels'}
                   </button>
                 )}
+                {onDisconnect && <DisconnectControl onDisconnect={onDisconnect} connectionId={conn.id} />}
               </div>
               {scopeChecks?.[conn.id]?.needsMonitoringReauth && conn.status !== 'revoked' && (
                 <div

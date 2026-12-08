@@ -1,4 +1,4 @@
-import { eq, and, ne } from 'drizzle-orm';
+import { eq, and, ne, inArray, sql } from 'drizzle-orm';
 import { platformConnections, channels, channelHealth } from '../db/index.js';
 import type { Db } from '../db/index.js';
 import type { Platform } from '../types/index.js';
@@ -162,4 +162,18 @@ export async function renamePlatformConnectionWithMeta(
     .update(platformConnections)
     .set({ meta, name })
     .where(and(eq(platformConnections.id, id), eq(platformConnections.orgId, orgId)));
+}
+
+/** Cross-organisation: a Slack event names the workspace (team), not the organisation. Used only to set state and queue checks. */
+export async function listSlackConnectionsForTeamAcrossOrgs(db: Db, teamId: string) {
+  return db
+    .select({ id: platformConnections.id, meta: platformConnections.meta, status: platformConnections.status })
+    .from(platformConnections)
+    .where(and(eq(platformConnections.platform, 'slack'), sql`${platformConnections.meta}->>'teamId' = ${teamId}`));
+}
+
+/** Cross-organisation, for the same reason: marks these connections revoked so the reconnect banner shows. */
+export async function setConnectionsRevokedAcrossOrgs(db: Db, ids: string[]) {
+  if (ids.length === 0) return;
+  await db.update(platformConnections).set({ status: 'revoked' }).where(inArray(platformConnections.id, ids));
 }
