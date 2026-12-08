@@ -1,4 +1,19 @@
-const ALLOWED = new Set(['b', 'i', 'u', 's', 'code', 'pre', 'a']);
+const ALLOWED = new Set([
+  'b',
+  'i',
+  'u',
+  's',
+  'code',
+  'pre',
+  'a',
+  'strong',
+  'em',
+  'ins',
+  'strike',
+  'del',
+  'blockquote',
+  'tg-spoiler',
+]);
 const SAFE_LINK = /^(https?|tg):/i;
 const TAG = /<(\/?)([a-zA-Z][a-zA-Z0-9-]*)((?:\s[^<>]*)?)>/g;
 const BARE_AMPERSAND = /&(?!(?:amp|lt|gt|quot|#\d+|#x[0-9a-fA-F]+);)/g;
@@ -77,6 +92,10 @@ export function sanitizeTelegramHtml(html: string): string {
   return out + escapeText(html.slice(last)) + closeTo(stack, 0);
 }
 
+function codePoint(code: number, original: string): string {
+  return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : original;
+}
+
 /** The text without tags, for the message Telegram could not read as formatted. */
 export function stripTelegramHtml(html: string): string {
   return html
@@ -85,7 +104,8 @@ export function stripTelegramHtml(html: string): string {
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
+    .replace(/&#(\d+);/g, (all, code: string) => codePoint(Number(code), all))
+    .replace(/&#x([0-9a-fA-F]+);/g, (all, code: string) => codePoint(parseInt(code, 16), all))
     .replace(/&amp;/g, '&');
 }
 
@@ -127,6 +147,8 @@ function cutPoint(rest: string, budget: number): { at: number; skip: number } {
   }
   let at = budget;
   while (at > 1 && insideMarkup(rest, at - 1)) at -= 1;
+  const before = rest.charCodeAt(at - 1);
+  if (at > 1 && before >= 0xd800 && before <= 0xdbff) at -= 1;
   return { at: Math.max(at, 1), skip: 0 };
 }
 
@@ -149,7 +171,9 @@ export function splitTelegramHtml(html: string, limit = TELEGRAM_PART_LIMIT): st
     }
     parts.push(rest.slice(0, cut.at) + closers(after));
     const next = openers(after) + rest.slice(cut.at + cut.skip).replace(/^[\n ]+/, '');
-    if (next === openers(after) || next.length >= rest.length) break;
+    if (next === openers(after)) break;
+    if (next.length >= rest.length)
+      throw new Error('This announcement could not be split into messages Telegram accepts.');
     rest = next;
   }
   return parts.filter((part) => part.trim().length > 0);

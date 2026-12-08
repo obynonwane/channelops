@@ -360,3 +360,52 @@ describe('Telegram sender: long messages, unreadable formatting and rate limits'
     expect(mockFetch).not.toHaveBeenCalled();
   });
 });
+
+describe('Telegram sender: review fixes', () => {
+  const fail = (status: number, body: Record<string, unknown>) => ({
+    ok: false,
+    status,
+    json: async () => body,
+    text: async () => '',
+  });
+
+  beforeEach(() => {
+    mockFetch.mockReset();
+  });
+
+  it('says the Confirm button did not arrive when a later part fails', async () => {
+    mockFetch
+      .mockResolvedValueOnce(makeOkResponse(11))
+      .mockResolvedValueOnce(fail(403, { ok: false, error_code: 403, description: 'Forbidden: bot was kicked' }));
+    const result = await sendTelegramMessage(
+      'enc:TOK',
+      '-100',
+      { title: '', text: ['A'.repeat(3000), 'B'.repeat(3000)].join('\n\n') },
+      undefined,
+      { ackToken: 'tok' },
+    );
+    expect(result.note).toContain('part 2 of 2 did not arrive');
+    expect(result.note).toContain('The Confirm button did not arrive.');
+  });
+
+  it('gives a plain sentence when Telegram answers with something that is not JSON', async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: false,
+      status: 502,
+      json: async () => {
+        throw new Error('not json');
+      },
+      text: async () => '',
+    });
+    await expect(sendTelegramMessage('enc:TOK', '-100', { title: 'T', text: 'hi' })).rejects.toThrow(
+      'Telegram send error: Telegram did not give a reason',
+    );
+  });
+
+  it('does not send a message that has only a title', async () => {
+    await expect(sendTelegramMessage('enc:TOK', '-100', { title: 'T', text: '   ' })).rejects.toThrow(
+      'This announcement has no text to send to Telegram.',
+    );
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+});

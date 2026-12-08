@@ -10,6 +10,8 @@ import { createDb, announcements, channels, deliveryLog, platformConnections, co
 import { WebClient } from '@slack/web-api';
 import { decryptSecret } from '../db/index.js';
 import { connectionToken } from '../lib/telegram-token.js';
+import { sanitizeTelegramHtml, TELEGRAM_PART_LIMIT } from '../lib/telegram-text.js';
+import { sendTelegramMessage } from '../senders/telegram.js';
 
 export type CorrectionJob = {
   correctionId: string;
@@ -25,6 +27,15 @@ const EDIT_PLATFORMS = new Set([
   'mattermost',
   'rocketchat',
 ]);
+
+/** A message sent in several parts cannot be edited as one, so a long original or correction goes out as a new message. */
+export function telegramEditable(originalSource: string, correctedSource: string): boolean {
+  const fits = (text: string) => sanitizeTelegramHtml(text).length <= TELEGRAM_PART_LIMIT;
+  return fits(originalSource) && fits(correctedSource);
+}
+
+const canEditInPlace = (platform: string, original: string, corrected: string) =>
+  platform !== 'telegram' || telegramEditable(original, corrected);
 
 export async function processCorrection(data: CorrectionJob): Promise<void> {
   const db = createDb(process.env['DATABASE_URL']!);
@@ -63,6 +74,7 @@ export async function processCorrection(data: CorrectionJob): Promise<void> {
     try {
       if (
         EDIT_PLATFORMS.has(channel.platform) &&
+        canEditInPlace(channel.platform, announcement.source, correction.correctedSource) &&
         (correctionType === 'edit' || correctionType === 'both') &&
         row.messageId
       ) {
@@ -122,7 +134,7 @@ async function editMessage(
       body: JSON.stringify({
         chat_id: channelId,
         message_id: parseInt(messageId, 10),
-        text: correctedSource,
+        text: sanitizeTelegramHtml(correctedSource),
         parse_mode: 'HTML',
       }),
     });
@@ -207,11 +219,7 @@ async function sendFollowUp(
     const client = new WebClient(token);
     await client.chat.postMessage({ channel: channelId, text: message, mrkdwn: true });
   } else if (platform === 'telegram') {
-    await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chat_id: channelId, text: message, parse_mode: 'HTML' }),
-    });
+    await sendTelegramMessage(encryptedToken || undefined, channelId, { title: '', text: message });
   } else if (platform === 'whatsapp') {
     const phoneNumberId = (meta['phoneNumberId'] as string | undefined) ?? '';
     await fetch(`https://graph.facebook.com/v18.0/${phoneNumberId}/messages`, {

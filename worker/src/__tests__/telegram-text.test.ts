@@ -100,3 +100,20 @@ describe('stripTelegramHtml', () => {
     expect(stripTelegramHtml('<a href="https://example.com/x">the page</a>')).toBe('the page (https://example.com/x)');
   });
 });
+
+describe('review fixes', () => {
+  it('keeps the other tags Telegram allows', () => {
+    const html = '<strong>a</strong> <em>b</em> <blockquote>c</blockquote> <tg-spoiler>d</tg-spoiler>';
+    expect(sanitizeTelegramHtml(html)).toBe(html);
+  });
+
+  it('turns numeric entities into characters in the plain-text version', () => {
+    expect(stripTelegramHtml('&#169; &#x2713; &#0;')).toBe('\u00a9 \u2713 &#0;');
+  });
+
+  it('does not cut between the two halves of an emoji', () => {
+    const parts = splitTelegramHtml('\u{1F600}'.repeat(3000));
+    for (const part of parts) expect(part).not.toMatch(/[\ud800-\udbff]$|^[\udc00-\udfff]/);
+    expect(parts.join('')).toBe('\u{1F600}'.repeat(3000));
+  });
+});
