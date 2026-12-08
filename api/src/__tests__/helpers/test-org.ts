@@ -22,7 +22,7 @@ export type TestOrg = {
   userId: string;
   orgId: string;
   spaceId: string;
-  call: (method: string, path: string, body?: unknown) => Promise<Response>;
+  call: (method: string, path: string, body?: unknown) => Response | Promise<Response>;
 };
 
 /** Signs up a throwaway user (which creates its organisation and space) and returns an authenticated caller. */

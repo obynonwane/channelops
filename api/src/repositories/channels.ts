@@ -65,18 +65,29 @@ export async function getChannelsBySpace(db: Db, spaceId: string, orgId: string,
   ];
 
   const rows = await db
-    .select({ channel: channels })
+    .select({ channel: channels, ...healthColumns })
     .from(channelSpaceAssignments)
     .innerJoin(channels, eq(channelSpaceAssignments.channelId, channels.id))
+    .leftJoin(channelHealth, eq(channelHealth.channelId, channels.id))
     .where(and(...conditions));
 
-  return rows.map((r) => r.channel);
+  return rows.map(({ channel, ...health }) => ({ ...channel, ...health }));
 }
 
+const healthColumns = {
+  healthStatus: sql<string>`coalesce(${channelHealth.status}, 'connected')`,
+  disconnectedAt: channelHealth.disconnectedAt,
+  lastCheckedAt: channelHealth.lastCheckedAt,
+};
+
+/** Channels with their health; a channel nobody has checked yet reads connected. */
 export async function getChannelsByOrg(db: Db, orgId: string) {
-  return db.query.channels.findMany({
-    where: eq(channels.orgId, orgId),
-  });
+  const rows = await db
+    .select({ channel: channels, ...healthColumns })
+    .from(channels)
+    .leftJoin(channelHealth, eq(channelHealth.channelId, channels.id))
+    .where(eq(channels.orgId, orgId));
+  return rows.map(({ channel, ...health }) => ({ ...channel, ...health }));
 }
 
 export async function getChannelsByPlatformConnection(db: Db, platformConnectionId: string) {

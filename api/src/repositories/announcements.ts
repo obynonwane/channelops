@@ -35,32 +35,38 @@ export async function listAnnouncements(db: Db, orgId: string, spaceId?: string)
     orderBy: [desc(announcements.createdAt)],
   });
 
-  if (rows.length === 0) return rows.map((r) => ({ ...r, deliveredCount: 0, confirmedCount: 0 }));
+  if (rows.length === 0) return rows.map((r) => ({ ...r, deliveredCount: 0, targetedCount: 0, confirmedCount: 0 }));
 
   const ids = rows.map((r) => r.id);
 
-  const [dlRows, ackRows] = await Promise.all([
+  const [deliveryRows, ackRows] = await Promise.all([
     db
-      .select({ announcementId: deliveryLog.announcementId, cnt: count() })
+      .select({ announcementId: deliveryLog.announcementId, status: deliveryLog.status, cnt: count() })
       .from(deliveryLog)
-      .where(and(inArray(deliveryLog.announcementId, ids), eq(deliveryLog.status, 'sent')))
-      .groupBy(deliveryLog.announcementId),
+      .where(inArray(deliveryLog.announcementId, ids))
+      .groupBy(deliveryLog.announcementId, deliveryLog.status),
     db
       .select({ announcementId: announcementAcks.announcementId, cnt: count() })
       .from(announcementAcks)
-      .where(and(inArray(announcementAcks.announcementId, ids)))
+      .where(and(inArray(announcementAcks.announcementId, ids), eq(announcementAcks.status, 'acknowledged')))
       .groupBy(announcementAcks.announcementId),
-  ]).catch(() => [[], []] as const);
+  ]);
 
-  const dlMap = new Map<string, number>();
-  const ackMap = new Map<string, number>();
-  for (const r of dlRows) dlMap.set(r.announcementId ?? '', r.cnt);
-  for (const r of ackRows) ackMap.set(r.announcementId ?? '', r.cnt);
+  const deliveredMap = new Map<string, number>();
+  const targetedMap = new Map<string, number>();
+  const confirmedMap = new Map<string, number>();
+  for (const r of deliveryRows) {
+    const id = r.announcementId ?? '';
+    targetedMap.set(id, (targetedMap.get(id) ?? 0) + r.cnt);
+    if (r.status === 'sent') deliveredMap.set(id, r.cnt);
+  }
+  for (const r of ackRows) confirmedMap.set(r.announcementId ?? '', r.cnt);
 
   return rows.map((r) => ({
     ...r,
-    deliveredCount: dlMap.get(r.id) ?? 0,
-    confirmedCount: ackMap.get(r.id) ?? 0,
+    deliveredCount: deliveredMap.get(r.id) ?? 0,
+    targetedCount: targetedMap.get(r.id) ?? 0,
+    confirmedCount: confirmedMap.get(r.id) ?? 0,
   }));
 }
 
