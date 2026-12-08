@@ -37,7 +37,33 @@ export function editTargets(
   return messageId && telegramEditable(originalSource, correctedSource) ? [messageId] : null;
 }
 
-/** Edits each message in place with its part of the corrected text; the markup goes on the last part. */
+/** Some parts were edited and a later one was refused, so the message now mixes old and new text. */
+export class PartialEditError extends Error {}
+
+const MAX_EDIT_WAIT_SECONDS = 30;
+
+async function editOnePart(token: string, body: Record<string, unknown>): Promise<string | null> {
+  for (let attempt = 0; ; attempt++) {
+    const res = await fetch(`https://api.telegram.org/bot${token}/editMessageText`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const data = (await res.json()) as Record<string, unknown>;
+    if (data['ok']) return null;
+    const retryAfter = Number((data['parameters'] as { retry_after?: unknown } | undefined)?.retry_after ?? 0);
+    if (res.status === 429 && attempt === 0 && retryAfter > 0 && retryAfter <= MAX_EDIT_WAIT_SECONDS) {
+      await new Promise((resolve) => setTimeout(resolve, retryAfter * 1000));
+      continue;
+    }
+    return String(data['description'] ?? '');
+  }
+}
+
+/**
+ * Edits each message in place with its part of the corrected text; the markup goes on the last part. Throws
+ * PartialEditError when a part fails after an earlier one was edited, so the caller can send the correction instead.
+ */
 export async function editTelegramParts(
   token: string,
   chatId: string,
@@ -47,19 +73,15 @@ export async function editTelegramParts(
 ): Promise<void> {
   const parts = splitTelegramHtml(sanitizeTelegramHtml(correctedSource));
   for (const [index, id] of ids.entries()) {
-    const res = await fetch(`https://api.telegram.org/bot${token}/editMessageText`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        chat_id: chatId,
-        message_id: parseInt(id, 10),
-        text: parts[index] ?? '',
-        parse_mode: 'HTML',
-        ...(markup && index === ids.length - 1 && { reply_markup: markup }),
-      }),
+    const reason = await editOnePart(token, {
+      chat_id: chatId,
+      message_id: parseInt(id, 10),
+      text: parts[index] ?? '',
+      parse_mode: 'HTML',
+      ...(markup && index === ids.length - 1 && { reply_markup: markup }),
     });
-    const data = (await res.json()) as Record<string, unknown>;
-    const reason = String(data['description'] ?? '');
-    if (!data['ok'] && !reason.includes('message is not modified')) throw new Error(`Telegram edit error: ${reason}`);
+    if (reason === null || reason.includes('message is not modified')) continue;
+    const message = `Telegram edit error: ${reason}`;
+    throw index > 0 ? new PartialEditError(message) : new Error(message);
   }
 }

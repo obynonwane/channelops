@@ -11,7 +11,13 @@ import { WebClient } from '@slack/web-api';
 import { decryptSecret } from '../db/index.js';
 import { connectionToken } from '../lib/telegram-token.js';
 import { ackStateFor } from '../lib/ack-token.js';
-import { buttonAfterCorrection, editTargets, editTelegramParts, type ReplyMarkup } from '../lib/telegram-edit.js';
+import {
+  buttonAfterCorrection,
+  editTargets,
+  editTelegramParts,
+  PartialEditError,
+  type ReplyMarkup,
+} from '../lib/telegram-edit.js';
 import { sendTelegramMessage } from '../senders/telegram.js';
 
 export type CorrectionJob = {
@@ -48,6 +54,45 @@ async function telegramEdit(
   return { ids, markup: buttonAfterCorrection(state) };
 }
 
+type CorrectionTarget = {
+  announcement: { source: string; requestAck: boolean };
+  correction: { announcementId: string; correctedSource: string; correctionType: string };
+  channel: { id: string; platform: string; externalId: string; partnerId: string | null };
+  conn: { meta: unknown };
+  row: { messageId: string | null; messageIds: string[] | null };
+};
+
+/** Edits the delivered message in place when it can, otherwise sends the correction as a new message. */
+async function correctChannel(db: Db, target: CorrectionTarget): Promise<'edited' | 'follow_up' | 'none'> {
+  const { announcement, correction, channel, conn, row } = target;
+  const meta = conn.meta as Record<string, unknown>;
+  const encryptedToken = connectionToken(channel.platform, meta) ?? '';
+  const type = correction.correctionType;
+  const wantsEdit = type === 'edit' || type === 'both';
+  const telegram = wantsEdit ? await telegramEdit(db, announcement, correction, channel, row) : null;
+  const canEdit = EDIT_PLATFORMS.has(channel.platform) && (channel.platform !== 'telegram' || telegram !== null);
+
+  if (canEdit && wantsEdit && row.messageId) {
+    const edit = {
+      platform: channel.platform,
+      encryptedToken,
+      channelId: channel.externalId,
+      messageId: row.messageId,
+    };
+    try {
+      await editMessage({ ...edit, telegram }, correction.correctedSource, meta);
+      return 'edited';
+    } catch (err) {
+      if (!(err instanceof PartialEditError)) throw err;
+      console.error(`Correction left channel ${channel.id} half edited; sending it as a new message:`, err);
+    }
+  }
+  const sendsNew = !canEdit || type === 'follow_up' || type === 'both' || !row.messageId || wantsEdit;
+  if (!sendsNew) return 'none';
+  await sendFollowUp(channel.platform, encryptedToken, channel.externalId, correction.correctedSource, meta);
+  return 'follow_up';
+}
+
 export async function processCorrection(data: CorrectionJob): Promise<void> {
   const db = createDb(process.env['DATABASE_URL']!);
   const { correctionId } = data;
@@ -78,44 +123,10 @@ export async function processCorrection(data: CorrectionJob): Promise<void> {
     });
     if (!conn) continue;
 
-    const connMeta = conn.meta as Record<string, unknown> | null;
-    const encryptedToken = connectionToken(channel.platform, connMeta) ?? '';
-    const correctionType = correction.correctionType;
-    const telegram = await telegramEdit(db, announcement, correction, channel, row);
     try {
-      if (
-        EDIT_PLATFORMS.has(channel.platform) &&
-        (channel.platform !== 'telegram' || telegram !== null) &&
-        (correctionType === 'edit' || correctionType === 'both') &&
-        row.messageId
-      ) {
-        await editMessage(
-          {
-            platform: channel.platform,
-            encryptedToken,
-            channelId: channel.externalId,
-            messageId: row.messageId,
-            telegram,
-          },
-          correction.correctedSource,
-          conn.meta as Record<string, unknown>,
-        );
-        editedCount++;
-      } else if (
-        !EDIT_PLATFORMS.has(channel.platform) ||
-        correctionType === 'follow_up' ||
-        correctionType === 'both' ||
-        !row.messageId
-      ) {
-        await sendFollowUp(
-          channel.platform,
-          encryptedToken,
-          channel.externalId,
-          correction.correctedSource,
-          conn.meta as Record<string, unknown>,
-        );
-        followUpCount++;
-      }
+      const outcome = await correctChannel(db, { announcement, correction, channel, conn, row });
+      if (outcome === 'edited') editedCount++;
+      else if (outcome === 'follow_up') followUpCount++;
     } catch (err) {
       console.error(`Correction dispatch failed for channel ${channel.id}:`, err);
       // Continue to other channels — partial failures are acceptable
