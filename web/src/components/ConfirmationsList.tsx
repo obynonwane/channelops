@@ -6,12 +6,13 @@ const when = (iso: string) =>
 /** Who has confirmed an announcement and who has not. Shown only when partners were asked to confirm. */
 export default function ConfirmationsList({ acks }: { acks: AnnouncementAck[] }) {
   if (acks.length === 0) return null;
+  const asked = acks.filter((a) => a.status !== 'opted_out');
   const confirmed = acks.filter((a) => a.status === 'acknowledged').length;
   const partners = (n: number) => `${n} partner${n === 1 ? '' : 's'}`;
   const heading =
-    confirmed === acks.length
-      ? `All ${acks.length} ${acks.length === 1 ? 'partner has' : 'partners have'} confirmed`
-      : `${confirmed} of ${partners(acks.length)} have confirmed`;
+    asked.length > 0 && confirmed === asked.length
+      ? `All ${asked.length} ${asked.length === 1 ? 'partner has' : 'partners have'} confirmed`
+      : `${confirmed} of ${partners(asked.length)} have confirmed`;
   return (
     <section style={{ marginBottom: 32 }}>
       <h2
@@ -48,7 +49,9 @@ export default function ConfirmationsList({ acks }: { acks: AnnouncementAck[] })
                 ✓ Confirmed{a.acknowledgedAt ? ` ${when(a.acknowledgedAt)}` : ''}
               </span>
             ) : (
-              <span style={{ color: 'var(--color-text-secondary)' }}>Waiting for confirmation</span>
+              <span style={{ color: 'var(--color-text-secondary)' }}>
+                {a.status === 'opted_out' ? 'Opted out' : 'Waiting for confirmation'}
+              </span>
             )}
           </li>
         ))}

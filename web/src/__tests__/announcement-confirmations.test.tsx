@@ -3,7 +3,11 @@ import { render, screen } from '@testing-library/react';
 import ConfirmationsList from '../components/ConfirmationsList';
 import { sendSummary } from '../lib/send-summary';
 
-const ack = (partnerName: string, status: 'pending' | 'acknowledged', acknowledgedAt: string | null = null) => ({
+const ack = (
+  partnerName: string,
+  status: 'pending' | 'acknowledged' | 'opted_out',
+  acknowledgedAt: string | null = null,
+) => ({
   id: partnerName,
   partnerId: partnerName,
   partnerName,
@@ -40,7 +44,25 @@ describe('ConfirmationsList', () => {
   });
 });
 
+describe('ConfirmationsList opt-outs', () => {
+  it('shows an opted-out partner as such and leaves them out of the count', () => {
+    render(
+      <ConfirmationsList
+        acks={[ack('Northwind', 'acknowledged', '2026-12-08T10:00:00Z'), ack('Contoso', 'opted_out')]}
+      />,
+    );
+    expect(screen.getByText('Opted out')).toBeTruthy();
+    expect(screen.getByText('All 1 partner has confirmed')).toBeTruthy();
+  });
+});
+
 describe('sendSummary', () => {
+  it('says so when no channel was targeted', () => {
+    expect(sendSummary({ sent: 0, failed: 0, total: 0 })).toEqual({
+      tone: 'warning',
+      text: 'No channels were targeted',
+    });
+  });
   it('is a success when every channel got it', () => {
     expect(sendSummary({ sent: 4, failed: 0, total: 4 })).toEqual({ tone: 'success', text: 'Sent to all 4 channels' });
   });

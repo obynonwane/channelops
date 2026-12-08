@@ -384,7 +384,7 @@ If any page or component changed:
 - Start `cd web && npm run dev`
 - Open the page in the browser and verify the golden path works
 - Check for visual regressions on adjacent pages
-- The app is light-only (it has no dark theme), so check light mode, and use the CSS variables from `globals.css` (no hardcoded `rgba`, no undefined variables, no dark-theme Tailwind colours such as `text-slate-300` on a light page). Check dark mode again only once a dark theme exists
+- The app screens (`web/src/app/(app)`) are light-only, with no dark theme, so check light mode (the landing page's dark scenes and the shadcn `dark:` classes in `components/ui` are not part of this rule), and use the CSS variables from `globals.css` (no hardcoded `rgba`, no undefined variables, no dark-theme Tailwind colours such as `text-slate-300` on a light page). Check dark mode again only once a dark theme exists
 
 ### 7. Commit
 Commit message format:

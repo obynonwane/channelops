@@ -9,6 +9,7 @@ type NotifPref = {
   label: string;
   desc: string;
   defaultOn: boolean;
+  comingSoon?: boolean;
 };
 
 const EMAIL_PREFS: NotifPref[] = [
@@ -43,6 +44,7 @@ const EMAIL_PREFS: NotifPref[] = [
     label: 'Weekly digest',
     desc: 'Summary of sends, reminders, and partner activity',
     defaultOn: false,
+    comingSoon: true,
   },
 ];
 
@@ -54,11 +56,13 @@ const card: React.CSSProperties = {
   overflow: 'hidden',
 };
 
-function Toggle({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) {
+function Toggle({ on, onChange, disabled }: { on: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   return (
     <button
+      type="button"
       role="switch"
       aria-checked={on}
+      disabled={disabled}
       onClick={() => onChange(!on)}
       style={{
         width: 40,
@@ -103,6 +107,8 @@ export default function NotificationsPage() {
   const [saved, setSaved] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [savedEvents, setSavedEvents] = useState<string[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState(false);
 
   // Push notifications
   const [pushSupported, setPushSupported] = useState(false);
@@ -116,8 +122,9 @@ export default function NotificationsPage() {
       .then(({ preferences }) => {
         setSavedEvents(preferences.emailOn);
         setPrefs((prev) => ({ ...prev, ...prefsFromEvents(preferences.emailOn) }));
+        setLoaded(true);
       })
-      .catch(() => {});
+      .catch(() => setLoadError(true));
   }, []);
 
   useEffect(() => {
@@ -247,10 +254,21 @@ export default function NotificationsPage() {
               }}
             >
               <div>
-                <p style={{ margin: 0, fontSize: 13, fontWeight: 500 }}>{p.label}</p>
+                <p style={{ margin: 0, fontSize: 13, fontWeight: 500 }}>
+                  {p.label}
+                  {p.comingSoon && (
+                    <span style={{ marginLeft: 8, fontSize: 11, color: 'var(--color-text-secondary)' }}>
+                      Coming soon
+                    </span>
+                  )}
+                </p>
                 <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--color-text-secondary)' }}>{p.desc}</p>
               </div>
-              <Toggle on={prefs[p.key] ?? p.defaultOn} onChange={(v) => toggle(p.key, v)} />
+              <Toggle
+                on={p.comingSoon ? false : (prefs[p.key] ?? p.defaultOn)}
+                onChange={(v) => toggle(p.key, v)}
+                disabled={p.comingSoon === true || !loaded}
+              />
             </div>
           ))}
         </div>
@@ -347,6 +365,11 @@ export default function NotificationsPage() {
           </div>
         )}
 
+        {loadError && (
+          <p role="alert" style={{ margin: '0 0 12px', fontSize: 13, color: 'var(--color-error)' }}>
+            Your saved choices could not be loaded, so they cannot be changed right now. Please reload the page.
+          </p>
+        )}
         {saveError && (
           <p role="alert" style={{ margin: '0 0 12px', fontSize: 13, color: 'var(--color-error)' }}>
             {saveError}
@@ -354,7 +377,7 @@ export default function NotificationsPage() {
         )}
         <button
           type="submit"
-          disabled={saving}
+          disabled={saving || !loaded}
           className="btn btn-primary"
           style={{ padding: '10px 24px', fontSize: 13 }}
         >

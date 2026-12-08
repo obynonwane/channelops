@@ -407,9 +407,9 @@ type ChannelHealthItem = { id: string; name: string; platform: string; status?: 
 function ConnectionHealthStrip({ items }: { items: ChannelHealthItem[] }) {
   if (items.length === 0) return null;
   const unhealthy = items.filter(isUnhealthy);
-  const color = unhealthy.length > 0 ? '#DC2626' : '#059669';
-  const bg = unhealthy.length > 0 ? 'rgba(220,38,38,0.06)' : 'rgba(5,150,105,0.05)';
-  const border = unhealthy.length > 0 ? 'rgba(220,38,38,0.2)' : 'rgba(5,150,105,0.15)';
+  const color = unhealthy.length > 0 ? 'var(--color-warning)' : 'var(--color-success)';
+  const bg = unhealthy.length > 0 ? 'var(--color-warning-light)' : 'var(--color-success-light)';
+  const border = color;
 
   return (
     <div
@@ -429,7 +429,10 @@ function ConnectionHealthStrip({ items }: { items: ChannelHealthItem[] }) {
         <div style={{ width: 8, height: 8, borderRadius: '50%', background: color }} />
         <span style={{ fontSize: 13, fontWeight: 600, color }}>
           {unhealthy.length > 0
-            ? `${unhealthy.length} channel${unhealthy.length > 1 ? 's' : ''} need attention`
+            ? `${unhealthy.length} of ${items.length} channels need attention: ${unhealthy
+                .slice(0, 3)
+                .map((c) => c.name)
+                .join(', ')}${unhealthy.length > 3 ? ' and more' : ''}`
             : `All ${items.length} channel${items.length > 1 ? 's' : ''} connected`}
         </span>
       </div>

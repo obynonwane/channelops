@@ -882,7 +882,11 @@ export default function IntegrationsPage() {
                         <span className="text-xs" style={{ color: 'var(--color-text-secondary)' }}>
                           {ch.env}
                         </span>
-                        <ChannelStatus healthStatus={ch.healthStatus} disconnectedAt={ch.disconnectedAt} />
+                        <ChannelStatus
+                          healthStatus={ch.healthStatus}
+                          disconnectedAt={ch.disconnectedAt}
+                          showReconnect={false}
+                        />
                       </p>
                     ))}
                 </div>

@@ -49,4 +49,15 @@ describe('ChannelStatus', () => {
     render(<ChannelStatus />);
     expect(screen.getByText('Connected')).toBeTruthy();
   });
+
+  it('shows Checking, not Connected, while a channel is still being checked', () => {
+    render(<ChannelStatus healthStatus="pending" />);
+    expect(screen.getByText('Checking')).toBeTruthy();
+    expect(screen.queryByText('Connected')).toBeNull();
+  });
+
+  it('can hide the Reconnect link on the page it points to', () => {
+    render(<ChannelStatus healthStatus="disconnected" showReconnect={false} />);
+    expect(screen.queryByText('Reconnect')).toBeNull();
+  });
 });
