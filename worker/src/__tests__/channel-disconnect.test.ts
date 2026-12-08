@@ -12,7 +12,7 @@ vi.mock('../db/index.js', () => ({
 import { markChannelDisconnected, recordFailedSend } from '../lib/channel-disconnect.js';
 import { DeadChannelError } from '../lib/send-errors.js';
 
-const channel = { id: 'ch-1', orgId: 'org-1', name: 'Ops', platform: 'telegram' };
+const channel = { id: 'ch-1', orgId: 'org-1', name: 'Ops', platform: 'telegram', platformConnectionId: 'pc-1' };
 
 function fakeDb(previousStatus: string | undefined) {
   const onConflictDoUpdate = vi.fn().mockResolvedValue([]);

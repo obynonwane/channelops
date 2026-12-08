@@ -22,12 +22,22 @@ describe('checkSlackChannel', () => {
     await expect(checkSlackChannel('xoxb', 'C1')).resolves.toBe('gone');
   });
 
-  it('is gone when Slack cannot find the channel', async () => {
+  it('is gone when Slack cannot find the channel and the app can read both kinds of channel', async () => {
     mockFetch.mockResolvedValueOnce(answer({ ok: false, error: 'channel_not_found' }));
-    await expect(checkSlackChannel('xoxb', 'C1')).resolves.toBe('gone');
+    await expect(checkSlackChannel('xoxb', 'C1', ['channels:read', 'groups:read'])).resolves.toBe('gone');
   });
 
-  it.each(['missing_scope', 'ratelimited', 'internal_error'])('is unknown for %s', async (error) => {
+  it('does not call a channel gone when the app cannot read private channels, because Slack answers the same for those', async () => {
+    mockFetch.mockResolvedValueOnce(answer({ ok: false, error: 'channel_not_found' }));
+    await expect(checkSlackChannel('xoxb', 'C1', ['channels:read'])).resolves.toBe('unchecked');
+  });
+
+  it('cannot check a channel when the app lacks the permission', async () => {
+    mockFetch.mockResolvedValueOnce(answer({ ok: false, error: 'missing_scope' }));
+    await expect(checkSlackChannel('xoxb', 'C1')).resolves.toBe('unchecked');
+  });
+
+  it.each(['ratelimited', 'internal_error'])('is unknown for %s', async (error) => {
     mockFetch.mockResolvedValueOnce(answer({ ok: false, error }));
     await expect(checkSlackChannel('xoxb', 'C1')).resolves.toBe('unknown');
   });
@@ -35,6 +45,15 @@ describe('checkSlackChannel', () => {
   it('is unknown when the call fails', async () => {
     mockFetch.mockRejectedValueOnce(new Error('network timeout'));
     await expect(checkSlackChannel('xoxb', 'C1')).resolves.toBe('unknown');
+  });
+
+  it('gives up on a call that hangs', async () => {
+    mockFetch.mockResolvedValueOnce(answer({ ok: true, channel: { is_archived: false } }));
+    await checkSlackChannel('xoxb', 'C1');
+    expect((mockFetch.mock.calls[0]![1] as RequestInit).signal).toBeInstanceOf(AbortSignal);
+    mockFetch.mockResolvedValueOnce(answer({ ok: true }));
+    await checkTelegramChat('TOKEN', '-100');
+    expect((mockFetch.mock.calls[1]![1] as RequestInit).signal).toBeInstanceOf(AbortSignal);
   });
 
   it('asks about the channel with the token in a header, not in the address', async () => {

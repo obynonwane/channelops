@@ -116,7 +116,8 @@ async function channelVerdict(
 ): Promise<ChannelVerdict> {
   if (channel.platform === 'slack') {
     const token = typeof meta?.['token'] === 'string' ? decryptSecret(meta['token']) : '';
-    return checkSlackChannel(token, channel.externalId);
+    const granted = Array.isArray(meta?.['grantedScopes']) ? (meta['grantedScopes'] as string[]) : [];
+    return checkSlackChannel(token, channel.externalId, granted);
   }
   if (channel.platform === 'telegram') {
     const own = telegramBotToken(meta);

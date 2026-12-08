@@ -211,11 +211,15 @@ describe('processChannelHealth: the channel itself', () => {
   });
 
   it('sends no second notice when an archived channel was already disconnected', async () => {
+    mockDb.query.platformConnections.findFirst.mockResolvedValue(
+      makeConn({ grantedScopes: ['channels:read', 'groups:read'] }),
+    );
     mockDb.query.channelHealth.findFirst.mockResolvedValue({ status: 'disconnected' });
     mockFetch
       .mockResolvedValueOnce(answer({ ok: true }))
       .mockResolvedValueOnce(answer({ ok: false, error: 'channel_not_found' }));
     await processChannelHealth({ channelId: 'ch-1' });
+    expect(insertedStatus()).toBe('disconnected');
     expect(emitWebhookEvent).not.toHaveBeenCalled();
     expect(notifyOrgAdmins).not.toHaveBeenCalled();
   });
@@ -233,9 +237,18 @@ describe('processChannelHealth: the channel itself', () => {
     mockDb.query.channelHealth.findFirst.mockResolvedValue({ status: 'disconnected' });
     mockFetch
       .mockResolvedValueOnce(answer({ ok: true }))
-      .mockResolvedValueOnce(answer({ ok: false, error: 'missing_scope' }));
+      .mockResolvedValueOnce(answer({ ok: false, error: 'ratelimited' }));
     await processChannelHealth({ channelId: 'ch-1' });
     expect(mockDb.insert).not.toHaveBeenCalled();
+  });
+
+  it('falls back to the token check when the app cannot check channels, so a short outage heals', async () => {
+    mockDb.query.channelHealth.findFirst.mockResolvedValue({ status: 'disconnected' });
+    mockFetch
+      .mockResolvedValueOnce(answer({ ok: true }))
+      .mockResolvedValueOnce(answer({ ok: false, error: 'missing_scope' }));
+    await processChannelHealth({ channelId: 'ch-1' });
+    expect(insertedStatus()).toBe('connected');
   });
 
   it('marks a Telegram channel disconnected when the bot was removed from the group', async () => {

@@ -1,8 +1,14 @@
 import { deadTelegramChat } from './send-errors.js';
 import { makePacer } from './pace.js';
 
-/** `unknown` means the platform did not give a clear answer, so the state must not change. */
-export type ChannelVerdict = 'healthy' | 'gone' | 'unknown';
+/**
+ * `unknown`: the platform did not give a clear answer, so the state must not change.
+ * `unchecked`: the channel cannot be checked at all (the app lacks the permission), so only the token check counts.
+ */
+export type ChannelVerdict = 'healthy' | 'gone' | 'unknown' | 'unchecked';
+
+const CHECK_TIMEOUT_MS = 10_000;
+const SLACK_READ_SCOPES = ['channels:read', 'groups:read'];
 
 const pace = makePacer(20);
 
@@ -14,18 +20,30 @@ async function readJson(res: Response): Promise<Record<string, unknown> | null> 
   }
 }
 
-export async function checkSlackChannel(token: string, channelId: string): Promise<ChannelVerdict> {
+/** `channel_not_found` also comes back for a private channel the app is not allowed to see, so it counts only when the app can read both kinds. */
+function slackFailure(error: unknown, grantedScopes: string[]): ChannelVerdict {
+  if (error === 'missing_scope') return 'unchecked';
+  if (error !== 'channel_not_found') return 'unknown';
+  return SLACK_READ_SCOPES.every((scope) => grantedScopes.includes(scope)) ? 'gone' : 'unchecked';
+}
+
+export async function checkSlackChannel(
+  token: string,
+  channelId: string,
+  grantedScopes: string[] = [],
+): Promise<ChannelVerdict> {
   try {
     await pace();
     const res = await fetch(`https://slack.com/api/conversations.info?channel=${encodeURIComponent(channelId)}`, {
       headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
     });
     const body = await readJson(res);
     if (!body) return 'unknown';
     if (body['ok'] === true) {
       return (body['channel'] as { is_archived?: boolean } | undefined)?.is_archived ? 'gone' : 'healthy';
     }
-    return body['error'] === 'channel_not_found' ? 'gone' : 'unknown';
+    return slackFailure(body['error'], grantedScopes);
   } catch {
     return 'unknown';
   }
@@ -34,7 +52,9 @@ export async function checkSlackChannel(token: string, channelId: string): Promi
 export async function checkTelegramChat(botToken: string, chatId: string): Promise<ChannelVerdict> {
   try {
     await pace();
-    const res = await fetch(`https://api.telegram.org/bot${botToken}/getChat?chat_id=${encodeURIComponent(chatId)}`);
+    const res = await fetch(`https://api.telegram.org/bot${botToken}/getChat?chat_id=${encodeURIComponent(chatId)}`, {
+      signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
+    });
     const body = await readJson(res);
     if (!body) return 'unknown';
     if (body['ok'] === true) return 'healthy';

@@ -9,7 +9,7 @@ type Db = ReturnType<typeof createDb>;
 
 export interface DisconnectedChannel {
   id: string;
-  platformConnectionId?: string;
+  platformConnectionId: string;
   orgId: string;
   name: string;
   platform: string;
@@ -54,12 +54,14 @@ export async function recordFailedSend(
     .set({ status: 'failed', error: err instanceof Error ? err.message : String(err) })
     .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channel.id)));
   if (!isDeadChannel(err)) return false;
-  if (err.scope === 'connection' && channel.platformConnectionId) {
+  if (err.scope === 'connection') {
     await db
       .update(platformConnections)
       .set({ status: 'revoked' })
       .where(eq(platformConnections.id, channel.platformConnectionId))
-      .catch(() => {});
+      .catch((revokeErr: unknown) =>
+        console.error('[channel-disconnect] could not mark the connection revoked:', revokeErr),
+      );
   }
   await markChannelDisconnected(db, channel).catch((markErr: unknown) =>
     console.error('[channel-disconnect] could not mark the channel disconnected:', markErr),
