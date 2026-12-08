@@ -51,5 +51,12 @@ Method: local api and web, throwaway Postgres, seeded data (one active and one d
 | 23 | "Format for all channels" is disabled with no reason given | Low |
 | 24 | The setup checklist box sits on top of the sidebar menu and hides items under Tools | Medium |
 
+## Whole app (from `globals.css`)
+
+| # | Finding | Severity |
+|---|---|---|
+| 25 | There is no dark theme: no `prefers-color-scheme` rule or theme switch in `web/src`. The dark parts are the sidebar and the landing page scenes only. CLAUDE.md asks for a light and dark check on every UI change, which cannot be done today. Decision needed from the owner: build a dark theme, or change the rule | Decision |
+| 26 | Two palettes are in use. The app tokens (`--color-brand` #C84000, `--color-text-*`) and a second set of shadcn tokens (`--primary` indigo). The blue gradient buttons (item 5) come from the second set. Pale connection names (item 1) look like `--color-text-disabled` (#94A3B8) used for live data | High |
+
 ## Not yet looked at
 Partners, partner detail, dashboard, onboarding, branding, notifications, BYOK, the Slack Disconnect confirmation, and dark mode on every screen.
