@@ -1,8 +1,9 @@
 'use client';
 
+import ChannelStatus from '../../../../components/ChannelStatus';
 import React, { useEffect, useState, useCallback } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { connectors, managedBots, type ManagedBotRequest } from '../../../../lib/api';
+import { connectors, managedBots, type ManagedBotRequest, type TelegramChannelSummary } from '../../../../lib/api';
 import { TelegramAddByChatId } from './telegram-add-by-chat-id';
 
 async function connectWhatsApp(accountSid: string, authToken: string): Promise<void> {
@@ -135,7 +136,11 @@ export default function IntegrationsPage() {
   const [tgInviteLoading, setTgInviteLoading] = useState(false);
   const [tgInviteError, setTgInviteError] = useState('');
   const [tgConns, setTgConns] = useState<
-    { id: string; name: string; channels: { id: string; name: string; env: string }[] }[]
+    {
+      id: string;
+      name: string;
+      channels: TelegramChannelSummary[];
+    }[]
   >([]);
   const [tgStep, setTgStep] = useState<'idle' | 'waiting' | 'done'>('idle');
   const [tgWaitSeconds, setTgWaitSeconds] = useState(0);
@@ -868,9 +873,20 @@ export default function IntegrationsPage() {
                   {tgConns
                     .flatMap((c) => c.channels)
                     .map((ch) => (
-                      <p key={ch.id} className="text-sm text-slate-300">
-                        ✓ {ch.name}
-                        <span className="ml-2 text-xs text-slate-500">{ch.env}</span>
+                      <p
+                        key={ch.id}
+                        className="text-sm flex flex-wrap items-center gap-x-3"
+                        style={{ color: 'var(--color-text)' }}
+                      >
+                        <span className="font-medium">{ch.name}</span>
+                        <span className="text-xs" style={{ color: 'var(--color-text-secondary)' }}>
+                          {ch.env}
+                        </span>
+                        <ChannelStatus
+                          healthStatus={ch.healthStatus}
+                          disconnectedAt={ch.disconnectedAt}
+                          showReconnect={false}
+                        />
                       </p>
                     ))}
                 </div>

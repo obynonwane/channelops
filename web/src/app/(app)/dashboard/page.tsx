@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { isUnhealthy } from '../../../lib/channel-health';
 import { stats, auth, partners, channels as channelsApi, type DashboardStats } from '../../../lib/api';
 import { useSpace } from '../../../contexts/SpaceContext';
 import NeedsYou from '../../../components/NeedsYou';
@@ -401,14 +402,14 @@ function QuickActionCard({
   );
 }
 
-type ChannelHealthItem = { id: string; name: string; platform: string; status?: string };
+type ChannelHealthItem = { id: string; name: string; platform: string; status?: string; healthStatus?: string };
 
 function ConnectionHealthStrip({ items }: { items: ChannelHealthItem[] }) {
   if (items.length === 0) return null;
-  const unhealthy = items.filter((c) => c.status === 'circuit_open' || c.status === 'failing' || c.status === 'error');
-  const color = unhealthy.length > 0 ? '#DC2626' : '#059669';
-  const bg = unhealthy.length > 0 ? 'rgba(220,38,38,0.06)' : 'rgba(5,150,105,0.05)';
-  const border = unhealthy.length > 0 ? 'rgba(220,38,38,0.2)' : 'rgba(5,150,105,0.15)';
+  const unhealthy = items.filter(isUnhealthy);
+  const color = unhealthy.length > 0 ? 'var(--color-warning)' : 'var(--color-success)';
+  const bg = unhealthy.length > 0 ? 'var(--color-warning-light)' : 'var(--color-success-light)';
+  const border = color;
 
   return (
     <div
@@ -428,7 +429,10 @@ function ConnectionHealthStrip({ items }: { items: ChannelHealthItem[] }) {
         <div style={{ width: 8, height: 8, borderRadius: '50%', background: color }} />
         <span style={{ fontSize: 13, fontWeight: 600, color }}>
           {unhealthy.length > 0
-            ? `${unhealthy.length} channel${unhealthy.length > 1 ? 's' : ''} need attention`
+            ? `${unhealthy.length} of ${items.length} channels need attention: ${unhealthy
+                .slice(0, 3)
+                .map((c) => c.name)
+                .join(', ')}${unhealthy.length > 3 ? ' and more' : ''}`
             : `All ${items.length} channel${items.length > 1 ? 's' : ''} connected`}
         </span>
       </div>
@@ -450,7 +454,7 @@ function ConnectionHealthStrip({ items }: { items: ChannelHealthItem[] }) {
       )}
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginLeft: 'auto' }}>
         {items.slice(0, 8).map((c) => {
-          const isOk = c.status !== 'circuit_open' && c.status !== 'failing' && c.status !== 'error';
+          const isOk = !isUnhealthy(c);
           return (
             <span
               key={c.id}
@@ -772,7 +776,7 @@ export default function DashboardPage() {
         />
         <StatCard
           label="Channels Connected"
-          value={s.channelsConnected}
+          value={channelItems.length > 0 ? channelItems.filter((c) => !isUnhealthy(c)).length : s.channelsConnected}
           loading={loading}
           href="/channels"
           accent="#EFF6FF"

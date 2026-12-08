@@ -63,6 +63,7 @@ export type Announcement = {
   createdAt: string;
   sendAt: string | null;
   deliveredCount?: number;
+  targetedCount?: number;
   confirmedCount?: number;
 };
 
@@ -135,6 +136,8 @@ export const announcements = {
 
   delivery: (id: string) => req<{ delivery: DeliveryRow[] }>(`/api/announcements/${id}/delivery`),
 
+  acks: (id: string) => req<{ acks: AnnouncementAck[] }>(`/api/announcements/${id}/acks`),
+
   retrySmsFailedSends: (id: string) =>
     req<{ retried: number }>(`/api/announcements/${id}/retry-sms-failed`, { method: 'POST' }),
 };
@@ -147,6 +150,9 @@ export type Channel = {
   platform: string;
   env: string;
   externalId: string;
+  healthStatus?: 'connected' | 'disconnected';
+  disconnectedAt?: string | null;
+  lastCheckedAt?: string | null;
 };
 
 export type DeliveryRow = {
@@ -159,6 +165,23 @@ export type DeliveryRow = {
   error: string | null;
   attemptCount: number;
   channel: Channel;
+};
+
+export type AnnouncementAck = {
+  id: string;
+  partnerId: string;
+  partnerName: string;
+  status: 'pending' | 'acknowledged' | 'opted_out';
+  acknowledgedAt: string | null;
+  platform: string | null;
+};
+
+export type TelegramChannelSummary = {
+  id: string;
+  name: string;
+  env: string;
+  healthStatus?: string;
+  disconnectedAt?: string | null;
 };
 
 export const channels = {
@@ -215,7 +238,7 @@ export const connectors = {
         `/api/connectors/telegram/pending/${code}`,
       ),
     connections: () =>
-      req<{ connections: { id: string; name: string; channels: { id: string; name: string; env: string }[] }[] }>(
+      req<{ connections: { id: string; name: string; channels: TelegramChannelSummary[] }[] }>(
         '/api/connectors/telegram/connections',
       ),
     addChannel: (body: { chatId: string; chatName: string; env: 'live' | 'test' }) =>

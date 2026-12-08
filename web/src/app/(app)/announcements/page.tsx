@@ -60,12 +60,20 @@ function SkeletonRows() {
   );
 }
 
+/** "3 of 4 channels" when some did not arrive, "3 channels" when all did. */
+function channelsText(row: Announcement): string {
+  const delivered = row.deliveredCount ?? 0;
+  const targeted = row.targetedCount ?? delivered;
+  const word = targeted === 1 ? 'channel' : 'channels';
+  return targeted > delivered ? `${delivered} of ${targeted} ${word}` : `${delivered} ${word}`;
+}
+
 function DeliveryLine({ row }: { row: Announcement }) {
   if (row.status !== 'sent' || typeof row.deliveredCount !== 'number') return null;
   const confirmed = row.confirmedCount ?? 0;
   return (
     <span className="block sm:hidden" style={{ fontSize: 12, fontWeight: 400, color: 'var(--color-text-secondary)' }}>
-      {row.deliveredCount} channel{row.deliveredCount !== 1 ? 's' : ''}
+      {channelsText(row)}
       {confirmed > 0 ? ` · ${confirmed} confirmed` : ''}
     </span>
   );
@@ -194,7 +202,7 @@ export default function AnnouncementsPage() {
                     >
                       {r.status === 'sent' && typeof r.deliveredCount === 'number' ? (
                         <span>
-                          {r.deliveredCount} channel{r.deliveredCount !== 1 ? 's' : ''}
+                          {channelsText(r)}
                           {(r.confirmedCount ?? 0) > 0 && (
                             <span style={{ color: 'var(--color-brand)', marginLeft: 6 }}>
                               · {r.confirmedCount} confirmed

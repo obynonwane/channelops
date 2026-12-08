@@ -65,18 +65,35 @@ export async function getChannelsBySpace(db: Db, spaceId: string, orgId: string,
   ];
 
   const rows = await db
-    .select({ channel: channels })
+    .select({ channel: channels, ...healthColumns() })
     .from(channelSpaceAssignments)
     .innerJoin(channels, eq(channelSpaceAssignments.channelId, channels.id))
+    .leftJoin(channelHealth, eq(channelHealth.channelId, channels.id))
     .where(and(...conditions));
 
-  return rows.map((r) => r.channel);
+  return rows.map(({ channel, ...health }) => ({ ...channel, ...withHealth(health) }));
 }
 
+const healthColumns = () => ({
+  healthStatus: channelHealth.status,
+  disconnectedAt: channelHealth.disconnectedAt,
+  lastCheckedAt: channelHealth.lastCheckedAt,
+});
+
+/** A channel nobody has checked yet has no health row and reads connected. */
+const withHealth = <T extends { healthStatus: string | null }>(row: T) => ({
+  ...row,
+  healthStatus: row.healthStatus ?? 'connected',
+});
+
+/** Channels with their health; a channel nobody has checked yet reads connected. */
 export async function getChannelsByOrg(db: Db, orgId: string) {
-  return db.query.channels.findMany({
-    where: eq(channels.orgId, orgId),
-  });
+  const rows = await db
+    .select({ channel: channels, ...healthColumns() })
+    .from(channels)
+    .leftJoin(channelHealth, eq(channelHealth.channelId, channels.id))
+    .where(eq(channels.orgId, orgId));
+  return rows.map(({ channel, ...health }) => ({ ...channel, ...withHealth(health) }));
 }
 
 export async function getChannelsByPlatformConnection(db: Db, platformConnectionId: string) {
@@ -243,10 +260,18 @@ export async function findChannelByExternalId(db: Db, orgId: string, platform: P
 }
 
 export async function listChannelSummariesByConnection(db: Db, platformConnectionId: string) {
-  return db
-    .select({ id: channels.id, name: channels.name, env: channels.env, externalId: channels.externalId })
+  const rows = await db
+    .select({
+      id: channels.id,
+      name: channels.name,
+      env: channels.env,
+      externalId: channels.externalId,
+      ...healthColumns(),
+    })
     .from(channels)
+    .leftJoin(channelHealth, eq(channelHealth.channelId, channels.id))
     .where(eq(channels.platformConnectionId, platformConnectionId));
+  return rows.map(withHealth);
 }
 
 /** Cross-organisation: every channel on the platform with this external id. */

@@ -1,18 +1,26 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { push as pushApi } from '@/lib/api';
+import { push as pushApi, notificationPreferences } from '@/lib/api';
+import { prefsFromEvents, eventsFromPrefs } from '@/lib/notification-events';
 
 type NotifPref = {
   key: string;
   label: string;
   desc: string;
   defaultOn: boolean;
+  comingSoon?: boolean;
 };
 
 const EMAIL_PREFS: NotifPref[] = [
   { key: 'send_success', label: 'Send success', desc: 'When all channels in a send are delivered', defaultOn: true },
   { key: 'send_failure', label: 'Send failures', desc: 'When one or more channels fail to deliver', defaultOn: true },
+  {
+    key: 'channel_disconnected',
+    label: 'Channel disconnected',
+    desc: 'When a Slack, Telegram or other channel can no longer be sent to',
+    defaultOn: true,
+  },
   {
     key: 'approval_needed',
     label: 'Approval needed',
@@ -36,6 +44,7 @@ const EMAIL_PREFS: NotifPref[] = [
     label: 'Weekly digest',
     desc: 'Summary of sends, reminders, and partner activity',
     defaultOn: false,
+    comingSoon: true,
   },
 ];
 
@@ -47,11 +56,13 @@ const card: React.CSSProperties = {
   overflow: 'hidden',
 };
 
-function Toggle({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) {
+function Toggle({ on, onChange, disabled }: { on: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   return (
     <button
+      type="button"
       role="switch"
       aria-checked={on}
+      disabled={disabled}
       onClick={() => onChange(!on)}
       style={{
         width: 40,
@@ -94,12 +105,27 @@ export default function NotificationsPage() {
   const [slackChannel, setSlackChannel] = useState('#channelops-alerts');
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  const [savedEvents, setSavedEvents] = useState<string[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState(false);
 
   // Push notifications
   const [pushSupported, setPushSupported] = useState(false);
   const [pushEnabled, setPushEnabled] = useState(false);
   const [pushLoading, setPushLoading] = useState(false);
   const [pushError, setPushError] = useState('');
+
+  useEffect(() => {
+    notificationPreferences
+      .get()
+      .then(({ preferences }) => {
+        setSavedEvents(preferences.emailOn);
+        setPrefs((prev) => ({ ...prev, ...prefsFromEvents(preferences.emailOn) }));
+        setLoaded(true);
+      })
+      .catch(() => setLoadError(true));
+  }, []);
 
   useEffect(() => {
     setPushSupported('serviceWorker' in navigator && 'PushManager' in window);
@@ -154,10 +180,17 @@ export default function NotificationsPage() {
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
-    await new Promise((r) => setTimeout(r, 400));
-    setSaving(false);
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
+    setSaveError('');
+    try {
+      const { preferences } = await notificationPreferences.update({ emailOn: eventsFromPrefs(prefs, savedEvents) });
+      setSavedEvents(preferences.emailOn);
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2000);
+    } catch {
+      setSaveError('Your changes were not saved. Please try again.');
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -221,10 +254,21 @@ export default function NotificationsPage() {
               }}
             >
               <div>
-                <p style={{ margin: 0, fontSize: 13, fontWeight: 500 }}>{p.label}</p>
+                <p style={{ margin: 0, fontSize: 13, fontWeight: 500 }}>
+                  {p.label}
+                  {p.comingSoon && (
+                    <span style={{ marginLeft: 8, fontSize: 11, color: 'var(--color-text-secondary)' }}>
+                      Coming soon
+                    </span>
+                  )}
+                </p>
                 <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--color-text-secondary)' }}>{p.desc}</p>
               </div>
-              <Toggle on={prefs[p.key] ?? p.defaultOn} onChange={(v) => toggle(p.key, v)} />
+              <Toggle
+                on={p.comingSoon ? false : (prefs[p.key] ?? p.defaultOn)}
+                onChange={(v) => toggle(p.key, v)}
+                disabled={p.comingSoon === true || !loaded}
+              />
             </div>
           ))}
         </div>
@@ -321,9 +365,19 @@ export default function NotificationsPage() {
           </div>
         )}
 
+        {loadError && (
+          <p role="alert" style={{ margin: '0 0 12px', fontSize: 13, color: 'var(--color-error)' }}>
+            Your saved choices could not be loaded, so they cannot be changed right now. Please reload the page.
+          </p>
+        )}
+        {saveError && (
+          <p role="alert" style={{ margin: '0 0 12px', fontSize: 13, color: 'var(--color-error)' }}>
+            {saveError}
+          </p>
+        )}
         <button
           type="submit"
-          disabled={saving}
+          disabled={saving || !loaded}
           className="btn btn-primary"
           style={{ padding: '10px 24px', fontSize: 13 }}
         >
