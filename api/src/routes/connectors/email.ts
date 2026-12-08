@@ -13,6 +13,7 @@ import {
 } from '../../repositories/platform-connections.js';
 import type { HonoEnv } from '../../hono-types.js';
 import { publicConnection } from '../../lib/public-connection.js';
+import { disconnectHandler } from './disconnect.js';
 
 export const emailRoute = new Hono<HonoEnv>();
 
@@ -173,3 +174,5 @@ emailRoute.post('/connections/:id/verify', async (c) => {
     records,
   });
 });
+
+emailRoute.delete('/connections/:id', requireConnectorAdmin, disconnectHandler('email'));

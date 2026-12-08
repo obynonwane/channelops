@@ -28,6 +28,11 @@ const ROUTES = [
   { platform: 'teams', path: 'teams' },
   { platform: 'mattermost', path: 'mattermost' },
   { platform: 'rocketchat', path: 'rocketchat' },
+  { platform: 'slack', path: 'slack' },
+  { platform: 'discord', path: 'discord' },
+  { platform: 'whatsapp', path: 'whatsapp' },
+  { platform: 'sms', path: 'sms' },
+  { platform: 'email', path: 'email' },
 ] as const;
 const SECRETS = {
   token: 'secret-token-value',

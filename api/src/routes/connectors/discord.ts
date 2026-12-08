@@ -17,12 +17,15 @@ import { webAppUrl } from '../../lib/web-url.js';
 import { decryptSecret } from '../../lib/secrets.js';
 import { generateOAuthState, verifyOAuthState } from '../../lib/oauth-state.js';
 import { publicConnection } from '../../lib/public-connection.js';
+import { requireConnectorAdmin } from '../../middleware/space-access.js';
+import { disconnectHandler } from './disconnect.js';
+import { isOrgAdmin } from '../../lib/space-access.js';
 
 export const discordRoute = new Hono<HonoEnv>();
 
 const WEB_URL = () => webAppUrl('http://localhost:3000');
 
-discordRoute.get('/install', orgContext, async (c) => {
+discordRoute.get('/install', orgContext, requireConnectorAdmin, async (c) => {
   if (!process.env['DISCORD_CLIENT_ID'] || !process.env['DISCORD_CLIENT_SECRET']) {
     return c.json({ error: 'Discord OAuth not configured. Set DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET.' }, 503);
   }
@@ -48,6 +51,7 @@ discordRoute.get('/callback', async (c) => {
   const db = getDb();
   const user = await getUserById(db, session.user.id);
   if (!user) return c.redirect(`${WEB_URL()}/settings/integrations?error=discord_nouser`);
+  if (!isOrgAdmin(user.orgRole)) return c.redirect(`${WEB_URL()}/settings/integrations?error=discord_forbidden`);
 
   try {
     const { connectionId } = await exchangeDiscordCode(db, code, user.orgId);
@@ -94,6 +98,7 @@ discordRoute.post('/connections/:id/sync', orgContext, async (c) => {
 discordRoute.post(
   '/webhook-connect',
   orgContext,
+  requireConnectorAdmin,
   zValidator('json', z.object({ webhookUrl: z.string().url() })),
   async (c) => {
     const orgId = c.get('orgId');
@@ -158,3 +163,5 @@ discordRoute.post('/connections/:id/webhook/reveal', orgContext, async (c) => {
   const fullUrl = decryptSecret(meta['webhookUrl']);
   return c.json({ webhookUrl: fullUrl });
 });
+
+discordRoute.delete('/connections/:id', orgContext, requireConnectorAdmin, disconnectHandler('discord'));
