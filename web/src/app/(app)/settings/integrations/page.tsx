@@ -733,7 +733,7 @@ export default function IntegrationsPage() {
               />
               <div className="flex items-center gap-3">
                 <button
-                  className="gradient-btn px-4 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-40"
+                  className="primary-btn px-4 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-40"
                   disabled={slackAdminSending || !slackAdminEmail}
                   onClick={async () => {
                     setSlackAdminSending(true);
@@ -835,7 +835,7 @@ export default function IntegrationsPage() {
               )}
               <div className="flex gap-3">
                 <button
-                  className="gradient-btn px-5 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-40"
+                  className="primary-btn px-5 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-40"
                   disabled={discordWebhookConnecting || !discordWebhookUrl.trim()}
                   onClick={connectDiscordWebhookOnly}
                 >
@@ -902,7 +902,7 @@ export default function IntegrationsPage() {
                   <button
                     onClick={startTelegramInvite}
                     disabled={tgInviteLoading}
-                    className="gradient-btn px-4 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-50"
+                    className="primary-btn px-4 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-50"
                   >
                     {tgInviteLoading
                       ? '…'
@@ -1002,7 +1002,7 @@ export default function IntegrationsPage() {
                       setTgDetected(null);
                       setTgInviteCode('');
                     }}
-                    className="gradient-btn px-4 py-2 rounded-lg text-sm font-semibold text-white"
+                    className="primary-btn px-4 py-2 rounded-lg text-sm font-semibold text-white"
                   >
                     Add another group
                   </button>
@@ -1099,7 +1099,7 @@ export default function IntegrationsPage() {
                       </p>
                       <button
                         onClick={() => setTgCustomStep(1)}
-                        className="gradient-btn px-4 py-1.5 rounded-lg text-sm font-semibold text-white"
+                        className="primary-btn px-4 py-1.5 rounded-lg text-sm font-semibold text-white"
                       >
                         I found BotFather →
                       </button>
@@ -1115,7 +1115,7 @@ export default function IntegrationsPage() {
                       <p className="text-slate-600 text-xs">BotFather will ask you for a name next.</p>
                       <button
                         onClick={() => setTgCustomStep(2)}
-                        className="gradient-btn px-4 py-1.5 rounded-lg text-sm font-semibold text-white"
+                        className="primary-btn px-4 py-1.5 rounded-lg text-sm font-semibold text-white"
                       >
                         Done →
                       </button>
@@ -1137,7 +1137,7 @@ export default function IntegrationsPage() {
                       </code>
                       <button
                         onClick={() => setTgCustomStep(3)}
-                        className="gradient-btn px-4 py-1.5 rounded-lg text-sm font-semibold text-white"
+                        className="primary-btn px-4 py-1.5 rounded-lg text-sm font-semibold text-white"
                       >
                         Done →
                       </button>
@@ -1162,7 +1162,7 @@ export default function IntegrationsPage() {
                       </p>
                       <button
                         onClick={() => setTgCustomStep(4)}
-                        className="gradient-btn px-4 py-1.5 rounded-lg text-sm font-semibold text-white"
+                        className="primary-btn px-4 py-1.5 rounded-lg text-sm font-semibold text-white"
                       >
                         Done →
                       </button>
@@ -1201,7 +1201,7 @@ export default function IntegrationsPage() {
                       <button
                         onClick={connectCustomBot}
                         disabled={tgCustomConnecting || !tgCustomToken.trim()}
-                        className="gradient-btn px-4 py-1.5 rounded-lg text-sm font-semibold text-white disabled:opacity-50"
+                        className="primary-btn px-4 py-1.5 rounded-lg text-sm font-semibold text-white disabled:opacity-50"
                       >
                         {tgCustomConnecting ? 'Connecting…' : 'Connect bot'}
                       </button>
@@ -1320,7 +1320,7 @@ export default function IntegrationsPage() {
                     <button
                       onClick={submitManagedRequest}
                       disabled={tgManagedSubmitting || !tgManagedDisplayName.trim() || !tgManagedUsername.trim()}
-                      className="gradient-btn px-4 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-50"
+                      className="primary-btn px-4 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-50"
                     >
                       {tgManagedSubmitting ? 'Submitting…' : 'Submit request'}
                     </button>
@@ -1412,7 +1412,7 @@ export default function IntegrationsPage() {
             </div>
             <button
               onClick={() => setEmailModal('setup')}
-              className="shrink-0 gradient-btn px-4 py-2 rounded-lg text-sm font-semibold text-white"
+              className="shrink-0 primary-btn px-4 py-2 rounded-lg text-sm font-semibold text-white"
             >
               {emailConns.length > 0 ? 'Add domain' : 'Connect'}
             </button>
@@ -1437,7 +1437,7 @@ export default function IntegrationsPage() {
                 setWaModal(true);
                 setWaStep(0);
               }}
-              className="shrink-0 gradient-btn px-4 py-2 rounded-lg text-sm font-semibold text-white"
+              className="shrink-0 primary-btn px-4 py-2 rounded-lg text-sm font-semibold text-white"
             >
               Connect
             </button>
@@ -1535,7 +1535,11 @@ export default function IntegrationsPage() {
         >
           <div
             className="rounded-2xl p-6 w-full max-w-lg"
-            style={{ background: '#1A1D24', border: '1px solid rgba(255,255,255,0.1)', color: '#F8FAFC' }}
+            style={{
+              background: 'var(--surface)',
+              border: '1px solid var(--surface-border)',
+              color: 'var(--color-text)',
+            }}
           >
             <h2 className="text-lg font-bold mb-1">Connect Email</h2>
 
@@ -1589,7 +1593,7 @@ export default function IntegrationsPage() {
                     <button
                       onClick={connectEmail}
                       disabled={emailConnecting || !emailDomain || !emailFromName || !emailFromEmail}
-                      className="flex-1 gradient-btn py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-50"
+                      className="flex-1 primary-btn py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-50"
                     >
                       {emailConnecting ? 'Connecting…' : 'Next — get DNS records →'}
                     </button>
@@ -1601,15 +1605,15 @@ export default function IntegrationsPage() {
             {emailModal === 'dns' && (
               <>
                 <p className="text-slate-600 text-sm mb-5">
-                  Add these DNS records to <strong className="text-white">{emailDomain}</strong>. Changes can take up to
-                  48 hours.
+                  Add these DNS records to <strong className="text-slate-900">{emailDomain}</strong>. Changes can take
+                  up to 48 hours.
                 </p>
                 <div className="space-y-3 mb-5">
                   {emailDnsRecords.map((r, i) => (
                     <div
                       key={i}
                       className="rounded-lg p-3 text-xs"
-                      style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)' }}
+                      style={{ background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)' }}
                     >
                       <div className="flex items-center gap-2 mb-1">
                         <span
@@ -1655,7 +1659,7 @@ export default function IntegrationsPage() {
                       ]);
                       resetEmailModal();
                     }}
-                    className="flex-1 gradient-btn py-2 rounded-lg text-sm font-semibold text-white"
+                    className="flex-1 primary-btn py-2 rounded-lg text-sm font-semibold text-white"
                   >
                     Check DNS records
                   </button>
@@ -1671,7 +1675,7 @@ export default function IntegrationsPage() {
         <ConnectModal title="Connect Mattermost" onClose={() => setMmModal(false)}>
           <p className="text-slate-600 text-sm mb-5">
             Create an Incoming Webhook in your Mattermost workspace under{' '}
-            <strong className="text-white">Integrations → Incoming Webhooks</strong>, then paste the URL here.
+            <strong className="text-slate-900">Integrations → Incoming Webhooks</strong>, then paste the URL here.
           </p>
           <div className="space-y-4">
             <div>
@@ -1726,7 +1730,7 @@ export default function IntegrationsPage() {
           className="mb-4 rounded-lg px-4 py-3"
           style={{ background: 'rgba(251,191,36,0.1)', border: '1px solid rgba(251,191,36,0.3)' }}
         >
-          <p className="text-sm font-medium mb-1" style={{ color: '#fbbf24' }}>
+          <p className="text-sm font-medium mb-1" style={{ color: '#B45309' }}>
             Microsoft IT admin approval required
           </p>
           <p className="text-xs text-slate-600 mb-3">
@@ -1745,7 +1749,7 @@ export default function IntegrationsPage() {
               }
             }}
             className="text-xs font-medium px-3 py-1.5 rounded-lg"
-            style={{ background: 'rgba(251,191,36,0.2)', color: '#fbbf24' }}
+            style={{ background: 'rgba(251,191,36,0.2)', color: '#B45309' }}
           >
             Copy admin consent URL
           </button>
@@ -1764,11 +1768,11 @@ export default function IntegrationsPage() {
             className="mb-5 rounded-lg p-4"
             style={{ background: 'rgba(98,100,167,0.12)', border: '1px solid rgba(98,100,167,0.3)' }}
           >
-            <p className="text-sm font-medium text-white mb-1">Connect with Microsoft (Recommended)</p>
+            <p className="text-sm font-medium text-slate-900 mb-1">Connect with Microsoft (Recommended)</p>
             <p className="text-xs text-slate-600 mb-2">
               Sign in with your Microsoft account and pick the exact channel to connect. No webhook setup required.
             </p>
-            <p className="text-xs mb-3" style={{ color: 'rgba(251,191,36,0.8)' }}>
+            <p className="text-xs mb-3" style={{ color: '#B45309' }}>
               Note: If your Azure AD tenant requires admin consent, you may need to ask your IT admin to approve the app
               first.
             </p>
@@ -1786,9 +1790,9 @@ export default function IntegrationsPage() {
             style={{ background: 'rgba(100,116,139,0.1)', border: '1px solid var(--color-border)' }}
           >
             <p className="text-xs" style={{ color: 'var(--color-text-secondary)' }}>
-              <strong className="text-white">Cross-tenant channels require Teams Premium.</strong> You can only connect
-              channels within your own Azure AD tenant without Teams Premium. If your partners are on a different
-              tenant, use the webhook option below or connect via a shared channel (Teams Premium required).
+              <strong className="text-slate-900">Cross-tenant channels require Teams Premium.</strong> You can only
+              connect channels within your own Azure AD tenant without Teams Premium. If your partners are on a
+              different tenant, use the webhook option below or connect via a shared channel (Teams Premium required).
             </p>
           </div>
           <div className="relative my-4">
@@ -1806,8 +1810,8 @@ export default function IntegrationsPage() {
           </div>
           <p className="text-sm mb-4" style={{ color: 'var(--color-text-secondary)' }}>
             Add an Incoming Webhook connector to a Teams channel under{' '}
-            <strong className="text-white">channel settings → Connectors → Incoming Webhook</strong>, then paste the URL
-            here.
+            <strong className="text-slate-900">channel settings → Connectors → Incoming Webhook</strong>, then paste the
+            URL here.
           </p>
           <div className="space-y-4">
             <div>
@@ -1865,7 +1869,7 @@ export default function IntegrationsPage() {
             className="mb-5 rounded-lg p-4"
             style={{ background: 'rgba(0,120,212,0.12)', border: '1px solid rgba(0,120,212,0.3)' }}
           >
-            <p className="text-sm font-medium text-white mb-1">Connect with Google (Recommended)</p>
+            <p className="text-sm font-medium text-slate-900 mb-1">Connect with Google (Recommended)</p>
             <p className="text-xs mb-3" style={{ color: 'var(--color-text-secondary)' }}>
               Sign in with your Google Workspace account and pick the exact Chat space to connect. Requires your Google
               Workspace admin to allow third-party app access.
@@ -1892,8 +1896,8 @@ export default function IntegrationsPage() {
             </div>
           </div>
           <p className="text-sm mb-4" style={{ color: 'var(--color-text-secondary)' }}>
-            Open your Google Chat space, click the space name → <strong className="text-white">Manage webhooks</strong>,
-            create a webhook, and paste the URL here.
+            Open your Google Chat space, click the space name →{' '}
+            <strong className="text-slate-900">Manage webhooks</strong>, create a webhook, and paste the URL here.
           </p>
           <div className="space-y-4">
             <div>
@@ -1931,7 +1935,7 @@ export default function IntegrationsPage() {
       {lineModal && (
         <ConnectModal title="Connect Line" onClose={() => setLineModal(false)}>
           <p className="text-slate-600 text-sm mb-5">
-            Open the <strong className="text-white">Line Developer Console → Messaging API</strong> and copy your
+            Open the <strong className="text-slate-900">Line Developer Console → Messaging API</strong> and copy your
             channel access key. Your Chat ID is the group or room ID where messages will be sent.
           </p>
           <div className="space-y-4">
@@ -1985,7 +1989,7 @@ export default function IntegrationsPage() {
       {viberModal && (
         <ConnectModal title="Connect Viber" onClose={() => setViberModal(false)}>
           <p className="text-slate-600 text-sm mb-5">
-            Open the <strong className="text-white">Viber Developer Dashboard → My bots</strong> and copy your bot
+            Open the <strong className="text-slate-900">Viber Developer Dashboard → My bots</strong> and copy your bot
             authentication key. We'll finish the setup automatically when you connect.
           </p>
           <div className="space-y-4">
@@ -2031,7 +2035,11 @@ export default function IntegrationsPage() {
         >
           <div
             className="rounded-2xl p-6 w-full max-w-lg"
-            style={{ background: '#1A1D24', border: '1px solid rgba(255,255,255,0.1)', color: '#F8FAFC' }}
+            style={{
+              background: 'var(--surface)',
+              border: '1px solid var(--surface-border)',
+              color: 'var(--color-text)',
+            }}
           >
             <h2 className="text-lg font-bold mb-1">{waStep === 0 ? 'WhatsApp — how it works' : 'Connect WhatsApp'}</h2>
 
@@ -2059,7 +2067,7 @@ export default function IntegrationsPage() {
                 </div>
                 <div
                   className="rounded-xl p-3 mb-5 text-xs text-slate-600"
-                  style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid var(--color-border)' }}
+                  style={{ background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)' }}
                 >
                   <p className="font-medium text-slate-700 mb-1">WhatsApp message inclusions per plan</p>
                   <div className="grid grid-cols-2 gap-x-4 gap-y-0.5">
@@ -2083,7 +2091,7 @@ export default function IntegrationsPage() {
                   </button>
                   <button
                     onClick={() => setWaStep(1)}
-                    className="flex-1 gradient-btn py-2 rounded-lg text-sm font-semibold text-white"
+                    className="flex-1 primary-btn py-2 rounded-lg text-sm font-semibold text-white"
                   >
                     I understand — Connect WhatsApp →
                   </button>
@@ -2119,7 +2127,7 @@ export default function IntegrationsPage() {
                   </div>
                   <div
                     className="rounded-lg px-3 py-2.5 text-xs text-slate-600"
-                    style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}
+                    style={{ background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)' }}
                   >
                     <p className="font-medium text-slate-700 mb-1">Virtual WhatsApp number included</p>
                     <p>
@@ -2149,7 +2157,7 @@ export default function IntegrationsPage() {
                         }
                       }}
                       disabled={waConnecting || !waSid || !waToken}
-                      className="flex-1 gradient-btn py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-50"
+                      className="flex-1 primary-btn py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-50"
                     >
                       {waConnecting ? 'Connecting…' : 'Next →'}
                     </button>
@@ -2165,7 +2173,7 @@ export default function IntegrationsPage() {
                 </p>
                 <div
                   className="rounded-lg p-4 mb-5"
-                  style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}
+                  style={{ background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)' }}
                 >
                   <div className="flex items-center gap-3 mb-3">
                     <span className="w-2 h-2 rounded-full bg-yellow-400 shrink-0" />
@@ -2192,7 +2200,7 @@ export default function IntegrationsPage() {
                   </button>
                   <button
                     onClick={() => setWaModal(false)}
-                    className="flex-1 gradient-btn py-2 rounded-lg text-sm font-semibold text-white"
+                    className="flex-1 primary-btn py-2 rounded-lg text-sm font-semibold text-white"
                   >
                     Save & check status later
                   </button>
@@ -2331,7 +2339,7 @@ export default function IntegrationsPage() {
                     setSlackPickerImporting(false);
                   }
                 }}
-                className="gradient-btn px-4 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-40"
+                className="primary-btn px-4 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-40"
               >
                 {slackPickerImporting
                   ? 'Importing…'
@@ -2354,7 +2362,7 @@ export default function IntegrationsPage() {
               >
                 Skip for now
               </button>
-              {slackPickerMsg && <span style={{ fontSize: 12, color: '#F87171' }}>{slackPickerMsg}</span>}
+              {slackPickerMsg && <span style={{ fontSize: 12, color: 'var(--color-error)' }}>{slackPickerMsg}</span>}
             </div>
           </div>
         </div>
@@ -2374,7 +2382,7 @@ function ConnectModal({ title, onClose, children }: { title: string; onClose: ()
     >
       <div
         className="rounded-2xl p-6 w-full max-w-lg"
-        style={{ background: '#1A1D24', border: '1px solid rgba(255,255,255,0.1)', color: '#F8FAFC' }}
+        style={{ background: 'var(--surface)', border: '1px solid var(--surface-border)', color: 'var(--color-text)' }}
       >
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-bold">{title}</h2>
@@ -2413,7 +2421,7 @@ function ModalActions({
       <button
         onClick={onConfirm}
         disabled={loading || disabled}
-        className="flex-1 gradient-btn py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-50"
+        className="flex-1 primary-btn py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-50"
       >
         {loading ? 'Connecting…' : 'Connect'}
       </button>
@@ -2472,7 +2480,7 @@ function WebhookPlatformCard({
         </div>
         <button
           onClick={onConnect}
-          className="shrink-0 gradient-btn px-4 py-2 rounded-lg text-sm font-semibold text-white"
+          className="shrink-0 primary-btn px-4 py-2 rounded-lg text-sm font-semibold text-white"
         >
           {connections.length > 0 ? 'Add another' : 'Connect'}
         </button>
@@ -2492,7 +2500,7 @@ function WebhookPlatformCard({
               {conn.status === 'revoked' && (
                 <span
                   className="text-xs px-2 py-0.5 rounded-full font-medium"
-                  style={{ background: 'rgba(239,68,68,0.15)', color: '#f87171' }}
+                  style={{ background: 'rgba(239,68,68,0.15)', color: 'var(--color-error)' }}
                 >
                   Token revoked
                 </span>
@@ -2640,7 +2648,7 @@ function PlatformCard({
             <p className="text-slate-600 text-sm">{desc}</p>
           </div>
         </div>
-        <a href={connectHref} className="shrink-0 gradient-btn px-4 py-2 rounded-lg text-sm font-semibold text-white">
+        <a href={connectHref} className="shrink-0 primary-btn px-4 py-2 rounded-lg text-sm font-semibold text-white">
           {connections.length > 0 ? 'Add another' : 'Connect'}
         </a>
       </div>
@@ -2667,7 +2675,7 @@ function PlatformCard({
                 {conn.status === 'revoked' ? (
                   <a
                     href={connectHref}
-                    className="text-xs text-orange-700 hover:text-orange-700 transition-colors font-medium"
+                    className="text-xs text-orange-700 hover:text-orange-900 transition-colors font-medium"
                   >
                     Reconnect →
                   </a>

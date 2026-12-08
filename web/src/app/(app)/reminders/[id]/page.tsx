@@ -97,7 +97,7 @@ export default function ReminderDetailPage() {
               <button
                 onClick={() => act(() => remindersApi.resume(id), 'active')}
                 disabled={acting}
-                className="gradient-btn text-sm px-4 py-2 rounded-lg text-white disabled:opacity-40"
+                className="primary-btn text-sm px-4 py-2 rounded-lg text-white disabled:opacity-40"
               >
                 Resume
               </button>

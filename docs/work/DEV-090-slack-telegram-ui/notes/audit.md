@@ -68,6 +68,13 @@ Method: local api and web, throwaway Postgres, seeded data (one active and one d
 | 32 | The integrations and announcement pages use dark-theme Tailwind colours (`text-slate-300`, `text-green-300`, `gradient-btn`) on a light page. This is the cause of items 1, 6, 15 and 18. Fixed in PR 2 | High |
 | 33 | The dashboard "Channels connected" card counted all channels. PR 1 counts only connected ones | Medium |
 
+## Found while building PR 2
+
+| # | Finding | Severity |
+|---|---|---|
+| 34 | The new reminder form (and probably the reminder page) has dark-theme inputs: a grey fill with grey text, close to unreadable. Reminders are not Slack or Telegram screens, so this goes to PR 3 or a follow-up | High |
+| 35 | The connect dialogs for email, WhatsApp, Teams and the other platforms had a dark background with the old light text. PR 2 first made their text dark without changing the background (found in review); the dialogs are now light and were checked in the browser (Mattermost, Teams) | Fixed |
+
 ## Whole app (from `globals.css`)
 
 | # | Finding | Severity |

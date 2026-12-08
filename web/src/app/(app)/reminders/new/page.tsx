@@ -216,7 +216,7 @@ export default function NewReminderPage() {
         <button
           onClick={handleSubmit}
           disabled={loading || !title.trim() || !message.trim() || selectedChannels.size === 0}
-          className="gradient-btn px-6 py-3 rounded-lg font-semibold text-white disabled:opacity-50"
+          className="primary-btn px-6 py-3 rounded-lg font-semibold text-white disabled:opacity-50"
         >
           {loading ? 'Creating…' : 'Create reminder'}
         </button>

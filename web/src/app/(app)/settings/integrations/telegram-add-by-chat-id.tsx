@@ -73,7 +73,7 @@ export function TelegramAddByChatId({ onAdded }: { onAdded: () => void }) {
         <input
           value={chatId}
           onChange={(e) => setChatId(e.target.value)}
-          className="mt-1 w-full rounded-lg px-3 py-2 bg-transparent border border-[var(--color-border)]"
+          className="mt-1 w-full rounded-lg px-3 py-2 bg-white border border-slate-300 text-slate-900 focus:outline-none focus:border-[#C84000]"
         />
       </label>
       <label className="block">
@@ -81,7 +81,7 @@ export function TelegramAddByChatId({ onAdded }: { onAdded: () => void }) {
         <input
           value={chatName}
           onChange={(e) => setChatName(e.target.value)}
-          className="mt-1 w-full rounded-lg px-3 py-2 bg-transparent border border-[var(--color-border)]"
+          className="mt-1 w-full rounded-lg px-3 py-2 bg-white border border-slate-300 text-slate-900 focus:outline-none focus:border-[#C84000]"
         />
       </label>
       {error && <p className="text-red-600">{error}</p>}
@@ -89,11 +89,14 @@ export function TelegramAddByChatId({ onAdded }: { onAdded: () => void }) {
         <button
           onClick={submit}
           disabled={busy || !chatId.trim() || !chatName.trim()}
-          className="gradient-btn px-4 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-50"
+          className="primary-btn px-4 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-50"
         >
           {busy ? 'Adding…' : 'Add'}
         </button>
-        <button onClick={() => setOpen(false)} className="text-slate-500 text-xs underline underline-offset-2">
+        <button
+          onClick={() => setOpen(false)}
+          className="text-slate-600 hover:text-slate-900 text-xs underline underline-offset-2"
+        >
           Cancel
         </button>
       </div>

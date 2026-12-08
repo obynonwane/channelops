@@ -265,7 +265,7 @@ export default function AnnouncementDetailPage() {
         <p className="text-slate-600">Announcement not found.</p>
         <button
           onClick={() => router.push('/announcements')}
-          className="text-blue-700 text-sm mt-2 hover:text-blue-700"
+          className="text-blue-700 text-sm mt-2 hover:text-blue-900"
         >
           ← Back to announcements
         </button>

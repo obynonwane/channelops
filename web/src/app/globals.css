@@ -95,12 +95,12 @@ h2 { font-size: 17px; font-weight: 600; line-height: 1.5; color: var(--color-tex
 h3 { font-size: 15px; font-weight: 500; line-height: 1.5; color: var(--color-text); }
 
 /* ─── Primary action button used on the app screens ───────────────────────── */
-.gradient-btn {
+.primary-btn {
   background: var(--color-brand);
   transition: background 150ms, transform 150ms;
 }
-.gradient-btn:hover { background: var(--color-brand-hover); transform: translateY(-1px); }
-.gradient-btn:active { transform: translateY(0); }
+.primary-btn:hover { background: var(--color-brand-hover); transform: translateY(-1px); }
+.primary-btn:active { transform: translateY(0); }
 
 .gradient-text {
   background: linear-gradient(135deg, #818CF8, #22D3EE);

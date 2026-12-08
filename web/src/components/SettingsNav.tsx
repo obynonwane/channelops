@@ -94,7 +94,7 @@ const NAV: { section: string; items: NavItem[] }[] = [
     items: [
       {
         href: '/settings/integrations',
-        label: 'Integrations',
+        label: 'Platforms',
         icon: ICON('M6 10l4-4M5 8L3.5 9.5a2.1 2.1 0 003 3L8 11M11 8l1.5-1.5a2.1 2.1 0 00-3-3L8 5'),
       },
       {
