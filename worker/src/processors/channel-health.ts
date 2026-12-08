@@ -1,9 +1,7 @@
 import { eq, and } from 'drizzle-orm';
 import { createDb, channels, channelHealth, platformConnections } from '../db/index.js';
-import { emitWebhookEvent } from '../lib/emit-webhook.js';
-import { notifyOrgAdmins } from '../lib/notify-org.js';
+import { markChannelDisconnected } from '../lib/channel-disconnect.js';
 import { telegramBotToken } from '../lib/telegram-token.js';
-import { webAppUrl } from '../lib/web-app-url.js';
 
 export type ChannelHealthJob = { channelId: string };
 
@@ -88,49 +86,16 @@ export async function processChannelHealth(data: ChannelHealthJob): Promise<void
     isHealthy = false;
   }
 
+  if (!isHealthy) {
+    await markChannelDisconnected(db, channel);
+    return;
+  }
+
   const now = new Date();
-  const status = isHealthy ? 'connected' : 'disconnected';
-
-  // Check previous status before updating — only notify on transition to disconnected
-  const previous = await db.query.channelHealth.findFirst({
-    where: eq(channelHealth.channelId, channel.id),
-    columns: { status: true },
-  });
-
   await db
     .insert(channelHealth)
-    .values({
-      channelId: channel.id,
-      status,
-      lastCheckedAt: now,
-      ...(!isHealthy && { disconnectedAt: now }),
-    })
-    .onConflictDoUpdate({
-      target: channelHealth.channelId,
-      set: {
-        status,
-        lastCheckedAt: now,
-        ...(!isHealthy && { disconnectedAt: now }),
-      },
-    });
-
-  // Only fire events on transition from connected → disconnected
-  if (!isHealthy && previous?.status !== 'disconnected') {
-    const appUrl = webAppUrl();
-    const platformLabel = channel.platform.charAt(0).toUpperCase() + channel.platform.slice(1).replace('_', ' ');
-
-    await emitWebhookEvent({
-      event: 'channel.disconnected',
-      orgId: channel.orgId,
-      payload: { channelId: channel.id, platform: channel.platform, channelName: channel.name },
-    }).catch(() => {});
-
-    await notifyOrgAdmins(
-      channel.orgId,
-      `Channel disconnected — ${channel.name} on ${platformLabel}`,
-      `Your ${platformLabel} channel "${channel.name}" has disconnected. Partners on this channel are no longer receiving announcements.\n\nReconnect it at: ${appUrl}/channels`,
-    ).catch(() => {});
-  }
+    .values({ channelId: channel.id, status: 'connected', lastCheckedAt: now })
+    .onConflictDoUpdate({ target: channelHealth.channelId, set: { status: 'connected', lastCheckedAt: now } });
 }
 
 /** Enqueue health-check jobs for all live channels. Called on a repeatable schedule. */

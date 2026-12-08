@@ -8,6 +8,7 @@ const mockFetch = vi.fn();
 vi.stubGlobal('fetch', mockFetch);
 
 import { sendTelegramMessage } from '../senders/telegram.js';
+import { DeadChannelError } from '../lib/send-errors.js';
 
 function makeOkResponse(messageId: number) {
   return {
@@ -79,7 +80,7 @@ describe('Telegram sender', () => {
       json: async () => ({ ok: false, description: 'chat not found' }),
     });
     await expect(sendTelegramMessage('enc:TOK', 'BAD_CHAT', { title: '', text: 'Hi' })).rejects.toThrow(
-      'chat not found',
+      'Telegram could not find this chat',
     );
   });
 
@@ -350,7 +351,9 @@ describe('Telegram sender: long messages, unreadable formatting and rate limits'
       text: ['A'.repeat(3000), 'B'.repeat(3000)].join('\n\n'),
     });
     expect(result.messageId).toBe('21');
-    expect(result.note).toBe('Sent, but part 2 of 2 did not arrive: Forbidden: bot was kicked.');
+    expect(result.note).toBe(
+      'Sent, but part 2 of 2 did not arrive: The bot was removed from this Telegram group or blocked. Add it again to send here.',
+    );
   });
 
   it('fails clearly, and sends nothing, when there is no text at all', async () => {
@@ -407,5 +410,35 @@ describe('Telegram sender: review fixes', () => {
       'This announcement has no text to send to Telegram.',
     );
     expect(mockFetch).not.toHaveBeenCalled();
+  });
+});
+
+describe('Telegram sender: a chat that is gone', () => {
+  const answer = (status: number, description: string) => ({
+    ok: false,
+    status,
+    json: async () => ({ ok: false, error_code: status, description }),
+    text: async () => '',
+  });
+
+  beforeEach(() => {
+    mockFetch.mockReset();
+  });
+
+  it.each([
+    [403, 'Forbidden: bot was kicked from the group chat'],
+    [400, 'Bad Request: chat not found'],
+    [400, 'Bad Request: group chat was upgraded to a supergroup chat'],
+  ])('throws a DeadChannelError for %i %s', async (status, description) => {
+    mockFetch.mockResolvedValueOnce(answer(status, description));
+    const err = await sendTelegramMessage('enc:TOK', '-100', { title: 'T', text: 'hi' }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(DeadChannelError);
+    expect((err as Error).message).not.toContain('Forbidden');
+  });
+
+  it('leaves other Telegram errors as they are', async () => {
+    mockFetch.mockResolvedValueOnce(answer(400, 'Bad Request: message is too long'));
+    const err = await sendTelegramMessage('enc:TOK', '-100', { title: 'T', text: 'hi' }).catch((e: unknown) => e);
+    expect(err).not.toBeInstanceOf(DeadChannelError);
   });
 });

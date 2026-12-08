@@ -1,5 +1,6 @@
 import { WebClient } from '@slack/web-api';
 import { decryptSecret } from '../db/index.js';
+import { deadSlackChannel } from '../lib/send-errors.js';
 import { attachmentNote, fileNameOf, type SendResult } from '../lib/send-result.js';
 
 const safeTitle = (title: string) =>
@@ -10,6 +11,11 @@ const safeTitle = (title: string) =>
     .replace(/\*/g, '')
     .replace(/\s+/g, ' ')
     .trim();
+
+function slackCode(err: unknown): string | undefined {
+  const code = ((err as { data?: { error?: unknown } } | null)?.data ?? {}).error;
+  return typeof code === 'string' ? code : undefined;
+}
 
 function rateLimitError(err: unknown): Error | null {
   const { code, retryAfter } = (err ?? {}) as { code?: unknown; retryAfter?: unknown };
@@ -43,11 +49,11 @@ export async function sendSlackMessage(
       ...(branding?.logoUrl && { icon_url: branding.logoUrl }),
     })
     .catch((err: unknown) => {
-      throw rateLimitError(err) ?? err;
+      throw rateLimitError(err) ?? deadSlackChannel(slackCode(err)) ?? err;
     });
 
   if (!result.ok) {
-    throw new Error(`Slack send error: ${result.error}`);
+    throw deadSlackChannel(result.error) ?? new Error(`Slack send error: ${result.error}`);
   }
 
   const messageId = String(result.ts ?? '');

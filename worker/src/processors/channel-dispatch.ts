@@ -28,6 +28,7 @@ import {
   smsCreditAccounts,
   smsCreditTransactions,
 } from '../db/index.js';
+import { recordFailedSend } from '../lib/channel-disconnect.js';
 import { sendSlackMessage } from '../senders/slack.js';
 import { sendTelegramMessage } from '../senders/telegram.js';
 import { sentUpdate } from '../lib/send-result.js';
@@ -499,10 +500,7 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
       });
     }
   } catch (err) {
-    await db
-      .update(deliveryLog)
-      .set({ status: 'failed', error: err instanceof Error ? err.message : String(err) })
-      .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channelId)));
+    await recordFailedSend(db, channel, announcementId, err);
     throw err;
   }
 

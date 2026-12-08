@@ -19,6 +19,7 @@ import { createDb, deliveryLog, channelHealth, channels, getSystemSetting } from
 import { processChannelDispatch, type ChannelDispatchJob } from './channel-dispatch.js';
 import { retryQueue } from '../queues/index.js';
 import { notifyOrgAdmins } from '../lib/notify-org.js';
+import { isDeadChannel } from '../lib/send-errors.js';
 import { webAppUrl } from '../lib/web-app-url.js';
 
 export type RetryJob = ChannelDispatchJob & { attemptNumber: number };
@@ -47,7 +48,11 @@ async function getRetryConfig(): Promise<{
 // HTTP status codes that indicate retrying is pointless — mark permanently_failed immediately
 const NON_RETRYABLE_STATUS = [401, 403, 404];
 
-function isNonRetryable(err: unknown): boolean {
+/** The plain reason for a channel that is gone, so the stored error carries no class name. */
+const errorText = (err: unknown) => (isDeadChannel(err) ? err.message : String(err));
+
+export function isNonRetryable(err: unknown): boolean {
+  if (isDeadChannel(err)) return true;
   if (!(err instanceof Error)) return false;
   const msg = err.message;
   return NON_RETRYABLE_STATUS.some((code) => msg.includes(String(code)));
@@ -147,7 +152,7 @@ export async function processRetry(data: RetryJob): Promise<void> {
       .set({ attemptCount: attemptNumber })
       .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channelId)));
   } catch (err) {
-    const errStr = String(err);
+    const errStr = errorText(err);
 
     // Non-retryable: mark permanently_failed immediately regardless of attempt count
     if (isNonRetryable(err)) {
