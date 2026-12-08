@@ -185,3 +185,39 @@ describe('Slack sender: title and rate limit', () => {
     await expect(sendSlackMessage('enc:t', 'C1', { title: 'T', text: 'x' })).rejects.toThrow('boom');
   });
 });
+
+describe('Slack sender: review fixes', () => {
+  const limited = (retryAfter?: number) =>
+    Object.assign(new Error('rate'), { code: 'slack_webapi_rate_limited_error', retryAfter });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockPostMessage.mockResolvedValue({ ok: true, ts: '1.1' });
+  });
+
+  it('asks the Slack client to report a rate limit at once instead of waiting inside the job', async () => {
+    await sendSlackMessage('enc:t', 'C1', { title: 'T', text: 'x' });
+    expect(WebClient).toHaveBeenCalledWith('decrypted:enc:t', { rejectRateLimitedCalls: true });
+  });
+
+  it('says "1 second", not "1 seconds"', async () => {
+    mockPostMessage.mockRejectedValueOnce(limited(1));
+    await expect(sendSlackMessage('enc:t', 'C1', { title: 'T', text: 'x' })).rejects.toThrow(
+      'Slack asked us to wait 1 second before sending again.',
+    );
+  });
+
+  it('still gives a plain sentence when Slack gives no wait time', async () => {
+    mockPostMessage.mockRejectedValueOnce(limited(undefined));
+    await expect(sendSlackMessage('enc:t', 'C1', { title: 'T', text: 'x' })).rejects.toThrow(
+      'Slack asked us to wait before sending again.',
+    );
+  });
+
+  it('keeps the title in one bold line, and leaves no bold marks for an empty title', async () => {
+    await sendSlackMessage('enc:t', 'C1', { title: ' Maintenance\nwindow ', text: 'x' });
+    await sendSlackMessage('enc:t', 'C1', { title: '***', text: 'x' });
+    const texts = mockPostMessage.mock.calls.map((c) => (c[0] as Record<string, unknown>)['text']);
+    expect(texts).toEqual(['*Maintenance window*\n\nx', 'x']);
+  });
+});

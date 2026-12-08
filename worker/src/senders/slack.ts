@@ -3,7 +3,13 @@ import { decryptSecret } from '../db/index.js';
 import { attachmentNote, fileNameOf, type SendResult } from '../lib/send-result.js';
 
 const safeTitle = (title: string) =>
-  title.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\*/g, '');
+  title
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/\*/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 
 function rateLimitError(err: unknown): Error | null {
   const { code, retryAfter } = (err ?? {}) as { code?: unknown; retryAfter?: unknown };
@@ -11,7 +17,7 @@ function rateLimitError(err: unknown): Error | null {
   const seconds = Number(retryAfter);
   return new Error(
     Number.isFinite(seconds) && seconds > 0
-      ? `Slack asked us to wait ${seconds} seconds before sending again.`
+      ? `Slack asked us to wait ${seconds} second${seconds === 1 ? '' : 's'} before sending again.`
       : 'Slack asked us to wait before sending again.',
   );
 }
@@ -23,9 +29,10 @@ export async function sendSlackMessage(
   branding?: { displayName?: string | null; logoUrl?: string | null },
 ): Promise<SendResult> {
   const token = decryptSecret(encryptedToken);
-  const client = new WebClient(token);
+  const client = new WebClient(token, { rejectRateLimitedCalls: true });
 
-  const text = payload.title ? `*${safeTitle(payload.title)}*\n\n${payload.text}` : payload.text;
+  const title = safeTitle(payload.title);
+  const text = title ? `*${title}*\n\n${payload.text}` : payload.text;
 
   const result = await client.chat
     .postMessage({
