@@ -12,6 +12,7 @@
   --color-brand-hover:    #A33500;
   --color-brand-light:    #FEF0E6;
   --color-brand-border:   #F9C4A0;
+  --color-accent:         var(--color-brand);
 
   /* Surface — light mode */
   --color-bg:             #F7F6F3;
@@ -28,6 +29,7 @@
   --color-text:           #0F172A;
   --color-text-secondary: #475569;
   --color-text-disabled:  #94A3B8;
+  --color-text-muted:     #64748B;
 
   /* Semantic */
   --color-success:        #059669;
@@ -92,12 +94,12 @@ h1 { font-size: 20px; font-weight: 600; line-height: 1.4; color: var(--color-tex
 h2 { font-size: 17px; font-weight: 600; line-height: 1.5; color: var(--color-text); }
 h3 { font-size: 15px; font-weight: 500; line-height: 1.5; color: var(--color-text); }
 
-/* ─── Gradient utilities (landing page) ───────────────────────────────────── */
+/* ─── Primary action button used on the app screens ───────────────────────── */
 .gradient-btn {
-  background: linear-gradient(135deg, #4F46E5, #06B6D4);
-  transition: opacity 150ms, transform 150ms;
+  background: var(--color-brand);
+  transition: background 150ms, transform 150ms;
 }
-.gradient-btn:hover { opacity: 0.92; transform: translateY(-1px); }
+.gradient-btn:hover { background: var(--color-brand-hover); transform: translateY(-1px); }
 .gradient-btn:active { transform: translateY(0); }
 
 .gradient-text {

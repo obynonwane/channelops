@@ -27,12 +27,11 @@ const CHAR_LIMITS: Record<string, number | null> = {
   whatsapp: 1024,
   discord: 2000,
   slack: 3000,
-  telegram: 4096,
+  telegram: null,
   email: null,
 };
 
 const PREVIEW_CHAR_LIMITS: Record<string, number> = {
-  telegram: 4096,
   slack: 3000,
   discord: 2000,
   whatsapp: 1024,
@@ -1538,7 +1537,7 @@ export default function NewAnnouncementPage() {
                   onMouseUp={(e) => setCursorPos(e.currentTarget.selectionStart)}
                   onClick={(e) => setCursorPos(e.currentTarget.selectionStart)}
                   placeholder={
-                    'Write your message in Markdown.\n\nChannelOps formats it natively for each platform — Slack mrkdwn, Telegram HTML, WhatsApp template, and more.'
+                    'Write your message in Markdown.\n\nChannelOps formats it for each platform for you: Slack, Telegram, WhatsApp and more.'
                   }
                   style={{
                     width: '100%',
@@ -1763,6 +1762,7 @@ export default function NewAnnouncementPage() {
             <button
               onClick={() => void handleFormat()}
               disabled={!canFormat}
+              title={canFormat ? undefined : 'Add a title and a message first'}
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -2144,6 +2144,11 @@ export default function NewAnnouncementPage() {
                       );
                     })}
                 </div>
+              )}
+              {previewPlatforms.includes('telegram') && (
+                <p style={{ fontSize: 11, color: 'var(--color-text-secondary)', margin: '10px 0 0', lineHeight: 1.5 }}>
+                  Telegram: a longer message is sent in several parts.
+                </p>
               )}
             </div>
           </div>

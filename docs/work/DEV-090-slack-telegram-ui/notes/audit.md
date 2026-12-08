@@ -49,7 +49,7 @@ Method: local api and web, throwaway Postgres, seeded data (one active and one d
 | 21 | Plain-language rule: the editor placeholder says "Slack mrkdwn, Telegram HTML, WhatsApp template", which is jargon | Medium |
 | 22 | The platform limit shows Telegram as 0/4096, but a longer message is now split into parts and sent. The limit reads as a hard stop | Medium |
 | 23 | "Format for all channels" is disabled with no reason given | Low |
-| 24 | The setup checklist box sits on top of the sidebar menu and hides items under Tools | Medium |
+| 24 | Not a defect on a second look: the sidebar scrolls above the checklist box | None |
 
 ## dashboard, partners, notifications (light mode)
 
