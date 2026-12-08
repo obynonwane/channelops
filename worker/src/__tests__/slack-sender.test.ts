@@ -82,7 +82,7 @@ describe('Slack sender', () => {
 
   it('decrypts the token before constructing WebClient', async () => {
     await sendSlackMessage('enc:mytoken', 'C123', { title: '', text: 'Hi' });
-    expect(WebClient).toHaveBeenCalledWith('decrypted:enc:mytoken');
+    expect(WebClient).toHaveBeenCalledWith('decrypted:enc:mytoken', { rejectRateLimitedCalls: true });
   });
 
   it('uploads attachments after message send', async () => {
@@ -153,5 +153,71 @@ describe('Slack sender', () => {
       expect(failed.note).not.toContain('https://');
       expect(failed.note).not.toContain('SECRET');
     });
+  });
+});
+
+describe('Slack sender: title and rate limit', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockPostMessage.mockResolvedValue({ ok: true, ts: '1.1' });
+  });
+
+  it('escapes & < > and removes * in the title, and leaves the body alone', async () => {
+    await sendSlackMessage('enc:t', 'C1', { title: 'A & <B> *x*', text: 'see <https://example.com|link> & *bold*' });
+    const text = (mockPostMessage.mock.calls[0]![0] as Record<string, unknown>)['text'];
+    expect(text).toBe('*A &amp; &lt;B&gt; x*\n\nsee <https://example.com|link> & *bold*');
+  });
+
+  it('says how long to wait when Slack keeps refusing because of its rate limit', async () => {
+    mockPostMessage.mockRejectedValueOnce(
+      Object.assign(new Error('A rate limit was exceeded'), {
+        code: 'slack_webapi_rate_limited_error',
+        retryAfter: 30,
+      }),
+    );
+    await expect(sendSlackMessage('enc:t', 'C1', { title: 'T', text: 'x' })).rejects.toThrow(
+      'Slack asked us to wait 30 seconds before sending again.',
+    );
+  });
+
+  it('passes any other Slack error through unchanged', async () => {
+    mockPostMessage.mockRejectedValueOnce(new Error('boom'));
+    await expect(sendSlackMessage('enc:t', 'C1', { title: 'T', text: 'x' })).rejects.toThrow('boom');
+  });
+});
+
+describe('Slack sender: review fixes', () => {
+  const limited = (retryAfter?: number) =>
+    Object.assign(new Error('rate'), { code: 'slack_webapi_rate_limited_error', retryAfter });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockPostMessage.mockResolvedValue({ ok: true, ts: '1.1' });
+  });
+
+  it('asks the Slack client to report a rate limit at once instead of waiting inside the job', async () => {
+    await sendSlackMessage('enc:t', 'C1', { title: 'T', text: 'x' });
+    expect(WebClient).toHaveBeenCalledWith('decrypted:enc:t', { rejectRateLimitedCalls: true });
+  });
+
+  it('says "1 second", not "1 seconds"', async () => {
+    mockPostMessage.mockRejectedValueOnce(limited(1));
+    await expect(sendSlackMessage('enc:t', 'C1', { title: 'T', text: 'x' })).rejects.toThrow(
+      'Slack asked us to wait 1 second before sending again.',
+    );
+  });
+
+  it('still gives a plain sentence when Slack gives no wait time', async () => {
+    mockPostMessage.mockRejectedValueOnce(limited(undefined));
+    await expect(sendSlackMessage('enc:t', 'C1', { title: 'T', text: 'x' })).rejects.toThrow(
+      'Slack asked us to wait before sending again.',
+    );
+  });
+
+  it('keeps the title in one bold line, and leaves no bold marks for an empty title', async () => {
+    await sendSlackMessage('enc:t', 'C1', { title: ' Maintenance\nwindow ', text: 'x' });
+    await sendSlackMessage('enc:t', 'C1', { title: '***', text: 'x' });
+    const texts = mockPostMessage.mock.calls.map((c) => (c[0] as Record<string, unknown>)['text']);
+    expect(texts).toEqual(['*Maintenance window*\n\nx', 'x']);
   });
 });
