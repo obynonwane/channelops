@@ -39,7 +39,8 @@ where that feature is not available. So it works by agreement. Follow it anyway.
    in the PR what you accepted or declined and why.
    The `review recorded` check fails the PR until the review is on record. In this order: post the dispositions as a PR
    comment whose first line starts with `## /code-review`, then edit the PR body to tick the "I ran `/code-review`" box
-   (editing the body is what re-runs the check; a new comment does not). A change with nothing to review adds a line
+   (editing the body is what re-runs the check; a new comment does not). The check shows that a review was recorded, not
+   that it covers the latest commit: push after the review and the check stays green, so re-run `/code-review` then. A change with nothing to review adds a line
    `No review: <reason>` instead. Like every check here it is red, not a block: do not merge a red PR. Wait for the PR checks (`ci`: api, worker, web, admin and Trivy; the image builds; the secret scan).
 8. **The owner merges** once checks are green and the review is handled. The assistant never merges a PR. Delete the branch after.
 9. **Update the backlog issue.** Move it on the board and add the PR link as evidence.

@@ -149,18 +149,20 @@ new_repo m
 expect "a source file with a non-ASCII name is still source" 1 "$(fixcheck fix/x)"
 
 review() {
-  # $1 body, $2 file of existing PR comments (one per block, blocks separated by a line "=== comment ==="), $3 author
+  # $1 body, $2 file with the first line of each existing PR comment, one per line, $3 author
   PR_BODY="$1" PR_AUTHOR="${3:-obynonwane}" COMMENTS_FILE="$2" bash "$HERE/review-recorded.sh" >/dev/null 2>&1
   echo $?
 }
 
 echo "== review recorded"
 
-printf '%s\n' '## /code-review (high): dispositions' 'Fixed: a thing.' >"$WORK/with-review.txt"
-printf '%s\n' 'Looks good to me.' '=== comment ===' 'Thanks!' >"$WORK/other-comments.txt"
+printf '%s\n' '## /code-review (high): dispositions' >"$WORK/with-review.txt"
+printf '%s\n' 'Looks good to me.' 'Thanks!' >"$WORK/other-comments.txt"
 : >"$WORK/no-comments.txt"
-printf '%s\n' 'Something else' '=== comment ===' '## /code-review (medium): dispositions' 'Accepted: a nit.' >"$WORK/review-second.txt"
+printf '%s\n' 'Something else' '## /code-review (medium): dispositions' >"$WORK/review-second.txt"
 printf '%s\n' 'See the note: ## /code-review is how a review starts.' >"$WORK/mention-only.txt"
+printf '#!/usr/bin/env bash\nexit 1\n' >"$WORK/lookup-fails.sh"
+chmod +x "$WORK/lookup-fails.sh"
 
 ticked='- [x] I ran `/code-review` (it applies `REVIEW.md`) and handled the findings: see the comment below.'
 unticked='- [ ] I ran `/code-review` (it applies `REVIEW.md`) and handled the findings.'
@@ -174,9 +176,13 @@ expect "review comment but the box is not ticked" 1 "$(review "$unticked" "$WORK
 expect "no box in the body at all" 1 "$(review 'Fixes a bug.' "$WORK/with-review.txt")"
 expect "box ticked with a capital X" 0 "$(review '- [X] I ran `/code-review` and handled the findings' "$WORK/with-review.txt")"
 expect "a ticked box inside an HTML comment does not count" 1 "$(review "<!-- $ticked -->" "$WORK/with-review.txt")"
+expect "a ticked box after an HTML comment that never closes does not count" 1 "$(review "<!-- notes
+$ticked" "$WORK/with-review.txt")"
 expect "No review with a reason" 0 "$(review 'No review: typo in a doc' "$WORK/no-comments.txt")"
 expect "No review with no reason" 1 "$(review 'No review:' "$WORK/no-comments.txt")"
 expect "dependabot with an empty body" 0 "$(review '' "$WORK/no-comments.txt" 'dependabot[bot]')"
+lookup_down="$(PR_BODY="$ticked" PR_AUTHOR=obynonwane COMMENTS_CMD="$WORK/lookup-fails.sh" bash "$HERE/review-recorded.sh" 2>&1 >/dev/null | grep -c 'could not read')"
+expect "a failed comment lookup says so, not 'no review comment'" 1 "$lookup_down"
 
 echo
 echo "$PASSED passed, $FAILED failed"
