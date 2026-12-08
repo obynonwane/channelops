@@ -16,10 +16,11 @@ export function fileNameOf(url: string): string {
 
 export function attachmentNote(failedNames: string[], total: number): string | undefined {
   if (failedNames.length === 0) return undefined;
-  return `Sent, but ${failedNames.length} of ${total} attachments did not arrive: ${failedNames.join(', ')}.`;
+  const noun = total === 1 ? 'attachment' : 'attachments';
+  return `Sent, but ${failedNames.length} of ${total} ${noun} did not arrive: ${failedNames.join(', ')}.`;
 }
 
-/** The delivery row for a send that went out. A note rides on it; no note clears an earlier failure message. */
+/** A retried send that succeeds must not keep the failure message of the attempt before it. */
 export function sentUpdate(messageId: string, note?: string) {
   return { status: 'sent', sentAt: new Date(), messageId, error: note ?? null };
 }

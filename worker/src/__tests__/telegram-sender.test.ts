@@ -184,7 +184,7 @@ describe('Telegram sender: attachments that do not arrive', () => {
       text: 'One file',
       attachmentUrls: ['https://cdn.example.com/x.pdf'],
     });
-    expect(result.note).toBe('Sent, but 1 of 1 attachments did not arrive: x.pdf.');
+    expect(result.note).toBe('Sent, but 1 of 1 attachment did not arrive: x.pdf.');
   });
 
   it('has no note when every attachment arrives, or there are none', async () => {
@@ -209,5 +209,15 @@ describe('Telegram sender: attachments that do not arrive', () => {
     });
     expect(result.note).not.toContain('https://');
     expect(result.note).not.toContain('SECRET');
+  });
+
+  it('sends an image as a photo even when its link carries a signature after the file name', async () => {
+    mockFetch.mockResolvedValueOnce(makeOkResponse(7)).mockResolvedValueOnce(okAnswer);
+    await sendTelegramMessage('enc:TOK', '-100', {
+      title: '',
+      text: 'A chart',
+      attachmentUrls: ['https://cdn.example.com/chart.png?X-Amz-Signature=abc'],
+    });
+    expect(String((mockFetch.mock.calls[1] as [string])[0])).toContain('sendPhoto');
   });
 });

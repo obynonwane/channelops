@@ -19,6 +19,7 @@ describe('attachmentNote', () => {
 
   it('counts and names the files that did not arrive', () => {
     expect(attachmentNote(['b.pdf'], 2)).toBe('Sent, but 1 of 2 attachments did not arrive: b.pdf.');
+    expect(attachmentNote(['x.pdf'], 1)).toBe('Sent, but 1 of 1 attachment did not arrive: x.pdf.');
     expect(attachmentNote(['a.pdf', 'b.pdf'], 2)).toBe('Sent, but 2 of 2 attachments did not arrive: a.pdf, b.pdf.');
   });
 });

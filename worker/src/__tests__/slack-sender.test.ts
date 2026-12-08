@@ -120,7 +120,7 @@ describe('Slack sender', () => {
         attachmentUrls: ['https://r2.example.com/broken.pdf?sig=SECRET'],
       });
       expect(result.messageId).toBe('1234567890.123');
-      expect(result.note).toBe('Sent, but 1 of 1 attachments did not arrive: broken.pdf.');
+      expect(result.note).toBe('Sent, but 1 of 1 attachment did not arrive: broken.pdf.');
     });
 
     it('counts an upload that throws as a failed attachment', async () => {

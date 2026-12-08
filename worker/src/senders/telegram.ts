@@ -40,7 +40,7 @@ export async function sendTelegramMessage(
   const attachments = payload.attachmentUrls ?? [];
   const failed: string[] = [];
   for (const url of attachments) {
-    const isImage = /\.(jpg|jpeg|png|gif|webp)$/i.test(url);
+    const isImage = /\.(jpg|jpeg|png|gif|webp)$/i.test(fileNameOf(url));
     const method = isImage ? 'sendPhoto' : 'sendDocument';
     const field = isImage ? 'photo' : 'document';
     try {

@@ -78,14 +78,14 @@ beforeEach(() => {
 
 describe('channel-dispatch: a sender that reports a note', () => {
   it('stores the note on the delivery, which stays sent', async () => {
-    sendTelegram.mockResolvedValue({ messageId: 'm1', note: 'Sent, but 1 of 1 attachments did not arrive: x.pdf.' });
+    sendTelegram.mockResolvedValue({ messageId: 'm1', note: 'Sent, but 1 of 1 attachment did not arrive: x.pdf.' });
     await processChannelDispatch({ announcementId: 'ann-1', channelId: 'ch-1', env: 'test' });
 
     expect(deliverySet).toHaveBeenCalledWith(
       expect.objectContaining({
         status: 'sent',
         messageId: 'm1',
-        error: 'Sent, but 1 of 1 attachments did not arrive: x.pdf.',
+        error: 'Sent, but 1 of 1 attachment did not arrive: x.pdf.',
       }),
     );
   });
