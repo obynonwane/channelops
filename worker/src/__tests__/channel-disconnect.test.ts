@@ -6,6 +6,7 @@ vi.mock('../lib/notify-org.js', () => ({ notifyOrgAdmins: notify }));
 vi.mock('../db/index.js', () => ({
   channelHealth: { channelId: 'channel_id' },
   deliveryLog: { announcementId: 'a', channelId: 'c' },
+  platformConnections: { id: 'id' },
 }));
 
 import { markChannelDisconnected, recordFailedSend } from '../lib/channel-disconnect.js';
@@ -74,5 +75,35 @@ describe('recordFailedSend', () => {
     const { db, values } = fakeDb('connected');
     await expect(recordFailedSend(db as never, channel, 'ann-1', new Error('boom'))).resolves.toBe(false);
     expect(values).not.toHaveBeenCalled();
+  });
+});
+
+describe('recordFailedSend: a connection that no longer works', () => {
+  const withConnection = { ...channel, platformConnectionId: 'pc-1' };
+
+  it('also marks the connection revoked when the token is the problem', async () => {
+    const { db } = fakeDb('connected');
+    const sets: unknown[] = [];
+    db.update = vi.fn(() => ({
+      set: vi.fn((v: unknown) => {
+        sets.push(v);
+        return { where: vi.fn().mockResolvedValue([]) };
+      }),
+    }));
+    await recordFailedSend(db as never, withConnection, 'ann-1', new DeadChannelError('revoked', 'connection'));
+    expect(sets).toContainEqual({ status: 'revoked' });
+  });
+
+  it('leaves the connection alone when only the channel is gone', async () => {
+    const { db } = fakeDb('connected');
+    const sets: unknown[] = [];
+    db.update = vi.fn(() => ({
+      set: vi.fn((v: unknown) => {
+        sets.push(v);
+        return { where: vi.fn().mockResolvedValue([]) };
+      }),
+    }));
+    await recordFailedSend(db as never, withConnection, 'ann-1', new DeadChannelError('archived', 'channel'));
+    expect(sets).not.toContainEqual({ status: 'revoked' });
   });
 });

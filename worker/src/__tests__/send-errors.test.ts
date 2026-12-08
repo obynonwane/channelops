@@ -46,6 +46,20 @@ describe('deadTelegramChat', () => {
   });
 });
 
+describe('scope of a gone channel', () => {
+  it.each(['token_revoked', 'invalid_auth', 'account_inactive'])('%s is about the whole connection', (code) => {
+    expect(deadSlackChannel(code)!.scope).toBe('connection');
+  });
+
+  it.each(['channel_not_found', 'is_archived', 'not_in_channel'])('%s is about the one channel', (code) => {
+    expect(deadSlackChannel(code)!.scope).toBe('channel');
+  });
+
+  it('a Telegram chat is always about the one channel', () => {
+    expect(deadTelegramChat(403, 'Forbidden: bot was kicked')!.scope).toBe('channel');
+  });
+});
+
 describe('DeadChannelError', () => {
   it('stops BullMQ from retrying the job', () => {
     expect(new DeadChannelError('gone')).toBeInstanceOf(UnrecoverableError);
