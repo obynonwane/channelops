@@ -1,12 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const { mockFindFirst, mockUpdate, mockInsert, sendTelegram } = vi.hoisted(() => ({
+const { mockFindFirst, mockUpdate, mockInsert, sendTelegram, markDisconnected } = vi.hoisted(() => ({
+  markDisconnected: vi.fn(),
   mockFindFirst: vi.fn(),
   mockUpdate: vi.fn(),
   mockInsert: vi.fn(),
   sendTelegram: vi.fn(),
 }));
 
+vi.mock('../lib/channel-disconnect.js', () => ({ markChannelDisconnected: markDisconnected }));
 vi.mock('../senders/telegram.js', () => ({ sendTelegramMessage: sendTelegram }));
 vi.mock('../db/index.js', () => ({
   createDb: vi.fn(() => ({
@@ -34,6 +36,7 @@ vi.mock('../db/index.js', () => ({
 }));
 
 import { processChannelDispatch } from '../processors/channel-dispatch.js';
+import { DeadChannelError } from '../lib/send-errors.js';
 
 const announcement = {
   id: 'ann-1',
@@ -95,5 +98,28 @@ describe('channel-dispatch: a sender that reports a note', () => {
     await processChannelDispatch({ announcementId: 'ann-1', channelId: 'ch-1', env: 'test' });
 
     expect(deliverySet).toHaveBeenCalledWith(expect.objectContaining({ status: 'sent', messageId: 'm1', error: null }));
+  });
+});
+
+describe('channel-dispatch: a channel that is gone', () => {
+  it('records the reason, marks the channel disconnected, and still fails the job', async () => {
+    sendTelegram.mockRejectedValue(new DeadChannelError('The bot was removed from this Telegram group.'));
+    await expect(
+      processChannelDispatch({ announcementId: 'ann-1', channelId: 'ch-1', env: 'test' }),
+    ).rejects.toBeInstanceOf(DeadChannelError);
+    expect(deliverySet).toHaveBeenCalledWith({
+      status: 'failed',
+      error: 'The bot was removed from this Telegram group.',
+    });
+    expect(markDisconnected).toHaveBeenCalledOnce();
+    expect(markDisconnected.mock.calls[0]![1]).toMatchObject({ id: 'ch-1', platform: 'telegram' });
+  });
+
+  it('does not mark the channel disconnected for an ordinary failure', async () => {
+    sendTelegram.mockRejectedValue(new Error('boom'));
+    await expect(processChannelDispatch({ announcementId: 'ann-1', channelId: 'ch-1', env: 'test' })).rejects.toThrow(
+      'boom',
+    );
+    expect(markDisconnected).not.toHaveBeenCalled();
   });
 });

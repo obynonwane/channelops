@@ -21,6 +21,7 @@ vi.stubGlobal('fetch', mockFetch);
 
 import { sendSlackMessage } from '../senders/slack.js';
 import { WebClient } from '@slack/web-api';
+import { DeadChannelError } from '../lib/send-errors.js';
 
 describe('Slack sender', () => {
   beforeEach(() => {
@@ -219,5 +220,42 @@ describe('Slack sender: review fixes', () => {
     await sendSlackMessage('enc:t', 'C1', { title: '***', text: 'x' });
     const texts = mockPostMessage.mock.calls.map((c) => (c[0] as Record<string, unknown>)['text']);
     expect(texts).toEqual(['*Maintenance window*\n\nx', 'x']);
+  });
+});
+
+describe('Slack sender: a channel that is gone', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it.each(['channel_not_found', 'is_archived', 'not_in_channel', 'token_revoked'])(
+    'throws a DeadChannelError for %s, as the Slack client reports it',
+    async (code) => {
+      mockPostMessage.mockRejectedValueOnce(
+        Object.assign(new Error(`An API error occurred: ${code}`), {
+          code: 'slack_webapi_platform_error',
+          data: { ok: false, error: code },
+        }),
+      );
+      const err = await sendSlackMessage('enc:t', 'C1', { title: 'T', text: 'x' }).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(DeadChannelError);
+      expect((err as Error).message).not.toContain(code);
+    },
+  );
+
+  it('throws a DeadChannelError when Slack answers ok: false', async () => {
+    mockPostMessage.mockResolvedValueOnce({ ok: false, error: 'is_archived' });
+    await expect(sendSlackMessage('enc:t', 'C1', { title: 'T', text: 'x' })).rejects.toBeInstanceOf(DeadChannelError);
+  });
+
+  it('leaves other Slack errors as they are', async () => {
+    mockPostMessage.mockRejectedValueOnce(
+      Object.assign(new Error('An API error occurred: msg_too_long'), {
+        code: 'slack_webapi_platform_error',
+        data: { ok: false, error: 'msg_too_long' },
+      }),
+    );
+    const err = await sendSlackMessage('enc:t', 'C1', { title: 'T', text: 'x' }).catch((e: unknown) => e);
+    expect(err).not.toBeInstanceOf(DeadChannelError);
   });
 });
