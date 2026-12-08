@@ -12,6 +12,7 @@ import {
   updatePlatformConnectionMeta,
 } from '../../repositories/platform-connections.js';
 import type { HonoEnv } from '../../hono-types.js';
+import { publicConnection } from '../../lib/public-connection.js';
 
 export const emailRoute = new Hono<HonoEnv>();
 
@@ -27,7 +28,7 @@ emailRoute.get('/connections', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
   const connections = await getPlatformConnectionsByOrg(db, orgId, 'email');
-  return c.json({ connections });
+  return c.json({ connections: connections.map(publicConnection) });
 });
 
 emailRoute.post('/connect', requireConnectorAdmin, zValidator('json', connectSchema), async (c) => {
@@ -43,7 +44,7 @@ emailRoute.post('/connect', requireConnectorAdmin, zValidator('json', connectSch
     meta: { domain, fromName, fromEmail, dnsVerified: false },
   });
 
-  return c.json({ connectionId: connection.id, connection }, 201);
+  return c.json({ connectionId: connection.id, connection: publicConnection(connection) }, 201);
 });
 
 emailRoute.get('/connections/:id/dns', async (c) => {

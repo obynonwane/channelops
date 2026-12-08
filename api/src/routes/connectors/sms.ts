@@ -14,6 +14,7 @@ import {
 import { ingestMessage } from '../../services/monitoring.js';
 import type { HonoEnv } from '../../hono-types.js';
 import { decryptSecret } from '../../lib/secrets.js';
+import { publicConnection } from '../../lib/public-connection.js';
 
 export const smsRoute = new Hono<HonoEnv>();
 
@@ -27,7 +28,7 @@ smsRoute.get('/connections', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
   const connections = await getPlatformConnectionsByOrg(db, orgId, 'sms');
-  return c.json({ connections });
+  return c.json({ connections: connections.map(publicConnection) });
 });
 
 smsRoute.post('/connect', orgContext, requireConnectorAdmin, zValidator('json', connectSchema), async (c) => {

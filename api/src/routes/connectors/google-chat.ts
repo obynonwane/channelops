@@ -30,6 +30,7 @@ import type { HonoEnv } from '../../hono-types.js';
 import { webAppUrl } from '../../lib/web-url.js';
 import { encryptSecret } from '../../lib/secrets.js';
 import { generateOAuthState, verifyOAuthState } from '../../lib/oauth-state.js';
+import { publicConnection } from '../../lib/public-connection.js';
 
 export const googleChatRoute = new Hono<HonoEnv>();
 
@@ -241,7 +242,7 @@ googleChatRoute.get('/connections', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
   const connections = await getPlatformConnectionsByOrg(db, orgId, 'google_chat');
-  return c.json({ connections });
+  return c.json({ connections: connections.map(publicConnection) });
 });
 
 googleChatRoute.delete('/connections/:id', orgContext, requireConnectorAdmin, disconnectHandler('google_chat'));

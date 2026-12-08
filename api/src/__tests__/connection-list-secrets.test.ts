@@ -67,6 +67,8 @@ describe.each(Object.keys(routes))('GET /api/connectors/%s/connections', (path) 
     const text = await res.text();
     expect(text).not.toContain(SECRET);
     const { connections } = JSON.parse(text) as { connections: { id: string; name: string; status: string }[] };
+    const [first] = connections as unknown as { meta: Record<string, unknown> }[];
     expect(connections[0]).toMatchObject({ id: 'conn-1', name: 'Acme workspace', status: 'active' });
+    expect(first!.meta).toMatchObject({ teamName: 'Acme', guildName: 'Acme server', spaceName: 'Ops' });
   });
 });

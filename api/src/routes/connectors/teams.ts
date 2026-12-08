@@ -30,6 +30,7 @@ import type { HonoEnv } from '../../hono-types.js';
 import { webAppUrl } from '../../lib/web-url.js';
 import { encryptSecret } from '../../lib/secrets.js';
 import { generateOAuthState, verifyOAuthState } from '../../lib/oauth-state.js';
+import { publicConnection } from '../../lib/public-connection.js';
 
 export const teamsRoute = new Hono<HonoEnv>();
 
@@ -289,7 +290,7 @@ teamsRoute.get('/connections', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
   const connections = await getPlatformConnectionsByOrg(db, orgId, 'teams');
-  return c.json({ connections });
+  return c.json({ connections: connections.map(publicConnection) });
 });
 
 teamsRoute.delete('/connections/:id', orgContext, requireConnectorAdmin, disconnectHandler('teams'));

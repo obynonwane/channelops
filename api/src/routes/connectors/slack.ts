@@ -27,6 +27,7 @@ import type { HonoEnv } from '../../hono-types.js';
 import { webAppUrl } from '../../lib/web-url.js';
 import { consumeOAuthState, generateOAuthState } from '../../lib/oauth-state.js';
 import { decryptSecret } from '../../lib/secrets.js';
+import { publicConnection } from '../../lib/public-connection.js';
 
 const MONITORING_SCOPES = ['channels:history', 'groups:history'];
 const ACK_SCOPES = ['reactions:read'];
@@ -79,7 +80,7 @@ slackRoute.get('/connections', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
   const connections = await getPlatformConnectionsByOrg(db, orgId, 'slack');
-  return c.json({ connections });
+  return c.json({ connections: connections.map(publicConnection) });
 });
 
 // Sync channels for a connection (call after install to populate channel list).
