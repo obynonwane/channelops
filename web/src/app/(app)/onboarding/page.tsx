@@ -31,7 +31,7 @@ const PLATFORMS: Platform[] = [
     setupEmoji: '⚡',
     setupMinutes: 2,
     speedTiers: ['now'],
-    description: 'Bot token, ready instantly',
+    description: 'Add our bot to your group, ready instantly',
     connectPath: '/settings/integrations?platform=telegram',
     requiresApproval: false,
   },
