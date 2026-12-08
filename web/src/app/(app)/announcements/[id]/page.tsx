@@ -9,11 +9,56 @@ import {
   auth,
   type Announcement,
   type DeliveryRow,
+  type AnnouncementAck,
   type AnnouncementVersion,
 } from '../../../../lib/api';
 import { PLATFORM_COLORS } from '../../../../lib/platform';
 import { fmtDatetime } from '../../../../lib/fmt';
 import { PresenceAvatars } from '../../../../components/PresenceAvatars';
+import ConfirmationsList from '../../../../components/ConfirmationsList';
+import { sendSummary } from '../../../../lib/send-summary';
+
+const BANNER_COLOURS = {
+  success: {
+    bg: 'var(--color-success-light)',
+    border: 'var(--color-success)',
+    text: 'var(--color-success)',
+    mark: '✓',
+  },
+  warning: {
+    bg: 'var(--color-warning-light)',
+    border: 'var(--color-warning)',
+    text: 'var(--color-warning)',
+    mark: '!',
+  },
+  error: { bg: 'var(--color-error-light)', border: 'var(--color-error)', text: 'var(--color-error)', mark: '✕' },
+} as const;
+
+function SentBanner({ summary }: { summary: { tone: keyof typeof BANNER_COLOURS; text: string } }) {
+  const c = BANNER_COLOURS[summary.tone];
+  return (
+    <div
+      className="rounded-xl p-4 mb-6 flex items-start gap-3"
+      style={{ background: c.bg, border: `1px solid ${c.border}` }}
+    >
+      <span className="text-lg leading-none shrink-0" style={{ color: c.text }}>
+        {c.mark}
+      </span>
+      <div>
+        <p className="text-sm font-medium" style={{ color: c.text }}>
+          {summary.text}
+        </p>
+        <p className="text-xs mt-0.5" style={{ color: 'var(--color-text-secondary)' }}>
+          The delivery log below shows each channel. Partner replies are in{' '}
+          <a href="/conversations" style={{ color: 'var(--color-brand)', textDecoration: 'underline' }}>
+            Conversations
+          </a>
+          .
+        </p>
+      </div>
+    </div>
+  );
+}
 
 const STATUS_BADGE: Record<string, { bg: string; text: string }> = {
   pending: { bg: 'rgba(100,116,139,0.15)', text: '#64748B' },
@@ -37,6 +82,7 @@ export default function AnnouncementDetailPage() {
   const router = useRouter();
   const [ann, setAnn] = useState<Announcement | null>(null);
   const [delivery, setDelivery] = useState<DeliveryRow[]>([]);
+  const [acks, setAcks] = useState<AnnouncementAck[]>([]);
   const [loading, setLoading] = useState(true);
   const [actionError, setActionError] = useState('');
   const [cancelling, setCancelling] = useState(false);
@@ -71,10 +117,15 @@ export default function AnnouncementDetailPage() {
 
   useEffect(() => {
     if (!id) return;
-    Promise.all([announcementsApi.get(id), announcementsApi.delivery(id)])
-      .then(([a, d]) => {
+    Promise.all([
+      announcementsApi.get(id),
+      announcementsApi.delivery(id),
+      announcementsApi.acks(id).catch(() => ({ acks: [] as AnnouncementAck[] })),
+    ])
+      .then(([a, d, k]) => {
         setAnn(a.announcement);
         setDelivery(d.delivery);
+        setAcks(k.acks);
       })
       .catch(() => {
         /* not authed */
@@ -706,22 +757,7 @@ export default function AnnouncementDetailPage() {
 
       {/* Post-send "what's next" banner */}
       {ann.status === 'sent' && (
-        <div
-          className="rounded-xl p-4 mb-6 flex items-start gap-3"
-          style={{ background: 'rgba(74,222,128,0.07)', border: '1px solid rgba(74,222,128,0.2)' }}
-        >
-          <span className="text-green-400 text-lg leading-none shrink-0">✓</span>
-          <div>
-            <p className="text-sm font-medium text-green-300">Your announcement was sent</p>
-            <p className="text-xs text-green-600 mt-0.5">
-              Check the delivery table below for per-channel status. You can view partner replies in{' '}
-              <a href="/conversations" style={{ color: '#4ADE80', textDecoration: 'underline' }}>
-                Conversations
-              </a>
-              .
-            </p>
-          </div>
-        </div>
+        <SentBanner summary={sendSummary({ sent: sentCount, failed: failedCount, total: totalCount })} />
       )}
 
       {/* Approval banner */}
@@ -881,6 +917,8 @@ export default function AnnouncementDetailPage() {
         </div>
       )}
 
+      <ConfirmationsList acks={acks} />
+
       {/* Delivery log */}
       {delivery.length > 0 && (
         <div>
@@ -916,7 +954,7 @@ export default function AnnouncementDetailPage() {
                   {row.error && (
                     <span
                       className={`text-xs max-w-full ${
-                        row.status === 'sent' ? 'text-amber-400 break-words' : 'text-red-400 truncate md:max-w-[180px]'
+                        row.status === 'sent' ? 'text-amber-400 break-words' : 'text-red-400 break-words'
                       }`}
                       title={row.error}
                     >

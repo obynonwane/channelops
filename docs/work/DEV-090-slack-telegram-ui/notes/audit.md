@@ -59,6 +59,15 @@ Method: local api and web, throwaway Postgres, seeded data (one active and one d
 | 28 | Notifications: the api supports a "channel disconnected" email (`channel_disconnected`, on by default) but the page has no toggle for it, so it cannot be turned off | Medium |
 | 29 | Partners: the "All" filter chip is white on cream and nearly invisible. Partner cards show channel counts but no channel health or confirmation state | Low |
 
+## Found while building PR 1
+
+| # | Finding | Severity |
+|---|---|---|
+| 30 | The notifications page "Save preferences" was fake: it waited 400 ms and showed "Saved" without calling the api. The email toggles used keys the api does not know. PR 1 wires them to `/api/notification-preferences` | High |
+| 31 | Nothing in api or worker reads the saved notification preferences to send an email, so even a saved choice has no effect yet. Follow-up issue | High |
+| 32 | The integrations and announcement pages use dark-theme Tailwind colours (`text-slate-300`, `text-green-300`, `gradient-btn`) on a light page. This is the cause of items 1, 6, 15 and 18. Fixed in PR 2 | High |
+| 33 | The dashboard "Channels connected" card counted all channels. PR 1 counts only connected ones | Medium |
+
 ## Whole app (from `globals.css`)
 
 | # | Finding | Severity |

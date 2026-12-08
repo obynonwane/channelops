@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { push as pushApi } from '@/lib/api';
+import { push as pushApi, notificationPreferences } from '@/lib/api';
+import { prefsFromEvents, eventsFromPrefs } from '@/lib/notification-events';
 
 type NotifPref = {
   key: string;
@@ -13,6 +14,12 @@ type NotifPref = {
 const EMAIL_PREFS: NotifPref[] = [
   { key: 'send_success', label: 'Send success', desc: 'When all channels in a send are delivered', defaultOn: true },
   { key: 'send_failure', label: 'Send failures', desc: 'When one or more channels fail to deliver', defaultOn: true },
+  {
+    key: 'channel_disconnected',
+    label: 'Channel disconnected',
+    desc: 'When a Slack, Telegram or other channel can no longer be sent to',
+    defaultOn: true,
+  },
   {
     key: 'approval_needed',
     label: 'Approval needed',
@@ -94,12 +101,24 @@ export default function NotificationsPage() {
   const [slackChannel, setSlackChannel] = useState('#channelops-alerts');
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  const [savedEvents, setSavedEvents] = useState<string[]>([]);
 
   // Push notifications
   const [pushSupported, setPushSupported] = useState(false);
   const [pushEnabled, setPushEnabled] = useState(false);
   const [pushLoading, setPushLoading] = useState(false);
   const [pushError, setPushError] = useState('');
+
+  useEffect(() => {
+    notificationPreferences
+      .get()
+      .then(({ preferences }) => {
+        setSavedEvents(preferences.emailOn);
+        setPrefs((prev) => ({ ...prev, ...prefsFromEvents(preferences.emailOn) }));
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     setPushSupported('serviceWorker' in navigator && 'PushManager' in window);
@@ -154,10 +173,17 @@ export default function NotificationsPage() {
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
-    await new Promise((r) => setTimeout(r, 400));
-    setSaving(false);
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
+    setSaveError('');
+    try {
+      const { preferences } = await notificationPreferences.update({ emailOn: eventsFromPrefs(prefs, savedEvents) });
+      setSavedEvents(preferences.emailOn);
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2000);
+    } catch {
+      setSaveError('Your changes were not saved. Please try again.');
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -321,6 +347,11 @@ export default function NotificationsPage() {
           </div>
         )}
 
+        {saveError && (
+          <p role="alert" style={{ margin: '0 0 12px', fontSize: 13, color: 'var(--color-error)' }}>
+            {saveError}
+          </p>
+        )}
         <button
           type="submit"
           disabled={saving}

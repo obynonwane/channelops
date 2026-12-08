@@ -773,7 +773,7 @@ export default function DashboardPage() {
         />
         <StatCard
           label="Channels Connected"
-          value={s.channelsConnected}
+          value={channelItems.length > 0 ? channelItems.filter((c) => !isUnhealthy(c)).length : s.channelsConnected}
           loading={loading}
           href="/channels"
           accent="#EFF6FF"

@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: approved
+status: in-progress
 spec: ./spec.md
 intent: ./intent.md
 author: Claude (for Obinna Johnson)
@@ -55,3 +55,6 @@ PR 3 (web): the remaining screens from the audit, and the Slack Disconnect confi
 
 ## Deviations log
 <Append an entry whenever implementation departs from the steps above. Commit it with the code.>
+- 2026-12-08 (PR 1): the notifications page save was fake, so PR 1 wires the email toggles to the existing api (new `lib/notification-events.ts`) and adds the Channel disconnected row. Nothing sends those emails yet; follow-up issue. The Slack part of that page stays as it was.
+- 2026-12-08 (PR 1): `channelHealth` is joined in `getChannelsByOrg`, `getChannelsBySpace` and `listChannelSummariesByConnection` (the Telegram connections list), so the integration cards get health without a new route. The dashboard "Channels connected" card now counts connected channels.
+- 2026-12-08 (PR 1): the `lib/channel-health.ts` and `ChannelStatus` tests were committed together with the first web code by mistake, so the web failing-test commit is not strictly alone.
