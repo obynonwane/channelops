@@ -134,7 +134,11 @@ function TelegramBrandingSection({ plan }: { plan?: string | null }) {
           >
             {saving ? 'Saving…' : 'Save bot name'}
           </button>
-          {msg && <span style={{ fontSize: 13, color: msg === 'Saved' ? '#059669' : '#DC2626' }}>{msg}</span>}
+          {msg && (
+            <span style={{ fontSize: 13, color: msg === 'Saved' ? 'var(--color-success)' : 'var(--color-error)' }}>
+              {msg}
+            </span>
+          )}
         </div>
       </div>
     </div>
@@ -151,9 +155,9 @@ const PLATFORM_ROWS = [
 ];
 
 const STATUS_COLOR: Record<string, string> = {
-  verified: '#059669',
-  pending: '#D97706',
-  failed: '#DC2626',
+  verified: 'var(--color-success)',
+  pending: 'var(--color-warning)',
+  failed: 'var(--color-error)',
   not_started: '#94A3B8',
 };
 
@@ -352,7 +356,7 @@ export default function BrandingPage() {
     opacity: disabled ? 0.5 : 1,
     border: 'none',
     background: variant === 'primary' ? '#C84000' : variant === 'danger' ? '#FEF2F2' : 'var(--color-surface-subtle)',
-    color: variant === 'primary' ? '#fff' : variant === 'danger' ? '#DC2626' : 'var(--color-text-secondary)',
+    color: variant === 'primary' ? '#fff' : variant === 'danger' ? 'var(--color-error)' : 'var(--color-text-secondary)',
   });
 
   if (loading) {
@@ -606,7 +610,7 @@ export default function BrandingPage() {
                     style={{
                       fontSize: 13,
                       marginTop: 10,
-                      color: customDomainVerified ? '#059669' : '#D97706',
+                      color: customDomainVerified ? 'var(--color-success)' : 'var(--color-warning)',
                     }}
                   >
                     {customDomainMsg}
@@ -623,20 +627,21 @@ export default function BrandingPage() {
           )}
         </fieldset>
 
-        {saveError && <p style={{ fontSize: 13, color: '#DC2626', marginBottom: 12 }}>{saveError}</p>}
+        {saveError && <p style={{ fontSize: 13, color: 'var(--color-error)', marginBottom: 12 }}>{saveError}</p>}
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 28 }}>
           <button type="submit" disabled={saving} style={btn('primary', saving)}>
             {saving ? 'Saving…' : 'Save branding'}
           </button>
-          {saved && <span style={{ fontSize: 13, color: '#059669' }}>Saved ✓</span>}
+          {saved && <span style={{ fontSize: 13, color: 'var(--color-success)' }}>Saved ✓</span>}
         </div>
       </form>
 
       {/* Email sending domain */}
       <div style={card}>
         <p style={sectionTitle}>
-          Email sending domain <span style={{ color: '#059669', fontWeight: 500, letterSpacing: 0 }}>Growth+</span>
+          Email sending domain{' '}
+          <span style={{ color: 'var(--color-success)', fontWeight: 500, letterSpacing: 0 }}>Growth+</span>
         </p>
 
         {values.emailDomain ? (
@@ -674,7 +679,7 @@ export default function BrandingPage() {
                     padding: '2px 8px',
                     borderRadius: 4,
                     background: values.emailDomainVerified ? '#ECFDF5' : '#FFFBEB',
-                    color: values.emailDomainVerified ? '#059669' : '#D97706',
+                    color: values.emailDomainVerified ? 'var(--color-success)' : 'var(--color-warning)',
                   }}
                 >
                   {values.emailDomainVerified ? 'Verified' : 'Pending DNS'}
@@ -744,7 +749,7 @@ export default function BrandingPage() {
               </div>
             )}
 
-            {domainError && <p style={{ fontSize: 13, color: '#DC2626', marginTop: 10 }}>{domainError}</p>}
+            {domainError && <p style={{ fontSize: 13, color: 'var(--color-error)', marginTop: 10 }}>{domainError}</p>}
           </div>
         ) : (
           <div>
@@ -771,7 +776,7 @@ export default function BrandingPage() {
                 {domainLoading ? 'Registering…' : 'Add domain'}
               </button>
             </div>
-            {domainError && <p style={{ fontSize: 13, color: '#DC2626', marginTop: 8 }}>{domainError}</p>}
+            {domainError && <p style={{ fontSize: 13, color: 'var(--color-error)', marginTop: 8 }}>{domainError}</p>}
           </div>
         )}
       </div>

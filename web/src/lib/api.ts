@@ -385,8 +385,6 @@ export const conversations = {
 
 // ─── Partners ──────────────────────────────────────────────────────────────
 
-import type { PartnerChannel } from '../components/PartnerChannels';
-
 export type Partner = {
   id: string;
   spaceId: string;
@@ -400,6 +398,15 @@ export type Partner = {
   engagementStatus: 'active' | 'at_risk' | 'inactive';
   lastContactedAt: string | null;
   createdAt: string;
+};
+
+export type PartnerChannel = {
+  id: string;
+  name: string;
+  platform: string;
+  env: string;
+  healthStatus?: string | undefined;
+  disconnectedAt?: string | null | undefined;
 };
 
 export type PartnerDetail = Partner & { channels: PartnerChannel[] };

@@ -169,7 +169,7 @@ export default function AgentTriggersPage() {
             setNewlyCreated(null);
           }}
           className="text-sm px-4 py-2 rounded-lg font-medium shrink-0"
-          style={{ background: '#C84000', color: '#fff' }}
+          style={{ background: 'var(--color-brand)', color: '#fff' }}
         >
           + Add trigger
         </button>
@@ -179,13 +179,13 @@ export default function AgentTriggersPage() {
       <div
         className="rounded-lg p-4 mb-6 text-sm"
         style={{
-          background: 'rgba(59,130,246,0.08)',
-          border: '1px solid rgba(59,130,246,0.2)',
-          color: 'rgba(147,197,253,1)',
+          background: 'var(--color-info-light)',
+          border: '1px solid var(--color-border)',
+          color: 'var(--color-text)',
         }}
       >
         Starter plan includes 1 trigger rule.{' '}
-        <a href="/settings/billing" style={{ color: '#60A5FA', textDecoration: 'underline' }}>
+        <a href="/settings/billing" style={{ color: 'var(--color-info)', textDecoration: 'underline' }}>
           Upgrade to Pro
         </a>{' '}
         for unlimited rules.
@@ -197,8 +197,8 @@ export default function AgentTriggersPage() {
           style={{
             ...card,
             marginBottom: 20,
-            borderColor: 'rgba(74,222,128,0.3)',
-            background: 'rgba(74,222,128,0.05)',
+            borderColor: 'var(--color-success)',
+            background: 'var(--color-success-light)',
           }}
         >
           <p className="text-sm font-semibold text-green-700 mb-2">
@@ -211,7 +211,7 @@ export default function AgentTriggersPage() {
           <div className="flex items-center gap-2">
             <code
               className="text-xs flex-1 rounded px-3 py-2 truncate"
-              style={{ background: 'rgba(0,0,0,0.3)', color: '#A5B4FC' }}
+              style={{ background: 'var(--color-surface-subtle)', color: 'var(--color-text)' }}
             >
               {newlyCreated.webhookUrl}
             </code>
@@ -282,7 +282,7 @@ export default function AgentTriggersPage() {
                 onClick={handleCreate}
                 disabled={creating || !newName.trim()}
                 className="text-sm px-4 py-2 rounded-lg font-medium disabled:opacity-50"
-                style={{ background: '#C84000', color: '#fff' }}
+                style={{ background: 'var(--color-brand)', color: '#fff' }}
               >
                 {creating ? 'Creating…' : 'Create trigger'}
               </button>
@@ -323,8 +323,8 @@ export default function AgentTriggersPage() {
                       className="text-xs px-2 py-0.5 rounded-full font-medium"
                       style={
                         trigger.autoApprove
-                          ? { background: 'rgba(250,204,21,0.12)', color: '#FDE68A' }
-                          : { background: 'rgba(100,116,139,0.15)', color: '#94A3B8' }
+                          ? { background: 'var(--color-warning-light)', color: 'var(--color-text)' }
+                          : { background: 'var(--color-surface-subtle)', color: 'var(--color-text-secondary)' }
                       }
                     >
                       {trigger.autoApprove ? 'Auto-approve' : 'Requires approval'}
@@ -337,7 +337,11 @@ export default function AgentTriggersPage() {
                   <div className="flex items-center gap-2">
                     <code
                       className="text-xs rounded px-2 py-1 flex-1 truncate"
-                      style={{ background: 'rgba(0,0,0,0.25)', color: '#94A3B8', maxWidth: 280 }}
+                      style={{
+                        background: 'var(--color-surface-subtle)',
+                        color: 'var(--color-text-secondary)',
+                        maxWidth: 280,
+                      }}
                       title={trigger.webhookUrl}
                     >
                       {maskUrl(trigger.webhookUrl)}

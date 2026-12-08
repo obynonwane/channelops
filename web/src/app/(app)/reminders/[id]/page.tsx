@@ -7,9 +7,9 @@ import { PLATFORM_COLORS } from '../../../../lib/platform';
 import { fmtDatetime } from '../../../../lib/fmt';
 
 const STATUS_TARGET: Record<string, { bg: string; text: string }> = {
-  pending: { bg: 'rgba(100,116,139,0.15)', text: '#64748B' },
-  acknowledged: { bg: 'rgba(74,222,128,0.12)', text: '#4ADE80' },
-  opted_out: { bg: 'rgba(248,113,113,0.12)', text: '#F87171' },
+  pending: { bg: 'var(--color-surface-subtle)', text: 'var(--color-text-secondary)' },
+  acknowledged: { bg: 'var(--color-success-light)', text: 'var(--color-success)' },
+  opted_out: { bg: 'var(--color-error-light)', text: 'var(--color-error)' },
 };
 
 export default function ReminderDetailPage() {
@@ -81,7 +81,7 @@ export default function ReminderDetailPage() {
           </p>
         </div>
         <div className="flex flex-col md:items-end gap-2 md:shrink-0">
-          {actError && <p style={{ fontSize: 12, color: '#f87171', margin: 0 }}>{actError}</p>}
+          {actError && <p style={{ fontSize: 12, color: 'var(--color-error)', margin: 0 }}>{actError}</p>}
           <div className="flex gap-2">
             {reminder.status === 'active' && (
               <button
@@ -107,7 +107,7 @@ export default function ReminderDetailPage() {
                 onClick={() => act(() => remindersApi.end(id), 'ended')}
                 disabled={acting}
                 className="text-sm px-4 py-2 rounded-lg text-red-600 hover:text-red-700 transition-colors disabled:opacity-40"
-                style={{ border: '1px solid rgba(248,113,113,0.3)' }}
+                style={{ border: '1px solid var(--color-error)' }}
               >
                 End
               </button>
@@ -120,8 +120,8 @@ export default function ReminderDetailPage() {
       <div className="grid grid-cols-3 gap-2 md:gap-3 mb-6 md:mb-8">
         {[
           { label: 'Targets', value: targets.length },
-          { label: 'Acknowledged', value: acked, color: acked > 0 ? '#4ADE80' : undefined },
-          { label: 'Pending', value: pending, color: pending > 0 ? '#FBBF24' : undefined },
+          { label: 'Acknowledged', value: acked, color: acked > 0 ? 'var(--color-success)' : undefined },
+          { label: 'Pending', value: pending, color: pending > 0 ? 'var(--color-warning)' : undefined },
         ].map((card) => (
           <div
             key={card.label}

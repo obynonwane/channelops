@@ -60,7 +60,8 @@ export async function listPartnerChannelsWithHealth(db: Db, orgId: string, partn
     })
     .from(channels)
     .leftJoin(channelHealth, eq(channelHealth.channelId, channels.id))
-    .where(and(eq(channels.partnerId, partnerId), eq(channels.orgId, orgId)));
+    .where(and(eq(channels.partnerId, partnerId), eq(channels.orgId, orgId)))
+    .orderBy(channels.name);
   return rows.map(({ channel, healthStatus, disconnectedAt }) => ({
     ...channel,
     healthStatus: healthStatus ?? 'connected',

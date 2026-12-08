@@ -93,7 +93,7 @@ export default function NewReminderPage() {
             <select
               value={spaceId}
               onChange={(e) => setSpaceId(e.target.value)}
-              className="w-full px-4 py-2.5 rounded-lg bg-white border border-slate-300 text-slate-900 focus:outline-none focus:border-[#C84000] transition-colors"
+              className="w-full px-4 py-2.5 rounded-lg bg-white border border-slate-300 text-slate-900 focus:outline-none focus:border-[var(--color-brand)] transition-colors"
             >
               {spaceList.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -111,7 +111,7 @@ export default function NewReminderPage() {
             type="text"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="w-full px-4 py-2.5 rounded-lg bg-white border border-slate-300 text-slate-900 focus:outline-none focus:border-[#C84000] transition-colors"
+            className="w-full px-4 py-2.5 rounded-lg bg-white border border-slate-300 text-slate-900 focus:outline-none focus:border-[var(--color-brand)] transition-colors"
             placeholder="Action required: confirm receipt"
           />
         </div>
@@ -125,7 +125,7 @@ export default function NewReminderPage() {
             rows={6}
             value={message}
             onChange={(e) => setMessage(e.target.value)}
-            className="w-full px-4 py-3 rounded-lg bg-white border border-slate-300 text-slate-900 focus:outline-none focus:border-[#C84000] transition-colors font-mono text-sm resize-none"
+            className="w-full px-4 py-3 rounded-lg bg-white border border-slate-300 text-slate-900 focus:outline-none focus:border-[var(--color-brand)] transition-colors font-mono text-sm resize-none"
             placeholder="Please confirm you have completed the required action."
           />
         </div>
@@ -141,7 +141,7 @@ export default function NewReminderPage() {
                 max={720}
                 value={intervalHours}
                 onChange={(e) => setIntervalHours(Number(e.target.value))}
-                className="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 text-slate-900 focus:outline-none focus:border-[#C84000] transition-colors text-sm"
+                className="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 text-slate-900 focus:outline-none focus:border-[var(--color-brand)] transition-colors text-sm"
               />
               <span className="text-slate-600 text-sm shrink-0">hours</span>
             </div>
@@ -154,7 +154,7 @@ export default function NewReminderPage() {
               max={100}
               value={maxSends}
               onChange={(e) => setMaxSends(Number(e.target.value))}
-              className="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 text-slate-900 focus:outline-none focus:border-[#C84000] transition-colors text-sm"
+              className="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 text-slate-900 focus:outline-none focus:border-[var(--color-brand)] transition-colors text-sm"
             />
           </div>
           <div>
@@ -163,7 +163,7 @@ export default function NewReminderPage() {
               type="datetime-local"
               value={deadlineAt}
               onChange={(e) => setDeadlineAt(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 text-slate-900 focus:outline-none focus:border-[#C84000] transition-colors text-sm"
+              className="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 text-slate-900 focus:outline-none focus:border-[var(--color-brand)] transition-colors text-sm"
             />
           </div>
         </div>

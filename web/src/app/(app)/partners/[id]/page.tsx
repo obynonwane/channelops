@@ -1,6 +1,5 @@
 'use client';
 
-import PartnerChannels from '../../../../components/PartnerChannels';
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import {
@@ -15,6 +14,7 @@ import {
   type FieldDefinition,
   type Space,
 } from '../../../../lib/api';
+import PartnerChannels from '../../../../components/PartnerChannels';
 
 type Tab = 'overview' | 'custom-fields' | 'contacts';
 
@@ -678,7 +678,7 @@ export default function PartnerDetailPage() {
             { label: 'Contact name', value: partner.contactName },
             { label: 'Contact email', value: partner.contactEmail },
             { label: 'Website', value: partner.website },
-            { label: 'Channels', value: String(partner.channels?.length ?? partner.channelCount ?? 0) },
+            { label: 'Channels', value: String(partner.channels.length) },
             { label: 'Tags', value: (partner.tags ?? []).join(', ') || '—' },
           ].map((item) => (
             <div
@@ -708,7 +708,7 @@ export default function PartnerDetailPage() {
         </div>
       )}
 
-      {tab === 'overview' && <PartnerChannels channels={partner.channels ?? []} />}
+      {tab === 'overview' && <PartnerChannels channels={partner.channels} />}
 
       {tab === 'overview' && partner.contactEmail && (
         <div style={{ marginTop: 16, display: 'flex', alignItems: 'center', gap: 12 }}>

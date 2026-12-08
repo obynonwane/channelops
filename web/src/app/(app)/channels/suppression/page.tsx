@@ -15,10 +15,10 @@ const REASON_LABELS: Record<Reason, string> = {
 };
 
 const REASON_COLORS: Record<Reason, string> = {
-  unsubscribe: '#94a3b8',
-  bounce: '#f87171',
-  manual: '#94a3b8',
-  stop: '#fb923c',
+  unsubscribe: 'var(--color-text-secondary)',
+  bounce: 'var(--color-error)',
+  manual: 'var(--color-text-secondary)',
+  stop: 'var(--color-warning)',
 };
 
 export default function SuppressionPage() {
@@ -102,7 +102,7 @@ export default function SuppressionPage() {
       {/* Info banner */}
       <div
         className="rounded-xl p-4 mb-6 flex gap-3 items-start"
-        style={{ background: 'rgba(250,204,21,0.07)', border: '1px solid rgba(250,204,21,0.2)' }}
+        style={{ background: 'var(--color-warning-light)', border: '1px solid var(--color-border)' }}
       >
         <span className="text-amber-700 shrink-0">ℹ</span>
         <p className="text-sm text-amber-800">

@@ -115,7 +115,10 @@ export default function NotionPickPage() {
           <p className="text-xs text-slate-500">
             Make sure you shared at least one Notion database with the ChannelOps integration during authorisation.
           </p>
-          <a href="/settings/crm" className="text-xs text-[#C84000] hover:text-[#A33500] mt-4 block">
+          <a
+            href="/settings/crm"
+            className="text-xs text-[var(--color-brand)] hover:text-[var(--color-brand-hover)] mt-4 block"
+          >
             Reconnect Notion →
           </a>
         </div>

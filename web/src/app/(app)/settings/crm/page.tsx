@@ -328,7 +328,7 @@ export default function CrmPage() {
                   {isPending && platform.id === 'notion' && (
                     <a
                       href="/settings/crm/notion/pick"
-                      className="text-xs text-[#C84000] hover:text-[#A33500] mt-0.5 block"
+                      className="text-xs text-[var(--color-brand)] hover:text-[var(--color-brand-hover)] mt-0.5 block"
                     >
                       Select a Notion database →
                     </a>
@@ -406,7 +406,10 @@ export default function CrmPage() {
 
       <p className="text-xs text-slate-500 mt-6">
         Need a different integration?{' '}
-        <a href="mailto:hello@channelops.io" className="text-[#C84000] hover:text-[#A33500]">
+        <a
+          href="mailto:hello@channelops.io"
+          className="text-[var(--color-brand)] hover:text-[var(--color-brand-hover)]"
+        >
           Let us know →
         </a>
       </p>

@@ -1,14 +1,6 @@
 import ChannelStatus from './ChannelStatus';
 import { PLATFORM_LABELS } from '../lib/platform';
-
-export type PartnerChannel = {
-  id: string;
-  name: string;
-  platform: string;
-  env: string;
-  healthStatus?: string | undefined;
-  disconnectedAt?: string | null | undefined;
-};
+import type { PartnerChannel } from '../lib/api';
 
 /** The channels a partner is reached on, and whether each can be sent to. */
 export default function PartnerChannels({ channels }: { channels: PartnerChannel[] }) {

@@ -168,7 +168,7 @@ export default function WebhooksPage() {
             setRevealSecret(null);
           }}
           className="text-sm px-4 py-2 rounded-lg font-medium shrink-0"
-          style={{ background: '#C84000', color: '#fff' }}
+          style={{ background: 'var(--color-brand)', color: '#fff' }}
         >
           + Add webhook
         </button>
@@ -180,8 +180,8 @@ export default function WebhooksPage() {
           style={{
             ...card,
             marginBottom: 20,
-            borderColor: 'rgba(74,222,128,0.3)',
-            background: 'rgba(74,222,128,0.05)',
+            borderColor: 'var(--color-success)',
+            background: 'var(--color-success-light)',
           }}
         >
           <p className="text-sm font-semibold text-green-700 mb-1">Webhook created — save your signing secret</p>
@@ -192,7 +192,7 @@ export default function WebhooksPage() {
           <div className="flex items-center gap-2">
             <code
               className="text-xs flex-1 rounded px-3 py-2 truncate"
-              style={{ background: 'rgba(0,0,0,0.3)', color: '#A5B4FC' }}
+              style={{ background: 'var(--color-surface-subtle)', color: 'var(--color-text)' }}
             >
               {revealSecret}
             </code>
@@ -270,7 +270,7 @@ export default function WebhooksPage() {
                 onClick={handleCreate}
                 disabled={creating || !newName.trim() || !newUrl.trim() || newEvents.size === 0}
                 className="text-sm px-4 py-2 rounded-lg font-medium disabled:opacity-50"
-                style={{ background: '#C84000', color: '#fff' }}
+                style={{ background: 'var(--color-brand)', color: '#fff' }}
               >
                 {creating ? 'Creating…' : 'Create webhook'}
               </button>
@@ -329,7 +329,7 @@ export default function WebhooksPage() {
                   <span
                     key={ev}
                     className="text-xs px-2 py-0.5 rounded"
-                    style={{ background: 'rgba(100,116,139,0.15)', color: '#94A3B8' }}
+                    style={{ background: 'var(--color-surface-subtle)', color: 'var(--color-text-secondary)' }}
                   >
                     {ev}
                   </span>
