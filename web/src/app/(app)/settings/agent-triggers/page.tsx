@@ -161,7 +161,7 @@ export default function AgentTriggersPage() {
       <div className="flex items-start justify-between gap-4 mb-6">
         <div>
           <h1 className="text-2xl font-bold mb-1">Agent Triggers</h1>
-          <p className="text-slate-400 text-sm">Automatically draft announcements when external systems alert.</p>
+          <p className="text-slate-600 text-sm">Automatically draft announcements when external systems alert.</p>
         </div>
         <button
           onClick={() => {
@@ -201,11 +201,11 @@ export default function AgentTriggersPage() {
             background: 'rgba(74,222,128,0.05)',
           }}
         >
-          <p className="text-sm font-semibold text-green-400 mb-2">
+          <p className="text-sm font-semibold text-green-700 mb-2">
             {SOURCE_META[newlyCreated.source as TriggerSource]?.emoji ?? '🪝'} Trigger created — copy the webhook URL
             into {SOURCE_META[newlyCreated.source as TriggerSource]?.label}
           </p>
-          <p className="text-xs text-slate-400 mb-3">
+          <p className="text-xs text-slate-600 mb-3">
             {SOURCE_META[newlyCreated.source as TriggerSource]?.instructions}
           </p>
           <div className="flex items-center gap-2">
@@ -232,7 +232,7 @@ export default function AgentTriggersPage() {
           <p className="text-sm font-semibold mb-4">New trigger</p>
           <div className="flex flex-col gap-3">
             <div>
-              <label className="text-xs text-slate-400 block mb-1">Name</label>
+              <label className="text-xs text-slate-600 block mb-1">Name</label>
               <input
                 style={input}
                 value={newName}
@@ -241,7 +241,7 @@ export default function AgentTriggersPage() {
               />
             </div>
             <div>
-              <label className="text-xs text-slate-400 block mb-1">Source</label>
+              <label className="text-xs text-slate-600 block mb-1">Source</label>
               <select style={input} value={newSource} onChange={(e) => setNewSource(e.target.value as TriggerSource)}>
                 {(Object.entries(SOURCE_META) as [TriggerSource, { label: string; emoji: string }][]).map(([k, v]) => (
                   <option key={k} value={k}>
@@ -252,7 +252,7 @@ export default function AgentTriggersPage() {
             </div>
             {spaceList.length > 0 && (
               <div>
-                <label className="text-xs text-slate-400 block mb-1">Space</label>
+                <label className="text-xs text-slate-600 block mb-1">Space</label>
                 <select style={input} value={newSpaceId} onChange={(e) => setNewSpaceId(e.target.value)}>
                   {spaceList.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -272,11 +272,11 @@ export default function AgentTriggersPage() {
               <div>
                 <p className="text-sm">Auto-approve drafts</p>
                 {newAutoApprove && (
-                  <p className="text-xs text-yellow-400 mt-0.5">⚠ Messages will be sent without human review.</p>
+                  <p className="text-xs text-amber-700 mt-0.5">⚠ Messages will be sent without human review.</p>
                 )}
               </div>
             </label>
-            {createError && <p className="text-xs text-red-400">{createError}</p>}
+            {createError && <p className="text-xs text-red-600">{createError}</p>}
             <div className="flex gap-2">
               <button
                 onClick={handleCreate}
@@ -288,7 +288,7 @@ export default function AgentTriggersPage() {
               </button>
               <button
                 onClick={() => setShowForm(false)}
-                className="text-sm px-4 py-2 rounded-lg text-slate-400"
+                className="text-sm px-4 py-2 rounded-lg text-slate-600"
                 style={{ border: '1px solid var(--surface-border)' }}
               >
                 Cancel
@@ -353,7 +353,7 @@ export default function AgentTriggersPage() {
                 </div>
                 <button
                   onClick={() => handleDelete(trigger.id)}
-                  className="text-xs text-red-400 hover:text-red-300 shrink-0"
+                  className="text-xs text-red-600 hover:text-red-700 shrink-0"
                 >
                   Delete
                 </button>

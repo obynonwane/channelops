@@ -1,5 +1,6 @@
 'use client';
 
+import PartnerChannels from '../../../../components/PartnerChannels';
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import {
@@ -8,7 +9,7 @@ import {
   fieldDefinitions as fieldDefsApi,
   designatedContacts as contactsApi,
   spaces as spacesApi,
-  type Partner,
+  type PartnerDetail,
   type CustomFieldValue,
   type DesignatedContact,
   type FieldDefinition,
@@ -552,7 +553,7 @@ export default function PartnerDetailPage() {
   const router = useRouter();
   const partnerId = params['id'] as string;
 
-  const [partner, setPartner] = useState<Partner | null>(null);
+  const [partner, setPartner] = useState<PartnerDetail | null>(null);
   const [spaceId, setSpaceId] = useState('');
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<Tab>('overview');
@@ -562,7 +563,7 @@ export default function PartnerDetailPage() {
   useEffect(() => {
     Promise.all([partnersApi.get(partnerId), spacesApi.list()])
       .then(([partnerRes, spacesRes]) => {
-        setPartner((partnerRes as unknown as { partner: Partner }).partner);
+        setPartner(partnerRes.partner);
         const spaceList = (spacesRes as unknown as { spaces: Space[] }).spaces ?? [];
         if (spaceList[0]) setSpaceId(spaceList[0].id);
       })
@@ -677,7 +678,7 @@ export default function PartnerDetailPage() {
             { label: 'Contact name', value: partner.contactName },
             { label: 'Contact email', value: partner.contactEmail },
             { label: 'Website', value: partner.website },
-            { label: 'Channels', value: String(partner.channelCount) },
+            { label: 'Channels', value: String(partner.channels?.length ?? partner.channelCount ?? 0) },
             { label: 'Tags', value: (partner.tags ?? []).join(', ') || '—' },
           ].map((item) => (
             <div
@@ -706,6 +707,8 @@ export default function PartnerDetailPage() {
           ))}
         </div>
       )}
+
+      {tab === 'overview' && <PartnerChannels channels={partner.channels ?? []} />}
 
       {tab === 'overview' && partner.contactEmail && (
         <div style={{ marginTop: 16, display: 'flex', alignItems: 'center', gap: 12 }}>

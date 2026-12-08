@@ -385,6 +385,8 @@ export const conversations = {
 
 // ─── Partners ──────────────────────────────────────────────────────────────
 
+import type { PartnerChannel } from '../components/PartnerChannels';
+
 export type Partner = {
   id: string;
   spaceId: string;
@@ -400,13 +402,12 @@ export type Partner = {
   createdAt: string;
 };
 
+export type PartnerDetail = Partner & { channels: PartnerChannel[] };
+
 export const partners = {
   list: (spaceId: string, engagement?: 'active' | 'at_risk' | 'inactive') =>
     req<{ partners: Partner[] }>(`/api/partners?spaceId=${spaceId}${engagement ? `&engagement=${engagement}` : ''}`),
-  get: (id: string) =>
-    req<{ partner: Partner & { channels: { id: string; name: string; platform: string; env: string }[] } }>(
-      `/api/partners/${id}`,
-    ),
+  get: (id: string) => req<{ partner: PartnerDetail }>(`/api/partners/${id}`),
   create: (body: {
     spaceId: string;
     name: string;

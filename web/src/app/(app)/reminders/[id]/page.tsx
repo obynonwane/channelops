@@ -55,7 +55,7 @@ export default function ReminderDetailPage() {
   if (!reminder)
     return (
       <div className="p-8">
-        <p className="text-slate-400">Not found.</p>
+        <p className="text-slate-600">Not found.</p>
       </div>
     );
 
@@ -66,7 +66,7 @@ export default function ReminderDetailPage() {
     <div className="p-4 md:p-8 max-w-3xl">
       <button
         onClick={() => router.push('/reminders')}
-        className="text-slate-500 text-sm hover:text-slate-300 transition-colors mb-6 flex items-center gap-1"
+        className="text-slate-500 text-sm hover:text-slate-900 transition-colors mb-6 flex items-center gap-1"
       >
         ← Reminders
       </button>
@@ -75,7 +75,7 @@ export default function ReminderDetailPage() {
       <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between md:gap-4 mb-6 md:mb-8">
         <div className="min-w-0">
           <h1 className="text-xl md:text-2xl font-bold mb-1 break-words">{reminder.title}</h1>
-          <p className="text-slate-400 text-sm">
+          <p className="text-slate-600 text-sm">
             Every {reminder.intervalHours}h · max {reminder.maxSends} sends
             {reminder.deadlineAt ? ` · Deadline ${fmtDatetime(reminder.deadlineAt)}` : ''}
           </p>
@@ -87,7 +87,7 @@ export default function ReminderDetailPage() {
               <button
                 onClick={() => act(() => remindersApi.pause(id), 'paused')}
                 disabled={acting}
-                className="text-sm px-4 py-2 rounded-lg text-slate-300 hover:text-white transition-colors disabled:opacity-40"
+                className="text-sm px-4 py-2 rounded-lg text-slate-700 hover:text-slate-900 transition-colors disabled:opacity-40"
                 style={{ border: '1px solid var(--surface-border)' }}
               >
                 Pause
@@ -106,7 +106,7 @@ export default function ReminderDetailPage() {
               <button
                 onClick={() => act(() => remindersApi.end(id), 'ended')}
                 disabled={acting}
-                className="text-sm px-4 py-2 rounded-lg text-red-400 hover:text-red-300 transition-colors disabled:opacity-40"
+                className="text-sm px-4 py-2 rounded-lg text-red-600 hover:text-red-700 transition-colors disabled:opacity-40"
                 style={{ border: '1px solid rgba(248,113,113,0.3)' }}
               >
                 End
@@ -153,7 +153,7 @@ export default function ReminderDetailPage() {
       {/* Target list */}
       {targets.length > 0 && (
         <div>
-          <h2 className="text-sm font-semibold text-slate-400 uppercase tracking-wide mb-3">Targets</h2>
+          <h2 className="text-sm font-semibold text-slate-600 uppercase tracking-wide mb-3">Targets</h2>
           <div className="space-y-2">
             {targets.map((t) => {
               const badge = STATUS_TARGET[t.status] ?? STATUS_TARGET['pending']!;
@@ -167,8 +167,8 @@ export default function ReminderDetailPage() {
                   <span className="w-2 h-2 rounded-full shrink-0" style={{ background: color }} />
                   <span className="font-medium text-sm flex-1 min-w-[8rem] break-words">{t.channel.name}</span>
                   <span className="text-xs text-slate-500 capitalize">{t.channel.platform}</span>
-                  <span className="text-xs text-slate-600">Sent {t.sendCount}×</span>
-                  <span className="text-xs text-slate-600">{fmtDatetime(t.lastSentAt)}</span>
+                  <span className="text-xs text-slate-500">Sent {t.sendCount}×</span>
+                  <span className="text-xs text-slate-500">{fmtDatetime(t.lastSentAt)}</span>
                   <span
                     className="text-xs px-2 py-0.5 rounded-full font-medium"
                     style={{ background: badge.bg, color: badge.text }}

@@ -160,7 +160,7 @@ export default function WebhooksPage() {
       <div className="flex items-start justify-between gap-4 mb-6">
         <div>
           <h1 className="text-2xl font-bold mb-1">Outbound Webhooks</h1>
-          <p className="text-slate-400 text-sm">Receive real-time events from ChannelOps in your own systems.</p>
+          <p className="text-slate-600 text-sm">Receive real-time events from ChannelOps in your own systems.</p>
         </div>
         <button
           onClick={() => {
@@ -184,8 +184,8 @@ export default function WebhooksPage() {
             background: 'rgba(74,222,128,0.05)',
           }}
         >
-          <p className="text-sm font-semibold text-green-400 mb-1">Webhook created — save your signing secret</p>
-          <p className="text-xs text-slate-400 mb-3">
+          <p className="text-sm font-semibold text-green-700 mb-1">Webhook created — save your signing secret</p>
+          <p className="text-xs text-slate-600 mb-3">
             This secret is shown once. Use it to verify the HMAC-SHA256 signature on the{' '}
             <code>X-ChannelOps-Signature</code> header.
           </p>
@@ -204,7 +204,7 @@ export default function WebhooksPage() {
               {copied === 'secret' ? 'Copied!' : 'Copy'}
             </button>
           </div>
-          <button onClick={() => setRevealSecret(null)} className="text-xs text-slate-500 mt-3 hover:text-slate-300">
+          <button onClick={() => setRevealSecret(null)} className="text-xs text-slate-500 mt-3 hover:text-slate-900">
             I've saved it — dismiss
           </button>
         </div>
@@ -216,7 +216,7 @@ export default function WebhooksPage() {
           <p className="text-sm font-semibold mb-4">New webhook</p>
           <div className="flex flex-col gap-3">
             <div>
-              <label className="text-xs text-slate-400 block mb-1">Name</label>
+              <label className="text-xs text-slate-600 block mb-1">Name</label>
               <input
                 style={input}
                 value={newName}
@@ -225,7 +225,7 @@ export default function WebhooksPage() {
               />
             </div>
             <div>
-              <label className="text-xs text-slate-400 block mb-1">URL</label>
+              <label className="text-xs text-slate-600 block mb-1">URL</label>
               <input
                 style={input}
                 type="url"
@@ -235,7 +235,7 @@ export default function WebhooksPage() {
               />
             </div>
             <div>
-              <label className="text-xs text-slate-400 block mb-2">Events</label>
+              <label className="text-xs text-slate-600 block mb-2">Events</label>
               <div className="flex flex-col gap-1.5">
                 {ALL_EVENTS.map((ev) => (
                   <label key={ev.value} className="flex items-start gap-2.5 cursor-pointer">
@@ -254,7 +254,7 @@ export default function WebhooksPage() {
               </div>
             </div>
             <div>
-              <label className="text-xs text-slate-400 block mb-1">
+              <label className="text-xs text-slate-600 block mb-1">
                 Signing secret (optional — we'll generate one)
               </label>
               <input
@@ -264,7 +264,7 @@ export default function WebhooksPage() {
                 placeholder="Leave blank to auto-generate"
               />
             </div>
-            {createError && <p className="text-xs text-red-400">{createError}</p>}
+            {createError && <p className="text-xs text-red-600">{createError}</p>}
             <div className="flex gap-2">
               <button
                 onClick={handleCreate}
@@ -276,7 +276,7 @@ export default function WebhooksPage() {
               </button>
               <button
                 onClick={() => setShowForm(false)}
-                className="text-sm px-4 py-2 rounded-lg text-slate-400"
+                className="text-sm px-4 py-2 rounded-lg text-slate-600"
                 style={{ border: '1px solid var(--surface-border)' }}
               >
                 Cancel
@@ -319,7 +319,7 @@ export default function WebhooksPage() {
                   >
                     Send test
                   </button>
-                  <button onClick={() => handleDelete(wh.id)} className="text-xs text-red-400 hover:text-red-300">
+                  <button onClick={() => handleDelete(wh.id)} className="text-xs text-red-600 hover:text-red-700">
                     Delete
                   </button>
                 </div>
@@ -335,10 +335,10 @@ export default function WebhooksPage() {
                   </span>
                 ))}
               </div>
-              <p className="text-xs text-slate-600">
+              <p className="text-xs text-slate-500">
                 Last triggered: {wh.lastTriggeredAt ? new Date(wh.lastTriggeredAt).toLocaleString() : 'Never'}
               </p>
-              {testMsg[wh.id] && <p className="text-xs text-green-400 mt-1">{testMsg[wh.id]}</p>}
+              {testMsg[wh.id] && <p className="text-xs text-green-700 mt-1">{testMsg[wh.id]}</p>}
             </div>
           ))}
         </div>

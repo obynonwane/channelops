@@ -61,12 +61,12 @@ export default function NotionPickPage() {
 
   return (
     <div className="p-8 max-w-lg">
-      <a href="/settings/crm" className="text-xs text-slate-500 hover:text-slate-400 flex items-center gap-1 mb-6">
+      <a href="/settings/crm" className="text-xs text-slate-500 hover:text-slate-900 flex items-center gap-1 mb-6">
         ← Back to CRM settings
       </a>
 
       <h1 className="text-2xl font-bold mb-1">Choose a Notion database</h1>
-      <p className="text-sm text-slate-400 mb-8">
+      <p className="text-sm text-slate-600 mb-8">
         Select the database you want to sync contacts from. Each row becomes a ChannelOps partner.
       </p>
 
@@ -111,11 +111,11 @@ export default function NotionPickPage() {
             textAlign: 'center',
           }}
         >
-          <p className="text-sm text-slate-400 mb-2">No databases found</p>
+          <p className="text-sm text-slate-600 mb-2">No databases found</p>
           <p className="text-xs text-slate-500">
             Make sure you shared at least one Notion database with the ChannelOps integration during authorisation.
           </p>
-          <a href="/settings/crm" className="text-xs text-blue-400 hover:text-blue-300 mt-4 block">
+          <a href="/settings/crm" className="text-xs text-[#C84000] hover:text-[#A33500] mt-4 block">
             Reconnect Notion →
           </a>
         </div>

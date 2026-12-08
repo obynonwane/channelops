@@ -214,7 +214,7 @@ export default function CrmPage() {
   return (
     <div className="max-w-2xl">
       <h1 className="text-2xl font-bold mb-2">CRM Integration</h1>
-      <p className="text-slate-400 text-sm mb-8">Connect your CRM to keep partner lists in sync automatically.</p>
+      <p className="text-slate-600 text-sm mb-8">Connect your CRM to keep partner lists in sync automatically.</p>
 
       {error && (
         <div
@@ -324,11 +324,11 @@ export default function CrmPage() {
                     )}
                   </div>
                   <p className="text-xs text-slate-500 truncate">{platform.description}</p>
-                  {lastSynced && <p className="text-xs text-slate-600 mt-0.5">Last synced: {lastSynced}</p>}
+                  {lastSynced && <p className="text-xs text-slate-500 mt-0.5">Last synced: {lastSynced}</p>}
                   {isPending && platform.id === 'notion' && (
                     <a
                       href="/settings/crm/notion/pick"
-                      className="text-xs text-blue-400 hover:text-blue-300 mt-0.5 block"
+                      className="text-xs text-[#C84000] hover:text-[#A33500] mt-0.5 block"
                     >
                       Select a Notion database →
                     </a>
@@ -338,7 +338,7 @@ export default function CrmPage() {
                   <button
                     onClick={() => handleDisconnect(platform.id)}
                     disabled={busy}
-                    className="text-xs text-red-400 hover:text-red-300 transition-colors shrink-0"
+                    className="text-xs text-red-600 hover:text-red-700 transition-colors shrink-0"
                     style={{
                       border: '1px solid #FECACA',
                       borderRadius: 6,
@@ -369,7 +369,7 @@ export default function CrmPage() {
                     )}
                     <button
                       onClick={() => handleDisconnect(platform.id)}
-                      className="text-xs text-slate-400"
+                      className="text-xs text-slate-600"
                       style={{
                         border: '1px solid rgba(100,116,139,0.3)',
                         borderRadius: 6,
@@ -404,9 +404,9 @@ export default function CrmPage() {
         </div>
       )}
 
-      <p className="text-xs text-slate-600 mt-6">
+      <p className="text-xs text-slate-500 mt-6">
         Need a different integration?{' '}
-        <a href="mailto:hello@channelops.io" className="text-blue-400 hover:text-blue-300">
+        <a href="mailto:hello@channelops.io" className="text-[#C84000] hover:text-[#A33500]">
           Let us know →
         </a>
       </p>
@@ -441,7 +441,7 @@ export default function CrmPage() {
             <h2 className="text-lg font-semibold mb-1">Connect Airtable</h2>
             <p className="text-xs text-slate-500 mb-6">
               Create a Personal Access Token in your{' '}
-              <span className="text-slate-400">Airtable account → Developer hub → Personal access tokens</span>. Grant
+              <span className="text-slate-600">Airtable account → Developer hub → Personal access tokens</span>. Grant
               it <strong>data.records:read</strong> scope on the base you want to sync.
             </p>
 
@@ -463,7 +463,7 @@ export default function CrmPage() {
 
             <div className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-slate-400 mb-1.5">Personal Access Token</label>
+                <label className="block text-xs font-medium text-slate-600 mb-1.5">Personal Access Token</label>
                 <input
                   type="password"
                   placeholder="pat••••••••••••••••"
@@ -483,7 +483,7 @@ export default function CrmPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-400 mb-1.5">Base ID</label>
+                <label className="block text-xs font-medium text-slate-600 mb-1.5">Base ID</label>
                 <input
                   type="text"
                   placeholder="appXXXXXXXXXXXXXX"
@@ -501,10 +501,10 @@ export default function CrmPage() {
                     boxSizing: 'border-box',
                   }}
                 />
-                <p className="text-xs text-slate-600 mt-1">Found in airtable.com/appXXX in your base URL.</p>
+                <p className="text-xs text-slate-500 mt-1">Found in airtable.com/appXXX in your base URL.</p>
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-400 mb-1.5">Table name</label>
+                <label className="block text-xs font-medium text-slate-600 mb-1.5">Table name</label>
                 <input
                   type="text"
                   placeholder="Contacts"
@@ -522,7 +522,7 @@ export default function CrmPage() {
                     boxSizing: 'border-box',
                   }}
                 />
-                <p className="text-xs text-slate-600 mt-1">The table must have a "Name" or "Full Name" column.</p>
+                <p className="text-xs text-slate-500 mt-1">The table must have a "Name" or "Full Name" column.</p>
               </div>
             </div>
 
