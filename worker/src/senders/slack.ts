@@ -2,6 +2,20 @@ import { WebClient } from '@slack/web-api';
 import { decryptSecret } from '../db/index.js';
 import { attachmentNote, fileNameOf, type SendResult } from '../lib/send-result.js';
 
+const safeTitle = (title: string) =>
+  title.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\*/g, '');
+
+function rateLimitError(err: unknown): Error | null {
+  const { code, retryAfter } = (err ?? {}) as { code?: unknown; retryAfter?: unknown };
+  if (code !== 'slack_webapi_rate_limited_error') return null;
+  const seconds = Number(retryAfter);
+  return new Error(
+    Number.isFinite(seconds) && seconds > 0
+      ? `Slack asked us to wait ${seconds} seconds before sending again.`
+      : 'Slack asked us to wait before sending again.',
+  );
+}
+
 export async function sendSlackMessage(
   encryptedToken: string,
   channelExternalId: string,
@@ -11,15 +25,19 @@ export async function sendSlackMessage(
   const token = decryptSecret(encryptedToken);
   const client = new WebClient(token);
 
-  const text = payload.title ? `*${payload.title}*\n\n${payload.text}` : payload.text;
+  const text = payload.title ? `*${safeTitle(payload.title)}*\n\n${payload.text}` : payload.text;
 
-  const result = await client.chat.postMessage({
-    channel: channelExternalId,
-    text,
-    mrkdwn: true,
-    ...(branding?.displayName && { username: branding.displayName }),
-    ...(branding?.logoUrl && { icon_url: branding.logoUrl }),
-  });
+  const result = await client.chat
+    .postMessage({
+      channel: channelExternalId,
+      text,
+      mrkdwn: true,
+      ...(branding?.displayName && { username: branding.displayName }),
+      ...(branding?.logoUrl && { icon_url: branding.logoUrl }),
+    })
+    .catch((err: unknown) => {
+      throw rateLimitError(err) ?? err;
+    });
 
   if (!result.ok) {
     throw new Error(`Slack send error: ${result.error}`);
