@@ -4,7 +4,12 @@
  */
 
 import { WebClient } from '@slack/web-api';
-import { createPlatformConnection, updatePlatformConnectionMeta } from '../repositories/platform-connections.js';
+import {
+  createPlatformConnection,
+  getPlatformConnection,
+  updatePlatformConnectionMeta,
+} from '../repositories/platform-connections.js';
+import { disconnectConnection } from './connection-disconnect.js';
 import { upsertChannel } from '../repositories/channels.js';
 import type { Db } from '../db/index.js';
 import { apiPublicUrl } from '../lib/public-url.js';
@@ -167,4 +172,44 @@ export async function syncSlackChannels(
   } while (cursor);
 
   return { imported, skipped };
+}
+
+async function revokeSlackToken(token: string): Promise<boolean> {
+  try {
+    const res = await fetch('https://slack.com/api/auth.revoke', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(10_000),
+    });
+    return ((await res.json()) as { ok?: unknown }).ok === true;
+  } catch {
+    return false;
+  }
+}
+
+function storedSlackToken(meta: unknown): string | undefined {
+  const encrypted = (meta as { token?: unknown } | null)?.token;
+  if (typeof encrypted !== 'string' || encrypted === '') return undefined;
+  try {
+    return decryptSecret(encrypted);
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Disconnects a Slack connection and removes the access at Slack. If Slack cannot be reached or refuses, the
+ * connection is still disconnected and the caller is told the access may still be live.
+ */
+export async function disconnectSlackConnection(
+  db: Db,
+  orgId: string,
+  connectionId: string,
+): Promise<'not_found' | { tokenRevoked: boolean }> {
+  const connection = await getPlatformConnection(db, connectionId, orgId);
+  if (!connection) return 'not_found';
+  const token = storedSlackToken(connection.meta);
+  const tokenRevoked = token === undefined ? true : token !== '' && (await revokeSlackToken(token));
+  const result = await disconnectConnection(db, orgId, 'slack', connectionId);
+  return result === 'not_found' ? 'not_found' : { tokenRevoked };
 }

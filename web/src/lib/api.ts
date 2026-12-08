@@ -194,6 +194,8 @@ export const channels = {
 export const connectors = {
   slack: {
     connections: () => req<{ connections: unknown[] }>('/api/connectors/slack/connections'),
+    disconnect: (id: string) =>
+      req<{ ok: boolean; tokenRevoked?: boolean }>(`/api/connectors/slack/connections/${id}`, { method: 'DELETE' }),
     sync: (connectionId: string) =>
       req(`/api/connectors/slack/connections/${connectionId}/sync`, {
         method: 'POST',

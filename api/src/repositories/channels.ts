@@ -275,3 +275,9 @@ export async function isChannelDisconnected(db: Db, channelId: string): Promise<
   });
   return health?.status === 'disconnected';
 }
+
+/** Cross-organisation: the ids of every channel on these connections. Used only to queue health checks. */
+export async function listChannelIdsForConnectionsAcrossOrgs(db: Db, connectionIds: string[]) {
+  if (connectionIds.length === 0) return [];
+  return db.select({ id: channels.id }).from(channels).where(inArray(channels.platformConnectionId, connectionIds));
+}

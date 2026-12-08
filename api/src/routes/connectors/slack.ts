@@ -20,6 +20,7 @@ import {
   exchangeSlackCode,
   syncSlackChannels,
   listSlackChannels,
+  disconnectSlackConnection,
 } from '../../services/slack-connector.js';
 import { getPlatformConnectionsByOrg, getPlatformConnection } from '../../repositories/platform-connections.js';
 import { assertChannelLimit, countOrgChannels, getOrgPlan, getChannelLimit } from '../../repositories/plan-limits.js';
@@ -29,7 +30,7 @@ import { consumeOAuthState, generateOAuthState } from '../../lib/oauth-state.js'
 import { decryptSecret } from '../../lib/secrets.js';
 import { publicConnection } from '../../lib/public-connection.js';
 import { requireConnectorAdmin } from '../../middleware/space-access.js';
-import { disconnectHandler } from './disconnect.js';
+import { handleSlackLifecycleEvent } from '../../services/slack-events.js';
 import { isOrgAdmin } from '../../lib/space-access.js';
 
 const MONITORING_SCOPES = ['channels:history', 'groups:history'];
@@ -292,9 +293,14 @@ slackRoute.post('/events', async (c) => {
     if (!event) return c.json({ ok: true });
 
     await ingestSlackMessageEvent(event);
+    await handleSlackLifecycleEvent(getDb(), body);
   }
 
   return c.json({ ok: true });
 });
 
-slackRoute.delete('/connections/:id', orgContext, requireConnectorAdmin, disconnectHandler('slack'));
+slackRoute.delete('/connections/:id', orgContext, requireConnectorAdmin, async (c) => {
+  const result = await disconnectSlackConnection(getDb(), c.get('orgId'), c.req.param('id') ?? '');
+  if (result === 'not_found') return c.json({ error: 'Connection not found' }, 404);
+  return c.json({ ok: true, tokenRevoked: result.tokenRevoked });
+});

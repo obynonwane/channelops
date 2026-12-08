@@ -703,6 +703,15 @@ Slack tokens can be revoked by workspace admins at any time. Channel health chec
 detects this immediately. One-click re-authorize from the channel list — all channel
 configuration is preserved, only the token is refreshed.
 
+The health check also asks Slack about each channel itself (`conversations.info`), so an
+archived or deleted channel shows as disconnected even while the token is fine, and the
+organisation is told once. When the app is subscribed to the `app_uninstalled`,
+`tokens_revoked`, `channel_archived` and `channel_deleted` events, the same check runs at
+once. A channel the app cannot check (missing read permission) falls back to the token
+check. Disconnecting Slack also revokes the token at Slack (`auth.revoke`); if Slack does
+not confirm, the connection is still disconnected and the admin is told to remove the app
+in Slack as well.
+
 **Slack app listed in workspace app directory:**
 
 When the ChannelOps Slack app is installed in any workspace, it appears in that

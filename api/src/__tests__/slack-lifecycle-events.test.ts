@@ -119,6 +119,12 @@ describe('Slack events that change what we can send to', () => {
     expect(options.jobId).toMatch(/^health-event-ch-9-/);
   });
 
+  it('ignores an event type that only exists on every object', async () => {
+    const res = await post({ type: 'event_callback', team_id: 'T1', event: { type: 'constructor' } });
+    expect(res.status).toBe(200);
+    expect(setRevoked).not.toHaveBeenCalled();
+  });
+
   it('refuses a request with a wrong signature, and does nothing', async () => {
     const res = await post(
       { type: 'event_callback', team_id: 'T1', event: { type: 'app_uninstalled' } },
