@@ -155,3 +155,33 @@ describe('Slack sender', () => {
     });
   });
 });
+
+describe('Slack sender: title and rate limit', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockPostMessage.mockResolvedValue({ ok: true, ts: '1.1' });
+  });
+
+  it('escapes & < > and removes * in the title, and leaves the body alone', async () => {
+    await sendSlackMessage('enc:t', 'C1', { title: 'A & <B> *x*', text: 'see <https://example.com|link> & *bold*' });
+    const text = (mockPostMessage.mock.calls[0]![0] as Record<string, unknown>)['text'];
+    expect(text).toBe('*A &amp; &lt;B&gt; x*\n\nsee <https://example.com|link> & *bold*');
+  });
+
+  it('says how long to wait when Slack keeps refusing because of its rate limit', async () => {
+    mockPostMessage.mockRejectedValueOnce(
+      Object.assign(new Error('A rate limit was exceeded'), {
+        code: 'slack_webapi_rate_limited_error',
+        retryAfter: 30,
+      }),
+    );
+    await expect(sendSlackMessage('enc:t', 'C1', { title: 'T', text: 'x' })).rejects.toThrow(
+      'Slack asked us to wait 30 seconds before sending again.',
+    );
+  });
+
+  it('passes any other Slack error through unchanged', async () => {
+    mockPostMessage.mockRejectedValueOnce(new Error('boom'));
+    await expect(sendSlackMessage('enc:t', 'C1', { title: 'T', text: 'x' })).rejects.toThrow('boom');
+  });
+});
