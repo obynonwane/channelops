@@ -1,6 +1,6 @@
 ---
 stage: intent
-status: draft
+status: accepted
 author: Claude (for Obinna Johnson)
 created: 2026-12-08
 branch: feat/dev-091-delivery-retry-and-visibility
@@ -34,10 +34,10 @@ DEV-090 made the Slack and Telegram screens match the backend, and left three ga
 - No new dependency for markdown unless the spec shows the existing code cannot do it.
 
 ## Open questions
-- [ ] Which roles may retry: Space Operator and above (same as send)? Owner: Obinna.
-- [ ] Does a retry count against plan send limits? Owner: Obinna.
-- [ ] Retry one failed channel, or also "retry all failed" on an announcement? Owner: Obinna.
-- [ ] Render markdown for the whole message, or only on the detail page? Owner: Obinna.
+- [x] Which roles may retry: Space Operator and above (same as send)? Owner: Obinna. **Answer: yes, same as send.**
+- [x] Does a retry count against plan send limits? Owner: Obinna. **Answer: no; a retry replaces a failed send.**
+- [x] Retry one failed channel, or also "retry all failed" on an announcement? Owner: Obinna. **Answer: one channel only for now.**
+- [x] Render markdown for the whole message, or only on the detail page? Owner: Obinna. **Answer: detail page only.**
 
 ## Acceptance
 - A failed Slack or Telegram delivery can be retried from the announcement page by an operator, and the result shows without a reload.
