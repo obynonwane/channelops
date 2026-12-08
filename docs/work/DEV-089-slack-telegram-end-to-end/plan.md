@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: approved
+status: in-progress
 spec: ./spec.md
 intent: ./intent.md
 author: Claude (for Obinna Johnson)
@@ -62,3 +62,5 @@ Pull request C, Telegram (independent; after #223 is merged because it edits the
 
 ## Deviations log
 <Append an entry whenever implementation departs from the steps above. Commit it with the code.>
+- 2026-12-08 (PR A): the pace is a small in-process pacer (`lib/pace.ts`, 20 a second) around the two new calls, not a BullMQ `limiter` on the health worker. A BullMQ limiter is queue-wide, so it would also slow the other platforms, which the spec says must be unaffected. The limit is per worker process.
+- 2026-12-08 (PR A): when the channel check is inconclusive and the channel was disconnected, the health check leaves it disconnected (as the spec says). A channel that the token check disconnected for a short outage therefore stays disconnected on a Slack app that lacks `channels:read`/`groups:read`, until a passing check or a reconnect. With the scopes, or on Telegram, it recovers on its own.

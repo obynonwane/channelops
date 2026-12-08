@@ -1,5 +1,6 @@
 import { eq, and } from 'drizzle-orm';
-import { createDb, channels, channelHealth, platformConnections } from '../db/index.js';
+import { createDb, channels, channelHealth, platformConnections, decryptSecret } from '../db/index.js';
+import { checkSlackChannel, checkTelegramChat, type ChannelVerdict } from '../lib/channel-health-checks.js';
 import { markChannelDisconnected } from '../lib/channel-disconnect.js';
 import { telegramBotToken } from '../lib/telegram-token.js';
 
@@ -86,16 +87,43 @@ export async function processChannelHealth(data: ChannelHealthJob): Promise<void
     isHealthy = false;
   }
 
-  if (!isHealthy) {
+  const verdict = isHealthy ? await channelVerdict(channel, meta) : 'gone';
+  if (verdict === 'gone') {
     await markChannelDisconnected(db, channel);
     return;
   }
+  if (verdict === 'unknown' && (await wasDisconnected(db, channel.id))) return;
 
   const now = new Date();
   await db
     .insert(channelHealth)
     .values({ channelId: channel.id, status: 'connected', lastCheckedAt: now })
     .onConflictDoUpdate({ target: channelHealth.channelId, set: { status: 'connected', lastCheckedAt: now } });
+}
+
+async function wasDisconnected(db: ReturnType<typeof createDb>, channelId: string): Promise<boolean> {
+  const previous = await db.query.channelHealth.findFirst({
+    where: eq(channelHealth.channelId, channelId),
+    columns: { status: true },
+  });
+  return previous?.status === 'disconnected';
+}
+
+/** Asks Slack or Telegram about the channel itself. Other platforms have no such check. */
+async function channelVerdict(
+  channel: { platform: string; externalId: string },
+  meta: Record<string, unknown> | null,
+): Promise<ChannelVerdict> {
+  if (channel.platform === 'slack') {
+    const token = typeof meta?.['token'] === 'string' ? decryptSecret(meta['token']) : '';
+    return checkSlackChannel(token, channel.externalId);
+  }
+  if (channel.platform === 'telegram') {
+    const own = telegramBotToken(meta);
+    const botToken = own ? decryptSecret(own) : (process.env['TELEGRAM_BOT_TOKEN'] ?? '');
+    return checkTelegramChat(botToken, channel.externalId);
+  }
+  return 'healthy';
 }
 
 /** Enqueue health-check jobs for all live channels. Called on a repeatable schedule. */

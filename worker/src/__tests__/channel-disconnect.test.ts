@@ -25,7 +25,7 @@ function fakeDb(previousStatus: string | undefined) {
         },
       },
       insert: vi.fn(() => ({ values })),
-      update: vi.fn(() => ({ set: vi.fn(() => ({ where: vi.fn().mockResolvedValue([]) })) })),
+      update: vi.fn(() => ({ set: vi.fn((_values: unknown) => ({ where: vi.fn().mockResolvedValue([]) })) })),
     },
     values,
   };

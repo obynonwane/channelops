@@ -1,5 +1,5 @@
 import { and, eq } from 'drizzle-orm';
-import { channelHealth, deliveryLog, type createDb } from '../db/index.js';
+import { channelHealth, deliveryLog, platformConnections, type createDb } from '../db/index.js';
 import { isDeadChannel } from './send-errors.js';
 import { emitWebhookEvent } from './emit-webhook.js';
 import { notifyOrgAdmins } from './notify-org.js';
@@ -9,6 +9,7 @@ type Db = ReturnType<typeof createDb>;
 
 export interface DisconnectedChannel {
   id: string;
+  platformConnectionId?: string;
   orgId: string;
   name: string;
   platform: string;
@@ -53,6 +54,13 @@ export async function recordFailedSend(
     .set({ status: 'failed', error: err instanceof Error ? err.message : String(err) })
     .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channel.id)));
   if (!isDeadChannel(err)) return false;
+  if (err.scope === 'connection' && channel.platformConnectionId) {
+    await db
+      .update(platformConnections)
+      .set({ status: 'revoked' })
+      .where(eq(platformConnections.id, channel.platformConnectionId))
+      .catch(() => {});
+  }
   await markChannelDisconnected(db, channel).catch((markErr: unknown) =>
     console.error('[channel-disconnect] could not mark the channel disconnected:', markErr),
   );
