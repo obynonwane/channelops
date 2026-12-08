@@ -1,6 +1,6 @@
 ---
 stage: intent
-status: draft
+status: accepted
 author: Claude (for Obinna Johnson)
 created: 2026-12-08
 branch: feat/dev-089-slack-telegram-end-to-end
@@ -36,9 +36,9 @@ After DEV-088 a send to a gone channel fails clearly and marks the channel disco
 - Only the owner can change the Slack app configuration (event subscriptions). The code ships first; the subscription is a manual step recorded in the runbook.
 
 ## Open questions
-- [ ] Per-channel health runs for every live channel each cycle: Slack `conversations.info` and Telegram `getChat` are rate limited. Proposed: check one channel per call with a small delay, and only Slack and Telegram channels. Owner: Obinna.
-- [ ] Should a channel the health check finds healthy again flip back to connected on its own? Proposed: yes, once a per-channel check passes, because the check is now about the channel itself. Owner: Obinna.
-- [ ] Correction of a split Telegram message: edit each part, or send a new message and leave the old parts? Proposed: edit each part when the counts match, otherwise send a new message. Needs the part ids stored; spec decides where. Owner: Obinna.
+- [x] Per-channel health runs for every live channel each cycle: Slack `conversations.info` and Telegram `getChat` are rate limited. Proposed: check one channel per call with a small delay, and only Slack and Telegram channels. Decided by the owner on 2026-12-08 (proposed answer accepted).
+- [x] Should a channel the health check finds healthy again flip back to connected on its own? Proposed: yes, once a per-channel check passes, because the check is now about the channel itself. Decided by the owner on 2026-12-08 (proposed answer accepted).
+- [x] Correction of a split Telegram message: edit each part, or send a new message and leave the old parts? Proposed: edit each part when the counts match, otherwise send a new message. Needs the part ids stored; spec decides where. Decided by the owner on 2026-12-08 (proposed answer accepted).
 - [ ] Is the existing Slack events endpoint verified with the signing secret already? To read in the spec.
 
 ## Acceptance
