@@ -1,6 +1,6 @@
 ---
 stage: intent
-status: draft
+status: accepted
 author: Claude (for Obinna Johnson)
 created: 2026-12-08
 branch: feat/dev-090-slack-telegram-ui
@@ -35,9 +35,9 @@ DEV-088 and DEV-089 made Slack and Telegram behave correctly: gone channels are 
 - A change that adds an api field follows the release rule (api and web released together).
 
 ## Open questions
-- [ ] Scope: all screens above, or the integrations page, composer and announcement detail first? Owner: Obinna. Proposal: the three screens first, then the rest, as separate PRs.
-- [ ] Is a design reference wanted (for example other messaging dashboards), or is consistency with the current app enough? Owner: Obinna. Proposal: consistency with the current app; I may look at public examples for patterns only.
-- [ ] Which Slack and Telegram accounts can I use for the audit? Proposal: local dev app with seeded data, no live accounts.
+- [x] Scope: the integrations page, composer and announcement detail first, then the other screens, as separate PRs. Answered by the owner.
+- [x] Consistency with the current app is enough; public examples may be looked at for patterns only. Answered by the owner.
+- [x] The audit runs on the local dev app with seeded data, no live accounts. Answered by the owner.
 
 ## Acceptance
 - The audit notes list every defect found with a screenshot, and each is fixed, or explicitly deferred with a reason.
