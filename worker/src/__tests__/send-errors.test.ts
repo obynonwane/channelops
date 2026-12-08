@@ -27,6 +27,10 @@ describe('deadTelegramChat', () => {
     expect(deadTelegramChat(403, 'Forbidden: bot was kicked from the group chat')!.message).toContain('removed');
   });
 
+  it('does not treat a 403 about missing rights as a bot that was removed', () => {
+    expect(deadTelegramChat(403, 'Forbidden: not enough rights to send text messages to the chat')).toBeNull();
+  });
+
   it('treats "chat not found" as a chat that is gone', () => {
     expect(deadTelegramChat(400, 'Bad Request: chat not found')).toBeInstanceOf(DeadChannelError);
   });

@@ -1,3 +1,4 @@
+import { isDeadChannel } from './lib/send-errors.js';
 import { Worker, Queue as BullQueue } from 'bullmq';
 import {
   announcementQueue,
@@ -193,7 +194,7 @@ const channelDispatchWorker = new Worker<ChannelDispatchJob>(
 
 channelDispatchWorker.on('failed', (job, err) => {
   console.error(`[channel-dispatch] failed ${job?.id}:`, err.message);
-  if (job?.data) {
+  if (job?.data && !isDeadChannel(err)) {
     const { announcementId, channelId, env } = job.data;
     // PRD §10.6: attempt 2 fires after 2 minutes
     retryQueue

@@ -107,7 +107,9 @@ describe('channel-dispatch: a channel that is gone', () => {
   const healthValues = vi.fn();
 
   beforeEach(() => {
-    healthValues.mockReturnValue({ onConflictDoUpdate: vi.fn().mockResolvedValue([]) });
+    healthValues.mockReturnValue({
+      onConflictDoUpdate: vi.fn().mockResolvedValue([]),
+    });
     mockInsert.mockReturnValue({ values: healthValues });
   });
 

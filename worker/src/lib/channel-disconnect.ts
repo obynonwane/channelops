@@ -26,7 +26,6 @@ export async function markChannelDisconnected(db: Db, channel: DisconnectedChann
     .insert(channelHealth)
     .values({ channelId: channel.id, ...row })
     .onConflictDoUpdate({ target: channelHealth.channelId, set: row });
-
   if (previous?.status === 'disconnected') return;
 
   const platformLabel = channel.platform.charAt(0).toUpperCase() + channel.platform.slice(1).replace('_', ' ');
@@ -54,6 +53,8 @@ export async function recordFailedSend(
     .set({ status: 'failed', error: err instanceof Error ? err.message : String(err) })
     .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channel.id)));
   if (!isDeadChannel(err)) return false;
-  await markChannelDisconnected(db, channel);
+  await markChannelDisconnected(db, channel).catch((markErr: unknown) =>
+    console.error('[channel-disconnect] could not mark the channel disconnected:', markErr),
+  );
   return true;
 }

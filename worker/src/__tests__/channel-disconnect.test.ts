@@ -3,9 +3,13 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const { emit, notify } = vi.hoisted(() => ({ emit: vi.fn(), notify: vi.fn() }));
 vi.mock('../lib/emit-webhook.js', () => ({ emitWebhookEvent: emit }));
 vi.mock('../lib/notify-org.js', () => ({ notifyOrgAdmins: notify }));
-vi.mock('../db/index.js', () => ({ channelHealth: { channelId: 'channel_id' } }));
+vi.mock('../db/index.js', () => ({
+  channelHealth: { channelId: 'channel_id' },
+  deliveryLog: { announcementId: 'a', channelId: 'c' },
+}));
 
-import { markChannelDisconnected } from '../lib/channel-disconnect.js';
+import { markChannelDisconnected, recordFailedSend } from '../lib/channel-disconnect.js';
+import { DeadChannelError } from '../lib/send-errors.js';
 
 const channel = { id: 'ch-1', orgId: 'org-1', name: 'Ops', platform: 'telegram' };
 
@@ -20,7 +24,8 @@ function fakeDb(previousStatus: string | undefined) {
         },
       },
       insert: vi.fn(() => ({ values })),
-    } as never,
+      update: vi.fn(() => ({ set: vi.fn(() => ({ where: vi.fn().mockResolvedValue([]) })) })),
+    },
     values,
   };
 }
@@ -34,7 +39,7 @@ beforeEach(() => {
 describe('markChannelDisconnected', () => {
   it('records the channel as disconnected and tells the org the first time', async () => {
     const { db, values } = fakeDb('connected');
-    await markChannelDisconnected(db, channel);
+    await markChannelDisconnected(db as never, channel);
     expect(values).toHaveBeenCalledWith(expect.objectContaining({ channelId: 'ch-1', status: 'disconnected' }));
     expect(emit).toHaveBeenCalledWith(expect.objectContaining({ event: 'channel.disconnected', orgId: 'org-1' }));
     expect(notify).toHaveBeenCalledOnce();
@@ -42,15 +47,32 @@ describe('markChannelDisconnected', () => {
 
   it('tells the org when there was no record before', async () => {
     const { db } = fakeDb(undefined);
-    await markChannelDisconnected(db, channel);
+    await markChannelDisconnected(db as never, channel);
     expect(emit).toHaveBeenCalledOnce();
   });
 
   it('sends no second event or notification when it was already disconnected', async () => {
     const { db, values } = fakeDb('disconnected');
-    await markChannelDisconnected(db, channel);
+    await markChannelDisconnected(db as never, channel);
     expect(values).toHaveBeenCalled();
     expect(emit).not.toHaveBeenCalled();
     expect(notify).not.toHaveBeenCalled();
+  });
+});
+
+describe('recordFailedSend', () => {
+  it('does not let a failure while marking the channel hide the send failure', async () => {
+    const { db } = fakeDb('connected');
+    db.insert.mockImplementation(() => {
+      throw new Error('database down');
+    });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await expect(recordFailedSend(db as never, channel, 'ann-1', new DeadChannelError('gone'))).resolves.toBe(true);
+  });
+
+  it('reports an ordinary failure as not gone, and marks nothing', async () => {
+    const { db, values } = fakeDb('connected');
+    await expect(recordFailedSend(db as never, channel, 'ann-1', new Error('boom'))).resolves.toBe(false);
+    expect(values).not.toHaveBeenCalled();
   });
 });
