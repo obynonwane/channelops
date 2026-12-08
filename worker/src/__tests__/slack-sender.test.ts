@@ -110,4 +110,48 @@ describe('Slack sender', () => {
     });
     expect(result.messageId).toBe('1234567890.123');
   });
+
+  describe('attachments that do not arrive', () => {
+    it('says which attachment could not be fetched, by file name', async () => {
+      mockFetch.mockResolvedValue({ ok: false });
+      const result = await sendSlackMessage('enc:token', 'C123', {
+        title: 'Files',
+        text: 'See attached',
+        attachmentUrls: ['https://r2.example.com/broken.pdf?sig=SECRET'],
+      });
+      expect(result.messageId).toBe('1234567890.123');
+      expect(result.note).toBe('Sent, but 1 of 1 attachment did not arrive: broken.pdf.');
+    });
+
+    it('counts an upload that throws as a failed attachment', async () => {
+      mockFetch.mockResolvedValue({ ok: true, arrayBuffer: async () => Buffer.from('x').buffer });
+      mockFilesUploadV2.mockRejectedValue(new Error('upload failed'));
+      const result = await sendSlackMessage('enc:token', 'C123', {
+        title: 'Files',
+        text: 'See attached',
+        attachmentUrls: ['https://r2.example.com/a.pdf', 'https://r2.example.com/b.pdf'],
+      });
+      expect(result.note).toBe('Sent, but 2 of 2 attachments did not arrive: a.pdf, b.pdf.');
+    });
+
+    it('has no note when every attachment arrives, or there are none, and never shows a link', async () => {
+      mockFetch.mockResolvedValue({ ok: true, arrayBuffer: async () => Buffer.from('x').buffer });
+      const ok = await sendSlackMessage('enc:token', 'C123', {
+        title: '',
+        text: 'Hi',
+        attachmentUrls: ['https://r2.example.com/a.pdf'],
+      });
+      expect(ok.note).toBeUndefined();
+      expect((await sendSlackMessage('enc:token', 'C123', { title: '', text: 'Hi' })).note).toBeUndefined();
+
+      mockFetch.mockResolvedValue({ ok: false });
+      const failed = await sendSlackMessage('enc:token', 'C123', {
+        title: '',
+        text: 'Hi',
+        attachmentUrls: ['https://r2.example.com/a.pdf?sig=SECRET'],
+      });
+      expect(failed.note).not.toContain('https://');
+      expect(failed.note).not.toContain('SECRET');
+    });
+  });
 });

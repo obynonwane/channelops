@@ -914,7 +914,12 @@ export default function AnnouncementDetailPage() {
                     {row.status}
                   </span>
                   {row.error && (
-                    <span className="text-xs text-red-400 truncate max-w-full md:max-w-[180px]" title={row.error}>
+                    <span
+                      className={`text-xs max-w-full ${
+                        row.status === 'sent' ? 'text-amber-400 break-words' : 'text-red-400 truncate md:max-w-[180px]'
+                      }`}
+                      title={row.error}
+                    >
                       {row.error}
                     </span>
                   )}

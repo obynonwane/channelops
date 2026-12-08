@@ -56,6 +56,7 @@ import { sendMattermostMessage } from '../senders/mattermost.js';
 import { sendRocketchatMessage } from '../senders/rocketchat.js';
 import { webAppUrl } from '../lib/web-app-url.js';
 import { telegramBotToken } from '../lib/telegram-token.js';
+import { sentUpdate } from '../lib/send-result.js';
 
 export type { DispatchJob };
 
@@ -268,12 +269,13 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
 
     try {
       let messageId = '';
+      let note: string | undefined;
 
       if (channel.platform === 'slack') {
-        ({ messageId } = await sendSlackMessage(encryptedToken, channel.externalId, payload, branding));
+        ({ messageId, note } = await sendSlackMessage(encryptedToken, channel.externalId, payload, branding));
       } else if (channel.platform === 'telegram') {
         const ackToken = await ackTokenFor(db, announcement, announcementId, channel.partnerId);
-        ({ messageId } = await sendTelegramMessage(encryptedToken, channel.externalId, payload, branding, {
+        ({ messageId, note } = await sendTelegramMessage(encryptedToken, channel.externalId, payload, branding, {
           ackToken,
         }));
       } else if (channel.platform === 'discord') {
@@ -416,7 +418,7 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
 
       await db
         .update(deliveryLog)
-        .set({ status: 'sent', sentAt: new Date(), messageId })
+        .set(sentUpdate(messageId, note))
         .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channel.id)));
 
       // Record send in frequency log for partner-level capping
