@@ -1,5 +1,129 @@
 import { decryptSecret } from '../db/index.js';
 import { attachmentNote, fileNameOf, type SendResult } from '../lib/send-result.js';
+import { sanitizeTelegramHtml, splitTelegramHtml, stripTelegramHtml } from '../lib/telegram-text.js';
+
+const MAX_WAIT_SECONDS = 60;
+const MAX_TRIES = 3;
+const PLAIN_TEXT_NOTE = 'Sent as plain text, because Telegram could not read the formatting.';
+
+type ReplyMarkup = { inline_keyboard: { text: string; callback_data: string }[][] };
+
+interface PartOutcome {
+  messageId: string;
+  plainText: boolean;
+}
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function escapeHtml(str: string): string {
+  return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+async function callTelegram(token: string, method: string, body: Record<string, unknown>) {
+  const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  const rateLimited = res.status === 429 || data['error_code'] === 429;
+  const retryAfter = Number((data['parameters'] as { retry_after?: unknown } | undefined)?.retry_after ?? 1) || 1;
+  return { data, rateLimited, retryAfter, httpOk: res.ok !== false };
+}
+
+/** One message: waits out a short rate limit, and resends as plain text when Telegram cannot read the formatting. */
+async function sendPart(
+  token: string,
+  chatId: string,
+  html: string,
+  replyMarkup: ReplyMarkup | undefined,
+): Promise<PartOutcome> {
+  let plainText = false;
+  let rateLimitedTries = 0;
+  for (;;) {
+    const body = plainText
+      ? { chat_id: chatId, text: stripTelegramHtml(html) }
+      : { chat_id: chatId, text: html, parse_mode: 'HTML' };
+    const { data, rateLimited, retryAfter } = await callTelegram(token, 'sendMessage', {
+      ...body,
+      ...(replyMarkup && { reply_markup: replyMarkup }),
+    });
+    if (data['ok']) {
+      return { messageId: String((data['result'] as Record<string, unknown>)['message_id']), plainText };
+    }
+    if (rateLimited) {
+      rateLimitedTries += 1;
+      if (retryAfter > MAX_WAIT_SECONDS || rateLimitedTries >= MAX_TRIES) {
+        throw new Error(`Telegram asked us to wait ${retryAfter} seconds before sending again.`);
+      }
+      await sleep(retryAfter * 1000);
+    } else if (!plainText && description(data).includes("can't parse entities")) {
+      plainText = true;
+    } else {
+      throw new Error(`Telegram send error: ${description(data)}`);
+    }
+  }
+}
+
+function description(data: Record<string, unknown>): string {
+  return typeof data['description'] === 'string' ? data['description'] : 'Telegram did not give a reason';
+}
+
+function missingPartsNote(failedAt: number, total: number, err: unknown, lostButton: boolean): string {
+  const reason = err instanceof Error ? err.message : String(err);
+  const which = failedAt === total ? `part ${total} of ${total}` : `parts ${failedAt} to ${total} of ${total}`;
+  return `Sent, but ${which} did not arrive: ${reason.replace(/^Telegram send error: /, '')}.${lostButton ? ' The Confirm button did not arrive.' : ''}`;
+}
+
+/** The first part must go out, or the send fails. A later part that fails is reported, so a retry does not repeat what was already sent. */
+async function sendParts(token: string, chatId: string, parts: string[], confirm: ReplyMarkup | undefined) {
+  const notes: string[] = [];
+  let messageId = '';
+  let plain = false;
+  for (const [index, html] of parts.entries()) {
+    const markup = index === parts.length - 1 ? confirm : undefined;
+    try {
+      const sent = await sendPart(token, chatId, html, markup);
+      if (index === 0) messageId = sent.messageId;
+      plain = plain || sent.plainText;
+    } catch (err) {
+      if (index === 0) throw err;
+      notes.push(missingPartsNote(index + 1, parts.length, err, confirm !== undefined));
+      break;
+    }
+  }
+  if (plain) notes.unshift(PLAIN_TEXT_NOTE);
+  return { messageId, notes };
+}
+
+async function sendAttachments(token: string, chatId: string, urls: string[]): Promise<string | undefined> {
+  const failed: string[] = [];
+  for (const url of urls) {
+    const isImage = /\.(jpg|jpeg|png|gif|webp)$/i.test(fileNameOf(url));
+    try {
+      const { data, httpOk } = await callTelegram(token, isImage ? 'sendPhoto' : 'sendDocument', {
+        chat_id: chatId,
+        [isImage ? 'photo' : 'document']: url,
+      });
+      if (!httpOk || data['ok'] === false) failed.push(fileNameOf(url));
+    } catch {
+      failed.push(fileNameOf(url));
+    }
+  }
+  return attachmentNote(failed, urls.length);
+}
+
+function messageParts(payload: { title: string; text: string }, displayName: string | null | undefined): string[] {
+  if (!payload.text.trim()) throw new Error('This announcement has no text to send to Telegram.');
+  const orgPrefix = displayName ? `<b>${escapeHtml(displayName)}</b>\n` : '';
+  const heading = payload.title ? `${orgPrefix}<b>${escapeHtml(payload.title)}</b>\n\n` : orgPrefix;
+  const parts = splitTelegramHtml(heading + sanitizeTelegramHtml(payload.text));
+  if (parts.length === 0) throw new Error('This announcement has no text to send to Telegram.');
+  return parts;
+}
+
+const confirmButton = (ackToken: string | null | undefined): ReplyMarkup | undefined =>
+  ackToken ? { inline_keyboard: [[{ text: 'Confirm', callback_data: `ack:${ackToken}` }]] } : undefined;
 
 export async function sendTelegramMessage(
   encryptedToken: string | undefined,
@@ -10,56 +134,11 @@ export async function sendTelegramMessage(
 ): Promise<SendResult> {
   // Shared-bot model: no per-org encrypted token — use the server env var.
   const token = encryptedToken ? decryptSecret(encryptedToken) : (process.env['TELEGRAM_BOT_TOKEN'] ?? '');
+  const parts = messageParts(payload, branding?.displayName);
 
-  const orgPrefix = branding?.displayName ? `<b>${escapeHtml(branding.displayName)}</b>\n` : '';
-  const text = payload.title
-    ? `${orgPrefix}<b>${escapeHtml(payload.title)}</b>\n\n${payload.text}`
-    : `${orgPrefix}${payload.text}`;
+  const { messageId, notes } = await sendParts(token, chatId, parts, confirmButton(options?.ackToken));
+  const attachments = await sendAttachments(token, chatId, payload.attachmentUrls ?? []);
+  if (attachments) notes.push(attachments);
 
-  const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      chat_id: chatId,
-      text,
-      parse_mode: 'HTML',
-      ...(options?.ackToken && {
-        reply_markup: { inline_keyboard: [[{ text: 'Confirm', callback_data: `ack:${options.ackToken}` }]] },
-      }),
-    }),
-  });
-
-  const data = (await res.json()) as Record<string, unknown>;
-  if (!data['ok']) {
-    throw new Error(`Telegram send error: ${String(data['description'])}`);
-  }
-
-  const message = data['result'] as Record<string, unknown>;
-  const messageId = String(message['message_id']);
-
-  const attachments = payload.attachmentUrls ?? [];
-  const failed: string[] = [];
-  for (const url of attachments) {
-    const isImage = /\.(jpg|jpeg|png|gif|webp)$/i.test(fileNameOf(url));
-    const method = isImage ? 'sendPhoto' : 'sendDocument';
-    const field = isImage ? 'photo' : 'document';
-    try {
-      const answer = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ chat_id: chatId, [field]: url }),
-      });
-      const body = (await answer.json().catch(() => ({}))) as Record<string, unknown>;
-      if (answer.ok === false || body['ok'] === false) failed.push(fileNameOf(url));
-    } catch {
-      failed.push(fileNameOf(url));
-    }
-  }
-
-  const note = attachmentNote(failed, attachments.length);
-  return { messageId, ...(note && { note }) };
-}
-
-function escapeHtml(str: string): string {
-  return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return { messageId, ...(notes.length > 0 && { note: notes.join(' ') }) };
 }
