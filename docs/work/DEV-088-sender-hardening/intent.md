@@ -1,6 +1,6 @@
 ---
 stage: intent
-status: draft
+status: accepted
 author: Claude (for Obinna Johnson)
 created: 2026-12-08
 branch: feat/dev-088-sender-hardening
@@ -34,9 +34,9 @@ A partner can miss an announcement and the operator is told it was sent. A long 
 - Tests never call a live API; Telegram and Slack are stubbed.
 
 ## Open questions
-- [ ] How should a partially delivered announcement (text sent, an attachment failed) be shown: a new delivery status, or a note on a sent delivery? Owner: Obinna.
-- [ ] Telegram splitting: split on paragraph boundaries and keep the Confirm button on the last part only? Proposed yes. Owner: Obinna.
-- [ ] How many times, and for how long, should a Telegram 429 be retried before the delivery fails? Proposed: honour `retry_after` up to 60 seconds, then fail with a clear message. Owner: Obinna.
+- [x] Partial delivery: a note on a delivery that stays `sent`, not a new status. Decided by the owner on 2026-12-08 (proposed answer accepted).
+- [x] Telegram splitting: split on paragraph boundaries, Confirm button on the last part only. Decided 2026-12-08.
+- [x] Telegram 429: honour `retry_after` up to 60 seconds, then fail with a clear message. Decided 2026-12-08.
 - [ ] Does the formatter upstream already escape user content for Telegram HTML and Slack mrkdwn, or do the senders have to? To be settled by reading the formatter in the spec.
 
 ## Acceptance
