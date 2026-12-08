@@ -92,7 +92,11 @@ const NAV: { section: string; items: NavItem[] }[] = [
   {
     section: 'Integrations',
     items: [
-      { href: '/settings/integrations', label: 'Channels', icon: ICON('M4.5 8L11.5 4.5M4.5 8L11.5 11.5') },
+      {
+        href: '/settings/integrations',
+        label: 'Platforms',
+        icon: ICON('M6 10l4-4M5 8L3.5 9.5a2.1 2.1 0 003 3L8 11M11 8l1.5-1.5a2.1 2.1 0 00-3-3L8 5'),
+      },
       {
         href: '/settings/whatsapp-templates',
         label: 'WhatsApp templates',

@@ -49,7 +49,7 @@ Method: local api and web, throwaway Postgres, seeded data (one active and one d
 | 21 | Plain-language rule: the editor placeholder says "Slack mrkdwn, Telegram HTML, WhatsApp template", which is jargon | Medium |
 | 22 | The platform limit shows Telegram as 0/4096, but a longer message is now split into parts and sent. The limit reads as a hard stop | Medium |
 | 23 | "Format for all channels" is disabled with no reason given | Low |
-| 24 | The setup checklist box sits on top of the sidebar menu and hides items under Tools | Medium |
+| 24 | Not a defect on a second look: the sidebar scrolls above the checklist box | None |
 
 ## dashboard, partners, notifications (light mode)
 
@@ -67,6 +67,13 @@ Method: local api and web, throwaway Postgres, seeded data (one active and one d
 | 31 | Nothing in api or worker reads the saved notification preferences to send an email, so even a saved choice has no effect yet. Follow-up issue | High |
 | 32 | The integrations and announcement pages use dark-theme Tailwind colours (`text-slate-300`, `text-green-300`, `gradient-btn`) on a light page. This is the cause of items 1, 6, 15 and 18. Fixed in PR 2 | High |
 | 33 | The dashboard "Channels connected" card counted all channels. PR 1 counts only connected ones | Medium |
+
+## Found while building PR 2
+
+| # | Finding | Severity |
+|---|---|---|
+| 34 | The new reminder form (and probably the reminder page) has dark-theme inputs: a grey fill with grey text, close to unreadable. Reminders are not Slack or Telegram screens, so this goes to PR 3 or a follow-up | High |
+| 35 | The connect dialogs for email, WhatsApp, Teams and the other platforms had a dark background with the old light text. PR 2 first made their text dark without changing the background (found in review); the dialogs are now light and were checked in the browser (Mattermost, Teams) | Fixed |
 
 ## Whole app (from `globals.css`)
 

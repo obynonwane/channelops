@@ -62,8 +62,8 @@ function SentBanner({ summary }: { summary: { tone: keyof typeof BANNER_COLOURS;
 
 const STATUS_BADGE: Record<string, { bg: string; text: string }> = {
   pending: { bg: 'rgba(100,116,139,0.15)', text: '#64748B' },
-  sent: { bg: 'rgba(74,222,128,0.12)', text: '#4ADE80' },
-  failed: { bg: 'rgba(248,113,113,0.12)', text: '#F87171' },
+  sent: { bg: 'rgba(74,222,128,0.12)', text: 'var(--color-success)' },
+  failed: { bg: 'rgba(248,113,113,0.12)', text: 'var(--color-error)' },
   skipped: { bg: 'rgba(100,116,139,0.12)', text: '#475569' },
 };
 
@@ -262,10 +262,10 @@ export default function AnnouncementDetailPage() {
   if (!ann) {
     return (
       <div className="p-8">
-        <p className="text-slate-400">Announcement not found.</p>
+        <p className="text-slate-600">Announcement not found.</p>
         <button
           onClick={() => router.push('/announcements')}
-          className="text-blue-400 text-sm mt-2 hover:text-blue-300"
+          className="text-blue-700 text-sm mt-2 hover:text-blue-900"
         >
           ← Back to announcements
         </button>
@@ -306,11 +306,11 @@ export default function AnnouncementDetailPage() {
   }
 
   return (
-    <div className="p-4 md:p-8 max-w-3xl">
+    <div className="p-4 md:p-8 max-w-4xl">
       {/* Back */}
       <button
         onClick={() => router.push('/announcements')}
-        className="text-slate-500 text-sm hover:text-slate-300 transition-colors mb-6 flex items-center gap-1"
+        className="text-slate-500 text-sm hover:text-slate-700 transition-colors mb-6 flex items-center gap-1"
       >
         ← Announcements
       </button>
@@ -345,7 +345,7 @@ export default function AnnouncementDetailPage() {
       <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between md:gap-4 mb-6 md:mb-8">
         <div className="min-w-0">
           <h1 className="text-xl md:text-2xl font-bold mb-1 break-words">{ann.title}</h1>
-          <p className="text-slate-400 text-sm">
+          <p className="text-slate-600 text-sm">
             {ANN_STATUS_LABEL[ann.status] ?? ann.status}
             {ann.sendAt ? ` · Scheduled for ${fmtDatetime(ann.sendAt)}` : ''}
           </p>
@@ -374,7 +374,7 @@ export default function AnnouncementDetailPage() {
                   className="hidden md:block text-sm px-4 py-2 rounded-lg font-medium disabled:opacity-50 transition-colors"
                   style={{
                     background: 'rgba(74,222,128,0.15)',
-                    color: '#4ADE80',
+                    color: 'var(--color-success)',
                     border: '1px solid rgba(74,222,128,0.3)',
                   }}
                 >
@@ -383,7 +383,7 @@ export default function AnnouncementDetailPage() {
                 <button
                   onClick={() => handleReject()}
                   disabled={approving || rejecting}
-                  className="hidden md:block text-sm px-4 py-2 rounded-lg text-red-400 hover:text-red-300 transition-colors disabled:opacity-50"
+                  className="hidden md:block text-sm px-4 py-2 rounded-lg text-red-600 hover:text-red-700 transition-colors disabled:opacity-50"
                   style={{ border: '1px solid rgba(248,113,113,0.3)' }}
                 >
                   {rejecting ? 'Rejecting…' : 'Send back'}
@@ -394,7 +394,7 @@ export default function AnnouncementDetailPage() {
               <button
                 onClick={handleCancel}
                 disabled={cancelling}
-                className="text-sm px-4 py-2 rounded-lg text-red-400 hover:text-red-300 transition-colors disabled:opacity-50"
+                className="text-sm px-4 py-2 rounded-lg text-red-600 hover:text-red-700 transition-colors disabled:opacity-50"
                 style={{ border: '1px solid rgba(248,113,113,0.3)' }}
               >
                 {cancelling ? 'Cancelling…' : 'Cancel scheduled'}
@@ -407,10 +407,11 @@ export default function AnnouncementDetailPage() {
                   setShowCorrectionModal(true);
                 }}
                 className="text-sm px-4 py-2 rounded-lg transition-colors"
+                title="Slack, Telegram and other chats are edited in place. A long Telegram message is corrected by sending a new message."
                 style={{
-                  border: '1px solid rgba(251,191,36,0.4)',
-                  color: '#FBBf24',
-                  background: 'rgba(251,191,36,0.08)',
+                  border: '1px solid var(--color-brand)',
+                  color: 'var(--color-brand)',
+                  background: 'var(--color-brand-light)',
                 }}
               >
                 Send correction
@@ -429,7 +430,7 @@ export default function AnnouncementDetailPage() {
             borderRadius: 8,
             padding: '10px 14px',
             marginBottom: 16,
-            color: '#4ADE80',
+            color: 'var(--color-success)',
             fontSize: 13,
             display: 'flex',
             alignItems: 'center',
@@ -443,7 +444,7 @@ export default function AnnouncementDetailPage() {
               background: 'none',
               border: 'none',
               cursor: 'pointer',
-              color: '#4ADE80',
+              color: 'var(--color-success)',
               fontSize: 16,
               lineHeight: 1,
             }}
@@ -724,7 +725,7 @@ export default function AnnouncementDetailPage() {
             }}
           >
             <div>
-              <p style={{ margin: '0 0 4px', fontSize: 14, fontWeight: 600, color: '#F87171' }}>
+              <p style={{ margin: '0 0 4px', fontSize: 14, fontWeight: 600, color: 'var(--color-error)' }}>
                 {failedSmsCount} SMS send{failedSmsCount !== 1 ? 's' : ''} failed
               </p>
               <p style={{ margin: 0, fontSize: 13, color: 'var(--color-text-secondary)' }}>
@@ -739,7 +740,7 @@ export default function AnnouncementDetailPage() {
                 borderRadius: 8,
                 border: '1.5px solid rgba(248,113,113,0.4)',
                 background: 'transparent',
-                color: '#F87171',
+                color: 'var(--color-error)',
                 fontSize: 13,
                 fontWeight: 600,
                 cursor: retryingSms ? 'not-allowed' : 'pointer',
@@ -750,8 +751,10 @@ export default function AnnouncementDetailPage() {
               {retryingSms ? 'Retrying…' : `Retry ${failedSmsCount} send${failedSmsCount !== 1 ? 's' : ''}`}
             </button>
           </div>
-          {retryError && <p style={{ margin: '10px 0 0', fontSize: 13, color: '#F87171' }}>{retryError}</p>}
-          {retrySuccess && <p style={{ margin: '10px 0 0', fontSize: 13, color: '#4ADE80' }}>{retrySuccess}</p>}
+          {retryError && <p style={{ margin: '10px 0 0', fontSize: 13, color: 'var(--color-error)' }}>{retryError}</p>}
+          {retrySuccess && (
+            <p style={{ margin: '10px 0 0', fontSize: 13, color: 'var(--color-success)' }}>{retrySuccess}</p>
+          )}
         </div>
       )}
 
@@ -766,10 +769,10 @@ export default function AnnouncementDetailPage() {
           className="hidden md:flex rounded-xl p-4 mb-6 items-start gap-3"
           style={{ background: 'rgba(250,204,21,0.08)', border: '1px solid rgba(250,204,21,0.2)' }}
         >
-          <span className="text-yellow-400 text-lg leading-none shrink-0">⏳</span>
+          <span className="text-amber-700 text-lg leading-none shrink-0">⏳</span>
           <div>
-            <p className="text-sm font-medium text-yellow-300">Waiting for approval</p>
-            <p className="text-xs text-yellow-500 mt-0.5">
+            <p className="text-sm font-medium text-amber-700">Waiting for approval</p>
+            <p className="text-xs text-amber-700 mt-0.5">
               A Space Admin or Org Admin must approve this announcement before it is sent. Use the buttons above to
               approve or send back for revision.
             </p>
@@ -840,8 +843,8 @@ export default function AnnouncementDetailPage() {
         <div className="grid grid-cols-3 gap-2 md:gap-3 mb-6 md:mb-8">
           {[
             { label: 'Total channels', value: totalCount },
-            { label: 'Delivered', value: sentCount, color: '#4ADE80' },
-            { label: 'Failed', value: failedCount, color: failedCount > 0 ? '#F87171' : undefined },
+            { label: 'Delivered', value: sentCount, color: 'var(--color-success)' },
+            { label: 'Failed', value: failedCount, color: failedCount > 0 ? 'var(--color-error)' : undefined },
           ].map((card) => (
             <div
               key={card.label}
@@ -862,10 +865,10 @@ export default function AnnouncementDetailPage() {
         className={`rounded-xl p-4 md:p-5 mb-6 ${ann.status === 'pending_approval' ? 'hidden md:block' : ''}`}
         style={{ background: 'var(--surface)', border: '1px solid var(--surface-border)' }}
       >
-        <p className="text-xs text-slate-500 font-medium uppercase tracking-wide mb-3">Message</p>
+        <p className="text-xs text-slate-500 font-medium uppercase tracking-wide mb-3">Message, as you wrote it</p>
         <pre
-          className="text-sm font-mono whitespace-pre-wrap break-words leading-relaxed"
-          style={{ color: 'var(--color-text)' }}
+          className="text-sm whitespace-pre-wrap break-words leading-relaxed"
+          style={{ fontFamily: 'inherit', color: 'var(--color-text)' }}
         >
           {ann.source}
         </pre>
@@ -895,7 +898,7 @@ export default function AnnouncementDetailPage() {
                     borderBottom: '1px solid var(--surface-border)',
                   }}
                 >
-                  <span className="text-sm font-mono text-slate-400" style={{ minWidth: 32 }}>
+                  <span className="text-sm font-mono text-slate-600" style={{ minWidth: 32 }}>
                     v{v.version}
                   </span>
                   <span className="text-xs text-slate-500 capitalize" style={{ minWidth: 56 }}>
@@ -922,7 +925,7 @@ export default function AnnouncementDetailPage() {
       {/* Delivery log */}
       {delivery.length > 0 && (
         <div>
-          <h2 className="text-sm font-semibold text-slate-400 uppercase tracking-wide mb-3">Delivery log</h2>
+          <h2 className="text-sm font-semibold text-slate-600 uppercase tracking-wide mb-3">Delivery log</h2>
           <div className="space-y-2">
             {delivery.map((row) => {
               const badge = STATUS_BADGE[row.status] ?? STATUS_BADGE['pending']!;
@@ -938,7 +941,7 @@ export default function AnnouncementDetailPage() {
                   <span className="text-xs text-slate-500 capitalize">{row.channel.platform}</span>
                   <span
                     className={`text-xs px-2 py-0.5 rounded-full font-medium ${
-                      row.channel.env === 'test' ? 'bg-yellow-500/15 text-yellow-400' : ''
+                      row.channel.env === 'test' ? 'bg-yellow-500/15 text-amber-700' : ''
                     }`}
                     style={row.channel.env !== 'test' ? { display: 'none' } : undefined}
                   >
@@ -954,7 +957,7 @@ export default function AnnouncementDetailPage() {
                   {row.error && (
                     <span
                       className={`text-xs max-w-full ${
-                        row.status === 'sent' ? 'text-amber-400 break-words' : 'text-red-400 break-words'
+                        row.status === 'sent' ? 'text-amber-700 break-words' : 'text-red-600 break-words'
                       }`}
                       title={row.error}
                     >

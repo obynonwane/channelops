@@ -608,16 +608,16 @@ export default function IntegrationsPage() {
   }
 
   const inputCls =
-    'w-full px-3 py-2 rounded-lg text-sm bg-black/30 border border-white/10 text-white focus:outline-none focus:border-blue-500 transition-colors';
+    'w-full px-3 py-2 rounded-lg text-sm bg-white border border-slate-300 text-slate-900 focus:outline-none focus:border-[#C84000] transition-colors';
 
   return (
     <div className="max-w-3xl">
       <h1 className="text-2xl font-bold mb-2">Integrations</h1>
-      <p className="text-slate-400 mb-8 text-sm">Connect messaging platforms and services to your workspace.</p>
+      <p className="text-slate-600 mb-8 text-sm">Connect messaging platforms and services to your workspace.</p>
 
       {justConnected && (
         <div
-          className="rounded-xl px-4 py-3 mb-6 text-sm text-green-300"
+          className="rounded-xl px-4 py-3 mb-6 text-sm text-green-700"
           style={{ background: 'rgba(74,222,128,0.08)', border: '1px solid rgba(74,222,128,0.2)' }}
         >
           {justConnected.charAt(0).toUpperCase() + justConnected.slice(1)} connected. Syncing channels…
@@ -684,7 +684,7 @@ export default function IntegrationsPage() {
           scopeChecks={slackScopeChecks}
         />
         {slackNotice && (
-          <p className="text-xs text-slate-400" role="status">
+          <p className="text-xs text-slate-600" role="status">
             {slackNotice}
           </p>
         )}
@@ -701,7 +701,7 @@ export default function IntegrationsPage() {
           }}
         >
           <button
-            className="text-xs text-slate-500 hover:text-slate-300 transition-colors py-2"
+            className="text-xs text-slate-500 hover:text-slate-700 transition-colors py-2"
             onClick={() => setSlackAdminOpen((o) => !o)}
           >
             {slackAdminOpen ? '▾' : '▸'} Can't install? Send a request to your Slack workspace admin
@@ -733,7 +733,7 @@ export default function IntegrationsPage() {
               />
               <div className="flex items-center gap-3">
                 <button
-                  className="gradient-btn px-4 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-40"
+                  className="primary-btn px-4 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-40"
                   disabled={slackAdminSending || !slackAdminEmail}
                   onClick={async () => {
                     setSlackAdminSending(true);
@@ -758,7 +758,7 @@ export default function IntegrationsPage() {
                   {slackAdminSending ? 'Sending…' : 'Send request'}
                 </button>
                 {slackAdminMsg && (
-                  <span className={`text-xs ${slackAdminMsg === 'Request sent!' ? 'text-green-400' : 'text-red-400'}`}>
+                  <span className={`text-xs ${slackAdminMsg === 'Request sent!' ? 'text-green-700' : 'text-red-600'}`}>
                     {slackAdminMsg}
                   </span>
                 )}
@@ -835,7 +835,7 @@ export default function IntegrationsPage() {
               )}
               <div className="flex gap-3">
                 <button
-                  className="gradient-btn px-5 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-40"
+                  className="primary-btn px-5 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-40"
                   disabled={discordWebhookConnecting || !discordWebhookUrl.trim()}
                   onClick={connectDiscordWebhookOnly}
                 >
@@ -895,14 +895,14 @@ export default function IntegrationsPage() {
               {/* Step idle — first CTA */}
               {tgStep === 'idle' && (
                 <>
-                  <p className="text-slate-400 text-sm mb-3">
+                  <p className="text-slate-600 text-sm mb-3">
                     Add the ChannelOps bot{tgBotUsername ? ` (@${tgBotUsername})` : ''} to your Telegram group with the
                     link we give you, and make it an admin. We detect the group automatically — no chat ID needed.
                   </p>
                   <button
                     onClick={startTelegramInvite}
                     disabled={tgInviteLoading}
-                    className="gradient-btn px-4 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-50"
+                    className="primary-btn px-4 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-50"
                   >
                     {tgInviteLoading
                       ? '…'
@@ -910,7 +910,7 @@ export default function IntegrationsPage() {
                         ? 'Add another group'
                         : 'Add a Telegram group'}
                   </button>
-                  {tgInviteError && <p className="text-red-400 text-sm mt-2">{tgInviteError}</p>}
+                  {tgInviteError && <p className="text-red-600 text-sm mt-2">{tgInviteError}</p>}
                 </>
               )}
 
@@ -922,7 +922,7 @@ export default function IntegrationsPage() {
                     style={{ background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)' }}
                   >
                     <p className="font-medium">Follow these steps on your phone:</p>
-                    <ol className="text-slate-400 space-y-2 list-decimal list-inside leading-relaxed">
+                    <ol className="text-slate-600 space-y-2 list-decimal list-inside leading-relaxed">
                       <li>
                         <a
                           href={tgStartgroupLink}
@@ -934,14 +934,14 @@ export default function IntegrationsPage() {
                         </a>
                       </li>
                       <li>
-                        Make the bot an <strong className="text-slate-300">admin</strong> in that group.
+                        Make the bot an <strong className="text-slate-700">admin</strong> in that group.
                       </li>
                       <li>Come back here — the group appears automatically.</li>
                     </ol>
                   </div>
                   <div className="flex items-center gap-2 mt-3">
                     <span className="inline-block w-3 h-3 rounded-full bg-[#C84000] animate-pulse" />
-                    <p className="text-slate-400 text-sm">Waiting for group to be detected…</p>
+                    <p className="text-slate-600 text-sm">Waiting for group to be detected…</p>
                   </div>
                   <button
                     onClick={() => {
@@ -958,16 +958,16 @@ export default function IntegrationsPage() {
                       className="mt-3 rounded-lg p-3 text-xs space-y-1.5"
                       style={{ background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)' }}
                     >
-                      <p className="text-slate-400 font-medium">Still not detected?</p>
+                      <p className="text-slate-600 font-medium">Still not detected?</p>
                       <ul className="text-slate-500 space-y-1 list-disc list-inside leading-relaxed">
                         <li>
                           Make sure you added the bot with the link above, as an{' '}
-                          <strong className="text-slate-400">admin</strong> — not just a member
+                          <strong className="text-slate-600">admin</strong> — not just a member
                         </li>
                         <li>Some corporate Telegram accounts block bots by policy — check with your IT team</li>
                         <li>
                           If the bot was already in the group, type{' '}
-                          <code className="text-slate-300">/connect {tgInviteCode}</code> in the group
+                          <code className="text-slate-700">/connect {tgInviteCode}</code> in the group
                         </li>
                       </ul>
                       <div className="flex items-center gap-3 pt-1">
@@ -981,7 +981,7 @@ export default function IntegrationsPage() {
                         >
                           Retry →
                         </button>
-                        <a href="mailto:support@channelops.io" className="text-slate-500 text-xs hover:text-slate-300">
+                        <a href="mailto:support@channelops.io" className="text-slate-500 text-xs hover:text-slate-700">
                           Talk to support
                         </a>
                       </div>
@@ -993,7 +993,7 @@ export default function IntegrationsPage() {
               {/* Step done — group detected */}
               {tgStep === 'done' && tgDetected && (
                 <div className="mt-2">
-                  <p className="text-green-400 text-sm mb-3">
+                  <p className="text-green-700 text-sm mb-3">
                     ✓ <strong>{tgDetected.name}</strong> connected successfully.
                   </p>
                   <button
@@ -1002,7 +1002,7 @@ export default function IntegrationsPage() {
                       setTgDetected(null);
                       setTgInviteCode('');
                     }}
-                    className="gradient-btn px-4 py-2 rounded-lg text-sm font-semibold text-white"
+                    className="primary-btn px-4 py-2 rounded-lg text-sm font-semibold text-white"
                   >
                     Add another group
                   </button>
@@ -1030,7 +1030,7 @@ export default function IntegrationsPage() {
                 <div className="flex flex-wrap gap-3">
                   <button
                     onClick={() => setTgCustomOpen(true)}
-                    className="text-sm text-slate-400 hover:text-slate-200 underline underline-offset-2"
+                    className="text-sm text-slate-600 hover:text-slate-900 underline underline-offset-2"
                   >
                     Use your own named bot →
                   </button>
@@ -1050,14 +1050,14 @@ export default function IntegrationsPage() {
                   style={{ background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)' }}
                 >
                   <div className="flex items-center justify-between">
-                    <p className="font-semibold text-slate-200">Set up your own Telegram bot</p>
+                    <p className="font-semibold text-slate-900">Set up your own Telegram bot</p>
                     <button
                       onClick={() => {
                         setTgCustomOpen(false);
                         setTgCustomStep(0);
                         setTgCustomError('');
                       }}
-                      className="text-slate-500 text-xs hover:text-slate-300"
+                      className="text-slate-500 text-xs hover:text-slate-700"
                     >
                       ✕ Close
                     </button>
@@ -1090,16 +1090,16 @@ export default function IntegrationsPage() {
 
                   {tgCustomStep === 0 && (
                     <div className="space-y-3">
-                      <p className="text-slate-300">
+                      <p className="text-slate-700">
                         Open Telegram on your phone or desktop and search for{' '}
-                        <strong className="text-slate-100">@BotFather</strong>.
+                        <strong className="text-slate-900">@BotFather</strong>.
                       </p>
-                      <p className="text-slate-400 text-xs">
+                      <p className="text-slate-600 text-xs">
                         BotFather is Telegram&apos;s official bot manager — it&apos;s verified with a blue checkmark.
                       </p>
                       <button
                         onClick={() => setTgCustomStep(1)}
-                        className="gradient-btn px-4 py-1.5 rounded-lg text-sm font-semibold text-white"
+                        className="primary-btn px-4 py-1.5 rounded-lg text-sm font-semibold text-white"
                       >
                         I found BotFather →
                       </button>
@@ -1108,14 +1108,14 @@ export default function IntegrationsPage() {
 
                   {tgCustomStep === 1 && (
                     <div className="space-y-3">
-                      <p className="text-slate-300">In the BotFather chat, send this command:</p>
+                      <p className="text-slate-700">In the BotFather chat, send this command:</p>
                       <code className="block bg-slate-800 text-slate-100 rounded px-3 py-2 text-sm font-mono select-all">
                         /newbot
                       </code>
-                      <p className="text-slate-400 text-xs">BotFather will ask you for a name next.</p>
+                      <p className="text-slate-600 text-xs">BotFather will ask you for a name next.</p>
                       <button
                         onClick={() => setTgCustomStep(2)}
-                        className="gradient-btn px-4 py-1.5 rounded-lg text-sm font-semibold text-white"
+                        className="primary-btn px-4 py-1.5 rounded-lg text-sm font-semibold text-white"
                       >
                         Done →
                       </button>
@@ -1124,12 +1124,12 @@ export default function IntegrationsPage() {
 
                   {tgCustomStep === 2 && (
                     <div className="space-y-3">
-                      <p className="text-slate-300">
+                      <p className="text-slate-700">
                         BotFather asks:{' '}
-                        <em className="text-slate-400">&quot;Alright, a new bot. How are we going to call it?&quot;</em>
+                        <em className="text-slate-600">&quot;Alright, a new bot. How are we going to call it?&quot;</em>
                       </p>
-                      <p className="text-slate-300">
-                        Type your bot&apos;s <strong className="text-slate-100">display name</strong> — this is what
+                      <p className="text-slate-700">
+                        Type your bot&apos;s <strong className="text-slate-900">display name</strong> — this is what
                         users see in chats. Example:
                       </p>
                       <code className="block bg-slate-800 text-slate-100 rounded px-3 py-2 text-sm font-mono">
@@ -1137,7 +1137,7 @@ export default function IntegrationsPage() {
                       </code>
                       <button
                         onClick={() => setTgCustomStep(3)}
-                        className="gradient-btn px-4 py-1.5 rounded-lg text-sm font-semibold text-white"
+                        className="primary-btn px-4 py-1.5 rounded-lg text-sm font-semibold text-white"
                       >
                         Done →
                       </button>
@@ -1146,23 +1146,23 @@ export default function IntegrationsPage() {
 
                   {tgCustomStep === 3 && (
                     <div className="space-y-3">
-                      <p className="text-slate-300">
+                      <p className="text-slate-700">
                         BotFather asks:{' '}
-                        <em className="text-slate-400">&quot;Now let&apos;s choose a username…&quot;</em>
+                        <em className="text-slate-600">&quot;Now let&apos;s choose a username…&quot;</em>
                       </p>
-                      <p className="text-slate-300">
-                        Type a <strong className="text-slate-100">@username</strong> that ends in{' '}
+                      <p className="text-slate-700">
+                        Type a <strong className="text-slate-900">@username</strong> that ends in{' '}
                         <code className="bg-slate-800 px-1 rounded text-xs">bot</code>. Example:
                       </p>
                       <code className="block bg-slate-800 text-slate-100 rounded px-3 py-2 text-sm font-mono">
                         AcmePartnersBot
                       </code>
-                      <p className="text-slate-400 text-xs">
+                      <p className="text-slate-600 text-xs">
                         If that username is taken, try adding your company name or a number.
                       </p>
                       <button
                         onClick={() => setTgCustomStep(4)}
-                        className="gradient-btn px-4 py-1.5 rounded-lg text-sm font-semibold text-white"
+                        className="primary-btn px-4 py-1.5 rounded-lg text-sm font-semibold text-white"
                       >
                         Done →
                       </button>
@@ -1171,13 +1171,13 @@ export default function IntegrationsPage() {
 
                   {tgCustomStep === 4 && (
                     <div className="space-y-3">
-                      <p className="text-slate-300">
-                        BotFather gives you a <strong className="text-slate-100">token</strong> that looks like:
+                      <p className="text-slate-700">
+                        BotFather gives you a <strong className="text-slate-900">token</strong> that looks like:
                       </p>
                       <code className="block bg-slate-800 text-slate-400 rounded px-3 py-2 text-xs font-mono">
                         1234567890:ABCDefghIJKLmnopQRSTUVwxyz1234567
                       </code>
-                      <p className="text-slate-300">Paste it here:</p>
+                      <p className="text-slate-700">Paste it here:</p>
                       <input
                         type="password"
                         placeholder="Paste bot token"
@@ -1197,11 +1197,11 @@ export default function IntegrationsPage() {
                           fontFamily: 'monospace',
                         }}
                       />
-                      {tgCustomError && <p className="text-red-400 text-xs">{tgCustomError}</p>}
+                      {tgCustomError && <p className="text-red-600 text-xs">{tgCustomError}</p>}
                       <button
                         onClick={connectCustomBot}
                         disabled={tgCustomConnecting || !tgCustomToken.trim()}
-                        className="gradient-btn px-4 py-1.5 rounded-lg text-sm font-semibold text-white disabled:opacity-50"
+                        className="primary-btn px-4 py-1.5 rounded-lg text-sm font-semibold text-white disabled:opacity-50"
                       >
                         {tgCustomConnecting ? 'Connecting…' : 'Connect bot'}
                       </button>
@@ -1215,8 +1215,8 @@ export default function IntegrationsPage() {
                   className="mt-2 rounded-lg p-4 text-sm"
                   style={{ background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)' }}
                 >
-                  <p className="text-green-400 font-semibold mb-1">✓ Bot connected</p>
-                  <p className="text-slate-400">{tgCustomDone}</p>
+                  <p className="text-green-700 font-semibold mb-1">✓ Bot connected</p>
+                  <p className="text-slate-600">{tgCustomDone}</p>
                   <button
                     onClick={() => {
                       setTgCustomDone('');
@@ -1236,24 +1236,24 @@ export default function IntegrationsPage() {
                   style={{ background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)' }}
                 >
                   <div className="flex items-center justify-between">
-                    <p className="font-semibold text-slate-200">Request a custom bot</p>
+                    <p className="font-semibold text-slate-900">Request a custom bot</p>
                     <button
                       onClick={() => {
                         setTgManagedOpen(false);
                         setTgManagedError('');
                       }}
-                      className="text-slate-500 text-xs hover:text-slate-300"
+                      className="text-slate-500 text-xs hover:text-slate-700"
                     >
                       ✕ Close
                     </button>
                   </div>
-                  <p className="text-slate-400 text-xs leading-relaxed">
+                  <p className="text-slate-600 text-xs leading-relaxed">
                     Our team will create a Telegram bot with your chosen name and handle, then connect it to your
                     account. We&apos;ll email you when it&apos;s ready — usually within one business day.
                   </p>
                   <div className="space-y-3">
                     <div>
-                      <label className="block text-xs font-medium text-slate-400 mb-1">
+                      <label className="block text-xs font-medium text-slate-600 mb-1">
                         Bot display name <span className="text-slate-500">(what users see)</span>
                       </label>
                       <input
@@ -1273,7 +1273,7 @@ export default function IntegrationsPage() {
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-slate-400 mb-1">
+                      <label className="block text-xs font-medium text-slate-600 mb-1">
                         Bot username <span className="text-slate-500">(must end in &quot;bot&quot;)</span>
                       </label>
                       <input
@@ -1296,7 +1296,7 @@ export default function IntegrationsPage() {
                       </p>
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-slate-400 mb-1">
+                      <label className="block text-xs font-medium text-slate-600 mb-1">
                         Notes <span className="text-slate-500">(optional)</span>
                       </label>
                       <textarea
@@ -1316,11 +1316,11 @@ export default function IntegrationsPage() {
                         }}
                       />
                     </div>
-                    {tgManagedError && <p className="text-red-400 text-xs">{tgManagedError}</p>}
+                    {tgManagedError && <p className="text-red-600 text-xs">{tgManagedError}</p>}
                     <button
                       onClick={submitManagedRequest}
                       disabled={tgManagedSubmitting || !tgManagedDisplayName.trim() || !tgManagedUsername.trim()}
-                      className="gradient-btn px-4 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-50"
+                      className="primary-btn px-4 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-50"
                     >
                       {tgManagedSubmitting ? 'Submitting…' : 'Submit request'}
                     </button>
@@ -1334,8 +1334,8 @@ export default function IntegrationsPage() {
                   className="mt-2 rounded-lg p-4 text-sm"
                   style={{ background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)' }}
                 >
-                  <p className="text-green-400 font-semibold mb-1">✓ Request submitted</p>
-                  <p className="text-slate-400">
+                  <p className="text-green-700 font-semibold mb-1">✓ Request submitted</p>
+                  <p className="text-slate-600">
                     We&apos;ll create your bot and email you when it&apos;s ready — usually within one business day.
                   </p>
                 </div>
@@ -1347,17 +1347,17 @@ export default function IntegrationsPage() {
                   className="mt-3 rounded-lg p-4 text-sm space-y-2"
                   style={{ background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)' }}
                 >
-                  <p className="font-medium text-slate-200">Custom bot request</p>
-                  <p className="text-slate-400">
-                    <span className="font-mono text-slate-300">@{tgManagedRequest.botUsername}</span>
+                  <p className="font-medium text-slate-900">Custom bot request</p>
+                  <p className="text-slate-600">
+                    <span className="font-mono text-slate-700">@{tgManagedRequest.botUsername}</span>
                     {' · '}
                     <span
                       className={
                         tgManagedRequest.status === 'fulfilled'
-                          ? 'text-green-400'
+                          ? 'text-green-700'
                           : tgManagedRequest.status === 'rejected'
-                            ? 'text-red-400'
-                            : 'text-yellow-400'
+                            ? 'text-red-600'
+                            : 'text-amber-700'
                       }
                     >
                       {tgManagedRequest.status === 'pending'
@@ -1370,12 +1370,12 @@ export default function IntegrationsPage() {
                     </span>
                   </p>
                   {tgManagedRequest.adminNotes && (
-                    <p className="text-slate-400 text-xs">Note from our team: {tgManagedRequest.adminNotes}</p>
+                    <p className="text-slate-600 text-xs">Note from our team: {tgManagedRequest.adminNotes}</p>
                   )}
                   {tgManagedRequest.status === 'pending' && (
                     <button
                       onClick={cancelManagedRequest}
-                      className="text-xs text-slate-500 underline underline-offset-2 hover:text-slate-300"
+                      className="text-xs text-slate-500 underline underline-offset-2 hover:text-slate-700"
                     >
                       Cancel request
                     </button>
@@ -1396,13 +1396,13 @@ export default function IntegrationsPage() {
               <PlatformDot id="email" />
               <div className="flex-1">
                 <p className="font-semibold mb-0.5">Email</p>
-                <p className="text-slate-400 text-sm">Send announcements to partner email addresses via your domain.</p>
+                <p className="text-slate-600 text-sm">Send announcements to partner email addresses via your domain.</p>
                 {emailConns.length > 0 && (
                   <div className="mt-3 space-y-1">
                     {emailConns.map((c) => (
                       <div key={c.id} className="flex items-center gap-2 text-sm">
                         <span className="w-1.5 h-1.5 rounded-full bg-yellow-400 shrink-0" />
-                        <span className="text-slate-300">{c.name}</span>
+                        <span className="text-slate-700">{c.name}</span>
                         <span className="text-xs text-slate-500">DNS pending verification</span>
                       </div>
                     ))}
@@ -1412,7 +1412,7 @@ export default function IntegrationsPage() {
             </div>
             <button
               onClick={() => setEmailModal('setup')}
-              className="shrink-0 gradient-btn px-4 py-2 rounded-lg text-sm font-semibold text-white"
+              className="shrink-0 primary-btn px-4 py-2 rounded-lg text-sm font-semibold text-white"
             >
               {emailConns.length > 0 ? 'Add domain' : 'Connect'}
             </button>
@@ -1429,7 +1429,7 @@ export default function IntegrationsPage() {
               <PlatformDot id="whatsapp" />
               <div>
                 <p className="font-semibold mb-0.5">WhatsApp</p>
-                <p className="text-slate-400 text-sm">Send via WhatsApp Business API. Meta verification required.</p>
+                <p className="text-slate-600 text-sm">Send via WhatsApp Business API. Meta verification required.</p>
               </div>
             </div>
             <button
@@ -1437,7 +1437,7 @@ export default function IntegrationsPage() {
                 setWaModal(true);
                 setWaStep(0);
               }}
-              className="shrink-0 gradient-btn px-4 py-2 rounded-lg text-sm font-semibold text-white"
+              className="shrink-0 primary-btn px-4 py-2 rounded-lg text-sm font-semibold text-white"
             >
               Connect
             </button>
@@ -1535,18 +1535,22 @@ export default function IntegrationsPage() {
         >
           <div
             className="rounded-2xl p-6 w-full max-w-lg"
-            style={{ background: '#1A1D24', border: '1px solid rgba(255,255,255,0.1)', color: '#F8FAFC' }}
+            style={{
+              background: 'var(--surface)',
+              border: '1px solid var(--surface-border)',
+              color: 'var(--color-text)',
+            }}
           >
             <h2 className="text-lg font-bold mb-1">Connect Email</h2>
 
             {emailModal === 'setup' && (
               <>
-                <p className="text-slate-400 text-sm mb-5">
+                <p className="text-slate-600 text-sm mb-5">
                   Enter your sending domain. We'll generate DNS records to add deliverability.
                 </p>
                 <div className="space-y-4">
                   <div>
-                    <label className="block text-xs font-medium text-slate-400 mb-1.5">Sending domain</label>
+                    <label className="block text-xs font-medium text-slate-600 mb-1.5">Sending domain</label>
                     <input
                       type="text"
                       value={emailDomain}
@@ -1559,7 +1563,7 @@ export default function IntegrationsPage() {
                     </p>
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-400 mb-1.5">Sender name</label>
+                    <label className="block text-xs font-medium text-slate-600 mb-1.5">Sender name</label>
                     <input
                       type="text"
                       value={emailFromName}
@@ -1569,7 +1573,7 @@ export default function IntegrationsPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-400 mb-1.5">From email address</label>
+                    <label className="block text-xs font-medium text-slate-600 mb-1.5">From email address</label>
                     <input
                       type="email"
                       value={emailFromEmail}
@@ -1578,18 +1582,18 @@ export default function IntegrationsPage() {
                       className={inputCls}
                     />
                   </div>
-                  {emailError && <p className="text-red-400 text-sm">{emailError}</p>}
+                  {emailError && <p className="text-red-600 text-sm">{emailError}</p>}
                   <div className="flex gap-3 pt-2">
                     <button
                       onClick={resetEmailModal}
-                      className="flex-1 py-2 rounded-lg text-sm text-slate-400 border border-white/10 hover:text-white transition-colors"
+                      className="flex-1 py-2 rounded-lg text-sm text-slate-600 border border-slate-300 hover:bg-slate-100 hover:text-slate-900 transition-colors"
                     >
                       Cancel
                     </button>
                     <button
                       onClick={connectEmail}
                       disabled={emailConnecting || !emailDomain || !emailFromName || !emailFromEmail}
-                      className="flex-1 gradient-btn py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-50"
+                      className="flex-1 primary-btn py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-50"
                     >
                       {emailConnecting ? 'Connecting…' : 'Next — get DNS records →'}
                     </button>
@@ -1600,16 +1604,16 @@ export default function IntegrationsPage() {
 
             {emailModal === 'dns' && (
               <>
-                <p className="text-slate-400 text-sm mb-5">
-                  Add these DNS records to <strong className="text-white">{emailDomain}</strong>. Changes can take up to
-                  48 hours.
+                <p className="text-slate-600 text-sm mb-5">
+                  Add these DNS records to <strong className="text-slate-900">{emailDomain}</strong>. Changes can take
+                  up to 48 hours.
                 </p>
                 <div className="space-y-3 mb-5">
                   {emailDnsRecords.map((r, i) => (
                     <div
                       key={i}
                       className="rounded-lg p-3 text-xs"
-                      style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)' }}
+                      style={{ background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)' }}
                     >
                       <div className="flex items-center gap-2 mb-1">
                         <span
@@ -1618,15 +1622,15 @@ export default function IntegrationsPage() {
                         >
                           {r.type}
                         </span>
-                        <span className="font-mono text-slate-300">{r.name}</span>
+                        <span className="font-mono text-slate-700">{r.name}</span>
                         <span className="ml-auto text-slate-500">{r.purpose}</span>
                       </div>
-                      <p className="font-mono text-slate-400 break-all">{r.value}</p>
+                      <p className="font-mono text-slate-600 break-all">{r.value}</p>
                     </div>
                   ))}
                 </div>
                 <div
-                  className="rounded-lg px-3 py-2.5 text-xs text-yellow-300 mb-5"
+                  className="rounded-lg px-3 py-2.5 text-xs text-amber-700 mb-5"
                   style={{ background: 'rgba(250,204,21,0.08)', border: '1px solid rgba(250,204,21,0.2)' }}
                 >
                   We'll check verification automatically. You can start using the domain once all records are detected.
@@ -1634,7 +1638,7 @@ export default function IntegrationsPage() {
                 <div className="flex gap-3">
                   <button
                     onClick={resetEmailModal}
-                    className="flex-1 py-2 rounded-lg text-sm text-slate-400 border border-white/10 hover:text-white transition-colors"
+                    className="flex-1 py-2 rounded-lg text-sm text-slate-600 border border-slate-300 hover:bg-slate-100 hover:text-slate-900 transition-colors"
                   >
                     Done for now
                   </button>
@@ -1655,7 +1659,7 @@ export default function IntegrationsPage() {
                       ]);
                       resetEmailModal();
                     }}
-                    className="flex-1 gradient-btn py-2 rounded-lg text-sm font-semibold text-white"
+                    className="flex-1 primary-btn py-2 rounded-lg text-sm font-semibold text-white"
                   >
                     Check DNS records
                   </button>
@@ -1669,13 +1673,13 @@ export default function IntegrationsPage() {
       {/* Mattermost connect modal */}
       {mmModal && (
         <ConnectModal title="Connect Mattermost" onClose={() => setMmModal(false)}>
-          <p className="text-slate-400 text-sm mb-5">
+          <p className="text-slate-600 text-sm mb-5">
             Create an Incoming Webhook in your Mattermost workspace under{' '}
-            <strong className="text-white">Integrations → Incoming Webhooks</strong>, then paste the URL here.
+            <strong className="text-slate-900">Integrations → Incoming Webhooks</strong>, then paste the URL here.
           </p>
           <div className="space-y-4">
             <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1.5">Incoming notification URL</label>
+              <label className="block text-xs font-medium text-slate-600 mb-1.5">Incoming notification URL</label>
               <input
                 type="url"
                 value={mmWebhookUrl}
@@ -1685,7 +1689,7 @@ export default function IntegrationsPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1.5">
+              <label className="block text-xs font-medium text-slate-600 mb-1.5">
                 Channel name (for your reference)
               </label>
               <input
@@ -1696,7 +1700,7 @@ export default function IntegrationsPage() {
                 className={inputCls}
               />
             </div>
-            {mmError && <p className="text-red-400 text-sm">{mmError}</p>}
+            {mmError && <p className="text-red-600 text-sm">{mmError}</p>}
             <ModalActions
               onCancel={() => setMmModal(false)}
               onConfirm={connectMattermost}
@@ -1726,10 +1730,10 @@ export default function IntegrationsPage() {
           className="mb-4 rounded-lg px-4 py-3"
           style={{ background: 'rgba(251,191,36,0.1)', border: '1px solid rgba(251,191,36,0.3)' }}
         >
-          <p className="text-sm font-medium mb-1" style={{ color: '#fbbf24' }}>
+          <p className="text-sm font-medium mb-1" style={{ color: '#B45309' }}>
             Microsoft IT admin approval required
           </p>
-          <p className="text-xs text-slate-400 mb-3">
+          <p className="text-xs text-slate-600 mb-3">
             Your Azure AD tenant requires an administrator to grant consent before users can connect third-party apps.
             Share the link below with your IT admin.
           </p>
@@ -1745,13 +1749,13 @@ export default function IntegrationsPage() {
               }
             }}
             className="text-xs font-medium px-3 py-1.5 rounded-lg"
-            style={{ background: 'rgba(251,191,36,0.2)', color: '#fbbf24' }}
+            style={{ background: 'rgba(251,191,36,0.2)', color: '#B45309' }}
           >
             Copy admin consent URL
           </button>
           <p className="text-xs text-slate-500 mt-3">
             In the meantime, you can connect via incoming webhook below, or use{' '}
-            <strong className="text-slate-400">Telegram or Slack</strong> which don't require IT approval.
+            <strong className="text-slate-600">Telegram or Slack</strong> which don't require IT approval.
           </p>
         </div>
       )}
@@ -1764,11 +1768,11 @@ export default function IntegrationsPage() {
             className="mb-5 rounded-lg p-4"
             style={{ background: 'rgba(98,100,167,0.12)', border: '1px solid rgba(98,100,167,0.3)' }}
           >
-            <p className="text-sm font-medium text-white mb-1">Connect with Microsoft (Recommended)</p>
-            <p className="text-xs text-slate-400 mb-2">
+            <p className="text-sm font-medium text-slate-900 mb-1">Connect with Microsoft (Recommended)</p>
+            <p className="text-xs text-slate-600 mb-2">
               Sign in with your Microsoft account and pick the exact channel to connect. No webhook setup required.
             </p>
-            <p className="text-xs mb-3" style={{ color: 'rgba(251,191,36,0.8)' }}>
+            <p className="text-xs mb-3" style={{ color: '#B45309' }}>
               Note: If your Azure AD tenant requires admin consent, you may need to ask your IT admin to approve the app
               first.
             </p>
@@ -1786,9 +1790,9 @@ export default function IntegrationsPage() {
             style={{ background: 'rgba(100,116,139,0.1)', border: '1px solid var(--color-border)' }}
           >
             <p className="text-xs" style={{ color: 'var(--color-text-secondary)' }}>
-              <strong className="text-white">Cross-tenant channels require Teams Premium.</strong> You can only connect
-              channels within your own Azure AD tenant without Teams Premium. If your partners are on a different
-              tenant, use the webhook option below or connect via a shared channel (Teams Premium required).
+              <strong className="text-slate-900">Cross-tenant channels require Teams Premium.</strong> You can only
+              connect channels within your own Azure AD tenant without Teams Premium. If your partners are on a
+              different tenant, use the webhook option below or connect via a shared channel (Teams Premium required).
             </p>
           </div>
           <div className="relative my-4">
@@ -1806,8 +1810,8 @@ export default function IntegrationsPage() {
           </div>
           <p className="text-sm mb-4" style={{ color: 'var(--color-text-secondary)' }}>
             Add an Incoming Webhook connector to a Teams channel under{' '}
-            <strong className="text-white">channel settings → Connectors → Incoming Webhook</strong>, then paste the URL
-            here.
+            <strong className="text-slate-900">channel settings → Connectors → Incoming Webhook</strong>, then paste the
+            URL here.
           </p>
           <div className="space-y-4">
             <div>
@@ -1834,7 +1838,7 @@ export default function IntegrationsPage() {
                 className={inputCls}
               />
             </div>
-            {teamsError && <p className="text-red-400 text-sm">{teamsError}</p>}
+            {teamsError && <p className="text-red-600 text-sm">{teamsError}</p>}
             <ModalActions
               onCancel={() => setTeamsModal(false)}
               onConfirm={connectTeams}
@@ -1865,7 +1869,7 @@ export default function IntegrationsPage() {
             className="mb-5 rounded-lg p-4"
             style={{ background: 'rgba(0,120,212,0.12)', border: '1px solid rgba(0,120,212,0.3)' }}
           >
-            <p className="text-sm font-medium text-white mb-1">Connect with Google (Recommended)</p>
+            <p className="text-sm font-medium text-slate-900 mb-1">Connect with Google (Recommended)</p>
             <p className="text-xs mb-3" style={{ color: 'var(--color-text-secondary)' }}>
               Sign in with your Google Workspace account and pick the exact Chat space to connect. Requires your Google
               Workspace admin to allow third-party app access.
@@ -1892,12 +1896,12 @@ export default function IntegrationsPage() {
             </div>
           </div>
           <p className="text-sm mb-4" style={{ color: 'var(--color-text-secondary)' }}>
-            Open your Google Chat space, click the space name → <strong className="text-white">Manage webhooks</strong>,
-            create a webhook, and paste the URL here.
+            Open your Google Chat space, click the space name →{' '}
+            <strong className="text-slate-900">Manage webhooks</strong>, create a webhook, and paste the URL here.
           </p>
           <div className="space-y-4">
             <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1.5">Incoming notification URL</label>
+              <label className="block text-xs font-medium text-slate-600 mb-1.5">Incoming notification URL</label>
               <input
                 type="url"
                 value={gcWebhookUrl}
@@ -1907,7 +1911,7 @@ export default function IntegrationsPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1.5">Space name (for your reference)</label>
+              <label className="block text-xs font-medium text-slate-600 mb-1.5">Space name (for your reference)</label>
               <input
                 type="text"
                 value={gcSpaceName}
@@ -1916,7 +1920,7 @@ export default function IntegrationsPage() {
                 className={inputCls}
               />
             </div>
-            {gcError && <p className="text-red-400 text-sm">{gcError}</p>}
+            {gcError && <p className="text-red-600 text-sm">{gcError}</p>}
             <ModalActions
               onCancel={() => setGcModal(false)}
               onConfirm={connectGoogleChat}
@@ -1930,13 +1934,13 @@ export default function IntegrationsPage() {
       {/* Line connect modal */}
       {lineModal && (
         <ConnectModal title="Connect Line" onClose={() => setLineModal(false)}>
-          <p className="text-slate-400 text-sm mb-5">
-            Open the <strong className="text-white">Line Developer Console → Messaging API</strong> and copy your
+          <p className="text-slate-600 text-sm mb-5">
+            Open the <strong className="text-slate-900">Line Developer Console → Messaging API</strong> and copy your
             channel access key. Your Chat ID is the group or room ID where messages will be sent.
           </p>
           <div className="space-y-4">
             <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1.5">Channel access key</label>
+              <label className="block text-xs font-medium text-slate-600 mb-1.5">Channel access key</label>
               <input
                 type="password"
                 value={lineToken}
@@ -1946,7 +1950,7 @@ export default function IntegrationsPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1.5">
+              <label className="block text-xs font-medium text-slate-600 mb-1.5">
                 Channel name (for your reference)
               </label>
               <input
@@ -1958,7 +1962,7 @@ export default function IntegrationsPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1.5">Group / Room Chat ID</label>
+              <label className="block text-xs font-medium text-slate-600 mb-1.5">Group / Room Chat ID</label>
               <input
                 type="text"
                 value={lineChatId}
@@ -1970,7 +1974,7 @@ export default function IntegrationsPage() {
                 Found in the Line Developer Console under your channel's group or room settings.
               </p>
             </div>
-            {lineError && <p className="text-red-400 text-sm">{lineError}</p>}
+            {lineError && <p className="text-red-600 text-sm">{lineError}</p>}
             <ModalActions
               onCancel={() => setLineModal(false)}
               onConfirm={connectLine}
@@ -1984,13 +1988,13 @@ export default function IntegrationsPage() {
       {/* Viber connect modal */}
       {viberModal && (
         <ConnectModal title="Connect Viber" onClose={() => setViberModal(false)}>
-          <p className="text-slate-400 text-sm mb-5">
-            Open the <strong className="text-white">Viber Developer Dashboard → My bots</strong> and copy your bot
+          <p className="text-slate-600 text-sm mb-5">
+            Open the <strong className="text-slate-900">Viber Developer Dashboard → My bots</strong> and copy your bot
             authentication key. We'll finish the setup automatically when you connect.
           </p>
           <div className="space-y-4">
             <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1.5">Bot authentication key</label>
+              <label className="block text-xs font-medium text-slate-600 mb-1.5">Bot authentication key</label>
               <input
                 type="password"
                 value={viberToken}
@@ -2000,7 +2004,7 @@ export default function IntegrationsPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1.5">Bot name</label>
+              <label className="block text-xs font-medium text-slate-600 mb-1.5">Bot name</label>
               <input
                 type="text"
                 value={viberBotName}
@@ -2009,7 +2013,7 @@ export default function IntegrationsPage() {
                 className={inputCls}
               />
             </div>
-            {viberError && <p className="text-red-400 text-sm">{viberError}</p>}
+            {viberError && <p className="text-red-600 text-sm">{viberError}</p>}
             <ModalActions
               onCancel={() => setViberModal(false)}
               onConfirm={connectViber}
@@ -2031,59 +2035,63 @@ export default function IntegrationsPage() {
         >
           <div
             className="rounded-2xl p-6 w-full max-w-lg"
-            style={{ background: '#1A1D24', border: '1px solid rgba(255,255,255,0.1)', color: '#F8FAFC' }}
+            style={{
+              background: 'var(--surface)',
+              border: '1px solid var(--surface-border)',
+              color: 'var(--color-text)',
+            }}
           >
             <h2 className="text-lg font-bold mb-1">{waStep === 0 ? 'WhatsApp — how it works' : 'Connect WhatsApp'}</h2>
 
             {waStep === 0 && (
               <>
-                <p className="text-slate-400 text-sm mb-4">
+                <p className="text-slate-600 text-sm mb-4">
                   Before connecting, there&apos;s one important difference between WhatsApp and Telegram or Discord.
                 </p>
                 <div
                   className="rounded-xl p-4 mb-5"
                   style={{ background: 'rgba(251,191,36,0.08)', border: '1px solid rgba(251,191,36,0.3)' }}
                 >
-                  <p className="text-sm font-semibold text-yellow-300 mb-2">
+                  <p className="text-sm font-semibold text-amber-700 mb-2">
                     ⚠ WhatsApp Business API sends as a broadcast, not a group chat
                   </p>
-                  <p className="text-xs text-slate-300 mb-2">
+                  <p className="text-xs text-slate-700 mb-2">
                     Each partner receives your message <strong>privately</strong> — they cannot see other recipients and
                     cannot reply to each other. This is great for announcements and confirmations, but not for
                     discussion threads.
                   </p>
-                  <p className="text-xs text-slate-300">
+                  <p className="text-xs text-slate-700">
                     <strong>Need group discussion?</strong> Telegram is a better fit — partners see each other and can
                     reply in the same channel.
                   </p>
                 </div>
                 <div
-                  className="rounded-xl p-3 mb-5 text-xs text-slate-400"
-                  style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid var(--color-border)' }}
+                  className="rounded-xl p-3 mb-5 text-xs text-slate-600"
+                  style={{ background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)' }}
                 >
-                  <p className="font-medium text-slate-300 mb-1">WhatsApp message inclusions per plan</p>
+                  <p className="font-medium text-slate-700 mb-1">WhatsApp message inclusions per plan</p>
                   <div className="grid grid-cols-2 gap-x-4 gap-y-0.5">
                     <span>Starter</span>
-                    <span className="text-slate-300">1,000 conversations/mo</span>
+                    <span className="text-slate-700">1,000 conversations/mo</span>
                     <span>Pro</span>
-                    <span className="text-slate-300">3,000 conversations/mo</span>
+                    <span className="text-slate-700">3,000 conversations/mo</span>
                     <span>Growth</span>
-                    <span className="text-slate-300">10,000 conversations/mo</span>
+                    <span className="text-slate-700">10,000 conversations/mo</span>
                     <span>Scale</span>
-                    <span className="text-slate-300">30,000 conversations/mo</span>
+                    <span className="text-slate-700">30,000 conversations/mo</span>
                   </div>
                   <p className="mt-2">Overage: $0.20 per conversation above plan limit.</p>
                 </div>
                 <div className="flex gap-3">
                   <button
                     onClick={() => setWaModal(false)}
-                    className="flex-1 py-2 rounded-lg text-sm text-slate-400 border border-white/10 hover:text-white transition-colors"
+                    className="flex-1 py-2 rounded-lg text-sm text-slate-600 border border-slate-300 hover:bg-slate-100 hover:text-slate-900 transition-colors"
                   >
                     Cancel
                   </button>
                   <button
                     onClick={() => setWaStep(1)}
-                    className="flex-1 gradient-btn py-2 rounded-lg text-sm font-semibold text-white"
+                    className="flex-1 primary-btn py-2 rounded-lg text-sm font-semibold text-white"
                   >
                     I understand — Connect WhatsApp →
                   </button>
@@ -2093,12 +2101,12 @@ export default function IntegrationsPage() {
 
             {waStep === 1 && (
               <>
-                <p className="text-slate-400 text-sm mb-5">
+                <p className="text-slate-600 text-sm mb-5">
                   WhatsApp Business API via Twilio. You&apos;ll need a Twilio account with WhatsApp enabled.
                 </p>
                 <div className="space-y-4">
                   <div>
-                    <label className="block text-xs font-medium text-slate-400 mb-1.5">Twilio Account SID</label>
+                    <label className="block text-xs font-medium text-slate-600 mb-1.5">Twilio Account SID</label>
                     <input
                       type="text"
                       value={waSid}
@@ -2108,7 +2116,7 @@ export default function IntegrationsPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-400 mb-1.5">Twilio Auth Token</label>
+                    <label className="block text-xs font-medium text-slate-600 mb-1.5">Twilio Auth Token</label>
                     <input
                       type="password"
                       value={waToken}
@@ -2118,20 +2126,20 @@ export default function IntegrationsPage() {
                     />
                   </div>
                   <div
-                    className="rounded-lg px-3 py-2.5 text-xs text-slate-400"
-                    style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}
+                    className="rounded-lg px-3 py-2.5 text-xs text-slate-600"
+                    style={{ background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)' }}
                   >
-                    <p className="font-medium text-slate-300 mb-1">Virtual WhatsApp number included</p>
+                    <p className="font-medium text-slate-700 mb-1">Virtual WhatsApp number included</p>
                     <p>
                       We'll provision a dedicated WhatsApp number via Twilio for $2/mo. Your partners will see your
                       organisation name, not "ChannelOps".
                     </p>
                   </div>
-                  {waError && <p className="text-red-400 text-sm">{waError}</p>}
+                  {waError && <p className="text-red-600 text-sm">{waError}</p>}
                   <div className="flex gap-3 pt-2">
                     <button
                       onClick={() => setWaStep(0)}
-                      className="flex-1 py-2 rounded-lg text-sm text-slate-400 border border-white/10 hover:text-white transition-colors"
+                      className="flex-1 py-2 rounded-lg text-sm text-slate-600 border border-slate-300 hover:bg-slate-100 hover:text-slate-900 transition-colors"
                     >
                       ← Back
                     </button>
@@ -2149,7 +2157,7 @@ export default function IntegrationsPage() {
                         }
                       }}
                       disabled={waConnecting || !waSid || !waToken}
-                      className="flex-1 gradient-btn py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-50"
+                      className="flex-1 primary-btn py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-50"
                     >
                       {waConnecting ? 'Connecting…' : 'Next →'}
                     </button>
@@ -2160,16 +2168,16 @@ export default function IntegrationsPage() {
 
             {waStep === 2 && (
               <>
-                <p className="text-slate-400 text-sm mb-5">
+                <p className="text-slate-600 text-sm mb-5">
                   Meta Business verification is required before sending. This typically takes 1–3 days.
                 </p>
                 <div
                   className="rounded-lg p-4 mb-5"
-                  style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}
+                  style={{ background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)' }}
                 >
                   <div className="flex items-center gap-3 mb-3">
                     <span className="w-2 h-2 rounded-full bg-yellow-400 shrink-0" />
-                    <span className="text-sm text-slate-300">Meta Business verification — Pending</span>
+                    <span className="text-sm text-slate-700">Meta Business verification — Pending</span>
                   </div>
                   <div className="flex items-center gap-3 mb-3">
                     <span className="w-2 h-2 rounded-full bg-slate-600 shrink-0" />
@@ -2186,13 +2194,13 @@ export default function IntegrationsPage() {
                 <div className="flex gap-3">
                   <button
                     onClick={() => setWaStep(1)}
-                    className="flex-1 py-2 rounded-lg text-sm text-slate-400 border border-white/10 hover:text-white transition-colors"
+                    className="flex-1 py-2 rounded-lg text-sm text-slate-600 border border-slate-300 hover:bg-slate-100 hover:text-slate-900 transition-colors"
                   >
                     ← Back
                   </button>
                   <button
                     onClick={() => setWaModal(false)}
-                    className="flex-1 gradient-btn py-2 rounded-lg text-sm font-semibold text-white"
+                    className="flex-1 primary-btn py-2 rounded-lg text-sm font-semibold text-white"
                   >
                     Save & check status later
                   </button>
@@ -2282,7 +2290,7 @@ export default function IntegrationsPage() {
                         title="Slack Connect channel — the bot may need to be manually invited by the workspace owner"
                         style={{
                           fontSize: 11,
-                          color: '#F59E0B',
+                          color: '#B45309',
                           background: 'rgba(245,158,11,0.1)',
                           padding: '1px 6px',
                           borderRadius: 4,
@@ -2331,7 +2339,7 @@ export default function IntegrationsPage() {
                     setSlackPickerImporting(false);
                   }
                 }}
-                className="gradient-btn px-4 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-40"
+                className="primary-btn px-4 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-40"
               >
                 {slackPickerImporting
                   ? 'Importing…'
@@ -2354,7 +2362,7 @@ export default function IntegrationsPage() {
               >
                 Skip for now
               </button>
-              {slackPickerMsg && <span style={{ fontSize: 12, color: '#F87171' }}>{slackPickerMsg}</span>}
+              {slackPickerMsg && <span style={{ fontSize: 12, color: 'var(--color-error)' }}>{slackPickerMsg}</span>}
             </div>
           </div>
         </div>
@@ -2374,11 +2382,14 @@ function ConnectModal({ title, onClose, children }: { title: string; onClose: ()
     >
       <div
         className="rounded-2xl p-6 w-full max-w-lg"
-        style={{ background: '#1A1D24', border: '1px solid rgba(255,255,255,0.1)', color: '#F8FAFC' }}
+        style={{ background: 'var(--surface)', border: '1px solid var(--surface-border)', color: 'var(--color-text)' }}
       >
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-bold">{title}</h2>
-          <button onClick={onClose} className="text-slate-500 hover:text-white transition-colors text-xl leading-none">
+          <button
+            onClick={onClose}
+            className="text-slate-500 hover:text-slate-900 transition-colors text-xl leading-none"
+          >
             ✕
           </button>
         </div>
@@ -2403,14 +2414,14 @@ function ModalActions({
     <div className="flex gap-3 pt-2">
       <button
         onClick={onCancel}
-        className="flex-1 py-2 rounded-lg text-sm text-slate-400 border border-white/10 hover:text-white transition-colors"
+        className="flex-1 py-2 rounded-lg text-sm text-slate-600 border border-slate-300 hover:bg-slate-100 hover:text-slate-900 transition-colors"
       >
         Cancel
       </button>
       <button
         onClick={onConfirm}
         disabled={loading || disabled}
-        className="flex-1 gradient-btn py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-50"
+        className="flex-1 primary-btn py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-50"
       >
         {loading ? 'Connecting…' : 'Connect'}
       </button>
@@ -2464,12 +2475,12 @@ function WebhookPlatformCard({
           <PlatformDot id={id} />
           <div>
             <p className="font-semibold mb-0.5">{name}</p>
-            <p className="text-slate-400 text-sm">{desc}</p>
+            <p className="text-slate-600 text-sm">{desc}</p>
           </div>
         </div>
         <button
           onClick={onConnect}
-          className="shrink-0 gradient-btn px-4 py-2 rounded-lg text-sm font-semibold text-white"
+          className="shrink-0 primary-btn px-4 py-2 rounded-lg text-sm font-semibold text-white"
         >
           {connections.length > 0 ? 'Add another' : 'Connect'}
         </button>
@@ -2485,11 +2496,11 @@ function WebhookPlatformCard({
               <span
                 className={`w-1.5 h-1.5 rounded-full shrink-0 ${conn.status === 'revoked' ? 'bg-red-400' : 'bg-green-400'}`}
               />
-              <span className="text-slate-300 flex-1">{conn.displayName ?? conn.name}</span>
+              <span className="text-slate-700 flex-1">{conn.displayName ?? conn.name}</span>
               {conn.status === 'revoked' && (
                 <span
                   className="text-xs px-2 py-0.5 rounded-full font-medium"
-                  style={{ background: 'rgba(239,68,68,0.15)', color: '#f87171' }}
+                  style={{ background: 'rgba(239,68,68,0.15)', color: 'var(--color-error)' }}
                 >
                   Token revoked
                 </span>
@@ -2505,17 +2516,17 @@ function WebhookPlatformCard({
               )}
               {confirmId === conn.id ? (
                 <div className="flex items-center gap-2">
-                  <span className="text-xs text-slate-400">Disconnect?</span>
+                  <span className="text-xs text-slate-600">Disconnect?</span>
                   <button
                     onClick={() => handleDisconnect(conn.id)}
                     disabled={disconnecting === conn.id}
-                    className="text-xs px-2 py-1 rounded text-red-400 border border-red-400/30 hover:bg-red-500/10 transition-colors disabled:opacity-40"
+                    className="text-xs px-2 py-1 rounded text-red-600 border border-red-400/30 hover:bg-red-500/10 transition-colors disabled:opacity-40"
                   >
                     {disconnecting === conn.id ? 'Removing…' : 'Yes'}
                   </button>
                   <button
                     onClick={() => setConfirmId(null)}
-                    className="text-xs px-2 py-1 rounded text-slate-500 border border-white/10 hover:text-white transition-colors"
+                    className="text-xs px-2 py-1 rounded text-slate-500 border border-slate-300 hover:bg-slate-100 hover:text-slate-900 transition-colors"
                   >
                     Cancel
                   </button>
@@ -2523,7 +2534,7 @@ function WebhookPlatformCard({
               ) : (
                 <button
                   onClick={() => setConfirmId(conn.id)}
-                  className="text-xs text-slate-500 hover:text-red-400 transition-colors"
+                  className="text-xs px-2.5 py-1 rounded border border-red-300 text-red-700 hover:bg-red-50 transition-colors"
                 >
                   Disconnect
                 </button>
@@ -2589,7 +2600,7 @@ function DisconnectControl({
     return (
       <button
         onClick={() => setConfirming(true)}
-        className="text-xs text-slate-500 hover:text-red-400 transition-colors"
+        className="text-xs px-2.5 py-1 rounded border border-red-300 text-red-700 hover:bg-red-50 transition-colors"
       >
         Disconnect
       </button>
@@ -2597,17 +2608,17 @@ function DisconnectControl({
   }
   return (
     <span className="flex items-center gap-2">
-      <span className="text-xs text-slate-400">Disconnect?</span>
+      <span className="text-xs text-slate-600">Disconnect?</span>
       <button
         onClick={confirm}
         disabled={busy}
-        className="text-xs px-2 py-1 rounded text-red-400 border border-red-400/30 hover:bg-red-500/10 transition-colors disabled:opacity-40"
+        className="text-xs px-2 py-1 rounded text-red-600 border border-red-400/30 hover:bg-red-500/10 transition-colors disabled:opacity-40"
       >
         {busy ? 'Removing…' : 'Yes'}
       </button>
       <button
         onClick={() => setConfirming(false)}
-        className="text-xs px-2 py-1 rounded text-slate-500 border border-white/10 hover:text-white transition-colors"
+        className="text-xs px-2 py-1 rounded text-slate-500 border border-slate-300 hover:bg-slate-100 hover:text-slate-900 transition-colors"
       >
         Cancel
       </button>
@@ -2634,10 +2645,10 @@ function PlatformCard({
           <PlatformDot id={id} />
           <div>
             <p className="font-semibold mb-0.5">{name}</p>
-            <p className="text-slate-400 text-sm">{desc}</p>
+            <p className="text-slate-600 text-sm">{desc}</p>
           </div>
         </div>
-        <a href={connectHref} className="shrink-0 gradient-btn px-4 py-2 rounded-lg text-sm font-semibold text-white">
+        <a href={connectHref} className="shrink-0 primary-btn px-4 py-2 rounded-lg text-sm font-semibold text-white">
           {connections.length > 0 ? 'Add another' : 'Connect'}
         </a>
       </div>
@@ -2651,10 +2662,10 @@ function PlatformCard({
                 ) : (
                   <span className="w-1.5 h-1.5 rounded-full bg-green-400 shrink-0" />
                 )}
-                <span className="text-slate-300 flex-1">{conn.displayName ?? conn.name}</span>
+                <span className="text-slate-700 flex-1">{conn.displayName ?? conn.name}</span>
                 {conn.status === 'revoked' && (
                   <span
-                    className="text-xs text-red-400 font-medium px-1.5 py-0.5 rounded"
+                    className="text-xs text-red-600 font-medium px-1.5 py-0.5 rounded"
                     style={{ background: 'rgba(248,113,113,0.12)' }}
                   >
                     Token revoked
@@ -2664,7 +2675,7 @@ function PlatformCard({
                 {conn.status === 'revoked' ? (
                   <a
                     href={connectHref}
-                    className="text-xs text-orange-400 hover:text-orange-300 transition-colors font-medium"
+                    className="text-xs text-orange-700 hover:text-orange-900 transition-colors font-medium"
                   >
                     Reconnect →
                   </a>
@@ -2672,7 +2683,7 @@ function PlatformCard({
                   <button
                     onClick={() => onSync(conn.id)}
                     disabled={syncing === conn.id}
-                    className="text-xs text-slate-500 hover:text-white transition-colors disabled:opacity-40"
+                    className="text-xs px-2.5 py-1 rounded border border-slate-300 text-slate-700 hover:bg-slate-100 transition-colors disabled:opacity-40"
                   >
                     {syncing === conn.id ? 'Syncing…' : 'Sync channels'}
                   </button>
@@ -2683,7 +2694,7 @@ function PlatformCard({
                 <div
                   style={{
                     fontSize: 12,
-                    color: '#F59E0B',
+                    color: '#B45309',
                     marginTop: 6,
                     display: 'flex',
                     alignItems: 'center',

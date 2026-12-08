@@ -41,7 +41,7 @@ export function TelegramAddByChatId({ onAdded }: { onAdded: () => void }) {
     return (
       <div className="mt-3">
         {added && (
-          <p className="text-green-400 text-sm mb-2">
+          <p className="text-green-700 text-sm mb-2">
             ✓ <strong>{added}</strong> added.
           </p>
         )}
@@ -50,7 +50,7 @@ export function TelegramAddByChatId({ onAdded }: { onAdded: () => void }) {
             setAdded('');
             setOpen(true);
           }}
-          className="text-sm text-slate-400 hover:text-slate-200 underline underline-offset-2"
+          className="text-sm text-slate-600 hover:text-slate-900 underline underline-offset-2"
         >
           Add a channel or group by chat ID →
         </button>
@@ -63,37 +63,40 @@ export function TelegramAddByChatId({ onAdded }: { onAdded: () => void }) {
       className="mt-3 rounded-lg p-4 text-sm space-y-3"
       style={{ background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)' }}
     >
-      <p className="text-slate-400 leading-relaxed">
+      <p className="text-slate-600 leading-relaxed">
         Use this for a broadcast channel, where the invite link cannot be used. First make the ChannelOps bot an{' '}
-        <strong className="text-slate-300">admin</strong> of the channel, then enter its chat ID. It looks like{' '}
-        <code className="text-slate-300">-1001234567890</code>.
+        <strong className="text-slate-700">admin</strong> of the channel, then enter its chat ID. It looks like{' '}
+        <code className="text-slate-700">-1001234567890</code>.
       </p>
       <label className="block">
-        <span className="text-slate-400">Chat ID</span>
+        <span className="text-slate-600">Chat ID</span>
         <input
           value={chatId}
           onChange={(e) => setChatId(e.target.value)}
-          className="mt-1 w-full rounded-lg px-3 py-2 bg-transparent border border-[var(--color-border)]"
+          className="mt-1 w-full rounded-lg px-3 py-2 bg-white border border-slate-300 text-slate-900 focus:outline-none focus:border-[#C84000]"
         />
       </label>
       <label className="block">
-        <span className="text-slate-400">Name</span>
+        <span className="text-slate-600">Name</span>
         <input
           value={chatName}
           onChange={(e) => setChatName(e.target.value)}
-          className="mt-1 w-full rounded-lg px-3 py-2 bg-transparent border border-[var(--color-border)]"
+          className="mt-1 w-full rounded-lg px-3 py-2 bg-white border border-slate-300 text-slate-900 focus:outline-none focus:border-[#C84000]"
         />
       </label>
-      {error && <p className="text-red-400">{error}</p>}
+      {error && <p className="text-red-600">{error}</p>}
       <div className="flex items-center gap-3">
         <button
           onClick={submit}
           disabled={busy || !chatId.trim() || !chatName.trim()}
-          className="gradient-btn px-4 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-50"
+          className="primary-btn px-4 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-50"
         >
           {busy ? 'Adding…' : 'Add'}
         </button>
-        <button onClick={() => setOpen(false)} className="text-slate-500 text-xs underline underline-offset-2">
+        <button
+          onClick={() => setOpen(false)}
+          className="text-slate-600 hover:text-slate-900 text-xs underline underline-offset-2"
+        >
           Cancel
         </button>
       </div>
