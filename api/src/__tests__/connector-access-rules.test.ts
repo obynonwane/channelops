@@ -35,6 +35,8 @@ const routes = {
   sms: (await import('../routes/connectors/sms.js')).smsRoute,
   whatsapp: (await import('../routes/connectors/whatsapp.js')).whatsappRoute,
   email: (await import('../routes/connectors/email.js')).emailRoute,
+  slack: (await import('../routes/connectors/slack.js')).slackRoute,
+  discord: (await import('../routes/connectors/discord.js')).discordRoute,
 };
 const app = new Hono();
 for (const [path, route] of Object.entries(routes)) app.route(`/api/connectors/${path}`, route);
@@ -54,6 +56,16 @@ const guarded: [string, string][] = [
   ['DELETE', 'teams/connections/c-1'],
   ['DELETE', 'viber/connections/c-1'],
   ['DELETE', 'telegram/connections/c-1'],
+  ['DELETE', 'slack/connections/c-1'],
+  ['DELETE', 'discord/connections/c-1'],
+  ['DELETE', 'whatsapp/connections/c-1'],
+  ['DELETE', 'sms/connections/c-1'],
+  ['DELETE', 'email/connections/c-1'],
+  ['GET', 'slack/install'],
+  ['GET', 'slack/connections/c-1/reauth'],
+  ['POST', 'slack/install-request'],
+  ['POST', 'discord/webhook-connect'],
+  ['GET', 'discord/install'],
   ['POST', 'google-chat/connect'],
   ['POST', 'google-chat/oauth/connect'],
   ['POST', 'line/connect'],

@@ -27,6 +27,9 @@ import type { HonoEnv } from '../../hono-types.js';
 import { webAppUrl } from '../../lib/web-url.js';
 import { consumeOAuthState, generateOAuthState } from '../../lib/oauth-state.js';
 import { decryptSecret } from '../../lib/secrets.js';
+import { requireConnectorAdmin } from '../../middleware/space-access.js';
+import { disconnectHandler } from './disconnect.js';
+import { isOrgAdmin } from '../../lib/space-access.js';
 
 const MONITORING_SCOPES = ['channels:history', 'groups:history'];
 const ACK_SCOPES = ['reactions:read'];
@@ -36,7 +39,7 @@ export const slackRoute = new Hono<HonoEnv>();
 const WEB_URL = () => webAppUrl('http://localhost:3000');
 
 // Start OAuth — redirect the browser to Slack.
-slackRoute.get('/install', orgContext, async (c) => {
+slackRoute.get('/install', orgContext, requireConnectorAdmin, async (c) => {
   if (!process.env['SLACK_CLIENT_ID'] || !process.env['SLACK_CLIENT_SECRET']) {
     return c.json({ error: 'Slack OAuth not configured. Set SLACK_CLIENT_ID and SLACK_CLIENT_SECRET.' }, 503);
   }
@@ -64,6 +67,7 @@ slackRoute.get('/callback', async (c) => {
 
   const user = await getUserById(db, session.user.id);
   if (!user) return c.redirect(`${WEB_URL()}/settings/integrations?error=slack_nouser`);
+  if (!isOrgAdmin(user.orgRole)) return c.redirect(`${WEB_URL()}/settings/integrations?error=slack_forbidden`);
 
   try {
     const { connectionId } = await exchangeSlackCode(db, code, user.orgId);
@@ -175,7 +179,7 @@ slackRoute.get('/connections/:id/scope-check', orgContext, async (c) => {
 });
 
 // Build a reauth URL requesting additional scopes.
-slackRoute.get('/connections/:id/reauth', orgContext, async (c) => {
+slackRoute.get('/connections/:id/reauth', orgContext, requireConnectorAdmin, async (c) => {
   const orgId = c.get('orgId');
   const connectionId = c.req.param('id');
   const feature = c.req.query('feature'); // 'monitoring' | 'ack'
@@ -196,6 +200,7 @@ slackRoute.get('/connections/:id/reauth', orgContext, async (c) => {
 slackRoute.post(
   '/install-request',
   orgContext,
+  requireConnectorAdmin,
   zValidator('json', z.object({ adminEmail: z.string().email(), workspaceName: z.string().optional() })),
   async (c) => {
     const orgId = c.get('orgId');
@@ -240,7 +245,7 @@ async function ingestSlackMessageEvent(event: Record<string, unknown>): Promise<
   const chan = soleOwner(await findMonitoredChannelsAcrossOrgs(db, 'slack', channelId));
   if (!chan) return;
   const conn = await getPlatformConnection(db, chan.platformConnectionId, chan.orgId);
-  if (!conn) return;
+  if (!conn || conn.status === 'disconnected') return;
 
   const userId = String(event['user'] ?? '');
   const { ingestMessage } = await import('../../services/monitoring.js');
@@ -290,3 +295,5 @@ slackRoute.post('/events', async (c) => {
 
   return c.json({ ok: true });
 });
+
+slackRoute.delete('/connections/:id', orgContext, requireConnectorAdmin, disconnectHandler('slack'));

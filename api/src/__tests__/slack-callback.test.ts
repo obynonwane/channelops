@@ -26,12 +26,21 @@ const location = (res: Response) => res.headers.get('location') ?? '';
 beforeEach(() => {
   vi.resetAllMocks();
   getSession.mockResolvedValue({ user: { id: 'user-1' } });
-  getUser.mockResolvedValue({ orgId: 'org-1' });
+  getUser.mockResolvedValue({ orgId: 'org-1', orgRole: 'org_admin' });
   exchange.mockResolvedValue({ connectionId: 'conn-1' });
   consume.mockResolvedValue(true);
 });
 
 describe('Slack OAuth callback', () => {
+  it.each([null, 'space_admin'])(
+    'refuses a user whose organisation role is %s, without exchanging the code',
+    async (orgRole) => {
+      getUser.mockResolvedValue({ orgId: 'org-1', orgRole });
+      expect(location(await callback('?code=c&state=s'))).toContain('error=slack_forbidden');
+      expect(exchange).not.toHaveBeenCalled();
+    },
+  );
+
   it('connects the workspace for a fresh state', async () => {
     expect(location(await callback('?code=c&state=s'))).toContain('connected=slack&id=conn-1');
     expect(consume).toHaveBeenCalledWith(expect.anything(), 's', 'user-1');

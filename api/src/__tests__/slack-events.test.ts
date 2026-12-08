@@ -113,6 +113,25 @@ describe('POST /api/connectors/slack/events', () => {
     );
   });
 
+  it('drops a message for a connection that was disconnected', async () => {
+    givenChannels({
+      id: 'chan-s-1',
+      orgId: 'org-1',
+      monitor: true,
+      externalId: 'C001',
+      platform: 'slack',
+      platformConnectionId: 'conn-1',
+    });
+    mockPlatformConnFindFirst.mockResolvedValueOnce({ id: 'conn-1', orgId: 'org-1', status: 'disconnected' });
+
+    const { ingestMessage } = await import('../services/monitoring.js');
+    await post({
+      type: 'event_callback',
+      event: { type: 'message', channel: 'C001', user: 'U100', text: 'Still here', ts: '1700000003.1' },
+    });
+    expect(ingestMessage).not.toHaveBeenCalled();
+  });
+
   it('does not ingest from non-monitored channels', async () => {
     givenChannels();
 

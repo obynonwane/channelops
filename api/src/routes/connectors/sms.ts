@@ -14,6 +14,7 @@ import {
 import { ingestMessage } from '../../services/monitoring.js';
 import type { HonoEnv } from '../../hono-types.js';
 import { decryptSecret } from '../../lib/secrets.js';
+import { disconnectHandler } from './disconnect.js';
 
 export const smsRoute = new Hono<HonoEnv>();
 
@@ -113,3 +114,5 @@ smsRoute.post('/webhook', async (c) => {
   c.header('Content-Type', 'text/xml');
   return c.body('<Response></Response>');
 });
+
+smsRoute.delete('/connections/:id', orgContext, requireConnectorAdmin, disconnectHandler('sms'));
