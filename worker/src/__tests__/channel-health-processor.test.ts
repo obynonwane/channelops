@@ -188,6 +188,83 @@ describe('processChannelHealth', () => {
   });
 });
 
+describe('processChannelHealth: the channel itself', () => {
+  const answer = (body: Record<string, unknown>) => ({ ok: true, status: 200, json: async () => body });
+  const insertedStatus = () => {
+    const chain = mockDb.insert.mock.results[0]?.value as { values: ReturnType<typeof vi.fn> };
+    return (chain.values.mock.calls[0]?.[0] as Record<string, unknown>).status;
+  };
+
+  beforeEach(() => {
+    mockDb.query.channels.findFirst.mockResolvedValue(makeChannel('slack', { externalId: 'C1' }));
+    mockDb.query.platformConnections.findFirst.mockResolvedValue(makeConn());
+  });
+
+  it('marks a Slack channel disconnected when it is archived, although the token is fine', async () => {
+    mockDb.query.channelHealth.findFirst.mockResolvedValue({ status: 'connected' });
+    mockFetch
+      .mockResolvedValueOnce(answer({ ok: true }))
+      .mockResolvedValueOnce(answer({ ok: true, channel: { is_archived: true } }));
+    await processChannelHealth({ channelId: 'ch-1' });
+    expect(insertedStatus()).toBe('disconnected');
+    expect(emitWebhookEvent).toHaveBeenCalledOnce();
+  });
+
+  it('sends no second notice when an archived channel was already disconnected', async () => {
+    mockDb.query.platformConnections.findFirst.mockResolvedValue(
+      makeConn({ grantedScopes: ['channels:read', 'groups:read'] }),
+    );
+    mockDb.query.channelHealth.findFirst.mockResolvedValue({ status: 'disconnected' });
+    mockFetch
+      .mockResolvedValueOnce(answer({ ok: true }))
+      .mockResolvedValueOnce(answer({ ok: false, error: 'channel_not_found' }));
+    await processChannelHealth({ channelId: 'ch-1' });
+    expect(insertedStatus()).toBe('disconnected');
+    expect(emitWebhookEvent).not.toHaveBeenCalled();
+    expect(notifyOrgAdmins).not.toHaveBeenCalled();
+  });
+
+  it('sets a disconnected channel back to connected once the channel check passes', async () => {
+    mockDb.query.channelHealth.findFirst.mockResolvedValue({ status: 'disconnected' });
+    mockFetch
+      .mockResolvedValueOnce(answer({ ok: true }))
+      .mockResolvedValueOnce(answer({ ok: true, channel: { is_archived: false } }));
+    await processChannelHealth({ channelId: 'ch-1' });
+    expect(insertedStatus()).toBe('connected');
+  });
+
+  it('leaves a disconnected channel alone when the channel check is inconclusive', async () => {
+    mockDb.query.channelHealth.findFirst.mockResolvedValue({ status: 'disconnected' });
+    mockFetch
+      .mockResolvedValueOnce(answer({ ok: true }))
+      .mockResolvedValueOnce(answer({ ok: false, error: 'ratelimited' }));
+    await processChannelHealth({ channelId: 'ch-1' });
+    expect(mockDb.insert).not.toHaveBeenCalled();
+  });
+
+  it('falls back to the token check when the app cannot check channels, so a short outage heals', async () => {
+    mockDb.query.channelHealth.findFirst.mockResolvedValue({ status: 'disconnected' });
+    mockFetch
+      .mockResolvedValueOnce(answer({ ok: true }))
+      .mockResolvedValueOnce(answer({ ok: false, error: 'missing_scope' }));
+    await processChannelHealth({ channelId: 'ch-1' });
+    expect(insertedStatus()).toBe('connected');
+  });
+
+  it('marks a Telegram channel disconnected when the bot was removed from the group', async () => {
+    mockDb.query.channels.findFirst.mockResolvedValue(makeChannel('telegram', { externalId: '-100' }));
+    mockDb.query.platformConnections.findFirst.mockResolvedValue(makeConn({ token: 'bot123' }));
+    mockDb.query.channelHealth.findFirst.mockResolvedValue({ status: 'connected' });
+    mockFetch
+      .mockResolvedValueOnce(answer({ ok: true }))
+      .mockResolvedValueOnce(
+        answer({ ok: false, error_code: 403, description: 'Forbidden: bot was kicked from the group chat' }),
+      );
+    await processChannelHealth({ channelId: 'ch-1' });
+    expect(insertedStatus()).toBe('disconnected');
+  });
+});
+
 describe('scheduleChannelHealthChecks', () => {
   it('enqueues a job for each live channel', async () => {
     mockDb.query.channels.findMany.mockResolvedValue([{ id: 'ch-1' }, { id: 'ch-2' }]);
