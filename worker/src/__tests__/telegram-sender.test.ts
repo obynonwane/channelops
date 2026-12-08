@@ -513,4 +513,18 @@ describe('Telegram sender: every part id, and attachments that wait out a rate l
     expect(result.note).toContain('1 of 1 attachment did not arrive: a.pdf');
     expect(result.note).toContain('wait 120 seconds');
   });
+
+  it('reports only the longest wait when several attachments are rate limited', async () => {
+    mockFetch
+      .mockResolvedValueOnce(makeOkResponse(41))
+      .mockResolvedValueOnce(answer(429, { ok: false, error_code: 429, parameters: { retry_after: 300 } }))
+      .mockResolvedValueOnce(answer(429, { ok: false, error_code: 429, parameters: { retry_after: 90 } }));
+    const result = await sendTelegramMessage('enc:TOK', '-100', {
+      title: '',
+      text: 'hi',
+      attachmentUrls: ['https://cdn.example.com/a.pdf', 'https://cdn.example.com/b.pdf'],
+    });
+    expect(result.note).toContain('wait 300 seconds');
+    expect(result.note).not.toContain('wait 90 seconds');
+  });
 });

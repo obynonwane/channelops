@@ -31,10 +31,16 @@ async function callTelegram(token: string, method: string, body: Record<string, 
   return { data, rateLimited, retryAfter, httpOk: res.ok !== false };
 }
 
+class TelegramRateLimitError extends Error {
+  constructor(readonly retryAfter: number) {
+    super(`Telegram asked us to wait ${retryAfter} seconds before sending again.`);
+  }
+}
+
 /** Waits out a short rate limit; a long one, or too many in a row, fails with the plain message. */
 async function pauseForRateLimit(retryAfter: number, tries: number): Promise<void> {
   if (retryAfter > MAX_WAIT_SECONDS || tries >= MAX_TRIES) {
-    throw new Error(`Telegram asked us to wait ${retryAfter} seconds before sending again.`);
+    throw new TelegramRateLimitError(retryAfter);
   }
   await sleep(retryAfter * 1000);
 }
@@ -122,17 +128,17 @@ async function sendAttachment(token: string, chatId: string, url: string): Promi
 
 async function sendAttachments(token: string, chatId: string, urls: string[]): Promise<string | undefined> {
   const failed: string[] = [];
-  let waitNote = '';
+  let longestWait: TelegramRateLimitError | undefined;
   for (const url of urls) {
     try {
       if (!(await sendAttachment(token, chatId, url))) failed.push(fileNameOf(url));
     } catch (err) {
       failed.push(fileNameOf(url));
-      if (err instanceof Error && err.message.startsWith('Telegram asked us to wait')) waitNote = ` ${err.message}`;
+      if (err instanceof TelegramRateLimitError && err.retryAfter >= (longestWait?.retryAfter ?? 0)) longestWait = err;
     }
   }
   const note = attachmentNote(failed, urls.length);
-  return note && note + waitNote;
+  return note && (longestWait ? `${note} ${longestWait.message}` : note);
 }
 
 function messageParts(payload: { title: string; text: string }, displayName: string | null | undefined): string[] {
