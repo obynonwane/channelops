@@ -7,6 +7,7 @@ import { WebClient } from '@slack/web-api';
 import {
   createPlatformConnection,
   getPlatformConnection,
+  listSlackConnectionsForTeamAcrossOrgs,
   updatePlatformConnectionMeta,
 } from '../repositories/platform-connections.js';
 import { disconnectConnection } from './connection-disconnect.js';
@@ -197,19 +198,31 @@ function storedSlackToken(meta: unknown): string | undefined {
   }
 }
 
+async function sharedWithOthers(db: Db, connectionId: string, meta: unknown): Promise<boolean> {
+  const teamId = (meta as { teamId?: unknown } | null)?.teamId;
+  if (typeof teamId !== 'string' || teamId === '') return false;
+  const sameWorkspace = await listSlackConnectionsForTeamAcrossOrgs(db, teamId);
+  return sameWorkspace.some((other) => other.id !== connectionId && other.status !== 'disconnected');
+}
+
+export type SlackDisconnect = { tokenRevoked: boolean; keptForOthers?: boolean };
+
 /**
- * Disconnects a Slack connection and removes the access at Slack. If Slack cannot be reached or refuses, the
- * connection is still disconnected and the caller is told the access may still be live.
+ * Disconnects a Slack connection, then removes the access at Slack. Slack gives every organisation that installs the
+ * app in one workspace the same token, so the token is kept while another connection uses that workspace. If Slack
+ * cannot be reached or refuses, the connection is still disconnected and the caller is told the access may be live.
  */
 export async function disconnectSlackConnection(
   db: Db,
   orgId: string,
   connectionId: string,
-): Promise<'not_found' | { tokenRevoked: boolean }> {
+): Promise<'not_found' | SlackDisconnect> {
   const connection = await getPlatformConnection(db, connectionId, orgId);
-  if (!connection) return 'not_found';
+  if (!connection || connection.platform !== 'slack') return 'not_found';
   const token = storedSlackToken(connection.meta);
-  const tokenRevoked = token === undefined ? true : token !== '' && (await revokeSlackToken(token));
+  const keptForOthers = token !== undefined && (await sharedWithOthers(db, connectionId, connection.meta));
   const result = await disconnectConnection(db, orgId, 'slack', connectionId);
-  return result === 'not_found' ? 'not_found' : { tokenRevoked };
+  if (result === 'not_found') return 'not_found';
+  if (keptForOthers) return { tokenRevoked: false, keptForOthers };
+  return { tokenRevoked: token === undefined || (token !== '' && (await revokeSlackToken(token))) };
 }

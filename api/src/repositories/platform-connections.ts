@@ -167,7 +167,7 @@ export async function renamePlatformConnectionWithMeta(
 /** Cross-organisation: a Slack event names the workspace (team), not the organisation. Used only to set state and queue checks. */
 export async function listSlackConnectionsForTeamAcrossOrgs(db: Db, teamId: string) {
   return db
-    .select({ id: platformConnections.id, meta: platformConnections.meta })
+    .select({ id: platformConnections.id, meta: platformConnections.meta, status: platformConnections.status })
     .from(platformConnections)
     .where(and(eq(platformConnections.platform, 'slack'), sql`${platformConnections.meta}->>'teamId' = ${teamId}`));
 }

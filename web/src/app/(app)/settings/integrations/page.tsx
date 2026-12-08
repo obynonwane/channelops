@@ -291,14 +291,24 @@ export default function IntegrationsPage() {
   }, [justConnectedId]);
 
   async function disconnectSlack(id: string) {
-    const result = await connectors.slack.disconnect(id);
-    setSlackNotice(
-      result.tokenRevoked === false
-        ? 'Disconnected. Slack did not confirm that the access was removed. Remove the app in Slack as well.'
-        : 'Disconnected. The access was removed at Slack.',
-    );
-    refreshConnections();
-    return result;
+    try {
+      const result = await connectors.slack.disconnect(id);
+      if (result.keptForOthers) {
+        setSlackNotice(
+          'Disconnected. The app stays installed in Slack, because another connection uses the same workspace.',
+        );
+      } else if (result.tokenRevoked === true) {
+        setSlackNotice('Disconnected. The access was removed at Slack.');
+      } else {
+        setSlackNotice(
+          'Disconnected. Slack did not confirm that the access was removed. Remove the app in Slack as well.',
+        );
+      }
+    } catch {
+      setSlackNotice('Could not disconnect this workspace. Try again.');
+    } finally {
+      refreshConnections();
+    }
   }
 
   async function handleSync(platform: 'slack' | 'discord', id: string) {
@@ -2553,8 +2563,6 @@ function DisconnectControl({
     setBusy(true);
     try {
       await onDisconnect(connectionId);
-    } catch {
-      // the list refreshes and shows the current state
     } finally {
       setBusy(false);
       setConfirming(false);

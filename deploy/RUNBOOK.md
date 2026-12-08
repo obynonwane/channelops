@@ -354,7 +354,7 @@ Slack can tell the API at once when the app is uninstalled, a token is revoked, 
 
 1. Open the Slack app at api.slack.com/apps, then **Event Subscriptions**.
 2. The request URL is `<APP_URL>/api/connectors/slack/events` (it is already verified if channel monitoring works).
-3. Under **Subscribe to bot events** add `channel_archived`, `channel_deleted`, `app_uninstalled` and `tokens_revoked` (the last two sit under workspace events). Save.
+3. Under **Subscribe to bot events** add `channel_archive`, `group_archive`, `channel_deleted`, `group_deleted`, `app_uninstalled` and `tokens_revoked` (the last two sit under workspace events; Slack lists `group_archive` for older apps only, so it may not be offered). Save.
 4. Check: archive a test channel that is connected; within a few seconds the channel shows as disconnected in ChannelOps.
 
 The app also needs the `channels:read` and `groups:read` scopes for the per-channel health check. Without them the check falls back to the token check and an archived channel is found only when a send fails.

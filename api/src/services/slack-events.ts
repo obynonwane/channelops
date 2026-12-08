@@ -39,16 +39,17 @@ async function revokeAndCheck(db: Db, teamId: string, botUsers?: string[]): Prom
   await checkChannelsNow(channels.map((channel) => channel.id));
 }
 
-async function checkSlackChannelNow(db: Db, externalId: string): Promise<void> {
+async function checkSlackChannelNow(db: Db, teamId: string, externalId: string): Promise<void> {
+  const inWorkspace = new Set((await listSlackConnectionsForTeamAcrossOrgs(db, teamId)).map((conn) => conn.id));
   const channels = await listChannelsOnPlatformAcrossOrgs(db, 'slack', externalId);
-  await checkChannelsNow(channels.map((channel) => channel.id));
+  await checkChannelsNow(channels.filter((ch) => inWorkspace.has(ch.platformConnectionId)).map((ch) => ch.id));
 }
 
 type LifecycleEvent = z.infer<typeof LifecycleBody>['event'];
 type Action = (db: Db, teamId: string | undefined, event: LifecycleEvent) => Promise<void>;
 
-const channelEvent: Action = async (db, _teamId, event) => {
-  if (event.channel) await checkSlackChannelNow(db, event.channel);
+const channelEvent: Action = async (db, teamId, event) => {
+  if (teamId && event.channel) await checkSlackChannelNow(db, teamId, event.channel);
 };
 
 const ACTIONS: Record<string, Action> = {
@@ -58,8 +59,10 @@ const ACTIONS: Record<string, Action> = {
   tokens_revoked: async (db, teamId, event) => {
     if (teamId) await revokeAndCheck(db, teamId, event.tokens?.bot ?? []);
   },
-  channel_archived: channelEvent,
+  channel_archive: channelEvent,
+  group_archive: channelEvent,
   channel_deleted: channelEvent,
+  group_deleted: channelEvent,
 };
 
 /**

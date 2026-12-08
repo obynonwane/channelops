@@ -293,7 +293,8 @@ slackRoute.post('/events', async (c) => {
     if (!event) return c.json({ ok: true });
 
     await ingestSlackMessageEvent(event);
-    await handleSlackLifecycleEvent(getDb(), body);
+    // Not awaited: Slack wants an answer within 3 seconds, and this never throws.
+    void handleSlackLifecycleEvent(getDb(), body);
   }
 
   return c.json({ ok: true });
@@ -302,5 +303,5 @@ slackRoute.post('/events', async (c) => {
 slackRoute.delete('/connections/:id', orgContext, requireConnectorAdmin, async (c) => {
   const result = await disconnectSlackConnection(getDb(), c.get('orgId'), c.req.param('id') ?? '');
   if (result === 'not_found') return c.json({ error: 'Connection not found' }, 404);
-  return c.json({ ok: true, tokenRevoked: result.tokenRevoked });
+  return c.json({ ok: true, ...result });
 });

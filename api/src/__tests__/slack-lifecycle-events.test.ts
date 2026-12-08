@@ -47,13 +47,16 @@ async function post(body: unknown, opts: { secret?: string; ageSeconds?: number 
     createHmac('sha256', opts.secret ?? SECRET)
       .update(`v0:${ts}:${raw}`)
       .digest('hex');
-  return app.fetch(
+  const res = await app.fetch(
     new Request('http://localhost/api/connectors/slack/events', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-slack-request-timestamp': ts, 'x-slack-signature': sig },
       body: raw,
     }),
   );
+  // The event is handled after the reply, so let it finish before the test looks.
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  return res;
 }
 
 const queuedChannels = () => healthAdd.mock.calls.map((call) => (call[1] as { channelId: string }).channelId).sort();
@@ -66,7 +69,10 @@ beforeEach(() => {
   ]);
   setRevoked.mockResolvedValue(undefined);
   channelsOfConnections.mockResolvedValue([{ id: 'ch-1' }, { id: 'ch-2' }]);
-  channelsOnPlatform.mockResolvedValue([{ id: 'ch-9' }]);
+  channelsOnPlatform.mockResolvedValue([
+    { id: 'ch-9', platformConnectionId: 'conn-1' },
+    { id: 'ch-other', platformConnectionId: 'conn-elsewhere' },
+  ]);
   healthAdd.mockResolvedValue({});
 });
 
@@ -103,7 +109,7 @@ describe('Slack events that change what we can send to', () => {
     expect(healthAdd).not.toHaveBeenCalled();
   });
 
-  it.each(['channel_archived', 'channel_deleted'])(
+  it.each(['channel_archive', 'group_archive', 'channel_deleted', 'group_deleted'])(
     '%s checks the channel at once, and revokes nothing',
     async (type) => {
       await post({ type: 'event_callback', team_id: 'T1', event: { type, channel: 'C777' } });
@@ -114,7 +120,7 @@ describe('Slack events that change what we can send to', () => {
   );
 
   it('queues each check with its own job id, so an earlier finished check does not hide it', async () => {
-    await post({ type: 'event_callback', team_id: 'T1', event: { type: 'channel_archived', channel: 'C777' } });
+    await post({ type: 'event_callback', team_id: 'T1', event: { type: 'channel_archive', channel: 'C777' } });
     const options = healthAdd.mock.calls[0]![2] as { jobId: string };
     expect(options.jobId).toMatch(/^health-event-ch-9-/);
   });
@@ -147,7 +153,7 @@ describe('Slack events that change what we can send to', () => {
   it('ignores an event with no workspace or channel to act on, and answers ok', async () => {
     const res = await post({ type: 'event_callback', event: { type: 'app_uninstalled' } });
     expect(res.status).toBe(200);
-    const res2 = await post({ type: 'event_callback', team_id: 'T1', event: { type: 'channel_archived' } });
+    const res2 = await post({ type: 'event_callback', team_id: 'T1', event: { type: 'channel_archive' } });
     expect(res2.status).toBe(200);
     expect(setRevoked).not.toHaveBeenCalled();
     expect(healthAdd).not.toHaveBeenCalled();
