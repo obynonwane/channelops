@@ -1,4 +1,5 @@
 import { decryptSecret } from '../db/index.js';
+import { confirmButton, type ReplyMarkup } from '../lib/telegram-edit.js';
 import { deadTelegramChat } from '../lib/send-errors.js';
 import { attachmentNote, fileNameOf, type SendResult } from '../lib/send-result.js';
 import { sanitizeTelegramHtml, splitTelegramHtml, stripTelegramHtml } from '../lib/telegram-text.js';
@@ -6,8 +7,6 @@ import { sanitizeTelegramHtml, splitTelegramHtml, stripTelegramHtml } from '../l
 const MAX_WAIT_SECONDS = 60;
 const MAX_TRIES = 3;
 const PLAIN_TEXT_NOTE = 'Sent as plain text, because Telegram could not read the formatting.';
-
-type ReplyMarkup = { inline_keyboard: { text: string; callback_data: string }[][] };
 
 interface PartOutcome {
   messageId: string;
@@ -32,6 +31,14 @@ async function callTelegram(token: string, method: string, body: Record<string, 
   return { data, rateLimited, retryAfter, httpOk: res.ok !== false };
 }
 
+/** Waits out a short rate limit; a long one, or too many in a row, fails with the plain message. */
+async function pauseForRateLimit(retryAfter: number, tries: number): Promise<void> {
+  if (retryAfter > MAX_WAIT_SECONDS || tries >= MAX_TRIES) {
+    throw new Error(`Telegram asked us to wait ${retryAfter} seconds before sending again.`);
+  }
+  await sleep(retryAfter * 1000);
+}
+
 /** One message: waits out a short rate limit, and resends as plain text when Telegram cannot read the formatting. */
 async function sendPart(
   token: string,
@@ -54,10 +61,7 @@ async function sendPart(
     }
     if (rateLimited) {
       rateLimitedTries += 1;
-      if (retryAfter > MAX_WAIT_SECONDS || rateLimitedTries >= MAX_TRIES) {
-        throw new Error(`Telegram asked us to wait ${retryAfter} seconds before sending again.`);
-      }
-      await sleep(retryAfter * 1000);
+      await pauseForRateLimit(retryAfter, rateLimitedTries);
     } else if (!plainText && description(data).includes("can't parse entities")) {
       plainText = true;
     } else {
@@ -84,13 +88,13 @@ function missingPartsNote(failedAt: number, total: number, err: unknown, lostBut
 /** The first part must go out, or the send fails. A later part that fails is reported, so a retry does not repeat what was already sent. */
 async function sendParts(token: string, chatId: string, parts: string[], confirm: ReplyMarkup | undefined) {
   const notes: string[] = [];
-  let messageId = '';
+  const messageIds: string[] = [];
   let plain = false;
   for (const [index, html] of parts.entries()) {
     const markup = index === parts.length - 1 ? confirm : undefined;
     try {
       const sent = await sendPart(token, chatId, html, markup);
-      if (index === 0) messageId = sent.messageId;
+      messageIds.push(sent.messageId);
       plain = plain || sent.plainText;
     } catch (err) {
       if (index === 0) throw err;
@@ -99,24 +103,36 @@ async function sendParts(token: string, chatId: string, parts: string[], confirm
     }
   }
   if (plain) notes.unshift(PLAIN_TEXT_NOTE);
-  return { messageId, notes };
+  return { messageId: messageIds[0] ?? '', messageIds, notes };
+}
+
+/** One attachment, waiting out a short rate limit the way a message does. Returns false when it did not arrive. */
+async function sendAttachment(token: string, chatId: string, url: string): Promise<boolean> {
+  const isImage = /\.(jpg|jpeg|png|gif|webp)$/i.test(fileNameOf(url));
+  const method = isImage ? 'sendPhoto' : 'sendDocument';
+  for (let tries = 1; ; tries += 1) {
+    const { data, httpOk, rateLimited, retryAfter } = await callTelegram(token, method, {
+      chat_id: chatId,
+      [isImage ? 'photo' : 'document']: url,
+    });
+    if (!rateLimited) return httpOk && data['ok'] !== false;
+    await pauseForRateLimit(retryAfter, tries);
+  }
 }
 
 async function sendAttachments(token: string, chatId: string, urls: string[]): Promise<string | undefined> {
   const failed: string[] = [];
+  let waitNote = '';
   for (const url of urls) {
-    const isImage = /\.(jpg|jpeg|png|gif|webp)$/i.test(fileNameOf(url));
     try {
-      const { data, httpOk } = await callTelegram(token, isImage ? 'sendPhoto' : 'sendDocument', {
-        chat_id: chatId,
-        [isImage ? 'photo' : 'document']: url,
-      });
-      if (!httpOk || data['ok'] === false) failed.push(fileNameOf(url));
-    } catch {
+      if (!(await sendAttachment(token, chatId, url))) failed.push(fileNameOf(url));
+    } catch (err) {
       failed.push(fileNameOf(url));
+      if (err instanceof Error && err.message.startsWith('Telegram asked us to wait')) waitNote = ` ${err.message}`;
     }
   }
-  return attachmentNote(failed, urls.length);
+  const note = attachmentNote(failed, urls.length);
+  return note && note + waitNote;
 }
 
 function messageParts(payload: { title: string; text: string }, displayName: string | null | undefined): string[] {
@@ -127,9 +143,6 @@ function messageParts(payload: { title: string; text: string }, displayName: str
   if (parts.length === 0) throw new Error('This announcement has no text to send to Telegram.');
   return parts;
 }
-
-const confirmButton = (ackToken: string | null | undefined): ReplyMarkup | undefined =>
-  ackToken ? { inline_keyboard: [[{ text: 'Confirm', callback_data: `ack:${ackToken}` }]] } : undefined;
 
 export async function sendTelegramMessage(
   encryptedToken: string | undefined,
@@ -142,9 +155,9 @@ export async function sendTelegramMessage(
   const token = encryptedToken ? decryptSecret(encryptedToken) : (process.env['TELEGRAM_BOT_TOKEN'] ?? '');
   const parts = messageParts(payload, branding?.displayName);
 
-  const { messageId, notes } = await sendParts(token, chatId, parts, confirmButton(options?.ackToken));
+  const { messageId, messageIds, notes } = await sendParts(token, chatId, parts, confirmButton(options?.ackToken));
   const attachments = await sendAttachments(token, chatId, payload.attachmentUrls ?? []);
   if (attachments) notes.push(attachments);
 
-  return { messageId, ...(notes.length > 0 && { note: notes.join(' ') }) };
+  return { messageId, messageIds, ...(notes.length > 0 && { note: notes.join(' ') }) };
 }

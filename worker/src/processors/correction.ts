@@ -10,7 +10,8 @@ import { createDb, announcements, channels, deliveryLog, platformConnections, co
 import { WebClient } from '@slack/web-api';
 import { decryptSecret } from '../db/index.js';
 import { connectionToken } from '../lib/telegram-token.js';
-import { sanitizeTelegramHtml, TELEGRAM_PART_LIMIT } from '../lib/telegram-text.js';
+import { ackStateFor } from '../lib/ack-token.js';
+import { buttonAfterCorrection, editTargets, editTelegramParts, type ReplyMarkup } from '../lib/telegram-edit.js';
 import { sendTelegramMessage } from '../senders/telegram.js';
 
 export type CorrectionJob = {
@@ -28,14 +29,24 @@ const EDIT_PLATFORMS = new Set([
   'rocketchat',
 ]);
 
-/** A message sent in several parts cannot be edited as one, so a long original or correction goes out as a new message. */
-export function telegramEditable(originalSource: string, correctedSource: string): boolean {
-  const fits = (text: string) => sanitizeTelegramHtml(text).length <= TELEGRAM_PART_LIMIT;
-  return fits(originalSource) && fits(correctedSource);
-}
+export { telegramEditable } from '../lib/telegram-edit.js';
 
-const canEditInPlace = (platform: string, original: string, corrected: string) =>
-  platform !== 'telegram' || telegramEditable(original, corrected);
+type Db = ReturnType<typeof createDb>;
+
+/** For a Telegram delivery: which messages to edit and what the button shows after, or null when a new message is sent instead. */
+async function telegramEdit(
+  db: Db,
+  announcement: { source: string; requestAck: boolean },
+  correction: { announcementId: string; correctedSource: string },
+  channel: { platform: string; partnerId: string | null },
+  row: { messageId: string | null; messageIds: string[] | null },
+): Promise<{ ids: string[]; markup: ReplyMarkup | undefined } | null> {
+  if (channel.platform !== 'telegram') return null;
+  const ids = editTargets(row.messageIds, row.messageId, announcement.source, correction.correctedSource);
+  if (!ids) return null;
+  const state = await ackStateFor(db, announcement, correction.announcementId, channel.partnerId);
+  return { ids, markup: buttonAfterCorrection(state) };
+}
 
 export async function processCorrection(data: CorrectionJob): Promise<void> {
   const db = createDb(process.env['DATABASE_URL']!);
@@ -70,11 +81,11 @@ export async function processCorrection(data: CorrectionJob): Promise<void> {
     const connMeta = conn.meta as Record<string, unknown> | null;
     const encryptedToken = connectionToken(channel.platform, connMeta) ?? '';
     const correctionType = correction.correctionType;
-
+    const telegram = await telegramEdit(db, announcement, correction, channel, row);
     try {
       if (
         EDIT_PLATFORMS.has(channel.platform) &&
-        canEditInPlace(channel.platform, announcement.source, correction.correctedSource) &&
+        (channel.platform !== 'telegram' || telegram !== null) &&
         (correctionType === 'edit' || correctionType === 'both') &&
         row.messageId
       ) {
@@ -84,6 +95,7 @@ export async function processCorrection(data: CorrectionJob): Promise<void> {
             encryptedToken,
             channelId: channel.externalId,
             messageId: row.messageId,
+            telegram,
           },
           correction.correctedSource,
           conn.meta as Record<string, unknown>,
@@ -116,7 +128,13 @@ export async function processCorrection(data: CorrectionJob): Promise<void> {
 }
 
 async function editMessage(
-  target: { platform: string; encryptedToken: string; channelId: string; messageId: string },
+  target: {
+    platform: string;
+    encryptedToken: string;
+    channelId: string;
+    messageId: string;
+    telegram?: { ids: string[]; markup: ReplyMarkup | undefined } | null;
+  },
   correctedSource: string,
   meta: Record<string, unknown>,
 ): Promise<void> {
@@ -128,18 +146,13 @@ async function editMessage(
     const result = await client.chat.update({ channel: channelId, ts: messageId, text: correctedSource });
     if (!result.ok) throw new Error(`Slack edit error: ${result.error}`);
   } else if (platform === 'telegram') {
-    const res = await fetch(`https://api.telegram.org/bot${token}/editMessageText`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        chat_id: channelId,
-        message_id: parseInt(messageId, 10),
-        text: sanitizeTelegramHtml(correctedSource),
-        parse_mode: 'HTML',
-      }),
-    });
-    const data = (await res.json()) as Record<string, unknown>;
-    if (!data['ok']) throw new Error(`Telegram edit error: ${String(data['description'])}`);
+    await editTelegramParts(
+      token,
+      channelId,
+      target.telegram?.ids ?? [messageId],
+      correctedSource,
+      target.telegram?.markup,
+    );
   } else if (platform === 'discord') {
     const res = await fetch(`https://discord.com/api/v10/channels/${channelId}/messages/${messageId}`, {
       method: 'PATCH',

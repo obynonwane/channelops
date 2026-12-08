@@ -20,3 +20,22 @@ export async function ackTokenFor(
     return null;
   }
 }
+
+/** The partner's token and whether they have confirmed, or null when confirmation was not asked for or cannot be read. */
+export async function ackStateFor(
+  db: ReturnType<typeof createDb>,
+  announcement: { requestAck: boolean },
+  announcementId: string,
+  partnerId: string | null,
+): Promise<{ token: string; acknowledged: boolean } | null> {
+  if (!announcement.requestAck || !partnerId) return null;
+  try {
+    const row = await db.query.announcementAcks.findFirst({
+      where: and(eq(announcementAcks.announcementId, announcementId), eq(announcementAcks.partnerId, partnerId)),
+      columns: { ackToken: true, status: true },
+    });
+    return row?.ackToken ? { token: row.ackToken, acknowledged: row.status === 'acknowledged' } : null;
+  } catch {
+    return null;
+  }
+}

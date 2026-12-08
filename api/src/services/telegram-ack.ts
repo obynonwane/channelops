@@ -3,12 +3,20 @@
  * (Telegram allows 64 bytes; the token is 32 characters). A tap confirms the partner only when it comes from one of that
  * partner's own groups, so a token copied into another chat does nothing.
  */
+import { z } from 'zod';
 import { getAckByTokenAcrossOrgs, markAckAcknowledgedByToken } from '../repositories/ack.js';
 import { listChannelsOnPlatformAcrossOrgs } from '../repositories/channels.js';
 import { handleCustomBotUpdate, telegramApi, type CustomBot } from './telegram-connector.js';
 import type { Db } from '../db/index.js';
 
 const ACK_PREFIX = 'ack:';
+
+/** A tap on Confirm: the token is 32 hex characters, and the button sits on a message in a chat. */
+const ConfirmTap = z.object({
+  token: z.string().regex(/^[0-9a-f]{32}$/),
+  chatId: z.string().min(1),
+  messageId: z.number().int(),
+});
 
 /** The bot that received the tap. Omitted for the shared bot. */
 export interface AckBot {
@@ -43,12 +51,20 @@ export async function handleTelegramCallbackQuery(db: Db, query: Record<string, 
   }
 
   const message = (query['message'] ?? {}) as Record<string, unknown>;
-  const chatId = asText(((message['chat'] ?? {}) as Record<string, unknown>)['id']);
   const answer = (text: string) => tellTelegram('answerCallbackQuery', { callback_query_id: queryId, text }, bot);
 
-  const token = data.slice(ACK_PREFIX.length);
+  const tap = ConfirmTap.safeParse({
+    token: data.slice(ACK_PREFIX.length),
+    chatId: asText(((message['chat'] ?? {}) as Record<string, unknown>)['id']),
+    messageId: message['message_id'],
+  });
+  if (!tap.success) {
+    await answer('This confirmation is no longer valid.');
+    return;
+  }
+  const { token, chatId } = tap.data;
   const ack = await getAckByTokenAcrossOrgs(db, token);
-  if (!ack || !chatId || !(await belongsToChat(db, ack.partnerId, chatId, bot))) {
+  if (!ack || !(await belongsToChat(db, ack.partnerId, chatId, bot))) {
     await answer('This confirmation is no longer valid.');
     return;
   }

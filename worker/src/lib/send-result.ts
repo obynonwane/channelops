@@ -1,6 +1,8 @@
 /** What a sender reports: the platform's message id, and a plain-language note when the message arrived but part of it did not. */
 export interface SendResult {
   messageId: string;
+  /** Every message of a send that went out in several, in order. */
+  messageIds?: string[];
   note?: string;
 }
 
@@ -21,6 +23,6 @@ export function attachmentNote(failedNames: string[], total: number): string | u
 }
 
 /** A retried send that succeeds must not keep the failure message of the attempt before it. */
-export function sentUpdate(messageId: string, note?: string) {
-  return { status: 'sent', sentAt: new Date(), messageId, error: note ?? null };
+export function sentUpdate(messageId: string, note?: string, messageIds?: string[]) {
+  return { status: 'sent', sentAt: new Date(), messageId, messageIds: messageIds ?? null, error: note ?? null };
 }

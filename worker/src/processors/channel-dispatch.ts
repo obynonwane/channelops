@@ -274,14 +274,14 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
   try {
     let messageId = '';
     let note: string | undefined;
+    let messageIds: string[] | undefined;
 
     if (channel.platform === 'slack') {
       ({ messageId, note } = await sendSlackMessage(encryptedToken ?? '', channel.externalId, payload, branding));
     } else if (channel.platform === 'telegram') {
       const ackToken = await ackTokenFor(db, announcement, announcementId, channel.partnerId);
-      ({ messageId, note } = await sendTelegramMessage(encryptedToken ?? '', channel.externalId, payload, branding, {
-        ackToken,
-      }));
+      const sent = await sendTelegramMessage(encryptedToken ?? '', channel.externalId, payload, branding, { ackToken });
+      ({ messageId, note, messageIds } = sent);
     } else if (channel.platform === 'discord') {
       ({ messageId } = await sendDiscordMessage(encryptedToken ?? '', channel.externalId, payload));
     } else if (channel.platform === 'teams') {
@@ -488,7 +488,7 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
 
     await db
       .update(deliveryLog)
-      .set(sentUpdate(messageId, note))
+      .set(sentUpdate(messageId, note, messageIds))
       .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channelId)));
 
     if (channel.partnerId) {
