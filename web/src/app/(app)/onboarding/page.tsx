@@ -148,12 +148,12 @@ const PLATFORMS: Platform[] = [
     setupEmoji: '📅',
     setupMinutes: 2880,
     speedTiers: ['days'],
-    description: 'Viber Bot token, review required',
+    description: 'Connect your Viber account, review required',
     connectPath: '/settings/integrations?platform=viber',
     requiresApproval: true,
     approvalDays: '1–3 days',
     approvalBody:
-      'Viber requires a bot token from Viber for Business. Review and approval typically takes 1–3 business days.',
+      'Viber requires a business account from Viber for Business. Review and approval typically takes 1–3 business days.',
   },
   {
     key: 'line',
@@ -228,7 +228,8 @@ export default function OnboardingPage() {
   function toggle(key: string) {
     setSelected((prev) => {
       const n = new Set(prev);
-      n.has(key) ? n.delete(key) : n.add(key);
+      if (n.has(key)) n.delete(key);
+      else n.add(key);
       return n;
     });
   }
@@ -240,7 +241,7 @@ export default function OnboardingPage() {
 
   const filteredPlatforms = speedTier
     ? PLATFORMS.filter((p) => p.speedTiers.includes(speedTier)).sort((a, b) => a.setupMinutes - b.setupMinutes)
-    : PLATFORMS.sort((a, b) => a.setupMinutes - b.setupMinutes);
+    : [...PLATFORMS].sort((a, b) => a.setupMinutes - b.setupMinutes);
 
   const selectedPlatforms = PLATFORMS.filter((p) => selected.has(p.key)).sort(
     (a, b) => a.setupMinutes - b.setupMinutes,
@@ -426,8 +427,8 @@ export default function OnboardingPage() {
                         fontWeight: 500,
                         padding: '2px 7px',
                         borderRadius: 4,
-                        background: p.requiresApproval ? 'rgba(248,113,113,0.1)' : 'rgba(74,222,128,0.12)',
-                        color: p.requiresApproval ? '#F87171' : '#4ADE80',
+                        background: p.requiresApproval ? 'var(--color-error-light)' : 'var(--color-success-light)',
+                        color: p.requiresApproval ? 'var(--color-error)' : 'var(--color-success)',
                       }}
                     >
                       {p.setupEmoji} {p.setupTime}
@@ -528,11 +529,11 @@ export default function OnboardingPage() {
                   marginBottom: 20,
                   padding: '16px 18px',
                   borderRadius: 10,
-                  background: 'rgba(74,222,128,0.08)',
-                  border: '1px solid rgba(74,222,128,0.2)',
+                  background: 'var(--color-success-light)',
+                  border: '1px solid var(--color-success)',
                 }}
               >
-                <p style={{ margin: '0 0 10px', fontSize: 13, fontWeight: 600, color: '#4ADE80' }}>
+                <p style={{ margin: '0 0 10px', fontSize: 13, fontWeight: 600, color: 'var(--color-success)' }}>
                   ⚡ Start sending today
                 </p>
                 {fastSelected.map((p) => (
@@ -559,11 +560,11 @@ export default function OnboardingPage() {
                   marginBottom: 20,
                   padding: '16px 18px',
                   borderRadius: 10,
-                  background: 'rgba(251,191,36,0.08)',
-                  border: '1px solid rgba(251,191,36,0.2)',
+                  background: 'var(--color-warning-light)',
+                  border: '1px solid var(--color-warning)',
                 }}
               >
-                <p style={{ margin: '0 0 10px', fontSize: 13, fontWeight: 600, color: '#FBBF24' }}>
+                <p style={{ margin: '0 0 10px', fontSize: 13, fontWeight: 600, color: 'var(--color-warning)' }}>
                   📋 Submit today — runs in the background
                 </p>
                 {slowSelected.map((p) => (
@@ -571,7 +572,9 @@ export default function OnboardingPage() {
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4 }}>
                       <span>{p.icon}</span>
                       <span style={{ fontSize: 14, color: 'var(--color-text)', fontWeight: 500 }}>{p.label}</span>
-                      <span style={{ marginLeft: 'auto', fontSize: 12, color: '#FBBF24' }}>{p.approvalDays}</span>
+                      <span style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--color-warning)' }}>
+                        {p.approvalDays}
+                      </span>
                     </div>
                     {p.approvalBody && (
                       <p
@@ -588,9 +591,14 @@ export default function OnboardingPage() {
                   </div>
                 ))}
                 <div
-                  style={{ marginTop: 12, padding: '10px 14px', borderRadius: 8, background: 'rgba(251,191,36,0.1)' }}
+                  style={{
+                    marginTop: 12,
+                    padding: '10px 14px',
+                    borderRadius: 8,
+                    background: 'var(--color-warning-light)',
+                  }}
                 >
-                  <p style={{ margin: 0, fontSize: 12, color: '#FBBF24', fontWeight: 500 }}>
+                  <p style={{ margin: 0, fontSize: 12, color: 'var(--color-warning)', fontWeight: 500 }}>
                     ⏸ Your trial clock pauses while these are pending approval — you&apos;ll get the full trial once
                     they&apos;re live.
                   </p>
@@ -694,8 +702,8 @@ export default function OnboardingPage() {
                           fontSize: 12,
                           padding: '3px 8px',
                           borderRadius: 4,
-                          background: 'rgba(74,222,128,0.12)',
-                          color: '#4ADE80',
+                          background: 'var(--color-success-light)',
+                          color: 'var(--color-success)',
                           fontWeight: 500,
                         }}
                       >
@@ -750,8 +758,8 @@ export default function OnboardingPage() {
                           fontSize: 12,
                           padding: '3px 8px',
                           borderRadius: 4,
-                          background: 'rgba(251,191,36,0.1)',
-                          color: '#FBBF24',
+                          background: 'var(--color-warning-light)',
+                          color: 'var(--color-warning)',
                           fontWeight: 500,
                         }}
                       >
