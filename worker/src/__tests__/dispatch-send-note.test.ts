@@ -103,6 +103,14 @@ describe('channel-dispatch: a sender that reports a note', () => {
   });
 });
 
+describe('channel-dispatch: the ids of a split message', () => {
+  it('stores every part id on the delivery', async () => {
+    sendTelegram.mockResolvedValue({ messageId: 'm1', messageIds: ['m1', 'm2'] });
+    await processChannelDispatch({ announcementId: 'ann-1', channelId: 'ch-1', env: 'test' });
+    expect(deliverySet).toHaveBeenCalledWith(expect.objectContaining({ messageId: 'm1', messageIds: ['m1', 'm2'] }));
+  });
+});
+
 describe('channel-dispatch: a channel that is gone', () => {
   const healthValues = vi.fn();
 

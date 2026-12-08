@@ -1,0 +1,101 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+const mockFetch = vi.fn();
+vi.stubGlobal('fetch', mockFetch);
+
+const state = vi.hoisted(() => ({
+  correctionType: 'edit',
+  corrected: 'short fix',
+  row: { channelId: 'c1', messageId: '10', messageIds: ['10', '11', '12'] as string[] | null },
+  acks: vi.fn(),
+  updates: [] as unknown[],
+}));
+
+vi.mock('../db/index.js', () => ({
+  createDb: () => ({
+    query: {
+      correctionLog: {
+        findFirst: async () => ({
+          id: 'k1',
+          announcementId: 'a1',
+          correctedSource: state.corrected,
+          correctionType: state.correctionType,
+        }),
+      },
+      announcements: { findFirst: async () => ({ id: 'a1', source: 'x'.repeat(9000), requestAck: true }) },
+      deliveryLog: { findMany: async () => [state.row] },
+      channels: {
+        findFirst: async () => ({
+          id: 'c1',
+          platform: 'telegram',
+          externalId: '-100',
+          platformConnectionId: 'pc',
+          partnerId: 'p1',
+        }),
+      },
+      platformConnections: { findFirst: async () => ({ meta: {} }) },
+      announcementAcks: { findFirst: state.acks },
+    },
+    update: () => ({ set: (v: unknown) => ({ where: async () => state.updates.push(v) }) }),
+  }),
+  announcements: {},
+  channels: {},
+  deliveryLog: {},
+  platformConnections: {},
+  correctionLog: {},
+  announcementAcks: {},
+  decryptSecret: (v: string) => v,
+}));
+vi.mock('../lib/telegram-token.js', () => ({ connectionToken: () => null }));
+vi.mock('../senders/telegram.js', () => ({ sendTelegramMessage: vi.fn(async () => ({ messageId: '99' })) }));
+
+import { processCorrection } from '../processors/correction.js';
+import { sendTelegramMessage } from '../senders/telegram.js';
+
+const ok = { ok: true, json: async () => ({ ok: true }) };
+const refused = { ok: false, json: async () => ({ ok: false, description: 'Bad Request: message to edit not found' }) };
+
+beforeEach(() => {
+  vi.stubEnv('DATABASE_URL', 'postgres://x');
+  vi.stubEnv('TELEGRAM_BOT_TOKEN', 'TOK');
+  mockFetch.mockReset().mockResolvedValue(ok);
+  vi.mocked(sendTelegramMessage).mockClear();
+  state.updates.length = 0;
+  state.correctionType = 'edit';
+  state.corrected = 'short fix';
+  state.row = { channelId: 'c1', messageId: '10', messageIds: ['10', '11', '12'] };
+  state.acks.mockReset().mockResolvedValue({ ackToken: 'tok', status: 'pending' });
+});
+
+describe('processCorrection on a Telegram delivery', () => {
+  it('sends the correction as a new message when the stored parts do not match the corrected text', async () => {
+    await processCorrection({ correctionId: 'k1' });
+    expect(mockFetch).not.toHaveBeenCalled();
+    expect(sendTelegramMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it('edits in place when the parts match', async () => {
+    state.row = { channelId: 'c1', messageId: '10', messageIds: ['10'] };
+    await processCorrection({ correctionId: 'k1' });
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    expect(sendTelegramMessage).not.toHaveBeenCalled();
+  });
+
+  it('sends the correction as a new message when a long message is left half edited', async () => {
+    state.corrected = `${'a'.repeat(3000)}\n\n${'b'.repeat(3000)}`;
+    state.row = { channelId: 'c1', messageId: '10', messageIds: ['10', '11'] };
+    mockFetch.mockResolvedValueOnce(ok).mockResolvedValueOnce(refused);
+    await processCorrection({ correctionId: 'k1' });
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(sendTelegramMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips the edit and keeps the button when the confirmation state cannot be read', async () => {
+    state.row = { channelId: 'c1', messageId: '10', messageIds: ['10'] };
+    state.acks.mockRejectedValue(new Error('db down'));
+    await processCorrection({ correctionId: 'k1' });
+    expect(mockFetch).not.toHaveBeenCalled();
+    expect(sendTelegramMessage).not.toHaveBeenCalled();
+    expect(state.updates).toHaveLength(1);
+  });
+});

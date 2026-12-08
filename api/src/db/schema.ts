@@ -365,6 +365,7 @@ export const deliveryLog = pgTable(
     sentAt: timestamp('sent_at', { withTimezone: true }),
     error: text('error'),
     messageId: text('message_id'), // platform message ID (for threading, ack tracking)
+    messageIds: text('message_ids').array(), // every message of a split send, in order; the first is messageId
     attemptCount: integer('attempt_count').notNull().default(0),
     waCreditsCharged: integer('wa_credits_charged'), // credits deducted for this WA delivery
     viberCreditsCharged: integer('viber_credits_charged'), // credits deducted for this Viber delivery

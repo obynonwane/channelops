@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 vi.mock('../db/index.js', () => ({
   decryptSecret: (s: string) => s.replace(/^enc:/, ''),
@@ -440,5 +440,77 @@ describe('Telegram sender: a chat that is gone', () => {
     mockFetch.mockResolvedValueOnce(answer(400, 'Bad Request: message is too long'));
     const err = await sendTelegramMessage('enc:TOK', '-100', { title: 'T', text: 'hi' }).catch((e: unknown) => e);
     expect(err).not.toBeInstanceOf(DeadChannelError);
+  });
+});
+
+describe('Telegram sender: every part id, and attachments that wait out a rate limit', () => {
+  const answer = (status: number, body: Record<string, unknown>) => ({
+    ok: status < 400,
+    status,
+    json: async () => body,
+    text: async () => '',
+  });
+  const calledMethods = () => mockFetch.mock.calls.map((c) => String(c[0]).split('/').pop());
+
+  beforeEach(() => {
+    mockFetch.mockReset();
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('returns the id of every part in order, and the first as messageId', async () => {
+    mockFetch
+      .mockResolvedValueOnce(makeOkResponse(11))
+      .mockResolvedValueOnce(makeOkResponse(12))
+      .mockResolvedValueOnce(makeOkResponse(13));
+    const result = await sendTelegramMessage('enc:TOK', '-100', {
+      title: '',
+      text: ['A'.repeat(3000), 'B'.repeat(3000), 'C'.repeat(3000)].join('\n\n'),
+    });
+    expect(result.messageId).toBe('11');
+    expect(result.messageIds).toEqual(['11', '12', '13']);
+  });
+
+  it('lists only the parts that arrived when a later part fails', async () => {
+    mockFetch
+      .mockResolvedValueOnce(makeOkResponse(21))
+      .mockResolvedValueOnce(answer(403, { ok: false, error_code: 403, description: 'Forbidden: bot was kicked' }));
+    const result = await sendTelegramMessage('enc:TOK', '-100', {
+      title: '',
+      text: ['A'.repeat(3000), 'B'.repeat(3000)].join('\n\n'),
+    });
+    expect(result.messageIds).toEqual(['21']);
+  });
+
+  it('waits out a short rate limit on an attachment and then sends it', async () => {
+    mockFetch
+      .mockResolvedValueOnce(makeOkResponse(31))
+      .mockResolvedValueOnce(answer(429, { ok: false, error_code: 429, parameters: { retry_after: 2 } }))
+      .mockResolvedValueOnce(makeOkResponse(32));
+    const pending = sendTelegramMessage('enc:TOK', '-100', {
+      title: '',
+      text: 'hi',
+      attachmentUrls: ['https://cdn.example.com/a.png'],
+    });
+    await vi.advanceTimersByTimeAsync(2500);
+    const result = await pending;
+    expect(calledMethods()).toEqual(['sendMessage', 'sendPhoto', 'sendPhoto']);
+    expect(result.note).toBeUndefined();
+  });
+
+  it('gives up on an attachment when Telegram asks for a long wait, and says how long', async () => {
+    mockFetch
+      .mockResolvedValueOnce(makeOkResponse(41))
+      .mockResolvedValueOnce(answer(429, { ok: false, error_code: 429, parameters: { retry_after: 120 } }));
+    const result = await sendTelegramMessage('enc:TOK', '-100', {
+      title: '',
+      text: 'hi',
+      attachmentUrls: ['https://cdn.example.com/a.pdf'],
+    });
+    expect(calledMethods()).toEqual(['sendMessage', 'sendDocument']);
+    expect(result.note).toContain('1 of 1 attachment did not arrive: a.pdf');
+    expect(result.note).toContain('wait 120 seconds');
   });
 });

@@ -33,3 +33,13 @@ describe('sentUpdate', () => {
     expect(sentUpdate('m1')).toMatchObject({ status: 'sent', messageId: 'm1', error: null });
   });
 });
+
+describe('sentUpdate: message ids of a split message', () => {
+  it('records every part id in order', () => {
+    expect(sentUpdate('m1', undefined, ['m1', 'm2', 'm3'])).toMatchObject({ messageIds: ['m1', 'm2', 'm3'] });
+  });
+
+  it('clears the ids of an earlier attempt when this send has none', () => {
+    expect(sentUpdate('m1')).toMatchObject({ messageIds: null });
+  });
+});

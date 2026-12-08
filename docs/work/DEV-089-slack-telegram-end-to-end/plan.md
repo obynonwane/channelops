@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: in-progress
+status: done
 spec: ./spec.md
 intent: ./intent.md
 author: Claude (for Obinna Johnson)
@@ -65,3 +65,5 @@ Pull request C, Telegram (independent; after #223 is merged because it edits the
 - 2026-12-08 (PR A): the pace is a small in-process pacer (`lib/pace.ts`, 20 a second) around the two new calls, not a BullMQ `limiter` on the health worker. A BullMQ limiter is queue-wide, so it would also slow the other platforms, which the spec says must be unaffected. The limit is per worker process.
 - 2026-12-08 (PR A, after review): a Slack answer of `missing_scope` is "unchecked": only the token check counts, as before this unit, so a channel disconnected by a short outage heals on an app without the read scopes. A rate limit or network error is still "unknown" and changes nothing. `channel_not_found` counts as gone only when the app's granted scopes include both `channels:read` and `groups:read`, because Slack gives the same answer for a private channel the app may not see.
 - 2026-12-08 (PR A, after review): both checks time out after 10 seconds. `platformConnectionId` is required on `DisconnectedChannel`. Later: Telegram 401 as a revoked connection, and marking sibling channels of a revoked connection at once.
+- 2026-12-08 (PR B): the integrations page had no Slack Disconnect control, so PR B added one (`DisconnectControl`) rather than only wiring the notice.
+- 2026-12-08 (PR C): `delivery_log.message_ids TEXT[]` (migration 0076) keeps every part id; `message_id` stays the first part. A correction edits each part when the part count matches, and a message sent before this change is edited only if both versions fit one message. The Confirm tap is parsed with Zod in `telegram-ack.ts`; a malformed token or a tap without a chat is answered "This confirmation is no longer valid." with no lookup.
