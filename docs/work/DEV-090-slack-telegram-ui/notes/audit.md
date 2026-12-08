@@ -1,6 +1,6 @@
 # Audit notes: Slack and Telegram screens
 
-Method: local api and web, throwaway Postgres, seeded data (one active and one disconnected Slack connection, one Telegram bot, five channels in different health states, one sent announcement with Slack and Telegram deliveries and notes). Browser, light mode first; dark mode still to do. Screens done so far: `settings/integrations`. Still to do: channels, announcement composer, announcement detail, partners, partner detail, dashboard, onboarding, branding, notifications, BYOK, and all of the above in dark mode.
+Method: local api and web, throwaway Postgres, seeded data (one active and one disconnected Slack connection, one Telegram bot, five channels in different health states, one sent announcement with Slack and Telegram deliveries and notes). Browser, light mode first; dark mode still to do. Screens done so far (light mode): `settings/integrations`, `channels`, `announcements` (list), `announcements/[id]`, `announcements/new`. Still to do: partners, partner detail, dashboard, onboarding, branding, notifications, BYOK, the Slack Disconnect flow, and every screen in dark mode. Items 1 and 2 below are from screenshots and still need to be confirmed in the code.
 
 ## settings/integrations (light mode)
 
@@ -15,5 +15,41 @@ Method: local api and web, throwaway Postgres, seeded data (one active and one d
 | 7 | Left menu: the active item reads "< Channels" with a back-arrow glyph, while the page title is "Integrations", so the label and the page do not match | Settings menu | Low |
 | 8 | "Sync channels" and "Disconnect" are plain grey text with no button shape, so a destructive action looks like a caption | Slack card | Medium |
 
+## channels (light mode)
+
+| # | Defect | Severity |
+|---|---|---|
+| 9 | No health column. All five channels read "Live", including the archived channel and the one on a disconnected Slack workspace. The only hint is a 0/100 score on one row | High |
+| 10 | The channel on the disconnected Slack workspace shows a normal 60/100 score, so the list says it is fine | High |
+| 11 | No way from this list to reconnect a channel or to see why it is disconnected | Medium |
+
+## announcements list (light mode)
+
+| # | Defect | Severity |
+|---|---|---|
+| 12 | "3 channels · 3 confirmed" is wrong for the seeded data: four channels were targeted, one failed, and only one partner confirmed (two are pending). Needs checking in code whether it counts acknowledgement rows rather than confirmed ones | High |
+
+## announcements detail (light mode)
+
+| # | Defect | Severity |
+|---|---|---|
+| 13 | The page has no confirmation section. Who confirmed and who has not is not shown anywhere, although the announcement asked for confirmation | High |
+| 14 | The failed row's reason is cut off ("That Slack channel is archived, s...") with no way to read the rest | High |
+| 15 | The green "Your announcement was sent" banner is shown although one channel failed, and its text is very pale | Medium |
+| 16 | A failed channel has no Retry button and no link to reconnect it | High |
+| 17 | The message is shown as raw Markdown in a monospace font (`**Friday 5pm**`), not as the partner sees it | Medium |
+| 18 | "Send correction" is pale yellow on cream and looks disabled. The correction rules (edit in place or send a new message) are not explained anywhere | Medium |
+| 19 | "Delivered 3" counts a Telegram delivery whose later parts did not arrive. The note is shown in amber, but the count does not say it was partial | Medium |
+| 20 | The page is narrower than the other pages and leaves about 500 px empty on the right | Low |
+
+## announcements/new, the composer (light mode)
+
+| # | Defect | Severity |
+|---|---|---|
+| 21 | Plain-language rule: the editor placeholder says "Slack mrkdwn, Telegram HTML, WhatsApp template", which is jargon | Medium |
+| 22 | The platform limit shows Telegram as 0/4096, but a longer message is now split into parts and sent. The limit reads as a hard stop | Medium |
+| 23 | "Format for all channels" is disabled with no reason given | Low |
+| 24 | The setup checklist box sits on top of the sidebar menu and hides items under Tools | Medium |
+
 ## Not yet looked at
-Everything else in the scope of the intent. Findings continue below as each screen is done.
+Partners, partner detail, dashboard, onboarding, branding, notifications, BYOK, the Slack Disconnect confirmation, and dark mode on every screen.
