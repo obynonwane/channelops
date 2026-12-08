@@ -63,6 +63,7 @@ export type Announcement = {
   createdAt: string;
   sendAt: string | null;
   deliveredCount?: number;
+  targetedCount?: number;
   confirmedCount?: number;
 };
 
@@ -147,6 +148,9 @@ export type Channel = {
   platform: string;
   env: string;
   externalId: string;
+  healthStatus?: 'connected' | 'disconnected';
+  disconnectedAt?: string | null;
+  lastCheckedAt?: string | null;
 };
 
 export type DeliveryRow = {

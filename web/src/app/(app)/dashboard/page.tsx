@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { isUnhealthy } from '../../../lib/channel-health';
 import { stats, auth, partners, channels as channelsApi, type DashboardStats } from '../../../lib/api';
 import { useSpace } from '../../../contexts/SpaceContext';
 import NeedsYou from '../../../components/NeedsYou';
@@ -401,11 +402,11 @@ function QuickActionCard({
   );
 }
 
-type ChannelHealthItem = { id: string; name: string; platform: string; status?: string };
+type ChannelHealthItem = { id: string; name: string; platform: string; status?: string; healthStatus?: string };
 
 function ConnectionHealthStrip({ items }: { items: ChannelHealthItem[] }) {
   if (items.length === 0) return null;
-  const unhealthy = items.filter((c) => c.status === 'circuit_open' || c.status === 'failing' || c.status === 'error');
+  const unhealthy = items.filter(isUnhealthy);
   const color = unhealthy.length > 0 ? '#DC2626' : '#059669';
   const bg = unhealthy.length > 0 ? 'rgba(220,38,38,0.06)' : 'rgba(5,150,105,0.05)';
   const border = unhealthy.length > 0 ? 'rgba(220,38,38,0.2)' : 'rgba(5,150,105,0.15)';
@@ -450,7 +451,7 @@ function ConnectionHealthStrip({ items }: { items: ChannelHealthItem[] }) {
       )}
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginLeft: 'auto' }}>
         {items.slice(0, 8).map((c) => {
-          const isOk = c.status !== 'circuit_open' && c.status !== 'failing' && c.status !== 'error';
+          const isOk = !isUnhealthy(c);
           return (
             <span
               key={c.id}

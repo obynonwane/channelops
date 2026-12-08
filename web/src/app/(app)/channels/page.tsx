@@ -1,5 +1,6 @@
 'use client';
 
+import ChannelStatus from '../../../components/ChannelStatus';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -1137,7 +1138,7 @@ export default function ChannelsPage() {
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ borderBottom: '1px solid var(--color-border)' }}>
-                  {['Channel', 'Platform', 'Type', 'Score', ''].map((h) => (
+                  {['Channel', 'Platform', 'Type', 'Status', 'Score', ''].map((h) => (
                     <th key={h} style={TH}>
                       {h}
                     </th>
@@ -1172,6 +1173,9 @@ export default function ChannelsPage() {
                           <span className="badge-dot" />
                           {ch.env === 'test' ? 'Test' : 'Live'}
                         </span>
+                      </td>
+                      <td style={{ padding: '0 16px' }}>
+                        <ChannelStatus healthStatus={ch.healthStatus} disconnectedAt={ch.disconnectedAt} />
                       </td>
                       <td style={{ padding: '0 16px' }}>
                         {effectScores[ch.id] !== undefined ? (
