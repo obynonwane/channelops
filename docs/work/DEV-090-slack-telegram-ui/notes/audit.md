@@ -1,13 +1,13 @@
 # Audit notes: Slack and Telegram screens
 
-Method: local api and web, throwaway Postgres, seeded data (one active and one disconnected Slack connection, one Telegram bot, five channels in different health states, one sent announcement with Slack and Telegram deliveries and notes). Browser, light mode first; dark mode still to do. Screens done so far (light mode): `settings/integrations`, `channels`, `announcements` (list), `announcements/[id]`, `announcements/new`. Still to do: partners, partner detail, dashboard, onboarding, branding, notifications, BYOK, the Slack Disconnect flow, and every screen in dark mode. Items 1 and 2 below are from screenshots and still need to be confirmed in the code.
+Method: local api and web, throwaway Postgres, seeded data (one active and one disconnected Slack connection, one Telegram bot, five channels in different health states, one sent announcement with Slack and Telegram deliveries and notes). Browser, light mode first; dark mode still to do. Screens done so far (light mode): `settings/integrations`, `channels`, `announcements` (list), `announcements/[id]`, `announcements/new`. Still to do: partners, partner detail, dashboard, onboarding, branding, notifications, BYOK, the Slack Disconnect flow, and every screen in dark mode. Items were checked against the code where marked.
 
 ## settings/integrations (light mode)
 
 | # | Defect | Where | Severity |
 |---|---|---|---|
 | 1 | The connected Slack workspace name and the Telegram group names are drawn in a very pale grey, so the most important text on each card is the hardest to read | Slack and Telegram cards | High |
-| 2 | The disconnected Slack workspace (Globex) is not shown at all, so an operator cannot see or reconnect it. The backend marks connections disconnected (DEV-089), the page has no state for it | Slack card | High |
+| 2 | Not a defect: a workspace the user disconnected has status `disconnected` and is hidden on purpose (`IN_USE` in `platform-connections.ts`). A revoked connection (`revoked`) is shown with a reconnect link. Kept in the list so the numbering stays stable | Slack card | None |
 | 3 | Telegram groups show a tick and "live" only. A group the health check found gone (disconnected) looks the same as a working one | Telegram card | High |
 | 4 | The Slack card shows "Monitoring needs extra permissions" in amber, but nothing about the new read scopes (`channels:read`, `groups:read`) that make archived-channel detection work | Slack card | Medium |
 | 5 | "Add another", "Add another group" and every "Connect" button use a blue gradient. The app accent is burnt orange (the sidebar button, the links). The buttons look like another product | Whole page | Medium |
@@ -20,14 +20,14 @@ Method: local api and web, throwaway Postgres, seeded data (one active and one d
 | # | Defect | Severity |
 |---|---|---|
 | 9 | No health column. All five channels read "Live", including the archived channel and the one on a disconnected Slack workspace. The only hint is a 0/100 score on one row | High |
-| 10 | The channel on the disconnected Slack workspace shows a normal 60/100 score, so the list says it is fine | High |
+| 10 | Confirmed in code: `GET /api/channels` returns channel rows with no health, and `web/src/lib/api.ts` has no health field, so no screen can show it | High |
 | 11 | No way from this list to reconnect a channel or to see why it is disconnected | Medium |
 
 ## announcements list (light mode)
 
 | # | Defect | Severity |
 |---|---|---|
-| 12 | "3 channels · 3 confirmed" is wrong for the seeded data: four channels were targeted, one failed, and only one partner confirmed (two are pending). Needs checking in code whether it counts acknowledgement rows rather than confirmed ones | High |
+| 12 | "3 channels · 3 confirmed" is wrong for the seeded data: four channels were targeted, one failed, and only one partner confirmed (two are pending). Confirmed in code: `listAnnouncements` counts every acknowledgement row (pending ones too) as `confirmedCount`, counts only sent deliveries as "channels", and swallows a query error with `.catch(() => [[], []])`. This is an api bug | High |
 
 ## announcements detail (light mode)
 
@@ -50,6 +50,14 @@ Method: local api and web, throwaway Postgres, seeded data (one active and one d
 | 22 | The platform limit shows Telegram as 0/4096, but a longer message is now split into parts and sent. The limit reads as a hard stop | Medium |
 | 23 | "Format for all channels" is disabled with no reason given | Low |
 | 24 | The setup checklist box sits on top of the sidebar menu and hides items under Tools | Medium |
+
+## dashboard, partners, notifications (light mode)
+
+| # | Defect | Severity |
+|---|---|---|
+| 27 | The dashboard says "All 5 channels connected" in green and lists the archived channel and the one on the disconnected workspace as connected. It has no health data | High |
+| 28 | Notifications: the api supports a "channel disconnected" email (`channel_disconnected`, on by default) but the page has no toggle for it, so it cannot be turned off | Medium |
+| 29 | Partners: the "All" filter chip is white on cream and nearly invisible. Partner cards show channel counts but no channel health or confirmation state | Low |
 
 ## Whole app (from `globals.css`)
 
