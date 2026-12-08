@@ -4316,7 +4316,7 @@ CREATE TABLE delivery_log (
   status          TEXT NOT NULL DEFAULT 'pending',
   -- 'pending' | 'sent' | 'failed' | 'skipped'
   sent_at         TIMESTAMPTZ,
-  error           TEXT,
+  error           TEXT,   -- why it failed; on a 'sent' row, a plain-language note that part did not arrive (an attachment)
   message_id      TEXT,   -- platform message ID (for threading, ack tracking)
   attempt_count   INT NOT NULL DEFAULT 0,
   UNIQUE (announcement_id, channel_id)

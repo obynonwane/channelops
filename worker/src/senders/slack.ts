@@ -1,12 +1,13 @@
 import { WebClient } from '@slack/web-api';
 import { decryptSecret } from '../db/index.js';
+import { attachmentNote, fileNameOf, type SendResult } from '../lib/send-result.js';
 
 export async function sendSlackMessage(
   encryptedToken: string,
   channelExternalId: string,
   payload: { title: string; text: string; attachmentUrls?: string[] },
   branding?: { displayName?: string | null; logoUrl?: string | null },
-): Promise<{ messageId: string }> {
+): Promise<SendResult> {
   const token = decryptSecret(encryptedToken);
   const client = new WebClient(token);
 
@@ -26,25 +27,27 @@ export async function sendSlackMessage(
 
   const messageId = String(result.ts ?? '');
 
-  // Upload files via Slack files API after the message
-  if (payload.attachmentUrls && payload.attachmentUrls.length > 0) {
-    for (const url of payload.attachmentUrls) {
-      try {
-        const fileRes = await fetch(url);
-        if (!fileRes.ok) continue;
-        const buffer = Buffer.from(await fileRes.arrayBuffer());
-        const filename = url.split('/').pop() ?? 'attachment';
-        await client.filesUploadV2({
-          channel_id: channelExternalId,
-          file: buffer,
-          filename,
-          initial_comment: '',
-        });
-      } catch {
-        // File upload failure is non-fatal — message was already sent
+  const attachments = payload.attachmentUrls ?? [];
+  const failed: string[] = [];
+  for (const url of attachments) {
+    try {
+      const fileRes = await fetch(url);
+      if (!fileRes.ok) {
+        failed.push(fileNameOf(url));
+        continue;
       }
+      const buffer = Buffer.from(await fileRes.arrayBuffer());
+      await client.filesUploadV2({
+        channel_id: channelExternalId,
+        file: buffer,
+        filename: fileNameOf(url),
+        initial_comment: '',
+      });
+    } catch {
+      failed.push(fileNameOf(url));
     }
   }
 
-  return { messageId };
+  const note = attachmentNote(failed, attachments.length);
+  return { messageId, ...(note && { note }) };
 }

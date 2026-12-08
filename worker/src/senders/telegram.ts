@@ -1,4 +1,5 @@
 import { decryptSecret } from '../db/index.js';
+import { attachmentNote, fileNameOf, type SendResult } from '../lib/send-result.js';
 
 export async function sendTelegramMessage(
   encryptedToken: string | undefined,
@@ -6,7 +7,7 @@ export async function sendTelegramMessage(
   payload: { title: string; text: string; attachmentUrls?: string[] },
   branding?: { displayName?: string | null },
   options?: { ackToken?: string | null },
-): Promise<{ messageId: string }> {
+): Promise<SendResult> {
   // Shared-bot model: no per-org encrypted token — use the server env var.
   const token = encryptedToken ? decryptSecret(encryptedToken) : (process.env['TELEGRAM_BOT_TOKEN'] ?? '');
 
@@ -36,25 +37,27 @@ export async function sendTelegramMessage(
   const message = data['result'] as Record<string, unknown>;
   const messageId = String(message['message_id']);
 
-  // Send attachments as documents/photos after the text message
-  if (payload.attachmentUrls && payload.attachmentUrls.length > 0) {
-    for (const url of payload.attachmentUrls) {
-      try {
-        const isImage = /\.(jpg|jpeg|png|gif|webp)$/i.test(url);
-        const method = isImage ? 'sendPhoto' : 'sendDocument';
-        const field = isImage ? 'photo' : 'document';
-        await fetch(`https://api.telegram.org/bot${token}/${method}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ chat_id: chatId, [field]: url }),
-        });
-      } catch {
-        // Non-fatal
-      }
+  const attachments = payload.attachmentUrls ?? [];
+  const failed: string[] = [];
+  for (const url of attachments) {
+    const isImage = /\.(jpg|jpeg|png|gif|webp)$/i.test(url);
+    const method = isImage ? 'sendPhoto' : 'sendDocument';
+    const field = isImage ? 'photo' : 'document';
+    try {
+      const answer = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ chat_id: chatId, [field]: url }),
+      });
+      const body = (await answer.json().catch(() => ({}))) as Record<string, unknown>;
+      if (answer.ok === false || body['ok'] === false) failed.push(fileNameOf(url));
+    } catch {
+      failed.push(fileNameOf(url));
     }
   }
 
-  return { messageId };
+  const note = attachmentNote(failed, attachments.length);
+  return { messageId, ...(note && { note }) };
 }
 
 function escapeHtml(str: string): string {

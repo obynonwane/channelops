@@ -30,6 +30,7 @@ import {
 } from '../db/index.js';
 import { sendSlackMessage } from '../senders/slack.js';
 import { sendTelegramMessage } from '../senders/telegram.js';
+import { sentUpdate } from '../lib/send-result.js';
 import { ackTokenFor } from '../lib/ack-token.js';
 import { sendDiscordMessage } from '../senders/discord.js';
 import { sendWhatsAppMessage } from '../senders/whatsapp.js';
@@ -271,12 +272,13 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
 
   try {
     let messageId = '';
+    let note: string | undefined;
 
     if (channel.platform === 'slack') {
-      ({ messageId } = await sendSlackMessage(encryptedToken ?? '', channel.externalId, payload, branding));
+      ({ messageId, note } = await sendSlackMessage(encryptedToken ?? '', channel.externalId, payload, branding));
     } else if (channel.platform === 'telegram') {
       const ackToken = await ackTokenFor(db, announcement, announcementId, channel.partnerId);
-      ({ messageId } = await sendTelegramMessage(encryptedToken ?? '', channel.externalId, payload, branding, {
+      ({ messageId, note } = await sendTelegramMessage(encryptedToken ?? '', channel.externalId, payload, branding, {
         ackToken,
       }));
     } else if (channel.platform === 'discord') {
@@ -485,7 +487,7 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
 
     await db
       .update(deliveryLog)
-      .set({ status: 'sent', sentAt: new Date(), messageId })
+      .set(sentUpdate(messageId, note))
       .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channelId)));
 
     if (channel.partnerId) {
