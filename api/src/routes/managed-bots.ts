@@ -147,7 +147,8 @@ managedBotsRoute.get('/admin/requests', async (c) => {
   const enriched = await Promise.all(
     rows.map(async (r) => {
       const orgName = await getOrgNameForStaff(db, r.orgId);
-      return { ...r, orgName: orgName ?? r.orgId };
+      const { encryptedToken: _stored, ...visible } = r;
+      return { ...visible, orgName: orgName ?? r.orgId };
     }),
   );
 

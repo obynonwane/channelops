@@ -16,6 +16,7 @@ import type { HonoEnv } from '../../hono-types.js';
 import { webAppUrl } from '../../lib/web-url.js';
 import { decryptSecret } from '../../lib/secrets.js';
 import { generateOAuthState, verifyOAuthState } from '../../lib/oauth-state.js';
+import { publicConnection } from '../../lib/public-connection.js';
 import { requireConnectorAdmin } from '../../middleware/space-access.js';
 import { disconnectHandler } from './disconnect.js';
 import { isOrgAdmin } from '../../lib/space-access.js';
@@ -72,7 +73,7 @@ discordRoute.get('/connections', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
   const connections = await getPlatformConnectionsByOrg(db, orgId, 'discord');
-  return c.json({ connections });
+  return c.json({ connections: connections.map(publicConnection) });
 });
 
 discordRoute.post('/connections/:id/sync', orgContext, async (c) => {

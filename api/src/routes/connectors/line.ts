@@ -12,6 +12,7 @@ import { findMonitoredChannelsAcrossOrgs } from '../../repositories/channels.js'
 import { ingestMessage } from '../../services/monitoring.js';
 import type { HonoEnv } from '../../hono-types.js';
 import { decryptSecret } from '../../lib/secrets.js';
+import { publicConnection } from '../../lib/public-connection.js';
 
 export const lineRoute = new Hono<HonoEnv>();
 
@@ -47,7 +48,7 @@ lineRoute.get('/connections', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
   const connections = await getPlatformConnectionsByOrg(db, orgId, 'line');
-  return c.json({ connections });
+  return c.json({ connections: connections.map(publicConnection) });
 });
 
 lineRoute.delete('/connections/:id', orgContext, requireConnectorAdmin, disconnectHandler('line'));

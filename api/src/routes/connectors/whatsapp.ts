@@ -15,6 +15,7 @@ import { extendWhatsappSession, updateTemplateStatusByMetaIdAcrossOrgs } from '.
 import { ingestMessage } from '../../services/monitoring.js';
 import { pauseTrial } from '../../lib/trial-pause.js';
 import type { HonoEnv } from '../../hono-types.js';
+import { publicConnection } from '../../lib/public-connection.js';
 import { disconnectHandler } from './disconnect.js';
 
 export const whatsappRoute = new Hono<HonoEnv>();
@@ -46,7 +47,7 @@ whatsappRoute.get('/connections', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
   const connections = await getPlatformConnectionsByOrg(db, orgId, 'whatsapp');
-  return c.json({ connections });
+  return c.json({ connections: connections.map(publicConnection) });
 });
 
 // ── Meta webhook verification (GET) ─────────────────────────────────────────

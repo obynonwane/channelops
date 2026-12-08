@@ -15,6 +15,7 @@ import { newWebhookSecret } from '../../services/webhook-secret.js';
 import { resolveMonitoringOrg } from '../../services/inbound-attribution.js';
 import { ingestMessage } from '../../services/monitoring.js';
 import type { HonoEnv } from '../../hono-types.js';
+import { publicConnection } from '../../lib/public-connection.js';
 
 export const mattermostRoute = new Hono<HonoEnv>();
 
@@ -51,7 +52,7 @@ mattermostRoute.get('/connections', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
   const connections = await getPlatformConnectionsByOrg(db, orgId, 'mattermost');
-  return c.json({ connections });
+  return c.json({ connections: connections.map(publicConnection) });
 });
 
 mattermostRoute.delete('/connections/:id', orgContext, requireConnectorAdmin, disconnectHandler('mattermost'));
