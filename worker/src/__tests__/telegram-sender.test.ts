@@ -221,3 +221,135 @@ describe('Telegram sender: attachments that do not arrive', () => {
     expect(String((mockFetch.mock.calls[1] as [string])[0])).toContain('sendPhoto');
   });
 });
+
+describe('Telegram sender: long messages, unreadable formatting and rate limits', () => {
+  const sentBodies = () => mockFetch.mock.calls.map((c) => JSON.parse(String((c[1] as RequestInit).body)));
+  const answer = (status: number, body: Record<string, unknown>) => ({
+    ok: status < 400,
+    status,
+    json: async () => body,
+    text: async () => '',
+  });
+  const unreadable = answer(400, {
+    ok: false,
+    error_code: 400,
+    description: 'Bad Request: can\'t parse entities: Unsupported start tag "x" at byte offset 3',
+  });
+
+  beforeEach(() => {
+    mockFetch.mockReset();
+    vi.useRealTimers();
+  });
+
+  it('sends a long message as several messages in order, with the title first and the Confirm button last', async () => {
+    mockFetch
+      .mockResolvedValueOnce(makeOkResponse(11))
+      .mockResolvedValueOnce(makeOkResponse(12))
+      .mockResolvedValueOnce(makeOkResponse(13));
+    const result = await sendTelegramMessage(
+      'enc:TOK',
+      '-100',
+      { title: 'Big news', text: ['A'.repeat(3000), 'B'.repeat(3000), 'C'.repeat(3000)].join('\n\n') },
+      { displayName: 'Acme' },
+      { ackToken: 'tok123' },
+    );
+
+    const bodies = sentBodies();
+    expect(bodies).toHaveLength(3);
+    expect(bodies[0].text).toContain('<b>Acme</b>');
+    expect(bodies[0].text).toContain('<b>Big news</b>');
+    expect(bodies[1].text).not.toContain('Big news');
+    expect(bodies[2].text).not.toContain('Big news');
+    expect(bodies[0].text).toContain('AAA');
+    expect(bodies[1].text).toContain('BBB');
+    expect(bodies[2].text).toContain('CCC');
+    expect(bodies[0].reply_markup).toBeUndefined();
+    expect(bodies[1].reply_markup).toBeUndefined();
+    expect(bodies[2].reply_markup.inline_keyboard[0][0].callback_data).toBe('ack:tok123');
+    for (const body of bodies) expect(body.text.length).toBeLessThanOrEqual(4096);
+    expect(result.messageId).toBe('11');
+  });
+
+  it('escapes a stray < in the body so Telegram can read it', async () => {
+    mockFetch.mockResolvedValueOnce(makeOkResponse(1));
+    await sendTelegramMessage('enc:TOK', '-100', { title: '', text: 'if a < b then <div>x</div>' });
+    expect(sentBodies()[0].text).toBe('if a &lt; b then &lt;div&gt;x&lt;/div&gt;');
+  });
+
+  it('resends a part as plain text when Telegram cannot read the formatting, and says so', async () => {
+    mockFetch.mockResolvedValueOnce(unreadable).mockResolvedValueOnce(makeOkResponse(5));
+    const result = await sendTelegramMessage('enc:TOK', '-100', { title: 'T', text: '<b>Hello</b> a &amp; b' });
+
+    const bodies = sentBodies();
+    expect(bodies).toHaveLength(2);
+    expect(bodies[0].parse_mode).toBe('HTML');
+    expect(bodies[1].parse_mode).toBeUndefined();
+    expect(bodies[1].text).toBe('T\n\nHello a & b');
+    expect(result.messageId).toBe('5');
+    expect(result.note).toContain('Sent as plain text, because Telegram could not read the formatting.');
+  });
+
+  it('waits for a short rate limit and sends again', async () => {
+    vi.useFakeTimers();
+    mockFetch
+      .mockResolvedValueOnce(
+        answer(429, {
+          ok: false,
+          error_code: 429,
+          description: 'Too Many Requests: retry after 2',
+          parameters: { retry_after: 2 },
+        }),
+      )
+      .mockResolvedValueOnce(makeOkResponse(9));
+    const sending = sendTelegramMessage('enc:TOK', '-100', { title: '', text: 'Hi' });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1100);
+    expect((await sending).messageId).toBe('9');
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('fails with a plain message when Telegram asks for a long wait, without waiting', async () => {
+    mockFetch.mockResolvedValueOnce(
+      answer(429, {
+        ok: false,
+        error_code: 429,
+        description: 'Too Many Requests: retry after 120',
+        parameters: { retry_after: 120 },
+      }),
+    );
+    await expect(sendTelegramMessage('enc:TOK', '-100', { title: '', text: 'Hi' })).rejects.toThrow(
+      'Telegram asked us to wait 120 seconds before sending again.',
+    );
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives up after three rate-limited tries', async () => {
+    vi.useFakeTimers();
+    mockFetch.mockResolvedValue(
+      answer(429, {
+        ok: false,
+        error_code: 429,
+        description: 'Too Many Requests: retry after 1',
+        parameters: { retry_after: 1 },
+      }),
+    );
+    const sending = sendTelegramMessage('enc:TOK', '-100', { title: '', text: 'Hi' });
+    const outcome = expect(sending).rejects.toThrow('Telegram asked us to wait 1 seconds before sending again.');
+    await vi.advanceTimersByTimeAsync(5000);
+    await outcome;
+    expect(mockFetch).toHaveBeenCalledTimes(3);
+  });
+
+  it('reports the parts that did not arrive, instead of failing a message that was partly sent', async () => {
+    mockFetch
+      .mockResolvedValueOnce(makeOkResponse(21))
+      .mockResolvedValueOnce(answer(403, { ok: false, error_code: 403, description: 'Forbidden: bot was kicked' }));
+    const result = await sendTelegramMessage('enc:TOK', '-100', {
+      title: '',
+      text: ['A'.repeat(3000), 'B'.repeat(3000)].join('\n\n'),
+    });
+    expect(result.messageId).toBe('21');
+    expect(result.note).toBe('Sent, but part 2 of 2 did not arrive: Forbidden: bot was kicked.');
+  });
+});
