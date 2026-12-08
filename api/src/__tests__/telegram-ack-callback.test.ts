@@ -91,6 +91,44 @@ describe('Confirm button on the shared bot', () => {
     expect(answerText()).toBe('Already confirmed. Thank you.');
   });
 
+  it('refuses a confirmation that is not shaped like one, without looking it up', async () => {
+    for (const data of ['ack:', 'ack:short', `ack:${'z'.repeat(32)}`, `ack:${TOKEN}${TOKEN}`, 'ack:%27 OR 1=1']) {
+      mockFetch.mockClear();
+      await post('/webhook', tap(data), 'shared-webhook-secret');
+      expect(answerText()).toBe('This confirmation is no longer valid.');
+    }
+    expect(getAck).not.toHaveBeenCalled();
+    expect(markAck).not.toHaveBeenCalled();
+  });
+
+  it('refuses a tap that carries no chat, without looking it up', async () => {
+    const noChat = { update_id: 1, callback_query: { id: 'cb-1', data: `ack:${TOKEN}`, message: {} } };
+    await post('/webhook', noChat, 'shared-webhook-secret');
+    expect(answerText()).toBe('This confirmation is no longer valid.');
+    expect(getAck).not.toHaveBeenCalled();
+    expect(markAck).not.toHaveBeenCalled();
+  });
+
+  it('survives a tap whose fields have the wrong type', async () => {
+    const odd = { update_id: 1, callback_query: { id: 'cb-1', data: { x: 1 }, message: 'not an object' } };
+    const res = await post('/webhook', odd, 'shared-webhook-secret');
+    expect(res.status).toBe(200);
+    expect(markAck).not.toHaveBeenCalled();
+  });
+
+  it("leaves the partner's other group alone: only the group tapped changes, and a later tap in the other says already confirmed", async () => {
+    await post('/webhook', tap(`ack:${TOKEN}`, -1001), 'shared-webhook-secret');
+    const edits = called('editMessageReplyMarkup').map((c) => JSON.parse(String(c[1].body)) as { chat_id: number });
+    expect(edits.map((e) => e.chat_id)).toEqual([-1001]);
+
+    mockFetch.mockClear();
+    getAck.mockResolvedValue({ partnerId: 'p-1', status: 'acknowledged' });
+    listChannelsOnPlatform.mockResolvedValue([{ id: 'ch-2', partnerId: 'p-1', platformConnectionId: CONN_ID }]);
+    await post('/webhook', tap(`ack:${TOKEN}`, -1002), 'shared-webhook-secret');
+    expect(answerText()).toBe('Already confirmed. Thank you.');
+    expect(called('editMessageReplyMarkup')).toHaveLength(0);
+  });
+
   it('changes nothing for an unknown token', async () => {
     getAck.mockResolvedValue(undefined);
     await post('/webhook', tap('ack:nope'), 'shared-webhook-secret');
