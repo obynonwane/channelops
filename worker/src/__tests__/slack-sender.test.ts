@@ -82,7 +82,7 @@ describe('Slack sender', () => {
 
   it('decrypts the token before constructing WebClient', async () => {
     await sendSlackMessage('enc:mytoken', 'C123', { title: '', text: 'Hi' });
-    expect(WebClient).toHaveBeenCalledWith('decrypted:enc:mytoken');
+    expect(WebClient).toHaveBeenCalledWith('decrypted:enc:mytoken', { rejectRateLimitedCalls: true });
   });
 
   it('uploads attachments after message send', async () => {
