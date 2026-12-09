@@ -47,11 +47,14 @@ import { emitWebhookEvent } from '../lib/emit-webhook.js';
 import { notifyOrgAdmins } from '../lib/notify-org.js';
 import { webAppUrl } from '../lib/web-app-url.js';
 import { connectionToken } from '../lib/telegram-token.js';
+import { completesAnnouncement } from '../lib/announcement-completion.js';
+import { failUnsendable } from '../lib/fail-unsendable.js';
 
 export type ChannelDispatchJob = {
   announcementId: string;
   channelId: string;
   env: string;
+  manual?: boolean;
 };
 
 export async function sendWhatsAppMediaMessage(opts: {
@@ -146,7 +149,7 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
   const conn = await db.query.platformConnections.findFirst({
     where: eq(platformConnections.id, channel.platformConnectionId),
   });
-  if (!conn) return;
+  if (!conn) return failUnsendable(db, announcementId, channelId, 'no-connection');
   if (conn.status === 'disconnected') {
     await db
       .update(deliveryLog)
@@ -161,7 +164,8 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
   const encryptedToken = connectionToken(channel.platform, meta);
   // OAuth and shared-bot connections have no stored token — both are valid.
   // SMS credits-path connections also have no token (they use platform-level Twilio env creds).
-  if (!encryptedToken && !isOAuth && !isSharedBot && channel.platform !== 'sms') return;
+  if (!encryptedToken && !isOAuth && !isSharedBot && channel.platform !== 'sms')
+    return failUnsendable(db, announcementId, channelId, 'no-credentials');
 
   // ── Variable substitution ────────────────────────────────────────────────
   const basePayload = variant.payload as { title: string; text: string };
@@ -505,7 +509,7 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
   }
 
   // Check if all delivery_log rows for this announcement are done — if so, mark sent + emit events
-  if (env === 'live') {
+  if (completesAnnouncement(data)) {
     const [pending] = await db
       .select({ cnt: count() })
       .from(deliveryLog)

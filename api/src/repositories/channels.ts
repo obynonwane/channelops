@@ -259,7 +259,7 @@ export async function findChannelByExternalId(db: Db, orgId: string, platform: P
   });
 }
 
-export async function listChannelSummariesByConnection(db: Db, platformConnectionId: string) {
+export async function listChannelSummariesByConnection(db: Db, orgId: string, platformConnectionId: string) {
   const rows = await db
     .select({
       id: channels.id,
@@ -270,7 +270,7 @@ export async function listChannelSummariesByConnection(db: Db, platformConnectio
     })
     .from(channels)
     .leftJoin(channelHealth, eq(channelHealth.channelId, channels.id))
-    .where(eq(channels.platformConnectionId, platformConnectionId));
+    .where(and(eq(channels.orgId, orgId), eq(channels.platformConnectionId, platformConnectionId)));
   return rows.map(withHealth);
 }
 

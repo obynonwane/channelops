@@ -9,7 +9,7 @@ function timingSafeEqual(a: string, b: string): boolean {
   if (bufA.length !== bufB.length) return false;
   return cryptoTimingSafeEqual(bufA, bufB);
 }
-import { findMonitoredChannelsAcrossOrgs } from '../../repositories/channels.js';
+import { findMonitoredChannelsAcrossOrgs, listChannelSummariesByConnection } from '../../repositories/channels.js';
 import { soleOwner } from '../../lib/sole-owner.js';
 import { getUserById, getUserContact } from '../../repositories/users.js';
 import { getDb } from '../../database.js';
@@ -85,7 +85,13 @@ slackRoute.get('/connections', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
   const connections = await getPlatformConnectionsByOrg(db, orgId, 'slack');
-  return c.json({ connections: connections.map(publicConnection) });
+  const result = await Promise.all(
+    connections.map(async (conn) => ({
+      ...publicConnection(conn),
+      channels: await listChannelSummariesByConnection(db, orgId, conn.id),
+    })),
+  );
+  return c.json({ connections: result });
 });
 
 // Sync channels for a connection (call after install to populate channel list).

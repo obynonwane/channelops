@@ -434,7 +434,7 @@ export async function disconnectOwnBot(
   }
   await removeCustomBotWebhook(token).catch(() => undefined);
 
-  const groups = await listChannelSummariesByConnection(db, conn.id);
+  const groups = await listChannelSummariesByConnection(db, orgId, conn.id);
   if (groups.length === 0) {
     await deletePlatformConnection(db, conn.id, orgId);
     return { ok: true, groupsKept: false };

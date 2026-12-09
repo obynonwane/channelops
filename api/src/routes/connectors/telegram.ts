@@ -66,7 +66,7 @@ telegramRoute.get('/connections', orgContext, async (c) => {
   // Attach channel count
   const result = await Promise.all(
     conns.map(async (conn) => {
-      const chans = await listChannelSummariesByConnection(db, conn.id);
+      const chans = await listChannelSummariesByConnection(db, orgId, conn.id);
       return { ...conn, meta: publicConnectionMeta(conn.meta), channels: chans };
     }),
   );
