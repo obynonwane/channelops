@@ -13,6 +13,7 @@ import {
   deliveryLog,
   orgs,
   platformConnections,
+  variants,
   correctionLog,
 } from '../db/index.js';
 import { WebClient } from '@slack/web-api';
@@ -54,7 +55,8 @@ type CorrectionTarget = {
   channel: { id: string; platform: string; externalId: string; partnerId: string | null };
   conn: { meta: unknown };
   row: { messageId: string | null; messageIds: string[] | null };
-  heading: string;
+  /** The heading the message went out with, or null when it cannot be rebuilt (the title had per-partner variables). */
+  heading: () => Promise<string | null>;
 };
 
 /** For a Telegram delivery: which messages to edit and what the button shows after, or null when a new message is sent instead. */
@@ -62,8 +64,10 @@ async function telegramEdit(
   db: Db,
   target: CorrectionTarget,
 ): Promise<{ ids: string[]; markup: ReplyMarkup | undefined; text: string } | null> {
-  const { announcement, correction, channel, row, heading } = target;
+  const { announcement, correction, channel, row } = target;
   if (channel.platform !== 'telegram') return null;
+  const heading = await target.heading();
+  if (heading === null) return null;
   const text = heading + sanitizeTelegramHtml(correction.correctedSource);
   const ids = editTargets(row.messageIds, row.messageId, heading + announcement.source, text);
   if (!ids) return null;
@@ -102,6 +106,17 @@ async function correctChannel(db: Db, target: CorrectionTarget): Promise<'edited
   return 'follow_up';
 }
 
+/** The heading a Telegram message was sent with: the organisation and the Telegram preview's title. */
+async function headingSent(db: Db, announcement: { id: string; orgId: string }): Promise<string | null> {
+  const variant = await db.query.variants.findFirst({
+    where: and(eq(variants.announcementId, announcement.id), eq(variants.platform, 'telegram')),
+  });
+  const title = (variant?.payload as { title?: string } | undefined)?.title ?? '';
+  if (title.includes('{{')) return null;
+  const org = await db.query.orgs.findFirst({ where: eq(orgs.id, announcement.orgId), columns: { displayName: true } });
+  return telegramHeading(title, org?.displayName);
+}
+
 export async function processCorrection(data: CorrectionJob): Promise<void> {
   const db = createDb(process.env['DATABASE_URL']!);
   const { correctionId } = data;
@@ -116,11 +131,8 @@ export async function processCorrection(data: CorrectionJob): Promise<void> {
   });
   if (!announcement) throw new Error(`Announcement ${correction.announcementId} not found`);
 
-  const org = await db.query.orgs.findFirst({
-    where: eq(orgs.id, announcement.orgId),
-    columns: { displayName: true },
-  });
-  const heading = telegramHeading(announcement.title, org?.displayName);
+  let sentHeading: Promise<string | null> | undefined;
+  const heading = () => (sentHeading ??= headingSent(db, announcement));
 
   const deliveryRows = await db.query.deliveryLog.findMany({
     where: and(eq(deliveryLog.announcementId, correction.announcementId), eq(deliveryLog.status, 'sent')),

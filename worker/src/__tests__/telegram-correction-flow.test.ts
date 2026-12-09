@@ -8,6 +8,7 @@ const state = vi.hoisted(() => ({
   corrected: 'short fix',
   org: 'Acme' as string | null,
   title: 'Maintenance <window>',
+  source: 'x'.repeat(9000),
   row: { channelId: 'c1', messageId: '10', messageIds: ['10', '11', '12'] as string[] | null },
   acks: vi.fn(),
   updates: [] as unknown[],
@@ -29,7 +30,7 @@ vi.mock('../db/index.js', () => ({
           id: 'a1',
           orgId: 'o1',
           title: 'Stored title',
-          source: 'x'.repeat(9000),
+          source: state.source,
           requestAck: true,
         }),
       },
@@ -79,6 +80,7 @@ beforeEach(() => {
   state.corrected = 'short fix';
   state.org = 'Acme';
   state.title = 'Maintenance <window>';
+  state.source = 'x'.repeat(9000);
   state.row = { channelId: 'c1', messageId: '10', messageIds: ['10', '11', '12'] };
   state.acks.mockReset().mockResolvedValue({ ackToken: 'tok', status: 'pending' });
 });
@@ -121,6 +123,7 @@ describe('processCorrection on a Telegram delivery', () => {
 
   it('edits a delivery with no stored part ids, heading included', async () => {
     state.row = { channelId: 'c1', messageId: '10', messageIds: null };
+    state.source = 'short original';
     state.title = '';
     await processCorrection({ correctionId: 'k1' });
     expect(editedText()).toBe('<b>Acme</b>\nshort fix');
