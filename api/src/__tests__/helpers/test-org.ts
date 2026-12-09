@@ -80,3 +80,30 @@ export async function removeTestOrg({ userId, orgId }: TestOrg): Promise<void> {
   await db.delete(baSession).where(eq(baSession.userId, userId));
   await db.delete(baUser).where(eq(baUser.id, userId));
 }
+
+export type TestMember = { userId: string; call: TestOrg['call']; remove: () => Promise<void> };
+
+/** Signs up another user and makes them a member of the organisation's space with the given space role. */
+export async function addTestMember(
+  org: TestOrg,
+  label: string,
+  role: 'space_admin' | 'space_operator' | 'space_drafter' | 'space_viewer',
+): Promise<TestMember> {
+  const own = await signUpTestOrg(label);
+  const db = getDb();
+  await db.delete(spaceMembers).where(eq(spaceMembers.userId, own.userId));
+  await db.update(users).set({ orgId: org.orgId, orgRole: null }).where(eq(users.id, own.userId));
+  await db.delete(spaces).where(eq(spaces.orgId, own.orgId));
+  await db.delete(orgs).where(eq(orgs.id, own.orgId));
+  await db.insert(spaceMembers).values({ spaceId: org.spaceId, userId: own.userId, role, addedBy: org.userId });
+  return {
+    userId: own.userId,
+    call: own.call,
+    remove: async () => {
+      await db.delete(spaceMembers).where(eq(spaceMembers.userId, own.userId));
+      await db.delete(users).where(eq(users.id, own.userId));
+      await db.delete(baSession).where(eq(baSession.userId, own.userId));
+      await db.delete(baUser).where(eq(baUser.id, own.userId));
+    },
+  };
+}
