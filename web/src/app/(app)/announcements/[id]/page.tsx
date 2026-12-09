@@ -292,7 +292,7 @@ export default function AnnouncementDetailPage() {
   const sentCount = delivery.filter((d) => d.status === 'sent').length;
   const failedCount = delivery.filter((d) => isFailedDelivery(d.status)).length;
   const totalCount = delivery.length;
-  const failedSmsCount = delivery.filter((d) => d.status === 'failed' && d.channel?.platform === 'sms').length;
+  const failedSmsCount = delivery.filter((d) => isFailedDelivery(d.status) && d.channel?.platform === 'sms').length;
   const showSmsRetry = failedSmsCount > 0 && (ann.status === 'sent' || ann.status === 'sending');
 
   // Post-send ack nudge: show for first 5 sent announcements when ack tracking is off

@@ -39,7 +39,7 @@ export async function listFailedDeliveries(db: Db, orgId: string, announcementId
   return db.query.deliveryLog.findMany({
     where: and(
       eq(deliveryLog.announcementId, announcementId),
-      eq(deliveryLog.status, 'failed'),
+      inArray(deliveryLog.status, RETRIABLE_STATUSES),
       inArray(
         deliveryLog.announcementId,
         db
@@ -55,7 +55,7 @@ export async function listFailedDeliveries(db: Db, orgId: string, announcementId
 export async function resetDeliveryToPending(db: Db, orgId: string, announcementId: string, channelId: string) {
   await db
     .update(deliveryLog)
-    .set({ status: 'pending', error: null })
+    .set({ status: 'pending', error: null, attemptCount: 0 })
     .where(
       and(
         eq(deliveryLog.announcementId, announcementId),
