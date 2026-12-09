@@ -39,7 +39,7 @@ import { listLinkClicksForAnnouncement } from '../repositories/link-clicks.js';
 import { listAnnouncementAcks, listPendingAcksWithPartner } from '../repositories/ack.js';
 import { getSpace } from '../repositories/spaces.js';
 import { retryDelivery, type RetryOutcome } from '../services/delivery-retry.js';
-import { canOperateSpace } from '../lib/space-access.js';
+import { canDraftInSpace, canOperateSpace } from '../lib/space-access.js';
 import { getUserContact } from '../repositories/users.js';
 import { getPlatformConnection } from '../repositories/platform-connections.js';
 import { getCreditBalance } from '../repositories/credit-accounts.js';
@@ -206,9 +206,11 @@ announcementsRoute.post('/:id/test', async (c) => {
   const id = c.req.param('id');
   const db = getDb();
 
+  const announcement = await getAnnouncement(db, id, orgId);
+  if (!announcement) return c.json({ error: 'Not found' }, 404);
+  if (!(await mayOperate(c, announcement.spaceId))) return c.json(NOT_OPERATOR, 403);
+
   try {
-    const announcement = await getAnnouncement(db, id, orgId);
-    if (announcement && !(await mayOperate(c, announcement.spaceId))) return c.json(NOT_OPERATOR, 403);
     const result = await testSendAnnouncement(db, id, orgId);
     return c.json(result);
   } catch (err) {
@@ -234,7 +236,11 @@ announcementsRoute.post('/:id/submit', zValidator('json', submitSchemaFull), asy
 
   const announcement = await getAnnouncement(db, id, orgId);
   if (!announcement) return c.json({ error: 'Not found' }, 404);
-  if (!(await mayOperate(c, announcement.spaceId))) return c.json(NOT_OPERATOR, 403);
+  const space = await getSpace(db, announcement.spaceId, orgId);
+  const allowed = space?.approvalMode
+    ? await canDraftInSpace(db, c.get('userId'), c.get('orgRole'), announcement.spaceId)
+    : await mayOperate(c, announcement.spaceId);
+  if (!allowed) return c.json(NOT_OPERATOR, 403);
 
   // Duplicate send guard — warn if same title was sent in the last 30 minutes
   if (!body.force) {
@@ -282,8 +288,6 @@ announcementsRoute.post('/:id/submit', zValidator('json', submitSchemaFull), asy
   if (body.sendAt) {
     await updateAnnouncementStatus(db, id, orgId, 'draft', { sendAt: new Date(body.sendAt) });
   }
-
-  const space = await getSpace(db, announcement.spaceId, orgId);
 
   // Optional AI content moderation — gated by CONTENT_MODERATION_ENABLED env var
   // Returns a 422 with a flag if content looks like spam/phishing/abuse

@@ -1,53 +1,58 @@
 /** Send, test-send, correction and SMS retry need a Space Operator or above. Requires a live DATABASE_URL. */
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
-import { getDb } from '../database.js';
 import { eq } from 'drizzle-orm';
-import { announcements, correctionLog } from '../db/index.js';
+import { getDb } from '../database.js';
+import { announcements, correctionLog, spaces } from '../db/index.js';
 import { signUpTestOrg, removeTestOrg, addTestMember, type TestOrg, type TestMember } from './helpers/test-org.js';
 
-const { correctionAdd } = vi.hoisted(() => ({ correctionAdd: vi.fn() }));
 vi.mock('../queues.js', () => ({
   announcementQueue: { add: vi.fn() },
   reminderQueue: { add: vi.fn() },
-  correctionQueue: { add: correctionAdd },
+  correctionQueue: { add: vi.fn() },
   channelDispatchQueue: { add: vi.fn() },
 }));
 
 let org: TestOrg;
-let sentId = '';
-let draftId = '';
 const members: Record<string, TestMember> = {};
 
-const ROUTES: Array<[string, (id: string) => string, unknown]> = [
-  ['send', (id) => `/api/announcements/${id}/submit`, {}],
-  ['test send', (id) => `/api/announcements/${id}/test`, undefined],
-  ['correction', (id) => `/api/announcements/${id}/correct`, { correctedSource: 'fixed' }],
-  ['SMS retry', (id) => `/api/announcements/${id}/retry-sms-failed`, undefined],
+async function seed(status: 'draft' | 'sent') {
+  const [a] = await getDb()
+    .insert(announcements)
+    .values({
+      orgId: org.orgId,
+      spaceId: org.spaceId,
+      title: `T-${status}`,
+      source: 'x',
+      createdBy: org.userId,
+      status,
+    })
+    .returning({ id: announcements.id });
+  return a!.id;
+}
+
+type Route = { name: string; status: 'draft' | 'sent'; path: (id: string) => string; body?: unknown; allowed: number };
+
+/** `allowed` is what a permitted caller gets: the role check passed and the handler ran. */
+const ROUTES: Route[] = [
+  { name: 'send', status: 'draft', path: (id) => `/api/announcements/${id}/submit`, body: {}, allowed: 400 },
+  { name: 'test send', status: 'draft', path: (id) => `/api/announcements/${id}/test`, allowed: 400 },
+  {
+    name: 'correction',
+    status: 'sent',
+    path: (id) => `/api/announcements/${id}/correct`,
+    body: { correctedSource: 'fixed' },
+    allowed: 201,
+  },
+  { name: 'SMS retry', status: 'sent', path: (id) => `/api/announcements/${id}/retry-sms-failed`, allowed: 200 },
 ];
 
 beforeAll(async () => {
   org = await signUpTestOrg('sendrole');
-  const db = getDb();
-  const make = async (status: string) => {
-    const [a] = await db
-      .insert(announcements)
-      .values({
-        orgId: org.orgId,
-        spaceId: org.spaceId,
-        title: `T-${status}`,
-        source: 'x',
-        createdBy: org.userId,
-        status,
-      })
-      .returning({ id: announcements.id });
-    return a!.id;
-  };
-  sentId = await make('sent');
-  draftId = await make('draft');
   for (const [label, role] of [
     ['viewer', 'space_viewer'],
     ['drafter', 'space_drafter'],
     ['operator', 'space_operator'],
+    ['spaceadmin', 'space_admin'],
   ] as const) {
     members[label] = await addTestMember(org, `sendrole${label}`, role);
   }
@@ -59,24 +64,41 @@ afterAll(async () => {
   await removeTestOrg(org);
 }, 60_000);
 
-describe.each(ROUTES)('%s', (_name, path, body) => {
-  const target = (name: string) => (name === 'correction' || name === 'SMS retry' ? sentId : draftId);
+describe.each(ROUTES)('$name', (route) => {
+  const call = async (who: Pick<TestOrg, 'call'>) => who.call('POST', route.path(await seed(route.status)), route.body);
 
   it.each(['viewer', 'drafter'])('refuses a Space %s', async (label) => {
-    correctionAdd.mockClear();
-    const res = await members[label]!.call('POST', path(target(_name)), body);
+    const res = await call(members[label]!);
     expect(res.status).toBe(403);
     expect(await res.json()).toEqual({ error: 'You need to be an operator in this space to do this.' });
-    expect(correctionAdd).not.toHaveBeenCalled();
   });
 
-  it('lets a Space Operator through the role check', async () => {
-    const res = await members['operator']!.call('POST', path(target(_name)), body);
-    expect(res.status).not.toBe(403);
+  it.each(['operator', 'spaceadmin'])('lets a Space %s through', async (label) => {
+    expect((await call(members[label]!)).status).toBe(route.allowed);
   });
 
-  it('lets the Org Owner through the role check', async () => {
-    const res = await org.call('POST', path(target(_name)), body);
-    expect(res.status).not.toBe(403);
+  it('lets the Org Owner through', async () => {
+    expect((await call(org)).status).toBe(route.allowed);
+  });
+
+  it('answers 404 for an announcement that does not exist', async () => {
+    const res = await org.call('POST', route.path('00000000-0000-4000-8000-000000000000'), route.body);
+    expect(res.status).toBe(404);
+  });
+});
+
+describe('submit for approval', () => {
+  const submit = async (who: Pick<TestOrg, 'call'>) =>
+    who.call('POST', `/api/announcements/${await seed('draft')}/submit`, {});
+
+  it('lets a Space Drafter submit when the Space needs approval, and still refuses a Viewer', async () => {
+    const db = getDb();
+    await db.update(spaces).set({ approvalMode: true }).where(eq(spaces.id, org.spaceId));
+    try {
+      expect((await submit(members['drafter']!)).status).toBe(400);
+      expect((await submit(members['viewer']!)).status).toBe(403);
+    } finally {
+      await db.update(spaces).set({ approvalMode: false }).where(eq(spaces.id, org.spaceId));
+    }
   });
 });

@@ -39,3 +39,17 @@ export async function canOperateSpace(
   const membership = await getSpaceMember(db, spaceId, userId);
   return membership !== undefined && OPERATOR_ROLES.has(membership.role);
 }
+
+const DRAFT_ROLES = new Set([...OPERATOR_ROLES, 'space_drafter']);
+
+/** Who may submit a draft for approval: everyone who may send, plus Space Drafters (SAAS_PRD.md section 16.3). */
+export async function canDraftInSpace(
+  db: Db,
+  userId: string,
+  orgRole: string | null | undefined,
+  spaceId: string,
+): Promise<boolean> {
+  if (isOrgAdmin(orgRole)) return true;
+  const membership = await getSpaceMember(db, spaceId, userId);
+  return membership !== undefined && DRAFT_ROLES.has(membership.role);
+}
