@@ -2,7 +2,7 @@ import { decryptSecret } from '../db/index.js';
 import { confirmButton, type ReplyMarkup } from '../lib/telegram-edit.js';
 import { deadTelegramChat, isDeadChannel } from '../lib/send-errors.js';
 import { attachmentNote, fileNameOf, type SendResult } from '../lib/send-result.js';
-import { sanitizeTelegramHtml, splitTelegramHtml, stripTelegramHtml } from '../lib/telegram-text.js';
+import { sanitizeTelegramHtml, splitTelegramHtml, stripTelegramHtml, telegramHeading } from '../lib/telegram-text.js';
 
 const MAX_WAIT_SECONDS = 60;
 const MAX_TRIES = 3;
@@ -19,10 +19,6 @@ interface PartOutcome {
 }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-function escapeHtml(str: string): string {
-  return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
 
 async function callTelegram(token: string, method: string, body: Record<string, unknown>) {
   const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
@@ -155,9 +151,7 @@ async function sendAttachments(token: string, chatId: string, urls: string[]): P
 
 function messageParts(payload: { title: string; text: string }, displayName: string | null | undefined): string[] {
   if (!payload.text.trim()) throw new Error('This announcement has no text to send to Telegram.');
-  const orgPrefix = displayName ? `<b>${escapeHtml(displayName)}</b>\n` : '';
-  const heading = payload.title ? `${orgPrefix}<b>${escapeHtml(payload.title)}</b>\n\n` : orgPrefix;
-  const parts = splitTelegramHtml(heading + sanitizeTelegramHtml(payload.text));
+  const parts = splitTelegramHtml(telegramHeading(payload.title, displayName) + sanitizeTelegramHtml(payload.text));
   if (parts.length === 0) throw new Error('This announcement has no text to send to Telegram.');
   return parts;
 }
