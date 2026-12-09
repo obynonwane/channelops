@@ -17,6 +17,10 @@ import { fmtDatetime } from '../../../../lib/fmt';
 import { PresenceAvatars } from '../../../../components/PresenceAvatars';
 import ConfirmationsList from '../../../../components/ConfirmationsList';
 import { sendSummary } from '../../../../lib/send-summary';
+import { deliveryStatusLabel, isFailedDelivery } from '../../../../lib/delivery-status';
+import Markdown from '../../../../components/Markdown';
+import { useRefreshWhile } from '../../../../lib/use-refresh-while';
+import DeliveryRetryButton from '../../../../components/DeliveryRetryButton';
 
 const BANNER_COLOURS = {
   success: {
@@ -233,6 +237,18 @@ export default function AnnouncementDetailPage() {
     }
   }
 
+  async function refreshDelivery() {
+    if (!id) return;
+    const { delivery: fresh } = await announcementsApi.delivery(id);
+    setDelivery(fresh);
+  }
+
+  useRefreshWhile(
+    delivery.some((d) => d.status === 'pending'),
+    refreshDelivery,
+    4000,
+  );
+
   async function handleRetrySms() {
     if (!id) return;
     setRetryingSms(true);
@@ -274,7 +290,7 @@ export default function AnnouncementDetailPage() {
   }
 
   const sentCount = delivery.filter((d) => d.status === 'sent').length;
-  const failedCount = delivery.filter((d) => d.status === 'failed').length;
+  const failedCount = delivery.filter((d) => isFailedDelivery(d.status)).length;
   const totalCount = delivery.length;
   const failedSmsCount = delivery.filter((d) => d.status === 'failed' && d.channel?.platform === 'sms').length;
   const showSmsRetry = failedSmsCount > 0 && (ann.status === 'sent' || ann.status === 'sending');
@@ -790,12 +806,9 @@ export default function AnnouncementDetailPage() {
           <p className="text-sm font-semibold mb-3" style={{ color: 'var(--color-text)' }}>
             Waiting for your approval
           </p>
-          <pre
-            className="text-sm whitespace-pre-wrap break-words leading-relaxed mb-4 overflow-auto"
-            style={{ maxHeight: '26vh', color: 'var(--color-text)', fontFamily: 'inherit' }}
-          >
-            {ann.source}
-          </pre>
+          <div className="mb-4 overflow-auto" style={{ maxHeight: '26vh' }}>
+            <Markdown source={ann.source} />
+          </div>
           <label htmlFor="reject-note" className="block text-xs mb-1" style={{ color: 'var(--color-text-secondary)' }}>
             Note if you send it back (optional)
           </label>
@@ -865,13 +878,8 @@ export default function AnnouncementDetailPage() {
         className={`rounded-xl p-4 md:p-5 mb-6 ${ann.status === 'pending_approval' ? 'hidden md:block' : ''}`}
         style={{ background: 'var(--surface)', border: '1px solid var(--surface-border)' }}
       >
-        <p className="text-xs text-slate-500 font-medium uppercase tracking-wide mb-3">Message, as you wrote it</p>
-        <pre
-          className="text-sm whitespace-pre-wrap break-words leading-relaxed"
-          style={{ fontFamily: 'inherit', color: 'var(--color-text)' }}
-        >
-          {ann.source}
-        </pre>
+        <p className="text-xs text-slate-500 font-medium uppercase tracking-wide mb-3">Message</p>
+        <Markdown source={ann.source} />
       </div>
 
       {/* Version history panel */}
@@ -928,7 +936,8 @@ export default function AnnouncementDetailPage() {
           <h2 className="text-sm font-semibold text-slate-600 uppercase tracking-wide mb-3">Delivery log</h2>
           <div className="space-y-2">
             {delivery.map((row) => {
-              const badge = STATUS_BADGE[row.status] ?? STATUS_BADGE['pending']!;
+              const badge =
+                STATUS_BADGE[isFailedDelivery(row.status) ? 'failed' : row.status] ?? STATUS_BADGE['pending']!;
               const platformColor = PLATFORM_COLORS[row.channel.platform] ?? '#6B7280';
               return (
                 <div
@@ -952,8 +961,11 @@ export default function AnnouncementDetailPage() {
                     className="text-xs px-2 py-0.5 rounded-full font-medium"
                     style={{ background: badge.bg, color: badge.text }}
                   >
-                    {row.status}
+                    {deliveryStatusLabel(row.status)}
                   </span>
+                  {row.canRetry && (
+                    <DeliveryRetryButton announcementId={ann.id} channelId={row.channelId} onDone={refreshDelivery} />
+                  )}
                   {row.error && (
                     <span
                       className={`text-xs max-w-full ${

@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: in-progress
+status: done
 spec: ./spec.md
 intent: ./intent.md
 author: Claude (for Obinna Johnson)
@@ -62,3 +62,5 @@ Two. PR 1 is the api and has no visible change by itself (a new route and two re
 ## Deviations log
 - 2026-12-09 (PR 1): PR 1 is the unit branch itself, not a new `feat/dev-091-api-retry` branch, so the intent, spec and plan ship with it; PR 2 branches from `main` after it merges. The retry job carries the channel's own `env` (as the spec's requirement 5 says), not the announcement's. `connection-list-secrets.test.ts` gained a stub for the new channel lookup, in its own commit; its secret assertions are unchanged. A test helper `addTestMember` was added to `helpers/test-org.ts` to create operators, drafters and viewers.
 - 2026-12-09 (PR 1, after review): the worker does change, against the spec's "unchanged". A retry now also accepts `permanently_failed`; an auto-retry queued earlier skips a delivery that is no longer `failed` (no double send); a manual retry sets `manual` on the job so the completion webhook and admin alert are not repeated; a delivery with no connection or credentials ends `failed` with a reason, not `pending`; a queue failure puts the delivery back to `failed`. `canRetry` excludes SMS. `listChannelSummariesByConnection` takes `orgId`. `processRetry` was split (`giveUp`) to stay under the lint ceiling.
+- 2026-12-09 (PR 2): no RUNBOOK line. `deploy/RUNBOOK.md` is the infrastructure recording script, not an operations guide, so a retry note does not belong there. The markdown renderer needed no new dependency (about 90 lines). The delivery status shown on the page now reads in plain words (`permanently_failed` is shown as Failed). The browser check found the Slack card rows were first added to the wrong card component; fixed before commit. The viewer's missing button was checked by the api test (`canRetry` false), not in the browser.
+- 2026-12-09 (PR 2, after review): the delivery list now refreshes every 4 seconds while any row is sending (`useRefreshWhile`), so a retried row shows its result without a reload (checked in the browser). Markdown emphasis applies only at word boundaries, with unique keys per line. The Slack card reloads after Sync channels, and its channel rows have no Reconnect link (it led back to the same page). The retry button waits for the page refresh.
