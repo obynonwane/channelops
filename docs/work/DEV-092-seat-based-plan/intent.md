@@ -26,6 +26,7 @@ These are the owner's current thoughts, not decisions. Each one is checked again
   2. An admin buys a pack into an org reserve and moves credits from it to a person (and takes unused credits back).
   3. A person who has run out asks their admin, who approves from a notification.
 - Only Org Owners and Org Admins can buy credits or move them. Nobody spends straight from the reserve.
+- When the org's payment fails, everything keeps working for an extended grace period (for example 14 days in all, with retries and warning emails to the Owner and Org Admins). After that the account is read-only and sending is stopped on every channel, including the ones that cost nothing per message. Scheduled sends are held and go out when payment clears. Wallet balances are kept and work again when payment is restored.
 - When a wallet cannot cover a send, the send stops with a plain message that says how many credits are short, the way the SMS check does today.
 
 ## Affected users and systems
@@ -64,6 +65,8 @@ These are the owner's current thoughts, not decisions. Each one is checked again
 - [ ] Billing cycle: seats are paid monthly or annually (SAAS_PRD.md section 14.1 gives annual two months free). Does the annual discount cover seats only, or the credit allowance as well? Owner: Obinna.
 - [ ] On an annual plan, does the monthly credit allowance still renew every month, rather than being given up front for the year? Suggested: yes. Owner: Obinna.
 - [ ] When a person asks for credits and the reserve is empty, can an admin take unspent credits back from other seats and give them to the requester? Are credits a person paid for in a top-up protected from being taken back? Owner: Obinna.
+- [x] If the org's payment fails, do the channels that cost nothing per message keep sending? Owner: Obinna. **Answer: an extended grace period where everything works, then read-only for every channel (SAAS_PRD.md section 14.2 read-only rule kept).**
+- [ ] How long is the grace period, and does it apply to monthly plans as well as annual ones? The PRD describes annual failures only. Suggested: 14 days in all. Owner: Obinna.
 - [ ] Does the unit split into several PRs (wallet ledger first, then Stripe, then the web screens)? Owner: Obinna and Claude, in the plan.
 
 ## Acceptance
