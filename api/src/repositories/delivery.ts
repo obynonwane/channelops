@@ -39,7 +39,7 @@ export async function listFailedDeliveries(db: Db, orgId: string, announcementId
   return db.query.deliveryLog.findMany({
     where: and(
       eq(deliveryLog.announcementId, announcementId),
-      eq(deliveryLog.status, 'failed'),
+      inArray(deliveryLog.status, RETRIABLE_STATUSES),
       inArray(
         deliveryLog.announcementId,
         db
@@ -50,25 +50,6 @@ export async function listFailedDeliveries(db: Db, orgId: string, announcementId
     ),
     with: { channel: true },
   });
-}
-
-export async function resetDeliveryToPending(db: Db, orgId: string, announcementId: string, channelId: string) {
-  await db
-    .update(deliveryLog)
-    .set({ status: 'pending', error: null })
-    .where(
-      and(
-        eq(deliveryLog.announcementId, announcementId),
-        eq(deliveryLog.channelId, channelId),
-        inArray(
-          deliveryLog.announcementId,
-          db
-            .select({ id: announcements.id })
-            .from(announcements)
-            .where(and(eq(announcements.id, announcementId), eq(announcements.orgId, orgId))),
-        ),
-      ),
-    );
 }
 
 /** How many deliveries the organisation's announcements have made since `since`. */

@@ -2,7 +2,7 @@ import { Hono, type Context } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { getDb } from '../database.js';
-import { correctionQueue, channelDispatchQueue } from '../queues.js';
+import { correctionQueue } from '../queues.js';
 import { orgContext } from '../middleware/org-context.js';
 import { logActivity } from '../services/activity.js';
 import { sendEmail } from '../services/mailer.js';
@@ -25,13 +25,7 @@ import {
   updateAnnouncement,
   findRecentlySentWithTitle,
 } from '../repositories/announcements.js';
-import {
-  countDeliveriesSince,
-  getDeliveryStatus,
-  listFailedDeliveries,
-  resetDeliveryToPending,
-  RETRIABLE_STATUSES,
-} from '../repositories/delivery.js';
+import { countDeliveriesSince, getDeliveryStatus, RETRIABLE_STATUSES } from '../repositories/delivery.js';
 import { getVersion, listVersions, saveVersion } from '../repositories/announcement-versions.js';
 import { listApprovalVotes } from '../repositories/approval-votes.js';
 import { createCorrection } from '../repositories/corrections.js';
@@ -40,10 +34,9 @@ import { listAnnouncementAcks, listPendingAcksWithPartner } from '../repositorie
 import { getSpace } from '../repositories/spaces.js';
 import { sendAckReminders } from '../services/ack-reminders.js';
 import { retryDelivery, type RetryOutcome } from '../services/delivery-retry.js';
+import { retrySmsDeliveries } from '../services/sms-retry.js';
 import { canApproveInSpace, canDraftInSpace, canOperateSpace } from '../lib/space-access.js';
 import { getUserContact } from '../repositories/users.js';
-import { getPlatformConnection } from '../repositories/platform-connections.js';
-import { getCreditBalance } from '../repositories/credit-accounts.js';
 import type { HonoEnv } from '../hono-types.js';
 import { aiMaxTokens, aiModel } from '../lib/ai-models.js';
 
@@ -803,9 +796,6 @@ announcementsRoute.post('/:id/acks/remind', async (c) => {
   return c.json({ ok: true, pendingCount: pending.length, remindersSent: sent });
 });
 
-// Retry failed SMS sends for an announcement.
-// Re-queues credits-path SMS channels that have status='failed' in delivery_log.
-// Blocks if the org's credit balance is insufficient for all failed rows.
 announcementsRoute.post('/:id/retry-sms-failed', async (c) => {
   const orgId = c.get('orgId');
   const id = c.req.param('id');
@@ -815,38 +805,15 @@ announcementsRoute.post('/:id/retry-sms-failed', async (c) => {
   if (!announcement) return c.json({ error: 'Not found' }, 404);
   if (!(await mayOperate(c, announcement.spaceId))) return c.json(NOT_OPERATOR, 403);
 
-  // Get all failed delivery rows with channel info
-  const failedRows = await listFailedDeliveries(db, orgId, id);
-
-  // Filter to SMS channels using the credits path (no BYOK accountSid)
-  const toRetry: Array<{ channelId: string; platformConnectionId: string }> = [];
-  for (const row of failedRows) {
-    const ch = (row as unknown as { channel: { platform: string; platformConnectionId: string } }).channel;
-    if (ch?.platform !== 'sms') continue;
-    const conn = await getPlatformConnection(db, ch.platformConnectionId, orgId);
-    const meta = conn?.meta as Record<string, unknown> | null;
-    if (!meta?.['accountSid'])
-      toRetry.push({ channelId: row.channelId, platformConnectionId: ch.platformConnectionId });
-  }
-
-  if (toRetry.length === 0) return c.json({ retried: 0 });
-
-  // Credit check
-  const balance = await getCreditBalance(db, 'sms', orgId);
-  if (balance < toRetry.length) {
+  const outcome = await retrySmsDeliveries(db, orgId, id);
+  if ('shortBy' in outcome) {
+    const { needed, balance } = outcome.shortBy;
     return c.json(
       {
-        error: `Insufficient SMS credits. Need ${toRetry.length} credit${toRetry.length !== 1 ? 's' : ''} to retry all failed sends, but balance is ${balance}. Top up in Settings → SMS Credits.`,
+        error: `Insufficient SMS credits. Need ${needed} credit${needed !== 1 ? 's' : ''} to retry all failed sends, but balance is ${balance}. Top up in Settings → SMS Credits.`,
       },
       402,
     );
   }
-
-  // Re-queue each failed channel and reset its delivery status
-  for (const { channelId } of toRetry) {
-    await channelDispatchQueue.add('channel-dispatch', { announcementId: id, channelId, env: 'live' });
-    await resetDeliveryToPending(db, orgId, id, channelId);
-  }
-
-  return c.json({ retried: toRetry.length });
+  return c.json(outcome);
 });

@@ -306,3 +306,14 @@ export async function listChannelIdsForConnectionsAcrossOrgs(db: Db, connectionI
   if (connectionIds.length === 0) return [];
   return db.select({ id: channels.id }).from(channels).where(inArray(channels.platformConnectionId, connectionIds));
 }
+
+/** Which of these channels are paused by their circuit breaker until an operator resets it. */
+export async function listOpenCircuitChannelIds(db: Db, orgId: string, channelIds: string[]): Promise<Set<string>> {
+  if (channelIds.length === 0) return new Set();
+  const rows = await db
+    .select({ id: channels.id })
+    .from(channels)
+    .innerJoin(channelHealth, eq(channelHealth.channelId, channels.id))
+    .where(and(eq(channels.orgId, orgId), inArray(channels.id, channelIds), eq(channelHealth.circuitOpen, true)));
+  return new Set(rows.map((r) => r.id));
+}
