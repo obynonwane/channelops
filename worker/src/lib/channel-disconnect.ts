@@ -39,6 +39,7 @@ export async function markChannelDisconnected(db: Db, channel: DisconnectedChann
     channel.orgId,
     `Channel disconnected — ${channel.name} on ${platformLabel}`,
     `Your ${platformLabel} channel "${channel.name}" has disconnected. Partners on this channel are no longer receiving announcements.\n\nReconnect it at: ${webAppUrl()}/channels`,
+    'channel_disconnected',
   ).catch(() => {});
 }
 

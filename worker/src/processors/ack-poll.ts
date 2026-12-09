@@ -163,6 +163,7 @@ export async function processAckPoll(): Promise<void> {
       ann.orgId,
       `Reminder deadline approaching — ${ann.title}`,
       `Your announcement "${ann.title}" has a confirmation deadline in ${hoursLeft} hour${hoursLeft === 1 ? '' : 's'}.\n\n${total - pending} of ${total} partners have confirmed. ${pending} still pending.\n\nView status: ${appUrl}/announcements/${ann.id}/acks`,
+      'reminder_deadline',
     ).catch(() => {});
   }
 

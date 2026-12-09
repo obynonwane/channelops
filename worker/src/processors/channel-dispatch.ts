@@ -565,6 +565,7 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
           announcement.orgId,
           `Delivery alert — ${announcement.title}`,
           `${failureCount} out of ${total} channels failed to deliver your announcement "${announcement.title}".\n\nFailed channels: ${channelNames}\n\nView details: ${appUrl}/announcements/${announcementId}`,
+          'send_failed',
         ).catch(() => {});
       }
     }

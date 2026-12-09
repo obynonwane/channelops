@@ -1,10 +1,21 @@
-import { and, eq, or, isNotNull } from 'drizzle-orm';
-import { createDb, users, orgs } from '../db/index.js';
+import { and, eq, inArray, or, isNotNull } from 'drizzle-orm';
+import { createDb, users, orgs, notificationPreferences } from '../db/index.js';
 import { sendEmail } from '../services/mailer.js';
 import { wrapEmail } from '../services/email-templates.js';
 
-/** Sends a branded notification email to all org_owner + org_admin users in the org. */
-export async function notifyOrgAdmins(orgId: string, subject: string, bodyText: string): Promise<void> {
+/** The notification events an admin can switch off on the notifications page. */
+export type NotifyEvent = 'send_failed' | 'channel_disconnected' | 'reminder_deadline';
+
+/**
+ * Sends a branded notification email to all org_owner + org_admin users in the org. With an event, an admin who has
+ * saved their notification preferences without that event is left out; one who never saved any still gets it.
+ */
+export async function notifyOrgAdmins(
+  orgId: string,
+  subject: string,
+  bodyText: string,
+  event?: NotifyEvent,
+): Promise<void> {
   const db = createDb(process.env['DATABASE_URL']!);
 
   const org = await db.query.orgs.findFirst({
@@ -13,7 +24,7 @@ export async function notifyOrgAdmins(orgId: string, subject: string, bodyText: 
   });
 
   const admins = await db
-    .select({ email: users.email, name: users.name })
+    .select({ id: users.id, email: users.email, name: users.name })
     .from(users)
     .where(
       and(
@@ -23,7 +34,8 @@ export async function notifyOrgAdmins(orgId: string, subject: string, bodyText: 
       ),
     );
 
-  if (admins.length === 0) return;
+  const recipients = event ? await optedIn(db, orgId, admins, event) : admins;
+  if (recipients.length === 0) return;
 
   const orgName = org?.displayName ?? org?.name ?? process.env['APP_NAME'] ?? 'ChannelOps';
   const appName = process.env['APP_NAME'] ?? 'ChannelOps';
@@ -48,10 +60,37 @@ export async function notifyOrgAdmins(orgId: string, subject: string, bodyText: 
   });
 
   await Promise.allSettled(
-    admins.map((admin) =>
+    recipients.map((admin) =>
       sendEmail({ to: admin.email, subject, html, text: bodyText }).catch(() => {
         /* don't let email failures break main flow */
       }),
     ),
   );
+}
+
+/** Admins who have not switched the event off. If the preferences cannot be read, everyone: an alert is not worth losing. */
+async function optedIn<T extends { id: string }>(
+  db: ReturnType<typeof createDb>,
+  orgId: string,
+  admins: T[],
+  event: NotifyEvent,
+): Promise<T[]> {
+  if (admins.length === 0) return [];
+  try {
+    const saved = await db.query.notificationPreferences.findMany({
+      where: and(
+        eq(notificationPreferences.orgId, orgId),
+        inArray(
+          notificationPreferences.userId,
+          admins.map((a) => a.id),
+        ),
+      ),
+      columns: { userId: true, emailOn: true },
+    });
+    const optedOut = new Set(saved.filter((p) => !p.emailOn.includes(event)).map((p) => p.userId));
+    return admins.filter((a) => !optedOut.has(a.id));
+  } catch (err) {
+    console.error('[notify-org] could not read notification preferences; notifying every admin:', err);
+    return admins;
+  }
 }
