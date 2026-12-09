@@ -1,8 +1,9 @@
 /** Admin notification emails follow the preferences each admin saved. */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const { sendEmail, admins, prefs } = vi.hoisted(() => ({
+const { sendEmail, admins, prefs, lookup } = vi.hoisted(() => ({
   sendEmail: vi.fn(),
+  lookup: { fails: false },
   admins: { rows: [] as Array<{ id: string; email: string; name: string }> },
   prefs: { rows: [] as Array<{ userId: string; emailOn: string[] }> },
 }));
@@ -13,7 +14,12 @@ vi.mock('../db/index.js', () => ({
   createDb: () => ({
     query: {
       orgs: { findFirst: async () => ({ name: 'Acme', displayName: null }) },
-      notificationPreferences: { findMany: async () => prefs.rows },
+      notificationPreferences: {
+        findMany: async () => {
+          if (lookup.fails) throw new Error('database down');
+          return prefs.rows;
+        },
+      },
     },
     select: () => ({ from: () => ({ where: async () => admins.rows }) }),
   }),
@@ -28,6 +34,7 @@ const recipients = () => sendEmail.mock.calls.map((c) => (c[0] as { to: string }
 
 beforeEach(() => {
   vi.clearAllMocks();
+  lookup.fails = false;
   vi.stubEnv('DATABASE_URL', 'postgres://x');
   sendEmail.mockResolvedValue(undefined);
   admins.rows = [
@@ -57,6 +64,15 @@ describe('notifyOrgAdmins with an event', () => {
     prefs.rows = admins.rows.map((a) => ({ userId: a.id, emailOn: [] }));
     await notifyOrgAdmins('org-1', 'Subject', 'Heading', 'send_failed');
     expect(sendEmail).not.toHaveBeenCalled();
+  });
+});
+
+describe('notifyOrgAdmins when the preferences cannot be read', () => {
+  it('still tells every admin, so an alert is never lost to a lookup failure', async () => {
+    lookup.fails = true;
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await notifyOrgAdmins('org-1', 'Subject', 'Heading', 'channel_disconnected');
+    expect(recipients()).toEqual(['a@example.com', 'b@example.com', 'c@example.com']);
   });
 });
 
