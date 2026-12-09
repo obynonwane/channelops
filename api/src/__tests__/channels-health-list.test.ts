@@ -56,7 +56,7 @@ describe('GET /api/channels health', () => {
 
 describe('channel summaries on a connection', () => {
   it('carry each channel’s health so the integration cards can show it', async () => {
-    const rows = await listChannelSummariesByConnection(getDb(), connectionId);
+    const rows = await listChannelSummariesByConnection(getDb(), org.orgId, connectionId);
     expect(rows.find((r) => r.id === ids['gone'])).toMatchObject({ healthStatus: 'disconnected' });
     expect(rows.find((r) => r.id === ids['fine'])).toMatchObject({ healthStatus: 'connected' });
     expect(rows.find((r) => r.id === ids['unchecked'])).toMatchObject({
