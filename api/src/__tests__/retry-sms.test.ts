@@ -34,11 +34,13 @@ vi.mock('../repositories/announcements.js', () => ({
 vi.mock('../repositories/delivery.js', () => ({
   getDeliveryStatus: vi.fn().mockResolvedValue([]),
   listFailedDeliveries: listFailed,
-  resetDeliveryToPending: resetDelivery,
+  resetFailedDelivery: resetDelivery,
+  restoreFailedDelivery: vi.fn().mockResolvedValue(undefined),
   countDeliveriesSince: vi.fn().mockResolvedValue(0),
 }));
 
 vi.mock('../repositories/platform-connections.js', () => ({ getPlatformConnection: getConnection }));
+vi.mock('../repositories/channels.js', () => ({ listOpenCircuitChannelIds: vi.fn().mockResolvedValue(new Set()) }));
 vi.mock('../repositories/credit-accounts.js', () => ({ getCreditBalance: getBalance }));
 vi.mock('../lib/space-access.js', () => ({ canOperateSpace: vi.fn().mockResolvedValue(true) }));
 
@@ -76,8 +78,8 @@ const baseAnnouncement = {
   title: 'Test',
 };
 
-const smsChannel = { id: 'ch-1', platform: 'sms', platformConnectionId: 'pc-1' };
-const slackChannel = { id: 'ch-2', platform: 'slack', platformConnectionId: 'pc-2' };
+const smsChannel = { id: 'ch-1', platform: 'sms', platformConnectionId: 'pc-1', env: 'live' };
+const slackChannel = { id: 'ch-2', platform: 'slack', platformConnectionId: 'pc-2', env: 'live' };
 
 function makeDeliveryRow(channelId: string, channel: object, status = 'failed') {
   return { id: `dl-${channelId}`, announcementId: 'ann-1', channelId, status, channel };
@@ -86,7 +88,7 @@ function makeDeliveryRow(channelId: string, channel: object, status = 'failed') 
 beforeEach(() => {
   vi.clearAllMocks();
   getAnnouncementMock.mockResolvedValue(baseAnnouncement);
-  resetDelivery.mockResolvedValue(undefined);
+  resetDelivery.mockResolvedValue(true);
 });
 
 describe('POST /api/announcements/:id/retry-sms-failed', () => {
@@ -136,6 +138,7 @@ describe('POST /api/announcements/:id/retry-sms-failed', () => {
       announcementId: 'ann-1',
       channelId: 'ch-1',
       env: 'live',
+      manual: true,
     });
 
     // delivery_log status reset to 'pending'
