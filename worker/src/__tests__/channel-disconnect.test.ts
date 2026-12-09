@@ -15,7 +15,11 @@ import { DeadChannelError } from '../lib/send-errors.js';
 
 const channel = { id: 'ch-1', orgId: 'org-1', name: 'Ops', platform: 'telegram', platformConnectionId: 'pc-1' };
 
-function fakeDb(previousStatus: string | undefined, siblings: Array<{ id: string }> = []) {
+function fakeDb(
+  previousStatus: string | undefined,
+  siblings: Array<{ id: string; env?: string }> = [],
+  alreadyDown: string[] = [],
+) {
   const onConflictDoUpdate = vi.fn().mockResolvedValue([]);
   const values = vi.fn((_rows: unknown) => ({ onConflictDoUpdate }));
   return {
@@ -23,6 +27,7 @@ function fakeDb(previousStatus: string | undefined, siblings: Array<{ id: string
       query: {
         channelHealth: {
           findFirst: vi.fn().mockResolvedValue(previousStatus ? { status: previousStatus } : undefined),
+          findMany: vi.fn().mockResolvedValue(alreadyDown.map((channelId) => ({ channelId }))),
         },
         channels: { findMany: vi.fn().mockResolvedValue(siblings) },
       },
@@ -114,7 +119,11 @@ describe('recordFailedSend: the other channels on a revoked connection', () => {
   const dead = new DeadChannelError('revoked', 'connection');
 
   it('marks them disconnected too, without a notice for each', async () => {
-    const { db, values } = fakeDb('connected', [{ id: 'ch-1' }, { id: 'ch-2' }, { id: 'ch-3' }]);
+    const { db, values } = fakeDb('connected', [
+      { id: 'ch-1', env: 'live' },
+      { id: 'ch-2', env: 'live' },
+      { id: 'ch-3', env: 'live' },
+    ]);
     await recordFailedSend(db as never, channel, 'ann-1', dead);
     const rows = values.mock.calls.flatMap((c) => (Array.isArray(c[0]) ? c[0] : [])) as Array<{
       channelId: string;
@@ -126,8 +135,27 @@ describe('recordFailedSend: the other channels on a revoked connection', () => {
     expect(emit).toHaveBeenCalledOnce();
   });
 
+  it('skips test channels, which no health check ever brings back, and ones already down', async () => {
+    const { db, values } = fakeDb(
+      'connected',
+      [
+        { id: 'ch-1', env: 'live' },
+        { id: 'ch-2', env: 'test' },
+        { id: 'ch-3', env: 'live' },
+        { id: 'ch-4', env: 'live' },
+      ],
+      ['ch-3'],
+    );
+    await recordFailedSend(db as never, channel, 'ann-1', dead);
+    const rows = values.mock.calls.flatMap((c) => (Array.isArray(c[0]) ? c[0] : [])) as Array<{ channelId: string }>;
+    expect(rows.map((r) => r.channelId)).toEqual(['ch-4']);
+  });
+
   it('leaves them alone when only this channel is gone', async () => {
-    const { db, values } = fakeDb('connected', [{ id: 'ch-1' }, { id: 'ch-2' }]);
+    const { db, values } = fakeDb('connected', [
+      { id: 'ch-1', env: 'live' },
+      { id: 'ch-2', env: 'live' },
+    ]);
     await recordFailedSend(db as never, channel, 'ann-1', new DeadChannelError('archived', 'channel'));
     const arrays = values.mock.calls.filter((c) => Array.isArray(c[0]));
     expect(arrays).toHaveLength(0);
