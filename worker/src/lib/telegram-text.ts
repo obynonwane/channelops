@@ -178,3 +178,11 @@ export function splitTelegramHtml(html: string, limit = TELEGRAM_PART_LIMIT): st
   }
   return parts.filter((part) => part.trim().length > 0);
 }
+
+const escapeHeading = (text: string): string => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/** The bold organisation and title lines that open every announcement message, or '' when there is neither. */
+export function telegramHeading(title: string, displayName: string | null | undefined): string {
+  const orgLine = displayName ? `<b>${escapeHeading(displayName)}</b>\n` : '';
+  return title ? `${orgLine}<b>${escapeHeading(title)}</b>\n\n` : orgLine;
+}

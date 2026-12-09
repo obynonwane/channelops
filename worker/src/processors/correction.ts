@@ -6,7 +6,15 @@
 
 import { safeFetch } from '../lib/safe-fetch.js';
 import { eq, and } from 'drizzle-orm';
-import { createDb, announcements, channels, deliveryLog, platformConnections, correctionLog } from '../db/index.js';
+import {
+  createDb,
+  announcements,
+  channels,
+  deliveryLog,
+  orgs,
+  platformConnections,
+  correctionLog,
+} from '../db/index.js';
 import { WebClient } from '@slack/web-api';
 import { decryptSecret } from '../db/index.js';
 import { connectionToken } from '../lib/telegram-token.js';
@@ -18,6 +26,7 @@ import {
   PartialEditError,
   type ReplyMarkup,
 } from '../lib/telegram-edit.js';
+import { sanitizeTelegramHtml, telegramHeading } from '../lib/telegram-text.js';
 import { sendTelegramMessage } from '../senders/telegram.js';
 
 export type CorrectionJob = {
@@ -39,37 +48,37 @@ export { telegramEditable } from '../lib/telegram-edit.js';
 
 type Db = ReturnType<typeof createDb>;
 
-/** For a Telegram delivery: which messages to edit and what the button shows after, or null when a new message is sent instead. */
-async function telegramEdit(
-  db: Db,
-  announcement: { source: string; requestAck: boolean },
-  correction: { announcementId: string; correctedSource: string },
-  channel: { platform: string; partnerId: string | null },
-  row: { messageId: string | null; messageIds: string[] | null },
-): Promise<{ ids: string[]; markup: ReplyMarkup | undefined } | null> {
-  if (channel.platform !== 'telegram') return null;
-  const ids = editTargets(row.messageIds, row.messageId, announcement.source, correction.correctedSource);
-  if (!ids) return null;
-  const state = await ackStateFor(db, announcement, correction.announcementId, channel.partnerId);
-  return { ids, markup: buttonAfterCorrection(state) };
-}
-
 type CorrectionTarget = {
   announcement: { source: string; requestAck: boolean };
   correction: { announcementId: string; correctedSource: string; correctionType: string };
   channel: { id: string; platform: string; externalId: string; partnerId: string | null };
   conn: { meta: unknown };
   row: { messageId: string | null; messageIds: string[] | null };
+  heading: string;
 };
+
+/** For a Telegram delivery: which messages to edit and what the button shows after, or null when a new message is sent instead. */
+async function telegramEdit(
+  db: Db,
+  target: CorrectionTarget,
+): Promise<{ ids: string[]; markup: ReplyMarkup | undefined; text: string } | null> {
+  const { announcement, correction, channel, row, heading } = target;
+  if (channel.platform !== 'telegram') return null;
+  const text = heading + sanitizeTelegramHtml(correction.correctedSource);
+  const ids = editTargets(row.messageIds, row.messageId, heading + announcement.source, text);
+  if (!ids) return null;
+  const state = await ackStateFor(db, announcement, correction.announcementId, channel.partnerId);
+  return { ids, markup: buttonAfterCorrection(state), text };
+}
 
 /** Edits the delivered message in place when it can, otherwise sends the correction as a new message. */
 async function correctChannel(db: Db, target: CorrectionTarget): Promise<'edited' | 'follow_up' | 'none'> {
-  const { announcement, correction, channel, conn, row } = target;
+  const { correction, channel, conn, row } = target;
   const meta = conn.meta as Record<string, unknown>;
   const encryptedToken = connectionToken(channel.platform, meta) ?? '';
   const type = correction.correctionType;
   const wantsEdit = type === 'edit' || type === 'both';
-  const telegram = wantsEdit ? await telegramEdit(db, announcement, correction, channel, row) : null;
+  const telegram = wantsEdit ? await telegramEdit(db, target) : null;
   const canEdit = EDIT_PLATFORMS.has(channel.platform) && (channel.platform !== 'telegram' || telegram !== null);
 
   if (canEdit && wantsEdit && row.messageId) {
@@ -107,6 +116,12 @@ export async function processCorrection(data: CorrectionJob): Promise<void> {
   });
   if (!announcement) throw new Error(`Announcement ${correction.announcementId} not found`);
 
+  const org = await db.query.orgs.findFirst({
+    where: eq(orgs.id, announcement.orgId),
+    columns: { displayName: true },
+  });
+  const heading = telegramHeading(announcement.title, org?.displayName);
+
   const deliveryRows = await db.query.deliveryLog.findMany({
     where: and(eq(deliveryLog.announcementId, correction.announcementId), eq(deliveryLog.status, 'sent')),
   });
@@ -124,7 +139,7 @@ export async function processCorrection(data: CorrectionJob): Promise<void> {
     if (!conn) continue;
 
     try {
-      const outcome = await correctChannel(db, { announcement, correction, channel, conn, row });
+      const outcome = await correctChannel(db, { announcement, correction, channel, conn, row, heading });
       if (outcome === 'edited') editedCount++;
       else if (outcome === 'follow_up') followUpCount++;
     } catch (err) {
@@ -144,7 +159,7 @@ async function editMessage(
     encryptedToken: string;
     channelId: string;
     messageId: string;
-    telegram?: { ids: string[]; markup: ReplyMarkup | undefined } | null;
+    telegram?: { ids: string[]; markup: ReplyMarkup | undefined; text: string } | null;
   },
   correctedSource: string,
   meta: Record<string, unknown>,
@@ -161,7 +176,7 @@ async function editMessage(
       token,
       channelId,
       target.telegram?.ids ?? [messageId],
-      correctedSource,
+      target.telegram?.text ?? correctedSource,
       target.telegram?.markup,
     );
   } else if (platform === 'discord') {
