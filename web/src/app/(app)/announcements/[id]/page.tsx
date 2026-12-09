@@ -19,6 +19,7 @@ import ConfirmationsList from '../../../../components/ConfirmationsList';
 import { sendSummary } from '../../../../lib/send-summary';
 import { deliveryStatusLabel, isFailedDelivery } from '../../../../lib/delivery-status';
 import Markdown from '../../../../components/Markdown';
+import { useRefreshWhile } from '../../../../lib/use-refresh-while';
 import DeliveryRetryButton from '../../../../components/DeliveryRetryButton';
 
 const BANNER_COLOURS = {
@@ -241,6 +242,12 @@ export default function AnnouncementDetailPage() {
     const { delivery: fresh } = await announcementsApi.delivery(id);
     setDelivery(fresh);
   }
+
+  useRefreshWhile(
+    delivery.some((d) => d.status === 'pending'),
+    refreshDelivery,
+    4000,
+  );
 
   async function handleRetrySms() {
     if (!id) return;

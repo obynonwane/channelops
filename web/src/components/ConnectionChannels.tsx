@@ -25,7 +25,7 @@ export default function ConnectionChannels({
         <li key={c.id} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12, fontSize: 13 }}>
           <span style={{ fontWeight: 500, color: 'var(--color-text)' }}>{c.name}</span>
           {c.env === 'test' && <span style={{ fontSize: 12, color: 'var(--color-warning)' }}>Test</span>}
-          <ChannelStatus healthStatus={c.healthStatus} disconnectedAt={c.disconnectedAt} />
+          <ChannelStatus healthStatus={c.healthStatus} disconnectedAt={c.disconnectedAt} showReconnect={false} />
         </li>
       ))}
     </ul>

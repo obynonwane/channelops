@@ -324,6 +324,7 @@ export default function IntegrationsPage() {
     try {
       await fn(id);
       setSyncMsg((prev) => ({ ...prev, [id]: 'Synced' }));
+      refreshConnections();
     } catch (err) {
       setSyncMsg((prev) => ({ ...prev, [id]: String(err) }));
     } finally {

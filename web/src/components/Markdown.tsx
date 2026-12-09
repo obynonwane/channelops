@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 
-const INLINE = /(\*\*[^*\n]+\*\*|\*[^*\n]+\*|_[^_\n]+_|`[^`\n]+`|\[[^\]\n]+\]\([^)\s]+\))/g;
+const INLINE =
+  /(\*\*[^*\n]+\*\*|(?<![\w*])\*[^*\s](?:[^*\n]*[^*\s])?\*(?![\w*])|(?<!\w)_[^_\s](?:[^_\n]*[^_\s])?_(?!\w)|`[^`\n]+`|\[[^\]\n]+\]\([^)\s]+\))/g;
 const LINK = /^\[([^\]]+)\]\(([^)\s]+)\)$/;
 const SAFE_PROTOCOLS = new Set(['http:', 'https:', 'mailto:']);
 
@@ -12,7 +13,7 @@ function safeHref(href: string): string | null {
   }
 }
 
-type Renderer = (part: string, key: number) => ReactNode;
+type Renderer = (part: string, key: string) => ReactNode;
 
 const bold: Renderer = (p, k) => (/^\*\*[^*\n]+\*\*$/.test(p) ? <strong key={k}>{p.slice(2, -2)}</strong> : null);
 const emphasis: Renderer = (p, k) => (/^(\*[^*\n]+\*|_[^_\n]+_)$/.test(p) ? <em key={k}>{p.slice(1, -1)}</em> : null);
@@ -29,10 +30,11 @@ const link: Renderer = (p, k) => {
 };
 const RENDERERS = [bold, emphasis, code, link];
 
-function inline(text: string): ReactNode[] {
+function inline(text: string, keyPrefix = ''): ReactNode[] {
   return text.split(INLINE).map((part, i) => {
+    if (i % 2 === 0) return part;
     for (const render of RENDERERS) {
-      const node = render(part, i);
+      const node = render(part, `${keyPrefix}${i}`);
       if (node) return node;
     }
     return part;
@@ -40,7 +42,9 @@ function inline(text: string): ReactNode[] {
 }
 
 function lines(text: string): ReactNode[] {
-  return text.split('\n').flatMap((line, i) => (i === 0 ? inline(line) : [<br key={`br${i}`} />, ...inline(line)]));
+  return text
+    .split('\n')
+    .flatMap((line, i) => (i === 0 ? inline(line, 'l0-') : [<br key={`br${i}`} />, ...inline(line, `l${i}-`)]));
 }
 
 type Block = { kind: 'p' | 'ul' | 'ol'; items: string[] };

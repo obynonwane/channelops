@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { announcements } from '../lib/api';
 
-type Props = { announcementId: string; channelId: string; onDone: () => void };
+type Props = { announcementId: string; channelId: string; onDone: () => void | Promise<void> };
 
 /** Sends one failed delivery again, to its channel only. */
 export default function DeliveryRetryButton({ announcementId, channelId, onDone }: Props) {
@@ -15,7 +15,7 @@ export default function DeliveryRetryButton({ announcementId, channelId, onDone 
     setError('');
     try {
       await announcements.retryDelivery(announcementId, channelId);
-      onDone();
+      await onDone();
     } catch (err) {
       setError(err instanceof Error && err.message ? err.message : 'Could not retry this send. Try again.');
     } finally {
