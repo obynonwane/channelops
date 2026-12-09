@@ -425,6 +425,10 @@ describe('Telegram sender: a chat that is gone', () => {
     mockFetch.mockReset();
   });
 
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it.each([
     [403, 'Forbidden: bot was kicked from the group chat'],
     [400, 'Bad Request: chat not found'],
@@ -450,7 +454,6 @@ describe('Telegram sender: a chat that is gone', () => {
     const err = await sendTelegramMessage(undefined, '-100', { title: 'T', text: 'hi' }).catch((e: unknown) => e);
     expect(err).not.toBeInstanceOf(DeadChannelError);
     expect((err as Error).message).toContain('Telegram could not send this right now');
-    vi.unstubAllEnvs();
   });
 
   it('leaves other Telegram errors as they are', async () => {
