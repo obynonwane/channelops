@@ -322,7 +322,12 @@ describe('SMS retry', () => {
       });
     const res = await call('POST', `/api/announcements/${id}/retry-sms-failed`);
     expect(await res.json()).toEqual({ retried: 1 });
-    expect(dispatchAdd).toHaveBeenCalledWith('channel-dispatch', { announcementId: id, channelId, env: 'live' });
+    expect(dispatchAdd).toHaveBeenCalledWith('channel-dispatch', {
+      announcementId: id,
+      channelId,
+      env: 'live',
+      manual: true,
+    });
     const row = await getDb().query.deliveryLog.findFirst({ where: eq(deliveryLog.channelId, channelId) });
     expect(row).toMatchObject({ status: 'pending', error: null });
   });
