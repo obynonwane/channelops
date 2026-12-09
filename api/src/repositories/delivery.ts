@@ -52,25 +52,6 @@ export async function listFailedDeliveries(db: Db, orgId: string, announcementId
   });
 }
 
-export async function resetDeliveryToPending(db: Db, orgId: string, announcementId: string, channelId: string) {
-  await db
-    .update(deliveryLog)
-    .set({ status: 'pending', error: null, attemptCount: 0 })
-    .where(
-      and(
-        eq(deliveryLog.announcementId, announcementId),
-        eq(deliveryLog.channelId, channelId),
-        inArray(
-          deliveryLog.announcementId,
-          db
-            .select({ id: announcements.id })
-            .from(announcements)
-            .where(and(eq(announcements.id, announcementId), eq(announcements.orgId, orgId))),
-        ),
-      ),
-    );
-}
-
 /** How many deliveries the organisation's announcements have made since `since`. */
 export async function countDeliveriesSince(db: Db, orgId: string, since: Date): Promise<number> {
   const [row] = await db

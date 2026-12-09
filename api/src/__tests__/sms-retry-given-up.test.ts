@@ -2,8 +2,15 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { announcements, channels, deliveryLog, platformConnections, smsCreditAccounts } from '../db/index.js';
-import { signUpTestOrg, removeTestOrg, type TestOrg } from './helpers/test-org.js';
+import {
+  announcements,
+  channelHealth,
+  channels,
+  deliveryLog,
+  platformConnections,
+  smsCreditAccounts,
+} from '../db/index.js';
+import { signUpTestOrg, removeTestOrg, addTestMember, type TestOrg } from './helpers/test-org.js';
 
 const { dispatchAdd } = vi.hoisted(() => ({ dispatchAdd: vi.fn() }));
 vi.mock('../queues.js', () => ({
@@ -18,18 +25,20 @@ let announcementId = '';
 let connectionId = '';
 let n = 0;
 
-async function seedSms(status: string) {
+async function seedSms(status: string, over: { connection?: string; circuitOpen?: boolean; env?: string } = {}) {
   const db = getDb();
   const [ch] = await db
     .insert(channels)
     .values({
       orgId: org.orgId,
-      platformConnectionId: connectionId,
+      platformConnectionId: over.connection ?? connectionId,
       platform: 'sms',
+      ...(over.env && { env: over.env }),
       externalId: `+1555000${(n += 1)}`,
       name: `sms-${n}`,
     })
     .returning({ id: channels.id });
+  if (over.circuitOpen) await db.insert(channelHealth).values({ channelId: ch!.id, circuitOpen: true });
   await db.insert(deliveryLog).values({ announcementId, channelId: ch!.id, status, error: 'boom', attemptCount: 3 });
   return ch!.id;
 }
@@ -67,14 +76,26 @@ afterAll(async () => {
   await removeTestOrg(org);
 }, 60_000);
 
+const retry = (who: Pick<TestOrg, 'call'> = org) =>
+  who.call('POST', `/api/announcements/${announcementId}/retry-sms-failed`);
+
+async function setBalance(balance: number) {
+  await getDb().update(smsCreditAccounts).set({ balance }).where(eq(smsCreditAccounts.orgId, org.orgId));
+}
+
+async function settle() {
+  await getDb().delete(deliveryLog).where(eq(deliveryLog.announcementId, announcementId));
+}
+
 describe('POST /api/announcements/:id/retry-sms-failed', () => {
   it('retries a given-up SMS send from the start, and leaves a sent one alone', async () => {
+    await settle();
     dispatchAdd.mockClear();
     const gaveUp = await seedSms('permanently_failed');
     const failed = await seedSms('failed');
     const sent = await seedSms('sent');
 
-    const res = await org.call('POST', `/api/announcements/${announcementId}/retry-sms-failed`);
+    const res = await retry();
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ retried: 2 });
 
@@ -82,5 +103,87 @@ describe('POST /api/announcements/:id/retry-sms-failed', () => {
     expect(await row(failed)).toMatchObject({ status: 'pending', error: null, attemptCount: 0 });
     expect(await row(sent)).toMatchObject({ status: 'sent', attemptCount: 3 });
     expect(dispatchAdd).toHaveBeenCalledTimes(2);
+    expect(dispatchAdd).toHaveBeenCalledWith('channel-dispatch', {
+      announcementId,
+      channelId: gaveUp,
+      env: 'live',
+      manual: true,
+    });
+  });
+
+  it('queues each channel once when the button is pressed twice', async () => {
+    await settle();
+    dispatchAdd.mockClear();
+    await seedSms('permanently_failed');
+    expect(await (await retry()).json()).toEqual({ retried: 1 });
+    expect(await (await retry()).json()).toEqual({ retried: 0 });
+    expect(dispatchAdd).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses the channel own environment', async () => {
+    await settle();
+    dispatchAdd.mockClear();
+    const testChannel = await seedSms('failed', { env: 'test' });
+    await retry();
+    expect(dispatchAdd).toHaveBeenCalledWith('channel-dispatch', {
+      announcementId,
+      channelId: testChannel,
+      env: 'test',
+      manual: true,
+    });
+  });
+
+  it('leaves a channel with an open circuit alone', async () => {
+    await settle();
+    dispatchAdd.mockClear();
+    const open = await seedSms('permanently_failed', { circuitOpen: true });
+    expect(await (await retry()).json()).toEqual({ retried: 0 });
+    expect(await row(open)).toMatchObject({ status: 'permanently_failed' });
+    expect(dispatchAdd).not.toHaveBeenCalled();
+  });
+
+  it('leaves a send on the org own SMS account alone', async () => {
+    await settle();
+    dispatchAdd.mockClear();
+    const [own] = await getDb()
+      .insert(platformConnections)
+      .values({ orgId: org.orgId, platform: 'sms', name: 'Own', status: 'active', meta: { accountSid: 'AC1' } })
+      .returning({ id: platformConnections.id });
+    const byok = await seedSms('failed', { connection: own!.id });
+    expect(await (await retry()).json()).toEqual({ retried: 0 });
+    expect(await row(byok)).toMatchObject({ status: 'failed' });
+  });
+
+  it('answers 402 and changes nothing when there are not enough credits', async () => {
+    await settle();
+    dispatchAdd.mockClear();
+    const gaveUp = await seedSms('permanently_failed');
+    await setBalance(0);
+    try {
+      const res = await retry();
+      expect(res.status).toBe(402);
+      expect(((await res.json()) as { error: string }).error).toContain('Insufficient SMS credits');
+      expect(await row(gaveUp)).toMatchObject({ status: 'permanently_failed' });
+      expect(dispatchAdd).not.toHaveBeenCalled();
+    } finally {
+      await setBalance(10);
+    }
+  });
+
+  it('puts the row back when the job cannot be queued', async () => {
+    await settle();
+    const gaveUp = await seedSms('permanently_failed');
+    dispatchAdd.mockRejectedValueOnce(new Error('redis down'));
+    expect(await (await retry()).json()).toEqual({ retried: 0 });
+    expect(await row(gaveUp)).toMatchObject({ status: 'failed', error: 'The retry could not be started. Try again.' });
+  });
+
+  it('refuses a Space Viewer', async () => {
+    const viewer = await addTestMember(org, 'smsgivenupviewer', 'space_viewer');
+    try {
+      expect((await retry(viewer)).status).toBe(403);
+    } finally {
+      await viewer.remove();
+    }
   });
 });
