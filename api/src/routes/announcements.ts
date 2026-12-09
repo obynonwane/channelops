@@ -39,7 +39,7 @@ import { listLinkClicksForAnnouncement } from '../repositories/link-clicks.js';
 import { listAnnouncementAcks, listPendingAcksWithPartner } from '../repositories/ack.js';
 import { getSpace } from '../repositories/spaces.js';
 import { retryDelivery, type RetryOutcome } from '../services/delivery-retry.js';
-import { canDraftInSpace, canOperateSpace } from '../lib/space-access.js';
+import { canApproveInSpace, canDraftInSpace, canOperateSpace } from '../lib/space-access.js';
 import { getUserContact } from '../repositories/users.js';
 import { getPlatformConnection } from '../repositories/platform-connections.js';
 import { getCreditBalance } from '../repositories/credit-accounts.js';
@@ -49,6 +49,20 @@ import { aiMaxTokens, aiModel } from '../lib/ai-models.js';
 export const announcementsRoute = new Hono<HonoEnv>();
 
 const NOT_OPERATOR = { error: 'You need to be an operator in this space to do this.' };
+const NOT_SPACE_ADMIN = { error: 'You need to be an admin of this space to do this.' };
+
+async function mayApprove(c: Context<HonoEnv>, spaceId: string): Promise<boolean> {
+  const space = await getSpace(getDb(), spaceId, c.get('orgId'));
+  if (!space) return false;
+  return canApproveInSpace(getDb(), c.get('userId'), c.get('orgRole'), space);
+}
+
+async function refuseUnlessApprover(c: Context<HonoEnv>, id: string): Promise<Response | null> {
+  const announcement = await getAnnouncement(getDb(), id, c.get('orgId'));
+  if (!announcement) return c.json({ error: 'Not found' }, 404);
+  if (!(await mayApprove(c, announcement.spaceId))) return c.json(NOT_SPACE_ADMIN, 403);
+  return null;
+}
 
 function mayOperate(c: Context<HonoEnv>, spaceId: string): Promise<boolean> {
   return canOperateSpace(getDb(), c.get('userId'), c.get('orgRole'), spaceId);
@@ -347,6 +361,9 @@ announcementsRoute.post('/:id/approve', async (c) => {
   const id = c.req.param('id');
   const db = getDb();
 
+  const refusal = await refuseUnlessApprover(c, id);
+  if (refusal) return refusal;
+
   try {
     const result = await castApprovalVote(db, id, orgId, { approverId: userId, vote: 'approved' });
     const ann = await getAnnouncement(db, id, orgId);
@@ -397,6 +414,9 @@ announcementsRoute.post('/:id/reject', zValidator('json', rejectSchema), async (
   const id = c.req.param('id');
   const db = getDb();
   const { note } = c.req.valid('json');
+
+  const refusal = await refuseUnlessApprover(c, id);
+  if (refusal) return refusal;
 
   try {
     const result = await castApprovalVote(db, id, orgId, { approverId: userId, vote: 'rejected', note });
@@ -469,8 +489,11 @@ announcementsRoute.post('/:id/cancel', async (c) => {
   const id = c.req.param('id');
   const db = getDb();
 
+  const ann = await getAnnouncement(db, id, orgId);
+  if (!ann) return c.json({ error: 'Not found' }, 404);
+  if (!(await mayOperate(c, ann.spaceId))) return c.json(NOT_OPERATOR, 403);
+
   try {
-    const ann = await getAnnouncement(db, id, orgId);
     await cancelAnnouncement(db, id, orgId);
     await logActivity(db, {
       orgId,
@@ -763,46 +786,53 @@ announcementsRoute.get('/:id/acks', async (c) => {
   }
 });
 
+type PendingAck = Awaited<ReturnType<typeof listPendingAcksWithPartner>>[number];
+
+function reminderEmail(row: PendingAck, resendKey: string): Promise<Response> | null {
+  const meta = (row.partnerMeta ?? {}) as Record<string, unknown>;
+  const contactEmail = meta['contactEmail'];
+  if (!row.ackToken || typeof contactEmail !== 'string') return null;
+  const appUrl = process.env['APP_URL'] ?? 'https://app.channelops.io';
+  return fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${resendKey}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      from: process.env['EMAIL_FROM'] ?? 'ChannelOps <noreply@channelops.io>',
+      to: contactEmail,
+      subject: 'Reminder: your confirmation is needed',
+      text: `Hi ${row.partnerName},\n\nThis is a reminder that your confirmation is needed.\n\nClick here to confirm: ${appUrl}/ack/${row.ackToken}\n\nIf you need more time, visit: ${appUrl}/ack/extend?token=${row.ackToken}`,
+    }),
+  });
+}
+
+async function sendAckReminders(pending: PendingAck[], resendKey: string): Promise<number> {
+  let sent = 0;
+  for (const row of pending) {
+    try {
+      const request = reminderEmail(row, resendKey);
+      if (!request) continue;
+      await request;
+      sent++;
+    } catch {
+      // one partner failing does not stop the rest
+    }
+  }
+  return sent;
+}
+
 // POST /announcements/:id/acks/remind — send reminder to unacked partners
 announcementsRoute.post('/:id/acks/remind', async (c) => {
   const orgId = c.get('orgId');
   const id = c.req.param('id');
   const db = getDb();
 
+  const announcement = await getAnnouncement(db, id, orgId);
+  if (!announcement) return c.json({ error: 'Not found' }, 404);
+  if (!(await mayOperate(c, announcement.spaceId))) return c.json(NOT_OPERATOR, 403);
+
   const pending = await listPendingAcksWithPartner(db, orgId, id);
-
   const resendKey = process.env['RESEND_API_KEY'];
-  const appUrl = process.env['APP_URL'] ?? 'https://app.channelops.io';
-  let sent = 0;
-
-  if (resendKey) {
-    // Look up contact email for each pending partner from their meta field
-    for (const row of pending) {
-      if (!row.ackToken) continue;
-      const meta = (row.partnerMeta ?? {}) as Record<string, unknown>;
-      const contactEmail = typeof meta['contactEmail'] === 'string' ? meta['contactEmail'] : null;
-      if (!contactEmail) continue; // skip partners with no email on file
-      try {
-        await fetch('https://api.resend.com/emails', {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${resendKey}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            from: process.env['EMAIL_FROM'] ?? 'ChannelOps <noreply@channelops.io>',
-            to: contactEmail,
-            subject: 'Reminder: your confirmation is needed',
-            text: `Hi ${row.partnerName},\n\nThis is a reminder that your confirmation is needed.\n\nClick here to confirm: ${appUrl}/ack/${row.ackToken}\n\nIf you need more time, visit: ${appUrl}/ack/extend?token=${row.ackToken}`,
-          }),
-        });
-        sent++;
-      } catch {
-        // non-fatal per partner
-      }
-    }
-  }
-
+  const sent = resendKey ? await sendAckReminders(pending, resendKey) : 0;
   return c.json({ ok: true, pendingCount: pending.length, remindersSent: sent });
 });
 

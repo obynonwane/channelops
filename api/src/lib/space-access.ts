@@ -53,3 +53,20 @@ export async function canDraftInSpace(
   const membership = await getSpaceMember(db, spaceId, userId);
   return membership !== undefined && DRAFT_ROLES.has(membership.role);
 }
+
+/**
+ * Who may approve or reject a Space's announcements: Space Admins and above, plus anyone the Space names as a
+ * designated approver (SAAS_PRD.md section 16.3). `designated` is the Space's JSON list of user ids, or null.
+ */
+export async function canApproveInSpace(
+  db: Db,
+  userId: string,
+  orgRole: string | null | undefined,
+  space: { id: string; approvalDesignated: string | null },
+): Promise<boolean> {
+  if (space.approvalDesignated) {
+    const named = JSON.parse(space.approvalDesignated) as string[];
+    if (named.includes(userId)) return true;
+  }
+  return canManageSpace(db, userId, orgRole, space.id);
+}
