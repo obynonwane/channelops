@@ -1,7 +1,8 @@
 /** Send, test-send, correction and SMS retry need a Space Operator or above. Requires a live DATABASE_URL. */
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { getDb } from '../database.js';
-import { announcements } from '../db/index.js';
+import { eq } from 'drizzle-orm';
+import { announcements, correctionLog } from '../db/index.js';
 import { signUpTestOrg, removeTestOrg, addTestMember, type TestOrg, type TestMember } from './helpers/test-org.js';
 
 const { correctionAdd } = vi.hoisted(() => ({ correctionAdd: vi.fn() }));
@@ -53,6 +54,7 @@ beforeAll(async () => {
 }, 90_000);
 
 afterAll(async () => {
+  await getDb().delete(correctionLog).where(eq(correctionLog.orgId, org.orgId));
   for (const m of Object.values(members)) await m.remove();
   await removeTestOrg(org);
 }, 60_000);
