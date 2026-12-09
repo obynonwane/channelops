@@ -1,0 +1,68 @@
+---
+stage: intent
+status: draft
+author: Claude (for Obinna Johnson)
+created: 2026-12-09
+branch: feat/dev-092-seat-based-plan
+adr: none
+implements: []
+external_refs: ['#257', 'DEV-092', 'SAAS_PRD.md section 14 (billing), 16.4 (seats), 43.7 (AI pricing), 47.7 (platform credit systems)']
+---
+
+# Intent: Seat-based plan with per-seat credit wallets
+
+## Problem
+Access today depends on the plan. Starter, Pro, Growth and Scale unlock different features (own Telegram bot, approval workflow, Spaces, white-label, SSO) and different channel counts, and `SAAS_PRD.md` section 14 prices them as org-level tiers with a seat cap. The owner wants customers to get every feature and pay for the number of people using the product. The costs that grow with use (SMS, WhatsApp, AI) do not follow seat count, so they need their own limit.
+
+## Proposed outcome
+These are the owner's current thoughts, not decisions. Each one is checked against the open questions below.
+
+- One plan. Every feature is on for every customer. The price is a number of seats multiplied by a price per seat.
+- Features that are gated by plan today (own Telegram bot, approval workflow, multiple Spaces, branding, agent triggers) are open to every customer. Enterprise items with a real cost or support commitment (SLA, dedicated infrastructure, custom domain) stay a sales conversation.
+- Credits cover only what costs money per use: SMS, WhatsApp and AI. Slack, Teams, Telegram and Discord sends cost nothing and have no credits. Whether email has credits is open.
+- Each seat has its own wallet for each credit type and gets a monthly allowance. A person spends only from their own wallet.
+- An org can add credits three ways, and all three are available:
+  1. An admin tops up a named person's wallet with a card payment.
+  2. An admin buys a pack into an org reserve and moves credits from it to a person (and takes unused credits back).
+  3. A person who has run out asks their admin, who approves from a notification.
+- Only Org Owners and Org Admins can buy credits or move them. Nobody spends straight from the reserve.
+- When a wallet cannot cover a send, the send stops with a plain message that says how many credits are short, the way the SMS check does today.
+
+## Affected users and systems
+- Users: org owners and admins (buy, move and approve credits), operators (spend credits, request more), partners (not affected).
+- Systems:
+  - api: plan checks such as `getOrgPlan` in the connector routes, billing, Stripe checkout and webhooks, the SMS credit balance, a new wallet ledger.
+  - worker: sends that spend credits, including scheduled sends, reminders and retries.
+  - web: pricing page, billing settings, a team usage screen, the "request credits" prompt, the notification preferences page.
+  - admin: plan and credit tools for staff.
+  - Database: new tables for wallets and the credit ledger, and a change to how plan and seat limits are stored.
+  - `SAAS_PRD.md` sections 14.1 (tiers), 16.4 (seats and Space limits), 43.7 (AI pricing) and 47.7 (platform credit systems, now one account per org).
+  - `CLAUDE.md` pricing table.
+- Governing ADRs: 0017 (repositories own queries and tenant scope). The locked stack names Stripe for billing tiers, seat metering and usage overages.
+
+## Constraints
+- This reverses the pricing tiers recorded in `CLAUDE.md` and `SAAS_PRD.md`, so the spec needs an ADR and updates to both documents in the same unit.
+- Every schema change is a migration with a working DOWN that replays on an empty database. Never edit an applied migration.
+- A balance cannot go negative, and two sends at the same moment cannot spend the same credits. The ledger records who, which credit type, how many, and why.
+- Plain language in the UI. "Credits" is fine, "ledger" and "wallet" are not for customers.
+- Existing orgs keep working during and after the change. Nothing may stop a send that worked yesterday because of a billing change.
+- Test and production sends follow the `env` gate. Test sends should not spend production credits (to confirm in the spec).
+- Stripe and the credit tables change together. The api and web releases go together.
+
+## Open questions
+- [ ] Which limits remain besides seats: channels, Spaces, partners, send volume? Fair-use cap, hard limit or none? Owner: Obinna.
+- [ ] What counts as a seat: any member, or only roles that send? Are Viewers, Drafters and designated approvers free? Owner: Obinna.
+- [ ] Price: one flat price per seat, or bands (cheaper per seat above a size)? What is the price per seat and what does each seat's monthly allowance include? Owner: Obinna.
+- [ ] Which credit types exist: SMS, WhatsApp and AI only, or also email, Line and Viber? Owner: Obinna.
+- [ ] Who pays for sends nobody is making at that moment (scheduled sends, reminders, retries, the ack-reminder job)? Suggested: the person who scheduled it. Needs a rule for when that person leaves or has no credits. Owner: Obinna.
+- [ ] Do monthly allowances expire at month end? Do purchased top-up credits expire? Suggested order of spending: allowance first, then top-ups. Owner: Obinna.
+- [ ] What happens to a removed seat's balance? Suggested: it returns to the org reserve. Owner: Obinna.
+- [ ] Can an admin set a spending limit for a person, and is there an optional auto top-up? Owner: Obinna.
+- [ ] Request notification: email, in-app badge, or both? Does it use the preferences page from #235? Owner: Obinna.
+- [ ] Is Enterprise still a separate plan? Owner: Obinna.
+- [ ] Are there paying customers to migrate, or is this before launch? How do current plans and SMS balances convert? Owner: Obinna.
+- [ ] Does the unit split into several PRs (wallet ledger first, then Stripe, then the web screens)? Owner: Obinna and Claude, in the plan.
+
+## Acceptance
+- The owner can read this intent, answer the open questions, and accept it.
+- After the spec and plan, a customer can buy seats, use every feature, and spend credits from their own wallet. An admin can add credits all three ways, and a person who runs out sees a clear message and can ask for more.
