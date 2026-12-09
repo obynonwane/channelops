@@ -6,6 +6,7 @@ vi.stubGlobal('fetch', mockFetch);
 const state = vi.hoisted(() => ({
   correctionType: 'edit',
   corrected: 'short fix',
+  org: 'Acme' as string | null,
   row: { channelId: 'c1', messageId: '10', messageIds: ['10', '11', '12'] as string[] | null },
   acks: vi.fn(),
   updates: [] as unknown[],
@@ -22,7 +23,16 @@ vi.mock('../db/index.js', () => ({
           correctionType: state.correctionType,
         }),
       },
-      announcements: { findFirst: async () => ({ id: 'a1', source: 'x'.repeat(9000), requestAck: true }) },
+      announcements: {
+        findFirst: async () => ({
+          id: 'a1',
+          orgId: 'o1',
+          title: 'Maintenance <window>',
+          source: 'x'.repeat(9000),
+          requestAck: true,
+        }),
+      },
+      orgs: { findFirst: async () => ({ displayName: state.org }) },
       deliveryLog: { findMany: async () => [state.row] },
       channels: {
         findFirst: async () => ({
@@ -39,6 +49,7 @@ vi.mock('../db/index.js', () => ({
     update: () => ({ set: (v: unknown) => ({ where: async () => state.updates.push(v) }) }),
   }),
   announcements: {},
+  orgs: {},
   channels: {},
   deliveryLog: {},
   platformConnections: {},
@@ -63,6 +74,7 @@ beforeEach(() => {
   state.updates.length = 0;
   state.correctionType = 'edit';
   state.corrected = 'short fix';
+  state.org = 'Acme';
   state.row = { channelId: 'c1', messageId: '10', messageIds: ['10', '11', '12'] };
   state.acks.mockReset().mockResolvedValue({ ackToken: 'tok', status: 'pending' });
 });
@@ -79,6 +91,29 @@ describe('processCorrection on a Telegram delivery', () => {
     await processCorrection({ correctionId: 'k1' });
     expect(mockFetch).toHaveBeenCalledTimes(1);
     expect(sendTelegramMessage).not.toHaveBeenCalled();
+  });
+
+  const editedText = () => JSON.parse(String(mockFetch.mock.calls[0]![1].body)).text as string;
+
+  it('keeps the organisation and title heading when it edits the message', async () => {
+    state.row = { channelId: 'c1', messageId: '10', messageIds: ['10'] };
+    await processCorrection({ correctionId: 'k1' });
+    expect(editedText()).toBe('<b>Acme</b>\n<b>Maintenance &lt;window&gt;</b>\n\nshort fix');
+  });
+
+  it('leaves out the organisation line when the organisation has no display name', async () => {
+    state.row = { channelId: 'c1', messageId: '10', messageIds: ['10'] };
+    state.org = null;
+    await processCorrection({ correctionId: 'k1' });
+    expect(editedText()).toBe('<b>Maintenance &lt;window&gt;</b>\n\nshort fix');
+  });
+
+  it('sends a new message when the heading pushes the corrected text over one message', async () => {
+    state.row = { channelId: 'c1', messageId: '10', messageIds: ['10'] };
+    state.corrected = 'z'.repeat(3990);
+    await processCorrection({ correctionId: 'k1' });
+    expect(mockFetch).not.toHaveBeenCalled();
+    expect(sendTelegramMessage).toHaveBeenCalledTimes(1);
   });
 
   it('sends the correction as a new message when a long message is left half edited', async () => {
