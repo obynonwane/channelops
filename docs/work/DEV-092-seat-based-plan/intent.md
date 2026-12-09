@@ -27,6 +27,8 @@ These are the owner's current thoughts, not decisions. Each one is checked again
   3. A person who has run out asks their admin, who approves from a notification.
 - Only Org Owners and Org Admins can buy credits or move them. Nobody spends straight from the reserve.
 - When the org's payment fails, everything keeps working for an extended grace period (for example 14 days in all, with retries and warning emails to the Owner and Org Admins). After that the account is read-only and sending is stopped on every channel, including the ones that cost nothing per message. Scheduled sends are held and go out when payment clears. Wallet balances are kept and work again when payment is restored.
+- Removing a seat shows the person's scheduled sends and active reminders. The admin gives each one to a named person (default: the admin removing the seat) or cancels it. The new owner's wallet pays for it. If that wallet cannot cover a send when it runs, the send is held and the owner and the Org Admins are told. Drafts stay with their author's name.
+- Payment-failure emails go to the Owner and every Org Admin, one email each with the same link to update the payment method. They cannot be switched off on the notification preferences page.
 - When a wallet cannot cover a send, the send stops with a plain message that says how many credits are short, the way the SMS check does today.
 
 ## Affected users and systems
@@ -55,7 +57,10 @@ These are the owner's current thoughts, not decisions. Each one is checked again
 - [ ] What counts as a seat: any member, or only roles that send? Are Viewers, Drafters and designated approvers free? Owner: Obinna.
 - [ ] Price: one flat price per seat, or bands (cheaper per seat above a size)? What is the price per seat and what does each seat's monthly allowance include? Owner: Obinna.
 - [ ] Which credit types exist: SMS, WhatsApp and AI only, or also email, Line and Viber? Owner: Obinna.
-- [ ] Who pays for sends nobody is making at that moment (scheduled sends, reminders, retries, the ack-reminder job)? Suggested: the person who scheduled it. Needs a rule for when that person leaves or has no credits. Owner: Obinna.
+- [ ] Who pays for sends nobody is making at that moment (scheduled sends, reminders, retries, the ack-reminder job)? Suggested: the person who scheduled it. Needs a rule for when that person leaves or has no credits. Owner: Obinna. **Partly answered:** when a seat is removed, the admin gives each scheduled send and reminder to a named person or cancels it. Retries and the ack-reminder job are still open.
+- [x] Who inherits a removed seat's scheduled sends and reminders? Owner: Obinna. **Answer: the admin chooses per item, a named person (default: the admin removing the seat) or cancel. The new owner's wallet pays; a send that cannot be paid for is held, and the owner and Org Admins are told.**
+- [x] Do Org Admins get payment-failure emails, or only the Owner? Owner: Obinna. **Answer: the Owner and every Org Admin, and they cannot be switched off.**
+- [ ] Should SMS and WhatsApp credits be set aside when a send is scheduled, so it cannot fail for lack of credits when it runs? On reassignment the set-aside moves with the send, on cancellation it goes back. Decide in the spec whether it is in the first version. Owner: Obinna.
 - [ ] Do monthly allowances expire at month end? Do purchased top-up credits expire? Suggested order of spending: allowance first, then top-ups. Owner: Obinna.
 - [ ] What happens to a removed seat's balance? Suggested: it returns to the org reserve. Owner: Obinna.
 - [ ] Can an admin set a spending limit for a person, and is there an optional auto top-up? Owner: Obinna.
