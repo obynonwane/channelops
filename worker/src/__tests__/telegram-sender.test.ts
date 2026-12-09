@@ -508,7 +508,6 @@ describe('Telegram sender: every part id, and attachments that wait out a rate l
       .mockResolvedValueOnce(makeOkResponse(52))
       .mockResolvedValueOnce(limited)
       .mockResolvedValueOnce(makeOkResponse(53))
-      .mockResolvedValueOnce(limited)
       .mockResolvedValueOnce(limited);
     let settled = false;
     const pending = sendTelegramMessage('enc:TOK', '-100', {
@@ -522,7 +521,9 @@ describe('Telegram sender: every part id, and attachments that wait out a rate l
     expect(settled).toBe(true);
     const result = await pending;
     expect(result.note).toContain('2 of 4 attachments did not arrive');
-    expect(result.note).toContain('wait 50 seconds');
+    expect(result.note).toContain('stopped waiting');
+    expect(result.note).not.toContain('asked us to wait');
+    expect(calledMethods()).toEqual(['sendMessage', 'sendPhoto', 'sendPhoto', 'sendPhoto', 'sendPhoto', 'sendPhoto']);
   });
 
   it('gives up on an attachment when Telegram asks for a long wait, and says how long', async () => {
