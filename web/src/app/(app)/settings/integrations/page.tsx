@@ -1,5 +1,6 @@
 'use client';
 
+import ConnectionChannels, { type ConnectionChannel } from '../../../../components/ConnectionChannels';
 import ChannelStatus from '../../../../components/ChannelStatus';
 import React, { useEffect, useState, useCallback } from 'react';
 import { useSearchParams } from 'next/navigation';
@@ -19,6 +20,7 @@ type Connection = {
   displayName: string | null;
   status: string;
   createdAt: string;
+  channels?: ConnectionChannel[];
 };
 
 type ModalStep = 'idle' | 'setup' | 'dns' | 'done';
@@ -2724,6 +2726,9 @@ function PlatformCard({
                     Re-authorize →
                   </button>
                 </div>
+              )}
+              {conn.channels && (
+                <ConnectionChannels channels={conn.channels} emptyHint="No channels yet. Use Sync channels." />
               )}
             </div>
           ))}

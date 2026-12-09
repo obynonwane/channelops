@@ -1,12 +1,15 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
 
 const { retryDelivery } = vi.hoisted(() => ({ retryDelivery: vi.fn() }));
 vi.mock('../lib/api', () => ({ announcements: { retryDelivery } }));
 
 import DeliveryRetryButton from '../components/DeliveryRetryButton';
 
-beforeEach(() => retryDelivery.mockReset());
+beforeEach(() => {
+  retryDelivery.mockReset();
+});
+afterEach(cleanup);
 
 describe('DeliveryRetryButton', () => {
   it('retries that one channel and then asks the page to refresh', async () => {
@@ -19,11 +22,15 @@ describe('DeliveryRetryButton', () => {
   });
 
   it('is disabled and says it is working while the request runs', async () => {
-    retryDelivery.mockReturnValue(new Promise(() => undefined));
-    render(<DeliveryRetryButton announcementId="a1" channelId="c1" onDone={vi.fn()} />);
+    let finish: (v: { retried: boolean }) => void = () => undefined;
+    retryDelivery.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    const onDone = vi.fn();
+    render(<DeliveryRetryButton announcementId="a1" channelId="c1" onDone={onDone} />);
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     const busy = await screen.findByRole('button', { name: 'Retrying…' });
     expect((busy as HTMLButtonElement).disabled).toBe(true);
+    finish({ retried: true });
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
   });
 
   it('shows the reason, in plain words, when the retry is refused', async () => {

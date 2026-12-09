@@ -138,6 +138,9 @@ export const announcements = {
 
   acks: (id: string) => req<{ acks: AnnouncementAck[] }>(`/api/announcements/${id}/acks`),
 
+  retryDelivery: (id: string, channelId: string) =>
+    req<{ retried: boolean }>(`/api/announcements/${id}/deliveries/${channelId}/retry`, { method: 'POST' }),
+
   retrySmsFailedSends: (id: string) =>
     req<{ retried: number }>(`/api/announcements/${id}/retry-sms-failed`, { method: 'POST' }),
 };
@@ -159,7 +162,8 @@ export type DeliveryRow = {
   id: string;
   announcementId: string;
   channelId: string;
-  status: 'pending' | 'sent' | 'failed' | 'skipped';
+  status: 'pending' | 'sent' | 'failed' | 'permanently_failed' | 'skipped';
+  canRetry?: boolean;
   sentAt: string | null;
   messageId: string | null;
   error: string | null;
