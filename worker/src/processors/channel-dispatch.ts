@@ -49,6 +49,7 @@ import { webAppUrl } from '../lib/web-app-url.js';
 import { connectionToken } from '../lib/telegram-token.js';
 import { completesAnnouncement } from '../lib/announcement-completion.js';
 import { failUnsendable } from '../lib/fail-unsendable.js';
+import { trackLinks } from '../lib/link-tracking.js';
 
 export type ChannelDispatchJob = {
   announcementId: string;
@@ -240,9 +241,12 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
 
   const attachmentUrls: string[] = Array.isArray(announcement.attachmentUrls) ? announcement.attachmentUrls : [];
 
+  const trackedText = announcement.trackLinks
+    ? await trackLinks(db, { announcementId, channelId, partnerId: channel.partnerId }, rawPayload.text ?? '')
+    : (rawPayload.text ?? '');
   const payload = {
     title: await resolveVariables(rawPayload.title ?? ''),
-    text: await resolveVariables(rawPayload.text ?? ''),
+    text: await resolveVariables(trackedText),
     attachmentUrls,
   };
 

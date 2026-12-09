@@ -3,7 +3,6 @@
  * Reads variants from DB, fans out to channels, updates delivery_log.
  */
 
-import { randomBytes } from 'crypto';
 import { eq, and, sql } from 'drizzle-orm';
 import {
   createDb,
@@ -17,7 +16,6 @@ import {
   users,
   whatsappSessions,
   frequencyLog,
-  linkClicks,
   partners,
   announcementAcks,
   spaces,
@@ -56,6 +54,7 @@ import { sendGoogleChatMessage } from '../senders/google-chat.js';
 import { sendMattermostMessage } from '../senders/mattermost.js';
 import { sendRocketchatMessage } from '../senders/rocketchat.js';
 import { webAppUrl } from '../lib/web-app-url.js';
+import { trackLinks } from '../lib/link-tracking.js';
 import { telegramBotToken } from '../lib/telegram-token.js';
 import { sentUpdate } from '../lib/send-result.js';
 
@@ -239,32 +238,9 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
 
     const rawPayload = variant.payload as { title: string; text: string; subject?: string };
 
-    // Link tracking: rewrite URLs in text with tracked short codes.
-    let trackedText = rawPayload.text;
-    if (announcement.trackLinks) {
-      const urlRegex = /https?:\/\/[^\s\)"']+/g;
-      const urls = [...new Set(rawPayload.text.match(urlRegex) ?? [])];
-      const appUrl = webAppUrl();
-      for (const url of urls) {
-        const existing = await db.query.linkClicks.findFirst({
-          where: and(eq(linkClicks.announcementId, announcementId), eq(linkClicks.originalUrl, url)),
-        });
-        let shortCode: string;
-        if (existing) {
-          shortCode = existing.shortCode;
-        } else {
-          shortCode = randomBytes(6).toString('base64url');
-          await db.insert(linkClicks).values({
-            announcementId,
-            channelId: channel.id,
-            ...(channel.partnerId && { partnerId: channel.partnerId }),
-            originalUrl: url,
-            shortCode,
-          });
-        }
-        trackedText = trackedText.split(url).join(`${appUrl}/c/${shortCode}`);
-      }
-    }
+    const trackedText = announcement.trackLinks
+      ? await trackLinks(db, { announcementId, channelId: channel.id, partnerId: channel.partnerId }, rawPayload.text)
+      : rawPayload.text;
 
     const payload = { ...rawPayload, text: trackedText };
 
