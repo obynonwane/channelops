@@ -3,6 +3,7 @@
  * Routes call this; this calls repositories + formatter + dispatcher.
  */
 
+import { parseDesignated } from '../lib/space-access.js';
 import { eq, and, gte, count } from 'drizzle-orm';
 import crypto from 'node:crypto';
 import type { Db } from '../db/index.js';
@@ -238,11 +239,9 @@ export async function castApprovalVote(
   const quorum = space?.approvalQuorum ?? 1;
 
   // Check approver is designated (if a designated list exists)
-  if (space?.approvalDesignated) {
-    const designated = JSON.parse(space.approvalDesignated) as string[];
-    if (!designated.includes(approverId)) {
-      throw new Error('You are not a designated approver for this space');
-    }
+  const designated = parseDesignated(space?.approvalDesignated ?? null);
+  if (designated && !designated.includes(approverId)) {
+    throw new Error('You are not a designated approver for this space');
   }
 
   // Upsert vote (ON CONFLICT replaces prior vote from same approver)

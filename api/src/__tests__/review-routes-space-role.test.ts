@@ -138,23 +138,35 @@ describe.each(ROUTES)('$name', (route) => {
 });
 
 describe('designated approvers', () => {
-  it('lets a designated Space Operator approve, and refuses one who is not named', async () => {
+  const approve = async (who: Pick<TestOrg, 'call'>) =>
+    who.call('POST', `/api/announcements/${await seed('pending_approval')}/approve`);
+
+  it('lets only the people named approve, whatever their role', async () => {
     const db = getDb();
+    const named = [members['operator']!.userId, members['drafter']!.userId];
     await db
       .update(spaces)
-      .set({ approvalDesignated: JSON.stringify([members['operator']!.userId]) })
+      .set({ approvalDesignated: JSON.stringify(named) })
       .where(eq(spaces.id, org.spaceId));
     try {
-      const named = await members['operator']!.call(
-        'POST',
-        `/api/announcements/${await seed('pending_approval')}/approve`,
-      );
-      expect(named.status).toBe(200);
-      const other = await members['drafter']!.call(
-        'POST',
-        `/api/announcements/${await seed('pending_approval')}/approve`,
-      );
-      expect(other.status).toBe(403);
+      expect((await approve(members['operator']!)).status).toBe(200);
+      expect((await approve(members['drafter']!)).status).toBe(200);
+      for (const label of ['viewer', 'spaceadmin']) {
+        const res = await approve(members[label]!);
+        expect(res.status).toBe(403);
+        expect(await res.json()).toEqual({ error: REFUSAL_ADMIN });
+      }
+    } finally {
+      await db.update(spaces).set({ approvalDesignated: null }).where(eq(spaces.id, org.spaceId));
+    }
+  });
+
+  it('treats an unreadable designated list as no list', async () => {
+    const db = getDb();
+    await db.update(spaces).set({ approvalDesignated: '{}' }).where(eq(spaces.id, org.spaceId));
+    try {
+      expect((await approve(members['spaceadmin']!)).status).toBe(200);
+      expect((await approve(members['operator']!)).status).toBe(403);
     } finally {
       await db.update(spaces).set({ approvalDesignated: null }).where(eq(spaces.id, org.spaceId));
     }
