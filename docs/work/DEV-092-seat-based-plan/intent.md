@@ -61,6 +61,9 @@ These are the owner's current thoughts, not decisions. Each one is checked again
 - [ ] Request notification: email, in-app badge, or both? Does it use the preferences page from #235? Owner: Obinna.
 - [ ] Is Enterprise still a separate plan? Owner: Obinna.
 - [ ] Are there paying customers to migrate, or is this before launch? How do current plans and SMS balances convert? Owner: Obinna.
+- [ ] Billing cycle: seats are paid monthly or annually (SAAS_PRD.md section 14.1 gives annual two months free). Does the annual discount cover seats only, or the credit allowance as well? Owner: Obinna.
+- [ ] On an annual plan, does the monthly credit allowance still renew every month, rather than being given up front for the year? Suggested: yes. Owner: Obinna.
+- [ ] When a person asks for credits and the reserve is empty, can an admin take unspent credits back from other seats and give them to the requester? Are credits a person paid for in a top-up protected from being taken back? Owner: Obinna.
 - [ ] Does the unit split into several PRs (wallet ledger first, then Stripe, then the web screens)? Owner: Obinna and Claude, in the plan.
 
 ## Acceptance
