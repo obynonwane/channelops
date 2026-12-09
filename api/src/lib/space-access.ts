@@ -25,3 +25,17 @@ export async function canManageSpace(
   const membership = await getSpaceMember(db, spaceId, userId);
   return membership?.role === 'space_admin';
 }
+
+const OPERATOR_ROLES = new Set(['space_admin', 'space_operator']);
+
+/** Who may send in a Space: Org Owners, Org Admins, and Space Admins and Space Operators of this Space (SAAS_PRD.md section 16.3). */
+export async function canOperateSpace(
+  db: Db,
+  userId: string,
+  orgRole: string | null | undefined,
+  spaceId: string,
+): Promise<boolean> {
+  if (isOrgAdmin(orgRole)) return true;
+  const membership = await getSpaceMember(db, spaceId, userId);
+  return membership !== undefined && OPERATOR_ROLES.has(membership.role);
+}

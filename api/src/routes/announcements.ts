@@ -37,6 +37,8 @@ import { createCorrection } from '../repositories/corrections.js';
 import { listLinkClicksForAnnouncement } from '../repositories/link-clicks.js';
 import { listAnnouncementAcks, listPendingAcksWithPartner } from '../repositories/ack.js';
 import { getSpace } from '../repositories/spaces.js';
+import { retryDelivery, type RetryOutcome } from '../services/delivery-retry.js';
+import { canOperateSpace } from '../lib/space-access.js';
 import { getUserContact } from '../repositories/users.js';
 import { getPlatformConnection } from '../repositories/platform-connections.js';
 import { getCreditBalance } from '../repositories/credit-accounts.js';
@@ -481,11 +483,38 @@ announcementsRoute.get('/:id/delivery', async (c) => {
     const announcement = await getAnnouncement(db, id, orgId);
     if (!announcement) return c.json({ error: 'Not found' }, 404);
     const rows = await getDeliveryStatus(db, id);
-    return c.json({ delivery: rows });
+    const mayRetry = await canOperateSpace(db, c.get('userId'), c.get('orgRole'), announcement.spaceId);
+    return c.json({ delivery: rows.map((r) => ({ ...r, canRetry: mayRetry && r.status === 'failed' })) });
   } catch {
     return c.json({ error: 'Failed to load delivery status' }, 500);
   }
 });
+
+const RETRY_REFUSALS: Record<Exclude<RetryOutcome, 'queued'>, { status: 403 | 404 | 409; error: string }> = {
+  not_found: { status: 404, error: 'Not found' },
+  forbidden: { status: 403, error: 'You need to be an operator in this space to retry a send.' },
+  sms: { status: 409, error: 'Use Retry on the SMS banner.' },
+  not_failed: { status: 409, error: 'Only a failed send can be retried.' },
+};
+
+// Send one failed delivery again, to its channel only.
+announcementsRoute.post(
+  '/:id/deliveries/:channelId/retry',
+  zValidator('param', z.object({ id: z.string().uuid(), channelId: z.string().uuid() })),
+  async (c) => {
+    const { id, channelId } = c.req.valid('param');
+    const outcome = await retryDelivery(getDb(), {
+      orgId: c.get('orgId'),
+      userId: c.get('userId'),
+      orgRole: c.get('orgRole'),
+      announcementId: id,
+      channelId,
+    });
+    if (outcome === 'queued') return c.json({ retried: true }, 202);
+    const refusal = RETRY_REFUSALS[outcome];
+    return c.json({ error: refusal.error }, refusal.status);
+  },
+);
 
 // Get formatted variants per platform.
 announcementsRoute.get('/:id/variants', async (c) => {

@@ -80,3 +80,40 @@ export async function countDeliveriesSince(db: Db, orgId: string, since: Date): 
     .where(and(eq(announcements.orgId, orgId), gte(deliveryLog.sentAt, since)));
   return row?.total ?? 0;
 }
+
+/** One delivery of an announcement, with its channel, or nothing when the announcement is not in the organisation. */
+export async function getDeliveryWithChannel(db: Db, orgId: string, announcementId: string, channelId: string) {
+  const row = await db.query.deliveryLog.findFirst({
+    where: and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channelId)),
+    with: { channel: true, announcement: { columns: { orgId: true } } },
+  });
+  return row && row.announcement.orgId === orgId ? row : undefined;
+}
+
+/** Puts a failed delivery back to pending for a manual retry. False when it was no longer failed, so a double click retries once. */
+export async function resetFailedDelivery(
+  db: Db,
+  orgId: string,
+  announcementId: string,
+  channelId: string,
+): Promise<boolean> {
+  const reset = await db
+    .update(deliveryLog)
+    .set({ status: 'pending', error: null, attemptCount: 0 })
+    .where(
+      and(
+        eq(deliveryLog.announcementId, announcementId),
+        eq(deliveryLog.channelId, channelId),
+        eq(deliveryLog.status, 'failed'),
+        inArray(
+          deliveryLog.announcementId,
+          db
+            .select({ id: announcements.id })
+            .from(announcements)
+            .where(and(eq(announcements.id, announcementId), eq(announcements.orgId, orgId))),
+        ),
+      ),
+    )
+    .returning({ id: deliveryLog.id });
+  return reset.length > 0;
+}
