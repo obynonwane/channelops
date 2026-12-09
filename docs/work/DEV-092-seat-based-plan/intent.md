@@ -19,7 +19,7 @@ These are the owner's current thoughts, not decisions. Each one is checked again
 
 - One plan. Every feature is on for every customer. The price is a number of seats multiplied by a price per seat.
 - Features that are gated by plan today (own Telegram bot, approval workflow, multiple Spaces, branding, agent triggers) are open to every customer. Enterprise items with a real cost or support commitment (SLA, dedicated infrastructure, custom domain) stay a sales conversation.
-- Credits cover only what costs money per use: SMS, WhatsApp and AI. Slack, Teams, Telegram and Discord sends cost nothing and have no credits. Whether email has credits is open.
+- Credits cover what costs money per use: email, SMS, WhatsApp and AI. Email works the same way as SMS and AI: each seat has its own email wallet with a monthly allowance. Slack, Teams, Telegram and Discord sends cost nothing and have no credits.
 - Each seat has its own wallet for each credit type and gets a monthly allowance. A person spends only from their own wallet.
 - An org can add credits three ways, and all three are available:
   1. An admin tops up a named person's wallet with a card payment.
@@ -56,7 +56,8 @@ These are the owner's current thoughts, not decisions. Each one is checked again
 - [ ] Which limits remain besides seats: channels, Spaces, partners, send volume? Fair-use cap, hard limit or none? Owner: Obinna.
 - [ ] What counts as a seat: any member, or only roles that send? Are Viewers, Drafters and designated approvers free? Owner: Obinna.
 - [ ] Price: one flat price per seat, or bands (cheaper per seat above a size)? What is the price per seat and what does each seat's monthly allowance include? Owner: Obinna.
-- [ ] Which credit types exist: SMS, WhatsApp and AI only, or also email, Line and Viber? Owner: Obinna.
+- [x] Does email use credits, and are they per seat or pooled for the org? Owner: Obinna. **Answer: email uses credits held in a wallet for each seat, the same as SMS and AI. Not a shared pool.**
+- [ ] Do Line and Viber use credits (SAAS_PRD.md section 47.7 gives them credit accounts today)? How big is the monthly email allowance per seat? The spec should check the cost per email in Resend's current pricing (the published prices suggest about $0.40 to $0.90 per 1,000, not yet verified) and whether announcements to partner lists count as Resend's marketing product. Owner: Obinna.
 - [ ] Who pays for sends nobody is making at that moment (scheduled sends, reminders, retries, the ack-reminder job)? Suggested: the person who scheduled it. Needs a rule for when that person leaves or has no credits. Owner: Obinna. **Partly answered:** when a seat is removed, the admin gives each scheduled send and reminder to a named person or cancels it. Retries and the ack-reminder job are still open.
 - [x] Who inherits a removed seat's scheduled sends and reminders? Owner: Obinna. **Answer: the admin chooses per item, a named person (default: the admin removing the seat) or cancel. The new owner's wallet pays; a send that cannot be paid for is held, and the owner and Org Admins are told.**
 - [x] Do Org Admins get payment-failure emails, or only the Owner? Owner: Obinna. **Answer: the Owner and every Org Admin, and they cannot be switched off.**
