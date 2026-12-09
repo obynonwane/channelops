@@ -119,6 +119,7 @@ async function checkAndTripCircuitBreaker(
       orgId,
       `⚠ Channel paused after repeated failures — ${channel?.name ?? channelId}`,
       `Your ${platformLabel} channel "${channel?.name ?? channelId}" has failed 3 or more times in the last 24 hours.\n\nNew sends to this channel are paused until you reconnect or manually reset it.\n\nReason: ${reason}\n\nCheck and reset: ${appUrl}/channels`,
+      'send_failed',
     ).catch(() => {});
 
     console.warn(`[retry] circuit breaker tripped for channel=${channelId} after ${failCount} failures in 24h`);

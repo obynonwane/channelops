@@ -1197,3 +1197,16 @@ export const smsNumbers = pgTable(
   },
   (t) => [index('sms_numbers_org_idx_w').on(t.orgId), index('sms_numbers_expires_idx_w').on(t.expiresAt)],
 );
+
+export const notificationPreferences = pgTable('notification_preferences', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  orgId: uuid('org_id')
+    .notNull()
+    .references(() => orgs.id, { onDelete: 'cascade' }),
+  emailOn: jsonb('email_on').$type<string[]>().notNull().default(['send_failed', 'channel_disconnected']),
+  slackOn: jsonb('slack_on').$type<string[]>().notNull().default([]),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
