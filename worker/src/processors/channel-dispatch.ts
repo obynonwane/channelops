@@ -241,12 +241,12 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
 
   const attachmentUrls: string[] = Array.isArray(announcement.attachmentUrls) ? announcement.attachmentUrls : [];
 
-  const resolvedText = await resolveVariables(rawPayload.text ?? '');
+  const trackedText = announcement.trackLinks
+    ? await trackLinks(db, { announcementId, channelId, partnerId: channel.partnerId }, rawPayload.text ?? '')
+    : (rawPayload.text ?? '');
   const payload = {
     title: await resolveVariables(rawPayload.title ?? ''),
-    text: announcement.trackLinks
-      ? await trackLinks(db, { announcementId, channelId, partnerId: channel.partnerId }, resolvedText)
-      : resolvedText,
+    text: await resolveVariables(trackedText),
     attachmentUrls,
   };
 

@@ -11,20 +11,25 @@ const { mockFindFirst, mockUpdate, mockInsert, linkFind, sendMattermost } = vi.h
 
 vi.mock('../senders/mattermost.js', () => ({ sendMattermostMessage: sendMattermost }));
 vi.mock('../db/index.js', () => ({
-  createDb: vi.fn(() => ({
-    query: {
-      announcements: { findFirst: mockFindFirst },
-      orgs: { findFirst: mockFindFirst },
-      channels: { findFirst: mockFindFirst },
-      channelHealth: { findFirst: mockFindFirst },
-      variants: { findFirst: mockFindFirst },
-      platformConnections: { findFirst: mockFindFirst },
-      partners: { findFirst: mockFindFirst },
-      linkClicks: { findFirst: linkFind },
-    },
-    update: mockUpdate,
-    insert: mockInsert,
-  })),
+  createDb: vi.fn(() => {
+    const db: Record<string, unknown> = {
+      query: {
+        announcements: { findFirst: mockFindFirst },
+        orgs: { findFirst: mockFindFirst },
+        channels: { findFirst: mockFindFirst },
+        channelHealth: { findFirst: mockFindFirst },
+        variants: { findFirst: mockFindFirst },
+        platformConnections: { findFirst: mockFindFirst },
+        partners: { findFirst: mockFindFirst },
+        linkClicks: { findFirst: linkFind },
+      },
+      update: mockUpdate,
+      insert: mockInsert,
+      execute: vi.fn().mockResolvedValue([]),
+      transaction: (fn: (tx: unknown) => unknown) => fn(db),
+    };
+    return db;
+  }),
   decryptSecret: (s: string) => s,
   announcements: {},
   orgs: {},
@@ -110,6 +115,30 @@ describe('channel-dispatch link tracking', () => {
     const sent = sendMattermost.mock.calls[0]![1] as { text: string };
     expect(sent.text).toBe('Read https://app.example.com/c/abc123 and https://app.example.com/c/abc123 today.');
     expect(linkRows()).toEqual([]);
+  });
+
+  it('tracks the link as written, before variables are filled in, like the first send', async () => {
+    arrange({ ...base, trackLinks: true });
+    mockFindFirst.mockReset();
+    const rows = [
+      { ...base, trackLinks: true },
+      org,
+      channel,
+      null,
+      { ...variant, payload: { title: 'Hello', text: 'Go https://x.example.com/?p={{partner_name}} now' } },
+      connection,
+    ];
+    let i = 0;
+    mockFindFirst.mockImplementation(() => Promise.resolve(rows[i++] ?? null));
+    await processChannelDispatch(job);
+    expect(linkRows().map((r) => r.originalUrl)).toEqual(['https://x.example.com/?p={{partner_name}}']);
+  });
+
+  it('records the partner on a new link', async () => {
+    arrange({ ...base, trackLinks: true });
+    await processChannelDispatch(job);
+    const rows = inserted.mock.calls.map((c) => c[0] as { originalUrl?: string; partnerId?: string });
+    expect(rows.filter((r) => r.originalUrl).every((r) => r.partnerId === 'p-1')).toBe(true);
   });
 
   it('leaves links alone when the announcement does not track links', async () => {
