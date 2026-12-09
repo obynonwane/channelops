@@ -68,6 +68,7 @@ export async function notifyOrgAdmins(
   );
 }
 
+/** Admins who have not switched the event off. If the preferences cannot be read, everyone: an alert is not worth losing. */
 async function optedIn<T extends { id: string }>(
   db: ReturnType<typeof createDb>,
   orgId: string,
@@ -75,16 +76,21 @@ async function optedIn<T extends { id: string }>(
   event: NotifyEvent,
 ): Promise<T[]> {
   if (admins.length === 0) return [];
-  const saved = await db.query.notificationPreferences.findMany({
-    where: and(
-      eq(notificationPreferences.orgId, orgId),
-      inArray(
-        notificationPreferences.userId,
-        admins.map((a) => a.id),
+  try {
+    const saved = await db.query.notificationPreferences.findMany({
+      where: and(
+        eq(notificationPreferences.orgId, orgId),
+        inArray(
+          notificationPreferences.userId,
+          admins.map((a) => a.id),
+        ),
       ),
-    ),
-    columns: { userId: true, emailOn: true },
-  });
-  const optedOut = new Set(saved.filter((p) => !p.emailOn.includes(event)).map((p) => p.userId));
-  return admins.filter((a) => !optedOut.has(a.id));
+      columns: { userId: true, emailOn: true },
+    });
+    const optedOut = new Set(saved.filter((p) => !p.emailOn.includes(event)).map((p) => p.userId));
+    return admins.filter((a) => !optedOut.has(a.id));
+  } catch (err) {
+    console.error('[notify-org] could not read notification preferences; notifying every admin:', err);
+    return admins;
+  }
 }
