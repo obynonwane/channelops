@@ -42,4 +42,12 @@ describe('DeliveryRetryButton', () => {
     expect(onDone).not.toHaveBeenCalled();
     expect((screen.getByRole('button', { name: 'Retry' }) as HTMLButtonElement).disabled).toBe(false);
   });
+
+  it('waits for the page to refresh, and shows the problem if the refresh fails', async () => {
+    retryDelivery.mockResolvedValue({ retried: true });
+    const onDone = vi.fn().mockRejectedValue(new Error('Could not load the delivery list.'));
+    render(<DeliveryRetryButton announcementId="a1" channelId="c1" onDone={onDone} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('Could not load the delivery list.')).toBeTruthy();
+  });
 });

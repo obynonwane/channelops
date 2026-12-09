@@ -25,4 +25,14 @@ describe('ConnectionChannels', () => {
     render(<ConnectionChannels channels={[]} emptyHint="No channels yet. Use Sync channels." />);
     expect(screen.getByText('No channels yet. Use Sync channels.')).toBeTruthy();
   });
+
+  it('does not offer a Reconnect link that leads back to the same page', () => {
+    render(
+      <ConnectionChannels
+        channels={[ch({ name: '#dispatch', healthStatus: 'disconnected', disconnectedAt: '2026-12-01T10:00:00Z' })]}
+        emptyHint="x"
+      />,
+    );
+    expect(screen.queryByText('Reconnect')).toBeNull();
+  });
 });

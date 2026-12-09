@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render } from '@testing-library/react';
 import Markdown from '../components/Markdown';
 
@@ -41,5 +41,22 @@ describe('Markdown', () => {
     const c = html('first\nsame paragraph\n\nsecond');
     expect(c.querySelectorAll('p')).toHaveLength(2);
     expect(c.querySelector('p br')).not.toBeNull();
+  });
+
+  it('leaves underscores and asterisks inside words, file names and sums alone', () => {
+    const c = html('See report_final_v2.pdf and https://x.com/a_b_c, also 2 * 3 * 4');
+    expect(c.querySelector('em')).toBeNull();
+    expect(c.textContent).toBe('See report_final_v2.pdf and https://x.com/a_b_c, also 2 * 3 * 4');
+  });
+
+  it('still italicises a whole word between underscores', () => {
+    expect(html('this is _important_ now').querySelector('em')?.textContent).toBe('important');
+  });
+
+  it('gives every element on different lines of one paragraph its own key', () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    html('**Deadline** Friday\n**Owner** Sam');
+    expect(errors.mock.calls.flat().join(' ')).not.toContain('same key');
+    errors.mockRestore();
   });
 });
