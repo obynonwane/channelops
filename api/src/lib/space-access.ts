@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { getSpaceMember } from '../repositories/spaces.js';
 import type { Db } from '../db/index.js';
 
@@ -52,4 +53,34 @@ export async function canDraftInSpace(
   if (isOrgAdmin(orgRole)) return true;
   const membership = await getSpaceMember(db, spaceId, userId);
   return membership !== undefined && DRAFT_ROLES.has(membership.role);
+}
+
+const designatedList = z.array(z.string());
+
+export function parseDesignated(raw: string | null): string[] | null {
+  if (!raw) return null;
+  try {
+    const parsed = designatedList.safeParse(JSON.parse(raw));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Who may approve or reject a Space's announcements (SAAS_PRD.md section 16.3). With no designated list: Space
+ * Admins and above. With a list: only the people named, and only while they still belong to the Space (an Org Owner
+ * or Org Admin named in it always counts).
+ */
+export async function canApproveInSpace(
+  db: Db,
+  userId: string,
+  orgRole: string | null | undefined,
+  space: { id: string; approvalDesignated: string | null },
+): Promise<boolean> {
+  const named = parseDesignated(space.approvalDesignated);
+  if (!named) return canManageSpace(db, userId, orgRole, space.id);
+  if (!named.includes(userId)) return false;
+  if (isOrgAdmin(orgRole)) return true;
+  return (await getSpaceMember(db, space.id, userId)) !== undefined;
 }
