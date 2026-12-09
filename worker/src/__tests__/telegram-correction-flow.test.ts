@@ -7,6 +7,7 @@ const state = vi.hoisted(() => ({
   correctionType: 'edit',
   corrected: 'short fix',
   org: 'Acme' as string | null,
+  title: 'Maintenance <window>',
   row: { channelId: 'c1', messageId: '10', messageIds: ['10', '11', '12'] as string[] | null },
   acks: vi.fn(),
   updates: [] as unknown[],
@@ -27,12 +28,13 @@ vi.mock('../db/index.js', () => ({
         findFirst: async () => ({
           id: 'a1',
           orgId: 'o1',
-          title: 'Maintenance <window>',
+          title: 'Stored title',
           source: 'x'.repeat(9000),
           requestAck: true,
         }),
       },
       orgs: { findFirst: async () => ({ displayName: state.org }) },
+      variants: { findFirst: async () => ({ payload: { title: state.title, text: 'x' } }) },
       deliveryLog: { findMany: async () => [state.row] },
       channels: {
         findFirst: async () => ({
@@ -50,6 +52,7 @@ vi.mock('../db/index.js', () => ({
   }),
   announcements: {},
   orgs: {},
+  variants: {},
   channels: {},
   deliveryLog: {},
   platformConnections: {},
@@ -75,6 +78,7 @@ beforeEach(() => {
   state.correctionType = 'edit';
   state.corrected = 'short fix';
   state.org = 'Acme';
+  state.title = 'Maintenance <window>';
   state.row = { channelId: 'c1', messageId: '10', messageIds: ['10', '11', '12'] };
   state.acks.mockReset().mockResolvedValue({ ackToken: 'tok', status: 'pending' });
 });
@@ -99,6 +103,27 @@ describe('processCorrection on a Telegram delivery', () => {
     state.row = { channelId: 'c1', messageId: '10', messageIds: ['10'] };
     await processCorrection({ correctionId: 'k1' });
     expect(editedText()).toBe('<b>Acme</b>\n<b>Maintenance &lt;window&gt;</b>\n\nshort fix');
+  });
+
+  it('uses the title that was sent, not the stored one', async () => {
+    state.row = { channelId: 'c1', messageId: '10', messageIds: ['10'] };
+    await processCorrection({ correctionId: 'k1' });
+    expect(editedText()).not.toContain('Stored title');
+  });
+
+  it('sends a new message when the title has a variable the original filled in for this partner', async () => {
+    state.row = { channelId: 'c1', messageId: '10', messageIds: ['10'] };
+    state.title = 'Hello {{partner_name}}';
+    await processCorrection({ correctionId: 'k1' });
+    expect(mockFetch).not.toHaveBeenCalled();
+    expect(sendTelegramMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it('edits a delivery with no stored part ids, heading included', async () => {
+    state.row = { channelId: 'c1', messageId: '10', messageIds: null };
+    state.title = '';
+    await processCorrection({ correctionId: 'k1' });
+    expect(editedText()).toBe('<b>Acme</b>\nshort fix');
   });
 
   it('leaves out the organisation line when the organisation has no display name', async () => {
