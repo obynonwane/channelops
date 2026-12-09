@@ -520,6 +520,32 @@ describe('Telegram sender: every part id, and attachments that wait out a rate l
     expect(result.note).toBeUndefined();
   });
 
+  it('stops waiting once the attachments have used their total wait, and sends no more than it can', async () => {
+    const limited = answer(429, { ok: false, error_code: 429, parameters: { retry_after: 50 } });
+    mockFetch
+      .mockResolvedValueOnce(makeOkResponse(51))
+      .mockResolvedValueOnce(limited)
+      .mockResolvedValueOnce(makeOkResponse(52))
+      .mockResolvedValueOnce(limited)
+      .mockResolvedValueOnce(makeOkResponse(53))
+      .mockResolvedValueOnce(limited);
+    let settled = false;
+    const pending = sendTelegramMessage('enc:TOK', '-100', {
+      title: '',
+      text: 'hi',
+      attachmentUrls: ['a', 'b', 'c', 'd'].map((n) => `https://cdn.example.com/${n}.png`),
+    }).finally(() => {
+      settled = true;
+    });
+    await vi.advanceTimersByTimeAsync(100_500);
+    expect(settled).toBe(true);
+    const result = await pending;
+    expect(result.note).toContain('2 of 4 attachments did not arrive');
+    expect(result.note).toContain('stopped waiting');
+    expect(result.note).not.toContain('asked us to wait');
+    expect(calledMethods()).toEqual(['sendMessage', 'sendPhoto', 'sendPhoto', 'sendPhoto', 'sendPhoto', 'sendPhoto']);
+  });
+
   it('gives up on an attachment when Telegram asks for a long wait, and says how long', async () => {
     mockFetch
       .mockResolvedValueOnce(makeOkResponse(41))

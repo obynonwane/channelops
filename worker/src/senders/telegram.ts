@@ -6,6 +6,11 @@ import { sanitizeTelegramHtml, splitTelegramHtml, stripTelegramHtml } from '../l
 
 const MAX_WAIT_SECONDS = 60;
 const MAX_TRIES = 3;
+// Total rate-limit waiting for one message's attachments; waits between its text parts are limited per part.
+const ATTACHMENT_WAIT_BUDGET_SECONDS = 120;
+const BUDGET_SPENT_NOTE = 'Telegram kept limiting sends, so we stopped waiting.';
+
+class WaitBudgetSpent extends Error {}
 const PLAIN_TEXT_NOTE = 'Sent as plain text, because Telegram could not read the formatting.';
 
 interface PartOutcome {
@@ -31,10 +36,17 @@ async function callTelegram(token: string, method: string, body: Record<string, 
   return { data, rateLimited, retryAfter, httpOk: res.ok !== false };
 }
 
-/** Waits out a short rate limit; a long one, or too many in a row, fails with the plain message. */
-async function pauseForRateLimit(retryAfter: number, tries: number): Promise<void> {
+/**
+ * Waits out a short rate limit; a long one, too many in a row, or more than the budget allows fails with the plain
+ * message. The budget is the time left for a whole group of sends.
+ */
+async function pauseForRateLimit(retryAfter: number, tries: number, budget?: { left: number }): Promise<void> {
   if (retryAfter > MAX_WAIT_SECONDS || tries >= MAX_TRIES) {
     throw new Error(`Telegram asked us to wait ${retryAfter} seconds before sending again.`);
+  }
+  if (budget) {
+    if (retryAfter > budget.left) throw new WaitBudgetSpent(BUDGET_SPENT_NOTE);
+    budget.left -= retryAfter;
   }
   await sleep(retryAfter * 1000);
 }
@@ -107,7 +119,7 @@ async function sendParts(token: string, chatId: string, parts: string[], confirm
 }
 
 /** One attachment, waiting out a short rate limit the way a message does. Returns false when it did not arrive. */
-async function sendAttachment(token: string, chatId: string, url: string): Promise<boolean> {
+async function sendAttachment(token: string, chatId: string, url: string, budget: { left: number }): Promise<boolean> {
   const isImage = /\.(jpg|jpeg|png|gif|webp)$/i.test(fileNameOf(url));
   const method = isImage ? 'sendPhoto' : 'sendDocument';
   for (let tries = 1; ; tries += 1) {
@@ -116,17 +128,23 @@ async function sendAttachment(token: string, chatId: string, url: string): Promi
       [isImage ? 'photo' : 'document']: url,
     });
     if (!rateLimited) return httpOk && data['ok'] !== false;
-    await pauseForRateLimit(retryAfter, tries);
+    await pauseForRateLimit(retryAfter, tries, budget);
   }
 }
 
 async function sendAttachments(token: string, chatId: string, urls: string[]): Promise<string | undefined> {
   const failed: string[] = [];
   let waitNote = '';
-  for (const url of urls) {
+  const budget = { left: ATTACHMENT_WAIT_BUDGET_SECONDS };
+  for (const [index, url] of urls.entries()) {
     try {
-      if (!(await sendAttachment(token, chatId, url))) failed.push(fileNameOf(url));
+      if (!(await sendAttachment(token, chatId, url, budget))) failed.push(fileNameOf(url));
     } catch (err) {
+      if (err instanceof WaitBudgetSpent) {
+        failed.push(...urls.slice(index).map(fileNameOf));
+        waitNote = ` ${err.message}`;
+        break;
+      }
       failed.push(fileNameOf(url));
       if (err instanceof Error && err.message.startsWith('Telegram asked us to wait')) waitNote = ` ${err.message}`;
     }
