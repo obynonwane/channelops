@@ -91,7 +91,12 @@ describe('POST /api/announcements/:id/deliveries/:channelId/retry', () => {
     expect(await res.json()).toEqual({ retried: true });
     expect(await row(channelId)).toMatchObject({ status: 'pending', error: null, attemptCount: 0 });
     expect(dispatchAdd).toHaveBeenCalledTimes(1);
-    expect(dispatchAdd).toHaveBeenCalledWith('channel-dispatch', { announcementId, channelId, env: 'live' });
+    expect(dispatchAdd).toHaveBeenCalledWith('channel-dispatch', {
+      announcementId,
+      channelId,
+      env: 'live',
+      manual: true,
+    });
   });
 
   it('queues once when clicked twice: the second click finds it no longer failed', async () => {
@@ -146,10 +151,34 @@ describe('POST /api/announcements/:id/deliveries/:channelId/retry', () => {
   });
 });
 
+describe('retry edge cases', () => {
+  it('retries a send the automatic retries gave up on', async () => {
+    dispatchAdd.mockClear();
+    const channelId = await seedDelivery('permanently_failed');
+    expect((await retry(org, channelId)).status).toBe(202);
+    expect(await row(channelId)).toMatchObject({ status: 'pending', error: null });
+    expect(dispatchAdd).toHaveBeenCalledTimes(1);
+  });
+
+  it('puts the delivery back to failed, with a plain message, when the send cannot be queued', async () => {
+    const channelId = await seedDelivery('failed');
+    dispatchAdd.mockRejectedValueOnce(new Error('redis down'));
+    const res = await retry(org, channelId);
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: 'Could not retry this send. Try again.' });
+    expect(await row(channelId)).toMatchObject({
+      status: 'failed',
+      error: 'The retry could not be started. Try again.',
+    });
+  });
+});
+
 describe('GET /api/announcements/:id/delivery', () => {
   it('says which failed rows the caller may retry', async () => {
     const failed = await seedDelivery('failed');
     const sent = await seedDelivery('sent');
+    const gaveUp = await seedDelivery('permanently_failed');
+    const sms = await seedDelivery('failed', 'sms');
     const read = async (who: Pick<TestOrg, 'call'>) => {
       const res = await who.call('GET', `/api/announcements/${announcementId}/delivery`);
       const { delivery } = (await res.json()) as { delivery: { channelId: string; canRetry: boolean }[] };
@@ -158,6 +187,8 @@ describe('GET /api/announcements/:id/delivery', () => {
     const asOwner = await read(org);
     expect(asOwner(failed)).toBe(true);
     expect(asOwner(sent)).toBe(false);
+    expect(asOwner(gaveUp)).toBe(true);
+    expect(asOwner(sms)).toBe(false);
     const asViewer = await read(members[0]!);
     expect(asViewer(failed)).toBe(false);
   });
