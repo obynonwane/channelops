@@ -88,7 +88,7 @@ slackRoute.get('/connections', orgContext, async (c) => {
   const result = await Promise.all(
     connections.map(async (conn) => ({
       ...publicConnection(conn),
-      channels: await listChannelSummariesByConnection(db, conn.id),
+      channels: await listChannelSummariesByConnection(db, orgId, conn.id),
     })),
   );
   return c.json({ connections: result });

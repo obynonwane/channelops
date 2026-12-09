@@ -125,10 +125,28 @@ async function checkAndTripCircuitBreaker(
   }
 }
 
+/** Marks the delivery permanently failed, and pauses the channel when it keeps failing. */
+async function giveUp(db: ReturnType<typeof createDb>, job: RetryJob, errStr: string): Promise<void> {
+  const { announcementId, channelId, attemptNumber } = job;
+  await db
+    .update(deliveryLog)
+    .set({ status: 'permanently_failed', error: errStr, attemptCount: attemptNumber })
+    .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channelId)));
+  const ch = await db.query.channels.findFirst({ where: eq(channels.id, channelId), columns: { orgId: true } });
+  if (ch) await checkAndTripCircuitBreaker(db, channelId, ch.orgId, errStr);
+}
+
 export async function processRetry(data: RetryJob): Promise<void> {
   const db = createDb(process.env['DATABASE_URL']!);
   const { announcementId, channelId, env, attemptNumber } = data;
   const { maxAttempts } = await getRetryConfig();
+
+  // A manual retry, or an earlier success, may have settled this delivery since the retry was queued.
+  const delivery = await db.query.deliveryLog.findFirst({
+    where: and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channelId)),
+    columns: { status: true },
+  });
+  if (delivery?.status !== 'failed') return;
 
   // Check circuit breaker before attempting
   const health = await db.query.channelHealth.findFirst({
@@ -154,39 +172,19 @@ export async function processRetry(data: RetryJob): Promise<void> {
   } catch (err) {
     const errStr = errorText(err);
 
-    // Non-retryable: mark permanently_failed immediately regardless of attempt count
     if (isNonRetryable(err)) {
-      await db
-        .update(deliveryLog)
-        .set({ status: 'permanently_failed', error: errStr, attemptCount: attemptNumber })
-        .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channelId)));
+      await giveUp(db, data, errStr);
       console.error(
         `[retry] non-retryable error — permanently_failed ann=${announcementId} ch=${channelId}: ${errStr}`,
       );
-
-      // Get orgId for circuit breaker check
-      const logRow = await db.query.deliveryLog.findFirst({
-        where: and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channelId)),
-      });
-      if (logRow) {
-        const ch = await db.query.channels.findFirst({ where: eq(channels.id, channelId), columns: { orgId: true } });
-        if (ch) await checkAndTripCircuitBreaker(db, channelId, ch.orgId, errStr);
-      }
       return;
     }
 
     const nextAttempt = attemptNumber + 1;
 
     if (nextAttempt > maxAttempts) {
-      await db
-        .update(deliveryLog)
-        .set({ status: 'permanently_failed', error: errStr, attemptCount: attemptNumber })
-        .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channelId)));
+      await giveUp(db, data, errStr);
       console.error(`[retry] permanently_failed ann=${announcementId} ch=${channelId} after ${attemptNumber} attempts`);
-
-      // Check circuit breaker
-      const ch = await db.query.channels.findFirst({ where: eq(channels.id, channelId), columns: { orgId: true } });
-      if (ch) await checkAndTripCircuitBreaker(db, channelId, ch.orgId, errStr);
       return;
     }
 

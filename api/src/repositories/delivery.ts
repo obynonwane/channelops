@@ -90,7 +90,9 @@ export async function getDeliveryWithChannel(db: Db, orgId: string, announcement
   return row && row.announcement.orgId === orgId ? row : undefined;
 }
 
-/** Puts a failed delivery back to pending for a manual retry. False when it was no longer failed, so a double click retries once. */
+export const RETRIABLE_STATUSES = ['failed', 'permanently_failed'];
+
+/** Puts a failed or given-up delivery back to pending for a manual retry. False when it had already moved on, so a double click retries once. */
 export async function resetFailedDelivery(
   db: Db,
   orgId: string,
@@ -104,7 +106,7 @@ export async function resetFailedDelivery(
       and(
         eq(deliveryLog.announcementId, announcementId),
         eq(deliveryLog.channelId, channelId),
-        eq(deliveryLog.status, 'failed'),
+        inArray(deliveryLog.status, RETRIABLE_STATUSES),
         inArray(
           deliveryLog.announcementId,
           db
@@ -116,4 +118,30 @@ export async function resetFailedDelivery(
     )
     .returning({ id: deliveryLog.id });
   return reset.length > 0;
+}
+
+/** Puts a delivery back to failed with a reason, when its retry could not be started. */
+export async function restoreFailedDelivery(
+  db: Db,
+  orgId: string,
+  announcementId: string,
+  channelId: string,
+  error: string,
+) {
+  await db
+    .update(deliveryLog)
+    .set({ status: 'failed', error })
+    .where(
+      and(
+        eq(deliveryLog.announcementId, announcementId),
+        eq(deliveryLog.channelId, channelId),
+        inArray(
+          deliveryLog.announcementId,
+          db
+            .select({ id: announcements.id })
+            .from(announcements)
+            .where(and(eq(announcements.id, announcementId), eq(announcements.orgId, orgId))),
+        ),
+      ),
+    );
 }
