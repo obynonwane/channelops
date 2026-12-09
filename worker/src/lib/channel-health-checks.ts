@@ -59,7 +59,7 @@ export async function checkTelegramChat(botToken: string, chatId: string): Promi
     if (!body) return 'unknown';
     if (body['ok'] === true) return 'healthy';
     const gone = deadTelegramChat(Number(body['error_code'] ?? 0), String(body['description'] ?? ''));
-    return gone ? 'gone' : 'unknown';
+    return gone?.scope === 'channel' ? 'gone' : 'unknown';
   } catch {
     return 'unknown';
   }
