@@ -1,6 +1,6 @@
 import { decryptSecret } from '../db/index.js';
 import { confirmButton, type ReplyMarkup } from '../lib/telegram-edit.js';
-import { deadTelegramChat } from '../lib/send-errors.js';
+import { deadTelegramChat, isDeadChannel } from '../lib/send-errors.js';
 import { attachmentNote, fileNameOf, type SendResult } from '../lib/send-result.js';
 import { sanitizeTelegramHtml, splitTelegramHtml, stripTelegramHtml } from '../lib/telegram-text.js';
 
@@ -155,9 +155,19 @@ export async function sendTelegramMessage(
   const token = encryptedToken ? decryptSecret(encryptedToken) : (process.env['TELEGRAM_BOT_TOKEN'] ?? '');
   const parts = messageParts(payload, branding?.displayName);
 
-  const { messageId, messageIds, notes } = await sendParts(token, chatId, parts, confirmButton(options?.ackToken));
-  const attachments = await sendAttachments(token, chatId, payload.attachmentUrls ?? []);
-  if (attachments) notes.push(attachments);
+  try {
+    const { messageId, messageIds, notes } = await sendParts(token, chatId, parts, confirmButton(options?.ackToken));
+    const attachments = await sendAttachments(token, chatId, payload.attachmentUrls ?? []);
+    if (attachments) notes.push(attachments);
+    return { messageId, messageIds, ...(notes.length > 0 && { note: notes.join(' ') }) };
+  } catch (err) {
+    throw encryptedToken ? err : sharedBotFault(err);
+  }
+}
 
-  return { messageId, messageIds, ...(notes.length > 0 && { note: notes.join(' ') }) };
+/** A 401 on the shared bot is our token failing, not the customer's connection, so it must not revoke theirs. */
+function sharedBotFault(err: unknown): unknown {
+  if (!isDeadChannel(err) || err.scope !== 'connection') return err;
+  console.error('[telegram] the shared bot token was rejected:', err.message);
+  return new Error('Telegram could not send this right now. This is on our side; try again shortly.');
 }

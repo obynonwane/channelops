@@ -81,6 +81,11 @@ describe('checkTelegramChat', () => {
     await expect(checkTelegramChat('TOKEN', '-100')).resolves.toBe('gone');
   });
 
+  it('is unknown when the bot token is rejected, so a bad shared token disconnects no channel', async () => {
+    mockFetch.mockResolvedValueOnce(answer({ ok: false, error_code: 401, description: 'Unauthorized' }));
+    await expect(checkTelegramChat('TOKEN', '-100')).resolves.toBe('unknown');
+  });
+
   it('is unknown for a rate limit or any other answer', async () => {
     mockFetch.mockResolvedValueOnce(answer({ ok: false, error_code: 429, description: 'Too Many Requests' }));
     await expect(checkTelegramChat('TOKEN', '-100')).resolves.toBe('unknown');

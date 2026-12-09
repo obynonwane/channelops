@@ -38,6 +38,12 @@ export function deadTelegramChat(status: number, description: string): DeadChann
       'This Telegram group became a supergroup and has a new address. Connect it again to send here.',
     );
   }
+  if (status === 401) {
+    return new DeadChannelError(
+      'Telegram no longer accepts this bot. Connect Telegram again to send here.',
+      'connection',
+    );
+  }
   if (status === 403 && /kicked|blocked|not a member|deactivated|was deleted/.test(text)) {
     return new DeadChannelError('The bot was removed from this Telegram group or blocked. Add it again to send here.');
   }
