@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { channelHealth, channels, deliveryLog, platformConnections, type createDb } from '../db/index.js';
 import { isDeadChannel } from './send-errors.js';
 import { emitWebhookEvent } from './emit-webhook.js';
@@ -42,16 +42,26 @@ export async function markChannelDisconnected(db: Db, channel: DisconnectedChann
   ).catch(() => {});
 }
 
-/** The rest of a revoked connection's channels cannot send either. They are recorded quietly: the admin already has one notice. */
+/**
+ * The rest of a revoked connection's live channels cannot send either. They are recorded quietly: the admin already
+ * has one notice. Test channels are left out because the health check never looks at them again to bring them back.
+ */
 async function markSiblingsDisconnected(db: Db, channel: DisconnectedChannel): Promise<void> {
   const others = await db.query.channels.findMany({
     where: and(eq(channels.platformConnectionId, channel.platformConnectionId), eq(channels.orgId, channel.orgId)),
-    columns: { id: true },
+    columns: { id: true, env: true },
   });
+  const liveIds = others.filter((c) => c.env === 'live' && c.id !== channel.id).map((c) => c.id);
+  if (liveIds.length === 0) return;
+  const down = await db.query.channelHealth.findMany({
+    where: and(inArray(channelHealth.channelId, liveIds), eq(channelHealth.status, 'disconnected')),
+    columns: { channelId: true },
+  });
+  const alreadyDown = new Set(down.map((h) => h.channelId));
   const now = new Date();
-  const rows = others
-    .filter((c) => c.id !== channel.id)
-    .map((c) => ({ channelId: c.id, status: 'disconnected', lastCheckedAt: now, disconnectedAt: now }));
+  const rows = liveIds
+    .filter((id) => !alreadyDown.has(id))
+    .map((id) => ({ channelId: id, status: 'disconnected', lastCheckedAt: now, disconnectedAt: now }));
   if (rows.length === 0) return;
   await db
     .insert(channelHealth)
@@ -62,7 +72,10 @@ async function markSiblingsDisconnected(db: Db, channel: DisconnectedChannel): P
     });
 }
 
-/** Records a failed send on the delivery. A channel that is gone is also marked disconnected. Returns true when it is gone. */
+/**
+ * Records a failed send on the delivery. A channel that is gone is also marked disconnected, and when the connection's
+ * token is the problem the connection is marked revoked and so are its other live channels. Returns true when it is gone.
+ */
 export async function recordFailedSend(
   db: Db,
   channel: DisconnectedChannel,
