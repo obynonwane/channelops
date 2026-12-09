@@ -21,6 +21,11 @@ vi.mock('../repositories/platform-connections.js', async (importOriginal) => ({
   getPlatformConnectionsByOrg,
 }));
 
+vi.mock('../repositories/channels.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  listChannelSummariesByConnection: async () => [],
+}));
+
 const SECRET = 'CIPHERTEXT-OF-A-SECRET';
 const row = {
   id: 'conn-1',
