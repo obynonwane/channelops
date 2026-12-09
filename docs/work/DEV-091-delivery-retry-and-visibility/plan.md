@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: approved
+status: in-progress
 spec: ./spec.md
 intent: ./intent.md
 author: Claude (for Obinna Johnson)
@@ -60,3 +60,4 @@ Two. PR 1 is the api and has no visible change by itself (a new route and two re
 - Manual: as above, with the local database and screenshots.
 
 ## Deviations log
+- 2026-12-09 (PR 1): PR 1 is the unit branch itself, not a new `feat/dev-091-api-retry` branch, so the intent, spec and plan ship with it; PR 2 branches from `main` after it merges. The retry job carries the channel's own `env` (as the spec's requirement 5 says), not the announcement's. `connection-list-secrets.test.ts` gained a stub for the new channel lookup, in its own commit; its secret assertions are unchanged. A test helper `addTestMember` was added to `helpers/test-org.ts` to create operators, drafters and viewers.
