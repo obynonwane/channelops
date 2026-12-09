@@ -436,6 +436,23 @@ describe('Telegram sender: a chat that is gone', () => {
     expect((err as Error).message).not.toContain('Forbidden');
   });
 
+  it("treats a 401 on an org's own bot as a revoked connection", async () => {
+    mockFetch.mockResolvedValueOnce(answer(401, 'Unauthorized'));
+    const err = await sendTelegramMessage('enc:TOK', '-100', { title: 'T', text: 'hi' }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(DeadChannelError);
+    expect((err as DeadChannelError).scope).toBe('connection');
+    expect((err as Error).message).toBe('Telegram no longer accepts this bot. Connect Telegram again to send here.');
+  });
+
+  it("does not blame a customer's connection when the shared bot gets a 401", async () => {
+    vi.stubEnv('TELEGRAM_BOT_TOKEN', 'SHARED');
+    mockFetch.mockResolvedValueOnce(answer(401, 'Unauthorized'));
+    const err = await sendTelegramMessage(undefined, '-100', { title: 'T', text: 'hi' }).catch((e: unknown) => e);
+    expect(err).not.toBeInstanceOf(DeadChannelError);
+    expect((err as Error).message).toContain('Telegram could not send this right now');
+    vi.unstubAllEnvs();
+  });
+
   it('leaves other Telegram errors as they are', async () => {
     mockFetch.mockResolvedValueOnce(answer(400, 'Bad Request: message is too long'));
     const err = await sendTelegramMessage('enc:TOK', '-100', { title: 'T', text: 'hi' }).catch((e: unknown) => e);
