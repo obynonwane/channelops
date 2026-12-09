@@ -40,6 +40,7 @@ vi.mock('../repositories/delivery.js', () => ({
 
 vi.mock('../repositories/platform-connections.js', () => ({ getPlatformConnection: getConnection }));
 vi.mock('../repositories/credit-accounts.js', () => ({ getCreditBalance: getBalance }));
+vi.mock('../lib/space-access.js', () => ({ canOperateSpace: vi.fn().mockResolvedValue(true) }));
 
 vi.mock('../middleware/org-context.js', () => ({
   orgContext: vi.fn(async (c: { set: (k: string, v: string) => void }, next: () => Promise<void>) => {
