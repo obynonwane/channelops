@@ -2068,23 +2068,6 @@ export default function IntegrationsPage() {
                     reply in the same channel.
                   </p>
                 </div>
-                <div
-                  className="rounded-xl p-3 mb-5 text-xs text-slate-600"
-                  style={{ background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)' }}
-                >
-                  <p className="font-medium text-slate-700 mb-1">WhatsApp message inclusions per plan</p>
-                  <div className="grid grid-cols-2 gap-x-4 gap-y-0.5">
-                    <span>Starter</span>
-                    <span className="text-slate-700">1,000 conversations/mo</span>
-                    <span>Pro</span>
-                    <span className="text-slate-700">3,000 conversations/mo</span>
-                    <span>Growth</span>
-                    <span className="text-slate-700">10,000 conversations/mo</span>
-                    <span>Scale</span>
-                    <span className="text-slate-700">30,000 conversations/mo</span>
-                  </div>
-                  <p className="mt-2">Overage: $0.20 per conversation above plan limit.</p>
-                </div>
                 <div className="flex gap-3">
                   <button
                     onClick={() => setWaModal(false)}
@@ -2249,7 +2232,7 @@ export default function IntegrationsPage() {
             >
               <h3 style={{ fontSize: 16, fontWeight: 600, marginBottom: 4 }}>Select channels to import</h3>
               <p style={{ fontSize: 13, color: 'var(--color-text-secondary)' }}>
-                Only channels you select will be imported toward your plan limit.
+                Only the channels you select will be imported.
               </p>
             </div>
             <div style={{ flex: 1, overflowY: 'auto', padding: '8px 24px' }}>

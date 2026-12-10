@@ -61,7 +61,7 @@ Start them in separate terminals:
 | Database        | PostgreSQL + Drizzle ORM | TypeScript-first ORM, SQL-close, no magic                             |
 | Auth            | Better Auth             | Self-hosted OSS. Sessions, MFA, SSO, org membership. We own the data. |
 | Job queue       | BullMQ + Redis          | Dead-letter queues, per-platform rate limiting, retry logic built in   |
-| Payments        | Stripe                  | Billing tiers, seat metering, trial management, usage overages         |
+| Payments        | `PaymentProvider` interface (Flutterwave first; Stripe or others as adapters) | ChannelOps owns seats, renewals and credits; a provider only takes payments (ADR 0021) |
 | Email           | Resend                  | Invites, approval notifications, scheduled reports                     |
 | Object storage  | Cloudflare R2           | Attachments, exported reports. No egress fees.                         |
 | Structure       | Self-contained apps     | Each app has its own package.json, node_modules, and tsconfig          |
@@ -211,17 +211,17 @@ Full RBAC matrix: SAAS_PRD.md §16.
 
 ---
 
-## Pricing tiers (summary)
+## Pricing (summary)
 
-| Tier       | Channels | Seats | Key limits                                   |
-|------------|----------|-------|----------------------------------------------|
-| Starter    | 20       | 3     | No approval workflow, 1 Space, 1 agent rule  |
-| Pro        | 75       | 10    | Approval workflow, 3 Spaces                  |
-| Growth     | 250      | 25    | White-label subdomain, CRM sync, 10 Spaces   |
-| Scale      | 750      | 75    | SSO, SCIM, agent triggers, unlimited Spaces  |
-| Enterprise | Custom   | Custom| Custom domain, SLA, dedicated infra          |
+One seat-based plan (ADR 0020). Every customer has every feature and pays for seats (people with a login, not deactivated).
+The only limits are seats and credits: no cap on channels, Spaces or team members. Credits (email, SMS, WhatsApp, Line,
+Viber, AI) are held in a wallet for each seat. SSO, SCIM, custom domain and the SLA are Enterprise only. An org's plan is
+`trial`, `seat` or `enterprise`.
 
-Full pricing with feature flags per tier: SAAS_PRD.md §14.
+The price per seat, annual discount, grace days, allowances, credits per send and packs are set by `super_admin` staff in the
+admin app (audited), never in code. Payments go through the `PaymentProvider` interface (ADR 0021).
+
+Full pricing: SAAS_PRD.md §14.1.
 
 ---
 

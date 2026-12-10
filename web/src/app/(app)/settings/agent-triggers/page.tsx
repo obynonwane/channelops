@@ -175,22 +175,6 @@ export default function AgentTriggersPage() {
         </button>
       </div>
 
-      {/* Info banner */}
-      <div
-        className="rounded-lg p-4 mb-6 text-sm"
-        style={{
-          background: 'var(--color-info-light)',
-          border: '1px solid var(--color-border)',
-          color: 'var(--color-text)',
-        }}
-      >
-        Starter plan includes 1 trigger rule.{' '}
-        <a href="/settings/billing" style={{ color: 'var(--color-info)', textDecoration: 'underline' }}>
-          Upgrade to Pro
-        </a>{' '}
-        for unlimited rules.
-      </div>
-
       {/* Newly created success */}
       {newlyCreated && (
         <div

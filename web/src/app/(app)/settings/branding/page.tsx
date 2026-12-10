@@ -3,15 +3,13 @@
 import { useEffect, useState } from 'react';
 import { auth, branding as api, type OrgBranding, type DnsRecord, type CnameDnsRecord } from '../../../../lib/api';
 
-function TelegramBrandingSection({ plan }: { plan?: string | null }) {
-  const growthPlans = ['growth', 'scale', 'enterprise'];
+function TelegramBrandingSection() {
   const [displayName, setDisplayName] = useState('');
   const [aboutText, setAboutText] = useState('');
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
 
   useEffect(() => {
-    if (!plan || !growthPlans.includes(plan)) return;
     fetch('/api/connectors/telegram/branding', { credentials: 'include' })
       .then((r) => r.json() as Promise<{ displayName?: string; aboutText?: string }>)
       .then((d) => {
@@ -19,44 +17,7 @@ function TelegramBrandingSection({ plan }: { plan?: string | null }) {
         setAboutText(d.aboutText ?? '');
       })
       .catch(() => {});
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [plan]);
-
-  if (!plan || !growthPlans.includes(plan))
-    return (
-      <div
-        style={{
-          marginTop: 24,
-          padding: '20px 24px',
-          borderRadius: 10,
-          border: '1px solid var(--color-border)',
-          background: 'var(--color-surface)',
-        }}
-      >
-        <p style={{ fontWeight: 600, fontSize: 14, margin: '0 0 4px' }}>
-          Telegram bot display name{' '}
-          <span
-            style={{
-              fontSize: 11,
-              fontWeight: 500,
-              color: '#C84000',
-              background: 'rgba(200,64,0,0.08)',
-              padding: '2px 7px',
-              borderRadius: 4,
-              marginLeft: 6,
-            }}
-          >
-            Growth+
-          </span>
-        </p>
-        <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: '0 0 12px' }}>
-          Customise the bot's display name and About text shown in Telegram groups.
-        </p>
-        <a href="/settings/billing" style={{ fontSize: 13, color: '#C84000', fontWeight: 600, textDecoration: 'none' }}>
-          Upgrade to Growth →
-        </a>
-      </div>
-    );
+  }, []);
 
   const save = async () => {
     setSaving(true);
@@ -87,7 +48,7 @@ function TelegramBrandingSection({ plan }: { plan?: string | null }) {
     >
       <p style={{ fontWeight: 600, fontSize: 14, margin: '0 0 4px' }}>Telegram bot display name</p>
       <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: '0 0 16px' }}>
-        Shown as the bot name in Telegram groups. Growth+ feature.
+        Shown as the bot name in Telegram groups.
       </p>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <input
@@ -150,7 +111,7 @@ const PLATFORM_ROWS = [
   { platform: 'Telegram', current: '@ChannelOpsBot', upgraded: 'Display name prefixed in messages' },
   { platform: 'Discord', current: 'ChannelOps#0000', upgraded: 'Display name in messages' },
   { platform: 'Teams', current: 'ChannelOps connector', upgraded: 'Display name + logo in cards' },
-  { platform: 'WhatsApp', current: 'Shared virtual number', upgraded: 'Dedicated number (Branded Add-on)' },
+  { platform: 'WhatsApp', current: 'Shared virtual number', upgraded: 'Dedicated number' },
   { platform: 'Email', current: 'noreply@channelops.io', upgraded: 'noreply@yourdomain.com (custom domain)' },
 ];
 
@@ -375,34 +336,6 @@ export default function BrandingPage() {
       <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: '0 0 28px' }}>
         Customise how your organisation appears to partners across every channel.
       </p>
-
-      {/* Plan notice — only shown to orgs not yet on a branding-eligible plan */}
-      {!['growth', 'scale', 'enterprise'].includes(values.plan ?? '') && (
-        <div
-          style={{
-            background: '#FFFBEB',
-            border: '1px solid #FDE68A',
-            borderRadius: 10,
-            padding: '14px 18px',
-            marginBottom: 24,
-            display: 'flex',
-            gap: 12,
-            alignItems: 'flex-start',
-          }}
-        >
-          <span style={{ fontSize: 16, flexShrink: 0 }}>⭐</span>
-          <div>
-            <p style={{ fontSize: 13, fontWeight: 600, color: '#92400E', margin: '0 0 4px' }}>Growth plan and above</p>
-            <p style={{ fontSize: 12, color: '#B45309', margin: 0, lineHeight: 1.6 }}>
-              Custom display name, logo, and email domain are available on Growth, Scale, and Enterprise. Messages
-              currently show as sent from <strong>ChannelOps</strong> on shared infrastructure.{' '}
-              <a href="/settings/billing" style={{ color: '#92400E' }}>
-                Upgrade →
-              </a>
-            </p>
-          </div>
-        </div>
-      )}
 
       <form onSubmit={handleSave}>
         {/* Display name */}
@@ -639,10 +572,7 @@ export default function BrandingPage() {
 
       {/* Email sending domain */}
       <div style={card}>
-        <p style={sectionTitle}>
-          Email sending domain{' '}
-          <span style={{ color: 'var(--color-success)', fontWeight: 500, letterSpacing: 0 }}>Growth+</span>
-        </p>
+        <p style={sectionTitle}>Email sending domain</p>
 
         {values.emailDomain ? (
           <div>
@@ -781,7 +711,7 @@ export default function BrandingPage() {
         )}
       </div>
 
-      <TelegramBrandingSection plan={values.plan ?? null} />
+      <TelegramBrandingSection />
 
       {/* What partners see */}
       <div style={card}>
@@ -793,24 +723,9 @@ export default function BrandingPage() {
                 {row.platform}
               </span>
               <span style={{ flex: 1, color: 'var(--color-text-disabled)' }}>{row.current}</span>
-              <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>→ Growth+: {row.upgraded}</span>
+              <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>→ {row.upgraded}</span>
             </div>
           ))}
-        </div>
-        <div
-          style={{
-            marginTop: 16,
-            padding: '12px 14px',
-            borderRadius: 8,
-            background: 'var(--color-surface-subtle)',
-            border: '1px solid var(--color-border)',
-          }}
-        >
-          <p style={{ fontSize: 12, color: 'var(--color-text-secondary)', margin: 0, lineHeight: 1.6 }}>
-            <strong style={{ color: 'var(--color-text)' }}>Branded Reach Add-on</strong> (Scale · $49/mo): Dedicated
-            WhatsApp number, dedicated SMS number, and custom Telegram bot username. Self-serve, activates within 24
-            hours.
-          </p>
         </div>
       </div>
     </div>

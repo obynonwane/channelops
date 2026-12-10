@@ -11,7 +11,6 @@ type CardItem = {
   iconBg: string;
   title: string;
   description: string;
-  planBadge?: string; // e.g. "Pro", "Scale", "Growth"
 };
 
 type Section = {
@@ -50,7 +49,6 @@ const SECTIONS: Section[] = [
         ),
         title: 'Security & SSO',
         description: 'MFA enforcement, SAML SSO, SCIM provisioning.',
-        planBadge: 'Scale',
       },
       {
         href: '/settings/spaces',
@@ -65,7 +63,6 @@ const SECTIONS: Section[] = [
         ),
         title: 'Spaces',
         description: 'Separate operational areas for different teams.',
-        planBadge: 'Pro',
       },
       {
         href: '/settings/api-keys',
@@ -109,7 +106,6 @@ const SECTIONS: Section[] = [
         ),
         title: 'CRM sync',
         description: 'Import partners from HubSpot, Salesforce, and more.',
-        planBadge: 'Growth',
       },
       {
         href: '/settings/byok',
@@ -122,7 +118,6 @@ const SECTIONS: Section[] = [
         ),
         title: 'Bring your own keys',
         description: 'Use your own Twilio, Meta, or provider credentials.',
-        planBadge: 'Scale',
       },
       {
         href: '/settings/webhooks',
@@ -152,7 +147,6 @@ const SECTIONS: Section[] = [
         ),
         title: 'Branding',
         description: 'Display name, logo, and what partners see from you.',
-        planBadge: 'Growth',
       },
       {
         href: '/settings/whatsapp-templates',
@@ -188,7 +182,6 @@ const SECTIONS: Section[] = [
         ),
         title: 'Approval availability',
         description: 'Set out-of-office status and approval backup.',
-        planBadge: 'Pro',
       },
       {
         href: '/settings/custom-fields',
@@ -212,7 +205,6 @@ const SECTIONS: Section[] = [
         ),
         title: 'Autopilot triggers',
         description: 'Auto-draft announcements from PagerDuty, Datadog and more.',
-        planBadge: 'Scale',
       },
     ],
   },
@@ -229,7 +221,7 @@ const SECTIONS: Section[] = [
             <path d="M4 11h2M9 11h3" />
           </svg>
         ),
-        title: 'Billing & plan',
+        title: 'Billing',
         description: 'Manage your subscription, payment method, and invoices.',
       },
       {
@@ -241,7 +233,7 @@ const SECTIONS: Section[] = [
           </svg>
         ),
         title: 'Usage',
-        description: 'Track channels, announcements, and plan limits.',
+        description: 'Track channels, announcements and team members.',
       },
       {
         href: '/settings/export',
@@ -302,7 +294,6 @@ const SECTIONS: Section[] = [
         ),
         title: 'SMS registration',
         description: '10DLC brand and campaign registration for US SMS.',
-        planBadge: 'Scale',
       },
       {
         href: '/settings/branded-reach',
@@ -314,7 +305,6 @@ const SECTIONS: Section[] = [
         ),
         title: 'Branded Reach',
         description: 'Alphanumeric sender IDs, enhanced email branding, and RCS.',
-        planBadge: 'Scale',
       },
       {
         href: '/settings/dsar',
@@ -329,7 +319,6 @@ const SECTIONS: Section[] = [
         ),
         title: 'Data requests (DSAR)',
         description: 'Export or delete personal data for GDPR / CCPA compliance.',
-        planBadge: 'Pro',
       },
       {
         href: '/settings/legal-hold',
@@ -341,7 +330,6 @@ const SECTIONS: Section[] = [
         ),
         title: 'Legal holds',
         description: 'Preserve records during litigation or regulatory investigations.',
-        planBadge: 'Scale',
       },
       {
         href: '/settings/archive',
@@ -355,7 +343,6 @@ const SECTIONS: Section[] = [
         ),
         title: 'Message archive',
         description: 'Tamper-evident archive of every outbound announcement for compliance.',
-        planBadge: 'Scale',
       },
       {
         href: '/settings/sla',
@@ -368,7 +355,6 @@ const SECTIONS: Section[] = [
         ),
         title: 'SLA tracking',
         description: 'Set response-time targets and get alerted on breaches.',
-        planBadge: 'Pro',
       },
       {
         href: '/settings/scheduled-reports',
@@ -382,7 +368,6 @@ const SECTIONS: Section[] = [
         ),
         title: 'Scheduled reports',
         description: 'Email weekly or monthly delivery summaries to your team.',
-        planBadge: 'Pro',
       },
     ],
   },
@@ -429,22 +414,6 @@ function SettingsCard({ item }: { item: CardItem }) {
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 3 }}>
           <p style={{ fontSize: 13, fontWeight: 600, color: 'var(--color-text)', margin: 0 }}>{item.title}</p>
-          {item.planBadge && (
-            <span
-              style={{
-                fontSize: 10,
-                fontWeight: 600,
-                padding: '1px 6px',
-                borderRadius: 4,
-                background: 'var(--color-brand-light)',
-                color: 'var(--color-brand)',
-                border: '1px solid var(--color-brand-border)',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {item.planBadge}+
-            </span>
-          )}
         </div>
         <p style={{ fontSize: 12, color: 'var(--color-text-secondary)', lineHeight: 1.4, margin: 0 }}>
           {item.description}

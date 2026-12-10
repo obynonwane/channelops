@@ -384,7 +384,7 @@ export default function DocsPage() {
             },
             {
               title: 'Channels',
-              desc: 'A connected Slack workspace, Telegram group, Discord server, or other platform endpoint. Add as many as your plan allows.',
+              desc: 'A connected Slack workspace, Telegram group, Discord server, or other platform endpoint. Add as many as you need.',
             },
             {
               title: 'Spaces',
