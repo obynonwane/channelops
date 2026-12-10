@@ -30,11 +30,13 @@ These are the owner's current thoughts, not decisions. Each one is checked again
 - When the org's payment fails, everything keeps working for an extended grace period (for example 14 days in all, with retries and warning emails to the Owner and Org Admins). After that the account is read-only and sending is stopped on every channel, including the ones that cost nothing per message. Scheduled sends are held and go out when payment clears. Wallet balances are kept and work again when payment is restored.
 - Removing a seat shows the person's scheduled sends and active reminders. The admin gives each one to a named person (default: the admin removing the seat) or cancels it. The new owner's wallet pays for it. If that wallet cannot cover a send when it runs, the send is held and the owner and the Org Admins are told. Drafts stay with their author's name.
 - Payment-failure emails go to the Owner and every Org Admin, one email each with the same link to update the payment method. They cannot be switched off on the notification preferences page.
+- Staff set the commercial numbers in the admin app, with no code change or deploy: the price per seat (monthly and annual), the monthly allowance per seat for each credit type, the price of each credit pack, and the payment grace period. Changing a price creates a new Stripe price for new subscriptions. Current customers keep the price they signed up at unless staff move them on purpose. Every change records who made it, the old and new value, and when. The pricing page shows the same numbers.
 - When a wallet cannot cover a send, the send stops with a plain message that says how many credits are short, the way the SMS check does today.
 
 ## Affected users and systems
 - Users: org owners and admins (buy, move and approve credits), operators (spend credits, request more), partners (not affected).
 - Systems:
+  - admin: price, allowance and pack settings, with an audit record of each change.
   - api: plan checks such as `getOrgPlan` in the connector routes, billing, Stripe checkout and webhooks, the SMS credit balance, a new wallet ledger.
   - worker: sends that spend credits, including scheduled sends, reminders and retries.
   - web: pricing page, billing settings, a team usage screen, the "request credits" prompt, the notification preferences page.
@@ -74,6 +76,9 @@ These are the owner's current thoughts, not decisions. Each one is checked again
 - [ ] When a person asks for credits and the reserve is empty, can an admin take unspent credits back from other seats and give them to the requester? Are credits a person paid for in a top-up protected from being taken back? Owner: Obinna.
 - [x] If the org's payment fails, do the channels that cost nothing per message keep sending? Owner: Obinna. **Answer: an extended grace period where everything works, then read-only for every channel (SAAS_PRD.md section 14.2 read-only rule kept).**
 - [ ] How long is the grace period, and does it apply to monthly plans as well as annual ones? The PRD describes annual failures only. Suggested: 14 days in all. Owner: Obinna.
+- [x] Who sets the price? Owner: Obinna. **Answer: staff set it in the system admin account, not in code.**
+- [ ] Do existing customers keep their signup price when staff change it (suggested), or move to the new one? Is a lower allowance applied from the next month only? Owner: Obinna.
+- [ ] Which staff role may change prices and allowances, and does a change need a second person to approve it? Owner: Obinna.
 - [ ] Does the unit split into several PRs (wallet ledger first, then Stripe, then the web screens)? Owner: Obinna and Claude, in the plan.
 
 ## Acceptance
