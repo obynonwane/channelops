@@ -1,0 +1,151 @@
+---
+stage: plan
+status: approved
+spec: ./spec.md
+intent: ./intent.md
+author: Claude (for Obinna Johnson)
+created: 2026-12-10
+branch: feat/dev-092-seat-based-plan
+---
+
+# Plan: Seat-based plan with per-seat credit wallets
+
+This plan builds the new plan in small steps that each ship on their own. First the wallet ledger, so credits can be counted safely. Then the staff settings, then removing the old plan limits. Then every send spends credits from the right wallet. Then admins can hand credits out and people can ask for them. Then real billing through a payment interface, with Flutterwave as the first provider, and last the customer screens, the credit set-aside and AI credits. Nothing breaks along the way, because there are no customers yet and the old balances are copied into the new wallets.
+
+## Execution detail
+
+### Files that change
+api (migrations in `api/migrations/`, schema in `api/src/db/schema.ts`)
+- `api/migrations/0077_credit_wallets_and_ledger.sql` (new): wallets, ledger, backfill from the four old credit accounts.
+- `api/migrations/0078_credit_settings.sql` (new): credit types, rates, packs, per-org overrides, settings keys.
+- `api/migrations/0079_credit_requests_and_holds.sql` (new): requests and holds.
+- `api/migrations/0080_payer_and_seat_removal.sql` (new): payer columns, removal date, plan value `seat`.
+- `api/migrations/0081_billing_provider_neutral.sql` (new): customers, subscriptions, invoices, billing events, billing settings.
+- `api/migrations/0082_drop_old_plan_and_credit_columns.sql` (new, last PR): remove the old tables and columns once nothing reads them.
+- `api/src/repositories/credit-wallets.ts`, `credit-ledger.ts`, `credit-settings.ts`, `credit-requests.ts`, `credit-holds.ts`, `billing-records.ts` (new): queries, each requiring `orgId`.
+- `api/src/services/credits.ts`, `credit-reset.ts`, `credit-requests.ts`, `seat-removal.ts`, `seats.ts`, `pricing.ts`, `billing.ts`, `can-send.ts` (new); `services/announcement.ts`, `ack-reminders.ts`, `sms-retry.ts`, `wa-credits.ts`, `line-credits.ts`, `viber-credits.ts`, `email-quota.ts` (modified): send paths use the credit service.
+- `api/src/services/payments/provider.ts`, `fake.ts`, `flutterwave.ts` (new): the `PaymentProvider` interface, a fake for tests, and the Flutterwave adapter.
+- `api/src/routes/credits.ts`, `credit-requests.ts`, `pricing.ts` (new); `routes/billing.ts` (rewritten), `team.ts`, `announcements.ts`, `sms-credits.ts`, `whatsapp-credits.ts`, `line-credits.ts`, `viber-credits.ts`, `channels.ts`, `spaces.ts`, `branding.ts`, `archive.ts`, `agent-triggers.ts`, `scim.ts`, `connectors/*` (modified); `routes/admin.ts` (modified): credit settings, rates, packs, overrides, gifts, provider setting, audited.
+- `api/src/middleware/plan-limits.ts`, `repositories/plan-limits.ts` (removed or reduced to the Enterprise-only checks).
+- `api/eslint.config.mjs` (modified): no import of a payment provider outside `services/payments/`.
+- `api/.env.example`, `deploy/backend.env.example` (modified): provider variables.
+
+worker
+- `worker/src/lib/credits.ts` (new, a copy of the spend functions with its own `db`), `lib/notify-org.ts` (add a `mandatory` option), `lib/can-send.ts` (new).
+- `worker/src/processors/channel-dispatch.ts`, `announcement.ts`, `reminder.ts`, `retry.ts`, `ack-poll.ts` (modified): spend credits, check `assertCanSend`, hold instead of fail.
+- `worker/src/processors/credit-reset.ts`, `billing-renewals.ts`, `seat-removals.ts` (new) and `worker/src/index.ts` (schedules).
+- `worker/src/db/schema.ts` (modified): copies of the new tables the worker reads.
+
+web
+- `web/src/app/(app)/settings/billing/page.tsx` (rewritten), `settings/team-usage/page.tsx`, `settings/team/` removal screen (new or modified), `components/RequestCredits.tsx` (new), `settings/usage`, `sms`, `whatsapp-credits`, `line-credits`, `viber-credits`, `branding`, `agent-triggers`, `archive` (modified: remove tier text and hardcoded packs), `components/TrialBanner.tsx`, `web/src/app/pricing/page.tsx` (reads `GET /api/pricing`), `web/src/lib/api.ts`.
+
+admin
+- `admin/src/app/plan-configs/page.tsx` (replaced by price and billing settings), `credit-settings/page.tsx`, `payment-providers/page.tsx` (new), `orgs/` (overrides and gifts).
+
+docs
+- `SAAS_PRD.md` sections 14.1, 14.4, 16.4, 43.7, 47.7, 10.3 and `SAAS_PRD.html` (regenerated); `CLAUDE.md` pricing table and the locked payment line; `docs/adr/0020` and `0021` (flip to Accepted); `deploy/RUNBOOK` section for the provider keys and webhook.
+
+### Order of work
+Each PR starts from an up-to-date `main`. Steps within a PR run in order. Every step ends with the checks for the apps it touches: `npm run typecheck`, `npm run lint` (never raising `--max-warnings`), `npm run format:check`, and `npm test` (api tests with `ALLOW_REMOTE_TEST_DB=1` against the shared test database; the migration round trip on a throwaway local Postgres from the root `docker-compose.yml`, never on the shared one).
+
+**PR 1: wallet ledger (requirements 5 to 9, 13 in part)**
+1. Write failing tests for the credit service: a spend takes the allowance then the top-up, never goes below zero, two spends at once cannot spend the same credits, a refund restores them, every change writes one ledger row. Verify: the tests fail on `main` in the new test files.
+2. Add migration 0077 (wallets, ledger, check constraints, backfill each org's old SMS, WhatsApp, Line and Viber balance into its reserve as top-up). Verify: up, down and up on a throwaway Postgres; `SELECT` shows balances equal the old accounts.
+3. Add the repositories and the `credits` service (spend, refund, transfer, gift, reset period) using a row lock inside one transaction. Verify: step 1 tests pass.
+4. Add the read-only `GET /api/credits` route and its Zod schema. Verify: route test for the org scope (another org's wallet is never returned).
+
+**PR 2: staff settings (requirements 29 to 32 in part)**
+5. Failing tests: only super admin can change a setting, a bad value is refused, each change writes an audit entry with the actor, old and new value. Verify: tests fail.
+6. Migration 0078 with credit types, rates (absorbing the WhatsApp and Viber country rates), packs, per-org overrides and the settings keys. Verify: round trip.
+7. Add the `pricing` service and the admin routes (price, annual discount, allowances, rates, packs, grace days, retry days, alert levels, overrides, gifts) through one audited helper; fix the missing actor in the existing plan-config entry. Verify: step 5 tests pass.
+8. Admin app pages: price and billing, credit settings, org overrides and gifts. Verify: run the admin app and change a value; the audit page shows it.
+
+**PR 3: remove the old limits (requirements 1 to 4, 35)**
+9. Failing tests: connecting a 300th channel, a fourth seat and a second Space succeed; branding, own Telegram bot, archive and agent triggers work on any plan; SSO, SCIM and custom domain still need `enterprise`. Verify: fail on `main`.
+10. Migration 0080 part one (`orgs.plan` value `seat`; no column dropped). Replace the caps and tier gates, add the `seats` service (active users, no deactivated, no pending invites), and remove the tier text from the api messages. Verify: step 9 tests pass.
+11. Web: remove the upgrade banners, the tier text and the hardcoded plan tables from the web pages. Verify: run the web app and open settings, branding, agent triggers and usage in the browser (light mode).
+12. Update `CLAUDE.md` (pricing table, locked payment line) and the PRD sections 14.1, 16.4, 10.3, then regenerate `SAAS_PRD.html`. Verify: `python3 build_prd_html.py` and the `prd-html` CI check.
+
+**PR 4: spend in every send path (requirements 12 to 16)**
+13. Failing tests: each of email, SMS, WhatsApp, Line, Viber debits the payer's wallet once per message at the rate in settings; a provider failure refunds; a short wallet sends nothing, names the credits short and the payer; a scheduled send that comes due while short is held, and the payer and Org Admins are told; a retry is paid by the original payer; an ack-reminder email is paid by the announcement's payer; a test send spends credits. Verify: fail on `main`.
+14. Migration 0080 part two (payer columns, backfill with the creator). Move the credit checks in `announcement.ts` to the credit service and remove the duplicate checks in `wa-credits.ts`, `line-credits.ts`, `viber-credits.ts` and `email-quota.ts`. Verify: api tests for the send path pass.
+15. Replace the worker's SMS charge with the credit service (debit before the provider call, refund on failure) and add debits for the other types and for ack-reminders and reminders. Verify: worker tests for the dispatch and retry paths pass, and the old negative-balance case no longer happens.
+16. Remove the old per-type balance tables from reads (kept in place until PR 12). Verify: `grep` shows no code reads the old `*_credit_accounts` tables outside migrations.
+
+**PR 5: reserve, transfers and requests (requirements 19 to 22)**
+17. Failing tests: only an Org Owner or Org Admin can buy, move or take back; moving allowance keeps the period end; a top-up cannot be taken back; a request creates a count and an email, and approving moves credits from the reserve. Verify: fail.
+18. Migration 0079 part one (requests). Add the request service, the transfer routes and the `credit_request` notification event (a new row on the preferences page and in `notify-org`). Verify: tests pass.
+19. Add the `mandatory` option to `notifyOrgAdmins` (a test proves it ignores the preferences). Verify: worker test.
+
+**PR 6: billing core and the provider interface (requirements 24 to 27, 37 to 40)**
+20. Failing tests with the fake provider: seat added mid-period is charged the remaining share; a removal changes nothing until the period ends; renewal charges the right amount for monthly and annual; a failed charge retries on the configured days, emails the Owner and every Org Admin, and after the grace period sets read-only; payment clears and the held scheduled sends run within an hour; a repeated webhook is handled once; a webhook with a bad signature is refused. Verify: fail.
+21. Migration 0081. Add the `PaymentProvider` interface, the fake, the `billing` service, the daily renewal and retry job, `assertCanSend`, the webhook route and the contract test suite. Add the lint rule that keeps provider names inside `services/payments/`. Verify: step 20 tests and the contract suite pass; lint passes.
+22. Call `assertCanSend` from the api send path, the worker dispatch, reminders, retries and the ack-reminder job. Verify: a test per path shows a read-only org sends nothing on any channel, including Telegram.
+23. Add the admin setting `active_payment_provider`, and a page that shows subscriptions per provider. Verify: a test shows a provider cannot be disabled while it has subscriptions.
+
+**PR 7: Flutterwave adapter (requirements 20, 25, 38, 41)** (starts after the owner has confirmed concerns 9 to 11 with Flutterwave and supplied test keys)
+24. Read the live Flutterwave documentation for the chosen API version and record the endpoints, signature check and test cards in `notes/flutterwave.md`. Verify: the note exists and names the version.
+25. Failing tests that run the contract suite against the Flutterwave adapter with mocked HTTP: checkout that saves a method, a charge on a saved method, a payment-method update, a refund, a good and a bad webhook signature, and a payment confirmed by lookup. Verify: fail.
+26. Implement the adapter and its env variables in each `.env.example`; document the webhook URL in the RUNBOOK. Verify: tests pass; then, with test keys, one real sandbox payment and one failed payment run end to end in a browser and the ledger and invoice rows match.
+
+**PR 8: seats, allowance reset and removal (requirements 10, 11, 17, 18)**
+27. Failing tests: the daily job expires the allowance and sets the new one once per period, even if it runs twice; a new seat gets the full allowance for the current period; a removal asks for an answer for each scheduled send and reminder; at the end of the period the top-ups move to the reserve and the allowance ends. Verify: fail.
+28. Add the reset job, the wallet creation on invite accept, and the removal service, route and job. Verify: tests pass.
+
+**PR 9: customer screens (requirements 32 to 34)**
+29. Build the billing page, the team usage page (admin only), the "Request credits" button, the removal screen, and the pricing page reading `GET /api/pricing`; remove the hardcoded pack lists. Verify: run the web app and walk through buying a pack, requesting credits, approving, and removing a seat, in light mode; check adjacent pages for visual regressions.
+
+**PR 10: set-aside credits (requirement 23)**
+30. Failing tests: scheduling an SMS or WhatsApp send sets credits aside and a send that cannot be covered is refused at scheduling; running, cancelling and reassigning release or move the hold. Verify: fail.
+31. Migration 0079 part two (holds) and the hold logic in the credit service. Verify: tests pass.
+
+**PR 11: AI credits (requirement 5, 12 for AI)**
+32. List every place that calls the AI SDK in api and worker and write it in `notes/ai-call-sites.md`. Verify: the note lists each call site with its model tier.
+33. Failing tests, then charge each call by model tier from the rates setting, refusing it with a plain message when the wallet is short. Verify: tests pass.
+
+**PR 12: cleanup (requirement 35, 36)**
+34. Migration 0082 drops the four old credit tables, the tier rows and the override columns on `orgs`, and the monthly usage counters. Verify: `grep` shows nothing reads them; round trip on a throwaway Postgres.
+35. Flip ADR 0020 and 0021 to Accepted if not done, finish the PRD and `CLAUDE.md` updates, and set this plan to `done`. Verify: the `process` workflow passes.
+
+### Pull requests
+1. Wallet ledger (carries these docs: intent, spec, plan, ADRs). Gate: the credit service tests and the migration round trip.
+2. Staff settings. Gate: audit and role tests, admin run.
+3. Remove old limits, update `CLAUDE.md` and the PRD. Gate: browser check and the `prd-html` check.
+4. Spend in every send path. Gate: send-path tests in api and worker.
+5. Reserve, transfers and requests.
+6. Billing core, provider interface and read-only.
+7. Flutterwave adapter. Gate: the owner's confirmation with Flutterwave and a sandbox payment.
+8. Seats, allowance reset and removal.
+9. Customer screens. Gate: browser walk-through.
+10. Set-aside credits.
+11. AI credits.
+12. Cleanup and final docs.
+
+The order can change if the owner prefers: 7 and 9 depend on 6, and 4 depends on 1 and 2. Every PR is opened, reviewed with `/code-review`, and merged by the owner, one at a time. Each PR is a `feat/` branch from the latest `main`, and PR 1 also carries this unit's branch and documents.
+
+### Risks and mitigations
+- Two sends spending the same credits -> the wallet row lock inside one transaction, the check constraints, and a concurrency test in step 1.
+- A webhook delivered twice, or forged -> signature check on the raw body, a lookup with the provider before giving value, and `billing_events` unique on provider and event id.
+- A send path forgets the credit or read-only check -> `assertCanSend` and the credit service are the only way to send, a test per path, and a grep check in step 16.
+- Large surface and many lint ceilings -> small PRs; complexity and function-length warnings are never raised, new code stays under the limits, and a PR that removes warnings lowers the ceiling.
+- Existing tests rely on plan gates or old balances -> each such test changes in its own commit with a justification in the PR, as the process requires.
+- Flutterwave details unconfirmed -> PR 7 starts only after the checks in concerns 9 to 11 and a read of the live docs (step 24); the interface and the fake provider mean PRs 1 to 6 do not wait.
+- Migration numbering: five numbers are already used twice -> new files start at 0077, and a CI check or the migration runner test proves they replay on an empty database.
+- Allowance reset run twice or missed -> reset by period key, idempotent, with a test that runs it twice and a test that catches up after a missed day.
+- Money in tests -> tests never call a live provider; the one sandbox run in step 26 uses test keys only, and is recorded in the PR.
+
+### Proof
+- Requirements 5 to 9 and 13: credit service tests (step 1) and the migration round trip.
+- Requirements 1 to 4 and 35: step 9 tests and the browser check.
+- Requirements 12 to 16: step 13 tests in api and worker.
+- Requirements 19 to 22: step 17 tests.
+- Requirements 24 to 27 and 37 to 40: step 20 tests and the contract suite.
+- Requirements 25, 38 and 41: step 25 tests and the sandbox run.
+- Requirements 10, 11, 17 and 18: step 27 tests.
+- Requirements 29 to 32: steps 5 and 8, and the pricing page in step 29.
+- Requirement 23 and AI: steps 30 and 33.
+- Manual: run `web`, `api`, `worker` and `admin` locally, buy a pack with the fake provider, spend credits on an SMS send, let the grace period lapse with a test clock, and watch a Telegram send stop in read-only mode and resume on payment.
+
+## Deviations log
+- 2026-12-10 (PR 1): the copy of old SMS, WhatsApp, Line and Viber balances into each org's reserve moves from migration 0077 to the migration of PR 4, the PR that makes the send paths use the wallets. Until then the old routes still change the old tables, so a copy made now would be stale. This changes the spec's data note for 0077.
+- 2026-12-10 (PR 1): `credit_ledger.actor_user_id` has no foreign key, because the append-only trigger would stop a user delete from nulling it. `credit_ledger.allowance_period_end` is added so a refund after the monthly reset does not bring expired allowance back. A spend whose reference already has unrefunded credits is treated as paid, so a retried send is not charged twice. All three come from the code review of PR 1.
