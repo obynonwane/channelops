@@ -73,8 +73,9 @@ async function chargeNudge(
       reference: `nudge:${ack.id}:${ack.nudgeCount + 1}`,
     });
   } catch (err) {
-    if (err instanceof NotEnoughCredits) return 'short' as const;
-    throw err;
+    // One nudge that cannot be priced or charged must not stop the poll for every other organisation.
+    if (!(err instanceof NotEnoughCredits)) console.error('[ack-poll] could not charge a nudge:', err);
+    return 'short' as const;
   }
 }
 

@@ -27,7 +27,7 @@ END $$;
 
 -- DOWN
 UPDATE credit_wallets w
-SET topup_balance = w.topup_balance - l.total, updated_at = now()
+SET topup_balance = GREATEST(0, w.topup_balance - l.total), updated_at = now()
 FROM (
   SELECT wallet_id, sum(amount) AS total FROM credit_ledger WHERE reference = 'legacy_balance' GROUP BY wallet_id
 ) l

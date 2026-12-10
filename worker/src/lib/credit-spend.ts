@@ -1,5 +1,5 @@
 import { and, eq } from 'drizzle-orm';
-import { creditRates, deliveryLog, getSystemSetting, users, type createDb } from '../db/index.js';
+import { creditRates, deliveryLog, systemSettings, users, type createDb } from '../db/index.js';
 import { phoneToCountryCode } from './phone-country.js';
 import { refundCredits, spendCredits } from './credit-wallet.js';
 
@@ -30,6 +30,8 @@ export type ChargeInput = {
   ownAccount?: boolean;
   category?: string | null;
   reference: string;
+  /** The switch, when the caller has already read it, so one send reads it once. */
+  enforced?: boolean;
 };
 
 async function rateFor(db: Db, type: string, country: string, category: string): Promise<number | null> {
@@ -55,9 +57,13 @@ function categoryOf(platform: string, given: string | null | undefined): string 
   return FALLBACK_CATEGORY;
 }
 
-/** True once staff have switched credits on. */
-export async function creditsEnforced(): Promise<boolean> {
-  return (await getSystemSetting('credits_enforced')) === 'true';
+/** True once staff have switched credits on. A failed read throws, so the job retries instead of sending for free. */
+export async function creditsEnforced(db: Db): Promise<boolean> {
+  const row = await db.query.systemSettings.findFirst({
+    where: eq(systemSettings.key, 'credits_enforced'),
+    columns: { value: true },
+  });
+  return row?.value === 'true';
 }
 
 async function priceOf(db: Db, input: ChargeInput): Promise<number> {
@@ -76,7 +82,7 @@ async function priceOf(db: Db, input: ChargeInput): Promise<number> {
 export async function chargeMessage(db: Db, input: ChargeInput): Promise<Charge | null> {
   const type = input.platform;
   if (!(type in LABELS) || (type === 'sms' && input.ownAccount)) return null;
-  if (!(await creditsEnforced())) return null;
+  if (!(input.enforced ?? (await creditsEnforced(db)))) return null;
 
   const amount = await priceOf(db, input);
   const userId = input.send.payerUserId ?? input.send.createdBy;

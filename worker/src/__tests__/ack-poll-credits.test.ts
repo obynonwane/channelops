@@ -93,6 +93,13 @@ describe('ack nudge credits', () => {
     expect(h.refund).toHaveBeenCalledTimes(1);
   });
 
+  it('skips a nudge that cannot be charged for another reason, instead of stopping the poll', async () => {
+    arrange();
+    h.charge.mockRejectedValue(new Error('No credit price is set for email sends.'));
+    await expect(processAckPoll()).resolves.toBeUndefined();
+    expect(h.sendEmail).not.toHaveBeenCalled();
+  });
+
   it('sends no nudge when the payer is short', async () => {
     arrange();
     h.charge.mockRejectedValue(new NotEnoughCredits('Not enough email credits.'));

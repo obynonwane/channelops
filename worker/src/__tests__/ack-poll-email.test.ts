@@ -9,6 +9,10 @@ const mockSendEmail = vi.fn();
 
 vi.mock('../services/mailer.js', () => ({ sendEmail: mockSendEmail }));
 vi.mock('../lib/emit-webhook.js', () => ({ emitWebhookEvent: vi.fn().mockResolvedValue(undefined) }));
+vi.mock('../lib/credit-spend.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/credit-spend.js')>()),
+  chargeMessage: vi.fn().mockResolvedValue(null),
+}));
 vi.mock('../lib/notify-org.js', () => ({ notifyOrgAdmins: vi.fn().mockResolvedValue(undefined) }));
 vi.mock('../senders/discord.js', () => ({ pollDiscordReactions: vi.fn().mockResolvedValue({ hasAck: false }) }));
 

@@ -415,6 +415,9 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
         continue;
       }
 
+      // The provider has accepted the message: a failed write below must not refund it.
+      charge = null;
+
       await db
         .update(deliveryLog)
         .set(sentUpdate(messageId, note, messageIds))

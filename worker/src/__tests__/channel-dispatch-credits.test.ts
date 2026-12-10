@@ -137,6 +137,14 @@ describe('channel-dispatch credits', () => {
     expect(h.refund).toHaveBeenCalledTimes(1);
   });
 
+  it('does not refund a message the provider already accepted when a later write fails', async () => {
+    arrange(emailRows());
+    h.set.mockReturnValue({ where: vi.fn().mockRejectedValue(new Error('db write failed')) });
+    await expect(processChannelDispatch(job)).rejects.toThrow('db write failed');
+    expect(h.sendEmail).toHaveBeenCalledTimes(1);
+    expect(h.refund).not.toHaveBeenCalled();
+  });
+
   it('sends nothing when the wallet is short, and records the plain reason on the delivery row', async () => {
     arrange(emailRows());
     h.charge.mockRejectedValue(new NotEnoughCredits('Not enough email credits: short by 1.'));

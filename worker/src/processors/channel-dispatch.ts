@@ -280,8 +280,9 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
   }
 
   let charge: Charge | null = null;
-  const pay = (ownAccount = false) =>
+  const pay = (ownAccount = false, enforced?: boolean) =>
     chargeMessage(db, {
+      ...(enforced !== undefined && { enforced }),
       send: announcement,
       platform: channel.platform,
       externalId: channel.externalId,
@@ -413,9 +414,9 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
         });
         if (!smsNum) throw new Error('No active SMS number. Activate SMS in Settings → SMS.');
 
-        const enforced = await creditsEnforced();
+        const enforced = await creditsEnforced(db);
         const legacyAccount = enforced ? null : await requireLegacySmsBalance(db, announcement.orgId);
-        if (enforced) charge = await pay();
+        if (enforced) charge = await pay(false, true);
 
         const platformSid = process.env['TWILIO_ACCOUNT_SID'] ?? '';
         const platformToken = process.env['TWILIO_AUTH_TOKEN'] ?? '';
@@ -498,6 +499,9 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
         .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channelId)));
       return;
     }
+
+    // The provider has accepted the message: a failed write below must not refund it.
+    charge = null;
 
     await db
       .update(deliveryLog)

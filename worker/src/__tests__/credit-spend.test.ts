@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { findRate, findUser, setting, spend, refund } = vi.hoisted(() => ({
+const { findRate, findUser, findSetting, spend, refund } = vi.hoisted(() => ({
   findRate: vi.fn(),
   findUser: vi.fn(),
-  setting: vi.fn(),
+  findSetting: vi.fn(),
   spend: vi.fn(),
   refund: vi.fn(),
 }));
@@ -11,19 +11,26 @@ const { findRate, findUser, setting, spend, refund } = vi.hoisted(() => ({
 vi.mock('../db/index.js', () => ({
   creditRates: {},
   users: {},
-  getSystemSetting: setting,
+  deliveryLog: {},
+  systemSettings: {},
 }));
 vi.mock('../lib/credit-wallet.js', () => ({ spendCredits: spend, refundCredits: refund }));
 
 import { chargeMessage, creditsEnforced, NotEnoughCredits, refundMessage } from '../lib/credit-spend.js';
 
-const db = { query: { creditRates: { findFirst: findRate }, users: { findFirst: findUser } } } as never;
+const db = {
+  query: {
+    creditRates: { findFirst: findRate },
+    users: { findFirst: findUser },
+    systemSettings: { findFirst: findSetting },
+  },
+} as never;
 const send = { orgId: 'org-1', createdBy: 'creator', payerUserId: 'payer' };
 const email = { send, platform: 'email', externalId: 'a@b.co', reference: 'send:1:2' };
 
 beforeEach(() => {
   vi.clearAllMocks();
-  setting.mockResolvedValue('true');
+  findSetting.mockResolvedValue({ value: 'true' });
   findRate.mockResolvedValue({ creditsPerSend: 1 });
   spend.mockResolvedValue({ ok: true });
   findUser.mockResolvedValue({ name: 'Pat Payer' });
@@ -31,16 +38,30 @@ beforeEach(() => {
 
 describe('creditsEnforced', () => {
   it('reads the staff switch', async () => {
-    setting.mockResolvedValue('false');
-    expect(await creditsEnforced()).toBe(false);
-    setting.mockResolvedValue('true');
-    expect(await creditsEnforced()).toBe(true);
+    findSetting.mockResolvedValue({ value: 'false' });
+    expect(await creditsEnforced(db)).toBe(false);
+    findSetting.mockResolvedValue({ value: 'true' });
+    expect(await creditsEnforced(db)).toBe(true);
+  });
+});
+
+describe('creditsEnforced read failures', () => {
+  it('throws instead of treating a failed read as credits off', async () => {
+    findSetting.mockRejectedValue(new Error('connection lost'));
+    await expect(creditsEnforced(db)).rejects.toThrow('connection lost');
+    await expect(chargeMessage(db, email)).rejects.toThrow('connection lost');
+  });
+
+  it('uses the switch the caller already read, without reading it again', async () => {
+    findSetting.mockRejectedValue(new Error('would be read again'));
+    expect(await chargeMessage(db, { ...email, enforced: true })).not.toBeNull();
+    expect(await chargeMessage(db, { ...email, enforced: false })).toBeNull();
   });
 });
 
 describe('chargeMessage', () => {
   it('charges nothing while credits are not switched on', async () => {
-    setting.mockResolvedValue('false');
+    findSetting.mockResolvedValue({ value: 'false' });
     expect(await chargeMessage(db, email)).toBeNull();
     expect(spend).not.toHaveBeenCalled();
   });
