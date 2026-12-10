@@ -1784,6 +1784,59 @@ export const creditLedger = pgTable(
   ],
 );
 
+// ─── CREDIT SETTINGS (staff-set) ─────────────────────────────────────────────
+
+export const creditTypes = pgTable('credit_types', {
+  creditType: text('credit_type').primaryKey(),
+  allowancePerSeatMonthly: integer('allowance_per_seat_monthly').notNull().default(0),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const creditRates = pgTable(
+  'credit_rates',
+  {
+    creditType: text('credit_type')
+      .notNull()
+      .references(() => creditTypes.creditType),
+    country: text('country').notNull(),
+    category: text('category').notNull(),
+    creditsPerSend: integer('credits_per_send').notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.creditType, t.country, t.category] })],
+);
+
+export const creditPacks = pgTable('credit_packs', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  creditType: text('credit_type')
+    .notNull()
+    .references(() => creditTypes.creditType),
+  name: text('name').notNull(),
+  credits: integer('credits').notNull(),
+  priceCents: integer('price_cents').notNull(),
+  active: boolean('active').notNull().default(true),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const orgCreditOverrides = pgTable(
+  'org_credit_overrides',
+  {
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    creditType: text('credit_type')
+      .notNull()
+      .references(() => creditTypes.creditType),
+    allowancePerSeat: integer('allowance_per_seat').notNull(),
+    reason: text('reason').notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    setBy: text('set_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.creditType] })],
+);
+
 // ─── WHATSAPP CREDITS ─────────────────────────────────────────────────────────
 
 export const waCreditAccounts = pgTable(

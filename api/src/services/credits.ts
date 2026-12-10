@@ -68,7 +68,7 @@ export type GrantOptions = Owner & {
 };
 
 /** Adds credits to one bucket of a wallet (the organisation reserve when userId is null) and returns that bucket's new balance. */
-export async function grantCredits(db: Db, options: GrantOptions): Promise<number> {
+export async function grantCredits(db: Db | Tx, options: GrantOptions): Promise<number> {
   assertWholeAmount(options.amount);
   if (options.userId === null && options.bucket === 'allowance') {
     throw new Error('The organisation reserve holds top-up credits only');

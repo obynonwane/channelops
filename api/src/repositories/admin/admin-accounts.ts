@@ -2,6 +2,7 @@ import { createHash } from 'crypto';
 import { and, desc, eq, gte, isNull, sql } from 'drizzle-orm';
 import { adminAuditLog, adminSessions, adminUsers } from '../../db/index.js';
 import type { Db } from '../../db/index.js';
+import type { Tx } from '../credit-wallets.js';
 
 // Staff queries: the admin panel's own accounts, sessions and audit log. They belong to no organisation.
 
@@ -204,7 +205,7 @@ export async function deactivateAdminUser(db: Db, id: string) {
   await db.update(adminUsers).set({ deactivatedAt: new Date() }).where(eq(adminUsers.id, id));
 }
 
-export async function appendAdminAudit(db: Db, values: typeof adminAuditLog.$inferInsert) {
+export async function appendAdminAudit(db: Db | Tx, values: typeof adminAuditLog.$inferInsert) {
   await db.insert(adminAuditLog).values(values);
 }
 
