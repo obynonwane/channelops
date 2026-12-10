@@ -1,6 +1,6 @@
 # 0021. Payments go through a provider interface, and ChannelOps owns the subscription logic
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-10
 - Issue: #257
 

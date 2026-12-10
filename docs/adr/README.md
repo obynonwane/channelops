@@ -66,5 +66,5 @@ where the original did not name one.
 - [0017. Repositories own the queries, and tenant scope is a required argument](0017-repositories-own-queries-and-tenant-scope.md): Accepted
 - [0018. Function length, nesting, parameters, cognitive complexity and copied code are limited in CI](0018-limit-function-length-and-related-smells.md): Accepted
 - [0019. Images are built alongside the checks and given their real tags only after the checks pass](0019-images-are-built-with-the-checks-and-tagged-after-them.md): Proposed
-- [0020. One seat-based plan, with credits held in a wallet for each seat](0020-seat-based-plan-with-per-seat-credit-wallets.md): Proposed
-- [0021. Payments go through a provider interface, and ChannelOps owns the subscription logic](0021-payments-go-through-a-provider-interface.md): Proposed
+- [0020. One seat-based plan, with credits held in a wallet for each seat](0020-seat-based-plan-with-per-seat-credit-wallets.md): Accepted
+- [0021. Payments go through a provider interface, and ChannelOps owns the subscription logic](0021-payments-go-through-a-provider-interface.md): Accepted

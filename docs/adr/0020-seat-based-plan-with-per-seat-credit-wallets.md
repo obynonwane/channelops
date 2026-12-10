@@ -1,6 +1,6 @@
 # 0020. One seat-based plan, with credits held in a wallet for each seat
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-10
 - Issue: #257
 
