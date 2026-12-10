@@ -34,7 +34,7 @@ const archiveSettingsPatchSchema = z.object({
   s3Prefix: z.string().max(255).nullable().optional(),
 });
 
-// PATCH /api/archive/settings — update archive config (Scale+ only)
+// PATCH /api/archive/settings — update archive config
 archiveRoute.patch('/settings', zValidator('json', archiveSettingsPatchSchema), async (c) => {
   const orgId = c.get('orgId');
   const body = c.req.valid('json');
@@ -42,10 +42,6 @@ archiveRoute.patch('/settings', zValidator('json', archiveSettingsPatchSchema), 
 
   const org = await getOrg(db, orgId);
   if (!org) return c.json({ error: 'Org not found' }, 404);
-  const plan = (org.plan ?? 'starter') as string;
-  if (!['scale', 'enterprise'].includes(plan)) {
-    return c.json({ error: 'Message archive is available on Scale and Enterprise plans.' }, 403);
-  }
 
   await updateArchiveSettings(db, orgId, {
     ...(body.enabled !== undefined && { archiveEnabled: body.enabled }),

@@ -14,7 +14,7 @@
     "migrate:prod": "node dist/db/migrate.js up",
     "test": "vitest run",
     "test:watch": "vitest",
-    "lint": "eslint . --max-warnings 107",
+    "lint": "eslint . --max-warnings 105",
     "format": "prettier --write \"src/**/*.{ts,tsx}\"",
     "format:check": "prettier --check \"src/**/*.{ts,tsx}\"",
     "duplicates": "../tools/jscpd/node_modules/.bin/jscpd"

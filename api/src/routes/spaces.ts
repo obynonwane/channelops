@@ -8,7 +8,6 @@ import { getUserInOrg, getUserOrgRole, listOrgUsers } from '../repositories/user
 import { isOrgOwner } from '../lib/space-access.js';
 import { requireOrgAdmin, requireSpaceManager, requireSpaceUpdateAccess } from '../middleware/space-access.js';
 import { orgContext } from '../middleware/org-context.js';
-import { checkSpaceLimit } from '../middleware/plan-limits.js';
 import {
   createSpace,
   createSpaceMember,
@@ -81,12 +80,6 @@ spacesRoute.post(
     const { userId, orgId } = { userId: c.get('userId'), orgId: c.get('orgId') };
     const { name, description } = c.req.valid('json');
     const db = getDb();
-
-    try {
-      await checkSpaceLimit(db, orgId);
-    } catch (err) {
-      return c.json({ error: String(err) }, 402);
-    }
 
     try {
       const space = await createSpace(db, {

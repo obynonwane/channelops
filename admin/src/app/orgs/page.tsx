@@ -71,12 +71,15 @@ type ImpersonateResult = {
 
 const PLAN_BADGES: Record<string, { bg: string; label: string }> = {
   trial: { bg: '#9ca3af', label: 'Trial' },
+  seat: { bg: '#06b6d4', label: 'Seat' },
   starter: { bg: '#3b82f6', label: 'Starter' },
   pro: { bg: '#8b5cf6', label: 'Pro' },
   growth: { bg: '#10b981', label: 'Growth' },
   scale: { bg: '#f59e0b', label: 'Scale' },
   enterprise: { bg: '#C84000', label: 'Enterprise' },
 };
+
+const ASSIGNABLE_PLANS = ['trial', 'seat', 'enterprise'];
 
 const PAUSE_TYPES = [
   { value: 'whatsapp_pending', label: 'WhatsApp approval pending' },
@@ -308,7 +311,8 @@ export default function OrgsPage() {
     setSaving(true);
     setActionMsg('');
     try {
-      const body: Record<string, unknown> = { plan: patchPlan };
+      const body: Record<string, unknown> = {};
+      if (patchPlan !== selected.plan) body['plan'] = patchPlan;
       if (superAdmin) {
         if (overrides.channels !== '') body['planOverrideChannels'] = Number(overrides.channels) || null;
         if (overrides.seats !== '') body['planOverrideSeats'] = Number(overrides.seats) || null;
@@ -864,11 +868,13 @@ export default function OrgsPage() {
                     fontSize: 13,
                   }}
                 >
-                  {Object.entries(PLAN_BADGES).map(([p, b]) => (
-                    <option key={p} value={p}>
-                      {b.label}
-                    </option>
-                  ))}
+                  {Object.entries(PLAN_BADGES)
+                    .filter(([p]) => ASSIGNABLE_PLANS.includes(p) || p === selected.plan)
+                    .map(([p, b]) => (
+                      <option key={p} value={p}>
+                        {b.label}
+                      </option>
+                    ))}
                 </select>
               </div>
 

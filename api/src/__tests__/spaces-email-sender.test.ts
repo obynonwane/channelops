@@ -61,9 +61,6 @@ vi.mock('../repositories/spaces.js', async (importOriginal) => ({
   listSpacesForUser: vi.fn(),
   createSpace: vi.fn(),
 }));
-vi.mock('../middleware/plan-limits.js', () => ({
-  checkSpaceLimit: vi.fn(),
-}));
 
 // ── import after mocks ────────────────────────────────────────────────────────
 

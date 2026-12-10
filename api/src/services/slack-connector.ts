@@ -83,7 +83,7 @@ export async function exchangeSlackCode(db: Db, code: string, orgId: string): Pr
   return { connectionId: connection.id };
 }
 
-/** List channels in a Slack workspace without writing to DB (for plan-limited selection UI). */
+/** List channels in a Slack workspace without writing to DB (for the selection UI). */
 export async function listSlackChannels(
   token: string,
 ): Promise<Array<{ id: string; name: string; is_member: boolean; is_private: boolean; is_ext_shared: boolean }>> {

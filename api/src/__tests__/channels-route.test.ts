@@ -20,7 +20,6 @@ const mockAssignment = { id: 'asgn-1', channelId: 'ch-1', spaceId: 'space-1', is
 const getChannelsByOrg = vi.fn();
 const getChannelsBySpace = vi.fn();
 const assignChannelToSpace = vi.fn();
-const checkChannelLimit = vi.fn().mockResolvedValue(undefined);
 
 vi.mock('../repositories/channels.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -28,7 +27,6 @@ vi.mock('../repositories/channels.js', async (importOriginal) => ({
   getChannelsBySpace,
   assignChannelToSpace,
 }));
-vi.mock('../middleware/plan-limits.js', () => ({ checkChannelLimit }));
 
 const db = {
   query: {
@@ -104,18 +102,6 @@ describe('POST /api/channels/:channelId/assign', () => {
       body: JSON.stringify({ spaceId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', isPrimary: true }),
     });
     expect(res.status).toBe(201);
-    expect(checkChannelLimit).toHaveBeenCalled();
-  });
-
-  it('returns 402 when channel limit is exceeded', async () => {
-    checkChannelLimit.mockRejectedValueOnce(new Error('Channel limit exceeded'));
-    const app = await buildApp();
-    const res = await app.request('/api/channels/ch-1/assign', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ spaceId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', isPrimary: true }),
-    });
-    expect(res.status).toBe(402);
   });
 });
 

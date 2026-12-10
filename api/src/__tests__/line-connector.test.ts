@@ -31,10 +31,6 @@ vi.mock('../repositories/channels.js', () => ({
   upsertChannel: vi.fn().mockResolvedValue({ id: 'chan-line-1' }),
 }));
 
-vi.mock('../repositories/plan-limits.js', () => ({
-  assertChannelLimit: vi.fn().mockResolvedValue(undefined),
-}));
-
 vi.mock('../services/monitoring.js', () => ({
   ingestMessage: vi.fn().mockResolvedValue(undefined),
 }));

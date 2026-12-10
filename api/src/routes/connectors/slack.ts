@@ -23,7 +23,6 @@ import {
   disconnectSlackConnection,
 } from '../../services/slack-connector.js';
 import { getPlatformConnectionsByOrg, getPlatformConnection } from '../../repositories/platform-connections.js';
-import { assertChannelLimit, countOrgChannels, getOrgPlan, getChannelLimit } from '../../repositories/plan-limits.js';
 import type { HonoEnv } from '../../hono-types.js';
 import { webAppUrl } from '../../lib/web-url.js';
 import { consumeOAuthState, generateOAuthState } from '../../lib/oauth-state.js';
@@ -106,23 +105,11 @@ slackRoute.post('/connections/:id/sync', orgContext, async (c) => {
   const meta = connection.meta as Record<string, string> | null;
   if (!meta?.['token']) return c.json({ error: 'No token on connection' }, 400);
 
-  // Compute how many slots remain within the plan limit.
-  const plan = await getOrgPlan(db, orgId);
-  const limit = await getChannelLimit(db, plan);
-  const current = await countOrgChannels(db, orgId);
-  const remaining = limit === -1 ? undefined : Math.max(0, limit - current);
-
-  const result = await syncSlackChannels(
-    db,
-    connectionId,
-    orgId,
-    meta['token'],
-    remaining !== undefined ? { limit: remaining } : undefined,
-  );
+  const result = await syncSlackChannels(db, connectionId, orgId, meta['token']);
   return c.json(result);
 });
 
-// List available channels in a workspace (for plan-limited selection UI).
+// List available channels in a workspace (for the selection UI).
 slackRoute.get('/connections/:id/channels', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const connectionId = c.req.param('id');
@@ -139,7 +126,7 @@ slackRoute.get('/connections/:id/channels', orgContext, async (c) => {
   return c.json({ channels: slackChannels });
 });
 
-// Import specific selected channels (for plan-limited flow).
+// Import specific selected channels.
 slackRoute.post(
   '/connections/:id/channels',
   orgContext,
@@ -149,12 +136,6 @@ slackRoute.post(
     const connectionId = c.req.param('id');
     const { channelIds } = c.req.valid('json');
     const db = getDb();
-
-    try {
-      await assertChannelLimit(db, orgId, channelIds.length);
-    } catch (err) {
-      return c.json({ error: String(err) }, 402);
-    }
 
     const connection = await getPlatformConnection(db, connectionId, orgId);
     if (!connection) return c.json({ error: 'Connection not found' }, 404);

@@ -252,7 +252,7 @@ export default function BrandedReachPage() {
               color: 'var(--color-brand)',
             }}
           >
-            Add-on · Scale+
+            Add-on
           </span>
         </div>
         <p style={{ margin: 0, fontSize: 14, color: 'var(--color-text-secondary)', lineHeight: 1.6 }}>

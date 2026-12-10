@@ -33,10 +33,6 @@ vi.mock('../repositories/channels.js', () => ({
   upsertChannel: vi.fn().mockResolvedValue({ id: 'chan-rc-1' }),
 }));
 
-vi.mock('../repositories/plan-limits.js', () => ({
-  assertChannelLimit: vi.fn().mockResolvedValue(undefined),
-}));
-
 import { connectRocketchatServer } from '../services/rocketchat-connector.js';
 import { createPlatformConnection } from '../repositories/platform-connections.js';
 import { upsertChannel } from '../repositories/channels.js';

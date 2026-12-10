@@ -20,7 +20,6 @@ import {
 import { getSpace } from '../../repositories/spaces.js';
 import { canManageSpace } from '../../lib/space-access.js';
 import { getUserContact } from '../../repositories/users.js';
-import { getOrgPlan } from '../../repositories/plan-limits.js';
 import { orgContext } from '../../middleware/org-context.js';
 import { requireConnectorAdmin } from '../../middleware/space-access.js';
 import {
@@ -288,22 +287,17 @@ telegramRoute.get('/setup-webhook', async (c) => {
   }
 });
 
-// ── GET /branding — fetch bot branding (Growth+ plan) ─────────────────────────
+// ── GET /branding — fetch bot branding ─────────────────────────
 telegramRoute.get('/branding', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
-
-  const plan = await getOrgPlan(db, orgId);
-  if (!['growth', 'scale', 'enterprise'].includes(plan)) {
-    return c.json({ error: 'Bot branding requires the Growth plan or higher.' }, 403);
-  }
 
   const conn = await findConnectionForPlatform(db, orgId, 'telegram');
   const meta = (conn?.meta ?? {}) as Record<string, string>;
   return c.json({ displayName: meta['brandDisplayName'] ?? '', aboutText: meta['brandAboutText'] ?? '' });
 });
 
-// ── PATCH /branding — update bot branding (Growth+ plan) ──────────────────────
+// ── PATCH /branding — update bot branding ──────────────────────
 telegramRoute.patch(
   '/branding',
   orgContext,
@@ -312,11 +306,6 @@ telegramRoute.patch(
     const orgId = c.get('orgId');
     const { displayName, aboutText } = c.req.valid('json');
     const db = getDb();
-
-    const plan = await getOrgPlan(db, orgId);
-    if (!['growth', 'scale', 'enterprise'].includes(plan)) {
-      return c.json({ error: 'Bot branding requires the Growth plan or higher.' }, 403);
-    }
 
     const conn = await findConnectionForPlatform(db, orgId, 'telegram');
     const ownToken = ownBotTokenOf(conn?.meta);
@@ -341,7 +330,7 @@ telegramRoute.patch(
   },
 );
 
-// ── POST /connect-custom-bot — Scale/Enterprise only custom bot token ──────────
+// ── POST /connect-custom-bot — connect the organisation's own bot token ───────
 telegramRoute.post(
   '/connect-custom-bot',
   orgContext,
@@ -351,11 +340,6 @@ telegramRoute.post(
     const orgId = c.get('orgId');
     const { botToken } = c.req.valid('json');
     const db = getDb();
-
-    const plan = await getOrgPlan(db, orgId);
-    if (!['scale', 'enterprise'].includes(plan)) {
-      return c.json({ error: 'Custom bot tokens require the Scale or Enterprise plan.' }, 403);
-    }
 
     const result = await connectCustomBot(db, orgId, botToken);
     if (!result.ok) return c.json({ error: result.error }, result.status);

@@ -15,7 +15,6 @@ vi.mock('../middleware/org-context.js', () => ({
     await next();
   },
 }));
-vi.mock('../middleware/plan-limits.js', () => ({ checkSeatLimit: vi.fn() }));
 vi.mock('../services/invite-email.js', () => ({ sendInviteEmail }));
 vi.mock('../repositories/orgs.js', async (importOriginal) => ({ ...(await importOriginal<object>()), getOrg }));
 vi.mock('../repositories/users.js', async (importOriginal) => ({ ...(await importOriginal<object>()), getUserById }));

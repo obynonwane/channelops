@@ -32,10 +32,6 @@ vi.mock('../repositories/channels.js', () => ({
   upsertChannel: vi.fn().mockResolvedValue({ id: 'chan-gchat-1' }),
 }));
 
-vi.mock('../repositories/plan-limits.js', () => ({
-  assertChannelLimit: vi.fn().mockResolvedValue(undefined),
-}));
-
 import { addGoogleChatWebhook } from '../services/google-chat-connector.js';
 import { createPlatformConnection } from '../repositories/platform-connections.js';
 import { upsertChannel } from '../repositories/channels.js';

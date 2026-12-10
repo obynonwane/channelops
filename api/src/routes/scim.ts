@@ -24,7 +24,6 @@ import {
   listOrgUsers,
   updateOrgUser,
 } from '../repositories/users.js';
-import { checkSeatLimit } from '../middleware/plan-limits.js';
 
 export const scimRoute = new Hono();
 
@@ -151,13 +150,6 @@ scimRoute.post('/', async (c) => {
   // Get the org's default space for automatic membership
   const org = await getOrg(db, orgId);
   if (!org) return c.json(scimError(404, 'Organisation not found'), 404);
-
-  // Enforce seat limits before creating a new user
-  try {
-    await checkSeatLimit(db, orgId);
-  } catch (err) {
-    return c.json(scimError(403, String(err)), 403);
-  }
 
   // Create a placeholder user record. They'll complete sign-in via SSO.
   // We insert into users with no password (SSO-only) — BA account created on first SSO login.

@@ -25,6 +25,7 @@ import {
 } from '../repositories/billing.js';
 import { orgContext } from '../middleware/org-context.js';
 import type { HonoEnv } from '../hono-types.js';
+import { getOrgPlan } from '../repositories/plan-limits.js';
 import { sendEmail } from '../services/mailer.js';
 import { planChangedEmail, planCancelledEmail } from '../services/email-templates.js';
 import { getAppName, getLogoUrl } from '../repositories/system-settings.js';
@@ -168,10 +169,16 @@ billingRoute.post('/checkout/confirm', zValidator('json', confirmSchema), async 
     periodEnd.setMonth(periodEnd.getMonth() + 1);
   }
 
+  const currentPlan = await getOrgPlan(db, orgId);
   const customerId = simCustomerId(orgId);
   const subscriptionId = simSubscriptionId();
 
-  await activateSubscription(db, orgId, { plan, customerId, subscriptionId, renewsAt: periodEnd });
+  await activateSubscription(db, orgId, {
+    plan: currentPlan === 'enterprise' ? 'enterprise' : 'seat',
+    customerId,
+    subscriptionId,
+    renewsAt: periodEnd,
+  });
 
   await recordBillingTransaction(db, {
     orgId,

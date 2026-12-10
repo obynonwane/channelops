@@ -4423,37 +4423,22 @@ CREATE POLICY space_isolation ON announcements
 -- audit_log is defined in §16.10 (complete schema with space_id, ip_address, etc.)
 ```
 
-### 10.3 Plan Limit Enforcement — No Hardcoded Constants
+### 10.3 Limits — Seats and Credits Only
 
-All plan limits (channels, spaces, seats, broadcasts, AI quotas, agent trigger
-rules, WhatsApp caps) are stored in the `plan_configs` table and overridable
-per-org via `org_plan_overrides`. There are no hardcoded limit constants anywhere
-in the application code.
+The only limits are seats and credits. There is no cap on channels, partners, Spaces or
+team members, and no feature is held back by plan, except single sign-on (SSO), SCIM,
+a custom domain and the SLA, which are Enterprise only (ADR 0020).
 
-Every API endpoint that enforces a quota follows this pattern:
+- A **seat** is a person in the org with a login who is not deactivated. A pending invite
+  is not a seat until it is accepted. One service (`services/seats.ts`) counts seats.
+- **Credits** pay for what costs money per use: email, SMS, WhatsApp, Line, Viber and AI.
+  Each seat has a wallet per credit type. Staff set the price per seat, the monthly
+  allowance, the credits one send costs and the credit packs in the admin app, with no
+  deploy. Every change is audited (§14.1).
+- Adding a member never fails because of a cap. It creates or changes a billed seat.
+- A plan is one of `trial`, `seat` or `enterprise`. Enterprise-only features call
+  `requireEnterprise` (`services/plan-access.ts`).
 
-```typescript
-async function checkQuota(orgId: string, metric: string): Promise<void> {
-  // 1. Get org's tier
-  const org = await db.orgs.findOne(orgId);
-
-  // 2. Check for per-org override first (always wins)
-  const override = await db.orgPlanOverrides.findActive(orgId, metric);
-
-  // 3. Fall back to tier default from plan_configs
-  const limit = override?.value ?? await db.planConfigs.getLimit(org.tier, metric);
-
-  // 4. NULL limit = unlimited (Enterprise)
-  if (limit === null) return;
-
-  // 5. Count current usage
-  const usage = await db.getUsage(orgId, metric);
-  if (usage >= limit) throw new QuotaExceededError(metric, usage, limit);
-}
-```
-
-This means: when the admin panel changes a tier limit, it takes effect for all
-new requests immediately. No deploy, no restart.
 
 ### 10.4 Secrets
 
@@ -6687,176 +6672,32 @@ DELETE /api-keys/:id                          revoke key
 
 ## 14. Billing
 
-### 14.1 Pricing Tiers
+### 14.1 Pricing — One Plan, Paid Per Seat
 
-**Public-facing pricing card (what customers see first):**
+ChannelOps has one plan. Every customer gets every feature and pays for the number of
+seats (people with a login). The price is one global amount in US dollars per seat per
+month, with an annual option that gives some months free. Nothing here is a fixed number
+in code or in this document: **staff set the price per seat, the annual discount, the
+payment grace days, the monthly credit allowance per seat for each credit type, the credits
+one send costs, the credit packs, the low-balance alert levels, per-workspace allowance
+overrides and gifts in the admin app ("Price and credits")**. Only a super admin can
+change them, each change needs a reason, and each change is written to the audit log with
+the old and the new value (ADR 0020).
 
-The pricing page leads with the three numbers a buyer cares about: price,
-partner channels, and team size. All other details are under an expander.
-No jargon. No AI classification quotas in the headline.
+- **Trial:** 14 days (`trial_duration_days`), every feature, no card.
+- **Credits:** email, SMS, WhatsApp, Line, Viber and AI. Each seat has a wallet with an
+  allowance that resets monthly and expires, and a top-up that never expires. The org has
+  a reserve that admins buy into and move credits out of. Slack, Teams, Telegram and
+  Discord sends use no credits.
+- **Billing:** ChannelOps owns the seat and renewal logic. A payment provider only takes
+  payments, through one `PaymentProvider` interface, and the active provider is an admin
+  setting (ADR 0021). The first adapter is Flutterwave. Prices are in USD.
+- **Failed payment:** a 14-day grace period (setting), then the org is read-only.
+- **Enterprise:** custom pricing, with SSO, SCIM, custom domain and the SLA.
 
-```
-┌── Starter ──────────────┐ ┌── Pro ──────────────────┐ ┌── Growth ───────────────┐ ┌── Scale ────────────────┐
-│  $99 / month            │ │  $169 / month           │ │  $299 / month           │ │  $799 / month           │
-│                         │ │                         │ │                         │ │                         │
-│  Up to 10 partners      │ │  Up to 20 partners      │ │  Up to 30 partners      │ │  Up to 100 partners     │
-│  3 team members         │ │  8 team members         │ │  20 team members        │ │  60 team members        │
-│                         │ │                         │ │                         │ │                         │
-│  [Start free trial →]   │ │  [Start free trial →]   │ │  [Start free trial →]   │ │  [Start free trial →]   │
-│                         │ │                         │ │                         │ │                         │
-│  ▾ See all features     │ │  ▾ See all features     │ │  ▾ See all features     │ │  ▾ See all features     │
-└─────────────────────────┘ └─────────────────────────┘ └─────────────────────────┘ └─────────────────────────┘
+The public pricing page reads the price, the annual discount and the allowances from
+`GET /api/pricing`. The earlier four-tier table (Starter, Pro, Growth, Scale) is retired.
 
-                                        Enterprise — custom pricing
-                                        Unlimited partners and team members
-                                        Fully branded on every platform
-                                        [Talk to us →]
-
-"Partner" = a company you send to. Each partner typically uses 2–4 channels
-(Slack, Telegram, email). All 11 platforms are included at every tier.
-14-day free trial — no credit card needed.
-```
-
-The "See all features" expander on each card shows the full technical table below.
-This approach removes the "what is a broadcast?" confusion from the first read.
-
-**Full technical pricing table (shown under expander, used internally):**
-
-No credit card for trial. 14 days full access. Data retained 30 days post-trial.
-
-All tier limits (channels, spaces, seats, broadcasts, AI quotas, agent trigger
-rules, WhatsApp caps) are managed via the internal admin panel (§44) and can be
-adjusted for individual orgs or globally per tier without a code deployment.
-Per-org overrides take precedence over tier defaults.
-
-The channel limit covers all platforms except email. Email contacts have their own
-separate limit. Mix freely across all non-email platforms within your channel limit.
-
-**"Broadcast" defined:** One broadcast = one announcement send event, regardless of
-how many channels it goes to. Sending one announcement to 50 channels = 1 broadcast
-consumed, not 50. Reminder sends are counted separately (1 per reminder fire event).
-
-**Channel count examples (shown on pricing page to set expectations):**
-
-| Tier       | Channel limit (non-email) | Email contact limit | Example configuration                                        |
-| ---------- | ------------------------- | ------------------- | ------------------------------------------------------------ |
-| Starter    | 20                        | 500                 | 10 partners × 2 platforms + up to 500 email contacts         |
-| Pro        | 75                        | 2,000               | 25 partners × 3 platforms + up to 2,000 email contacts       |
-| Growth     | 250                       | 10,000              | 50 partners × 5 platforms + up to 10,000 email contacts      |
-| Scale      | 750                       | 50,000              | 150 partners × 5 platforms + up to 50,000 email contacts     |
-| Enterprise | Unlimited                 | Unlimited           | No limit — large partner networks, regional channel splits   |
-
-These examples are shown on the pricing page with an interactive estimator:
-"How many partners do you have? [  ] × How many platforms? [  ] = [N channels needed]
-→ [Recommended tier]"
-
-**Partner count vs channel count (shown together everywhere):**
-The usage dashboard and tier limits always display both numbers side-by-side so the
-metric is intuitive: "12 partners / 38 channels" rather than a raw channel count
-that has no obvious meaning to a new operator.
-
-| Tier           | Monthly  | Annual (2 mo free) | Channels (non-email) | Email contacts | Spaces    | Seats     | Broadcasts/mo | AI classifications/mo | Branded sender                                               |
-| -------------- | -------- | ------------------ | -------------------- | -------------- | --------- | --------- | ------------- | --------------------- | ------------------------------------------------------------ |
-| **Free Trial** | $0 / 14d | —                  | 20                   | 500            | 1         | 3         | 100           | 10,000                | Shared                                                       |
-| **Starter**    | $99      | $990/yr            | 20                   | 500            | 1         | 3         | 100           | 10,000                | Shared + display name                                        |
-| **Pro**        | $169     | $1,690/yr          | 75                   | 2,000          | 3         | 10        | 250           | 30,000                | Shared + display name                                        |
-| **Growth**     | $299     | $2,990/yr          | 250                  | 10,000         | 10        | 25        | 500           | 75,000                | Shared + display name + custom email domain                  |
-| **Scale**      | $799     | $7,990/yr          | 750                  | 50,000         | Unlimited | 75        | 2,000         | 300,000               | Shared + display name + custom email domain + Branded Add-on eligible |
-| **Enterprise** | Custom   | Custom             | Unlimited            | Unlimited      | Unlimited | Unlimited | Unlimited     | Unlimited             | Fully branded bot/number/domain on all platforms             |
-
-Overages (Starter–Scale): $0.02/classification, $4/channel above limit.
-
-**WhatsApp fair-use message caps (included in plan, no extra charge up to limit):**
-
-WhatsApp costs (Meta conversation fees + Twilio) are absorbed into each plan up to
-a fair-use cap. These caps reflect the typical broadcast volume for each tier — most
-customers will never hit them. Volume above the cap is billed at $0.20/conversation.
-
-| Tier       | Included WhatsApp conversations/mo | Overage rate       |
-| ---------- | ---------------------------------- | ------------------ |
-| Free Trial | 200                                | Not available      |
-| Starter    | 500                                | $0.20/conversation |
-| Pro        | 1,250                              | $0.20/conversation |
-| Growth     | 2,500                              | $0.20/conversation |
-| Scale      | 10,000                             | $0.20/conversation |
-| Enterprise | Custom (negotiated)                | Custom             |
-
-A "conversation" is a 24-hour window opened by an outbound announcement — standard
-WhatsApp Business API pricing applies. The cost estimate shown in the ack modal
-(§8.6) pulls from this cap and current-period usage so operators can see remaining
-capacity before enabling acknowledgment tracking on a large send.
-
-Remaining WhatsApp capacity is shown in:
-- Settings → Usage (running total)
-- The send-confirmation screen (inline, updated live as targeting changes)
-- The ack cost modal (§8.6) before enabling acknowledgment tracking
-
-**Shared infrastructure disclosure (shown at signup and on pricing page):**
-
-All plans except Enterprise share platform infrastructure:
-- Shared Telegram bot (your messages are sent from our bot account)
-- Shared Slack app installation (bot appears as "ChannelOps")
-- Shared WhatsApp virtual number (business name displayed, not your brand name)
-- Shared Discord bot (one bot across all ChannelOps customers)
-- Shared SMS number pool (except Growth/Scale Branded Add-on)
-
-This means your partners may see "ChannelOps" or our bot name in some contexts.
-Full white-labelling (your own bot accounts, numbers, and brand name everywhere)
-requires the Branded Reach Add-on (Scale) or Enterprise.
-
-This disclosure is shown:
-1. On the pricing page in a collapsible "What do partners see?" section
-2. During onboarding before the first platform connection
-3. In the branding settings page (Settings → Branding)
-
-**AI classification quota — what it covers:**
-
-The AI classification quota is a single shared pool that covers all AI usage
-across every AI feature. All AI features are available to all paid tiers; the
-quota governs volume, not access.
-
-| AI activity                                     | Approximate classification units consumed |
-| ----------------------------------------------- | ----------------------------------------- |
-| Per-platform formatting (one announcement)      | 2–5 units                                 |
-| AI composition check (tone, completeness)       | 1–2 units                                 |
-| Monitoring message classification (per message) | 1 unit                                    |
-| Conversational query (simple)                   | 1–2 units                                 |
-| Conversational query (analytics, complex)       | 3–5 units                                 |
-| Agent draft (PagerDuty / incident.io / etc.)    | 5–10 units                                |
-
-**AI classification usage visibility:**
-
-AI classification usage is shown in Settings → Usage broken down by category:
-
-```
-AI classifications — Nov 2025         18,400 of 30,000 used  (61%)
-
-  Announcement formatting:    4,200   (23%)
-  Composition checks:         1,100    (6%)
-  Monitoring classification:  9,800   (53%)
-  Conversational queries:     2,100   (11%)
-  Agent drafts:               1,200    (7%)
-
-  Projection: at this rate you'll use 26,000 of 30,000 by month end.
-  Overage rate: $0.02 per unit above 30,000.
-```
-
-- Alert at 80% of quota across the combined pool
-- Overage billing: $0.02 per unit above cap (shown before quota is hit)
-- Breakdown by category helps operators understand where quota is going
-  (e.g., a heavily monitored channel consuming most of the AI budget)
-
-**Platform add-ons:**
-- WhatsApp: included (Twilio cost absorbed into plan). Virtual number: $2/mo
-- SMS: $0.01/message (Twilio pass-through). Dedicated number included on Scale; $5/mo on Growth
-- Email: included to 10,000/mo on all paid plans. $1 per 1,000 above
-- Line / Viber: included (free tier shared accounts)
-- SMS 10DLC registration: one-time $4 fee (US only, absorbed by us)
-- **Branded Reach Add-on (Scale only): $49/mo**
-  - Dedicated WhatsApp number registered to org name
-  - Dedicated SMS number with 10DLC registered to org
-  - Custom Telegram bot username (provisioned via our service accounts)
-  - Activates within 24 hours. Self-serve. No Enterprise required.
 
 ### 14.2 Cancellation & Data Policy
 
@@ -7419,68 +7260,20 @@ Settings → Spaces → Tech Operations → Approval
 
 ---
 
-### 16.4 Seats & Space Limits — Flat Included Model
+### 16.4 Seats — Every Person With a Login
 
-Billing is per org, not per seat. Each tier includes both a seat cap and a Space
-limit. Every person in the org (across all Spaces) counts as one seat, regardless
-of how many Spaces they are in.
+Billing is per seat. Every person in the org with a login who is not deactivated is one
+seat, however many Spaces they are in. A pending invite is not a seat until the person
+accepts. There is no seat cap and no Space cap: inviting a person, accepting an invite
+and creating a Space never fail because of a limit.
 
-**Seats per tier:**
+- The seat count is worked out in one place (`services/seats.ts`). Billing and the team
+  page read it from there.
+- Removing a person takes effect at the end of the paid period. Their scheduled sends and
+  reminders must first be given to someone else or cancelled (ADR 0020).
+- A person who is only a viewer still counts as a seat if they have a login.
 
-| Tier       | Included seats | Extra seats |
-| ---------- | -------------- | ----------- |
-| Starter    | 3              | $15/seat/mo |
-| Pro        | 8              | $15/seat/mo |
-| Growth     | 20             | $12/seat/mo |
-| Scale      | 60             | $10/seat/mo |
-| Enterprise | Unlimited      | —           |
-
-**Space limits per tier:**
-
-| Tier       | Spaces included | Why                                                   |
-| ---------- | --------------- | ----------------------------------------------------- |
-| Starter    | 1               | Single-team orgs. All channels in one Space           |
-| Pro        | 2               | Two distinct teams — e.g. Ops + Marketing             |
-| Growth     | 5               | Multi-department orgs growing quickly                 |
-| Scale      | 15              | Large orgs with regional or function-based separation |
-| Enterprise | Unlimited       | No limit — complex org structures                     |
-
-Starter is not an artificial restriction — a single-team org with 20 channels
-genuinely does not need multiple Spaces. The limit exists to prevent complexity
-before it's needed, not to extract revenue. When a second team joins and asks
-for isolation, that's the natural Growth upgrade trigger.
-
-The Space limit is shown in Settings → Spaces with a one-click upgrade path:
-
-```
-Settings → Spaces
-
-  2 of 2 Spaces used  ██████████████  100%   [Upgrade to Growth for 5 Spaces →]
-
-  Marketing & Community   18 channels   4 members
-  Tech Operations    12 channels   3 members
-```
-
-**Why not per-seat pricing:** ChannelOps value scales on channels and partners,
-not on users. A 5-person team managing 200 channels should not pay the same as
-a 200-person company managing 5 channels. Flat per-org pricing with a reasonable
-seat cap reflects this. Seat limits prevent abuse (one account shared as a
-company-wide login), not revenue extraction.
-
-**Seat count is always visible:**
-
-```
-Settings → Team  (banner at top)
-
-  3 of 8 seats used   ████░░░░░░░░░  37%
-  [Invite member →]   [Upgrade for more seats →]
-```
-
-At 90% seat usage, a persistent low-priority banner appears. At 100%, new invites
-are blocked with a clear message and one-click upgrade option — not a confusing
-error.
-
----
+The seat count is shown on the team page and on the billing page.
 
 ### 16.5 Invite & Onboarding Flow
 

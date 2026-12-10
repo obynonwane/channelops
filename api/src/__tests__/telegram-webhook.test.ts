@@ -45,12 +45,6 @@ vi.mock('../repositories/channels.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   upsertChannel: vi.fn().mockResolvedValue({ id: 'chan-1', name: 'Test Group' }),
 }));
-vi.mock('../repositories/plan-limits.js', () => ({
-  assertChannelLimit: vi.fn().mockResolvedValue(undefined),
-  getOrgPlan: vi.fn().mockResolvedValue('starter'),
-  getChannelLimit: vi.fn().mockResolvedValue(20),
-  countOrgChannels: vi.fn().mockResolvedValue(0),
-}));
 
 import { app } from '../app.js';
 

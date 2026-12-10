@@ -76,8 +76,8 @@ describe('organisations', () => {
 
   it('lets support change the plan but only a super admin change limits, and records the change', async () => {
     const org = await makeOrg('patch');
-    const plan = await asSupport('PATCH', `/admin/orgs/${org.id}`, { plan: 'pro', reason: 'upgrade' });
-    expect(((await plan.json()) as { org: { plan: string } }).org.plan).toBe('pro');
+    const plan = await asSupport('PATCH', `/admin/orgs/${org.id}`, { plan: 'seat', reason: 'upgrade' });
+    expect(((await plan.json()) as { org: { plan: string } }).org.plan).toBe('seat');
     expect((await asSupport('PATCH', `/admin/orgs/${org.id}`, { planOverrideSeats: 99 })).status).toBe(403);
     expect((await asSupport('PATCH', `/admin/orgs/${org.id}`, { emergencyStopActive: true })).status).toBe(403);
     const limits = await asSuper('PATCH', `/admin/orgs/${org.id}`, {
@@ -91,11 +91,11 @@ describe('organisations', () => {
       emergencyStopActive: true,
     });
     expect((await asSuper('PATCH', `/admin/orgs/${org.id}`, {})).status).toBe(400);
-    expect((await asSuper('PATCH', `/admin/orgs/${randomUUID()}`, { plan: 'pro' })).status).toBe(404);
+    expect((await asSuper('PATCH', `/admin/orgs/${randomUUID()}`, { plan: 'seat' })).status).toBe(404);
     const audit = (await (await asSupport('GET', `/admin/audit-log?targetId=${org.id}&action=org.update`)).json()) as {
       entries: { beforeState: { plan: string }; afterState: { plan: string }; reason: string | null }[];
     };
-    const planChange = audit.entries.find((e) => e.afterState.plan === 'pro');
+    const planChange = audit.entries.find((e) => e.afterState.plan === 'seat');
     expect(planChange).toMatchObject({ beforeState: { plan: 'trial' }, reason: 'upgrade' });
   });
 

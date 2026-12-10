@@ -22,7 +22,6 @@ vi.mock('../middleware/org-context.js', () => ({
     await next();
   },
 }));
-vi.mock('../middleware/plan-limits.js', () => ({ checkSpaceLimit: vi.fn() }));
 
 const { spacesRoute } = await import('../routes/spaces.js');
 const app = new Hono().route('/api/spaces', spacesRoute);

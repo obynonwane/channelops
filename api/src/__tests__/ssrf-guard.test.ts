@@ -17,7 +17,7 @@ vi.mock('bullmq', () => ({
   },
 }));
 vi.mock('../database.js', () => ({ getDb: () => ({}) }));
-vi.mock('../middleware/plan-limits.js', () => ({ checkFeature: vi.fn() }));
+vi.mock('../services/plan-access.js', () => ({ requireEnterprise: vi.fn() }));
 vi.mock('../middleware/org-context.js', () => ({
   orgContext: async (c: { set: (k: string, v: string) => void }, next: () => Promise<void>) => {
     c.set('orgId', 'org-1');

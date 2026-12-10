@@ -13,7 +13,6 @@ const listChannelSummaries = vi.fn();
 const findConnection = vi.fn();
 const listConnectionSummaries = vi.fn();
 const updateConnectionMeta = vi.fn();
-const getOrgPlan = vi.fn();
 const getUserContact = vi.fn();
 
 vi.mock('../database.js', () => ({ getDb: () => ({}) }));
@@ -30,10 +29,6 @@ vi.mock('../repositories/platform-connections.js', async (importOriginal) => ({
   findConnectionForPlatform: findConnection,
   listConnectionSummariesByOrg: listConnectionSummaries,
   updatePlatformConnectionMeta: updateConnectionMeta,
-}));
-vi.mock('../repositories/plan-limits.js', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  getOrgPlan,
 }));
 vi.mock('../repositories/users.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -85,7 +80,6 @@ beforeEach(() => {
   listChannelsOnPlatform.mockResolvedValue([]);
   getChannel.mockResolvedValue(null);
   findConnection.mockResolvedValue(undefined);
-  getOrgPlan.mockResolvedValue('starter');
   getUserContact.mockResolvedValue(undefined);
   ingestMessage.mockResolvedValue(undefined);
 });
@@ -201,30 +195,14 @@ describe('disconnecting a group', () => {
   });
 });
 
-describe('plan-gated settings', () => {
-  it('refuses a custom bot below Scale', async () => {
-    const res = await app.request('/t/connect-custom-bot', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ botToken: 'x' }),
-    });
-    expect(res.status).toBe(403);
-  });
-
-  it('refuses reading bot branding below Growth', async () => {
-    const res = await app.request('/t/branding');
-    expect(res.status).toBe(403);
-  });
-
-  it('returns saved bot branding on Growth', async () => {
-    getOrgPlan.mockResolvedValueOnce('growth');
+describe('bot branding', () => {
+  it('returns saved bot branding', async () => {
     findConnection.mockResolvedValueOnce({ id: 'conn-1', meta: { brandDisplayName: 'Acme', brandAboutText: 'Hi' } });
     const res = await app.request('/t/branding');
     expect(await res.json()).toEqual({ displayName: 'Acme', aboutText: 'Hi' });
   });
 
-  it('saves bot branding into the connection meta on Growth', async () => {
-    getOrgPlan.mockResolvedValueOnce('growth');
+  it('saves bot branding into the connection meta', async () => {
     findConnection.mockResolvedValueOnce({ id: 'conn-1', meta: { other: 'keep' } });
     const res = await app.request('/t/branding', {
       method: 'PATCH',
