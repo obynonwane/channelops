@@ -1,0 +1,102 @@
+/** An overdue-confirmation nudge email to a partner is paid for by the announcement's payer. */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const h = vi.hoisted(() => ({
+  findMany: vi.fn(),
+  findFirst: vi.fn(),
+  sendEmail: vi.fn(),
+  charge: vi.fn(),
+  refund: vi.fn(),
+}));
+
+vi.mock('../services/mailer.js', () => ({ sendEmail: h.sendEmail }));
+vi.mock('../lib/emit-webhook.js', () => ({ emitWebhookEvent: vi.fn().mockResolvedValue(undefined) }));
+vi.mock('../lib/notify-org.js', () => ({ notifyOrgAdmins: vi.fn().mockResolvedValue(undefined) }));
+vi.mock('../senders/discord.js', () => ({ pollDiscordReactions: vi.fn().mockResolvedValue({ hasAck: false }) }));
+vi.mock('../lib/credit-spend.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/credit-spend.js')>()),
+  chargeMessage: h.charge,
+  refundMessage: h.refund,
+}));
+vi.mock('../db/index.js', () => ({
+  createDb: vi.fn().mockReturnValue({
+    query: {
+      announcementAcks: { findMany: h.findMany, findFirst: h.findFirst },
+      announcements: { findMany: h.findMany, findFirst: h.findFirst },
+      channels: { findFirst: h.findFirst },
+      platformConnections: { findFirst: h.findFirst },
+      deliveryLog: { findFirst: h.findFirst },
+    },
+    select: vi
+      .fn()
+      .mockReturnValue({ from: vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue([{ cnt: 0 }]) }) }),
+    update: vi.fn().mockReturnValue({ set: vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue([]) }) }),
+  }),
+  announcementAcks: {},
+  announcements: {},
+  channels: {},
+  platformConnections: {},
+  deliveryLog: {},
+  decryptSecret: vi.fn().mockReturnValue('tok'),
+  getSystemSetting: vi.fn().mockResolvedValue('white_check_mark'),
+}));
+
+import { NotEnoughCredits } from '../lib/credit-spend.js';
+import { processAckPoll } from '../processors/ack-poll.js';
+
+const overdue = {
+  id: 'ann1',
+  orgId: 'org1',
+  createdBy: 'creator',
+  payerUserId: 'payer-1',
+  title: 'Q4',
+  ackDeadlineAt: new Date('2026-11-04T08:00:00Z'),
+  maxAckFollowUps: 3,
+};
+
+function arrange() {
+  h.findMany
+    .mockResolvedValueOnce([])
+    .mockResolvedValueOnce([])
+    .mockResolvedValueOnce([overdue])
+    .mockResolvedValueOnce([{ id: 'ack1', channelId: 'ch1', ackToken: 'tok', nudgeCount: 0, status: 'pending' }]);
+  h.findFirst.mockResolvedValue({ id: 'ch1', platform: 'email', externalId: 'p@example.com' });
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-11-04T10:00:00Z'));
+  vi.stubEnv('DATABASE_URL', 'postgres://test');
+  vi.stubEnv('APP_URL', 'https://app.channelops.io');
+  h.sendEmail.mockResolvedValue('id');
+  h.charge.mockResolvedValue({ orgId: 'org1', userId: 'payer-1', type: 'email', reference: 'r' });
+});
+
+describe('ack nudge credits', () => {
+  it('charges the announcement payer one email credit before the nudge is sent', async () => {
+    arrange();
+    await processAckPoll();
+    expect(h.charge.mock.calls[0]![1]).toMatchObject({
+      send: { payerUserId: 'payer-1', orgId: 'org1' },
+      platform: 'email',
+      externalId: 'p@example.com',
+      reference: 'nudge:ack1:1',
+    });
+    expect(h.sendEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it('refunds the nudge when the email fails to send', async () => {
+    arrange();
+    h.sendEmail.mockRejectedValue(new Error('smtp'));
+    await processAckPoll();
+    expect(h.refund).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends no nudge when the payer is short', async () => {
+    arrange();
+    h.charge.mockRejectedValue(new NotEnoughCredits('Not enough email credits.'));
+    await processAckPoll();
+    expect(h.sendEmail).not.toHaveBeenCalled();
+  });
+});
