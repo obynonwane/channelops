@@ -152,8 +152,8 @@ describe('GET /api/billing after confirm', () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as { plan: string; status: string; simulated: boolean };
     expect(body.simulated).toBe(true);
-    // After confirming 'pro' checkout, plan should be 'pro'
-    expect(body.plan).toBe('pro');
+    // After a checkout the organisation is on the seat plan
+    expect(body.plan).toBe('seat');
   });
 });
 

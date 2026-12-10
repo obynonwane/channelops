@@ -171,7 +171,7 @@ billingRoute.post('/checkout/confirm', zValidator('json', confirmSchema), async 
   const customerId = simCustomerId(orgId);
   const subscriptionId = simSubscriptionId();
 
-  await activateSubscription(db, orgId, { plan, customerId, subscriptionId, renewsAt: periodEnd });
+  await activateSubscription(db, orgId, { plan: 'seat', customerId, subscriptionId, renewsAt: periodEnd });
 
   await recordBillingTransaction(db, {
     orgId,

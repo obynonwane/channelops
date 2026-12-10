@@ -34,14 +34,6 @@ vi.mock('../database.js', () => ({
   })),
 }));
 
-vi.mock('../repositories/plan-limits.js', () => ({
-  getRemainingChannelCapacity: vi.fn().mockResolvedValue(Infinity),
-}));
-
-vi.mock('../middleware/plan-limits.js', () => ({
-  checkChannelLimit: vi.fn().mockResolvedValue(undefined),
-}));
-
 vi.mock('../middleware/org-context.js', () => ({
   orgContext: vi.fn(async (c: { set: (k: string, v: string) => void }, next: () => Promise<void>) => {
     c.set('orgId', 'org-1');

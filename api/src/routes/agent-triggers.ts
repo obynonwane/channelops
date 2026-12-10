@@ -15,7 +15,6 @@ import {
   updateAgentTrigger,
 } from '../repositories/agent-trigger-rules.js';
 import { orgContext } from '../middleware/org-context.js';
-import { checkFeature } from '../middleware/plan-limits.js';
 import type { HonoEnv } from '../hono-types.js';
 import { Queue } from 'bullmq';
 
@@ -89,12 +88,6 @@ agentTriggersRoute.post('/', zValidator('json', createSchema), async (c) => {
   const orgId = c.get('orgId');
   const body = c.req.valid('json');
   const db = getDb();
-
-  try {
-    await checkFeature(db, orgId, 'agent_triggers');
-  } catch (err) {
-    return c.json({ error: String(err) }, 402);
-  }
 
   const secret = body.webhookSecret ?? randomBytes(24).toString('hex');
 

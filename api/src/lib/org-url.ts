@@ -3,7 +3,7 @@
  *
  * Priority:
  *   1. Enterprise custom domain  → https://portal.acmecorp.com
- *   2. Growth+ slug subdomain    → https://acmecorp.channelops.io
+ *   2. Slug subdomain            → https://acmecorp.channelops.io
  *   3. Default                   → APP_URL env var
  *
  * The subdomain variant is only applied in production so local dev
@@ -11,7 +11,6 @@
  */
 
 import { webAppUrl } from './web-url.js';
-const GROWTH_PLANS = new Set(['growth', 'scale', 'enterprise']);
 
 export function orgBaseUrl(org: { slug: string; plan?: string | null; customDomain?: string | null }): string {
   const appUrl = webAppUrl('http://localhost:3000');
@@ -20,7 +19,7 @@ export function orgBaseUrl(org: { slug: string; plan?: string | null; customDoma
     return `https://${org.customDomain}`;
   }
 
-  if (GROWTH_PLANS.has(org.plan ?? '') && process.env['NODE_ENV'] === 'production') {
+  if (process.env['NODE_ENV'] === 'production') {
     const base = process.env['CHANNELOPS_BASE_DOMAIN'] ?? 'channelops.io';
     return `https://${org.slug}.${base}`;
   }
@@ -45,9 +44,7 @@ export function orgFromEmail(org: {
 
   const defaultFrom = process.env['EMAIL_FROM'] ?? 'noreply@channelops.io';
 
-  // On Growth+ use the org slug subdomain as the From domain only for Growth+ plans —
-  // lower plans use the shared platform address to avoid unverified subdomain bounces.
-  if (GROWTH_PLANS.has(org.plan ?? '') && process.env['NODE_ENV'] === 'production') {
+  if (process.env['NODE_ENV'] === 'production') {
     const baseFrom = process.env['CHANNELOPS_BASE_DOMAIN'] ?? 'channelops.io';
     return `noreply@${org.slug}.${baseFrom}`;
   }

@@ -17,7 +17,6 @@ vi.mock('../middleware/org-context.js', () => ({
     await next();
   },
 }));
-vi.mock('../middleware/plan-limits.js', () => ({ checkChannelLimit: vi.fn() }));
 vi.mock('../repositories/channels.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getChannel,

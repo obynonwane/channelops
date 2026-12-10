@@ -25,7 +25,6 @@ const listChannelsOnPlatform = vi.fn();
 const markChannelDisconnected = vi.fn();
 const listChannelSummaries = vi.fn();
 const upsertChannelHealth = vi.fn();
-const getOrgPlan = vi.fn();
 const ingestMessage = vi.fn();
 
 vi.mock('../database.js', () => ({ getDb: () => ({}) }));
@@ -48,11 +47,6 @@ vi.mock('../repositories/channels.js', async (importOriginal) => ({
   markChannelDisconnected,
   listChannelSummariesByConnection: listChannelSummaries,
   upsertChannelHealth,
-}));
-vi.mock('../repositories/plan-limits.js', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  assertChannelLimit: vi.fn().mockResolvedValue(undefined),
-  getOrgPlan,
 }));
 vi.mock('../repositories/users.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -97,7 +91,6 @@ beforeAll(() => {
 beforeEach(() => {
   vi.clearAllMocks();
   mockFetch.mockResolvedValue(ok({ username: 'AcmeBot' }));
-  getOrgPlan.mockResolvedValue('scale');
   findConnection.mockResolvedValue(undefined);
   createConnection.mockResolvedValue({ id: CONN_ID });
   deleteConnection.mockResolvedValue(true);

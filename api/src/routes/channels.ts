@@ -3,7 +3,6 @@ import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { getDb } from '../database.js';
 import { orgContext } from '../middleware/org-context.js';
-import { checkChannelLimit } from '../middleware/plan-limits.js';
 import {
   assignChannelToSpace,
   createChannelSpaceAssignment,
@@ -43,19 +42,13 @@ const assignSchema = z.object({
   isPrimary: z.boolean().default(true),
 });
 
-// Assign a channel to a space (counts against channel cap).
+// Assign a channel to a space.
 channelsRoute.post('/:channelId/assign', zValidator('json', assignSchema), async (c) => {
   const orgId = c.get('orgId');
   const userId = c.get('userId');
   const channelId = c.req.param('channelId');
   const { spaceId, isPrimary } = c.req.valid('json');
   const db = getDb();
-
-  try {
-    await checkChannelLimit(db, orgId);
-  } catch (err) {
-    return c.json({ error: String(err) }, 402);
-  }
 
   const channel = await getChannel(db, orgId, channelId);
   if (!channel) return c.json({ error: 'Channel not found' }, 404);

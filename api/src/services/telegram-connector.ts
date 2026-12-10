@@ -32,7 +32,6 @@ import {
 } from '../repositories/channels.js';
 import { getSpace } from '../repositories/spaces.js';
 import { soleOwner } from '../lib/sole-owner.js';
-import { assertChannelLimit } from '../repositories/plan-limits.js';
 import type { Db } from '../db/index.js';
 import { platformConnections, channels } from '../db/index.js';
 import { eq, and } from 'drizzle-orm';
@@ -206,8 +205,6 @@ export async function handleStartCommand(
   const session = getInviteSession(code);
   if (!session) return null;
   if (bot && session.orgId !== bot.orgId) return null;
-
-  await assertChannelLimit(db, session.orgId);
 
   const connectionId = bot
     ? bot.connectionId
@@ -588,7 +585,6 @@ export async function addTelegramChannel(
   chatName: string,
   env: 'live' | 'test' = 'live',
 ) {
-  await assertChannelLimit(db, orgId);
   const { username: botUsername } = await getSharedBotInfo();
   const connectionId = await getOrCreateTelegramConnection(db, orgId, botUsername);
   return upsertChannel(db, {

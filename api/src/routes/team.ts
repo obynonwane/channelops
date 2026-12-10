@@ -3,7 +3,6 @@ import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { randomBytes } from 'crypto';
 import { orgContext } from '../middleware/org-context.js';
-import { checkSeatLimit } from '../middleware/plan-limits.js';
 import { getDb } from '../database.js';
 import {
   listOrgMembers,
@@ -77,12 +76,6 @@ teamRoute.post('/invite', zValidator('json', inviteSchema), async (c) => {
   const orgId = c.get('orgId');
   const body = c.req.valid('json');
   const db = getDb();
-
-  try {
-    await checkSeatLimit(db, orgId);
-  } catch (err) {
-    return c.json({ error: String(err) }, 402);
-  }
 
   const org = await getOrg(db, orgId);
   if (!org) return c.json({ error: 'Organisation not found' }, 404);

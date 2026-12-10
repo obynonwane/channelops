@@ -53,14 +53,8 @@ describe('archive settings', () => {
     });
   });
 
-  it('refuses a change on a plan without the archive, changing nothing', async () => {
-    orgFindFirst.mockResolvedValueOnce({ plan: 'pro' });
-    expect((await patch({ enabled: true })).status).toBe(403);
-    expect(update).not.toHaveBeenCalled();
-  });
-
-  it('saves only the fields sent on a plan that has it', async () => {
-    orgFindFirst.mockResolvedValueOnce({ plan: 'scale' });
+  it('saves only the fields sent', async () => {
+    orgFindFirst.mockResolvedValueOnce({ plan: 'seat' });
     const { builder, calls } = chain(undefined);
     update.mockReturnValueOnce(builder);
     expect((await patch({ enabled: true, s3Bucket: null })).status).toBe(200);

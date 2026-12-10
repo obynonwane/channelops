@@ -23,7 +23,6 @@ vi.mock('../repositories/channels.js', () => ({
   channelHasSpaceAssignment,
 }));
 vi.mock('../repositories/spaces.js', () => ({ getSpace }));
-vi.mock('../repositories/plan-limits.js', () => ({ assertChannelLimit: vi.fn().mockResolvedValue(undefined) }));
 
 import { createInviteSession, handleStartCommand } from '../services/telegram-connector.js';
 import type { Db } from '../db/index.js';

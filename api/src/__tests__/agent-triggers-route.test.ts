@@ -7,7 +7,6 @@ const insert = vi.fn();
 const update = vi.fn();
 const del = vi.fn();
 const queueAdd = vi.fn();
-const checkFeature = vi.fn();
 
 /** The connector calls safeFetch; these tests stub the global fetch, so safeFetch hands the call to it. */
 vi.mock('../lib/safe-fetch.js', async (importOriginal) => ({
@@ -21,7 +20,6 @@ vi.mock('bullmq', () => ({
   },
 }));
 vi.mock('../database.js', () => ({ getDb: () => ({ select, insert, update, delete: del }) }));
-vi.mock('../middleware/plan-limits.js', () => ({ checkFeature }));
 vi.mock('../middleware/org-context.js', () => ({
   orgContext: async (c: { set: (k: string, v: string) => void }, next: () => Promise<void>) => {
     c.set('orgId', 'org-1');
@@ -87,12 +85,7 @@ describe('trigger management', () => {
     expect(body.triggers[0]?.webhookSecret).toBe('...3456');
   });
 
-  it('creates a trigger only when the plan allows it, then sets its webhook url from the new id', async () => {
-    checkFeature.mockRejectedValueOnce(new Error('upgrade'));
-    expect((await send('POST', '', { name: 'P', source: 'webhook', spaceId: S })).status).toBe(402);
-    expect(insert).not.toHaveBeenCalled();
-
-    checkFeature.mockResolvedValueOnce(undefined);
+  it('creates a trigger, then sets its webhook url from the new id', async () => {
     const created = chain([{ ...trigger, webhookUrl: 'pending' }]);
     insert.mockReturnValueOnce(created.builder);
     const updated = chain([trigger]);

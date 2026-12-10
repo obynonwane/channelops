@@ -20,12 +20,6 @@ vi.mock('../repositories/platform-connections.js', () => ({
 vi.mock('../repositories/channels.js', () => ({
   upsertChannel: vi.fn().mockResolvedValue({ id: 'chan-456', name: 'Test Group' }),
 }));
-vi.mock('../repositories/plan-limits.js', () => ({
-  assertChannelLimit: vi.fn().mockResolvedValue(undefined),
-  getOrgPlan: vi.fn().mockResolvedValue('starter'),
-  getChannelLimit: vi.fn().mockResolvedValue(20),
-  countOrgChannels: vi.fn().mockResolvedValue(0),
-}));
 
 import {
   getSharedBotToken,
