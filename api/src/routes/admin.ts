@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { creditSettingsRoute } from './admin-credit-settings.js';
 import type { Context } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
@@ -494,6 +495,8 @@ adminRoute.use('*', async (c, next) => {
   await setRlsBypass(db, false);
 });
 
+adminRoute.route('/', creditSettingsRoute);
+
 // ── Helper: write audit log entry ───────────────────────────────────────────
 
 async function logAction(params: {
@@ -852,7 +855,7 @@ adminRoute.patch('/plan-configs/:plan', zValidator('json', planConfigPatchSchema
 
   await logAction({
     role: c.get('adminRole'),
-    actorEmail: undefined,
+    actorEmail: getActorEmail(c),
     action: 'plan_config.update',
     targetType: 'plan_config',
     targetId: plan,
@@ -1682,6 +1685,7 @@ adminRoute.patch('/system-settings/:key', async (c) => {
     targetType: 'system_setting',
     targetId: key,
     targetName: key,
+    beforeState: { key, value: existing.value },
     afterState: { key, value: body.value },
   });
 

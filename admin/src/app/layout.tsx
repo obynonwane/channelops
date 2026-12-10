@@ -106,7 +106,10 @@ function buildNav(isSuper: boolean, isGrowth: boolean): NavGroup[] {
       ? [
           {
             title: 'System',
-            items: [{ href: '/system-settings', label: 'Settings', icon: '⚙️' }],
+            items: [
+              { href: '/credit-settings', label: 'Price and credits', icon: '💳' },
+              { href: '/system-settings', label: 'Settings', icon: '⚙️' },
+            ],
           },
         ]
       : []),
