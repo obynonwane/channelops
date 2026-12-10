@@ -126,7 +126,7 @@ slackRoute.get('/connections/:id/channels', orgContext, async (c) => {
   return c.json({ channels: slackChannels });
 });
 
-// Import specific selected channels .
+// Import specific selected channels.
 slackRoute.post(
   '/connections/:id/channels',
   orgContext,

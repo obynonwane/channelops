@@ -28,7 +28,7 @@ const PLAN_COLORS: Record<string, string> = {
   enterprise: '#C84000',
 };
 
-const PLAN_ORDER = ['trial', 'starter', 'pro', 'growth', 'scale', 'enterprise'];
+const PLAN_ORDER = ['trial', 'seat', 'starter', 'pro', 'growth', 'scale', 'enterprise'];
 
 const QUICK_LINKS = [
   { href: '/orgs', label: 'Organisations', desc: 'View and manage customer orgs', icon: '🏢' },

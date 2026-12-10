@@ -95,7 +95,7 @@ export default function AuditLogPage() {
             A record of all actions taken in your organisation.
           </p>
         </div>
-        <div title="Export available on Pro+">
+        <div title="Export">
           <button
             disabled
             style={{

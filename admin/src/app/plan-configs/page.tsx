@@ -14,10 +14,11 @@ type PlanConfig = {
   updatedAt: string;
 };
 
-const PLAN_ORDER = ['trial', 'starter', 'pro', 'growth', 'scale', 'enterprise'];
+const PLAN_ORDER = ['trial', 'seat', 'starter', 'pro', 'growth', 'scale', 'enterprise'];
 
 const PLAN_META: Record<string, { label: string; bg: string; text: string; border: string }> = {
   trial: { label: 'Trial', bg: '#f3f4f6', text: '#374151', border: '#d1d5db' },
+  seat: { label: 'Seat', bg: '#ecfeff', text: '#0e7490', border: '#a5f3fc' },
   starter: { label: 'Starter', bg: '#eff6ff', text: '#1d4ed8', border: '#bfdbfe' },
   pro: { label: 'Pro', bg: '#eef2ff', text: '#4338ca', border: '#c7d2fe' },
   growth: { label: 'Growth', bg: '#f0fdfa', text: '#0f766e', border: '#99f6e4' },

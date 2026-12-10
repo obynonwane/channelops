@@ -53,7 +53,7 @@ const PLAN_COLORS: Record<string, string> = {
   enterprise: '#C84000',
 };
 
-const PLAN_ORDER = ['trial', 'starter', 'pro', 'growth', 'scale', 'enterprise'];
+const PLAN_ORDER = ['trial', 'seat', 'starter', 'pro', 'growth', 'scale', 'enterprise'];
 
 function StatCard({
   label,

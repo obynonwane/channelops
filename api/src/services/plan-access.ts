@@ -1,11 +1,9 @@
 import type { Db } from '../db/index.js';
 import { getOrgPlan } from '../repositories/plan-limits.js';
 
-export type EnterpriseFeature = 'sso' | 'scim' | 'custom_domain';
+export type EnterpriseFeature = 'custom_domain';
 
 const LABELS: Record<EnterpriseFeature, string> = {
-  sso: 'Single sign-on (SSO)',
-  scim: 'SCIM provisioning',
   custom_domain: 'A custom domain',
 };
 

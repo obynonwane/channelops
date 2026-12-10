@@ -18,5 +18,6 @@ WHERE plan = 'growth'
 ON CONFLICT (plan) DO NOTHING;
 
 -- DOWN
+-- Only valid before any org holds 'seat': the plan an org had before is not recorded, so orgs go back to 'starter'.
 UPDATE orgs SET plan = 'starter' WHERE plan = 'seat';
 DELETE FROM plan_configs WHERE plan = 'seat';
