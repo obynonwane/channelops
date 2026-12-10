@@ -70,6 +70,7 @@ remindersRoute.post('/', zValidator('json', createSchema), async (c) => {
     title: body.title,
     message: body.message,
     createdBy: userId,
+    payerUserId: userId,
     ...(body.intervalHours !== undefined && { intervalHours: body.intervalHours }),
     ...(body.deadlineAt !== undefined && { deadlineAt: new Date(body.deadlineAt) }),
     ...(body.maxSends !== undefined && { maxSends: body.maxSends }),

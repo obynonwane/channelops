@@ -47,6 +47,10 @@ vi.mock('../db/index.js', () => ({
   getSystemSetting: vi.fn().mockResolvedValue('7'),
 }));
 
+vi.mock('../services/send-credits.js', () => ({
+  assertPayerCanCover: vi.fn(),
+  creditsEnforced: vi.fn().mockResolvedValue(false),
+}));
 vi.mock('../queues.js', () => ({
   announcementQueue: { add: addMock },
 }));

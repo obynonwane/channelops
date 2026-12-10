@@ -19,6 +19,8 @@ import { getChannelsBySpace } from '../repositories/channels.js';
 import { initDeliveryRows } from '../repositories/delivery.js';
 import { formatForPlatforms } from './formatter.js';
 import { dispatchAnnouncement } from './dispatcher.js';
+import { assertPayerCanCover, creditsEnforced } from './send-credits.js';
+import { recordLegacyEmailSends, runLegacySendChecks } from './legacy-send-checks.js';
 import {
   orgs,
   frequencyLog,
@@ -34,12 +36,6 @@ import {
   getSystemSetting,
 } from '../db/index.js';
 import { sendPushToOrg } from '../lib/push-notify.js';
-import { checkWaCredits } from './wa-credits.js';
-import type { WaCategory } from './wa-credits.js';
-import { checkLineCredits } from './line-credits.js';
-import { checkViberCredits } from './viber-credits.js';
-import type { ViberCategory } from './viber-classifier.js';
-import { checkEmailQuota, recordEmailSends } from './email-quota.js';
 import { webAppUrl } from '../lib/web-url.js';
 
 async function notifyAdminsUrgent(db: Db, orgId: string, announcementId: string, title: string) {
@@ -90,7 +86,7 @@ export async function createDraft(
     attachmentUrls?: string[];
   },
 ) {
-  return createAnnouncement(db, data);
+  return createAnnouncement(db, { ...data, payerUserId: data.createdBy });
 }
 
 /**
@@ -141,6 +137,7 @@ export async function testSendAnnouncement(db: Db, id: string, orgId: string): P
   if (testChannels.length === 0) {
     throw new Error('No test channels configured in this space');
   }
+  if (await creditsEnforced(db)) await assertPayerCanCover(db, announcement, testChannels);
   await initDeliveryRows(
     db,
     id,
@@ -363,71 +360,11 @@ export async function approveAndSend(
   const sendAt = announcement.sendAt;
   const isScheduled = sendAt != null && sendAt > now;
 
+  if (await creditsEnforced(db)) await assertPayerCanCover(db, announcement, liveChannels);
+  else await runLegacySendChecks(db, id, orgId, liveChannels);
+
   const newStatus = isScheduled ? 'scheduled' : 'sending';
   await updateAnnouncementStatus(db, id, orgId, newStatus, { approvedBy });
-
-  // ── SMS credit pre-flight gate ───────────────────────────────────────────────
-  // Count credits-path SMS channels (no BYOK accountSid). Must have enough credits
-  // before queuing — otherwise the send fan-out would partially succeed and leave
-  // a mix of sent + failed rows with no clean recovery path.
-  const smsChannels = liveChannels.filter((ch) => ch.platform === 'sms');
-  if (smsChannels.length > 0) {
-    let creditsNeeded = 0;
-    for (const ch of smsChannels) {
-      const conn = await db.query.platformConnections.findFirst({
-        where: eq(platformConnections.id, ch.platformConnectionId),
-        columns: { meta: true },
-      });
-      const meta = conn?.meta as Record<string, unknown> | null;
-      if (!meta?.['accountSid']) creditsNeeded++;
-    }
-    if (creditsNeeded > 0) {
-      const acct = await db.query.smsCreditAccounts.findFirst({
-        where: eq(smsCreditAccounts.orgId, orgId),
-        columns: { balance: true },
-      });
-      const balance = acct?.balance ?? 0;
-      if (balance < creditsNeeded) {
-        throw new Error(
-          `Insufficient SMS credits. You need ${creditsNeeded} credit${creditsNeeded !== 1 ? 's' : ''} to reach all ${creditsNeeded} SMS contact${creditsNeeded !== 1 ? 's' : ''}, but your balance is ${balance}. Top up in Settings → SMS Credits.`,
-        );
-      }
-    }
-  }
-
-  // ── WhatsApp credit pre-flight gate ─────────────────────────────────────────
-  const waChannels = liveChannels.filter((ch) => ch.platform === 'whatsapp');
-  if (waChannels.length > 0) {
-    const waVariant = await db.query.variants.findFirst({
-      where: and(eq(variants.announcementId, id), eq(variants.platform, 'whatsapp')),
-      columns: { waCategory: true },
-    });
-    const waCategory = (waVariant?.waCategory ?? 'marketing') as WaCategory;
-    await checkWaCredits(db, orgId, waChannels, waCategory);
-  }
-
-  // ── Viber credit pre-flight gate ─────────────────────────────────────────────
-  const viberChannels = liveChannels.filter((ch) => ch.platform === 'viber');
-  if (viberChannels.length > 0) {
-    const viberVariant = await db.query.variants.findFirst({
-      where: and(eq(variants.announcementId, id), eq(variants.platform, 'viber')),
-      columns: { viberCategory: true },
-    });
-    const viberCategory = (viberVariant?.viberCategory ?? 'promotional') as ViberCategory;
-    await checkViberCredits(db, orgId, viberChannels, viberCategory);
-  }
-
-  // ── LINE credit pre-flight gate ──────────────────────────────────────────────
-  const lineChannels = liveChannels.filter((ch) => ch.platform === 'line');
-  if (lineChannels.length > 0) {
-    await checkLineCredits(db, orgId, lineChannels.length);
-  }
-
-  // ── Email quota pre-flight gate ───────────────────────────────────────────────
-  const emailChannels = liveChannels.filter((ch) => ch.platform === 'email');
-  if (emailChannels.length > 0) {
-    await checkEmailQuota(db, orgId, emailChannels.length);
-  }
 
   // Prepare delivery rows for live channels.
   await initDeliveryRows(
@@ -449,13 +386,10 @@ export async function approveAndSend(
     if (rows.length > 0) await db.insert(announcementAcks).values(rows).onConflictDoNothing(); // one row per partner per announcement
   }
 
+  if (!(await creditsEnforced(db))) recordLegacyEmailSends(db, orgId, liveChannels);
+
   const delayMs = isScheduled ? sendAt!.getTime() - now.getTime() : 0;
   await dispatchAnnouncement(id, 'live', delayMs > 0 ? delayMs : undefined);
-
-  // Record email sends against the org's monthly quota (fire-and-forget on error)
-  if (emailChannels.length > 0) {
-    recordEmailSends(db, orgId, emailChannels.length).catch(() => void 0);
-  }
 
   return { status: newStatus, ...(warnings.length > 0 && { warnings }) };
 }

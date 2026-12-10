@@ -4,7 +4,13 @@ import { useState, type CSSProperties, type ReactNode } from 'react';
 import { adminFetch } from '@/lib/admin-fetch';
 
 export type Settings = {
-  billing: { seatPriceCents: number; annualDiscountMonths: number; paymentGraceDays: number; alertLevels: number[] };
+  billing: {
+    seatPriceCents: number;
+    annualDiscountMonths: number;
+    paymentGraceDays: number;
+    alertLevels: number[];
+    creditsEnforced: boolean;
+  };
   creditTypes: { creditType: string; allowancePerSeatMonthly: number }[];
   rates: { creditType: string; country: string; category: string; creditsPerSend: number }[];
   packs: { id: string; creditType: string; name: string; credits: number; priceCents: number; active: boolean }[];

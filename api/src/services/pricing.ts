@@ -17,6 +17,7 @@ export const BILLING_SETTING_KEYS = {
   annualDiscountMonths: 'annual_discount_months',
   paymentGraceDays: 'payment_grace_days',
   alertLevels: 'credit_alert_levels',
+  creditsEnforced: 'credits_enforced',
 } as const;
 
 export type Pack = { id: string; creditType: string; name: string; credits: number; priceCents: number };
@@ -26,6 +27,7 @@ export type Pricing = {
   annualDiscountMonths: number;
   paymentGraceDays: number;
   alertLevels: number[];
+  creditsEnforced: boolean;
   allowances: Record<string, number>;
   packs: Pack[];
 };
@@ -51,6 +53,7 @@ export async function getPricing(db: Db): Promise<Pricing> {
     annualDiscountMonths: number(BILLING_SETTING_KEYS.annualDiscountMonths),
     paymentGraceDays: number(BILLING_SETTING_KEYS.paymentGraceDays),
     alertLevels: parseAlertLevels(settings[BILLING_SETTING_KEYS.alertLevels] ?? ''),
+    creditsEnforced: settings[BILLING_SETTING_KEYS.creditsEnforced] === 'true',
     allowances: Object.fromEntries(types.map((t) => [t.creditType, t.allowancePerSeatMonthly])),
     packs: packs.map(({ id, creditType, name, credits, priceCents }) => ({
       id,
@@ -104,9 +107,9 @@ export async function getCreditSettings(db: Db) {
     listCreditRates(db),
     listCreditPacks(db, { activeOnly: false }),
   ]);
-  const { seatPriceCents, annualDiscountMonths, paymentGraceDays, alertLevels } = pricing;
+  const { seatPriceCents, annualDiscountMonths, paymentGraceDays, alertLevels, creditsEnforced } = pricing;
   return {
-    billing: { seatPriceCents, annualDiscountMonths, paymentGraceDays, alertLevels },
+    billing: { seatPriceCents, annualDiscountMonths, paymentGraceDays, alertLevels, creditsEnforced },
     creditTypes,
     rates,
     packs,

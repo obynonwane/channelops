@@ -30,7 +30,13 @@ const call = (method: string, path: string, key: string, body?: unknown) =>
 const asSuper = (method: string, path: string, body?: unknown) => call(method, path, SUPER, body);
 const asSupport = (method: string, path: string, body?: unknown) => call(method, path, SUPPORT, body);
 
-const SETTING_KEYS = ['seat_price_cents', 'annual_discount_months', 'payment_grace_days', 'credit_alert_levels'];
+const SETTING_KEYS = [
+  'seat_price_cents',
+  'annual_discount_months',
+  'payment_grace_days',
+  'credit_alert_levels',
+  'credits_enforced',
+];
 let savedSettings: { key: string; value: string }[] = [];
 let savedSmsAllowance = 0;
 let org: TestOrg;
@@ -144,6 +150,19 @@ describe('values are checked', () => {
       reason: 'x',
     });
     expect(res.status).toBe(400);
+  });
+
+  it('switches credits on and off, and audits the change', async () => {
+    const on = await asSuper('PUT', '/admin/credit-settings/billing', {
+      creditsEnforced: true,
+      reason: 'launch check',
+    });
+    expect(on.status).toBe(200);
+    expect((await getPricing(db)).creditsEnforced).toBe(true);
+    const rows = await auditFor('credit_settings.billing.update', 'billing');
+    expect(rows.some((r) => (r.afterState as { creditsEnforced?: boolean }).creditsEnforced === true)).toBe(true);
+    await asSuper('PUT', '/admin/credit-settings/billing', { creditsEnforced: false, reason: 'launch check over' });
+    expect((await getPricing(db)).creditsEnforced).toBe(false);
   });
 
   it('leaves the stored value alone when a change is refused', async () => {

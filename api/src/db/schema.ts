@@ -325,6 +325,7 @@ export const announcements = pgTable(
       .notNull()
       .references(() => users.id),
     approvedBy: uuid('approved_by').references(() => users.id),
+    payerUserId: uuid('payer_user_id').references(() => users.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -458,6 +459,7 @@ export const reminderConfigs = pgTable(
     createdBy: uuid('created_by')
       .notNull()
       .references(() => users.id),
+    payerUserId: uuid('payer_user_id').references(() => users.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

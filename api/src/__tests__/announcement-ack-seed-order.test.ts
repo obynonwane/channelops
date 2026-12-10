@@ -27,6 +27,11 @@ vi.mock('drizzle-orm', async (importOriginal) => ({
     { as: vi.fn() },
   ),
 }));
+vi.mock('../services/send-credits.js', () => ({
+  assertPayerCanCover: vi.fn(),
+  creditsEnforced: vi.fn().mockResolvedValue(false),
+}));
+vi.mock('../services/legacy-send-checks.js', () => ({ runLegacySendChecks: vi.fn(), recordLegacyEmailSends: vi.fn() }));
 vi.mock('../db/index.js', () => ({
   orgs: {},
   frequencyLog: {},

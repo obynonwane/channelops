@@ -9,6 +9,7 @@ export type NewAnnouncement = {
   title: string;
   source: string;
   createdBy: string;
+  payerUserId?: string;
   sendAt?: Date;
   emailSubject?: string;
   emailDomainId?: string;

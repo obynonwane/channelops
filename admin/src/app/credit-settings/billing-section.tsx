@@ -8,6 +8,7 @@ export function BillingSection({ billing, onDone }: { billing: Settings['billing
   const [discount, setDiscount] = useState(String(billing.annualDiscountMonths));
   const [grace, setGrace] = useState(String(billing.paymentGraceDays));
   const [alerts, setAlerts] = useState(billing.alertLevels.join(', '));
+  const [enforced, setEnforced] = useState(billing.creditsEnforced);
   const [reason, setReason] = useState('');
   const { send, busy, message } = useChange(onDone);
 
@@ -20,6 +21,7 @@ export function BillingSection({ billing, onDone }: { billing: Settings['billing
         .split(',')
         .map((v) => Number(v.trim()))
         .filter((n) => n > 0),
+      ...(enforced !== billing.creditsEnforced && { creditsEnforced: enforced }),
       reason,
     });
 
@@ -40,6 +42,12 @@ export function BillingSection({ billing, onDone }: { billing: Settings['billing
         </Field>
         <Field label="Usage alerts (% of allowance used)">
           <input style={input} value={alerts} onChange={(e) => setAlerts(e.target.value)} />
+        </Field>
+        <Field label="Sends spend credits">
+          <select style={input} value={String(enforced)} onChange={(e) => setEnforced(e.target.value === 'true')}>
+            <option value="false">Off: sends check and spend nothing</option>
+            <option value="true">On: every send spends credits</option>
+          </select>
         </Field>
         <Field label="Reason (kept in the audit log)">
           <input style={{ ...input, width: 220 }} value={reason} onChange={(e) => setReason(e.target.value)} />
