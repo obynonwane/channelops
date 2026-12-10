@@ -8,13 +8,19 @@ export async function appendLedgerRows(tx: Tx, rows: LedgerRow[]): Promise<void>
   if (rows.length > 0) await tx.insert(creditLedger).values(rows);
 }
 
-/** Credits still out for a reference: what was spent under it, minus what was already refunded, per bucket. */
-export async function outstandingSpend(
+export type SpendGroup = { bucket: 'allowance' | 'topup'; periodEnd: Date | null; outstanding: number };
+
+/** Credits still out for a reference: what was spent under it minus what was already refunded, per bucket and allowance period. */
+export async function outstandingSpendGroups(
   tx: Tx,
   scope: { orgId: string; walletId: string; reference: string },
-): Promise<Record<'allowance' | 'topup', number>> {
+): Promise<SpendGroup[]> {
   const rows = await tx
-    .select({ bucket: creditLedger.bucket, net: sql<number>`coalesce(sum(${creditLedger.amount}), 0)::int` })
+    .select({
+      bucket: creditLedger.bucket,
+      periodEnd: creditLedger.allowancePeriodEnd,
+      net: sql<number>`coalesce(sum(${creditLedger.amount}), 0)::int`,
+    })
     .from(creditLedger)
     .where(
       and(
@@ -24,10 +30,12 @@ export async function outstandingSpend(
         inArray(creditLedger.reason, ['spend', 'refund']),
       ),
     )
-    .groupBy(creditLedger.bucket);
-  const out = { allowance: 0, topup: 0 };
+    .groupBy(creditLedger.bucket, creditLedger.allowancePeriodEnd);
+  const groups: SpendGroup[] = [];
   for (const row of rows) {
-    if (row.bucket === 'allowance' || row.bucket === 'topup') out[row.bucket] = Math.max(0, -row.net);
+    if ((row.bucket === 'allowance' || row.bucket === 'topup') && row.net < 0) {
+      groups.push({ bucket: row.bucket, periodEnd: row.periodEnd, outstanding: -row.net });
+    }
   }
-  return out;
+  return groups;
 }

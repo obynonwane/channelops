@@ -40,13 +40,13 @@ export async function lockOrCreateWallet(tx: Tx, key: WalletKey): Promise<Credit
 
 export async function setWalletBalances(
   tx: Tx,
-  walletId: string,
+  wallet: { orgId: string; walletId: string },
   balances: { allowance: number; topup: number },
 ): Promise<void> {
   await tx
     .update(creditWallets)
     .set({ allowanceBalance: balances.allowance, topupBalance: balances.topup, updatedAt: new Date() })
-    .where(eq(creditWallets.id, walletId));
+    .where(and(eq(creditWallets.id, wallet.walletId), eq(creditWallets.orgId, wallet.orgId)));
 }
 
 export async function listWalletsForOwner(db: Db | Tx, orgId: string, userId: string | null): Promise<CreditWallet[]> {

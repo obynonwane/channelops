@@ -147,4 +147,5 @@ The order can change if the owner prefers: 7 and 9 depend on 6, and 4 depends on
 - Manual: run `web`, `api`, `worker` and `admin` locally, buy a pack with the fake provider, spend credits on an SMS send, let the grace period lapse with a test clock, and watch a Telegram send stop in read-only mode and resume on payment.
 
 ## Deviations log
-- None yet.
+- 2026-12-10 (PR 1): the copy of old SMS, WhatsApp, Line and Viber balances into each org's reserve moves from migration 0077 to the migration of PR 4, the PR that makes the send paths use the wallets. Until then the old routes still change the old tables, so a copy made now would be stale. This changes the spec's data note for 0077.
+- 2026-12-10 (PR 1): `credit_ledger.actor_user_id` has no foreign key, because the append-only trigger would stop a user delete from nulling it. `credit_ledger.allowance_period_end` is added so a refund after the monthly reset does not bring expired allowance back. A spend whose reference already has unrefunded credits is treated as paid, so a retried send is not charged twice. All three come from the code review of PR 1.

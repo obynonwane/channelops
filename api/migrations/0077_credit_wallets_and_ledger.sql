@@ -2,6 +2,9 @@
 -- One wallet per person and credit type, and one reserve (user_id NULL) per organisation and credit type.
 -- A wallet holds two buckets: the monthly allowance (expires) and top-ups (never expire).
 -- Every change to a balance is a row in credit_ledger. A balance can never go below zero.
+-- actor_user_id is a plain id with no foreign key: ledger rows are never updated, so a user delete cannot null it.
+-- allowance_period_end is the wallet's allowance period when an allowance spend was made, so a refund after the monthly
+-- reset does not bring expired credits back.
 CREATE TABLE credit_wallets (
   id                     UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   org_id                 UUID NOT NULL REFERENCES orgs(id) ON DELETE CASCADE,
@@ -33,7 +36,8 @@ CREATE TABLE credit_ledger (
     'transfer_in', 'transfer_out', 'gift', 'seat_removed', 'hold', 'hold_release'
   )),
   reference     TEXT,
-  actor_user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+  actor_user_id UUID,
+  allowance_period_end TIMESTAMPTZ,
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -50,17 +54,6 @@ $$ LANGUAGE plpgsql;
 
 CREATE TRIGGER credit_ledger_no_update BEFORE UPDATE ON credit_ledger
   FOR EACH ROW EXECUTE FUNCTION credit_ledger_no_update();
-
--- Copy each organisation's existing balance into its reserve as top-up credits. The old account tables stay in place.
-INSERT INTO credit_wallets (org_id, user_id, credit_type, topup_balance)
-SELECT org_id, NULL::uuid, 'sms', balance FROM sms_credit_accounts WHERE balance > 0
-UNION ALL SELECT org_id, NULL::uuid, 'whatsapp', balance FROM wa_credit_accounts WHERE balance > 0
-UNION ALL SELECT org_id, NULL::uuid, 'line', balance FROM line_credit_accounts WHERE balance > 0
-UNION ALL SELECT org_id, NULL::uuid, 'viber', balance FROM viber_credit_accounts WHERE balance > 0;
-
-INSERT INTO credit_ledger (org_id, wallet_id, credit_type, bucket, amount, balance_after, reason, reference)
-SELECT org_id, id, credit_type, 'topup', topup_balance, topup_balance, 'purchase', 'migrated-from-' || credit_type || '-account'
-FROM credit_wallets WHERE user_id IS NULL AND topup_balance > 0;
 
 -- DOWN
 DROP TRIGGER IF EXISTS credit_ledger_no_update ON credit_ledger;
