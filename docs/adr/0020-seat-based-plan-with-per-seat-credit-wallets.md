@@ -20,7 +20,7 @@ costs that grow with use (email, SMS, WhatsApp, Line, Viber, AI) stay covered. T
 - Staff set prices, allowances, credits per send, packs, grace days and alert levels in the admin app, with an audit entry for each
   change. Rules that protect correctness stay in code. Secrets stay in the environment.
 - Unpaid accounts get a grace period, then become read-only on every channel, checked in one function used by every send path.
-- Billing uses real Stripe Billing with seat quantity.
+- Billing is real and provider-neutral: ChannelOps owns the seat quantity and renewal logic, and a payment provider only takes payments (ADR 0021).
 
 This supersedes the tier pricing in `SAAS_PRD.md` sections 14.1 and 16.4 and the per-tier volumes in 43.7 and 47.7, which are updated in
 the same unit.
@@ -32,7 +32,7 @@ the same unit.
 - A ledger and per-seat wallets are more tables and more code than one balance per org, and every send path must go through the credit
   service. The existing SMS, WhatsApp, Line and Viber account tables are kept until a later migration removes them.
 - Seats that never send (Viewers) still cost a seat and hold unused allowance, so admins need a way to move credits between people.
-- Real Stripe needs an account, keys and webhooks before launch.
+- Real billing needs a payment-provider account, keys and webhooks before launch (see ADR 0021).
 
 ## Alternatives considered
 - **Keep tiers, add seats:** the current model, with price tied to features. Rejected: it keeps the gates the owner wants to remove.
