@@ -1,8 +1,9 @@
 import type { Db } from '../db/index.js';
-import type { CreditBucket, CreditReason, CreditType } from '../lib/credit-types.js';
+import { CREDIT_TYPES, type CreditBucket, type CreditReason, type CreditType } from '../lib/credit-types.js';
 import { appendLedgerRows, outstandingSpend, type LedgerRow } from '../repositories/credit-ledger.js';
 import {
   findWallet,
+  listWalletsForOwner,
   lockOrCreateWallet,
   lockWallet,
   setWalletBalances,
@@ -48,6 +49,17 @@ export async function getWallet(
 ): Promise<{ allowance: number; topup: number }> {
   const wallet = await findWallet(db, { orgId, userId, type });
   return { allowance: wallet?.allowanceBalance ?? 0, topup: wallet?.topupBalance ?? 0 };
+}
+
+export type WalletSummary = { type: CreditType; allowance: number; topup: number };
+
+/** One entry per credit type for a person (or the organisation reserve when userId is null), with zeros for unused types. */
+export async function listWallets(db: Db, orgId: string, userId: string | null): Promise<WalletSummary[]> {
+  const wallets = await listWalletsForOwner(db, orgId, userId);
+  return CREDIT_TYPES.map((type) => {
+    const wallet = wallets.find((w) => w.creditType === type);
+    return { type, allowance: wallet?.allowanceBalance ?? 0, topup: wallet?.topupBalance ?? 0 };
+  });
 }
 
 export type GrantOptions = Owner & {

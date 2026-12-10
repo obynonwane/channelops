@@ -48,3 +48,15 @@ export async function setWalletBalances(
     .set({ allowanceBalance: balances.allowance, topupBalance: balances.topup, updatedAt: new Date() })
     .where(eq(creditWallets.id, walletId));
 }
+
+export async function listWalletsForOwner(db: Db | Tx, orgId: string, userId: string | null): Promise<CreditWallet[]> {
+  return db
+    .select()
+    .from(creditWallets)
+    .where(
+      and(
+        eq(creditWallets.orgId, orgId),
+        userId === null ? isNull(creditWallets.userId) : eq(creditWallets.userId, userId),
+      ),
+    );
+}
