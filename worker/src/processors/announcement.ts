@@ -57,6 +57,7 @@ import { webAppUrl } from '../lib/web-app-url.js';
 import { trackLinks } from '../lib/link-tracking.js';
 import { telegramBotToken } from '../lib/telegram-token.js';
 import { sentUpdate } from '../lib/send-result.js';
+import { chargeMessage, settleFailedSend, type Charge } from '../lib/credit-spend.js';
 
 export type { DispatchJob };
 
@@ -244,10 +245,23 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
 
     const payload = { ...rawPayload, text: trackedText };
 
+    let charge: Charge | null = null;
+    const pay = () =>
+      chargeMessage(db, {
+        send: announcement,
+        platform: channel.platform,
+        externalId: channel.externalId,
+        category: channel.platform === 'viber' ? variant.viberCategory : variant.waCategory,
+        reference: `send:${announcementId}:${channel.id}${env === 'test' ? `:${Date.now()}` : ''}`,
+      });
+
     try {
       let messageId = '';
       let note: string | undefined;
       let messageIds: string[] | undefined;
+
+      // WhatsApp pays after its session check, because an expired session ends the send without calling the provider.
+      if (channel.platform !== 'whatsapp') charge = await pay();
 
       if (channel.platform === 'slack') {
         ({ messageId, note } = await sendSlackMessage(encryptedToken, channel.externalId, payload, branding));
@@ -292,6 +306,7 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
         }
         const phoneNumberId = (conn.meta as Record<string, string> | null)?.['phoneNumberId'] ?? '';
         if (!phoneNumberId) throw new Error('WhatsApp phoneNumberId missing from connection meta');
+        charge = await pay();
         ({ messageId } = await sendWhatsAppMessage(
           encryptedToken,
           phoneNumberId,
@@ -400,6 +415,9 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
         continue;
       }
 
+      // The provider has accepted the message: a failed write below must not refund it.
+      charge = null;
+
       await db
         .update(deliveryLog)
         .set(sentUpdate(messageId, note, messageIds))
@@ -415,6 +433,7 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
         });
       }
     } catch (err) {
+      if (await settleFailedSend(db, charge, err, { announcementId, channelId: channel.id })) continue;
       if (await recordFailedSend(db, channel, announcementId, err)) continue;
       // Re-throw so BullMQ retries the job.
       throw err;

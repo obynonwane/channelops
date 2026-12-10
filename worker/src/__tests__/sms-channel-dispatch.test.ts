@@ -59,6 +59,12 @@ vi.mock('../db/index.js', () => ({
   decryptSecret: vi.fn((s: string) => s),
 }));
 
+vi.mock('../lib/credit-spend.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/credit-spend.js')>()),
+  creditsEnforced: vi.fn().mockResolvedValue(false),
+  chargeMessage: vi.fn().mockResolvedValue(null),
+}));
+
 vi.mock('../senders/sms.js', () => ({
   sendSmsMessage: vi.fn().mockResolvedValue({ messageId: 'SM_byok_msg' }),
 }));

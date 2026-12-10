@@ -25,9 +25,9 @@ import {
   announcementLangVariants,
   brandedReachSubscriptions,
   smsNumbers,
-  smsCreditAccounts,
-  smsCreditTransactions,
 } from '../db/index.js';
+import { chargeMessage, creditsEnforced, settleFailedSend, type Charge } from '../lib/credit-spend.js';
+import { deductLegacySmsCredit, requireLegacySmsBalance } from '../lib/legacy-sms-credits.js';
 import { recordFailedSend } from '../lib/channel-disconnect.js';
 import { sendSlackMessage } from '../senders/slack.js';
 import { sendTelegramMessage } from '../senders/telegram.js';
@@ -279,10 +279,25 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
     // Non-critical — proceed without branded reach features
   }
 
+  let charge: Charge | null = null;
+  const pay = (ownAccount = false, enforced?: boolean) =>
+    chargeMessage(db, {
+      ...(enforced !== undefined && { enforced }),
+      send: announcement,
+      platform: channel.platform,
+      externalId: channel.externalId,
+      ownAccount,
+      category: channel.platform === 'viber' ? variant.viberCategory : variant.waCategory,
+      reference: `send:${announcementId}:${channelId}${env === 'test' ? `:${Date.now()}` : ''}`,
+    });
+
   try {
     let messageId = '';
     let note: string | undefined;
     let messageIds: string[] | undefined;
+
+    // WhatsApp and SMS pay later: some of their branches end the send without calling the provider.
+    if (channel.platform !== 'whatsapp' && channel.platform !== 'sms') charge = await pay();
 
     if (channel.platform === 'slack') {
       ({ messageId, note } = await sendSlackMessage(encryptedToken ?? '', channel.externalId, payload, branding));
@@ -326,6 +341,7 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
             .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channelId)));
           return;
         }
+        charge = await pay();
         const res = await fetch(`https://graph.facebook.com/v19.0/${phoneNumberId}/messages`, {
           method: 'POST',
           headers: { Authorization: `Bearer ${encryptedToken ?? ''}`, 'Content-Type': 'application/json' },
@@ -343,6 +359,7 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
         const json = (await res.json()) as { messages?: Array<{ id: string }> };
         messageId = json.messages?.[0]?.id ?? '';
       } else {
+        charge = await pay();
         ({ messageId } = await sendWhatsAppMessage(
           encryptedToken ?? '',
           phoneNumberId,
@@ -381,6 +398,7 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
       }
 
       if (accountSid && fromNumber) {
+        charge = await pay(true);
         // BYOK path — customer provided their own Twilio credentials
         const alphaSenderId = orgBrandedReach?.alphaSenderApproved ? (orgBrandedReach.alphaSenderId ?? null) : null;
         ({ messageId } = await sendSmsMessage(
@@ -396,12 +414,9 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
         });
         if (!smsNum) throw new Error('No active SMS number. Activate SMS in Settings → SMS.');
 
-        const creditAcct = await db.query.smsCreditAccounts.findFirst({
-          where: eq(smsCreditAccounts.orgId, announcement.orgId),
-        });
-        if (!creditAcct || creditAcct.balance < 1) {
-          throw new Error('Insufficient SMS credits. Top up in Settings → SMS.');
-        }
+        const enforced = await creditsEnforced(db);
+        const legacyAccount = enforced ? null : await requireLegacySmsBalance(db, announcement.orgId);
+        if (enforced) charge = await pay(false, true);
 
         const platformSid = process.env['TWILIO_ACCOUNT_SID'] ?? '';
         const platformToken = process.env['TWILIO_AUTH_TOKEN'] ?? '';
@@ -431,23 +446,14 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
         const smsData = (await smsRes.json()) as Record<string, unknown>;
         messageId = String(smsData['sid'] ?? '');
 
-        // Deduct 1 credit atomically (optimistic: balance checked above, re-check inside tx)
-        await db.transaction(async (tx) => {
-          await tx
-            .update(smsCreditAccounts)
-            .set({ balance: creditAcct.balance - 1, updatedAt: new Date() })
-            .where(
-              and(eq(smsCreditAccounts.orgId, announcement.orgId), eq(smsCreditAccounts.balance, creditAcct.balance)),
-            );
-          await tx.insert(smsCreditTransactions).values({
+        if (legacyAccount) {
+          await deductLegacySmsCredit(db, {
             orgId: announcement.orgId,
-            type: 'send',
-            amount: -1,
-            balanceAfter: creditAcct.balance - 1,
-            description: `SMS sent to ${channel.externalId}`,
-            referenceId: announcementId,
+            announcementId,
+            to: channel.externalId,
+            balance: legacyAccount.balance,
           });
-        });
+        }
       }
     } else if (channel.platform === 'email') {
       const connFromEmail = String(meta?.['fromEmail'] ?? '');
@@ -494,6 +500,9 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
       return;
     }
 
+    // The provider has accepted the message: a failed write below must not refund it.
+    charge = null;
+
     await db
       .update(deliveryLog)
       .set(sentUpdate(messageId, note, messageIds))
@@ -508,8 +517,10 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
       });
     }
   } catch (err) {
-    await recordFailedSend(db, channel, announcementId, err);
-    throw err;
+    if (!(await settleFailedSend(db, charge, err, { announcementId, channelId }))) {
+      await recordFailedSend(db, channel, announcementId, err);
+      throw err;
+    }
   }
 
   // Check if all delivery_log rows for this announcement are done — if so, mark sent + emit events

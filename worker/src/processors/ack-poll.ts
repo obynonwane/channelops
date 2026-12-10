@@ -19,6 +19,7 @@ import { emitWebhookEvent } from '../lib/emit-webhook.js';
 import { notifyOrgAdmins } from '../lib/notify-org.js';
 import { pollDiscordReactions } from '../senders/discord.js';
 import { sendEmail } from '../services/mailer.js';
+import { chargeMessage, NotEnoughCredits, refundMessage } from '../lib/credit-spend.js';
 import { ackOverdueEmail } from '../lib/email-templates.js';
 import { webAppUrl } from '../lib/web-app-url.js';
 
@@ -54,6 +55,27 @@ async function markAcknowledged(
         payload: { announcementId, confirmedCount: confirmedCount?.cnt ?? 0 },
       }).catch(() => {});
     }
+  }
+}
+
+/** An overdue nudge costs one email credit from the announcement's payer. Returns 'short' when the payer cannot cover it. */
+async function chargeNudge(
+  db: ReturnType<typeof createDb>,
+  ann: { orgId: string; createdBy: string; payerUserId: string | null },
+  ack: { id: string; nudgeCount: number },
+  to: string,
+) {
+  try {
+    return await chargeMessage(db, {
+      send: ann,
+      platform: 'email',
+      externalId: to,
+      reference: `nudge:${ack.id}:${ack.nudgeCount + 1}`,
+    });
+  } catch (err) {
+    // One nudge that cannot be priced or charged must not stop the poll for every other organisation.
+    if (!(err instanceof NotEnoughCredits)) console.error('[ack-poll] could not charge a nudge:', err);
+    return 'short' as const;
   }
 }
 
@@ -171,7 +193,15 @@ export async function processAckPoll(): Promise<void> {
   // Find announcements with a past ack deadline that still have pending acks
   const overdueAnns = await db.query.announcements.findMany({
     where: and(eq(announcements.requestAck, true), lt(announcements.ackDeadlineAt!, now)),
-    columns: { id: true, orgId: true, title: true, ackDeadlineAt: true, maxAckFollowUps: true },
+    columns: {
+      id: true,
+      orgId: true,
+      createdBy: true,
+      payerUserId: true,
+      title: true,
+      ackDeadlineAt: true,
+      maxAckFollowUps: true,
+    },
   });
 
   for (const ann of overdueAnns) {
@@ -193,6 +223,9 @@ export async function processAckPoll(): Promise<void> {
       });
       if (!channel) continue;
 
+      const charge = await chargeNudge(db, ann, ack, channel.externalId);
+      if (charge === 'short') continue;
+
       const sent = await sendEmail({
         to: channel.externalId,
         subject: `Reminder: action required — "${ann.title}"`,
@@ -205,6 +238,8 @@ export async function processAckPoll(): Promise<void> {
       })
         .then(() => true)
         .catch(() => false);
+
+      if (!sent) await refundMessage(db, charge);
 
       // Increment nudge counter on successful send
       if (sent) {
