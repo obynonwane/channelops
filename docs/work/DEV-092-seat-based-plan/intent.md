@@ -32,6 +32,7 @@ These are the owner's current thoughts, not decisions. Each one is checked again
 - Removing a seat shows the person's scheduled sends and active reminders. The admin gives each one to a named person (default: the admin removing the seat) or cancels it. The new owner's wallet pays for it. If that wallet cannot cover a send when it runs, the send is held and the owner and the Org Admins are told. Drafts stay with their author's name.
 - Payment-failure emails go to the Owner and every Org Admin, one email each with the same link to update the payment method. They cannot be switched off on the notification preferences page.
 - Staff set the commercial numbers in the admin app, with no code change or deploy: the price per seat (monthly and annual), the monthly allowance per seat for each credit type, the price of each credit pack, and the payment grace period. Changing a price creates a new Stripe price for new subscriptions. Current customers keep the price they signed up at unless staff move them on purpose. Every change records who made it, the old and new value, and when. The pricing page shows the same numbers.
+- A seat's monthly allowance expires at month end and the wallet resets to the allowance. Purchased top-up credits never expire. A send spends the allowance first, then top-ups.
 - When a wallet cannot cover a send, the send stops with a plain message that says how many credits are short, the way the SMS check does today.
 
 ## Affected users and systems
@@ -67,7 +68,7 @@ These are the owner's current thoughts, not decisions. Each one is checked again
 - [x] Who inherits a removed seat's scheduled sends and reminders? Owner: Obinna. **Answer: the admin chooses per item, a named person (default: the admin removing the seat) or cancel. The new owner's wallet pays; a send that cannot be paid for is held, and the owner and Org Admins are told.**
 - [x] Do Org Admins get payment-failure emails, or only the Owner? Owner: Obinna. **Answer: the Owner and every Org Admin, and they cannot be switched off.**
 - [ ] Should SMS and WhatsApp credits be set aside when a send is scheduled, so it cannot fail for lack of credits when it runs? On reassignment the set-aside moves with the send, on cancellation it goes back. Decide in the spec whether it is in the first version. Owner: Obinna.
-- [ ] Do monthly allowances expire at month end? Do purchased top-up credits expire? Suggested order of spending: allowance first, then top-ups. Owner: Obinna.
+- [x] Do monthly allowances expire at month end? Do purchased top-up credits expire? Owner: Obinna. **Answer: allowances expire at month end and the wallet resets to the seat's allowance. Purchased top-up credits never expire. A send spends the allowance first, then top-ups.**
 - [ ] What happens to a removed seat's balance? Suggested: it returns to the org reserve. Owner: Obinna.
 - [ ] Can an admin set a spending limit for a person, and is there an optional auto top-up? Owner: Obinna.
 - [ ] Request notification: email, in-app badge, or both? Does it use the preferences page from #235? Owner: Obinna.
