@@ -1,6 +1,6 @@
 ---
 stage: spec
-status: draft
+status: accepted
 intent: ./intent.md
 author: Claude (for Obinna Johnson)
 created: 2026-12-10
@@ -117,7 +117,7 @@ Routes are HTTP only, services hold the logic, repositories hold the queries.
 | Decision made or changed (write the ADR now) | yes | `docs/adr/0020-seat-based-plan-with-per-seat-credit-wallets.md` and `docs/adr/0021-payments-go-through-a-provider-interface.md`, both Proposed. |
 
 ## Flagged concerns
-These need your decision before the plan is approved.
+Accepted by the owner on 2026-12-10. The owner answered concerns 1 and the currency question directly (the first adapter is Flutterwave, and prices are USD only). The owner accepted the spec without changing the proposed default for concerns 2 to 8, so those defaults stand: 2 trial orgs get a small trial allowance and cannot buy until a card is added; 3 test sends spend credits; 4 AI is charged per call by model tier, with the call-site list first and the AI wallet last if large; 5 set-aside credits are a later PR; 6 top-ups cannot be taken back; 7 removal takes effect on the last day of the paid period; 8 Enterprise billing is out of scope. Concerns 9 to 11 are checks to make before the Flutterwave adapter PR starts.
 1. **Real payment integration is part of this unit.** Billing is simulated today, so seats, packs and payment failure cannot work without one. The interface, our billing logic and the webhook route come first. Then one adapter. **Which provider is the first adapter, Stripe or Flutterwave?** Either needs an account in test mode, its keys, and webhooks pointed at the api. A second adapter is a separate, later PR.
 2. **Trial under the new plan.** The intent does not say. Proposed: a trial org has all features and each seat has a wallet with a small trial allowance (set in admin), and no purchases until a card is added. The trial length stays `trial_duration_days`.
 3. **Test sends spend credits** (requirement 15). They cost the same real money for SMS and WhatsApp. Alternative: test sends are free up to a small number per day. Proposed default: they spend.
@@ -149,6 +149,7 @@ These are the facts found in public documentation. They shaped requirements 24 t
 - Taking credits back -> allowance only, top-ups protected (requirement 21).
 - Request notification -> email on the preferences page plus a count in the app (requirement 22).
 - Billing cycle, annual discount, grace -> requirements 24 to 27.
+- First payment adapter -> Flutterwave. Currency -> USD only, one global price.
 - Pluggable payment partner, no vendor lock-in, switch without downtime -> requirements 24, 25 and 37 to 41, and ADR 0021.
 - Price, allowances, packs and rates -> set in admin by super admin (requirements 29 and 30).
 - Existing customers keep their price -> requirement 31.
