@@ -17,6 +17,7 @@ Access today depends on the plan. Starter, Pro, Growth and Scale unlock differen
 ## Proposed outcome
 These are the owner's current thoughts, not decisions. Each one is checked against the open questions below.
 
+- Every member with a login counts as a seat and is billed, whatever their role.
 - One plan. Every feature is on for every customer. The price is a number of seats multiplied by a price per seat.
 - Features that are gated by plan today (own Telegram bot, approval workflow, multiple Spaces, branding, agent triggers) are open to every customer. Enterprise items with a real cost or support commitment (SLA, dedicated infrastructure, custom domain) stay a sales conversation.
 - Credits cover what costs money per use: email, SMS, WhatsApp and AI. Email works the same way as SMS and AI: each seat has its own email wallet with a monthly allowance. Slack, Teams, Telegram and Discord sends cost nothing and have no credits.
@@ -54,7 +55,7 @@ These are the owner's current thoughts, not decisions. Each one is checked again
 
 ## Open questions
 - [ ] Which limits remain besides seats: channels, Spaces, partners, send volume? Fair-use cap, hard limit or none? Owner: Obinna.
-- [ ] What counts as a seat: any member, or only roles that send? Are Viewers, Drafters and designated approvers free? Owner: Obinna.
+- [x] What counts as a seat? Owner: Obinna. **Answer: every member with a login is a seat, whatever their role. Viewers, Drafters and designated approvers count and each has a wallet.**
 - [ ] Price: one flat price per seat, or bands (cheaper per seat above a size)? What is the price per seat and what does each seat's monthly allowance include? Owner: Obinna.
 - [x] Does email use credits, and are they per seat or pooled for the org? Owner: Obinna. **Answer: email uses credits held in a wallet for each seat, the same as SMS and AI. Not a shared pool.**
 - [ ] Do Line and Viber use credits (SAAS_PRD.md section 47.7 gives them credit accounts today)? How big is the monthly email allowance per seat? The spec should check the cost per email in Resend's current pricing (the published prices suggest about $0.40 to $0.90 per 1,000, not yet verified) and whether announcements to partner lists count as Resend's marketing product. Owner: Obinna.
