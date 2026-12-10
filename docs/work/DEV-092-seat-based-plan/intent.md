@@ -18,6 +18,7 @@ Access today depends on the plan. Starter, Pro, Growth and Scale unlock differen
 These are the owner's current thoughts, not decisions. Each one is checked against the open questions below.
 
 - Every member with a login counts as a seat and is billed, whatever their role.
+- Seats and credits are the only limits. Channels, Spaces and partners are unlimited, and so are sends on the channels that cost nothing per message.
 - One plan. Every feature is on for every customer. The price is a number of seats multiplied by a price per seat.
 - Features that are gated by plan today (own Telegram bot, approval workflow, multiple Spaces, branding, agent triggers) are open to every customer. Enterprise items with a real cost or support commitment (SLA, dedicated infrastructure, custom domain) stay a sales conversation.
 - Credits cover what costs money per use: email, SMS, WhatsApp and AI. Email works the same way as SMS and AI: each seat has its own email wallet with a monthly allowance. Slack, Teams, Telegram and Discord sends cost nothing and have no credits.
@@ -50,13 +51,14 @@ These are the owner's current thoughts, not decisions. Each one is checked again
 - This reverses the pricing tiers recorded in `CLAUDE.md` and `SAAS_PRD.md`, so the spec needs an ADR and updates to both documents in the same unit.
 - Every schema change is a migration with a working DOWN that replays on an empty database. Never edit an applied migration.
 - A balance cannot go negative, and two sends at the same moment cannot spend the same credits. The ledger records who, which credit type, how many, and why.
+- Removing the channel, Space and partner limits touches the plan-limit checks (SAAS_PRD.md section 10.3). The spec checks whether unlimited channels loads the health checks and queues, and says so if anything needs a ceiling. It does not add one on its own.
 - Plain language in the UI. "Credits" is fine, "ledger" and "wallet" are not for customers.
 - There are no customers yet, so there is no migration of paying orgs, SMS balances or plans. Development and test orgs may be moved to the new plan or reset. After launch, a billing change must not stop a send that worked the day before.
 - Test and production sends follow the `env` gate. Test sends should not spend production credits (to confirm in the spec).
 - Stripe and the credit tables change together. The api and web releases go together.
 
 ## Open questions
-- [ ] Which limits remain besides seats: channels, Spaces, partners, send volume? Fair-use cap, hard limit or none? Owner: Obinna.
+- [x] Which limits remain besides seats: channels, Spaces, partners, send volume? Owner: Obinna. **Answer: no other limits. Seats and credits are the only limits. No caps on channels, Spaces, partners or messages sent on channels that cost nothing per message.**
 - [x] What counts as a seat? Owner: Obinna. **Answer: every member with a login is a seat, whatever their role. Viewers, Drafters and designated approvers count and each has a wallet.**
 - [ ] Price: one flat price per seat, or bands (cheaper per seat above a size)? What is the price per seat and what does each seat's monthly allowance include? Owner: Obinna.
 - [x] Does email use credits, and are they per seat or pooled for the org? Owner: Obinna. **Answer: email uses credits held in a wallet for each seat, the same as SMS and AI. Not a shared pool.**
