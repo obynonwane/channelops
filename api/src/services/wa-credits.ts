@@ -265,3 +265,56 @@ export async function estimateWaCost(
   }
   return total;
 }
+
+export async function checkWaCredits(
+  db: Db,
+  orgId: string,
+  channels: { externalId: string | null }[],
+  category: WaCategory,
+): Promise<void> {
+  const total = await estimateWaCost(db, channels, category);
+  if (total === 0) return;
+
+  const acct = await db.query.waCreditAccounts.findFirst({
+    where: eq(waCreditAccounts.orgId, orgId),
+    columns: { balance: true },
+  });
+  const balance = acct?.balance ?? 0;
+
+  if (balance < total) {
+    throw new Error(
+      `Insufficient WhatsApp credits. This send requires ${total} credit${total !== 1 ? 's' : ''} but your balance is ${balance}. Top up in Settings → WhatsApp Credits.`,
+    );
+  }
+}
+
+export async function deductWaCredits(
+  db: Db,
+  orgId: string,
+  amount: number,
+  description: string,
+  referenceId?: string,
+): Promise<void> {
+  if (amount <= 0) return;
+  await db.transaction(async (tx) => {
+    const [existing] = await tx.select().from(waCreditAccounts).where(eq(waCreditAccounts.orgId, orgId)).limit(1);
+    const current = existing?.balance ?? 0;
+    const newBalance = Math.max(0, current - amount);
+    if (existing) {
+      await tx
+        .update(waCreditAccounts)
+        .set({ balance: newBalance, updatedAt: new Date() })
+        .where(eq(waCreditAccounts.orgId, orgId));
+    } else {
+      await tx.insert(waCreditAccounts).values({ orgId, balance: 0 });
+    }
+    await tx.insert(waCreditTransactions).values({
+      orgId,
+      type: 'debit',
+      amount: -amount,
+      balanceAfter: newBalance,
+      description,
+      ...(referenceId ? { referenceId } : {}),
+    });
+  });
+}

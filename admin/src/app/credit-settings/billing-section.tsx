@@ -21,7 +21,7 @@ export function BillingSection({ billing, onDone }: { billing: Settings['billing
         .split(',')
         .map((v) => Number(v.trim()))
         .filter((n) => n > 0),
-      creditsEnforced: enforced,
+      ...(enforced !== billing.creditsEnforced && { creditsEnforced: enforced }),
       reason,
     });
 

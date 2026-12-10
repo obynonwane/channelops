@@ -19,7 +19,8 @@ import { getChannelsBySpace } from '../repositories/channels.js';
 import { initDeliveryRows } from '../repositories/delivery.js';
 import { formatForPlatforms } from './formatter.js';
 import { dispatchAnnouncement } from './dispatcher.js';
-import { assertPayerCanCover } from './send-credits.js';
+import { assertPayerCanCover, creditsEnforced } from './send-credits.js';
+import { recordLegacyEmailSends, runLegacySendChecks } from './legacy-send-checks.js';
 import {
   orgs,
   frequencyLog,
@@ -136,7 +137,7 @@ export async function testSendAnnouncement(db: Db, id: string, orgId: string): P
   if (testChannels.length === 0) {
     throw new Error('No test channels configured in this space');
   }
-  await assertPayerCanCover(db, announcement, testChannels);
+  if (await creditsEnforced(db)) await assertPayerCanCover(db, announcement, testChannels);
   await initDeliveryRows(
     db,
     id,
@@ -359,7 +360,8 @@ export async function approveAndSend(
   const sendAt = announcement.sendAt;
   const isScheduled = sendAt != null && sendAt > now;
 
-  await assertPayerCanCover(db, announcement, liveChannels);
+  if (await creditsEnforced(db)) await assertPayerCanCover(db, announcement, liveChannels);
+  else await runLegacySendChecks(db, id, orgId, liveChannels);
 
   const newStatus = isScheduled ? 'scheduled' : 'sending';
   await updateAnnouncementStatus(db, id, orgId, newStatus, { approvedBy });
@@ -383,6 +385,8 @@ export async function approveAndSend(
       }));
     if (rows.length > 0) await db.insert(announcementAcks).values(rows).onConflictDoNothing(); // one row per partner per announcement
   }
+
+  if (!(await creditsEnforced(db))) recordLegacyEmailSends(db, orgId, liveChannels);
 
   const delayMs = isScheduled ? sendAt!.getTime() - now.getTime() : 0;
   await dispatchAnnouncement(id, 'live', delayMs > 0 ? delayMs : undefined);

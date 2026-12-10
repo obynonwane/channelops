@@ -5,7 +5,7 @@ import { getPlatformConnectionsByOrg } from '../repositories/platform-connection
 import { getVariants } from '../repositories/announcements.js';
 import { getUserById } from '../repositories/users.js';
 import { getWallet } from './credits.js';
-import { getRate } from './pricing.js';
+import { FALLBACK_CATEGORY, FALLBACK_COUNTRY, getRate } from './pricing.js';
 import { phoneToCountryCode } from './wa-credits.js';
 
 const TYPE_LABELS: Record<CreditType, string> = {
@@ -16,8 +16,6 @@ const TYPE_LABELS: Record<CreditType, string> = {
   viber: 'Viber',
   ai: 'AI',
 };
-
-const FALLBACK = { country: 'XX', category: 'default' };
 
 type SendChannel = { id: string; platform: string; externalId: string; platformConnectionId: string };
 type SendRow = { id: string; orgId: string; createdBy: string; payerUserId: string | null };
@@ -52,23 +50,36 @@ function creditTypeOf(platform: string): CreditType | null {
 }
 
 function countryOf(type: CreditType, channel: SendChannel): string {
-  return type === 'email' || type === 'line' ? FALLBACK.country : phoneToCountryCode(channel.externalId);
+  return type === 'email' || type === 'line' ? FALLBACK_COUNTRY : phoneToCountryCode(channel.externalId);
+}
+
+async function rateFor(
+  db: Db,
+  channel: SendChannel,
+  type: CreditType,
+  variant: Variant | undefined,
+  rates: Map<string, number | null>,
+) {
+  const category = CATEGORY_OF[type]?.(variant) ?? FALLBACK_CATEGORY;
+  const country = countryOf(type, channel);
+  const key = `${type}|${country}|${category}`;
+  if (!rates.has(key)) rates.set(key, await getRate(db, { creditType: type, country, category }));
+  const rate = rates.get(key) ?? null;
+  if (rate === null) throw new Error(`No credit price is set for ${TYPE_LABELS[type]} sends. Ask ChannelOps support.`);
+  return rate;
 }
 
 /** Credits the channels cost, by type. A channel that uses the customer's own Twilio account is free. */
 export async function quoteSend(db: Db, send: SendRow, channels: SendChannel[]): Promise<Map<CreditType, number>> {
   const totals = new Map<CreditType, number>();
+  const rates = new Map<string, number | null>();
   const sendVariants = await getVariants(db, send.id);
   const own = channels.some((c) => c.platform === 'sms') ? await ownTwilioConnections(db, send.orgId) : new Set();
   for (const channel of channels) {
     const type = creditTypeOf(channel.platform);
     if (!type || (type === 'sms' && own.has(channel.platformConnectionId))) continue;
     const variant = sendVariants.find((v) => v.platform === channel.platform);
-    const category = CATEGORY_OF[type]?.(variant) ?? FALLBACK.category;
-    const rate = await getRate(db, { creditType: type, country: countryOf(type, channel), category });
-    if (rate === null)
-      throw new Error(`No credit price is set for ${TYPE_LABELS[type]} sends. Ask ChannelOps support.`);
-    totals.set(type, (totals.get(type) ?? 0) + rate);
+    totals.set(type, (totals.get(type) ?? 0) + (await rateFor(db, channel, type, variant, rates)));
   }
   return totals;
 }
@@ -78,7 +89,6 @@ export async function quoteSend(db: Db, send: SendRow, channels: SendChannel[]):
  * Spends nothing: each message is paid for when it is sent.
  */
 export async function assertPayerCanCover(db: Db, send: SendRow, channels: SendChannel[]): Promise<void> {
-  if (!(await creditsEnforced(db))) return;
   const needs = await quoteSend(db, send, channels);
   const payerId = payerOf(send);
   for (const [type, needed] of needs) {

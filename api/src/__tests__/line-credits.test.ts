@@ -43,7 +43,13 @@ const mockDb = {
   transaction: vi.fn(async (fn: (tx: typeof mockTx) => Promise<void>) => fn(mockTx)),
 };
 
-import { LINE_FREE_MONTHLY_QUOTA, LINE_CREDIT_RATE, getLineMonthlyUsage } from '../services/line-credits.js';
+import {
+  LINE_FREE_MONTHLY_QUOTA,
+  LINE_CREDIT_RATE,
+  getLineMonthlyUsage,
+  checkLineCredits,
+  deductLineCredits,
+} from '../services/line-credits.js';
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -92,6 +98,48 @@ describe('getLineMonthlyUsage', () => {
   });
 });
 
+// ─── checkLineCredits ─────────────────────────────────────────────────────────
+
+describe('checkLineCredits', () => {
+  it('resolves immediately for 0 channels', async () => {
+    await expect(checkLineCredits(mockDb as never, 'org-1', 0)).resolves.toBeUndefined();
+  });
+
+  it('does not throw when within free quota', async () => {
+    // 0 used so far, sending 100 — all within the 500 free quota
+    mockQuery.lineMonthlyUsage.findFirst.mockResolvedValue(undefined);
+    await expect(checkLineCredits(mockDb as never, 'org-1', 100)).resolves.toBeUndefined();
+  });
+
+  it('does not throw when send brings usage exactly to the quota limit', async () => {
+    mockQuery.lineMonthlyUsage.findFirst.mockResolvedValue({ messagesSent: 400 });
+    await expect(checkLineCredits(mockDb as never, 'org-1', 100)).resolves.toBeUndefined();
+  });
+
+  it('throws when send exceeds quota and balance is insufficient', async () => {
+    // 490 used, sending 20 → 10 overage × 2 credits = 20 credits needed
+    mockQuery.lineMonthlyUsage.findFirst.mockResolvedValue({ messagesSent: 490 });
+    mockQuery.lineCreditAccounts.findFirst.mockResolvedValue({ balance: 5 });
+
+    await expect(checkLineCredits(mockDb as never, 'org-1', 20)).rejects.toThrow(/Insufficient LINE credits/);
+  });
+
+  it('does not throw when overage is covered by balance', async () => {
+    // 490 used, sending 20 → 10 overage × 2 = 20 credits needed, balance is 100
+    mockQuery.lineMonthlyUsage.findFirst.mockResolvedValue({ messagesSent: 490 });
+    mockQuery.lineCreditAccounts.findFirst.mockResolvedValue({ balance: 100 });
+
+    await expect(checkLineCredits(mockDb as never, 'org-1', 20)).resolves.toBeUndefined();
+  });
+
+  it('throws when account does not exist and overage occurs', async () => {
+    mockQuery.lineMonthlyUsage.findFirst.mockResolvedValue({ messagesSent: LINE_FREE_MONTHLY_QUOTA });
+    mockQuery.lineCreditAccounts.findFirst.mockResolvedValue(undefined);
+
+    await expect(checkLineCredits(mockDb as never, 'org-1', 1)).rejects.toThrow(/Insufficient LINE credits/);
+  });
+});
+
 // ─── constants ────────────────────────────────────────────────────────────────
 
 describe('constants', () => {
@@ -101,5 +149,26 @@ describe('constants', () => {
 
   it('credit rate is 2 per message', () => {
     expect(LINE_CREDIT_RATE).toBe(2);
+  });
+});
+
+// ─── deductLineCredits ────────────────────────────────────────────────────────
+
+describe('deductLineCredits', () => {
+  it('resolves immediately for 0 channels', async () => {
+    await expect(deductLineCredits(mockDb as never, 'org-1', 0)).resolves.toBeUndefined();
+    expect(mockDb.transaction).not.toHaveBeenCalled();
+  });
+
+  it('inserts a new monthly usage row when none exists', async () => {
+    mockTx.query.lineMonthlyUsage.findFirst.mockResolvedValue(undefined);
+    await deductLineCredits(mockDb as never, 'org-1', 10);
+    expect(mockTx.insert).toHaveBeenCalled();
+  });
+
+  it('updates existing monthly usage row', async () => {
+    mockTx.query.lineMonthlyUsage.findFirst.mockResolvedValue({ messagesSent: 50 });
+    await deductLineCredits(mockDb as never, 'org-1', 10);
+    expect(mockTx.update).toHaveBeenCalled();
   });
 });
