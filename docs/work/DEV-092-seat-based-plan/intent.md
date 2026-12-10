@@ -84,6 +84,8 @@ These are the owner's current thoughts, not decisions. Each one is checked again
 - [x] Who sets the price? Owner: Obinna. **Answer: staff set it in the system admin account, not in code.**
 - [ ] Do existing customers keep their signup price when staff change it (suggested), or move to the new one? Is a lower allowance applied from the next month only? Owner: Obinna.
 - [ ] Which staff role may change prices and allowances, and does a change need a second person to approve it? Owner: Obinna.
+- [ ] Can staff give one org a different allowance, or a one-off gift of credits to a wallet (for a trial, a large customer or an apology), without a code change? Suggested: yes, a per-org override and a recorded gift in the admin app. Owner: Obinna.
+- [ ] When an org adds a seat part-way through the month, does the new seat's wallet get the full monthly allowance or a share of it? Suggested: the full allowance, since the seat is billed in full for that period. Owner: Obinna.
 - [ ] Does the unit split into several PRs (wallet ledger first, then Stripe, then the web screens)? Owner: Obinna and Claude, in the plan.
 
 ## Acceptance
