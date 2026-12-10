@@ -1727,6 +1727,52 @@ export const smsNumbers = pgTable(
   (t) => [index('sms_numbers_org_idx').on(t.orgId)],
 );
 
+// ─── CREDIT WALLETS ──────────────────────────────────────────────────────────
+
+export const creditWallets = pgTable(
+  'credit_wallets',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }),
+    creditType: text('credit_type').notNull(),
+    allowanceBalance: integer('allowance_balance').notNull().default(0),
+    topupBalance: integer('topup_balance').notNull().default(0),
+    allowancePeriodStart: timestamp('allowance_period_start', { withTimezone: true }),
+    allowancePeriodEnd: timestamp('allowance_period_end', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('credit_wallets_period_end_idx').on(t.allowancePeriodEnd)],
+);
+
+export const creditLedger = pgTable(
+  'credit_ledger',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    walletId: uuid('wallet_id')
+      .notNull()
+      .references(() => creditWallets.id, { onDelete: 'cascade' }),
+    creditType: text('credit_type').notNull(),
+    bucket: text('bucket').notNull(),
+    amount: integer('amount').notNull(),
+    balanceAfter: integer('balance_after').notNull(),
+    reason: text('reason').notNull(),
+    reference: text('reference'),
+    actorUserId: uuid('actor_user_id').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('credit_ledger_org_created_idx').on(t.orgId, t.createdAt),
+    index('credit_ledger_wallet_created_idx').on(t.walletId, t.createdAt),
+  ],
+);
+
 // ─── WHATSAPP CREDITS ─────────────────────────────────────────────────────────
 
 export const waCreditAccounts = pgTable(
