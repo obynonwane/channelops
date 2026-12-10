@@ -57,6 +57,7 @@ export type BillingSettingsInput = {
   annualDiscountMonths?: number | undefined;
   paymentGraceDays?: number | undefined;
   alertLevels?: number[] | undefined;
+  creditsEnforced?: boolean | undefined;
   reason: string;
 };
 

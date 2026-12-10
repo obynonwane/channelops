@@ -11,6 +11,7 @@ export type NewReminderConfig = {
   deadlineAt?: Date;
   maxSends?: number;
   createdBy: string;
+  payerUserId?: string;
 };
 
 export async function createReminderConfig(db: Db, data: NewReminderConfig) {

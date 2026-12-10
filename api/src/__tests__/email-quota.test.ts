@@ -28,13 +28,7 @@ const mockDb = {
   update: mockUpdate,
 };
 
-import {
-  getEmailUsage,
-  getEmailCap,
-  checkEmailQuota,
-  recordEmailSends,
-  EMAIL_OVERAGE_RATE_PER_THOUSAND_CENTS,
-} from '../services/email-quota.js';
+import { getEmailUsage, getEmailCap, EMAIL_OVERAGE_RATE_PER_THOUSAND_CENTS } from '../services/email-quota.js';
 
 function selectReturning(rows: unknown[]) {
   return {
@@ -103,65 +97,5 @@ describe('getEmailCap', () => {
       .mockReturnValueOnce(selectReturning([]));
     const cap = await getEmailCap(mockDb as never, 'org-1');
     expect(cap).toBe(10000);
-  });
-});
-
-// ─── checkEmailQuota ───────────────────────────────────────────────────────────
-
-describe('checkEmailQuota', () => {
-  it('resolves when recipient count is 0', async () => {
-    await expect(checkEmailQuota(mockDb as never, 'org-1', 0)).resolves.toBeUndefined();
-    expect(mockSelect).not.toHaveBeenCalled();
-  });
-
-  it('resolves when within remaining quota', async () => {
-    // getEmailUsage → 2000 used; getEmailCap → org select + plan_configs select
-    mockSelect
-      .mockReturnValueOnce(selectReturning([{ emailMsgsThisMonth: 2000 }])) // usage
-      .mockReturnValueOnce(selectReturning([{ plan: 'pro', planOverrideEmailMonthlyCap: null }])) // cap: org
-      .mockReturnValueOnce(selectReturning([{ emailMonthlyCap: 15000 }])); // cap: plan
-    await expect(checkEmailQuota(mockDb as never, 'org-1', 1000)).resolves.toBeUndefined();
-  });
-
-  it('throws when recipients would exceed remaining quota', async () => {
-    mockSelect
-      .mockReturnValueOnce(selectReturning([{ emailMsgsThisMonth: 9500 }])) // usage: 9500
-      .mockReturnValueOnce(selectReturning([{ plan: 'starter', planOverrideEmailMonthlyCap: null }]))
-      .mockReturnValueOnce(selectReturning([{ emailMonthlyCap: 10000 }])); // cap: 10000
-    // remaining = 500; sending 600 would overage by 100
-    await expect(checkEmailQuota(mockDb as never, 'org-1', 600)).rejects.toThrow(/Email quota exceeded/);
-  });
-
-  it('error message includes remaining and cap', async () => {
-    mockSelect
-      .mockReturnValueOnce(selectReturning([{ emailMsgsThisMonth: 9800 }]))
-      .mockReturnValueOnce(selectReturning([{ plan: 'starter', planOverrideEmailMonthlyCap: null }]))
-      .mockReturnValueOnce(selectReturning([{ emailMonthlyCap: 10000 }]));
-    await expect(checkEmailQuota(mockDb as never, 'org-1', 500)).rejects.toThrow(/200.*10,000/);
-  });
-
-  it('resolves when exactly at cap limit', async () => {
-    mockSelect
-      .mockReturnValueOnce(selectReturning([{ emailMsgsThisMonth: 9000 }]))
-      .mockReturnValueOnce(selectReturning([{ plan: 'starter', planOverrideEmailMonthlyCap: null }]))
-      .mockReturnValueOnce(selectReturning([{ emailMonthlyCap: 10000 }]));
-    await expect(checkEmailQuota(mockDb as never, 'org-1', 1000)).resolves.toBeUndefined();
-  });
-});
-
-// ─── recordEmailSends ──────────────────────────────────────────────────────────
-
-describe('recordEmailSends', () => {
-  it('does nothing when count is 0', async () => {
-    await recordEmailSends(mockDb as never, 'org-1', 0);
-    expect(mockUpdate).not.toHaveBeenCalled();
-  });
-
-  it('issues an UPDATE with the count', async () => {
-    mockUpdate.mockReturnValueOnce({
-      set: vi.fn(() => ({ where: vi.fn(() => Promise.resolve()) })),
-    });
-    await recordEmailSends(mockDb as never, 'org-1', 5);
-    expect(mockUpdate).toHaveBeenCalledOnce();
   });
 });

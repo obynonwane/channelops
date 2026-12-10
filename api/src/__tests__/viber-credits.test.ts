@@ -42,7 +42,7 @@ vi.mock('../services/wa-credits.js', () => ({
   },
 }));
 
-import { estimateViberCost, checkViberCredits } from '../services/viber-credits.js';
+import { estimateViberCost } from '../services/viber-credits.js';
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -80,46 +80,5 @@ describe('estimateViberCost', () => {
     mockQuery.viberCountryRates.findFirst.mockResolvedValue(undefined);
     const cost = await estimateViberCost(mockDb as never, [{ externalId: null }], 'promotional');
     expect(cost).toBe(6);
-  });
-});
-
-// ─── checkViberCredits ────────────────────────────────────────────────────────
-
-describe('checkViberCredits', () => {
-  it('resolves immediately for empty channel list', async () => {
-    await expect(checkViberCredits(mockDb as never, 'org-1', [], 'promotional')).resolves.toBeUndefined();
-  });
-
-  it('does not throw when balance is sufficient', async () => {
-    mockQuery.viberCountryRates.findFirst.mockResolvedValue({ credits: 6 });
-    mockQuery.viberCreditAccounts.findFirst.mockResolvedValue({ balance: 100 });
-    const channels = [{ externalId: '+447911123456' }]; // 6 credits
-    await expect(checkViberCredits(mockDb as never, 'org-1', channels, 'promotional')).resolves.toBeUndefined();
-  });
-
-  it('throws when balance is insufficient', async () => {
-    mockQuery.viberCountryRates.findFirst.mockResolvedValue({ credits: 8 });
-    mockQuery.viberCreditAccounts.findFirst.mockResolvedValue({ balance: 3 });
-    const channels = [{ externalId: '+447911123456' }]; // 8 credits needed
-    await expect(checkViberCredits(mockDb as never, 'org-1', channels, 'promotional')).rejects.toThrow(
-      /Insufficient Viber credits/,
-    );
-  });
-
-  it('throws when account does not exist', async () => {
-    mockQuery.viberCountryRates.findFirst.mockResolvedValue({ credits: 6 });
-    mockQuery.viberCreditAccounts.findFirst.mockResolvedValue(undefined);
-    const channels = [{ externalId: '+447911123456' }];
-    await expect(checkViberCredits(mockDb as never, 'org-1', channels, 'promotional')).rejects.toThrow(
-      /Insufficient Viber credits/,
-    );
-  });
-
-  it('applies transactional rate (lower than promotional)', async () => {
-    // Promotional rate would be 6, transactional is 4 — test that different categories use different rates
-    mockQuery.viberCountryRates.findFirst.mockResolvedValueOnce({ credits: 4 }); // transactional rate
-    mockQuery.viberCreditAccounts.findFirst.mockResolvedValue({ balance: 5 }); // enough for transactional (4) but not promotional (6)
-    const channels = [{ externalId: '+447911123456' }];
-    await expect(checkViberCredits(mockDb as never, 'org-1', channels, 'transactional')).resolves.toBeUndefined();
   });
 });

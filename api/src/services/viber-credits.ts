@@ -32,27 +32,3 @@ export async function estimateViberCost(
   }
   return total;
 }
-
-export async function checkViberCredits(
-  db: Db,
-  orgId: string,
-  channels: { externalId: string | null }[],
-  category: ViberCategory,
-): Promise<void> {
-  if (channels.length === 0) return;
-
-  const total = await estimateViberCost(db, channels, category);
-  if (total === 0) return;
-
-  const acct = await db.query.viberCreditAccounts.findFirst({
-    where: eq(viberCreditAccounts.orgId, orgId),
-    columns: { balance: true },
-  });
-  const balance = acct?.balance ?? 0;
-
-  if (balance < total) {
-    throw new Error(
-      `Insufficient Viber credits. This send requires ${total} credits but your balance is ${balance}. Top up in Settings → Viber Credits.`,
-    );
-  }
-}

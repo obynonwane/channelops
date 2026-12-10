@@ -38,7 +38,7 @@ const mockDb = {
   transaction: vi.fn(async (fn: (tx: typeof mockTx) => Promise<void>) => fn(mockTx)),
 };
 
-import { phoneToCountryCode, estimateWaCost, checkWaCredits } from '../services/wa-credits.js';
+import { phoneToCountryCode, estimateWaCost } from '../services/wa-credits.js';
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -96,38 +96,5 @@ describe('estimateWaCost', () => {
     mockQuery.waCountryRates.findFirst.mockResolvedValue({ credits: 4 });
     const cost = await estimateWaCost(mockDb as never, [{ externalId: null }], 'marketing');
     expect(cost).toBe(4);
-  });
-});
-
-// ─── checkWaCredits ───────────────────────────────────────────────────────────
-
-describe('checkWaCredits', () => {
-  it('does not throw when balance is sufficient', async () => {
-    mockQuery.waCountryRates.findFirst.mockResolvedValue({ credits: 4 });
-    mockQuery.waCreditAccounts.findFirst.mockResolvedValue({ balance: 100 });
-    const channels = [{ externalId: '+14155550100' }]; // 4 credits
-    await expect(checkWaCredits(mockDb as never, 'org-1', channels, 'marketing')).resolves.toBeUndefined();
-  });
-
-  it('throws when balance is insufficient', async () => {
-    mockQuery.waCountryRates.findFirst.mockResolvedValue({ credits: 10 });
-    mockQuery.waCreditAccounts.findFirst.mockResolvedValue({ balance: 5 });
-    const channels = [{ externalId: '+14155550100' }]; // 10 credits needed
-    await expect(checkWaCredits(mockDb as never, 'org-1', channels, 'marketing')).rejects.toThrow(
-      /Insufficient WhatsApp credits/,
-    );
-  });
-
-  it('throws when account does not exist (balance is 0)', async () => {
-    mockQuery.waCountryRates.findFirst.mockResolvedValue({ credits: 4 });
-    mockQuery.waCreditAccounts.findFirst.mockResolvedValue(undefined);
-    const channels = [{ externalId: '+14155550100' }];
-    await expect(checkWaCredits(mockDb as never, 'org-1', channels, 'marketing')).rejects.toThrow(
-      /Insufficient WhatsApp credits/,
-    );
-  });
-
-  it('resolves immediately for empty channel list', async () => {
-    await expect(checkWaCredits(mockDb as never, 'org-1', [], 'marketing')).resolves.toBeUndefined();
   });
 });
