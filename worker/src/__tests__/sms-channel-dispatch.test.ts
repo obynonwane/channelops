@@ -57,6 +57,7 @@ vi.mock('../db/index.js', () => ({
   partnerFieldDefinitions: {},
   partnerCustomFields: {},
   decryptSecret: vi.fn((s: string) => s),
+  getSystemSetting: vi.fn().mockResolvedValue('false'),
 }));
 
 vi.mock('../senders/sms.js', () => ({

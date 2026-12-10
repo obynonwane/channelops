@@ -15,10 +15,10 @@ vi.mock('../senders/email.js', () => ({ sendEmailMessage: h.sendEmail }));
 vi.mock('../lib/channel-disconnect.js', () => ({ recordFailedSend: h.failed }));
 vi.mock('../services/mailer.js', () => ({ sendEmail: vi.fn().mockResolvedValue(undefined) }));
 vi.mock('../queues/index.js', () => ({ channelDispatchQueue: { add: vi.fn() } }));
+vi.mock('../lib/credit-wallet.js', () => ({ refundCredits: h.refund, spendCredits: vi.fn() }));
 vi.mock('../lib/credit-spend.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../lib/credit-spend.js')>()),
   chargeMessage: h.charge,
-  refundMessage: h.refund,
 }));
 vi.mock('../db/index.js', () => {
   const tables = [

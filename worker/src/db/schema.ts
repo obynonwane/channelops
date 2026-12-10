@@ -8,10 +8,11 @@ import {
   integer,
   index,
   unique,
+  uniqueIndex,
   primaryKey,
   customType,
 } from 'drizzle-orm/pg-core';
-import { relations } from 'drizzle-orm';
+import { relations, sql } from 'drizzle-orm';
 
 // PostgreSQL INET type (Drizzle doesn't expose this natively yet)
 const inet = customType<{ data: string }>({
@@ -285,6 +286,7 @@ export const announcements = pgTable(
       .notNull()
       .references(() => users.id),
     approvedBy: uuid('approved_by').references(() => users.id),
+    payerUserId: uuid('payer_user_id').references(() => users.id, { onDelete: 'set null' }),
     trackLinks: boolean('track_links').notNull().default(false),
     localTimeSend: boolean('local_time_send').notNull().default(false),
     templateId: uuid('template_id'),
@@ -316,6 +318,8 @@ export const variants = pgTable(
       .references(() => announcements.id, { onDelete: 'cascade' }),
     platform: text('platform').notNull(),
     payload: jsonb('payload').notNull(), // {title, text} or platform-specific structure
+    waCategory: text('wa_category'),
+    viberCategory: text('viber_category'),
   },
   (t) => [unique().on(t.announcementId, t.platform)],
 );
@@ -1210,3 +1214,66 @@ export const notificationPreferences = pgTable('notification_preferences', {
   slackOn: jsonb('slack_on').$type<string[]>().notNull().default([]),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+// ─── CREDIT WALLETS ──────────────────────────────────────────────────────────
+
+export const creditWallets = pgTable(
+  'credit_wallets',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }),
+    creditType: text('credit_type').notNull(),
+    allowanceBalance: integer('allowance_balance').notNull().default(0),
+    topupBalance: integer('topup_balance').notNull().default(0),
+    allowancePeriodStart: timestamp('allowance_period_start', { withTimezone: true }),
+    allowancePeriodEnd: timestamp('allowance_period_end', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('credit_wallets_person_uq')
+      .on(t.orgId, t.userId, t.creditType)
+      .where(sql`${t.userId} IS NOT NULL`),
+    uniqueIndex('credit_wallets_reserve_uq')
+      .on(t.orgId, t.creditType)
+      .where(sql`${t.userId} IS NULL`),
+  ],
+);
+
+export const creditLedger = pgTable(
+  'credit_ledger',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    walletId: uuid('wallet_id')
+      .notNull()
+      .references(() => creditWallets.id, { onDelete: 'cascade' }),
+    creditType: text('credit_type').notNull(),
+    bucket: text('bucket').notNull(),
+    amount: integer('amount').notNull(),
+    balanceAfter: integer('balance_after').notNull(),
+    reason: text('reason').notNull(),
+    reference: text('reference'),
+    actorUserId: uuid('actor_user_id'),
+    allowancePeriodEnd: timestamp('allowance_period_end', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('credit_ledger_reference_idx').on(t.orgId, t.creditType, t.reference)],
+);
+
+export const creditRates = pgTable(
+  'credit_rates',
+  {
+    creditType: text('credit_type').notNull(),
+    country: text('country').notNull(),
+    category: text('category').notNull(),
+    creditsPerSend: integer('credits_per_send').notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.creditType, t.country, t.category] })],
+);

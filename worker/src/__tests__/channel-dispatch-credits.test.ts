@@ -14,10 +14,10 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock('../senders/email.js', () => ({ sendEmailMessage: h.sendEmail }));
+vi.mock('../lib/credit-wallet.js', () => ({ refundCredits: h.refund, spendCredits: vi.fn() }));
 vi.mock('../lib/credit-spend.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../lib/credit-spend.js')>()),
   chargeMessage: h.charge,
-  refundMessage: h.refund,
   creditsEnforced: h.enforced,
 }));
 vi.mock('../db/index.js', () => {

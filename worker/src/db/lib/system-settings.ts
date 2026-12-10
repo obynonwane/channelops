@@ -16,6 +16,7 @@ const DEFAULTS: Record<string, string> = {
   get ai_classify_max_tokens() {
     return String(aiMaxTokens('classify'));
   },
+  credits_enforced: 'false',
   local_time_send_hour: '9',
   freq_cap_window_days: '7',
   link_preview_timeout_ms: '5000',
