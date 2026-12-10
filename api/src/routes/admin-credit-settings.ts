@@ -4,8 +4,7 @@ import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { getDb } from '../database.js';
 import { CREDIT_TYPES } from '../lib/credit-types.js';
-import { listCreditPacks, listCreditRates, listCreditTypes } from '../repositories/credit-settings.js';
-import { getPricing } from '../services/pricing.js';
+import { getCreditSettings } from '../services/pricing.js';
 import {
   changePack,
   createPack,
@@ -22,6 +21,10 @@ type AdminVars = { adminRole: 'admin' | 'superadmin'; adminEmail: string };
 type AdminContext = Context<{ Variables: AdminVars }>;
 
 export const creditSettingsRoute = new Hono<{ Variables: AdminVars }>();
+
+const MAX_OVERRIDE_ALLOWANCE = 1_000_000;
+const MAX_OVERRIDE_DAYS = 800;
+const uuid = z.string().uuid();
 
 const reason = z.string().trim().min(1).max(500);
 const creditType = z.enum(CREDIT_TYPES);
@@ -58,8 +61,13 @@ const packSchema = z.object({
 const packChangeSchema = packSchema.extend({ active: z.boolean() });
 
 const overrideSchema = z.object({
-  allowancePerSeat: wholeNumber,
-  expiresAt: z.coerce.date().refine((d) => d.getTime() > Date.now(), { message: 'The end date must be in the future' }),
+  allowancePerSeat: z.number().int().min(0).max(MAX_OVERRIDE_ALLOWANCE),
+  expiresAt: z.coerce
+    .date()
+    .refine((d) => d.getTime() > Date.now(), { message: 'The end date must be in the future' })
+    .refine((d) => d.getTime() < Date.now() + MAX_OVERRIDE_DAYS * 86_400_000, {
+      message: 'The end date is too far away',
+    }),
   reason,
 });
 
@@ -82,17 +90,7 @@ creditSettingsRoute.use('/credit-settings/*', superAdminOnly);
 creditSettingsRoute.use('/orgs/:orgId/credit-overrides/*', superAdminOnly);
 creditSettingsRoute.use('/orgs/:orgId/credit-gifts', superAdminOnly);
 
-creditSettingsRoute.get('/credit-settings', async (c) => {
-  const db = getDb();
-  const [pricing, types, rates, packs] = await Promise.all([
-    getPricing(db),
-    listCreditTypes(db),
-    listCreditRates(db),
-    listCreditPacks(db, { activeOnly: false }),
-  ]);
-  const { allowances: _allowances, packs: _activePacks, ...billing } = pricing;
-  return c.json({ billing, creditTypes: types, rates, packs });
-});
+creditSettingsRoute.get('/credit-settings', async (c) => c.json(await getCreditSettings(getDb())));
 
 creditSettingsRoute.put('/credit-settings/billing', zValidator('json', billingSchema), async (c) => {
   await updateBillingSettings(getDb(), actorOf(c), c.req.valid('json'));
@@ -122,6 +120,7 @@ creditSettingsRoute.post('/credit-settings/packs', zValidator('json', packSchema
 });
 
 creditSettingsRoute.put('/credit-settings/packs/:id', zValidator('json', packChangeSchema), async (c) => {
+  if (!uuid.safeParse(c.req.param('id')).success) return c.json({ error: 'Pack not found' }, 404);
   const pack = await changePack(getDb(), actorOf(c), c.req.param('id'), c.req.valid('json'));
   return pack ? c.json({ pack }) : c.json({ error: 'Pack not found' }, 404);
 });
@@ -129,6 +128,7 @@ creditSettingsRoute.put('/credit-settings/packs/:id', zValidator('json', packCha
 creditSettingsRoute.put('/orgs/:orgId/credit-overrides/:type', zValidator('json', overrideSchema), async (c) => {
   const type = creditType.safeParse(c.req.param('type'));
   if (!type.success) return c.json({ error: 'Unknown credit type' }, 400);
+  if (!uuid.safeParse(c.req.param('orgId')).success) return c.json({ error: 'Organisation not found' }, 404);
   const done = await setOrgOverride(getDb(), actorOf(c), {
     orgId: c.req.param('orgId'),
     creditType: type.data,
@@ -138,6 +138,7 @@ creditSettingsRoute.put('/orgs/:orgId/credit-overrides/:type', zValidator('json'
 });
 
 creditSettingsRoute.post('/orgs/:orgId/credit-gifts', zValidator('json', giftSchema), async (c) => {
+  if (!uuid.safeParse(c.req.param('orgId')).success) return c.json({ error: 'Organisation not found' }, 404);
   const done = await giftCredits(getDb(), actorOf(c), { orgId: c.req.param('orgId'), ...c.req.valid('json') });
   return done ? c.json({ ok: true }, 201) : c.json({ error: 'Organisation not found' }, 404);
 });

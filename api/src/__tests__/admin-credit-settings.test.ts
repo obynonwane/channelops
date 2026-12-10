@@ -271,14 +271,16 @@ describe('per-org overrides', () => {
     const global = (await getPricing(db)).allowances['sms'];
     const res = await asSuper('PUT', `/admin/orgs/${org.orgId}/credit-overrides/sms`, {
       allowancePerSeat: 99,
-      expiresAt: '2099-01-01T00:00:00Z',
+      expiresAt: new Date(Date.now() + 86_400_000 * 30).toISOString(),
       reason: 'design partner',
     });
     expect(res.status).toBe(200);
-    expect(await allowanceForOrg(db, { orgId: org.orgId, creditType: 'sms', now: new Date('2030-01-01') })).toBe(99);
-    expect(await allowanceForOrg(db, { orgId: org.orgId, creditType: 'sms', now: new Date('2100-01-01') })).toBe(
-      global,
-    );
+    expect(
+      await allowanceForOrg(db, { orgId: org.orgId, creditType: 'sms', now: new Date(Date.now() + 86_400_000) }),
+    ).toBe(99);
+    expect(
+      await allowanceForOrg(db, { orgId: org.orgId, creditType: 'sms', now: new Date(Date.now() + 86_400_000 * 60) }),
+    ).toBe(global);
     const [entry] = await auditFor('credit_settings.override.set', org.orgId);
     expect(entry?.reason).toBe('design partner');
     expect(entry?.actorEmail).toBe(ACTOR);
@@ -299,11 +301,12 @@ describe('per-org overrides', () => {
   it('are removed with the org', async () => {
     await removeTestOrg(
       await signUpTestOrg('credit-settings-gone').then(async (o) => {
-        await asSuper('PUT', `/admin/orgs/${o.orgId}/credit-overrides/sms`, {
+        const res = await asSuper('PUT', `/admin/orgs/${o.orgId}/credit-overrides/sms`, {
           allowancePerSeat: 1,
-          expiresAt: '2099-01-01T00:00:00Z',
+          expiresAt: new Date(Date.now() + 86_400_000 * 30).toISOString(),
           reason: 'cascade-check',
         });
+        expect(res.status).toBe(200);
         return o;
       }),
     );
@@ -345,5 +348,55 @@ describe('existing staff audit entries', () => {
     expect(res.status).toBe(200);
     const [entry] = await auditFor('system_setting.update', 'freq_cap_window_days');
     expect(entry?.beforeState).toMatchObject({ value: row!.value });
+  });
+});
+
+describe('review fixes', () => {
+  it('a pack or workspace id that is not a UUID is a plain not-found, not a server error', async () => {
+    const pack = await asSuper('PUT', '/admin/credit-settings/packs/abc', {
+      creditType: 'sms',
+      credits: 5,
+      priceCents: 5,
+      name: 'test-pack-none',
+      active: true,
+      reason: 'x',
+    });
+    const override = await asSuper('PUT', '/admin/orgs/abc/credit-overrides/sms', {
+      allowancePerSeat: 1,
+      expiresAt: new Date(Date.now() + 86_400_000 * 30).toISOString(),
+      reason: 'x',
+    });
+    const gift = await asSuper('POST', '/admin/orgs/abc/credit-gifts', { creditType: 'sms', amount: 1, reason: 'x' });
+    expect([pack.status, override.status, gift.status]).toEqual([404, 404, 404]);
+  });
+
+  it('refuses an override that ends far away or is huge', async () => {
+    const far = await asSuper('PUT', `/admin/orgs/${org.orgId}/credit-overrides/sms`, {
+      allowancePerSeat: 5,
+      expiresAt: '2206-01-01T00:00:00Z',
+      reason: 'x',
+    });
+    const huge = await asSuper('PUT', `/admin/orgs/${org.orgId}/credit-overrides/sms`, {
+      allowancePerSeat: 5_000_000,
+      expiresAt: new Date(Date.now() + 86_400_000 * 30).toISOString(),
+      reason: 'x',
+    });
+    expect([far.status, huge.status]).toEqual([400, 400]);
+  });
+
+  it('replacing an override records the old one in the audit entry', async () => {
+    const soon = new Date(Date.now() + 86_400_000 * 30).toISOString();
+    await asSuper('PUT', `/admin/orgs/${org.orgId}/credit-overrides/email`, {
+      allowancePerSeat: 7,
+      expiresAt: soon,
+      reason: 'first',
+    });
+    await asSuper('PUT', `/admin/orgs/${org.orgId}/credit-overrides/email`, {
+      allowancePerSeat: 3,
+      expiresAt: soon,
+      reason: 'second',
+    });
+    const entries = (await auditFor('credit_settings.override.set', org.orgId)).filter((e) => e.reason === 'second');
+    expect(entries[0]?.beforeState).toMatchObject({ creditType: 'email', allowancePerSeat: 7 });
   });
 });

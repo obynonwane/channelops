@@ -4,6 +4,7 @@ import {
   findCreditOverride,
   findCreditRate,
   listCreditPacks,
+  listCreditRates,
   listCreditTypes,
   readSettingValues,
 } from '../repositories/credit-settings.js';
@@ -61,7 +62,7 @@ export async function getPricing(db: Db): Promise<Pricing> {
   };
 }
 
-/** The most specific rate wins: country and category, then the category's default country, then the all-default row. */
+/** The most specific rate wins: country and category, then any country with the category, then the country's default category, then the all-default row. */
 export async function getRate(
   db: Db,
   options: { creditType: CreditType; country: string; category: string },
@@ -93,4 +94,21 @@ export async function allowanceForOrg(
 
 export function isCreditType(value: string): value is CreditType {
   return (CREDIT_TYPES as readonly string[]).includes(value);
+}
+
+/** Everything the staff page shows: the billing values, every credit type, every rate and every pack, hidden ones included. */
+export async function getCreditSettings(db: Db) {
+  const [pricing, creditTypes, rates, packs] = await Promise.all([
+    getPricing(db),
+    listCreditTypes(db),
+    listCreditRates(db),
+    listCreditPacks(db, { activeOnly: false }),
+  ]);
+  const { seatPriceCents, annualDiscountMonths, paymentGraceDays, alertLevels } = pricing;
+  return {
+    billing: { seatPriceCents, annualDiscountMonths, paymentGraceDays, alertLevels },
+    creditTypes,
+    rates,
+    packs,
+  };
 }

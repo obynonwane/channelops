@@ -80,15 +80,22 @@ export function Field({ label, children }: { label: string; children: ReactNode 
 export function useChange(onDone: () => Promise<void>) {
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
-  const send = async (method: string, path: string, body: unknown, success = 'Saved. It is in the audit log.') => {
+  const send = async (
+    method: string,
+    path: string,
+    body: unknown,
+    success = 'Saved. It is in the audit log.',
+  ): Promise<boolean> => {
     setBusy(true);
     setMessage(null);
     try {
       await adminFetch<unknown>(path, { method, body: JSON.stringify(body) });
       setMessage({ ok: true, text: success });
       await onDone();
+      return true;
     } catch (e) {
       setMessage({ ok: false, text: errorText(e) });
+      return false;
     } finally {
       setBusy(false);
     }

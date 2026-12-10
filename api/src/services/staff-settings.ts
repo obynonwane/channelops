@@ -11,7 +11,7 @@ import {
   upsertRate,
   writeSettingValues,
 } from '../repositories/admin/credit-settings.js';
-import { findCreditRate, listCreditTypes } from '../repositories/credit-settings.js';
+import { findCreditOverride, findCreditRate, listCreditTypes } from '../repositories/credit-settings.js';
 import { getOrg } from '../repositories/orgs.js';
 import type { Tx } from '../repositories/credit-wallets.js';
 import { grantCredits } from './credits.js';
@@ -210,6 +210,7 @@ export type OverrideInput = {
 
 export async function setOrgOverride(db: Db, actor: StaffActor, input: OverrideInput): Promise<boolean> {
   if (!(await getOrg(db, input.orgId))) return false;
+  const current = await findCreditOverride(db, input);
   await audited(
     db,
     {
@@ -217,7 +218,13 @@ export async function setOrgOverride(db: Db, actor: StaffActor, input: OverrideI
       action: 'credit_settings.override.set',
       targetType: 'org',
       targetId: input.orgId,
-      before: {},
+      before: current
+        ? {
+            creditType: current.creditType,
+            allowancePerSeat: current.allowancePerSeat,
+            expiresAt: current.expiresAt.toISOString(),
+          }
+        : {},
       after: {
         creditType: input.creditType,
         allowancePerSeat: input.allowancePerSeat,

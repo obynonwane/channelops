@@ -16,6 +16,10 @@ export function PacksSection({ packs, onDone }: { packs: Pack[]; onDone: () => P
   const { send, busy, message } = useChange(onDone);
   const disabled = busy || !reason.trim();
 
+  const clearIfSaved = async (saved: Promise<boolean>) => {
+    if (await saved) setReason('');
+  };
+
   const toggle = (p: Pack) =>
     send('PUT', `/admin/credit-settings/packs/${p.id}`, {
       creditType: p.creditType,
@@ -82,7 +86,7 @@ export function PacksSection({ packs, onDone }: { packs: Pack[]; onDone: () => P
                 <button
                   style={{ ...button, background: '#6B7280', opacity: disabled ? 0.5 : 1 }}
                   disabled={disabled}
-                  onClick={() => void toggle(p)}
+                  onClick={() => void clearIfSaved(toggle(p))}
                 >
                   {p.active ? 'Hide' : 'Show'}
                 </button>
