@@ -1,6 +1,6 @@
 ---
 stage: intent
-status: draft
+status: accepted
 author: Claude (for Obinna Johnson)
 created: 2026-12-09
 branch: feat/dev-092-seat-based-plan
