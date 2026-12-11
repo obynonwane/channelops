@@ -119,6 +119,15 @@ describe('the billing summary', () => {
     expect(body).toMatchObject({ state: 'trial', seats: 2, subscription: null, canPay: true, nextChargeCents: null });
   });
 
+  it('says which plan the organisation is on, so one billed outside the platform can be told apart', async () => {
+    expect(await json<{ plan: string }>(await org.call('GET', '/api/subscription'))).toMatchObject({ plan: 'trial' });
+    await db.update(orgs).set({ plan: 'enterprise' }).where(eq(orgs.id, org.orgId));
+    expect(await json<{ plan: string }>(await org.call('GET', '/api/subscription'))).toMatchObject({
+      plan: 'enterprise',
+    });
+    await db.update(orgs).set({ plan: 'trial' }).where(eq(orgs.id, org.orgId));
+  });
+
   it('says paying is not possible while no payment provider is chosen', async () => {
     await setting('active_payment_provider', '');
     expect(await json<{ canPay: boolean }>(await org.call('GET', '/api/subscription'))).toMatchObject({

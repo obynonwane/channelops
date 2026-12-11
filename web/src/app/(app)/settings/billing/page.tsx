@@ -3,10 +3,8 @@
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { money, type PublicPricing } from '../../../../lib/billing-format';
-import { subscriptionApi, type BillingSummary, type CustomerInvoice } from '../../../../lib/billing-api';
+import { fetchPricing, subscriptionApi, type BillingSummary, type CustomerInvoice } from '../../../../lib/billing-api';
 import { fmtDate } from '../../../../lib/fmt';
-
-const BASE = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
 
 const card: React.CSSProperties = {
   background: 'var(--color-surface)',
@@ -18,7 +16,7 @@ const card: React.CSSProperties = {
 
 const button: React.CSSProperties = {
   background: 'var(--color-accent)',
-  color: '#fff',
+  color: 'var(--color-surface)',
   border: 'none',
   borderRadius: 8,
   padding: '9px 18px',
@@ -62,53 +60,79 @@ function Notice({ tone, children }: { tone: 'warn' | 'info'; children: React.Rea
   );
 }
 
-function Banner({ summary, busy, onPay, onResume }: BannerProps) {
-  const { state } = summary;
-  const end = summary.subscription ? fmtDate(summary.subscription.periodEnd) : '';
-  if (state === 'read_only') {
-    return (
-      <Notice tone="warn">
-        <p style={{ margin: '0 0 12px' }}>
-          Sending is paused. Your team can still sign in, look around and export. Scheduled messages go out within an
-          hour after payment.
-        </p>
-        {summary.canPay && summary.subscription?.status === 'active' && (
-          <button style={button} disabled={busy} onClick={onPay}>
-            Pay now
-          </button>
-        )}
-      </Notice>
-    );
-  }
-  if (state === 'payment_failed') {
-    return (
-      <Notice tone="warn">
-        <p style={{ margin: '0 0 12px' }}>
-          Your last payment did not go through. We will try again, and you can pay now to keep sending.
-        </p>
+function Paused({ summary, busy, onPay, onResume }: BannerProps) {
+  const canPayNow = summary.canPay && summary.subscription?.status === 'active';
+  return (
+    <Notice tone="warn">
+      <p style={{ margin: '0 0 12px' }}>
+        Sending is paused. Your team can still sign in, look around and export. Scheduled messages go out within an hour
+        after payment.
+      </p>
+      {canPayNow && (
         <button style={button} disabled={busy} onClick={onPay}>
           Pay now
         </button>
-      </Notice>
-    );
+      )}
+      <EndingNote summary={summary} busy={busy} onResume={onResume} />
+    </Notice>
+  );
+}
+
+function EndingNote({ summary, busy, onResume }: Pick<BannerProps, 'summary' | 'busy' | 'onResume'>) {
+  if (!summary.subscription?.cancelAtPeriodEnd) return null;
+  return (
+    <p style={{ margin: '12px 0 0', fontSize: 14 }}>
+      You asked to cancel, so the subscription ends on {fmtDate(summary.subscription.periodEnd)}.{' '}
+      <button style={quietButton} disabled={busy} onClick={onResume}>
+        Keep my subscription
+      </button>
+    </p>
+  );
+}
+
+function Failed({ summary, busy, onPay, onResume }: BannerProps) {
+  return (
+    <Notice tone="warn">
+      <p style={{ margin: '0 0 12px' }}>
+        Your last payment did not go through. We will try again, and you can pay now to keep sending.
+      </p>
+      <button style={button} disabled={busy} onClick={onPay}>
+        Pay now
+      </button>
+      <EndingNote summary={summary} busy={busy} onResume={onResume} />
+    </Notice>
+  );
+}
+
+function trialLine(trialEndsAt: string): string {
+  const when = fmtDate(trialEndsAt);
+  return new Date(trialEndsAt) < new Date() ? `Your free trial ended on ${when}.` : `Your free trial ends on ${when}.`;
+}
+
+function Banner(props: BannerProps) {
+  const { summary, busy, onResume } = props;
+  const end = summary.subscription ? fmtDate(summary.subscription.periodEnd) : '';
+  switch (summary.state) {
+    case 'read_only':
+      return <Paused {...props} />;
+    case 'payment_failed':
+      return <Failed {...props} />;
+    case 'cancelling':
+      return (
+        <Notice tone="info">
+          <p style={{ margin: '0 0 12px' }}>Your subscription ends on {end}. After that, sending stops.</p>
+          <button style={quietButton} disabled={busy} onClick={onResume}>
+            Keep my subscription
+          </button>
+        </Notice>
+      );
+    case 'canceled':
+      return <Notice tone="warn">Your subscription has ended, so sending is paused. Start a new one below.</Notice>;
+    case 'trial':
+      return summary.trialEndsAt ? <Notice tone="info">{trialLine(summary.trialEndsAt)}</Notice> : null;
+    default:
+      return null;
   }
-  if (state === 'cancelling') {
-    return (
-      <Notice tone="info">
-        <p style={{ margin: '0 0 12px' }}>Your subscription ends on {end}. After that, sending stops.</p>
-        <button style={quietButton} disabled={busy} onClick={onResume}>
-          Keep my subscription
-        </button>
-      </Notice>
-    );
-  }
-  if (state === 'canceled') {
-    return <Notice tone="warn">Your subscription has ended, so sending is paused. Start a new one below.</Notice>;
-  }
-  if (state === 'trial' && summary.trialEndsAt) {
-    return <Notice tone="info">Your free trial ends on {fmtDate(summary.trialEndsAt)}.</Notice>;
-  }
-  return null;
 }
 
 type BannerProps = { summary: BillingSummary; busy: boolean; onPay: () => void; onResume: () => void };
@@ -135,11 +159,39 @@ function Plan({ summary }: { summary: BillingSummary }) {
   );
 }
 
+function canStartSubscription(summary: BillingSummary): boolean {
+  if (summary.plan === 'enterprise' && !summary.subscription) return false;
+  if (summary.state === 'trial' || summary.state === 'canceled') return true;
+  return summary.state === 'read_only' && summary.subscription?.status !== 'active';
+}
+
+function Choices({
+  pricing,
+  seats,
+  busy,
+  onStart,
+}: Pick<SubscribeProps, 'pricing' | 'busy' | 'onStart'> & { seats: number }) {
+  if (pricing === null) return <p style={{ margin: 0 }}>Loading prices…</p>;
+  if (pricing.seatPriceCents <= 0)
+    return <p style={{ margin: 0 }}>Prices have not been set yet. Please ask ChannelOps support.</p>;
+  return (
+    <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+      <button style={button} disabled={busy} onClick={() => onStart('month')}>
+        Monthly: {money(pricing.monthlyCents * seats)}
+      </button>
+      <button style={button} disabled={busy} onClick={() => onStart('year')}>
+        Yearly: {money(pricing.annualCents * seats)}
+      </button>
+    </div>
+  );
+}
+
 function Subscribe({ summary, pricing, busy, onStart }: SubscribeProps) {
-  if (summary.state !== 'trial' && summary.state !== 'canceled') return null;
-  if (!summary.canPay) {
-    return <div style={card}>Payments are not open yet. Please ask ChannelOps support.</div>;
+  if (summary.plan === 'enterprise' && !summary.subscription) {
+    return <div style={card}>Your plan is managed by ChannelOps. Contact us for anything about billing.</div>;
   }
+  if (!canStartSubscription(summary)) return null;
+  if (!summary.canPay) return <div style={card}>Payments are not open yet. Please ask ChannelOps support.</div>;
   const seats = Math.max(1, summary.seats);
   return (
     <div style={card}>
@@ -147,16 +199,7 @@ function Subscribe({ summary, pricing, busy, onStart }: SubscribeProps) {
       <p style={{ margin: '0 0 16px', color: 'var(--color-text-secondary)', fontSize: 14 }}>
         {seats} {seats === 1 ? 'seat' : 'seats'}. You pay for the people who can sign in.
       </p>
-      {pricing && (
-        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-          <button style={button} disabled={busy} onClick={() => onStart('month')}>
-            Monthly: {money(pricing.monthlyCents * seats)}
-          </button>
-          <button style={button} disabled={busy} onClick={() => onStart('year')}>
-            Yearly: {money(pricing.annualCents * seats)}
-          </button>
-        </div>
-      )}
+      <Choices pricing={pricing} seats={seats} busy={busy} onStart={onStart} />
     </div>
   );
 }
@@ -199,6 +242,8 @@ function Invoices({ invoices }: { invoices: CustomerInvoice[] }) {
 function BillingPageInner() {
   const searchParams = useSearchParams();
   const returned = searchParams.has('tx_ref') || searchParams.has('status');
+  const notCompleted = ['cancelled', 'canceled', 'failed'].includes(searchParams.get('status') ?? '');
+  const confirming = returned && !notCompleted;
   const [summary, setSummary] = useState<BillingSummary | null>(null);
   const [invoices, setInvoices] = useState<CustomerInvoice[]>([]);
   const [pricing, setPricing] = useState<PublicPricing | null>(null);
@@ -211,6 +256,7 @@ function BillingPageInner() {
       const [s, i] = await Promise.all([subscriptionApi.summary(), subscriptionApi.invoices()]);
       setSummary(s);
       setInvoices(i.invoices);
+      setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Billing could not be loaded.');
     }
@@ -218,21 +264,20 @@ function BillingPageInner() {
 
   useEffect(() => {
     void load();
-    fetch(`${BASE}/api/pricing`)
-      .then((r) => (r.ok ? (r.json() as Promise<PublicPricing>) : null))
+    fetchPricing()
       .then(setPricing)
       .catch(() => null);
   }, [load]);
 
   useEffect(() => {
-    if (!returned) return;
+    if (!confirming) return;
     const timer = setInterval(() => void load(), 4000);
     const stop = setTimeout(() => clearInterval(timer), 60000);
     return () => {
       clearInterval(timer);
       clearTimeout(stop);
     };
-  }, [returned, load]);
+  }, [confirming, load]);
 
   async function run(action: () => Promise<{ url: string } | { ok: boolean }>) {
     setBusy(true);
@@ -248,6 +293,18 @@ function BillingPageInner() {
     }
   }
 
+  async function changeCard() {
+    setBusy(true);
+    setError(null);
+    try {
+      const { url } = await subscriptionApi.paymentMethod().catch(() => subscriptionApi.pay());
+      window.location.href = url;
+    } catch {
+      setError('A new card can be added when your next payment is due, or after a payment fails.');
+      setBusy(false);
+    }
+  }
+
   if (error && !summary) return <p style={{ padding: 24 }}>{error}</p>;
   if (!summary) return <p style={{ padding: 24 }}>Loading…</p>;
 
@@ -255,7 +312,8 @@ function BillingPageInner() {
   return (
     <div style={{ maxWidth: 720, padding: 24 }}>
       <h1 style={{ fontSize: 24, margin: '0 0 20px' }}>Billing</h1>
-      {returned && summary.state === 'trial' && (
+      {notCompleted && <Notice tone="warn">The payment was not completed, and you have not been charged.</Notice>}
+      {confirming && summary.state === 'trial' && (
         <Notice tone="info">Thank you. We are confirming your payment. This page updates in a moment.</Notice>
       )}
       {error && <Notice tone="warn">{error}</Notice>}
@@ -274,7 +332,7 @@ function BillingPageInner() {
       />
       {active && (
         <div style={{ ...card, display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-          <button style={quietButton} disabled={busy} onClick={() => void run(subscriptionApi.paymentMethod)}>
+          <button style={quietButton} disabled={busy} onClick={() => void changeCard()}>
             Change card
           </button>
           {!summary.subscription?.cancelAtPeriodEnd && !confirmCancel && (

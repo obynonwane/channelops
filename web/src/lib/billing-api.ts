@@ -1,9 +1,19 @@
 import { req } from './api';
+import type { PublicPricing } from './billing-format';
+
+const BASE = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
+
+export async function fetchPricing(): Promise<PublicPricing> {
+  const res = await fetch(`${BASE}/api/pricing`);
+  if (!res.ok) throw new Error('Prices could not be loaded.');
+  return (await res.json()) as PublicPricing;
+}
 
 export type BillingState = 'trial' | 'active' | 'cancelling' | 'canceled' | 'payment_failed' | 'read_only';
 
 export type BillingSummary = {
   state: BillingState;
+  plan: string;
   seats: number;
   trialEndsAt: string | null;
   paymentFailedAt: string | null;

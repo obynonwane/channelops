@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { PublicPage } from '../../components/PublicLayout';
+import { fetchPricing } from '../../lib/billing-api';
 import { creditLabel, money, type PublicPricing } from '../../lib/billing-format';
 
 /* ─── Tokens ─────────────────────────────────────────────────────────────── */
@@ -18,9 +19,6 @@ const WARNING = '#B45309';
 const INTER = "'Inter', system-ui, sans-serif";
 const FRAUNCES = "'Fraunces', Georgia, serif";
 
-/* ─── PRD §14.1 pricing data ────────────────────────────────────────────── */
-
-const BASE = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
 const CREDIT_ORDER = ['email', 'sms', 'whatsapp', 'line', 'viber', 'ai'];
 
 const FAQS = [
@@ -49,8 +47,7 @@ const FAQS = [
 function usePricing(): PublicPricing | null | 'failed' {
   const [pricing, setPricing] = useState<PublicPricing | null | 'failed'>(null);
   useEffect(() => {
-    fetch(`${BASE}/api/pricing`)
-      .then((r) => (r.ok ? (r.json() as Promise<PublicPricing>) : Promise.reject(new Error('failed'))))
+    fetchPricing()
       .then(setPricing)
       .catch(() => setPricing('failed'));
   }, []);
