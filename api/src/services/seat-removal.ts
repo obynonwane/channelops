@@ -1,4 +1,7 @@
 import type { Db } from '../db/index.js';
+import { listDueRemovalsAcrossOrgs } from '../repositories/admin/seat-removals.js';
+import { reminderQueue } from '../queues.js';
+import type { Tx } from '../repositories/credit-wallets.js';
 import { findSubscription } from '../repositories/billing-records.js';
 import { isActiveMember } from '../repositories/seats.js';
 import {
@@ -8,6 +11,7 @@ import {
   deactivateUser,
   endReminder,
   findOrgOwnerId,
+  hasPendingRemoval,
   insertSeatRemoval,
   listDueRemovals,
   listLiveRemindersOf,
@@ -98,14 +102,29 @@ async function checkNewOwner(db: Db, input: { orgId: string; userId: string }, t
   if (!toUserId || toUserId === input.userId || !(await isActiveMember(db, input.orgId, toUserId))) {
     throw new RemovalError('Choose someone in your team to take over.');
   }
+  if (await hasPendingRemoval(db, input.orgId, toUserId)) {
+    throw new RemovalError('That person is also being removed. Choose someone who is staying.');
+  }
 }
 
-async function applyAnswer(db: Db, orgId: string, answer: RemovalAnswer): Promise<void> {
+/** The hours between sends of a reminder that was ended, or undefined when nothing was ended. */
+async function applyAnswer(db: Db | Tx, orgId: string, answer: RemovalAnswer): Promise<number | undefined> {
   if (answer.action === 'reassign' && answer.toUserId) {
     if (answer.kind === 'announcement') await setAnnouncementPayer(db, orgId, answer.id, answer.toUserId);
     else await setReminderPayer(db, orgId, answer.id, answer.toUserId);
   } else if (answer.kind === 'announcement') await cancelScheduledAnnouncement(db, orgId, answer.id);
-  else await endReminder(db, orgId, answer.id);
+  else return endReminder(db, orgId, answer.id);
+  return undefined;
+}
+
+async function stopRepeating(endedReminders: Array<{ id: string; intervalHours: number }>): Promise<void> {
+  for (const { id, intervalHours } of endedReminders) {
+    try {
+      await reminderQueue.removeRepeatable(`reminder:${id}`, { every: intervalHours * 3600000 });
+    } catch (err) {
+      console.error('[seats] could not stop a reminder job:', err instanceof Error ? err.message : err);
+    }
+  }
 }
 
 export type RemovalRequest = {
@@ -131,16 +150,23 @@ export async function requestRemoval(
   if (input.userId === input.requestedBy) throw new RemovalError('You cannot remove yourself.');
   await checkAnswers(db, input, await leavingItems(db, input.orgId, input.userId));
   const takeEffect = await takeEffectAt(db, input.orgId, input.now);
-  const removal = await insertSeatRemoval(db, {
-    orgId: input.orgId,
-    userId: input.userId,
-    requestedBy: input.requestedBy,
-    takeEffectAt: takeEffect,
-  });
-  if (!removal) throw new RemovalError('This person is already being removed.', 409);
-  for (const answer of input.answers) await applyAnswer(db, input.orgId, answer);
   const immediate = takeEffect <= input.now;
-  if (immediate) await completeRemoval(db, removal, input.now);
+  const ended: Array<{ id: string; intervalHours: number }> = [];
+  await db.transaction(async (tx) => {
+    const removal = await insertSeatRemoval(tx, {
+      orgId: input.orgId,
+      userId: input.userId,
+      requestedBy: input.requestedBy,
+      takeEffectAt: takeEffect,
+    });
+    if (!removal) throw new RemovalError('This person is already being removed.', 409);
+    for (const answer of input.answers) {
+      const intervalHours = await applyAnswer(tx, input.orgId, answer);
+      if (intervalHours !== undefined) ended.push({ id: answer.id, intervalHours });
+    }
+    if (immediate) await completeRemoval(tx, removal, input.now);
+  });
+  await stopRepeating(ended);
   return { takeEffectAt: takeEffect, immediate };
 }
 
@@ -151,15 +177,15 @@ export async function cancelRemoval(db: Db, orgId: string, userId: string): Prom
 }
 
 /** Anything the person scheduled since the question goes to whoever asked, or to the owner when they have gone. */
-async function successor(db: Db, removal: SeatRemoval): Promise<string | undefined> {
+async function successor(db: Db | Tx, removal: SeatRemoval): Promise<string | undefined> {
   if (removal.requestedBy && (await isActiveMember(db, removal.orgId, removal.requestedBy))) return removal.requestedBy;
   return findOrgOwnerId(db, removal.orgId);
 }
 
-async function completeRemoval(db: Db, removal: SeatRemoval, now: Date): Promise<boolean> {
+async function completeRemoval(db: Db | Tx, removal: SeatRemoval, now: Date): Promise<boolean> {
   const heir = await successor(db, removal);
   return db.transaction(async (tx) => {
-    if (!(await claimRemoval(tx, removal.id, now))) return false;
+    if (!(await claimRemoval(tx, removal.orgId, removal.id, now))) return false;
     if (heir) await moveAllPayer(tx, removal.orgId, removal.userId, heir);
     await closeSeatWallets(tx, removal);
     await deactivateUser(tx, removal.orgId, removal.userId, now);
@@ -174,7 +200,8 @@ export async function applyDueRemovals(
   orgId?: string,
 ): Promise<{ removed: number; errors: number }> {
   const summary = { removed: 0, errors: 0 };
-  for (const removal of await listDueRemovals(db, now, orgId)) {
+  const due = orgId ? await listDueRemovals(db, orgId, now) : await listDueRemovalsAcrossOrgs(db, now);
+  for (const removal of due) {
     try {
       if (await completeRemoval(db, removal, now)) summary.removed += 1;
     } catch (err) {

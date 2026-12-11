@@ -1,9 +1,14 @@
-import { and, eq, inArray, isNull, lte } from 'drizzle-orm';
+import { and, eq, inArray, isNull, lte, sql } from 'drizzle-orm';
 import { announcements, reminderConfigs, seatRemovals, users } from '../db/index.js';
 import type { Db } from '../db/index.js';
 import type { Tx } from './credit-wallets.js';
 
 export type SeatRemoval = typeof seatRemovals.$inferSelect;
+
+const announcementPayerIs = (userId: string) =>
+  sql`coalesce(${announcements.payerUserId}, ${announcements.createdBy}) = ${userId}`;
+const reminderPayerIs = (userId: string) =>
+  sql`coalesce(${reminderConfigs.payerUserId}, ${reminderConfigs.createdBy}) = ${userId}`;
 
 /** Null when the person already has a removal waiting. */
 export async function insertSeatRemoval(
@@ -23,25 +28,28 @@ export async function cancelPendingRemoval(db: Db, orgId: string, userId: string
   return rows.length > 0;
 }
 
-export async function listDueRemovals(db: Db, now: Date, orgId?: string): Promise<SeatRemoval[]> {
+export async function listDueRemovals(db: Db, orgId: string, now: Date): Promise<SeatRemoval[]> {
   return db
     .select()
     .from(seatRemovals)
-    .where(
-      and(
-        eq(seatRemovals.status, 'pending'),
-        lte(seatRemovals.takeEffectAt, now),
-        orgId ? eq(seatRemovals.orgId, orgId) : undefined,
-      ),
-    );
+    .where(and(eq(seatRemovals.orgId, orgId), eq(seatRemovals.status, 'pending'), lte(seatRemovals.takeEffectAt, now)));
+}
+
+export async function hasPendingRemoval(db: Db | Tx, orgId: string, userId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ id: seatRemovals.id })
+    .from(seatRemovals)
+    .where(and(eq(seatRemovals.orgId, orgId), eq(seatRemovals.userId, userId), eq(seatRemovals.status, 'pending')))
+    .limit(1);
+  return row !== undefined;
 }
 
 /** True for the one caller that moves a removal from pending to done, so it is carried out once. */
-export async function claimRemoval(tx: Tx, id: string, now: Date): Promise<boolean> {
+export async function claimRemoval(tx: Tx, orgId: string, id: string, now: Date): Promise<boolean> {
   const rows = await tx
     .update(seatRemovals)
     .set({ status: 'done', completedAt: now })
-    .where(and(eq(seatRemovals.id, id), eq(seatRemovals.status, 'pending')))
+    .where(and(eq(seatRemovals.orgId, orgId), eq(seatRemovals.id, id), eq(seatRemovals.status, 'pending')))
     .returning({ id: seatRemovals.id });
   return rows.length > 0;
 }
@@ -50,9 +58,7 @@ export async function listScheduledAnnouncementsOf(db: Db | Tx, orgId: string, u
   return db
     .select({ id: announcements.id, title: announcements.title, sendAt: announcements.sendAt })
     .from(announcements)
-    .where(
-      and(eq(announcements.orgId, orgId), eq(announcements.status, 'scheduled'), eq(announcements.payerUserId, userId)),
-    );
+    .where(and(eq(announcements.orgId, orgId), eq(announcements.status, 'scheduled'), announcementPayerIs(userId)));
 }
 
 export async function listLiveRemindersOf(db: Db | Tx, orgId: string, userId: string) {
@@ -63,7 +69,7 @@ export async function listLiveRemindersOf(db: Db | Tx, orgId: string, userId: st
       and(
         eq(reminderConfigs.orgId, orgId),
         inArray(reminderConfigs.status, ['active', 'paused']),
-        eq(reminderConfigs.payerUserId, userId),
+        reminderPayerIs(userId),
       ),
     );
 }
@@ -82,11 +88,14 @@ export async function setReminderPayer(db: Db | Tx, orgId: string, id: string, p
     .where(and(eq(reminderConfigs.id, id), eq(reminderConfigs.orgId, orgId)));
 }
 
-export async function endReminder(db: Db | Tx, orgId: string, id: string): Promise<void> {
-  await db
+/** The hours between sends, so the caller can remove the repeating job. */
+export async function endReminder(db: Db | Tx, orgId: string, id: string): Promise<number | undefined> {
+  const [row] = await db
     .update(reminderConfigs)
     .set({ status: 'ended', updatedAt: new Date() })
-    .where(and(eq(reminderConfigs.id, id), eq(reminderConfigs.orgId, orgId)));
+    .where(and(eq(reminderConfigs.id, id), eq(reminderConfigs.orgId, orgId)))
+    .returning({ intervalHours: reminderConfigs.intervalHours });
+  return row?.intervalHours;
 }
 
 export async function cancelScheduledAnnouncement(db: Db | Tx, orgId: string, id: string): Promise<void> {
@@ -96,15 +105,15 @@ export async function cancelScheduledAnnouncement(db: Db | Tx, orgId: string, id
     .where(and(eq(announcements.id, id), eq(announcements.orgId, orgId), eq(announcements.status, 'scheduled')));
 }
 
-/** Everything still waiting that this person pays for goes to someone else. */
+const UNSENT = ['draft', 'pending_approval', 'scheduled'];
+
+/** Everything still waiting, or not yet sent, that this person pays for goes to someone else. */
 export async function moveAllPayer(tx: Tx, orgId: string, from: string, to: string): Promise<void> {
   const now = new Date();
   await tx
     .update(announcements)
     .set({ payerUserId: to, updatedAt: now })
-    .where(
-      and(eq(announcements.orgId, orgId), eq(announcements.status, 'scheduled'), eq(announcements.payerUserId, from)),
-    );
+    .where(and(eq(announcements.orgId, orgId), inArray(announcements.status, UNSENT), announcementPayerIs(from)));
   await tx
     .update(reminderConfigs)
     .set({ payerUserId: to, updatedAt: now })
@@ -112,7 +121,7 @@ export async function moveAllPayer(tx: Tx, orgId: string, from: string, to: stri
       and(
         eq(reminderConfigs.orgId, orgId),
         inArray(reminderConfigs.status, ['active', 'paused']),
-        eq(reminderConfigs.payerUserId, from),
+        reminderPayerIs(from),
       ),
     );
 }

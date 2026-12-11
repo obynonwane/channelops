@@ -1,6 +1,7 @@
 import { Hono, type Context } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
+import { requireOrgAdmin } from '../middleware/space-access.js';
 import { randomBytes } from 'crypto';
 import { orgContext } from '../middleware/org-context.js';
 import { getDb } from '../database.js';
@@ -202,41 +203,46 @@ function removalFailure(c: Context<HonoEnv>, err: unknown) {
   throw err;
 }
 
-const mayManageSeats = (role: string | null) => role === 'org_owner' || role === 'org_admin';
-const SEAT_ADMINS_ONLY = { error: 'Only an owner or an admin can remove people.' };
+const seatAdminsOnly = requireOrgAdmin('Only an owner or an admin can remove people.');
+const personParam = zValidator('param', z.object({ userId: z.string().uuid() }), (result, c) =>
+  result.success ? undefined : c.json({ error: 'That person is not in your team.' }, 404),
+);
 
 // GET /api/team/members/:userId/removal — what needs an answer before this person can be removed
-teamRoute.get('/members/:userId/removal', async (c) => {
-  if (!mayManageSeats(c.get('orgRole'))) return c.json(SEAT_ADMINS_ONLY, 403);
+teamRoute.get('/members/:userId/removal', seatAdminsOnly, personParam, async (c) => {
   try {
-    return c.json(await previewRemoval(getDb(), c.get('orgId'), c.req.param('userId')));
+    return c.json(await previewRemoval(getDb(), c.get('orgId'), c.req.valid('param').userId));
   } catch (err) {
     return removalFailure(c, err);
   }
 });
 
 // POST /api/team/members/:userId/removal — remove a seat at the end of the paid period, once every item has an answer
-teamRoute.post('/members/:userId/removal', zValidator('json', removalSchema), async (c) => {
-  if (!mayManageSeats(c.get('orgRole'))) return c.json(SEAT_ADMINS_ONLY, 403);
-  try {
-    const result = await requestRemoval(getDb(), {
-      orgId: c.get('orgId'),
-      userId: c.req.param('userId'),
-      requestedBy: c.get('userId'),
-      answers: c.req.valid('json').answers,
-      now: new Date(),
-    });
-    return c.json(result);
-  } catch (err) {
-    return removalFailure(c, err);
-  }
-});
+teamRoute.post(
+  '/members/:userId/removal',
+  seatAdminsOnly,
+  personParam,
+  zValidator('json', removalSchema),
+  async (c) => {
+    try {
+      const result = await requestRemoval(getDb(), {
+        orgId: c.get('orgId'),
+        userId: c.req.valid('param').userId,
+        requestedBy: c.get('userId'),
+        answers: c.req.valid('json').answers,
+        now: new Date(),
+      });
+      return c.json(result);
+    } catch (err) {
+      return removalFailure(c, err);
+    }
+  },
+);
 
 // DELETE /api/team/members/:userId/removal — take a waiting removal back
-teamRoute.delete('/members/:userId/removal', async (c) => {
-  if (!mayManageSeats(c.get('orgRole'))) return c.json(SEAT_ADMINS_ONLY, 403);
+teamRoute.delete('/members/:userId/removal', seatAdminsOnly, personParam, async (c) => {
   try {
-    await cancelRemoval(getDb(), c.get('orgId'), c.req.param('userId'));
+    await cancelRemoval(getDb(), c.get('orgId'), c.req.valid('param').userId);
     return c.json({ ok: true });
   } catch (err) {
     return removalFailure(c, err);

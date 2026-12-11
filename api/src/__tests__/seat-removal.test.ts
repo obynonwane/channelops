@@ -13,6 +13,7 @@ import {
   subscriptions,
   users,
 } from '../db/index.js';
+import { reminderQueue } from '../queues.js';
 import { runBillingCycle } from '../services/billing-cycle.js';
 import { getWallet, grantCredits } from '../services/credits.js';
 import { clearProviders, registerProvider } from '../services/payments/registry.js';
@@ -219,6 +220,15 @@ describe('asking for a removal', () => {
     expect((await getWallet(db, org.orgId, null, 'sms')).topup).toBe(6);
   });
 
+  it('cannot be handed to someone who is also leaving', async () => {
+    const send = await addScheduled(leaver.userId, 'A');
+    await requestRemoval(db, { orgId: org.orgId, userId: heir.userId, requestedBy: org.userId, answers: [], now: NOW });
+    await expect(
+      ask([{ kind: 'announcement', id: send.id, action: 'reassign', toUserId: heir.userId }]),
+    ).rejects.toThrow(RemovalError);
+    expect(await removals()).toHaveLength(1);
+  });
+
   it('can be taken back before it takes effect', async () => {
     await ask([]);
     await cancelRemoval(db, org.orgId, leaver.userId);
@@ -226,6 +236,37 @@ describe('asking for a removal', () => {
     expect((await userOf(leaver.userId))?.deactivatedAt).toBeNull();
     expect(await removals()).toMatchObject([{ status: 'cancelled' }]);
     await expect(cancelRemoval(db, org.orgId, leaver.userId)).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe('items the person pays for without an answer being asked', () => {
+  it('asks about an item whose payer was never stored, as the creator pays for it', async () => {
+    const send = await addScheduled(leaver.userId, 'Duplicated');
+    await db.update(announcements).set({ payerUserId: null }).where(eq(announcements.id, send.id));
+    const preview = await previewRemoval(db, org.orgId, leaver.userId, NOW);
+    expect(preview.items.map((i) => i.id)).toEqual([send.id]);
+  });
+
+  it('moves drafts and sends waiting for approval to whoever asked when the seat closes', async () => {
+    await ask([]);
+    const draft = await addScheduled(leaver.userId, 'Draft');
+    const waiting = await addScheduled(leaver.userId, 'Waiting');
+    await db.update(announcements).set({ status: 'draft' }).where(eq(announcements.id, draft.id));
+    await db
+      .update(announcements)
+      .set({ status: 'pending_approval', payerUserId: null })
+      .where(eq(announcements.id, waiting.id));
+    await applyDueRemovals(db, new Date('2027-01-02T00:00:00Z'));
+    expect((await announcementOf(draft.id))?.payerUserId).toBe(org.userId);
+    expect((await announcementOf(waiting.id))?.payerUserId).toBe(org.userId);
+  });
+});
+
+describe('ending a reminder when its owner leaves', () => {
+  it('stops its repeating job as well as marking it ended', async () => {
+    const reminder = await addReminder(leaver.userId, 'B');
+    await ask([{ kind: 'reminder', id: reminder.id, action: 'cancel' }]);
+    expect(reminderQueue.removeRepeatable).toHaveBeenCalledWith(`reminder:${reminder.id}`, { every: 24 * 3600000 });
   });
 });
 
@@ -335,6 +376,12 @@ describe('the routes', () => {
     expect(ok.status).toBe(200);
     expect((await org.call('DELETE', base())).status).toBe(200);
     expect((await announcementOf(send.id))?.status).toBe('cancelled');
+  });
+
+  it('answer 404 for a person id that is not an id', async () => {
+    expect((await org.call('GET', '/api/team/members/abc/removal')).status).toBe(404);
+    expect((await org.call('POST', '/api/team/members/abc/removal', { answers: [] })).status).toBe(404);
+    expect((await org.call('DELETE', '/api/team/members/abc/removal')).status).toBe(404);
   });
 
   it('answer 400 for an answer that says reassign without saying to whom', async () => {

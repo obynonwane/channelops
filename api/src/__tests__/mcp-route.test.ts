@@ -2,7 +2,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { createHash } from 'node:crypto';
 import { chain } from './helpers/db-chain.js';
 
-const q = { apiKeys: { findFirst: vi.fn() }, announcements: { findFirst: vi.fn() }, spaces: { findFirst: vi.fn() } };
+const q = {
+  apiKeys: { findFirst: vi.fn() },
+  users: { findFirst: vi.fn() },
+  announcements: { findFirst: vi.fn() },
+  spaces: { findFirst: vi.fn() },
+};
 const select = vi.fn();
 const insert = vi.fn();
 const update = vi.fn();
@@ -46,9 +51,15 @@ beforeEach(() => {
   q.apiKeys.findFirst.mockResolvedValue({ id: 'k-1', orgId: 'org-1', createdBy: 'user-1', scopes: ALL_SCOPES });
   q.spaces.findFirst.mockResolvedValue({ id: 's-1', orgId: 'org-1' });
   update.mockImplementation(() => chain(undefined).builder);
+  q.users.findFirst.mockResolvedValue({ id: 'user-1' });
 });
 
 describe('authentication', () => {
+  it('turns away a key whose creator has been removed from the team', async () => {
+    q.users.findFirst.mockResolvedValue(undefined);
+    expect((await rpc({ method: 'initialize' })).status).toBe(401);
+  });
+
   it('needs a Bearer API key that exists', async () => {
     expect((await rpc({ method: 'initialize' }, {})).status).toBe(401);
     expect((await rpc({ method: 'initialize' }, { Authorization: 'Bearer ' })).status).toBe(401);

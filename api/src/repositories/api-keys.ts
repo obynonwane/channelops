@@ -1,5 +1,5 @@
-import { and, eq } from 'drizzle-orm';
-import { apiKeys } from '../db/index.js';
+import { and, eq, isNull } from 'drizzle-orm';
+import { apiKeys, users } from '../db/index.js';
 import type { Db } from '../db/index.js';
 
 export async function listApiKeys(db: Db, orgId: string) {
@@ -23,9 +23,18 @@ export async function deleteApiKey(db: Db, orgId: string, id: string): Promise<b
   return deleted.length > 0;
 }
 
-/** Cross-organisation: a request carries only the API key, whose hash identifies the organisation. */
+/**
+ * Cross-organisation: a request carries only the API key, whose hash identifies the organisation. A key whose creator
+ * has been removed from the team no longer works.
+ */
 export async function findApiKeyByHashAcrossOrgs(db: Db, keyHash: string) {
-  return db.query.apiKeys.findFirst({ where: eq(apiKeys.keyHash, keyHash) });
+  const key = await db.query.apiKeys.findFirst({ where: eq(apiKeys.keyHash, keyHash) });
+  if (!key) return undefined;
+  const creator = await db.query.users.findFirst({
+    where: and(eq(users.id, key.createdBy), isNull(users.deactivatedAt)),
+    columns: { id: true },
+  });
+  return creator ? key : undefined;
 }
 
 export async function touchApiKey(db: Db, orgId: string, id: string) {
