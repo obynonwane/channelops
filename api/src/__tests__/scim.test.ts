@@ -9,7 +9,7 @@ vi.mock('../queues.js', () => ({
 
 import { app } from '../app.js';
 import { getDb } from '../database.js';
-import { baUser, baSession, users, orgs, spaces, spaceMembers, scimTokens } from '../db/index.js';
+import { baUser, baSession, creditWallets, users, orgs, spaces, spaceMembers, scimTokens } from '../db/index.js';
 import { eq, and } from 'drizzle-orm';
 
 const TEST_EMAIL = `vitest-scim-${Date.now()}@example.com`;
@@ -169,6 +169,8 @@ describe('POST /scim/v2/Users', () => {
     expect(body.active).toBe(true);
     expect(body.id).toBeTruthy();
     createdScimUserId = body.id;
+    const wallets = await getDb().select().from(creditWallets).where(eq(creditWallets.userId, body.id));
+    expect(wallets).toHaveLength(6);
   });
 
   it('returns 400 when userName is missing', async () => {
