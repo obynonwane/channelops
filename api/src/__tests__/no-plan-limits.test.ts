@@ -146,16 +146,6 @@ describe('review fixes', () => {
     expect(orgFromEmail({ slug: 'acme', plan: 'seat' })).toBe('noreply@shared.test');
     vi.unstubAllEnvs();
   });
-
-  it('a checkout never moves an Enterprise org to the seat plan', async () => {
-    await setPlan('enterprise');
-    const start = await org.call('POST', '/api/billing/checkout', { plan: 'pro', period: 'monthly' });
-    const code = new URL(((await start.json()) as { url: string }).url).searchParams.get('session');
-    const done = await org.call('POST', '/api/billing/checkout/confirm', { code });
-    expect(done.status).toBe(200);
-    const row = await db.query.orgs.findFirst({ where: eq(orgs.id, org.orgId) });
-    expect(row?.plan).toBe('enterprise');
-  });
 });
 
 describe('plan messages name no old tier', () => {

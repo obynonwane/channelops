@@ -7,9 +7,11 @@ import {
   channelHealth,
   channels,
   deliveryLog,
+  creditWallets,
   platformConnections,
-  smsCreditAccounts,
+  systemSettings,
 } from '../db/index.js';
+import { grantCredits } from '../services/credits.js';
 import { signUpTestOrg, removeTestOrg, addTestMember, type TestOrg } from './helpers/test-org.js';
 
 const { dispatchAdd } = vi.hoisted(() => ({ dispatchAdd: vi.fn() }));
@@ -21,6 +23,7 @@ vi.mock('../queues.js', () => ({
 }));
 
 let org: TestOrg;
+let savedSwitch: string | undefined;
 let announcementId = '';
 let connectionId = '';
 let n = 0;
@@ -68,11 +71,18 @@ beforeAll(async () => {
     })
     .returning({ id: announcements.id });
   announcementId = a!.id;
-  await db.insert(smsCreditAccounts).values({ orgId: org.orgId, balance: 10 });
+  savedSwitch = (await db.query.systemSettings.findFirst({ where: eq(systemSettings.key, 'credits_enforced') }))?.value;
+  await db
+    .insert(systemSettings)
+    .values({ key: 'credits_enforced', value: 'true', description: 'test' })
+    .onConflictDoUpdate({ target: systemSettings.key, set: { value: 'true' } });
+  await setBalance(10);
 }, 60_000);
 
 afterAll(async () => {
-  await getDb().delete(smsCreditAccounts).where(eq(smsCreditAccounts.orgId, org.orgId));
+  const db = getDb();
+  if (savedSwitch === undefined) await db.delete(systemSettings).where(eq(systemSettings.key, 'credits_enforced'));
+  else await db.update(systemSettings).set({ value: savedSwitch }).where(eq(systemSettings.key, 'credits_enforced'));
   await removeTestOrg(org);
 }, 60_000);
 
@@ -80,7 +90,18 @@ const retry = (who: Pick<TestOrg, 'call'> = org) =>
   who.call('POST', `/api/announcements/${announcementId}/retry-sms-failed`);
 
 async function setBalance(balance: number) {
-  await getDb().update(smsCreditAccounts).set({ balance }).where(eq(smsCreditAccounts.orgId, org.orgId));
+  const db = getDb();
+  await db.delete(creditWallets).where(eq(creditWallets.orgId, org.orgId));
+  if (balance > 0) {
+    await grantCredits(db, {
+      orgId: org.orgId,
+      userId: org.userId,
+      type: 'sms',
+      bucket: 'topup',
+      amount: balance,
+      reason: 'purchase',
+    });
+  }
 }
 
 async function settle() {
@@ -162,7 +183,7 @@ describe('POST /api/announcements/:id/retry-sms-failed', () => {
     try {
       const res = await retry();
       expect(res.status).toBe(402);
-      expect(((await res.json()) as { error: string }).error).toContain('Insufficient SMS credits');
+      expect(((await res.json()) as { error: string }).error).toContain('Not enough SMS credits');
       expect(await row(gaveUp)).toMatchObject({ status: 'permanently_failed' });
       expect(dispatchAdd).not.toHaveBeenCalled();
     } finally {

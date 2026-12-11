@@ -1,7 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { aiMaxTokens, aiModel } from '../lib/ai-models.js';
-import type { WaCategory } from './wa-credits.js';
-export type { WaCategory };
+export type WaCategory = 'marketing' | 'utility' | 'authentication';
 
 export interface WaClassification {
   category: WaCategory;

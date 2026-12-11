@@ -77,7 +77,16 @@ export async function getBillingSummary(db: Db, orgId: string) {
     canPay(db),
   ]);
   const customer = sub ? await findBillingCustomer(db, { orgId, provider: sub.provider }) : undefined;
-  const payment = { plan: 'trial', trialEndsAt: null, paymentFailedAt: null, readOnlyAt: null, ...org };
+  const payment = {
+    plan: 'trial',
+    trialEndsAt: null,
+    paymentFailedAt: null,
+    readOnlyAt: null,
+    trialPausedAt: null,
+    trialPausedReason: null,
+    trialDaysRemainingAtPause: null,
+    ...org,
+  };
   return {
     state: stateOf(sub, payment),
     plan: payment.plan,
@@ -85,6 +94,9 @@ export async function getBillingSummary(db: Db, orgId: string) {
     trialEndsAt: payment.trialEndsAt,
     paymentFailedAt: payment.paymentFailedAt,
     readOnlyAt: payment.readOnlyAt,
+    trialPause: payment.trialPausedAt
+      ? { reason: payment.trialPausedReason ?? '', daysLeft: payment.trialDaysRemainingAtPause ?? 14 }
+      : null,
     canPay: payable,
     hasSavedMethod: Boolean(customer?.methodRef),
     nextChargeCents: nextChargeCents(sub, seats),

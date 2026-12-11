@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { isUnhealthy } from '../../../lib/channel-health';
 import { stats, auth, partners, channels as channelsApi, type DashboardStats } from '../../../lib/api';
+import { subscriptionApi } from '../../../lib/billing-api';
 import { useSpace } from '../../../contexts/SpaceContext';
 import NeedsYou from '../../../components/NeedsYou';
 
@@ -611,16 +612,7 @@ export default function DashboardPage() {
     // Check if trial is paused + build getting-ready pending items
     const BASE = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
     Promise.all([
-      fetch(`${BASE}/api/billing/status`, { credentials: 'include' })
-        .then(
-          (r) =>
-            r.json() as Promise<{
-              trialPausedAt?: string;
-              trialDaysRemainingAtPause?: number;
-              trialPausedReason?: string;
-            }>,
-        )
-        .catch(() => ({})),
+      subscriptionApi.summary().catch(() => null),
       fetch(`${BASE}/api/sms-registration`, { credentials: 'include' })
         .then((r) => r.json() as Promise<{ status?: string }>)
         .catch(() => ({})),
@@ -630,11 +622,11 @@ export default function DashboardPage() {
         .catch(() => [] as ChannelHealthItem[]),
     ])
       .then(([billing, smsReg, chans]) => {
-        if ('trialPausedAt' in billing && billing.trialPausedAt) {
-          const reasonLabel = (billing.trialPausedReason ?? '').includes('whatsapp')
+        if (billing?.trialPause) {
+          const reasonLabel = billing.trialPause.reason.includes('whatsapp')
             ? 'WhatsApp Business verification'
             : '10DLC registration';
-          setTrialPaused({ reason: reasonLabel, daysLeft: billing.trialDaysRemainingAtPause ?? 14 });
+          setTrialPaused({ reason: reasonLabel, daysLeft: billing.trialPause.daysLeft });
         }
         const pending: PendingItem[] = [];
         const PLATFORM_LABELS_LOCAL: Record<string, string> = {

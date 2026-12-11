@@ -1,9 +1,10 @@
 import { channelDispatchQueue } from '../queues.js';
 import { listOpenCircuitChannelIds } from '../repositories/channels.js';
-import { getCreditBalance } from '../repositories/credit-accounts.js';
 import { listFailedDeliveries, resetFailedDelivery, restoreFailedDelivery } from '../repositories/delivery.js';
 import { getPlatformConnection } from '../repositories/platform-connections.js';
 import type { Db } from '../db/index.js';
+import { getWallet } from './credits.js';
+import { creditsEnforced, payerOf } from './send-credits.js';
 
 type SmsChannel = { platform: string; platformConnectionId: string; env: string };
 
@@ -18,7 +19,12 @@ async function usesCredits(db: Db, orgId: string, channel: SmsChannel): Promise<
 }
 
 /** Sends every failed or given-up credit SMS delivery of an announcement again, one job per channel. */
-export async function retrySmsDeliveries(db: Db, orgId: string, announcementId: string): Promise<SmsRetryOutcome> {
+export async function retrySmsDeliveries(
+  db: Db,
+  orgId: string,
+  announcement: { id: string; createdBy: string; payerUserId: string | null },
+): Promise<SmsRetryOutcome> {
+  const announcementId = announcement.id;
   const rows = await listFailedDeliveries(db, orgId, announcementId);
   const paused = await listOpenCircuitChannelIds(
     db,
@@ -34,8 +40,11 @@ export async function retrySmsDeliveries(db: Db, orgId: string, announcementId: 
   }
   if (targets.length === 0) return { retried: 0 };
 
-  const balance = await getCreditBalance(db, 'sms', orgId);
-  if (balance < targets.length) return { shortBy: { needed: targets.length, balance } };
+  if (await creditsEnforced(db)) {
+    const wallet = await getWallet(db, orgId, payerOf(announcement), 'sms');
+    const balance = wallet.allowance + wallet.topup;
+    if (balance < targets.length) return { shortBy: { needed: targets.length, balance } };
+  }
 
   let retried = 0;
   for (const { channelId, env } of targets) {

@@ -18,6 +18,8 @@ export type BillingSummary = {
   trialEndsAt: string | null;
   paymentFailedAt: string | null;
   readOnlyAt: string | null;
+  /** Set while the trial clock waits for a WhatsApp or SMS approval. */
+  trialPause: { reason: string; daysLeft: number } | null;
   canPay: boolean;
   hasSavedMethod: boolean;
   nextChargeCents: number | null;

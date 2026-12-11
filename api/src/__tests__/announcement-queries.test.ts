@@ -24,7 +24,6 @@ import {
   channels,
   partners,
   platformConnections,
-  smsCreditAccounts,
   auditLog,
 } from '../db/index.js';
 import { eq } from 'drizzle-orm';
@@ -89,7 +88,6 @@ afterAll(async () => {
     await db.delete(channels).where(eq(channels.orgId, orgId));
     await db.delete(platformConnections).where(eq(platformConnections.orgId, orgId));
     await db.delete(partners).where(eq(partners.orgId, orgId));
-    await db.delete(smsCreditAccounts).where(eq(smsCreditAccounts.orgId, orgId));
     await db.delete(spaceMembers).where(eq(spaceMembers.userId, userId));
     await db.delete(spaces).where(eq(spaces.orgId, orgId));
     await db.delete(users).where(eq(users.orgId, orgId));
@@ -304,22 +302,8 @@ describe('SMS retry', () => {
     expect(dispatchAdd).not.toHaveBeenCalled();
   });
 
-  it('refuses when the credit balance cannot cover every failed send', async () => {
-    const { id } = await failedSmsDelivery({});
-    const res = await call('POST', `/api/announcements/${id}/retry-sms-failed`);
-    expect(res.status).toBe(402);
-    expect(dispatchAdd).not.toHaveBeenCalled();
-  });
-
   it('re-queues the failed send and resets its delivery status when credits suffice', async () => {
     const { id, channelId } = await failedSmsDelivery({});
-    await getDb()
-      .insert(smsCreditAccounts)
-      .values({ orgId, balance: 5 })
-      .onConflictDoUpdate({
-        target: smsCreditAccounts.orgId,
-        set: { balance: 5 },
-      });
     const res = await call('POST', `/api/announcements/${id}/retry-sms-failed`);
     expect(await res.json()).toEqual({ retried: 1 });
     expect(dispatchAdd).toHaveBeenCalledWith('channel-dispatch', {

@@ -27,8 +27,7 @@ import {
   smsNumbers,
 } from '../db/index.js';
 import { isReadOnly, stopForPayment } from '../lib/read-only.js';
-import { chargeMessage, creditsEnforced, holdIfScheduled, settleFailedSend, type Charge } from '../lib/credit-spend.js';
-import { deductLegacySmsCredit, requireLegacySmsBalance } from '../lib/legacy-sms-credits.js';
+import { chargeMessage, holdIfScheduled, settleFailedSend, type Charge } from '../lib/credit-spend.js';
 import { recordFailedSend } from '../lib/channel-disconnect.js';
 import { sendSlackMessage } from '../senders/slack.js';
 import { sendTelegramMessage } from '../senders/telegram.js';
@@ -489,9 +488,7 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
         });
         if (!smsNum) throw new Error('No active SMS number. Activate SMS in Settings → SMS.');
 
-        const enforced = await creditsEnforced(db);
-        const legacyAccount = enforced ? null : await requireLegacySmsBalance(db, announcement.orgId);
-        if (enforced) charge = await pay(false, true);
+        charge = await pay(false);
 
         const platformSid = process.env['TWILIO_ACCOUNT_SID'] ?? '';
         const platformToken = process.env['TWILIO_AUTH_TOKEN'] ?? '';
@@ -520,15 +517,6 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
         }
         const smsData = (await smsRes.json()) as Record<string, unknown>;
         messageId = String(smsData['sid'] ?? '');
-
-        if (legacyAccount) {
-          await deductLegacySmsCredit(db, {
-            orgId: announcement.orgId,
-            announcementId,
-            to: channel.externalId,
-            balance: legacyAccount.balance,
-          });
-        }
       }
     } else if (channel.platform === 'email') {
       const connFromEmail = String(meta?.['fromEmail'] ?? '');
