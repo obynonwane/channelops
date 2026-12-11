@@ -6,6 +6,13 @@ import { wrapEmail } from '../services/email-templates.js';
 /** The notification events an admin can switch off on the notifications page. */
 export type NotifyEvent = 'send_failed' | 'channel_disconnected' | 'reminder_deadline';
 
+export type NotifyOptions = {
+  /** Ignore the saved preferences: for notices an admin must not be able to switch off. */
+  mandatory?: boolean;
+  /** People who are not admins but must be told as well, such as the person paying for a held send. */
+  alsoUserIds?: string[];
+};
+
 /**
  * Sends a branded notification email to all org_owner + org_admin users in the org. With an event, an admin who has
  * saved their notification preferences without that event is left out; one who never saved any still gets it.
@@ -15,6 +22,7 @@ export async function notifyOrgAdmins(
   subject: string,
   bodyText: string,
   event?: NotifyEvent,
+  options: NotifyOptions = {},
 ): Promise<void> {
   const db = createDb(process.env['DATABASE_URL']!);
 
@@ -29,12 +37,16 @@ export async function notifyOrgAdmins(
     .where(
       and(
         eq(users.orgId, orgId),
-        or(eq(users.orgRole, 'org_owner'), eq(users.orgRole, 'org_admin')),
+        or(
+          eq(users.orgRole, 'org_owner'),
+          eq(users.orgRole, 'org_admin'),
+          options.alsoUserIds?.length ? inArray(users.id, options.alsoUserIds) : undefined,
+        ),
         isNotNull(users.email),
       ),
     );
 
-  const recipients = event ? await optedIn(db, orgId, admins, event) : admins;
+  const recipients = event && !options.mandatory ? await optedIn(db, orgId, admins, event) : admins;
   if (recipients.length === 0) return;
 
   const orgName = org?.displayName ?? org?.name ?? process.env['APP_NAME'] ?? 'ChannelOps';

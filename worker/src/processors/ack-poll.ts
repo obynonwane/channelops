@@ -58,13 +58,14 @@ async function markAcknowledged(
   }
 }
 
-/** An overdue nudge costs one email credit from the announcement's payer. Returns 'short' when the payer cannot cover it. */
-async function chargeNudge(
-  db: ReturnType<typeof createDb>,
-  ann: { orgId: string; createdBy: string; payerUserId: string | null },
-  ack: { id: string; nudgeCount: number },
-  to: string,
-) {
+type NudgeAck = { id: string; nudgeCount: number; creditShortNotifiedAt: Date | null };
+type NudgeAnnouncement = { orgId: string; createdBy: string; payerUserId: string | null; title: string };
+
+/**
+ * An overdue nudge costs one email credit from the announcement's payer. Returns 'short' when it cannot be sent for
+ * lack of credits (the payer and every admin are told once, until a nudge goes out).
+ */
+async function chargeNudge(db: ReturnType<typeof createDb>, ann: NudgeAnnouncement, ack: NudgeAck, to: string) {
   try {
     return await chargeMessage(db, {
       send: ann,
@@ -74,9 +75,27 @@ async function chargeNudge(
     });
   } catch (err) {
     // One nudge that cannot be priced or charged must not stop the poll for every other organisation.
-    if (!(err instanceof NotEnoughCredits)) console.error('[ack-poll] could not charge a nudge:', err);
+    if (err instanceof NotEnoughCredits) await tellNudgeIsShort(db, ann, ack, err.message);
+    else console.error('[ack-poll] could not charge a nudge:', err);
     return 'short' as const;
   }
+}
+
+async function tellNudgeIsShort(
+  db: ReturnType<typeof createDb>,
+  ann: NudgeAnnouncement,
+  ack: NudgeAck,
+  reason: string,
+): Promise<void> {
+  if (ack.creditShortNotifiedAt) return;
+  await db.update(announcementAcks).set({ creditShortNotifiedAt: new Date() }).where(eq(announcementAcks.id, ack.id));
+  await notifyOrgAdmins(
+    ann.orgId,
+    'A confirmation reminder was not sent: not enough credits',
+    `A confirmation reminder was not sent\n\nThe reminder for "${ann.title}" could not be sent. ${reason}\n\nIt will be sent once the credits are added.`,
+    undefined,
+    { mandatory: true, alsoUserIds: [ann.payerUserId ?? ann.createdBy] },
+  ).catch((err) => console.error('[ack-poll] could not send the notice:', err));
 }
 
 export async function processAckPoll(): Promise<void> {
@@ -245,7 +264,7 @@ export async function processAckPoll(): Promise<void> {
       if (sent) {
         await db
           .update(announcementAcks)
-          .set({ nudgeCount: ack.nudgeCount + 1 })
+          .set({ nudgeCount: ack.nudgeCount + 1, creditShortNotifiedAt: null })
           .where(eq(announcementAcks.id, ack.id));
       }
     }

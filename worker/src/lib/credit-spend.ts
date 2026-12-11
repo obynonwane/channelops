@@ -2,6 +2,7 @@ import { and, eq } from 'drizzle-orm';
 import { creditRates, deliveryLog, systemSettings, users, type createDb } from '../db/index.js';
 import { phoneToCountryCode } from './phone-country.js';
 import { refundCredits, spendCredits } from './credit-wallet.js';
+import { holdForCredits } from './held-sends.js';
 
 type Db = ReturnType<typeof createDb>;
 
@@ -101,18 +102,39 @@ export async function refundMessage(db: Db, charge: Charge | null): Promise<void
   if (charge) await refundCredits(db, charge);
 }
 
+/** Who to tell when a scheduled send is held for lack of credits. Undefined for a send that was not scheduled. */
+export function holdIfScheduled(announcement: {
+  orgId: string;
+  sendAt: Date | null;
+  payerUserId: string | null;
+  createdBy: string | null;
+}): { orgId: string; payerUserId: string | null } | undefined {
+  if (!announcement.sendAt) return undefined;
+  return { orgId: announcement.orgId, payerUserId: announcement.payerUserId ?? announcement.createdBy };
+}
+
 /**
  * After a send failed: gives the credits back, and when the cause was a short wallet records why on the delivery row.
- * Returns true when it was a short wallet, which a retry cannot fix.
+ * A scheduled send (`hold` given) is held until credits arrive; any other is failed. Returns true when it was a short
+ * wallet, which a retry cannot fix.
  */
 export async function settleFailedSend(
   db: Db,
   charge: Charge | null,
   err: unknown,
-  row: { announcementId: string; channelId: string },
+  row: { announcementId: string; channelId: string; hold?: { orgId: string; payerUserId: string | null } | undefined },
 ): Promise<boolean> {
   await refundMessage(db, charge);
   if (!(err instanceof NotEnoughCredits)) return false;
+  if (row.hold) {
+    await holdForCredits(db, {
+      ...row.hold,
+      announcementId: row.announcementId,
+      channelId: row.channelId,
+      reason: err.message,
+    });
+    return true;
+  }
   await db
     .update(deliveryLog)
     .set({ status: 'failed', error: err.message })

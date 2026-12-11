@@ -26,7 +26,8 @@ vi.mock('../db/index.js', () => ({
   channels: {},
 }));
 
-import { holdForCredits, processHeldSends } from '../lib/held-sends.js';
+import { holdForCredits } from '../lib/held-sends.js';
+import { processHeldSends } from '../processors/held-sends.js';
 
 const hold = {
   orgId: 'org-1',
@@ -52,7 +53,7 @@ describe('holdForCredits', () => {
     expect(h.notify).toHaveBeenCalledTimes(1);
     const [orgId, subject, body, event, options] = h.notify.mock.calls[0]!;
     expect(orgId).toBe('org-1');
-    expect(subject).toMatch(/held/i);
+    expect(subject).toMatch(/on hold/i);
     expect(body).toContain(hold.reason);
     expect(event).toBeUndefined();
     expect(options).toEqual({ mandatory: true, alsoUserIds: ['payer-1'] });
@@ -90,7 +91,7 @@ describe('processHeldSends', () => {
     await processHeldSends();
     expect(h.dispatch).not.toHaveBeenCalled();
     expect(h.set).toHaveBeenCalledWith(
-      expect.objectContaining({ status: 'failed', error: expect.stringMatching(/7 days.*credits/i) }),
+      expect.objectContaining({ status: 'failed', error: expect.stringMatching(/credits.*7 days/i) }),
     );
   });
 });

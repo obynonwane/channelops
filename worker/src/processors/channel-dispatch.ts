@@ -26,7 +26,7 @@ import {
   brandedReachSubscriptions,
   smsNumbers,
 } from '../db/index.js';
-import { chargeMessage, creditsEnforced, settleFailedSend, type Charge } from '../lib/credit-spend.js';
+import { chargeMessage, creditsEnforced, holdIfScheduled, settleFailedSend, type Charge } from '../lib/credit-spend.js';
 import { deductLegacySmsCredit, requireLegacySmsBalance } from '../lib/legacy-sms-credits.js';
 import { recordFailedSend } from '../lib/channel-disconnect.js';
 import { sendSlackMessage } from '../senders/slack.js';
@@ -517,7 +517,8 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
       });
     }
   } catch (err) {
-    if (!(await settleFailedSend(db, charge, err, { announcementId, channelId }))) {
+    const hold = holdIfScheduled(announcement);
+    if (!(await settleFailedSend(db, charge, err, { announcementId, channelId, hold }))) {
       await recordFailedSend(db, channel, announcementId, err);
       throw err;
     }

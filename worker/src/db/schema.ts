@@ -780,6 +780,7 @@ export const announcementAcks = pgTable(
     acknowledgedAt: timestamp('acknowledged_at', { withTimezone: true }),
     extensionNote: text('extension_note'),
     nudgeCount: integer('nudge_count').notNull().default(0),
+    creditShortNotifiedAt: timestamp('credit_short_notified_at', { withTimezone: true }),
     platform: text('platform'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
