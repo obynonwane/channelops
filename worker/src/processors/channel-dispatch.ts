@@ -26,7 +26,7 @@ import {
   brandedReachSubscriptions,
   smsNumbers,
 } from '../db/index.js';
-import { chargeMessage, creditsEnforced, settleFailedSend, type Charge } from '../lib/credit-spend.js';
+import { chargeMessage, creditsEnforced, holdIfScheduled, settleFailedSend, type Charge } from '../lib/credit-spend.js';
 import { deductLegacySmsCredit, requireLegacySmsBalance } from '../lib/legacy-sms-credits.js';
 import { recordFailedSend } from '../lib/channel-disconnect.js';
 import { sendSlackMessage } from '../senders/slack.js';
@@ -517,7 +517,8 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
       });
     }
   } catch (err) {
-    if (!(await settleFailedSend(db, charge, err, { announcementId, channelId }))) {
+    const hold = holdIfScheduled(announcement, env);
+    if (!(await settleFailedSend(db, charge, err, { announcementId, channelId, hold }))) {
       await recordFailedSend(db, channel, announcementId, err);
       throw err;
     }
@@ -528,7 +529,7 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
     const [pending] = await db
       .select({ cnt: count() })
       .from(deliveryLog)
-      .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.status, 'pending')));
+      .where(and(eq(deliveryLog.announcementId, announcementId), inArray(deliveryLog.status, ['pending', 'held'])));
 
     if ((pending?.cnt ?? 0) === 0) {
       await db

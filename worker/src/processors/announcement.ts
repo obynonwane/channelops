@@ -57,7 +57,7 @@ import { webAppUrl } from '../lib/web-app-url.js';
 import { trackLinks } from '../lib/link-tracking.js';
 import { telegramBotToken } from '../lib/telegram-token.js';
 import { sentUpdate } from '../lib/send-result.js';
-import { chargeMessage, settleFailedSend, type Charge } from '../lib/credit-spend.js';
+import { chargeMessage, holdIfScheduled, settleFailedSend, type Charge } from '../lib/credit-spend.js';
 
 export type { DispatchJob };
 
@@ -433,7 +433,8 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
         });
       }
     } catch (err) {
-      if (await settleFailedSend(db, charge, err, { announcementId, channelId: channel.id })) continue;
+      const hold = holdIfScheduled(announcement, env);
+      if (await settleFailedSend(db, charge, err, { announcementId, channelId: channel.id, hold })) continue;
       if (await recordFailedSend(db, channel, announcementId, err)) continue;
       // Re-throw so BullMQ retries the job.
       throw err;

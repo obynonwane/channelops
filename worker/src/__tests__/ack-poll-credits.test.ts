@@ -7,11 +7,12 @@ const h = vi.hoisted(() => ({
   sendEmail: vi.fn(),
   charge: vi.fn(),
   refund: vi.fn(),
+  notify: vi.fn(),
 }));
 
 vi.mock('../services/mailer.js', () => ({ sendEmail: h.sendEmail }));
 vi.mock('../lib/emit-webhook.js', () => ({ emitWebhookEvent: vi.fn().mockResolvedValue(undefined) }));
-vi.mock('../lib/notify-org.js', () => ({ notifyOrgAdmins: vi.fn().mockResolvedValue(undefined) }));
+vi.mock('../lib/notify-org.js', () => ({ notifyOrgAdmins: h.notify }));
 vi.mock('../senders/discord.js', () => ({ pollDiscordReactions: vi.fn().mockResolvedValue({ hasAck: false }) }));
 vi.mock('../lib/credit-spend.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../lib/credit-spend.js')>()),
@@ -59,7 +60,16 @@ function arrange() {
     .mockResolvedValueOnce([])
     .mockResolvedValueOnce([])
     .mockResolvedValueOnce([overdue])
-    .mockResolvedValueOnce([{ id: 'ack1', channelId: 'ch1', ackToken: 'tok', nudgeCount: 0, status: 'pending' }]);
+    .mockResolvedValueOnce([
+      {
+        id: 'ack1',
+        channelId: 'ch1',
+        ackToken: 'tok',
+        nudgeCount: 0,
+        status: 'pending',
+        creditShortNotifiedAt: null as Date | null,
+      },
+    ]);
   h.findFirst.mockResolvedValue({ id: 'ch1', platform: 'email', externalId: 'p@example.com' });
 }
 
@@ -70,6 +80,7 @@ beforeEach(() => {
   vi.stubEnv('DATABASE_URL', 'postgres://test');
   vi.stubEnv('APP_URL', 'https://app.channelops.io');
   h.sendEmail.mockResolvedValue('id');
+  h.notify.mockResolvedValue(undefined);
   h.charge.mockResolvedValue({ orgId: 'org1', userId: 'payer-1', type: 'email', reference: 'r' });
 });
 
@@ -105,5 +116,61 @@ describe('ack nudge credits', () => {
     h.charge.mockRejectedValue(new NotEnoughCredits('Not enough email credits.'));
     await processAckPoll();
     expect(h.sendEmail).not.toHaveBeenCalled();
+  });
+
+  it('tells the payer and every admin once when a nudge is skipped for lack of credits', async () => {
+    arrange();
+    h.charge.mockRejectedValue(new NotEnoughCredits('Not enough email credits: short by 1.'));
+    await processAckPoll();
+    expect(h.notify).toHaveBeenCalledTimes(1);
+    const [orgId, subject, body, event, options] = h.notify.mock.calls[0]!;
+    expect(orgId).toBe('org1');
+    expect(subject).toMatch(/reminder/i);
+    expect(body).toContain('Q4');
+    expect(event).toBeUndefined();
+    expect(options).toEqual({ mandatory: true, alsoUserIds: ['payer-1'] });
+  });
+
+  it('does not tell them again on the next poll', async () => {
+    h.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([overdue])
+      .mockResolvedValueOnce([
+        {
+          id: 'ack1',
+          channelId: 'ch1',
+          ackToken: 'tok',
+          nudgeCount: 0,
+          status: 'pending',
+          creditShortNotifiedAt: new Date(),
+        },
+      ]);
+    h.findFirst.mockResolvedValue({ id: 'ch1', platform: 'email', externalId: 'p@example.com' });
+    h.charge.mockRejectedValue(new NotEnoughCredits('Not enough email credits: short by 1.'));
+    await processAckPoll();
+    expect(h.notify).not.toHaveBeenCalled();
+  });
+
+  it('tells them once for an announcement, not once for each partner who is overdue', async () => {
+    h.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([overdue])
+      .mockResolvedValueOnce(
+        ['ack1', 'ack2', 'ack3'].map((id) => ({
+          id,
+          announcementId: 'ann1',
+          channelId: 'ch1',
+          ackToken: id,
+          nudgeCount: 0,
+          status: 'pending',
+          creditShortNotifiedAt: null,
+        })),
+      );
+    h.findFirst.mockResolvedValue({ id: 'ch1', platform: 'email', externalId: 'p@example.com' });
+    h.charge.mockRejectedValue(new NotEnoughCredits('Not enough email credits: short by 1.'));
+    await processAckPoll();
+    expect(h.notify).toHaveBeenCalledTimes(1);
   });
 });
