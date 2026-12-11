@@ -843,6 +843,8 @@ export type DashboardStats = {
   announcementsSent: number;
   channelsConnected: number;
   activeReminders: number;
+  /** Set while the trial clock waits for a WhatsApp or SMS approval. */
+  trialPause: { reason: string; daysLeft: number | null } | null;
 };
 
 export const stats = {

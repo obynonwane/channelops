@@ -46,6 +46,7 @@ vi.mock('../services/credits.js', () => ({
 }));
 vi.mock('../services/send-credits.js', () => ({
   creditsEnforced: vi.fn().mockResolvedValue(true),
+  quoteSend: vi.fn(async (_db: unknown, _send: unknown, channels: unknown[]) => new Map([['sms', channels.length]])),
   payerOf: (row: { createdBy: string; payerUserId: string | null }) => row.payerUserId ?? row.createdBy,
 }));
 vi.mock('../lib/space-access.js', () => ({ canOperateSpace: vi.fn().mockResolvedValue(true) }));

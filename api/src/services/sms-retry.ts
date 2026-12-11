@@ -4,7 +4,7 @@ import { listFailedDeliveries, resetFailedDelivery, restoreFailedDelivery } from
 import { getPlatformConnection } from '../repositories/platform-connections.js';
 import type { Db } from '../db/index.js';
 import { getWallet } from './credits.js';
-import { creditsEnforced, payerOf } from './send-credits.js';
+import { creditsEnforced, payerOf, quoteSend } from './send-credits.js';
 
 type SmsChannel = { platform: string; platformConnectionId: string; env: string };
 
@@ -32,18 +32,22 @@ export async function retrySmsDeliveries(
     rows.map((r) => r.channelId),
   );
   const targets: Array<{ channelId: string; env: string }> = [];
+  const priced: Array<Parameters<typeof quoteSend>[2][number]> = [];
   for (const row of rows) {
     if (paused.has(row.channelId)) continue;
     const channel = (row as unknown as { channel: SmsChannel }).channel;
-    if (channel && (await usesCredits(db, orgId, channel)))
+    if (channel && (await usesCredits(db, orgId, channel))) {
       targets.push({ channelId: row.channelId, env: channel.env });
+      priced.push(channel as unknown as Parameters<typeof quoteSend>[2][number]);
+    }
   }
   if (targets.length === 0) return { retried: 0 };
 
   if (await creditsEnforced(db)) {
     const wallet = await getWallet(db, orgId, payerOf(announcement), 'sms');
     const balance = wallet.allowance + wallet.topup;
-    if (balance < targets.length) return { shortBy: { needed: targets.length, balance } };
+    const needed = (await quoteSend(db, { ...announcement, orgId }, priced)).get('sms') ?? 0;
+    if (balance < needed) return { shortBy: { needed, balance } };
   }
 
   let retried = 0;

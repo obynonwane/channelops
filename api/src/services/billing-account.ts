@@ -68,6 +68,16 @@ function nextChargeCents(sub: Subscription | undefined, seats: number): number |
   return sub.unitPriceCents * Math.max(1, seats);
 }
 
+/** Set while the trial clock waits for an approval (WhatsApp verification, SMS registration); `daysLeft` is null when unknown. */
+export async function getTrialPause(
+  db: Db,
+  orgId: string,
+): Promise<{ reason: string; daysLeft: number | null } | null> {
+  const org = await findOrgPaymentState(db, orgId);
+  if (!org?.trialPausedAt) return null;
+  return { reason: org.trialPausedReason ?? '', daysLeft: org.trialDaysRemainingAtPause };
+}
+
 /** Everything the billing page shows. The seat count is today's; `subscription.seats` is what the period was billed for. */
 export async function getBillingSummary(db: Db, orgId: string) {
   const [sub, org, seats, payable] = await Promise.all([
@@ -77,16 +87,7 @@ export async function getBillingSummary(db: Db, orgId: string) {
     canPay(db),
   ]);
   const customer = sub ? await findBillingCustomer(db, { orgId, provider: sub.provider }) : undefined;
-  const payment = {
-    plan: 'trial',
-    trialEndsAt: null,
-    paymentFailedAt: null,
-    readOnlyAt: null,
-    trialPausedAt: null,
-    trialPausedReason: null,
-    trialDaysRemainingAtPause: null,
-    ...org,
-  };
+  const payment = { plan: 'trial', trialEndsAt: null, paymentFailedAt: null, readOnlyAt: null, ...org };
   return {
     state: stateOf(sub, payment),
     plan: payment.plan,
@@ -94,9 +95,6 @@ export async function getBillingSummary(db: Db, orgId: string) {
     trialEndsAt: payment.trialEndsAt,
     paymentFailedAt: payment.paymentFailedAt,
     readOnlyAt: payment.readOnlyAt,
-    trialPause: payment.trialPausedAt
-      ? { reason: payment.trialPausedReason ?? '', daysLeft: payment.trialDaysRemainingAtPause ?? 14 }
-      : null,
     canPay: payable,
     hasSavedMethod: Boolean(customer?.methodRef),
     nextChargeCents: nextChargeCents(sub, seats),

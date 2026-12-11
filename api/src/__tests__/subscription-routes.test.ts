@@ -119,26 +119,6 @@ describe('the billing summary', () => {
     expect(body).toMatchObject({ state: 'trial', seats: 2, subscription: null, canPay: true, nextChargeCents: null });
   });
 
-  it('says when the trial clock is waiting for an approval, and for how long it has left', async () => {
-    expect(await json<{ trialPause: unknown }>(await org.call('GET', '/api/subscription'))).toMatchObject({
-      trialPause: null,
-    });
-    await db
-      .update(orgs)
-      .set({ trialPausedAt: new Date(), trialPausedReason: 'whatsapp_verification', trialDaysRemainingAtPause: 9 })
-      .where(eq(orgs.id, org.orgId));
-    try {
-      expect(await json<{ trialPause: unknown }>(await org.call('GET', '/api/subscription'))).toMatchObject({
-        trialPause: { reason: 'whatsapp_verification', daysLeft: 9 },
-      });
-    } finally {
-      await db
-        .update(orgs)
-        .set({ trialPausedAt: null, trialPausedReason: null, trialDaysRemainingAtPause: null })
-        .where(eq(orgs.id, org.orgId));
-    }
-  });
-
   it('says which plan the organisation is on, so one billed outside the platform can be told apart', async () => {
     expect(await json<{ plan: string }>(await org.call('GET', '/api/subscription'))).toMatchObject({ plan: 'trial' });
     await db.update(orgs).set({ plan: 'enterprise' }).where(eq(orgs.id, org.orgId));

@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { getDb } from '../database.js';
 import { orgContext } from '../middleware/org-context.js';
 import { getOrgStats } from '../repositories/stats.js';
+import { getTrialPause } from '../services/billing-account.js';
 import type { HonoEnv } from '../hono-types.js';
 
 export const statsRoute = new Hono<HonoEnv>();
@@ -16,7 +17,7 @@ statsRoute.get('/', zValidator('query', z.object({ spaceId: z.string().uuid().op
   const db = getDb();
 
   try {
-    return c.json(await getOrgStats(db, orgId, spaceId));
+    return c.json({ ...(await getOrgStats(db, orgId, spaceId)), trialPause: await getTrialPause(db, orgId) });
   } catch {
     return c.json({ error: 'Failed to load stats' }, 500);
   }

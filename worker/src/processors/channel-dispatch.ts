@@ -354,9 +354,8 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
   }
 
   let charge: Charge | null = null;
-  const pay = (ownAccount = false, enforced?: boolean) =>
+  const pay = (ownAccount = false) =>
     chargeMessage(db, {
-      ...(enforced !== undefined && { enforced }),
       send: announcement,
       platform: channel.platform,
       externalId: channel.externalId,
