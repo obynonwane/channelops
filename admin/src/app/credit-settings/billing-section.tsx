@@ -7,6 +7,7 @@ export function BillingSection({ billing, onDone }: { billing: Settings['billing
   const [price, setPrice] = useState(billing.seatPriceCents ? dollars(billing.seatPriceCents) : '');
   const [discount, setDiscount] = useState(String(billing.annualDiscountMonths));
   const [grace, setGrace] = useState(String(billing.paymentGraceDays));
+  const [retries, setRetries] = useState(billing.paymentRetryDays.join(', '));
   const [alerts, setAlerts] = useState(billing.alertLevels.join(', '));
   const [enforced, setEnforced] = useState(billing.creditsEnforced);
   const [reason, setReason] = useState('');
@@ -17,6 +18,10 @@ export function BillingSection({ billing, onDone }: { billing: Settings['billing
       ...(price && { seatPriceCents: Math.round(Number(price) * 100) }),
       annualDiscountMonths: Number(discount),
       paymentGraceDays: Number(grace),
+      paymentRetryDays: retries
+        .split(',')
+        .map((v) => Number(v.trim()))
+        .filter((n) => n > 0),
       alertLevels: alerts
         .split(',')
         .map((v) => Number(v.trim()))
@@ -39,6 +44,9 @@ export function BillingSection({ billing, onDone }: { billing: Settings['billing
         </Field>
         <Field label="Days to pay after a failed payment">
           <input style={input} value={grace} onChange={(e) => setGrace(e.target.value)} />
+        </Field>
+        <Field label="Days after a failed payment to try again">
+          <input style={input} value={retries} onChange={(e) => setRetries(e.target.value)} />
         </Field>
         <Field label="Usage alerts (% of allowance used)">
           <input style={input} value={alerts} onChange={(e) => setAlerts(e.target.value)} />

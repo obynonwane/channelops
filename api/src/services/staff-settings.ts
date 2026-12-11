@@ -56,6 +56,7 @@ export type BillingSettingsInput = {
   seatPriceCents?: number | undefined;
   annualDiscountMonths?: number | undefined;
   paymentGraceDays?: number | undefined;
+  paymentRetryDays?: number[] | undefined;
   alertLevels?: number[] | undefined;
   creditsEnforced?: boolean | undefined;
   reason: string;

@@ -36,6 +36,7 @@ const billingSchema = z
     seatPriceCents: positiveWhole.optional(),
     annualDiscountMonths: z.number().int().min(0).max(11).optional(),
     paymentGraceDays: z.number().int().min(0).max(365).optional(),
+    paymentRetryDays: z.array(z.number().int().min(1).max(365)).min(1).max(8).optional(),
     alertLevels: z.array(z.number().int().min(1).max(100)).min(1).max(5).optional(),
     creditsEnforced: z.boolean().optional(),
     reason,

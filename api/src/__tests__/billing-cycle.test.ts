@@ -3,15 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { eq } from 'drizzle-orm';
 import { app } from '../app.js';
 import { getDb } from '../database.js';
-import {
-  billingCustomers,
-  invoices,
-  notificationPreferences,
-  orgs,
-  subscriptions,
-  systemSettings,
-  users,
-} from '../db/index.js';
+import { billingCustomers, invoices, notificationPreferences, orgs, subscriptions, users } from '../db/index.js';
 import { runBillingCycle } from '../services/billing-cycle.js';
 import { clearProviders, registerProvider } from '../services/payments/registry.js';
 import { FakePaymentProvider } from './helpers/fake-payment-provider.js';
@@ -27,8 +19,6 @@ vi.mock('../services/mailer.js', () => ({
 
 const db = getDb();
 const DAY = 24 * 3600 * 1000;
-const KEYS = ['seat_price_cents', 'payment_grace_days', 'payment_retry_days', 'active_payment_provider'];
-let saved: Array<typeof systemSettings.$inferSelect> = [];
 let org: TestOrg;
 let admin: TestMember;
 let adminEmail = '';
@@ -36,18 +26,12 @@ let provider: FakePaymentProvider;
 const periodEnd = new Date(Date.now() - 2 * 3600 * 1000);
 const at = (days: number) => new Date(periodEnd.getTime() + days * DAY + 1000);
 
-async function setting(key: string, value: string) {
-  await db
-    .insert(systemSettings)
-    .values({ key, value, description: key })
-    .onConflictDoUpdate({ target: systemSettings.key, set: { value } });
-}
-
+const run = (now: Date, terms: { retryDays?: number[]; graceDays?: number } = {}) =>
+  runBillingCycle(db, now, { orgId: org.orgId, retryDays: [1, 3, 7, 14], graceDays: 14, ...terms });
 const orgRow = async () => (await db.query.orgs.findFirst({ where: eq(orgs.id, org.orgId) }))!;
 const subRow = async () => (await db.query.subscriptions.findFirst({ where: eq(subscriptions.orgId, org.orgId) }))!;
 
 beforeAll(async () => {
-  saved = (await db.select().from(systemSettings)).filter((s) => KEYS.includes(s.key));
   org = await signUpTestOrg('cycle-a');
   admin = await addTestMember(org, 'cycle-admin', 'space_operator');
   await db.update(users).set({ orgRole: 'org_admin' }).where(eq(users.id, admin.userId));
@@ -57,8 +41,6 @@ beforeAll(async () => {
 afterAll(async () => {
   await admin.remove();
   await removeTestOrg(org);
-  for (const s of saved) await db.update(systemSettings).set({ value: s.value }).where(eq(systemSettings.key, s.key));
-  await db.delete(systemSettings).where(eq(systemSettings.key, 'payment_retry_days'));
   clearProviders();
 });
 
@@ -67,9 +49,6 @@ beforeEach(async () => {
   provider = new FakePaymentProvider();
   clearProviders();
   registerProvider(provider);
-  await setting('seat_price_cents', '1000');
-  await setting('payment_grace_days', '14');
-  await setting('payment_retry_days', '1,3,7,14');
   await db.delete(invoices).where(eq(invoices.orgId, org.orgId));
   await db.delete(subscriptions).where(eq(subscriptions.orgId, org.orgId));
   await db.delete(billingCustomers).where(eq(billingCustomers.orgId, org.orgId));
@@ -93,14 +72,14 @@ beforeEach(async () => {
   });
 });
 
-async function failAt(days: number) {
+async function failAt(days: number, terms?: Parameters<typeof run>[1]) {
   provider.nextChargeFails = 'Card declined';
-  await runBillingCycle(db, at(days));
+  await run(at(days), terms);
 }
 
 describe('a renewal that is due', () => {
   it('charges the seats there are, moves the period on and leaves no failure behind', async () => {
-    await runBillingCycle(db, at(0));
+    await run(at(0));
     expect(provider.charges).toHaveLength(1);
     expect(provider.charges[0]!.amountCents).toBe(2000);
     expect((await subRow()).periodEnd.getTime()).toBeGreaterThan(periodEnd.getTime());
@@ -109,20 +88,32 @@ describe('a renewal that is due', () => {
   });
 
   it('waits until the period has ended', async () => {
-    await runBillingCycle(db, new Date(periodEnd.getTime() - 3600_000));
+    await run(new Date(periodEnd.getTime() - 3600_000));
     expect(provider.charges).toHaveLength(0);
   });
 
   it('does not count a payment that is still being processed as a failure', async () => {
     provider.nextChargePending = true;
-    await runBillingCycle(db, at(0));
+    await run(at(0));
     expect((await orgRow()).paymentFailedAt).toBeNull();
     expect(sent).toHaveLength(0);
   });
 
+  it('does not blame the customer, or leave a charge waiting, when the provider is not available', async () => {
+    clearProviders();
+    await run(at(0));
+    expect((await orgRow()).paymentFailedAt).toBeNull();
+    expect(sent).toHaveLength(0);
+    const rows = await db.query.invoices.findMany({ where: eq(invoices.orgId, org.orgId) });
+    expect(rows.map((r) => r.status)).toEqual(['failed']);
+    registerProvider(provider);
+    await run(at(0));
+    expect(provider.charges).toHaveLength(1);
+  });
+
   it('leaves a cancelled subscription alone', async () => {
     await db.update(subscriptions).set({ status: 'canceled' }).where(eq(subscriptions.orgId, org.orgId));
-    await runBillingCycle(db, at(0));
+    await run(at(0));
     expect(provider.charges).toHaveLength(0);
   });
 });
@@ -144,11 +135,11 @@ describe('a declined renewal', () => {
 
   it('retries on the configured days and not between them, with one email for each failure', async () => {
     await failAt(0);
-    await runBillingCycle(db, at(0.5));
+    await run(at(0.5));
     expect(provider.charges).toHaveLength(1);
     await failAt(1);
     expect(provider.charges).toHaveLength(2);
-    await runBillingCycle(db, at(2));
+    await run(at(2));
     expect(provider.charges).toHaveLength(2);
     await failAt(3);
     expect(provider.charges).toHaveLength(3);
@@ -156,20 +147,20 @@ describe('a declined renewal', () => {
     expect(sent).toHaveLength(6);
   });
 
-  it('uses the retry days staff set', async () => {
-    await setting('payment_retry_days', '2');
-    await failAt(0);
-    await runBillingCycle(db, at(1));
+  it('uses the retry days it is given', async () => {
+    const terms = { retryDays: [2] };
+    await failAt(0, terms);
+    await run(at(1), terms);
     expect(provider.charges).toHaveLength(1);
-    await failAt(2);
+    await failAt(2, terms);
     expect(provider.charges).toHaveLength(2);
-    await runBillingCycle(db, at(5));
+    await run(at(5), terms);
     expect(provider.charges).toHaveLength(2);
   });
 
   it('clears the failure and any read-only mark when a retry is paid', async () => {
     await failAt(0);
-    await runBillingCycle(db, at(1));
+    await run(at(1));
     const row = await orgRow();
     expect(row.paymentFailedAt).toBeNull();
     expect(row.paymentFailureCount).toBe(0);
@@ -191,17 +182,17 @@ describe('when the grace period ends unpaid', () => {
     expect(row.readOnlyAt).not.toBeNull();
     expect(sent.some((m) => /paused/i.test(m.subject))).toBe(true);
     const charges = provider.charges.length;
-    await runBillingCycle(db, at(20));
+    await run(at(20));
     expect(provider.charges).toHaveLength(charges);
     expect((await orgRow()).readOnlyAt).not.toBeNull();
   });
 
-  it('uses the grace days staff set', async () => {
-    await setting('payment_grace_days', '3');
-    await failAt(0);
-    await failAt(1);
+  it('uses the grace days it is given', async () => {
+    const terms = { graceDays: 3 };
+    await failAt(0, terms);
+    await failAt(1, terms);
     expect((await orgRow()).readOnlyAt).toBeNull();
-    await failAt(3);
+    await failAt(3, terms);
     expect((await orgRow()).readOnlyAt).not.toBeNull();
   });
 });
@@ -221,6 +212,7 @@ describe('POST /internal/billing/run', () => {
   });
 
   it('refuses a missing or wrong token, and runs for the right one', async () => {
+    clearProviders();
     vi.stubEnv('INTERNAL_JOB_TOKEN', 'job-secret-for-tests');
     expect((await run()).status).toBe(401);
     expect((await run('nope')).status).toBe(401);

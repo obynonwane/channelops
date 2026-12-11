@@ -64,6 +64,7 @@ services:
         required: false
     environment:
       <<: *db-env
+      INTERNAL_API_URL: http://api:3001
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
