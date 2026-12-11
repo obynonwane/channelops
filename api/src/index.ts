@@ -3,6 +3,7 @@ import { runMigrations } from './db/index.js';
 import { app, setRateLimits } from './app.js';
 import { getSystemSetting } from './db/lib/system-settings.js';
 import { validateAiConfig } from './lib/ai-models.js';
+import { registerConfiguredProviders } from './services/payments/index.js';
 
 async function start(): Promise<void> {
   const databaseUrl = process.env['DATABASE_URL'];
@@ -36,6 +37,7 @@ async function start(): Promise<void> {
   setRateLimits(parseInt(globalRpmStr) || 120, parseInt(authRpmStr) || 10);
 
   const port = Number(process.env['PORT'] ?? 3001);
+  console.log('[payments] providers set up:', registerConfiguredProviders().join(', ') || 'none');
   const server = serve({ fetch: app.fetch, port }, () => {
     console.log(`api listening on port ${port}`);
   });

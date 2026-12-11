@@ -118,12 +118,13 @@ export async function startPaymentMethodUpdate(
     throw new Error('This payment provider is no longer used. Start a new payment to keep your plan.');
   }
   const reference = `upd_${randomUUID()}`;
-  await saveMethodUpdate(db, { reference, orgId: input.orgId, provider: sub.provider });
-  return getProvider(sub.provider).startMethodUpdate({
+  const page = await getProvider(sub.provider).startMethodUpdate({
     reference,
     customerRef: customer.customerRef,
     returnUrl: input.returnUrl,
   });
+  await saveMethodUpdate(db, { reference, orgId: input.orgId, provider: sub.provider });
+  return page;
 }
 
 /**

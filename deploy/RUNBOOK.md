@@ -348,6 +348,17 @@ for 2 minutes.
 
 ---
 
+## Payments: Flutterwave (one-time, owner)
+
+1. In the Flutterwave dashboard (test mode first), Settings → API keys: copy the secret key into `FLUTTER_WAVE_SECRET_KEY`.
+2. Settings → Webhooks: set the URL to `https://<api host>/webhooks/billing/flutterwave`, type a long random "secret hash",
+   put the same value in `FLUTTER_WAVE_WEBHOOK_HASH`, and switch retries on. Without the hash every webhook is refused.
+3. Set `FLUTTER_WAVE_MERCHANT_COUNTRY` to the country of the business account.
+4. Restart the api. The admin app's Payment providers page now lists Flutterwave; choose it as the active provider.
+5. Charging a saved card with no customer action (needed for automatic renewals) has to be switched on by Flutterwave
+   support for the account. Until it is, a renewal is reported as failed ("The card needs the customer to confirm the
+   payment") and the customer pays by starting a new payment.
+
 ## Slack events (one-time, owner)
 
 Slack can tell the API at once when the app is uninstalled, a token is revoked, or a channel is archived or deleted. This needs a change in the Slack app settings that only the app owner can make:

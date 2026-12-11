@@ -291,11 +291,20 @@ describe('payments that arrive by webhook', () => {
 
   it('marks the invoice failed when the payment fails', async () => {
     const invoice = await openSignup();
+    provider.recordFailed(invoice.reference);
     await post([{ type: 'payment_failed', eventId: 'ev-fail', reference: invoice.reference, reason: 'Card declined' }]);
     expect(await db.query.invoices.findFirst({ where: eq(invoices.id, invoice.id) })).toMatchObject({
       status: 'failed',
       failureReason: 'Card declined',
     });
+  });
+
+  it('does not mark an invoice failed on a failure the provider does not confirm', async () => {
+    const invoice = await openSignup();
+    await post([
+      { type: 'payment_failed', eventId: 'ev-forged', reference: invoice.reference, reason: 'Card declined' },
+    ]);
+    expect((await db.query.invoices.findFirst({ where: eq(invoices.id, invoice.id) }))?.status).toBe('open');
   });
 
   it('keeps the saved payment method the provider reports', async () => {
@@ -313,6 +322,27 @@ describe('payments that arrive by webhook', () => {
       provider: 'fake',
       customerRef: 'cus_9',
       methodRef: 'mth_9',
+    });
+  });
+
+  it('keeps the saved payment method that the confirming lookup reports, for a provider whose webhook does not carry it', async () => {
+    const invoice = await openSignup();
+    provider.recordPaid(invoice.reference, invoice.amountCents, 'pay_card', {
+      customerRef: 'buyer@example.com',
+      methodRef: 'tok_1',
+    });
+    await post([
+      {
+        type: 'payment_succeeded',
+        eventId: 'ev-card',
+        reference: invoice.reference,
+        providerPaymentId: 'pay_card',
+        amountCents: invoice.amountCents,
+      },
+    ]);
+    expect(await db.query.billingCustomers.findFirst({ where: eq(billingCustomers.orgId, org.orgId) })).toMatchObject({
+      customerRef: 'buyer@example.com',
+      methodRef: 'tok_1',
     });
   });
 

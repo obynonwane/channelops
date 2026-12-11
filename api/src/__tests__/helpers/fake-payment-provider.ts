@@ -9,7 +9,12 @@ import {
 
 const SECRET = 'fake-webhook-secret';
 
-type Recorded = { status: PaymentStatus; providerPaymentId: string | null; amountCents: number | null };
+type Recorded = {
+  status: PaymentStatus;
+  providerPaymentId: string | null;
+  amountCents: number | null;
+  method?: { customerRef: string; methodRef: string };
+};
 
 /** A payment provider that runs in memory. It is what the contract suite and the billing tests use; no test calls a live provider. */
 export class FakePaymentProvider implements PaymentProvider {
@@ -78,9 +83,19 @@ export class FakePaymentProvider implements PaymentProvider {
     return { rawBody, headers: { 'x-fake-signature': createHmac('sha256', SECRET).update(rawBody).digest('hex') } };
   }
 
+  /** The provider records that a payment failed, so a lookup confirms the failure. */
+  recordFailed(reference: string): void {
+    this.payments.set(reference, { status: 'failed', providerPaymentId: null, amountCents: null });
+  }
+
   /** The provider records that a customer paid, so a lookup confirms it. */
-  recordPaid(reference: string, amountCents: number, providerPaymentId = `pay_${++this.counter}`): string {
-    this.payments.set(reference, { status: 'succeeded', providerPaymentId, amountCents });
+  recordPaid(
+    reference: string,
+    amountCents: number,
+    providerPaymentId = `pay_${++this.counter}`,
+    method?: { customerRef: string; methodRef: string },
+  ): string {
+    this.payments.set(reference, { status: 'succeeded', providerPaymentId, amountCents, ...(method && { method }) });
     return providerPaymentId;
   }
 }

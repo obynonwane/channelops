@@ -42,7 +42,16 @@ export interface PaymentProvider {
     status: PaymentStatus;
     providerPaymentId: string | null;
     amountCents: number | null;
+    /** The payment method a confirmed payment saved, for a provider whose webhook does not carry it. */
+    method?: { customerRef: string; methodRef: string };
   }>;
+}
+
+/** The provider cannot save a new payment method without taking a payment, so the customer starts a new payment instead. */
+export class MethodUpdateUnsupportedError extends Error {
+  constructor() {
+    super('This payment provider cannot save a new card on its own. Start a new payment to use a different card.');
+  }
 }
 
 export class InvalidSignatureError extends Error {
