@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { getDb } from '../database.js';
 import {
   announcements,
@@ -75,13 +75,23 @@ beforeAll(async () => {
   emailConnId = email!.id;
 });
 
+const deleteOwnDeliveries = () =>
+  db
+    .delete(deliveryLog)
+    .where(
+      inArray(
+        deliveryLog.announcementId,
+        db.select({ id: announcements.id }).from(announcements).where(eq(announcements.orgId, org.orgId)),
+      ),
+    );
+
 beforeEach(async () => {
   await setEnforced(false);
-  await db.delete(deliveryLog);
+  await deleteOwnDeliveries();
 });
 
 afterEach(async () => {
-  await db.delete(deliveryLog);
+  await deleteOwnDeliveries();
   await db.delete(channelSpaceAssignments).where(eq(channelSpaceAssignments.assignedBy, org.userId));
   await db.delete(channels).where(eq(channels.orgId, org.orgId));
   await db.delete(announcements).where(eq(announcements.orgId, org.orgId));
