@@ -163,15 +163,34 @@ describe('letting the credits go', () => {
   it('gives back credits held for a send that is no longer scheduled', async () => {
     const a = await schedule(5);
     await db.update(announcements).set({ status: 'cancelled' }).where(eq(announcements.id, a.id));
-    expect(await releaseOrphanedHolds(db)).toBeGreaterThanOrEqual(1);
+    expect(await releaseOrphanedHolds(db, new Date(Date.now() + DAY))).toBeGreaterThanOrEqual(1);
     expect(await sms(org.userId)).toBe(5);
   });
 
   it('leaves the credits of a send that is still scheduled', async () => {
     const a = await schedule(5);
-    await releaseOrphanedHolds(db);
+    await releaseOrphanedHolds(db, new Date(Date.now() + DAY));
     expect(await sms(org.userId)).toBe(3);
     expect((await holdsOf(a.id))[0]?.status).toBe('held');
+  });
+});
+
+describe('safety net', () => {
+  it('leaves a fresh hold alone even when its announcement is not scheduled yet', async () => {
+    const a = await schedule(5);
+    await db.update(announcements).set({ status: 'draft' }).where(eq(announcements.id, a.id));
+    await releaseOrphanedHolds(db);
+    expect(await sms(org.userId)).toBe(3);
+  });
+
+  it('sets nothing aside for a send that goes out at each partner local time, which is paid for later', async () => {
+    await addChannel('sms', '+14155550100', smsConnId);
+    await give(org.userId, 3);
+    const a = await newAnnouncement(new Date(Date.now() + DAY));
+    await db.update(announcements).set({ localTimeSend: true }).where(eq(announcements.id, a.id));
+    await approveAndSend(db, a.id, org.orgId, org.userId);
+    expect(await holdsOf(a.id)).toHaveLength(0);
+    expect(await sms(org.userId)).toBe(3);
   });
 });
 

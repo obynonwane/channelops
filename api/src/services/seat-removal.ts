@@ -23,7 +23,7 @@ import {
 } from '../repositories/seat-removals.js';
 import { getUserById } from '../repositories/users.js';
 import { closeSeatWallets } from './credits.js';
-import { RemovalError } from './seat-removal-error.js';
+import { RemovalError, type RemovalAnswer } from './seat-removal-error.js';
 import {
   moveHoldsBack,
   moveHoldsForAnswers,
@@ -31,15 +31,9 @@ import {
   settleHoldsAtClose,
 } from './seat-removal-holds.js';
 
-export { RemovalError };
+export { RemovalError, type RemovalAnswer };
 
 export type RemovalItem = { kind: 'announcement' | 'reminder'; id: string; title: string; sendAt: Date | null };
-export type RemovalAnswer = {
-  kind: RemovalItem['kind'];
-  id: string;
-  action: 'reassign' | 'cancel';
-  toUserId?: string | undefined;
-};
 
 const keyOf = (item: { kind: string; id: string }) => `${item.kind}:${item.id}`;
 
@@ -201,7 +195,7 @@ async function completeRemoval(db: Db | Tx, removal: SeatRemoval, now: Date): Pr
   const heir = await successor(db, removal);
   return db.transaction(async (tx) => {
     if (!(await claimRemoval(tx, removal.orgId, removal.id, now))) return false;
-    await settleHoldsAtClose(db, removal, heir);
+    await settleHoldsAtClose(tx, removal, heir);
     if (heir) await moveAllPayer(tx, removal.orgId, removal.userId, heir);
     await closeSeatWallets(tx, removal);
     await deactivateUser(tx, removal.orgId, removal.userId, now);

@@ -60,8 +60,15 @@ async function giveBack(
 }
 
 /** Gives back whatever is set aside for an announcement. Asking twice gives back once. */
-export async function releaseHolds(db: Db | Tx, orgId: string, announcementId: string): Promise<void> {
-  for (const held of await listHeld(db, { orgId, announcementId })) await giveBack(db, held);
+export async function releaseHolds(
+  db: Db | Tx,
+  orgId: string,
+  announcementId: string,
+  only?: readonly string[],
+): Promise<void> {
+  for (const held of await listHeld(db, { orgId, announcementId })) {
+    if (!only || only.includes(held.creditType)) await giveBack(db, held);
+  }
 }
 
 /**
@@ -72,14 +79,18 @@ export async function placeHolds(db: Db, send: SendRow, channels: Channel[]): Pr
   await releaseHolds(db, send.orgId, send.id);
   const userId = payerOf(send);
   const needs = [...(await quoteSend(db, send, channels))].filter(([type]) => HELD_TYPES.has(type));
+  const placed: CreditType[] = [];
   try {
     for (const [type, amount] of needs) {
       const hold = { orgId: send.orgId, announcementId: send.id, userId, type, amount };
-      await spendHold(db, hold);
-      await recordHold(db, hold);
+      await db.transaction(async (tx) => {
+        await spendHold(tx, hold);
+        await recordHold(tx, hold);
+      });
+      placed.push(type);
     }
   } catch (err) {
-    await releaseHolds(db, send.orgId, send.id);
+    await releaseHolds(db, send.orgId, send.id, placed);
     throw err;
   }
 }
@@ -112,9 +123,22 @@ export async function moveHolds(
   for (const hold of moved) await recordHold(db, hold);
 }
 
-/** Safety net: gives back credits held for a send that is no longer waiting (cancelled, failed, deleted by another path). */
-export async function releaseOrphanedHolds(db: Db): Promise<number> {
-  const orphans = await listOrphanedHolds(db);
-  for (const o of orphans) await releaseHolds(db, o.orgId, o.announcementId);
-  return orphans.length;
+const SWEEP_GRACE_MS = 10 * 60 * 1000;
+
+/**
+ * Safety net: gives back credits held for a send that is no longer waiting (cancelled, failed, removed by another path).
+ * Holds younger than ten minutes are left, since a send is marked scheduled just after its credits are set aside.
+ */
+export async function releaseOrphanedHolds(db: Db, now: Date = new Date()): Promise<number> {
+  const orphans = await listOrphanedHolds(db, new Date(now.getTime() - SWEEP_GRACE_MS));
+  let released = 0;
+  for (const o of orphans) {
+    try {
+      await releaseHolds(db, o.orgId, o.announcementId);
+      released += 1;
+    } catch (err) {
+      console.error('[credits] could not give back set-aside credits:', err instanceof Error ? err.message : err);
+    }
+  }
+  return released;
 }

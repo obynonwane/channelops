@@ -2,14 +2,7 @@ import type { Db } from '../db/index.js';
 import type { Tx } from '../repositories/credit-wallets.js';
 import { listAnnouncementsHeldFrom } from '../repositories/credit-holds.js';
 import { moveHolds, releaseHolds } from './credit-holds.js';
-import { RemovalError } from './seat-removal-error.js';
-
-type Answer = {
-  kind: 'announcement' | 'reminder';
-  id: string;
-  action: 'reassign' | 'cancel';
-  toUserId?: string | undefined;
-};
+import { RemovalError, type RemovalAnswer as Answer } from './seat-removal-error.js';
 
 /** Credits set aside for a send follow it to its new payer. Refuses the removal when the new payer cannot cover them. */
 export async function moveHoldsForAnswers(

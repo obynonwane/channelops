@@ -366,8 +366,11 @@ export async function approveAndSend(
 
   if (await creditsEnforced(db)) {
     if (isScheduled) {
-      await assertPayerCanCover(db, announcement, liveChannels, HELD_TYPES);
-      await placeHolds(db, announcement, liveChannels);
+      if (announcement.localTimeSend) await assertPayerCanCover(db, announcement, liveChannels);
+      else {
+        await assertPayerCanCover(db, announcement, liveChannels, HELD_TYPES);
+        await placeHolds(db, announcement, liveChannels);
+      }
     } else {
       await assertPayerCanCover(db, announcement, liveChannels);
     }

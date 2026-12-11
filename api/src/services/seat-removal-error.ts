@@ -7,3 +7,10 @@ export class RemovalError extends Error {
     super(message);
   }
 }
+
+export type RemovalAnswer = {
+  kind: 'announcement' | 'reminder';
+  id: string;
+  action: 'reassign' | 'cancel';
+  toUserId?: string | undefined;
+};
