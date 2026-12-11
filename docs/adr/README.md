@@ -68,3 +68,4 @@ where the original did not name one.
 - [0019. Images are built alongside the checks and given their real tags only after the checks pass](0019-images-are-built-with-the-checks-and-tagged-after-them.md): Proposed
 - [0020. One seat-based plan, with credits held in a wallet for each seat](0020-seat-based-plan-with-per-seat-credit-wallets.md): Accepted
 - [0021. Payments go through a provider interface, and ChannelOps owns the subscription logic](0021-payments-go-through-a-provider-interface.md): Accepted
+- [0022. The worker starts scheduled api jobs through an internal route](0022-the-worker-starts-scheduled-api-jobs-through-an-internal-route.md): Proposed

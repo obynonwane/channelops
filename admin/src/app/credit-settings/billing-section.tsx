@@ -13,15 +13,15 @@ export function BillingSection({ billing, onDone }: { billing: Settings['billing
   const [reason, setReason] = useState('');
   const { send, busy, message } = useChange(onDone);
 
+  const retryDays = retries.split(',').map((v) => Number(v.trim()));
+  const retriesOk = retryDays.every((d, i) => Number.isInteger(d) && d > 0 && (i === 0 || d > retryDays[i - 1]!));
+
   const save = () =>
     send('PUT', '/admin/credit-settings/billing', {
       ...(price && { seatPriceCents: Math.round(Number(price) * 100) }),
       annualDiscountMonths: Number(discount),
       paymentGraceDays: Number(grace),
-      paymentRetryDays: retries
-        .split(',')
-        .map((v) => Number(v.trim()))
-        .filter((n) => n > 0),
+      paymentRetryDays: retryDays,
       alertLevels: alerts
         .split(',')
         .map((v) => Number(v.trim()))
@@ -47,6 +47,9 @@ export function BillingSection({ billing, onDone }: { billing: Settings['billing
         </Field>
         <Field label="Days after a failed payment to try again">
           <input style={input} value={retries} onChange={(e) => setRetries(e.target.value)} />
+          {!retriesOk && (
+            <span style={{ color: '#B42318', fontSize: 12 }}>Use whole days that go up, like 1, 3, 7</span>
+          )}
         </Field>
         <Field label="Usage alerts (% of allowance used)">
           <input style={input} value={alerts} onChange={(e) => setAlerts(e.target.value)} />
@@ -61,8 +64,8 @@ export function BillingSection({ billing, onDone }: { billing: Settings['billing
           <input style={{ ...input, width: 220 }} value={reason} onChange={(e) => setReason(e.target.value)} />
         </Field>
         <button
-          style={{ ...button, opacity: busy || !reason.trim() ? 0.5 : 1 }}
-          disabled={busy || !reason.trim()}
+          style={{ ...button, opacity: busy || !reason.trim() || !retriesOk ? 0.5 : 1 }}
+          disabled={busy || !reason.trim() || !retriesOk}
           onClick={() => void save()}
         >
           Save

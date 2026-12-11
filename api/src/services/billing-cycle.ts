@@ -3,11 +3,22 @@ import {
   listDueSubscriptions,
   markOrgReadOnly,
   recordPaymentFailure,
+  tryBillingRunLock,
   type DueSubscription,
 } from '../repositories/billing-records.js';
 import { emailPaymentFailed, emailSendingPaused } from './billing-email.js';
 import { renewSubscription } from './billing.js';
+import { getProvider } from './payments/registry.js';
 import { getPricing } from './pricing.js';
+
+function isRegistered(name: string): boolean {
+  try {
+    getProvider(name);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 const DAY = 24 * 3600 * 1000;
 
@@ -68,6 +79,11 @@ async function processOne(db: Db, sub: DueSubscription, now: Date, timing: Timin
     }
     return;
   }
+  if (!isRegistered(sub.provider)) {
+    summary.errors += 1;
+    console.error(`[billing] organisation ${sub.orgId} is on provider "${sub.provider}", which is not set up here`);
+    return;
+  }
   const outcome = await renewSubscription(db, sub.orgId, now);
   if (outcome.ok) {
     summary.renewed += 1;
@@ -85,12 +101,21 @@ async function processOne(db: Db, sub: DueSubscription, now: Date, timing: Timin
  * One organisation failing never stops the others. `options` limits the run to one organisation and can replace the staff-set retry and grace days.
  */
 export async function runBillingCycle(db: Db, now: Date, options: CycleOptions = {}): Promise<CycleSummary> {
+  const summary: CycleSummary = { renewed: 0, failed: 0, readOnly: 0, skipped: 0, errors: 0 };
+  // The lock lives as long as this transaction. A second run that starts meanwhile does nothing, because it would work from
+  // a list taken before the first run's charges and charge a declined organisation again.
+  await db.transaction(async (lock) => {
+    if (await tryBillingRunLock(lock, options.orgId ?? 'all')) await runDue(db, now, options, summary);
+  });
+  return summary;
+}
+
+async function runDue(db: Db, now: Date, options: CycleOptions, summary: CycleSummary): Promise<void> {
   const pricing = await getPricing(db);
   const timing = {
     retryDays: options.retryDays ?? pricing.paymentRetryDays,
     graceDays: options.graceDays ?? pricing.paymentGraceDays,
   };
-  const summary: CycleSummary = { renewed: 0, failed: 0, readOnly: 0, skipped: 0, errors: 0 };
   for (const sub of await listDueSubscriptions(db, now, options.orgId)) {
     try {
       await processOne(db, sub, now, timing, summary);
@@ -99,5 +124,4 @@ export async function runBillingCycle(db: Db, now: Date, options: CycleOptions =
       console.error(`[billing] the run failed for organisation ${sub.orgId}:`, err);
     }
   }
-  return summary;
 }

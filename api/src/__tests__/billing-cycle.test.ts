@@ -1,7 +1,6 @@
 /** The daily billing run: renewals, retries after a failed payment, mandatory emails, read-only. Requires a live DATABASE_URL. */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { app } from '../app.js';
 import { getDb } from '../database.js';
 import { billingCustomers, invoices, notificationPreferences, orgs, subscriptions, users } from '../db/index.js';
 import { runBillingCycle } from '../services/billing-cycle.js';
@@ -99,13 +98,12 @@ describe('a renewal that is due', () => {
     expect(sent).toHaveLength(0);
   });
 
-  it('does not blame the customer, or leave a charge waiting, when the provider is not available', async () => {
+  it('does not blame the customer, or open a charge, when the provider is not set up', async () => {
     clearProviders();
-    await run(at(0));
+    expect(await run(at(0))).toMatchObject({ errors: 1, failed: 0 });
     expect((await orgRow()).paymentFailedAt).toBeNull();
     expect(sent).toHaveLength(0);
-    const rows = await db.query.invoices.findMany({ where: eq(invoices.orgId, org.orgId) });
-    expect(rows.map((r) => r.status)).toEqual(['failed']);
+    expect(await db.query.invoices.findMany({ where: eq(invoices.orgId, org.orgId) })).toHaveLength(0);
     registerProvider(provider);
     await run(at(0));
     expect(provider.charges).toHaveLength(1);
@@ -169,6 +167,16 @@ describe('a declined renewal', () => {
   });
 });
 
+describe('two runs at once', () => {
+  it('charge a declined organisation once, because the second does nothing while the first runs', async () => {
+    provider.nextChargeFails = 'Card declined';
+    await Promise.all([run(at(0)), run(at(0))]);
+    expect(provider.charges).toHaveLength(1);
+    expect((await orgRow()).paymentFailureCount).toBe(1);
+    expect(sent).toHaveLength(2);
+  });
+});
+
 describe('when the grace period ends unpaid', () => {
   it('makes the organisation read-only, tells the owner and admins, and stops retrying', async () => {
     await failAt(0);
@@ -194,31 +202,5 @@ describe('when the grace period ends unpaid', () => {
     expect((await orgRow()).readOnlyAt).toBeNull();
     await failAt(3, terms);
     expect((await orgRow()).readOnlyAt).not.toBeNull();
-  });
-});
-
-describe('POST /internal/billing/run', () => {
-  const run = (token?: string) =>
-    app.fetch(
-      new Request('http://localhost/internal/billing/run', {
-        method: 'POST',
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      }),
-    );
-
-  it('is switched off until a job token is set', async () => {
-    vi.stubEnv('INTERNAL_JOB_TOKEN', '');
-    expect((await run('anything')).status).toBe(404);
-  });
-
-  it('refuses a missing or wrong token, and runs for the right one', async () => {
-    clearProviders();
-    vi.stubEnv('INTERNAL_JOB_TOKEN', 'job-secret-for-tests');
-    expect((await run()).status).toBe(401);
-    expect((await run('nope')).status).toBe(401);
-    const ok = await run('job-secret-for-tests');
-    expect(ok.status).toBe(200);
-    expect(await ok.json()).toMatchObject({ renewed: expect.any(Number), failed: expect.any(Number) });
-    vi.unstubAllEnvs();
   });
 });

@@ -23,12 +23,18 @@ describe('processBillingRun', () => {
     expect(mockFetch).toHaveBeenCalledWith('http://api:3001/internal/billing/run', {
       method: 'POST',
       headers: { Authorization: 'Bearer secret-token' },
+      signal: expect.any(AbortSignal),
     });
   });
 
   it('fails, so the queue shows it, when the api refuses', async () => {
     mockFetch.mockResolvedValue(new Response('{}', { status: 401 }));
     await expect(processBillingRun()).rejects.toThrow(/401/);
+  });
+
+  it('fails when the api answers with something that is not a summary', async () => {
+    mockFetch.mockResolvedValue(new Response(JSON.stringify({ ok: true }), { status: 200 }));
+    await expect(processBillingRun()).rejects.toThrow(/unexpected/);
   });
 
   it('fails, and calls nothing, when the address or token is not set', async () => {

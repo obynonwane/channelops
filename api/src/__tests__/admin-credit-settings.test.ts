@@ -207,6 +207,10 @@ describe('billing settings', () => {
     expect((await getPricing(db)).paymentRetryDays).toEqual([2, 5]);
     const bad = await asSuper('PUT', '/admin/credit-settings/billing', { paymentRetryDays: [0], reason: 'bad' });
     expect(bad.status).toBe(400);
+    const unordered = await asSuper('PUT', '/admin/credit-settings/billing', { paymentRetryDays: [7, 3], reason: 'x' });
+    expect(unordered.status).toBe(400);
+    const repeated = await asSuper('PUT', '/admin/credit-settings/billing', { paymentRetryDays: [3, 3], reason: 'x' });
+    expect(repeated.status).toBe(400);
     await asSuper('PUT', '/admin/credit-settings/billing', { paymentRetryDays: before, reason: 'restore' });
     expect((await getPricing(db)).paymentRetryDays).toEqual(before);
   });

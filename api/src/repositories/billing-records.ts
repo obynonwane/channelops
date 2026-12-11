@@ -169,8 +169,15 @@ export async function hasSeenBillingEvent(db: Db, provider: string, eventId: str
   return row !== undefined;
 }
 
+/** Takes the billing-run lock until the transaction ends. False when another run holds it. */
+export async function tryBillingRunLock(tx: Tx, scope: string): Promise<boolean> {
+  const rows = await tx.execute(sql`select pg_try_advisory_xact_lock(hashtext(${`billing-run:${scope}`})) as got`);
+  return (rows as unknown as Array<{ got: boolean }>)[0]?.got === true;
+}
+
 export type DueSubscription = {
   orgId: string;
+  provider: string;
   paymentFailedAt: Date | null;
   paymentFailureCount: number;
   readOnlyAt: Date | null;
@@ -181,6 +188,7 @@ export async function listDueSubscriptions(db: Db, now: Date, orgId?: string): P
   return db
     .select({
       orgId: subscriptions.orgId,
+      provider: subscriptions.provider,
       paymentFailedAt: orgs.paymentFailedAt,
       paymentFailureCount: orgs.paymentFailureCount,
       readOnlyAt: orgs.readOnlyAt,
