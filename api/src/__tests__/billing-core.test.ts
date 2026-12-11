@@ -291,11 +291,20 @@ describe('payments that arrive by webhook', () => {
 
   it('marks the invoice failed when the payment fails', async () => {
     const invoice = await openSignup();
+    provider.recordFailed(invoice.reference);
     await post([{ type: 'payment_failed', eventId: 'ev-fail', reference: invoice.reference, reason: 'Card declined' }]);
     expect(await db.query.invoices.findFirst({ where: eq(invoices.id, invoice.id) })).toMatchObject({
       status: 'failed',
       failureReason: 'Card declined',
     });
+  });
+
+  it('does not mark an invoice failed on a failure the provider does not confirm', async () => {
+    const invoice = await openSignup();
+    await post([
+      { type: 'payment_failed', eventId: 'ev-forged', reference: invoice.reference, reason: 'Card declined' },
+    ]);
+    expect((await db.query.invoices.findFirst({ where: eq(invoices.id, invoice.id) }))?.status).toBe('open');
   });
 
   it('keeps the saved payment method the provider reports', async () => {

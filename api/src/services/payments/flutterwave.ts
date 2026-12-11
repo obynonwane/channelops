@@ -16,36 +16,42 @@ const NEEDS_CUSTOMER = 'The card needs the customer to confirm the payment';
 
 export type FlutterwaveConfig = { secretKey: string; webhookHash: string; merchantCountry: string };
 
-const dataSchema = z
-  .object({
-    id: z.union([z.number(), z.string()]),
-    link: z.string(),
-    tx_ref: z.string(),
-    amount: z.number(),
-    currency: z.string(),
-    status: z.string(),
-    processor_response: z.string(),
-    auth_model: z.string(),
-    meta: z.object({ authorization: z.object({ mode: z.string() }).partial() }).partial(),
-    customer: z.object({ email: z.string() }).partial(),
-    card: z.object({ token: z.string() }).partial(),
-  })
-  .partial();
-const answerSchema = z.object({
-  status: z.string().optional(),
-  message: z.string().optional(),
-  data: dataSchema.nullable().optional(),
+/** A field that is missing, null or of an unexpected type is read as missing, so one odd field never hides the rest of an answer. */
+const loose = <T extends z.ZodTypeAny>(type: T) => type.nullish().catch(undefined);
+const amount = z.union([z.number(), z.string().transform(Number)]).refine(Number.isFinite);
+
+const dataSchema = z.object({
+  id: loose(z.union([z.number(), z.string()])),
+  link: loose(z.string()),
+  tx_ref: loose(z.string()),
+  amount: loose(amount),
+  currency: loose(z.string()),
+  status: loose(z.string()),
+  processor_response: loose(z.string()),
+  auth_model: loose(z.string()),
+  meta: loose(z.object({ authorization: loose(z.object({ mode: loose(z.string()) })) })),
+  customer: loose(z.object({ email: loose(z.string()) })),
+  card: loose(z.object({ token: loose(z.string()) })),
 });
-const webhookSchema = z.object({ event: z.string().optional(), data: dataSchema.optional() });
+const answerSchema = z.object({ status: loose(z.string()), message: loose(z.string()), data: loose(dataSchema) });
+const webhookSchema = z.object({ event: loose(z.string()), data: loose(dataSchema) });
 
 type Data = z.infer<typeof dataSchema>;
 type Answer = { http: number; status: string | undefined; message: string | undefined; data: Data | null };
+
+/** A rejected key, a rate limit or an outage is not the customer's card failing: the run reports it and tries again later. */
+function assertReachable(answer: Answer): void {
+  const { http } = answer;
+  if (http === 401 || http === 403 || http === 429 || http >= 500) {
+    throw new Error(`Flutterwave could not be used right now (answer ${http})`);
+  }
+}
 
 const toCents = (data: Data): number | null =>
   data.currency === CURRENCY && typeof data.amount === 'number' ? Math.round(data.amount * 100) : null;
 const toDollars = (cents: number): number => cents / 100;
 
-function paymentStatus(status: string | undefined): PaymentStatus {
+function paymentStatus(status: string | null | undefined): PaymentStatus {
   if (status === 'successful') return 'succeeded';
   if (status === 'failed' || status === 'cancelled') return 'failed';
   return 'pending';
@@ -70,9 +76,15 @@ export class FlutterwaveProvider implements PaymentProvider {
       ...(body && { body: JSON.stringify(body) }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-    const parsed = answerSchema.safeParse(await res.json().catch(() => ({})));
+    const parsed = answerSchema.safeParse(await res.json().catch(() => null));
+    if (!parsed.success && res.ok) throw new Error('Flutterwave answered with something unexpected');
     const answer = parsed.success ? parsed.data : {};
-    return { http: res.status, status: answer.status, message: answer.message, data: answer.data ?? null };
+    return {
+      http: res.status,
+      status: answer.status ?? undefined,
+      message: answer.message ?? undefined,
+      data: answer.data ?? null,
+    };
   }
 
   async startCheckout(input: {
@@ -108,7 +120,7 @@ export class FlutterwaveProvider implements PaymentProvider {
       amount: toDollars(input.amountCents),
       tx_ref: input.reference,
     });
-    if (answer.http >= 500) throw new Error('Flutterwave could not take the payment right now');
+    assertReachable(answer);
     const data = answer.data;
     if (answer.status !== 'success' || !data) {
       return { status: 'failed', providerPaymentId: null, reason: answer.message ?? 'The payment was refused' };
@@ -133,6 +145,7 @@ export class FlutterwaveProvider implements PaymentProvider {
     const answer = await this.call('POST', `/transactions/${input.providerPaymentId}/refund`, {
       amount: toDollars(input.amountCents),
     });
+    assertReachable(answer);
     if (answer.status !== 'success') return { status: 'failed' };
     return { status: answer.data?.status === 'completed' ? 'completed' : 'pending' };
   }
@@ -159,7 +172,7 @@ export class FlutterwaveProvider implements PaymentProvider {
     method?: { customerRef: string; methodRef: string };
   }> {
     const answer = await this.call('GET', `/transactions/verify_by_reference?tx_ref=${encodeURIComponent(reference)}`);
-    if (answer.http >= 500) throw new Error('Flutterwave could not look the payment up right now');
+    assertReachable(answer);
     const data = answer.data;
     if (answer.status !== 'success' || !data) return { status: 'unknown', providerPaymentId: null, amountCents: null };
     const status = paymentStatus(data.status);
@@ -167,7 +180,7 @@ export class FlutterwaveProvider implements PaymentProvider {
     const token = data.card?.token;
     return {
       status,
-      providerPaymentId: data.id === undefined ? null : String(data.id),
+      providerPaymentId: data.id == null ? null : String(data.id),
       amountCents: toCents(data),
       ...(status === 'succeeded' && email && token && { method: { customerRef: email, methodRef: token } }),
     };
@@ -175,7 +188,7 @@ export class FlutterwaveProvider implements PaymentProvider {
 }
 
 function chargeResult(data: Data): ChargeResult {
-  const providerPaymentId = data.id === undefined ? null : String(data.id);
+  const providerPaymentId = data.id == null ? null : String(data.id);
   if (data.status === 'successful') return { status: 'succeeded', providerPaymentId };
   if (data.status === 'failed') {
     return { status: 'failed', providerPaymentId: null, reason: data.processor_response ?? 'The card was declined' };
@@ -186,7 +199,7 @@ function chargeResult(data: Data): ChargeResult {
 }
 
 function chargeEvent(data: Data): PaymentEvent | null {
-  if (data.currency !== CURRENCY || !data.tx_ref || data.id === undefined) return null;
+  if (data.currency !== CURRENCY || !data.tx_ref || data.id == null) return null;
   const eventId = `charge.completed:${data.id}:${data.status}`;
   if (data.status === 'successful') {
     const amountCents = toCents(data);
@@ -210,13 +223,17 @@ function chargeEvent(data: Data): PaymentEvent | null {
   return null;
 }
 
-/** The provider when a secret key is set. The merchant country is the country of the Flutterwave business account. */
+/**
+ * The provider when a secret key and a webhook hash are set: without the hash no payment could be recorded.
+ * The merchant country is the country of the Flutterwave business account.
+ */
 export function flutterwaveFromEnv(env: Record<string, string | undefined>): FlutterwaveProvider | undefined {
   const secretKey = env['FLUTTER_WAVE_SECRET_KEY'];
-  if (!secretKey) return undefined;
+  const webhookHash = env['FLUTTER_WAVE_WEBHOOK_HASH'];
+  if (!secretKey || !webhookHash) return undefined;
   return new FlutterwaveProvider({
     secretKey,
-    webhookHash: env['FLUTTER_WAVE_WEBHOOK_HASH'] ?? '',
+    webhookHash,
     merchantCountry: env['FLUTTER_WAVE_MERCHANT_COUNTRY'] || 'NG',
   });
 }

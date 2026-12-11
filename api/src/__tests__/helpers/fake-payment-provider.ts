@@ -83,6 +83,11 @@ export class FakePaymentProvider implements PaymentProvider {
     return { rawBody, headers: { 'x-fake-signature': createHmac('sha256', SECRET).update(rawBody).digest('hex') } };
   }
 
+  /** The provider records that a payment failed, so a lookup confirms the failure. */
+  recordFailed(reference: string): void {
+    this.payments.set(reference, { status: 'failed', providerPaymentId: null, amountCents: null });
+  }
+
   /** The provider records that a customer paid, so a lookup confirms it. */
   recordPaid(
     reference: string,

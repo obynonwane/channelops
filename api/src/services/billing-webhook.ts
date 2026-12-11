@@ -1,6 +1,7 @@
 import type { Db } from '../db/index.js';
 import {
   claimBillingEvent,
+  findBillingCustomer,
   findInvoiceByReference,
   findMethodUpdate,
   hasSeenBillingEvent,
@@ -52,6 +53,14 @@ async function applyPayment(
   if (!paid) return;
   if (paid.method) await saveBillingCustomer(tx, { orgId: invoice.orgId, provider: provider.name, ...paid.method });
   await settlePaidInvoice(tx, invoice, event.providerPaymentId);
+  if (
+    invoice.kind === 'signup' &&
+    !(await findBillingCustomer(tx, { orgId: invoice.orgId, provider: provider.name }))
+  ) {
+    console.error(
+      `[billing] ${provider.name} confirmed the first payment of ${invoice.orgId} but reported no saved card, so renewals cannot be charged`,
+    );
+  }
 }
 
 async function applyMethodSaved(
@@ -79,7 +88,8 @@ async function applyInvoiceEvent(
 ) {
   if (event.type === 'payment_succeeded') await applyPayment(tx, provider, invoice, event, confirmed);
   else if (event.type === 'payment_failed') {
-    if (invoice.status === 'open') await markInvoiceFailed(tx, invoice.id, event.reason);
+    if (invoice.status === 'open' && confirmed?.status === 'failed')
+      await markInvoiceFailed(tx, invoice.id, event.reason);
   } else if (event.type === 'refund_completed' && event.amountCents === invoice.amountCents) {
     await markInvoiceRefunded(tx, invoice.id);
   }
@@ -109,7 +119,10 @@ export async function handleBillingWebhook(
       duplicates += 1;
       continue;
     }
-    const confirmed = event.type === 'payment_succeeded' ? await provider.lookupPayment(event.reference) : null;
+    const confirmed =
+      event.type === 'payment_succeeded' || event.type === 'payment_failed'
+        ? await provider.lookupPayment(event.reference)
+        : null;
     const first = await db.transaction(async (tx) => {
       if (!(await claimBillingEvent(tx, provider.name, event.eventId))) return false;
       await applyEvent(tx, provider, event, confirmed);

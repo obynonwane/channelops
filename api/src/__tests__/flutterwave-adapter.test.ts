@@ -172,6 +172,7 @@ runProviderContract('flutterwave', () => {
     unsigned: () => ({ 'verif-hash': 'not-the-hash' }),
     bodyIsSigned: false,
     methodUpdate: 'unsupported',
+    eventIds: 'own',
   };
 });
 
@@ -247,6 +248,41 @@ describe('flutterwave: charging a saved card', () => {
   it('throws, so the run reports it and tries again later, when Flutterwave is down', async () => {
     flw.nextCharge = 'down';
     await expect(charge()).rejects.toThrow();
+  });
+});
+
+describe('flutterwave: odd answers and trouble reaching Flutterwave', () => {
+  const answer = (status: number, body: unknown) => vi.stubGlobal('fetch', async () => json(body, status));
+  const charge = () =>
+    make().chargeSavedMethod({ reference: 'inv-9', amountCents: 100, customerRef: GOOD_EMAIL, methodRef: GOOD_TOKEN });
+
+  it('still reads a successful charge when a field it does not need is null or of another type', async () => {
+    answer(200, {
+      status: 'success',
+      data: {
+        id: 9,
+        status: 'successful',
+        amount: '1.00',
+        meta: null,
+        processor_response: null,
+        card: { token: null },
+      },
+    });
+    expect(await charge()).toEqual({ status: 'succeeded', providerPaymentId: '9' });
+  });
+
+  it('throws, instead of calling a good answer a refusal, when a successful answer cannot be read', async () => {
+    vi.stubGlobal('fetch', async () => new Response('<html>oops</html>', { status: 200 }));
+    await expect(charge()).rejects.toThrow(/unexpected/);
+  });
+
+  it.each([401, 403, 429, 502])("does not blame the customer's card when Flutterwave answers %i", async (code) => {
+    answer(code, { status: 'error', message: 'No' });
+    await expect(charge()).rejects.toThrow(/could not be used/);
+    await expect(make().lookupPayment('inv-9')).rejects.toThrow(/could not be used/);
+    await expect(make().refund({ providerPaymentId: '1', amountCents: 100, reference: 'r' })).rejects.toThrow(
+      /could not be used/,
+    );
   });
 });
 
@@ -359,8 +395,9 @@ describe('flutterwave: refunds and card updates', () => {
 });
 
 describe('flutterwave: set up from the environment', () => {
-  it('is not set up without a secret key', () => {
+  it('is not set up without a secret key, or without a webhook hash that would let payments be recorded', () => {
     expect(flutterwaveFromEnv({})).toBeUndefined();
+    expect(flutterwaveFromEnv({ FLUTTER_WAVE_SECRET_KEY: SECRET })).toBeUndefined();
   });
 
   it('is set up from the key, the webhook hash and the merchant country', async () => {

@@ -20,6 +20,8 @@ export type ContractTarget = {
   bodyIsSigned?: boolean;
   /** `unsupported` when the provider cannot save a new card without a payment. Default `supported`. */
   methodUpdate?: 'supported' | 'unsupported';
+  /** `own` when the provider builds its event ids itself instead of echoing ours. Default `echoed`. */
+  eventIds?: 'echoed' | 'own';
 };
 
 const withoutEventId = (events: PaymentEvent[]) => events.map(({ eventId: _eventId, ...rest }) => rest);
@@ -114,8 +116,13 @@ export function runProviderContract(label: string, make: () => ContractTarget): 
       ];
       const { rawBody, headers } = target.signed(events);
       const parsed = target.provider.parseWebhook({ rawBody, headers });
-      expect(withoutEventId(parsed)).toEqual(withoutEventId(events));
-      expect(parsed.every((e) => e.eventId.length > 0)).toBe(true);
+      if (target.eventIds === 'own') {
+        expect(withoutEventId(parsed)).toEqual(withoutEventId(events));
+        expect(parsed.every((e) => e.eventId.length > 0)).toBe(true);
+        expect(target.provider.parseWebhook({ rawBody, headers })).toEqual(parsed);
+      } else {
+        expect(parsed).toEqual(events);
+      }
     });
 
     it('refuses a webhook whose signature is wrong or missing', () => {
