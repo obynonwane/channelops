@@ -1,3 +1,4 @@
+import { AiCreditsError } from '../services/ai-credits.js';
 import { Hono, type Context } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
@@ -212,6 +213,7 @@ announcementsRoute.post('/:id/format', async (c) => {
     const result = await formatAnnouncement(db, id, orgId);
     return c.json(result);
   } catch (err) {
+    if (err instanceof AiCreditsError) return c.json({ error: err.message }, 402);
     return c.json({ error: String(err) }, 400);
   }
 });

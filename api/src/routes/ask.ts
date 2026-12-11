@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { zValidator } from '@hono/zod-validator';
 import Anthropic from '@anthropic-ai/sdk';
+import { AiCreditsError, withAiCredits } from '../services/ai-credits.js';
 import { orgContext } from '../middleware/org-context.js';
 import { getDb } from '../database.js';
 import { loadWorkspaceSnapshotData, recordAsk } from '../repositories/workspace-snapshot.js';
@@ -67,25 +68,28 @@ askRoute.post('/', zValidator('json', askSchema), async (c) => {
   let answer: string;
   try {
     const client = new Anthropic({ apiKey });
-    const aiResponse = await client.messages.create({
-      model,
-      max_tokens: aiMaxTokens('ask'),
-      system: `You are a data assistant for ${appName}, a B2B communication platform.
+    const aiResponse = await withAiCredits(db, { orgId, userId }, 'ask', () =>
+      client.messages.create({
+        model,
+        max_tokens: aiMaxTokens('ask'),
+        system: `You are a data assistant for ${appName}, a B2B communication platform.
 You have access to the operator's workspace data (provided below) and answer questions about their announcements, delivery performance, partners, and channels.
 Be concise and factual. Format numbers clearly. Use plain text only — no markdown.
 If the data is insufficient to answer the question fully, say so clearly.
 Today's date: ${new Date().toISOString().split('T')[0]}`,
-      messages: [
-        {
-          role: 'user',
-          content: `Workspace data:\n${JSON.stringify(snapshot, null, 2)}\n\nQuestion: ${question}`,
-        },
-      ],
-    });
+        messages: [
+          {
+            role: 'user',
+            content: `Workspace data:\n${JSON.stringify(snapshot, null, 2)}\n\nQuestion: ${question}`,
+          },
+        ],
+      }),
+    );
 
     const firstBlock = aiResponse.content[0];
     answer = firstBlock && firstBlock.type === 'text' ? firstBlock.text : 'No answer generated.';
   } catch (err) {
+    if (err instanceof AiCreditsError) return c.json({ error: err.message }, 402);
     const msg = err instanceof Error ? err.message : 'Unknown error';
     return c.json({ error: `AI assistant failed: ${msg}` }, 502);
   }
