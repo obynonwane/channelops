@@ -9,6 +9,7 @@ import {
 import { emailPaymentFailed, emailSendingPaused } from './billing-email.js';
 import { renewSubscription } from './billing.js';
 import { getProvider } from './payments/registry.js';
+import { applyDueRemovals } from './seat-removal.js';
 import { readDisabledProviders } from './payment-providers.js';
 import { getPricing } from './pricing.js';
 
@@ -126,6 +127,8 @@ async function processOne(db: Db, sub: DueSubscription, now: Date, timing: Timin
  */
 export async function runBillingCycle(db: Db, now: Date, options: CycleOptions = {}): Promise<CycleSummary> {
   const summary: CycleSummary = { renewed: 0, failed: 0, readOnly: 0, skipped: 0, errors: 0 };
+  // A seat whose removal is due leaves before its renewal is priced, so the next period is not charged for it.
+  await applyDueRemovals(db, now, options.orgId);
   // The lock lives as long as this transaction. A second run that starts meanwhile does nothing, because it would work from
   // a list taken before the first run's charges and charge a declined organisation again.
   await db.transaction(async (lock) => {

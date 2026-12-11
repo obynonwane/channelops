@@ -1,6 +1,7 @@
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
+import { requireOrgAdmin } from '../middleware/space-access.js';
 import { randomBytes } from 'crypto';
 import { orgContext } from '../middleware/org-context.js';
 import { getDb } from '../database.js';
@@ -15,6 +16,7 @@ import {
 import { getOrg } from '../repositories/orgs.js';
 import { getSpace } from '../repositories/spaces.js';
 import { getUserById, setUserOrgRole } from '../repositories/users.js';
+import { cancelRemoval, previewRemoval, RemovalError, requestRemoval } from '../services/seat-removal.js';
 import { sendInviteEmail } from '../services/invite-email.js';
 import { orgBaseUrl, orgFromEmail } from '../lib/org-url.js';
 import type { HonoEnv } from '../hono-types.js';
@@ -181,4 +183,68 @@ teamRoute.post('/invites/:id/resend', async (c) => {
   }
 
   return c.json({ ok: true });
+});
+
+const removalSchema = z.object({
+  answers: z.array(
+    z
+      .object({
+        kind: z.enum(['announcement', 'reminder']),
+        id: z.string().uuid(),
+        action: z.enum(['reassign', 'cancel']),
+        toUserId: z.string().uuid().optional(),
+      })
+      .refine((a) => a.action === 'cancel' || a.toUserId !== undefined, { message: 'Say who takes it over' }),
+  ),
+});
+
+function removalFailure(c: Context<HonoEnv>, err: unknown) {
+  if (err instanceof RemovalError) return c.json({ error: err.message }, err.status);
+  throw err;
+}
+
+const seatAdminsOnly = requireOrgAdmin('Only an owner or an admin can remove people.');
+const personParam = zValidator('param', z.object({ userId: z.string().uuid() }), (result, c) =>
+  result.success ? undefined : c.json({ error: 'That person is not in your team.' }, 404),
+);
+
+// GET /api/team/members/:userId/removal — what needs an answer before this person can be removed
+teamRoute.get('/members/:userId/removal', seatAdminsOnly, personParam, async (c) => {
+  try {
+    return c.json(await previewRemoval(getDb(), c.get('orgId'), c.req.valid('param').userId));
+  } catch (err) {
+    return removalFailure(c, err);
+  }
+});
+
+// POST /api/team/members/:userId/removal — remove a seat at the end of the paid period, once every item has an answer
+teamRoute.post(
+  '/members/:userId/removal',
+  seatAdminsOnly,
+  personParam,
+  zValidator('json', removalSchema),
+  async (c) => {
+    try {
+      const result = await requestRemoval(getDb(), {
+        orgId: c.get('orgId'),
+        userId: c.req.valid('param').userId,
+        requestedBy: c.get('userId'),
+        answers: c.req.valid('json').answers,
+        now: new Date(),
+      });
+      return c.json(result);
+    } catch (err) {
+      return removalFailure(c, err);
+    }
+  },
+);
+
+// DELETE /api/team/members/:userId/removal — take a waiting removal back
+teamRoute.delete('/members/:userId/removal', seatAdminsOnly, personParam, async (c) => {
+  try {
+    await cancelRemoval(getDb(), c.get('orgId'), c.req.valid('param').userId);
+    return c.json({ ok: true });
+  } catch (err) {
+    return removalFailure(c, err);
+  }
 });

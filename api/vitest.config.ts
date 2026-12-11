@@ -9,6 +9,7 @@ const SETTINGS_FILES = [
   'src/__tests__/billing-charges.test.ts',
   'src/__tests__/billing-core.test.ts',
   'src/__tests__/payment-providers.test.ts',
+  'src/__tests__/seat-removal.test.ts',
   'src/__tests__/send-credits.test.ts',
   'src/__tests__/system-settings-db-read.test.ts',
 ];

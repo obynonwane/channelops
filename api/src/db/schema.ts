@@ -1815,6 +1815,32 @@ export const creditRequests = pgTable(
   ],
 );
 
+export const seatRemovals = pgTable(
+  'seat_removals',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    requestedBy: uuid('requested_by').references(() => users.id, { onDelete: 'set null' }),
+    takeEffectAt: timestamp('take_effect_at', { withTimezone: true }).notNull(),
+    status: text('status').notNull().default('pending'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    completedAt: timestamp('completed_at', { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex('seat_removals_one_pending_uq')
+      .on(t.orgId, t.userId)
+      .where(sql`${t.status} = 'pending'`),
+    index('seat_removals_due_idx')
+      .on(t.takeEffectAt)
+      .where(sql`${t.status} = 'pending'`),
+  ],
+);
+
 // ─── BILLING (ADR 0021) ──────────────────────────────────────────────────────
 
 export const billingCustomers = pgTable(

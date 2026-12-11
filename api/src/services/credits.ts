@@ -223,3 +223,59 @@ export async function resetAllowance(db: Db, options: AllowanceReset): Promise<'
     return ends ? 'reset' : 'created';
   });
 }
+
+/**
+ * Closes a person's wallets when they leave: top-ups move to the organisation reserve (a ledger row on each side) and what is
+ * left of the allowance ends. Runs inside the caller's transaction.
+ */
+export async function closeSeatWallets(tx: Tx, scope: { orgId: string; userId: string }): Promise<void> {
+  const wallets = await listWalletsForOwner(tx, scope.orgId, scope.userId);
+  for (const found of wallets) {
+    const wallet = await lockWallet(tx, {
+      orgId: scope.orgId,
+      userId: scope.userId,
+      type: found.creditType as CreditType,
+    });
+    if (!wallet) continue;
+    const rows: LedgerRow[] = [];
+    if (wallet.allowanceBalance > 0) {
+      const change = {
+        bucket: 'allowance' as const,
+        amount: -wallet.allowanceBalance,
+        after: 0,
+        periodEnd: wallet.allowancePeriodEnd,
+      };
+      rows.push(ledgerRow(wallet, change, { reason: 'allowance_expiry' }));
+    }
+    if (wallet.topupBalance > 0) {
+      const reserve = await lockOrCreateWallet(tx, {
+        orgId: scope.orgId,
+        userId: null,
+        type: wallet.creditType as CreditType,
+      });
+      const after = reserve.topupBalance + wallet.topupBalance;
+      rows.push(
+        ledgerRow(
+          wallet,
+          { bucket: 'topup', amount: -wallet.topupBalance, after: 0 },
+          { reason: 'seat_removed', reference: scope.userId },
+        ),
+      );
+      rows.push(
+        ledgerRow(
+          reserve,
+          { bucket: 'topup', amount: wallet.topupBalance, after },
+          { reason: 'seat_removed', reference: scope.userId },
+        ),
+      );
+      await setWalletBalances(
+        tx,
+        { orgId: reserve.orgId, walletId: reserve.id },
+        { allowance: reserve.allowanceBalance, topup: after },
+      );
+    }
+    await setWalletBalances(tx, { orgId: wallet.orgId, walletId: wallet.id }, { allowance: 0, topup: 0 });
+    await setAllowancePeriod(tx, { orgId: wallet.orgId, walletId: wallet.id }, { start: null, end: null });
+    await appendLedgerRows(tx, rows);
+  }
+}

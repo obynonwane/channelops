@@ -23,6 +23,7 @@ export const orgContext: MiddlewareHandler<HonoEnv> = async (c, next) => {
 
     if (!user) return c.json({ error: 'User not found' }, 404);
     if (!user.orgId) return c.json({ error: 'No organisation found' }, 403);
+    if (user.deactivatedAt) return c.json({ error: 'Your access to this workspace has ended.' }, 403);
 
     c.set('userId', user.id);
     c.set('orgId', user.orgId);
