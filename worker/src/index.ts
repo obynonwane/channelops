@@ -259,7 +259,6 @@ ackPollQueue
   .add('poll', {}, { repeat: { every: 30 * 60_000 }, jobId: 'ack-poll-repeatable' })
   .catch((err) => console.error('[ack-poll] failed to schedule repeatable job:', err));
 
-// Try the sends held for lack of credits every 15 minutes
 heldSendsQueue
   .add('sweep', {}, { repeat: { every: 15 * 60_000 }, jobId: 'held-sends-repeatable' })
   .catch((err) => console.error('[held-sends] failed to schedule repeatable job:', err));

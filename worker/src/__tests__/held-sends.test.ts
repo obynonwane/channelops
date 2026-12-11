@@ -17,7 +17,9 @@ vi.mock('../db/index.js', () => ({
     update: vi.fn(() => ({ set: h.set })),
     select: vi.fn(() => ({
       from: vi.fn(() => ({
-        innerJoin: vi.fn(() => ({ innerJoin: vi.fn(() => ({ where: vi.fn(() => ({ limit: h.rows })) })) })),
+        innerJoin: vi.fn(() => ({
+          innerJoin: vi.fn(() => ({ where: vi.fn(() => ({ orderBy: vi.fn(() => ({ limit: h.rows })) })) })),
+        })),
       })),
     })),
   })),
@@ -75,30 +77,45 @@ describe('holdForCredits', () => {
 });
 
 describe('processHeldSends', () => {
-  const day = 24 * 3600 * 1000;
-  const row = (id: string, sendAt: Date) => ({ announcementId: id, channelId: `ch-${id}`, env: 'live', sendAt });
+  const row = (id: string) => ({
+    id,
+    announcementId: id,
+    channelId: `ch-${id}`,
+    env: 'live',
+    orgId: 'org-1',
+    payerUserId: 'payer-1',
+    createdBy: 'creator',
+    title: 'Q4 update',
+  });
 
   it('tries each held send again, and one failing does not stop the others', async () => {
-    h.rows.mockResolvedValue([row('a', new Date(Date.now() - day)), row('b', new Date(Date.now() - day))]);
+    h.rows.mockResolvedValueOnce([]).mockResolvedValueOnce([row('a'), row('b')]);
     h.dispatch.mockRejectedValueOnce(new Error('provider down')).mockResolvedValueOnce(undefined);
     await processHeldSends();
     expect(h.dispatch).toHaveBeenCalledTimes(2);
     expect(h.dispatch).toHaveBeenCalledWith({ announcementId: 'a', channelId: 'ch-a', env: 'live' });
   });
 
-  it('gives up on a send that has been held for more than a week and says why', async () => {
-    h.rows.mockResolvedValue([row('old', new Date(Date.now() - 8 * day))]);
+  it('gives up on a send held for more than a week, says why, and tells the payer and admins once', async () => {
+    h.rows
+      .mockResolvedValueOnce([row('old'), { ...row('old'), id: 'old2', channelId: 'ch-old2' }])
+      .mockResolvedValueOnce([]);
     await processHeldSends();
     expect(h.dispatch).not.toHaveBeenCalled();
     expect(h.set).toHaveBeenCalledWith(
       expect.objectContaining({ status: 'failed', error: expect.stringMatching(/credits.*7 days/i) }),
     );
+    expect(h.notify).toHaveBeenCalledTimes(1);
+    expect(h.notify.mock.calls[0]![4]).toEqual({ mandatory: true, alsoUserIds: ['payer-1'] });
   });
 });
 
 function createDbStub() {
-  return {
+  const db = {
     query: { deliveryLog: { findFirst: h.findFirst } },
     update: vi.fn(() => ({ set: h.set })),
-  } as never;
+    execute: vi.fn().mockResolvedValue([]),
+    transaction: async (run: (tx: unknown) => Promise<unknown>) => run(db),
+  };
+  return db as never;
 }

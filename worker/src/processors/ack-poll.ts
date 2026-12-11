@@ -17,6 +17,7 @@ import {
 } from '../db/index.js';
 import { emitWebhookEvent } from '../lib/emit-webhook.js';
 import { notifyOrgAdmins } from '../lib/notify-org.js';
+import { tellPayerAndAdmins } from '../lib/held-sends.js';
 import { pollDiscordReactions } from '../senders/discord.js';
 import { sendEmail } from '../services/mailer.js';
 import { chargeMessage, NotEnoughCredits, refundMessage } from '../lib/credit-spend.js';
@@ -58,14 +59,20 @@ async function markAcknowledged(
   }
 }
 
-type NudgeAck = { id: string; nudgeCount: number; creditShortNotifiedAt: Date | null };
+type NudgeAck = { id: string; announcementId: string; nudgeCount: number; creditShortNotifiedAt: Date | null };
 type NudgeAnnouncement = { orgId: string; createdBy: string; payerUserId: string | null; title: string };
 
 /**
  * An overdue nudge costs one email credit from the announcement's payer. Returns 'short' when it cannot be sent for
  * lack of credits (the payer and every admin are told once, until a nudge goes out).
  */
-async function chargeNudge(db: ReturnType<typeof createDb>, ann: NudgeAnnouncement, ack: NudgeAck, to: string) {
+async function chargeNudge(
+  db: ReturnType<typeof createDb>,
+  ann: NudgeAnnouncement,
+  ack: NudgeAck,
+  to: string,
+  told: Set<string>,
+) {
   try {
     return await chargeMessage(db, {
       send: ann,
@@ -75,7 +82,7 @@ async function chargeNudge(db: ReturnType<typeof createDb>, ann: NudgeAnnounceme
     });
   } catch (err) {
     // One nudge that cannot be priced or charged must not stop the poll for every other organisation.
-    if (err instanceof NotEnoughCredits) await tellNudgeIsShort(db, ann, ack, err.message);
+    if (err instanceof NotEnoughCredits) await tellNudgeIsShort(db, { ann, ack, told }, err.message);
     else console.error('[ack-poll] could not charge a nudge:', err);
     return 'short' as const;
   }
@@ -83,19 +90,23 @@ async function chargeNudge(db: ReturnType<typeof createDb>, ann: NudgeAnnounceme
 
 async function tellNudgeIsShort(
   db: ReturnType<typeof createDb>,
-  ann: NudgeAnnouncement,
-  ack: NudgeAck,
+  who: { ann: NudgeAnnouncement; ack: NudgeAck; told: Set<string> },
   reason: string,
 ): Promise<void> {
-  if (ack.creditShortNotifiedAt) return;
-  await db.update(announcementAcks).set({ creditShortNotifiedAt: new Date() }).where(eq(announcementAcks.id, ack.id));
-  await notifyOrgAdmins(
-    ann.orgId,
-    'A confirmation reminder was not sent: not enough credits',
-    `A confirmation reminder was not sent\n\nThe reminder for "${ann.title}" could not be sent. ${reason}\n\nIt will be sent once the credits are added.`,
-    undefined,
-    { mandatory: true, alsoUserIds: [ann.payerUserId ?? ann.createdBy] },
-  ).catch((err) => console.error('[ack-poll] could not send the notice:', err));
+  const { ann, ack, told } = who;
+  if (ack.creditShortNotifiedAt || told.has(ack.announcementId)) return;
+  told.add(ack.announcementId);
+  await tellPayerAndAdmins(
+    { orgId: ann.orgId, payerUserId: ann.payerUserId ?? ann.createdBy },
+    {
+      subject: 'A confirmation reminder was not sent: not enough credits',
+      body: `A confirmation reminder was not sent\n\nThe reminders for "${ann.title}" could not be sent. ${reason}\n\nThey will be sent once the credits are added.`,
+    },
+  );
+  await db
+    .update(announcementAcks)
+    .set({ creditShortNotifiedAt: new Date() })
+    .where(eq(announcementAcks.announcementId, ack.announcementId));
 }
 
 export async function processAckPoll(): Promise<void> {
@@ -223,6 +234,7 @@ export async function processAckPoll(): Promise<void> {
     },
   });
 
+  const toldShort = new Set<string>();
   for (const ann of overdueAnns) {
     const overdue = await db.query.announcementAcks.findMany({
       where: and(eq(announcementAcks.announcementId, ann.id), eq(announcementAcks.status, 'pending')),
@@ -242,7 +254,7 @@ export async function processAckPoll(): Promise<void> {
       });
       if (!channel) continue;
 
-      const charge = await chargeNudge(db, ann, ack, channel.externalId);
+      const charge = await chargeNudge(db, ann, ack, channel.externalId, toldShort);
       if (charge === 'short') continue;
 
       const sent = await sendEmail({

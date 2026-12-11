@@ -102,14 +102,12 @@ export async function refundMessage(db: Db, charge: Charge | null): Promise<void
   if (charge) await refundCredits(db, charge);
 }
 
-/** Who to tell when a scheduled send is held for lack of credits. Undefined for a send that was not scheduled. */
-export function holdIfScheduled(announcement: {
-  orgId: string;
-  sendAt: Date | null;
-  payerUserId: string | null;
-  createdBy: string | null;
-}): { orgId: string; payerUserId: string | null } | undefined {
-  if (!announcement.sendAt) return undefined;
+/** Who to tell when a scheduled send is held for lack of credits. Undefined for a send that was not scheduled and for a test send, which is never held. */
+export function holdIfScheduled(
+  announcement: { orgId: string; sendAt: Date | null; payerUserId: string | null; createdBy: string | null },
+  env: string,
+): { orgId: string; payerUserId: string | null } | undefined {
+  if (!announcement.sendAt || env !== 'live') return undefined;
   return { orgId: announcement.orgId, payerUserId: announcement.payerUserId ?? announcement.createdBy };
 }
 

@@ -336,7 +336,7 @@ export const deliveryLog = pgTable(
       .notNull()
       .references(() => channels.id),
     status: text('status').notNull().default('pending'),
-    // 'pending' | 'sent' | 'failed' | 'skipped'
+    // 'pending' | 'sent' | 'failed' | 'skipped' | 'held' (a scheduled send waiting for credits)
     sentAt: timestamp('sent_at', { withTimezone: true }),
     error: text('error'),
     messageId: text('message_id'), // platform message ID (for threading, ack tracking)

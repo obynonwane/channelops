@@ -517,7 +517,7 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
       });
     }
   } catch (err) {
-    const hold = holdIfScheduled(announcement);
+    const hold = holdIfScheduled(announcement, env);
     if (!(await settleFailedSend(db, charge, err, { announcementId, channelId, hold }))) {
       await recordFailedSend(db, channel, announcementId, err);
       throw err;
@@ -529,7 +529,7 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
     const [pending] = await db
       .select({ cnt: count() })
       .from(deliveryLog)
-      .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.status, 'pending')));
+      .where(and(eq(deliveryLog.announcementId, announcementId), inArray(deliveryLog.status, ['pending', 'held'])));
 
     if ((pending?.cnt ?? 0) === 0) {
       await db

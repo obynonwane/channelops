@@ -113,3 +113,19 @@ describe('refundMessage', () => {
     expect(refund).toHaveBeenCalledWith(db, charge);
   });
 });
+
+describe('holdIfScheduled', () => {
+  const scheduled = { orgId: 'org-1', sendAt: new Date('2026-12-01T08:00:00Z'), payerUserId: 'p', createdBy: 'c' };
+
+  it('holds a live scheduled send and names the payer, falling back to the author', async () => {
+    const { holdIfScheduled } = await import('../lib/credit-spend.js');
+    expect(holdIfScheduled(scheduled, 'live')).toEqual({ orgId: 'org-1', payerUserId: 'p' });
+    expect(holdIfScheduled({ ...scheduled, payerUserId: null }, 'live')).toEqual({ orgId: 'org-1', payerUserId: 'c' });
+  });
+
+  it('never holds a send that was not scheduled or a test send', async () => {
+    const { holdIfScheduled } = await import('../lib/credit-spend.js');
+    expect(holdIfScheduled({ ...scheduled, sendAt: null }, 'live')).toBeUndefined();
+    expect(holdIfScheduled(scheduled, 'test')).toBeUndefined();
+  });
+});

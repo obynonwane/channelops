@@ -1,42 +1,77 @@
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq, gt, lt } from 'drizzle-orm';
 import { announcements, channels, createDb, deliveryLog } from '../db/index.js';
-import { HELD_FOR_DAYS } from '../lib/held-sends.js';
+import { HELD_FOR_DAYS, tellPayerAndAdmins } from '../lib/held-sends.js';
 import { processChannelDispatch } from './channel-dispatch.js';
 
 type Db = ReturnType<typeof createDb>;
 
 const BATCH = 200;
 
-/** Tries every held send again. A send still short of credits stays held; one held for over a week is given up on. */
-export async function processHeldSends(): Promise<void> {
-  const db = createDb(process.env['DATABASE_URL']!);
-  const held = await db
+function heldRows(db: Db, where: ReturnType<typeof and>) {
+  return db
     .select({
+      id: deliveryLog.id,
       announcementId: deliveryLog.announcementId,
       channelId: deliveryLog.channelId,
       env: channels.env,
-      sendAt: announcements.sendAt,
+      orgId: announcements.orgId,
+      payerUserId: announcements.payerUserId,
+      createdBy: announcements.createdBy,
+      title: announcements.title,
     })
     .from(deliveryLog)
     .innerJoin(announcements, eq(announcements.id, deliveryLog.announcementId))
     .innerJoin(channels, eq(channels.id, deliveryLog.channelId))
-    .where(eq(deliveryLog.status, 'held'))
+    .where(and(eq(deliveryLog.status, 'held'), where))
+    .orderBy(asc(deliveryLog.id))
     .limit(BATCH);
-  const cutoff = Date.now() - HELD_FOR_DAYS * 24 * 3600 * 1000;
-  for (const row of held) {
-    if (row.sendAt && row.sendAt.getTime() < cutoff) {
-      await giveUp(db, row);
-      continue;
-    }
-    await processChannelDispatch({ announcementId: row.announcementId, channelId: row.channelId, env: row.env }).catch(
-      (err) => console.error('[held-sends] could not send a held message:', err),
+}
+
+/**
+ * Tries every held send again. A send still short of credits stays held; one held for more than a week is given up on,
+ * and the payer and admins are told.
+ */
+export async function processHeldSends(): Promise<void> {
+  const db = createDb(process.env['DATABASE_URL']!);
+  const cutoff = new Date(Date.now() - HELD_FOR_DAYS * 24 * 3600 * 1000);
+  await giveUpOnOldOnes(db, cutoff);
+  let after: string | null = null;
+  for (;;) {
+    const rows = await heldRows(
+      db,
+      and(gt(announcements.sendAt, cutoff), after ? gt(deliveryLog.id, after) : undefined),
     );
+    for (const row of rows) {
+      await processChannelDispatch({
+        announcementId: row.announcementId,
+        channelId: row.channelId,
+        env: row.env,
+      }).catch((err) => console.error('[held-sends] could not send a held message:', err));
+    }
+    if (rows.length < BATCH) return;
+    after = rows[rows.length - 1]!.id;
   }
 }
 
-async function giveUp(db: Db, row: { announcementId: string; channelId: string }): Promise<void> {
-  await db
-    .update(deliveryLog)
-    .set({ status: 'failed', error: `Not sent: the payer stayed short of credits for ${HELD_FOR_DAYS} days.` })
-    .where(and(eq(deliveryLog.announcementId, row.announcementId), eq(deliveryLog.channelId, row.channelId)));
+async function giveUpOnOldOnes(db: Db, cutoff: Date): Promise<void> {
+  const told = new Set<string>();
+  for (;;) {
+    const rows = await heldRows(db, lt(announcements.sendAt, cutoff));
+    for (const row of rows) {
+      await db
+        .update(deliveryLog)
+        .set({ status: 'failed', error: `Not sent: the payer stayed short of credits for ${HELD_FOR_DAYS} days.` })
+        .where(and(eq(deliveryLog.announcementId, row.announcementId), eq(deliveryLog.channelId, row.channelId)));
+      if (told.has(row.announcementId)) continue;
+      told.add(row.announcementId);
+      await tellPayerAndAdmins(
+        { orgId: row.orgId, payerUserId: row.payerUserId ?? row.createdBy },
+        {
+          subject: 'A scheduled message was not sent: not enough credits',
+          body: `A scheduled message was not sent\n\n"${row.title}" stayed on hold for ${HELD_FOR_DAYS} days because there were not enough credits, so it will not be sent.`,
+        },
+      );
+    }
+    if (rows.length < BATCH) return;
+  }
 }

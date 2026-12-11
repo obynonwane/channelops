@@ -151,4 +151,26 @@ describe('ack nudge credits', () => {
     await processAckPoll();
     expect(h.notify).not.toHaveBeenCalled();
   });
+
+  it('tells them once for an announcement, not once for each partner who is overdue', async () => {
+    h.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([overdue])
+      .mockResolvedValueOnce(
+        ['ack1', 'ack2', 'ack3'].map((id) => ({
+          id,
+          announcementId: 'ann1',
+          channelId: 'ch1',
+          ackToken: id,
+          nudgeCount: 0,
+          status: 'pending',
+          creditShortNotifiedAt: null,
+        })),
+      );
+    h.findFirst.mockResolvedValue({ id: 'ch1', platform: 'email', externalId: 'p@example.com' });
+    h.charge.mockRejectedValue(new NotEnoughCredits('Not enough email credits: short by 1.'));
+    await processAckPoll();
+    expect(h.notify).toHaveBeenCalledTimes(1);
+  });
 });

@@ -433,7 +433,7 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
         });
       }
     } catch (err) {
-      const hold = holdIfScheduled(announcement);
+      const hold = holdIfScheduled(announcement, env);
       if (await settleFailedSend(db, charge, err, { announcementId, channelId: channel.id, hold })) continue;
       if (await recordFailedSend(db, channel, announcementId, err)) continue;
       // Re-throw so BullMQ retries the job.
