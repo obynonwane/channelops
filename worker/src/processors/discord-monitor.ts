@@ -14,6 +14,7 @@
 import { eq, and, desc } from 'drizzle-orm';
 import { createDb, channels, platformConnections, monitoredMessages, decryptSecret } from '../db/index.js';
 import { aiMaxTokens, aiModel } from '../lib/ai-models.js';
+import { withAiCredits } from '../lib/ai-credits.js';
 
 type Classification = 'question' | 'incident' | 'status' | 'ack' | 'noise';
 type Priority = 'urgent' | 'normal' | 'low';
@@ -29,44 +30,57 @@ interface DiscordMessage {
   content: string;
 }
 
-async function classifyMessage(
-  body: string,
-): Promise<{ classification: Classification; confidence: number; priority: Priority }> {
+type Db = ReturnType<typeof createDb>;
+type Classified = { classification: Classification; confidence: number; priority: Priority; unpaid?: boolean };
+
+/** Paid from the team's shared AI credits. When those cannot pay, the message is kept unsorted (`unpaid`) so a person still sees it. */
+async function classifyMessage(db: Db, orgId: string, body: string): Promise<Classified> {
   const apiKey = process.env['ANTHROPIC_API_KEY'];
   if (!apiKey || !body.trim()) {
     return { classification: 'noise', confidence: 50, priority: 'normal' };
   }
+  // A failure before the model was called (credits short, or the credit tables unreadable) keeps the message
+  // unsorted; only the model's own failure falls back to the default sort.
+  let called = false;
   try {
-    const res = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: {
-        'x-api-key': apiKey,
-        'anthropic-version': '2023-06-01',
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify({
-        model: aiModel('monitor'),
-        max_tokens: aiMaxTokens('monitor'),
-        system: CLASSIFY_PROMPT,
-        messages: [{ role: 'user', content: body.slice(0, 1000) }],
-      }),
+    return await withAiCredits(db, orgId, 'monitor', () => {
+      called = true;
+      return callModel(apiKey, body);
     });
-    if (!res.ok) return { classification: 'noise', confidence: 50, priority: 'normal' };
-    const data = (await res.json()) as { content?: Array<{ type: string; text: string }> };
-    const text = data.content?.[0]?.type === 'text' ? (data.content[0]?.text ?? '') : '';
-    const parsed = JSON.parse(text) as {
-      classification?: string;
-      confidence?: number;
-      priority?: string;
-    };
-    return {
-      classification: (parsed.classification as Classification) ?? 'noise',
-      confidence: typeof parsed.confidence === 'number' ? parsed.confidence : 50,
-      priority: (parsed.priority as Priority) ?? 'normal',
-    };
   } catch {
-    return { classification: 'noise', confidence: 50, priority: 'normal' };
+    const base: Classified = { classification: 'noise', confidence: 50, priority: 'normal' };
+    return called ? base : { ...base, confidence: 0, unpaid: true };
   }
+}
+
+async function callModel(apiKey: string, body: string): Promise<Classified> {
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'x-api-key': apiKey,
+      'anthropic-version': '2023-06-01',
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: aiModel('monitor'),
+      max_tokens: aiMaxTokens('monitor'),
+      system: CLASSIFY_PROMPT,
+      messages: [{ role: 'user', content: body.slice(0, 1000) }],
+    }),
+  });
+  if (!res.ok) throw new Error(`Anthropic returned ${res.status}`);
+  const data = (await res.json()) as { content?: Array<{ type: string; text: string }> };
+  const text = data.content?.[0]?.type === 'text' ? (data.content[0]?.text ?? '') : '';
+  const parsed = JSON.parse(text) as {
+    classification?: string;
+    confidence?: number;
+    priority?: string;
+  };
+  return {
+    classification: (parsed.classification as Classification) ?? 'noise',
+    confidence: typeof parsed.confidence === 'number' ? parsed.confidence : 50,
+    priority: (parsed.priority as Priority) ?? 'normal',
+  };
 }
 
 export async function pollDiscordChannels(): Promise<void> {
@@ -128,10 +142,10 @@ export async function pollDiscordChannels(): Promise<void> {
         });
         if (existing) continue;
 
-        const { classification, confidence, priority } = await classifyMessage(msg.content);
+        const { classification, confidence, priority, unpaid } = await classifyMessage(db, channel.orgId, msg.content);
 
         // Drop noise on strict-threshold channels
-        if (classification === 'noise' && channel.noiseThreshold === 'strict') continue;
+        if (!unpaid && classification === 'noise' && channel.noiseThreshold === 'strict') continue;
 
         await db.insert(monitoredMessages).values({
           orgId: channel.orgId,
@@ -143,7 +157,7 @@ export async function pollDiscordChannels(): Promise<void> {
           classification,
           confidence,
           priority,
-          status: classification === 'noise' ? 'ignored' : 'pending',
+          status: classification === 'noise' && !unpaid ? 'ignored' : 'pending',
         });
       }
     } catch (err) {

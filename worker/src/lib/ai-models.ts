@@ -33,6 +33,11 @@ export function aiModel(tier: AiTier): string {
   return found ? found.value : TIERS[tier].model;
 }
 
+/** Which price list row an AI call is charged at: the model family of the tier, not the model an admin chose. */
+export function aiRateClass(tier: AiTier): 'sonnet' | 'haiku' {
+  return TIERS[tier].model === SONNET ? 'sonnet' : 'haiku';
+}
+
 export function aiMaxTokens(tier: AiTier): number {
   const found = fromEnv([`AI_MAX_TOKENS_${envSuffix(tier)}`]);
   if (!found) return TIERS[tier].maxTokens;

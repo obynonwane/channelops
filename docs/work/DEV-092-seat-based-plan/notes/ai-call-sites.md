@@ -17,14 +17,14 @@ Every place api and worker call the Anthropic API, with the model tier from `lib
 | 9 | `services/formatter.ts` `classifyMessage` | classify (haiku) | **nothing calls it** (checked 2026-12-11) | not charged; dead code |
 | 10 | `services/wa-classifier.ts` | `inboundClassify` (haiku) | only the old `/api/whatsapp-credits/classify` route (checked 2026-12-11) | not charged; removed with the old routes in PR 12 |
 | 11 | `services/viber-classifier.ts` | `inboundClassify` (haiku) | only the old `/api/viber-credits/classify` route (checked 2026-12-11) | not charged; removed with the old routes in PR 12 |
-| 12 | `services/monitoring.ts` `ingestMessage` (line 66) | `monitor` (haiku) | an inbound partner message (WhatsApp, SMS, Rocket.Chat connectors) | the org (no person) |
+| 12 | `services/monitoring.ts` `ingestMessage` (line 66) | `monitor` (haiku) | an inbound partner message (WhatsApp, SMS, Rocket.Chat connectors) | the org (no person); charged in PR 11b |
 
 ## worker (raw `fetch` or the SDK)
 
 | # | File | Tier | Triggered by | Payer |
 |---|---|---|---|---|
-| 13 | `processors/autopilot-draft.ts` | `draft` (sonnet, compose-like) | a scheduled autopilot job | the org (no person) |
-| 14 | `processors/discord-monitor.ts` | `monitor` (haiku) | an inbound Discord message | the org (no person) |
+| 13 | `processors/autopilot-draft.ts` | `draft` (sonnet, compose-like) | a scheduled autopilot job | the org (no person); charged in PR 11b |
+| 14 | `processors/discord-monitor.ts` | `monitor` (haiku) | an inbound Discord message | the org (no person); charged in PR 11b |
 
 ## Decisions this needs
 

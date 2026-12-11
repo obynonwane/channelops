@@ -1,16 +1,21 @@
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { creditLedger, creditWallets, type createDb } from '../db/index.js';
 
 type Db = ReturnType<typeof createDb>;
 type Wallet = typeof creditWallets.$inferSelect;
 type Bucket = 'allowance' | 'topup';
-type Owner = { orgId: string; userId: string; type: string };
+/** `userId` null is the team's shared credits. */
+type Owner = { orgId: string; userId: string | null; type: string };
 type Reader = Pick<Db, 'select'>;
 
 export type SpendResult = { ok: true } | { ok: false; shortBy: number; balance: number };
 
 const ownerMatch = (o: Owner) =>
-  and(eq(creditWallets.orgId, o.orgId), eq(creditWallets.userId, o.userId), eq(creditWallets.creditType, o.type));
+  and(
+    eq(creditWallets.orgId, o.orgId),
+    o.userId === null ? isNull(creditWallets.userId) : eq(creditWallets.userId, o.userId),
+    eq(creditWallets.creditType, o.type),
+  );
 
 const samePeriod = (a: Date | null, b: Date | null) => (a?.getTime() ?? null) === (b?.getTime() ?? null);
 
