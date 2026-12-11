@@ -200,6 +200,21 @@ describe('billing settings', () => {
     expect(last.afterState).toMatchObject({ seatPriceCents: 1300, paymentGraceDays: 10 });
   });
 
+  it('sets the days on which a failed payment is tried again, audited, and refuses a bad list', async () => {
+    const before = (await getPricing(db)).paymentRetryDays;
+    const res = await asSuper('PUT', '/admin/credit-settings/billing', { paymentRetryDays: [2, 5], reason: 'retries' });
+    expect(res.status).toBe(200);
+    expect((await getPricing(db)).paymentRetryDays).toEqual([2, 5]);
+    const bad = await asSuper('PUT', '/admin/credit-settings/billing', { paymentRetryDays: [0], reason: 'bad' });
+    expect(bad.status).toBe(400);
+    const unordered = await asSuper('PUT', '/admin/credit-settings/billing', { paymentRetryDays: [7, 3], reason: 'x' });
+    expect(unordered.status).toBe(400);
+    const repeated = await asSuper('PUT', '/admin/credit-settings/billing', { paymentRetryDays: [3, 3], reason: 'x' });
+    expect(repeated.status).toBe(400);
+    await asSuper('PUT', '/admin/credit-settings/billing', { paymentRetryDays: before, reason: 'restore' });
+    expect((await getPricing(db)).paymentRetryDays).toEqual(before);
+  });
+
   it('a change that sets the same value writes no audit entry', async () => {
     const before = (await auditFor('credit_settings.billing.update', 'billing')).length;
     await asSuper('PUT', '/admin/credit-settings/billing', { seatPriceCents: 1300, reason: 'no change' });

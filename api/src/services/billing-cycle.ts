@@ -1,0 +1,127 @@
+import type { Db } from '../db/index.js';
+import {
+  listDueSubscriptions,
+  markOrgReadOnly,
+  recordPaymentFailure,
+  tryBillingRunLock,
+  type DueSubscription,
+} from '../repositories/billing-records.js';
+import { emailPaymentFailed, emailSendingPaused } from './billing-email.js';
+import { renewSubscription } from './billing.js';
+import { getProvider } from './payments/registry.js';
+import { getPricing } from './pricing.js';
+
+function isRegistered(name: string): boolean {
+  try {
+    getProvider(name);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const DAY = 24 * 3600 * 1000;
+
+export type CycleSummary = { renewed: number; failed: number; readOnly: number; skipped: number; errors: number };
+
+export type CycleOptions = { orgId?: string; retryDays?: number[]; graceDays?: number };
+
+type Timing = { retryDays: number[]; graceDays: number };
+
+const after = (from: Date, days: number): Date => new Date(from.getTime() + days * DAY);
+
+/** After a failure, the next try is on the retry day for that failure count; none once the days are used up. */
+function nextTry(failedAt: Date, failures: number, retryDays: number[]): Date | null {
+  const days = retryDays[failures - 1];
+  return days === undefined ? null : after(failedAt, days);
+}
+
+function isWaiting(sub: DueSubscription, now: Date, retryDays: number[]): boolean {
+  if (sub.readOnlyAt) return true;
+  if (!sub.paymentFailedAt) return false;
+  const due = nextTry(sub.paymentFailedAt, sub.paymentFailureCount, retryDays);
+  return due === null || now < due;
+}
+
+async function pauseIfGraceEnded(
+  db: Db,
+  orgId: string,
+  failedAt: Date,
+  now: Date,
+  graceDays: number,
+): Promise<boolean> {
+  if (now < after(failedAt, graceDays)) return false;
+  if (!(await markOrgReadOnly(db, orgId, now))) return false;
+  await emailSendingPaused(db, orgId);
+  return true;
+}
+
+/** A declined renewal is recorded, the owner and admins are told, and the grace period may end. */
+async function handleDecline(db: Db, orgId: string, reason: string, now: Date, timing: Timing): Promise<boolean> {
+  const { failedAt, count } = await recordPaymentFailure(db, orgId, now);
+  await emailPaymentFailed(db, orgId, {
+    reason,
+    nextTry: nextTry(failedAt, count, timing.retryDays),
+    readOnlyOn: after(failedAt, timing.graceDays),
+  });
+  return pauseIfGraceEnded(db, orgId, failedAt, now, timing.graceDays);
+}
+
+async function processOne(db: Db, sub: DueSubscription, now: Date, timing: Timing, summary: CycleSummary) {
+  if (isWaiting(sub, now, timing.retryDays)) {
+    summary.skipped += 1;
+    if (
+      !sub.readOnlyAt &&
+      sub.paymentFailedAt &&
+      (await pauseIfGraceEnded(db, sub.orgId, sub.paymentFailedAt, now, timing.graceDays))
+    ) {
+      summary.readOnly += 1;
+    }
+    return;
+  }
+  if (!isRegistered(sub.provider)) {
+    summary.errors += 1;
+    console.error(`[billing] organisation ${sub.orgId} is on provider "${sub.provider}", which is not set up here`);
+    return;
+  }
+  const outcome = await renewSubscription(db, sub.orgId, now);
+  if (outcome.ok) {
+    summary.renewed += 1;
+  } else if (outcome.declined) {
+    summary.failed += 1;
+    if (await handleDecline(db, sub.orgId, outcome.reason, now, timing)) summary.readOnly += 1;
+  } else {
+    summary.skipped += 1;
+  }
+}
+
+/**
+ * The daily billing run. Charges every subscription whose period has ended; a declined charge is tried again on the
+ * staff-set retry days; when the grace period ends unpaid the organisation becomes read-only and automatic tries stop.
+ * One organisation failing never stops the others. `options` limits the run to one organisation and can replace the staff-set retry and grace days.
+ */
+export async function runBillingCycle(db: Db, now: Date, options: CycleOptions = {}): Promise<CycleSummary> {
+  const summary: CycleSummary = { renewed: 0, failed: 0, readOnly: 0, skipped: 0, errors: 0 };
+  // The lock lives as long as this transaction. A second run that starts meanwhile does nothing, because it would work from
+  // a list taken before the first run's charges and charge a declined organisation again.
+  await db.transaction(async (lock) => {
+    if (await tryBillingRunLock(lock, options.orgId ?? 'all')) await runDue(db, now, options, summary);
+  });
+  return summary;
+}
+
+async function runDue(db: Db, now: Date, options: CycleOptions, summary: CycleSummary): Promise<void> {
+  const pricing = await getPricing(db);
+  const timing = {
+    retryDays: options.retryDays ?? pricing.paymentRetryDays,
+    graceDays: options.graceDays ?? pricing.paymentGraceDays,
+  };
+  for (const sub of await listDueSubscriptions(db, now, options.orgId)) {
+    try {
+      await processOne(db, sub, now, timing, summary);
+    } catch (err) {
+      summary.errors += 1;
+      console.error(`[billing] the run failed for organisation ${sub.orgId}:`, err);
+    }
+  }
+}

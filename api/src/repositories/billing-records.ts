@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, lte, sql } from 'drizzle-orm';
 import { billingCustomers, billingEvents, billingMethodUpdates, invoices, orgs, subscriptions } from '../db/index.js';
 import type { Db } from '../db/index.js';
 import type { Tx } from './credit-wallets.js';
@@ -167,4 +167,66 @@ export async function hasSeenBillingEvent(db: Db, provider: string, eventId: str
     .where(and(eq(billingEvents.provider, provider), eq(billingEvents.eventId, eventId)))
     .limit(1);
   return row !== undefined;
+}
+
+/** Takes the billing-run lock until the transaction ends. False when another run holds it. */
+export async function tryBillingRunLock(tx: Tx, scope: string): Promise<boolean> {
+  const rows = await tx.execute(sql`select pg_try_advisory_xact_lock(hashtext(${`billing-run:${scope}`})) as got`);
+  return (rows as unknown as Array<{ got: boolean }>)[0]?.got === true;
+}
+
+export type DueSubscription = {
+  orgId: string;
+  provider: string;
+  paymentFailedAt: Date | null;
+  paymentFailureCount: number;
+  readOnlyAt: Date | null;
+};
+
+/** Active subscriptions whose period has ended, with where their organisation stands on payment. */
+export async function listDueSubscriptions(db: Db, now: Date, orgId?: string): Promise<DueSubscription[]> {
+  return db
+    .select({
+      orgId: subscriptions.orgId,
+      provider: subscriptions.provider,
+      paymentFailedAt: orgs.paymentFailedAt,
+      paymentFailureCount: orgs.paymentFailureCount,
+      readOnlyAt: orgs.readOnlyAt,
+    })
+    .from(subscriptions)
+    .innerJoin(orgs, eq(orgs.id, subscriptions.orgId))
+    .where(
+      and(
+        eq(subscriptions.status, 'active'),
+        lte(subscriptions.periodEnd, now),
+        orgId ? eq(subscriptions.orgId, orgId) : undefined,
+      ),
+    );
+}
+
+/** Counts one more failed charge; the first failure starts the grace period. */
+export async function recordPaymentFailure(
+  db: Db,
+  orgId: string,
+  now: Date,
+): Promise<{ failedAt: Date; count: number }> {
+  const [row] = await db
+    .update(orgs)
+    .set({
+      paymentFailedAt: sql`COALESCE(${orgs.paymentFailedAt}, ${now.toISOString()}::timestamptz)`,
+      paymentFailureCount: sql`${orgs.paymentFailureCount} + 1`,
+    })
+    .where(eq(orgs.id, orgId))
+    .returning({ failedAt: orgs.paymentFailedAt, count: orgs.paymentFailureCount });
+  return { failedAt: row?.failedAt ?? now, count: row?.count ?? 1 };
+}
+
+/** True when this call made the organisation read-only, false when it already was. */
+export async function markOrgReadOnly(db: Db, orgId: string, now: Date): Promise<boolean> {
+  const changed = await db
+    .update(orgs)
+    .set({ readOnlyAt: now })
+    .where(and(eq(orgs.id, orgId), isNull(orgs.readOnlyAt)))
+    .returning({ id: orgs.id });
+  return changed.length > 0;
 }

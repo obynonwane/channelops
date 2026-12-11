@@ -1,5 +1,16 @@
 import { defineConfig } from 'vitest/config';
 
+// These files write system_settings rows that other files read, so they run one at a time.
+const SETTINGS_FILES = [
+  'src/__tests__/admin-credit-settings.test.ts',
+  'src/__tests__/admin-staff-actions.test.ts',
+  'src/__tests__/auth-signup.test.ts',
+  'src/__tests__/billing-charges.test.ts',
+  'src/__tests__/billing-core.test.ts',
+  'src/__tests__/send-credits.test.ts',
+  'src/__tests__/system-settings-db-read.test.ts',
+];
+
 export default defineConfig({
   test: {
     globals: true,
@@ -7,7 +18,16 @@ export default defineConfig({
     testTimeout: 30_000,
     hookTimeout: 30_000,
     sequence: { concurrent: false },
-    include: ['src/__tests__/**/*.test.ts'],
     setupFiles: ['./src/__tests__/setup.ts'],
+    projects: [
+      {
+        extends: true,
+        test: { name: 'settings', include: SETTINGS_FILES, fileParallelism: false },
+      },
+      {
+        extends: true,
+        test: { name: 'default', include: ['src/__tests__/**/*.test.ts'], exclude: SETTINGS_FILES },
+      },
+    ],
   },
 });

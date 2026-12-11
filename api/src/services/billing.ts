@@ -154,16 +154,31 @@ export async function settlePaidInvoice(tx: Tx, invoice: Invoice, providerPaymen
   }
 }
 
-export type ChargeOutcome = { ok: true; chargedCents: number } | { ok: false; reason: string };
+/** `declined` is set when the customer's payment failed, not when a charge was skipped or is still being processed. */
+export type ChargeOutcome = { ok: true; chargedCents: number } | { ok: false; reason: string; declined?: true };
+
+function providerOrNull(name: string) {
+  try {
+    return getProvider(name);
+  } catch {
+    return null;
+  }
+}
 
 /** Charges the saved method for an invoice. A failed charge is recorded; a pending one is left for the webhook. */
 async function chargeInvoice(db: Db, sub: Subscription, invoice: Invoice): Promise<ChargeOutcome> {
   const customer = await findBillingCustomer(db, { orgId: sub.orgId, provider: sub.provider });
   if (!customer?.methodRef) {
     await markInvoiceFailed(db, invoice.id, 'No saved payment method');
-    return { ok: false, reason: 'No saved payment method' };
+    return { ok: false, reason: 'No saved payment method', declined: true };
   }
-  const result = await getProvider(sub.provider).chargeSavedMethod({
+  const provider = providerOrNull(sub.provider);
+  if (!provider) {
+    const reason = 'The payment provider is not available';
+    await markInvoiceFailed(db, invoice.id, reason);
+    return { ok: false, reason };
+  }
+  const result = await provider.chargeSavedMethod({
     reference: invoice.reference,
     amountCents: invoice.amountCents,
     customerRef: customer.customerRef,
@@ -176,7 +191,7 @@ async function chargeInvoice(db: Db, sub: Subscription, invoice: Invoice): Promi
   if (result.status === 'pending') return { ok: false, reason: 'The payment is still being processed' };
   const reason = result.reason ?? 'The payment was declined';
   await markInvoiceFailed(db, invoice.id, reason);
-  return { ok: false, reason };
+  return { ok: false, reason, declined: true };
 }
 
 type Planned = { sub: Subscription; invoice: Invoice } | { skip: ChargeOutcome };

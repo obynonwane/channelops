@@ -10,4 +10,5 @@ regexes = [
   '''abcdef12345[67]''',
   '''test-secret-32-chars-long-enough''',
   '''re_test_123456789''',
+  '''3001/internal/billing/run''',
 ]

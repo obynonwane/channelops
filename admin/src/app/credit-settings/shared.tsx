@@ -8,6 +8,7 @@ export type Settings = {
     seatPriceCents: number;
     annualDiscountMonths: number;
     paymentGraceDays: number;
+    paymentRetryDays: number[];
     alertLevels: number[];
     creditsEnforced: boolean;
   };
