@@ -121,15 +121,13 @@ describe('a read-only organisation sends nothing', () => {
 
   it('refuses to retry a failed delivery on any channel, Telegram included, and leaves it failed', async () => {
     for (const id of [channelId, telegramChannelId]) {
-      await db
-        .insert(deliveryLog)
-        .values({
-          announcementId: sentAnnouncementId,
-          channelId: id,
-          status: 'failed',
-          error: 'boom',
-          attemptCount: 3,
-        });
+      await db.insert(deliveryLog).values({
+        announcementId: sentAnnouncementId,
+        channelId: id,
+        status: 'failed',
+        error: 'boom',
+        attemptCount: 3,
+      });
       await expectRefused(org.call('POST', `/api/announcements/${sentAnnouncementId}/deliveries/${id}/retry`));
       const row = await db.query.deliveryLog.findFirst({
         where: and(eq(deliveryLog.announcementId, sentAnnouncementId), eq(deliveryLog.channelId, id)),
