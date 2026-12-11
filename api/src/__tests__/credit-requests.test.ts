@@ -13,7 +13,7 @@ vi.mock('../services/mailer.js', () => ({
   }),
 }));
 
-type RequestRow = { id: string; status: string; amount: number; approvedAmount: number | null; type: string };
+type RequestRow = { id: string; status: string; amount: number; approvedAmount: number | null; creditType: string };
 type Listing = { pendingCount: number; requests: RequestRow[] };
 
 let org: TestOrg;
@@ -76,6 +76,15 @@ describe('asking for credits', () => {
     await db.delete(notificationPreferences).where(eq(notificationPreferences.userId, admin.userId));
   });
 
+  it('allows one waiting request per person and credit type', async () => {
+    const again = await ask(ann, 4);
+    expect(again.status).toBe(409);
+    expect(((await again.json()) as { error: string }).error).toMatch(/already have a request/i);
+    expect((await ask(ann, 4, 'email')).status).toBe(201);
+    const [email] = (await listFor(ann)).requests.filter((r) => r.creditType === 'email');
+    await org.call('POST', `/api/credits/requests/${email?.id}/decline`, {});
+  });
+
   it('refuses an amount that is not a whole number above zero and an unknown credit type', async () => {
     expect((await ask(ann, 0)).status).toBe(400);
     expect((await ask(ann, 2.5)).status).toBe(400);
@@ -85,9 +94,9 @@ describe('asking for credits', () => {
   it('shows an admin the count and every request, and a member only their own', async () => {
     const asAdmin = await listFor(org);
     expect(asAdmin.pendingCount).toBe(2);
-    expect(asAdmin.requests).toHaveLength(2);
+    expect(asAdmin.requests).toHaveLength(3);
     const asAnn = await listFor(ann);
-    expect(asAnn.requests).toHaveLength(1);
+    expect(asAnn.requests).toHaveLength(2);
     expect(asAnn.pendingCount).toBe(1);
   });
 });
@@ -130,8 +139,19 @@ describe('deciding a request', () => {
     const created = (await (await ask(ann, 900)).json()) as { request: RequestRow };
     const res = await org.call('POST', `/api/credits/requests/${created.request.id}/approve`, {});
     expect(res.status).toBe(409);
-    expect(((await res.json()) as { error: string }).error).toMatch(/reserve has 37.*short by 863/i);
+    expect(((await res.json()) as { error: string }).error).toMatch(/hold 37.*short by 863/i);
     expect((await listFor(org)).requests.find((r) => r.id === created.request.id)?.status).toBe('pending');
+  });
+
+  it('says so when the person has left the team, and leaves the request to be declined', async () => {
+    const leaver = await addTestMember(org, 'request-leaver', 'space_operator');
+    const created = (await (await ask(leaver, 2)).json()) as { request: RequestRow };
+    await db.update(users).set({ deactivatedAt: new Date() }).where(eq(users.id, leaver.userId));
+    const res = await org.call('POST', `/api/credits/requests/${created.request.id}/approve`, {});
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as { error: string }).error).toMatch(/no longer on the team/i);
+    expect((await org.call('POST', `/api/credits/requests/${created.request.id}/decline`, {})).status).toBe(200);
+    await leaver.remove();
   });
 
   it('is for Org Owners and Org Admins only', async () => {

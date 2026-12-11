@@ -2,6 +2,7 @@ import type { Db } from '../db/index.js';
 import type { CreditType } from '../lib/credit-types.js';
 import {
   countPendingRequests,
+  hasPendingRequest,
   insertCreditRequest,
   listCreditRequests,
   lockCreditRequest,
@@ -15,10 +16,19 @@ import { moveFromReserve } from './credit-transfers.js';
 
 const LIST_LIMIT = 50;
 
+export class PendingRequestError extends Error {
+  constructor() {
+    super('You already have a request for these credits waiting for an answer');
+  }
+}
+
 export async function createCreditRequest(
   db: Db,
   input: { orgId: string; userId: string; type: CreditType; amount: number; note: string | null },
 ): Promise<CreditRequest> {
+  if (await hasPendingRequest(db, input)) {
+    throw new PendingRequestError();
+  }
   const created = await insertCreditRequest(db, {
     orgId: input.orgId,
     requesterUserId: input.userId,
@@ -69,7 +79,12 @@ export async function approveRequest(db: Db, decision: Decision & { amount?: num
       toUserId: found.requesterUserId,
       reference: `request:${found.id}`,
     });
-    if (!moved.ok) return moved;
+    if (!moved.ok) {
+      const gone = moved.status === 404;
+      return gone
+        ? { ok: false, status: 409, error: 'This person is no longer on the team. Decline the request.' }
+        : moved;
+    }
     await markCreditRequestDecided(
       tx,
       { orgId: decision.orgId, id: found.id },

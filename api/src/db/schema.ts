@@ -611,7 +611,10 @@ export const notificationPreferences = pgTable('notification_preferences', {
   orgId: uuid('org_id')
     .notNull()
     .references(() => orgs.id, { onDelete: 'cascade' }),
-  emailOn: jsonb('email_on').$type<string[]>().notNull().default(['send_failed', 'channel_disconnected']),
+  emailOn: jsonb('email_on')
+    .$type<string[]>()
+    .notNull()
+    .default(['send_failed', 'channel_disconnected', 'credit_request']),
   slackOn: jsonb('slack_on').$type<string[]>().notNull().default([]),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });

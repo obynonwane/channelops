@@ -6,7 +6,13 @@ import { CREDIT_TYPES } from '../lib/credit-types.js';
 import { isOrgAdmin } from '../lib/space-access.js';
 import { requireOrgAdmin } from '../middleware/space-access.js';
 import { orgContext } from '../middleware/org-context.js';
-import { approveRequest, createCreditRequest, declineRequest, listRequests } from '../services/credit-requests.js';
+import {
+  approveRequest,
+  createCreditRequest,
+  declineRequest,
+  listRequests,
+  PendingRequestError,
+} from '../services/credit-requests.js';
 import type { HonoEnv } from '../hono-types.js';
 
 export const creditRequestsRoute = new Hono<HonoEnv>();
@@ -24,14 +30,19 @@ const approveSchema = z.object({ amount: z.number().int().positive().max(1_000_0
 // POST /api/credits/requests — anyone on the team asks for credits
 creditRequestsRoute.post('/', zValidator('json', askSchema), async (c) => {
   const body = c.req.valid('json');
-  const request = await createCreditRequest(getDb(), {
-    orgId: c.get('orgId'),
-    userId: c.get('userId'),
-    type: body.type,
-    amount: body.amount,
-    note: body.note || null,
-  });
-  return c.json({ request }, 201);
+  try {
+    const request = await createCreditRequest(getDb(), {
+      orgId: c.get('orgId'),
+      userId: c.get('userId'),
+      type: body.type,
+      amount: body.amount,
+      note: body.note || null,
+    });
+    return c.json({ request }, 201);
+  } catch (err) {
+    if (err instanceof PendingRequestError) return c.json({ error: err.message }, 409);
+    throw err;
+  }
 });
 
 // GET /api/credits/requests — an Org Owner or Org Admin sees every request and the pending count; others see their own

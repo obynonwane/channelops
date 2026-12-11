@@ -83,7 +83,7 @@ describe('POST /api/credits/transfers: reserve to a person', () => {
   it('refuses when the reserve is short and changes nothing', async () => {
     const res = await org.call('POST', '/api/credits/transfers', fromReserve(ann.userId, 500));
     expect(res.status).toBe(409);
-    expect(((await res.json()) as { error: string }).error).toMatch(/reserve has 25.*short by 475/i);
+    expect(((await res.json()) as { error: string }).error).toMatch(/hold 25.*short by 475/i);
     expect(await getWallet(db, org.orgId, null, 'sms')).toEqual({ allowance: 0, topup: 25 });
   });
 
@@ -158,6 +158,16 @@ describe('POST /api/credits/transfers: allowance between people', () => {
     const res = await org.call('POST', '/api/credits/transfers', allowance(ann.userId, bob.userId, 1));
     expect(res.status).toBe(409);
     expect(((await res.json()) as { error: string }).error).toMatch(/different day/i);
+  });
+
+  it('keeps the other person own period: an empty wallet that is still in a different period is refused', async () => {
+    await setPeriodEnd(bob.userId, new Date(PERIOD_END.getTime() + 2 * 24 * 3600 * 1000));
+    await db
+      .update(creditWallets)
+      .set({ allowanceBalance: 0 })
+      .where(and(eq(creditWallets.userId, bob.userId), eq(creditWallets.creditType, 'sms')));
+    const res = await org.call('POST', '/api/credits/transfers', allowance(ann.userId, bob.userId, 1));
+    expect(res.status).toBe(409);
   });
 
   it('refuses allowance that has already expired', async () => {

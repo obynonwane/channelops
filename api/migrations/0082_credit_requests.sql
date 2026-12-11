@@ -18,5 +18,15 @@ CREATE TABLE credit_requests (
 CREATE INDEX credit_requests_org_status_idx ON credit_requests (org_id, status, created_at DESC);
 CREATE INDEX credit_requests_requester_idx ON credit_requests (requester_user_id);
 
+-- Admins who already saved notification preferences get the new event on, as the page says it is on by default.
+UPDATE notification_preferences
+   SET email_on = email_on || '["credit_request"]'::jsonb
+ WHERE NOT (email_on ? 'credit_request');
+ALTER TABLE notification_preferences
+  ALTER COLUMN email_on SET DEFAULT '["send_failed", "channel_disconnected", "credit_request"]'::jsonb;
+
 -- DOWN
+ALTER TABLE notification_preferences
+  ALTER COLUMN email_on SET DEFAULT '["send_failed", "channel_disconnected"]'::jsonb;
+UPDATE notification_preferences SET email_on = email_on - 'credit_request';
 DROP TABLE IF EXISTS credit_requests;

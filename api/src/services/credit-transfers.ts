@@ -50,7 +50,7 @@ export async function moveFromReserve(db: Db | Tx, move: Move & { toUserId: stri
     if (reserve.topupBalance < move.amount) {
       return refuse(
         409,
-        `The reserve has ${reserve.topupBalance} ${move.type} credits, short by ${move.amount - reserve.topupBalance}. Buy a pack to add more.`,
+        `The team's shared credits hold ${reserve.topupBalance} ${move.type} credits, short by ${move.amount - reserve.topupBalance}.`,
       );
     }
     const person = await lockOrCreateWallet(tx, { orgId: move.orgId, userId: move.toUserId, type: move.type });
@@ -100,8 +100,9 @@ function allowanceBlock(from: CreditWallet, to: CreditWallet, amount: number): s
   if (from.allowanceBalance < amount) {
     return `That person has ${from.allowanceBalance} unspent allowance credits. Only allowance can be moved, not credits that were bought.`;
   }
-  const differs = (to.allowancePeriodEnd?.getTime() ?? null) !== (end?.getTime() ?? null);
-  if (to.allowanceBalance > 0 && differs) {
+  const receiverEnd = to.allowancePeriodEnd;
+  const receiverLive = receiverEnd !== null && receiverEnd.getTime() > Date.now();
+  if (receiverLive && receiverEnd.getTime() !== end?.getTime()) {
     return 'The other person has allowance that ends on a different day, so the two cannot be mixed';
   }
   return null;

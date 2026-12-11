@@ -73,3 +73,22 @@ export async function markCreditRequestDecided(
     .set({ ...decision, decidedAt: new Date() })
     .where(and(eq(creditRequests.id, scope.id), eq(creditRequests.orgId, scope.orgId)));
 }
+
+export async function hasPendingRequest(
+  db: Db,
+  scope: { orgId: string; userId: string; type: string },
+): Promise<boolean> {
+  const [row] = await db
+    .select({ id: creditRequests.id })
+    .from(creditRequests)
+    .where(
+      and(
+        eq(creditRequests.orgId, scope.orgId),
+        eq(creditRequests.requesterUserId, scope.userId),
+        eq(creditRequests.creditType, scope.type),
+        eq(creditRequests.status, 'pending'),
+      ),
+    )
+    .limit(1);
+  return row !== undefined;
+}
