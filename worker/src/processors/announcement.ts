@@ -58,6 +58,7 @@ import { trackLinks } from '../lib/link-tracking.js';
 import { telegramBotToken } from '../lib/telegram-token.js';
 import { sentUpdate } from '../lib/send-result.js';
 import { isReadOnly, stopForPayment } from '../lib/read-only.js';
+import { releaseHolds } from '../lib/credit-holds.js';
 import { chargeMessage, holdIfScheduled, settleFailedSend, type Charge } from '../lib/credit-spend.js';
 
 export type { DispatchJob };
@@ -151,6 +152,8 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
     }
     return;
   }
+
+  if (env === 'live') await releaseHolds(db, announcementId);
 
   const branding = {
     displayName: org?.displayName ?? null,

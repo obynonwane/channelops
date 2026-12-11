@@ -8,12 +8,14 @@ const h = vi.hoisted(() => ({
   sendEmail: vi.fn(),
   charge: vi.fn(),
   refund: vi.fn(),
+  release: vi.fn(),
   failed: vi.fn(),
   hold: vi.fn(),
 }));
 
 vi.mock('../senders/email.js', () => ({ sendEmailMessage: h.sendEmail }));
 vi.mock('../lib/held-sends.js', () => ({ holdForCredits: h.hold }));
+vi.mock('../lib/credit-holds.js', () => ({ releaseHolds: h.release }));
 vi.mock('../lib/channel-disconnect.js', () => ({ recordFailedSend: h.failed }));
 vi.mock('../services/mailer.js', () => ({ sendEmail: vi.fn().mockResolvedValue(undefined) }));
 vi.mock('../queues/index.js', () => ({ channelDispatchQueue: { add: vi.fn() } }));
@@ -114,6 +116,25 @@ describe('announcement send credits', () => {
     expect(h.charge.mock.calls[0]![1]).toMatchObject({ send: { payerUserId: 'payer-1' }, platform: 'email' });
     expect(h.sendEmail).toHaveBeenCalledTimes(1);
     expect(h.refund).not.toHaveBeenCalled();
+  });
+
+  it('gives back the credits set aside for a scheduled send before it pays for the first message', async () => {
+    arrangeChannels();
+    const order: string[] = [];
+    h.release.mockImplementation(async () => void order.push('release'));
+    h.charge.mockImplementation(async () => {
+      order.push('charge');
+      return { orgId: 'org-1', userId: 'payer-1', type: 'email', reference: 'r' };
+    });
+    await processAnnouncement({ announcementId: 'ann-1', env: 'live' } as never);
+    expect(h.release).toHaveBeenCalledWith(expect.anything(), 'ann-1');
+    expect(order).toEqual(['release', 'charge']);
+  });
+
+  it('sets nothing free for a test send, which is never set aside', async () => {
+    arrangeChannels();
+    await processAnnouncement({ announcementId: 'ann-1', env: 'test' } as never);
+    expect(h.release).not.toHaveBeenCalled();
   });
 
   it('refunds a message the provider failed to send', async () => {

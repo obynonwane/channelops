@@ -86,13 +86,13 @@ export async function grantCredits(db: Db | Tx, options: GrantOptions): Promise<
   });
 }
 
-export type SpendOptions = Owner & { amount: number; reference: string };
+export type SpendOptions = Owner & { amount: number; reference: string; reason?: 'spend' | 'hold' };
 
 /**
  * Spends from the monthly allowance first, then top-ups. Nothing changes when the wallet cannot cover the amount.
  * A reference that already has credits spent and not refunded is treated as paid, so a retried send is not charged twice.
  */
-export async function spendCredits(db: Db, options: SpendOptions): Promise<SpendResult> {
+export async function spendCredits(db: Db | Tx, options: SpendOptions): Promise<SpendResult> {
   assertWholeAmount(options.amount);
   return db.transaction(async (tx) => {
     const wallet = await lockWallet(tx, options);
@@ -105,7 +105,10 @@ export async function spendCredits(db: Db, options: SpendOptions): Promise<Spend
     const fromTopup = options.amount - fromAllowance;
     const after = { allowance: wallet.allowanceBalance - fromAllowance, topup: wallet.topupBalance - fromTopup };
     await setWalletBalances(tx, { orgId: wallet.orgId, walletId: wallet.id }, after);
-    await appendLedgerRows(tx, spendRows(wallet, { fromAllowance, fromTopup, after }, options.reference));
+    await appendLedgerRows(
+      tx,
+      spendRows(wallet, { fromAllowance, fromTopup, after }, options.reference, options.reason ?? 'spend'),
+    );
     return { ok: true };
   });
 }
@@ -119,8 +122,9 @@ function spendRows(
   wallet: CreditWallet,
   spent: { fromAllowance: number; fromTopup: number; after: { allowance: number; topup: number } },
   reference: string,
+  reason: 'spend' | 'hold',
 ): LedgerRow[] {
-  const why = { reason: 'spend' as const, reference };
+  const why = { reason, reference };
   const rows: LedgerRow[] = [];
   if (spent.fromAllowance > 0) {
     const change = {
@@ -137,13 +141,13 @@ function spendRows(
   return rows;
 }
 
-export type RefundOptions = Owner & { reference: string };
+export type RefundOptions = Owner & { reference: string; reason?: 'refund' | 'hold_release' };
 
 /**
  * Returns what a reference spent, to the buckets it came from. A second refund for the same reference returns nothing.
  * Allowance credits spent in an earlier period have expired and are not returned.
  */
-export async function refundCredits(db: Db, options: RefundOptions): Promise<{ refunded: number }> {
+export async function refundCredits(db: Db | Tx, options: RefundOptions): Promise<{ refunded: number }> {
   return db.transaction(async (tx) => {
     const wallet = await lockWallet(tx, options);
     if (!wallet) return { refunded: 0 };
@@ -166,7 +170,7 @@ export async function refundCredits(db: Db, options: RefundOptions): Promise<{ r
         after: after[group.bucket],
         periodEnd: group.periodEnd,
       };
-      rows.push(ledgerRow(wallet, change, { reason: 'refund', reference: options.reference }));
+      rows.push(ledgerRow(wallet, change, { reason: options.reason ?? 'refund', reference: options.reference }));
     }
     await setWalletBalances(tx, { orgId: wallet.orgId, walletId: wallet.id }, after);
     await appendLedgerRows(tx, rows);

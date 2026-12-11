@@ -27,7 +27,7 @@ async function outstanding(tx: Reader, wallet: Wallet, reference: string) {
         eq(creditLedger.orgId, wallet.orgId),
         eq(creditLedger.walletId, wallet.id),
         eq(creditLedger.reference, reference),
-        inArray(creditLedger.reason, ['spend', 'refund']),
+        inArray(creditLedger.reason, ['spend', 'refund', 'hold', 'hold_release']),
       ),
     )
     .groupBy(creditLedger.bucket, creditLedger.allowancePeriodEnd);
@@ -93,7 +93,10 @@ export async function spendCredits(db: Db, owner: Owner & { amount: number; refe
 }
 
 /** Returns what a reference spent, to the buckets it came from. Allowance credits from an earlier period have expired and stay spent. */
-export async function refundCredits(db: Db, owner: Owner & { reference: string }): Promise<void> {
+export async function refundCredits(
+  db: Db,
+  owner: Owner & { reference: string; reason?: 'refund' | 'hold_release' },
+): Promise<void> {
   await db.transaction(async (tx) => {
     const wallet = await lock(tx, owner);
     if (!wallet) return;
@@ -106,7 +109,7 @@ export async function refundCredits(db: Db, owner: Owner & { reference: string }
       return ledgerRow(
         wallet,
         { bucket: g.bucket, amount: g.outstanding, after: after[g.bucket], periodEnd: g.periodEnd },
-        'refund',
+        owner.reason ?? 'refund',
         owner.reference,
       );
     });

@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { app } from '../app.js';
 
 const reset = vi.hoisted(() => vi.fn());
+const sweep = vi.hoisted(() => vi.fn());
+vi.mock('../services/credit-holds.js', () => ({ releaseOrphanedHolds: sweep }));
 vi.mock('../services/allowance.js', async (original) => ({
   ...(await original<typeof import('../services/allowance.js')>()),
   resetDueAllowances: reset,
@@ -19,6 +21,7 @@ const run = (token?: string) =>
 afterEach(() => {
   vi.unstubAllEnvs();
   reset.mockReset();
+  sweep.mockReset();
 });
 
 describe('POST /internal/credits/reset', () => {
@@ -39,8 +42,9 @@ describe('POST /internal/credits/reset', () => {
     vi.stubEnv('INTERNAL_JOB_TOKEN', 'job-secret-for-tests');
     const summary = { reset: 3, created: 1, errors: 0 };
     reset.mockResolvedValue(summary);
+    sweep.mockResolvedValue(2);
     const res = await run('job-secret-for-tests');
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual(summary);
+    expect(await res.json()).toEqual({ ...summary, holdsReleased: 2 });
   });
 });
