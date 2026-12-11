@@ -32,7 +32,6 @@ import {
   announcements,
   announcementAcks,
   platformConnections,
-  smsCreditAccounts,
   variants,
   getSystemSetting,
 } from '../db/index.js';

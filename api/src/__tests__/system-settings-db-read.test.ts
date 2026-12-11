@@ -10,17 +10,7 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { app } from '../app.js';
 import { getDb } from '../database.js';
-import {
-  systemSettings,
-  planConfigs,
-  baUser,
-  baSession,
-  users,
-  orgs,
-  spaces,
-  spaceMembers,
-  viberCreditAccounts,
-} from '../db/index.js';
+import { systemSettings, baUser, baSession, users, orgs, spaces, spaceMembers } from '../db/index.js';
 import { eq } from 'drizzle-orm';
 
 vi.mock('../queues.js', () => ({
@@ -57,7 +47,6 @@ afterAll(async () => {
   const db = getDb();
   const appUser = await db.query.users.findFirst({ where: eq(users.id, createdUserId) });
   if (appUser?.orgId) {
-    await db.delete(viberCreditAccounts).where(eq(viberCreditAccounts.orgId, appUser.orgId));
     await db.delete(spaceMembers).where(eq(spaceMembers.userId, createdUserId));
     await db.delete(spaces).where(eq(spaces.orgId, appUser.orgId));
     await db.delete(users).where(eq(users.orgId, appUser.orgId));
@@ -180,125 +169,7 @@ describe('email_overage_rate — DB value is authoritative', () => {
   });
 });
 
-// ─── 4. plan_configs — new credit columns seeded ─────────────────────────────
-
-describe('plan_configs — credit allocation columns from migration 0066', () => {
-  it('starter plan has 500 credits for all channels', async () => {
-    const db = getDb();
-    const [row] = await db
-      .select({
-        sms: planConfigs.smsCreditMonthly,
-        wa: planConfigs.whatsappCreditMonthly,
-        line: planConfigs.lineCreditMonthly,
-        viber: planConfigs.viberCreditMonthly,
-      })
-      .from(planConfigs)
-      .where(eq(planConfigs.plan, 'starter'));
-    expect(row?.sms).toBe(500);
-    expect(row?.wa).toBe(500);
-    expect(row?.line).toBe(500);
-    expect(row?.viber).toBe(500);
-  });
-
-  it('pro plan has 2000 credits per channel', async () => {
-    const db = getDb();
-    const [row] = await db
-      .select({
-        sms: planConfigs.smsCreditMonthly,
-        wa: planConfigs.whatsappCreditMonthly,
-        viber: planConfigs.viberCreditMonthly,
-      })
-      .from(planConfigs)
-      .where(eq(planConfigs.plan, 'pro'));
-    expect(row?.sms).toBe(2000);
-    expect(row?.wa).toBe(2000);
-    expect(row?.viber).toBe(2000);
-  });
-
-  it('growth plan has 5000 credits per channel', async () => {
-    const db = getDb();
-    const [row] = await db
-      .select({ sms: planConfigs.smsCreditMonthly })
-      .from(planConfigs)
-      .where(eq(planConfigs.plan, 'growth'));
-    expect(row?.sms).toBe(5000);
-  });
-
-  it('scale plan has 15000 credits per channel', async () => {
-    const db = getDb();
-    const [row] = await db
-      .select({ sms: planConfigs.smsCreditMonthly })
-      .from(planConfigs)
-      .where(eq(planConfigs.plan, 'scale'));
-    expect(row?.sms).toBe(15000);
-  });
-});
-
-// ─── 5. plan_configs — SMS reservation costs ──────────────────────────────────
-
-describe('plan_configs — SMS reservation costs from migration 0066', () => {
-  const PLANS = ['starter', 'pro', 'growth', 'scale'] as const;
-
-  for (const plan of PLANS) {
-    it(`${plan} plan has correct reservation costs (45 / 80 / 150)`, async () => {
-      const db = getDb();
-      const [row] = await db
-        .select({
-          cost3mo: planConfigs.smsReservationCost3mo,
-          cost6mo: planConfigs.smsReservationCost6mo,
-          cost12mo: planConfigs.smsReservationCost12mo,
-        })
-        .from(planConfigs)
-        .where(eq(planConfigs.plan, plan));
-      expect(row?.cost3mo, `${plan}.cost3mo`).toBe(45);
-      expect(row?.cost6mo, `${plan}.cost6mo`).toBe(80);
-      expect(row?.cost12mo, `${plan}.cost12mo`).toBe(150);
-    });
-  }
-});
-
-// ─── 6. plan_configs — billing prices and annual discount ─────────────────────
-
-describe('plan_configs — billing prices and annual_discount_months', () => {
-  it('all plans have monthly_price_cents > 0 and annual_discount_months > 0', async () => {
-    const db = getDb();
-    const rows = await db
-      .select({
-        plan: planConfigs.plan,
-        monthly: planConfigs.monthlyPriceCents,
-        annualMonths: planConfigs.annualDiscountMonths,
-      })
-      .from(planConfigs)
-      .where(eq(planConfigs.plan, 'starter'));
-    // starter specifically
-    expect(rows.length).toBeGreaterThan(0);
-    for (const r of rows) {
-      expect(r.monthly, `${r.plan} monthly price must be > 0`).toBeGreaterThan(0);
-      expect(r.annualMonths, `${r.plan} annual months must be > 0`).toBeGreaterThan(0);
-    }
-  });
-
-  it('starter monthly_price_cents is 9900', async () => {
-    const db = getDb();
-    const [row] = await db
-      .select({ monthly: planConfigs.monthlyPriceCents, annualMonths: planConfigs.annualDiscountMonths })
-      .from(planConfigs)
-      .where(eq(planConfigs.plan, 'starter'));
-    expect(row?.monthly).toBe(9900);
-    expect(row?.annualMonths).toBe(10);
-  });
-
-  it('pro monthly_price_cents is 19900', async () => {
-    const db = getDb();
-    const [row] = await db
-      .select({ monthly: planConfigs.monthlyPriceCents })
-      .from(planConfigs)
-      .where(eq(planConfigs.plan, 'pro'));
-    expect(row?.monthly).toBe(19900);
-  });
-});
-
-// ─── 7. line credit settings — DB values ─────────────────────────────────────
+// ─── 4. line credit settings — DB values ─────────────────────────────────────
 
 describe('line credit settings — DB values', () => {
   it('line_free_monthly_quota is 500 from DB', async () => {
@@ -320,7 +191,7 @@ describe('line credit settings — DB values', () => {
   });
 });
 
-// ─── 8. retry / circuit-breaker settings ─────────────────────────────────────
+// ─── 5. retry / circuit-breaker settings ─────────────────────────────────────
 
 describe('worker retry / circuit-breaker settings — DB values', () => {
   it('max_announcement_attempts is 5', async () => {

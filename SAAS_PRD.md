@@ -6792,30 +6792,13 @@ Enterprise BYOK available.
 
 ### 14.4 Implementation
 
-- Stripe Subscriptions + Stripe Meters (AI, SMS, email volume)
-- Annual billing via Stripe — invoice-based option available for Enterprise
-- In-app prompts at 80% of any quota
-
-**Usage dashboard (Settings → Usage):**
-
-```
-Current billing period: 1 Nov – 30 Nov 2024
-
-  Channels                   38 / 40    ████████████████████░░  95%  ⚠
-  Broadcasts                 187 / 250  ███████████████░░░░░░░  75%
-  AI classifications      21,400 / 30,000  █████████████████░░░  71%
-  Email sends              4,200 / 10,000  ██████████░░░░░░░░░░  42%
-  SMS messages               312         ($3.12 at $0.01/msg)
-  WhatsApp (Twilio cost)     —           (absorbed into plan)
-
-  Overage charges this period:  $0.00
-  Estimated end-of-period:      $0.00
-
-[Upgrade to Growth →]  ← shown when any quota is above 80%
-```
-
-Usage is refreshed every 5 minutes from Stripe Meters. Overages appear as
-line items on the next invoice with a per-unit breakdown.
+- Billing is owned by ChannelOps (seats, renewals, credits, grace period). A payment provider only takes the payment,
+  through the `PaymentProvider` interface (ADR 0021). The first adapter is Flutterwave.
+- Annual billing is the same plan with the discount months set by staff. An invoice-based option is available for Enterprise.
+- Settings → Billing shows the plan, the seats, the next renewal, the payment method and the invoices
+  (`GET /api/subscription`, `GET /api/subscription/invoices`).
+- Settings → Credits shows each credit wallet for the signed-in person and the org reserve (`GET /api/credits`).
+  Low-balance alerts fire at the levels staff set.
 
 ---
 
@@ -6837,7 +6820,7 @@ take it down.
 | Layer                    | Single-tenant (current) | SaaS                                                         |
 | ------------------------ | ----------------------- | ------------------------------------------------------------ |
 | DB                       | SQLite                  | Postgres + RLS + PgBouncer                                   |
-| Plan limits              | Hardcoded constants     | `plan_configs` table — editable via admin panel              |
+| Plan limits              | Hardcoded constants     | One seat plan; price, allowances and credit rates are settings staff edit in the admin app |
 | Secrets                  | `.env`                  | AWS Secrets Manager                                          |
 | Scheduler                | Single process          | BullMQ + Redis, per-platform rate limiting                   |
 | Auth                     | Cookie session          | Better Auth (self-hosted, open-source) — sessions, MFA (TOTP), SSO (SAML/OIDC), API keys, org membership |
@@ -6856,7 +6839,7 @@ take it down.
 | Channels                 | `targets.toml`          | DB-backed + partner entity + auto-tagger + health monitor    |
 | Spaces                   | None                    | Isolated operational contexts within an org; per-Space roles, channels, approval chains, analytics |
 | Seats                    | None                    | Flat per-org seat cap per tier; enforced via DB, not code constants |
-| Plan limits              | Hardcoded               | DB-driven via `plan_configs` table; all limits editable in admin panel without deploy |
+| Plan limits              | Hardcoded               | Seats and credits are the only limits; both are settings staff edit in the admin app, no deploy |
 | Branding                 | None                    | Display name + logo (Growth+), full branded infra (Enterprise) |
 | Approval flow            | None                    | Operator → Admin → Send (optional per Space)                 |
 | Acknowledgment           | None                    | Per-announcement ack config + partner-level tracking + auto follow-up scheduler |
@@ -7059,7 +7042,7 @@ without the constraints of the Next.js runtime.
 | Auth             | Better Auth              | Self-hosted, open-source (MIT). Sessions, MFA (TOTP + backup codes), SSO (SAML/OIDC for Enterprise), org membership, invite flows. Runs on our infrastructure — no third party holds user credentials. |
 | ORM              | Drizzle ORM              | TypeScript-first, SQL-close, fast. No magic — queries are readable      |
 | Job queue        | BullMQ + Redis           | Scheduled announcements, reminder fire-and-retry, ack polling, AI jobs. Dead-letter queues and per-platform rate limiting built in |
-| Payments         | Stripe                   | Billing tiers, seat metering, trial management, usage-based overages    |
+| Payments         | `PaymentProvider` interface (Flutterwave first) | ChannelOps owns seats, renewals and credits; the provider only takes payments (ADR 0021) |
 | Email            | Resend                   | Invite emails, approval notifications, scheduled PDF reports            |
 | Object storage   | Cloudflare R2            | Announcement attachments, exported reports. No egress fees              |
 | Platform SDK     | `@slack/web-api`         | Slack — existing, keep                                                  |
@@ -7596,7 +7579,7 @@ CREATE INDEX audit_log_actor_idx ON audit_log (actor_id, created_at DESC);
       - Cross-org analytics dashboard
       - Internal audit log (append-only, permanent retention)
       - Admin panel auth (separate credential store, MFA mandatory, IP allowlist)
-      - `plan_configs` and `org_plan_overrides` tables replace all hardcoded constants
+      - Plan limits and prices are settings staff edit, not hardcoded constants (the original `plan_configs` table was replaced by the seat plan, ADR 0020)
 
 ### Phase 2 — High-Reach Platforms + Reliability
 - [ ] Microsoft Teams: Bot Framework + pending-approval state + Adaptive Cards
@@ -7650,7 +7633,7 @@ CREATE INDEX audit_log_actor_idx ON audit_log (actor_id, created_at DESC);
 - [ ] Line: Messaging API + verified account + deep link + Flex Messages
 - [ ] Viber: Business API + deep link
 - [ ] Rocket.Chat: token connect + outgoing webhook
-- [ ] Stripe integration + metering (4-tier + per-resource overages)
+- [x] Payments through the `PaymentProvider` interface (Flutterwave) + credit wallets (replaces the Stripe four-tier plan, ADR 0020 and 0021)
 - [ ] BYOK (Anthropic API key) for Enterprise
 - [ ] Usage dashboard (channels, AI, email, SMS)
 - [ ] In-app upgrade prompts at quota limits
@@ -13195,27 +13178,14 @@ Admin → Orgs → Acme Corp → Billing
     AI overage:      0  ($0.00)
 
   Actions:
-  [Force plan change →]       change plan immediately (pro-rata)
-  [Issue credit →]            apply dollar credit to next invoice
-  [Waive overages →]          zero out this period's overage charges
-  [Add custom line item →]    add one-off charge or credit to next invoice
-  [View full Stripe record →] opens Stripe dashboard for this customer
-
-  ─── Issue credit ──────────────────────────────────────────────────────
-  Amount: [$  50.00  ]
-  Reason: [ Compensation for WhatsApp integration issue — 14 Nov 2025 ]
-  Apply to: ● Next invoice  ○ Specific invoice: [          ]
-  [Issue credit →]
+  [Force plan change →]       change plan immediately
+  [Gift credits →]            add credits to a wallet (Credit settings, audited)
 ```
 
-**Force plan change:** Moves the org to any plan immediately. Stripe prorates
-automatically. Used for: Enterprise contracts that start mid-cycle, emergency
+**Force plan change:** Moves the org to any plan immediately. The change takes
+effect at once. Used for: Enterprise contracts that start mid-cycle, emergency
 downgrades at customer request, correcting a plan that was set incorrectly at
 signup.
-
-**Waive overages:** Zeroes out all overage charges for the current billing period.
-Used for: goodwill gestures, support resolutions, cases where overages were caused
-by a ChannelOps bug. Requires a mandatory reason field (recorded in the audit log).
 
 ---
 
@@ -13487,28 +13457,10 @@ CREATE TABLE admin_users (
   deactivated_at TIMESTAMPTZ
 );
 
--- Plan tier configurations (replaces hardcoded constants)
-CREATE TABLE plan_configs (
-  id                      UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  tier                    TEXT NOT NULL UNIQUE,
-  -- 'trial' | 'starter' | 'pro' | 'growth' | 'scale' | 'enterprise'
-  channel_limit           INT,        -- NULL = unlimited
-  space_limit             INT,
-  seat_limit              INT,
-  broadcast_limit         INT,
-  ai_classification_limit INT,
-  agent_trigger_limit     INT,
-  whatsapp_conv_limit     INT,
-  email_send_limit        INT,
-  trial_days              INT,
-  data_retention_days     INT,
-  features                JSONB NOT NULL DEFAULT '{}',
-  -- {"saml_sso": true, "mcp_server": true, "agent_auto_approve": false, ...}
-  updated_by              UUID REFERENCES admin_users(id),
-  updated_at              TIMESTAMPTZ NOT NULL DEFAULT now()
-);
+-- Plan tier configurations were replaced by the seat plan (ADR 0020): price, allowances and credit rates live in
+-- system_settings, credit_rates, credit_packs and org_credit_overrides. The plan_configs table was dropped in migration 0092.
 
--- Per-org overrides (win over plan_configs)
+-- Per-org overrides
 CREATE TABLE org_plan_overrides (
   id                      UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   org_id                  UUID NOT NULL REFERENCES orgs(id),
@@ -13588,9 +13540,8 @@ CREATE TABLE admin_impersonation_sessions (
    returns 403 with `{"error": "write_blocked_during_impersonation"}`
 3. The page path is appended to `pages_viewed` on the session record
 
-Plan limits are read from `plan_configs` (joined with `org_plan_overrides` where
-applicable) on every request that checks a quota. There are no hardcoded constants
-for plan limits anywhere in the application code — all limits come from the DB.
+Seat and credit limits are read from settings (`system_settings`, `credit_rates`, `org_credit_overrides`) on every request
+that checks them. There are no hardcoded constants for them anywhere in the application code.
 
 ---
 
@@ -14978,68 +14929,25 @@ header and the approval panel.
 
 ---
 
-### 47.7 Platform Credit Systems
+### 47.7 Credits
 
-> Cross-reference: §5.6 mentions SMS credits. This section extends the spec to
-> all four platform credit systems.
+> Replaces the earlier per-platform credit accounts and the email usage cap (see §14.1 and ADR 0020).
 
-ChannelOps uses a credit model for platforms whose per-message costs are variable
-or carrier-dependent: **SMS, WhatsApp, Line, and Viber**. Each platform has an
-independent credit account per org.
-
-**Credit API endpoints:**
+Email, SMS, WhatsApp, Line, Viber and AI sends are paid in credits. Each seat has a wallet per credit type (a monthly
+allowance that expires, plus a top-up that never does), and the org has a reserve that admins buy into and move credits out
+of. Every change is a row in the append-only `credit_ledger`. Slack, Teams, Telegram and Discord sends use no credits.
 
 ```
-GET  /api/sms-credits        → { balance, cap, monthlyUsed, reservedNumbers, transactions }
-GET  /api/whatsapp-credits   → { balance, transactions }
-GET  /api/line-credits       → { balance, cap, monthlyUsed, transactions }
-GET  /api/viber-credits      → { balance, transactions }
+GET  /api/credits           → the signed-in person's wallets and, for owners and admins, the org reserve
+GET  /api/sms/number        → the team's SMS number, rental prices and shared SMS credits
 ```
 
-All four share the same response shape: `balance` (integer credits remaining),
-`transactions` (last 20, most recent first), and platform-specific fields.
+Staff set the credits one send costs (`credit_rates`, by type, country and category), the monthly allowance per seat, the
+packs, and whether credits are enforced (`credits_enforced`), in the admin app (Credit settings). A send that cannot be paid
+is refused with a plain message naming the missing credits; credits go back when the send fails before delivery.
 
-**Credit tiers (monthly allocation by plan):**
-
-| Plan     | SMS   | WhatsApp | Line   | Viber  |
-| -------- | ----- | -------- | ------ | ------ |
-| Starter  | 500   | 500      | 500    | 500    |
-| Standard | 2,000 | 2,000    | 2,000  | 2,000  |
-| Pro      | 5,000 | 5,000    | 5,000  | 5,000  |
-| Volume   | 15,000| 15,000   | 15,000 | 15,000 |
-
-Credits reset at billing cycle start. Overages are billed at the platform's
-overage rate. Purchasing additional credits: `POST /api/sms-credits/purchase`,
-`POST /api/whatsapp-credits/purchase`, etc.
-
-**DB tables:** `smsCreditAccounts`, `smsCreditTransactions`, `waCreditAccounts`,
-`waCreditTransactions`, `lineCreditAccounts`, `lineCreditTransactions`,
-`viberCreditAccounts`, `viberCreditTransactions`.
-
----
-
-### 47.8 Email Usage Tracking
-
-> New feature — not previously documented.
-
-Monthly email send volume is tracked against a plan cap. Operators can see their
-current usage, remaining capacity, and overage rate before they exceed the cap.
-
-**API** (session required):
-
-```
-GET /api/email-usage
-    → {
-        used: number,                            // sends this calendar month
-        cap: number,                             // plan monthly cap
-        remaining: number,                       // max(0, cap - used)
-        overageRatePerThousandCents: number      // cost in cents per 1,000 overage sends
-      }
-```
-
-Overage sends are charged automatically at the end of the billing cycle. No hard
-block is enforced — operators are notified (§9 event: `email_cap_approaching`) when
-usage reaches 80% of cap.
+**DB tables:** `credit_wallets`, `credit_ledger`, `credit_holds`, `credit_requests`, `credit_rates`, `credit_packs`,
+`org_credit_overrides`. The old per-platform account, transaction and country-rate tables were dropped in migration 0092.
 
 ---
 
