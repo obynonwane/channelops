@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { creditLedger, creditRates, creditWallets, systemSettings } from '../db/index.js';
+import { announcements, creditLedger, creditRates, creditWallets, systemSettings } from '../db/index.js';
 
 const anthropic = vi.hoisted(() => ({ create: vi.fn() }));
 vi.mock('@anthropic-ai/sdk', () => ({
@@ -12,6 +12,7 @@ vi.mock('@anthropic-ai/sdk', () => ({
 
 const { AiCreditsError, withAiCredits } = await import('../services/ai-credits.js');
 const { getWallet, grantCredits } = await import('../services/credits.js');
+const { formatForPlatforms } = await import('../services/formatter.js');
 const { removeTestOrg, signUpTestOrg } = await import('./helpers/test-org.js');
 import type { TestOrg } from './helpers/test-org.js';
 
@@ -152,5 +153,44 @@ describe('POST /api/ai/compose', () => {
     const res = await compose();
     expect(res.status).toBe(500);
     expect(await ai(org.userId)).toBe(10);
+  });
+});
+
+describe('formatting for several platforms', () => {
+  const payer = () => ({ db, orgId: org.orgId, userId: org.userId });
+
+  it('charges one price for the whole batch, not one per platform', async () => {
+    await give(org.userId, 10);
+    const results = await formatForPlatforms('Hello', 'Title', ['slack', 'telegram'], payer());
+    expect(results).toHaveLength(2);
+    expect(await ai(org.userId)).toBe(5);
+  });
+
+  it('refuses, with the plain message, when the payer cannot pay', async () => {
+    await give(org.userId, 1);
+    await expect(formatForPlatforms('Hello', 'Title', ['slack'], payer())).rejects.toBeInstanceOf(AiCreditsError);
+    expect(anthropic.create).not.toHaveBeenCalled();
+  });
+
+  it('gives the price back when the model formatted nothing, and returns the original text', async () => {
+    await give(org.userId, 10);
+    anthropic.create.mockRejectedValue(new Error('overloaded'));
+    const results = await formatForPlatforms('Hello', 'Title', ['slack', 'telegram'], payer());
+    expect(results.map((r) => r.text)).toEqual(['Hello', 'Hello']);
+    expect(await ai(org.userId)).toBe(10);
+  });
+});
+
+describe('POST /api/announcements/:id/lang-variants/translate', () => {
+  it('refuses with a plain message and does not call the model when the person has no AI credits', async () => {
+    const [a] = await db
+      .insert(announcements)
+      .values({ orgId: org.orgId, spaceId: org.spaceId, title: 'T', source: 'Hello', createdBy: org.userId })
+      .returning();
+    const res = await org.call('POST', `/api/announcements/${a!.id}/lang-variants/translate`, { targetLanguage: 'fr' });
+    expect(res.status).toBe(402);
+    expect(((await res.json()) as { error: string }).error).toMatch(/AI credits/);
+    expect(anthropic.create).not.toHaveBeenCalled();
+    await db.delete(announcements).where(eq(announcements.id, a!.id));
   });
 });

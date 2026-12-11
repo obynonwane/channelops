@@ -72,16 +72,16 @@ Return ONLY valid JSON: an array of objects, each with:
 If the announcement is good, return [].`;
 
   try {
-    const resp = await withAiCredits(db, { orgId, userId: c.get('userId') }, 'review', () =>
-      client.messages.create({
+    const suggestions = await withAiCredits(db, { orgId, userId: c.get('userId') }, 'review', async () => {
+      const resp = await client.messages.create({
         model,
         max_tokens: aiMaxTokens('review'),
         messages: [{ role: 'user', content: prompt }],
-      }),
-    );
-    const raw = resp.content[0]?.type === 'text' ? resp.content[0].text : '[]';
-    const jsonMatch = raw.match(/\[[\s\S]*\]/);
-    const suggestions = jsonMatch ? (JSON.parse(jsonMatch[0]) as unknown[]) : [];
+      });
+      const raw = resp.content[0]?.type === 'text' ? resp.content[0].text : '[]';
+      const jsonMatch = raw.match(/\[[\s\S]*\]/);
+      return jsonMatch ? (JSON.parse(jsonMatch[0]) as unknown[]) : [];
+    });
     return c.json({ suggestions });
   } catch (err) {
     if (err instanceof AiCreditsError) return c.json({ error: err.message }, 402);
@@ -165,6 +165,8 @@ aiRoute.post('/chat', zValidator('json', chatSchema), async (c) => {
   }
 });
 
+class EmptyAnswer extends Error {}
+
 // POST /api/ai/compose — draft or improve an announcement
 const composeSchema = z.object({
   mode: z.enum(['draft', 'improve']),
@@ -212,23 +214,26 @@ RULES:
   }
 
   try {
-    const resp = await withAiCredits(
+    const content = await withAiCredits(
       getDb(),
       { orgId: c.get('orgId') as string, userId: c.get('userId') },
       'assist',
-      () =>
-        client.messages.create({
+      async () => {
+        const resp = await client.messages.create({
           model,
           max_tokens: aiMaxTokens('assist'),
           messages: [{ role: 'user', content: prompt }],
-        }),
+        });
+        const block = resp.content[0];
+        const text = block?.type === 'text' ? block.text.trim() : '';
+        if (!text) throw new EmptyAnswer();
+        return text;
+      },
     );
-    const block = resp.content[0];
-    const content = block?.type === 'text' ? block.text.trim() : '';
-    if (!content) return c.json({ error: 'No content generated' }, 500);
     return c.json({ content });
   } catch (err) {
     if (err instanceof AiCreditsError) return c.json({ error: err.message }, 402);
+    if (err instanceof EmptyAnswer) return c.json({ error: 'No content generated' }, 500);
     return c.json({ error: `AI error: ${String(err)}` }, 500);
   }
 });

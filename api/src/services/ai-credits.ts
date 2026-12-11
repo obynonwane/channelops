@@ -32,7 +32,12 @@ export async function withAiCredits<T>(db: Db, payer: Payer, tier: AiTier, run: 
   try {
     return await run();
   } catch (err) {
-    await refundCredits(db, charge);
+    await refundCredits(db, charge).catch((refundErr: unknown) =>
+      console.error(
+        '[ai-credits] could not give credits back:',
+        refundErr instanceof Error ? refundErr.message : refundErr,
+      ),
+    );
     throw err;
   }
 }

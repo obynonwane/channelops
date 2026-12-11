@@ -80,16 +80,13 @@ export type FormatResult = {
   platform: Platform;
   text: string;
   payload: { title: string; text: string };
+  /** Set when the model could not be used and the text is the original. */
+  fellBack?: true;
 };
 
 export type FormatPayer = { db: Db; orgId: string; userId: string };
 
-export async function formatForPlatform(
-  source: string,
-  platform: Platform,
-  title: string,
-  payer?: FormatPayer,
-): Promise<FormatResult> {
+export async function formatForPlatform(source: string, platform: Platform, title: string): Promise<FormatResult> {
   const rules = PLATFORM_RULES[platform] ?? FALLBACK_RULES;
 
   const [formatModel, formatMaxTokensStr] = await Promise.all([
@@ -99,6 +96,7 @@ export async function formatForPlatform(
   const formatMaxTokens = parseInt(formatMaxTokensStr, 10) || 2048;
 
   let text = source;
+  let fellBack = true;
   try {
     const client = getClient();
     const call = () =>
@@ -117,24 +115,29 @@ Output ONLY the reformatted message text — no explanations, no code fences, no
           },
         ],
       });
-    const message = payer ? await withAiCredits(payer.db, payer, 'compose', call) : await call();
+    const message = await call();
     const textBlock = message.content.find((b) => b.type === 'text');
-    if (textBlock?.type === 'text') text = textBlock.text.trim();
+    if (textBlock?.type === 'text') {
+      text = textBlock.text.trim();
+      fellBack = false;
+    }
   } catch (err) {
-    // AI formatting failed, or the payer has no AI credits — fall back to plain source text rather than blocking the send.
+    // AI formatting failed — fall back to plain source text rather than crashing.
     console.error(`[formatter] AI format failed for ${platform}:`, err instanceof Error ? err.message : err);
   }
 
-  return {
-    platform,
-    text,
-    payload: { title, text },
-  };
+  return { platform, text, payload: { title, text }, ...(fellBack && { fellBack: true as const }) };
+}
+
+class NothingFormatted extends Error {
+  constructor(readonly results: FormatResult[]) {
+    super('The model formatted nothing');
+  }
 }
 
 /**
- * Format a message for all requested platforms in parallel.
- * Returns a map of platform → result.
+ * Format a message for all requested platforms in parallel. With a payer, the whole batch costs one price, which is
+ * given back when the model formatted nothing. A payer who cannot pay gets an error, not unformatted text.
  */
 export async function formatForPlatforms(
   source: string,
@@ -142,7 +145,18 @@ export async function formatForPlatforms(
   platforms: Platform[],
   payer?: FormatPayer,
 ): Promise<FormatResult[]> {
-  return Promise.all(platforms.map((p) => formatForPlatform(source, p, title, payer)));
+  const run = () => Promise.all(platforms.map((p) => formatForPlatform(source, p, title)));
+  if (!payer) return run();
+  try {
+    return await withAiCredits(payer.db, payer, 'compose', async () => {
+      const results = await run();
+      if (results.every((r) => r.fellBack)) throw new NothingFormatted(results);
+      return results;
+    });
+  } catch (err) {
+    if (err instanceof NothingFormatted) return err.results;
+    throw err;
+  }
 }
 
 /**
