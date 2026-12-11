@@ -31,8 +31,8 @@ beforeEach(async () => {
   vi.stubEnv('TWILIO_ACCOUNT_SID', 'AC123');
   vi.stubEnv('TWILIO_AUTH_TOKEN', 'tok');
   fetchMock.mockReset();
-  fetchMock.mockResolvedValue(
-    new Response(JSON.stringify({ sid: 'PN1', phone_number: '+14155550100' }), { status: 201 }),
+  fetchMock.mockImplementation(
+    async () => new Response(JSON.stringify({ sid: 'PN1', phone_number: '+14155550100' }), { status: 201 }),
   );
   vi.stubGlobal('fetch', fetchMock);
 });
@@ -112,5 +112,51 @@ describe('renting a dedicated SMS number', () => {
     expect(body.prices['3']).toBe(45);
     expect(body.prices['6']).toBeNull();
     expect(body.credits).toBe(100);
+  });
+});
+
+describe('renting a number, more cases', () => {
+  it('never rents two numbers, or charges twice, when two requests arrive together', async () => {
+    await giveShared(100);
+    const [a, b] = await Promise.all([
+      org.call('POST', '/api/sms/number/activate', { months: 3 }),
+      org.call('POST', '/api/sms/number/activate', { months: 3 }),
+    ]);
+    expect([a.status, b.status].sort()).toEqual([200, 409]);
+    expect(await numbers()).toHaveLength(1);
+    expect(await sharedSms()).toBe(55);
+  });
+
+  it('adds the months of each renewal when two arrive together', async () => {
+    await giveShared(200);
+    await org.call('POST', '/api/sms/number/activate', { months: 3 });
+    const before = (await numbers())[0]!.expiresAt;
+    await Promise.all([
+      org.call('POST', '/api/sms/number/renew', { months: 3 }),
+      org.call('POST', '/api/sms/number/renew', { months: 3 }),
+    ]);
+    const after = (await numbers())[0]!.expiresAt;
+    const monthsAdded =
+      (after.getUTCFullYear() - before.getUTCFullYear()) * 12 + after.getUTCMonth() - before.getUTCMonth();
+    expect(monthsAdded).toBe(6);
+    expect(await sharedSms()).toBe(65);
+  });
+
+  it('shows the phone company error in plain words, not its own text', async () => {
+    await giveShared(100);
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ message: 'Unable to create record: code 21452' }), { status: 400 }),
+    );
+    const res = await org.call('POST', '/api/sms/number/activate', { months: 3 });
+    expect(((await res.json()) as { error: string }).error).toBe(
+      'We could not get a phone number right now. Your credits were not used.',
+    );
+  });
+
+  it('tells the page whether the person can rent a number', async () => {
+    const owner = (await (await org.call('GET', '/api/sms/number')).json()) as { canManage: boolean };
+    const member = (await (await operator.call('GET', '/api/sms/number')).json()) as { canManage: boolean };
+    expect(owner.canManage).toBe(true);
+    expect(member.canManage).toBe(false);
   });
 });

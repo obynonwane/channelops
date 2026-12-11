@@ -37,6 +37,10 @@ function addMonths(date: Date, months: number): Date {
   return d;
 }
 
+/** Drizzle wraps the database error, so the code is on the cause. */
+const isUniqueViolation = (err: unknown): boolean =>
+  [err, (err as { cause?: unknown } | null)?.cause].some((e) => (e as { code?: string } | null)?.code === '23505');
+
 const isAdmin = (role: string | null | undefined) => Boolean(role && ADMIN_ROLES.includes(role));
 
 /** The number the team rents (if any), what each length costs in credits and the shared SMS credits left. */
@@ -47,10 +51,11 @@ smsNumberRoute.get('/', orgContext, async (c) => {
   const prices: Record<string, number | null> = {};
   for (const months of RENTAL_MONTHS) prices[String(months)] = await rentalPrice(db, months);
   const credits = wallet.allowance + wallet.topup;
+  const canManage = isAdmin(c.get('orgRole'));
   const num = await getActiveSmsNumber(db, orgId);
-  if (!num) return c.json({ status: 'none', prices, credits });
+  if (!num) return c.json({ status: 'none', prices, credits, canManage });
   const daysRemaining = Math.ceil((num.expiresAt.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
-  return c.json({ ...num, daysRemaining, prices, credits });
+  return c.json({ ...num, daysRemaining, prices, credits, canManage });
 });
 
 async function provisionNumber(): Promise<{ sid: string; phoneNumber: string }> {
@@ -64,13 +69,22 @@ async function provisionNumber(): Promise<{ sid: string; phoneNumber: string }> 
   });
   if (!res.ok) {
     const errData = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-    throw new ProvisionError(String(errData['message'] ?? 'Failed to provision phone number'));
+    console.error('[sms-number] Twilio could not provide a number:', errData['message']);
+    throw new ProvisionError('We could not get a phone number right now. Your credits were not used.');
   }
   const data = (await res.json()) as Record<string, unknown>;
   return { sid: String(data['sid'] ?? ''), phoneNumber: String(data['phone_number'] ?? '') };
 }
 
 class ProvisionError extends Error {}
+
+async function releaseAtTwilio(sid: string): Promise<void> {
+  const accountSid = process.env['TWILIO_ACCOUNT_SID'] ?? '';
+  await fetch(`https://api.twilio.com/2010-04-01/Accounts/${accountSid}/IncomingPhoneNumbers/${sid}.json`, {
+    method: 'DELETE',
+    headers: { Authorization: twilioAuth() },
+  }).catch((err) => console.error('[sms-number] Twilio release error:', err));
+}
 
 smsNumberRoute.post('/activate', orgContext, zValidator('json', monthsSchema), async (c) => {
   if (!isAdmin(c.get('orgRole'))) return c.json(adminOnly, 403);
@@ -87,13 +101,19 @@ smsNumberRoute.post('/activate', orgContext, zValidator('json', monthsSchema), a
     const expiresAt = addMonths(new Date(), months);
     const phoneNumber = await payForRental(db, orgId, months, async () => {
       const number = await provisionNumber();
-      await activateSmsNumber(db, orgId, { twilioNumberSid: number.sid, phoneNumber: number.phoneNumber, expiresAt });
+      try {
+        await activateSmsNumber(db, orgId, { twilioNumberSid: number.sid, phoneNumber: number.phoneNumber, expiresAt });
+      } catch (err) {
+        await releaseAtTwilio(number.sid);
+        throw err;
+      }
       return number.phoneNumber;
     });
     return c.json({ phoneNumber, expiresAt });
   } catch (err) {
     if (err instanceof RentalError) return c.json({ error: err.message }, err.status);
     if (err instanceof ProvisionError) return c.json({ error: err.message }, 502);
+    if (isUniqueViolation(err)) return c.json({ error: 'Already have an active SMS number' }, 409);
     throw err;
   }
 });
@@ -108,11 +128,10 @@ smsNumberRoute.post('/renew', orgContext, zValidator('json', monthsSchema), asyn
   if (!num) return c.json({ error: 'No active SMS number' }, 404);
 
   try {
-    const newExpiresAt = addMonths(num.expiresAt, months);
-    await payForRental(db, orgId, months, () =>
-      renewSmsNumber(db, orgId, { numberId: num.id, newExpiresAt, now: new Date() }),
+    const expiresAt = await payForRental(db, orgId, months, () =>
+      renewSmsNumber(db, orgId, { numberId: num.id, months, now: new Date() }),
     );
-    return c.json({ phoneNumber: num.phoneNumber, expiresAt: newExpiresAt });
+    return c.json({ phoneNumber: num.phoneNumber, expiresAt });
   } catch (err) {
     if (err instanceof RentalError) return c.json({ error: err.message }, err.status);
     throw err;
@@ -127,13 +146,7 @@ smsNumberRoute.delete('/', orgContext, async (c) => {
   const num = await getActiveSmsNumber(db, orgId);
   if (!num) return c.json({ error: 'No active SMS number' }, 404);
 
-  const twilioSid = process.env['TWILIO_ACCOUNT_SID'] ?? '';
-  if (twilioSid) {
-    await fetch(
-      `https://api.twilio.com/2010-04-01/Accounts/${twilioSid}/IncomingPhoneNumbers/${num.twilioNumberSid}.json`,
-      { method: 'DELETE', headers: { Authorization: twilioAuth() } },
-    ).catch((err) => console.error('[sms-number] Twilio release error:', err));
-  }
+  if (process.env['TWILIO_ACCOUNT_SID']) await releaseAtTwilio(num.twilioNumberSid);
 
   await releaseSmsNumber(db, orgId, num.id, new Date());
   return c.json({ ok: true });

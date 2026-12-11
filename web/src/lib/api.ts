@@ -1501,6 +1501,8 @@ export type SmsNumberInfo = {
   prices: Record<string, number | null>;
   /** The team's shared SMS credits left. */
   credits: number;
+  /** Only an Org Owner or Org Admin can rent, renew or release a number. */
+  canManage: boolean;
 };
 
 export const smsNumber = {

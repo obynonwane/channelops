@@ -165,6 +165,7 @@ function NumberSection({
   number,
   balance,
   prices,
+  canManage,
   onActivated,
   onRenewed,
   onReleased,
@@ -172,6 +173,7 @@ function NumberSection({
   number: SmsNumber | null;
   balance: number;
   prices: Prices;
+  canManage: boolean;
   onActivated: (phoneNumber: string, expiresAt: string) => void;
   onRenewed: (expiresAt: string) => void;
   onReleased: () => void;
@@ -184,8 +186,8 @@ function NumberSection({
 
   const activateCost = prices[String(activateDuration)] ?? null;
   const renewCost = prices[String(renewDuration)] ?? null;
-  const canActivate = activateCost !== null && balance >= activateCost;
-  const canRenew = renewCost !== null && balance >= renewCost;
+  const canActivate = canManage && activateCost !== null && balance >= activateCost;
+  const canRenew = canManage && renewCost !== null && balance >= renewCost;
 
   async function handleActivate() {
     setBusy(true);
@@ -273,9 +275,11 @@ function NumberSection({
 
         {!canActivate && (
           <div style={{ fontSize: 13, color: '#dc2626', marginBottom: 12 }}>
-            {activateCost === null
-              ? 'No price is set for this length yet. Ask ChannelOps support.'
-              : 'Not enough shared SMS credits. An Org Owner or Org Admin can add credits on the Credits page.'}
+            {!canManage
+              ? 'Only an Org Owner or Org Admin can rent a number.'
+              : activateCost === null
+                ? 'No price is set for this length yet. Ask ChannelOps support.'
+                : 'Not enough shared SMS credits. An Org Owner or Org Admin can add credits on the Credits page.'}
           </div>
         )}
         {err && <div style={{ fontSize: 13, color: '#dc2626', marginBottom: 12 }}>{err}</div>}
@@ -360,8 +364,8 @@ function NumberSection({
             </button>
             <button
               onClick={handleRelease}
-              disabled={busy}
-              style={{ ...S.btn, ...S.btnDanger, opacity: busy ? 0.5 : 1 }}
+              disabled={busy || !canManage}
+              style={{ ...S.btn, ...S.btnDanger, opacity: busy || !canManage ? 0.5 : 1 }}
             >
               {busy ? <Spinner /> : null}
               Release number
@@ -387,9 +391,11 @@ function NumberSection({
             </div>
             {!canRenew && (
               <div style={{ fontSize: 13, color: '#dc2626', marginBottom: 12 }}>
-                {renewCost === null
-                  ? 'No price is set for this length yet. Ask ChannelOps support.'
-                  : 'Not enough shared SMS credits. An Org Owner or Org Admin can add credits on the Credits page.'}
+                {!canManage
+                  ? 'Only an Org Owner or Org Admin can renew a number.'
+                  : renewCost === null
+                    ? 'No price is set for this length yet. Ask ChannelOps support.'
+                    : 'Not enough shared SMS credits. An Org Owner or Org Admin can add credits on the Credits page.'}
               </div>
             )}
             {err && <div style={{ fontSize: 13, color: '#dc2626', marginBottom: 12 }}>{err}</div>}
@@ -430,6 +436,7 @@ export default function SmsNumbersPage() {
   const [loading, setLoading] = useState(true);
   const [loadErr, setLoadErr] = useState('');
   const [balance, setBalance] = useState(0);
+  const [canManage, setCanManage] = useState(false);
   const [prices, setPrices] = useState<Prices>({});
   const [number, setNumber] = useState<SmsNumber | null>(null);
 
@@ -439,6 +446,7 @@ export default function SmsNumbersPage() {
     try {
       const numRes = await smsNumber.get();
       setBalance(numRes.credits);
+      setCanManage(numRes.canManage);
       setPrices(numRes.prices);
       setNumber('status' in numRes && numRes.status === 'none' ? null : (numRes as SmsNumber));
     } catch {
@@ -517,6 +525,7 @@ export default function SmsNumbersPage() {
             number={number}
             balance={balance}
             prices={prices}
+            canManage={canManage}
             onActivated={handleActivated}
             onRenewed={handleRenewed}
             onReleased={handleReleased}

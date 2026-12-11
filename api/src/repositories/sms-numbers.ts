@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { smsNumbers } from '../db/index.js';
 import type { Db } from '../db/index.js';
 
@@ -25,11 +25,14 @@ export async function activateSmsNumber(
   });
 }
 
-export async function renewSmsNumber(db: Db, orgId: string, data: { numberId: string; newExpiresAt: Date; now: Date }) {
-  await db
+/** Extends from the stored expiry in one statement, so two renewals at once each add their months. Returns the new expiry. */
+export async function renewSmsNumber(db: Db, orgId: string, data: { numberId: string; months: number; now: Date }) {
+  const [row] = await db
     .update(smsNumbers)
-    .set({ expiresAt: data.newExpiresAt, updatedAt: data.now })
-    .where(and(eq(smsNumbers.id, data.numberId), eq(smsNumbers.orgId, orgId)));
+    .set({ expiresAt: sql`${smsNumbers.expiresAt} + make_interval(months => ${data.months})`, updatedAt: data.now })
+    .where(and(eq(smsNumbers.id, data.numberId), eq(smsNumbers.orgId, orgId)))
+    .returning({ expiresAt: smsNumbers.expiresAt });
+  return row?.expiresAt;
 }
 
 export async function releaseSmsNumber(db: Db, orgId: string, numberId: string, now: Date) {
