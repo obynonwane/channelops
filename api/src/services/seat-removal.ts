@@ -23,16 +23,15 @@ import {
 } from '../repositories/seat-removals.js';
 import { getUserById } from '../repositories/users.js';
 import { closeSeatWallets } from './credits.js';
+import { RemovalError } from './seat-removal-error.js';
+import {
+  moveHoldsBack,
+  moveHoldsForAnswers,
+  releaseHoldsForAnswers,
+  settleHoldsAtClose,
+} from './seat-removal-holds.js';
 
-/** A removal that cannot go ahead, with a plain reason. */
-export class RemovalError extends Error {
-  constructor(
-    message: string,
-    readonly status: 400 | 404 | 409 = 400,
-  ) {
-    super(message);
-  }
-}
+export { RemovalError };
 
 export type RemovalItem = { kind: 'announcement' | 'reminder'; id: string; title: string; sendAt: Date | null };
 export type RemovalAnswer = {
@@ -152,6 +151,24 @@ export async function requestRemoval(
   const takeEffect = await takeEffectAt(db, input.orgId, input.now);
   const immediate = takeEffect <= input.now;
   const ended: Array<{ id: string; intervalHours: number }> = [];
+  const moved = await moveHoldsForAnswers(db, input, input.answers);
+  try {
+    await recordRemoval(db, input, { takeEffect, immediate, ended });
+  } catch (err) {
+    await moveHoldsBack(db, input, moved);
+    throw err;
+  }
+  await releaseHoldsForAnswers(db, input.orgId, input.answers);
+  await stopRepeating(ended);
+  return { takeEffectAt: takeEffect, immediate };
+}
+
+async function recordRemoval(
+  db: Db,
+  input: RemovalRequest,
+  plan: { takeEffect: Date; immediate: boolean; ended: Array<{ id: string; intervalHours: number }> },
+): Promise<void> {
+  const { takeEffect, immediate, ended } = plan;
   await db.transaction(async (tx) => {
     const removal = await insertSeatRemoval(tx, {
       orgId: input.orgId,
@@ -166,8 +183,6 @@ export async function requestRemoval(
     }
     if (immediate) await completeRemoval(tx, removal, input.now);
   });
-  await stopRepeating(ended);
-  return { takeEffectAt: takeEffect, immediate };
 }
 
 export async function cancelRemoval(db: Db, orgId: string, userId: string): Promise<void> {
@@ -186,6 +201,7 @@ async function completeRemoval(db: Db | Tx, removal: SeatRemoval, now: Date): Pr
   const heir = await successor(db, removal);
   return db.transaction(async (tx) => {
     if (!(await claimRemoval(tx, removal.orgId, removal.id, now))) return false;
+    await settleHoldsAtClose(db, removal, heir);
     if (heir) await moveAllPayer(tx, removal.orgId, removal.userId, heir);
     await closeSeatWallets(tx, removal);
     await deactivateUser(tx, removal.orgId, removal.userId, now);

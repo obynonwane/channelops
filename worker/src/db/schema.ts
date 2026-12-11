@@ -1244,6 +1244,18 @@ export const creditWallets = pgTable(
   ],
 );
 
+export const creditHolds = pgTable('credit_holds', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  orgId: uuid('org_id').notNull(),
+  announcementId: uuid('announcement_id').notNull(),
+  userId: uuid('user_id').notNull(),
+  creditType: text('credit_type').notNull(),
+  amount: integer('amount').notNull(),
+  status: text('status').notNull().default('held'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  releasedAt: timestamp('released_at', { withTimezone: true }),
+});
+
 export const creditLedger = pgTable(
   'credit_ledger',
   {

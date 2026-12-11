@@ -4,6 +4,7 @@ import { readSettingValues } from '../repositories/credit-settings.js';
 import { getPlatformConnectionsByOrg } from '../repositories/platform-connections.js';
 import { getVariants } from '../repositories/announcements.js';
 import { getUserById } from '../repositories/users.js';
+import type { Tx } from '../repositories/credit-wallets.js';
 import { getWallet } from './credits.js';
 import { FALLBACK_CATEGORY, FALLBACK_COUNTRY, getRate } from './pricing.js';
 import { phoneToCountryCode } from './wa-credits.js';
@@ -84,20 +85,31 @@ export async function quoteSend(db: Db, send: SendRow, channels: SendChannel[]):
   return totals;
 }
 
+export async function notEnoughMessage(
+  db: Db | Tx,
+  short: { type: CreditType; needed: number; have: number; payerId: string },
+): Promise<string> {
+  const payer = await getUserById(db, short.payerId);
+  return `Not enough ${TYPE_LABELS[short.type]} credits: this send needs ${short.needed} and ${payer?.name ?? 'the person paying'} has ${short.have} (short by ${short.needed - short.have}). Ask an Org Owner or Org Admin to add credits.`;
+}
+
 /**
  * Refuses a send the payer's wallet cannot cover, naming the type, the credits short and the payer.
- * Spends nothing: each message is paid for when it is sent.
+ * Spends nothing: each message is paid for when it is sent. Types in `skip` are checked elsewhere.
  */
-export async function assertPayerCanCover(db: Db, send: SendRow, channels: SendChannel[]): Promise<void> {
+export async function assertPayerCanCover(
+  db: Db,
+  send: SendRow,
+  channels: SendChannel[],
+  skip: ReadonlySet<CreditType> = new Set(),
+): Promise<void> {
   const needs = await quoteSend(db, send, channels);
   const payerId = payerOf(send);
   for (const [type, needed] of needs) {
+    if (skip.has(type)) continue;
     const wallet = await getWallet(db, send.orgId, payerId, type);
     const have = wallet.allowance + wallet.topup;
     if (have >= needed) continue;
-    const payer = await getUserById(db, payerId);
-    throw new Error(
-      `Not enough ${TYPE_LABELS[type]} credits: this send needs ${needed} and ${payer?.name ?? 'the person paying'} has ${have} (short by ${needed - have}). Ask an Org Owner or Org Admin to add credits.`,
-    );
+    throw new Error(await notEnoughMessage(db, { type, needed, have, payerId }));
   }
 }

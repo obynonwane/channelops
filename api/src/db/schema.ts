@@ -1919,6 +1919,33 @@ export const packPurchases = pgTable('pack_purchases', {
   toReserve: boolean('to_reserve').notNull(),
 });
 
+export const creditHolds = pgTable(
+  'credit_holds',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    announcementId: uuid('announcement_id')
+      .notNull()
+      .references(() => announcements.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    creditType: text('credit_type').notNull(),
+    amount: integer('amount').notNull(),
+    status: text('status').notNull().default('held'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    releasedAt: timestamp('released_at', { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex('credit_holds_one_held_uq')
+      .on(t.announcementId, t.creditType)
+      .where(sql`${t.status} = 'held'`),
+    index('credit_holds_org_idx').on(t.orgId),
+  ],
+);
+
 export const billingMethodUpdates = pgTable('billing_method_updates', {
   reference: text('reference').primaryKey(),
   orgId: uuid('org_id')

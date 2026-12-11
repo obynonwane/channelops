@@ -27,7 +27,7 @@ export async function outstandingSpendGroups(
         eq(creditLedger.orgId, scope.orgId),
         eq(creditLedger.walletId, scope.walletId),
         eq(creditLedger.reference, scope.reference),
-        inArray(creditLedger.reason, ['spend', 'refund']),
+        inArray(creditLedger.reason, ['spend', 'refund', 'hold', 'hold_release']),
       ),
     )
     .groupBy(creditLedger.bucket, creditLedger.allowancePeriodEnd);

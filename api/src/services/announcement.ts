@@ -20,6 +20,7 @@ import { initDeliveryRows } from '../repositories/delivery.js';
 import { formatForPlatforms } from './formatter.js';
 import { dispatchAnnouncement } from './dispatcher.js';
 import { assertCanSend } from './can-send.js';
+import { HELD_TYPES, placeHolds, releaseHolds } from './credit-holds.js';
 import { assertPayerCanCover, creditsEnforced } from './send-credits.js';
 import { recordLegacyEmailSends, runLegacySendChecks } from './legacy-send-checks.js';
 import {
@@ -363,8 +364,14 @@ export async function approveAndSend(
   const sendAt = announcement.sendAt;
   const isScheduled = sendAt != null && sendAt > now;
 
-  if (await creditsEnforced(db)) await assertPayerCanCover(db, announcement, liveChannels);
-  else await runLegacySendChecks(db, id, orgId, liveChannels);
+  if (await creditsEnforced(db)) {
+    if (isScheduled) {
+      await assertPayerCanCover(db, announcement, liveChannels, HELD_TYPES);
+      await placeHolds(db, announcement, liveChannels);
+    } else {
+      await assertPayerCanCover(db, announcement, liveChannels);
+    }
+  } else await runLegacySendChecks(db, id, orgId, liveChannels);
 
   const newStatus = isScheduled ? 'scheduled' : 'sending';
   await updateAnnouncementStatus(db, id, orgId, newStatus, { approvedBy });
@@ -420,4 +427,5 @@ export async function cancelAnnouncement(db: Db, id: string, orgId: string): Pro
     throw new Error('Only scheduled announcements can be cancelled');
   }
   await updateAnnouncementStatus(db, id, orgId, 'cancelled');
+  await releaseHolds(db, orgId, id);
 }

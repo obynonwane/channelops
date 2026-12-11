@@ -1,5 +1,6 @@
 import { eq, and, ilike, ne, sql } from 'drizzle-orm';
 import { users } from '../db/index.js';
+import type { Tx } from './credit-wallets.js';
 import type { Db } from '../db/index.js';
 
 export async function getUserOrgRole(db: Db, userId: string, orgId: string) {
@@ -14,7 +15,7 @@ export async function getUserOrgRole(db: Db, userId: string, orgId: string) {
  * (a session, or the authenticated request itself) and need that user's row, including the OAuth callbacks, which must
  * learn the user's organisation before any org context exists.
  */
-export async function getUserById(db: Db, userId: string) {
+export async function getUserById(db: Db | Tx, userId: string) {
   return db.query.users.findFirst({ where: eq(users.id, userId) });
 }
 
