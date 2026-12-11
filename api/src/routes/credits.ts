@@ -2,9 +2,14 @@ import { Hono } from 'hono';
 import { getDb } from '../database.js';
 import { orgContext } from '../middleware/org-context.js';
 import { listWallets } from '../services/credits.js';
+import { creditRequestsRoute } from './credit-requests.js';
+import { creditTransfersRoute } from './credit-transfers.js';
 import type { HonoEnv } from '../hono-types.js';
 
 export const creditsRoute = new Hono<HonoEnv>();
+
+creditsRoute.route('/transfers', creditTransfersRoute);
+creditsRoute.route('/requests', creditRequestsRoute);
 
 const ADMIN_ROLES = ['org_owner', 'org_admin'];
 

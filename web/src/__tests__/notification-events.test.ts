@@ -11,6 +11,14 @@ describe('prefsFromEvents', () => {
   });
 });
 
+describe('credit requests', () => {
+  it('has a row that switches the credit_request event', () => {
+    expect(prefsFromEvents(['credit_request'])['credit_request']).toBe(true);
+    expect(prefsFromEvents(['send_failed'])['credit_request']).toBe(false);
+    expect(eventsFromPrefs({ credit_request: true }, [])).toEqual(['credit_request']);
+  });
+});
+
 describe('eventsFromPrefs', () => {
   it('saves the events of the rows that are on and keeps events the page does not show', () => {
     const saved = eventsFromPrefs({ send_failure: true, channel_disconnected: false, approval_done: true }, [

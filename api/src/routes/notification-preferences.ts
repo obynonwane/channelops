@@ -26,6 +26,7 @@ const VALID_EVENTS = [
   'trial_expiring',
   'whatsapp_template_approved',
   'email_bounce',
+  'credit_request',
 ] as const;
 
 const updateSchema = z.object({
@@ -42,7 +43,7 @@ notificationPreferencesRoute.get('/', async (c) => {
 
   return c.json({
     preferences: prefs ?? {
-      emailOn: ['send_failed', 'channel_disconnected'],
+      emailOn: ['send_failed', 'channel_disconnected', 'credit_request'],
       slackOn: [],
     },
     validEvents: VALID_EVENTS,
@@ -66,7 +67,7 @@ notificationPreferencesRoute.patch('/', zValidator('json', updateSchema), async 
   }
 
   const created = await createNotificationPreferences(db, orgId, userId, {
-    emailOn: body.emailOn ?? ['send_failed', 'channel_disconnected'],
+    emailOn: body.emailOn ?? ['send_failed', 'channel_disconnected', 'credit_request'],
     slackOn: body.slackOn ?? [],
   });
 
