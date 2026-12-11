@@ -19,6 +19,7 @@ beforeEach(() => {
   h.enforced.mockResolvedValue(true);
   h.price.mockResolvedValue(2);
   h.spend.mockResolvedValue({ ok: true });
+  h.refund.mockResolvedValue(undefined);
 });
 
 describe('withAiCredits (worker)', () => {

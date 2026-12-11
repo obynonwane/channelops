@@ -1,4 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk';
+import { withAiCredits } from '../lib/ai-credits.js';
 import { eq } from 'drizzle-orm';
 import { createDb, agentTriggerRules, announcements, users, spaceMembers } from '../db/index.js';
 import { aiMaxTokens, aiModel } from '../lib/ai-models.js';
@@ -45,23 +46,26 @@ export async function processAutopilotDraft(data: AutopilotDraftJob): Promise<vo
   const client = new Anthropic();
   const appName = process.env['APP_NAME'] ?? 'ChannelOps';
 
-  const response = await client.messages.create({
-    model: aiModel('draft'),
-    max_tokens: aiMaxTokens('draft'),
-    system: `You are a communication assistant for ${appName}, a B2B communication platform.
+  const draftText = await withAiCredits(db, trigger.orgId, 'draft', async () => {
+    const response = await client.messages.create({
+      model: aiModel('draft'),
+      max_tokens: aiMaxTokens('draft'),
+      system: `You are a communication assistant for ${appName}, a B2B communication platform.
 Generate a clear, professional announcement based on the event data provided.
 Write it as if it will be sent to business partners. Keep it concise (under 200 words).
 Return ONLY the announcement text with no preamble, no "here is the announcement" framing.`,
-    messages: [
-      {
-        role: 'user',
-        content: `Event source: ${trigger.source}\nEvent data:\n${JSON.stringify(payload, null, 2)}\n\nGenerate the announcement text.`,
-      },
-    ],
-  });
+      messages: [
+        {
+          role: 'user',
+          content: `Event source: ${trigger.source}\nEvent data:\n${JSON.stringify(payload, null, 2)}\n\nGenerate the announcement text.`,
+        },
+      ],
+    });
 
-  const draftText = response.content[0]?.type === 'text' ? response.content[0].text.trim() : '';
-  if (!draftText) throw new Error('Claude returned empty draft');
+    const text = response.content[0]?.type === 'text' ? response.content[0].text.trim() : '';
+    if (!text) throw new Error('Claude returned empty draft');
+    return text;
+  });
 
   // Mark announcement with [Agent] prefix in title so operators can spot it
   const [announcement] = await db

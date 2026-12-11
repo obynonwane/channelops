@@ -9,6 +9,7 @@ import { channels, monitoredMessages } from '../db/index.js';
 import { isChannelDisconnected } from '../repositories/channels.js';
 import type { Db } from '../db/index.js';
 import { aiMaxTokens, aiModel } from '../lib/ai-models.js';
+import { AiCreditsError, withAiCredits } from './ai-credits.js';
 
 type Classification = 'question' | 'incident' | 'status' | 'ack' | 'noise';
 type Priority = 'urgent' | 'normal' | 'low';
@@ -28,6 +29,37 @@ Also set a priority:
 
 Respond with valid JSON only, no explanation:
 {"classification": "<category>", "confidence": <0-100>, "priority": "<urgent|normal|low>"}`;
+
+type Classified = { classification: Classification; confidence: number; priority: Priority; unpaid: boolean };
+
+/**
+ * Sorts a partner message with the model, paid from the team's shared AI credits. When those cannot pay,
+ * the message is kept unsorted (`unpaid`) so a person still sees it.
+ */
+async function classify(db: Db, orgId: string, body: string): Promise<Classified> {
+  const result: Classified = { classification: 'noise', confidence: 50, priority: 'normal', unpaid: false };
+  const apiKey = process.env['ANTHROPIC_API_KEY'];
+  if (!apiKey || !body.trim()) return result;
+  try {
+    const text = await withAiCredits(db, { orgId, userId: null }, 'monitor', async () => {
+      const client = new Anthropic({ apiKey });
+      const resp = await client.messages.create({
+        model: aiModel('monitor'),
+        max_tokens: aiMaxTokens('monitor'),
+        system: CLASSIFY_PROMPT,
+        messages: [{ role: 'user', content: body.slice(0, 1000) }],
+      });
+      return resp.content[0]?.type === 'text' ? resp.content[0].text : '';
+    });
+    const parsed = JSON.parse(text) as { classification?: string; confidence?: number; priority?: string };
+    if (parsed.classification) result.classification = parsed.classification as Classification;
+    if (typeof parsed.confidence === 'number') result.confidence = parsed.confidence;
+    if (parsed.priority) result.priority = parsed.priority as Priority;
+  } catch (err) {
+    if (err instanceof AiCreditsError) result.unpaid = true;
+  }
+  return result;
+}
 
 export async function ingestMessage(
   db: Db,
@@ -55,37 +87,9 @@ export async function ingestMessage(
 
   if (await isChannelDisconnected(db, channel.id)) return { stored: false, skipped: 'disconnected' };
 
-  // Classify with Claude Haiku
-  let classification: Classification = 'noise';
-  let confidence = 50;
-  let priority: Priority = 'normal';
+  const { classification, confidence, priority, unpaid } = await classify(db, opts.orgId, opts.body);
 
-  const apiKey = process.env['ANTHROPIC_API_KEY'];
-  if (apiKey && opts.body.trim()) {
-    try {
-      const client = new Anthropic({ apiKey });
-      const resp = await client.messages.create({
-        model: aiModel('monitor'),
-        max_tokens: aiMaxTokens('monitor'),
-        system: CLASSIFY_PROMPT,
-        messages: [{ role: 'user', content: opts.body.slice(0, 1000) }],
-      });
-      const text = resp.content[0]?.type === 'text' ? resp.content[0].text : '';
-      const parsed = JSON.parse(text) as {
-        classification?: string;
-        confidence?: number;
-        priority?: string;
-      };
-      if (parsed.classification) classification = parsed.classification as Classification;
-      if (typeof parsed.confidence === 'number') confidence = parsed.confidence;
-      if (parsed.priority) priority = parsed.priority as Priority;
-    } catch {
-      // Classification failed — keep defaults; still store the message
-    }
-  }
-
-  // Drop noise on strict-threshold channels
-  if (classification === 'noise' && channel.noiseThreshold === 'strict') {
+  if (!unpaid && classification === 'noise' && channel.noiseThreshold === 'strict') {
     return { stored: false, skipped: 'noise' };
   }
 
@@ -101,7 +105,7 @@ export async function ingestMessage(
       classification,
       confidence,
       priority,
-      status: classification === 'noise' ? 'ignored' : 'pending',
+      status: classification === 'noise' && !unpaid ? 'ignored' : 'pending',
     })
     .returning();
 

@@ -3,6 +3,7 @@ import { creditRates, deliveryLog, systemSettings, users, type createDb } from '
 import { phoneToCountryCode } from './phone-country.js';
 import { refundCredits, spendCredits } from './credit-wallet.js';
 import { holdForCredits } from './held-sends.js';
+import { aiRateClass, type AiTier } from './ai-models.js';
 
 type Db = ReturnType<typeof createDb>;
 
@@ -50,6 +51,11 @@ async function rateFor(db: Db, type: string, country: string, category: string):
     if (row) return row.creditsPerSend;
   }
   return null;
+}
+
+/** The price of one AI call, or null when staff have not set one. */
+export function aiPrice(db: Db, tier: AiTier): Promise<number | null> {
+  return rateFor(db, 'ai', FALLBACK_COUNTRY, aiRateClass(tier));
 }
 
 function categoryOf(platform: string, given: string | null | undefined): string {
