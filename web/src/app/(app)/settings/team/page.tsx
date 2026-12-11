@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { team, spaces, auth, type OrgMember, type PendingInvite, type Space } from '../../../../lib/api';
 
@@ -356,7 +357,19 @@ export default function TeamPage() {
                 <p style={{ margin: 0, fontSize: 13, fontWeight: 600 }}>{m.name}</p>
                 <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--color-text-secondary)' }}>{m.email}</p>
               </div>
-              <Badge accent={m.orgRole === 'org_owner'}>{humanOrgRole(m.orgRole)}</Badge>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <Badge accent={m.orgRole === 'org_owner'}>{humanOrgRole(m.orgRole)}</Badge>
+                {(currentUserRole === 'org_owner' || currentUserRole === 'org_admin') &&
+                  m.id !== currentUserId &&
+                  m.orgRole !== 'org_owner' && (
+                    <Link
+                      href={`/settings/team/remove/${m.id}`}
+                      style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}
+                    >
+                      Remove
+                    </Link>
+                  )}
+              </div>
             </div>
           ))
         )}
