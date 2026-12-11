@@ -51,6 +51,11 @@ export function aiModel(tier: AiTier): string {
   return parsed.data;
 }
 
+/** The price class of a tier in the credit rates: the writing tiers run on the larger model. */
+export function aiRateClass(tier: AiTier): 'sonnet' | 'haiku' {
+  return TIERS[tier].model === SONNET ? 'sonnet' : 'haiku';
+}
+
 export function aiMaxTokens(tier: AiTier): number {
   const found = fromEnv([`AI_MAX_TOKENS_${envSuffix(tier)}`]);
   if (!found) return TIERS[tier].maxTokens;

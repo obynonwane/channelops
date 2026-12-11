@@ -143,7 +143,7 @@ describe('POST /api/ai/compose', () => {
     await give(org.userId, 10);
     const res = await compose();
     expect(res.status).toBe(200);
-    expect(await ai(org.userId)).toBe(5);
+    expect(await ai(org.userId)).toBe(8);
   });
 
   it('gives the credits back when the model fails', async () => {

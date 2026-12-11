@@ -1,3 +1,4 @@
+import { AiCreditsError, withAiCredits } from '../services/ai-credits.js';
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
@@ -66,16 +67,24 @@ router.post(
     if (!anthropicKey) return c.json({ error: 'Translation not configured' }, 503);
 
     const client = new Anthropic({ apiKey: anthropicKey });
-    const msg = await client.messages.create({
-      model: aiModel('translate'),
-      max_tokens: aiMaxTokens('translate'),
-      messages: [
-        {
-          role: 'user',
-          content: `Translate the following announcement text to ${targetLanguage}. Preserve all markdown formatting and {{variable}} placeholders exactly as-is. Return only the translated text, no preamble.\n\n${ann.source}`,
-        },
-      ],
-    });
+    let msg;
+    try {
+      msg = await withAiCredits(db, { orgId, userId: c.get('userId') }, 'translate', () =>
+        client.messages.create({
+          model: aiModel('translate'),
+          max_tokens: aiMaxTokens('translate'),
+          messages: [
+            {
+              role: 'user',
+              content: `Translate the following announcement text to ${targetLanguage}. Preserve all markdown formatting and {{variable}} placeholders exactly as-is. Return only the translated text, no preamble.\n\n${ann.source}`,
+            },
+          ],
+        }),
+      );
+    } catch (err) {
+      if (err instanceof AiCreditsError) return c.json({ error: err.message }, 402);
+      throw err;
+    }
 
     const translated = msg.content[0]?.type === 'text' ? msg.content[0].text : '';
 

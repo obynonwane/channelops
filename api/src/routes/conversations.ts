@@ -1,3 +1,4 @@
+import { AiCreditsError, withAiCredits } from '../services/ai-credits.js';
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
@@ -174,20 +175,23 @@ conversationsRoute.post('/:id/suggest-reply', async (c) => {
     const context = contextParts.length > 0 ? contextParts.join('\n') + '\n\n' : '';
 
     const client = getAnthropicClient();
-    const response = await client.messages.create({
-      model: aiModel('replyDraft'),
-      max_tokens: aiMaxTokens('replyDraft'),
-      messages: [
-        {
-          role: 'user',
-          content: `You are a helpful assistant drafting a reply on behalf of the ${orgName} operations team. Keep replies brief, professional, and under 150 words.\n\n${context}Partner message:\n${conversation.body}\n\nDraft a concise, helpful reply:`,
-        },
-      ],
-    });
+    const response = await withAiCredits(db, { orgId, userId: c.get('userId') }, 'replyDraft', () =>
+      client.messages.create({
+        model: aiModel('replyDraft'),
+        max_tokens: aiMaxTokens('replyDraft'),
+        messages: [
+          {
+            role: 'user',
+            content: `You are a helpful assistant drafting a reply on behalf of the ${orgName} operations team. Keep replies brief, professional, and under 150 words.\n\n${context}Partner message:\n${conversation.body}\n\nDraft a concise, helpful reply:`,
+          },
+        ],
+      }),
+    );
 
     const draft = response.content[0]?.type === 'text' ? response.content[0].text.trim() : '';
     return c.json({ draft });
   } catch (err) {
+    if (err instanceof AiCreditsError) return c.json({ error: err.message }, 402);
     if (err instanceof Error && err.message.includes('ANTHROPIC_API_KEY')) {
       return c.json({ error: 'AI unavailable — write your reply manually.' }, 503);
     }

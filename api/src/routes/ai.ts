@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import Anthropic from '@anthropic-ai/sdk';
+import { AiCreditsError, withAiCredits } from '../services/ai-credits.js';
 import { getDb } from '../database.js';
 import { getAnnouncement, listRecentAckTimes } from '../repositories/announcements.js';
 import { orgContext } from '../middleware/org-context.js';
@@ -71,16 +72,19 @@ Return ONLY valid JSON: an array of objects, each with:
 If the announcement is good, return [].`;
 
   try {
-    const resp = await client.messages.create({
-      model,
-      max_tokens: aiMaxTokens('review'),
-      messages: [{ role: 'user', content: prompt }],
-    });
+    const resp = await withAiCredits(db, { orgId, userId: c.get('userId') }, 'review', () =>
+      client.messages.create({
+        model,
+        max_tokens: aiMaxTokens('review'),
+        messages: [{ role: 'user', content: prompt }],
+      }),
+    );
     const raw = resp.content[0]?.type === 'text' ? resp.content[0].text : '[]';
     const jsonMatch = raw.match(/\[[\s\S]*\]/);
     const suggestions = jsonMatch ? (JSON.parse(jsonMatch[0]) as unknown[]) : [];
     return c.json({ suggestions });
-  } catch {
+  } catch (err) {
+    if (err instanceof AiCreditsError) return c.json({ error: err.message }, 402);
     return c.json({ suggestions: [] });
   }
 });
@@ -139,17 +143,24 @@ aiRoute.post('/chat', zValidator('json', chatSchema), async (c) => {
   try {
     const client = new Anthropic({ apiKey });
     const model = aiModel('chat');
-    const response = await client.messages.create({
-      model,
-      max_tokens: aiMaxTokens('chat'),
-      system: SYSTEM_PROMPT,
-      messages: [{ role: 'user', content: message }],
-    });
+    const response = await withAiCredits(
+      getDb(),
+      { orgId: c.get('orgId') as string, userId: c.get('userId') },
+      'chat',
+      () =>
+        client.messages.create({
+          model,
+          max_tokens: aiMaxTokens('chat'),
+          system: SYSTEM_PROMPT,
+          messages: [{ role: 'user', content: message }],
+        }),
+    );
 
     const content = response.content[0];
     const reply = content?.type === 'text' ? content.text : 'No response generated.';
     return c.json({ reply });
   } catch (err) {
+    if (err instanceof AiCreditsError) return c.json({ error: err.message, reply: err.message }, 402);
     return c.json({ reply: `AI error: ${String(err)}` }, 500);
   }
 });
@@ -201,16 +212,23 @@ RULES:
   }
 
   try {
-    const resp = await client.messages.create({
-      model,
-      max_tokens: aiMaxTokens('assist'),
-      messages: [{ role: 'user', content: prompt }],
-    });
+    const resp = await withAiCredits(
+      getDb(),
+      { orgId: c.get('orgId') as string, userId: c.get('userId') },
+      'assist',
+      () =>
+        client.messages.create({
+          model,
+          max_tokens: aiMaxTokens('assist'),
+          messages: [{ role: 'user', content: prompt }],
+        }),
+    );
     const block = resp.content[0];
     const content = block?.type === 'text' ? block.text.trim() : '';
     if (!content) return c.json({ error: 'No content generated' }, 500);
     return c.json({ content });
   } catch (err) {
+    if (err instanceof AiCreditsError) return c.json({ error: err.message }, 402);
     return c.json({ error: `AI error: ${String(err)}` }, 500);
   }
 });

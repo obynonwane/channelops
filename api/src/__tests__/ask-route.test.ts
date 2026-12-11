@@ -13,6 +13,10 @@ vi.mock('@anthropic-ai/sdk', () => ({
     messages = { create };
   },
 }));
+vi.mock('../services/ai-credits.js', () => ({
+  AiCreditsError: class extends Error {},
+  withAiCredits: (_db: unknown, _payer: unknown, _tier: unknown, run: () => Promise<unknown>) => run(),
+}));
 vi.mock('../database.js', () => ({
   getDb: () => ({
     query: { orgs: { findFirst: orgFindFirst }, announcements: { findMany: announcementsFindMany } },

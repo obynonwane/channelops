@@ -21,7 +21,7 @@ import { formatForPlatforms } from './formatter.js';
 import { dispatchAnnouncement } from './dispatcher.js';
 import { assertCanSend } from './can-send.js';
 import { HELD_TYPES, placeHolds, releaseHolds } from './credit-holds.js';
-import { assertPayerCanCover, creditsEnforced } from './send-credits.js';
+import { assertPayerCanCover, creditsEnforced, payerOf } from './send-credits.js';
 import { recordLegacyEmailSends, runLegacySendChecks } from './legacy-send-checks.js';
 import {
   orgs,
@@ -111,7 +111,11 @@ export async function formatAnnouncement(db: Db, id: string, orgId: string): Pro
   }
 
   // Format in parallel.
-  const results = await formatForPlatforms(announcement.source, announcement.title, platforms);
+  const results = await formatForPlatforms(announcement.source, announcement.title, platforms, {
+    db,
+    orgId,
+    userId: payerOf(announcement),
+  });
 
   // Persist variants.
   for (const result of results) {
