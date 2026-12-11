@@ -12,6 +12,7 @@ const h = vi.hoisted(() => ({
   enforced: vi.fn(),
   fetch: vi.fn(),
   hold: vi.fn(),
+  open: vi.fn(),
 }));
 
 vi.mock('../senders/email.js', () => ({ sendEmailMessage: h.sendEmail }));
@@ -56,7 +57,9 @@ vi.mock('../db/index.js', () => {
         ),
         update: h.update,
         insert: h.insert,
-        select: vi.fn(() => ({ from: vi.fn(() => ({ where: vi.fn().mockResolvedValue([{ cnt: 1 }]) })) })),
+        select: vi.fn(() => ({
+          from: vi.fn(() => ({ where: vi.fn().mockImplementation(async () => [{ cnt: h.open() }]) })),
+        })),
         transaction: (fn: (tx: unknown) => unknown) => fn(db),
       };
       return db;
@@ -113,6 +116,7 @@ beforeEach(() => {
   h.charge.mockResolvedValue({ orgId: 'org-1', userId: 'payer-1', type: 'email', reference: 'r' });
   h.refund.mockResolvedValue(undefined);
   h.enforced.mockResolvedValue(true);
+  h.open.mockReturnValue(1);
 });
 
 describe('channel-dispatch credits', () => {
@@ -168,6 +172,26 @@ describe('channel-dispatch credits', () => {
     );
     expect(h.set).not.toHaveBeenCalledWith(expect.objectContaining({ status: 'failed' }));
     announcement.sendAt = null as never;
+  });
+
+  it('sends nothing for a read-only organisation, and holds a scheduled send', async () => {
+    announcement.sendAt = new Date('2026-12-01T08:00:00Z') as never;
+    const readOnlyOrg = { ...org, readOnlyAt: new Date(Date.now() - 1000) };
+    arrange([announcement, readOnlyOrg]);
+    await expect(processChannelDispatch(job)).resolves.toBeUndefined();
+    expect(h.sendEmail).not.toHaveBeenCalled();
+    expect(h.charge).not.toHaveBeenCalled();
+    expect(h.set).toHaveBeenCalledWith(expect.objectContaining({ status: 'held' }));
+    announcement.sendAt = null as never;
+  });
+
+  it('finishes the announcement when a read-only stop fails the last waiting delivery', async () => {
+    arrange([announcement, { ...org, readOnlyAt: new Date(Date.now() - 1000) }]);
+    h.open.mockReturnValue(0);
+    await processChannelDispatch(job);
+    expect(h.sendEmail).not.toHaveBeenCalled();
+    expect(h.set).toHaveBeenCalledWith(expect.objectContaining({ status: 'failed' }));
+    expect(h.set).toHaveBeenCalledWith(expect.objectContaining({ status: 'sent' }));
   });
 
   it('charges an SMS on ChannelOps own number from the wallet, and no longer touches the old balance table', async () => {

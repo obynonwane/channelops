@@ -65,6 +65,13 @@ vi.mock('../services/announcement.js', () => ({
 
 import { announcementsRoute } from '../routes/announcements.js';
 
+vi.mock('../services/can-send.js', () => ({
+  assertCanSend: vi.fn().mockResolvedValue(undefined),
+  readOnlyMessage: vi.fn().mockResolvedValue(null),
+  sendFailure: (err: unknown) => ({ body: { error: String(err) }, status: 400 }),
+  READ_ONLY_MESSAGE: 'read only',
+}));
+
 const app = new Hono().route('/api/announcements', announcementsRoute);
 
 const baseAnnouncement = {

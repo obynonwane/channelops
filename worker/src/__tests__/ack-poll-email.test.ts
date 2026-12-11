@@ -7,6 +7,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 const mockSendEmail = vi.fn();
 
+vi.mock('../lib/read-only.js', () => ({ orgIsReadOnly: vi.fn().mockResolvedValue(false) }));
 vi.mock('../services/mailer.js', () => ({ sendEmail: mockSendEmail }));
 vi.mock('../lib/emit-webhook.js', () => ({ emitWebhookEvent: vi.fn().mockResolvedValue(undefined) }));
 vi.mock('../lib/credit-spend.js', async (importOriginal) => ({

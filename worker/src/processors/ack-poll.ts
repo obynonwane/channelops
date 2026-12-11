@@ -17,6 +17,7 @@ import {
 } from '../db/index.js';
 import { emitWebhookEvent } from '../lib/emit-webhook.js';
 import { notifyOrgAdmins } from '../lib/notify-org.js';
+import { orgIsReadOnly } from '../lib/read-only.js';
 import { tellPayerAndAdmins } from '../lib/held-sends.js';
 import { pollDiscordReactions } from '../senders/discord.js';
 import { sendEmail } from '../services/mailer.js';
@@ -236,6 +237,7 @@ export async function processAckPoll(): Promise<void> {
 
   const toldShort = new Set<string>();
   for (const ann of overdueAnns) {
+    if (await orgIsReadOnly(db, ann.orgId)) continue;
     const overdue = await db.query.announcementAcks.findMany({
       where: and(eq(announcementAcks.announcementId, ann.id), eq(announcementAcks.status, 'pending')),
     });

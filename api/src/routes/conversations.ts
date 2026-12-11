@@ -7,6 +7,7 @@ import { getConversation, listConversations, updateConversation } from '../repos
 import { getOrg } from '../repositories/orgs.js';
 import { orgContext } from '../middleware/org-context.js';
 import { dispatchReply } from '../services/reply-dispatcher.js';
+import { sendFailure } from '../services/can-send.js';
 import type { HonoEnv } from '../hono-types.js';
 import { aiMaxTokens, aiModel } from '../lib/ai-models.js';
 
@@ -92,7 +93,8 @@ conversationsRoute.post('/:id/reply', zValidator('json', replySchema), async (c)
     const result = await dispatchReply(db, id, orgId, message);
     return c.json({ sent: result.sent, platform: result.platform });
   } catch (err) {
-    return c.json({ error: String(err) }, 400);
+    const failure = sendFailure(err);
+    return c.json(failure.body, failure.status);
   }
 });
 

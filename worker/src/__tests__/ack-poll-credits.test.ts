@@ -8,8 +8,10 @@ const h = vi.hoisted(() => ({
   charge: vi.fn(),
   refund: vi.fn(),
   notify: vi.fn(),
+  readOnly: vi.fn(),
 }));
 
+vi.mock('../lib/read-only.js', () => ({ orgIsReadOnly: h.readOnly }));
 vi.mock('../services/mailer.js', () => ({ sendEmail: h.sendEmail }));
 vi.mock('../lib/emit-webhook.js', () => ({ emitWebhookEvent: vi.fn().mockResolvedValue(undefined) }));
 vi.mock('../lib/notify-org.js', () => ({ notifyOrgAdmins: h.notify }));
@@ -81,6 +83,7 @@ beforeEach(() => {
   vi.stubEnv('APP_URL', 'https://app.channelops.io');
   h.sendEmail.mockResolvedValue('id');
   h.notify.mockResolvedValue(undefined);
+  h.readOnly.mockResolvedValue(false);
   h.charge.mockResolvedValue({ orgId: 'org1', userId: 'payer-1', type: 'email', reference: 'r' });
 });
 
@@ -172,5 +175,13 @@ describe('ack nudge credits', () => {
     h.charge.mockRejectedValue(new NotEnoughCredits('Not enough email credits: short by 1.'));
     await processAckPoll();
     expect(h.notify).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends no nudge, and charges nothing, for a read-only organisation', async () => {
+    arrange();
+    h.readOnly.mockResolvedValue(true);
+    await processAckPoll();
+    expect(h.charge).not.toHaveBeenCalled();
+    expect(h.sendEmail).not.toHaveBeenCalled();
   });
 });

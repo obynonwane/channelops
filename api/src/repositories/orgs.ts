@@ -116,3 +116,8 @@ export async function findOrgByCustomDomainAcrossOrgs(db: Db, domain: string) {
     columns: { id: true, customDomainVerified: true },
   });
 }
+
+export async function getReadOnlyAt(db: Db, orgId: string): Promise<Date | null> {
+  const row = await db.query.orgs.findFirst({ where: eq(orgs.id, orgId), columns: { readOnlyAt: true } });
+  return row?.readOnlyAt ?? null;
+}

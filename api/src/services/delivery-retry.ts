@@ -1,4 +1,5 @@
 import { channelDispatchQueue } from '../queues.js';
+import { readOnlyMessage } from './can-send.js';
 import { canOperateSpace } from '../lib/space-access.js';
 import { getAnnouncement } from '../repositories/announcements.js';
 import {
@@ -9,7 +10,7 @@ import {
 } from '../repositories/delivery.js';
 import type { Db } from '../db/index.js';
 
-export type RetryOutcome = 'queued' | 'not_found' | 'forbidden' | 'sms' | 'not_failed' | 'queue_failed';
+export type RetryOutcome = 'queued' | 'not_found' | 'forbidden' | 'read_only' | 'sms' | 'not_failed' | 'queue_failed';
 
 type RetryRequest = {
   orgId: string;
@@ -26,6 +27,7 @@ export async function retryDelivery(db: Db, req: RetryRequest): Promise<RetryOut
   const delivery = announcement ? await getDeliveryWithChannel(db, orgId, announcementId, channelId) : undefined;
   if (!announcement || !delivery) return 'not_found';
   if (!(await canOperateSpace(db, req.userId, req.orgRole, announcement.spaceId))) return 'forbidden';
+  if ((await readOnlyMessage(db, orgId)) !== null) return 'read_only';
   if (delivery.channel.platform === 'sms') return 'sms';
   if (!RETRIABLE_STATUSES.includes(delivery.status)) return 'not_failed';
   if (!(await resetFailedDelivery(db, orgId, announcementId, channelId))) return 'not_failed';

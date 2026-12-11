@@ -29,6 +29,7 @@ vi.mock('../db/index.js', () => ({
 }));
 
 import { holdForCredits } from '../lib/held-sends.js';
+import { READ_ONLY_REASON } from '../lib/read-only.js';
 import { processHeldSends } from '../processors/held-sends.js';
 
 const hold = {
@@ -107,6 +108,16 @@ describe('processHeldSends', () => {
     );
     expect(h.notify).toHaveBeenCalledTimes(1);
     expect(h.notify.mock.calls[0]![4]).toEqual({ mandatory: true, alsoUserIds: ['payer-1'] });
+  });
+
+  it('says a payment was overdue, not that credits ran out, when the send was held for payment', async () => {
+    h.rows.mockResolvedValueOnce([{ ...row('old'), error: READ_ONLY_REASON }]).mockResolvedValueOnce([]);
+    await processHeldSends();
+    expect(h.set).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'failed', error: expect.stringMatching(/payment.*overdue.*7 days/i) }),
+    );
+    expect(h.notify.mock.calls[0]![1]).toMatch(/payment overdue/i);
+    expect(h.notify.mock.calls[0]![2]).not.toMatch(/credits/i);
   });
 });
 

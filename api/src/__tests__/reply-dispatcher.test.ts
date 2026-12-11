@@ -3,6 +3,13 @@ import { dispatchReply } from '../services/reply-dispatcher.js';
 import { encryptSecret } from '../lib/secrets.js';
 import type { Db } from '../db/index.js';
 
+vi.mock('../services/can-send.js', () => ({
+  assertCanSend: vi.fn().mockResolvedValue(undefined),
+  readOnlyMessage: vi.fn().mockResolvedValue(null),
+  sendFailure: (err: unknown) => ({ body: { error: String(err) }, status: 400 }),
+  READ_ONLY_MESSAGE: 'read only',
+}));
+
 function fakeDb(meta: Record<string, unknown> | null, platform = 'telegram'): Db {
   return {
     query: {

@@ -19,6 +19,7 @@ import { getChannelsBySpace } from '../repositories/channels.js';
 import { initDeliveryRows } from '../repositories/delivery.js';
 import { formatForPlatforms } from './formatter.js';
 import { dispatchAnnouncement } from './dispatcher.js';
+import { assertCanSend } from './can-send.js';
 import { assertPayerCanCover, creditsEnforced } from './send-credits.js';
 import { recordLegacyEmailSends, runLegacySendChecks } from './legacy-send-checks.js';
 import {
@@ -124,6 +125,7 @@ export async function formatAnnouncement(db: Db, id: string, orgId: string): Pro
  * Does not change announcement status.
  */
 export async function testSendAnnouncement(db: Db, id: string, orgId: string): Promise<{ jobId: string }> {
+  await assertCanSend(db, orgId);
   const announcement = await getAnnouncement(db, id, orgId);
   if (!announcement) throw new Error('Announcement not found');
 
@@ -286,6 +288,7 @@ export async function approveAndSend(
   orgId: string,
   approvedBy: string,
 ): Promise<{ status: string; warnings?: string[] }> {
+  await assertCanSend(db, orgId);
   const announcement = await getAnnouncement(db, id, orgId);
   if (!announcement) throw new Error('Announcement not found');
 

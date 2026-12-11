@@ -82,6 +82,13 @@ import { approveAndSend } from '../services/announcement.js';
 import { getAnnouncement } from '../repositories/announcements.js';
 import { getChannelsBySpace } from '../repositories/channels.js';
 
+vi.mock('../services/can-send.js', () => ({
+  assertCanSend: vi.fn().mockResolvedValue(undefined),
+  readOnlyMessage: vi.fn().mockResolvedValue(null),
+  sendFailure: (err: unknown) => ({ body: { error: String(err) }, status: 400 }),
+  READ_ONLY_MESSAGE: 'read only',
+}));
+
 // ─── Mock db passed to approveAndSend ────────────────────────────────────────
 
 function makeMockDb() {

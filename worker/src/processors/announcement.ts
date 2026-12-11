@@ -57,6 +57,7 @@ import { webAppUrl } from '../lib/web-app-url.js';
 import { trackLinks } from '../lib/link-tracking.js';
 import { telegramBotToken } from '../lib/telegram-token.js';
 import { sentUpdate } from '../lib/send-result.js';
+import { isReadOnly, stopForPayment } from '../lib/read-only.js';
 import { chargeMessage, holdIfScheduled, settleFailedSend, type Charge } from '../lib/credit-spend.js';
 
 export type { DispatchJob };
@@ -126,6 +127,7 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
       emailDomain: true,
       emailDomainVerified: true,
       emergencyStopActive: true,
+      readOnlyAt: true,
     },
   });
 
@@ -136,6 +138,18 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
       .set({ status: 'scheduled', updatedAt: new Date() })
       .where(eq(announcements.id, announcementId));
     throw new Error('Emergency stop is active — send aborted');
+  }
+
+  if (isReadOnly(org?.readOnlyAt)) {
+    const hold = env === 'live' && announcement.sendAt !== null;
+    await stopForPayment(db, { announcementId, hold });
+    if (!hold && env === 'live') {
+      await db
+        .update(announcements)
+        .set({ status: 'sent', updatedAt: new Date() })
+        .where(eq(announcements.id, announcementId));
+    }
+    return;
   }
 
   const branding = {

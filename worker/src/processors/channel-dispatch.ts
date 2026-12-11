@@ -26,6 +26,7 @@ import {
   brandedReachSubscriptions,
   smsNumbers,
 } from '../db/index.js';
+import { isReadOnly, stopForPayment } from '../lib/read-only.js';
 import { chargeMessage, creditsEnforced, holdIfScheduled, settleFailedSend, type Charge } from '../lib/credit-spend.js';
 import { deductLegacySmsCredit, requireLegacySmsBalance } from '../lib/legacy-sms-credits.js';
 import { recordFailedSend } from '../lib/channel-disconnect.js';
@@ -82,6 +83,72 @@ export async function sendWhatsAppMediaMessage(opts: {
   }
 }
 
+type Db = ReturnType<typeof createDb>;
+
+async function reportFailures(
+  db: Db,
+  announcement: typeof announcements.$inferSelect,
+  counts: { failureCount: number; total: number },
+): Promise<void> {
+  const { failureCount, total } = counts;
+  const announcementId = announcement.id;
+  const appUrl = webAppUrl();
+  await emitWebhookEvent({
+    event: 'announcement.delivery_failed',
+    orgId: announcement.orgId,
+    payload: { announcementId, failureCount, total },
+  }).catch(() => {});
+
+  // Fetch failed channel names for the notification email
+  const failedRows = await db
+    .select({ channelId: deliveryLog.channelId })
+    .from(deliveryLog)
+    .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.status, 'failed')));
+
+  const channelNames = failedRows.map((r) => r.channelId).join(', ');
+  await notifyOrgAdmins(
+    announcement.orgId,
+    `Delivery alert — ${announcement.title}`,
+    `${failureCount} out of ${total} channels failed to deliver your announcement "${announcement.title}".\n\nFailed channels: ${channelNames}\n\nView details: ${appUrl}/announcements/${announcementId}`,
+    'send_failed',
+  ).catch(() => {});
+}
+
+async function countDeliveries(db: Db, announcementId: string, statuses: string[]): Promise<number> {
+  const [row] = await db
+    .select({ cnt: count() })
+    .from(deliveryLog)
+    .where(and(eq(deliveryLog.announcementId, announcementId), inArray(deliveryLog.status, statuses)));
+  return row?.cnt ?? 0;
+}
+
+async function completeIfDone(
+  db: Db,
+  data: ChannelDispatchJob,
+  announcement: typeof announcements.$inferSelect,
+): Promise<void> {
+  const { announcementId } = data;
+  if (!completesAnnouncement(data)) return;
+  if ((await countDeliveries(db, announcementId, ['pending', 'held'])) > 0) return;
+
+  await db
+    .update(announcements)
+    .set({ status: 'sent', updatedAt: new Date() })
+    .where(eq(announcements.id, announcementId));
+
+  const successCount = await countDeliveries(db, announcementId, ['sent']);
+  const failureCount = await countDeliveries(db, announcementId, ['failed']);
+  const total = successCount + failureCount;
+
+  await emitWebhookEvent({
+    event: 'announcement.sent',
+    orgId: announcement.orgId,
+    payload: { announcementId, successCount, failureCount },
+  }).catch(() => {});
+
+  if (total > 0 && failureCount / total > 0.5) await reportFailures(db, announcement, { failureCount, total });
+}
+
 export async function processChannelDispatch(data: ChannelDispatchJob): Promise<void> {
   const db = createDb(process.env['DATABASE_URL']!);
   const { announcementId, channelId, env } = data;
@@ -101,6 +168,7 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
       emailDomain: true,
       emailDomainVerified: true,
       emergencyStopActive: true,
+      readOnlyAt: true,
     },
   });
 
@@ -109,6 +177,13 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
       .update(deliveryLog)
       .set({ status: 'skipped', error: 'Emergency stop active' })
       .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channelId)));
+    return;
+  }
+
+  if (isReadOnly(org?.readOnlyAt)) {
+    const hold = env === 'live' && announcement.sendAt !== null;
+    await stopForPayment(db, { announcementId, channelId, hold });
+    if (!hold) await completeIfDone(db, data, announcement);
     return;
   }
 
@@ -524,62 +599,5 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
     }
   }
 
-  // Check if all delivery_log rows for this announcement are done — if so, mark sent + emit events
-  if (completesAnnouncement(data)) {
-    const [pending] = await db
-      .select({ cnt: count() })
-      .from(deliveryLog)
-      .where(and(eq(deliveryLog.announcementId, announcementId), inArray(deliveryLog.status, ['pending', 'held'])));
-
-    if ((pending?.cnt ?? 0) === 0) {
-      await db
-        .update(announcements)
-        .set({ status: 'sent', updatedAt: new Date() })
-        .where(eq(announcements.id, announcementId));
-
-      // Count outcomes for webhook + notification
-      const [sentCount] = await db
-        .select({ cnt: count() })
-        .from(deliveryLog)
-        .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.status, 'sent')));
-      const [failedCount] = await db
-        .select({ cnt: count() })
-        .from(deliveryLog)
-        .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.status, 'failed')));
-
-      const successCount = sentCount?.cnt ?? 0;
-      const failureCount = failedCount?.cnt ?? 0;
-      const total = successCount + failureCount;
-
-      const appUrl = webAppUrl();
-
-      await emitWebhookEvent({
-        event: 'announcement.sent',
-        orgId: announcement.orgId,
-        payload: { announcementId, successCount, failureCount },
-      }).catch(() => {});
-
-      if (total > 0 && failureCount / total > 0.5) {
-        await emitWebhookEvent({
-          event: 'announcement.delivery_failed',
-          orgId: announcement.orgId,
-          payload: { announcementId, failureCount, total },
-        }).catch(() => {});
-
-        // Fetch failed channel names for the notification email
-        const failedRows = await db
-          .select({ channelId: deliveryLog.channelId })
-          .from(deliveryLog)
-          .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.status, 'failed')));
-
-        const channelNames = failedRows.map((r) => r.channelId).join(', ');
-        await notifyOrgAdmins(
-          announcement.orgId,
-          `Delivery alert — ${announcement.title}`,
-          `${failureCount} out of ${total} channels failed to deliver your announcement "${announcement.title}".\n\nFailed channels: ${channelNames}\n\nView details: ${appUrl}/announcements/${announcementId}`,
-          'send_failed',
-        ).catch(() => {});
-      }
-    }
-  }
+  await completeIfDone(db, data, announcement);
 }
