@@ -9,6 +9,7 @@ import {
 import { emailPaymentFailed, emailSendingPaused } from './billing-email.js';
 import { renewSubscription } from './billing.js';
 import { getProvider } from './payments/registry.js';
+import { isProviderEnabled } from './payment-providers.js';
 import { getPricing } from './pricing.js';
 
 function isRegistered(name: string): boolean {
@@ -67,6 +68,25 @@ async function handleDecline(db: Db, orgId: string, reason: string, now: Date, t
   return pauseIfGraceEnded(db, orgId, failedAt, now, timing.graceDays);
 }
 
+/** A switched-off provider is a failed payment for the customer; one that is not set up on this server is an error for staff. */
+async function providerIsUsable(
+  db: Db,
+  sub: DueSubscription,
+  now: Date,
+  timing: Timing,
+  summary: CycleSummary,
+): Promise<boolean> {
+  if (!(await isProviderEnabled(db, sub.provider))) {
+    summary.failed += 1;
+    if (await handleDecline(db, sub.orgId, 'The payment provider is switched off', now, timing)) summary.readOnly += 1;
+    return false;
+  }
+  if (isRegistered(sub.provider)) return true;
+  summary.errors += 1;
+  console.error(`[billing] organisation ${sub.orgId} is on provider "${sub.provider}", which is not set up here`);
+  return false;
+}
+
 async function processOne(db: Db, sub: DueSubscription, now: Date, timing: Timing, summary: CycleSummary) {
   if (isWaiting(sub, now, timing.retryDays)) {
     summary.skipped += 1;
@@ -79,11 +99,7 @@ async function processOne(db: Db, sub: DueSubscription, now: Date, timing: Timin
     }
     return;
   }
-  if (!isRegistered(sub.provider)) {
-    summary.errors += 1;
-    console.error(`[billing] organisation ${sub.orgId} is on provider "${sub.provider}", which is not set up here`);
-    return;
-  }
+  if (!(await providerIsUsable(db, sub, now, timing, summary))) return;
   const outcome = await renewSubscription(db, sub.orgId, now);
   if (outcome.ok) {
     summary.renewed += 1;

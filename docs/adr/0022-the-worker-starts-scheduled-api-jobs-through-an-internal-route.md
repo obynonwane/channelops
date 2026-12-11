@@ -1,6 +1,6 @@
 # 0022. The worker starts scheduled api jobs through an internal route
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-11
 - Issue: #257
 

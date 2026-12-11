@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { creditSettingsRoute } from './admin-credit-settings.js';
+import { paymentProvidersRoute } from './admin-payment-providers.js';
 import type { Context } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
@@ -496,6 +497,7 @@ adminRoute.use('*', async (c, next) => {
 });
 
 adminRoute.route('/', creditSettingsRoute);
+adminRoute.route('/', paymentProvidersRoute);
 
 // ── Helper: write audit log entry ───────────────────────────────────────────
 

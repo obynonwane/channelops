@@ -32,7 +32,7 @@ type AuditedChange = {
 const sameValue = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /** Runs a settings change and its audit entry in one transaction, so a change can never be saved without its entry. */
-async function audited<T>(db: Db, change: AuditedChange, write: (tx: Tx) => Promise<T>): Promise<T> {
+export async function audited<T>(db: Db, change: AuditedChange, write: (tx: Tx) => Promise<T>): Promise<T> {
   return db.transaction(async (tx) => {
     const result = await write(tx);
     if (!sameValue(change.before, change.after)) {

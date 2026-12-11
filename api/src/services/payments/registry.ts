@@ -18,6 +18,10 @@ export function getProvider(name: string): PaymentProvider {
   return found;
 }
 
+export function registeredProviderNames(): string[] {
+  return [...providers.keys()].sort();
+}
+
 export function clearProviders(): void {
   providers.clear();
 }

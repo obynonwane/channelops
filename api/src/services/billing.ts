@@ -18,13 +18,12 @@ import {
 } from '../repositories/billing-records.js';
 import { readSettingValues } from '../repositories/credit-settings.js';
 import type { Tx } from '../repositories/credit-wallets.js';
+import { ACTIVE_PROVIDER_KEY, isProviderEnabled } from './payment-providers.js';
 import { getPricing } from './pricing.js';
 import { getProvider } from './payments/registry.js';
 import { countSeats } from './seats.js';
 
 export type Interval = 'month' | 'year';
-
-export const ACTIVE_PROVIDER_KEY = 'active_payment_provider';
 
 /** What one seat costs for one interval. A year is twelve months minus the discount months. */
 export function periodPriceCents(
@@ -62,6 +61,9 @@ const newReference = () => `inv_${randomUUID()}`;
 async function activeProvider(db: Db) {
   const name = (await readSettingValues(db, [ACTIVE_PROVIDER_KEY]))[ACTIVE_PROVIDER_KEY] ?? '';
   if (!name) throw new Error('No payment provider is set up yet. Ask ChannelOps support.');
+  if (!(await isProviderEnabled(db, name))) {
+    throw new Error('The payment provider is switched off. Ask ChannelOps support.');
+  }
   return getProvider(name);
 }
 
