@@ -1311,10 +1311,6 @@ export const trialEvents = pgTable(
   (t) => [index('trial_events_org_idx').on(t.orgId, t.createdAt)],
 );
 
-// ─── PLAN CONFIGS ─────────────────────────────────────────────────────────────
-// DB-driven plan limits — editable from admin panel without code deploys.
-// -1 = unlimited. Falls back to hardcoded constants if row missing.
-
 // ─── ADMIN USERS ──────────────────────────────────────────────────────────────
 // Named admin panel accounts — separate from customer users.
 
@@ -1651,7 +1647,7 @@ export const smsRegistrations = pgTable(
   (t) => [index('sms_registrations_org_idx').on(t.orgId), unique().on(t.orgId)],
 );
 
-// ─── SMS CREDITS ─────────────────────────────────────────────────────────────
+// ─── SMS NUMBERS ─────────────────────────────────────────────────────────────
 
 export const smsNumbers = pgTable(
   'sms_numbers',
@@ -1956,12 +1952,6 @@ export const orgCreditOverrides = pgTable(
   (t) => [primaryKey({ columns: [t.orgId, t.creditType] })],
 );
 
-// ─── WHATSAPP CREDITS ─────────────────────────────────────────────────────────
-
-// ─── LINE CREDITS ─────────────────────────────────────────────────────────────
-
-// ─── VIBER CREDITS ────────────────────────────────────────────────────────────
-
 // ─── BYOK CREDENTIALS (Enterprise) ───────────────────────────────────────────
 
 export const orgByokCredentials = pgTable(
@@ -2181,8 +2171,6 @@ export const ackEscalationEventsRelations = relations(ackEscalationEvents, ({ on
 export const announcementAcksRelations = relations(announcementAcks, ({ one }) => ({
   partner: one(partners, { fields: [announcementAcks.partnerId], references: [partners.id] }),
 }));
-
-// ─── BILLING TRANSACTIONS (simulated billing) ────────────────────────────────
 
 // ── managed_bot_requests ─────────────────────────────────────────────────────
 // Customer requests for ChannelOps team to create a custom-named Telegram bot.

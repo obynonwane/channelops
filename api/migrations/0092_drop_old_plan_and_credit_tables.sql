@@ -1,6 +1,7 @@
 -- UP
 -- The seat plan keeps its prices, allowances and credits in system settings, credit_rates and the wallets, so the old
--- per-plan table, the per-type balances, the monthly counters and the Stripe columns are no longer read.
+-- per-plan table and the per-type balances are no longer read. The old columns on orgs are dropped in a later migration,
+-- once no running image selects them.
 DROP TABLE billing_transactions;
 DROP TABLE line_monthly_usage;
 DROP TABLE sms_credit_transactions;
@@ -14,33 +15,10 @@ DROP TABLE viber_credit_accounts;
 DROP TABLE wa_country_rates;
 DROP TABLE viber_country_rates;
 DROP TABLE plan_configs;
-ALTER TABLE orgs
-  DROP COLUMN whatsapp_msgs_this_month,
-  DROP COLUMN sms_msgs_this_month,
-  DROP COLUMN email_msgs_this_month,
-  DROP COLUMN ai_classifications_this_month,
-  DROP COLUMN usage_reset_at,
-  DROP COLUMN plan_override_email_contacts,
-  DROP COLUMN plan_override_email_monthly_cap,
-  DROP COLUMN stripe_customer_id,
-  DROP COLUMN stripe_subscription_id,
-  DROP COLUMN stripe_subscription_status;
 
 -- DOWN
--- Restores the structure only; rows are not restored.
-ALTER TABLE orgs
-  ADD COLUMN whatsapp_msgs_this_month integer NOT NULL DEFAULT 0,
-  ADD COLUMN sms_msgs_this_month integer NOT NULL DEFAULT 0,
-  ADD COLUMN email_msgs_this_month integer NOT NULL DEFAULT 0,
-  ADD COLUMN ai_classifications_this_month integer NOT NULL DEFAULT 0,
-  ADD COLUMN usage_reset_at timestamptz NOT NULL DEFAULT date_trunc('month', now()),
-  ADD COLUMN plan_override_email_contacts integer,
-  ADD COLUMN plan_override_email_monthly_cap integer,
-  ADD COLUMN stripe_customer_id text,
-  ADD COLUMN stripe_subscription_id text,
-  ADD COLUMN stripe_subscription_status text,
-  ADD CONSTRAINT orgs_stripe_customer_id_key UNIQUE (stripe_customer_id),
-  ADD CONSTRAINT orgs_stripe_subscription_id_key UNIQUE (stripe_subscription_id);
+-- Restores the structure only. The tables come back empty: the seeded plan_configs rows and the WhatsApp and Viber country
+-- rates are not re-inserted, so rolling back further than this needs a database restore.
 CREATE TABLE billing_transactions (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     org_id uuid NOT NULL,

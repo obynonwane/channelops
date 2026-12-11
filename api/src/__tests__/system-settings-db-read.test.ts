@@ -169,7 +169,7 @@ describe('email_overage_rate — DB value is authoritative', () => {
   });
 });
 
-// ─── 7. line credit settings — DB values ─────────────────────────────────────
+// ─── 4. line credit settings — DB values ─────────────────────────────────────
 
 describe('line credit settings — DB values', () => {
   it('line_free_monthly_quota is 500 from DB', async () => {
@@ -191,7 +191,7 @@ describe('line credit settings — DB values', () => {
   });
 });
 
-// ─── 8. retry / circuit-breaker settings ─────────────────────────────────────
+// ─── 5. retry / circuit-breaker settings ─────────────────────────────────────
 
 describe('worker retry / circuit-breaker settings — DB values', () => {
   it('max_announcement_attempts is 5', async () => {

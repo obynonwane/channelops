@@ -13178,24 +13178,14 @@ Admin → Orgs → Acme Corp → Billing
     AI overage:      0  ($0.00)
 
   Actions:
-  [Force plan change →]       change plan immediately (pro-rata)
+  [Force plan change →]       change plan immediately
   [Gift credits →]            add credits to a wallet (Credit settings, audited)
-
-  ─── Issue credit ──────────────────────────────────────────────────────
-  Amount: [$  50.00  ]
-  Reason: [ Compensation for WhatsApp integration issue — 14 Nov 2025 ]
-  Apply to: ● Next invoice  ○ Specific invoice: [          ]
-  [Issue credit →]
 ```
 
 **Force plan change:** Moves the org to any plan immediately. The change takes
 effect at once. Used for: Enterprise contracts that start mid-cycle, emergency
 downgrades at customer request, correcting a plan that was set incorrectly at
 signup.
-
-**Waive overages:** Zeroes out all overage charges for the current billing period.
-Used for: goodwill gestures, support resolutions, cases where overages were caused
-by a ChannelOps bug. Requires a mandatory reason field (recorded in the audit log).
 
 ---
 

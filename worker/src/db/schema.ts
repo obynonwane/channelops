@@ -1161,7 +1161,7 @@ export const ackEscalationEventsRelations = relations(ackEscalationEvents, ({ on
   partner: one(partners, { fields: [ackEscalationEvents.partnerId], references: [partners.id] }),
 }));
 
-// ─── SMS CREDIT SYSTEM ────────────────────────────────────────────────────────
+// ─── SMS NUMBERS ──────────────────────────────────────────────────────────────
 
 export const smsNumbers = pgTable(
   'sms_numbers',
