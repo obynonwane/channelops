@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { eq } from 'drizzle-orm';
+import { eq, like } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { creditRates, smsNumbers } from '../db/index.js';
+import { creditLedger, creditRates, creditWallets, smsNumbers } from '../db/index.js';
 import { getWallet, grantCredits } from '../services/credits.js';
 import { addTestMember, removeTestOrg, signUpTestOrg, type TestMember, type TestOrg } from './helpers/test-org.js';
 
@@ -26,7 +26,7 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  await db.delete(creditRates).where(eq(creditRates.category, 'number_3mo'));
+  await db.delete(creditRates).where(like(creditRates.category, 'number_%'));
   await db.insert(creditRates).values({ creditType: 'sms', country: 'XX', category: 'number_3mo', creditsPerSend: 45 });
   vi.stubEnv('TWILIO_ACCOUNT_SID', 'AC123');
   vi.stubEnv('TWILIO_AUTH_TOKEN', 'tok');
@@ -41,11 +41,13 @@ afterEach(async () => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   await db.delete(smsNumbers).where(eq(smsNumbers.orgId, org.orgId));
+  await db.delete(creditLedger).where(eq(creditLedger.orgId, org.orgId));
+  await db.delete(creditWallets).where(eq(creditWallets.orgId, org.orgId));
 });
 
 afterAll(async () => {
-  await db.delete(creditRates).where(eq(creditRates.category, 'number_3mo'));
-  const old = savedRates.filter((r) => r.category === 'number_3mo');
+  await db.delete(creditRates).where(like(creditRates.category, 'number_%'));
+  const old = savedRates.filter((r) => r.category.startsWith('number_'));
   if (old.length > 0) await db.insert(creditRates).values(old);
   await operator.remove();
   await removeTestOrg(org);

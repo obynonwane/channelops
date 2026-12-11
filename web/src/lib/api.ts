@@ -1496,44 +1496,22 @@ export type SmsNumber = {
   daysRemaining: number;
 };
 
-export type SmsCreditTransaction = {
-  id: string;
-  type: string;
-  amount: number;
-  balanceAfter: number;
-  description: string;
-  referenceId: string | null;
-  createdAt: string;
-};
-
-export const smsCredits = {
-  getBalance: () => req<{ balance: number; transactions: SmsCreditTransaction[] }>('/api/sms/credits'),
-  purchase: (block: 'starter' | 'standard' | 'pro' | 'volume') =>
-    req<{ balance: number; added: number }>('/api/sms/credits/purchase', {
-      method: 'POST',
-      body: JSON.stringify({ block }),
-    }),
-};
-
-export const emailUsage = {
-  get: () =>
-    req<{
-      used: number;
-      cap: number;
-      remaining: number;
-      overageRatePerThousandCents: number;
-    }>('/api/email-usage'),
+export type SmsNumberInfo = {
+  /** Credits each rental length costs, by number of months; null when staff have not set a price. */
+  prices: Record<string, number | null>;
+  /** The team's shared SMS credits left. */
+  credits: number;
 };
 
 export const smsNumber = {
-  get: () => req<SmsNumber | { status: 'none' }>('/api/sms/number'),
+  get: () => req<(SmsNumber | { status: 'none' }) & SmsNumberInfo>('/api/sms/number'),
   activate: (months: 3 | 6 | 12) =>
-    req<{ phoneNumber: string; expiresAt: string; balance: number }>('/api/sms/number/activate', {
+    req<{ phoneNumber: string; expiresAt: string }>('/api/sms/number/activate', {
       method: 'POST',
       body: JSON.stringify({ months }),
     }),
   renew: (months: 3 | 6 | 12) =>
-    req<{ phoneNumber: string; expiresAt: string; balance: number }>('/api/sms/number/renew', {
+    req<{ phoneNumber: string; expiresAt: string }>('/api/sms/number/renew', {
       method: 'POST',
       body: JSON.stringify({ months }),
     }),
