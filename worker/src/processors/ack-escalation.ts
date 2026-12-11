@@ -15,6 +15,7 @@ import {
   partners,
 } from '../db/index.js';
 import { webAppUrl } from '../lib/web-app-url.js';
+import { orgIsReadOnly } from '../lib/read-only.js';
 
 export async function createLinearTicket(opts: {
   teamId: string;
@@ -61,6 +62,7 @@ export async function processAckEscalation(): Promise<void> {
       columns: { id: true, orgId: true, title: true, ackDeadlineAt: true },
     });
     if (!ann?.ackDeadlineAt) continue;
+    if (await orgIsReadOnly(db, ann.orgId)) continue; // fires after payment clears: firedAt is still empty
 
     // Fire time = deadline + delayHours
     const fireAt = new Date(ann.ackDeadlineAt.getTime() + config.delayHours * 3600_000);

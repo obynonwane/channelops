@@ -13,6 +13,7 @@ import { eq, and, lt } from 'drizzle-orm';
 import { createDb, reminderConfigs, reminderTargets, channels, platformConnections } from '../db/index.js';
 import { sendSlackMessage } from '../senders/slack.js';
 import { sendTelegramMessage } from '../senders/telegram.js';
+import { orgIsReadOnly } from '../lib/read-only.js';
 import { connectionToken } from '../lib/telegram-token.js';
 import { sendDiscordMessage } from '../senders/discord.js';
 
@@ -29,6 +30,7 @@ export async function processReminder(data: ReminderJob): Promise<void> {
   });
   if (!reminder) throw new Error(`Reminder ${reminderId} not found`);
   if (reminder.status !== 'active') return; // paused or ended — skip
+  if (await orgIsReadOnly(db, reminder.orgId)) return; // the next run sends it once payment clears
 
   const now = new Date();
   const deadlinePassed = reminder.deadlineAt !== null && reminder.deadlineAt < now;

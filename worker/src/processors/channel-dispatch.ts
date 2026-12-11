@@ -26,6 +26,7 @@ import {
   brandedReachSubscriptions,
   smsNumbers,
 } from '../db/index.js';
+import { isReadOnly, stopForPayment } from '../lib/read-only.js';
 import { chargeMessage, creditsEnforced, holdIfScheduled, settleFailedSend, type Charge } from '../lib/credit-spend.js';
 import { deductLegacySmsCredit, requireLegacySmsBalance } from '../lib/legacy-sms-credits.js';
 import { recordFailedSend } from '../lib/channel-disconnect.js';
@@ -101,6 +102,7 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
       emailDomain: true,
       emailDomainVerified: true,
       emergencyStopActive: true,
+      readOnlyAt: true,
     },
   });
 
@@ -109,6 +111,11 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
       .update(deliveryLog)
       .set({ status: 'skipped', error: 'Emergency stop active' })
       .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channelId)));
+    return;
+  }
+
+  if (isReadOnly(org?.readOnlyAt)) {
+    await stopForPayment(db, { announcementId, channelId, hold: env === 'live' && announcement.sendAt !== null });
     return;
   }
 
