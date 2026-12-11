@@ -141,7 +141,14 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
   }
 
   if (isReadOnly(org?.readOnlyAt)) {
-    await stopForPayment(db, { announcementId, hold: env === 'live' && announcement.sendAt !== null });
+    const hold = env === 'live' && announcement.sendAt !== null;
+    await stopForPayment(db, { announcementId, hold });
+    if (!hold && env === 'live') {
+      await db
+        .update(announcements)
+        .set({ status: 'sent', updatedAt: new Date() })
+        .where(eq(announcements.id, announcementId));
+    }
     return;
   }
 

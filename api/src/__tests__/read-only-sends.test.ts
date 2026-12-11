@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { announcements, channels, deliveryLog, orgs, platformConnections } from '../db/index.js';
+import { announcements, approvalVotes, channels, deliveryLog, orgs, platformConnections, spaces } from '../db/index.js';
 import { assertCanSend, OrgReadOnlyError, readOnlyMessage } from '../services/can-send.js';
 import { dispatchReply } from '../services/reply-dispatcher.js';
 import { removeTestOrg, signUpTestOrg, type TestOrg } from './helpers/test-org.js';
@@ -111,6 +111,22 @@ describe('a read-only organisation sends nothing', () => {
     await expectRefused(org.call('POST', `/api/announcements/${announcementId}/submit`, { force: true }));
     const row = await db.query.announcements.findFirst({ where: eq(announcements.id, announcementId) });
     expect(row?.status).toBe('draft');
+  });
+
+  it('refuses an approval without recording the vote', async () => {
+    await db.update(announcements).set({ status: 'pending_approval' }).where(eq(announcements.id, announcementId));
+    await expectRefused(org.call('POST', `/api/announcements/${announcementId}/approve`));
+    const votes = await db.query.approvalVotes.findMany({ where: eq(approvalVotes.announcementId, announcementId) });
+    expect(votes).toHaveLength(0);
+    await db.update(announcements).set({ status: 'draft' }).where(eq(announcements.id, announcementId));
+  });
+
+  it('still lets a drafter send a draft for approval, because that sends nothing', async () => {
+    await db.update(spaces).set({ approvalMode: true }).where(eq(spaces.id, org.spaceId));
+    const res = await org.call('POST', `/api/announcements/${announcementId}/submit`, { force: true });
+    expect(res.status).not.toBe(402);
+    await db.update(spaces).set({ approvalMode: false }).where(eq(spaces.id, org.spaceId));
+    await db.update(announcements).set({ status: 'draft' }).where(eq(announcements.id, announcementId));
   });
 
   it('refuses a correction', async () => {

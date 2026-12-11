@@ -37,7 +37,7 @@ vi.mock('../db/index.js', () => ({
   announcementAcks: {},
 }));
 
-import { isReadOnly, READ_ONLY_REASON, stopForPayment } from '../lib/read-only.js';
+import { isReadOnly, READ_ONLY_FAILED_REASON, READ_ONLY_REASON, stopForPayment } from '../lib/read-only.js';
 import { processAckEscalation } from '../processors/ack-escalation.js';
 import { processCorrection } from '../processors/correction.js';
 import { processReminder } from '../processors/reminder.js';
@@ -67,7 +67,7 @@ describe('stopForPayment', () => {
     await stopForPayment(db, { announcementId: 'a', hold: true });
     expect(h.set).toHaveBeenLastCalledWith({ status: 'held', error: READ_ONLY_REASON });
     await stopForPayment(db, { announcementId: 'a', channelId: 'c', hold: false });
-    expect(h.set).toHaveBeenLastCalledWith({ status: 'failed', error: READ_ONLY_REASON });
+    expect(h.set).toHaveBeenLastCalledWith({ status: 'failed', error: READ_ONLY_FAILED_REASON });
   });
 });
 
@@ -92,8 +92,9 @@ describe('a read-only organisation', () => {
     h.correction.mockResolvedValue({ id: 'c1', announcementId: 'a1' });
     h.announcement.mockResolvedValue({ id: 'a1', orgId: 'org-1' });
     h.org.mockResolvedValue({ readOnlyAt: past });
-    await expect(processCorrection({ correctionId: 'c1' })).rejects.toThrow(READ_ONLY_REASON);
+    await expect(processCorrection({ correctionId: 'c1' })).rejects.toThrow(READ_ONLY_FAILED_REASON);
     expect(h.deliveries).not.toHaveBeenCalled();
+    expect(h.set).toHaveBeenCalledWith({ status: 'failed' });
   });
 
   it('fires no escalation, so it can fire after payment clears', async () => {

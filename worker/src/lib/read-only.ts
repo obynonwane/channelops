@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { deliveryLog, orgs, type createDb } from '../db/index.js';
 
 type Db = ReturnType<typeof createDb>;
@@ -6,6 +6,9 @@ type Db = ReturnType<typeof createDb>;
 /** Shown on a delivery that waits for the payment. */
 export const READ_ONLY_REASON =
   'Sending is paused because a payment is overdue. It will go out once the payment is made.';
+
+/** Shown on a send that is given up, because nothing sends it later. */
+export const READ_ONLY_FAILED_REASON = 'Not sent because a payment was overdue.';
 
 /** True once the grace period for an unpaid renewal has ended. Sending is stopped on every channel until payment clears. */
 export function isReadOnly(readOnlyAt: Date | null | undefined, now = new Date()): boolean {
@@ -30,11 +33,13 @@ export async function stopForPayment(
   const status = target.hold ? 'held' : 'failed';
   await db
     .update(deliveryLog)
-    .set({ status, error: READ_ONLY_REASON })
+    .set({ status, error: target.hold ? READ_ONLY_REASON : READ_ONLY_FAILED_REASON })
     .where(
       and(
         eq(deliveryLog.announcementId, target.announcementId),
-        target.channelId ? eq(deliveryLog.channelId, target.channelId) : eq(deliveryLog.status, 'pending'),
+        target.channelId
+          ? and(eq(deliveryLog.channelId, target.channelId), inArray(deliveryLog.status, ['pending', 'held']))
+          : eq(deliveryLog.status, 'pending'),
       ),
     );
 }

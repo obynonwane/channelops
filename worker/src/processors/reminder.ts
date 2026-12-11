@@ -30,7 +30,7 @@ export async function processReminder(data: ReminderJob): Promise<void> {
   });
   if (!reminder) throw new Error(`Reminder ${reminderId} not found`);
   if (reminder.status !== 'active') return; // paused or ended — skip
-  if (await orgIsReadOnly(db, reminder.orgId)) return; // the next run sends it once payment clears
+  if (await orgIsReadOnly(db, reminder.orgId)) return; // a run is skipped, not delayed: the deadline still counts
 
   const now = new Date();
   const deadlinePassed = reminder.deadlineAt !== null && reminder.deadlineAt < now;

@@ -59,6 +59,13 @@ async function refuseUnlessApprover(c: Context<HonoEnv>, id: string): Promise<Re
   return null;
 }
 
+async function refuseApproval(c: Context<HonoEnv>, id: string): Promise<Response | null> {
+  const refusal = await refuseUnlessApprover(c, id);
+  if (refusal) return refusal;
+  const blocked = await readOnlyMessage(getDb(), c.get('orgId'));
+  return blocked ? c.json({ error: blocked }, 402) : null;
+}
+
 function mayOperate(c: Context<HonoEnv>, spaceId: string): Promise<boolean> {
   return canOperateSpace(getDb(), c.get('userId'), c.get('orgRole'), spaceId);
 }
@@ -251,7 +258,7 @@ announcementsRoute.post('/:id/submit', zValidator('json', submitSchemaFull), asy
     ? await canDraftInSpace(db, c.get('userId'), c.get('orgRole'), announcement.spaceId)
     : await mayOperate(c, announcement.spaceId);
   if (!allowed) return c.json(NOT_OPERATOR, 403);
-  const blocked = await readOnlyMessage(db, orgId);
+  const blocked = space?.approvalMode ? null : await readOnlyMessage(db, orgId);
   if (blocked) return c.json({ error: blocked }, 402);
 
   // Duplicate send guard — warn if same title was sent in the last 30 minutes
@@ -360,7 +367,7 @@ announcementsRoute.post('/:id/approve', async (c) => {
   const id = c.req.param('id');
   const db = getDb();
 
-  const refusal = await refuseUnlessApprover(c, id);
+  const refusal = await refuseApproval(c, id);
   if (refusal) return refusal;
 
   try {

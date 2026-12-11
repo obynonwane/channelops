@@ -1,6 +1,7 @@
 import { and, asc, eq, gt, lt } from 'drizzle-orm';
 import { announcements, channels, createDb, deliveryLog } from '../db/index.js';
 import { HELD_FOR_DAYS, tellPayerAndAdmins } from '../lib/held-sends.js';
+import { READ_ONLY_REASON } from '../lib/read-only.js';
 import { processChannelDispatch } from './channel-dispatch.js';
 
 type Db = ReturnType<typeof createDb>;
@@ -18,6 +19,7 @@ function heldRows(db: Db, where: ReturnType<typeof and>) {
       payerUserId: announcements.payerUserId,
       createdBy: announcements.createdBy,
       title: announcements.title,
+      error: deliveryLog.error,
     })
     .from(deliveryLog)
     .innerJoin(announcements, eq(announcements.id, deliveryLog.announcementId))
@@ -53,6 +55,11 @@ export async function processHeldSends(): Promise<void> {
   }
 }
 
+const heldForPayment = (error: string | null) => error === READ_ONLY_REASON;
+
+const giveUpReason = (error: string | null) =>
+  `Not sent: ${heldForPayment(error) ? 'a payment stayed overdue' : 'the payer stayed short of credits'} for ${HELD_FOR_DAYS} days.`;
+
 async function giveUpOnOldOnes(db: Db, cutoff: Date): Promise<void> {
   const told = new Set<string>();
   for (;;) {
@@ -60,15 +67,15 @@ async function giveUpOnOldOnes(db: Db, cutoff: Date): Promise<void> {
     for (const row of rows) {
       await db
         .update(deliveryLog)
-        .set({ status: 'failed', error: `Not sent: the payer stayed short of credits for ${HELD_FOR_DAYS} days.` })
+        .set({ status: 'failed', error: giveUpReason(row.error) })
         .where(and(eq(deliveryLog.announcementId, row.announcementId), eq(deliveryLog.channelId, row.channelId)));
       if (told.has(row.announcementId)) continue;
       told.add(row.announcementId);
       await tellPayerAndAdmins(
         { orgId: row.orgId, payerUserId: row.payerUserId ?? row.createdBy },
         {
-          subject: 'A scheduled message was not sent: not enough credits',
-          body: `A scheduled message was not sent\n\n"${row.title}" stayed on hold for ${HELD_FOR_DAYS} days because there were not enough credits, so it will not be sent.`,
+          subject: `A scheduled message was not sent: ${heldForPayment(row.error) ? 'payment overdue' : 'not enough credits'}`,
+          body: `A scheduled message was not sent\n\n"${row.title}" stayed on hold for ${HELD_FOR_DAYS} days because ${heldForPayment(row.error) ? 'a payment was overdue' : 'there were not enough credits'}, so it will not be sent.`,
         },
       );
     }

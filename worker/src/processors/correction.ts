@@ -18,7 +18,7 @@ import {
 } from '../db/index.js';
 import { WebClient } from '@slack/web-api';
 import { decryptSecret } from '../db/index.js';
-import { orgIsReadOnly, READ_ONLY_REASON } from '../lib/read-only.js';
+import { orgIsReadOnly, READ_ONLY_FAILED_REASON } from '../lib/read-only.js';
 import { connectionToken } from '../lib/telegram-token.js';
 import { ackStateFor } from '../lib/ack-token.js';
 import {
@@ -132,7 +132,10 @@ export async function processCorrection(data: CorrectionJob): Promise<void> {
   });
   if (!announcement) throw new Error(`Announcement ${correction.announcementId} not found`);
 
-  if (await orgIsReadOnly(db, announcement.orgId)) throw new Error(READ_ONLY_REASON);
+  if (await orgIsReadOnly(db, announcement.orgId)) {
+    await db.update(correctionLog).set({ status: 'failed' }).where(eq(correctionLog.id, correctionId));
+    throw new Error(READ_ONLY_FAILED_REASON);
+  }
 
   let sentHeading: Promise<string | null> | undefined;
   const heading = () => (sentHeading ??= headingSent(db, announcement));

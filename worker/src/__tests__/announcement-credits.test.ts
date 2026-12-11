@@ -185,5 +185,6 @@ describe('announcement send credits', () => {
     await processAnnouncement({ announcementId: 'ann-1', env: 'live' } as never);
     expect(h.sendEmail).not.toHaveBeenCalled();
     expect(h.set).toHaveBeenCalledWith(expect.objectContaining({ status: 'failed' }));
+    expect(h.set).toHaveBeenCalledWith(expect.objectContaining({ status: 'sent' }));
   });
 });
