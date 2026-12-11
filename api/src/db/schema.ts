@@ -1815,6 +1815,77 @@ export const creditRequests = pgTable(
   ],
 );
 
+// ─── BILLING (ADR 0021) ──────────────────────────────────────────────────────
+
+export const billingCustomers = pgTable(
+  'billing_customers',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    provider: text('provider').notNull(),
+    customerRef: text('customer_ref').notNull(),
+    methodRef: text('method_ref'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [unique('billing_customers_org_provider_uq').on(t.orgId, t.provider)],
+);
+
+export const subscriptions = pgTable('subscriptions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  orgId: uuid('org_id')
+    .notNull()
+    .unique()
+    .references(() => orgs.id, { onDelete: 'cascade' }),
+  provider: text('provider').notNull(),
+  status: text('status').notNull().default('active'),
+  interval: text('interval').notNull(),
+  seats: integer('seats').notNull(),
+  unitPriceCents: integer('unit_price_cents').notNull(),
+  periodStart: timestamp('period_start', { withTimezone: true }).notNull(),
+  periodEnd: timestamp('period_end', { withTimezone: true }).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const invoices = pgTable(
+  'invoices',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    subscriptionId: uuid('subscription_id').references(() => subscriptions.id, { onDelete: 'set null' }),
+    provider: text('provider').notNull(),
+    reference: text('reference').notNull().unique(),
+    kind: text('kind').notNull(),
+    interval: text('interval').notNull(),
+    seats: integer('seats').notNull(),
+    unitPriceCents: integer('unit_price_cents').notNull(),
+    amountCents: integer('amount_cents').notNull(),
+    status: text('status').notNull().default('open'),
+    providerPaymentId: text('provider_payment_id'),
+    failureReason: text('failure_reason'),
+    periodStart: timestamp('period_start', { withTimezone: true }).notNull(),
+    periodEnd: timestamp('period_end', { withTimezone: true }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    paidAt: timestamp('paid_at', { withTimezone: true }),
+  },
+  (t) => [index('invoices_org_created_idx').on(t.orgId, t.createdAt)],
+);
+
+export const billingEvents = pgTable(
+  'billing_events',
+  {
+    provider: text('provider').notNull(),
+    eventId: text('event_id').notNull(),
+    receivedAt: timestamp('received_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.provider, t.eventId] })],
+);
+
 // ─── CREDIT SETTINGS (staff-set) ─────────────────────────────────────────────
 
 export const creditTypes = pgTable('credit_types', {
