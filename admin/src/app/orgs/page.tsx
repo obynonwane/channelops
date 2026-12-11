@@ -198,8 +198,6 @@ export default function OrgsPage() {
   const [pauseReason, setPauseReason] = useState('');
   const [pauseType, setPauseType] = useState('other');
 
-  // Billing tab state
-
   // Feature flags tab state
   const [globalFlags, setGlobalFlags] = useState<GlobalFlags | null>(null);
   const [orgOverrides, setOrgOverrides] = useState<OrgFeatureOverride[]>([]);
@@ -1391,7 +1389,11 @@ export default function OrgsPage() {
                 </div>
               </div>
               <div style={{ padding: '1rem', background: '#F9F8F6', borderRadius: 6, fontSize: 13, color: '#666' }}>
-                Payments are handled by the payment provider. To give this organisation credits, use Credit settings.
+                Payments are handled by the payment provider. To give this organisation credits, use{' '}
+                <a href="/credit-settings" style={{ color: '#C84000', fontWeight: 700 }}>
+                  Credit settings
+                </a>
+                .
               </div>
             </div>
           )}

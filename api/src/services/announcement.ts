@@ -320,7 +320,7 @@ export async function approveAndSend(
   if (org?.plan === 'trial') {
     const trialExpired = org.trialEndsAt != null && org.trialEndsAt < new Date();
     if (trialExpired) {
-      throw new Error('Your 14-day trial has ended. Subscribe to a plan to continue sending.');
+      throw new Error('Your trial has ended. Subscribe in Settings → Billing to continue sending.');
     }
   }
 

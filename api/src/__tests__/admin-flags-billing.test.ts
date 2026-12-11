@@ -1,5 +1,5 @@
 /**
- * Admin panel: feature flags, per-organisation overrides, override history and billing actions.
+ * Admin panel: feature flags, per-organisation overrides, and override history.
  * Requires a live DATABASE_URL. Test flags are named `admin-test-flag-*`; test organisations use the slug prefix `admin-flags-test-`.
  */
 
