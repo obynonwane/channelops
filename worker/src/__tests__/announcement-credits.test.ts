@@ -163,4 +163,27 @@ describe('announcement send credits', () => {
     expect(h.set).not.toHaveBeenCalledWith(expect.objectContaining({ status: 'failed' }));
     announcement.sendAt = null;
   });
+
+  it('sends nothing for an organisation that is read-only, and holds a scheduled send', async () => {
+    announcement.sendAt = new Date('2026-12-01T08:00:00Z');
+    h.findFirst.mockReset();
+    const rows = [announcement, { name: 'T', emergencyStopActive: false, readOnlyAt: new Date(Date.now() - 1000) }];
+    let i = 0;
+    h.findFirst.mockImplementation(async () => rows[i++] ?? null);
+    await processAnnouncement({ announcementId: 'ann-1', env: 'live' } as never);
+    expect(h.sendEmail).not.toHaveBeenCalled();
+    expect(h.charge).not.toHaveBeenCalled();
+    expect(h.set).toHaveBeenCalledWith(expect.objectContaining({ status: 'held' }));
+    announcement.sendAt = null;
+  });
+
+  it('fails the deliveries of a read-only organisation when the send was not scheduled', async () => {
+    h.findFirst.mockReset();
+    const rows = [announcement, { name: 'T', emergencyStopActive: false, readOnlyAt: new Date(Date.now() - 1000) }];
+    let i = 0;
+    h.findFirst.mockImplementation(async () => rows[i++] ?? null);
+    await processAnnouncement({ announcementId: 'ann-1', env: 'live' } as never);
+    expect(h.sendEmail).not.toHaveBeenCalled();
+    expect(h.set).toHaveBeenCalledWith(expect.objectContaining({ status: 'failed' }));
+  });
 });

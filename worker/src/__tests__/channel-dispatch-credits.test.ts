@@ -170,6 +170,17 @@ describe('channel-dispatch credits', () => {
     announcement.sendAt = null as never;
   });
 
+  it('sends nothing for a read-only organisation, and holds a scheduled send', async () => {
+    announcement.sendAt = new Date('2026-12-01T08:00:00Z') as never;
+    const readOnlyOrg = { ...org, readOnlyAt: new Date(Date.now() - 1000) };
+    arrange([announcement, readOnlyOrg]);
+    await expect(processChannelDispatch(job)).resolves.toBeUndefined();
+    expect(h.sendEmail).not.toHaveBeenCalled();
+    expect(h.charge).not.toHaveBeenCalled();
+    expect(h.set).toHaveBeenCalledWith(expect.objectContaining({ status: 'held' }));
+    announcement.sendAt = null as never;
+  });
+
   it('charges an SMS on ChannelOps own number from the wallet, and no longer touches the old balance table', async () => {
     const smsRows = [
       announcement,
