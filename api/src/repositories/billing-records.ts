@@ -283,7 +283,15 @@ export async function hasOpenInvoice(db: Db | Tx, orgId: string, scope: 'pack' |
 export async function findOrgPaymentState(db: Db, orgId: string) {
   return db.query.orgs.findFirst({
     where: eq(orgs.id, orgId),
-    columns: { plan: true, trialEndsAt: true, paymentFailedAt: true, readOnlyAt: true },
+    columns: {
+      plan: true,
+      trialEndsAt: true,
+      paymentFailedAt: true,
+      readOnlyAt: true,
+      trialPausedAt: true,
+      trialPausedReason: true,
+      trialDaysRemainingAtPause: true,
+    },
   });
 }
 

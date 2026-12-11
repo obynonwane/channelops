@@ -26,7 +26,6 @@ vi.mock('../db/index.js', () => ({
       brandedReachSubscriptions: { findFirst: mockFindFirst },
       blockList: { findFirst: mockFindFirst },
       smsNumbers: { findFirst: mockFindFirst },
-      smsCreditAccounts: { findFirst: mockFindFirst },
       partnerFieldDefinitions: { findMany: vi.fn().mockResolvedValue([]) },
       partnerCustomFields: { findMany: vi.fn().mockResolvedValue([]) },
     },
@@ -48,8 +47,6 @@ vi.mock('../db/index.js', () => ({
   brandedReachSubscriptions: {},
   blockList: {},
   smsNumbers: {},
-  smsCreditAccounts: {},
-  smsCreditTransactions: {},
   deliveryLog: {},
   frequencyLog: {},
   whatsappSessions: {},
@@ -61,7 +58,6 @@ vi.mock('../db/index.js', () => ({
 
 vi.mock('../lib/credit-spend.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../lib/credit-spend.js')>()),
-  creditsEnforced: vi.fn().mockResolvedValue(false),
   chargeMessage: vi.fn().mockResolvedValue(null),
 }));
 
@@ -71,6 +67,7 @@ vi.mock('../senders/sms.js', () => ({
 
 import { processChannelDispatch } from '../processors/channel-dispatch.js';
 import { sendSmsMessage } from '../senders/sms.js';
+import { chargeMessage } from '../lib/credit-spend.js';
 
 // ─── Baseline fixtures ────────────────────────────────────────────────────────
 
@@ -165,7 +162,7 @@ describe('channel-dispatch — SMS credits path', () => {
     );
   });
 
-  it('throws when SMS credit balance is zero', async () => {
+  it('sends via platform Twilio and pays for the message', async () => {
     const activeNumber = {
       id: 'num-1',
       orgId: 'org-1',
@@ -173,33 +170,9 @@ describe('channel-dispatch — SMS credits path', () => {
       status: 'active',
       expiresAt: new Date('2027-01-01'),
     };
-    const zeroCreditAcct = { orgId: 'org-1', balance: 0 };
-
     setupBaseSequence(
       creditsConn,
       activeNumber, // 12 smsNumbers.findFirst
-      zeroCreditAcct, // 13 smsCreditAccounts.findFirst
-    );
-
-    await expect(processChannelDispatch({ announcementId: 'ann-1', channelId: 'ch-sms', env: 'live' })).rejects.toThrow(
-      'Insufficient SMS credits',
-    );
-  });
-
-  it('sends via platform Twilio and deducts one credit on success', async () => {
-    const activeNumber = {
-      id: 'num-1',
-      orgId: 'org-1',
-      phoneNumber: '+14155550100',
-      status: 'active',
-      expiresAt: new Date('2027-01-01'),
-    };
-    const creditAcct = { orgId: 'org-1', balance: 50 };
-
-    setupBaseSequence(
-      creditsConn,
-      activeNumber, // 12 smsNumbers.findFirst
-      creditAcct, // 13 smsCreditAccounts.findFirst
     );
 
     const mockFetch = vi.fn().mockResolvedValue({
@@ -215,8 +188,7 @@ describe('channel-dispatch — SMS credits path', () => {
       expect.stringContaining('Messages.json'),
       expect.objectContaining({ method: 'POST' }),
     );
-    // Transaction ran to deduct credit
-    expect(mockTx).toHaveBeenCalled();
+    expect(chargeMessage).toHaveBeenCalledTimes(1);
     // BYOK sender was NOT used
     expect(sendSmsMessage).not.toHaveBeenCalled();
   });

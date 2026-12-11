@@ -31,19 +31,6 @@ vi.mock('../services/send-credits.js', () => ({
   assertPayerCanCover: vi.fn(),
   creditsEnforced: vi.fn().mockResolvedValue(false),
 }));
-vi.mock('../services/legacy-send-checks.js', () => ({ runLegacySendChecks: vi.fn(), recordLegacyEmailSends: vi.fn() }));
-vi.mock('../db/index.js', () => ({
-  orgs: {},
-  frequencyLog: {},
-  partners: {},
-  spaces: {},
-  users: {},
-  approvalVotes: {},
-  announcements: {},
-  announcementAcks: {},
-  platformConnections: {},
-  getSystemSetting: vi.fn().mockResolvedValue('7'),
-}));
 vi.mock('../queues.js', () => ({ announcementQueue: { add: addMock } }));
 vi.mock('../repositories/announcements.js', () => ({
   getAnnouncement: vi.fn(),

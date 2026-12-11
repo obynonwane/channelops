@@ -7,7 +7,7 @@ import { getUserById } from '../repositories/users.js';
 import type { Tx } from '../repositories/credit-wallets.js';
 import { getWallet } from './credits.js';
 import { FALLBACK_CATEGORY, FALLBACK_COUNTRY, getRate } from './pricing.js';
-import { phoneToCountryCode } from './wa-credits.js';
+import { phoneToCountryCode } from './phone-country.js';
 
 const TYPE_LABELS: Record<CreditType, string> = {
   email: 'email',

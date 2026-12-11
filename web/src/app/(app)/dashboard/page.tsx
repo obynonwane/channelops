@@ -571,7 +571,7 @@ export default function DashboardPage() {
   const [channelItems, setChannelItems] = useState<ChannelHealthItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [dismissed, setDismissed] = useState(false);
-  const [trialPaused, setTrialPaused] = useState<{ reason: string; daysLeft: number } | null>(null);
+  const [trialPaused, setTrialPaused] = useState<{ reason: string; daysLeft: number | null } | null>(null);
   const [pendingItems, setPendingItems] = useState<PendingItem[]>([]);
 
   useEffect(() => {
@@ -593,6 +593,12 @@ export default function DashboardPage() {
     ])
       .then(([s, pCount, name, chans]) => {
         setData(s);
+        if (s.trialPause) {
+          const reasonLabel = s.trialPause.reason.includes('whatsapp')
+            ? 'WhatsApp Business verification'
+            : '10DLC registration';
+          setTrialPaused({ reason: reasonLabel, daysLeft: s.trialPause.daysLeft });
+        }
         setPartnerCount(pCount);
         setUserName(name);
         setChannelItems(chans);
@@ -611,16 +617,6 @@ export default function DashboardPage() {
     // Check if trial is paused + build getting-ready pending items
     const BASE = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
     Promise.all([
-      fetch(`${BASE}/api/billing/status`, { credentials: 'include' })
-        .then(
-          (r) =>
-            r.json() as Promise<{
-              trialPausedAt?: string;
-              trialDaysRemainingAtPause?: number;
-              trialPausedReason?: string;
-            }>,
-        )
-        .catch(() => ({})),
       fetch(`${BASE}/api/sms-registration`, { credentials: 'include' })
         .then((r) => r.json() as Promise<{ status?: string }>)
         .catch(() => ({})),
@@ -629,13 +625,7 @@ export default function DashboardPage() {
         .then((r) => r.channels)
         .catch(() => [] as ChannelHealthItem[]),
     ])
-      .then(([billing, smsReg, chans]) => {
-        if ('trialPausedAt' in billing && billing.trialPausedAt) {
-          const reasonLabel = (billing.trialPausedReason ?? '').includes('whatsapp')
-            ? 'WhatsApp Business verification'
-            : '10DLC registration';
-          setTrialPaused({ reason: reasonLabel, daysLeft: billing.trialDaysRemainingAtPause ?? 14 });
-        }
+      .then(([smsReg, chans]) => {
         const pending: PendingItem[] = [];
         const PLATFORM_LABELS_LOCAL: Record<string, string> = {
           whatsapp: 'WhatsApp',
@@ -738,8 +728,14 @@ export default function DashboardPage() {
             <path d="M12 16v-4M12 8h.01" />
           </svg>
           <span style={{ fontSize: 13, color: '#1D4ED8', flex: 1 }}>
-            <strong>Your trial is paused</strong> while we wait for your {trialPaused.reason} to be approved. You have{' '}
-            <strong>{trialPaused.daysLeft} days</strong> remaining — they resume counting once approved.
+            <strong>Your trial is paused</strong> while we wait for your {trialPaused.reason} to be approved.{' '}
+            {trialPaused.daysLeft === null ? (
+              'Your remaining trial days resume counting once approved.'
+            ) : (
+              <>
+                You have <strong>{trialPaused.daysLeft} days</strong> remaining — they resume counting once approved.
+              </>
+            )}
           </span>
         </div>
       )}

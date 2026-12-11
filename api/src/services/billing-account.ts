@@ -68,6 +68,16 @@ function nextChargeCents(sub: Subscription | undefined, seats: number): number |
   return sub.unitPriceCents * Math.max(1, seats);
 }
 
+/** Set while the trial clock waits for an approval (WhatsApp verification, SMS registration); `daysLeft` is null when unknown. */
+export async function getTrialPause(
+  db: Db,
+  orgId: string,
+): Promise<{ reason: string; daysLeft: number | null } | null> {
+  const org = await findOrgPaymentState(db, orgId);
+  if (!org?.trialPausedAt) return null;
+  return { reason: org.trialPausedReason ?? '', daysLeft: org.trialDaysRemainingAtPause };
+}
+
 /** Everything the billing page shows. The seat count is today's; `subscription.seats` is what the period was billed for. */
 export async function getBillingSummary(db: Db, orgId: string) {
   const [sub, org, seats, payable] = await Promise.all([

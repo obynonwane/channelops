@@ -41,7 +41,14 @@ vi.mock('../repositories/delivery.js', () => ({
 
 vi.mock('../repositories/platform-connections.js', () => ({ getPlatformConnection: getConnection }));
 vi.mock('../repositories/channels.js', () => ({ listOpenCircuitChannelIds: vi.fn().mockResolvedValue(new Set()) }));
-vi.mock('../repositories/credit-accounts.js', () => ({ getCreditBalance: getBalance }));
+vi.mock('../services/credits.js', () => ({
+  getWallet: vi.fn(async () => ({ allowance: 0, topup: await getBalance() })),
+}));
+vi.mock('../services/send-credits.js', () => ({
+  creditsEnforced: vi.fn().mockResolvedValue(true),
+  quoteSend: vi.fn(async (_db: unknown, _send: unknown, channels: unknown[]) => new Map([['sms', channels.length]])),
+  payerOf: (row: { createdBy: string; payerUserId: string | null }) => row.payerUserId ?? row.createdBy,
+}));
 vi.mock('../lib/space-access.js', () => ({ canOperateSpace: vi.fn().mockResolvedValue(true) }));
 
 vi.mock('../middleware/org-context.js', () => ({
@@ -127,7 +134,7 @@ describe('POST /api/announcements/:id/retry-sms-failed', () => {
     const res = await app.request('/api/announcements/ann-1/retry-sms-failed', { method: 'POST' });
     expect(res.status).toBe(402);
     const body = (await res.json()) as { error: string };
-    expect(body.error).toContain('Insufficient SMS credits');
+    expect(body.error).toContain('Not enough SMS credits');
   });
 
   it('re-queues failed credits-path SMS channels and resets delivery status', async () => {

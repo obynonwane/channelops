@@ -22,7 +22,6 @@ import { dispatchAnnouncement } from './dispatcher.js';
 import { assertCanSend } from './can-send.js';
 import { HELD_TYPES, placeHolds, releaseHolds } from './credit-holds.js';
 import { assertPayerCanCover, creditsEnforced, payerOf } from './send-credits.js';
-import { recordLegacyEmailSends, runLegacySendChecks } from './legacy-send-checks.js';
 import {
   orgs,
   frequencyLog,
@@ -378,7 +377,7 @@ export async function approveAndSend(
     } else {
       await assertPayerCanCover(db, announcement, liveChannels);
     }
-  } else await runLegacySendChecks(db, id, orgId, liveChannels);
+  }
 
   const newStatus = isScheduled ? 'scheduled' : 'sending';
   await updateAnnouncementStatus(db, id, orgId, newStatus, { approvedBy });
@@ -402,8 +401,6 @@ export async function approveAndSend(
       }));
     if (rows.length > 0) await db.insert(announcementAcks).values(rows).onConflictDoNothing(); // one row per partner per announcement
   }
-
-  if (!(await creditsEnforced(db))) recordLegacyEmailSends(db, orgId, liveChannels);
 
   const delayMs = isScheduled ? sendAt!.getTime() - now.getTime() : 0;
   await dispatchAnnouncement(id, 'live', delayMs > 0 ? delayMs : undefined);

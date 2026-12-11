@@ -110,13 +110,12 @@ const setEnforcedRaw = (value: string) =>
   db.update(systemSettings).set({ value }).where(eq(systemSettings.key, 'credits_enforced'));
 
 describe('when credits are not switched on', () => {
-  it('leaves the wallet alone and applies the old balance check instead', async () => {
+  it('lets the send through and leaves the wallet alone', async () => {
     await addChannel('sms', 'live', '+14155550100', smsConnId);
     const a = await newAnnouncement();
-    const err = await approveAndSend(db, a.id, org.orgId, org.userId).catch((e: Error) => e);
-    expect(err).toBeInstanceOf(Error);
-    expect((err as Error).message).toMatch(/Insufficient SMS credits/);
-    expect((err as Error).message).not.toMatch(/Not enough/);
+    await expect(approveAndSend(db, a.id, org.orgId, org.userId)).resolves.toBeDefined();
+    const wallet = await getWallet(db, org.orgId, org.userId, 'sms');
+    expect(wallet.allowance + wallet.topup).toBe(0);
   });
 });
 

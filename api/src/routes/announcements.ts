@@ -830,12 +830,12 @@ announcementsRoute.post('/:id/retry-sms-failed', async (c) => {
 
   const blocked = await readOnlyMessage(db, orgId);
   if (blocked) return c.json({ error: blocked }, 402);
-  const outcome = await retrySmsDeliveries(db, orgId, id);
+  const outcome = await retrySmsDeliveries(db, orgId, announcement);
   if ('shortBy' in outcome) {
     const { needed, balance } = outcome.shortBy;
     return c.json(
       {
-        error: `Insufficient SMS credits. Need ${needed} credit${needed !== 1 ? 's' : ''} to retry all failed sends, but balance is ${balance}. Top up in Settings → SMS Credits.`,
+        error: `Not enough SMS credits: retrying every failed send needs ${needed} and the person paying has ${balance}. Ask an Org Owner or Org Admin to add credits.`,
       },
       402,
     );
