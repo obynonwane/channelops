@@ -79,7 +79,6 @@ function buildNav(isSuper: boolean, isGrowth: boolean): NavGroup[] {
     {
       title: 'Platform',
       items: [
-        { href: '/plan-configs', label: 'Plans', icon: '📋' },
         { href: '/feature-flags', label: 'Feature flags', icon: '🚩' },
         ...(isSuper ? [{ href: '/approval-queue', label: 'Approvals', icon: '✅' }] : []),
       ],

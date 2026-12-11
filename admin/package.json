@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start --port 3002",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint . --max-warnings 36",
+    "lint": "eslint . --max-warnings 33",
     "format": "prettier --write \"src/**/*.{ts,tsx}\"",
     "format:check": "prettier --check \"src/**/*.{ts,tsx}\"",
     "duplicates": "../tools/jscpd/node_modules/.bin/jscpd"

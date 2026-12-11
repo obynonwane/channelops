@@ -41,16 +41,13 @@ import {
 import {
   getOrgForStaff,
   getOrgTrialSummary,
-  getPlanConfig,
   getPlatformStatsForStaff,
   listOrgMembersForStaff,
   listOrgsForStaff,
-  listPlanConfigs,
   listTrialEventsForOrg,
   recordTrialEvent,
   searchUsersForStaff,
   updateOrgForStaff,
-  updatePlanConfig,
 } from '../repositories/admin/orgs.js';
 import {
   deleteOrgFeatureOverride,
@@ -809,67 +806,6 @@ adminRoute.get('/orgs/:id/trial', async (c) => {
   return c.json({ org, events, daysRemaining });
 });
 
-// ── GET /admin/plan-configs ─────────────────────────────────── both roles ──
-
-adminRoute.get('/plan-configs', async (c) => {
-  const db = getDb();
-  const configs = await listPlanConfigs(db);
-  return c.json({ configs });
-});
-
-// ── PATCH /admin/plan-configs/:plan ────────────────── super admin only ──────
-
-const planConfigPatchSchema = z.object({
-  maxChannels: z.number().int().optional(),
-  maxSeats: z.number().int().optional(),
-  maxSpaces: z.number().int().optional(),
-  features: z.array(z.string()).optional(),
-  monthlyPriceCents: z.number().int().optional(),
-  emailMonthlyCap: z.number().int().min(0).optional(),
-});
-
-adminRoute.patch('/plan-configs/:plan', zValidator('json', planConfigPatchSchema), async (c) => {
-  if (c.get('adminRole') !== 'superadmin') {
-    return c.json({ error: 'Super admin access required to edit plan configs' }, 403);
-  }
-  const db = getDb();
-  const body = c.req.valid('json');
-  const plan = c.req.param('plan');
-
-  const current = await getPlanConfig(db, plan);
-  if (!current) return c.json({ error: 'Plan not found' }, 404);
-
-  const updates: Record<string, unknown> = { updatedAt: new Date() };
-  if (body.maxChannels !== undefined) updates['maxChannels'] = body.maxChannels;
-  if (body.maxSeats !== undefined) updates['maxSeats'] = body.maxSeats;
-  if (body.maxSpaces !== undefined) updates['maxSpaces'] = body.maxSpaces;
-  if (body.features !== undefined) updates['features'] = body.features;
-  if (body.monthlyPriceCents !== undefined) updates['monthlyPriceCents'] = body.monthlyPriceCents;
-  if (body.emailMonthlyCap !== undefined) updates['emailMonthlyCap'] = body.emailMonthlyCap;
-
-  const updated = await updatePlanConfig(db, plan, updates);
-
-  const beforeState: Record<string, unknown> = {};
-  const afterState: Record<string, unknown> = {};
-  for (const key of Object.keys(body)) {
-    beforeState[key] = (current as Record<string, unknown>)[key];
-    afterState[key] = (body as Record<string, unknown>)[key];
-  }
-
-  await logAction({
-    role: c.get('adminRole'),
-    actorEmail: getActorEmail(c),
-    action: 'plan_config.update',
-    targetType: 'plan_config',
-    targetId: plan,
-    targetName: plan,
-    beforeState,
-    afterState,
-  });
-
-  return c.json({ config: updated });
-});
-
 // ── GET /admin/users ────────────────────────────────────────── both roles ──
 
 adminRoute.get('/users', async (c) => {
@@ -1166,79 +1102,6 @@ adminRoute.get('/orgs/:id/overrides', async (c) => {
   const orgId = c.req.param('id');
   const rows = await listOrgOverrideHistory(db, orgId);
   return c.json({ history: rows });
-});
-
-// ── Billing actions ───────────────────────────────────────── super admin only ──
-
-const addCreditsSchema = z.object({
-  amountCents: z.number().int().positive(),
-  reason: z.string().min(1),
-});
-
-adminRoute.post('/orgs/:id/billing/add-credits', zValidator('json', addCreditsSchema), async (c) => {
-  if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
-  const db = getDb();
-  const orgId = c.req.param('id');
-  const { amountCents, reason } = c.req.valid('json');
-
-  const org = await getOrgForStaff(db, orgId);
-  if (!org) return c.json({ error: 'Not found' }, 404);
-  if (!org.stripeCustomerId) return c.json({ error: 'No Stripe customer on file' }, 422);
-
-  // Stripe credit balance adjustment — fire-and-forget if no stripe key configured
-  const stripeKey = process.env['STRIPE_SECRET_KEY'];
-  if (stripeKey) {
-    try {
-      // eslint-disable-next-line no-restricted-syntax -- the old Stripe balance call, removed with the old billing code in the cleanup PR (ADR 0021)
-      const { default: Stripe } = await import('stripe');
-      const stripe = new Stripe(stripeKey);
-      await stripe.customers.createBalanceTransaction(org.stripeCustomerId, {
-        amount: -amountCents,
-        currency: 'usd',
-        description: `Admin credit: ${reason}`,
-      });
-    } catch (err) {
-      return c.json({ error: `Stripe error: ${err instanceof Error ? err.message : 'unknown'}` }, 502);
-    }
-  }
-
-  await logAction({
-    role: c.get('adminRole'),
-    actorEmail: getActorEmail(c),
-    action: 'billing.add_credits',
-    targetType: 'org',
-    targetId: orgId,
-    targetName: org.name,
-    afterState: { amountCents },
-    reason,
-  });
-
-  return c.json({ ok: true, amountCents });
-});
-
-const waiveOveragesSchema = z.object({ reason: z.string().min(1) });
-
-adminRoute.post('/orgs/:id/billing/waive-overages', zValidator('json', waiveOveragesSchema), async (c) => {
-  if (c.get('adminRole') !== 'superadmin') return c.json({ error: 'Super admin only' }, 403);
-  const db = getDb();
-  const orgId = c.req.param('id');
-  const { reason } = c.req.valid('json');
-
-  const org = await getOrgForStaff(db, orgId);
-  if (!org) return c.json({ error: 'Not found' }, 404);
-
-  await logAction({
-    role: c.get('adminRole'),
-    actorEmail: getActorEmail(c),
-    action: 'billing.waive_overages',
-    targetType: 'org',
-    targetId: orgId,
-    targetName: org.name,
-    afterState: { waived: true },
-    reason,
-  });
-
-  return c.json({ ok: true });
 });
 
 // ── Org deletion ──────────────────────────────────────────── super admin only ──

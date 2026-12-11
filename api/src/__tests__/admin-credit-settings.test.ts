@@ -366,16 +366,6 @@ describe('gifts', () => {
 });
 
 describe('existing staff audit entries', () => {
-  it('a plan config change records who made it', async () => {
-    const current = await db.query.planConfigs.findFirst();
-    const res = await asSuper('PATCH', `/admin/plan-configs/${current!.plan}`, {
-      emailMonthlyCap: current!.emailMonthlyCap,
-    });
-    expect(res.status).toBe(200);
-    const [entry] = await auditFor('plan_config.update', current!.plan);
-    expect(entry?.actorEmail).toBe(ACTOR);
-  });
-
   it('a system setting change records the old value', async () => {
     const row = await db.query.systemSettings.findFirst({ where: eq(systemSettings.key, 'freq_cap_window_days') });
     const res = await asSuper('PATCH', '/admin/system-settings/freq_cap_window_days', { value: row!.value });

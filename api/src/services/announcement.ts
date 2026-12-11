@@ -310,7 +310,6 @@ export async function approveAndSend(
       freqBlockWeekly: true,
       plan: true,
       trialEndsAt: true,
-      stripeSubscriptionStatus: true,
     },
   });
   if (org?.emergencyStopActive) {
@@ -319,9 +318,8 @@ export async function approveAndSend(
 
   // ── Trial expiry gate ────────────────────────────────────────────────────────
   if (org?.plan === 'trial') {
-    const activeSubscription = org.stripeSubscriptionStatus === 'active' || org.stripeSubscriptionStatus === 'trialing';
     const trialExpired = org.trialEndsAt != null && org.trialEndsAt < new Date();
-    if (trialExpired && !activeSubscription) {
+    if (trialExpired) {
       throw new Error('Your 14-day trial has ended. Subscribe to a plan to continue sending.');
     }
   }
