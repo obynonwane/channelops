@@ -119,7 +119,10 @@ export async function upsertSubscription(
   const [row] = await tx
     .insert(subscriptions)
     .values(values)
-    .onConflictDoUpdate({ target: subscriptions.orgId, set: { ...values, status: 'active', updatedAt: new Date() } })
+    .onConflictDoUpdate({
+      target: subscriptions.orgId,
+      set: { ...values, status: 'active', cancelAtPeriodEnd: false, updatedAt: new Date() },
+    })
     .returning();
   if (!row) throw new Error('Subscription could not be saved');
   return row;
@@ -128,7 +131,7 @@ export async function upsertSubscription(
 export async function updateSubscription(
   tx: Tx,
   orgId: string,
-  change: Partial<Pick<Subscription, 'seats' | 'periodStart' | 'periodEnd'>>,
+  change: Partial<Pick<Subscription, 'seats' | 'periodStart' | 'periodEnd' | 'status' | 'cancelAtPeriodEnd'>>,
 ): Promise<void> {
   await tx
     .update(subscriptions)
@@ -188,6 +191,7 @@ export async function countActiveSubscriptionsByProvider(db: Db | Tx): Promise<R
 export type DueSubscription = {
   orgId: string;
   provider: string;
+  cancelAtPeriodEnd: boolean;
   paymentFailedAt: Date | null;
   paymentFailureCount: number;
   readOnlyAt: Date | null;
@@ -199,6 +203,7 @@ export async function listDueSubscriptions(db: Db, now: Date, orgId?: string): P
     .select({
       orgId: subscriptions.orgId,
       provider: subscriptions.provider,
+      cancelAtPeriodEnd: subscriptions.cancelAtPeriodEnd,
       paymentFailedAt: orgs.paymentFailedAt,
       paymentFailureCount: orgs.paymentFailureCount,
       readOnlyAt: orgs.readOnlyAt,
@@ -239,4 +244,39 @@ export async function markOrgReadOnly(db: Db, orgId: string, now: Date): Promise
     .where(and(eq(orgs.id, orgId), isNull(orgs.readOnlyAt)))
     .returning({ id: orgs.id });
   return changed.length > 0;
+}
+
+/** The newest invoice that failed and has not been paid since, for the amount a customer still owes. */
+export async function findOwedInvoice(db: Db | Tx, orgId: string): Promise<Invoice | undefined> {
+  const [row] = await db
+    .select()
+    .from(invoices)
+
+    .where(
+      and(
+        eq(invoices.orgId, orgId),
+        eq(invoices.status, 'failed'),
+        inArray(invoices.kind, ['renewal', 'seat_added']),
+        sql`NOT EXISTS (SELECT 1 FROM invoices later WHERE later.org_id = ${invoices.orgId} AND later.status = 'paid' AND later.created_at > ${invoices.createdAt})`,
+      ),
+    )
+    .orderBy(desc(invoices.createdAt))
+    .limit(1);
+  return row;
+}
+
+export async function hasOpenInvoice(db: Db | Tx, orgId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ id: invoices.id })
+    .from(invoices)
+    .where(and(eq(invoices.orgId, orgId), eq(invoices.status, 'open')))
+    .limit(1);
+  return row !== undefined;
+}
+
+export async function findOrgPaymentState(db: Db, orgId: string) {
+  return db.query.orgs.findFirst({
+    where: eq(orgs.id, orgId),
+    columns: { trialEndsAt: true, paymentFailedAt: true, readOnlyAt: true },
+  });
 }

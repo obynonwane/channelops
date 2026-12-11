@@ -207,7 +207,7 @@ describe('starting a subscription', () => {
   });
 
   it('is allowed again after a subscription was cancelled and ended', async () => {
-    await subscribe({ status: 'cancelled' });
+    await subscribe({ status: 'canceled' });
     expect((await org.call('POST', '/api/subscription/checkout', { interval: 'month' })).status).toBe(200);
   });
 
@@ -293,13 +293,11 @@ describe('the payment method', () => {
     await db
       .insert(billingCustomers)
       .values({ orgId: org.orgId, provider: 'fake', customerRef: 'c1', methodRef: 'm1' });
-    vi.spyOn(provider, 'startMethodUpdate').mockRejectedValue(
-      new MethodUpdateUnsupportedError('Pay the amount due to use a new card.'),
-    );
+    vi.spyOn(provider, 'startMethodUpdate').mockRejectedValue(new MethodUpdateUnsupportedError());
     const res = await org.call('POST', '/api/subscription/payment-method');
     expect(res.status).toBe(409);
     expect(await json<{ error: string; payInstead: boolean }>(res)).toMatchObject({
-      error: 'Pay the amount due to use a new card.',
+      error: expect.stringMatching(/new payment/i),
       payInstead: true,
     });
   });
@@ -334,7 +332,7 @@ describe('cancelling', () => {
     const summary = await runBillingCycle(db, new Date(), { orgId: org.orgId });
     expect(summary).toMatchObject({ renewed: 0, failed: 0, ended: 1 });
     expect((await db.query.subscriptions.findFirst({ where: eq(subscriptions.orgId, org.orgId) }))?.status).toBe(
-      'cancelled',
+      'canceled',
     );
     expect((await db.query.orgs.findFirst({ where: eq(orgs.id, org.orgId) }))?.readOnlyAt).not.toBeNull();
     expect(await db.select().from(invoices).where(eq(invoices.orgId, org.orgId))).toHaveLength(0);

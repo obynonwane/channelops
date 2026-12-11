@@ -6,6 +6,7 @@ import {
   tryBillingRunLock,
   type DueSubscription,
 } from '../repositories/billing-records.js';
+import { endSubscription } from './billing-account.js';
 import { emailPaymentFailed, emailSendingPaused } from './billing-email.js';
 import { renewSubscription } from './billing.js';
 import { getProvider } from './payments/registry.js';
@@ -24,7 +25,14 @@ function isRegistered(name: string): boolean {
 
 const DAY = 24 * 3600 * 1000;
 
-export type CycleSummary = { renewed: number; failed: number; readOnly: number; skipped: number; errors: number };
+export type CycleSummary = {
+  renewed: number;
+  failed: number;
+  readOnly: number;
+  skipped: number;
+  errors: number;
+  ended: number;
+};
 
 export type CycleOptions = { orgId?: string; retryDays?: number[]; graceDays?: number };
 
@@ -97,6 +105,11 @@ async function providerIsUsable(
 }
 
 async function processOne(db: Db, sub: DueSubscription, now: Date, timing: Timing, summary: CycleSummary) {
+  if (sub.cancelAtPeriodEnd) {
+    await endSubscription(db, sub.orgId, now);
+    summary.ended += 1;
+    return;
+  }
   if (isWaiting(sub, now, timing.retryDays)) {
     summary.skipped += 1;
     if (
@@ -126,7 +139,7 @@ async function processOne(db: Db, sub: DueSubscription, now: Date, timing: Timin
  * One organisation failing never stops the others. `options` limits the run to one organisation and can replace the staff-set retry and grace days.
  */
 export async function runBillingCycle(db: Db, now: Date, options: CycleOptions = {}): Promise<CycleSummary> {
-  const summary: CycleSummary = { renewed: 0, failed: 0, readOnly: 0, skipped: 0, errors: 0 };
+  const summary: CycleSummary = { renewed: 0, failed: 0, readOnly: 0, skipped: 0, errors: 0, ended: 0 };
   // A seat whose removal is due leaves before its renewal is priced, so the next period is not charged for it.
   await applyDueRemovals(db, now, options.orgId);
   // The lock lives as long as this transaction. A second run that starts meanwhile does nothing, because it would work from

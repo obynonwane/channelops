@@ -126,3 +126,16 @@ export async function getCreditSettings(db: Db) {
     packs,
   };
 }
+
+/** What the public price list shows: nothing about retries, grace periods or the credits switch. */
+export async function getPublicPricing(db: Db) {
+  const p = await getPricing(db);
+  return {
+    seatPriceCents: p.seatPriceCents,
+    monthlyCents: p.seatPriceCents,
+    annualCents: p.seatPriceCents * (12 - p.annualDiscountMonths),
+    annualDiscountMonths: p.annualDiscountMonths,
+    allowances: p.allowances,
+    packs: p.packs,
+  };
+}

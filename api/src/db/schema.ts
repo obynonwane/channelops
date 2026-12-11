@@ -1871,6 +1871,7 @@ export const subscriptions = pgTable('subscriptions', {
   seats: integer('seats').notNull(),
   unitPriceCents: integer('unit_price_cents').notNull(),
   anchorDay: integer('anchor_day').notNull(),
+  cancelAtPeriodEnd: boolean('cancel_at_period_end').notNull().default(false),
   periodStart: timestamp('period_start', { withTimezone: true }).notNull(),
   periodEnd: timestamp('period_end', { withTimezone: true }).notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
