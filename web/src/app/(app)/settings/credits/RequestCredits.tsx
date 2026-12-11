@@ -1,9 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { creditLabel } from '../../../../lib/billing-format';
+import { creditLabel, creditPhrase } from '../../../../lib/billing-format';
 import { creditsApi, type CreditRequestRow } from '../../../../lib/credits-api';
-import { CREDIT_TYPE_ORDER, button, card, fieldStyle, message } from './parts';
+import { CREDIT_TYPE_ORDER, isWholeNumber, button, card, fieldStyle, message } from './parts';
 
 export function RequestCredits({
   requests,
@@ -43,7 +43,7 @@ export function RequestCredits({
       </p>
       {requests.map((r) => (
         <p key={r.id} style={{ margin: '0 0 8px', fontSize: 14 }}>
-          Waiting for an answer: {r.amount} {creditLabel(r.creditType).toLowerCase()}
+          Waiting for an answer: {r.amount} {creditPhrase(r.creditType)}
         </p>
       ))}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -58,6 +58,8 @@ export function RequestCredits({
           aria-label="How many"
           type="number"
           min={1}
+          max={1000000}
+          step={1}
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
           style={{ ...fieldStyle, width: 110 }}
@@ -70,7 +72,7 @@ export function RequestCredits({
           onChange={(e) => setNote(e.target.value)}
           style={{ ...fieldStyle, flex: 1, minWidth: 180 }}
         />
-        <button type="button" style={button} disabled={busy || !(Number(amount) > 0)} onClick={() => void submit()}>
+        <button type="button" style={button} disabled={busy || !isWholeNumber(amount)} onClick={() => void submit()}>
           Ask for credits
         </button>
       </div>

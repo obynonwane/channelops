@@ -38,3 +38,8 @@ export const fieldStyle: CSSProperties = {
 };
 
 export const message = (err: unknown, fallback: string): string => (err instanceof Error ? err.message : fallback);
+
+export const isWholeNumber = (value: string): boolean => {
+  const n = Number(value);
+  return Number.isInteger(n) && n >= 1 && n <= 1_000_000;
+};

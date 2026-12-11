@@ -8,6 +8,18 @@ const CREDIT_LABELS: Record<string, string> = {
   ai: 'AI help',
 };
 
+const CREDIT_PHRASES: Record<string, string> = {
+  email: 'emails',
+  sms: 'texts',
+  whatsapp: 'WhatsApp messages',
+  line: 'Line messages',
+  viber: 'Viber messages',
+  ai: 'AI help',
+};
+
+/** The same label inside a sentence, so names such as WhatsApp keep their capitals. */
+export const creditPhrase = (type: string): string => CREDIT_PHRASES[type] ?? type;
+
 export const creditLabel = (type: string): string => CREDIT_LABELS[type] ?? type;
 
 export function money(cents: number): string {

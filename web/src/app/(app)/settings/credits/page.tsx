@@ -32,11 +32,14 @@ function Balances({ title, balances }: { title: string; balances: CreditBalance[
 function PaymentNotice({ status }: { status: string | null }) {
   if (!status) return null;
   const done = status === 'successful' || status === 'completed';
+  const failed = status === 'cancelled' || status === 'canceled' || status === 'failed';
   return (
-    <div role="status" style={{ ...card, borderColor: done ? 'var(--color-border)' : 'var(--color-error)' }}>
-      {done
-        ? 'Thanks. Your credits will show here in a moment, once the payment is confirmed.'
-        : 'The payment was not completed, so nothing was charged. You can try again below.'}
+    <div role="status" style={{ ...card, borderColor: failed ? 'var(--color-error)' : 'var(--color-border)' }}>
+      {failed
+        ? 'The payment was not completed, so nothing was charged. You can try again below.'
+        : done
+          ? 'Thanks. Your credits will show here in a moment, once the payment is confirmed.'
+          : 'We are confirming your payment. Your credits will show here once it goes through.'}
     </div>
   );
 }
@@ -49,16 +52,20 @@ function CreditsPage() {
   const [pricing, setPricing] = useState<PublicPricing | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
 
   const load = useCallback(async () => {
     try {
       const me = await creditsApi.mine();
       setMine(me.wallets);
+      setIsAdmin(me.reserve !== undefined);
       if (me.reserve) {
-        const [t, r, p] = await Promise.all([creditsApi.team(), creditsApi.requests(), fetchPricing()]);
+        const [t, r] = await Promise.all([creditsApi.team(), creditsApi.requests()]);
         setTeam(t);
         setRequests(r.requests);
-        setPricing(p);
+        fetchPricing()
+          .then(setPricing)
+          .catch(() => setPricing(null));
       } else {
         setRequests((await creditsApi.requests()).requests);
       }
@@ -73,6 +80,17 @@ function CreditsPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  const confirming = status === 'successful' || status === 'completed' || status === 'pending';
+  useEffect(() => {
+    if (!confirming) return;
+    const started = Date.now();
+    const timer = setInterval(() => {
+      if (Date.now() - started > 60_000) clearInterval(timer);
+      else void load();
+    }, 4000);
+    return () => clearInterval(timer);
+  }, [confirming, load]);
 
   return (
     <div style={{ maxWidth: 860 }}>
@@ -90,13 +108,17 @@ function CreditsPage() {
       {!loaded && <p>Loading…</p>}
       {loaded && <Balances title="Your credits" balances={mine} />}
       {loaded && (
-        <RequestCredits requests={requests.filter((r) => r.status === 'pending')} canRequest={!team} onChanged={load} />
+        <RequestCredits
+          requests={requests.filter((r) => r.status === 'pending')}
+          canRequest={!isAdmin}
+          onChanged={load}
+        />
       )}
-      {team && pricing && (
+      {team && (
         <>
           <Balances title="Shared by the team" balances={team.reserve} />
           <PendingRequests requests={requests.filter((r) => r.status === 'pending')} onChanged={load} />
-          <BuyPack pricing={pricing} team={team} />
+          {pricing && <BuyPack pricing={pricing} team={team} />}
           <TeamTable team={team} onChanged={load} />
         </>
       )}

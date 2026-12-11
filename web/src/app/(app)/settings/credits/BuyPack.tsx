@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { creditLabel, money, type PublicPricing } from '../../../../lib/billing-format';
+import { useEffect, useState } from 'react';
+import { creditPhrase, money, type PublicPricing } from '../../../../lib/billing-format';
 import { creditsApi, type TeamCredits } from '../../../../lib/credits-api';
 import { button, card, fieldStyle, message } from './parts';
 
@@ -11,6 +11,14 @@ export function BuyPack({ pricing, team }: { pricing: PublicPricing; team: TeamC
   const [who, setWho] = useState(SHARED);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const reset = (e: PageTransitionEvent) => {
+      if (e.persisted) setBusy(null);
+    };
+    window.addEventListener('pageshow', reset);
+    return () => window.removeEventListener('pageshow', reset);
+  }, []);
 
   async function buy(packId: string) {
     setBusy(packId);
@@ -53,7 +61,7 @@ export function BuyPack({ pricing, team }: { pricing: PublicPricing; team: TeamC
           <div key={p.id} style={{ border: '1px solid var(--color-border)', borderRadius: 10, padding: 14 }}>
             <div style={{ fontWeight: 600 }}>{p.name}</div>
             <div style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: '2px 0 10px' }}>
-              {p.credits.toLocaleString('en-US')} {creditLabel(p.creditType).toLowerCase()}
+              {p.credits.toLocaleString('en-US')} {creditPhrase(p.creditType)}
             </div>
             <button type="button" style={button} disabled={busy !== null} onClick={() => void buy(p.id)}>
               {busy === p.id ? 'Opening…' : `Buy for ${money(p.priceCents)}`}

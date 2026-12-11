@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { creditLabel } from '../../../../lib/billing-format';
 import { creditsApi, type TeamCredits, type TeamMemberCredits } from '../../../../lib/credits-api';
-import { CREDIT_TYPE_ORDER, button, card, fieldStyle, message } from './parts';
+import { CREDIT_TYPE_ORDER, isWholeNumber, button, card, fieldStyle, message } from './parts';
 
 const left = (m: TeamMemberCredits, type: string): number => {
   const w = m.wallets.find((x) => x.type === type);
@@ -43,11 +43,13 @@ function GiveCredits({ person, onChanged }: { person: TeamMemberCredits; onChang
           aria-label="How many"
           type="number"
           min={1}
+          max={1000000}
+          step={1}
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
           style={{ ...fieldStyle, width: 100 }}
         />
-        <button type="button" style={button} disabled={busy || !(Number(amount) > 0)} onClick={() => void give()}>
+        <button type="button" style={button} disabled={busy || !isWholeNumber(amount)} onClick={() => void give()}>
           Give from shared
         </button>
       </div>

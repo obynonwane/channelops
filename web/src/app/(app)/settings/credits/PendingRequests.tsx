@@ -1,9 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { creditLabel } from '../../../../lib/billing-format';
+import { creditPhrase } from '../../../../lib/billing-format';
 import { creditsApi, type CreditRequestRow } from '../../../../lib/credits-api';
-import { button, card, message, quietButton } from './parts';
+import { button, card, isWholeNumber, message, quietButton } from './parts';
 
 function Row({ request, onChanged }: { request: CreditRequestRow; onChanged: () => Promise<void> }) {
   const [amount, setAmount] = useState(String(request.amount));
@@ -28,7 +28,7 @@ function Row({ request, onChanged }: { request: CreditRequestRow; onChanged: () 
     <div style={{ padding: '10px 0', borderTop: '1px solid var(--color-border)' }}>
       <div style={{ fontSize: 14 }}>
         <strong>{request.requesterName ?? 'Someone'}</strong> asks for {request.amount}{' '}
-        {creditLabel(request.creditType).toLowerCase()}
+        {creditPhrase(request.creditType)}
         {request.note ? `: “${request.note}”` : ''}
       </div>
       <div style={{ display: 'flex', gap: 8, marginTop: 8, alignItems: 'center' }}>
@@ -36,6 +36,8 @@ function Row({ request, onChanged }: { request: CreditRequestRow; onChanged: () 
           aria-label="How many to give"
           type="number"
           min={1}
+          max={1000000}
+          step={1}
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
           style={{
@@ -47,7 +49,12 @@ function Row({ request, onChanged }: { request: CreditRequestRow; onChanged: () 
             color: 'var(--color-text)',
           }}
         />
-        <button type="button" style={button} disabled={busy || !(Number(amount) > 0)} onClick={() => void decide(true)}>
+        <button
+          type="button"
+          style={button}
+          disabled={busy || !isWholeNumber(amount)}
+          onClick={() => void decide(true)}
+        >
           Give
         </button>
         <button type="button" style={quietButton} disabled={busy} onClick={() => void decide(false)}>

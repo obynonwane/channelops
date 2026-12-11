@@ -105,21 +105,45 @@ export default function RemovePersonPage() {
     }
   }
 
+  async function keep() {
+    setBusy(true);
+    try {
+      await removalApi.undo(userId);
+      router.push('/settings/team');
+    } catch (err) {
+      setError(message(err, 'The removal could not be taken back.'));
+      setBusy(false);
+    }
+  }
+
   if (done && preview) {
+    const closedNow = done.immediate || !done.takeEffectAt;
     return (
       <div style={{ maxWidth: 680 }}>
+        {error && (
+          <div role="alert" style={{ ...card, borderColor: 'var(--color-error)' }}>
+            {error}
+          </div>
+        )}
         <div style={card} role="status">
           <h1 style={{ fontSize: 22, margin: '0 0 8px' }}>
-            {done.immediate ? `${preview.person.name} has been removed` : `${preview.person.name} will be removed`}
+            {closedNow ? `${preview.person.name} has been removed` : `${preview.person.name} will be removed`}
           </h1>
           <p style={{ margin: '0 0 14px', fontSize: 14 }}>
-            {done.immediate || !done.takeEffectAt
+            {closedNow || !done.takeEffectAt
               ? 'Their seat is closed.'
               : `They keep their seat until ${fmtDate(done.takeEffectAt)}, the end of the period you have paid for.`}
           </p>
-          <button type="button" style={button} onClick={() => router.push('/settings/team')}>
-            Back to team
-          </button>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button type="button" style={button} onClick={() => router.push('/settings/team')}>
+              Back to team
+            </button>
+            {!closedNow && (
+              <button type="button" style={quietButton} disabled={busy} onClick={() => void keep()}>
+                Keep {preview.person.name} after all
+              </button>
+            )}
+          </div>
         </div>
       </div>
     );
