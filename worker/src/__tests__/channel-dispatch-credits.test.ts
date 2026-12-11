@@ -11,9 +11,11 @@ const h = vi.hoisted(() => ({
   refund: vi.fn(),
   enforced: vi.fn(),
   fetch: vi.fn(),
+  hold: vi.fn(),
 }));
 
 vi.mock('../senders/email.js', () => ({ sendEmailMessage: h.sendEmail }));
+vi.mock('../lib/held-sends.js', () => ({ holdForCredits: h.hold }));
 vi.mock('../lib/credit-wallet.js', () => ({ refundCredits: h.refund, spendCredits: vi.fn() }));
 vi.mock('../lib/credit-spend.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../lib/credit-spend.js')>()),
@@ -153,6 +155,19 @@ describe('channel-dispatch credits', () => {
     expect(h.set).toHaveBeenCalledWith(
       expect.objectContaining({ status: 'failed', error: 'Not enough email credits: short by 1.' }),
     );
+  });
+
+  it('holds a scheduled send when the wallet is short, instead of failing it', async () => {
+    announcement.sendAt = new Date('2026-12-01T08:00:00Z') as never;
+    arrange(emailRows());
+    h.charge.mockRejectedValue(new NotEnoughCredits('Not enough email credits: short by 1.'));
+    await expect(processChannelDispatch(job)).resolves.toBeUndefined();
+    expect(h.hold).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ orgId: 'org-1', announcementId: 'ann-1', payerUserId: 'payer-1' }),
+    );
+    expect(h.set).not.toHaveBeenCalledWith(expect.objectContaining({ status: 'failed' }));
+    announcement.sendAt = null as never;
   });
 
   it('charges an SMS on ChannelOps own number from the wallet, and no longer touches the old balance table', async () => {

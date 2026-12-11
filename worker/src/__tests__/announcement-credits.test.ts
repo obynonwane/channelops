@@ -9,9 +9,11 @@ const h = vi.hoisted(() => ({
   charge: vi.fn(),
   refund: vi.fn(),
   failed: vi.fn(),
+  hold: vi.fn(),
 }));
 
 vi.mock('../senders/email.js', () => ({ sendEmailMessage: h.sendEmail }));
+vi.mock('../lib/held-sends.js', () => ({ holdForCredits: h.hold }));
 vi.mock('../lib/channel-disconnect.js', () => ({ recordFailedSend: h.failed }));
 vi.mock('../services/mailer.js', () => ({ sendEmail: vi.fn().mockResolvedValue(undefined) }));
 vi.mock('../queues/index.js', () => ({ channelDispatchQueue: { add: vi.fn() } }));
@@ -59,6 +61,7 @@ const announcement = {
   createdBy: 'creator',
   payerUserId: 'payer-1',
   localTimeSend: false,
+  sendAt: null as Date | null,
   trackLinks: false,
   requestAck: false,
   emailDomainId: null,
@@ -128,5 +131,36 @@ describe('announcement send credits', () => {
     expect(h.set).toHaveBeenCalledWith(
       expect.objectContaining({ status: 'failed', error: 'Not enough email credits: short by 1.' }),
     );
+  });
+
+  it('holds a scheduled send whose payer is short, instead of failing it', async () => {
+    announcement.sendAt = new Date('2026-12-01T08:00:00Z');
+    h.findFirst.mockReset();
+    const rows = [
+      announcement,
+      { name: 'T', emergencyStopActive: false },
+      { emailDomainId: null, emailFromAddress: '', emailFromName: '' },
+      null,
+      { id: 'v1', announcementId: 'ann-1', platform: 'email', payload: { title: 'Hi', text: 'There' } },
+      { id: 'pc-1', meta: { fromEmail: 'f@example.com', token: 't' } },
+    ];
+    let i = 0;
+    h.findFirst.mockImplementation(async () => rows[i++] ?? null);
+    arrangeChannels();
+    h.charge.mockRejectedValue(new NotEnoughCredits('Not enough email credits: short by 1.'));
+    await processAnnouncement({ announcementId: 'ann-1', env: 'live' } as never);
+    expect(h.sendEmail).not.toHaveBeenCalled();
+    expect(h.hold).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        orgId: 'org-1',
+        announcementId: 'ann-1',
+        channelId: 'ch-1',
+        payerUserId: 'payer-1',
+        reason: 'Not enough email credits: short by 1.',
+      }),
+    );
+    expect(h.set).not.toHaveBeenCalledWith(expect.objectContaining({ status: 'failed' }));
+    announcement.sendAt = null;
   });
 });
