@@ -1186,6 +1186,7 @@ adminRoute.post('/orgs/:id/billing/add-credits', zValidator('json', addCreditsSc
   const stripeKey = process.env['STRIPE_SECRET_KEY'];
   if (stripeKey) {
     try {
+      // eslint-disable-next-line no-restricted-syntax -- the old Stripe balance call, removed with the old billing code in the cleanup PR (ADR 0021)
       const { default: Stripe } = await import('stripe');
       const stripe = new Stripe(stripeKey);
       await stripe.customers.createBalanceTransaction(org.stripeCustomerId, {

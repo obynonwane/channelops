@@ -69,6 +69,28 @@ export default tseslint.config(
           selector: 'TemplateElement[value.raw=/^claude-/]',
           message: 'Name a tier and read the model from lib/ai-models.ts instead of writing a model ID here.',
         },
+        {
+          selector: 'Literal[value=/^(stripe|flutterwave)$/i]',
+          message:
+            'Only the adapters in services/payments name a payment provider (ADR 0021). Read the provider from the setting.',
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/services/payments/**/*.ts'],
+    ignores: ['src/**/__tests__/**'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'Literal[value=/^claude-/]',
+          message: 'Name a tier and read the model from lib/ai-models.ts instead of writing a model ID here.',
+        },
+        {
+          selector: 'TemplateElement[value.raw=/^claude-/]',
+          message: 'Name a tier and read the model from lib/ai-models.ts instead of writing a model ID here.',
+        },
       ],
     },
   },
