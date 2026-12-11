@@ -6,8 +6,7 @@ import { useRouter } from 'next/navigation';
 const BASE = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
 
 interface BillingInfo {
-  plan: string;
-  status: string;
+  state: string;
   trialEndsAt: string | null;
 }
 
@@ -17,7 +16,7 @@ export function TrialBanner() {
   const router = useRouter();
 
   useEffect(() => {
-    fetch(`${BASE}/api/billing`, { credentials: 'include' })
+    fetch(`${BASE}/api/subscription`, { credentials: 'include' })
       .then((r) => (r.ok ? r.json() : null))
       .then((data: BillingInfo | null) => {
         if (data) setBilling(data);
@@ -28,8 +27,7 @@ export function TrialBanner() {
   if (dismissed || !billing) return null;
 
   // Only show for trial orgs with no active subscription
-  const isActiveSub = billing.status === 'active' || billing.status === 'trialing';
-  if (billing.plan !== 'trial' || isActiveSub) return null;
+  if (billing.state !== 'trial') return null;
 
   const now = new Date();
   const trialEnd = billing.trialEndsAt ? new Date(billing.trialEndsAt) : null;

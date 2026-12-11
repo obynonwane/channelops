@@ -276,7 +276,7 @@ export async function hasOpenInvoice(db: Db | Tx, orgId: string): Promise<boolea
 export async function findOrgPaymentState(db: Db, orgId: string) {
   return db.query.orgs.findFirst({
     where: eq(orgs.id, orgId),
-    columns: { trialEndsAt: true, paymentFailedAt: true, readOnlyAt: true },
+    columns: { plan: true, trialEndsAt: true, paymentFailedAt: true, readOnlyAt: true },
   });
 }
 
