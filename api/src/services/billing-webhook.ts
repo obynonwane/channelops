@@ -51,7 +51,8 @@ async function applyPayment(
   if (event.type !== 'payment_succeeded' || invoice.status === 'paid') return;
   const paid = confirmedFor(invoice, event.reference, confirmed);
   if (!paid) return;
-  if (paid.method) await saveBillingCustomer(tx, { orgId: invoice.orgId, provider: provider.name, ...paid.method });
+  if (paid.method && invoice.kind !== 'pack')
+    await saveBillingCustomer(tx, { orgId: invoice.orgId, provider: provider.name, ...paid.method });
   await settlePaidInvoice(tx, invoice, event.providerPaymentId);
   if (
     invoice.kind === 'signup' &&

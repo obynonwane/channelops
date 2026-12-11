@@ -1904,6 +1904,21 @@ export const invoices = pgTable(
   (t) => [index('invoices_org_created_idx').on(t.orgId, t.createdAt)],
 );
 
+export const packPurchases = pgTable('pack_purchases', {
+  invoiceId: uuid('invoice_id')
+    .primaryKey()
+    .references(() => invoices.id, { onDelete: 'cascade' }),
+  orgId: uuid('org_id')
+    .notNull()
+    .references(() => orgs.id, { onDelete: 'cascade' }),
+  packId: uuid('pack_id').references(() => creditPacks.id, { onDelete: 'set null' }),
+  creditType: text('credit_type').notNull(),
+  credits: integer('credits').notNull(),
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+  boughtBy: uuid('bought_by').references(() => users.id, { onDelete: 'set null' }),
+  toReserve: boolean('to_reserve').notNull(),
+});
+
 export const billingMethodUpdates = pgTable('billing_method_updates', {
   reference: text('reference').primaryKey(),
   orgId: uuid('org_id')

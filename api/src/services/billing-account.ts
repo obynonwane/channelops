@@ -1,5 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
+import { packPurchases } from '../db/index.js';
+import { insertPackPurchase } from '../repositories/credit-purchases.js';
+import type { Tx } from '../repositories/credit-wallets.js';
 import type { Db } from '../db/index.js';
 import {
   expireStaleOpenInvoices,
@@ -110,15 +113,33 @@ export async function listCustomerInvoices(db: Db, orgId: string) {
  * Saves an invoice for a payment page, one at a time for an organisation: a second request waits here, then sees the
  * first one's open invoice. The lock is held only for the check and the insert, never while the provider is called.
  */
-async function saveOnlyInvoice(db: Db, values: NewInvoice): Promise<Invoice> {
+async function saveOnlyInvoice(
+  db: Db,
+  values: NewInvoice,
+  scope: 'pack' | 'plan' = 'plan',
+  also?: (tx: Tx, invoice: Invoice) => Promise<void>,
+): Promise<Invoice> {
   return db.transaction(async (tx) => {
-    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`billing-page:${values.orgId}`}))`);
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`billing-page:${scope}:${values.orgId}`}))`);
     await expireStaleOpenInvoices(tx, values.orgId, new Date());
-    if (await hasOpenInvoice(tx, values.orgId)) {
+    if (await hasOpenInvoice(tx, values.orgId, scope)) {
       throw new BillingError('A payment is already waiting. Finish it, or try again in an hour.');
     }
-    return insertInvoice(tx, values);
+    const invoice = await insertInvoice(tx, values);
+    if (also) await also(tx, invoice);
+    return invoice;
   });
+}
+
+/** The invoice for a pack and the record of what it buys, saved together. */
+export function savePackInvoice(
+  db: Db,
+  values: NewInvoice,
+  purchase: Omit<typeof packPurchases.$inferInsert, 'invoiceId' | 'orgId'>,
+): Promise<Invoice> {
+  return saveOnlyInvoice(db, values, 'pack', (tx, invoice) =>
+    insertPackPurchase(tx, { ...purchase, invoiceId: invoice.id, orgId: invoice.orgId }),
+  );
 }
 
 export async function startCheckoutForOrg(
