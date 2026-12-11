@@ -122,3 +122,19 @@ describe('classifying a partner message', () => {
     expect(await reserve()).toBe(6);
   });
 });
+
+describe('classifying a partner message, more cases', () => {
+  it('gives the price back when the answer is not usable', async () => {
+    await grantCredits(db, { orgId: org.orgId, userId: null, type: 'ai', bucket: 'topup', amount: 6, reason: 'gift' });
+    anthropic.create.mockResolvedValue({ content: [{ type: 'text', text: 'Sure! not json' }] });
+    await ingest('When does the order ship?');
+    expect(await reserve()).toBe(6);
+  });
+
+  it('marks a message nobody could pay to sort as unsorted, not noise at 50', async () => {
+    await ingest('When does the order ship?');
+    const [row] = await messages();
+    expect(row?.confidence).toBe(0);
+    expect(row?.status).toBe('pending');
+  });
+});

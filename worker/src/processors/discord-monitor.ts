@@ -14,7 +14,7 @@
 import { eq, and, desc } from 'drizzle-orm';
 import { createDb, channels, platformConnections, monitoredMessages, decryptSecret } from '../db/index.js';
 import { aiMaxTokens, aiModel } from '../lib/ai-models.js';
-import { AiCreditsError, withAiCredits } from '../lib/ai-credits.js';
+import { withAiCredits } from '../lib/ai-credits.js';
 
 type Classification = 'question' | 'incident' | 'status' | 'ack' | 'noise';
 type Priority = 'urgent' | 'normal' | 'low';
@@ -39,11 +39,17 @@ async function classifyMessage(db: Db, orgId: string, body: string): Promise<Cla
   if (!apiKey || !body.trim()) {
     return { classification: 'noise', confidence: 50, priority: 'normal' };
   }
+  // A failure before the model was called (credits short, or the credit tables unreadable) keeps the message
+  // unsorted; only the model's own failure falls back to the default sort.
+  let called = false;
   try {
-    return await withAiCredits(db, orgId, 'monitor', () => callModel(apiKey, body));
-  } catch (err) {
+    return await withAiCredits(db, orgId, 'monitor', () => {
+      called = true;
+      return callModel(apiKey, body);
+    });
+  } catch {
     const base: Classified = { classification: 'noise', confidence: 50, priority: 'normal' };
-    return err instanceof AiCreditsError ? { ...base, unpaid: true } : base;
+    return called ? base : { ...base, confidence: 0, unpaid: true };
   }
 }
 

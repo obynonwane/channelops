@@ -1,7 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
-import { withAiCredits } from '../lib/ai-credits.js';
 import { eq } from 'drizzle-orm';
 import { createDb, agentTriggerRules, announcements, users, spaceMembers } from '../db/index.js';
+import { withAiCredits } from '../lib/ai-credits.js';
 import { aiMaxTokens, aiModel } from '../lib/ai-models.js';
 import { notifyOrgAdmins } from '../lib/notify-org.js';
 import { webAppUrl } from '../lib/web-app-url.js';
@@ -46,7 +46,8 @@ export async function processAutopilotDraft(data: AutopilotDraftJob): Promise<vo
   const client = new Anthropic();
   const appName = process.env['APP_NAME'] ?? 'ChannelOps';
 
-  const draftText = await withAiCredits(db, trigger.orgId, 'draft', async () => {
+  // The draft is saved inside the charged call, so a failure after the model answered gives the credits back.
+  const announcement = await withAiCredits(db, trigger.orgId, 'draft', async () => {
     const response = await client.messages.create({
       model: aiModel('draft'),
       max_tokens: aiMaxTokens('draft'),
@@ -64,23 +65,23 @@ Return ONLY the announcement text with no preamble, no "here is the announcement
 
     const text = response.content[0]?.type === 'text' ? response.content[0].text.trim() : '';
     if (!text) throw new Error('Claude returned empty draft');
-    return text;
+
+    // Mark announcement with [Agent] prefix in title so operators can spot it
+    const [created] = await db
+      .insert(announcements)
+      .values({
+        orgId: trigger.orgId,
+        spaceId: trigger.spaceId,
+        title: `[Agent] ${trigger.name}`,
+        source: text,
+        status: trigger.autoApprove ? 'draft' : 'draft',
+        createdBy: createdById,
+      })
+      .returning();
+
+    if (!created) throw new Error('Failed to create draft announcement');
+    return created;
   });
-
-  // Mark announcement with [Agent] prefix in title so operators can spot it
-  const [announcement] = await db
-    .insert(announcements)
-    .values({
-      orgId: trigger.orgId,
-      spaceId: trigger.spaceId,
-      title: `[Agent] ${trigger.name}`,
-      source: draftText,
-      status: trigger.autoApprove ? 'draft' : 'draft',
-      createdBy: createdById,
-    })
-    .returning();
-
-  if (!announcement) throw new Error('Failed to create draft announcement');
 
   // Update trigger lastFiredAt
   await db.update(agentTriggerRules).set({ lastFiredAt: new Date() }).where(eq(agentTriggerRules.id, triggerId));

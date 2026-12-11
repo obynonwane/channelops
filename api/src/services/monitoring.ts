@@ -9,7 +9,7 @@ import { channels, monitoredMessages } from '../db/index.js';
 import { isChannelDisconnected } from '../repositories/channels.js';
 import type { Db } from '../db/index.js';
 import { aiMaxTokens, aiModel } from '../lib/ai-models.js';
-import { AiCreditsError, withAiCredits } from './ai-credits.js';
+import { withAiCredits } from './ai-credits.js';
 
 type Classification = 'question' | 'incident' | 'status' | 'ack' | 'noise';
 type Priority = 'urgent' | 'normal' | 'low';
@@ -40,8 +40,12 @@ async function classify(db: Db, orgId: string, body: string): Promise<Classified
   const result: Classified = { classification: 'noise', confidence: 50, priority: 'normal', unpaid: false };
   const apiKey = process.env['ANTHROPIC_API_KEY'];
   if (!apiKey || !body.trim()) return result;
+  // A failure before the model was called (credits short, or the credit tables unreadable) keeps the message
+  // unsorted; only the model's own failure or an unusable answer falls back to the default sort.
+  let called = false;
   try {
-    const text = await withAiCredits(db, { orgId, userId: null }, 'monitor', async () => {
+    const parsed = await withAiCredits(db, { orgId, userId: null }, 'monitor', async () => {
+      called = true;
       const client = new Anthropic({ apiKey });
       const resp = await client.messages.create({
         model: aiModel('monitor'),
@@ -49,14 +53,14 @@ async function classify(db: Db, orgId: string, body: string): Promise<Classified
         system: CLASSIFY_PROMPT,
         messages: [{ role: 'user', content: body.slice(0, 1000) }],
       });
-      return resp.content[0]?.type === 'text' ? resp.content[0].text : '';
+      const text = resp.content[0]?.type === 'text' ? resp.content[0].text : '';
+      return JSON.parse(text) as { classification?: string; confidence?: number; priority?: string };
     });
-    const parsed = JSON.parse(text) as { classification?: string; confidence?: number; priority?: string };
     if (parsed.classification) result.classification = parsed.classification as Classification;
     if (typeof parsed.confidence === 'number') result.confidence = parsed.confidence;
     if (parsed.priority) result.priority = parsed.priority as Priority;
-  } catch (err) {
-    if (err instanceof AiCreditsError) result.unpaid = true;
+  } catch {
+    if (!called) Object.assign(result, { confidence: 0, unpaid: true });
   }
   return result;
 }
