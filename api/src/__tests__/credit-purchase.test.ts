@@ -1,6 +1,6 @@
 /** Buying credit packs and the team usage view. Requires a live DATABASE_URL. */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { app } from '../app.js';
 import { getDb } from '../database.js';
 import {
@@ -13,7 +13,8 @@ import {
   packPurchases,
   systemSettings,
 } from '../db/index.js';
-import { getWallet, grantCredits, spendCredits } from '../services/credits.js';
+import { findOwedInvoice } from '../repositories/billing-records.js';
+import { getWallet, grantCredits, refundCredits, spendCredits } from '../services/credits.js';
 import { clearProviders, registerProvider } from '../services/payments/registry.js';
 import { FakePaymentProvider } from './helpers/fake-payment-provider.js';
 import { addTestMember, removeTestOrg, signUpTestOrg, type TestMember, type TestOrg } from './helpers/test-org.js';
@@ -226,14 +227,115 @@ describe('team usage', () => {
     expect(body.members.map((m) => m.id)).toContain(org.userId);
   });
 
-  it('counts a refund against what was spent, and leaves out people who have left', async () => {
-    await db.execute(
-      (await import('drizzle-orm')).sql`UPDATE users SET deactivated_at = now() WHERE id = ${member.userId}`,
+  it('counts a refund against what was spent', async () => {
+    await grantCredits(db, {
+      orgId: org.orgId,
+      userId: member.userId,
+      type: 'line',
+      bucket: 'topup',
+      amount: 50,
+      reason: 'gift',
+    });
+    await spendCredits(db, { orgId: org.orgId, userId: member.userId, type: 'line', amount: 20, reference: 'usage-r' });
+    await refundCredits(db, { orgId: org.orgId, userId: member.userId, type: 'line', reference: 'usage-r' });
+    const body = await json<{ members: Array<{ id: string; spent: Record<string, number> }> }>(
+      await org.call('GET', '/api/credits/team'),
     );
+    expect(body.members.find((m) => m.id === member.userId)?.spent['line']).toBe(0);
+  });
+
+  it('leaves out people who have left', async () => {
+    await db.execute(sql`UPDATE users SET deactivated_at = now() WHERE id = ${member.userId}`);
     const body = await json<{ members: Array<{ id: string }> }>(await org.call('GET', '/api/credits/team'));
     expect(body.members.map((m) => m.id)).not.toContain(member.userId);
-    await db.execute(
-      (await import('drizzle-orm')).sql`UPDATE users SET deactivated_at = NULL WHERE id = ${member.userId}`,
+    await db.execute(sql`UPDATE users SET deactivated_at = NULL WHERE id = ${member.userId}`);
+  });
+});
+
+describe('a pack and the rest of billing', () => {
+  it('does not hide an unpaid renewal: a paid pack is not a payment of the plan', async () => {
+    const base = {
+      orgId: org.orgId,
+      provider: 'fake',
+      interval: 'month',
+      seats: 1,
+      unitPriceCents: 1000,
+      amountCents: 1000,
+      periodStart: new Date(),
+      periodEnd: new Date(),
+    };
+    await db.insert(invoices).values({ ...base, reference: 'owed-renewal', kind: 'renewal', status: 'failed' });
+    await db.insert(invoices).values({
+      ...base,
+      reference: 'paid-pack',
+      kind: 'pack',
+      status: 'paid',
+      createdAt: new Date(Date.now() + 1000),
+    });
+    expect((await findOwedInvoice(db, org.orgId))?.reference).toBe('owed-renewal');
+  });
+
+  it('goes to the shared reserve when the person it was bought for has left before the payment', async () => {
+    await buy(member.userId);
+    const invoice = await openInvoice();
+    await db.execute(sql`UPDATE users SET deactivated_at = now() WHERE id = ${member.userId}`);
+    const before = (await getWallet(db, org.orgId, null, 'sms')).topup;
+    const memberBefore = (await getWallet(db, org.orgId, member.userId, 'sms')).topup;
+    await pay(invoice.reference, invoice.amountCents, `ev-left-${Date.now()}`);
+    await db.execute(sql`UPDATE users SET deactivated_at = NULL WHERE id = ${member.userId}`);
+    expect((await getWallet(db, org.orgId, null, 'sms')).topup).toBe(before + 500);
+    expect((await getWallet(db, org.orgId, member.userId, 'sms')).topup).toBe(memberBefore);
+  });
+
+  it('does not replace the saved card when the provider reports a card saved for a pack payment', async () => {
+    await buy(null);
+    const invoice = await openInvoice();
+    const { rawBody, headers } = provider.signed([
+      {
+        type: 'method_saved',
+        eventId: `ev-ms-${Date.now()}`,
+        reference: invoice.reference,
+        customerRef: 'c1',
+        methodRef: 'm1',
+      },
+    ]);
+    await app.fetch(
+      new Request('http://localhost/webhooks/billing/fake', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...headers },
+        body: rawBody,
+      }),
     );
+    expect(await db.select().from(billingCustomers).where(eq(billingCustomers.orgId, org.orgId))).toHaveLength(0);
+  });
+
+  it('frees the slot when the payment fails, and when the page was left open for an hour; a late payment still settles', async () => {
+    await buy(null);
+    const first = await openInvoice();
+    provider.recordFailed(first.reference);
+    const failed = provider.signed([
+      { type: 'payment_failed', eventId: `ev-pf-${Date.now()}`, reference: first.reference, reason: 'declined' },
+    ]);
+    await app.fetch(
+      new Request('http://localhost/webhooks/billing/fake', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...failed.headers },
+        body: failed.rawBody,
+      }),
+    );
+    expect((await openInvoice()).status).toBe('failed');
+    expect((await buy(null)).status).toBe(200);
+    await db
+      .update(invoices)
+      .set({ createdAt: new Date(Date.now() - 2 * 3600 * 1000) })
+      .where(eq(invoices.status, 'open'));
+    expect((await buy(null)).status).toBe(200);
+    const [expired] = await db
+      .select()
+      .from(invoices)
+      .where(eq(invoices.failureReason, 'The payment page was not used'));
+    const before = (await getWallet(db, org.orgId, null, 'sms')).topup;
+    await pay(expired!.reference, expired!.amountCents, `ev-late-${Date.now()}`);
+    expect((await getWallet(db, org.orgId, null, 'sms')).topup).toBe(before + 500);
   });
 });

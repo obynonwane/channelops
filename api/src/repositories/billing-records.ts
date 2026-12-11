@@ -256,7 +256,7 @@ export async function findOwedInvoice(db: Db | Tx, orgId: string): Promise<Invoi
         eq(invoices.orgId, orgId),
         eq(invoices.status, 'failed'),
         inArray(invoices.kind, ['renewal', 'seat_added']),
-        sql`NOT EXISTS (SELECT 1 FROM invoices later WHERE later.org_id = ${invoices.orgId} AND later.status = 'paid' AND later.created_at > ${invoices.createdAt})`,
+        sql`NOT EXISTS (SELECT 1 FROM invoices later WHERE later.org_id = ${invoices.orgId} AND later.status = 'paid' AND later.kind <> 'pack' AND later.created_at > ${invoices.createdAt})`,
       ),
     )
     .orderBy(desc(invoices.createdAt))

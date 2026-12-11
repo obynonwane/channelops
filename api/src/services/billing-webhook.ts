@@ -70,6 +70,7 @@ async function applyMethodSaved(
   event: Extract<PaymentEvent, { type: 'method_saved' }>,
 ): Promise<void> {
   const invoice = await findInvoiceByReference(tx, event.reference);
+  if (invoice?.kind === 'pack') return;
   const orgId = invoice?.orgId ?? (await findMethodUpdate(tx, event.reference))?.orgId;
   if (!orgId) return;
   await saveBillingCustomer(tx, {
