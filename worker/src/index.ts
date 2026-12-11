@@ -12,6 +12,7 @@ import {
   channelDispatchQueue,
   ackPollQueue,
   heldSendsQueue,
+  allowanceResetQueue,
   billingRunQueue,
 } from './queues/index.js';
 import { processAnnouncement } from './processors/announcement.js';
@@ -28,6 +29,7 @@ import { processApprovalEscalations } from './processors/approval-escalation.js'
 import { processChannelDispatch, type ChannelDispatchJob } from './processors/channel-dispatch.js';
 import { processAckPoll } from './processors/ack-poll.js';
 import { processHeldSends } from './processors/held-sends.js';
+import { processAllowanceReset } from './processors/allowance-reset.js';
 import { processBillingRun } from './processors/billing-run.js';
 import { processRetry, type RetryJob } from './processors/retry.js';
 import { processCrmSync, type CrmSyncJob } from './processors/crm-sync.js';
@@ -243,6 +245,18 @@ billingRunWorker.on('failed', (job, err) => {
   console.error(`[billing-run] failed ${job?.id}:`, err.message);
 });
 
+const allowanceResetWorker = new Worker(
+  allowanceResetQueue.name,
+  async () => {
+    console.log('[allowance-reset]', await processAllowanceReset());
+  },
+  { connection, concurrency: 1 },
+);
+
+allowanceResetWorker.on('failed', (job, err) => {
+  console.error(`[allowance-reset] failed ${job?.id}:`, err.message);
+});
+
 approvalEscalationWorker.on('failed', (job, err) => {
   console.error(`[approval-escalation] Job ${job?.id} failed:`, err);
 });
@@ -276,6 +290,10 @@ ackPollQueue
 billingRunQueue
   .add('run', {}, { repeat: { every: 60 * 60_000 }, jobId: 'billing-run-repeatable' })
   .catch((err) => console.error('[billing-run] failed to schedule repeatable job:', err));
+
+allowanceResetQueue
+  .add('reset', {}, { repeat: { every: 60 * 60_000 }, jobId: 'allowance-reset-repeatable' })
+  .catch((err) => console.error('[allowance-reset] failed to schedule repeatable job:', err));
 
 heldSendsQueue
   .add('sweep', {}, { repeat: { every: 15 * 60_000 }, jobId: 'held-sends-repeatable' })

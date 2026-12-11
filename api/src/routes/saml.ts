@@ -12,6 +12,7 @@ import { getDb } from '../database.js';
 import { createAuthSession, createAuthUser } from '../repositories/auth-accounts.js';
 import { findSsoConfigByEmailDomainAcrossOrgs, getSsoConfig } from '../repositories/sso-configs.js';
 import type { SsoConfigRow } from '../repositories/sso-configs.js';
+import { startSeatAllowance } from '../services/allowance.js';
 import { createAppUser, findAuthUserByEmailAcrossOrgs } from '../repositories/team.js';
 import { findUserByEmailAcrossOrgs, getUserById } from '../repositories/users.js';
 import { randomBytes } from 'crypto';
@@ -146,6 +147,7 @@ samlRoute.post('/callback/:orgId', async (c) => {
     if (!scimUser) {
       // Not SCIM-provisioned — create app user and bootstrap org membership
       await createAppUser(db, { id: userId, email, name: displayName, orgId, orgRole: null });
+      await startSeatAllowance(db, orgId, userId);
     }
 
     existingBaUser = {

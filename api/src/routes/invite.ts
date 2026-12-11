@@ -11,6 +11,7 @@ import {
   getInviteByToken,
 } from '../repositories/team.js';
 import { getAuth, markInviteAccept } from '../auth.js';
+import { startSeatAllowance } from '../services/allowance.js';
 
 export const inviteRoute = new Hono();
 
@@ -118,6 +119,7 @@ inviteRoute.post('/:token/accept', zValidator('json', acceptSchema), async (c) =
     userId,
     spaceAssignments: inviteSpaces,
   });
+  await startSeatAllowance(db, invite.orgId, userId);
 
   return c.json({ ok: true });
 });

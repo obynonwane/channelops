@@ -24,6 +24,7 @@ import {
   listOrgUsers,
   updateOrgUser,
 } from '../repositories/users.js';
+import { startSeatAllowance } from '../services/allowance.js';
 
 export const scimRoute = new Hono();
 
@@ -143,6 +144,7 @@ scimRoute.post('/', async (c) => {
     // Re-activate if deactivated
     if (existing.deactivatedAt) {
       await updateOrgUser(db, orgId, existing.id, { deactivatedAt: null });
+      await startSeatAllowance(db, orgId, existing.id);
     }
     return c.json(toScimUser({ ...existing, deactivatedAt: null }), 200);
   }
@@ -162,6 +164,7 @@ scimRoute.post('/', async (c) => {
   }
 
   if (!newUser) return c.json(scimError(500, 'Failed to create user'), 500);
+  await startSeatAllowance(db, orgId, newUser.id);
 
   return c.json(toScimUser(newUser), 201);
 });
@@ -178,6 +181,15 @@ scimRoute.get('/:id', async (c) => {
   if (!user) return c.json(scimError(404, 'User not found'), 404);
   return c.json(toScimUser(user));
 });
+
+type OrgUserUpdates = Parameters<typeof updateOrgUser>[3];
+
+/** Saves the changes a SCIM request asked for. A person who is switched back on is a seat again, so they get their wallets. */
+async function saveUpdates(db: ReturnType<typeof getDb>, who: { orgId: string; id: string }, updates: OrgUserUpdates) {
+  if (Object.keys(updates).length === 0) return;
+  await updateOrgUser(db, who.orgId, who.id, updates);
+  if (updates.deactivatedAt === null) await startSeatAllowance(db, who.orgId, who.id);
+}
 
 // ─── PATCH /scim/v2/Users/:id — activate / deactivate / rename ───────────────
 
@@ -217,9 +229,7 @@ scimRoute.patch('/:id', async (c) => {
     }
   }
 
-  if (Object.keys(updates).length > 0) {
-    await updateOrgUser(db, orgId, id, updates);
-  }
+  await saveUpdates(db, { orgId, id }, updates);
 
   const updated = await getUserInOrg(db, orgId, id);
 

@@ -9,6 +9,7 @@ const insert = vi.fn();
 const update = vi.fn();
 const signUpEmail = vi.fn();
 const markInviteAccept = vi.fn();
+const startSeatAllowance = vi.fn();
 
 vi.mock('../database.js', () => ({
   getDb: () => ({
@@ -22,6 +23,7 @@ vi.mock('../repositories/team.js', async (importOriginal) => ({
   getInviteByToken,
   acceptInvite,
 }));
+vi.mock('../services/allowance.js', () => ({ startSeatAllowance }));
 vi.mock('../auth.js', () => ({ getAuth: () => ({ api: { signUpEmail } }), markInviteAccept }));
 
 const { inviteRoute } = await import('../routes/invite.js');
@@ -90,6 +92,7 @@ describe('POST /api/invite/:token/accept', () => {
       userId: 'u-new',
       spaceAssignments: [{ spaceId: 's-1', role: 'operator' }],
     });
+    expect(startSeatAllowance).toHaveBeenCalledWith(expect.anything(), 'org-1', 'u-new');
   });
 
   it('refuses an email that already belongs to another workspace, creating nothing', async () => {
@@ -99,6 +102,7 @@ describe('POST /api/invite/:token/accept', () => {
     expect((await post('/accept', accept)).status).toBe(409);
     expect(insert).not.toHaveBeenCalled();
     expect(acceptInvite).not.toHaveBeenCalled();
+    expect(startSeatAllowance).not.toHaveBeenCalled();
   });
 
   it('adds the app user when the sign-in account exists but the app user does not', async () => {
