@@ -1163,29 +1163,6 @@ export const ackEscalationEventsRelations = relations(ackEscalationEvents, ({ on
 
 // ─── SMS CREDIT SYSTEM ────────────────────────────────────────────────────────
 
-export const smsCreditAccounts = pgTable('sms_credit_accounts', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  orgId: uuid('org_id').notNull().unique(),
-  balance: integer('balance').notNull().default(0),
-  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-});
-
-export const smsCreditTransactions = pgTable(
-  'sms_credit_transactions',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    orgId: uuid('org_id').notNull(),
-    type: text('type').notNull(),
-    amount: integer('amount').notNull(),
-    balanceAfter: integer('balance_after').notNull(),
-    description: text('description'),
-    referenceId: text('reference_id'),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [index('sms_credit_txn_org_idx_w').on(t.orgId)],
-);
-
 export const smsNumbers = pgTable(
   'sms_numbers',
   {

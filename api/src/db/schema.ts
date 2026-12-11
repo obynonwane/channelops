@@ -57,16 +57,6 @@ export const orgs = pgTable('orgs', {
   planOverrideExpiresAt: timestamp('plan_override_expires_at', { withTimezone: true }),
   freqWarnWeekly: integer('freq_warn_weekly').default(5),
   freqBlockWeekly: integer('freq_block_weekly'),
-  whatsappMsgsThisMonth: integer('whatsapp_msgs_this_month').notNull().default(0),
-  smsMsgsThisMonth: integer('sms_msgs_this_month').notNull().default(0),
-  emailMsgsThisMonth: integer('email_msgs_this_month').notNull().default(0),
-  planOverrideEmailContacts: integer('plan_override_email_contacts'),
-  planOverrideEmailMonthlyCap: integer('plan_override_email_monthly_cap'),
-  aiClassificationsThisMonth: integer('ai_classifications_this_month').notNull().default(0),
-  usageResetAt: timestamp('usage_reset_at', { withTimezone: true }).notNull().defaultNow(),
-  stripeCustomerId: text('stripe_customer_id').unique(),
-  stripeSubscriptionId: text('stripe_subscription_id').unique(),
-  stripeSubscriptionStatus: text('stripe_subscription_status'),
   paymentFailedAt: timestamp('payment_failed_at', { withTimezone: true }),
   paymentFailureCount: integer('payment_failure_count').notNull().default(0),
   readOnlyAt: timestamp('read_only_at', { withTimezone: true }),
@@ -1325,27 +1315,6 @@ export const trialEvents = pgTable(
 // DB-driven plan limits — editable from admin panel without code deploys.
 // -1 = unlimited. Falls back to hardcoded constants if row missing.
 
-export const planConfigs = pgTable('plan_configs', {
-  plan: text('plan').primaryKey(),
-  maxChannels: integer('max_channels').notNull().default(20),
-  maxSeats: integer('max_seats').notNull().default(3),
-  maxSpaces: integer('max_spaces').notNull().default(1),
-  maxEmailContacts: integer('max_email_contacts').notNull().default(500),
-  emailMonthlyCap: integer('email_monthly_cap').notNull().default(10000),
-  features: jsonb('features').notNull().default([]),
-  monthlyPriceCents: integer('monthly_price_cents').notNull().default(0),
-  smsCreditMonthly: integer('sms_credits_monthly').notNull().default(500),
-  whatsappCreditMonthly: integer('whatsapp_credits_monthly').notNull().default(500),
-  lineCreditMonthly: integer('line_credits_monthly').notNull().default(500),
-  viberCreditMonthly: integer('viber_credits_monthly').notNull().default(500),
-  smsReservationCost3mo: integer('sms_reservation_cost_3mo').notNull().default(45),
-  smsReservationCost6mo: integer('sms_reservation_cost_6mo').notNull().default(80),
-  smsReservationCost12mo: integer('sms_reservation_cost_12mo').notNull().default(150),
-  annualDiscountMonths: integer('annual_discount_months').notNull().default(10),
-  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-});
-
 // ─── ADMIN USERS ──────────────────────────────────────────────────────────────
 // Named admin panel accounts — separate from customer users.
 
@@ -1684,37 +1653,6 @@ export const smsRegistrations = pgTable(
 
 // ─── SMS CREDITS ─────────────────────────────────────────────────────────────
 
-export const smsCreditAccounts = pgTable(
-  'sms_credit_accounts',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    orgId: uuid('org_id')
-      .notNull()
-      .references(() => orgs.id, { onDelete: 'cascade' }),
-    balance: integer('balance').notNull().default(0),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [unique().on(t.orgId)],
-);
-
-export const smsCreditTransactions = pgTable(
-  'sms_credit_transactions',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    orgId: uuid('org_id')
-      .notNull()
-      .references(() => orgs.id, { onDelete: 'cascade' }),
-    type: text('type').notNull(),
-    amount: integer('amount').notNull(),
-    balanceAfter: integer('balance_after').notNull(),
-    description: text('description').notNull(),
-    referenceId: text('reference_id'),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [index('sms_credit_txn_org_idx').on(t.orgId)],
-);
-
 export const smsNumbers = pgTable(
   'sms_numbers',
   {
@@ -2020,137 +1958,9 @@ export const orgCreditOverrides = pgTable(
 
 // ─── WHATSAPP CREDITS ─────────────────────────────────────────────────────────
 
-export const waCreditAccounts = pgTable(
-  'wa_credit_accounts',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    orgId: uuid('org_id')
-      .notNull()
-      .references(() => orgs.id, { onDelete: 'cascade' }),
-    balance: integer('balance').notNull().default(0),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [unique().on(t.orgId)],
-);
-
-export const waCreditTransactions = pgTable(
-  'wa_credit_transactions',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    orgId: uuid('org_id')
-      .notNull()
-      .references(() => orgs.id, { onDelete: 'cascade' }),
-    type: text('type').notNull(),
-    amount: integer('amount').notNull(),
-    balanceAfter: integer('balance_after').notNull(),
-    description: text('description').notNull(),
-    referenceId: text('reference_id'),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [index('wa_credit_txn_org_idx').on(t.orgId), index('wa_credit_txn_created_idx').on(t.createdAt)],
-);
-
-export const waCountryRates = pgTable(
-  'wa_country_rates',
-  {
-    countryCode: text('country_code').notNull(),
-    category: text('category').notNull(),
-    credits: integer('credits').notNull(),
-    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [primaryKey({ columns: [t.countryCode, t.category] })],
-);
-
 // ─── LINE CREDITS ─────────────────────────────────────────────────────────────
 
-export const lineCreditAccounts = pgTable(
-  'line_credit_accounts',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    orgId: uuid('org_id')
-      .notNull()
-      .references(() => orgs.id, { onDelete: 'cascade' }),
-    balance: integer('balance').notNull().default(0),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [unique().on(t.orgId)],
-);
-
-export const lineCreditTransactions = pgTable(
-  'line_credit_transactions',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    orgId: uuid('org_id')
-      .notNull()
-      .references(() => orgs.id, { onDelete: 'cascade' }),
-    type: text('type').notNull(),
-    amount: integer('amount').notNull(),
-    balanceAfter: integer('balance_after').notNull(),
-    description: text('description').notNull(),
-    referenceId: text('reference_id'),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [index('line_credit_txn_org_idx').on(t.orgId), index('line_credit_txn_created_idx').on(t.createdAt)],
-);
-
-export const lineMonthlyUsage = pgTable(
-  'line_monthly_usage',
-  {
-    orgId: uuid('org_id')
-      .notNull()
-      .references(() => orgs.id, { onDelete: 'cascade' }),
-    yearMonth: text('year_month').notNull(),
-    messagesSent: integer('messages_sent').notNull().default(0),
-    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [primaryKey({ columns: [t.orgId, t.yearMonth] })],
-);
-
 // ─── VIBER CREDITS ────────────────────────────────────────────────────────────
-
-export const viberCreditAccounts = pgTable(
-  'viber_credit_accounts',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    orgId: uuid('org_id')
-      .notNull()
-      .references(() => orgs.id, { onDelete: 'cascade' }),
-    balance: integer('balance').notNull().default(0),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [unique().on(t.orgId)],
-);
-
-export const viberCreditTransactions = pgTable(
-  'viber_credit_transactions',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    orgId: uuid('org_id')
-      .notNull()
-      .references(() => orgs.id, { onDelete: 'cascade' }),
-    type: text('type').notNull(),
-    amount: integer('amount').notNull(),
-    balanceAfter: integer('balance_after').notNull(),
-    description: text('description').notNull(),
-    referenceId: text('reference_id'),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [index('viber_credit_txn_org_idx').on(t.orgId), index('viber_credit_txn_created_idx').on(t.createdAt)],
-);
-
-export const viberCountryRates = pgTable(
-  'viber_country_rates',
-  {
-    countryCode: text('country_code').notNull(),
-    category: text('category').notNull(),
-    credits: integer('credits').notNull(),
-    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [primaryKey({ columns: [t.countryCode, t.category] })],
-);
 
 // ─── BYOK CREDENTIALS (Enterprise) ───────────────────────────────────────────
 
@@ -2373,25 +2183,6 @@ export const announcementAcksRelations = relations(announcementAcks, ({ one }) =
 }));
 
 // ─── BILLING TRANSACTIONS (simulated billing) ────────────────────────────────
-
-export const billingTransactions = pgTable(
-  'billing_transactions',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    orgId: uuid('org_id')
-      .notNull()
-      .references(() => orgs.id, { onDelete: 'cascade' }),
-    plan: text('plan').notNull(),
-    period: text('period').notNull().default('monthly'),
-    amountCents: integer('amount_cents').notNull(),
-    status: text('status').notNull().default('paid'),
-    simSubscriptionId: text('sim_subscription_id'),
-    periodStart: timestamp('period_start', { withTimezone: true }).notNull(),
-    periodEnd: timestamp('period_end', { withTimezone: true }).notNull(),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [index('billing_transactions_org_idx').on(t.orgId, t.createdAt)],
-);
 
 // ── managed_bot_requests ─────────────────────────────────────────────────────
 // Customer requests for ChannelOps team to create a custom-named Telegram bot.

@@ -28,8 +28,6 @@ vi.mock('../db/index.js', () => ({
   brandedReachSubscriptions: {},
   blockList: {},
   smsNumbers: {},
-  smsCreditAccounts: {},
-  smsCreditTransactions: {},
   deliveryLog: {},
   frequencyLog: {},
   whatsappSessions: {},

@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: approved
+status: done
 spec: ./spec.md
 intent: ./intent.md
 author: Claude (for Obinna Johnson)
@@ -188,3 +188,4 @@ The order can change if the owner prefers: 7 and 9 depend on 6, and 4 depends on
 - 2026-12-11 (PR 12c-1, review fixes): the ended-trial message no longer says "14-day" (staff can extend trials) and points to Settings → Billing; the admin home page lists only the live plans (trial, seat, enterprise); the Billing tab on the organisation page links to Credit settings; stale comments and the file header of `admin-flags-billing.test.ts` fixed. Accepted, not changed: an organisation that paid through the old Stripe flow while still on the trial plan would now be stopped when its trial ends; Stripe ran in simulation mode and there are no customers, so none are expected, but this must be checked on the live database before release (a query for plan `trial` with an ended trial and an active `stripe_subscription_status`). The privacy page naming Stripe stays with the owner.
 
 - PR 12c-1 CI fix: `duplicates (admin)` failed because deleting the plans and billing pages shrank the denominator (2.36% against 2.2). The confirm-password field, error line and submit button shared by `setup` and `reset-password` moved to `admin/src/components/ConfirmPasswordSubmit.tsx`. Duplication is now 1.69%, so the jscpd threshold is lowered to 1.7 and the lint ceiling to 30 (measured 30).
+- 2026-12-11 (PR 12c-2, the old tables and columns are dropped; the unit is done): migration 0092 drops `plan_configs`, `billing_transactions`, the SMS, WhatsApp, Line and Viber credit accounts and transactions, `wa_country_rates`, `viber_country_rates` and `line_monthly_usage`, and the monthly counter, email override and Stripe columns on `orgs`. Its DOWN restores the structure (not the rows). Applied up, down and up on an empty database. The schema definitions are gone from api and worker, and so are the three `plan_configs` sections of `system-settings-db-read.test.ts` (they tested a table that no longer exists). The PRD (sections 14.4, 15, 47.7 replacing the old credit and email-usage sections, the plan_configs schema, the admin billing actions, the roadmap line) and `SAAS_PRD.html` are updated; `CLAUDE.md` and ADRs 0020 and 0021 already read as final (ADRs Accepted). No lint ceiling changes (api 102, worker 62 measured). Not done, owner: the privacy page and the PRD's compliance text still name Stripe as a sub-processor (legal text, Flutterwave should be named).

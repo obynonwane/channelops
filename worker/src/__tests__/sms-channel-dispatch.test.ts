@@ -204,7 +204,7 @@ describe('channel-dispatch — SMS BYOK path', () => {
     };
 
     setupBaseSequence(byokConn);
-    // No smsNumbers or smsCreditAccounts queries expected for BYOK
+    // No smsNumbers queries expected for BYOK
 
     await processChannelDispatch({ announcementId: 'ann-1', channelId: 'ch-sms', env: 'live' });
 
