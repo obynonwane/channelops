@@ -1,47 +1,12 @@
 'use client';
 
-import { useState, useEffect, useCallback, Suspense } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { money, type PublicPricing } from '../../../../lib/billing-format';
+import { subscriptionApi, type BillingSummary, type CustomerInvoice } from '../../../../lib/billing-api';
+import { fmtDate } from '../../../../lib/fmt';
 
 const BASE = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
-
-type BillingInfo = {
-  plan: string;
-  status: string;
-  currentPeriodEnd: string | null;
-  cancelAtPeriodEnd: boolean;
-  simulated: boolean;
-  trialEndsAt: string | null;
-};
-
-type Invoice = {
-  id: string;
-  plan: string;
-  period: string;
-  amountCents: number;
-  status: string;
-  periodStart: string;
-  periodEnd: string;
-  createdAt: string;
-};
-
-type EmailUsage = {
-  used: number;
-  cap: number;
-  remaining: number;
-  overageRatePerThousandCents: number;
-};
-
-const PLAN_LABELS: Record<string, { name: string; price: number; channels: number; seats: number }> = {
-  trial: { name: 'Trial', price: 0, channels: 5, seats: 2 },
-  starter: { name: 'Starter', price: 99, channels: 20, seats: 3 },
-  pro: { name: 'Pro', price: 199, channels: 75, seats: 10 },
-  growth: { name: 'Growth', price: 399, channels: 250, seats: 25 },
-  scale: { name: 'Scale', price: 799, channels: 750, seats: 75 },
-  enterprise: { name: 'Enterprise', price: 0, channels: 0, seats: 0 },
-};
-
-const UPGRADE_PLANS = ['starter', 'pro', 'growth', 'scale'] as const;
 
 const card: React.CSSProperties = {
   background: 'var(--color-surface)',
@@ -51,664 +16,302 @@ const card: React.CSSProperties = {
   marginBottom: 16,
 };
 
+const button: React.CSSProperties = {
+  background: 'var(--color-accent)',
+  color: '#fff',
+  border: 'none',
+  borderRadius: 8,
+  padding: '9px 18px',
+  fontSize: 14,
+  fontWeight: 600,
+  cursor: 'pointer',
+};
+
+const quietButton: React.CSSProperties = {
+  ...button,
+  background: 'transparent',
+  color: 'var(--color-text)',
+  border: '1px solid var(--color-border)',
+};
+
+const INVOICE_KIND: Record<string, string> = {
+  signup: 'First payment',
+  renewal: 'Renewal',
+  seat_added: 'Extra seats',
+};
+
+const INVOICE_STATUS: Record<string, string> = {
+  paid: 'Paid',
+  open: 'Waiting for payment',
+  failed: 'Did not go through',
+  refunded: 'Refunded',
+};
+
+function Notice({ tone, children }: { tone: 'warn' | 'info'; children: React.ReactNode }) {
+  return (
+    <div
+      role="status"
+      style={{
+        ...card,
+        borderColor: tone === 'warn' ? 'var(--color-error)' : 'var(--color-border)',
+        color: 'var(--color-text)',
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
+function Banner({ summary, busy, onPay, onResume }: BannerProps) {
+  const { state } = summary;
+  const end = summary.subscription ? fmtDate(summary.subscription.periodEnd) : '';
+  if (state === 'read_only') {
+    return (
+      <Notice tone="warn">
+        <p style={{ margin: '0 0 12px' }}>
+          Sending is paused. Your team can still sign in, look around and export. Scheduled messages go out within an
+          hour after payment.
+        </p>
+        {summary.canPay && summary.subscription?.status === 'active' && (
+          <button style={button} disabled={busy} onClick={onPay}>
+            Pay now
+          </button>
+        )}
+      </Notice>
+    );
+  }
+  if (state === 'payment_failed') {
+    return (
+      <Notice tone="warn">
+        <p style={{ margin: '0 0 12px' }}>
+          Your last payment did not go through. We will try again, and you can pay now to keep sending.
+        </p>
+        <button style={button} disabled={busy} onClick={onPay}>
+          Pay now
+        </button>
+      </Notice>
+    );
+  }
+  if (state === 'cancelling') {
+    return (
+      <Notice tone="info">
+        <p style={{ margin: '0 0 12px' }}>Your subscription ends on {end}. After that, sending stops.</p>
+        <button style={quietButton} disabled={busy} onClick={onResume}>
+          Keep my subscription
+        </button>
+      </Notice>
+    );
+  }
+  if (state === 'canceled') {
+    return <Notice tone="warn">Your subscription has ended, so sending is paused. Start a new one below.</Notice>;
+  }
+  if (state === 'trial' && summary.trialEndsAt) {
+    return <Notice tone="info">Your free trial ends on {fmtDate(summary.trialEndsAt)}.</Notice>;
+  }
+  return null;
+}
+
+type BannerProps = { summary: BillingSummary; busy: boolean; onPay: () => void; onResume: () => void };
+
+function Plan({ summary }: { summary: BillingSummary }) {
+  const sub = summary.subscription;
+  if (!sub || sub.status !== 'active') return null;
+  return (
+    <div style={card}>
+      <h2 style={{ fontSize: 16, margin: '0 0 12px' }}>Your plan</h2>
+      <p style={{ margin: '0 0 4px' }}>
+        {summary.seats} {summary.seats === 1 ? 'seat' : 'seats'} at {money(sub.unitPriceCents)} each, billed{' '}
+        {sub.interval === 'year' ? 'yearly' : 'monthly'}.
+      </p>
+      {summary.nextChargeCents !== null && (
+        <p style={{ margin: '0 0 4px' }}>
+          Next payment: {money(summary.nextChargeCents)} on {fmtDate(sub.periodEnd)}.
+        </p>
+      )}
+      <p style={{ margin: 0, color: 'var(--color-text-secondary)', fontSize: 13 }}>
+        {summary.hasSavedMethod ? 'A card is saved for renewals.' : 'No card is saved yet.'}
+      </p>
+    </div>
+  );
+}
+
+function Subscribe({ summary, pricing, busy, onStart }: SubscribeProps) {
+  if (summary.state !== 'trial' && summary.state !== 'canceled') return null;
+  if (!summary.canPay) {
+    return <div style={card}>Payments are not open yet. Please ask ChannelOps support.</div>;
+  }
+  const seats = Math.max(1, summary.seats);
+  return (
+    <div style={card}>
+      <h2 style={{ fontSize: 16, margin: '0 0 12px' }}>Choose how to pay</h2>
+      <p style={{ margin: '0 0 16px', color: 'var(--color-text-secondary)', fontSize: 14 }}>
+        {seats} {seats === 1 ? 'seat' : 'seats'}. You pay for the people who can sign in.
+      </p>
+      {pricing && (
+        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+          <button style={button} disabled={busy} onClick={() => onStart('month')}>
+            Monthly: {money(pricing.monthlyCents * seats)}
+          </button>
+          <button style={button} disabled={busy} onClick={() => onStart('year')}>
+            Yearly: {money(pricing.annualCents * seats)}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+type SubscribeProps = {
+  summary: BillingSummary;
+  pricing: PublicPricing | null;
+  busy: boolean;
+  onStart: (interval: 'month' | 'year') => void;
+};
+
+function Invoices({ invoices }: { invoices: CustomerInvoice[] }) {
+  if (invoices.length === 0) return null;
+  return (
+    <div style={card}>
+      <h2 style={{ fontSize: 16, margin: '0 0 12px' }}>Payments</h2>
+      {invoices.map((i) => (
+        <div
+          key={i.id}
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            padding: '8px 0',
+            borderTop: '1px solid var(--color-border)',
+            fontSize: 14,
+          }}
+        >
+          <span>
+            {fmtDate(i.createdAt)}: {INVOICE_KIND[i.kind] ?? i.kind}
+          </span>
+          <span>
+            {money(i.amountCents)} · {INVOICE_STATUS[i.status] ?? i.status}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function BillingPageInner() {
   const searchParams = useSearchParams();
-  const checkoutResult = searchParams.get('checkout');
-
-  const [billing, setBilling] = useState<BillingInfo | null>(null);
-  const [invoices, setInvoices] = useState<Invoice[]>([]);
-  const [loading, setLoading] = useState(true);
+  const returned = searchParams.has('tx_ref') || searchParams.has('status');
+  const [summary, setSummary] = useState<BillingSummary | null>(null);
+  const [invoices, setInvoices] = useState<CustomerInvoice[]>([]);
+  const [pricing, setPricing] = useState<PublicPricing | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [upgrading, setUpgrading] = useState<string | null>(null);
-  const [cancelling, setCancelling] = useState(false);
-  const [showCancelConfirm, setShowCancelConfirm] = useState(false);
-  const [period, setPeriod] = useState<'monthly' | 'annual'>('monthly');
-  const [success, setSuccess] = useState(checkoutResult === 'success');
-  const [emailUsage, setEmailUsage] = useState<EmailUsage | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [confirmCancel, setConfirmCancel] = useState(false);
 
-  const loadBilling = useCallback(async () => {
+  const load = useCallback(async () => {
     try {
-      const [billingRes, invoicesRes, emailRes] = await Promise.all([
-        fetch(`${BASE}/api/billing`, { credentials: 'include' }),
-        fetch(`${BASE}/api/billing/invoices`, { credentials: 'include' }),
-        fetch(`${BASE}/api/email-usage`, { credentials: 'include' }),
-      ]);
-      if (!billingRes.ok) throw new Error(`HTTP ${billingRes.status}`);
-      const [billingData, invoicesData, emailData] = await Promise.all([
-        billingRes.json() as Promise<BillingInfo>,
-        invoicesRes.ok ? (invoicesRes.json() as Promise<{ invoices: Invoice[] }>) : Promise.resolve({ invoices: [] }),
-        emailRes.ok ? (emailRes.json() as Promise<EmailUsage>) : Promise.resolve(null),
-      ]);
-      setBilling(billingData);
-      setInvoices(invoicesData.invoices);
-      setEmailUsage(emailData);
-      setLoading(false);
-    } catch {
-      setError('Failed to load billing info');
-      setLoading(false);
+      const [s, i] = await Promise.all([subscriptionApi.summary(), subscriptionApi.invoices()]);
+      setSummary(s);
+      setInvoices(i.invoices);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Billing could not be loaded.');
     }
   }, []);
 
   useEffect(() => {
-    loadBilling();
-  }, [loadBilling]);
+    void load();
+    fetch(`${BASE}/api/pricing`)
+      .then((r) => (r.ok ? (r.json() as Promise<PublicPricing>) : null))
+      .then(setPricing)
+      .catch(() => null);
+  }, [load]);
 
-  async function handleUpgrade(plan: string) {
-    setUpgrading(plan);
+  useEffect(() => {
+    if (!returned) return;
+    const timer = setInterval(() => void load(), 4000);
+    const stop = setTimeout(() => clearInterval(timer), 60000);
+    return () => {
+      clearInterval(timer);
+      clearTimeout(stop);
+    };
+  }, [returned, load]);
+
+  async function run(action: () => Promise<{ url: string } | { ok: boolean }>) {
+    setBusy(true);
     setError(null);
     try {
-      const res = await fetch(`${BASE}/api/billing/checkout`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ plan, period }),
-      });
-      const data = (await res.json()) as { url?: string; error?: string };
-      if (data.url) {
-        window.location.href = data.url;
-      } else {
-        setError(data.error ?? 'Failed to start checkout');
-        setUpgrading(null);
-      }
-    } catch {
-      setError('Failed to start checkout');
-      setUpgrading(null);
-    }
-  }
-
-  async function handleCancel() {
-    setCancelling(true);
-    setError(null);
-    try {
-      const res = await fetch(`${BASE}/api/billing/cancel`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-      });
-      const data = (await res.json()) as { success?: boolean; error?: string };
-      if (data.success) {
-        setShowCancelConfirm(false);
-        setSuccess(false);
-        await loadBilling();
-      } else {
-        setError(data.error ?? 'Cancellation failed');
-      }
-    } catch {
-      setError('Cancellation failed');
+      const result = await action();
+      if ('url' in result) window.location.href = result.url;
+      else await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'That did not work. Try again in a moment.');
     } finally {
-      setCancelling(false);
+      setBusy(false);
     }
   }
 
-  const planInfo = PLAN_LABELS[billing?.plan ?? 'trial'];
-  const renewalDate = billing?.currentPeriodEnd
-    ? new Date(billing.currentPeriodEnd).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })
-    : null;
-  const trialEndDate = billing?.trialEndsAt ? new Date(billing.trialEndsAt) : null;
-  const trialExpired = trialEndDate != null && trialEndDate < new Date();
-  const trialDaysLeft = trialEndDate
-    ? Math.max(0, Math.ceil((trialEndDate.getTime() - Date.now()) / (1000 * 60 * 60 * 24)))
-    : null;
-  const isActiveSub = billing?.status === 'active' || billing?.status === 'trialing';
-  const hasPaidPlan = billing?.plan && billing.plan !== 'trial';
+  if (error && !summary) return <p style={{ padding: 24 }}>{error}</p>;
+  if (!summary) return <p style={{ padding: 24 }}>Loading…</p>;
 
+  const active = summary.subscription?.status === 'active';
   return (
-    <div style={{ maxWidth: 600 }}>
-      <div style={{ marginBottom: 28 }}>
-        <h1 style={{ fontSize: 20, fontWeight: 700, color: 'var(--color-text)', marginBottom: 4 }}>Billing</h1>
-        <p style={{ fontSize: 13, color: 'var(--color-text-secondary)' }}>Manage your plan and view payment history.</p>
-      </div>
-
-      {success && (
-        <div
-          style={{
-            background: '#ECFDF5',
-            border: '1px solid #BBF7D0',
-            borderRadius: 8,
-            padding: '12px 16px',
-            marginBottom: 16,
-            fontSize: 14,
-            color: '#15803D',
-            display: 'flex',
-            gap: 8,
-          }}
-        >
-          <span>✓</span>
-          <span>Subscription activated. Your plan is now live.</span>
-        </div>
+    <div style={{ maxWidth: 720, padding: 24 }}>
+      <h1 style={{ fontSize: 24, margin: '0 0 20px' }}>Billing</h1>
+      {returned && summary.state === 'trial' && (
+        <Notice tone="info">Thank you. We are confirming your payment. This page updates in a moment.</Notice>
       )}
-
-      {checkoutResult === 'cancelled' && !success && (
-        <div
-          style={{
-            background: '#FEF9C3',
-            border: '1px solid #FEF08A',
-            borderRadius: 8,
-            padding: '12px 16px',
-            marginBottom: 16,
-            fontSize: 14,
-            color: '#854D0E',
-          }}
-        >
-          Checkout cancelled. No changes were made.
-        </div>
-      )}
-
-      {error && (
-        <div
-          style={{
-            background: '#FEF2F2',
-            border: '1px solid #FECACA',
-            borderRadius: 8,
-            padding: '10px 14px',
-            marginBottom: 16,
-            fontSize: 13,
-            color: '#DC2626',
-          }}
-        >
-          {error}
-        </div>
-      )}
-
-      {loading ? (
-        <div style={card}>
-          <div className="skeleton" style={{ width: 120, height: 14, marginBottom: 8 }} />
-          <div className="skeleton" style={{ width: 200, height: 24, marginBottom: 6 }} />
-          <div className="skeleton" style={{ width: 160, height: 12 }} />
-        </div>
-      ) : (
-        <>
-          {/* Current plan */}
-          <div style={card}>
-            <p
-              style={{
-                fontSize: 11,
-                fontWeight: 700,
-                color: 'var(--color-text-secondary)',
-                textTransform: 'uppercase',
-                letterSpacing: '0.07em',
-                marginBottom: 16,
-              }}
-            >
-              Current plan
-            </p>
-            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
-                  <span style={{ fontSize: 18, fontWeight: 700, color: 'var(--color-text)' }}>
-                    {planInfo?.name ?? billing?.plan}
-                  </span>
-                  <span
-                    style={{
-                      fontSize: 11,
-                      fontWeight: 600,
-                      background: isActiveSub ? '#DCFCE7' : '#FEF3C7',
-                      color: isActiveSub ? '#15803D' : '#B45309',
-                      padding: '2px 8px',
-                      borderRadius: 4,
-                    }}
-                  >
-                    {isActiveSub ? 'active' : billing?.plan === 'trial' ? 'trial' : (billing?.status ?? 'trial')}
-                  </span>
-                </div>
-                {planInfo && planInfo.price > 0 && (
-                  <p style={{ fontSize: 22, fontWeight: 700, color: 'var(--color-text)', marginBottom: 8 }}>
-                    ${planInfo.price}
-                    <span style={{ fontSize: 14, fontWeight: 400, color: 'var(--color-text-secondary)' }}>/month</span>
-                  </p>
-                )}
-                {planInfo && (planInfo.channels > 0 || planInfo.seats > 0) && (
-                  <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
-                    {[`${planInfo.channels} channels`, `${planInfo.seats} seats`].map((feat) => (
-                      <span
-                        key={feat}
-                        style={{
-                          fontSize: 12,
-                          color: 'var(--color-text-secondary)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 4,
-                        }}
-                      >
-                        <span style={{ color: '#16A34A', fontSize: 10 }}>✓</span> {feat}
-                      </span>
-                    ))}
-                  </div>
-                )}
-                {renewalDate && !billing?.cancelAtPeriodEnd && (
-                  <p style={{ fontSize: 12, color: 'var(--color-text-secondary)', marginTop: 8 }}>
-                    Renews {renewalDate}
-                  </p>
-                )}
-                {billing?.cancelAtPeriodEnd && renewalDate && (
-                  <p style={{ fontSize: 12, color: '#DC2626', marginTop: 8 }}>Cancels on {renewalDate}</p>
-                )}
-                {billing?.plan === 'trial' && !isActiveSub && trialEndDate && (
-                  <p
-                    style={{
-                      fontSize: 12,
-                      marginTop: 8,
-                      color: trialExpired
-                        ? '#DC2626'
-                        : trialDaysLeft !== null && trialDaysLeft <= 3
-                          ? '#D97706'
-                          : 'var(--color-text-secondary)',
-                    }}
-                  >
-                    {trialExpired
-                      ? 'Trial ended — subscribe to restore access.'
-                      : trialDaysLeft === 0
-                        ? 'Trial ends today.'
-                        : trialDaysLeft === 1
-                          ? '1 day left in your trial.'
-                          : `${trialDaysLeft} days left in your trial.`}
-                  </p>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* Email usage meter */}
-          {emailUsage && (
-            <div style={card}>
-              <p
-                style={{
-                  fontSize: 11,
-                  fontWeight: 700,
-                  color: 'var(--color-text-secondary)',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.07em',
-                  marginBottom: 14,
+      {error && <Notice tone="warn">{error}</Notice>}
+      <Banner
+        summary={summary}
+        busy={busy}
+        onPay={() => void run(subscriptionApi.pay)}
+        onResume={() => void run(subscriptionApi.resume)}
+      />
+      <Plan summary={summary} />
+      <Subscribe
+        summary={summary}
+        pricing={pricing}
+        busy={busy}
+        onStart={(interval) => void run(() => subscriptionApi.checkout(interval))}
+      />
+      {active && (
+        <div style={{ ...card, display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+          <button style={quietButton} disabled={busy} onClick={() => void run(subscriptionApi.paymentMethod)}>
+            Change card
+          </button>
+          {!summary.subscription?.cancelAtPeriodEnd && !confirmCancel && (
+            <button style={quietButton} disabled={busy} onClick={() => setConfirmCancel(true)}>
+              Cancel subscription
+            </button>
+          )}
+          {confirmCancel && (
+            <>
+              <span style={{ alignSelf: 'center', fontSize: 14 }}>
+                You keep what you paid for until {fmtDate(summary.subscription?.periodEnd ?? new Date().toISOString())}.
+              </span>
+              <button
+                style={button}
+                disabled={busy}
+                onClick={() => {
+                  setConfirmCancel(false);
+                  void run(subscriptionApi.cancel);
                 }}
               >
-                Email sends this month
-              </p>
-              <div
-                style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 8 }}
-              >
-                <span style={{ fontSize: 13, color: 'var(--color-text)' }}>
-                  {emailUsage.used.toLocaleString()} / {emailUsage.cap.toLocaleString()} sends used
-                </span>
-                <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>
-                  {Math.round((emailUsage.used / Math.max(emailUsage.cap, 1)) * 100)}%
-                </span>
-              </div>
-              <div
-                style={{
-                  height: 6,
-                  background: 'var(--color-border)',
-                  borderRadius: 3,
-                  overflow: 'hidden',
-                  marginBottom: 8,
-                }}
-              >
-                <div
-                  style={{
-                    height: '100%',
-                    width: `${Math.min(100, Math.round((emailUsage.used / Math.max(emailUsage.cap, 1)) * 100))}%`,
-                    background:
-                      emailUsage.used >= emailUsage.cap
-                        ? '#DC2626'
-                        : emailUsage.used / emailUsage.cap > 0.8
-                          ? '#D97706'
-                          : 'var(--color-brand)',
-                    borderRadius: 3,
-                    transition: 'width 0.3s ease',
-                  }}
-                />
-              </div>
-              <p style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>
-                {emailUsage.remaining.toLocaleString()} sends remaining
-                {emailUsage.used >= emailUsage.cap && (
-                  <span style={{ color: '#DC2626', marginLeft: 6 }}>
-                    · Overage at ${(emailUsage.overageRatePerThousandCents / 100).toFixed(2)}/1,000
-                  </span>
-                )}
-              </p>
-            </div>
+                Yes, cancel
+              </button>
+              <button style={quietButton} onClick={() => setConfirmCancel(false)}>
+                Keep it
+              </button>
+            </>
           )}
-
-          {/* Upgrade / plan selection */}
-          {!hasPaidPlan && (
-            <div style={card}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
-                <p
-                  style={{
-                    fontSize: 11,
-                    fontWeight: 700,
-                    color: 'var(--color-text-secondary)',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.07em',
-                  }}
-                >
-                  Choose a plan
-                </p>
-                <div
-                  style={{
-                    display: 'flex',
-                    border: '1px solid var(--color-border)',
-                    borderRadius: 6,
-                    overflow: 'hidden',
-                  }}
-                >
-                  {(['monthly', 'annual'] as const).map((p) => (
-                    <button
-                      key={p}
-                      onClick={() => setPeriod(p)}
-                      style={{
-                        padding: '4px 12px',
-                        fontSize: 12,
-                        border: 'none',
-                        cursor: 'pointer',
-                        fontFamily: 'inherit',
-                        background: period === p ? 'var(--color-brand)' : 'transparent',
-                        color: period === p ? '#fff' : 'var(--color-text-secondary)',
-                      }}
-                    >
-                      {p === 'annual' ? (
-                        <>
-                          Annual <span style={{ color: '#16A34A', fontWeight: 700 }}>−17%</span>
-                        </>
-                      ) : (
-                        'Monthly'
-                      )}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
-                {UPGRADE_PLANS.map((plan) => {
-                  const info = PLAN_LABELS[plan];
-                  if (!info) return null;
-                  const annualMonthly = Math.round((info.price * 10) / 12);
-                  const displayPrice = period === 'annual' ? annualMonthly : info.price;
-                  return (
-                    <div
-                      key={plan}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        padding: '12px 0',
-                        borderTop: '1px solid var(--color-border)',
-                      }}
-                    >
-                      <div>
-                        <p style={{ fontSize: 13, fontWeight: 600, color: 'var(--color-text)' }}>{info.name}</p>
-                        <p style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>
-                          {period === 'annual' && info.price > 0 ? (
-                            <>
-                              <span style={{ textDecoration: 'line-through', marginRight: 4 }}>${info.price}</span>$
-                              {displayPrice}/mo billed annually
-                            </>
-                          ) : (
-                            <>${displayPrice}/mo</>
-                          )}
-                          {info.channels > 0 && ` · ${info.channels} channels · ${info.seats} seats`}
-                        </p>
-                      </div>
-                      <button
-                        onClick={() => handleUpgrade(plan)}
-                        disabled={upgrading === plan}
-                        className="btn btn-primary"
-                        style={{ fontSize: 12, padding: '6px 14px', opacity: upgrading === plan ? 0.6 : 1 }}
-                      >
-                        {upgrading === plan ? 'Loading…' : 'Select'}
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* Change plan (for paid subscribers) */}
-          {hasPaidPlan && (
-            <div style={card}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
-                <p
-                  style={{
-                    fontSize: 11,
-                    fontWeight: 700,
-                    color: 'var(--color-text-secondary)',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.07em',
-                  }}
-                >
-                  Change plan
-                </p>
-                <div
-                  style={{
-                    display: 'flex',
-                    border: '1px solid var(--color-border)',
-                    borderRadius: 6,
-                    overflow: 'hidden',
-                  }}
-                >
-                  {(['monthly', 'annual'] as const).map((p) => (
-                    <button
-                      key={p}
-                      onClick={() => setPeriod(p)}
-                      style={{
-                        padding: '4px 12px',
-                        fontSize: 12,
-                        border: 'none',
-                        cursor: 'pointer',
-                        fontFamily: 'inherit',
-                        background: period === p ? 'var(--color-brand)' : 'transparent',
-                        color: period === p ? '#fff' : 'var(--color-text-secondary)',
-                      }}
-                    >
-                      {p === 'annual' ? (
-                        <>
-                          Annual <span style={{ color: '#16A34A', fontWeight: 700 }}>−17%</span>
-                        </>
-                      ) : (
-                        'Monthly'
-                      )}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
-                {UPGRADE_PLANS.map((plan) => {
-                  const info = PLAN_LABELS[plan];
-                  if (!info) return null;
-                  const isCurrent = billing?.plan === plan;
-                  const annualMonthly = Math.round((info.price * 10) / 12);
-                  const displayPrice = period === 'annual' ? annualMonthly : info.price;
-                  return (
-                    <div
-                      key={plan}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        padding: '12px 0',
-                        borderTop: '1px solid var(--color-border)',
-                      }}
-                    >
-                      <div>
-                        <p
-                          style={{ fontSize: 13, fontWeight: 600, color: isCurrent ? '#15803D' : 'var(--color-text)' }}
-                        >
-                          {info.name} {isCurrent && <span style={{ fontSize: 11, color: '#15803D' }}>(current)</span>}
-                        </p>
-                        <p style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>
-                          {period === 'annual' && info.price > 0 ? (
-                            <>
-                              <span style={{ textDecoration: 'line-through', marginRight: 4 }}>${info.price}</span>$
-                              {displayPrice}/mo billed annually
-                            </>
-                          ) : (
-                            <>${displayPrice}/mo</>
-                          )}
-                          {info.channels > 0 && ` · ${info.channels} channels · ${info.seats} seats`}
-                        </p>
-                      </div>
-                      {!isCurrent && (
-                        <button
-                          onClick={() => handleUpgrade(plan)}
-                          disabled={upgrading === plan}
-                          className="btn btn-primary"
-                          style={{ fontSize: 12, padding: '6px 14px', opacity: upgrading === plan ? 0.6 : 1 }}
-                        >
-                          {upgrading === plan ? 'Loading…' : 'Switch'}
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* Payment history */}
-          {invoices.length > 0 && (
-            <div style={card}>
-              <p
-                style={{
-                  fontSize: 11,
-                  fontWeight: 700,
-                  color: 'var(--color-text-secondary)',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.07em',
-                  marginBottom: 12,
-                }}
-              >
-                Payment history
-              </p>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
-                {invoices.map((inv) => (
-                  <div
-                    key={inv.id}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: '10px 0',
-                      borderTop: '1px solid var(--color-border)',
-                    }}
-                  >
-                    <div>
-                      <p style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text)' }}>
-                        {PLAN_LABELS[inv.plan]?.name ?? inv.plan} · {inv.period === 'annual' ? 'Annual' : 'Monthly'}
-                      </p>
-                      <p style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>
-                        {new Date(inv.createdAt).toLocaleDateString('en-US', {
-                          year: 'numeric',
-                          month: 'short',
-                          day: 'numeric',
-                        })}
-                        {' · '}
-                        <span style={{ color: inv.status === 'paid' ? '#15803D' : '#DC2626' }}>
-                          {inv.status === 'paid' ? 'Paid' : inv.status}
-                        </span>
-                      </p>
-                    </div>
-                    <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--color-text)' }}>
-                      ${(inv.amountCents / 100).toFixed(2)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Cancel subscription */}
-          {hasPaidPlan && (
-            <div style={{ ...card, borderColor: '#FECACA' }}>
-              <p
-                style={{
-                  fontSize: 11,
-                  fontWeight: 700,
-                  color: 'var(--color-text-secondary)',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.07em',
-                  marginBottom: 12,
-                }}
-              >
-                Danger zone
-              </p>
-              {!showCancelConfirm ? (
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <div>
-                    <p style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text)', marginBottom: 2 }}>
-                      Cancel subscription
-                    </p>
-                    <p style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>
-                      Revert to the free trial immediately.
-                    </p>
-                  </div>
-                  <button
-                    onClick={() => setShowCancelConfirm(true)}
-                    style={{
-                      fontSize: 13,
-                      fontWeight: 500,
-                      color: '#DC2626',
-                      background: 'none',
-                      border: '1px solid #FECACA',
-                      borderRadius: 6,
-                      padding: '7px 14px',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    Cancel plan
-                  </button>
-                </div>
-              ) : (
-                <div>
-                  <p style={{ fontSize: 13, color: 'var(--color-text)', marginBottom: 14 }}>
-                    Are you sure? Your plan will revert to Trial immediately and sending will be paused if your trial
-                    has ended.
-                  </p>
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    <button
-                      onClick={handleCancel}
-                      disabled={cancelling}
-                      style={{
-                        fontSize: 13,
-                        fontWeight: 600,
-                        color: '#fff',
-                        background: '#DC2626',
-                        border: 'none',
-                        borderRadius: 6,
-                        padding: '8px 16px',
-                        cursor: 'pointer',
-                        opacity: cancelling ? 0.7 : 1,
-                      }}
-                    >
-                      {cancelling ? 'Cancelling…' : 'Yes, cancel plan'}
-                    </button>
-                    <button
-                      onClick={() => setShowCancelConfirm(false)}
-                      disabled={cancelling}
-                      style={{
-                        fontSize: 13,
-                        color: 'var(--color-text-secondary)',
-                        background: 'none',
-                        border: '1px solid var(--color-border)',
-                        borderRadius: 6,
-                        padding: '8px 16px',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      Keep plan
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-        </>
+        </div>
       )}
+      <Invoices invoices={invoices} />
     </div>
   );
 }
 
 export default function BillingPage() {
   return (
-    <Suspense>
+    <Suspense fallback={<p style={{ padding: 24 }}>Loading…</p>}>
       <BillingPageInner />
     </Suspense>
   );
