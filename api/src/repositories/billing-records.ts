@@ -1,5 +1,5 @@
-import { and, desc, eq, sql } from 'drizzle-orm';
-import { billingCustomers, billingEvents, invoices, orgs, subscriptions } from '../db/index.js';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { billingCustomers, billingEvents, billingMethodUpdates, invoices, orgs, subscriptions } from '../db/index.js';
 import type { Db } from '../db/index.js';
 import type { Tx } from './credit-wallets.js';
 
@@ -53,11 +53,59 @@ export async function listInvoices(db: Db, orgId: string, limit: number): Promis
   return db.select().from(invoices).where(eq(invoices.orgId, orgId)).orderBy(desc(invoices.createdAt)).limit(limit);
 }
 
-export async function markInvoicePaid(tx: Tx, invoiceId: string, providerPaymentId: string | null): Promise<void> {
-  await tx
+/** True when this call settled the invoice, false when it was already paid (another path got there first). */
+export async function markInvoicePaid(tx: Tx, invoiceId: string, providerPaymentId: string | null): Promise<boolean> {
+  const changed = await tx
     .update(invoices)
     .set({ status: 'paid', providerPaymentId, paidAt: new Date(), failureReason: null })
-    .where(eq(invoices.id, invoiceId));
+    .where(and(eq(invoices.id, invoiceId), inArray(invoices.status, ['open', 'failed'])))
+    .returning({ id: invoices.id });
+  return changed.length > 0;
+}
+
+export async function markInvoiceRefunded(tx: Tx, invoiceId: string): Promise<void> {
+  await tx
+    .update(invoices)
+    .set({ status: 'refunded' })
+    .where(and(eq(invoices.id, invoiceId), eq(invoices.status, 'paid')));
+}
+
+/** Holds the subscription row until the transaction ends, so two charges for one organisation cannot be worked out at once. */
+export async function lockSubscription(tx: Tx, orgId: string): Promise<Subscription | undefined> {
+  const [row] = await tx.select().from(subscriptions).where(eq(subscriptions.orgId, orgId)).for('update').limit(1);
+  return row;
+}
+
+export async function findPendingInvoice(
+  tx: Tx,
+  scope: { orgId: string; kind: 'seat_added' | 'renewal'; periodStart?: Date },
+): Promise<Invoice | undefined> {
+  const [row] = await tx
+    .select()
+    .from(invoices)
+    .where(
+      and(
+        eq(invoices.orgId, scope.orgId),
+        eq(invoices.kind, scope.kind),
+        eq(invoices.status, 'open'),
+        scope.periodStart ? eq(invoices.periodStart, scope.periodStart) : undefined,
+      ),
+    )
+    .limit(1);
+  return row;
+}
+
+export async function saveMethodUpdate(db: Db, values: { reference: string; orgId: string; provider: string }) {
+  await db.insert(billingMethodUpdates).values(values);
+}
+
+export async function findMethodUpdate(db: Db | Tx, reference: string) {
+  const [row] = await db
+    .select()
+    .from(billingMethodUpdates)
+    .where(eq(billingMethodUpdates.reference, reference))
+    .limit(1);
+  return row;
 }
 
 export async function markInvoiceFailed(db: Db | Tx, invoiceId: string, reason: string): Promise<void> {
@@ -88,12 +136,12 @@ export async function updateSubscription(
     .where(eq(subscriptions.orgId, orgId));
 }
 
-/** Puts the organisation on the seat plan with a clean payment record. */
+/** Puts the organisation on the seat plan (an Enterprise organisation keeps its plan) with a clean payment record. */
 export async function markOrgPaid(tx: Tx, orgId: string, renewsAt: Date): Promise<void> {
   await tx
     .update(orgs)
     .set({
-      plan: 'seat',
+      plan: sql`CASE WHEN ${orgs.plan} = 'enterprise' THEN ${orgs.plan} ELSE 'seat' END`,
       subscriptionRenewsAt: renewsAt,
       paymentFailedAt: null,
       paymentFailureCount: 0,

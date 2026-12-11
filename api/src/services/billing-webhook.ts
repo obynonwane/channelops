@@ -2,9 +2,12 @@ import type { Db } from '../db/index.js';
 import {
   claimBillingEvent,
   findInvoiceByReference,
+  findMethodUpdate,
   hasSeenBillingEvent,
   markInvoiceFailed,
+  markInvoiceRefunded,
   saveBillingCustomer,
+  type Invoice,
 } from '../repositories/billing-records.js';
 import type { Tx } from '../repositories/credit-wallets.js';
 import { settlePaidInvoice } from './billing.js';
@@ -13,28 +16,61 @@ import { getProvider } from './payments/registry.js';
 
 type Confirmed = { amountCents: number | null; status: string };
 
-/** Applies one event. A payment is only believed after the provider confirms it by our reference and the amount matches. */
-async function applyEvent(tx: Tx, provider: PaymentProvider, event: PaymentEvent, confirmed: Confirmed | null) {
-  const invoice = await findInvoiceByReference(tx, event.reference);
-  if (!invoice) return;
-  if (event.type === 'payment_succeeded') {
-    const real = confirmed?.status === 'succeeded' && confirmed.amountCents === invoice.amountCents;
-    if (invoice.status === 'open' && real) await settlePaidInvoice(tx, invoice, event.providerPaymentId);
-  } else if (event.type === 'payment_failed') {
-    if (invoice.status === 'open') await markInvoiceFailed(tx, invoice.id, event.reason);
-  } else if (event.type === 'method_saved') {
-    await saveBillingCustomer(tx, {
-      orgId: invoice.orgId,
-      provider: provider.name,
-      customerRef: event.customerRef,
-      methodRef: event.methodRef,
-    });
+/** The provider has not yet confirmed a payment it announced. Nothing is stored, so its next delivery is handled afresh. */
+export class UnconfirmedPaymentError extends Error {
+  constructor(reference: string) {
+    super(`The payment ${reference} is not confirmed yet`);
   }
+}
+
+/** A payment is only believed after the provider confirms it by our reference and the amount matches. */
+async function applyPayment(tx: Tx, invoice: Invoice, event: PaymentEvent, confirmed: Confirmed | null): Promise<void> {
+  if (event.type !== 'payment_succeeded' || invoice.status === 'paid') return;
+  if (confirmed?.status === 'pending' || confirmed?.status === 'unknown')
+    throw new UnconfirmedPaymentError(event.reference);
+  if (confirmed?.status !== 'succeeded' || confirmed.amountCents !== invoice.amountCents) {
+    console.error(
+      `[billing] payment ${event.reference} was announced but the provider does not confirm it for the invoice amount`,
+    );
+    return;
+  }
+  await settlePaidInvoice(tx, invoice, event.providerPaymentId);
+}
+
+async function applyMethodSaved(
+  tx: Tx,
+  provider: PaymentProvider,
+  event: Extract<PaymentEvent, { type: 'method_saved' }>,
+): Promise<void> {
+  const invoice = await findInvoiceByReference(tx, event.reference);
+  const orgId = invoice?.orgId ?? (await findMethodUpdate(tx, event.reference))?.orgId;
+  if (!orgId) return;
+  await saveBillingCustomer(tx, {
+    orgId,
+    provider: provider.name,
+    customerRef: event.customerRef,
+    methodRef: event.methodRef,
+  });
+}
+
+async function applyInvoiceEvent(tx: Tx, invoice: Invoice, event: PaymentEvent, confirmed: Confirmed | null) {
+  if (event.type === 'payment_succeeded') await applyPayment(tx, invoice, event, confirmed);
+  else if (event.type === 'payment_failed') {
+    if (invoice.status === 'open') await markInvoiceFailed(tx, invoice.id, event.reason);
+  } else if (event.type === 'refund_completed' && event.amountCents === invoice.amountCents) {
+    await markInvoiceRefunded(tx, invoice.id);
+  }
+}
+
+async function applyEvent(tx: Tx, provider: PaymentProvider, event: PaymentEvent, confirmed: Confirmed | null) {
+  if (event.type === 'method_saved') return applyMethodSaved(tx, provider, event);
+  const invoice = await findInvoiceByReference(tx, event.reference);
+  if (invoice) await applyInvoiceEvent(tx, invoice, event, confirmed);
 }
 
 /**
  * Checks the signature, then handles each event once. An event already stored is skipped, so a provider that sends
- * it again changes nothing. Throws InvalidSignatureError or UnknownProviderError.
+ * it again changes nothing. Throws InvalidSignatureError, UnknownProviderError or UnconfirmedPaymentError.
  */
 export async function handleBillingWebhook(
   db: Db,

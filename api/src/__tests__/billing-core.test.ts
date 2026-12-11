@@ -1,13 +1,15 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { eq, inArray } from 'drizzle-orm';
+import { desc, eq, inArray } from 'drizzle-orm';
 import { app } from '../app.js';
 import { getDb } from '../database.js';
 import { billingCustomers, billingEvents, invoices, orgs, subscriptions, systemSettings } from '../db/index.js';
 import {
+  addInterval,
   chargeForAddedSeats,
   periodPriceCents,
   proratedChargeCents,
   renewSubscription,
+  startPaymentMethodUpdate,
   startSubscriptionCheckout,
 } from '../services/billing.js';
 import { clearProviders, registerProvider } from '../services/payments/registry.js';
@@ -190,21 +192,85 @@ describe('payments that arrive by webhook', () => {
     expect(stored).toHaveLength(1);
   });
 
-  it('gives nothing for a payment the provider does not confirm', async () => {
+  it('stores nothing for a payment the provider does not confirm yet, and settles it when the provider sends it again', async () => {
     await db.delete(subscriptions).where(eq(subscriptions.orgId, org.orgId));
     const invoice = await openSignup();
-    const res = await post([
+    const event = {
+      type: 'payment_succeeded' as const,
+      eventId: 'ev-late',
+      reference: invoice.reference,
+      providerPaymentId: 'pay_late',
+      amountCents: invoice.amountCents,
+    };
+    expect((await post([event])).status).toBe(503);
+    expect((await db.query.invoices.findFirst({ where: eq(invoices.id, invoice.id) }))?.status).toBe('open');
+    expect(await db.select().from(billingEvents).where(eq(billingEvents.eventId, 'ev-late'))).toHaveLength(0);
+    provider.recordPaid(invoice.reference, invoice.amountCents, 'pay_late');
+    expect((await post([event])).status).toBe(200);
+    expect((await db.query.invoices.findFirst({ where: eq(invoices.id, invoice.id) }))?.status).toBe('paid');
+  });
+
+  it('settles a payment that succeeds after an earlier attempt on the same checkout failed', async () => {
+    await db.delete(subscriptions).where(eq(subscriptions.orgId, org.orgId));
+    const invoice = await openSignup();
+    await post([
+      { type: 'payment_failed', eventId: 'ev-first-try', reference: invoice.reference, reason: 'Card declined' },
+    ]);
+    provider.recordPaid(invoice.reference, invoice.amountCents, 'pay_retry');
+    await post([
       {
         type: 'payment_succeeded',
-        eventId: 'ev-fake',
+        eventId: 'ev-second-try',
         reference: invoice.reference,
-        providerPaymentId: 'pay_x',
+        providerPaymentId: 'pay_retry',
         amountCents: invoice.amountCents,
       },
     ]);
-    expect(res.status).toBe(200);
-    expect((await db.query.invoices.findFirst({ where: eq(invoices.id, invoice.id) }))?.status).toBe('open');
-    expect(await db.query.subscriptions.findFirst({ where: eq(subscriptions.orgId, org.orgId) })).toBeUndefined();
+    expect((await db.query.invoices.findFirst({ where: eq(invoices.id, invoice.id) }))?.status).toBe('paid');
+    expect(await db.query.subscriptions.findFirst({ where: eq(subscriptions.orgId, org.orgId) })).toBeDefined();
+  });
+
+  it('keeps an Enterprise organisation on its plan when it pays', async () => {
+    await db.update(orgs).set({ plan: 'enterprise' }).where(eq(orgs.id, org.orgId));
+    await db.delete(subscriptions).where(eq(subscriptions.orgId, org.orgId));
+    const invoice = await openSignup();
+    provider.recordPaid(invoice.reference, invoice.amountCents, 'pay_ent');
+    await post([
+      {
+        type: 'payment_succeeded',
+        eventId: 'ev-ent',
+        reference: invoice.reference,
+        providerPaymentId: 'pay_ent',
+        amountCents: invoice.amountCents,
+      },
+    ]);
+    expect((await db.query.orgs.findFirst({ where: eq(orgs.id, org.orgId) }))?.plan).toBe('enterprise');
+    await db.update(orgs).set({ plan: 'trial' }).where(eq(orgs.id, org.orgId));
+  });
+
+  it('marks a fully refunded invoice refunded', async () => {
+    await db.delete(subscriptions).where(eq(subscriptions.orgId, org.orgId));
+    const invoice = await openSignup();
+    provider.recordPaid(invoice.reference, invoice.amountCents, 'pay_ref');
+    await post([
+      {
+        type: 'payment_succeeded',
+        eventId: 'ev-paid-ref',
+        reference: invoice.reference,
+        providerPaymentId: 'pay_ref',
+        amountCents: invoice.amountCents,
+      },
+    ]);
+    await post([
+      {
+        type: 'refund_completed',
+        eventId: 'ev-refund',
+        reference: invoice.reference,
+        providerPaymentId: 'pay_ref',
+        amountCents: invoice.amountCents,
+      },
+    ]);
+    expect((await db.query.invoices.findFirst({ where: eq(invoices.id, invoice.id) }))?.status).toBe('refunded');
   });
 
   it('gives nothing when the confirmed amount is not the invoice amount', async () => {
@@ -295,6 +361,7 @@ describe('seats and renewals', () => {
         interval,
         seats,
         unitPriceCents: interval === 'month' ? 1000 : 10000,
+        anchorDay: periodEnd.getUTCDate(),
         periodStart,
         periodEnd,
       })

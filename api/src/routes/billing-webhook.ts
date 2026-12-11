@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { getDb } from '../database.js';
-import { handleBillingWebhook } from '../services/billing-webhook.js';
+import { handleBillingWebhook, UnconfirmedPaymentError } from '../services/billing-webhook.js';
 import { InvalidSignatureError } from '../services/payments/provider.js';
 import { UnknownProviderError } from '../services/payments/registry.js';
 
@@ -19,6 +19,7 @@ billingWebhookRoute.post('/:provider', async (c) => {
   } catch (err) {
     if (err instanceof UnknownProviderError) return c.json({ error: 'Unknown provider' }, 404);
     if (err instanceof InvalidSignatureError) return c.json({ error: 'Invalid signature' }, 400);
+    if (err instanceof UnconfirmedPaymentError) return c.json({ error: 'Not confirmed yet, try again' }, 503);
     throw err;
   }
 });

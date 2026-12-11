@@ -1844,6 +1844,7 @@ export const subscriptions = pgTable('subscriptions', {
   interval: text('interval').notNull(),
   seats: integer('seats').notNull(),
   unitPriceCents: integer('unit_price_cents').notNull(),
+  anchorDay: integer('anchor_day').notNull(),
   periodStart: timestamp('period_start', { withTimezone: true }).notNull(),
   periodEnd: timestamp('period_end', { withTimezone: true }).notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -1875,6 +1876,15 @@ export const invoices = pgTable(
   },
   (t) => [index('invoices_org_created_idx').on(t.orgId, t.createdAt)],
 );
+
+export const billingMethodUpdates = pgTable('billing_method_updates', {
+  reference: text('reference').primaryKey(),
+  orgId: uuid('org_id')
+    .notNull()
+    .references(() => orgs.id, { onDelete: 'cascade' }),
+  provider: text('provider').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
 
 export const billingEvents = pgTable(
   'billing_events',

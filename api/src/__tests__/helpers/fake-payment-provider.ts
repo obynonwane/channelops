@@ -17,9 +17,12 @@ export class FakePaymentProvider implements PaymentProvider {
   readonly payments = new Map<string, Recorded>();
   readonly charges: Array<{ reference: string; amountCents: number; customerRef: string; methodRef: string }> = [];
   nextChargeFails: string | null = null;
+  nextChargePending = false;
+  checkoutFails = false;
   private counter = 0;
 
   async startCheckout(input: { reference: string; amountCents: number }): Promise<{ url: string }> {
+    if (this.checkoutFails) throw new Error('provider down');
     return { url: `https://fake.test/pay/${input.reference}?amount=${input.amountCents}` };
   }
 
@@ -30,6 +33,15 @@ export class FakePaymentProvider implements PaymentProvider {
     methodRef: string;
   }): Promise<ChargeResult> {
     this.charges.push(input);
+    if (this.nextChargePending) {
+      this.nextChargePending = false;
+      this.payments.set(input.reference, {
+        status: 'pending',
+        providerPaymentId: null,
+        amountCents: input.amountCents,
+      });
+      return { status: 'pending', providerPaymentId: null };
+    }
     if (this.nextChargeFails) {
       const reason = this.nextChargeFails;
       this.nextChargeFails = null;
