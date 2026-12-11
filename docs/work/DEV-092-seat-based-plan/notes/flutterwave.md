@@ -1,6 +1,6 @@
 ---
 stage: notes
-status: draft
+status: final
 author: claude
 created: 2026-12-11
 branch: feat/dev-092-flutterwave-adapter
@@ -52,3 +52,11 @@ What they do not say is listed under "Not stated" and is checked in the sandbox 
 
 Success: Visa 3DS `4187427415564246` exp 09/32 CVV 828 PIN 3310 OTP 12345; Mastercard PIN `5531886652142950` exp 09/32 CVV 564 PIN 3310 OTP 12345.
 Decline: `5143010522339965` (Do Not Honour), `5258585922666506` (Insufficient Funds). OTP `5548` is a wrong OTP.
+
+## Checked against the real test mode (2026-12-11)
+
+With the test secret key, `POST /v3/payments` in USD returned a hosted link (`checkout-v2.dev-flutterwave.com/v3/hosted/pay/…`), so the
+key authenticates and USD checkout is open on the account. `verify_by_reference` for a reference that was never paid answers "not
+found", which the adapter reports as `unknown`. Not yet run: paying on the hosted page with a test card (a card is entered on
+Flutterwave's own page), whether that payment returns `data.card.token`, and a charge on the saved token. These are the
+remaining parts of plan step 26 and need the billing screens (PR 9) to run end to end.

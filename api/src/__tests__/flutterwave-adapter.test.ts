@@ -40,12 +40,16 @@ class PretendFlutterwave {
       headers: Object.fromEntries(Object.entries((init?.headers ?? {}) as Record<string, string>)),
       body,
     });
-    if (path === '/payments') return this.checkout(body ?? {});
-    if (path === '/tokenized-charges') return this.charge(body ?? {});
+    return this.route(path, url, body ?? {});
+  };
+
+  private route(path: string, url: URL, body: Record<string, unknown>): Response {
+    if (path === '/payments') return this.checkout(body);
+    if (path === '/tokenized-charges') return this.charge(body);
     if (path === '/transactions/verify_by_reference') return this.verify(url.searchParams.get('tx_ref') ?? '');
     if (/^\/transactions\/\d+\/refund$/.test(path)) return json({ status: 'success', data: { status: 'completed' } });
     return json({ status: 'error', message: 'not found' }, 404);
-  };
+  }
 
   private checkout(body: Record<string, unknown>): Response {
     const ref = String(body['tx_ref']);
@@ -161,7 +165,10 @@ runProviderContract('flutterwave', () => {
     failNextCharge: () => {
       flw.nextCharge = 'declined';
     },
-    signed: (events) => ({ rawBody: JSON.stringify(chargeCompleted(events[0]!)), headers: { 'verif-hash': HASH } }),
+    signed: (events) => ({
+      rawBody: JSON.stringify(events[0] ? chargeCompleted(events[0]) : { event: 'ping' }),
+      headers: { 'verif-hash': HASH },
+    }),
     unsigned: () => ({ 'verif-hash': 'not-the-hash' }),
     bodyIsSigned: false,
     methodUpdate: 'unsupported',
