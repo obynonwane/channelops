@@ -81,3 +81,15 @@ export function emailSendingPaused(db: Db, orgId: string): Promise<void> {
     buttonLabel: 'Update payment method',
   });
 }
+
+export function emailSubscriptionEnded(db: Db, orgId: string): Promise<void> {
+  return emailOwnerAndAdmins(db, orgId, {
+    subject: 'Your subscription has ended',
+    heading: 'Your subscription has ended',
+    lines: [
+      'The paid period you cancelled has ended, so sending is paused on every channel.',
+      'Your team can still sign in, browse, export and read logs. Start a new subscription to send again; your credits are kept.',
+    ],
+    buttonLabel: 'Start a subscription',
+  });
+}
