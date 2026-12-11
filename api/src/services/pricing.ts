@@ -21,6 +21,16 @@ export const BILLING_SETTING_KEYS = {
   creditsEnforced: 'credits_enforced',
 } as const;
 
+export type Interval = 'month' | 'year';
+
+/** What one seat costs for one interval. A year is twelve months minus the discount months. */
+export function periodPriceCents(
+  pricing: { seatPriceCents: number; annualDiscountMonths: number },
+  interval: Interval,
+): number {
+  return interval === 'month' ? pricing.seatPriceCents : pricing.seatPriceCents * (12 - pricing.annualDiscountMonths);
+}
+
 export type Pack = { id: string; creditType: string; name: string; credits: number; priceCents: number };
 
 export type Pricing = {
@@ -132,8 +142,8 @@ export async function getPublicPricing(db: Db) {
   const p = await getPricing(db);
   return {
     seatPriceCents: p.seatPriceCents,
-    monthlyCents: p.seatPriceCents,
-    annualCents: p.seatPriceCents * (12 - p.annualDiscountMonths),
+    monthlyCents: periodPriceCents(p, 'month'),
+    annualCents: periodPriceCents(p, 'year'),
     annualDiscountMonths: p.annualDiscountMonths,
     allowances: p.allowances,
     packs: p.packs,

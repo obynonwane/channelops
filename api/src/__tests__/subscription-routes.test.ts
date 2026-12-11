@@ -219,6 +219,26 @@ describe('starting a subscription', () => {
   });
 });
 
+describe('a payment page that was left open', () => {
+  it('blocks a second page at first, then is given up on after an hour', async () => {
+    expect((await org.call('POST', '/api/subscription/checkout', { interval: 'month' })).status).toBe(200);
+    expect((await org.call('POST', '/api/subscription/checkout', { interval: 'month' })).status).toBe(409);
+    await db
+      .update(invoices)
+      .set({ createdAt: new Date(Date.now() - 2 * 3600 * 1000) })
+      .where(eq(invoices.orgId, org.orgId));
+    expect((await org.call('POST', '/api/subscription/checkout', { interval: 'month' })).status).toBe(200);
+  });
+
+  it('opens only one page when two requests arrive together', async () => {
+    const results = await Promise.all(
+      [1, 2, 3].map(() => org.call('POST', '/api/subscription/checkout', { interval: 'month' })),
+    );
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409, 409]);
+    expect(await db.select().from(invoices).where(eq(invoices.orgId, org.orgId))).toHaveLength(1);
+  });
+});
+
 describe('paying what is owed', () => {
   async function failedRenewal() {
     const [sub] = await subscribe({
@@ -267,6 +287,14 @@ describe('paying what is owed', () => {
     await failedRenewal();
     expect((await org.call('POST', '/api/subscription/pay')).status).toBe(200);
     expect((await org.call('POST', '/api/subscription/pay')).status).toBe(409);
+  });
+
+  it('is not for a subscription that has ended', async () => {
+    await failedRenewal();
+    await db.update(subscriptions).set({ status: 'canceled' }).where(eq(subscriptions.orgId, org.orgId));
+    const res = await org.call('POST', '/api/subscription/pay');
+    expect(res.status).toBe(409);
+    expect((await json<{ error: string }>(res)).error).toMatch(/ended/i);
   });
 
   it('says so when nothing is owed', async () => {
@@ -336,6 +364,14 @@ describe('cancelling', () => {
     );
     expect((await db.query.orgs.findFirst({ where: eq(orgs.id, org.orgId) }))?.readOnlyAt).not.toBeNull();
     expect(await db.select().from(invoices).where(eq(invoices.orgId, org.orgId))).toHaveLength(0);
+  });
+
+  it('shows as ended, not as read-only, once the period is over', async () => {
+    await subscribe({ cancelAtPeriodEnd: true, periodEnd: new Date(Date.now() - 1000) });
+    await runBillingCycle(db, new Date(), { orgId: org.orgId });
+    expect(await json<{ state: string }>(await org.call('GET', '/api/subscription'))).toMatchObject({
+      state: 'canceled',
+    });
   });
 
   it('does not end the subscription before the period is over', async () => {

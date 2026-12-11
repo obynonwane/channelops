@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull, lte, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, lt, lte, sql } from 'drizzle-orm';
 import { billingCustomers, billingEvents, billingMethodUpdates, invoices, orgs, subscriptions } from '../db/index.js';
 import type { Db } from '../db/index.js';
 import type { Tx } from './credit-wallets.js';
@@ -237,7 +237,7 @@ export async function recordPaymentFailure(
 }
 
 /** True when this call made the organisation read-only, false when it already was. */
-export async function markOrgReadOnly(db: Db, orgId: string, now: Date): Promise<boolean> {
+export async function markOrgReadOnly(db: Db | Tx, orgId: string, now: Date): Promise<boolean> {
   const changed = await db
     .update(orgs)
     .set({ readOnlyAt: now })
@@ -251,7 +251,6 @@ export async function findOwedInvoice(db: Db | Tx, orgId: string): Promise<Invoi
   const [row] = await db
     .select()
     .from(invoices)
-
     .where(
       and(
         eq(invoices.orgId, orgId),
@@ -279,4 +278,20 @@ export async function findOrgPaymentState(db: Db, orgId: string) {
     where: eq(orgs.id, orgId),
     columns: { trialEndsAt: true, paymentFailedAt: true, readOnlyAt: true },
   });
+}
+
+/** A payment page left open for this long is given up on, so it no longer blocks a new one or the next renewal. */
+const STALE_OPEN_MS = 60 * 60 * 1000;
+
+export async function expireStaleOpenInvoices(db: Db | Tx, orgId: string, now: Date): Promise<void> {
+  await db
+    .update(invoices)
+    .set({ status: 'failed', failureReason: 'The payment page was not used' })
+    .where(
+      and(
+        eq(invoices.orgId, orgId),
+        eq(invoices.status, 'open'),
+        lt(invoices.createdAt, new Date(now.getTime() - STALE_OPEN_MS)),
+      ),
+    );
 }

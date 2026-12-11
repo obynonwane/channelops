@@ -1,22 +1,25 @@
 import { randomUUID } from 'node:crypto';
+import { sql } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
 import {
+  expireStaleOpenInvoices,
   findBillingCustomer,
   findOrgPaymentState,
   findOwedInvoice,
   findSubscription,
   hasOpenInvoice,
   insertInvoice,
+  type NewInvoice,
   listInvoices,
-  markInvoiceFailed,
   markOrgReadOnly,
   updateSubscription,
+  type Invoice,
   type Subscription,
 } from '../repositories/billing-records.js';
 import { readSettingValues } from '../repositories/credit-settings.js';
 import { emailSubscriptionEnded } from './billing-email.js';
 import { BillingError } from './billing-error.js';
-import { startPaymentMethodUpdate, startSubscriptionCheckout, type Interval } from './billing.js';
+import { openInvoicePage, planSignupInvoice, startPaymentMethodUpdate, type Interval } from './billing.js';
 import { ACTIVE_PROVIDER_KEY, isProviderEnabled } from './payment-providers.js';
 import { MethodUpdateUnsupportedError } from './payments/provider.js';
 import { getProvider } from './payments/registry.js';
@@ -25,9 +28,9 @@ import { countSeats } from './seats.js';
 export type BillingState = 'trial' | 'active' | 'cancelling' | 'canceled' | 'payment_failed' | 'read_only';
 
 function stateOf(sub: Subscription | undefined, org: { paymentFailedAt: Date | null; readOnlyAt: Date | null }) {
-  if (sub && sub.status === 'active' && org.readOnlyAt) return 'read_only' as const;
   if (!sub) return org.readOnlyAt ? ('read_only' as const) : ('trial' as const);
-  if (sub.status !== 'active') return org.readOnlyAt ? ('read_only' as const) : ('canceled' as const);
+  if (sub.status !== 'active') return 'canceled' as const;
+  if (org.readOnlyAt) return 'read_only' as const;
   if (org.paymentFailedAt) return 'payment_failed' as const;
   return sub.cancelAtPeriodEnd ? ('cancelling' as const) : ('active' as const);
 }
@@ -102,16 +105,30 @@ export async function listCustomerInvoices(db: Db, orgId: string) {
   }));
 }
 
+/**
+ * Saves an invoice for a payment page, one at a time for an organisation: a second request waits here, then sees the
+ * first one's open invoice. The lock is held only for the check and the insert, never while the provider is called.
+ */
+async function saveOnlyInvoice(db: Db, values: NewInvoice): Promise<Invoice> {
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`billing-page:${values.orgId}`}))`);
+    await expireStaleOpenInvoices(tx, values.orgId, new Date());
+    if (await hasOpenInvoice(tx, values.orgId)) {
+      throw new BillingError('A payment is already waiting. Finish it, or try again in an hour.');
+    }
+    return insertInvoice(tx, values);
+  });
+}
+
 export async function startCheckoutForOrg(
   db: Db,
   input: { orgId: string; interval: Interval; email: string; returnUrl: string },
 ) {
   const sub = await findSubscription(db, input.orgId);
   if (sub?.status === 'active') throw new BillingError('This workspace already has a subscription.');
-  if (await hasOpenInvoice(db, input.orgId)) {
-    throw new BillingError('A payment is already waiting. Finish it, or try again in a few minutes.');
-  }
-  return startSubscriptionCheckout(db, input);
+  const { provider, values } = await planSignupInvoice(db, input);
+  const invoice = await saveOnlyInvoice(db, values);
+  return openInvoicePage(db, { provider, invoice, email: input.email, returnUrl: input.returnUrl });
 }
 
 /**
@@ -122,17 +139,16 @@ export async function startPayAmountDue(
   db: Db,
   input: { orgId: string; email: string; returnUrl: string },
 ): Promise<{ url: string }> {
+  const sub = await findSubscription(db, input.orgId);
+  if (sub && sub.status !== 'active') throw new BillingError('This subscription has ended. Start a new one instead.');
   const owed = await findOwedInvoice(db, input.orgId);
   if (!owed) throw new BillingError('There is nothing to pay.');
-  if (await hasOpenInvoice(db, input.orgId)) {
-    throw new BillingError('A payment is already waiting. Finish it, or try again in a few minutes.');
-  }
   const name = (await readSettingValues(db, [ACTIVE_PROVIDER_KEY]))[ACTIVE_PROVIDER_KEY] ?? '';
   if (!name || !(await isProviderEnabled(db, name))) {
     throw new BillingError('Payments are not available right now. Ask ChannelOps support.');
   }
   const provider = getProvider(name);
-  const invoice = await insertInvoice(db, {
+  const invoice = await saveOnlyInvoice(db, {
     orgId: owed.orgId,
     subscriptionId: owed.subscriptionId,
     provider: provider.name,
@@ -145,17 +161,8 @@ export async function startPayAmountDue(
     periodStart: owed.periodStart,
     periodEnd: owed.periodEnd,
   });
-  try {
-    return await provider.startCheckout({
-      reference: invoice.reference,
-      amountCents: invoice.amountCents,
-      customerEmail: input.email,
-      returnUrl: input.returnUrl,
-    });
-  } catch (err) {
-    await markInvoiceFailed(db, invoice.id, 'The payment page could not be opened');
-    throw err;
-  }
+  const { url } = await openInvoicePage(db, { provider, invoice, email: input.email, returnUrl: input.returnUrl });
+  return { url };
 }
 
 export async function startMethodUpdateForOrg(db: Db, input: { orgId: string; returnUrl: string }) {
@@ -178,6 +185,9 @@ export async function setCancelAtPeriodEnd(db: Db, orgId: string, cancel: boolea
 
 /** The paid period of a cancelled subscription is over: nothing is charged, and sending stops until the customer pays again. */
 export async function endSubscription(db: Db, orgId: string, now: Date): Promise<void> {
-  await db.transaction((tx) => updateSubscription(tx, orgId, { status: 'canceled', cancelAtPeriodEnd: false }));
-  if (await markOrgReadOnly(db, orgId, now)) await emailSubscriptionEnded(db, orgId);
+  const stopped = await db.transaction(async (tx) => {
+    await updateSubscription(tx, orgId, { status: 'canceled', cancelAtPeriodEnd: false });
+    return markOrgReadOnly(tx, orgId, now);
+  });
+  if (stopped) await emailSubscriptionEnded(db, orgId);
 }

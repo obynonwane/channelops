@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { BillingError } from './billing-error.js';
 import type { Db } from '../db/index.js';
 import {
+  expireStaleOpenInvoices,
   findBillingCustomer,
   findPendingInvoice,
   findSubscription,
@@ -20,19 +21,14 @@ import {
 import { readSettingValues } from '../repositories/credit-settings.js';
 import type { Tx } from '../repositories/credit-wallets.js';
 import { ACTIVE_PROVIDER_KEY, isProviderEnabled } from './payment-providers.js';
-import { getPricing } from './pricing.js';
+import { getPricing, periodPriceCents } from './pricing.js';
+
+export { periodPriceCents };
 import { getProvider } from './payments/registry.js';
 import { countSeats } from './seats.js';
+import type { Interval } from './pricing.js';
 
-export type Interval = 'month' | 'year';
-
-/** What one seat costs for one interval. A year is twelve months minus the discount months. */
-export function periodPriceCents(
-  pricing: { seatPriceCents: number; annualDiscountMonths: number },
-  interval: Interval,
-): number {
-  return interval === 'month' ? pricing.seatPriceCents : pricing.seatPriceCents * (12 - pricing.annualDiscountMonths);
-}
+export type { Interval };
 
 /** The end of the period that starts at `from`. `anchorDay` keeps the billing day, so a short month does not move it for good. */
 export function addInterval(from: Date, interval: Interval, anchorDay = from.getUTCDate()): Date {
@@ -59,6 +55,8 @@ export function proratedChargeCents(input: {
 
 const newReference = () => `inv_${randomUUID()}`;
 
+type Provider = ReturnType<typeof getProvider>;
+
 async function activeProvider(db: Db) {
   const name = (await readSettingValues(db, [ACTIVE_PROVIDER_KEY]))[ACTIVE_PROVIDER_KEY] ?? '';
   if (!name) throw new BillingError('No payment provider is set up yet. Ask ChannelOps support.');
@@ -68,11 +66,10 @@ async function activeProvider(db: Db) {
   return getProvider(name);
 }
 
-/** Opens an invoice for the first period and returns the provider's page where the customer pays and saves a payment method. */
-export async function startSubscriptionCheckout(
-  db: Db,
-  input: { orgId: string; interval: Interval; email: string; returnUrl: string },
-): Promise<{ url: string; invoiceId: string }> {
+type PendingInvoice = { provider: Provider; values: NewInvoice };
+
+/** What the first invoice would be, worked out without writing anything. */
+export async function planSignupInvoice(db: Db, input: { orgId: string; interval: Interval }): Promise<PendingInvoice> {
   const provider = await activeProvider(db);
   const pricing = await getPricing(db);
   const unitPriceCents = periodPriceCents(pricing, input.interval);
@@ -81,30 +78,50 @@ export async function startSubscriptionCheckout(
   }
   const seats = Math.max(1, await countSeats(db, input.orgId));
   const now = new Date();
-  const invoice = await insertInvoice(db, {
-    orgId: input.orgId,
-    provider: provider.name,
-    reference: newReference(),
-    kind: 'signup',
-    interval: input.interval,
-    seats,
-    unitPriceCents,
-    amountCents: unitPriceCents * seats,
-    periodStart: now,
-    periodEnd: addInterval(now, input.interval),
-  });
+  return {
+    provider,
+    values: {
+      orgId: input.orgId,
+      provider: provider.name,
+      reference: newReference(),
+      kind: 'signup',
+      interval: input.interval,
+      seats,
+      unitPriceCents,
+      amountCents: unitPriceCents * seats,
+      periodStart: now,
+      periodEnd: addInterval(now, input.interval),
+    },
+  };
+}
+
+/** Sends the customer to the provider's page for an invoice that is saved; an invoice whose page cannot be opened is marked failed. */
+export async function openInvoicePage(
+  db: Db,
+  input: { provider: Provider; invoice: Invoice; email: string; returnUrl: string },
+): Promise<{ url: string; invoiceId: string }> {
   try {
-    const { url } = await provider.startCheckout({
-      reference: invoice.reference,
-      amountCents: invoice.amountCents,
+    const { url } = await input.provider.startCheckout({
+      reference: input.invoice.reference,
+      amountCents: input.invoice.amountCents,
       customerEmail: input.email,
       returnUrl: input.returnUrl,
     });
-    return { url, invoiceId: invoice.id };
+    return { url, invoiceId: input.invoice.id };
   } catch (err) {
-    await markInvoiceFailed(db, invoice.id, 'The payment page could not be opened');
+    await markInvoiceFailed(db, input.invoice.id, 'The payment page could not be opened');
     throw err;
   }
+}
+
+/** Opens an invoice for the first period and returns the provider's page where the customer pays and saves a payment method. */
+export async function startSubscriptionCheckout(
+  db: Db,
+  input: { orgId: string; interval: Interval; email: string; returnUrl: string },
+): Promise<{ url: string; invoiceId: string }> {
+  const { provider, values } = await planSignupInvoice(db, input);
+  const invoice = await insertInvoice(db, values);
+  return openInvoicePage(db, { provider, invoice, email: input.email, returnUrl: input.returnUrl });
 }
 
 /** Opens the provider's page where the customer saves a new payment method. The webhook that follows is matched by the reference. */
@@ -215,6 +232,7 @@ async function planInvoice(
 ): Promise<Planned> {
   return db.transaction(async (tx) => {
     const sub = await lockSubscription(tx, orgId);
+    await expireStaleOpenInvoices(tx, orgId, new Date());
     if (!sub || sub.status !== 'active') return { skip: { ok: false, reason: 'There is no active subscription' } };
     if (await findPendingInvoice(tx, { orgId, kind })) {
       return { skip: { ok: false, reason: 'A charge for this is already waiting for its payment' } };
