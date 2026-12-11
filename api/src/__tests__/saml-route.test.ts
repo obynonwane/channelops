@@ -6,6 +6,7 @@ const baFindFirst = vi.fn();
 const usersFindFirst = vi.fn();
 const insert = vi.fn();
 const validatePostResponseAsync = vi.fn();
+const startSeatAllowance = vi.fn();
 const getAuthorizeUrlAsync = vi.fn();
 
 vi.mock('@node-saml/node-saml', () => ({
@@ -15,6 +16,7 @@ vi.mock('@node-saml/node-saml', () => ({
   },
 }));
 vi.mock('../auth.js', () => ({ getAuth: () => ({}) }));
+vi.mock('../services/allowance.js', () => ({ startSeatAllowance }));
 vi.mock('../database.js', () => ({
   getDb: () => ({
     query: {
@@ -113,6 +115,11 @@ describe('callback', () => {
     expect(inserts[2]?.values).toMatchObject({ userId: (inserts[0]?.values as { id: string }).id });
     expect(location(res)).toContain('/dashboard');
     expect(res.headers.get('set-cookie')).toContain('better-auth.session_token=');
+    expect(startSeatAllowance).toHaveBeenCalledWith(
+      expect.anything(),
+      'org-1',
+      (inserts[0]?.values as { id: string }).id,
+    );
   });
 
   it('reuses the placeholder user that SCIM provisioned in the same organisation', async () => {
@@ -121,6 +128,7 @@ describe('callback', () => {
     const res = await callback();
     expect(inserts.map((i) => i.table)).toEqual([baUser, baSession]);
     expect(inserts[0]?.values).toMatchObject({ id: 'scim-1' });
+    expect(startSeatAllowance).not.toHaveBeenCalled();
     expect(location(res)).toContain('/dashboard');
   });
 

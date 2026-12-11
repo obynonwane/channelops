@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, isNull, lte, sql } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
 import { creditWallets, orgs, subscriptions, users } from '../db/index.js';
 import type { Db } from '../db/index.js';
 
@@ -16,14 +16,18 @@ export async function findAnchorDay(db: Db, orgId: string): Promise<number | und
 
 export type SeatRef = { orgId: string; userId: string };
 
-/** People who are still seats and have a wallet whose allowance period has ended. */
+/** People who are still seats and have a wallet whose allowance period has ended or never started. */
 export async function listSeatsWithEndedPeriod(db: Db, now: Date): Promise<SeatRef[]> {
   const rows = await db
     .selectDistinct({ orgId: creditWallets.orgId, userId: creditWallets.userId })
     .from(creditWallets)
     .innerJoin(users, eq(users.id, creditWallets.userId))
     .where(
-      and(isNotNull(creditWallets.userId), lte(creditWallets.allowancePeriodEnd, now), isNull(users.deactivatedAt)),
+      and(
+        isNotNull(creditWallets.userId),
+        or(isNull(creditWallets.allowancePeriodEnd), lte(creditWallets.allowancePeriodEnd, now)),
+        isNull(users.deactivatedAt),
+      ),
     );
   return rows.flatMap((r) => (r.userId ? [{ orgId: r.orgId, userId: r.userId }] : []));
 }

@@ -131,7 +131,7 @@ describe('a person who joins', () => {
   });
 });
 
-describe('the daily reset', () => {
+describe('the scheduled reset', () => {
   const nextMonth = new Date('2027-01-16T01:00:00Z');
 
   it('expires what is left of the allowance and sets the new one, leaving top-ups alone', async () => {
@@ -178,6 +178,35 @@ describe('the daily reset', () => {
     await db.update(users).set({ deactivatedAt: NOW }).where(eq(users.id, member.userId));
     await resetDueAllowances(db, nextMonth);
     expect((await walletOf(member.userId, 'email'))?.allowancePeriodEnd).toEqual(new Date('2027-01-15T00:00:00Z'));
+  });
+
+  it('starts the allowance of a wallet that exists but never had a period', async () => {
+    await db.insert(creditWallets).values(
+      ['email', 'sms', 'whatsapp', 'line', 'viber', 'ai'].map((creditType) => ({
+        orgId: org.orgId,
+        userId: member.userId,
+        creditType,
+        topupBalance: 3,
+      })),
+    );
+    await resetDueAllowances(db, NOW);
+    const email = await walletOf(member.userId, 'email');
+    expect(email?.allowanceBalance).toBe(10);
+    expect(email?.topupBalance).toBe(3);
+    expect(email?.allowancePeriodEnd).toEqual(new Date('2027-01-15T00:00:00Z'));
+  });
+
+  it('does not grant a second allowance days later when the billing day changed from the trial', async () => {
+    await ensureSeatWallets(db, { orgId: org.orgId, userId: member.userId, now: NOW });
+    await db.update(subscriptions).set({ anchorDay: 20 }).where(eq(subscriptions.orgId, org.orgId));
+    try {
+      await resetDueAllowances(db, new Date('2027-01-15T01:00:00Z'));
+      const email = await walletOf(member.userId, 'email');
+      expect(email?.allowancePeriodEnd).toEqual(new Date('2027-02-20T00:00:00Z'));
+      expect(email?.allowanceBalance).toBe(10);
+    } finally {
+      await db.update(subscriptions).set({ anchorDay: 15 }).where(eq(subscriptions.orgId, org.orgId));
+    }
   });
 
   it('creates the wallets of a seat that has none', async () => {

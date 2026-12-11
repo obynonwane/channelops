@@ -178,7 +178,15 @@ function samePeriod(a: Date | null, b: Date | null): boolean {
   return (a?.getTime() ?? null) === (b?.getTime() ?? null);
 }
 
-export type AllowanceReset = Owner & { amount: number; period: { start: Date; end: Date }; now: Date };
+export type AllowanceReset = Owner & {
+  amount: number;
+  period: { start: Date; end: Date };
+  /** The end of the period after this one: used instead of `period.end` when a rollover would leave under 15 days. */
+  longerEnd: Date;
+  now: Date;
+};
+
+const MIN_ROLLOVER_MS = 15 * 24 * 3600 * 1000;
 
 /**
  * Starts a new allowance period for one wallet: what is left of the old allowance expires and the new amount is set.
@@ -189,6 +197,8 @@ export async function resetAllowance(db: Db, options: AllowanceReset): Promise<'
     const wallet = await lockOrCreateWallet(tx, options);
     const ends = wallet.allowancePeriodEnd;
     if (ends && ends > options.now) return 'unchanged';
+    const shortRollover = ends !== null && options.period.end.getTime() - options.now.getTime() < MIN_ROLLOVER_MS;
+    const period = shortRollover ? { ...options.period, end: options.longerEnd } : options.period;
     const rows: LedgerRow[] = [];
     if (wallet.allowanceBalance > 0) {
       const change = { bucket: 'allowance' as const, amount: -wallet.allowanceBalance, after: 0, periodEnd: ends };
@@ -199,7 +209,7 @@ export async function resetAllowance(db: Db, options: AllowanceReset): Promise<'
         bucket: 'allowance' as const,
         amount: options.amount,
         after: options.amount,
-        periodEnd: options.period.end,
+        periodEnd: period.end,
       };
       rows.push(ledgerRow(wallet, change, { reason: 'allowance_reset' }));
     }
@@ -208,7 +218,7 @@ export async function resetAllowance(db: Db, options: AllowanceReset): Promise<'
       { orgId: wallet.orgId, walletId: wallet.id },
       { allowance: options.amount, topup: wallet.topupBalance },
     );
-    await setAllowancePeriod(tx, { orgId: wallet.orgId, walletId: wallet.id }, options.period);
+    await setAllowancePeriod(tx, { orgId: wallet.orgId, walletId: wallet.id }, period);
     await appendLedgerRows(tx, rows);
     return ends ? 'reset' : 'created';
   });
