@@ -96,7 +96,7 @@ import { langVariantsRouter, partnerLanguageRouter } from './routes/lang-variant
 import { byokRouter } from './routes/byok.js';
 import { brandedReachRoute } from './routes/branded-reach.js';
 import { smsRegistrationRoute } from './routes/sms-registration.js';
-import { smsCreditRoute, smsNumberRoute } from './routes/sms-credits.js';
+import { smsNumberRoute } from './routes/sms-numbers.js';
 import { creditsRoute } from './routes/credits.js';
 import { waCreditRoute } from './routes/whatsapp-credits.js';
 import { lineCreditRoute } from './routes/line-credits.js';
@@ -565,7 +565,6 @@ app.route('/api/partners', partnerLanguageRouter);
 app.route('/api/settings/byok', byokRouter);
 app.route('/api/settings/branded-reach', brandedReachRoute);
 app.route('/api/sms/registration', smsRegistrationRoute);
-app.route('/api/sms/credits', smsCreditRoute);
 app.route('/api/credits', creditsRoute);
 app.route('/api/sms/number', smsNumberRoute);
 app.route('/api/whatsapp-credits', waCreditRoute);

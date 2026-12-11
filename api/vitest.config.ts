@@ -2,6 +2,7 @@ import { defineConfig } from 'vitest/config';
 
 // These files write system_settings rows that other files read, so they run one at a time.
 const SETTINGS_FILES = [
+  'src/__tests__/sms-number-credits.test.ts',
   'src/__tests__/monitoring-credits.test.ts',
   'src/__tests__/ai-credits.test.ts',
   'src/__tests__/seat-removal-holds.test.ts',

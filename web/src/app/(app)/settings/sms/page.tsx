@@ -1,36 +1,17 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
-import { smsCredits, smsNumber, type SmsNumber, type SmsCreditTransaction } from '../../../../lib/api';
+import { smsNumber, type SmsNumber } from '../../../../lib/api';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-const DURATION_OPTIONS: { months: 3 | 6 | 12; credits: number; label: string; badge?: string }[] = [
-  { months: 3, credits: 45, label: '3 months' },
-  { months: 6, credits: 80, label: '6 months' },
-  { months: 12, credits: 150, label: '12 months', badge: 'Best value' },
+type Months = 3 | 6 | 12;
+const DURATION_OPTIONS: { months: Months; label: string; badge?: string }[] = [
+  { months: 3, label: '3 months' },
+  { months: 6, label: '6 months' },
+  { months: 12, label: '12 months', badge: 'Best value' },
 ];
-
-const CREDIT_BLOCKS: {
-  key: 'starter' | 'standard' | 'pro' | 'volume';
-  credits: number;
-  price: string;
-  label: string;
-}[] = [
-  { key: 'starter', credits: 500, price: '$5', label: 'Starter' },
-  { key: 'standard', credits: 2000, price: '$18', label: 'Standard' },
-  { key: 'pro', credits: 5000, price: '$40', label: 'Pro' },
-  { key: 'volume', credits: 15000, price: '$100', label: 'Volume' },
-];
-
-const TXN_LABELS: Record<string, string> = {
-  purchase: 'Credits purchased',
-  number_reservation: 'Number reserved',
-  number_renewal: 'Number renewed',
-  send: 'SMS sent',
-  refund: 'Refund',
-  expiry_release: 'Number expired',
-};
+type Prices = Record<string, number | null>;
 
 // ─── Styles ──────────────────────────────────────────────────────────────────
 
@@ -106,7 +87,15 @@ function Spinner() {
 
 // ─── Duration Picker ─────────────────────────────────────────────────────────
 
-function DurationPicker({ selected, onChange }: { selected: 3 | 6 | 12; onChange: (m: 3 | 6 | 12) => void }) {
+function DurationPicker({
+  selected,
+  onChange,
+  prices,
+}: {
+  selected: Months;
+  onChange: (m: Months) => void;
+  prices: Prices;
+}) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       {DURATION_OPTIONS.map((opt) => {
@@ -146,7 +135,9 @@ function DurationPicker({ selected, onChange }: { selected: 3 | 6 | 12; onChange
             <span style={{ flex: 1, fontSize: 13, fontWeight: active ? 600 : 400, color: 'var(--color-text)' }}>
               {opt.label}
             </span>
-            <span style={{ fontSize: 13, color: 'var(--color-text-secondary)' }}>{opt.credits} credits</span>
+            <span style={{ fontSize: 13, color: 'var(--color-text-secondary)' }}>
+              {prices[String(opt.months)] === null ? 'Not available yet' : `${prices[String(opt.months)]} credits`}
+            </span>
             {opt.badge && (
               <span
                 style={{
@@ -173,33 +164,37 @@ function DurationPicker({ selected, onChange }: { selected: 3 | 6 | 12; onChange
 function NumberSection({
   number,
   balance,
+  prices,
+  canManage,
   onActivated,
   onRenewed,
   onReleased,
 }: {
   number: SmsNumber | null;
   balance: number;
-  onActivated: (phoneNumber: string, expiresAt: string, newBalance: number) => void;
-  onRenewed: (expiresAt: string, newBalance: number) => void;
+  prices: Prices;
+  canManage: boolean;
+  onActivated: (phoneNumber: string, expiresAt: string) => void;
+  onRenewed: (expiresAt: string) => void;
   onReleased: () => void;
 }) {
-  const [activateDuration, setActivateDuration] = useState<3 | 6 | 12>(12);
-  const [renewDuration, setRenewDuration] = useState<3 | 6 | 12>(12);
+  const [activateDuration, setActivateDuration] = useState<Months>(12);
+  const [renewDuration, setRenewDuration] = useState<Months>(12);
   const [showRenew, setShowRenew] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 
-  const activateCost = DURATION_OPTIONS.find((o) => o.months === activateDuration)!.credits;
-  const renewCost = DURATION_OPTIONS.find((o) => o.months === renewDuration)!.credits;
-  const canActivate = balance >= activateCost;
-  const canRenew = balance >= renewCost;
+  const activateCost = prices[String(activateDuration)] ?? null;
+  const renewCost = prices[String(renewDuration)] ?? null;
+  const canActivate = canManage && activateCost !== null && balance >= activateCost;
+  const canRenew = canManage && renewCost !== null && balance >= renewCost;
 
   async function handleActivate() {
     setBusy(true);
     setErr('');
     try {
       const res = await smsNumber.activate(activateDuration);
-      onActivated(res.phoneNumber, res.expiresAt, res.balance);
+      onActivated(res.phoneNumber, res.expiresAt);
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Activation failed. Try again.');
     } finally {
@@ -212,7 +207,7 @@ function NumberSection({
     setErr('');
     try {
       const res = await smsNumber.renew(renewDuration);
-      onRenewed(res.expiresAt, res.balance);
+      onRenewed(res.expiresAt);
       setShowRenew(false);
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Renewal failed. Try again.');
@@ -250,7 +245,7 @@ function NumberSection({
 
         <div style={{ marginBottom: 16 }}>
           <span style={S.label}>Reserve your number for</span>
-          <DurationPicker selected={activateDuration} onChange={setActivateDuration} />
+          <DurationPicker selected={activateDuration} onChange={setActivateDuration} prices={prices} />
         </div>
 
         <div
@@ -264,11 +259,14 @@ function NumberSection({
           }}
         >
           <span>
-            Cost: <strong style={{ color: 'var(--color-text)' }}>{activateCost} credits</strong>
+            Cost:{' '}
+            <strong style={{ color: 'var(--color-text)' }}>
+              {activateCost === null ? 'not set yet' : `${activateCost} credits`}
+            </strong>
           </span>
           <span>·</span>
           <span>
-            Balance:{' '}
+            Shared SMS credits:{' '}
             <strong style={{ color: canActivate ? 'var(--color-text)' : '#dc2626' }}>
               {balance.toLocaleString()} credits
             </strong>
@@ -276,7 +274,13 @@ function NumberSection({
         </div>
 
         {!canActivate && (
-          <div style={{ fontSize: 13, color: '#dc2626', marginBottom: 12 }}>Insufficient credits — buy more below.</div>
+          <div style={{ fontSize: 13, color: '#dc2626', marginBottom: 12 }}>
+            {!canManage
+              ? 'Only an Org Owner or Org Admin can rent a number.'
+              : activateCost === null
+                ? 'No price is set for this length yet. Ask ChannelOps support.'
+                : 'Not enough shared SMS credits. An Org Owner or Org Admin can add credits on the Credits page.'}
+          </div>
         )}
         {err && <div style={{ fontSize: 13, color: '#dc2626', marginBottom: 12 }}>{err}</div>}
 
@@ -360,8 +364,8 @@ function NumberSection({
             </button>
             <button
               onClick={handleRelease}
-              disabled={busy}
-              style={{ ...S.btn, ...S.btnDanger, opacity: busy ? 0.5 : 1 }}
+              disabled={busy || !canManage}
+              style={{ ...S.btn, ...S.btnDanger, opacity: busy || !canManage ? 0.5 : 1 }}
             >
               {busy ? <Spinner /> : null}
               Release number
@@ -375,15 +379,23 @@ function NumberSection({
               Current expiry: {expiresDate} → New expiry: <strong>{renewedExpiry}</strong>
             </div>
             <div style={{ marginBottom: 16 }}>
-              <DurationPicker selected={renewDuration} onChange={setRenewDuration} />
+              <DurationPicker selected={renewDuration} onChange={setRenewDuration} prices={prices} />
             </div>
             <div style={{ fontSize: 13, color: 'var(--color-text-secondary)', marginBottom: 16 }}>
-              Cost: <strong style={{ color: 'var(--color-text)' }}>{renewCost} credits</strong> · Balance:{' '}
+              Cost:{' '}
+              <strong style={{ color: 'var(--color-text)' }}>
+                {renewCost === null ? 'not set yet' : `${renewCost} credits`}
+              </strong>{' '}
+              · Shared SMS credits:{' '}
               <strong style={{ color: canRenew ? 'var(--color-text)' : '#dc2626' }}>{balance.toLocaleString()}</strong>
             </div>
             {!canRenew && (
               <div style={{ fontSize: 13, color: '#dc2626', marginBottom: 12 }}>
-                Insufficient credits — buy more below.
+                {!canManage
+                  ? 'Only an Org Owner or Org Admin can renew a number.'
+                  : renewCost === null
+                    ? 'No price is set for this length yet. Ask ChannelOps support.'
+                    : 'Not enough shared SMS credits. An Org Owner or Org Admin can add credits on the Credits page.'}
               </div>
             )}
             {err && <div style={{ fontSize: 13, color: '#dc2626', marginBottom: 12 }}>{err}</div>}
@@ -418,176 +430,24 @@ function NumberSection({
   );
 }
 
-// ─── Credits Section ──────────────────────────────────────────────────────────
-
-function CreditsSection({
-  balance,
-  transactions,
-  onPurchased,
-}: {
-  balance: number;
-  transactions: SmsCreditTransaction[];
-  onPurchased: (newBalance: number, added: number) => void;
-}) {
-  const [selectedBlock, setSelectedBlock] = useState<'starter' | 'standard' | 'pro' | 'volume'>('standard');
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState('');
-  const [toast, setToast] = useState('');
-
-  const chosenBlock = CREDIT_BLOCKS.find((b) => b.key === selectedBlock)!;
-
-  async function handlePurchase() {
-    setBusy(true);
-    setErr('');
-    setToast('');
-    try {
-      const res = await smsCredits.purchase(selectedBlock);
-      onPurchased(res.balance, res.added);
-      setToast(`${res.added.toLocaleString()} credits added`);
-      setTimeout(() => setToast(''), 4000);
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Purchase failed. Try again.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div style={S.card}>
-      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 4 }}>
-        <span style={S.sectionTitle}>SMS Credits</span>
-        <span
-          style={{
-            fontSize: 22,
-            fontWeight: 700,
-            color: 'var(--color-text)',
-            fontVariantNumeric: 'tabular-nums',
-          }}
-        >
-          {balance.toLocaleString()}
-        </span>
-      </div>
-      <div style={{ ...S.sectionSub, marginBottom: 24 }}>Each SMS you send costs 1 credit. Credits never expire.</div>
-
-      <span style={S.label}>Buy credits</span>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10, marginBottom: 16 }}>
-        {CREDIT_BLOCKS.map((block) => {
-          const active = selectedBlock === block.key;
-          return (
-            <button
-              key={block.key}
-              onClick={() => setSelectedBlock(block.key)}
-              style={{
-                padding: '14px 10px',
-                borderRadius: 8,
-                cursor: 'pointer',
-                textAlign: 'center',
-                background: active ? '#fff7f4' : 'var(--color-surface)',
-                border: `1.5px solid ${active ? '#C84000' : 'var(--color-border)'}`,
-                transition: 'border-color 120ms, background 120ms',
-              }}
-            >
-              <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--color-text)', marginBottom: 2 }}>
-                {block.credits.toLocaleString()}
-              </div>
-              <div style={{ fontSize: 11, color: 'var(--color-text-secondary)', marginBottom: 6 }}>{block.label}</div>
-              <div style={{ fontSize: 13, fontWeight: 600, color: active ? '#C84000' : 'var(--color-text)' }}>
-                {block.price}
-              </div>
-            </button>
-          );
-        })}
-      </div>
-
-      {err && <div style={{ fontSize: 13, color: '#dc2626', marginBottom: 12 }}>{err}</div>}
-      {toast && (
-        <div
-          style={{
-            fontSize: 13,
-            color: '#15803d',
-            background: '#dcfce7',
-            borderRadius: 6,
-            padding: '8px 12px',
-            marginBottom: 12,
-            display: 'inline-block',
-          }}
-        >
-          ✓ {toast}
-        </div>
-      )}
-
-      <button
-        onClick={handlePurchase}
-        disabled={busy}
-        style={{ ...S.btn, ...S.btnPrimary, opacity: busy ? 0.6 : 1, cursor: busy ? 'not-allowed' : 'pointer' }}
-      >
-        {busy ? <Spinner /> : null}
-        Buy {chosenBlock.credits.toLocaleString()} credits
-      </button>
-
-      {transactions.length > 0 && (
-        <>
-          <div style={S.divider} />
-          <span style={S.label}>Recent transactions</span>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-            {transactions.map((txn) => {
-              const positive = txn.amount > 0;
-              return (
-                <div
-                  key={txn.id}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 12,
-                    padding: '8px 0',
-                    borderBottom: '1px solid var(--color-border)',
-                    fontSize: 13,
-                  }}
-                >
-                  <span
-                    style={{
-                      minWidth: 52,
-                      fontWeight: 600,
-                      fontVariantNumeric: 'tabular-nums',
-                      color: positive ? '#15803d' : 'var(--color-text-secondary)',
-                    }}
-                  >
-                    {positive ? '+' : ''}
-                    {txn.amount.toLocaleString()}
-                  </span>
-                  <span style={{ flex: 1, color: 'var(--color-text)' }}>
-                    {TXN_LABELS[txn.type] ?? txn.type}
-                    {txn.description && txn.description !== TXN_LABELS[txn.type] && (
-                      <span style={{ color: 'var(--color-text-secondary)', marginLeft: 6 }}>— {txn.description}</span>
-                    )}
-                  </span>
-                  <span style={{ color: 'var(--color-text-secondary)', flexShrink: 0 }}>{fmtDate(txn.createdAt)}</span>
-                </div>
-              );
-            })}
-          </div>
-        </>
-      )}
-    </div>
-  );
-}
-
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
-export default function SmsCreditsPage() {
+export default function SmsNumbersPage() {
   const [loading, setLoading] = useState(true);
   const [loadErr, setLoadErr] = useState('');
   const [balance, setBalance] = useState(0);
-  const [transactions, setTransactions] = useState<SmsCreditTransaction[]>([]);
+  const [canManage, setCanManage] = useState(false);
+  const [prices, setPrices] = useState<Prices>({});
   const [number, setNumber] = useState<SmsNumber | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     setLoadErr('');
     try {
-      const [creditRes, numRes] = await Promise.all([smsCredits.getBalance(), smsNumber.get()]);
-      setBalance(creditRes.balance);
-      setTransactions(creditRes.transactions);
+      const numRes = await smsNumber.get();
+      setBalance(numRes.credits);
+      setCanManage(numRes.canManage);
+      setPrices(numRes.prices);
       setNumber('status' in numRes && numRes.status === 'none' ? null : (numRes as SmsNumber));
     } catch {
       setLoadErr('Could not load SMS settings. Refresh to try again.');
@@ -600,14 +460,13 @@ export default function SmsCreditsPage() {
     void load();
   }, [load]);
 
-  function handleActivated(phoneNumber: string, expiresAt: string, newBalance: number) {
+  function handleActivated(phoneNumber: string, expiresAt: string) {
     const days = Math.ceil((new Date(expiresAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
     setNumber({ id: '', phoneNumber, status: 'active', expiresAt, daysRemaining: days });
-    setBalance(newBalance);
     void load();
   }
 
-  function handleRenewed(expiresAt: string, newBalance: number) {
+  function handleRenewed(expiresAt: string) {
     setNumber((prev) =>
       prev
         ? {
@@ -617,7 +476,6 @@ export default function SmsCreditsPage() {
           }
         : null,
     );
-    setBalance(newBalance);
     void load();
   }
 
@@ -626,26 +484,10 @@ export default function SmsCreditsPage() {
     void load();
   }
 
-  function handlePurchased(newBalance: number, added: number) {
-    setBalance(newBalance);
-    setTransactions((prev) => [
-      {
-        id: crypto.randomUUID(),
-        type: 'purchase',
-        amount: added,
-        balanceAfter: newBalance,
-        description: `Purchased ${added.toLocaleString()} SMS credits`,
-        referenceId: null,
-        createdAt: new Date().toISOString(),
-      },
-      ...prev,
-    ]);
-  }
-
   return (
     <div style={S.page}>
-      <h1 style={S.heading}>SMS Credits</h1>
-      <p style={S.sub}>Manage your dedicated SMS number and credit balance.</p>
+      <h1 style={S.heading}>SMS numbers</h1>
+      <p style={S.sub}>Rent a dedicated SMS number for your team. It is paid for from your shared SMS credits.</p>
 
       {loading && (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: 160 }}>
@@ -682,11 +524,12 @@ export default function SmsCreditsPage() {
           <NumberSection
             number={number}
             balance={balance}
+            prices={prices}
+            canManage={canManage}
             onActivated={handleActivated}
             onRenewed={handleRenewed}
             onReleased={handleReleased}
           />
-          <CreditsSection balance={balance} transactions={transactions} onPurchased={handlePurchased} />
         </>
       )}
     </div>
