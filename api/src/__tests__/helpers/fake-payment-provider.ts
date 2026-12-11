@@ -13,7 +13,7 @@ type Recorded = { status: PaymentStatus; providerPaymentId: string | null; amoun
 
 /** A payment provider that runs in memory. It is what the contract suite and the billing tests use; no test calls a live provider. */
 export class FakePaymentProvider implements PaymentProvider {
-  readonly name = 'fake';
+  constructor(readonly name: string = 'fake') {}
   readonly payments = new Map<string, Recorded>();
   readonly charges: Array<{ reference: string; amountCents: number; customerRef: string; methodRef: string }> = [];
   nextChargeFails: string | null = null;

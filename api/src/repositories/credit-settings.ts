@@ -1,11 +1,12 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import { creditPacks, creditRates, creditTypes, orgCreditOverrides, systemSettings } from '../db/index.js';
 import type { Db } from '../db/index.js';
+import type { Tx } from './credit-wallets.js';
 import type { CreditType } from '../lib/credit-types.js';
 
 // The settings are global and set by staff. Only the per-org override is tenant data, so it takes orgId.
 
-export async function readSettingValues(db: Db, keys: string[]): Promise<Record<string, string>> {
+export async function readSettingValues(db: Db | Tx, keys: string[]): Promise<Record<string, string>> {
   const rows = await db.select().from(systemSettings).where(inArray(systemSettings.key, keys));
   return Object.fromEntries(rows.map((r) => [r.key, r.value]));
 }

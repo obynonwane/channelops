@@ -18,13 +18,12 @@ import {
 } from '../repositories/billing-records.js';
 import { readSettingValues } from '../repositories/credit-settings.js';
 import type { Tx } from '../repositories/credit-wallets.js';
+import { ACTIVE_PROVIDER_KEY, isProviderEnabled } from './payment-providers.js';
 import { getPricing } from './pricing.js';
 import { getProvider } from './payments/registry.js';
 import { countSeats } from './seats.js';
 
 export type Interval = 'month' | 'year';
-
-export const ACTIVE_PROVIDER_KEY = 'active_payment_provider';
 
 /** What one seat costs for one interval. A year is twelve months minus the discount months. */
 export function periodPriceCents(
@@ -62,6 +61,9 @@ const newReference = () => `inv_${randomUUID()}`;
 async function activeProvider(db: Db) {
   const name = (await readSettingValues(db, [ACTIVE_PROVIDER_KEY]))[ACTIVE_PROVIDER_KEY] ?? '';
   if (!name) throw new Error('No payment provider is set up yet. Ask ChannelOps support.');
+  if (!(await isProviderEnabled(db, name))) {
+    throw new Error('The payment provider is switched off. Ask ChannelOps support.');
+  }
   return getProvider(name);
 }
 
@@ -112,6 +114,9 @@ export async function startPaymentMethodUpdate(
   const sub = await findSubscription(db, input.orgId);
   const customer = sub && (await findBillingCustomer(db, { orgId: input.orgId, provider: sub.provider }));
   if (!sub || !customer) throw new Error('There is no payment method on file to update');
+  if (!(await isProviderEnabled(db, sub.provider))) {
+    throw new Error('This payment provider is no longer used. Start a new payment to keep your plan.');
+  }
   const reference = `upd_${randomUUID()}`;
   await saveMethodUpdate(db, { reference, orgId: input.orgId, provider: sub.provider });
   return getProvider(sub.provider).startMethodUpdate({
@@ -172,7 +177,7 @@ async function chargeInvoice(db: Db, sub: Subscription, invoice: Invoice): Promi
     await markInvoiceFailed(db, invoice.id, 'No saved payment method');
     return { ok: false, reason: 'No saved payment method', declined: true };
   }
-  const provider = providerOrNull(sub.provider);
+  const provider = (await isProviderEnabled(db, sub.provider)) ? providerOrNull(sub.provider) : null;
   if (!provider) {
     const reason = 'The payment provider is not available';
     await markInvoiceFailed(db, invoice.id, reason);

@@ -175,6 +175,16 @@ export async function tryBillingRunLock(tx: Tx, scope: string): Promise<boolean>
   return (rows as unknown as Array<{ got: boolean }>)[0]?.got === true;
 }
 
+/** How many active subscriptions use each provider. */
+export async function countActiveSubscriptionsByProvider(db: Db | Tx): Promise<Record<string, number>> {
+  const rows = await db
+    .select({ provider: subscriptions.provider, n: sql<number>`count(*)::int` })
+    .from(subscriptions)
+    .where(eq(subscriptions.status, 'active'))
+    .groupBy(subscriptions.provider);
+  return Object.fromEntries(rows.map((r) => [r.provider, r.n]));
+}
+
 export type DueSubscription = {
   orgId: string;
   provider: string;

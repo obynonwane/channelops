@@ -9,6 +9,7 @@ import {
 import { emailPaymentFailed, emailSendingPaused } from './billing-email.js';
 import { renewSubscription } from './billing.js';
 import { getProvider } from './payments/registry.js';
+import { readDisabledProviders } from './payment-providers.js';
 import { getPricing } from './pricing.js';
 
 function isRegistered(name: string): boolean {
@@ -26,7 +27,7 @@ export type CycleSummary = { renewed: number; failed: number; readOnly: number; 
 
 export type CycleOptions = { orgId?: string; retryDays?: number[]; graceDays?: number };
 
-type Timing = { retryDays: number[]; graceDays: number };
+type Timing = { retryDays: number[]; graceDays: number; disabledProviders: string[] };
 
 const after = (from: Date, days: number): Date => new Date(from.getTime() + days * DAY);
 
@@ -57,14 +58,41 @@ async function pauseIfGraceEnded(
 }
 
 /** A declined renewal is recorded, the owner and admins are told, and the grace period may end. */
-async function handleDecline(db: Db, orgId: string, reason: string, now: Date, timing: Timing): Promise<boolean> {
+async function handleDecline(
+  db: Db,
+  orgId: string,
+  reason: { text: string; providerOff?: boolean },
+  now: Date,
+  timing: Timing,
+): Promise<boolean> {
   const { failedAt, count } = await recordPaymentFailure(db, orgId, now);
   await emailPaymentFailed(db, orgId, {
-    reason,
+    reason: reason.text,
+    ...(reason.providerOff && { providerOff: true }),
     nextTry: nextTry(failedAt, count, timing.retryDays),
     readOnlyOn: after(failedAt, timing.graceDays),
   });
   return pauseIfGraceEnded(db, orgId, failedAt, now, timing.graceDays);
+}
+
+/** A switched-off provider is a failed payment for the customer; one that is not set up on this server is an error for staff. */
+async function providerIsUsable(
+  db: Db,
+  sub: DueSubscription,
+  now: Date,
+  timing: Timing,
+  summary: CycleSummary,
+): Promise<boolean> {
+  if (timing.disabledProviders.includes(sub.provider)) {
+    summary.failed += 1;
+    const reason = { text: 'The payment provider is switched off', providerOff: true };
+    if (await handleDecline(db, sub.orgId, reason, now, timing)) summary.readOnly += 1;
+    return false;
+  }
+  if (isRegistered(sub.provider)) return true;
+  summary.errors += 1;
+  console.error(`[billing] organisation ${sub.orgId} is on provider "${sub.provider}", which is not set up here`);
+  return false;
 }
 
 async function processOne(db: Db, sub: DueSubscription, now: Date, timing: Timing, summary: CycleSummary) {
@@ -79,17 +107,13 @@ async function processOne(db: Db, sub: DueSubscription, now: Date, timing: Timin
     }
     return;
   }
-  if (!isRegistered(sub.provider)) {
-    summary.errors += 1;
-    console.error(`[billing] organisation ${sub.orgId} is on provider "${sub.provider}", which is not set up here`);
-    return;
-  }
+  if (!(await providerIsUsable(db, sub, now, timing, summary))) return;
   const outcome = await renewSubscription(db, sub.orgId, now);
   if (outcome.ok) {
     summary.renewed += 1;
   } else if (outcome.declined) {
     summary.failed += 1;
-    if (await handleDecline(db, sub.orgId, outcome.reason, now, timing)) summary.readOnly += 1;
+    if (await handleDecline(db, sub.orgId, { text: outcome.reason }, now, timing)) summary.readOnly += 1;
   } else {
     summary.skipped += 1;
   }
@@ -115,6 +139,7 @@ async function runDue(db: Db, now: Date, options: CycleOptions, summary: CycleSu
   const timing = {
     retryDays: options.retryDays ?? pricing.paymentRetryDays,
     graceDays: options.graceDays ?? pricing.paymentGraceDays,
+    disabledProviders: await readDisabledProviders(db),
   };
   for (const sub of await listDueSubscriptions(db, now, options.orgId)) {
     try {
