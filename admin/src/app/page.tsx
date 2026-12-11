@@ -28,11 +28,10 @@ const PLAN_COLORS: Record<string, string> = {
   enterprise: '#C84000',
 };
 
-const PLAN_ORDER = ['trial', 'seat', 'starter', 'pro', 'growth', 'scale', 'enterprise'];
+const PLAN_ORDER = ['trial', 'seat', 'enterprise'];
 
 const QUICK_LINKS = [
   { href: '/orgs', label: 'Organisations', desc: 'View and manage customer orgs', icon: '🏢' },
-  { href: '/plan-configs', label: 'Plans', desc: 'Edit tier limits and pricing', icon: '💰' },
   { href: '/feature-flags', label: 'Feature flags', desc: 'Toggle features per tier', icon: '🚩' },
   { href: '/approval-queue', label: 'Approvals', desc: 'Review pending high-impact actions', icon: '✅' },
   { href: '/analytics', label: 'Analytics', desc: 'Platform usage and growth metrics', icon: '📊' },

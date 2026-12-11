@@ -33,7 +33,7 @@ vault_redis_ui_password: ""
 vault_smoke_test_token: ""
 
 # Secrets only ONE service needs go here, so the other never sees them.
-# api only (Slack/Discord/Google/Microsoft OAuth, STRIPE_SECRET_KEY, R2_*, VAPID_*, webhook secrets, ADMIN_API_KEY, ...)
+# api only (Slack/Discord/Google/Microsoft OAuth, R2_*, VAPID_*, webhook secrets, ADMIN_API_KEY, ...)
 vault_api_extra_env: {}
 #  SLACK_CLIENT_ID: ""
 #  SLACK_CLIENT_SECRET: ""

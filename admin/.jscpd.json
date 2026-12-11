@@ -12,5 +12,5 @@
   "reporters": [
     "console"
   ],
-  "threshold": 2.2
+  "threshold": 1.7
 }

@@ -17,7 +17,6 @@ type Org = {
   emergencyStopActive: boolean;
   suspendedAt: string | null;
   suspendedReason: string | null;
-  stripeCustomerId: string | null;
   createdAt: string;
 };
 
@@ -199,14 +198,6 @@ export default function OrgsPage() {
   const [pauseReason, setPauseReason] = useState('');
   const [pauseType, setPauseType] = useState('other');
 
-  // Billing tab state
-  const [creditAmount, setCreditAmount] = useState('');
-  const [creditReason, setCreditReason] = useState('');
-  const [waiveReason, setWaiveReason] = useState('');
-  const [billingMsg, setBillingMsg] = useState('');
-  const [billingError, setBillingError] = useState('');
-  const [billingWorking, setBillingWorking] = useState(false);
-
   // Feature flags tab state
   const [globalFlags, setGlobalFlags] = useState<GlobalFlags | null>(null);
   const [orgOverrides, setOrgOverrides] = useState<OrgFeatureOverride[]>([]);
@@ -230,8 +221,6 @@ export default function OrgsPage() {
 
   const loadOrg = useCallback(async (id: string) => {
     setActionMsg('');
-    setBillingMsg('');
-    setBillingError('');
     setFlagMsg('');
     setDeleteResult('');
     setImpersonateResult(null);
@@ -252,9 +241,6 @@ export default function OrgsPage() {
     setExtendReason('');
     setPauseReason('');
     setPauseType('other');
-    setCreditAmount('');
-    setCreditReason('');
-    setWaiveReason('');
     setOrgOverrides([]);
     setOverrideHistory([]);
     setGlobalFlags(null);
@@ -515,58 +501,6 @@ export default function OrgsPage() {
       setActionMsg('Trial resumed');
     } catch (e) {
       alert(String(e));
-    }
-  };
-
-  // ── Billing actions ───────────────────────────────────────────────────────
-
-  const issueCredit = async (org: OrgDetail) => {
-    const dollars = parseFloat(creditAmount);
-    if (!dollars || dollars <= 0) {
-      setBillingError('Enter a valid dollar amount.');
-      return;
-    }
-    if (!creditReason.trim()) {
-      setBillingError('A reason is required.');
-      return;
-    }
-    setBillingWorking(true);
-    setBillingMsg('');
-    setBillingError('');
-    try {
-      await adminFetch<unknown>(`/admin/orgs/${org.id}/billing/add-credits`, {
-        method: 'POST',
-        body: JSON.stringify({ amountCents: Math.round(dollars * 100), reason: creditReason }),
-      });
-      setCreditAmount('');
-      setCreditReason('');
-      setBillingMsg(`$${dollars.toFixed(2)} credit issued successfully.`);
-    } catch (e) {
-      setBillingError(String(e));
-    } finally {
-      setBillingWorking(false);
-    }
-  };
-
-  const waiveOverages = async (org: OrgDetail) => {
-    if (!waiveReason.trim()) {
-      setBillingError('A reason is required.');
-      return;
-    }
-    setBillingWorking(true);
-    setBillingMsg('');
-    setBillingError('');
-    try {
-      await adminFetch<unknown>(`/admin/orgs/${org.id}/billing/waive-overages`, {
-        method: 'POST',
-        body: JSON.stringify({ reason: waiveReason }),
-      });
-      setWaiveReason('');
-      setBillingMsg('Overage charges waived for current billing cycle.');
-    } catch (e) {
-      setBillingError(String(e));
-    } finally {
-      setBillingWorking(false);
     }
   };
 
@@ -1453,129 +1387,14 @@ export default function OrgsPage() {
                 <div style={{ fontSize: 12, color: '#555', marginBottom: 4 }}>
                   Plan: <strong style={{ textTransform: 'capitalize' }}>{selected.plan}</strong>
                 </div>
-                {selected.stripeCustomerId ? (
-                  <div style={{ fontSize: 12, color: '#555', marginBottom: 4 }}>
-                    Stripe:{' '}
-                    <code style={{ fontSize: 11, background: '#F9F8F6', padding: '1px 5px', borderRadius: 3 }}>
-                      {selected.stripeCustomerId}
-                    </code>{' '}
-                    <a
-                      href={`https://dashboard.stripe.com${process.env['NEXT_PUBLIC_STRIPE_MODE'] === 'test' ? '/test' : ''}/customers/${selected.stripeCustomerId}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      style={{ color: '#C84000', fontSize: 11, fontWeight: 700 }}
-                    >
-                      Open in Stripe →
-                    </a>
-                  </div>
-                ) : (
-                  <div style={{ fontSize: 12, color: '#aaa' }}>No Stripe customer attached.</div>
-                )}
               </div>
-
-              {billingMsg && <ActionMsg msg={billingMsg} />}
-              {billingError && <ActionMsg msg={billingError} isError />}
-
-              {superAdmin ? (
-                <>
-                  {/* Issue credit */}
-                  <SectionHead>Issue credit</SectionHead>
-                  <div
-                    style={{
-                      background: '#F9F8F6',
-                      border: '1px solid #E5E3DF',
-                      borderRadius: 6,
-                      padding: '0.75rem',
-                      marginBottom: '1rem',
-                    }}
-                  >
-                    <div style={{ marginBottom: '0.5rem' }}>
-                      <label
-                        style={{ display: 'block', fontSize: 11, fontWeight: 600, color: '#555', marginBottom: 4 }}
-                      >
-                        Amount (USD)
-                      </label>
-                      <input
-                        type="number"
-                        min="0.01"
-                        step="0.01"
-                        value={creditAmount}
-                        onChange={(e) => setCreditAmount(e.target.value)}
-                        placeholder="e.g. 50.00"
-                        style={{
-                          width: '100%',
-                          padding: '0.4rem 0.6rem',
-                          border: '1px solid #D1CEC9',
-                          borderRadius: 6,
-                          fontSize: 12,
-                          boxSizing: 'border-box',
-                        }}
-                      />
-                    </div>
-                    <div style={{ marginBottom: '0.5rem' }}>
-                      <label
-                        style={{ display: 'block', fontSize: 11, fontWeight: 600, color: '#555', marginBottom: 4 }}
-                      >
-                        Reason
-                      </label>
-                      {inp(creditReason, setCreditReason, 'e.g. Service disruption compensation')}
-                    </div>
-                    <button
-                      onClick={() => void issueCredit(selected)}
-                      disabled={billingWorking}
-                      style={{
-                        padding: '0.45rem 1.25rem',
-                        background: '#059669',
-                        color: '#fff',
-                        border: 'none',
-                        borderRadius: 6,
-                        fontWeight: 700,
-                        fontSize: 12,
-                        cursor: billingWorking ? 'not-allowed' : 'pointer',
-                        opacity: billingWorking ? 0.7 : 1,
-                      }}
-                    >
-                      {billingWorking ? 'Processing…' : 'Issue credit'}
-                    </button>
-                  </div>
-
-                  {/* Waive overages */}
-                  <SectionHead>Waive overages</SectionHead>
-                  <div
-                    style={{ background: '#F9F8F6', border: '1px solid #E5E3DF', borderRadius: 6, padding: '0.75rem' }}
-                  >
-                    <div style={{ marginBottom: '0.5rem' }}>
-                      <label
-                        style={{ display: 'block', fontSize: 11, fontWeight: 600, color: '#555', marginBottom: 4 }}
-                      >
-                        Reason
-                      </label>
-                      {inp(waiveReason, setWaiveReason, 'e.g. New customer onboarding exception')}
-                    </div>
-                    <button
-                      onClick={() => void waiveOverages(selected)}
-                      disabled={billingWorking}
-                      style={{
-                        padding: '0.45rem 1.25rem',
-                        background: '#374151',
-                        color: '#fff',
-                        border: 'none',
-                        borderRadius: 6,
-                        fontWeight: 700,
-                        fontSize: 12,
-                        cursor: billingWorking ? 'not-allowed' : 'pointer',
-                        opacity: billingWorking ? 0.7 : 1,
-                      }}
-                    >
-                      {billingWorking ? 'Processing…' : 'Waive overages'}
-                    </button>
-                  </div>
-                </>
-              ) : (
-                <div style={{ padding: '1rem', background: '#F9F8F6', borderRadius: 6, fontSize: 13, color: '#666' }}>
-                  Super Admin access required to manage billing actions.
-                </div>
-              )}
+              <div style={{ padding: '1rem', background: '#F9F8F6', borderRadius: 6, fontSize: 13, color: '#666' }}>
+                Payments are handled by the payment provider. To give this organisation credits, use{' '}
+                <a href="/credit-settings" style={{ color: '#C84000', fontWeight: 700 }}>
+                  Credit settings
+                </a>
+                .
+              </div>
             </div>
           )}
 

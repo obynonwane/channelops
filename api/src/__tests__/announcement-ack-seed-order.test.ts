@@ -77,7 +77,7 @@ beforeEach(() => {
       externalId: '-100',
     },
   ] as never);
-  mockFindFirst.mockResolvedValue({ emergencyStopActive: false, plan: 'pro', stripeSubscriptionStatus: 'active' });
+  mockFindFirst.mockResolvedValue({ emergencyStopActive: false, plan: 'pro' });
   mockUpdate.mockReturnValue({ set: vi.fn(() => ({ where: vi.fn().mockResolvedValue([]) })) });
   mockInsert.mockReturnValue({ values: vi.fn(() => ({ onConflictDoNothing: vi.fn().mockResolvedValue([]) })) });
   addMock.mockResolvedValue({ id: 'job-1' });

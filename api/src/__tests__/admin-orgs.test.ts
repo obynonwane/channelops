@@ -6,7 +6,7 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { app } from '../app.js';
 import { getDb } from '../database.js';
-import { orgs, users, trialEvents, adminAuditLog, planConfigs } from '../db/index.js';
+import { orgs, users, trialEvents, adminAuditLog } from '../db/index.js';
 import { eq, inArray, like } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
 
@@ -167,39 +167,6 @@ describe('trials', () => {
     expect(((await resumed.json()) as { org: { trialPausedAt: null } }).org.trialPausedAt).toBeNull();
     expect((await asSuper('POST', `/admin/orgs/${randomUUID()}/trial/pause`, { reason: 'x' })).status).toBe(404);
     expect((await asSuper('POST', `/admin/orgs/${randomUUID()}/trial/resume`)).status).toBe(404);
-  });
-});
-
-describe('plan configs', () => {
-  it('lists plans and lets only a super admin edit one, recording what changed', async () => {
-    // A plan of its own: other test files read the real plans while this one runs.
-    const plan = `admin-orgs-test-plan-${suffix}`;
-    await getDb().insert(planConfigs).values({ plan, emailMonthlyCap: 100 });
-    const list = (await (await asSupport('GET', '/admin/plan-configs')).json()) as {
-      configs: { plan: string; emailMonthlyCap: number }[];
-    };
-    const before = list.configs.find((c) => c.plan === plan)!;
-    expect(before.emailMonthlyCap).toBe(100);
-    expect((await asSupport('PATCH', `/admin/plan-configs/${before.plan}`, { emailMonthlyCap: 1 })).status).toBe(403);
-    expect((await asSuper('PATCH', '/admin/plan-configs/no-such-plan', { emailMonthlyCap: 1 })).status).toBe(404);
-    try {
-      const res = await asSuper('PATCH', `/admin/plan-configs/${before.plan}`, {
-        emailMonthlyCap: before.emailMonthlyCap + 1,
-      });
-      expect(((await res.json()) as { config: { emailMonthlyCap: number } }).config.emailMonthlyCap).toBe(
-        before.emailMonthlyCap + 1,
-      );
-      const audit = (await (await asSupport('GET', `/admin/audit-log?targetId=${before.plan}`)).json()) as {
-        entries: { action: string; beforeState: { emailMonthlyCap: number } }[];
-      };
-      expect(audit.entries[0]).toMatchObject({
-        action: 'plan_config.update',
-        beforeState: { emailMonthlyCap: before.emailMonthlyCap },
-      });
-    } finally {
-      await getDb().delete(planConfigs).where(eq(planConfigs.plan, plan));
-      await getDb().delete(adminAuditLog).where(eq(adminAuditLog.targetId, before.plan));
-    }
   });
 });
 

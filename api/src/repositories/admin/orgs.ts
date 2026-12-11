@@ -1,5 +1,5 @@
 import { count, desc, eq, ilike, sql } from 'drizzle-orm';
-import { orgs, planConfigs, trialEvents, users } from '../../db/index.js';
+import { orgs, trialEvents, users } from '../../db/index.js';
 import type { Db } from '../../db/index.js';
 
 // Staff queries: the admin panel works across every organisation. Only admin-authenticated routes import this file.
@@ -15,7 +15,6 @@ export async function listOrgsForStaff(db: Db, search?: string) {
       emergencyStopActive: orgs.emergencyStopActive,
       suspendedAt: orgs.suspendedAt,
       suspendedReason: orgs.suspendedReason,
-      stripeCustomerId: orgs.stripeCustomerId,
       createdAt: orgs.createdAt,
     })
     .from(orgs)
@@ -58,19 +57,6 @@ export async function listTrialEventsForOrg(db: Db, orgId: string, limit: number
 
 export async function recordTrialEvent(db: Db, values: typeof trialEvents.$inferInsert) {
   await db.insert(trialEvents).values(values);
-}
-
-export async function listPlanConfigs(db: Db) {
-  return db.select().from(planConfigs);
-}
-
-export async function getPlanConfig(db: Db, plan: string) {
-  return db.query.planConfigs.findFirst({ where: eq(planConfigs.plan, plan) });
-}
-
-export async function updatePlanConfig(db: Db, plan: string, updates: Record<string, unknown>) {
-  const [row] = await db.update(planConfigs).set(updates).where(eq(planConfigs.plan, plan)).returning();
-  return row;
 }
 
 const staffUserColumns = {

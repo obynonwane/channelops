@@ -93,7 +93,7 @@ Ansible writes `/opt/channelops/env/<service>.env` (mode 0600) on the server fro
 | `ANTHROPIC_API_KEY`, `RESEND_API_KEY`       |         | yes |  yes   |     |       |
 
 - `REDIS_URL` is not a secret: compose sets it to `redis://redis:6379` for api and worker.
-- Other integration secrets (Slack, Stripe, storage, push keys) go into `vault_api_extra_env`. Worker-only keys go into `vault_worker_extra_env`.
+- Other integration secrets (Slack, storage, push keys) go into `vault_api_extra_env`. Worker-only keys go into `vault_worker_extra_env`.
 - Empty values are left out of the files.
 - **Two database addresses.** `vault_database_url` is the Supabase transaction pooler (port 6543), used by the running services.
   `vault_migration_database_url` is the session pooler (port 5432), used only by the migrate step.
@@ -108,8 +108,7 @@ They come from GitHub repository **Variables** (not secrets):
 | --------------------------------------- | ---------------------------------------------- | -------- |
 | `PUBLIC_API_URL`                        | every browser call to the API                  | yes      |
 | `PUBLIC_BASE_DOMAIN`                    | telling customer sub-sites from custom domains | yes      |
-| `PUBLIC_STRIPE_PUBLISHABLE_KEY`         | payments (public by design)                    | no       |
-| `PUBLIC_APP_NAME`, `PUBLIC_STRIPE_MODE` | branding, payment mode                         | no       |
+| `PUBLIC_APP_NAME`                       | branding                                       | no       |
 
 - Set them **before** you tag a release. Each tag keeps the values it was built with.
 - The web, admin, worker and Redis hostnames are **not** baked in. They are runtime settings in Ansible and nginx.

@@ -24,8 +24,7 @@ name: docker
 # repository VARIABLES (Settings -> Secrets and variables -> Actions -> Variables), never secrets:
 #   PUBLIC_API_URL                          browser-facing API URL, e.g. https://api.example.com   (REQUIRED for cloud)
 #   PUBLIC_BASE_DOMAIN                      base domain used for tenant subdomains, e.g. example.com (REQUIRED for cloud)
-#   PUBLIC_STRIPE_PUBLISHABLE_KEY           optional, pk_... (publishable keys are public by design)
-#   PUBLIC_APP_NAME, PUBLIC_STRIPE_MODE     optional
+#   PUBLIC_APP_NAME                         optional
 # A manual run can override the two required ones through the workflow inputs.
 # Each release tag's images carry whatever these were AT BUILD TIME: set them before you tag.
 
@@ -152,9 +151,7 @@ jobs:
           build-args: |
             NEXT_PUBLIC_API_URL=${{ inputs.public_api_url || vars.PUBLIC_API_URL }}
             NEXT_PUBLIC_CHANNELOPS_BASE_DOMAIN=${{ inputs.public_base_domain || vars.PUBLIC_BASE_DOMAIN }}
-            NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=${{ vars.PUBLIC_STRIPE_PUBLISHABLE_KEY }}
             NEXT_PUBLIC_APP_NAME=${{ vars.PUBLIC_APP_NAME }}
-            NEXT_PUBLIC_STRIPE_MODE=${{ vars.PUBLIC_STRIPE_MODE }}
           cache-from: type=gha,scope=${{ matrix.app }}
           # Pull requests read the cache but do not write it.
           cache-to: ${{ github.event_name != 'pull_request' && format('type=gha,mode=max,scope={0}', matrix.app) || '' }}
