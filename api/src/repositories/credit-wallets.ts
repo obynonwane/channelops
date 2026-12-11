@@ -60,3 +60,14 @@ export async function listWalletsForOwner(db: Db | Tx, orgId: string, userId: st
       ),
     );
 }
+
+export async function setAllowancePeriod(
+  tx: Tx,
+  wallet: { orgId: string; walletId: string },
+  period: { start: Date | null; end: Date | null },
+): Promise<void> {
+  await tx
+    .update(creditWallets)
+    .set({ allowancePeriodStart: period.start, allowancePeriodEnd: period.end, updatedAt: new Date() })
+    .where(and(eq(creditWallets.id, wallet.walletId), eq(creditWallets.orgId, wallet.orgId)));
+}

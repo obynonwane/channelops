@@ -40,6 +40,12 @@ const EMAIL_PREFS: NotifPref[] = [
     defaultOn: false,
   },
   {
+    key: 'credit_request',
+    label: 'Credit requests',
+    desc: 'When someone on your team asks for credits (Org Owners and Org Admins)',
+    defaultOn: true,
+  },
+  {
     key: 'weekly_digest',
     label: 'Weekly digest',
     desc: 'Summary of sends, reminders, and partner activity',

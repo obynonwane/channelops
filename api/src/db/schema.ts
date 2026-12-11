@@ -611,7 +611,10 @@ export const notificationPreferences = pgTable('notification_preferences', {
   orgId: uuid('org_id')
     .notNull()
     .references(() => orgs.id, { onDelete: 'cascade' }),
-  emailOn: jsonb('email_on').$type<string[]>().notNull().default(['send_failed', 'channel_disconnected']),
+  emailOn: jsonb('email_on')
+    .$type<string[]>()
+    .notNull()
+    .default(['send_failed', 'channel_disconnected', 'credit_request']),
   slackOn: jsonb('slack_on').$type<string[]>().notNull().default([]),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
@@ -1783,6 +1786,31 @@ export const creditLedger = pgTable(
     index('credit_ledger_org_created_idx').on(t.orgId, t.createdAt),
     index('credit_ledger_wallet_created_idx').on(t.walletId, t.createdAt),
     index('credit_ledger_reference_idx').on(t.orgId, t.creditType, t.reference),
+  ],
+);
+
+export const creditRequests = pgTable(
+  'credit_requests',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    requesterUserId: uuid('requester_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    creditType: text('credit_type').notNull(),
+    amount: integer('amount').notNull(),
+    note: text('note'),
+    status: text('status').notNull().default('pending'),
+    approvedAmount: integer('approved_amount'),
+    decidedBy: uuid('decided_by'),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('credit_requests_org_status_idx').on(t.orgId, t.status, t.createdAt),
+    index('credit_requests_requester_idx').on(t.requesterUserId),
   ],
 );
 

@@ -8,6 +8,7 @@ export const EMAIL_EVENTS: EmailPref[] = [
   { key: 'approval_needed', events: ['approval_pending'] },
   { key: 'approval_done', events: ['approval_approved', 'approval_rejected'] },
   { key: 'reminder_fires', events: ['reminder_deadline'] },
+  { key: 'credit_request', events: ['credit_request'] },
 ];
 
 /** A row is on when every event it switches is on. */
