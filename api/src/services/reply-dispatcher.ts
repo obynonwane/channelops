@@ -8,6 +8,7 @@
 import { WebClient } from '@slack/web-api';
 import { eq, and } from 'drizzle-orm';
 import { channels, platformConnections, monitoredMessages } from '../db/index.js';
+import { assertCanSend } from './can-send.js';
 import { sendEmail } from './mailer.js';
 import type { Db } from '../db/index.js';
 import { decryptSecret } from '../lib/secrets.js';
@@ -24,6 +25,7 @@ export async function dispatchReply(
   orgId: string,
   replyText: string,
 ): Promise<{ sent: boolean; platform: string }> {
+  await assertCanSend(db, orgId);
   const msg = await db.query.monitoredMessages.findFirst({
     where: and(eq(monitoredMessages.id, msgId), eq(monitoredMessages.orgId, orgId)),
   });

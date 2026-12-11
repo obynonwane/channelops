@@ -35,6 +35,7 @@ import { getSpace } from '../repositories/spaces.js';
 import { sendAckReminders } from '../services/ack-reminders.js';
 import { retryDelivery, type RetryOutcome } from '../services/delivery-retry.js';
 import { retrySmsDeliveries } from '../services/sms-retry.js';
+import { READ_ONLY_MESSAGE, readOnlyMessage, sendFailure } from '../services/can-send.js';
 import { canApproveInSpace, canDraftInSpace, canOperateSpace } from '../lib/space-access.js';
 import { getUserContact } from '../repositories/users.js';
 import type { HonoEnv } from '../hono-types.js';
@@ -222,7 +223,8 @@ announcementsRoute.post('/:id/test', async (c) => {
     const result = await testSendAnnouncement(db, id, orgId);
     return c.json(result);
   } catch (err) {
-    return c.json({ error: String(err) }, 400);
+    const failure = sendFailure(err);
+    return c.json(failure.body, failure.status);
   }
 });
 
@@ -249,6 +251,8 @@ announcementsRoute.post('/:id/submit', zValidator('json', submitSchemaFull), asy
     ? await canDraftInSpace(db, c.get('userId'), c.get('orgRole'), announcement.spaceId)
     : await mayOperate(c, announcement.spaceId);
   if (!allowed) return c.json(NOT_OPERATOR, 403);
+  const blocked = await readOnlyMessage(db, orgId);
+  if (blocked) return c.json({ error: blocked }, 402);
 
   // Duplicate send guard — warn if same title was sent in the last 30 minutes
   if (!body.force) {
@@ -344,7 +348,8 @@ announcementsRoute.post('/:id/submit', zValidator('json', submitSchemaFull), asy
     });
     return c.json(result);
   } catch (err) {
-    return c.json({ error: String(err) }, 400);
+    const failure = sendFailure(err);
+    return c.json(failure.body, failure.status);
   }
 });
 
@@ -395,7 +400,8 @@ announcementsRoute.post('/:id/approve', async (c) => {
 
     return c.json(result);
   } catch (err) {
-    return c.json({ error: String(err) }, 400);
+    const failure = sendFailure(err);
+    return c.json(failure.body, failure.status);
   }
 });
 
@@ -526,9 +532,13 @@ announcementsRoute.get('/:id/delivery', async (c) => {
   }
 });
 
-const RETRY_REFUSALS: Record<Exclude<RetryOutcome, 'queued'>, { status: 403 | 404 | 409 | 500; error: string }> = {
+const RETRY_REFUSALS: Record<
+  Exclude<RetryOutcome, 'queued'>,
+  { status: 402 | 403 | 404 | 409 | 500; error: string }
+> = {
   not_found: { status: 404, error: 'Not found' },
   forbidden: { status: 403, error: 'You need to be an operator in this space to retry a send.' },
+  read_only: { status: 402, error: READ_ONLY_MESSAGE },
   sms: { status: 409, error: 'Use Retry on the SMS banner.' },
   not_failed: { status: 409, error: 'Only a failed send can be retried.' },
   queue_failed: { status: 500, error: 'Could not retry this send. Try again.' },
@@ -674,6 +684,8 @@ announcementsRoute.post('/:id/correct', zValidator('json', correctionSchema), as
   if (announcement.status !== 'sent') {
     return c.json({ error: 'Corrections can only be submitted for sent announcements' }, 400);
   }
+  const blocked = await readOnlyMessage(db, orgId);
+  if (blocked) return c.json({ error: blocked }, 402);
 
   const correction = await createCorrection(db, {
     orgId,
@@ -790,6 +802,8 @@ announcementsRoute.post('/:id/acks/remind', async (c) => {
   if (!announcement) return c.json({ error: 'Not found' }, 404);
   if (!(await mayOperate(c, announcement.spaceId))) return c.json(NOT_OPERATOR, 403);
 
+  const blocked = await readOnlyMessage(db, orgId);
+  if (blocked) return c.json({ error: blocked }, 402);
   const pending = await listPendingAcksWithPartner(db, orgId, id);
   const resendKey = process.env['RESEND_API_KEY'];
   const sent = resendKey ? await sendAckReminders(pending, resendKey) : 0;
@@ -805,6 +819,8 @@ announcementsRoute.post('/:id/retry-sms-failed', async (c) => {
   if (!announcement) return c.json({ error: 'Not found' }, 404);
   if (!(await mayOperate(c, announcement.spaceId))) return c.json(NOT_OPERATOR, 403);
 
+  const blocked = await readOnlyMessage(db, orgId);
+  if (blocked) return c.json({ error: blocked }, 402);
   const outcome = await retrySmsDeliveries(db, orgId, id);
   if ('shortBy' in outcome) {
     const { needed, balance } = outcome.shortBy;

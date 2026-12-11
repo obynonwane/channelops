@@ -13,6 +13,7 @@ import {
   acknowledgeTarget,
 } from '../repositories/reminders.js';
 import { reminderQueue } from '../queues.js';
+import { readOnlyMessage } from '../services/can-send.js';
 import { logActivity } from '../services/activity.js';
 import type { HonoEnv } from '../hono-types.js';
 
@@ -63,6 +64,8 @@ remindersRoute.post('/', zValidator('json', createSchema), async (c) => {
   const { userId, orgId } = { userId: c.get('userId'), orgId: c.get('orgId') };
   const body = c.req.valid('json');
   const db = getDb();
+  const blocked = await readOnlyMessage(db, orgId);
+  if (blocked) return c.json({ error: blocked }, 402);
 
   const reminder = await createReminderConfig(db, {
     orgId,
@@ -116,6 +119,10 @@ remindersRoute.post('/:id/:action', async (c) => {
   };
   const status = statusMap[action];
   if (!status) return c.json({ error: 'Unknown action' }, 400);
+  if (status === 'active') {
+    const blocked = await readOnlyMessage(db, orgId);
+    if (blocked) return c.json({ error: blocked }, 402);
+  }
 
   try {
     const userId = c.get('userId');
