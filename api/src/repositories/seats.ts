@@ -3,7 +3,7 @@ import { users } from '../db/index.js';
 import type { Db } from '../db/index.js';
 import type { Tx } from './credit-wallets.js';
 
-export async function countActiveUsers(db: Db, orgId: string): Promise<number> {
+export async function countActiveUsers(db: Db | Tx, orgId: string): Promise<number> {
   const [row] = await db
     .select({ n: count() })
     .from(users)
