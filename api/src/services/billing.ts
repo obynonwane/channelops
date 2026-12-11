@@ -114,6 +114,9 @@ export async function startPaymentMethodUpdate(
   const sub = await findSubscription(db, input.orgId);
   const customer = sub && (await findBillingCustomer(db, { orgId: input.orgId, provider: sub.provider }));
   if (!sub || !customer) throw new Error('There is no payment method on file to update');
+  if (!(await isProviderEnabled(db, sub.provider))) {
+    throw new Error('This payment provider is no longer used. Start a new payment to keep your plan.');
+  }
   const reference = `upd_${randomUUID()}`;
   await saveMethodUpdate(db, { reference, orgId: input.orgId, provider: sub.provider });
   return getProvider(sub.provider).startMethodUpdate({
@@ -174,7 +177,7 @@ async function chargeInvoice(db: Db, sub: Subscription, invoice: Invoice): Promi
     await markInvoiceFailed(db, invoice.id, 'No saved payment method');
     return { ok: false, reason: 'No saved payment method', declined: true };
   }
-  const provider = providerOrNull(sub.provider);
+  const provider = (await isProviderEnabled(db, sub.provider)) ? providerOrNull(sub.provider) : null;
   if (!provider) {
     const reason = 'The payment provider is not available';
     await markInvoiceFailed(db, invoice.id, reason);

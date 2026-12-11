@@ -176,7 +176,7 @@ export async function tryBillingRunLock(tx: Tx, scope: string): Promise<boolean>
 }
 
 /** How many active subscriptions use each provider. */
-export async function countActiveSubscriptionsByProvider(db: Db): Promise<Record<string, number>> {
+export async function countActiveSubscriptionsByProvider(db: Db | Tx): Promise<Record<string, number>> {
   const rows = await db
     .select({ provider: subscriptions.provider, n: sql<number>`count(*)::int` })
     .from(subscriptions)

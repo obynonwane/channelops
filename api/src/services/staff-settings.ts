@@ -35,20 +35,24 @@ const sameValue = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringi
 export async function audited<T>(db: Db, change: AuditedChange, write: (tx: Tx) => Promise<T>): Promise<T> {
   return db.transaction(async (tx) => {
     const result = await write(tx);
-    if (!sameValue(change.before, change.after)) {
-      await appendAdminAudit(tx, {
-        actorRole: change.actor.role,
-        action: change.action,
-        ...(change.actor.email && { actorEmail: change.actor.email }),
-        targetType: change.targetType,
-        targetId: change.targetId,
-        targetName: change.targetId,
-        beforeState: change.before,
-        afterState: change.after,
-        reason: change.reason,
-      });
-    }
+    await recordAudit(tx, change);
     return result;
+  });
+}
+
+/** The audit entry of a change, skipped when nothing changed. Call it in the transaction that writes the change. */
+export async function recordAudit(tx: Tx, change: AuditedChange): Promise<void> {
+  if (sameValue(change.before, change.after)) return;
+  await appendAdminAudit(tx, {
+    actorRole: change.actor.role,
+    action: change.action,
+    ...(change.actor.email && { actorEmail: change.actor.email }),
+    targetType: change.targetType,
+    targetId: change.targetId,
+    targetName: change.targetId,
+    beforeState: change.before,
+    afterState: change.after,
+    reason: change.reason,
   });
 }
 

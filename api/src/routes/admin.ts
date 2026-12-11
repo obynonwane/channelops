@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { creditSettingsRoute } from './admin-credit-settings.js';
 import { paymentProvidersRoute } from './admin-payment-providers.js';
+import { PROVIDER_SETTING_KEYS } from '../services/payment-providers.js';
 import type { Context } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
@@ -1667,6 +1668,12 @@ adminRoute.patch('/system-settings/:key', async (c) => {
 
   const existing = await getSystemSettingRow(db, key);
   if (!existing) return c.json({ error: 'Unknown setting key' }, 404);
+  if (PROVIDER_SETTING_KEYS.includes(key)) {
+    return c.json(
+      { error: 'Change payment providers on the Payment providers page, which checks the change first.' },
+      400,
+    );
+  }
 
   let body: z.infer<typeof systemSettingPatchSchema>;
   try {

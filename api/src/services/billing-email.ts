@@ -40,11 +40,12 @@ const formatDay = (d: Date): string => d.toISOString().slice(0, 10);
 export function emailPaymentFailed(
   db: Db,
   orgId: string,
-  info: { reason: string; nextTry: Date | null; readOnlyOn: Date },
+  info: { reason: string; nextTry: Date | null; readOnlyOn: Date; providerOff?: boolean },
 ): Promise<void> {
   const next = info.nextTry
     ? `We will try again on ${formatDay(info.nextTry)}.`
     : 'We will not try again automatically.';
+  if (info.providerOff) return emailProviderOff(db, orgId, info.readOnlyOn);
   return emailOwnerAndAdmins(db, orgId, {
     subject: 'Your payment did not go through',
     heading: 'Your payment did not go through',
@@ -54,6 +55,18 @@ export function emailPaymentFailed(
       'Update your payment method to fix it.',
     ],
     buttonLabel: 'Update payment method',
+  });
+}
+
+function emailProviderOff(db: Db, orgId: string, readOnlyOn: Date): Promise<void> {
+  return emailOwnerAndAdmins(db, orgId, {
+    subject: 'Start a new payment to keep your plan',
+    heading: 'Start a new payment to keep your plan',
+    lines: [
+      'We can no longer take your subscription payment with the payment company you signed up with, so your card cannot be charged again there.',
+      `Start a new payment to keep your plan. If it is still unpaid on ${formatDay(readOnlyOn)}, sending will be paused. Everything else keeps working.`,
+    ],
+    buttonLabel: 'Start a new payment',
   });
 }
 

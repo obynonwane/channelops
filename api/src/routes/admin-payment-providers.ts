@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { getDb } from '../database.js';
 import {
   getProviderOverview,
+  PROVIDER_NAME,
   ProviderChangeError,
   setActiveProvider,
   setProviderEnabled,
@@ -17,7 +18,7 @@ type AdminContext = Context<{ Variables: AdminVars }>;
 export const paymentProvidersRoute = new Hono<{ Variables: AdminVars }>();
 
 const reason = z.string().trim().min(1).max(500);
-const name = z.string().trim().min(1).max(40);
+const name = z.string().trim().regex(PROVIDER_NAME, 'Use letters, numbers, - and _ only');
 
 const actorOf = (c: AdminContext): StaffActor => ({
   email: c.get('adminEmail') ?? c.req.header('X-Admin-Email') ?? undefined,
@@ -56,13 +57,17 @@ paymentProvidersRoute.put(
 
 paymentProvidersRoute.put(
   '/payment-providers/:provider/enabled',
+  zValidator('param', z.object({ provider: name })),
   zValidator(
     'json',
     z.object({ enabled: z.boolean(), reason, confirmSubscriptions: z.number().int().min(0).optional() }),
   ),
   async (c) => {
     try {
-      await setProviderEnabled(getDb(), actorOf(c), { provider: c.req.param('provider'), ...c.req.valid('json') });
+      await setProviderEnabled(getDb(), actorOf(c), {
+        provider: c.req.valid('param').provider,
+        ...c.req.valid('json'),
+      });
       return c.json({ ok: true });
     } catch (err) {
       return refusal(c, err);

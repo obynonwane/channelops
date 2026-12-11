@@ -5,10 +5,10 @@ import { app } from '../app.js';
 import { getDb } from '../database.js';
 import { adminAuditLog, billingCustomers, invoices, orgs, subscriptions, systemSettings, users } from '../db/index.js';
 import { runBillingCycle } from '../services/billing-cycle.js';
-import { startSubscriptionCheckout } from '../services/billing.js';
+import { chargeForAddedSeats, startPaymentMethodUpdate, startSubscriptionCheckout } from '../services/billing.js';
 import { clearProviders, registerProvider } from '../services/payments/registry.js';
 import { FakePaymentProvider } from './helpers/fake-payment-provider.js';
-import { removeTestOrg, signUpTestOrg, type TestOrg } from './helpers/test-org.js';
+import { addTestMember, removeTestOrg, signUpTestOrg, type TestOrg } from './helpers/test-org.js';
 
 const sent = vi.hoisted(() => [] as { to: string; subject: string }[]);
 vi.mock('../services/mailer.js', () => ({
@@ -211,5 +211,68 @@ describe('a renewal on a provider that is switched off', () => {
     await subscribeOn('beta', new Date(Date.now() - 3600_000));
     await runBillingCycle(db, new Date(), { orgId: org.orgId, retryDays: [1, 3], graceDays: 14 });
     expect(beta.charges).toHaveLength(1);
+  });
+});
+
+describe('the rest of the system respects a switched-off provider', () => {
+  it('charges nothing for added seats on a provider that is switched off', async () => {
+    await subscribeOn('beta', new Date(Date.now() + 10 * DAY));
+    const member = await addTestMember(org, 'providers-seat', 'space_operator');
+    await setting('disabled_payment_providers', 'beta');
+    try {
+      const outcome = await chargeForAddedSeats(db, org.orgId, new Date());
+      expect(outcome.ok).toBe(false);
+      expect(beta.charges).toHaveLength(0);
+    } finally {
+      await member.remove();
+    }
+  });
+
+  it('tells the customer to start a new payment, not to update the card, when the provider is off', async () => {
+    await subscribeOn('beta', new Date(Date.now() - 3600_000));
+    await setting('disabled_payment_providers', 'beta');
+    await runBillingCycle(db, new Date(), { orgId: org.orgId, retryDays: [1, 3], graceDays: 14 });
+    expect(sent.map((m) => m.subject)).toContain('Start a new payment to keep your plan');
+  });
+
+  it('does not open a card update page for a provider that is switched off', async () => {
+    await subscribeOn('beta', new Date(Date.now() + 10 * DAY));
+    await setting('disabled_payment_providers', 'beta');
+    await expect(startPaymentMethodUpdate(db, { orgId: org.orgId, returnUrl: 'http://x.test/' })).rejects.toThrow(
+      /no longer used/,
+    );
+  });
+
+  it('cannot be bypassed from the generic settings page', async () => {
+    for (const key of ['active_payment_provider', 'disabled_payment_providers']) {
+      const res = await asSuper('PATCH', `/admin/system-settings/${key}`, { value: 'beta' });
+      expect(res.status).toBe(400);
+    }
+    expect((await entry('alpha')).active).toBe(true);
+  });
+});
+
+describe('provider names and simultaneous changes', () => {
+  it('rejects a name that is malformed or not known, and saves nothing', async () => {
+    for (const name of ['alpha,beta', 'nope']) {
+      const res = await asSuper('PUT', `/admin/payment-providers/${encodeURIComponent(name)}/enabled`, {
+        enabled: false,
+        reason: 'x',
+      });
+      expect(res.status).toBe(400);
+    }
+    const row = await db.query.systemSettings.findFirst({
+      where: eq(systemSettings.key, 'disabled_payment_providers'),
+    });
+    expect(row?.value).toBe('');
+  });
+
+  it('never ends with the active provider switched off, whichever change lands first', async () => {
+    await Promise.all([
+      asSuper('PUT', '/admin/payment-providers/active', { provider: 'beta', reason: 'move' }),
+      asSuper('PUT', '/admin/payment-providers/beta/enabled', { enabled: false, reason: 'close' }),
+    ]);
+    const beta = await entry('beta');
+    expect(beta.active && !beta.enabled).toBe(false);
   });
 });
