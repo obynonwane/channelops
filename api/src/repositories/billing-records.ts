@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull, lt, lte, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, lt, lte, ne, sql } from 'drizzle-orm';
 import { billingCustomers, billingEvents, billingMethodUpdates, invoices, orgs, subscriptions } from '../db/index.js';
 import type { Db } from '../db/index.js';
 import type { Tx } from './credit-wallets.js';
@@ -256,7 +256,7 @@ export async function findOwedInvoice(db: Db | Tx, orgId: string): Promise<Invoi
         eq(invoices.orgId, orgId),
         eq(invoices.status, 'failed'),
         inArray(invoices.kind, ['renewal', 'seat_added']),
-        sql`NOT EXISTS (SELECT 1 FROM invoices later WHERE later.org_id = ${invoices.orgId} AND later.status = 'paid' AND later.created_at > ${invoices.createdAt})`,
+        sql`NOT EXISTS (SELECT 1 FROM invoices later WHERE later.org_id = ${invoices.orgId} AND later.status = 'paid' AND later.kind <> 'pack' AND later.created_at > ${invoices.createdAt})`,
       ),
     )
     .orderBy(desc(invoices.createdAt))
@@ -264,11 +264,18 @@ export async function findOwedInvoice(db: Db | Tx, orgId: string): Promise<Invoi
   return row;
 }
 
-export async function hasOpenInvoice(db: Db | Tx, orgId: string): Promise<boolean> {
+/** A pack payment and a subscription payment wait separately, so one never blocks the other. */
+export async function hasOpenInvoice(db: Db | Tx, orgId: string, scope: 'pack' | 'plan' = 'plan'): Promise<boolean> {
   const [row] = await db
     .select({ id: invoices.id })
     .from(invoices)
-    .where(and(eq(invoices.orgId, orgId), eq(invoices.status, 'open')))
+    .where(
+      and(
+        eq(invoices.orgId, orgId),
+        eq(invoices.status, 'open'),
+        scope === 'pack' ? eq(invoices.kind, 'pack') : ne(invoices.kind, 'pack'),
+      ),
+    )
     .limit(1);
   return row !== undefined;
 }

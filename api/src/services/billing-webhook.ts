@@ -51,7 +51,8 @@ async function applyPayment(
   if (event.type !== 'payment_succeeded' || invoice.status === 'paid') return;
   const paid = confirmedFor(invoice, event.reference, confirmed);
   if (!paid) return;
-  if (paid.method) await saveBillingCustomer(tx, { orgId: invoice.orgId, provider: provider.name, ...paid.method });
+  if (paid.method && invoice.kind !== 'pack')
+    await saveBillingCustomer(tx, { orgId: invoice.orgId, provider: provider.name, ...paid.method });
   await settlePaidInvoice(tx, invoice, event.providerPaymentId);
   if (
     invoice.kind === 'signup' &&
@@ -69,6 +70,7 @@ async function applyMethodSaved(
   event: Extract<PaymentEvent, { type: 'method_saved' }>,
 ): Promise<void> {
   const invoice = await findInvoiceByReference(tx, event.reference);
+  if (invoice?.kind === 'pack') return;
   const orgId = invoice?.orgId ?? (await findMethodUpdate(tx, event.reference))?.orgId;
   if (!orgId) return;
   await saveBillingCustomer(tx, {

@@ -36,6 +36,7 @@ const INVOICE_KIND: Record<string, string> = {
   signup: 'First payment',
   renewal: 'Renewal',
   seat_added: 'Extra seats',
+  pack: 'Credits',
 };
 
 const INVOICE_STATUS: Record<string, string> = {

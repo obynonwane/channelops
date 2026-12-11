@@ -2,7 +2,7 @@
 export class BillingError extends Error {
   constructor(
     message: string,
-    readonly status: 409 | 502 = 409,
+    readonly status: 404 | 409 | 502 = 409,
     readonly payInstead = false,
   ) {
     super(message);

@@ -25,6 +25,7 @@ import { getPricing, periodPriceCents } from './pricing.js';
 
 export { periodPriceCents };
 import { getProvider } from './payments/registry.js';
+import { grantPackCredits } from './credit-pack-grant.js';
 import { countSeats } from './seats.js';
 import type { Interval } from './pricing.js';
 
@@ -164,6 +165,8 @@ export async function settlePaidInvoice(tx: Tx, invoice: Invoice, providerPaymen
       periodEnd: addInterval(now, invoice.interval as Interval),
     });
     await markOrgPaid(tx, invoice.orgId, sub.periodEnd);
+  } else if (invoice.kind === 'pack') {
+    await grantPackCredits(tx, invoice, providerPaymentId);
   } else if (invoice.kind === 'renewal') {
     await updateSubscription(tx, invoice.orgId, {
       seats: invoice.seats,
