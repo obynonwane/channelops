@@ -6,6 +6,7 @@ import {
   listWalletsForOwner,
   lockOrCreateWallet,
   lockWallet,
+  setAllowancePeriod,
   setWalletBalances,
   type CreditWallet,
   type Tx,
@@ -175,4 +176,40 @@ export async function refundCredits(db: Db, options: RefundOptions): Promise<{ r
 
 function samePeriod(a: Date | null, b: Date | null): boolean {
   return (a?.getTime() ?? null) === (b?.getTime() ?? null);
+}
+
+export type AllowanceReset = Owner & { amount: number; period: { start: Date; end: Date }; now: Date };
+
+/**
+ * Starts a new allowance period for one wallet: what is left of the old allowance expires and the new amount is set.
+ * A wallet whose period has not ended is left alone, so running it twice in a period changes nothing.
+ */
+export async function resetAllowance(db: Db, options: AllowanceReset): Promise<'created' | 'reset' | 'unchanged'> {
+  return db.transaction(async (tx) => {
+    const wallet = await lockOrCreateWallet(tx, options);
+    const ends = wallet.allowancePeriodEnd;
+    if (ends && ends > options.now) return 'unchanged';
+    const rows: LedgerRow[] = [];
+    if (wallet.allowanceBalance > 0) {
+      const change = { bucket: 'allowance' as const, amount: -wallet.allowanceBalance, after: 0, periodEnd: ends };
+      rows.push(ledgerRow(wallet, change, { reason: 'allowance_expiry' }));
+    }
+    if (options.amount > 0) {
+      const change = {
+        bucket: 'allowance' as const,
+        amount: options.amount,
+        after: options.amount,
+        periodEnd: options.period.end,
+      };
+      rows.push(ledgerRow(wallet, change, { reason: 'allowance_reset' }));
+    }
+    await setWalletBalances(
+      tx,
+      { orgId: wallet.orgId, walletId: wallet.id },
+      { allowance: options.amount, topup: wallet.topupBalance },
+    );
+    await setAllowancePeriod(tx, { orgId: wallet.orgId, walletId: wallet.id }, options.period);
+    await appendLedgerRows(tx, rows);
+    return ends ? 'reset' : 'created';
+  });
 }

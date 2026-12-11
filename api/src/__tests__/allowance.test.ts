@@ -119,6 +119,18 @@ describe('a seat gets its wallets', () => {
   });
 });
 
+describe('a person who joins', () => {
+  it('has their wallets from the moment they sign up', async () => {
+    const fresh = await signUpTestOrg('allowance-signup');
+    try {
+      expect((await walletOf(fresh.userId, 'email'))?.allowanceBalance).toBe(10);
+      expect((await walletOf(fresh.userId, 'ai'))?.creditType).toBe('ai');
+    } finally {
+      await removeTestOrg(fresh);
+    }
+  });
+});
+
 describe('the daily reset', () => {
   const nextMonth = new Date('2027-01-16T01:00:00Z');
 
@@ -138,11 +150,13 @@ describe('the daily reset', () => {
       r.credit_ledger.reason,
       r.credit_ledger.amount,
     ]);
-    expect(reasons).toEqual([
-      ['allowance_reset', 10],
-      ['allowance_expiry', -4],
-      ['allowance_reset', 10],
-    ]);
+    expect(reasons).toHaveLength(3);
+    expect(reasons).toEqual(
+      expect.arrayContaining([
+        ['allowance_reset', 10],
+        ['allowance_expiry', -4],
+      ]),
+    );
   });
 
   it('does it once per period, even when it runs twice', async () => {

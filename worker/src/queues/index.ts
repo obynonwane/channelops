@@ -33,6 +33,7 @@ export const channelDispatchQueue = new Queue('channel-dispatch', { connection }
 export const ackPollQueue = new Queue('ack-poll', { connection });
 export const heldSendsQueue = new Queue('held-sends', { connection });
 export const billingRunQueue = new Queue('billing-run', { connection });
+export const allowanceResetQueue = new Queue('allowance-reset', { connection });
 
 // CRM sync — triggered manually or on schedule, one job per org per provider
 export const crmSyncQueue = new Queue('crm-sync', { connection });

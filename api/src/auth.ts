@@ -19,6 +19,7 @@ import { getAppName, getLogoUrl, getSystemSetting } from './db/lib/system-settin
 import { sendEmail } from './services/mailer.js';
 import { passwordResetEmail, welcomeEmail, verificationEmail } from './services/email-templates.js';
 import { webAppUrl } from './lib/web-url.js';
+import { startSeatAllowance } from './services/allowance.js';
 
 // Emails registered here skip the org-bootstrap hook.
 // The invite-accept route sets this before calling signUpEmail.
@@ -109,6 +110,7 @@ export async function bootstrapNewUser(
     // as a retriable error surfaces this case so the retry loop catches it.
     const committed = await db.query.users.findFirst({ where: eq(users.id, user.id) });
     if (!committed) throw new Error('[auth:bootstrap] commit appeared to succeed but row not found — retrying');
+    if (committed.orgId) await startSeatAllowance(db, committed.orgId, user.id);
   };
 
   let succeeded = false;
