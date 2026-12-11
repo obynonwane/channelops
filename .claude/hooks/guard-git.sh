@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# PreToolUse hook for the Bash tool. It stops the assistant from skipping three steps of the SDLC:
+# PreToolUse hook for the Bash tool. It stops the assistant from skipping four steps of the SDLC:
 #   - committing on a feat/, fix/, refactor/, chore/ or docs/ branch with no issue reference "(#N)" in the command
 #   - merging a pull request (the owner merges)
 #   - applying the no-test-needed label (the owner decides that)
+#   - pushing commits that the secret scan (gitleaks, with .gitleaks.toml) flags; CI runs the same scan after the push
 # It reads the tool input as JSON on stdin and exits 2 with a message to block. It matches on the command text, so it
 # guards against forgetting; it is not a security boundary. Anything it cannot parse passes.
 set -u
@@ -28,6 +29,19 @@ if at_command 'gh[[:space:]]' && printf '%s' "$command" | grep -Fq 'no-test-need
   # Only applying the label is blocked; a comment or PR body that names it is how the assistant asks the owner.
   if printf '%s' "$command" | grep -Eq '(--add-label|--label|[[:space:]]-l)[[:space:]=]+[^;&|]*no-test-needed|/labels'; then
     block "Blocked: only the owner applies the no-test-needed label. Say in the PR why no test is possible and ask the owner."
+  fi
+fi
+
+if at_command 'git([[:space:]]+-[Cc][[:space:]]+[^[:space:]]+)*[[:space:]]+push([[:space:]]|$)' && command -v gitleaks >/dev/null 2>&1; then
+  root="$(git rev-parse --show-toplevel 2>/dev/null || true)"
+  if [ -n "$root" ] && [ -f "$root/.gitleaks.toml" ]; then
+    range=""
+    git rev-parse --verify -q origin/main >/dev/null 2>&1 && range="origin/main..HEAD"
+    if ! found="$(cd "$root" && gitleaks detect --config .gitleaks.toml --no-banner --redact -v ${range:+--log-opts="$range"} 2>&1)"; then
+      found="$(printf '%s' "$found" | sed 's/\x1b\[[0-9;]*m//g' | grep -E '^(Finding|RuleID|File|Line|Commit):' | head -12)"
+      block "Blocked: the secret scan flags these commits, and CI would fail on them. If it is a fake test value, add its exact text to .gitleaks.toml; if it is real, remove it from the history.
+$found"
+    fi
   fi
 fi
 

@@ -365,6 +365,9 @@ cd worker && npm run typecheck
 ```
 Zero errors. Do not suppress errors with `as any` or `@ts-ignore`. Also run `npm run lint` and `npm run format:check` in each app you changed (`npm run format` fixes formatting);
 both must exit 0, and lint must not raise its `--max-warnings` ceiling.
+Before a push, the secret scan must pass: `gitleaks detect --config .gitleaks.toml --log-opts=origin/main..HEAD`. The git guard hook
+(`.claude/hooks/guard-git.sh`) runs it on every `git push` and blocks on a finding; CI runs the same scan. The scan cannot tell a fake value
+from a real one, and it can read a URL as a key: add the exact text of a fake fixture to `.gitleaks.toml`.
 
 ### 5. Tests pass
 ```
