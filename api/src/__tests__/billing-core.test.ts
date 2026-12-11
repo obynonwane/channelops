@@ -316,6 +316,27 @@ describe('payments that arrive by webhook', () => {
     });
   });
 
+  it('keeps the saved payment method that the confirming lookup reports, for a provider whose webhook does not carry it', async () => {
+    const invoice = await openSignup();
+    provider.recordPaid(invoice.reference, invoice.amountCents, 'pay_card', {
+      customerRef: 'buyer@example.com',
+      methodRef: 'tok_1',
+    });
+    await post([
+      {
+        type: 'payment_succeeded',
+        eventId: 'ev-card',
+        reference: invoice.reference,
+        providerPaymentId: 'pay_card',
+        amountCents: invoice.amountCents,
+      },
+    ]);
+    expect(await db.query.billingCustomers.findFirst({ where: eq(billingCustomers.orgId, org.orgId) })).toMatchObject({
+      customerRef: 'buyer@example.com',
+      methodRef: 'tok_1',
+    });
+  });
+
   it('refuses a webhook with a bad signature and changes nothing', async () => {
     const invoice = await openSignup();
     provider.recordPaid(invoice.reference, invoice.amountCents, 'pay_bad');

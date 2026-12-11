@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { InvalidSignatureError, type PaymentEvent, type PaymentProvider } from '../../services/payments/provider.js';
+import {
+  InvalidSignatureError,
+  MethodUpdateUnsupportedError,
+  type PaymentEvent,
+  type PaymentProvider,
+} from '../../services/payments/provider.js';
 
 export type ContractTarget = {
   provider: PaymentProvider;
@@ -11,7 +16,13 @@ export type ContractTarget = {
   signed: (events: PaymentEvent[]) => { rawBody: string; headers: Record<string, string> };
   /** Headers that do not carry a valid signature for this body. */
   unsigned: (rawBody: string) => Record<string, string>;
+  /** False when the provider authenticates with a shared secret that does not cover the body. Default true. */
+  bodyIsSigned?: boolean;
+  /** `unsupported` when the provider cannot save a new card without a payment. Default `supported`. */
+  methodUpdate?: 'supported' | 'unsupported';
 };
+
+const withoutEventId = (events: PaymentEvent[]) => events.map(({ eventId: _eventId, ...rest }) => rest);
 
 /** The tests every payment adapter must pass. Run it against the fake provider and against each real adapter with its HTTP mocked. */
 export function runProviderContract(label: string, make: () => ContractTarget): void {
@@ -64,15 +75,19 @@ export function runProviderContract(label: string, make: () => ContractTarget): 
       expect((await make().provider.lookupPayment('never-seen')).status).toBe('unknown');
     });
 
-    it('starts a payment method update', async () => {
+    it('starts a payment method update, or says in plain words that it cannot', async () => {
       const target = make();
       const { customerRef } = target.savedMethod();
-      const { url } = await target.provider.startMethodUpdate({
+      const start = target.provider.startMethodUpdate({
         reference: 'upd-1',
         customerRef,
         returnUrl: 'https://app.example.com/billing',
       });
-      expect(url).toMatch(/^https:\/\//);
+      if (target.methodUpdate === 'unsupported') {
+        await expect(start).rejects.toBeInstanceOf(MethodUpdateUnsupportedError);
+        return;
+      }
+      expect((await start).url).toMatch(/^https:\/\//);
     });
 
     it('refunds a payment it took', async () => {
@@ -98,7 +113,9 @@ export function runProviderContract(label: string, make: () => ContractTarget): 
         { type: 'payment_succeeded', eventId: 'e1', reference: 'inv-5', providerPaymentId: 'p1', amountCents: 1000 },
       ];
       const { rawBody, headers } = target.signed(events);
-      expect(target.provider.parseWebhook({ rawBody, headers })).toEqual(events);
+      const parsed = target.provider.parseWebhook({ rawBody, headers });
+      expect(withoutEventId(parsed)).toEqual(withoutEventId(events));
+      expect(parsed.every((e) => e.eventId.length > 0)).toBe(true);
     });
 
     it('refuses a webhook whose signature is wrong or missing', () => {
@@ -112,6 +129,7 @@ export function runProviderContract(label: string, make: () => ContractTarget): 
 
     it('refuses a webhook whose body was changed after it was signed', () => {
       const target = make();
+      if (target.bodyIsSigned === false) return;
       const { rawBody, headers } = target.signed([
         { type: 'payment_failed', eventId: 'e2', reference: 'inv-6', reason: 'declined' },
       ]);
