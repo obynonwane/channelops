@@ -65,6 +65,8 @@ export const auth = {
 
 export type Announcement = {
   id: string;
+  /** Whether the caller may send, cancel and correct in the announcement's space. Absent from older api builds. */
+  canOperate?: boolean;
   title: string;
   source: string;
   status: string;

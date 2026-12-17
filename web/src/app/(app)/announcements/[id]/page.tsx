@@ -21,6 +21,7 @@ import { deliveryStatusLabel, isFailedDelivery } from '../../../../lib/delivery-
 import Markdown from '../../../../components/Markdown';
 import { useRefreshWhile } from '../../../../lib/use-refresh-while';
 import DeliveryRetryButton from '../../../../components/DeliveryRetryButton';
+import { operatorGate } from '../../../../lib/operator-gate';
 
 const BANNER_COLOURS = {
   success: {
@@ -409,7 +410,8 @@ export default function AnnouncementDetailPage() {
             {ann.status === 'approved' && (
               <button
                 onClick={handleCancel}
-                disabled={cancelling}
+                disabled={cancelling || operatorGate(ann).disabled}
+                title={operatorGate(ann).title}
                 className="text-sm px-4 py-2 rounded-lg text-red-600 hover:text-red-700 transition-colors disabled:opacity-50"
                 style={{ border: '1px solid rgba(248,113,113,0.3)' }}
               >
@@ -422,8 +424,12 @@ export default function AnnouncementDetailPage() {
                   setCorrectionSource(ann.source ?? '');
                   setShowCorrectionModal(true);
                 }}
-                className="text-sm px-4 py-2 rounded-lg transition-colors"
-                title="Slack, Telegram and other chats are edited in place. A long Telegram message is corrected by sending a new message."
+                className="text-sm px-4 py-2 rounded-lg transition-colors disabled:opacity-50"
+                disabled={operatorGate(ann).disabled}
+                title={
+                  operatorGate(ann).title ??
+                  'Slack, Telegram and other chats are edited in place. A long Telegram message is corrected by sending a new message.'
+                }
                 style={{
                   border: '1px solid var(--color-brand)',
                   color: 'var(--color-brand)',
@@ -750,7 +756,8 @@ export default function AnnouncementDetailPage() {
             </div>
             <button
               onClick={handleRetrySms}
-              disabled={retryingSms}
+              disabled={retryingSms || operatorGate(ann).disabled}
+              title={operatorGate(ann).title}
               style={{
                 padding: '8px 16px',
                 borderRadius: 8,
