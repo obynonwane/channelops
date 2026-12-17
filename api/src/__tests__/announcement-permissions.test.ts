@@ -20,7 +20,7 @@ const read = async (call: TestOrg['call']) => {
 
 beforeAll(async () => {
   org = await signUpTestOrg('perm-owner');
-  for (const role of ['space_operator', 'space_drafter', 'space_viewer'] as const) {
+  for (const role of ['space_admin', 'space_operator', 'space_drafter', 'space_viewer'] as const) {
     members[role] = await addTestMember(org, `perm-${role}`, role);
   }
   const created = await org.call('POST', '/api/announcements', {
@@ -37,8 +37,9 @@ afterAll(async () => {
 });
 
 describe('GET /api/announcements/:id', () => {
-  it('says the owner and a space operator may send in the space', async () => {
+  it('says the owner, a space admin and a space operator may send in the space', async () => {
     expect((await read(org.call)).canOperate).toBe(true);
+    expect((await read(members['space_admin']!.call)).canOperate).toBe(true);
     expect((await read(members['space_operator']!.call)).canOperate).toBe(true);
   });
 
