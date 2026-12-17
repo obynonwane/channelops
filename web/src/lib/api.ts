@@ -1371,7 +1371,7 @@ export const analytics = {
 
   links: (spaceId?: string) =>
     req<{
-      topLinks: { shortCode: string; originalUrl: string; clicks: number; uniquePartners: number }[];
+      topLinks: { announcementId: string; originalUrl: string; clicks: number; uniquePartners: number }[];
       totalClicks: number;
       clickToAckRate: number;
     }>(`/api/analytics/links${spaceId ? `?spaceId=${spaceId}` : ''}`),

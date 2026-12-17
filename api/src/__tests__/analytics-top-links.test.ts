@@ -18,7 +18,7 @@ vi.mock('../queues.js', () => ({
   correctionQueue: { add: vi.fn() },
 }));
 
-const URL = 'https://docs.example.com/guide';
+const LINK_URL = 'https://docs.example.com/guide';
 let org: TestOrg;
 
 async function addLink(connectionId: string, name: string, announcementId: string, clickCount: number) {
@@ -35,7 +35,7 @@ async function addLink(connectionId: string, name: string, announcementId: strin
     announcementId,
     channelId: channel!.id,
     partnerId: partner!.id,
-    originalUrl: URL,
+    originalUrl: LINK_URL,
     shortCode: `${name}-${Date.now()}`,
     clickCount,
   });
@@ -52,6 +52,11 @@ beforeAll(async () => {
     .insert(announcements)
     .values({ orgId: org.orgId, spaceId: org.spaceId, title: 'Links', source: 'Hi', createdBy: org.userId })
     .returning();
+  const [later] = await db
+    .insert(announcements)
+    .values({ orgId: org.orgId, spaceId: org.spaceId, title: 'Later', source: 'Hi', createdBy: org.userId })
+    .returning();
+  await addLink(connection!.id, 'gamma', later!.id, 5);
   await addLink(connection!.id, 'alpha', announcement!.id, 3);
   await addLink(connection!.id, 'beta', announcement!.id, 4);
 });
@@ -61,14 +66,16 @@ afterAll(async () => {
 });
 
 describe('GET /api/analytics/links', () => {
-  it('shows an address once, with the clicks of every channel and each partner counted', async () => {
+  it('shows an address once per announcement, with the clicks and partners of every channel added up', async () => {
     const res = await org.call('GET', '/api/analytics/links');
     const body = (await res.json()) as {
       topLinks: { originalUrl: string; clicks: number; uniquePartners: number }[];
       totalClicks: number;
     };
-    expect(body.topLinks).toHaveLength(1);
-    expect(body.topLinks[0]).toMatchObject({ originalUrl: URL, clicks: 7, uniquePartners: 2 });
-    expect(body.totalClicks).toBe(7);
+    expect(body.topLinks.map((l) => [l.originalUrl, l.clicks, l.uniquePartners])).toEqual([
+      [LINK_URL, 7, 2],
+      [LINK_URL, 5, 1],
+    ]);
+    expect(body.totalClicks).toBe(12);
   });
 });
