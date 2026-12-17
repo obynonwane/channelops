@@ -1,4 +1,6 @@
+import type { Db } from '../db/index.js';
 import { decryptSecret, encryptSecret } from '../lib/encrypt.js';
+import { listPlainTextEins, replacePlainTextEin } from '../repositories/sms-registrations.js';
 
 const PLAIN_EIN = /^\d{2}-\d{7}$/;
 
@@ -20,4 +22,13 @@ function einLast4(stored: string | null | undefined): string | null {
 export function toPublicRegistration<T extends { ein?: string | null }>(registration: T) {
   const { ein, ...rest } = registration;
   return { ...rest, einLast4: einLast4(ein) };
+}
+
+/** Encrypts every EIN saved before EINs were encrypted. Safe to run again; returns how many rows it changed. */
+export async function encryptPlainTextEins(db: Db): Promise<number> {
+  let changed = 0;
+  for (const row of await listPlainTextEins(db)) {
+    if (row.ein && (await replacePlainTextEin(db, row.id, row.ein, encryptEin(row.ein)))) changed += 1;
+  }
+  return changed;
 }

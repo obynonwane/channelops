@@ -132,6 +132,10 @@ and the web domain (`app.channelops.gatrevo.com`) is the one hostname where the 
 Locally the API applies pending ones on start. On the server the `migrate` container does it first.
 By hand: `docker compose run --rm migrate`.
 
+**EINs saved before they were encrypted.** Rows in `sms_registrations` written before the release that encrypts the EIN hold it as plain text.
+Once that release runs with `BYOK_ENCRYPTION_KEY` set, encrypt them once per environment: `docker compose run --rm api node dist/db/encrypt-sms-eins.js`
+(locally `npm run encrypt-sms-eins` in `api/`). It is safe to run again. Do not change `BYOK_ENCRYPTION_KEY` afterwards without re-saving them.
+
 **First deploy on your existing database.** Three migrations were added so a fresh database can be built from migrations alone:
 `0042_ensure_max_email_contacts`, `0054_legacy_max_email_contacts_cleanup`, `0055_restore_email_monthly_cap`.
 On a database that already has those columns they do nothing.
