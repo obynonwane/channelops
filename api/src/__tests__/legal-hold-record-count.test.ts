@@ -7,7 +7,7 @@ import { describe, it, expect, beforeAll, beforeEach, afterAll, vi } from 'vites
 import { eq } from 'drizzle-orm';
 import { getDb } from '../database.js';
 import { legalHolds } from '../db/index.js';
-import { signUpTestOrg, removeTestOrg, type TestOrg } from './helpers/test-org.js';
+import { signUpTestOrg, removeTestOrg, createTestPartner, type TestOrg } from './helpers/test-org.js';
 
 vi.mock('../queues.js', () => ({
   announcementQueue: { add: vi.fn() },
@@ -40,15 +40,15 @@ afterAll(async () => {
 
 describe('legal hold record count', () => {
   it('counts an item once however many times it is added', async () => {
-    const itemId = crypto.randomUUID();
+    const itemId = await createTestPartner(org);
     expect((await addItem(itemId)).status).toBe(201);
     expect((await addItem(itemId)).status).toBe(201);
     expect(await recordCount()).toBe(1);
   });
 
   it('counts each different item', async () => {
-    expect((await addItem(crypto.randomUUID())).status).toBe(201);
-    expect((await addItem(crypto.randomUUID())).status).toBe(201);
+    expect((await addItem(await createTestPartner(org))).status).toBe(201);
+    expect((await addItem(await createTestPartner(org))).status).toBe(201);
     expect(await recordCount()).toBe(2);
   });
 });
