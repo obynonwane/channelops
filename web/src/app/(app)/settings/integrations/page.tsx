@@ -6,6 +6,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { connectors, managedBots, type ManagedBotRequest, type TelegramChannelSummary } from '../../../../lib/api';
 import { TelegramAddByChatId } from './telegram-add-by-chat-id';
+import { SelfHostedChatModal } from './self-hosted-chat-modal';
 
 async function connectWhatsApp(accountSid: string, authToken: string): Promise<void> {
   await connectors.whatsapp.connect({ accountSid, authToken });
@@ -45,6 +46,7 @@ const PLATFORM_ICON: Record<string, string> = {
   line: 'L',
   viber: 'V',
   mattermost: 'MM',
+  rocketchat: 'RC',
 };
 
 const PLATFORM_COLOR: Record<string, string> = {
@@ -59,6 +61,7 @@ const PLATFORM_COLOR: Record<string, string> = {
   line: '#06C755',
   viber: '#7360F2',
   mattermost: '#0058CC',
+  rocketchat: '#F5455C',
 };
 
 export default function IntegrationsPage() {
@@ -72,6 +75,7 @@ export default function IntegrationsPage() {
   const [discordConns, setDiscordConns] = useState<Connection[]>([]);
   const [emailConns, setEmailConns] = useState<Connection[]>([]);
   const [mattermostConns, setMattermostConns] = useState<Connection[]>([]);
+  const [rocketchatConns, setRocketchatConns] = useState<Connection[]>([]);
   const [teamsConns, setTeamsConns] = useState<Connection[]>([]);
   const [googleChatConns, setGoogleChatConns] = useState<Connection[]>([]);
   const [lineConns, setLineConns] = useState<Connection[]>([]);
@@ -93,12 +97,8 @@ export default function IntegrationsPage() {
   const [slackAdminSending, setSlackAdminSending] = useState(false);
   const [slackAdminMsg, setSlackAdminMsg] = useState('');
 
-  // Mattermost connect modal
-  const [mmModal, setMmModal] = useState(false);
-  const [mmWebhookUrl, setMmWebhookUrl] = useState('');
-  const [mmChannelName, setMmChannelName] = useState('');
-  const [mmConnecting, setMmConnecting] = useState(false);
-  const [mmError, setMmError] = useState('');
+  // Mattermost and Rocket.Chat connect modal
+  const [selfHostedModal, setSelfHostedModal] = useState<'mattermost' | 'rocketchat' | null>(null);
 
   // Teams connect modal
   const [teamsModal, setTeamsModal] = useState(false);
@@ -224,6 +224,10 @@ export default function IntegrationsPage() {
     connectors.mattermost
       .connections()
       .then((r) => setMattermostConns(r.connections as Connection[]))
+      .catch(() => {});
+    connectors.rocketchat
+      .connections()
+      .then((r) => setRocketchatConns(r.connections as Connection[]))
       .catch(() => {});
     connectors.teams
       .connections()
@@ -517,23 +521,6 @@ export default function IntegrationsPage() {
       setDiscordWebhookError(err instanceof Error ? err.message : 'Connection failed');
     } finally {
       setDiscordWebhookConnecting(false);
-    }
-  }
-
-  async function connectMattermost() {
-    if (!mmWebhookUrl.trim() || !mmChannelName.trim()) return;
-    setMmConnecting(true);
-    setMmError('');
-    try {
-      await connectors.mattermost.connect({ webhookUrl: mmWebhookUrl.trim(), channelName: mmChannelName.trim() });
-      setMmModal(false);
-      setMmWebhookUrl('');
-      setMmChannelName('');
-      refreshConnections();
-    } catch (err) {
-      setMmError(err instanceof Error ? err.message : 'Connection failed');
-    } finally {
-      setMmConnecting(false);
     }
   }
 
@@ -1476,10 +1463,20 @@ export default function IntegrationsPage() {
         <WebhookPlatformCard
           id="mattermost"
           name="Mattermost"
-          desc="Self-hosted Mattermost via incoming webhook URL."
+          desc="Self-hosted Mattermost, with a bot account."
           connections={mattermostConns}
-          onConnect={() => setMmModal(true)}
+          onConnect={() => setSelfHostedModal('mattermost')}
           onDisconnect={connectors.mattermost.disconnect}
+          onRefresh={refreshConnections}
+        />
+        {/* Rocket.Chat */}
+        <WebhookPlatformCard
+          id="rocketchat"
+          name="Rocket.Chat"
+          desc="Self-hosted Rocket.Chat, with a bot user."
+          connections={rocketchatConns}
+          onConnect={() => setSelfHostedModal('rocketchat')}
+          onDisconnect={connectors.rocketchat.disconnect}
           onRefresh={refreshConnections}
         />
         {/* Line */}
@@ -1673,45 +1670,12 @@ export default function IntegrationsPage() {
         </div>
       )}
 
-      {/* Mattermost connect modal */}
-      {mmModal && (
-        <ConnectModal title="Connect Mattermost" onClose={() => setMmModal(false)}>
-          <p className="text-slate-600 text-sm mb-5">
-            Create an Incoming Webhook in your Mattermost workspace under{' '}
-            <strong className="text-slate-900">Integrations → Incoming Webhooks</strong>, then paste the URL here.
-          </p>
-          <div className="space-y-4">
-            <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1.5">Incoming notification URL</label>
-              <input
-                type="url"
-                value={mmWebhookUrl}
-                onChange={(e) => setMmWebhookUrl(e.target.value)}
-                placeholder="https://mattermost.example.com/hooks/..."
-                className={inputCls}
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1.5">
-                Channel name (for your reference)
-              </label>
-              <input
-                type="text"
-                value={mmChannelName}
-                onChange={(e) => setMmChannelName(e.target.value)}
-                placeholder="e.g. #partner-updates"
-                className={inputCls}
-              />
-            </div>
-            {mmError && <p className="text-red-600 text-sm">{mmError}</p>}
-            <ModalActions
-              onCancel={() => setMmModal(false)}
-              onConfirm={connectMattermost}
-              loading={mmConnecting}
-              disabled={!mmWebhookUrl || !mmChannelName}
-            />
-          </div>
-        </ConnectModal>
+      {selfHostedModal && (
+        <SelfHostedChatModal
+          platform={selfHostedModal}
+          onClose={() => setSelfHostedModal(null)}
+          onConnected={refreshConnections}
+        />
       )}
 
       {/* Teams admin consent success banner */}
