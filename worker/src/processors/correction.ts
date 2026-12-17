@@ -30,7 +30,7 @@ import {
 } from '../lib/telegram-edit.js';
 import { sanitizeTelegramHtml, telegramHeading } from '../lib/telegram-text.js';
 import { sendTelegramMessage } from '../senders/telegram.js';
-import { recordDeadChannel } from '../lib/channel-disconnect.js';
+import { noteDeadChannel } from '../lib/channel-disconnect.js';
 
 export type CorrectionJob = {
   correctionId: string;
@@ -163,7 +163,7 @@ export async function processCorrection(data: CorrectionJob): Promise<void> {
       else if (outcome === 'follow_up') followUpCount++;
     } catch (err) {
       console.error(`Correction dispatch failed for channel ${channel.id}:`, err);
-      await recordDeadChannel(db, channel, err);
+      await noteDeadChannel(db, channel, err);
       // Continue to other channels — partial failures are acceptable
     }
   }

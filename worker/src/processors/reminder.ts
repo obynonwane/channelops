@@ -16,7 +16,7 @@ import { sendTelegramMessage } from '../senders/telegram.js';
 import { orgIsReadOnly } from '../lib/read-only.js';
 import { connectionToken } from '../lib/telegram-token.js';
 import { sendDiscordMessage } from '../senders/discord.js';
-import { recordDeadChannel } from '../lib/channel-disconnect.js';
+import { noteDeadChannel } from '../lib/channel-disconnect.js';
 
 export type ReminderJob = {
   reminderId: string;
@@ -92,7 +92,7 @@ export async function processReminder(data: ReminderJob): Promise<void> {
     } catch (err) {
       // Log and continue — don't fail the whole job for one channel.
       console.error(`[reminders] failed to send to channel ${ch.id}:`, err);
-      await recordDeadChannel(db, ch, err);
+      await noteDeadChannel(db, ch, err);
     }
   }
 

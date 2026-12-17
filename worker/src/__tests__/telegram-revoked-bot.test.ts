@@ -12,11 +12,9 @@ const state = vi.hoisted(() => ({
   updates: [] as unknown[],
   inserts: [] as unknown[],
   siblings: [] as { id: string; env: string }[],
+  channelEnv: 'live',
 }));
-const { recordDeadChannel, sendTelegramMessage } = vi.hoisted(() => ({
-  recordDeadChannel: vi.fn(),
-  sendTelegramMessage: vi.fn(),
-}));
+const { sendTelegramMessage } = vi.hoisted(() => ({ sendTelegramMessage: vi.fn() }));
 
 const channel = {
   id: 'c1',
@@ -24,7 +22,9 @@ const channel = {
   name: 'Ops',
   platform: 'telegram',
   externalId: '-100',
-  env: 'live',
+  get env() {
+    return state.channelEnv;
+  },
   platformConnectionId: 'pc1',
   partnerId: 'p1',
 };
@@ -80,10 +80,6 @@ vi.mock('../db/index.js', () => ({
   announcementAcks: {},
   decryptSecret: (v: string) => v.replace(/^enc:/, ''),
 }));
-vi.mock('../lib/channel-disconnect.js', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  recordDeadChannel,
-}));
 vi.mock('../lib/emit-webhook.js', () => ({ emitWebhookEvent: vi.fn().mockResolvedValue(undefined) }));
 vi.mock('../lib/notify-org.js', () => ({ notifyOrgAdmins: vi.fn().mockResolvedValue(undefined) }));
 vi.mock('../lib/read-only.js', () => ({ orgIsReadOnly: async () => false }));
@@ -119,8 +115,8 @@ beforeEach(() => {
   state.updates.length = 0;
   state.inserts.length = 0;
   state.siblings = [];
+  state.channelEnv = 'live';
   state.connectionMeta = { token: 'enc:OWN' };
-  recordDeadChannel.mockResolvedValue(true);
   sendTelegramMessage.mockRejectedValue(revoked());
   mockFetch.mockReset();
 });
@@ -139,7 +135,16 @@ describe('a reminder', () => {
   it('records a dead channel instead of only logging it', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     await processReminder({ reminderId: 'r1' });
-    expect(recordDeadChannel).toHaveBeenCalledWith(expect.anything(), channel, expect.any(DeadChannelError));
+    expect(connectionUpdates()).toHaveLength(1);
+  });
+});
+
+describe('a test channel', () => {
+  it('is not recorded as dead by a reminder, since no health check brings it back', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    state.channelEnv = 'test';
+    await processReminder({ reminderId: 'r1' });
+    expect(connectionUpdates()).toHaveLength(0);
   });
 });
 
@@ -147,7 +152,7 @@ describe('a correction', () => {
   it('records a dead channel instead of only logging it', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     await processCorrection({ correctionId: 'k1' });
-    expect(recordDeadChannel).toHaveBeenCalledWith(expect.anything(), channel, expect.any(DeadChannelError));
+    expect(connectionUpdates()).toHaveLength(1);
   });
 });
 
@@ -163,7 +168,7 @@ describe('recordDeadChannel', () => {
   it('does not revoke a connection that is the shared bot, which is ours', async () => {
     state.connectionMeta = { sharedBot: true };
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    expect(await realRecordDeadChannel(await db(), channel, revoked())).toBe(false);
+    expect(await realRecordDeadChannel(await db(), channel, revoked())).toBe(true);
     expect(connectionUpdates()).toHaveLength(0);
     expect(disconnectedRows()).toHaveLength(0);
   });
@@ -175,8 +180,6 @@ describe('recordDeadChannel', () => {
 });
 
 describe('the health check', () => {
-  beforeEach(() => recordDeadChannel.mockImplementation(realRecordDeadChannel));
-
   it('marks an own bot revoked, and its channel disconnected, when Telegram rejects the token', async () => {
     mockFetch.mockResolvedValue(answer(401, { ok: false, error_code: 401, description: 'Unauthorized' }));
     await processChannelHealth({ channelId: 'c1' });
@@ -197,5 +200,6 @@ describe('the health check', () => {
     mockFetch.mockRejectedValue(new Error('network down'));
     await processChannelHealth({ channelId: 'c1' });
     expect(disconnectedRows()).toHaveLength(0);
+    expect(state.inserts).toHaveLength(0);
   });
 });

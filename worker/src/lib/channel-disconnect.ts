@@ -76,7 +76,7 @@ async function markSiblingsDisconnected(db: Db, channel: DisconnectedChannel): P
 /**
  * Acts on an error that says the channel is gone: it is marked disconnected, and when the connection's token is the
  * problem the connection is marked revoked and so are its other live channels. The shared bot belongs to us, so its
- * rejected token revokes nothing. Returns true when the channel is gone.
+ * rejected token revokes nothing, and the send still counts as dead. Returns true for any dead-channel error.
  */
 export async function recordDeadChannel(db: Db, channel: DisconnectedChannel, err: unknown): Promise<boolean> {
   if (!isDeadChannel(err)) return false;
@@ -87,7 +87,7 @@ export async function recordDeadChannel(db: Db, channel: DisconnectedChannel, er
     });
     if ((connection?.meta as Record<string, unknown> | null)?.['sharedBot'] === true) {
       console.error('[channel-disconnect] the shared bot token was rejected:', err.message);
-      return false;
+      return true;
     }
     await db
       .update(platformConnections)
@@ -118,4 +118,16 @@ export async function recordFailedSend(
     .set({ status: 'failed', error: err instanceof Error ? err.message : String(err) })
     .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channel.id)));
   return recordDeadChannel(db, channel, err);
+}
+
+/** For jobs that send on their own schedule: a live channel found dead is recorded, and a failure to record never stops the job. */
+export async function noteDeadChannel(
+  db: Db,
+  channel: DisconnectedChannel & { env: string },
+  err: unknown,
+): Promise<void> {
+  if (channel.env !== 'live') return;
+  await recordDeadChannel(db, channel, err).catch((recordErr: unknown) =>
+    console.error('[channel-disconnect] could not record the dead channel:', recordErr),
+  );
 }

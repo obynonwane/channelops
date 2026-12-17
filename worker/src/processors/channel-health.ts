@@ -47,7 +47,10 @@ export async function processChannelHealth(data: ChannelHealthJob): Promise<void
       const own = telegramBotToken(meta);
       const { decryptSecret } = await import('../db/index.js');
       const botToken = own ? decryptSecret(own) : (process.env['TELEGRAM_BOT_TOKEN'] ?? '');
-      if ((await checkTelegramBot(botToken)) === 'revoked') {
+      const bot = await checkTelegramBot(botToken);
+      if (bot === 'unknown') return;
+      if (bot === 'revoked') {
+        // A rejected shared token is ours to fix: the channels keep their last state rather than all turning disconnected.
         if (own) {
           await recordDeadChannel(
             db,
