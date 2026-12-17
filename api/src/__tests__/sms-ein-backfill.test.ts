@@ -32,7 +32,7 @@ afterAll(async () => {
 
 describe('encryptPlainTextEins', () => {
   it('encrypts a plain-text EIN so it can be read back with the key', async () => {
-    expect(await encryptPlainTextEins(getDb())).toBeGreaterThanOrEqual(1);
+    expect(await encryptPlainTextEins(getDb(), org.orgId)).toBe(1);
     const value = (await stored()) ?? '';
     expect(value).not.toContain('12-3456789');
     expect(decryptSecret(value)).toBe('12-3456789');
@@ -40,7 +40,7 @@ describe('encryptPlainTextEins', () => {
 
   it('changes nothing the second time', async () => {
     const before = await stored();
-    expect(await encryptPlainTextEins(getDb())).toBe(0);
+    expect(await encryptPlainTextEins(getDb(), org.orgId)).toBe(0);
     expect(await stored()).toBe(before);
   });
 });
