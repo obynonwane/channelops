@@ -368,6 +368,10 @@ app.post('/webhooks/teams', async (c) => {
 
   const activityType = activity['type'];
 
+  if (botSecret && !signed && activityType !== 'invoke') {
+    return c.json({ error: 'Missing HMAC signature' }, 401);
+  }
+
   // Ack card button action (invoke) — Teams sends "invoke" for Adaptive Card actions
   if (activityType === 'invoke') {
     // A tap is believed only when it is signed: it names the channel it came from.
