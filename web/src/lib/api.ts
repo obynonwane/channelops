@@ -5,6 +5,15 @@
 
 const BASE = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
 
+/** The API answers a failed input check with an object, not text: show its first reason, or a plain sentence. */
+function errorMessage(error: unknown, status: number): string {
+  if (typeof error === 'string') return error;
+  const issues = (error as { issues?: { message?: unknown }[] } | undefined)?.issues;
+  const reason = issues?.[0]?.message;
+  if (typeof reason === 'string') return reason;
+  return error ? 'Some details are not valid. Please check them and try again.' : `HTTP ${status}`;
+}
+
 export async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {
     ...init,
@@ -24,7 +33,7 @@ export async function req<T>(path: string, init?: RequestInit): Promise<T> {
       return new Promise(() => {}) as Promise<T>;
     }
     const body = await res.json().catch(() => ({ error: res.statusText }));
-    throw new Error((body as { error?: string }).error ?? `HTTP ${res.status}`);
+    throw new Error(errorMessage((body as { error?: unknown }).error, res.status));
   }
 
   return res.json() as Promise<T>;

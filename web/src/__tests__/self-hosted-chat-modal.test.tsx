@@ -18,7 +18,10 @@ beforeEach(() => {
   connectMattermost.mockResolvedValue({ connectionId: 'c1', webhookSecret: 'secret-mm-123' });
   connectRocketchat.mockResolvedValue({ connectionId: 'c2', webhookSecret: 'secret-rc-456' });
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe('SelfHostedChatModal', () => {
   it('sends the fields the Mattermost route expects, then shows the secret once with the setup steps', async () => {
@@ -75,7 +78,6 @@ describe('SelfHostedChatModal', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(onConnected).toHaveBeenCalledTimes(1);
     expect(onClose).toHaveBeenCalledTimes(1);
-    vi.unstubAllGlobals();
   });
 
   it('shows the reason and keeps the form when the connection fails', async () => {
@@ -88,5 +90,28 @@ describe('SelfHostedChatModal', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
     expect(await screen.findByText('Could not reach that server')).toBeTruthy();
     expect((screen.getByLabelText('Bot token') as HTMLInputElement).value).toBe('tok');
+  });
+
+  it('asks for an address that starts with https:// before sending anything', async () => {
+    render(<SelfHostedChatModal platform="mattermost" onClose={vi.fn()} onConnected={vi.fn()} />);
+    fill('Server address', 'chat.acme.com');
+    fill('Bot token', 'tok');
+    fill('Channel ID', 'abc123');
+    fill('Channel name', 'partners');
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    expect(await screen.findByText(/must start with https/)).toBeTruthy();
+    expect(connectMattermost).not.toHaveBeenCalled();
+  });
+
+  it('tells the person when the secret could not be copied', async () => {
+    vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn().mockRejectedValue(new Error('denied')) } });
+    render(<SelfHostedChatModal platform="mattermost" onClose={vi.fn()} onConnected={vi.fn()} />);
+    fill('Server address', 'https://chat.acme.com');
+    fill('Bot token', 'tok');
+    fill('Channel ID', 'abc123');
+    fill('Channel name', 'partners');
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Copy secret' }));
+    expect(await screen.findByText(/could not copy it/)).toBeTruthy();
   });
 });

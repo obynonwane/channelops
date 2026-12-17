@@ -50,6 +50,7 @@ const buttonCls = 'flex-1 py-2 rounded-lg text-sm border border-slate-300 text-s
 
 function SecretStep({ platform, secret, onDone }: { platform: Platform; secret: string; onDone: () => void }) {
   const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
   const { steps, hook } = PLATFORMS[platform];
   return (
     <div className="space-y-4 text-sm text-slate-600">
@@ -59,15 +60,22 @@ function SecretStep({ platform, secret, onDone }: { platform: Platform; secret: 
         <li>
           Set the callback address to <code className="text-slate-900 break-all">{`${API_URL}/webhooks/${hook}`}</code>
         </li>
-        <li>Paste the secret below into the webhook&apos;s token field.</li>
+        <li>Paste the secret code below into the token field of that webhook.</li>
       </ol>
       <div className="rounded-lg p-3 bg-slate-50 border border-slate-200">
-        <p className="text-xs text-slate-500 mb-1">Webhook secret. It is shown only once, so copy it now.</p>
-        <code className="text-slate-900 break-all">{secret}</code>
+        <p className="text-xs text-slate-500 mb-1">Secret code. It is shown only once, so copy it now.</p>
+        <code className="text-slate-900 break-all select-all">{secret}</code>
       </div>
+      {copyFailed && <p className="text-red-600">We could not copy it. Select the secret above and copy it by hand.</p>}
       <div className="flex gap-3">
         <button
-          onClick={() => void navigator.clipboard.writeText(secret).then(() => setCopied(true))}
+          onClick={() => {
+            const copy = navigator.clipboard?.writeText(secret) ?? Promise.reject(new Error('no clipboard'));
+            copy.then(
+              () => setCopied(true),
+              () => setCopyFailed(true),
+            );
+          }}
           className={buttonCls}
         >
           {copied ? 'Copied' : 'Copy secret'}
@@ -97,8 +105,12 @@ export function SelfHostedChatModal({
   const ready = fields.every(({ key }) => (values[key] ?? '').trim());
 
   async function connect() {
-    setBusy(true);
     setError('');
+    if (!/^https?:\/\/\S+$/.test((values['serverUrl'] ?? '').trim())) {
+      setError('The server address must start with https://, for example https://chat.example.com');
+      return;
+    }
+    setBusy(true);
     const body = Object.fromEntries(fields.map(({ key }) => [key, (values[key] ?? '').trim()]));
     try {
       const result =
@@ -134,7 +146,13 @@ export function SelfHostedChatModal({
         {secret ? (
           <SecretStep platform={platform} secret={secret} onDone={finish} />
         ) : (
-          <div className="space-y-4">
+          <form
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (ready && !busy) void connect();
+            }}
+          >
             {fields.map(({ key, label, secret: hidden, hint }) => (
               <label key={key} className="block text-xs font-medium text-slate-600">
                 {label}
@@ -149,18 +167,18 @@ export function SelfHostedChatModal({
             ))}
             {error && <p className="text-red-600 text-sm">{error}</p>}
             <div className="flex gap-3 pt-2">
-              <button onClick={onClose} className={buttonCls}>
+              <button type="button" onClick={onClose} className={buttonCls}>
                 Cancel
               </button>
               <button
-                onClick={() => void connect()}
+                type="submit"
                 disabled={busy || !ready}
                 className="flex-1 primary-btn py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-50"
               >
                 {busy ? 'Connecting…' : 'Connect'}
               </button>
             </div>
-          </div>
+          </form>
         )}
       </div>
     </div>
