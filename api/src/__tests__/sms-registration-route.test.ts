@@ -11,10 +11,10 @@ let orgRole: string | null = 'org_admin';
 vi.mock('../database.js', () => ({ getDb: () => ({ select, insert, update }) }));
 vi.mock('../lib/trial-pause.js', () => ({ pauseTrial }));
 vi.mock('../middleware/org-context.js', () => ({
-  orgContext: async (c: { set: (k: string, v: string) => void }, next: () => Promise<void>) => {
+  orgContext: async (c: { set: (k: string, v: unknown) => void }, next: () => Promise<void>) => {
     c.set('orgId', 'org-1');
     c.set('userId', 'user-1');
-    (c as unknown as { set: (k: string, v: unknown) => void }).set('orgRole', orgRole);
+    c.set('orgRole', orgRole);
     await next();
   },
 }));
@@ -112,6 +112,16 @@ describe('who may register', () => {
 });
 
 describe('POST /brand', () => {
+  it('answers 503 and does not call Twilio when secure storage is not set up', async () => {
+    vi.stubEnv('BYOK_ENCRYPTION_KEY', '');
+    select.mockReturnValueOnce(chain([{ id: 'org-1', slug: 'acme', emailDomain: null }]).builder);
+    const fetchMock = twilio(true, { sid: 'BU1' });
+    vi.stubGlobal('fetch', fetchMock);
+    const res = await send('POST', '/brand', brand);
+    expect(res.status).toBe(503);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('needs Twilio configured and an organisation', async () => {
     vi.stubEnv('TWILIO_AUTH_TOKEN', '');
     expect((await send('POST', '/brand', brand)).status).toBe(503);

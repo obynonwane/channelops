@@ -10,7 +10,8 @@ function einLast4(stored: string | null | undefined): string | null {
   try {
     const ein = PLAIN_EIN.test(stored) ? stored : decryptSecret(stored);
     return ein.slice(-4);
-  } catch {
+  } catch (err) {
+    console.error('[sms-registration] stored EIN cannot be decrypted:', err instanceof Error ? err.message : err);
     return null;
   }
 }

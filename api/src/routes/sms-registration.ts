@@ -97,8 +97,18 @@ smsRegistrationRoute.post('/brand', orgContext, adminOnly, zValidator('json', br
   const org = await selectOrgRow(db, orgId);
   if (!org) return c.json({ error: 'Org not found' }, 404);
 
+  let storedEin: string;
   try {
-    const storedEin = encryptEin(body.ein);
+    storedEin = encryptEin(body.ein);
+  } catch (err) {
+    console.error('[sms-registration] /brand cannot encrypt the EIN:', err instanceof Error ? err.message : err);
+    return c.json(
+      { error: 'Secure storage is not set up on this server yet, so the EIN cannot be saved. Please contact support.' },
+      503,
+    );
+  }
+
+  try {
     const params = new URLSearchParams({
       FriendlyName: body.legalName,
       Email: org.slug + '@' + (org.emailDomain ?? 'example.com'),
