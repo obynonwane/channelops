@@ -1,7 +1,13 @@
 import { eq, and } from 'drizzle-orm';
 import { createDb, channels, channelHealth, platformConnections, decryptSecret } from '../db/index.js';
-import { checkSlackChannel, checkTelegramChat, type ChannelVerdict } from '../lib/channel-health-checks.js';
-import { markChannelDisconnected } from '../lib/channel-disconnect.js';
+import {
+  checkSlackChannel,
+  checkTelegramBot,
+  checkTelegramChat,
+  type ChannelVerdict,
+} from '../lib/channel-health-checks.js';
+import { markChannelDisconnected, recordDeadChannel } from '../lib/channel-disconnect.js';
+import { DeadChannelError } from '../lib/send-errors.js';
 import { telegramBotToken } from '../lib/telegram-token.js';
 
 export type ChannelHealthJob = { channelId: string };
@@ -41,9 +47,22 @@ export async function processChannelHealth(data: ChannelHealthJob): Promise<void
       const own = telegramBotToken(meta);
       const { decryptSecret } = await import('../db/index.js');
       const botToken = own ? decryptSecret(own) : (process.env['TELEGRAM_BOT_TOKEN'] ?? '');
-      const res = await fetch(`https://api.telegram.org/bot${botToken}/getMe`);
-      const body = (await res.json()) as { ok: boolean };
-      isHealthy = body.ok;
+      const bot = await checkTelegramBot(botToken);
+      if (bot === 'unknown') return;
+      if (bot === 'revoked') {
+        // A rejected shared token is ours to fix: the channels keep their last state rather than all turning disconnected.
+        if (own) {
+          await recordDeadChannel(
+            db,
+            channel,
+            new DeadChannelError('Telegram no longer accepts this bot.', 'connection'),
+          );
+        } else {
+          console.error('[channel-health] the shared Telegram bot token was rejected');
+        }
+        return;
+      }
+      isHealthy = true;
     } else if (channel.platform === 'discord') {
       const res = await fetch('https://discord.com/api/v10/users/@me', {
         headers: { Authorization: `Bot ${token}` },

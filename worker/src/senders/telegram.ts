@@ -93,7 +93,10 @@ function missingPartsNote(failedAt: number, total: number, err: unknown, lostBut
   return `Sent, but ${which} did not arrive: ${reason.replace(/^Telegram send error: /, '').replace(/\.$/, '')}.${lostButton ? ' The Confirm button did not arrive.' : ''}`;
 }
 
-/** The first part must go out, or the send fails. A later part that fails is reported, so a retry does not repeat what was already sent. */
+/**
+ * The first part must go out, or the send fails. A later part that fails is reported, so a retry does not repeat what was
+ * already sent, unless the bot's token is rejected: then the connection is revoked and the send fails.
+ */
 async function sendParts(token: string, chatId: string, parts: string[], confirm: ReplyMarkup | undefined) {
   const notes: string[] = [];
   const messageIds: string[] = [];
@@ -105,7 +108,7 @@ async function sendParts(token: string, chatId: string, parts: string[], confirm
       messageIds.push(sent.messageId);
       plain = plain || sent.plainText;
     } catch (err) {
-      if (index === 0) throw err;
+      if (index === 0 || (isDeadChannel(err) && err.scope === 'connection')) throw err;
       notes.push(missingPartsNote(index + 1, parts.length, err, confirm !== undefined));
       break;
     }

@@ -64,3 +64,17 @@ export async function checkTelegramChat(botToken: string, chatId: string): Promi
     return 'unknown';
   }
 }
+
+/** Asks Telegram whether the bot token still works. `revoked` only when Telegram says the token is rejected. */
+export async function checkTelegramBot(botToken: string): Promise<'ok' | 'revoked' | 'unknown'> {
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${botToken}/getMe`, {
+      signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
+    });
+    const body = await readJson(res);
+    if (body?.['ok'] === true) return 'ok';
+    return res.status === 401 || body?.['error_code'] === 401 ? 'revoked' : 'unknown';
+  } catch {
+    return 'unknown';
+  }
+}
