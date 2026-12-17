@@ -138,7 +138,7 @@ announcementsRoute.get('/:id', async (c) => {
   try {
     const announcement = await getAnnouncement(db, id, orgId);
     if (!announcement) return c.json({ error: 'Not found' }, 404);
-    return c.json({ announcement });
+    return c.json({ announcement: { ...announcement, canOperate: await mayOperate(c, announcement.spaceId) } });
   } catch {
     return c.json({ error: 'Failed to load announcement' }, 500);
   }
