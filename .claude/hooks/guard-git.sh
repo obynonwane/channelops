@@ -25,11 +25,45 @@ if at_command 'gh[[:space:]]+pr[[:space:]]+merge([[:space:]]|$)'; then
   if printf '%s' "$command" | grep -Eq -- '(^|[[:space:]])--admin([[:space:]]|$)'; then
     block "Blocked: do not merge with --admin. A pull request merges when every check is green (ADR 0023)."
   fi
-  # The pull request is the first argument after merge when it is not a flag; otherwise gh uses the current branch.
-  pr="$(printf '%s\n' "$command" | sed -nE 's/.*gh[[:space:]]+pr[[:space:]]+merge[[:space:]]+([^-[:space:];&|][^[:space:];&|]*).*/\1/p' | head -n 1)"
-  if ! checks="$(gh pr checks ${pr:+"$pr"} 2>&1)"; then
-    block "Blocked: not every check on this pull request is green, so it is not merged (ADR 0023). gh pr checks says: $(printf '%s' "$checks" | grep -Ev '	(pass|skipping)	' | head -n 5)"
-  fi
+  # Prints "<pull request>\t<repository>": the first argument that is not a flag (or a flag's value), and the -R/--repo value.
+  parsed="$(printf '%s' "$command" | python3 -c '
+import re, shlex, sys
+cmd = sys.stdin.read()
+m = re.search(r"(^|[;&|(])\s*gh\s+pr\s+merge(\s|$)(.*)", cmd, re.S)
+lex = shlex.shlex(m.group(3), posix=True, punctuation_chars=True)
+lex.whitespace_split = True
+tokens = []
+for t in lex:
+    if t in (";", "&&", "||", "|", "&"):
+        break
+    tokens.append(t)
+with_value = {"-R", "--repo", "-b", "--body", "-F", "--body-file", "-t", "--subject", "-A", "--author-email", "--match-head-commit"}
+pr = repo = ""
+i = 0
+while i < len(tokens):
+    t = tokens[i]
+    if t in ("-R", "--repo") and i + 1 < len(tokens):
+        repo = tokens[i + 1]
+    elif t.startswith("--repo="):
+        repo = t.split("=", 1)[1]
+    if t in with_value:
+        i += 2
+        continue
+    if not t.startswith("-") and not pr:
+        pr = t
+    i += 1
+print(pr + "\t" + repo)
+' 2>/dev/null)" || parsed=""
+  pr="${parsed%%$'\t'*}"
+  repo="${parsed#*$'\t'}"
+  [ -n "$pr" ] || block "Blocked: say which pull request to merge, for example: gh pr merge 290 --merge --delete-branch. The hook checks that pull request's checks (ADR 0023)."
+  checks="$(gh pr checks "$pr" ${repo:+-R "$repo"} 2>&1)" && rc=0 || rc=$?
+  case "$rc" in
+    0) ;;
+    8) block "Blocked: checks on pull request $pr are still running. Merge when they finish (ADR 0023)." ;;
+    1) block "Blocked: a check on pull request $pr failed (ADR 0023): $(printf '%s' "$checks" | grep -Ev '	(pass|skipping)	' | head -n 5)" ;;
+    *) block "Blocked: could not read the checks of pull request $pr (is gh signed in, does the pull request exist, have checks started?): $(printf '%s' "$checks" | head -n 3)" ;;
+  esac
 fi
 
 if at_command 'gh[[:space:]]' && printf '%s' "$command" | grep -Fq 'no-test-needed'; then
