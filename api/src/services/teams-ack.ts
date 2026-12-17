@@ -20,8 +20,9 @@ const record = (value: unknown): Record<string, unknown> =>
 function channelIds(activity: Record<string, unknown>): string[] {
   const data = record(activity['channelData']);
   const channelId = text(data['teamsChannelId']) || text(record(data['channel'])['id']);
-  const teamId = text(data['teamsTeamId']) || text(record(data['team'])['id']);
-  return [channelId, channelId && teamId ? `${teamId}:${channelId}` : ''].filter(Boolean);
+  const team = record(data['team']);
+  const teamIds = [text(data['teamsTeamId']), text(team['aadGroupId']), text(team['id'])].filter(Boolean);
+  return [channelId, ...teamIds.map((teamId) => `${teamId}:${channelId}`)].filter((id) => channelId && id);
 }
 
 async function belongsToChannel(db: Db, partnerId: string, ids: string[]): Promise<boolean> {
@@ -32,12 +33,26 @@ async function belongsToChannel(db: Db, partnerId: string, ids: string[]): Promi
   return false;
 }
 
-/** Handles an `invoke` activity from a card button. Anything that is not a valid tap from the partner's channel is ignored. */
-export async function handleTeamsInvoke(db: Db, activity: Record<string, unknown>): Promise<void> {
+/** What the partner is told after a tap. */
+export const TEAMS_ACK_MESSAGES = {
+  confirmed: 'Thank you, confirmed.',
+  already: 'Already confirmed. Thank you.',
+  invalid: 'This confirmation is no longer valid.',
+  failed: 'Something went wrong. Please try again.',
+} as const;
+
+/** Handles a signed `invoke` activity from a card button. A tap that is not valid, or not from the partner's channel, records nothing. */
+export async function handleTeamsInvoke(db: Db, activity: Record<string, unknown>): Promise<string> {
   const tap = ConfirmTap.safeParse(record(activity['value']));
-  if (!tap.success) return;
-  const ack = await getAckByTokenAcrossOrgs(db, tap.data.token);
-  if (!ack || ack.status === 'acknowledged') return;
-  if (!(await belongsToChannel(db, ack.partnerId, channelIds(activity)))) return;
-  await markAckAcknowledgedByToken(db, tap.data.token, 'teams');
+  if (!tap.success) return TEAMS_ACK_MESSAGES.invalid;
+  try {
+    const ack = await getAckByTokenAcrossOrgs(db, tap.data.token);
+    if (!ack || !(await belongsToChannel(db, ack.partnerId, channelIds(activity)))) return TEAMS_ACK_MESSAGES.invalid;
+    if (ack.status === 'acknowledged') return TEAMS_ACK_MESSAGES.already;
+    await markAckAcknowledgedByToken(db, tap.data.token, 'teams');
+    return TEAMS_ACK_MESSAGES.confirmed;
+  } catch (err) {
+    console.error('[teams-ack] could not record the tap:', err instanceof Error ? err.message : err);
+    return TEAMS_ACK_MESSAGES.failed;
+  }
 }

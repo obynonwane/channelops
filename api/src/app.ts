@@ -106,7 +106,7 @@ import { slaRoute } from './routes/sla.js';
 import { archiveRoute } from './routes/archive.js';
 import { pushRoute } from './routes/push.js';
 import { statusRoute } from './routes/status.js';
-import { handleTeamsInvoke } from './services/teams-ack.js';
+import { handleTeamsInvoke, TEAMS_ACK_MESSAGES } from './services/teams-ack.js';
 import { monitorRulesRoute } from './routes/monitor-rules.js';
 import { ackEscalationRoute } from './routes/ack-escalation.js';
 import { ackConfigRoute } from './routes/ack-config.js';
@@ -346,6 +346,7 @@ app.post('/webhooks/teams', async (c) => {
 
   // Validate HMAC signature if bot secret is configured
   const botSecret = process.env['TEAMS_BOT_SECRET'];
+  let signed = false;
   if (botSecret) {
     const authHeader = c.req.header('Authorization') ?? '';
     const match = authHeader.match(/^HMAC\s+(.+)$/i);
@@ -354,6 +355,7 @@ app.post('/webhooks/teams', async (c) => {
       if (!crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(match[1] ?? ''))) {
         return c.json({ error: 'Invalid HMAC signature' }, 401);
       }
+      signed = true;
     }
   }
 
@@ -368,9 +370,9 @@ app.post('/webhooks/teams', async (c) => {
 
   // Ack card button action (invoke) — Teams sends "invoke" for Adaptive Card actions
   if (activityType === 'invoke') {
-    await handleTeamsInvoke(getDb(), activity);
-    // Teams requires a 200 OK with invokeResponse for invoke activities
-    return c.json({ statusCode: 200 });
+    // A tap is believed only when it is signed: it names the channel it came from.
+    const message = signed ? await handleTeamsInvoke(getDb(), activity) : TEAMS_ACK_MESSAGES.invalid;
+    return c.json({ statusCode: 200, type: 'application/vnd.microsoft.activity.message', value: message });
   }
 
   // Regular message activity — route to monitoring
