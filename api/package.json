@@ -12,6 +12,8 @@
     "migrate:down": "tsx --env-file=.env src/db/migrate.ts down",
     "migrate:down:all": "tsx --env-file=.env src/db/migrate.ts down --steps 999",
     "migrate:prod": "node dist/db/migrate.js up",
+    "encrypt-sms-eins": "tsx --env-file=.env src/db/encrypt-sms-eins.ts",
+    "encrypt-sms-eins:prod": "node dist/db/encrypt-sms-eins.js",
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "eslint . --max-warnings 102",
