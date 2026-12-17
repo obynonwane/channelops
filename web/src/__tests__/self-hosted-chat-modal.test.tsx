@@ -1,0 +1,92 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
+
+const { connectMattermost, connectRocketchat } = vi.hoisted(() => ({
+  connectMattermost: vi.fn(),
+  connectRocketchat: vi.fn(),
+}));
+vi.mock('../lib/api', () => ({
+  connectors: { mattermost: { connect: connectMattermost }, rocketchat: { connect: connectRocketchat } },
+}));
+
+import { SelfHostedChatModal } from '../app/(app)/settings/integrations/self-hosted-chat-modal';
+
+const fill = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  connectMattermost.mockResolvedValue({ connectionId: 'c1', webhookSecret: 'secret-mm-123' });
+  connectRocketchat.mockResolvedValue({ connectionId: 'c2', webhookSecret: 'secret-rc-456' });
+});
+afterEach(cleanup);
+
+describe('SelfHostedChatModal', () => {
+  it('sends the fields the Mattermost route expects, then shows the secret once with the setup steps', async () => {
+    const onConnected = vi.fn();
+    render(<SelfHostedChatModal platform="mattermost" onClose={vi.fn()} onConnected={onConnected} />);
+    expect(screen.queryByText('secret-mm-123')).toBeNull();
+    fill('Server address', ' https://chat.acme.com ');
+    fill('Bot token', 'tok');
+    fill('Channel ID', 'abc123');
+    fill('Channel name', 'partners');
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    expect(await screen.findByText('secret-mm-123')).toBeTruthy();
+    expect(connectMattermost).toHaveBeenCalledWith({
+      serverUrl: 'https://chat.acme.com',
+      botToken: 'tok',
+      channelId: 'abc123',
+      channelName: 'partners',
+    });
+    expect(screen.getByText(/Outgoing Webhooks/)).toBeTruthy();
+    expect(onConnected).not.toHaveBeenCalled();
+  });
+
+  it('asks for the user ID too on Rocket.Chat', async () => {
+    render(<SelfHostedChatModal platform="rocketchat" onClose={vi.fn()} onConnected={vi.fn()} />);
+    fill('Server address', 'https://rc.acme.com');
+    fill('Bot token', 'tok');
+    fill('Bot user ID', 'u1');
+    fill('Room ID', 'r1');
+    fill('Channel name', 'general');
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    expect(await screen.findByText('secret-rc-456')).toBeTruthy();
+    expect(connectRocketchat).toHaveBeenCalledWith({
+      serverUrl: 'https://rc.acme.com',
+      botToken: 'tok',
+      userId: 'u1',
+      channelId: 'r1',
+      channelName: 'general',
+    });
+  });
+
+  it('copies the secret, and refreshes the page only when the person is done', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    const onConnected = vi.fn();
+    const onClose = vi.fn();
+    render(<SelfHostedChatModal platform="mattermost" onClose={onClose} onConnected={onConnected} />);
+    fill('Server address', 'https://chat.acme.com');
+    fill('Bot token', 'tok');
+    fill('Channel ID', 'abc123');
+    fill('Channel name', 'partners');
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Copy secret' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('secret-mm-123'));
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(onConnected).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
+  });
+
+  it('shows the reason and keeps the form when the connection fails', async () => {
+    connectMattermost.mockRejectedValue(new Error('Could not reach that server'));
+    render(<SelfHostedChatModal platform="mattermost" onClose={vi.fn()} onConnected={vi.fn()} />);
+    fill('Server address', 'https://chat.acme.com');
+    fill('Bot token', 'tok');
+    fill('Channel ID', 'abc123');
+    fill('Channel name', 'partners');
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    expect(await screen.findByText('Could not reach that server')).toBeTruthy();
+    expect((screen.getByLabelText('Bot token') as HTMLInputElement).value).toBe('tok');
+  });
+});
