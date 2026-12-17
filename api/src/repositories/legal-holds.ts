@@ -38,21 +38,25 @@ export async function releaseLegalHold(db: Db, orgId: string, id: string, releas
     .where(and(eq(legalHolds.id, id), eq(legalHolds.orgId, orgId)));
 }
 
-/** Adds the item (ignored if already there) and bumps the hold's record count. The caller has checked the hold's organisation. */
+/** Adds the item (ignored if already there) and bumps the hold's record count only when it was new. The caller has checked the hold's organisation. */
 export async function addLegalHoldItem(
   db: Db,
   orgId: string,
   holdId: string,
   item: { itemType: 'announcement' | 'conversation' | 'partner'; itemId: string },
 ) {
-  await db
-    .insert(legalHoldItems)
-    .values({ holdId, itemType: item.itemType, itemId: item.itemId })
-    .onConflictDoNothing();
-  await db
-    .update(legalHolds)
-    .set({ recordCount: sql`record_count + 1` })
-    .where(and(eq(legalHolds.id, holdId), eq(legalHolds.orgId, orgId)));
+  await db.transaction(async (tx) => {
+    const inserted = await tx
+      .insert(legalHoldItems)
+      .values({ holdId, itemType: item.itemType, itemId: item.itemId })
+      .onConflictDoNothing()
+      .returning({ id: legalHoldItems.id });
+    if (inserted.length === 0) return;
+    await tx
+      .update(legalHolds)
+      .set({ recordCount: sql`record_count + 1` })
+      .where(and(eq(legalHolds.id, holdId), eq(legalHolds.orgId, orgId)));
+  });
 }
 
 /** The caller has checked the hold's organisation; items have no organisation column of their own. */
