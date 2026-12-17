@@ -9,7 +9,6 @@ import {
   listRecentDeliveriesToChannels,
   markDeliveryAcked,
   pausePartnerChannel,
-  setSessionOrgContext,
   touchPortalToken,
   unpausePartnerChannel,
 } from '../repositories/partner-portal.js';
@@ -24,13 +23,6 @@ app.get('/:token', async (c) => {
 
   const portalToken = await findPortalTokenAcrossOrgs(db, token);
   if (!portalToken) return c.json({ error: 'Portal link not found' }, 404);
-
-  // Set RLS context from token's org
-  try {
-    await setSessionOrgContext(db, portalToken.orgId);
-  } catch {
-    /* non-fatal */
-  }
 
   // Update lastAccessedAt
   await touchPortalToken(db, portalToken.orgId, portalToken.id);
