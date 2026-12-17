@@ -3,7 +3,7 @@
  * Requires a live DATABASE_URL; the throwaway organisation is removed in afterAll.
  */
 
-import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, afterAll, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { getDb } from '../database.js';
 import { legalHolds } from '../db/index.js';
@@ -27,6 +27,9 @@ const recordCount = async () => {
 
 beforeAll(async () => {
   org = await signUpTestOrg('hold-count');
+});
+
+beforeEach(async () => {
   const created = await org.call('POST', '/api/legal-holds', { name: 'Case 1' });
   holdId = ((await created.json()) as { id: string }).id;
 });
@@ -44,6 +47,7 @@ describe('legal hold record count', () => {
   });
 
   it('counts each different item', async () => {
+    expect((await addItem(crypto.randomUUID())).status).toBe(201);
     expect((await addItem(crypto.randomUUID())).status).toBe(201);
     expect(await recordCount()).toBe(2);
   });
