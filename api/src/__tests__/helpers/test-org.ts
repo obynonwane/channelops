@@ -107,3 +107,11 @@ export async function addTestMember(
     },
   };
 }
+
+export async function createTestPartner(org: Pick<TestOrg, 'orgId' | 'spaceId'>): Promise<string> {
+  const [row] = await getDb()
+    .insert(partners)
+    .values({ orgId: org.orgId, spaceId: org.spaceId, name: 'Partner' })
+    .returning({ id: partners.id });
+  return row!.id;
+}

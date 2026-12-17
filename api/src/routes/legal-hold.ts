@@ -5,7 +5,6 @@ import { getDb } from '../database.js';
 import {
   addLegalHoldItem,
   createLegalHold,
-  getActiveLegalHold,
   getLegalHold,
   legalHoldItemExists,
   listLegalHoldItems,
@@ -81,7 +80,10 @@ legalHoldRoute.delete('/:id', async (c) => {
 
 // POST /api/legal-holds/:id/items
 legalHoldRoute.post('/:id/items', async (c) => {
-  const { orgId } = c.var;
+  const { orgId, orgRole } = c.var;
+  if (orgRole !== 'org_owner' && orgRole !== 'org_admin') {
+    return c.json({ error: 'Only org owners and admins can add items to a legal hold' }, 403);
+  }
   const { id } = c.req.param();
   const body = await c.req.json<unknown>();
   const schema = z.object({
@@ -92,15 +94,13 @@ legalHoldRoute.post('/:id/items', async (c) => {
   if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? 'Invalid input' }, 400);
   const db = getDb();
   try {
-    const hold = await getActiveLegalHold(db, orgId, id);
-    if (!hold) return c.json({ error: 'Legal hold not found or inactive' }, 404);
     const item = { itemType: parsed.data.itemType, itemId: parsed.data.itemId };
     if (!(await legalHoldItemExists(db, orgId, item))) return c.json({ error: 'Item not found' }, 404);
     if (!(await addLegalHoldItem(db, orgId, id, item)))
       return c.json({ error: 'Legal hold not found or inactive' }, 404);
     return c.json({ added: true }, 201);
   } catch (err) {
-    console.error('Failed to add item to legal hold', err);
+    console.error('Failed to add item to legal hold:', err instanceof Error ? err.message : 'unknown error');
     return c.json({ error: 'Failed to add item to legal hold' }, 500);
   }
 });

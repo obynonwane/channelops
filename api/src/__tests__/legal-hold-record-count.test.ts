@@ -6,8 +6,8 @@
 import { describe, it, expect, beforeAll, beforeEach, afterAll, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { legalHolds, partners } from '../db/index.js';
-import { signUpTestOrg, removeTestOrg, type TestOrg } from './helpers/test-org.js';
+import { legalHolds } from '../db/index.js';
+import { signUpTestOrg, removeTestOrg, createTestPartner, type TestOrg } from './helpers/test-org.js';
 
 vi.mock('../queues.js', () => ({
   announcementQueue: { add: vi.fn() },
@@ -18,13 +18,6 @@ vi.mock('../queues.js', () => ({
 let org: TestOrg;
 let holdId = '';
 
-const newPartner = async () => {
-  const [row] = await getDb()
-    .insert(partners)
-    .values({ orgId: org.orgId, spaceId: org.spaceId, name: 'Partner' })
-    .returning({ id: partners.id });
-  return row!.id;
-};
 const addItem = (itemId: string) =>
   org.call('POST', `/api/legal-holds/${holdId}/items`, { itemType: 'partner', itemId });
 const recordCount = async () => {
@@ -47,15 +40,15 @@ afterAll(async () => {
 
 describe('legal hold record count', () => {
   it('counts an item once however many times it is added', async () => {
-    const itemId = await newPartner();
+    const itemId = await createTestPartner(org);
     expect((await addItem(itemId)).status).toBe(201);
     expect((await addItem(itemId)).status).toBe(201);
     expect(await recordCount()).toBe(1);
   });
 
   it('counts each different item', async () => {
-    expect((await addItem(await newPartner())).status).toBe(201);
-    expect((await addItem(await newPartner())).status).toBe(201);
+    expect((await addItem(await createTestPartner(org))).status).toBe(201);
+    expect((await addItem(await createTestPartner(org))).status).toBe(201);
     expect(await recordCount()).toBe(2);
   });
 });

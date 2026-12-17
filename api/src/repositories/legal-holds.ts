@@ -25,12 +25,6 @@ export async function getLegalHold(db: Db, orgId: string, id: string) {
   return db.query.legalHolds.findFirst({ where: and(eq(legalHolds.id, id), eq(legalHolds.orgId, orgId)) });
 }
 
-export async function getActiveLegalHold(db: Db, orgId: string, id: string) {
-  return db.query.legalHolds.findFirst({
-    where: and(eq(legalHolds.id, id), eq(legalHolds.orgId, orgId), eq(legalHolds.active, true)),
-  });
-}
-
 export async function releaseLegalHold(db: Db, orgId: string, id: string, releasedBy: string) {
   await db
     .update(legalHolds)

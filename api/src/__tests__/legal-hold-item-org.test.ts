@@ -4,9 +4,14 @@
  */
 
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
-import { getDb } from '../database.js';
-import { partners } from '../db/index.js';
-import { signUpTestOrg, removeTestOrg, type TestOrg } from './helpers/test-org.js';
+import {
+  addTestMember,
+  createTestPartner,
+  removeTestOrg,
+  signUpTestOrg,
+  type TestMember,
+  type TestOrg,
+} from './helpers/test-org.js';
 
 vi.mock('../queues.js', () => ({
   announcementQueue: { add: vi.fn() },
@@ -17,16 +22,9 @@ vi.mock('../queues.js', () => ({
 let mine: TestOrg;
 let theirs: TestOrg;
 let holdId = '';
+let viewer: TestMember;
 let myPartnerId = '';
 let theirPartnerId = '';
-
-const newPartner = async (org: TestOrg) => {
-  const [row] = await getDb()
-    .insert(partners)
-    .values({ orgId: org.orgId, spaceId: org.spaceId, name: 'Partner' })
-    .returning({ id: partners.id });
-  return row!.id;
-};
 
 const addItem = (itemType: string, itemId: string) =>
   mine.call('POST', `/api/legal-holds/${holdId}/items`, { itemType, itemId });
@@ -34,13 +32,15 @@ const addItem = (itemType: string, itemId: string) =>
 beforeAll(async () => {
   mine = await signUpTestOrg('hold-item-mine');
   theirs = await signUpTestOrg('hold-item-theirs');
-  myPartnerId = await newPartner(mine);
-  theirPartnerId = await newPartner(theirs);
+  viewer = await addTestMember(mine, 'hold-item-viewer', 'space_viewer');
+  myPartnerId = await createTestPartner(mine);
+  theirPartnerId = await createTestPartner(theirs);
   const created = await mine.call('POST', '/api/legal-holds', { name: 'Case' });
   holdId = ((await created.json()) as { id: string }).id;
 });
 
 afterAll(async () => {
+  await viewer.remove();
   await removeTestOrg(mine);
   await removeTestOrg(theirs);
 });
@@ -57,5 +57,34 @@ describe('POST /api/legal-holds/:id/items', () => {
   it('refuses an id that does not exist', async () => {
     expect((await addItem('announcement', crypto.randomUUID())).status).toBe(404);
     expect((await addItem('conversation', crypto.randomUUID())).status).toBe(404);
+  });
+
+  it("refuses another organisation's announcement", async () => {
+    const created = await theirs.call('POST', '/api/announcements', {
+      spaceId: theirs.spaceId,
+      title: 'Theirs',
+      source: 'Theirs',
+    });
+    const { announcement } = (await created.json()) as { announcement: { id: string } };
+    expect((await addItem('announcement', announcement.id)).status).toBe(404);
+  });
+
+  it('refuses a member who is not an org owner or admin', async () => {
+    const res = await viewer.call('POST', `/api/legal-holds/${holdId}/items`, {
+      itemType: 'partner',
+      itemId: myPartnerId,
+    });
+    expect(res.status).toBe(403);
+  });
+
+  it('takes no item once the hold is released', async () => {
+    const created = await mine.call('POST', '/api/legal-holds', { name: 'Released' });
+    const releasedId = ((await created.json()) as { id: string }).id;
+    expect((await mine.call('DELETE', `/api/legal-holds/${releasedId}`)).status).toBe(204);
+    const res = await mine.call('POST', `/api/legal-holds/${releasedId}/items`, {
+      itemType: 'partner',
+      itemId: myPartnerId,
+    });
+    expect(res.status).toBe(404);
   });
 });

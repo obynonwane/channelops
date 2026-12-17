@@ -13,6 +13,7 @@ import {
   partners,
 } from '../db/index.js';
 import { eq } from 'drizzle-orm';
+import { createTestPartner } from './helpers/test-org.js';
 
 vi.mock('../queues.js', () => ({
   announcementQueue: { add: vi.fn().mockResolvedValue({ id: 'mock-job-id' }) },
@@ -127,13 +128,10 @@ describe('POST /api/legal-holds/:id/items', () => {
     const db = getDb();
     const appUser = await db.query.users.findFirst({ where: eq(users.id, createdUserId) });
     const space = await db.query.spaces.findFirst({ where: eq(spaces.orgId, appUser?.orgId ?? '') });
-    const [partner] = await db
-      .insert(partners)
-      .values({ orgId: space?.orgId ?? '', spaceId: space?.id ?? '', name: 'Hold partner' })
-      .returning({ id: partners.id });
+    const partnerId = await createTestPartner({ orgId: space?.orgId ?? '', spaceId: space?.id ?? '' });
     const res = await apiPost(`/api/legal-holds/${createdHoldId}/items`, {
       itemType: 'partner',
-      itemId: partner?.id,
+      itemId: partnerId,
     });
     // 201 = added; onConflictDoNothing means subsequent adds also return 201
     expect(res.status).toBe(201);
