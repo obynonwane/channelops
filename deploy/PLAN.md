@@ -9,7 +9,7 @@ learning goal 2 (planning and running a project).
 
 ## Owners and reviewers
 
-- **Owner:** the repository owner owns every backlog issue and is the only person who merges. The project had one developer, so
+- **Owner:** the repository owner owns every backlog issue and is the only person who approves and tags releases; pull requests are merged by the owner or, once the checks pass, by the assistant (ADR 0023). The project had one developer, so
   owners and reviewers were not assigned issue by issue.
 - **Reviewer:** every pull request gets an AI-assisted `/code-review` (an automated check, **not** a human peer review). Its findings
   and what was done with each are recorded on the pull request. No second human reviewed the code.

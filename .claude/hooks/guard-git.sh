@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # PreToolUse hook for the Bash tool. It stops the assistant from skipping four steps of the SDLC:
 #   - committing on a feat/, fix/, refactor/, chore/ or docs/ branch with no issue reference "(#N)" in the command
-#   - merging a pull request (the owner merges)
+#   - merging a pull request unless every check is green, and merging with --admin (ADR 0023)
 #   - applying the no-test-needed label (the owner decides that)
 #   - pushing commits that the secret scan (gitleaks, with .gitleaks.toml) flags; CI runs the same scan after the push
 # It reads the tool input as JSON on stdin and exits 2 with a message to block. It matches on the command text, so it
@@ -22,7 +22,14 @@ block() {
 }
 
 if at_command 'gh[[:space:]]+pr[[:space:]]+merge([[:space:]]|$)'; then
-  block "Blocked: the owner merges pull requests. Tell the owner the PR is ready instead of running gh pr merge."
+  if printf '%s' "$command" | grep -Eq -- '(^|[[:space:]])--admin([[:space:]]|$)'; then
+    block "Blocked: do not merge with --admin. A pull request merges when every check is green (ADR 0023)."
+  fi
+  # The pull request is the first argument after merge when it is not a flag; otherwise gh uses the current branch.
+  pr="$(printf '%s\n' "$command" | sed -nE 's/.*gh[[:space:]]+pr[[:space:]]+merge[[:space:]]+([^-[:space:];&|][^[:space:];&|]*).*/\1/p' | head -n 1)"
+  if ! checks="$(gh pr checks ${pr:+"$pr"} 2>&1)"; then
+    block "Blocked: not every check on this pull request is green, so it is not merged (ADR 0023). gh pr checks says: $(printf '%s' "$checks" | grep -Ev '	(pass|skipping)	' | head -n 5)"
+  fi
 fi
 
 if at_command 'gh[[:space:]]' && printf '%s' "$command" | grep -Fq 'no-test-needed'; then

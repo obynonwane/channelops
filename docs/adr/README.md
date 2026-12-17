@@ -58,7 +58,7 @@ where the original did not name one.
 - [0009. Self-host the fonts](0009-self-host-the-fonts.md): Accepted
 - [0010. Publishing waits for the CI checks](0010-publishing-waits-for-the-ci-checks.md): Accepted
 - [0011. Trivy policy: fix first, exceptions expire](0011-trivy-policy-fix-first-exceptions-expire.md): Accepted
-- [0012. Branches and pull requests, merged by the owner](0012-branches-and-pull-requests-merged-by-the-owner.md): Accepted
+- [0012. Branches and pull requests, merged by the owner](0012-branches-and-pull-requests-merged-by-the-owner.md): Superseded by 0023
 - [0013. Monitoring as its own Compose project, on a 4 GB server](0013-monitoring-as-its-own-compose-project-on-a-4-gb-server.md): Accepted
 - [0014. Decisions are recorded as ADRs and reviewed against REVIEW.md](0014-adrs-and-review-policy.md): Accepted
 - [0015. Multi-PR product work follows the ai-sdlc stages](0015-ai-sdlc-for-multi-pr-work.md): Accepted
@@ -69,3 +69,4 @@ where the original did not name one.
 - [0020. One seat-based plan, with credits held in a wallet for each seat](0020-seat-based-plan-with-per-seat-credit-wallets.md): Accepted
 - [0021. Payments go through a provider interface, and ChannelOps owns the subscription logic](0021-payments-go-through-a-provider-interface.md): Accepted
 - [0022. The worker starts scheduled api jobs through an internal route](0022-the-worker-starts-scheduled-api-jobs-through-an-internal-route.md): Accepted
+- [0023. The assistant merges a pull request once the checks pass](0023-the-assistant-merges-a-pull-request-once-the-checks-pass.md): Accepted

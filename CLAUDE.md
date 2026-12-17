@@ -412,4 +412,6 @@ branch, and do not branch off another unmerged branch unless the change truly de
 ### 8. Push the branch and open a pull request
 `git push -u origin <branch>`, then open a PR into `main` using the template. **Never push to `main` directly:**
 a push to `main` builds and publishes images. Run `/code-review` on the PR, handle the findings, wait for the
-checks; the owner merges it, never the assistant. The full workflow, including releases, is in `CONTRIBUTING.md`.
+checks, then merge it with `gh pr merge --merge --delete-branch` once every check is green and the review is recorded
+(ADR 0023; a pull request that asks the owner something, or needs an owner step first, waits for the owner). Never use
+`--admin`, tag a release or deploy without the owner's approval. The full workflow, including releases, is in `CONTRIBUTING.md`.
