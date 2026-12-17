@@ -283,14 +283,24 @@ export const connectors = {
     connections: () => req<{ connections: unknown[] }>('/api/connectors/whatsapp/connections'),
   },
   mattermost: {
-    connect: (body: { webhookUrl: string; channelName: string }) =>
-      req<{ connectionId: string }>('/api/connectors/mattermost/connect', {
+    connect: (body: { serverUrl: string; botToken: string; channelId: string; channelName: string }) =>
+      req<{ connectionId: string; webhookSecret: string }>('/api/connectors/mattermost/connect', {
         method: 'POST',
         body: JSON.stringify(body),
       }),
     connections: () => req<{ connections: unknown[] }>('/api/connectors/mattermost/connections'),
     disconnect: (id: string) =>
       req<{ ok: boolean }>(`/api/connectors/mattermost/connections/${id}`, { method: 'DELETE' }),
+  },
+  rocketchat: {
+    connect: (body: { serverUrl: string; botToken: string; userId: string; channelId: string; channelName: string }) =>
+      req<{ connectionId: string; webhookSecret: string }>('/api/connectors/rocketchat/connect', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+    connections: () => req<{ connections: unknown[] }>('/api/connectors/rocketchat/connections'),
+    disconnect: (id: string) =>
+      req<{ ok: boolean }>(`/api/connectors/rocketchat/connections/${id}`, { method: 'DELETE' }),
   },
   teams: {
     connect: (body: { webhookUrl: string; channelName: string }) =>
