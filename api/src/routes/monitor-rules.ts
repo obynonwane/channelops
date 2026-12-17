@@ -14,8 +14,6 @@ import {
   getMonitorRule,
   getMonitorRuleWithChildren,
   listMonitorRules,
-  replaceRuleConditions,
-  replaceRuleDestinations,
   updateMonitorRule,
 } from '../repositories/monitor-rules.js';
 import type { MonitorRuleChanges } from '../repositories/monitor-rules.js';
@@ -95,19 +93,16 @@ monitorRulesRoute.patch('/:monitorId/rules/:ruleId', zValidator('json', ruleSche
   if (body.stopOnMatch !== undefined) set.stopOnMatch = body.stopOnMatch;
   if (body.cooldownMinutes !== undefined) set.cooldownMinutes = body.cooldownMinutes;
 
-  const updated = await updateMonitorRule(db, orgId, ruleId, set);
-
-  // Replace conditions and destinations if provided
-  if (body.conditions) {
-    await replaceRuleConditions(db, ruleId, body.conditions);
-  }
-  if (body.destinations) {
-    await replaceRuleDestinations(db, ruleId, body.destinations);
-  }
+  const updated = await updateMonitorRule(db, orgId, ruleId, {
+    changes: set,
+    conditions: body.conditions,
+    destinations: body.destinations,
+  });
+  if (!updated) return c.json({ error: 'Rule not found' }, 404);
 
   // Re-fetch to include updated conditions/destinations (consistent with POST response)
   const full = await getMonitorRuleWithChildren(db, orgId, ruleId);
-  return c.json({ rule: full ?? updated });
+  return c.json({ rule: full });
 });
 
 // DELETE /api/monitors/:monitorId/rules/:ruleId

@@ -33,7 +33,7 @@ export async function getMonitorRuleWithChildren(db: Db, orgId: string, ruleId: 
   });
 }
 
-/** Creates the rule with its conditions and destinations. Undefined when the rule row could not be created. */
+/** Creates the rule with its conditions and destinations, all or nothing. Undefined when the rule row could not be created. */
 export async function createMonitorRule(
   db: Db,
   orgId: string,
@@ -47,50 +47,65 @@ export async function createMonitorRule(
     destinations: RuleDestination[];
   },
 ) {
-  const [rule] = await db
-    .insert(endpointMonitorRules)
-    .values({
-      monitorId,
-      orgId,
-      name: data.name,
-      enabled: data.enabled,
-      stopOnMatch: data.stopOnMatch,
-      cooldownMinutes: data.cooldownMinutes,
-    })
-    .returning();
-  if (!rule) return undefined;
-  const conditions = await db
-    .insert(endpointMonitorRuleConditions)
-    .values(data.conditions.map((cond) => ({ ...cond, ruleId: rule.id })))
-    .returning();
-  const destinations = await db
-    .insert(endpointMonitorRuleDestinations)
-    .values(data.destinations.map((dest) => ({ type: dest.type, config: dest.config, ruleId: rule.id })))
-    .returning();
-  return { rule, conditions, destinations };
+  return db.transaction(async (tx) => {
+    const [rule] = await tx
+      .insert(endpointMonitorRules)
+      .values({
+        monitorId,
+        orgId,
+        name: data.name,
+        enabled: data.enabled,
+        stopOnMatch: data.stopOnMatch,
+        cooldownMinutes: data.cooldownMinutes,
+      })
+      .returning();
+    if (!rule) return undefined;
+    const conditions = await tx
+      .insert(endpointMonitorRuleConditions)
+      .values(data.conditions.map((cond) => ({ ...cond, ruleId: rule.id })))
+      .returning();
+    const destinations = await tx
+      .insert(endpointMonitorRuleDestinations)
+      .values(data.destinations.map((dest) => ({ type: dest.type, config: dest.config, ruleId: rule.id })))
+      .returning();
+    return { rule, conditions, destinations };
+  });
 }
 
-export async function updateMonitorRule(db: Db, orgId: string, ruleId: string, changes: MonitorRuleChanges) {
-  const [updated] = await db
-    .update(endpointMonitorRules)
-    .set(changes)
-    .where(and(eq(endpointMonitorRules.id, ruleId), eq(endpointMonitorRules.orgId, orgId)))
-    .returning();
-  return updated;
-}
-
-/** Replaces the rule's conditions. The caller has checked the rule's organisation. */
-export async function replaceRuleConditions(db: Db, ruleId: string, conditions: RuleCondition[]) {
-  await db.delete(endpointMonitorRuleConditions).where(eq(endpointMonitorRuleConditions.ruleId, ruleId));
-  await db.insert(endpointMonitorRuleConditions).values(conditions.map((cond) => ({ ...cond, ruleId })));
-}
-
-/** Replaces the rule's destinations. The caller has checked the rule's organisation. */
-export async function replaceRuleDestinations(db: Db, ruleId: string, destinations: RuleDestination[]) {
-  await db.delete(endpointMonitorRuleDestinations).where(eq(endpointMonitorRuleDestinations.ruleId, ruleId));
-  await db
-    .insert(endpointMonitorRuleDestinations)
-    .values(destinations.map((dest) => ({ type: dest.type, config: dest.config, ruleId })));
+/**
+ * Applies the changes to the rule and replaces its conditions and destinations when given, all or nothing.
+ * Undefined when the rule is not in the organisation.
+ */
+export async function updateMonitorRule(
+  db: Db,
+  orgId: string,
+  ruleId: string,
+  data: {
+    changes: MonitorRuleChanges;
+    conditions?: RuleCondition[] | undefined;
+    destinations?: RuleDestination[] | undefined;
+  },
+) {
+  return db.transaction(async (tx) => {
+    const where = and(eq(endpointMonitorRules.id, ruleId), eq(endpointMonitorRules.orgId, orgId));
+    if (Object.keys(data.changes).length > 0) {
+      const [updated] = await tx.update(endpointMonitorRules).set(data.changes).where(where).returning();
+      if (!updated) return undefined;
+    } else if (!(await tx.query.endpointMonitorRules.findFirst({ where }))) {
+      return undefined;
+    }
+    if (data.conditions) {
+      await tx.delete(endpointMonitorRuleConditions).where(eq(endpointMonitorRuleConditions.ruleId, ruleId));
+      await tx.insert(endpointMonitorRuleConditions).values(data.conditions.map((cond) => ({ ...cond, ruleId })));
+    }
+    if (data.destinations) {
+      await tx.delete(endpointMonitorRuleDestinations).where(eq(endpointMonitorRuleDestinations.ruleId, ruleId));
+      await tx
+        .insert(endpointMonitorRuleDestinations)
+        .values(data.destinations.map((dest) => ({ type: dest.type, config: dest.config, ruleId })));
+    }
+    return true;
+  });
 }
 
 export async function deleteMonitorRule(db: Db, orgId: string, ruleId: string) {
