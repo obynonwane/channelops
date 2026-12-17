@@ -77,7 +77,8 @@ describe('GET /api/portal/:token', () => {
       announcements: [{ id: 'a-1', title: 'Maintenance', sentAt: '2026-01-03T00:00:00.000Z', status: 'sent' }],
     });
     expect(setOf(touch.calls)).toMatchObject({ lastAccessedAt: expect.any(Date) });
-    expect(execute).toHaveBeenCalledTimes(1);
+    // The portal filters every query by the token's organisation; it must not set a session-level organisation on a pooled connection.
+    expect(execute).not.toHaveBeenCalled();
   });
 
   it('shows no announcements and does not query deliveries when the partner has no channels', async () => {
