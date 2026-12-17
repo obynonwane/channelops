@@ -1,15 +1,10 @@
-import { and, desc, eq, gte, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray } from 'drizzle-orm';
 import { announcements, deliveryLog, partnerChannelPauses, partnerPortalTokens } from '../db/index.js';
 import type { Db } from '../db/index.js';
 
 /** Cross-organisation: the public partner portal is reached with a token alone, which identifies the partner and organisation. */
 export async function findPortalTokenAcrossOrgs(db: Db, token: string) {
   return db.query.partnerPortalTokens.findFirst({ where: eq(partnerPortalTokens.token, token) });
-}
-
-/** Sets the row-level-security organisation for the connection. Session-level: on a pooled connection it stays set after the request. */
-export async function setSessionOrgContext(db: Db, orgId: string) {
-  await db.execute(sql`SELECT set_config('app.org_id', ${orgId}, false)`);
 }
 
 export async function touchPortalToken(db: Db, orgId: string, tokenId: string) {
