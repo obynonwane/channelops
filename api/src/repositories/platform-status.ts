@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, sql } from 'drizzle-orm';
+import { and, eq, gte, sql } from 'drizzle-orm';
 import { endpointMonitorResults, endpointMonitors } from '../db/index.js';
 import type { Db } from '../db/index.js';
 
@@ -16,26 +16,17 @@ export async function getUptimeAggregateAcrossOrgs(db: Db, since: Date) {
   return aggregate;
 }
 
-export async function listRecentFailuresAcrossOrgs(db: Db, since: Date) {
-  return db
-    .select({
-      monitorId: endpointMonitorResults.monitorId,
-      checkedAt: endpointMonitorResults.checkedAt,
-      statusCode: endpointMonitorResults.statusCode,
-      error: endpointMonitorResults.error,
-      responseTimeMs: endpointMonitorResults.responseTimeMs,
-    })
+export async function countRecentFailuresAcrossOrgs(db: Db, since: Date) {
+  const [row] = await db
+    .select({ count: sql<number>`count(*)::int` })
     .from(endpointMonitorResults)
-    .where(and(gte(endpointMonitorResults.checkedAt, since), eq(endpointMonitorResults.isUp, false)))
-    .orderBy(desc(endpointMonitorResults.checkedAt))
-    .limit(20);
+    .where(and(gte(endpointMonitorResults.checkedAt, since), eq(endpointMonitorResults.isUp, false)));
+  return row?.count ?? 0;
 }
 
-export async function listMonitorsAcrossOrgs(db: Db) {
-  return db
-    .select({ id: endpointMonitors.id, name: endpointMonitors.name, url: endpointMonitors.url })
-    .from(endpointMonitors)
-    .limit(50);
+export async function countMonitorsAcrossOrgs(db: Db) {
+  const [row] = await db.select({ count: sql<number>`count(*)::int` }).from(endpointMonitors);
+  return row?.count ?? 0;
 }
 
 export async function getDailyUptimeAcrossOrgs(db: Db, since: Date) {

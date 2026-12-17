@@ -1,10 +1,10 @@
 import { Hono } from 'hono';
 import { getDb } from '../database.js';
 import {
+  countMonitorsAcrossOrgs,
+  countRecentFailuresAcrossOrgs,
   getDailyUptimeAcrossOrgs,
   getUptimeAggregateAcrossOrgs,
-  listMonitorsAcrossOrgs,
-  listRecentFailuresAcrossOrgs,
 } from '../repositories/platform-status.js';
 
 export const statusRoute = new Hono();
@@ -23,19 +23,16 @@ statusRoute.get('/', async (c) => {
   const uptime = total > 0 ? ((up / total) * 100).toFixed(2) : '100.00';
   const avgMs = agg?.avgMs ?? 0;
 
-  // Recent failures (last 24h) = potential incidents
-  const recentFailures = await listRecentFailuresAcrossOrgs(db, since24);
-
-  // Per-monitor current status (most recent result per monitor)
-  const monitors = await listMonitorsAcrossOrgs(db);
+  const recentFailureCount = await countRecentFailuresAcrossOrgs(db, since24);
+  const monitorCount = await countMonitorsAcrossOrgs(db);
 
   return c.json({
     uptime: `${uptime}%`,
     avgResponseMs: avgMs,
     checksTotal: total,
     checksUp: up,
-    recentFailures,
-    monitorCount: monitors.length,
+    recentFailureCount,
+    monitorCount,
     generatedAt: new Date().toISOString(),
   });
 });

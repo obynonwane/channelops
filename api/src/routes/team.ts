@@ -15,7 +15,7 @@ import {
 } from '../repositories/team.js';
 import { getOrg } from '../repositories/orgs.js';
 import { getSpace } from '../repositories/spaces.js';
-import { getUserById, setUserOrgRole } from '../repositories/users.js';
+import { getUserById, transferOrgOwnership } from '../repositories/users.js';
 import { cancelRemoval, previewRemoval, RemovalError, requestRemoval } from '../services/seat-removal.js';
 import { sendInviteEmail } from '../services/invite-email.js';
 import { orgBaseUrl, orgFromEmail } from '../lib/org-url.js';
@@ -143,8 +143,9 @@ teamRoute.post('/transfer-ownership', zValidator('json', z.object({ newOwnerId: 
   if (!newOwner || newOwner.orgId !== orgId) return c.json({ error: 'User not found in this organisation.' }, 404);
   if (newOwner.orgRole !== 'org_admin') return c.json({ error: 'The new owner must currently be an org admin.' }, 400);
 
-  await setUserOrgRole(db, orgId, userId, 'org_admin');
-  await setUserOrgRole(db, orgId, newOwnerId, 'org_owner');
+  if (!(await transferOrgOwnership(db, orgId, userId, newOwnerId))) {
+    return c.json({ error: 'The roles changed while you were transferring. Please try again.' }, 409);
+  }
   return c.json({ ok: true });
 });
 
