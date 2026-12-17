@@ -59,7 +59,7 @@ export default function StatusPage() {
     { label: 'Uptime (90 days)', value: uptime },
     { label: 'Avg. response time', value: avgMs },
     { label: 'Checks total (90 days)', value: data ? data.checksTotal.toLocaleString() : '—' },
-    { label: 'Recent failures (24h)', value: data ? String(data.recentFailureCount) : '—' },
+    { label: 'Recent failures (24h)', value: data ? String(data.recentFailureCount ?? 0) : '—' },
   ];
 
   // Build 90-day grid from history (fill gaps with "no data" = grey)

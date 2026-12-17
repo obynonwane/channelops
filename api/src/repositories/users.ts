@@ -82,10 +82,7 @@ export async function listOtherMembers(db: Db, orgId: string, exceptUserId: stri
   });
 }
 
-/**
- * Makes `toUserId` the owner and `fromUserId` an admin in one transaction, so the organisation is never left without an owner.
- * Returns false, changing nothing, when the roles are no longer owner and admin (another change got there first).
- */
+/** Both role changes or neither; false when the roles are no longer owner and admin. */
 export async function transferOrgOwnership(db: Db, orgId: string, fromUserId: string, toUserId: string) {
   try {
     await db.transaction(async (tx) => {

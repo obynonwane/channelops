@@ -23,8 +23,10 @@ statusRoute.get('/', async (c) => {
   const uptime = total > 0 ? ((up / total) * 100).toFixed(2) : '100.00';
   const avgMs = agg?.avgMs ?? 0;
 
-  const recentFailureCount = await countRecentFailuresAcrossOrgs(db, since24);
-  const monitorCount = await countMonitorsAcrossOrgs(db);
+  const [recentFailureCount, monitorCount] = await Promise.all([
+    countRecentFailuresAcrossOrgs(db, since24),
+    countMonitorsAcrossOrgs(db),
+  ]);
 
   return c.json({
     uptime: `${uptime}%`,
