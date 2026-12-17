@@ -11,6 +11,8 @@ import {
   saveCampaignStatus,
 } from '../repositories/sms-registrations.js';
 import { orgContext } from '../middleware/org-context.js';
+import { requireOrgAdmin } from '../middleware/space-access.js';
+import { encryptEin, toPublicRegistration } from '../services/sms-registration.js';
 import { pauseTrial } from '../lib/trial-pause.js';
 import type { HonoEnv } from '../hono-types.js';
 
@@ -59,6 +61,8 @@ async function twilioJson(
   return { ok: true, data };
 }
 
+const adminOnly = requireOrgAdmin('Only an Org Owner or Org Admin can register for SMS.');
+
 // ─── GET /api/sms/registration ───────────────────────────────────────────────
 
 smsRegistrationRoute.get('/', orgContext, async (c) => {
@@ -69,7 +73,7 @@ smsRegistrationRoute.get('/', orgContext, async (c) => {
   if (!reg) {
     return c.json({ brandStatus: 'unregistered', campaignStatus: 'unregistered' });
   }
-  return c.json(reg);
+  return c.json(toPublicRegistration(reg));
 });
 
 // ─── POST /api/sms/registration/brand ────────────────────────────────────────
@@ -82,7 +86,7 @@ const brandSchema = z.object({
   websiteUrl: z.string().url(),
 });
 
-smsRegistrationRoute.post('/brand', orgContext, zValidator('json', brandSchema), async (c) => {
+smsRegistrationRoute.post('/brand', orgContext, adminOnly, zValidator('json', brandSchema), async (c) => {
   const orgId = c.get('orgId');
   const body = c.req.valid('json');
   const db = getDb();
@@ -94,6 +98,7 @@ smsRegistrationRoute.post('/brand', orgContext, zValidator('json', brandSchema),
   if (!org) return c.json({ error: 'Org not found' }, 404);
 
   try {
+    const storedEin = encryptEin(body.ein);
     const params = new URLSearchParams({
       FriendlyName: body.legalName,
       Email: org.slug + '@' + (org.emailDomain ?? 'example.com'),
@@ -116,7 +121,7 @@ smsRegistrationRoute.post('/brand', orgContext, zValidator('json', brandSchema),
       {
         brandSid,
         legalName: body.legalName,
-        ein: body.ein,
+        ein: storedEin,
         brandType: body.brandType,
         vertical: body.vertical,
         websiteUrl: body.websiteUrl,
@@ -133,7 +138,7 @@ smsRegistrationRoute.post('/brand', orgContext, zValidator('json', brandSchema),
 
 // ─── POST /api/sms/registration/brand/check ──────────────────────────────────
 
-smsRegistrationRoute.post('/brand/check', orgContext, async (c) => {
+smsRegistrationRoute.post('/brand/check', orgContext, adminOnly, async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
@@ -182,7 +187,7 @@ const campaignSchema = z.object({
   sampleMessage2: z.string().min(1),
 });
 
-smsRegistrationRoute.post('/campaign', orgContext, zValidator('json', campaignSchema), async (c) => {
+smsRegistrationRoute.post('/campaign', orgContext, adminOnly, zValidator('json', campaignSchema), async (c) => {
   const orgId = c.get('orgId');
   const body = c.req.valid('json');
   const db = getDb();
@@ -247,7 +252,7 @@ smsRegistrationRoute.post('/campaign', orgContext, zValidator('json', campaignSc
 
 // ─── POST /api/sms/registration/campaign/check ───────────────────────────────
 
-smsRegistrationRoute.post('/campaign/check', orgContext, async (c) => {
+smsRegistrationRoute.post('/campaign/check', orgContext, adminOnly, async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 

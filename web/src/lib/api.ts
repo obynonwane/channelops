@@ -1442,7 +1442,7 @@ export type SmsRegistration = {
   brandStatus: string;
   brandFailureReason?: string | null;
   legalName?: string | null;
-  ein?: string | null;
+  einLast4?: string | null;
   brandType?: string | null;
   vertical?: string | null;
   websiteUrl?: string | null;

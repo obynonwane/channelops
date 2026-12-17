@@ -66,7 +66,7 @@ describe('GET /', () => {
       campaignStatus: 'unregistered',
     });
     select.mockReturnValueOnce(chain([{ orgId: 'org-1', brandStatus: 'approved' }]).builder);
-    expect(await (await send('GET', '/')).json()).toEqual({ orgId: 'org-1', brandStatus: 'approved' });
+    expect(await (await send('GET', '/')).json()).toEqual({ orgId: 'org-1', brandStatus: 'approved', einLast4: null });
   });
 
   it('never returns the EIN, only its last four digits, and any member may read the status', async () => {
