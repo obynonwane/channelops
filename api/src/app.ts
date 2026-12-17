@@ -106,6 +106,7 @@ import { slaRoute } from './routes/sla.js';
 import { archiveRoute } from './routes/archive.js';
 import { pushRoute } from './routes/push.js';
 import { statusRoute } from './routes/status.js';
+import { handleTeamsInvoke } from './services/teams-ack.js';
 import { monitorRulesRoute } from './routes/monitor-rules.js';
 import { ackEscalationRoute } from './routes/ack-escalation.js';
 import { ackConfigRoute } from './routes/ack-config.js';
@@ -367,14 +368,7 @@ app.post('/webhooks/teams', async (c) => {
 
   // Ack card button action (invoke) — Teams sends "invoke" for Adaptive Card actions
   if (activityType === 'invoke') {
-    const value = activity['value'] as Record<string, unknown> | undefined;
-    const action = value?.['action'] as string | undefined;
-    const ackToken = value?.['token'] as string | undefined;
-    if ((action === 'confirm' || action === 'done') && ackToken) {
-      // POST to the internal ack route to record confirmation
-      const appUrl = process.env['APP_URL'] ?? 'http://localhost:3001';
-      await fetch(`${appUrl}/ack/${ackToken}`, { method: 'GET' }).catch(() => {});
-    }
+    await handleTeamsInvoke(getDb(), activity);
     // Teams requires a 200 OK with invokeResponse for invoke activities
     return c.json({ statusCode: 200 });
   }
