@@ -1,10 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { chain } from './helpers/db-chain.js';
+import { decryptSecret, encryptSecret } from '../lib/encrypt.js';
 
 const select = vi.fn();
 const insert = vi.fn();
 const update = vi.fn();
 const pauseTrial = vi.fn();
+let orgRole: string | null = 'org_admin';
 
 vi.mock('../database.js', () => ({ getDb: () => ({ select, insert, update }) }));
 vi.mock('../lib/trial-pause.js', () => ({ pauseTrial }));
@@ -12,6 +14,7 @@ vi.mock('../middleware/org-context.js', () => ({
   orgContext: async (c: { set: (k: string, v: string) => void }, next: () => Promise<void>) => {
     c.set('orgId', 'org-1');
     c.set('userId', 'user-1');
+    (c as unknown as { set: (k: string, v: unknown) => void }).set('orgRole', orgRole);
     await next();
   },
 }));
@@ -43,6 +46,8 @@ const campaign = {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  orgRole = 'org_admin';
+  vi.stubEnv('BYOK_ENCRYPTION_KEY', 'test-key');
   vi.stubEnv('TWILIO_ACCOUNT_SID', 'AC1');
   vi.stubEnv('TWILIO_AUTH_TOKEN', 'tok');
   vi.stubEnv('TWILIO_MESSAGING_SERVICE_SID', 'MG1');
@@ -62,6 +67,47 @@ describe('GET /', () => {
     });
     select.mockReturnValueOnce(chain([{ orgId: 'org-1', brandStatus: 'approved' }]).builder);
     expect(await (await send('GET', '/')).json()).toEqual({ orgId: 'org-1', brandStatus: 'approved' });
+  });
+
+  it('never returns the EIN, only its last four digits, and any member may read the status', async () => {
+    orgRole = null;
+    select.mockReturnValueOnce(
+      chain([{ orgId: 'org-1', brandStatus: 'pending', ein: encryptSecret('12-3456789') }]).builder,
+    );
+    const body = (await (await send('GET', '/')).json()) as Record<string, unknown>;
+    expect(body).not.toHaveProperty('ein');
+    expect(body['einLast4']).toBe('6789');
+    select.mockReturnValueOnce(chain([{ orgId: 'org-1', brandStatus: 'pending', ein: '12-3456789' }]).builder);
+    const legacy = (await (await send('GET', '/')).json()) as Record<string, unknown>;
+    expect(legacy).not.toHaveProperty('ein');
+    expect(legacy['einLast4']).toBe('6789');
+  });
+});
+
+describe('who may register', () => {
+  it.each([
+    ['/brand', brand],
+    ['/brand/check', undefined],
+    ['/campaign', campaign],
+    ['/campaign/check', undefined],
+  ])('POST %s is for Org Owners and Org Admins only and touches nothing for a member', async (path, json) => {
+    orgRole = null;
+    const fetchMock = twilio(true, {});
+    vi.stubGlobal('fetch', fetchMock);
+    const res = await send('POST', path, json);
+    expect(res.status).toBe(403);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(select).not.toHaveBeenCalled();
+    expect(insert).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+    expect(pauseTrial).not.toHaveBeenCalled();
+  });
+
+  it('lets the Org Owner submit a brand', async () => {
+    orgRole = 'org_owner';
+    select.mockReturnValueOnce(chain([{ id: 'org-1', slug: 'acme', emailDomain: null }]).builder);
+    vi.stubGlobal('fetch', twilio(true, { sid: 'BU1' }));
+    expect((await send('POST', '/brand', brand)).status).toBe(200);
   });
 });
 
@@ -85,12 +131,10 @@ describe('POST /brand', () => {
     expect(fetchMock.mock.calls[0]?.[0]).toBe('https://trusthub.twilio.com/v1/CustomerProfiles');
     expect(String(fetchMock.mock.calls[0]?.[1].body)).toContain('Email=acme%40example.com');
     expect(pauseTrial).toHaveBeenCalledWith(expect.anything(), 'org-1', '10dlc_registration_pending');
-    expect(valuesOf(calls)).toMatchObject({
-      orgId: 'org-1',
-      brandSid: 'BU123',
-      brandStatus: 'pending',
-      ein: '12-3456789',
-    });
+    expect(valuesOf(calls)).toMatchObject({ orgId: 'org-1', brandSid: 'BU123', brandStatus: 'pending' });
+    const savedEin = (valuesOf(calls) as { ein: string }).ein;
+    expect(savedEin).not.toContain('12-3456789');
+    expect(decryptSecret(savedEin)).toBe('12-3456789');
     expect(calls.some(([m]) => m === 'onConflictDoUpdate')).toBe(true);
   });
 
