@@ -23,13 +23,7 @@ type StatusData = {
   avgResponseMs: number;
   checksTotal: number;
   checksUp: number;
-  recentFailures: Array<{
-    monitorId: string;
-    checkedAt: string;
-    statusCode: number | null;
-    error: string | null;
-    responseTimeMs: number | null;
-  }>;
+  recentFailureCount: number;
   monitorCount: number;
   generatedAt: string;
 };
@@ -59,13 +53,13 @@ export default function StatusPage() {
 
   const uptime = data?.uptime ?? '—';
   const avgMs = data ? `${data.avgResponseMs} ms` : '—';
-  const hasFailures = (data?.recentFailures.length ?? 0) > 0;
+  const hasFailures = (data?.recentFailureCount ?? 0) > 0;
 
   const STATS = [
     { label: 'Uptime (90 days)', value: uptime },
     { label: 'Avg. response time', value: avgMs },
     { label: 'Checks total (90 days)', value: data ? data.checksTotal.toLocaleString() : '—' },
-    { label: 'Recent failures (24h)', value: data ? String(data.recentFailures.length) : '—' },
+    { label: 'Recent failures (24h)', value: data ? String(data.recentFailureCount ?? 0) : '—' },
   ];
 
   // Build 90-day grid from history (fill gaps with "no data" = grey)
@@ -203,39 +197,18 @@ export default function StatusPage() {
             <h2 style={{ fontSize: 16, fontWeight: 700, color: INK, margin: '0 0 16px' }}>
               Recent failures (last 24h)
             </h2>
-            <div style={{ border: `1px solid #FECACA`, borderRadius: 10, overflow: 'hidden', background: SURF }}>
-              {data!.recentFailures.map((f, i) => (
-                <div
-                  key={i}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'flex-start',
-                    gap: 16,
-                    padding: '14px 24px',
-                    borderTop: i > 0 ? `1px solid ${BORDER}` : undefined,
-                  }}
-                >
-                  <span
-                    style={{
-                      width: 8,
-                      height: 8,
-                      borderRadius: '50%',
-                      background: '#EF4444',
-                      flexShrink: 0,
-                      marginTop: 4,
-                    }}
-                  />
-                  <div style={{ flex: 1 }}>
-                    <p style={{ fontSize: 13, fontWeight: 600, color: INK, margin: '0 0 2px' }}>
-                      Monitor {f.monitorId.slice(0, 8)}
-                      {f.statusCode ? ` — HTTP ${f.statusCode}` : ''}
-                    </p>
-                    <p style={{ fontSize: 12, color: DIS, margin: 0 }}>
-                      {f.error ?? 'Check failed'} · {new Date(f.checkedAt).toLocaleString()}
-                    </p>
-                  </div>
-                </div>
-              ))}
+            <div
+              style={{
+                border: `1px solid #FECACA`,
+                borderRadius: 10,
+                background: SURF,
+                padding: '14px 24px',
+                fontSize: 13,
+                color: INK,
+              }}
+            >
+              {data!.recentFailureCount} {data!.recentFailureCount === 1 ? 'check' : 'checks'} failed in the last 24
+              hours.
             </div>
           </div>
         )}

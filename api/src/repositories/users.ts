@@ -1,4 +1,4 @@
-import { eq, and, ilike, ne, sql } from 'drizzle-orm';
+import { eq, and, ilike, ne, sql, TransactionRollbackError } from 'drizzle-orm';
 import { users } from '../db/index.js';
 import type { Tx } from './credit-wallets.js';
 import type { Db } from '../db/index.js';
@@ -82,11 +82,27 @@ export async function listOtherMembers(db: Db, orgId: string, exceptUserId: stri
   });
 }
 
-export async function setUserOrgRole(db: Db, orgId: string, userId: string, orgRole: 'org_owner' | 'org_admin') {
-  await db
-    .update(users)
-    .set({ orgRole })
-    .where(and(eq(users.id, userId), eq(users.orgId, orgId)));
+/** Both role changes or neither; false when the roles are no longer owner and admin. */
+export async function transferOrgOwnership(db: Db, orgId: string, fromUserId: string, toUserId: string) {
+  try {
+    await db.transaction(async (tx) => {
+      const demoted = await tx
+        .update(users)
+        .set({ orgRole: 'org_admin' })
+        .where(and(eq(users.id, fromUserId), eq(users.orgId, orgId), eq(users.orgRole, 'org_owner')))
+        .returning({ id: users.id });
+      const promoted = await tx
+        .update(users)
+        .set({ orgRole: 'org_owner' })
+        .where(and(eq(users.id, toUserId), eq(users.orgId, orgId), eq(users.orgRole, 'org_admin')))
+        .returning({ id: users.id });
+      if (demoted.length === 0 || promoted.length === 0) tx.rollback();
+    });
+    return true;
+  } catch (err) {
+    if (err instanceof TransactionRollbackError) return false;
+    throw err;
+  }
 }
 
 export async function getUserInOrg(db: Db, orgId: string, userId: string) {

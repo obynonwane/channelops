@@ -9,18 +9,11 @@ const { statusRoute } = await import('../routes/status.js');
 beforeEach(() => vi.clearAllMocks());
 
 describe('GET /api/status (public)', () => {
-  it('reports uptime, average response time, recent failures and the monitor count', async () => {
-    const failure = {
-      monitorId: 'm-1',
-      checkedAt: new Date('2026-01-01'),
-      statusCode: 500,
-      error: 'boom',
-      responseTimeMs: 40,
-    };
+  it('reports uptime, average response time, the number of recent failures and the monitor count', async () => {
     select
       .mockReturnValueOnce(chain([{ total: 200, up: 199, avgMs: 85 }]).builder)
-      .mockReturnValueOnce(chain([failure]).builder)
-      .mockReturnValueOnce(chain([{ id: 'm-1' }, { id: 'm-2' }]).builder);
+      .mockReturnValueOnce(chain([{ count: 3 }]).builder)
+      .mockReturnValueOnce(chain([{ count: 2 }]).builder);
     const body = (await (await statusRoute.request('/')).json()) as Record<string, unknown>;
     expect(body).toMatchObject({
       uptime: '99.50%',
@@ -28,16 +21,36 @@ describe('GET /api/status (public)', () => {
       checksTotal: 200,
       checksUp: 199,
       monitorCount: 2,
-      recentFailures: [{ monitorId: 'm-1', statusCode: 500, error: 'boom' }],
+      recentFailureCount: 3,
     });
     expect(typeof body.generatedAt).toBe('string');
+  });
+
+  it('is public, so it returns no monitor ids, status codes or error text of any organisation', async () => {
+    select
+      .mockReturnValueOnce(chain([{ total: 10, up: 9, avgMs: 40 }]).builder)
+      .mockReturnValueOnce(chain([{ count: 1 }]).builder)
+      .mockReturnValueOnce(chain([{ count: 1 }]).builder);
+    const body = (await (await statusRoute.request('/')).json()) as Record<string, unknown>;
+    expect(body).not.toHaveProperty('recentFailures');
+    expect(Object.keys(body).sort()).toEqual(
+      [
+        'avgResponseMs',
+        'checksTotal',
+        'checksUp',
+        'generatedAt',
+        'monitorCount',
+        'recentFailureCount',
+        'uptime',
+      ].sort(),
+    );
   });
 
   it('shows 100% when there are no checks yet', async () => {
     select
       .mockReturnValueOnce(chain([undefined]).builder)
-      .mockReturnValueOnce(chain([]).builder)
-      .mockReturnValueOnce(chain([]).builder);
+      .mockReturnValueOnce(chain([{ count: 0 }]).builder)
+      .mockReturnValueOnce(chain([{ count: 0 }]).builder);
     expect(await (await statusRoute.request('/')).json()).toMatchObject({
       uptime: '100.00%',
       avgResponseMs: 0,
