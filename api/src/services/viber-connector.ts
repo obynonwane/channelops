@@ -1,4 +1,8 @@
-import { createPlatformConnection, getPlatformConnection } from '../repositories/platform-connections.js';
+import {
+  createPlatformConnection,
+  getPlatformConnection,
+  listConnectionsForPlatformAcrossOrgs,
+} from '../repositories/platform-connections.js';
 import { disconnectConnection } from './connection-disconnect.js';
 import type { Db } from '../db/index.js';
 import { decryptSecret, encryptSecret } from '../lib/secrets.js';
@@ -82,26 +86,45 @@ async function removeViberWebhook(botToken: string): Promise<boolean> {
   }
 }
 
+function readToken(meta: unknown): string {
+  const stored = (meta as Record<string, unknown> | null)?.['token'];
+  try {
+    return typeof stored === 'string' && stored !== '' ? decryptSecret(stored) : '';
+  } catch {
+    return '';
+  }
+}
+
+/** Viber keeps one webhook per bot, so another live connection on the same bot needs it. */
+async function botSharedWithOthers(db: Db, connectionId: string, token: string): Promise<boolean> {
+  const all = await listConnectionsForPlatformAcrossOrgs(db, 'viber');
+  return all.some(
+    (other) => other.id !== connectionId && other.status !== 'disconnected' && readToken(other.meta) === token,
+  );
+}
+
+export type ViberDisconnect = {
+  /** True or false when the webhook was tried; null when there was nothing to remove or it is kept for another connection. */
+  webhookRemoved: boolean | null;
+  keptForOthers?: boolean;
+};
+
 /**
- * Disconnects a Viber connection. The webhook is removed at Viber first, while the token is still stored. If Viber
- * cannot be reached or refuses, the connection is still disconnected and the caller is told the webhook may remain.
+ * Disconnects a Viber connection. The webhook is removed at Viber first, while the token is still stored, unless another
+ * live connection uses the same bot. If Viber cannot be reached or refuses, the connection is still disconnected and the
+ * caller is told the webhook may remain.
  */
 export async function disconnectViberConnection(
   db: Db,
   orgId: string,
   connectionId: string,
-): Promise<'not_found' | { webhookRemoved: boolean }> {
+): Promise<'not_found' | ViberDisconnect> {
   const connection = await getPlatformConnection(db, connectionId, orgId);
   if (!connection || connection.platform !== 'viber') return 'not_found';
-  const stored = (connection.meta as Record<string, unknown> | null)?.['token'];
-  let token = '';
-  try {
-    token = typeof stored === 'string' && stored !== '' ? decryptSecret(stored) : '';
-  } catch {
-    token = '';
-  }
-  const webhookRemoved = token !== '' && (await removeViberWebhook(token));
+  const token = readToken(connection.meta);
+  const keptForOthers = token !== '' && (await botSharedWithOthers(db, connectionId, token));
+  const webhookRemoved = token === '' || keptForOthers ? null : await removeViberWebhook(token);
   const result = await disconnectConnection(db, orgId, 'viber', connectionId);
   if (result === 'not_found') return 'not_found';
-  return { webhookRemoved };
+  return keptForOthers ? { webhookRemoved, keptForOthers } : { webhookRemoved };
 }

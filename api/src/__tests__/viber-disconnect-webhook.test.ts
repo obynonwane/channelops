@@ -1,9 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const { getConnection, disconnect } = vi.hoisted(() => ({ getConnection: vi.fn(), disconnect: vi.fn() }));
+const { getConnection, disconnect, listViber } = vi.hoisted(() => ({
+  getConnection: vi.fn(),
+  disconnect: vi.fn(),
+  listViber: vi.fn(),
+}));
 vi.mock('../repositories/platform-connections.js', async (orig) => ({
   ...(await orig<typeof import('../repositories/platform-connections.js')>()),
   getPlatformConnection: getConnection,
+  listConnectionsForPlatformAcrossOrgs: listViber,
 }));
 vi.mock('../services/connection-disconnect.js', () => ({ disconnectConnection: disconnect }));
 vi.mock('../lib/secrets.js', () => ({
@@ -26,6 +31,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   order.length = 0;
   getConnection.mockResolvedValue({ id: 'c1', platform: 'viber', meta: { token: 'enc-token' } });
+  listViber.mockResolvedValue([{ id: 'c1', status: 'active', meta: { token: 'enc-token' } }]);
   disconnect.mockImplementation(async () => {
     order.push('disconnect');
     return 'disconnected';
@@ -60,9 +66,28 @@ describe('disconnectViberConnection', () => {
 
   it('still disconnects, without calling Viber, when the stored token cannot be read', async () => {
     getConnection.mockResolvedValue({ id: 'c1', platform: 'viber', meta: { token: 'garbage' } });
-    expect(await disconnectViberConnection(db, 'org-1', 'c1')).toEqual({ webhookRemoved: false });
+    expect(await disconnectViberConnection(db, 'org-1', 'c1')).toEqual({ webhookRemoved: null });
     expect(mockFetch).not.toHaveBeenCalled();
     expect(disconnect).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the webhook while another live connection uses the same bot', async () => {
+    listViber.mockResolvedValue([
+      { id: 'c1', status: 'active', meta: { token: 'enc-token' } },
+      { id: 'c2', status: 'active', meta: { token: 'enc-token' } },
+    ]);
+    expect(await disconnectViberConnection(db, 'org-1', 'c1')).toEqual({ webhookRemoved: null, keptForOthers: true });
+    expect(mockFetch).not.toHaveBeenCalled();
+    expect(disconnect).toHaveBeenCalledOnce();
+  });
+
+  it('removes the webhook when the other connection on that bot is already disconnected, or is another bot', async () => {
+    listViber.mockResolvedValue([
+      { id: 'c1', status: 'active', meta: { token: 'enc-token' } },
+      { id: 'c2', status: 'disconnected', meta: { token: 'enc-token' } },
+      { id: 'c3', status: 'active', meta: { token: 'other-token' } },
+    ]);
+    expect(await disconnectViberConnection(db, 'org-1', 'c1')).toEqual({ webhookRemoved: true });
   });
 
   it('answers not found, and changes nothing, for another platform or another organisation', async () => {
