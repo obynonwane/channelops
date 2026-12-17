@@ -34,6 +34,17 @@ describe('POST /webhooks/teams signature', () => {
     expect((await post(message, sign(message, 'someone-else'))).status).toBe(401);
   });
 
+  it('answers 401, not an error, to a signature of the wrong length', async () => {
+    expect((await post(message, 'HMAC x')).status).toBe(401);
+  });
+
+  it('still answers an unsigned tap with the invalid reply', async () => {
+    const tap = JSON.stringify({ type: 'invoke', value: { action: 'confirm', token: 'a'.repeat(32) } });
+    const res = await post(tap);
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { value: string }).value).toMatch(/./);
+  });
+
   it('accepts a message signed with the bot secret', async () => {
     expect((await post(message, sign(message))).status).toBe(200);
   });

@@ -352,7 +352,8 @@ app.post('/webhooks/teams', async (c) => {
     const match = authHeader.match(/^HMAC\s+(.+)$/i);
     if (match) {
       const expected = crypto.createHmac('sha256', Buffer.from(botSecret, 'base64')).update(rawBody).digest('base64');
-      if (!crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(match[1] ?? ''))) {
+      const given = Buffer.from(match[1] ?? '');
+      if (given.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(expected), given)) {
         return c.json({ error: 'Invalid HMAC signature' }, 401);
       }
       signed = true;
