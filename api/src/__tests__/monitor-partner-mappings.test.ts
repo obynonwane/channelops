@@ -3,13 +3,20 @@ import { Hono } from 'hono';
 import { chain } from './helpers/db-chain.js';
 
 const monitorFindFirst = vi.fn();
+const partnerFindFirst = vi.fn();
 const select = vi.fn();
 const insert = vi.fn();
 const update = vi.fn();
 const del = vi.fn();
 
 vi.mock('../database.js', () => ({
-  getDb: () => ({ query: { endpointMonitors: { findFirst: monitorFindFirst } }, select, insert, update, delete: del }),
+  getDb: () => ({
+    query: { endpointMonitors: { findFirst: monitorFindFirst }, partners: { findFirst: partnerFindFirst } },
+    select,
+    insert,
+    update,
+    delete: del,
+  }),
 }));
 vi.mock('../middleware/org-context.js', () => ({
   orgContext: async (c: { set: (k: string, v: string) => void }, next: () => Promise<void>) => {
@@ -30,7 +37,10 @@ const send = (method: string, path: string, json?: unknown) =>
     ...(json !== undefined && { body: JSON.stringify(json) }),
   });
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  partnerFindFirst.mockResolvedValue({ id: P });
+});
 
 describe('monitor partner mappings', () => {
   it.each([
@@ -64,6 +74,29 @@ describe('monitor partner mappings', () => {
     expect(res.status).toBe(201);
     expect(calls.find(([m]) => m === 'values')?.[1][0]).toEqual({ monitorId: M, ...body });
     expect(calls.some(([m]) => m === 'onConflictDoUpdate')).toBe(true);
+  });
+
+  it.each([
+    ['POST', '', body],
+    ['PATCH', '/m-1', { partnerId: P }],
+  ])(
+    '%s answers 404 and saves nothing when the partner belongs to another organisation',
+    async (method, path, json) => {
+      monitorFindFirst.mockResolvedValueOnce({ id: M });
+      partnerFindFirst.mockResolvedValueOnce(undefined);
+      const res = await send(method, path, json);
+      expect(res.status).toBe(404);
+      expect(await res.json()).toEqual({ error: 'Partner not found' });
+      expect(insert).not.toHaveBeenCalled();
+      expect(update).not.toHaveBeenCalled();
+    },
+  );
+
+  it('does not look up a partner when a change leaves the partner alone', async () => {
+    monitorFindFirst.mockResolvedValueOnce({ id: M });
+    update.mockReturnValueOnce(chain([{ id: 'm-1' }]).builder);
+    expect((await send('PATCH', '/m-1', { fieldValue: 'b' })).status).toBe(200);
+    expect(partnerFindFirst).not.toHaveBeenCalled();
   });
 
   it('answers 404 when the mapping to change or remove does not exist', async () => {
