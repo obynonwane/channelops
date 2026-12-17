@@ -15,6 +15,7 @@ import {
   updateMonitorMapping,
   upsertMonitorMapping,
 } from '../repositories/endpoint-monitor-mappings.js';
+import { getPartner } from '../repositories/partners.js';
 import { orgContext } from '../middleware/org-context.js';
 import type { HonoEnv } from '../hono-types.js';
 
@@ -52,6 +53,8 @@ monitorPartnerMappingsRoute.post('/:monitorId/partner-mappings', zValidator('jso
   const monitor = await getEndpointMonitor(db, orgId, monitorId);
   if (!monitor) return c.json({ error: 'Monitor not found' }, 404);
 
+  if (!(await getPartner(db, orgId, body.partnerId))) return c.json({ error: 'Partner not found' }, 404);
+
   const mapping = await upsertMonitorMapping(db, monitorId, body);
 
   return c.json({ mapping }, 201);
@@ -69,6 +72,10 @@ monitorPartnerMappingsRoute.patch(
 
     const monitor = await getEndpointMonitor(db, orgId, monitorId);
     if (!monitor) return c.json({ error: 'Monitor not found' }, 404);
+
+    if (body.partnerId && !(await getPartner(db, orgId, body.partnerId))) {
+      return c.json({ error: 'Partner not found' }, 404);
+    }
 
     const updated = await updateMonitorMapping(db, monitorId, mId, body);
     if (!updated) return c.json({ error: 'Mapping not found' }, 404);
