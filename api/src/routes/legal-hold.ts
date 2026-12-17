@@ -7,6 +7,7 @@ import {
   createLegalHold,
   getActiveLegalHold,
   getLegalHold,
+  legalHoldItemExists,
   listLegalHoldItems,
   listLegalHolds,
   releaseLegalHold,
@@ -93,9 +94,13 @@ legalHoldRoute.post('/:id/items', async (c) => {
   try {
     const hold = await getActiveLegalHold(db, orgId, id);
     if (!hold) return c.json({ error: 'Legal hold not found or inactive' }, 404);
-    await addLegalHoldItem(db, orgId, id, { itemType: parsed.data.itemType, itemId: parsed.data.itemId });
+    const item = { itemType: parsed.data.itemType, itemId: parsed.data.itemId };
+    if (!(await legalHoldItemExists(db, orgId, item))) return c.json({ error: 'Item not found' }, 404);
+    if (!(await addLegalHoldItem(db, orgId, id, item)))
+      return c.json({ error: 'Legal hold not found or inactive' }, 404);
     return c.json({ added: true }, 201);
-  } catch {
+  } catch (err) {
+    console.error('Failed to add item to legal hold', err);
     return c.json({ error: 'Failed to add item to legal hold' }, 500);
   }
 });

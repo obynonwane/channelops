@@ -1,7 +1,17 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { app } from '../app.js';
 import { getDb } from '../database.js';
-import { baUser, baSession, users, orgs, spaces, spaceMembers, legalHolds, legalHoldItems } from '../db/index.js';
+import {
+  baUser,
+  baSession,
+  users,
+  orgs,
+  spaces,
+  spaceMembers,
+  legalHolds,
+  legalHoldItems,
+  partners,
+} from '../db/index.js';
 import { eq } from 'drizzle-orm';
 
 vi.mock('../queues.js', () => ({
@@ -114,9 +124,16 @@ describe('GET /api/legal-holds (after create)', () => {
 describe('POST /api/legal-holds/:id/items', () => {
   it('adds an item to a legal hold', async () => {
     if (!createdHoldId) return;
+    const db = getDb();
+    const appUser = await db.query.users.findFirst({ where: eq(users.id, createdUserId) });
+    const space = await db.query.spaces.findFirst({ where: eq(spaces.orgId, appUser?.orgId ?? '') });
+    const [partner] = await db
+      .insert(partners)
+      .values({ orgId: space?.orgId ?? '', spaceId: space?.id ?? '', name: 'Hold partner' })
+      .returning({ id: partners.id });
     const res = await apiPost(`/api/legal-holds/${createdHoldId}/items`, {
       itemType: 'partner',
-      itemId: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
+      itemId: partner?.id,
     });
     // 201 = added; onConflictDoNothing means subsequent adds also return 201
     expect(res.status).toBe(201);
