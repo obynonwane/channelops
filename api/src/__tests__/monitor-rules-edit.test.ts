@@ -1,7 +1,4 @@
-/**
- * Editing a monitor rule: a body with only conditions or only destinations is saved, and a write that fails part-way
- * leaves nothing half done. Requires a live DATABASE_URL; the throwaway organisation is removed in afterAll.
- */
+/** Requires a live DATABASE_URL. */
 
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { sql } from 'drizzle-orm';
@@ -41,6 +38,7 @@ beforeAll(async () => {
   const created = await org.call('POST', '/api/endpoint-monitors', { name: 'm', url: 'https://example.com/health' });
   monitorId = ((await created.json()) as { monitor: { id: string } }).monitor.id;
   const db = getDb();
+  await db.execute(sql`DROP TRIGGER IF EXISTS test_reject_boom ON endpoint_monitor_rule_destinations`);
   await db.execute(sql`
     CREATE OR REPLACE FUNCTION test_reject_boom_destination() RETURNS trigger AS $$
     BEGIN
@@ -84,7 +82,7 @@ describe('PATCH /api/monitors/:monitorId/rules/:ruleId', () => {
       conditions: [condition('418')],
       destinations: [destination('boom@example.com')],
     });
-    expect(res.status).toBeGreaterThanOrEqual(400);
+    expect(res.status).toBe(500);
     const saved = (await listRules()).find((r) => r.id === rule.id);
     expect(saved?.conditions.map((c) => c.value)).toEqual(['500']);
     expect(saved?.destinations.map((d) => d.config.to)).toEqual(['a@example.com']);
@@ -99,7 +97,7 @@ describe('POST /api/monitors/:monitorId/rules', () => {
       conditions: [condition('500')],
       destinations: [destination('boom@example.com')],
     });
-    expect(res.status).toBeGreaterThanOrEqual(400);
+    expect(res.status).toBe(500);
     expect(await listRules()).toHaveLength(before);
   });
 });

@@ -102,6 +102,7 @@ monitorRulesRoute.patch('/:monitorId/rules/:ruleId', zValidator('json', ruleSche
 
   // Re-fetch to include updated conditions/destinations (consistent with POST response)
   const full = await getMonitorRuleWithChildren(db, orgId, ruleId);
+  if (!full) return c.json({ error: 'Rule not found' }, 404);
   return c.json({ rule: full });
 });
 

@@ -33,7 +33,7 @@ export async function getMonitorRuleWithChildren(db: Db, orgId: string, ruleId: 
   });
 }
 
-/** Creates the rule with its conditions and destinations, all or nothing. Undefined when the rule row could not be created. */
+/** Creates the rule with its conditions and destinations. Undefined when the rule row could not be created. */
 export async function createMonitorRule(
   db: Db,
   orgId: string,
@@ -72,10 +72,7 @@ export async function createMonitorRule(
   });
 }
 
-/**
- * Applies the changes to the rule and replaces its conditions and destinations when given, all or nothing.
- * Undefined when the rule is not in the organisation.
- */
+/** Applies the changes and replaces the conditions and destinations when given. Undefined when the rule is not in the organisation. */
 export async function updateMonitorRule(
   db: Db,
   orgId: string,
@@ -88,11 +85,15 @@ export async function updateMonitorRule(
 ) {
   return db.transaction(async (tx) => {
     const where = and(eq(endpointMonitorRules.id, ruleId), eq(endpointMonitorRules.orgId, orgId));
+    // The row lock makes concurrent edits of one rule run one after the other.
+    const [locked] = await tx
+      .select({ id: endpointMonitorRules.id })
+      .from(endpointMonitorRules)
+      .where(where)
+      .for('update');
+    if (!locked) return undefined;
     if (Object.keys(data.changes).length > 0) {
-      const [updated] = await tx.update(endpointMonitorRules).set(data.changes).where(where).returning();
-      if (!updated) return undefined;
-    } else if (!(await tx.query.endpointMonitorRules.findFirst({ where }))) {
-      return undefined;
+      await tx.update(endpointMonitorRules).set(data.changes).where(where);
     }
     if (data.conditions) {
       await tx.delete(endpointMonitorRuleConditions).where(eq(endpointMonitorRuleConditions.ruleId, ruleId));
