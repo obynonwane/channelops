@@ -1,0 +1,23 @@
+import { decryptSecret, encryptSecret } from '../lib/encrypt.js';
+
+const PLAIN_EIN = /^\d{2}-\d{7}$/;
+
+export const encryptEin = (ein: string) => encryptSecret(ein);
+
+/** Last four digits of a stored EIN, which is encrypted, or plain text in rows saved before it was encrypted. */
+function einLast4(stored: string | null | undefined): string | null {
+  if (!stored) return null;
+  try {
+    const ein = PLAIN_EIN.test(stored) ? stored : decryptSecret(stored);
+    return ein.slice(-4);
+  } catch (err) {
+    console.error('[sms-registration] stored EIN cannot be decrypted:', err instanceof Error ? err.message : err);
+    return null;
+  }
+}
+
+/** The registration as any member may see it: the EIN is replaced by its last four digits. */
+export function toPublicRegistration<T extends { ein?: string | null }>(registration: T) {
+  const { ein, ...rest } = registration;
+  return { ...rest, einLast4: einLast4(ein) };
+}
