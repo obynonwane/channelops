@@ -157,7 +157,7 @@ infrastructure or Docker configuration.
 - **Exceptions** go in `.trivyignore.yaml`, one entry each, with a `statement` (why it is acceptable), an owner
   and an `expired_at` date. An expired entry stops being ignored, so the check fails again and the decision gets
   revisited. Current exceptions: AWS-0104 (the server's outbound traffic is open on purpose, because it must
-  reach GitHub, Let's Encrypt, Supabase and Redis).
+  reach services with no fixed addresses; the reason and expiry are in `.trivyignore.yaml`).
 - **Owner of exceptions:** the repository owner reviews them when they expire, and at least before each release.
 
 ### An urgent release blocked by a new advisory

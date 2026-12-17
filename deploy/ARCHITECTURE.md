@@ -127,8 +127,8 @@ readiness check, which makes several, was measured at about 228 ms (an upper bou
 in Supabase in Paris (`eu-west-3`). See decision 2 in [DECISIONS.md](DECISIONS.md) and the Region section of
 [REFERENCE.md](REFERENCE.md).
 
-Outbound traffic from the server is open on purpose (it must reach GHCR, Let's Encrypt, Supabase and package mirrors).
-This is the one accepted Trivy exception, reviewed before 2026-12-31 (DEV-056).
+Outbound traffic from the server is open on purpose (it must reach GHCR, Let's Encrypt, Supabase, package mirrors and the services the api and worker call).
+This is the one accepted Trivy exception, reviewed on 2026-12-17 and valid to 2027-06-30 (issue #83).
 
 ## How secrets flow
 
