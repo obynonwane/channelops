@@ -30,6 +30,7 @@ function fakeDb(
           findMany: vi.fn().mockResolvedValue(alreadyDown.map((channelId) => ({ channelId }))),
         },
         channels: { findMany: vi.fn().mockResolvedValue(siblings) },
+        platformConnections: { findFirst: vi.fn().mockResolvedValue({ meta: {} }) },
       },
       insert: vi.fn(() => ({ values })),
       update: vi.fn(() => ({ set: vi.fn((_values: unknown) => ({ where: vi.fn().mockResolvedValue([]) })) })),

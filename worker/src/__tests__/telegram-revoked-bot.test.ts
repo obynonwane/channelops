@@ -119,7 +119,7 @@ beforeEach(() => {
   state.updates.length = 0;
   state.inserts.length = 0;
   state.siblings = [];
-  state.connectionMeta = { botToken: 'enc:OWN' };
+  state.connectionMeta = { token: 'enc:OWN' };
   recordDeadChannel.mockResolvedValue(true);
   sendTelegramMessage.mockRejectedValue(revoked());
   mockFetch.mockReset();
@@ -175,6 +175,8 @@ describe('recordDeadChannel', () => {
 });
 
 describe('the health check', () => {
+  beforeEach(() => recordDeadChannel.mockImplementation(realRecordDeadChannel));
+
   it('marks an own bot revoked, and its channel disconnected, when Telegram rejects the token', async () => {
     mockFetch.mockResolvedValue(answer(401, { ok: false, error_code: 401, description: 'Unauthorized' }));
     await processChannelHealth({ channelId: 'c1' });

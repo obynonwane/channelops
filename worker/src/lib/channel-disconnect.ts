@@ -74,21 +74,21 @@ async function markSiblingsDisconnected(db: Db, channel: DisconnectedChannel): P
 }
 
 /**
- * Records a failed send on the delivery. A channel that is gone is also marked disconnected, and when the connection's
- * token is the problem the connection is marked revoked and so are its other live channels. Returns true when it is gone.
+ * Acts on an error that says the channel is gone: it is marked disconnected, and when the connection's token is the
+ * problem the connection is marked revoked and so are its other live channels. The shared bot belongs to us, so its
+ * rejected token revokes nothing. Returns true when the channel is gone.
  */
-export async function recordFailedSend(
-  db: Db,
-  channel: DisconnectedChannel,
-  announcementId: string,
-  err: unknown,
-): Promise<boolean> {
-  await db
-    .update(deliveryLog)
-    .set({ status: 'failed', error: err instanceof Error ? err.message : String(err) })
-    .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channel.id)));
+export async function recordDeadChannel(db: Db, channel: DisconnectedChannel, err: unknown): Promise<boolean> {
   if (!isDeadChannel(err)) return false;
   if (err.scope === 'connection') {
+    const connection = await db.query.platformConnections.findFirst({
+      where: eq(platformConnections.id, channel.platformConnectionId),
+      columns: { meta: true },
+    });
+    if ((connection?.meta as Record<string, unknown> | null)?.['sharedBot'] === true) {
+      console.error('[channel-disconnect] the shared bot token was rejected:', err.message);
+      return false;
+    }
     await db
       .update(platformConnections)
       .set({ status: 'revoked' })
@@ -104,4 +104,18 @@ export async function recordFailedSend(
     console.error('[channel-disconnect] could not mark the channel disconnected:', markErr),
   );
   return true;
+}
+
+/** Records a failed send on the delivery, then acts on a dead channel. Returns true when the channel is gone. */
+export async function recordFailedSend(
+  db: Db,
+  channel: DisconnectedChannel,
+  announcementId: string,
+  err: unknown,
+): Promise<boolean> {
+  await db
+    .update(deliveryLog)
+    .set({ status: 'failed', error: err instanceof Error ? err.message : String(err) })
+    .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channel.id)));
+  return recordDeadChannel(db, channel, err);
 }
