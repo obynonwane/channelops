@@ -1,8 +1,8 @@
 # REVIEW.md
 
 The standard `/code-review` applies to a pull request in this repository (see `CONTRIBUTING.md` step 7). The
-reviewer reports findings against these passes. The owner decides what to fix and merges. Neither the tool nor
-the author approves their own work without the other.
+reviewer reports findings against these passes. The assistant fixes what holds up and merges once the checks pass (ADR 0023); the owner decides the rest and can merge
+any pull request.
 
 ## Passes
 

@@ -1,6 +1,6 @@
 # 0012. Branches and pull requests, merged by the owner
 
-- Status: Accepted
+- Status: Superseded by 0023
 - Recorded: 2026-11-29, carried over unchanged from deploy/DECISIONS.md (decision 12)
 
 ## Context

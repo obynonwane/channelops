@@ -42,7 +42,7 @@ where that feature is not available. So it works by agreement. Follow it anyway.
    (editing the body is what re-runs the check; a new comment does not). The check shows that a review was recorded, not
    that it covers the latest commit: push after the review and the check stays green, so re-run `/code-review` then. A change with nothing to review adds a line
    `No review: <reason>` instead. Like every check here it is red, not a block: do not merge a red PR. Wait for the PR checks (`ci`: api, worker, web, admin and Trivy; the image builds; the secret scan).
-8. **The owner merges** once checks are green and the review is handled. The assistant never merges a PR. Delete the branch after.
+8. **Merge** once every check is green and the review is handled. The assistant merges its own pull request in that case (ADR 0023), unless the PR asks the owner something or needs an owner step first; the owner can always merge. Delete the branch after.
 9. **Update the backlog issue.** Move it on the board and add the PR link as evidence.
 
 ## Keeping the board honest
@@ -166,7 +166,7 @@ A newly published CVE can fail Trivy and stop a release. There is no switch to s
 
 1. **Preferred:** upgrade the dependency and merge that PR. The checks then pass.
 2. **If no fix can ship in time:** open a PR that adds a time-boxed exception to `.trivyignore.yaml` (reason,
-   owner, a short `expired_at`). The PR passes Trivy, the owner merges it, and then you tag. The exception is a reviewed,
+   owner, a short `expired_at`). The PR passes Trivy, it is merged, and then the owner tags. The exception is a reviewed,
    dated entry in the history, which is the audit trail. Remove it as soon as the fix lands.
 
 ## Releasing

@@ -21,6 +21,32 @@ FAILED=0
     git commit -q -m base
 )
 
+mkdir -p "$WORK/bin"
+cat >"$WORK/bin/gh" <<'GH'
+#!/bin/sh
+echo "$@" >>"$GH_LOG"
+case "$FAKE_GH_RC" in
+  0) printf 'build\tpass\t1m\turl\nlint\tskipping\t0\turl\n' ;;
+  8) printf 'build\tpending\t0\turl\n' ;;
+  1) printf 'lint\tfail\t1m\turl\n' ;;
+  *) echo 'gh: not signed in' ;;
+esac
+exit "${FAKE_GH_RC:-0}"
+GH
+chmod +x "$WORK/bin/gh"
+export GH_LOG="$WORK/gh.log"
+
+# Runs a command with the stand-in gh, whose checks exit with code $1.
+runmerge() {
+  (
+    cd "$WORK"
+    git checkout -q fix/x 2>/dev/null || git checkout -q -b fix/x
+    : >"$GH_LOG"
+    python3 -c 'import json,sys; print(json.dumps({"tool_input": {"command": sys.argv[1]}}))' "$2" | PATH="$WORK/bin:$PATH" FAKE_GH_RC="$1" bash "$HOOK" >/dev/null 2>&1
+    echo $?
+  )
+}
+
 run() {
   (
     cd "$WORK"
@@ -54,8 +80,17 @@ expect "amend that keeps the message" 0 "$(run fix/x 'git commit --amend --no-ed
 expect "amend with a new message and no number" 2 "$(run fix/x 'git commit --amend -m "fix: other"')"
 expect "commit on main is not this hook's business" 0 "$(run main 'git commit -m "x"')"
 expect "git commit-tree is not a commit" 0 "$(run fix/x 'git commit-tree HEAD^{tree} -m x')"
-expect "merging a pull request" 2 "$(run fix/x 'gh pr merge 184 --squash')"
-expect "merging after another command" 2 "$(run fix/x 'cd api && gh pr merge 1')"
+expect "merging with every check green" 0 "$(runmerge 0 'gh pr merge 184 --merge --delete-branch')"
+expect "merging with the flags before the number" 0 "$(runmerge 0 'gh pr merge --merge --delete-branch 184')"
+expect "merging after another command" 0 "$(runmerge 0 'cd api && gh pr merge 1 --merge')"
+expect "merging with a quoted number" 0 "$(runmerge 0 'gh pr merge "184" --merge')"
+expect "merging while a check is running" 2 "$(runmerge 8 'gh pr merge 184 --merge')"
+expect "merging while a check failed" 2 "$(runmerge 1 'gh pr merge 184 --merge')"
+expect "merging when gh cannot read the checks" 2 "$(runmerge 4 'gh pr merge 184 --merge')"
+expect "merging with the admin flag even when green" 2 "$(runmerge 0 'gh pr merge 184 --admin')"
+expect "merging without saying which pull request" 2 "$(runmerge 0 'gh pr merge --merge')"
+runmerge 0 'gh pr merge --merge --delete-branch -R o/r 184' >/dev/null
+expect "the repository is passed to the checks" 0 "$(grep -q 'pr checks 184 -R o/r' "$GH_LOG" && echo 0 || echo 1)"
 expect "a mention of the merge command in a string" 0 "$(run fix/x 'echo "do not run gh pr merge"')"
 expect "applying the no-test-needed label" 2 "$(run fix/x 'gh pr edit 5 --add-label no-test-needed')"
 expect "applying the label through the API" 2 "$(run fix/x "gh api repos/o/r/issues/5/labels -f 'labels[]=no-test-needed'")"

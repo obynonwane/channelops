@@ -44,10 +44,10 @@ Work below the threshold has no folder, but it still has steps. Do them in this 
 6. **Commit** with `(#N)` in the subject. The commit hook blocks one without it.
 7. **Open the PR** only when the owner says push, with `Refs #N` or `Closes #N` in the body (or `No issue: <reason>`).
 8. **Review** with `/code-review`, handle the findings, wait for the checks.
-9. **Never merge** and never apply the `no-test-needed` label. The owner does both.
+9. **Merge** with `gh pr merge --merge --delete-branch` once every check is green and the review is recorded, unless the PR asks the owner something (ADR 0023). Never apply the `no-test-needed` label: the owner decides that.
 
 Enforced by `.github/workflows/pr-process.yml` (the issue link, test before fix) and `.claude/hooks/guard-git.sh`
-(commit reference, merge, label). On this repository plan a red check cannot block a merge, so the owner reads it.
+(commit reference, merge only when the checks are green, label). On this repository plan a red check cannot block a merge by itself; the hook reads `gh pr checks` before it allows one.
 
 ## Layout
 
@@ -157,14 +157,14 @@ Implementing:
 
 ## Stage 5: Deploy (review and merge)
 
-**Goal:** separation of duties. `/code-review` applies `REVIEW.md`; the owner merges.
+**Goal:** an independent gate before `main`. `/code-review` applies `REVIEW.md`; CI is the independent check; the assistant merges when it passes (ADR 0023).
 
 - Open the PR with a link to the work folder, the plan's human summary, test output, the Deviations log if
   non-empty, and any process tweaks.
 - Report Important findings first and cap nits, as `REVIEW.md` says.
 - Record the review in `review.md`: one H2 per PR with the range, a findings table, and a disposition per
   finding (fix, accept, later). Address findings on the same branch and re-run Stage 4.
-- Never approve or merge your own PR. The owner merges.
+- Merge your own PR only when every check is green, the review is recorded and the PR asks the owner nothing; otherwise the owner decides. Never use `--admin`.
 - A release tag or a fleet rollout needs explicit owner approval recorded in the PR or the plan.
 - Set plan `status: done` in the final commit, so the merge makes it true.
 - **Exit:** merged to `main`. Tick the issue's criteria with evidence and move it on the board.
