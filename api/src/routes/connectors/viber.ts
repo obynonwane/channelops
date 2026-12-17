@@ -5,8 +5,7 @@ import crypto from 'node:crypto';
 import { getDb } from '../../database.js';
 import { orgContext } from '../../middleware/org-context.js';
 import { requireConnectorAdmin } from '../../middleware/space-access.js';
-import { disconnectHandler } from './disconnect.js';
-import { connectViberBot } from '../../services/viber-connector.js';
+import { connectViberBot, disconnectViberConnection } from '../../services/viber-connector.js';
 import {
   getPlatformConnectionsByOrg,
   listConnectionsForPlatformAcrossOrgs,
@@ -51,7 +50,11 @@ viberRoute.get('/connections', orgContext, async (c) => {
   return c.json({ connections: connections.map(publicConnection) });
 });
 
-viberRoute.delete('/connections/:id', orgContext, requireConnectorAdmin, disconnectHandler('viber'));
+viberRoute.delete('/connections/:id', orgContext, requireConnectorAdmin, async (c) => {
+  const result = await disconnectViberConnection(getDb(), c.get('orgId'), c.req.param('id') ?? '');
+  if (result === 'not_found') return c.json({ error: 'Connection not found' }, 404);
+  return c.json({ ok: true, ...result });
+});
 
 // Viber webhook — public, no auth
 viberRoute.post('/webhook', async (c) => {
