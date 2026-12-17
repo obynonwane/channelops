@@ -153,7 +153,7 @@ function channelFilter(db: Db, orgId: string, spaceId?: string) {
 export async function getTopLinks(db: Db, orgId: string, spaceId?: string) {
   return db
     .select({
-      shortCode: linkClicks.shortCode,
+      announcementId: linkClicks.announcementId,
       originalUrl: linkClicks.originalUrl,
       clicks: sum(linkClicks.clickCount),
       uniquePartners: sql<number>`count(distinct ${linkClicks.partnerId})`,
@@ -161,7 +161,7 @@ export async function getTopLinks(db: Db, orgId: string, spaceId?: string) {
     .from(linkClicks)
     .innerJoin(channels, eq(linkClicks.channelId, channels.id))
     .where(channelFilter(db, orgId, spaceId))
-    .groupBy(linkClicks.shortCode, linkClicks.originalUrl)
+    .groupBy(linkClicks.announcementId, linkClicks.originalUrl)
     .orderBy(sql`sum(${linkClicks.clickCount}) desc`)
     .limit(20);
 }

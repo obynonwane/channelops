@@ -14,20 +14,24 @@ const splitLink = (match: string) => {
 };
 
 /**
- * Swaps each link in the text for a tracked short link. A link keeps the short code it was first given, and the
- * lookup is locked per announcement because channel-dispatch jobs run side by side. A tracking failure sends the
- * text as it was: losing click counts is better than losing the message.
+ * Swaps each link in the text for a tracked short link. A link keeps the short code its channel was first given, so a
+ * click is credited to that channel and partner. The lookup is locked per announcement and channel because dispatch jobs
+ * of one channel can run side by side. A tracking failure sends the text as it was: losing click counts is better than losing the message.
  */
 export async function trackLinks(db: ReturnType<typeof createDb>, where: Where, text: string): Promise<string> {
   const urls = [...new Set((text.match(LINK) ?? []).map((m) => splitLink(m).url))];
   if (urls.length === 0) return text;
   try {
     const codes = await db.transaction(async (tx) => {
-      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${where.announcementId}))`);
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${where.announcementId + where.channelId}))`);
       const found = new Map<string, string>();
       for (const url of urls) {
         const existing = await tx.query.linkClicks.findFirst({
-          where: and(eq(linkClicks.announcementId, where.announcementId), eq(linkClicks.originalUrl, url)),
+          where: and(
+            eq(linkClicks.announcementId, where.announcementId),
+            eq(linkClicks.channelId, where.channelId),
+            eq(linkClicks.originalUrl, url),
+          ),
         });
         const shortCode = existing?.shortCode ?? randomBytes(6).toString('base64url');
         if (!existing) {

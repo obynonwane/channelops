@@ -143,7 +143,7 @@ analyticsRoute.get('/links', zValidator('query', z.object({ spaceId: z.string().
   const totalClicks = Number(totalClicksRaw?.total ?? 0);
 
   const topLinks = topLinksRaw.map((r) => ({
-    shortCode: r.shortCode,
+    announcementId: r.announcementId,
     originalUrl: r.originalUrl,
     clicks: Number(r.clicks ?? 0),
     uniquePartners: Number(r.uniquePartners),

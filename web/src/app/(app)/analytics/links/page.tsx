@@ -5,7 +5,7 @@ import { analytics } from '../../../../lib/api';
 import { useSpace } from '../../../../contexts/SpaceContext';
 
 type LinksData = {
-  topLinks: { shortCode: string; originalUrl: string; clicks: number; uniquePartners: number }[];
+  topLinks: { announcementId: string; originalUrl: string; clicks: number; uniquePartners: number }[];
   totalClicks: number;
   clickToAckRate: number;
 };
@@ -150,7 +150,7 @@ export default function LinksPage() {
               <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 480 }}>
                 <thead>
                   <tr style={{ background: '#F7F6F3' }}>
-                    {['URL', 'Short Code', 'Clicks', 'Unique Partners'].map((h) => (
+                    {['URL', 'Clicks', 'Unique Partners'].map((h) => (
                       <th
                         key={h}
                         style={{
@@ -172,13 +172,16 @@ export default function LinksPage() {
                 <tbody>
                   {data.topLinks.length === 0 ? (
                     <tr>
-                      <td colSpan={4} style={{ padding: '3rem', textAlign: 'center', color: '#6B7280', fontSize: 14 }}>
+                      <td colSpan={3} style={{ padding: '3rem', textAlign: 'center', color: '#6B7280', fontSize: 14 }}>
                         No link clicks yet. Enable link tracking when creating an announcement to start collecting data.
                       </td>
                     </tr>
                   ) : (
                     data.topLinks.map((row, i) => (
-                      <tr key={row.shortCode} style={{ background: i % 2 === 1 ? '#FAFAF9' : '#fff' }}>
+                      <tr
+                        key={`${row.announcementId}:${row.originalUrl}`}
+                        style={{ background: i % 2 === 1 ? '#FAFAF9' : '#fff' }}
+                      >
                         <td
                           style={{
                             padding: '10px 16px',
@@ -199,17 +202,6 @@ export default function LinksPage() {
                           >
                             {row.originalUrl}
                           </a>
-                        </td>
-                        <td
-                          style={{
-                            padding: '10px 16px',
-                            fontSize: 12,
-                            color: '#6B7280',
-                            borderBottom: '1px solid #F0EEE9',
-                            fontFamily: 'monospace',
-                          }}
-                        >
-                          {row.shortCode}
                         </td>
                         <td
                           style={{
