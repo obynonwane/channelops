@@ -290,7 +290,7 @@ export function designatedContactEmail(opts: { partnerName: string }): string {
     preheader: 'You are now the contact for a partner.',
     heading: 'You are now a designated contact',
     body: `
-<p style="margin:0 0 16px;">You have been set as the designated contact for <strong>${esc(opts.partnerName)}</strong> in ChannelOps.</p>
+<p style="margin:0 0 16px;">You have been set as the designated contact for <strong>${esc(opts.partnerName)}</strong> in ${esc(appName())}.</p>
 <p style="margin:0 0 16px;">This means you will receive confirmation requests and escalations on their behalf.</p>
 <p style="margin:0 0 20px;">If this is correct, you do not need to do anything. If you think this is a mistake, contact your account manager.</p>`,
     footerText: 'You received this because you were added as a designated contact.',
@@ -304,12 +304,12 @@ export function slackInstallRequestEmail(opts: {
 }): string {
   const where = opts.workspaceName ? esc(opts.workspaceName) : 'your Slack workspace';
   return wrapEmail({
-    preheader: `${opts.senderName} asked you to install ChannelOps in Slack.`,
-    heading: 'Please install ChannelOps in Slack',
+    preheader: `${opts.senderName} asked you to install ${appName()} in Slack.`,
+    heading: `Please install ${appName()} in Slack`,
     body: `
-<p style="margin:0 0 16px;"><strong>${esc(opts.senderName)}</strong> asked you to install the ChannelOps app in <strong>${where}</strong>.</p>
+<p style="margin:0 0 16px;"><strong>${esc(opts.senderName)}</strong> asked you to install the ${esc(appName())} app in <strong>${where}</strong>.</p>
 <p style="margin:0 0 20px;">Only a Slack workspace admin can finish this step.</p>`,
-    cta: { label: 'Install ChannelOps for Slack', url: opts.installUrl },
+    cta: { label: `Install ${appName()} for Slack`, url: opts.installUrl },
     footerText: `You received this because ${opts.senderName} entered your email address.`,
   });
 }
@@ -335,7 +335,7 @@ export function telegramGroupConnectedEmail(opts: { groupName: string; channelUr
   return wrapEmail({
     preheader: `${opts.groupName} is connected.`,
     heading: 'Your Telegram group is connected',
-    body: `<p style="margin:0 0 20px;">Your Telegram invite link was accepted. <strong>${esc(opts.groupName)}</strong> is now connected to ChannelOps.</p>`,
+    body: `<p style="margin:0 0 20px;">Your Telegram invite link was accepted. <strong>${esc(opts.groupName)}</strong> is now connected to ${esc(appName())}.</p>`,
     cta: { label: 'View the channel', url: opts.channelUrl },
     footerText: 'You received this because you created the Telegram invite link.',
   });

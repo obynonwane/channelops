@@ -1,6 +1,6 @@
 import { SERIF, esc, textToHtml, wrapEmail, type EmailTemplateOptions } from './email-layout.js';
 
-export { esc, textToHtml, withBrandedLayout, wrapEmail } from './email-layout.js';
+export { appName, esc, textToHtml, withBrandedLayout, wrapEmail } from './email-layout.js';
 export type { EmailTemplateOptions };
 
 export function approvalOooBackupEmail(opts: { backupName: string; announcementUrl: string }): string {
@@ -150,7 +150,7 @@ export function segmentJoinedEmail(opts: { segmentName: string; count: number; p
     preheader: `${opts.count} new partner${many ? 's' : ''} joined ${opts.segmentName}.`,
     heading: `${opts.count} new partner${many ? 's' : ''} in ${opts.segmentName}`,
     body: `<p style="margin:0 0 20px;">${opts.count} new partner${many ? 's have' : ' has'} joined the segment <strong>${esc(opts.segmentName)}</strong>.</p>`,
-    cta: { label: 'See the segment', url: opts.partnersUrl },
+    cta: { label: 'View partners', url: opts.partnersUrl },
     footerText: 'You received this because alerts are switched on for this segment.',
   });
 }

@@ -5,7 +5,7 @@
 import { and, isNull, gte, lt, eq, count, sql } from 'drizzle-orm';
 import { createDb, orgs, users, announcements, channels, partners, deliveryLog } from '../db/index.js';
 import { sendEmail } from '../services/mailer.js';
-import { esc, statTiles, wrapEmail } from '../services/email-templates.js';
+import { appName, esc, statTiles, wrapEmail } from '../services/email-templates.js';
 import { webAppUrl } from '../lib/web-app-url.js';
 
 export async function processFirstMonthDigest(): Promise<void> {
@@ -48,10 +48,10 @@ export async function processFirstMonthDigest(): Promise<void> {
 
       if (!owner) continue;
 
-      const subject = `Your first 30 days on ChannelOps — here's what you accomplished`;
+      const subject = `Your first 30 days on ${appName()}: here is what you did`;
       const html = wrapEmail({
         preheader: `Here is what ${org.name} did in its first month.`,
-        heading: 'Your first 30 days on ChannelOps',
+        heading: `Your first 30 days on ${appName()}`,
         body: `<p style="margin:0 0 20px;">Here is what <strong>${esc(org.name)}</strong> has done since signing up.</p>${statTiles(
           [
             { value: annTotal, label: 'Announcements sent' },
@@ -64,14 +64,14 @@ export async function processFirstMonthDigest(): Promise<void> {
           annTotal === 0
             ? { label: 'Write your first announcement', url: `${appUrl}/announcements/new` }
             : { label: 'See your results', url: `${appUrl}/analytics` },
-        footerText: `You received this because you are the owner of ${org.name} on ChannelOps.`,
+        footerText: `You received this because you are the owner of ${org.name} on ${appName()}.`,
       });
 
       await sendEmail({
         to: owner.email,
         subject,
         html,
-        text: `Your first 30 days on ChannelOps\n\nAnnouncements sent: ${annTotal}\nChannels connected: ${channelTotal}\nPartners: ${partnerTotal}\nDeliveries: ${deliveredTotal}\n\nView analytics: ${appUrl}/analytics`,
+        text: `Your first 30 days on ${appName()}\n\nAnnouncements sent: ${annTotal}\nChannels connected: ${channelTotal}\nPartners: ${partnerTotal}\nDeliveries: ${deliveredTotal}\n\nView analytics: ${appUrl}/analytics`,
         from: fromEmail,
       }).catch((err) => console.error('[first-month-digest] email failed', err));
 

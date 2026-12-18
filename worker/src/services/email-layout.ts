@@ -7,10 +7,10 @@ import { webAppUrl } from '../lib/web-app-url.js';
  */
 
 export function esc(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-function appName(): string {
+export function appName(): string {
   return process.env['APP_NAME'] ?? 'ChannelOps';
 }
 
@@ -57,10 +57,10 @@ function ctaButton(label: string, url: string): string {
   return `
 <table cellpadding="0" cellspacing="0" role="presentation" style="margin:8px 0 6px;">
   <tr><td align="center" bgcolor="#C84000" style="border-radius:8px;background:#C84000;">
-    <a href="${url}" style="display:inline-block;background:#C84000;color:#ffffff;padding:14px 32px;border-radius:8px;text-decoration:none;font-weight:600;font-size:16px;line-height:1.2;font-family:${FONT};">${esc(label)}</a>
+    <a href="${esc(url)}" style="display:inline-block;background:#C84000;color:#ffffff;padding:14px 32px;border-radius:8px;text-decoration:none;font-weight:600;font-size:16px;line-height:1.2;font-family:${FONT};">${esc(label)}</a>
   </td></tr>
 </table>
-<p style="margin:14px 0 24px;font-size:12px;line-height:1.5;color:#8A857E;">Button not working? Copy this link into your browser:<br><a href="${url}" style="color:#8A857E;word-break:break-all;">${esc(url)}</a></p>`;
+<p style="margin:14px 0 24px;font-size:12px;line-height:1.5;color:#8A857E;">Button not working? Copy this link into your browser:<br><a href="${esc(url)}" style="color:#8A857E;word-break:break-all;">${esc(url)}</a></p>`;
 }
 
 const PANEL = {
@@ -84,7 +84,7 @@ function detailsPanel(rows: Array<{ label: string; value: string }>, tone: keyof
 
 function brandMark(name: string, logo: string): string {
   if (logo) {
-    return `<img src="${logo}" alt="${esc(name)}" height="32" style="height:32px;max-width:200px;width:auto;object-fit:contain;display:block;border:0;">`;
+    return `<img src="${esc(logo)}" alt="${esc(name)}" height="32" style="height:32px;max-width:200px;width:auto;object-fit:contain;display:block;border:0;">`;
   }
   return `<span style="font-size:18px;font-weight:700;color:#0F0E0C;letter-spacing:-0.02em;font-family:${FONT};"><span style="display:inline-block;width:10px;height:10px;background:#C84000;border-radius:3px;margin-right:9px;"></span>${esc(name)}</span>`;
 }
@@ -97,7 +97,7 @@ function preheaderHtml(preheader: string | undefined): string {
 function afterCta(opts: EmailTemplateOptions): string {
   const link = opts.secondaryLink;
   const second = link
-    ? `<p style="margin:0 0 24px;font-size:14px;line-height:1.55;color:#6B6560;">${esc(link.prefix)} <a href="${link.url}" style="color:#C84000;text-decoration:underline;">${esc(link.label)}</a></p>`
+    ? `<p style="margin:0 0 24px;font-size:14px;line-height:1.55;color:#6B6560;">${esc(link.prefix)} <a href="${esc(link.url)}" style="color:#C84000;text-decoration:underline;">${esc(link.label)}</a></p>`
     : '';
   const note = opts.note
     ? `<p style="margin:0 0 24px;font-size:13px;line-height:1.55;color:#6B6560;">${esc(opts.note)}</p>`
@@ -120,7 +120,7 @@ function footerContent(opts: EmailTemplateOptions, name: string, url: string): s
   if (opts.footerHtml) return opts.footerHtml;
   const note = opts.footerText ?? `You received this from ${name}.`;
   return `<p style="margin:0 0 6px;font-size:12px;color:#8A857E;line-height:1.6;">${esc(note)}</p>
-          <p style="margin:0;font-size:12px;color:#8A857E;line-height:1.6;"><a href="${url}" style="color:#8A857E;text-decoration:underline;">Open ${esc(name)}</a></p>`;
+          <p style="margin:0;font-size:12px;color:#8A857E;line-height:1.6;"><a href="${esc(url)}" style="color:#8A857E;text-decoration:underline;">Open ${esc(name)}</a></p>`;
 }
 
 export function wrapEmail(opts: EmailTemplateOptions): string {
@@ -166,7 +166,7 @@ export function wrapEmail(opts: EmailTemplateOptions): string {
 </html>`;
 }
 
-const URL_IN_TEXT = /\bhttps?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)\]]/g;
+const URL_IN_TEXT_SPLIT = /(\bhttps?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)\]])/;
 
 /** Plain text as paragraphs: escaped, line breaks kept, web addresses turned into links. */
 export function textToHtml(text: string): string {
@@ -174,11 +174,15 @@ export function textToHtml(text: string): string {
     .trim()
     .split(/\n{2,}/)
     .map((para) => {
-      const links = esc(para).replace(
-        URL_IN_TEXT,
-        (u) => `<a href="${u}" style="color:#C84000;word-break:break-all;">${u}</a>`,
-      );
-      return `<p style="margin:0 0 16px;">${links.replace(/\n/g, '<br>')}</p>`;
+      const linked = para
+        .split(URL_IN_TEXT_SPLIT)
+        .map((piece, i) =>
+          i % 2 === 1
+            ? `<a href="${esc(piece)}" style="color:#C84000;word-break:break-all;">${esc(piece)}</a>`
+            : esc(piece),
+        )
+        .join('');
+      return `<p style="margin:0 0 16px;">${linked.replace(/\n/g, '<br>')}</p>`;
     })
     .join('');
 }

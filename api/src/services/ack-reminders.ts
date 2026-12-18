@@ -17,7 +17,7 @@ function reminderEmail(row: PendingAck): Promise<string> | null {
       confirmUrl: `${appUrl}/ack/${row.ackToken}`,
       extendUrl: `${appUrl}/ack/extend?token=${row.ackToken}`,
     }),
-    text: `Hi ${row.partnerName},\n\nThis is a reminder that your confirmation is needed.\n\nClick here to confirm: ${appUrl}/ack/${row.ackToken}\n\nIf you need more time, visit: ${appUrl}/ack/extend?token=${row.ackToken}`,
+    text: `Hi ${row.partnerName ?? 'there'},\n\nThis is a reminder that your confirmation is needed.\n\nClick here to confirm: ${appUrl}/ack/${row.ackToken}\n\nIf you need more time, visit: ${appUrl}/ack/extend?token=${row.ackToken}`,
   });
 }
 

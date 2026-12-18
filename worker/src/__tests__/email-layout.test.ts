@@ -3,6 +3,7 @@ import {
   statTiles,
   textToHtml,
   withBrandedLayout,
+  wrapEmail,
   scheduledReportEmail,
   monitorRuleFiredEmail,
 } from '../services/email-templates.js';
@@ -46,5 +47,20 @@ describe('worker email layout', () => {
     const base = { statusCode: 200, responseTimeMs: 12, monitorUrl: 'https://x', error: null };
     expect(monitorRuleFiredEmail({ ...base, isUp: false })).toContain('#FFF5F5');
     expect(monitorRuleFiredEmail({ ...base, isUp: true })).toContain('#F0FDF4');
+  });
+});
+
+describe('quotes and addresses typed by people', () => {
+  it('cannot break out of an attribute through the logo address', () => {
+    const html = wrapEmail({
+      heading: 'h',
+      body: '',
+      logoUrl: 'https://a.example/x"><a href="https://evil.example">V',
+    });
+    expect(html).not.toContain('<a href="https://evil.example"');
+  });
+
+  it('keeps a whole address in a link, including its query', () => {
+    expect(textToHtml('See https://example.com/p?a=1&b=2 now')).toContain('href="https://example.com/p?a=1&amp;b=2"');
   });
 });

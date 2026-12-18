@@ -115,3 +115,22 @@ describe('layout pieces', () => {
     );
   });
 });
+
+describe('quotes and addresses typed by people', () => {
+  it('cannot break out of an attribute through the logo address or the organisation name', () => {
+    const html = wrapEmail({
+      heading: 'h',
+      body: '',
+      logoUrl: 'https://a.example/x"><a href="https://evil.example">Verify',
+      appName: 'Acme" onerror="x',
+    });
+    expect(html).not.toContain('<a href="https://evil.example"');
+    expect(html).toContain('&quot;');
+  });
+
+  it('keeps a whole address in a link, including its query', () => {
+    const html = textToHtml('Open https://example.com/p?a=1&b=2 now');
+    expect(html).toContain('href="https://example.com/p?a=1&amp;b=2"');
+    expect(html).toContain('>https://example.com/p?a=1&amp;b=2</a> now');
+  });
+});

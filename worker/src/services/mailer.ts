@@ -32,6 +32,8 @@ export interface EmailPayload {
   subject: string;
   html?: string;
   text?: string;
+  /** Send the text as a plain message with no branded layout, for a person-to-person message. */
+  plain?: boolean;
   from?: string;
   fromName?: string;
   headers?: Record<string, string>;
@@ -215,7 +217,7 @@ export function emailConfigured(): boolean {
 }
 
 export async function sendEmail(unbranded: EmailPayload, apiKeyOverride?: string): Promise<string> {
-  const html = withBrandedLayout(unbranded);
+  const html = unbranded.plain ? undefined : withBrandedLayout(unbranded);
   const payload: EmailPayload = html ? { ...unbranded, html } : unbranded;
   const provider = resolveProvider();
   if (provider === 'smtp') return sendViaSmtpOrConsole(payload);
