@@ -101,26 +101,29 @@ function fill(template: string, values: string[]): string {
   return template.replace(/:\w+(\{[^}]*\})?/g, () => values[Math.min(i++, values.length - 1)]!);
 }
 
+function idParams(route: { method: string; path: string }): string[] | null {
+  if (!METHODS.has(route.method) || SKIPPED_PREFIXES.some((p) => route.path.startsWith(p))) return null;
+  const params = route.path.match(/:\w+/g)?.map((p) => p.slice(1)) ?? [];
+  return params.length > 0 && params.every((p) => ID_PARAM.test(p)) ? params : null;
+}
+
+function pathsFor(path: string, params: string[]): string[] {
+  const paths = aIds.map((id) => fill(path, [id]));
+  if (params.length === 1) return paths;
+  const paired = aIds.flatMap((id) =>
+    bIds.slice(0, 6).map((own) => fill(path, [...params.slice(1).map(() => own), id])),
+  );
+  return [...paths, ...paired];
+}
+
 function probes(): { method: string; path: string }[] {
-  const seen = new Set<string>();
-  const out: { method: string; path: string }[] = [];
-  const add = (method: string, path: string): void => {
-    if (seen.has(`${method} ${path}`)) return;
-    seen.add(`${method} ${path}`);
-    out.push({ method, path });
-  };
-  for (const r of app.routes) {
-    if (!METHODS.has(r.method) || SKIPPED_PREFIXES.some((p) => r.path.startsWith(p))) continue;
-    const params = r.path.match(/:\w+/g)?.map((p) => p.slice(1)) ?? [];
-    if (params.length === 0 || !params.every((p) => ID_PARAM.test(p))) continue;
-    for (const id of aIds) {
-      add(r.method, fill(r.path, [id]));
-      if (params.length > 1) {
-        for (const own of bIds.slice(0, 6)) add(r.method, fill(r.path, [...params.slice(1).map(() => own), id]));
-      }
-    }
+  const out = new Map<string, { method: string; path: string }>();
+  for (const route of app.routes) {
+    const params = idParams(route);
+    if (!params) continue;
+    for (const path of pathsFor(route.path, params)) out.set(`${route.method} ${path}`, { method: route.method, path });
   }
-  return out;
+  return [...out.values()];
 }
 
 async function inBatches<T, R>(items: T[], size: number, work: (item: T, index: number) => Promise<R>): Promise<R[]> {
