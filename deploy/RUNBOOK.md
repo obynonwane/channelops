@@ -450,6 +450,31 @@ A customer's own Telegram bot needs none of the Telegram variables: its token is
 
 ---
 
+## First admin sign-in (one-time, owner)
+
+A new install has no staff accounts, so the admin panel (`https://<admin domain>`) has a first-run password, `SUPER_ADMIN_PASSWORD`
+(vault name `vault_super_admin_password`). Its one job is to create your own named super-admin account. Once any named admin
+exists the admin app refuses it (403, "Named admin accounts exist"), and with the variable unset that sign-in returns 503.
+
+Before you start: staff invites and the sign-in code are sent by email, so the email provider must work (`EMAIL_PROVIDER`,
+and `vault_resend_api_key` for Resend). Send yourself any other email first to be sure. Both apps must share `ADMIN_JWT_SECRET` (the vault gives them the same value).
+
+1. Make the password: `openssl rand -base64 24`. Use a different one for each environment. Store it in the vault as
+   `vault_super_admin_password`, then run the Ansible command (`ansible-playbook site.yml --ask-vault-pass --tags app`) from
+   `deploy/ansible`.
+2. Open the admin panel, leave the email empty and sign in with that password. A yellow "Bootstrap mode" banner shows; it
+   names the variable, never the value.
+3. Open **Admin team**, invite yourself with the role **Super Admin**. You receive an email with a link to set your password.
+4. Sign out. Sign in with your email and password, then enter the 6-digit code that is emailed to you.
+5. Remove `vault_super_admin_password` from the vault (set it empty) and run the Ansible command again. The banner goes away.
+
+Why step 5 matters even though step 3 already blocks the password: a token issued by the first-run sign-in keeps working until it
+expires (8 hours by default, `ADMIN_SESSION_HOURS`) and cannot be revoked, and the admin app lets the password through if it
+cannot reach the API to check. Do not leave the password set.
+
+Check the email provider before step 3. An invited admin counts as active as soon as the invite is sent, so from that moment the
+first-run password is refused, even if the invite email never arrives. There is no tested recovery from that state yet (see #354).
+
 ## After recording
 
 - Destroy the server (step 9) and delete the DNS records.

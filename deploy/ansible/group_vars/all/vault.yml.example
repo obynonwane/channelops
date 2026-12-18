@@ -16,7 +16,7 @@ vault_byok_encryption_key: ""      # exactly 64 hex chars (openssl rand -hex 32)
 
 # api + admin only. Must be identical in both.
 vault_admin_jwt_secret: ""
-vault_super_admin_password: ""     # admin only
+vault_super_admin_password: ""     # admin only. First-run password only (openssl rand -base64 24); set it, create your named admin, then empty it again (RUNBOOK: First admin sign-in)
 
 # Optional integrations. Leave "" to omit.
 vault_anthropic_api_key: ""        # api + worker
