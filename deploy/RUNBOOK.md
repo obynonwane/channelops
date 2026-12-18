@@ -365,12 +365,94 @@ Slack can tell the API at once when the app is uninstalled, a token is revoked, 
 
 1. Open the Slack app at api.slack.com/apps, then **Event Subscriptions**.
 2. The request URL is `<APP_URL>/api/connectors/slack/events` (it is already verified if channel monitoring works).
-3. Under **Subscribe to bot events** add `channel_archive`, `group_archive`, `channel_deleted`, `group_deleted`, `app_uninstalled` and `tokens_revoked` (the last two sit under workspace events; Slack lists `group_archive` for older apps only, so it may not be offered). Save.
+3. Under **Subscribe to bot events** add `message.channels` and `message.groups` (reply tracking), `channel_archive`, `group_archive`, `channel_deleted`, `group_deleted`, `app_uninstalled` and `tokens_revoked` (the last two sit under workspace events; Slack lists `group_archive` for older apps only, so it may not be offered). Save.
 4. Check: archive a test channel that is connected; within a few seconds the channel shows as disconnected in ChannelOps.
 
-The Slack app's bot scopes must list everything the install asks for: `channels:read`, `groups:read`, `channels:join`, `chat:write`, `chat:write.public`, `chat:write.customize`, `users:read` and `files:write`, plus `channels:history`, `groups:history` (reply tracking) and `reactions:read` (confirmation by reaction). A workspace connected before `files:write` and `channels:join` were added must reconnect once to grant them.
+The bot scopes the app needs are in the manifest under "Connect Slack and Telegram on a deployed server" below; keep that list as the one copy. A workspace connected before `files:write` and `channels:join` were added must reconnect once to grant them.
 
 The app also needs the `channels:read` and `groups:read` scopes for the per-channel health check. Without them the check falls back to the token check and an archived channel is found only when a send fails.
+
+---
+
+## Connect Slack and Telegram on a deployed server (one-time, owner)
+
+Slack and Telegram can only send replies back to a server they can reach, so test them on the deployed address, not on a laptop. In
+this section `<api domain>` is `channelops_domains.api` from `ansible/group_vars/all/main.yml`, for example `api.example.com`.
+
+Run the commands from `deploy/ansible`. Secrets go in the vault (`ansible-vault edit group_vars/all/vault.yml`), never in chat, a
+file or an image. After a change, run `ansible-playbook site.yml --ask-vault-pass --tags app` so the containers restart with the
+new values.
+
+| Variable | Used by | Vault block | Needed for |
+|---|---|---|---|
+| `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET` | api | `vault_api_extra_env` | Slack |
+| `SLACK_SIGNING_SECRET` | api | `vault_api_extra_env` | Slack (the events address answers 503 without it) |
+| `TELEGRAM_BOT_TOKEN` | api and worker | `vault_api_extra_env` and `vault_worker_extra_env` | the shared Telegram bot only |
+| `TELEGRAM_WEBHOOK_SECRET` | api | `vault_api_extra_env` | the shared Telegram bot only (the webhook answers 503 without it) |
+| `ADMIN_API_KEY` | api | `vault_api_extra_env` | the `setup-webhook` call below; it also unlocks the admin API, so remove it afterwards |
+
+A customer's own Telegram bot needs none of the Telegram variables: its token is stored for that customer when they connect it.
+
+### Slack
+
+1. Open api.slack.com/apps, choose **Create New App**, then **From a manifest**, pick your test workspace and paste this. Replace
+   `<api domain>`. It has no event subscriptions on purpose: Slack checks that address when it is saved, and the server refuses
+   it until it knows the signing secret, which only exists once the app is created.
+
+   ```json
+   {
+     "display_information": { "name": "ChannelOps Test", "description": "Test app for ChannelOps announcements" },
+     "features": { "bot_user": { "display_name": "ChannelOps Test", "always_online": false } },
+     "oauth_config": {
+       "redirect_urls": ["https://<api domain>/api/connectors/slack/callback"],
+       "scopes": {
+         "bot": [
+           "channels:read", "groups:read", "channels:join", "chat:write", "chat:write.public", "chat:write.customize",
+           "users:read", "files:write", "channels:history", "groups:history", "reactions:read"
+         ]
+       }
+     },
+     "settings": {
+       "org_deploy_enabled": false,
+       "socket_mode_enabled": false,
+       "token_rotation_enabled": false
+     }
+   }
+   ```
+
+2. Under **Basic Information**, **App Credentials**, copy the Client ID, Client Secret and Signing Secret into `vault_api_extra_env`
+   as `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET` and `SLACK_SIGNING_SECRET`. Run the Ansible command above.
+3. Under **Event Subscriptions** turn events on, set the request address to `https://<api domain>/api/connectors/slack/events`
+   (it shows **Verified**) and add the bot events listed in "Slack events" below.
+4. The redirect address must equal the server's `APP_URL` plus `/api/connectors/slack/callback`. Addresses and scopes can be edited
+   later under **OAuth & Permissions**; after a scope change every workspace must reconnect.
+
+### Telegram
+
+1. In Telegram open `@BotFather` (the one with the blue tick) and send `/newbot`. Give it a name and a username that ends in `bot`.
+   BotFather replies with the token. Treat it like a password; `/revoke` gives a new one if it leaks.
+2. Send `/setprivacy`, choose the bot, then **Disable**, so the bot sees group messages and replies can be tracked. Telegram applies
+   this only to groups the bot joins afterwards: remove and re-add the bot in groups it joined before.
+3. Shared bot only: put the token in both vault blocks as `TELEGRAM_BOT_TOKEN`, make the webhook secret with `openssl rand -hex 32`
+   and store it as `TELEGRAM_WEBHOOK_SECRET`, and add a long random `ADMIN_API_KEY`. Run the Ansible command, then register the
+   webhook:
+
+   ```bash
+   read -rs KEY; curl -H "x-admin-key: $KEY" https://<api domain>/api/connectors/telegram/setup-webhook
+   ```
+
+   It answers `{"ok":true,...}`. Run it again after any change to the webhook secret, the token or the API domain: Telegram keeps
+   the old secret until then and every update is refused. Afterwards remove `ADMIN_API_KEY` from the vault and run the Ansible
+   command again, so the admin API has no static key. `GET /api/connectors/telegram/bot-info` (signed in) shows the bot's username when the token works.
+4. Own bot: in ChannelOps open **Settings**, **Integrations**, **Telegram** and paste the bot token. No server variable is needed;
+   the webhook is registered for you at `https://<api domain>/webhooks/telegram/<connection id>`.
+
+### Check it works
+
+- Slack: connect the workspace from **Settings**, **Integrations**; choose a channel; send a test announcement; reply in the
+  channel and see the reply in ChannelOps.
+- Telegram: add the bot to a test group, send a test announcement, reply in the group and see the reply in ChannelOps.
+- A workspace connected before `files:write` and `channels:join` were added must reconnect once.
 
 ---
 
