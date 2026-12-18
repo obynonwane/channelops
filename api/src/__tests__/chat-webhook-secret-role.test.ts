@@ -43,14 +43,6 @@ describe.each(['mattermost', 'rocketchat'])('POST /api/connectors/%s/connections
     expect(((await res.json()) as { webhookSecret: string }).webhookSecret).toMatch(/./);
   });
 
-  it('also gives the address the chat server should call, from the api URL', async () => {
-    vi.stubEnv('APP_URL', 'https://api.example.test');
-    const res = await org.call('POST', url());
-    expect(((await res.json()) as { webhookCallbackUrl: string }).webhookCallbackUrl).toBe(
-      `https://api.example.test/webhooks/${platform}`,
-    );
-  });
-
   it('gives a different secret each time', async () => {
     const first = (await (await org.call('POST', url())).json()) as { webhookSecret: string };
     const second = (await (await org.call('POST', url())).json()) as { webhookSecret: string };

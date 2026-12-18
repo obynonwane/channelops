@@ -135,7 +135,9 @@ describe('callback address fallback', () => {
     fill('Channel name', 'general');
     fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
     expect(await screen.findByText('secret-rc-456')).toBeTruthy();
-    expect(screen.getByText('http://localhost:3001/webhooks/rocketchat')).toBeTruthy();
+    expect(
+      screen.getByText(`${process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001'}/webhooks/rocketchat`),
+    ).toBeTruthy();
   });
 });
 

@@ -57,7 +57,7 @@ function SecretStep({
 }: {
   platform: Platform;
   secret: string;
-  callbackUrl: string;
+  callbackUrl?: string;
   intro: string;
   replacing?: boolean;
   onDone: () => void;
@@ -138,7 +138,7 @@ export function SelfHostedChatModal({
         platform === 'mattermost'
           ? await connectors.mattermost.connect(body as Parameters<typeof connectors.mattermost.connect>[0])
           : await connectors.rocketchat.connect(body as Parameters<typeof connectors.rocketchat.connect>[0]);
-      setCallbackUrl(result.webhookCallbackUrl ?? fallbackCallbackUrl(platform));
+      setCallbackUrl(result.webhookCallbackUrl || fallbackCallbackUrl(platform));
       setSecret(result.webhookSecret);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'We could not connect. Check the details and try again.');
@@ -232,7 +232,6 @@ export function NewSecretModal({
         <SecretStep
           platform={platform}
           secret={secret}
-          callbackUrl=""
           intro="Here is a new secret code. The old one no longer works, so update the webhook you set up earlier."
           replacing
           onDone={onClose}
