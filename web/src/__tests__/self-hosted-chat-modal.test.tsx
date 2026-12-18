@@ -19,7 +19,11 @@ const fill = (label: string, value: string) => fireEvent.change(screen.getByLabe
 
 beforeEach(() => {
   vi.clearAllMocks();
-  connectMattermost.mockResolvedValue({ connectionId: 'c1', webhookSecret: 'secret-mm-123' });
+  connectMattermost.mockResolvedValue({
+    connectionId: 'c1',
+    webhookSecret: 'secret-mm-123',
+    webhookCallbackUrl: 'https://api.acme.test/webhooks/mattermost',
+  });
   connectRocketchat.mockResolvedValue({ connectionId: 'c2', webhookSecret: 'secret-rc-456' });
 });
 afterEach(() => {
@@ -38,6 +42,7 @@ describe('SelfHostedChatModal', () => {
     fill('Channel name', 'partners');
     fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
     expect(await screen.findByText('secret-mm-123')).toBeTruthy();
+    expect(screen.getByText('https://api.acme.test/webhooks/mattermost')).toBeTruthy();
     expect(connectMattermost).toHaveBeenCalledWith({
       serverUrl: 'https://chat.acme.com',
       botToken: 'tok',
@@ -117,6 +122,20 @@ describe('SelfHostedChatModal', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Copy secret' }));
     expect(await screen.findByText(/could not copy it/)).toBeTruthy();
+  });
+});
+
+describe('callback address fallback', () => {
+  it('uses the web app setting when an older api does not send the address', async () => {
+    render(<SelfHostedChatModal platform="rocketchat" onClose={vi.fn()} onConnected={vi.fn()} />);
+    fill('Server address', 'https://chat.acme.com');
+    fill('Bot token', 'tok');
+    fill('Bot user ID', 'u1');
+    fill('Room ID', 'r1');
+    fill('Channel name', 'general');
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    expect(await screen.findByText('secret-rc-456')).toBeTruthy();
+    expect(screen.getByText('http://localhost:3001/webhooks/rocketchat')).toBeTruthy();
   });
 });
 

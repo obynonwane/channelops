@@ -14,6 +14,7 @@ import {
 import { newWebhookSecret } from '../../services/webhook-secret.js';
 import { resolveMonitoringOrg } from '../../services/inbound-attribution.js';
 import { ingestMessage } from '../../services/monitoring.js';
+import { apiPublicUrl } from '../../lib/public-url.js';
 import type { HonoEnv } from '../../hono-types.js';
 import { publicConnection } from '../../lib/public-connection.js';
 
@@ -40,6 +41,7 @@ mattermostRoute.post('/connect', orgContext, requireConnectorAdmin, zValidator('
         channelId: result.channelId,
         serverVersion: result.serverVersion,
         webhookSecret: result.webhookSecret,
+        webhookCallbackUrl: `${apiPublicUrl()}/webhooks/mattermost`,
         message: `Connected to Mattermost ${result.serverVersion}.`,
       },
       201,
@@ -67,7 +69,7 @@ mattermostRoute.post('/connections/:id/webhook-secret', orgContext, requireSecre
   const webhook = newWebhookSecret();
   const meta = { ...((connection.meta as Record<string, unknown> | null) ?? {}), webhookSecret: webhook.stored };
   await updatePlatformConnectionMeta(db, connection.id, orgId, meta);
-  return c.json({ webhookSecret: webhook.secret });
+  return c.json({ webhookSecret: webhook.secret, webhookCallbackUrl: `${apiPublicUrl()}/webhooks/mattermost` });
 });
 
 /**
