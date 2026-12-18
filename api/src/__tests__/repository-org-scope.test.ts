@@ -4,7 +4,19 @@ import path from 'node:path';
 import ts from 'typescript';
 
 const SRC = path.resolve(__dirname, '..');
-const REPOS = path.join(SRC, 'repositories');
+const SCANNED = ['repositories'];
+const SKIPPED_DIRS = new Set(['admin', '__tests__']);
+
+function scannedFiles(dir = ''): string[] {
+  const roots = dir === '' ? SCANNED : [dir];
+  return roots.flatMap((root) =>
+    readdirSync(path.join(SRC, root), { withFileTypes: true }).flatMap((entry) => {
+      const rel = path.join(root, entry.name);
+      if (entry.isDirectory()) return SKIPPED_DIRS.has(entry.name) ? [] : scannedFiles(rel);
+      return entry.name.endsWith('.ts') ? [rel] : [];
+    }),
+  );
+}
 
 function parse(file: string): ts.SourceFile {
   return ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
@@ -47,6 +59,18 @@ function topLevelFunctions(sf: ts.SourceFile): Fn[] {
   return out;
 }
 
+function usesOrgOutsideParameters(node: ts.Node): boolean {
+  let found = false;
+  const walk = (n: ts.Node): void => {
+    if (found) return;
+    if (ts.isIdentifier(n) && ORG_NAMES.has(n.text)) found = true;
+    n.forEachChild(walk);
+  };
+  const body = (node as ts.FunctionLikeDeclaration).body;
+  if (body) walk(body);
+  return found;
+}
+
 function identifiers(node: ts.Node): Set<string> {
   const ids = new Set<string>();
   const walk = (n: ts.Node): void => {
@@ -57,7 +81,7 @@ function identifiers(node: ts.Node): Set<string> {
   return ids;
 }
 
-const NAMES_ORG = /\b(orgId|organizationId)\b/;
+const ORG_NAMES = new Set(['orgId', 'organizationId']);
 const READS_OR_CHANGES = /\.(select|update|delete|from)\(|\.query\./;
 
 function onlyInserts(text: string): boolean {
@@ -69,31 +93,40 @@ function onlyInserts(text: string): boolean {
 const PAYMENT =
   'Payment settlement: the provider reports a reference or invoice id and the organisation is read from that row.';
 const ALLOWED: Record<string, string> = {
-  'announcement-templates.ts:visibleTo': 'Builds a condition only; every query that uses it adds the org condition.',
-  'seat-removals.ts:announcementPayerIs': 'Builds a condition only; every query that uses it adds the org condition.',
-  'seat-removals.ts:reminderPayerIs': 'Builds a condition only; every query that uses it adds the org condition.',
-  'billing-records.ts:countActiveSubscriptionsByProvider': 'Platform-wide count for the payment switch-over check.',
-  'billing-records.ts:findInvoiceByReference': PAYMENT,
-  'billing-records.ts:findMethodUpdate': PAYMENT,
-  'billing-records.ts:markInvoiceFailed': PAYMENT,
-  'billing-records.ts:markInvoicePaid': PAYMENT,
-  'billing-records.ts:markInvoiceRefunded': PAYMENT,
-  'credit-purchases.ts:findPackPurchase': PAYMENT,
-  'credit-wallets.ts:findWallet': 'The wallet key object carries orgId.',
-  'credit-wallets.ts:lockWallet': 'The wallet key object carries orgId.',
-  'team.ts:acceptInvite': 'The invite is found by its secret token, which names the organisation.',
-  'team.ts:declineInvite': 'The invite is found by its secret token, which names the organisation.',
-  'users.ts:getUserById': 'The signed-in user looking up their own row by their session id.',
+  'repositories/announcement-templates.ts:visibleTo':
+    'Builds a condition only; every query that uses it adds the org condition.',
+  'repositories/seat-removals.ts:announcementPayerIs':
+    'Builds a condition only; every query that uses it adds the org condition.',
+  'repositories/seat-removals.ts:reminderPayerIs':
+    'Builds a condition only; every query that uses it adds the org condition.',
+  'repositories/billing-records.ts:countActiveSubscriptionsByProvider':
+    'Platform-wide count for the payment switch-over check.',
+  'repositories/billing-records.ts:findInvoiceByReference': PAYMENT,
+  'repositories/billing-records.ts:findMethodUpdate': PAYMENT,
+  'repositories/billing-records.ts:markInvoiceFailed': PAYMENT,
+  'repositories/billing-records.ts:markInvoicePaid': PAYMENT,
+  'repositories/billing-records.ts:markInvoiceRefunded': PAYMENT,
+  'repositories/credit-purchases.ts:findPackPurchase': PAYMENT,
+  'repositories/credit-wallets.ts:findWallet': 'The wallet key object carries orgId.',
+  'repositories/credit-wallets.ts:lockWallet': 'The wallet key object carries orgId.',
+  'repositories/team.ts:acceptInvite': 'The invite is found by its secret token, which names the organisation.',
+  'repositories/team.ts:declineInvite': 'The invite is found by its secret token, which names the organisation.',
+  'repositories/users.ts:getUserById': 'The signed-in user looking up their own row by their session id.',
 };
 
 export function findUnscoped(): string[] {
   const tables = tenantTables();
   const offenders: string[] = [];
-  for (const file of readdirSync(REPOS).filter((f) => f.endsWith('.ts'))) {
-    const sf = parse(path.join(REPOS, file));
+  for (const file of scannedFiles()) {
+    const sf = parse(path.join(SRC, file));
     for (const fn of topLevelFunctions(sf)) {
       const used = [...identifiers(fn.node)].filter((id) => tables.has(id));
-      if (used.length === 0 || NAMES_ORG.test(fn.text) || fn.name.endsWith('AcrossOrgs') || onlyInserts(fn.text))
+      if (
+        used.length === 0 ||
+        usesOrgOutsideParameters(fn.node) ||
+        fn.name.endsWith('AcrossOrgs') ||
+        onlyInserts(fn.text)
+      )
         continue;
       const key = `${file}:${fn.name}`;
       if (!(key in ALLOWED)) offenders.push(`${key} (${used.join(', ')})`);
@@ -109,9 +142,7 @@ describe('repository functions on tenant tables', () => {
 
   it('has no stale allowlist entries', () => {
     const present = new Set(
-      readdirSync(REPOS)
-        .filter((f) => f.endsWith('.ts'))
-        .flatMap((f) => topLevelFunctions(parse(path.join(REPOS, f))).map((fn) => `${f}:${fn.name}`)),
+      scannedFiles().flatMap((f) => topLevelFunctions(parse(path.join(SRC, f))).map((fn) => `${f}:${fn.name}`)),
     );
     expect(Object.keys(ALLOWED).filter((k) => !present.has(k))).toEqual([]);
   });

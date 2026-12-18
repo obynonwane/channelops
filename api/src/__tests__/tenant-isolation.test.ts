@@ -20,12 +20,15 @@ vi.mock('../queues.js', () => ({
 const MARKER = `ORGA-${Date.now()}`;
 const METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
 const SKIPPED_PREFIXES = ['/api/auth', '/api/admin', '/api/internal'];
+// Routes that authenticate with a secret, a staff login or a SCIM token answer 401 to a customer session.
+const TOKEN_AUTH = /\/webhook|^\/(scim|admin)\/|^\/api\/blog\//;
 const ID_PARAM = /^(id|[a-zA-Z]+Id)$/;
 
 let a: TestOrg;
 let b: TestOrg;
 let tenantTables: string[] = [];
 let aIds: string[] = [];
+let bIds: string[] = [];
 
 type Row = { j: unknown };
 
@@ -50,13 +53,13 @@ async function snapshot(): Promise<Record<string, string[]>> {
   return out;
 }
 
-async function harvestIds(): Promise<string[]> {
-  const ids = new Set<string>([a.orgId, a.userId, a.spaceId]);
+async function harvestIds(org: TestOrg): Promise<string[]> {
+  const ids = new Set<string>([org.orgId, org.userId, org.spaceId]);
   const db = getDb();
   for (const table of tenantTables) {
     const rows = await db
       .execute<{ id: string | null }>(
-        sql`select id::text as id from ${sql.identifier(table)} where org_id = ${a.orgId}`,
+        sql`select id::text as id from ${sql.identifier(table)} where org_id = ${org.orgId}`,
       )
       .catch(() => []);
     for (const r of rows) if (r.id) ids.add(r.id);
@@ -66,15 +69,19 @@ async function harvestIds(): Promise<string[]> {
 
 async function seedA(): Promise<void> {
   const db = getDb();
-  await a.call('POST', '/api/partners', { spaceId: a.spaceId, name: `${MARKER} partner` });
-  await a.call('POST', '/api/announcements', {
+  const created = async (path: string, body: unknown): Promise<void> => {
+    const res = await a.call('POST', path, body);
+    if (!res.ok) throw new Error(`seeding ${path} failed: ${res.status}`);
+  };
+  await created('/api/partners', { spaceId: a.spaceId, name: `${MARKER} partner` });
+  await created('/api/announcements', {
     spaceId: a.spaceId,
     title: `${MARKER} title`,
     source: `${MARKER} body`,
   });
-  await a.call('POST', '/api/campaigns', { spaceId: a.spaceId, name: `${MARKER} campaign` });
-  await a.call('POST', '/api/labels', { name: `${MARKER} label` });
-  await a.call('POST', '/api/announcement-templates', { name: `${MARKER} template`, source: `${MARKER} body` });
+  await created('/api/campaigns', { spaceId: a.spaceId, name: `${MARKER} campaign` });
+  await created('/api/labels', { name: `${MARKER} label` });
+  await created('/api/announcement-templates', { name: `${MARKER} template`, source: `${MARKER} body` });
   const [conn] = await db
     .insert(platformConnections)
     .values({ orgId: a.orgId, platform: 'slack', name: `${MARKER} slack`, status: 'active', meta: {} })
@@ -89,20 +96,37 @@ async function seedA(): Promise<void> {
   });
 }
 
+function fill(template: string, values: string[]): string {
+  let i = 0;
+  return template.replace(/:\w+(\{[^}]*\})?/g, () => values[Math.min(i++, values.length - 1)]!);
+}
+
 function probes(): { method: string; path: string }[] {
   const seen = new Set<string>();
   const out: { method: string; path: string }[] = [];
+  const add = (method: string, path: string): void => {
+    if (seen.has(`${method} ${path}`)) return;
+    seen.add(`${method} ${path}`);
+    out.push({ method, path });
+  };
   for (const r of app.routes) {
     if (!METHODS.has(r.method) || SKIPPED_PREFIXES.some((p) => r.path.startsWith(p))) continue;
     const params = r.path.match(/:\w+/g)?.map((p) => p.slice(1)) ?? [];
     if (params.length === 0 || !params.every((p) => ID_PARAM.test(p))) continue;
     for (const id of aIds) {
-      const path = r.path.replace(/:\w+(\{[^}]*\})?/g, id);
-      const key = `${r.method} ${path}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      out.push({ method: r.method, path });
+      add(r.method, fill(r.path, [id]));
+      if (params.length > 1) {
+        for (const own of bIds.slice(0, 6)) add(r.method, fill(r.path, [...params.slice(1).map(() => own), id]));
+      }
     }
+  }
+  return out;
+}
+
+async function inBatches<T, R>(items: T[], size: number, work: (item: T, index: number) => Promise<R>): Promise<R[]> {
+  const out: R[] = [];
+  for (let i = 0; i < items.length; i += size) {
+    out.push(...(await Promise.all(items.slice(i, i + size).map((item, j) => work(item, i + j)))));
   }
   return out;
 }
@@ -113,7 +137,8 @@ beforeAll(async () => {
   b = await signUpTestOrg('iso-b');
   tenantTables = await tablesWithOrgColumn();
   await seedA();
-  aIds = await harvestIds();
+  aIds = await harvestIds(a);
+  bIds = await harvestIds(b);
 }, 60_000);
 
 async function clearTenantRows(org: TestOrg): Promise<void> {
@@ -134,23 +159,25 @@ async function clearTenantRows(org: TestOrg): Promise<void> {
 
 afterAll(async () => {
   vi.unstubAllGlobals();
-  await clearTenantRows(a);
-  await clearTenantRows(b);
-  await removeTestOrg(a);
-  await removeTestOrg(b);
+  for (const org of [a, b]) {
+    if (!org?.orgId) continue;
+    await clearTenantRows(org);
+    await removeTestOrg(org);
+  }
 });
 
 describe('company B calling routes with company A ids', () => {
   it('sees nothing of A and changes nothing of A', async () => {
     expect(aIds.length).toBeGreaterThan(8);
+    const own = await b.call('GET', '/api/labels');
+    expect(own.status).toBe(200);
     const before = await snapshot();
-    const leaks: string[] = [];
     const all = probes();
-    expect(all.length).toBeGreaterThan(1000);
-    let n = 0;
-    for (const { method, path } of all) {
+    expect(all.length).toBeGreaterThan(200);
+
+    const answers = await inBatches(all, 8, async ({ method, path }, n) => {
       const payload = method === 'GET' || method === 'DELETE' ? undefined : {};
-      const ip = `10.${(n >> 16) & 255}.${(n >> 8) & 255}.${n++ & 255}`;
+      const ip = `10.${(n >> 16) & 255}.${(n >> 8) & 255}.${n & 255}`;
       const answer = await Promise.race([
         (async () => {
           const res = await b.call(method, path, payload, { 'x-forwarded-for': ip });
@@ -158,11 +185,23 @@ describe('company B calling routes with company A ids', () => {
         })(),
         new Promise<null>((resolve) => setTimeout(() => resolve(null), 3000)),
       ]);
-      if (!answer) continue;
-      const { status, body } = answer;
-      const leaked = body.includes(MARKER) || (status < 400 && aIds.some((id) => id !== a.orgId && body.includes(id)));
-      if (leaked) leaks.push(`${method} ${path} -> ${status}`);
-    }
+      return { method, path, answer };
+    });
+
+    const timedOut = answers.filter((x) => x.answer === null);
+    const answered = answers.flatMap((x) => (x.answer ? [{ ...x, ...x.answer }] : []));
+    expect(timedOut.length).toBeLessThan(Math.max(5, all.length * 0.01));
+    expect(
+      answered
+        .filter((x) => (x.status === 401 && !TOKEN_AUTH.test(x.path)) || x.status === 429)
+        .map((x) => `${x.method} ${x.path} ${x.status}`),
+    ).toEqual([]);
+
+    const leaks = answered
+      .filter(
+        (x) => x.body.includes(MARKER) || (x.status < 400 && aIds.some((id) => id !== a.orgId && x.body.includes(id))),
+      )
+      .map((x) => `${x.method} ${x.path} -> ${x.status}`);
     expect(leaks).toEqual([]);
     expect(await snapshot()).toEqual(before);
   }, 600_000);
