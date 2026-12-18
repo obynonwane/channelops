@@ -311,7 +311,7 @@ describe('endpointDownEmail', () => {
   it('includes the monitor name in the heading', () => {
     const html = endpointDownEmail(opts);
     expect(html).toContain('API Health');
-    expect(html).toContain('DOWN');
+    expect(html).toContain('is down');
   });
 
   it('shows the status code', () => {
@@ -332,7 +332,7 @@ describe('endpointDownEmail', () => {
   it('handles null statusCode and errorMessage gracefully', () => {
     const html = endpointDownEmail({ ...opts, statusCode: null, errorMessage: null });
     expect(html).toContain('API Health');
-    expect(html).toContain('DOWN');
+    expect(html).toContain('is down');
   });
 
   it('contains a link to the monitor', () => {
@@ -354,7 +354,7 @@ describe('endpointRecoveredEmail', () => {
   it('includes the monitor name and UP status', () => {
     const html = endpointRecoveredEmail(opts);
     expect(html).toContain('API Health');
-    expect(html).toContain('UP');
+    expect(html).toContain('is back up');
   });
 
   it('shows the response time', () => {

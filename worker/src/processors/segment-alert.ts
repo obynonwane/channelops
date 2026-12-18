@@ -4,6 +4,8 @@
  * against current partners, compares against the stored membership, and
  * notifies the configured destination when new members join.
  */
+import { webAppUrl } from '../lib/web-app-url.js';
+import { segmentJoinedEmail } from '../services/email-templates.js';
 import { and, eq, inArray } from 'drizzle-orm';
 import { createDb, partnerSegments, partnerSegmentMembers, partners, spaces } from '../db/index.js';
 import { emailConfigured, sendEmail } from '../services/mailer.js';
@@ -83,10 +85,11 @@ async function sendAlert(
   await sendEmail({
     to: destination.email,
     subject: `[ChannelOps] New partner${newPartnerIds.length > 1 ? 's' : ''} joined segment "${segment.name}"`,
-    html: `
-      <p>${newPartnerIds.length} new partner${newPartnerIds.length > 1 ? 's have' : ' has'} joined the segment <strong>${segment.name}</strong>.</p>
-      <p>Log in to ChannelOps to view the updated segment membership.</p>
-    `,
+    html: segmentJoinedEmail({
+      segmentName: segment.name,
+      count: newPartnerIds.length,
+      partnersUrl: `${webAppUrl()}/partners`,
+    }),
   });
 }
 

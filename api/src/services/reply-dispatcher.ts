@@ -217,6 +217,7 @@ export async function dispatchReply(
         to: channel.externalId,
         subject: 'Reply',
         text: replyText,
+        plain: true,
         from: fromEmail,
         ...(fromName && { fromName }),
       });

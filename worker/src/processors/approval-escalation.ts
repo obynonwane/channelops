@@ -8,7 +8,7 @@
 import { eq, and } from 'drizzle-orm';
 import { createDb, announcements, orgs, users, spaces } from '../db/index.js';
 import { sendEmail } from '../services/mailer.js';
-import { approvalOooBackupEmail, approvalStuckEmail } from '../lib/email-templates.js';
+import { approvalOooBackupEmail, approvalStuckEmail } from '../services/email-templates.js';
 import { webAppUrl } from '../lib/web-app-url.js';
 
 export async function processApprovalEscalations(): Promise<void> {

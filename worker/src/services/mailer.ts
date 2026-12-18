@@ -19,6 +19,7 @@
  */
 
 import nodemailer from 'nodemailer';
+import { withBrandedLayout } from './email-layout.js';
 
 export interface EmailAttachment {
   filename: string;
@@ -213,7 +214,9 @@ export function emailConfigured(): boolean {
   return resolveProvider() !== 'resend' || Boolean(process.env['RESEND_API_KEY']);
 }
 
-export async function sendEmail(payload: EmailPayload, apiKeyOverride?: string): Promise<string> {
+export async function sendEmail(unbranded: EmailPayload, apiKeyOverride?: string): Promise<string> {
+  const html = withBrandedLayout(unbranded);
+  const payload: EmailPayload = html ? { ...unbranded, html } : unbranded;
   const provider = resolveProvider();
   if (provider === 'smtp') return sendViaSmtpOrConsole(payload);
   if (provider === 'mailtrap') return sendViaMailtrap(payload);

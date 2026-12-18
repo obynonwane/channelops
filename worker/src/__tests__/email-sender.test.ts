@@ -181,3 +181,51 @@ describe('Email sender', () => {
     ).rejects.toThrow('Resend API error');
   });
 });
+
+describe('Email sender layout', () => {
+  beforeEach(() => {
+    mockSendEmail.mockResolvedValue('resend-msg-id');
+    vi.stubEnv('APP_URL', 'https://app.example.com');
+  });
+
+  const send = async (payload: { title: string; text: string }, ctx: object = {}) => {
+    mockSendEmail.mockClear();
+    await sendEmailMessage('noreply@example.com', 'Acme', 'partner@external.com', payload, {
+      orgFromName: null,
+      orgId: 'org-1',
+      branding: BASE_BRANDING,
+      ...ctx,
+    });
+    return (mockSendEmail.mock.calls[0]![0] as { html: string }).html;
+  };
+
+  it('shows a confirm button and an extension link when a confirmation is asked for', async () => {
+    const html = await send(BASE_PAYLOAD, { ackToken: 'tok123' });
+    expect(html).toContain("Confirm you've seen this");
+    expect(html).toContain('/ack/tok123');
+    expect(html).toContain('/ack/extend?token=tok123');
+  });
+
+  it('shows no confirm button when no confirmation is asked for', async () => {
+    expect(await send(BASE_PAYLOAD)).not.toContain('/ack/');
+  });
+
+  it('turns web addresses in the message into links', async () => {
+    const html = await send({ title: 'T', text: 'Read https://example.com/page now' });
+    expect(html).toContain('<a href="https://example.com/page"');
+  });
+
+  it('keeps the organisation in the footer, not the ChannelOps dashboard link', async () => {
+    const html = await send(BASE_PAYLOAD);
+    expect(html).toContain('You received this message from Acme Corp.');
+    expect(html).toContain('Unsubscribe');
+    expect(html).not.toContain('Open Acme Corp');
+  });
+
+  it('leaves the logo and name row out when the organisation turned its brand off', async () => {
+    const html = await send(BASE_PAYLOAD, {
+      brandedReach: { showLogoInEmail: false, showBrandInEmail: false, customEmailFooter: null },
+    });
+    expect(html).not.toContain('<img');
+  });
+});

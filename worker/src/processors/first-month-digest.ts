@@ -5,6 +5,7 @@
 import { and, isNull, gte, lt, eq, count, sql } from 'drizzle-orm';
 import { createDb, orgs, users, announcements, channels, partners, deliveryLog } from '../db/index.js';
 import { sendEmail } from '../services/mailer.js';
+import { esc, statTiles, wrapEmail } from '../services/email-templates.js';
 import { webAppUrl } from '../lib/web-app-url.js';
 
 export async function processFirstMonthDigest(): Promise<void> {
@@ -48,39 +49,23 @@ export async function processFirstMonthDigest(): Promise<void> {
       if (!owner) continue;
 
       const subject = `Your first 30 days on ChannelOps — here's what you accomplished`;
-      const html = `<!DOCTYPE html>
-<html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<style>
-  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;max-width:600px;margin:0 auto;padding:24px;color:#0F0E0C;background:#fff}
-  .header{background:#C84000;color:#fff;padding:24px;border-radius:8px;margin-bottom:24px}
-  .header h1{margin:0;font-size:22px;font-weight:700}
-  .header p{margin:8px 0 0;opacity:0.85;font-size:14px}
-  .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin:24px 0}
-  .stat{background:#F7F6F3;border-radius:8px;padding:16px;text-align:center}
-  .stat .n{font-size:32px;font-weight:700;color:#C84000}
-  .stat .l{font-size:12px;color:#666;margin-top:4px}
-  .cta{text-align:center;margin:28px 0}
-  .cta a{background:#C84000;color:#fff;padding:12px 28px;border-radius:8px;text-decoration:none;font-weight:600;font-size:15px}
-  .footer{border-top:1px solid #E5E3DF;margin-top:32px;padding-top:16px;font-size:12px;color:#888}
-</style>
-</head>
-<body>
-  <div class="header">
-    <h1>Your first 30 days on ChannelOps 🎉</h1>
-    <p>Here's what ${org.name} accomplished since signing up.</p>
-  </div>
-  <div class="stats">
-    <div class="stat"><div class="n">${annTotal}</div><div class="l">Announcements sent</div></div>
-    <div class="stat"><div class="n">${channelTotal}</div><div class="l">Channels connected</div></div>
-    <div class="stat"><div class="n">${partnerTotal}</div><div class="l">Partners in network</div></div>
-    <div class="stat"><div class="n">${deliveredTotal}</div><div class="l">Successful deliveries</div></div>
-  </div>
-  ${annTotal === 0 ? `<p style="text-align:center;color:#666;font-size:14px">You haven't sent your first announcement yet — <a href="${appUrl}/announcements/new" style="color:#C84000">get started now</a>.</p>` : ''}
-  <div class="cta"><a href="${appUrl}/analytics">See full analytics →</a></div>
-  <div class="footer"><p>You received this because you are the owner of ${org.name} on ChannelOps. <a href="${appUrl}">Open dashboard</a></p></div>
-</body>
-</html>`;
+      const html = wrapEmail({
+        preheader: `Here is what ${org.name} did in its first month.`,
+        heading: 'Your first 30 days on ChannelOps',
+        body: `<p style="margin:0 0 20px;">Here is what <strong>${esc(org.name)}</strong> has done since signing up.</p>${statTiles(
+          [
+            { value: annTotal, label: 'Announcements sent' },
+            { value: channelTotal, label: 'Channels connected' },
+            { value: partnerTotal, label: 'Partners in your network' },
+            { value: deliveredTotal, label: 'Messages delivered' },
+          ],
+        )}${annTotal === 0 ? `<p style="margin:0 0 20px;">You have not sent your first announcement yet. It takes about three minutes.</p>` : ''}`,
+        cta:
+          annTotal === 0
+            ? { label: 'Write your first announcement', url: `${appUrl}/announcements/new` }
+            : { label: 'See your results', url: `${appUrl}/analytics` },
+        footerText: `You received this because you are the owner of ${org.name} on ChannelOps.`,
+      });
 
       await sendEmail({
         to: owner.email,

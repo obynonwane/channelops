@@ -39,6 +39,7 @@ import { webAppUrl } from '../lib/web-url.js';
 import { apiPublicUrl } from '../lib/public-url.js';
 import { decryptSecret, encryptSecret } from '../lib/secrets.js';
 import { emailConfigured, sendEmail } from './mailer.js';
+import { telegramGroupConnectedEmail } from './email-templates.js';
 
 export const WEBHOOK_UPDATES = ['message', 'my_chat_member', 'callback_query'];
 
@@ -128,7 +129,7 @@ async function sendGroupDetectedEmail(to: string, groupName: string, channelId: 
   await sendEmail({
     to,
     subject: `Telegram group detected: ${groupName}`,
-    html: `<p>Your Telegram invite link was accepted.</p><p><strong>${groupName}</strong> is now connected to ChannelOps.</p><p><a href="${appUrl}/channels/${channelId}">View channel →</a></p>`,
+    html: telegramGroupConnectedEmail({ groupName, channelUrl: `${appUrl}/channels/${channelId}` }),
   }).catch(() => {
     /* non-fatal */
   });

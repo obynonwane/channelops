@@ -20,12 +20,15 @@
 
 import nodemailer from 'nodemailer';
 import { getAppName } from '../db/lib/system-settings.js';
+import { withBrandedLayout } from './email-layout.js';
 
 export interface EmailPayload {
   to: string | string[];
   subject: string;
   html?: string;
   text?: string;
+  /** Send the text as a plain message with no branded layout, for a person-to-person reply. */
+  plain?: boolean;
   from?: string;
   fromName?: string;
 }
@@ -199,7 +202,9 @@ export function emailConfigured(): boolean {
 export async function sendEmail(payload: EmailPayload): Promise<string> {
   // Default fromName to the DB-driven platform name so renaming the platform
   // is reflected in the sender field without changing every call site.
-  const resolved: EmailPayload = payload.fromName ? payload : { ...payload, fromName: await getAppName() };
+  const named: EmailPayload = payload.fromName ? payload : { ...payload, fromName: await getAppName() };
+  const html = named.plain ? undefined : withBrandedLayout(named);
+  const resolved: EmailPayload = html ? { ...named, html } : named;
   const provider = resolveProvider();
   if (provider === 'smtp') return sendViaSmtpOrConsole(resolved);
   if (provider === 'mailtrap') return sendViaMailtrap(resolved);

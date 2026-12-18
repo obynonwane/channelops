@@ -2,7 +2,7 @@ import { safeFetch } from '../lib/safe-fetch.js';
 import { eq, and, lte, gte, desc } from 'drizzle-orm';
 import { createDb, endpointMonitors, endpointMonitorResults, endpointMonitorMaintenanceWindows } from '../db/index.js';
 import { sendEmail } from '../services/mailer.js';
-import { endpointDownEmail, endpointRecoveredEmail } from '../lib/email-templates.js';
+import { endpointDownEmail, endpointRecoveredEmail } from '../services/email-templates.js';
 import { evaluateMonitorRules } from './monitor-rules.js';
 import { webAppUrl } from '../lib/web-app-url.js';
 
