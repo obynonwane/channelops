@@ -16,7 +16,7 @@
     "encrypt-sms-eins:prod": "node dist/db/encrypt-sms-eins.js",
     "test": "vitest run",
     "test:watch": "vitest",
-    "lint": "eslint . --max-warnings 102",
+    "lint": "eslint . --max-warnings 101",
     "format": "prettier --write \"src/**/*.{ts,tsx}\"",
     "format:check": "prettier --check \"src/**/*.{ts,tsx}\"",
     "duplicates": "../tools/jscpd/node_modules/.bin/jscpd"

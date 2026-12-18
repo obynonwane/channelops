@@ -3,7 +3,7 @@
  *
  * EMAIL_PROVIDER controls which backend is used. Outside production, email goes to a capture server (Mailpit by default; stdout in tests):
  *   resend    → Resend REST API (production)
- *   mailpit   → Mailpit on localhost:1025 (dev default; same as smtp with DEV_SMTP_HOST empty)
+ *   mailpit   → Mailpit on localhost:1025 whatever DEV_SMTP_* says (MAILPIT_SMTP_HOST / MAILPIT_SMTP_PORT override)
  *   smtp      → SMTP via nodemailer (dev — uses DEV_SMTP_* vars)
  *   mailtrap  → MailTrap sandbox REST API (legacy dev)
  *
@@ -30,6 +30,8 @@ export interface EmailPayload {
   fromName?: string;
 }
 
+const forcedMailpit = (): boolean => process.env['EMAIL_PROVIDER'] === 'mailpit';
+
 const smtpHost = (): string | undefined => process.env['DEV_SMTP_HOST']?.trim() || undefined;
 
 function resolveProvider(): 'resend' | 'smtp' | 'mailtrap' {
@@ -41,21 +43,45 @@ function resolveProvider(): 'resend' | 'smtp' | 'mailtrap' {
   return 'smtp';
 }
 
-async function sendViaSmtp(payload: EmailPayload): Promise<string> {
-  const host = smtpHost() ?? 'localhost';
-  const port = parseInt(process.env['DEV_SMTP_PORT']?.trim() || (smtpHost() ? '587' : '1025'), 10);
+interface SmtpTarget {
+  host: string;
+  port: number;
+  auth?: { user: string; pass: string };
+}
+
+function smtpTarget(): SmtpTarget {
+  if (forcedMailpit()) {
+    const host = process.env['MAILPIT_SMTP_HOST']?.trim() || 'localhost';
+    return { host, port: parsePort(process.env['MAILPIT_SMTP_PORT'], 1025) };
+  }
   const user = process.env['DEV_SMTP_USERNAME'];
   const pass = process.env['DEV_SMTP_PASSWORD'];
-
   if (Boolean(user) !== Boolean(pass)) {
     throw new Error('DEV_SMTP_USERNAME and DEV_SMTP_PASSWORD must be set together, or both left empty (Mailpit)');
   }
+  return {
+    host: smtpHost() ?? 'localhost',
+    port: parsePort(process.env['DEV_SMTP_PORT'], smtpHost() ? 587 : 1025),
+    ...(user && pass && { auth: { user, pass } }),
+  };
+}
+
+function parsePort(value: string | undefined, fallback: number): number {
+  const text = value?.trim();
+  const port = text ? Number(text) : fallback;
+  if (!Number.isInteger(port) || port < 1 || port > 65535)
+    throw new Error(`The SMTP port "${text}" is not a valid port number`);
+  return port;
+}
+
+async function sendViaSmtp(payload: EmailPayload): Promise<string> {
+  const { host, port, auth } = smtpTarget();
 
   const transporter = nodemailer.createTransport({
     host,
     port,
     secure: port === 465,
-    ...(user && pass && { auth: { user, pass } }),
+    ...(auth && { auth }),
   });
 
   const defaultFrom = process.env['EMAIL_FROM'] ?? 'noreply@channelops.io';
@@ -147,15 +173,16 @@ async function sendViaMailtrap(payload: EmailPayload): Promise<string> {
 function logToConsole(payload: EmailPayload): string {
   const recipients = Array.isArray(payload.to) ? payload.to.join(', ') : payload.to;
   console.log(
-    `[mailer:dev] Mailpit is not running (docker compose up mailpit). To: ${recipients} | Subject: ${payload.subject}`,
+    `[mailer:dev] Nothing is listening on the default Mailpit address localhost:1025 (docker compose up mailpit). To: ${recipients} | Subject: ${payload.subject}`,
   );
   return 'dev-stdout';
 }
 
-/** Without any SMTP setting, a refused connection to the default Mailpit address must not break the request. */
+/** A refused connection to the default local Mailpit address (no host or port set for it) must not break the request. */
 async function sendViaSmtpOrConsole(payload: EmailPayload): Promise<string> {
   const chosen = process.env['EMAIL_PROVIDER'];
-  const usingDefaultMailpit = !smtpHost() && (!chosen || chosen === 'mailpit');
+  const customMailpit = Boolean(process.env['MAILPIT_SMTP_HOST']?.trim() || process.env['MAILPIT_SMTP_PORT']?.trim());
+  const usingDefaultMailpit = forcedMailpit() ? !customMailpit : !smtpHost() && !chosen;
   try {
     return await sendViaSmtp(payload);
   } catch (err) {
