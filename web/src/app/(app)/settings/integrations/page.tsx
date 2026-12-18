@@ -6,7 +6,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { connectors, managedBots, type ManagedBotRequest, type TelegramChannelSummary } from '../../../../lib/api';
 import { TelegramAddByChatId } from './telegram-add-by-chat-id';
-import { NewSecretModal, SelfHostedChatModal } from './self-hosted-chat-modal';
+import { NewSecretButton, NewSecretModal, SelfHostedChatModal } from './self-hosted-chat-modal';
 
 async function connectWhatsApp(accountSid: string, authToken: string): Promise<void> {
   await connectors.whatsapp.connect({ accountSid, authToken });
@@ -2536,19 +2536,6 @@ function WebhookPlatformCard({
         </div>
       )}
     </div>
-  );
-}
-
-function NewSecretButton({ revoked, busy, onClick }: { revoked: boolean; busy: boolean; onClick: () => void }) {
-  if (revoked) return null;
-  return (
-    <button
-      onClick={onClick}
-      disabled={busy}
-      className="text-xs px-2.5 py-1 rounded border border-slate-300 text-slate-700 hover:bg-slate-100 transition-colors disabled:opacity-40"
-    >
-      {busy ? 'Working…' : 'New secret'}
-    </button>
   );
 }
 

@@ -52,11 +52,13 @@ function SecretStep({
   platform,
   secret,
   intro,
+  replacing = false,
   onDone,
 }: {
   platform: Platform;
   secret: string;
   intro: string;
+  replacing?: boolean;
   onDone: () => void;
 }) {
   const [copied, setCopied] = useState(false);
@@ -65,13 +67,21 @@ function SecretStep({
   return (
     <div className="space-y-4 text-sm text-slate-600">
       <p className="text-green-700">{intro}</p>
-      <ol className="list-decimal pl-5 space-y-1">
-        <li>{steps}</li>
-        <li>
-          Set the callback address to <code className="text-slate-900 break-all">{`${API_URL}/webhooks/${hook}`}</code>
-        </li>
-        <li>Paste the secret code below into the token field of that webhook.</li>
-      </ol>
+      {replacing ? (
+        <ol className="list-decimal pl-5 space-y-1">
+          <li>Open the webhook you set up earlier in {platform === 'mattermost' ? 'Mattermost' : 'Rocket.Chat'}.</li>
+          <li>Replace the token in it with the secret code below and save.</li>
+        </ol>
+      ) : (
+        <ol className="list-decimal pl-5 space-y-1">
+          <li>{steps}</li>
+          <li>
+            Set the callback address to{' '}
+            <code className="text-slate-900 break-all">{`${API_URL}/webhooks/${hook}`}</code>
+          </li>
+          <li>Paste the secret code below into the token field of that webhook.</li>
+        </ol>
+      )}
       <div className="rounded-lg p-3 bg-slate-50 border border-slate-200">
         <p className="text-xs text-slate-500 mb-1">Secret code. It is shown only once, so copy it now.</p>
         <code className="text-slate-900 break-all select-all">{secret}</code>
@@ -220,9 +230,45 @@ export function NewSecretModal({
           platform={platform}
           secret={secret}
           intro="Here is a new secret code. The old one no longer works, so update the webhook you set up earlier."
+          replacing
           onDone={onClose}
         />
       </div>
     </div>
+  );
+}
+
+export function NewSecretButton({ revoked, busy, onClick }: { revoked: boolean; busy: boolean; onClick: () => void }) {
+  const [confirming, setConfirming] = useState(false);
+  if (revoked) return null;
+  if (confirming)
+    return (
+      <div className="flex items-center gap-2">
+        <span className="text-xs text-slate-600">The old secret stops working. Continue?</span>
+        <button
+          onClick={() => {
+            setConfirming(false);
+            onClick();
+          }}
+          className="text-xs px-2 py-1 rounded text-red-600 border border-red-400/30 hover:bg-red-500/10 transition-colors"
+        >
+          Yes
+        </button>
+        <button
+          onClick={() => setConfirming(false)}
+          className="text-xs px-2 py-1 rounded text-slate-500 border border-slate-300 hover:bg-slate-100 transition-colors"
+        >
+          Cancel
+        </button>
+      </div>
+    );
+  return (
+    <button
+      onClick={() => setConfirming(true)}
+      disabled={busy}
+      className="text-xs px-2.5 py-1 rounded border border-slate-300 text-slate-700 hover:bg-slate-100 transition-colors disabled:opacity-40"
+    >
+      {busy ? 'Working…' : 'New secret'}
+    </button>
   );
 }

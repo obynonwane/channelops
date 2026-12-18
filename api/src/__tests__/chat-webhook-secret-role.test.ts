@@ -43,6 +43,12 @@ describe.each(['mattermost', 'rocketchat'])('POST /api/connectors/%s/connections
     expect(((await res.json()) as { webhookSecret: string }).webhookSecret).toMatch(/./);
   });
 
+  it('gives a different secret each time', async () => {
+    const first = (await (await org.call('POST', url())).json()) as { webhookSecret: string };
+    const second = (await (await org.call('POST', url())).json()) as { webhookSecret: string };
+    expect(second.webhookSecret).not.toBe(first.webhookSecret);
+  });
+
   it('refuses a member who is not an org owner or admin', async () => {
     expect((await viewer.call('POST', url())).status).toBe(403);
   });
