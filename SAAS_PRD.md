@@ -664,7 +664,7 @@ Environment: ● Production
 
 | When                                  | Scopes added                                 |
 | ------------------------------------- | -------------------------------------------- |
-| Installation                          | `chat:write`, `channels:read`, `groups:read` |
+| Installation                          | `chat:write`, `chat:write.public`, `chat:write.customize`, `channels:read`, `channels:join`, `groups:read`, `users:read`, `files:write` |
 | Monitoring enabled                    | `channels:history`, `groups:history`         |
 | Reminders OR announcement ack enabled | `reactions:read`                             |
 
