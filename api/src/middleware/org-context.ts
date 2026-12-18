@@ -2,7 +2,7 @@ import type { MiddlewareHandler } from 'hono';
 import { eq } from 'drizzle-orm';
 import { users } from '../db/index.js';
 import { getAuth } from '../auth.js';
-import { getDb } from '../database.js';
+import { getDb, getTenantPoolDb } from '../database.js';
 import type { HonoEnv } from '../hono-types.js';
 import { runAsOrg, tenantRlsEnabled } from '../lib/tenant-db.js';
 
@@ -29,7 +29,7 @@ export const orgContext: MiddlewareHandler<HonoEnv> = async (c, next) => {
     c.set('orgId', user.orgId);
     c.set('orgRole', user.orgRole ?? null);
 
-    if (tenantRlsEnabled()) await runAsOrg(db, user.orgId, next);
+    if (tenantRlsEnabled()) await runAsOrg(getTenantPoolDb(), user.orgId, next);
     else await next();
   } catch (err) {
     console.error('[orgContext] error:', err);

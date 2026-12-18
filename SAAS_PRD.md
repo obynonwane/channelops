@@ -4175,11 +4175,11 @@ org  (one billing account)
 ```
 
 Every DB query on a tenant table includes the `org_id` filter (ADR 0017), and space-level access is
-checked in the application. Database Row-Level Security policies exist but are not enforced and
-are not relied on (ADR 0024). A user with access to Space A cannot read or write to Space B's rows
+checked in the application. Database row-level security is a second lock, off until the owner sets `TENANT_RLS=on`:
+customer requests then run as a role the policies apply to (ADR 0025). The application checks stay and are not replaced (ADR 0024). A user with access to Space A cannot read or write to Space B's rows
 even if they share the same `org_id`, because the application refuses the request.
 
-### 10.2 Database — Postgres (row-level security not relied on, ADR 0024)
+### 10.2 Database — Postgres (row-level security optional, ADR 0024, ADR 0025)
 
 > **Table naming notes:**
 > - `platform_connections` = an OAuth/credential record for one platform at org level (a Slack token, a Telegram bot, a WhatsApp BSP account). One org may have many.
@@ -9400,7 +9400,7 @@ This section defines what ChannelOps commits to and on what timeline.
 | Category              | Commitment                                                   |
 | --------------------- | ------------------------------------------------------------ |
 | Data residency        | All production data stored in AWS us-east-1 (default). EU data residency option (eu-west-1) available on Enterprise by request |
-| Data isolation        | Every query on a tenant table is filtered by the organisation in the application layer (ADR 0017, ADR 0024); database row-level security is not relied on |
+| Data isolation        | Every query on a tenant table is filtered by the organisation in the application layer (ADR 0017, ADR 0024); database row-level security is a second lock when `TENANT_RLS=on` (ADR 0025) |
 | Encryption at rest    | AES-256 via AWS RDS encrypted storage                        |
 | Encryption in transit | TLS 1.2 minimum; TLS 1.3 preferred                           |
 | Secrets storage       | AWS Secrets Manager — tokens and API keys never stored in the application database |

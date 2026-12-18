@@ -5,7 +5,7 @@ const fetchPublicHttpsText = vi.fn();
 const saveSsoConfig = vi.fn();
 const getUserOrgRole = vi.fn();
 
-vi.mock('../database.js', () => ({ getDb: () => ({}) }));
+vi.mock('../database.js', () => ({ getDb: () => ({}), getOwnerDb: () => ({}) }));
 vi.mock('../auth.js', () => ({ getAuth: () => ({}) }));
 vi.mock('../middleware/org-context.js', () => ({
   orgContext: async (c: { set: (k: string, v: string) => void }, next: () => Promise<void>) => {

@@ -34,6 +34,14 @@ afterAll(async () => {
 afterEach(() => vi.unstubAllEnvs());
 
 describe('runAsOrg', () => {
+  it('reuses the open transaction when called again for the same organisation', async () => {
+    const same = await runAsOrg(getDb(), a.orgId, async () => {
+      const outer = requestScopedDb();
+      return runAsOrg(getDb(), a.orgId, async () => requestScopedDb() === outer);
+    });
+    expect(same).toBe(true);
+  });
+
   it('makes getDb() see only the organisation, even for a query with no condition', async () => {
     const seen = await runAsOrg(getDb(), a.orgId, async () => getDb().select({ id: partners.id }).from(partners));
     const ids = seen.map((r) => r.id);
