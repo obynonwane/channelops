@@ -6,6 +6,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { connectors, managedBots, type ManagedBotRequest, type TelegramChannelSummary } from '../../../../lib/api';
 import { TelegramAddByChatId } from './telegram-add-by-chat-id';
+import { DISCONNECT_FAILED, selfHostedDisconnectNotice, viberDisconnectNotice } from '@/lib/disconnect-notice';
 import { NewSecretButton, NewSecretModal, SelfHostedChatModal } from './self-hosted-chat-modal';
 
 async function connectWhatsApp(accountSid: string, authToken: string): Promise<void> {
@@ -92,6 +93,7 @@ export default function IntegrationsPage() {
   // Slack admin install request
   const [slackAdminOpen, setSlackAdminOpen] = useState(false);
   const [slackNotice, setSlackNotice] = useState('');
+  const [chatNotice, setChatNotice] = useState('');
   const [slackAdminEmail, setSlackAdminEmail] = useState('');
   const [slackWorkspaceName, setSlackWorkspaceName] = useState('');
   const [slackAdminSending, setSlackAdminSending] = useState(false);
@@ -321,6 +323,19 @@ export default function IntegrationsPage() {
     } finally {
       refreshConnections();
     }
+  }
+
+  async function disconnectWithNotice<T extends { ok: boolean }>(
+    disconnect: (id: string) => Promise<T>,
+    notice: (result: T) => string,
+    id: string,
+  ) {
+    try {
+      setChatNotice(notice(await disconnect(id)));
+    } catch {
+      setChatNotice(DISCONNECT_FAILED);
+    }
+    return { ok: true };
   }
 
   async function handleSync(platform: 'slack' | 'discord', id: string) {
@@ -1467,7 +1482,13 @@ export default function IntegrationsPage() {
           desc="Self-hosted Mattermost, with a bot account."
           connections={mattermostConns}
           onConnect={() => setSelfHostedModal('mattermost')}
-          onDisconnect={connectors.mattermost.disconnect}
+          onDisconnect={(connId) =>
+            disconnectWithNotice(
+              connectors.mattermost.disconnect,
+              () => selfHostedDisconnectNotice('mattermost'),
+              connId,
+            )
+          }
           onNewSecret={async (connId) =>
             setNewSecret({
               platform: 'mattermost',
@@ -1483,7 +1504,13 @@ export default function IntegrationsPage() {
           desc="Self-hosted Rocket.Chat, with a bot user."
           connections={rocketchatConns}
           onConnect={() => setSelfHostedModal('rocketchat')}
-          onDisconnect={connectors.rocketchat.disconnect}
+          onDisconnect={(connId) =>
+            disconnectWithNotice(
+              connectors.rocketchat.disconnect,
+              () => selfHostedDisconnectNotice('rocketchat'),
+              connId,
+            )
+          }
           onNewSecret={async (connId) =>
             setNewSecret({
               platform: 'rocketchat',
@@ -1509,9 +1536,14 @@ export default function IntegrationsPage() {
           desc="Send via Viber Business Messages."
           connections={viberConns}
           onConnect={() => setViberModal(true)}
-          onDisconnect={connectors.viber.disconnect}
+          onDisconnect={(connId) => disconnectWithNotice(connectors.viber.disconnect, viberDisconnectNotice, connId)}
           onRefresh={refreshConnections}
         />
+        {chatNotice && (
+          <p className="text-xs text-slate-600" role="status">
+            {chatNotice}
+          </p>
+        )}
       </div>
       <div className="grid grid-cols-2 gap-3">
         {[{ id: 'sms', name: 'SMS', desc: 'Text message delivery via Twilio. US 10DLC registration included.' }].map(

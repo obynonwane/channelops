@@ -352,7 +352,11 @@ export const connectors = {
         body: JSON.stringify(body),
       }),
     connections: () => req<{ connections: unknown[] }>('/api/connectors/viber/connections'),
-    disconnect: (id: string) => req<{ ok: boolean }>(`/api/connectors/viber/connections/${id}`, { method: 'DELETE' }),
+    disconnect: (id: string) =>
+      req<{ ok: boolean; webhookRemoved?: boolean | null; keptForOthers?: boolean }>(
+        `/api/connectors/viber/connections/${id}`,
+        { method: 'DELETE' },
+      ),
   },
 };
 
