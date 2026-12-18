@@ -210,6 +210,7 @@ BEGIN
     REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM channelops_app;
     REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM channelops_app;
     REVOKE USAGE ON SCHEMA public FROM channelops_app;
+    REVOKE channelops_app FROM current_user;
   END IF;
 EXCEPTION WHEN insufficient_privilege THEN
   RAISE NOTICE 'channelops_app keeps its grants: this account may not revoke them.';
