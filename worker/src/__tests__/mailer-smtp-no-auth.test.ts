@@ -6,7 +6,7 @@ const { createTransport, sendMail } = vi.hoisted(() => ({
 }));
 vi.mock('nodemailer', () => ({ default: { createTransport }, createTransport }));
 
-import { sendEmail } from '../services/mailer.js';
+import { emailConfigured, sendEmail } from '../services/mailer.js';
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -88,6 +88,29 @@ describe('EMAIL_PROVIDER=mailpit', () => {
     vi.stubEnv('DEV_SMTP_HOST', '');
     await sendEmail({ to: 'a@example.com', subject: 's', text: 't' });
     expect((createTransport.mock.calls[0]![0] as Record<string, unknown>)['port']).toBe(1025);
+  });
+});
+
+describe('emailConfigured', () => {
+  it.each([
+    ['resend', '', false],
+    ['resend', 'key', true],
+    ['mailpit', '', true],
+    ['smtp', '', true],
+    ['mailtrap', '', true],
+  ])('with EMAIL_PROVIDER=%s and key "%s" is %s', (provider, key, expected) => {
+    vi.stubEnv('EMAIL_PROVIDER', provider);
+    vi.stubEnv('RESEND_API_KEY', key);
+    expect(emailConfigured()).toBe(expected);
+  });
+
+  it('is true outside production without a Resend key, and false in production without one', () => {
+    vi.stubEnv('EMAIL_PROVIDER', '');
+    vi.stubEnv('RESEND_API_KEY', '');
+    vi.stubEnv('NODE_ENV', 'development');
+    expect(emailConfigured()).toBe(true);
+    vi.stubEnv('NODE_ENV', 'production');
+    expect(emailConfigured()).toBe(false);
   });
 });
 

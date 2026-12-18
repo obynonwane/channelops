@@ -36,9 +36,9 @@ import type { Db } from '../db/index.js';
 import { platformConnections, channels } from '../db/index.js';
 import { eq, and } from 'drizzle-orm';
 import { webAppUrl } from '../lib/web-url.js';
-import { emailConfigured, sendEmail } from './mailer.js';
 import { apiPublicUrl } from '../lib/public-url.js';
 import { decryptSecret, encryptSecret } from '../lib/secrets.js';
+import { emailConfigured, sendEmail } from './mailer.js';
 
 export const WEBHOOK_UPDATES = ['message', 'my_chat_member', 'callback_query'];
 
