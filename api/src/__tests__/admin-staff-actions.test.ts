@@ -214,7 +214,7 @@ describe('organisation deletion', () => {
     expect(entry?.status).toBe('approved');
   }, 120_000);
 
-  it('does not let the shared key approve by sending another X-Admin-Email, and refuses a self-approval by a named admin', async () => {
+  it('does not let a sign-in without an email approve by sending another X-Admin-Email, and refuses a self-approval by a named admin', async () => {
     const org = await makeOrg('selfapprove');
     const { approvalId } = (await (await asSuper('POST', `/admin/orgs/${org.id}/delete`, { reason: 'x' })).json()) as {
       approvalId: string;

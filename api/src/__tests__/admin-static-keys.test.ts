@@ -1,5 +1,5 @@
 /**
- * The admin API accepts signed staff session tokens only. A static key in the environment no longer opens it.
+ * The admin API accepts signed staff session tokens only; a static key in the environment does not open it.
  */
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { app } from '../app.js';
@@ -26,11 +26,8 @@ describe('admin API sign-in', () => {
   });
 
   it('refuses a token signed with another secret and an expired token', async () => {
-    const good = adminSessionToken('admin');
-    const [data] = good.split('.');
-    expect((await get('/admin/orgs', `${data}.forged`)).status).toBe(401);
-    const expired = Buffer.from(JSON.stringify({ role: 'admin', exp: Date.now() - 1000 })).toString('base64url');
-    expect((await get('/admin/orgs', `${expired}.x`)).status).toBe(401);
+    expect((await get('/admin/orgs', adminSessionToken('admin', { secret: 'another-secret' }))).status).toBe(401);
+    expect((await get('/admin/orgs', adminSessionToken('admin', { exp: Date.now() - 1000 }))).status).toBe(401);
   });
 
   it('accepts a signed staff session token', async () => {
