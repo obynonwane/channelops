@@ -147,7 +147,12 @@ export async function getPlatformAcks(db: Db, orgId: string, spaceId?: string) {
       ),
     )
     .where(
-      and(eq(partners.orgId, orgId), sql`${platform} is not null`, ...(spaceId ? [eq(partners.spaceId, spaceId)] : [])),
+      and(
+        eq(partners.orgId, orgId),
+        sql`${platform} is not null`,
+        eq(deliveryLog.status, 'sent'),
+        ...(spaceId ? [eq(partners.spaceId, spaceId)] : []),
+      ),
     )
     .groupBy(platform);
 }
