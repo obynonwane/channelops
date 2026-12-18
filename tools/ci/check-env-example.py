@@ -3,9 +3,9 @@
 
 Usage: check-env-example.py <app dir>...   (run from the repo root; no dependencies)
 
-Also fails when an example file lists the same entry twice: an entry is a line `NAME=value` or `# NAME=value` with
-nothing after the value, so prose such as `#   NODE_ENV=production -> resend` does not count. An env file takes the last
-value, so a second entry silently overrides the first.
+Also fails when an example file has two active lines `NAME=...` for the same variable (any value, indentation allowed).
+An env file takes the last value, so the second line silently overrides the first. Commented lines never count, so a commented
+alternative next to the real setting is fine.
 
 A variable counts as read when non-test code under <app>/src (and <app>/next.config.*) contains
 process.env.NAME, process.env['NAME'], a destructuring `const { NAME } = process.env`, or, in a file
@@ -25,7 +25,7 @@ DESTRUCTURED = re.compile(r'\{([^}]*)\}\s*=\s*process\.env\b')
 ALIAS = re.compile(r"""\benv(?:\.([A-Z][A-Z0-9_]*)|\[\s*['"]([A-Z][A-Z0-9_]*)['"]\s*\])""")
 TEST_FILE = re.compile(r'\.(test|spec)\.[cm]?[jt]sx?$')
 LISTED = re.compile(r'^\s*#?\s*([A-Za-z_][A-Za-z0-9_]*)=', re.MULTILINE)
-ENTRY = re.compile(r'^#? ?([A-Za-z_][A-Za-z0-9_]*)=\S*\s*$', re.MULTILINE)
+ACTIVE = re.compile(r'^[ \t]*([A-Za-z_][A-Za-z0-9_]*)=', re.MULTILINE)
 SKIP_DIRS = {'__tests__', 'test', 'tests'}
 
 
@@ -55,9 +55,9 @@ def variables_read(app: Path) -> dict[str, str]:
 
 def duplicates(app: Path, text: str) -> list[str]:
     counts: dict[str, int] = {}
-    for name in ENTRY.findall(text):
+    for name in ACTIVE.findall(text):
         counts[name] = counts.get(name, 0) + 1
-    return [f'{app}/.env.example lists {name} {n} times' for name, n in sorted(counts.items()) if n > 1]
+    return [f'{app}/.env.example sets {name} {n} times' for name, n in sorted(counts.items()) if n > 1]
 
 
 def check(app: Path) -> list[str]:

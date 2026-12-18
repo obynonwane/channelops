@@ -36,10 +36,12 @@ python3 "$here/check-env-example.py" app >/dev/null || fail "spec files are not 
 rm app/src/e.spec.tsx
 
 printf "LISTED_ONE=\n# LISTED_TWO=x\nLISTED_ONE=other\n" > app/.env.example
-if out=$(python3 "$here/check-env-example.py" app); then fail "an entry listed twice must fail"; fi
+if out=$(python3 "$here/check-env-example.py" app); then fail "an active line set twice must fail"; fi
 case "$out" in *"LISTED_ONE 2 times"*) ;; *) fail "the duplicate must be named";; esac
-printf "LISTED_ONE=\n# LISTED_TWO=x\n#   LISTED_ONE=production -> prose\n# LISTED_ONE=true as well. More prose\n" > app/.env.example
-python3 "$here/check-env-example.py" app >/dev/null || fail "prose that mentions a variable is not an entry"
+printf 'LISTED_ONE=ChannelOps <a@b.c>\n# LISTED_TWO=x\n  LISTED_ONE="x y" # c\n' > app/.env.example
+if python3 "$here/check-env-example.py" app >/dev/null; then fail "a duplicate with spaces in the value must fail"; fi
+printf "LISTED_ONE=a\n# LISTED_ONE=b\n#   LISTED_ONE=production -> prose\n# LISTED_TWO=x\n# LISTED_TWO=y\n" > app/.env.example
+python3 "$here/check-env-example.py" app >/dev/null || fail "commented lines and prose are not duplicates"
 
 rm app/.env.example
 if python3 "$here/check-env-example.py" app >/dev/null; then fail "a missing .env.example must fail"; fi
