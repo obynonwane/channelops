@@ -3,7 +3,7 @@
  *
  * EMAIL_PROVIDER controls which backend is used. Outside production, email goes to a capture server (Mailpit by default; stdout in tests):
  *   resend    → Resend REST API (production)
- *   mailpit   → Mailpit on localhost:1025 (dev default; same as smtp with DEV_SMTP_HOST empty)
+ *   mailpit   → Mailpit on localhost:1025 whatever DEV_SMTP_* says (MAILPIT_SMTP_HOST / MAILPIT_SMTP_PORT override)
  *   smtp      → SMTP via nodemailer (dev — uses DEV_SMTP_* vars)
  *   mailtrap  → MailTrap sandbox REST API (legacy dev)
  *
@@ -37,6 +37,8 @@ export interface EmailPayload {
   attachments?: EmailAttachment[];
 }
 
+const forcedMailpit = (): boolean => process.env['EMAIL_PROVIDER'] === 'mailpit';
+
 const smtpHost = (): string | undefined => process.env['DEV_SMTP_HOST']?.trim() || undefined;
 
 function resolveProvider(): 'resend' | 'smtp' | 'mailtrap' {
@@ -49,10 +51,15 @@ function resolveProvider(): 'resend' | 'smtp' | 'mailtrap' {
 }
 
 async function sendViaSmtp(payload: EmailPayload): Promise<string> {
-  const host = smtpHost() ?? 'localhost';
-  const port = parseInt(process.env['DEV_SMTP_PORT']?.trim() || (smtpHost() ? '587' : '1025'), 10);
-  const user = process.env['DEV_SMTP_USERNAME'];
-  const pass = process.env['DEV_SMTP_PASSWORD'];
+  const mailpit = forcedMailpit();
+  const host = mailpit ? process.env['MAILPIT_SMTP_HOST']?.trim() || 'localhost' : (smtpHost() ?? 'localhost');
+  const port = parseInt(
+    (mailpit ? process.env['MAILPIT_SMTP_PORT']?.trim() : process.env['DEV_SMTP_PORT']?.trim()) ||
+      (mailpit || !smtpHost() ? '1025' : '587'),
+    10,
+  );
+  const user = mailpit ? undefined : process.env['DEV_SMTP_USERNAME'];
+  const pass = mailpit ? undefined : process.env['DEV_SMTP_PASSWORD'];
 
   if (Boolean(user) !== Boolean(pass)) {
     throw new Error('DEV_SMTP_USERNAME and DEV_SMTP_PASSWORD must be set together, or both left empty (Mailpit)');
@@ -172,7 +179,7 @@ function logToConsole(payload: EmailPayload): string {
 /** Without any SMTP setting, a refused connection to the default Mailpit address must not break the request. */
 async function sendViaSmtpOrConsole(payload: EmailPayload): Promise<string> {
   const chosen = process.env['EMAIL_PROVIDER'];
-  const usingDefaultMailpit = !smtpHost() && (!chosen || chosen === 'mailpit');
+  const usingDefaultMailpit = forcedMailpit() || (!smtpHost() && !chosen);
   try {
     return await sendViaSmtp(payload);
   } catch (err) {
