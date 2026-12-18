@@ -9,7 +9,11 @@ vi.mock('../lib/api', () => ({
   connectors: { mattermost: { connect: connectMattermost }, rocketchat: { connect: connectRocketchat } },
 }));
 
-import { SelfHostedChatModal } from '../app/(app)/settings/integrations/self-hosted-chat-modal';
+import {
+  NewSecretButton,
+  NewSecretModal,
+  SelfHostedChatModal,
+} from '../app/(app)/settings/integrations/self-hosted-chat-modal';
 
 const fill = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
@@ -113,5 +117,36 @@ describe('SelfHostedChatModal', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Copy secret' }));
     expect(await screen.findByText(/could not copy it/)).toBeTruthy();
+  });
+});
+
+describe('NewSecretModal', () => {
+  it('shows the new secret with the setup steps and says the old one stops working', () => {
+    const onClose = vi.fn();
+    render(<NewSecretModal platform="rocketchat" secret="secret-new-789" onClose={onClose} />);
+    expect(screen.getByText('secret-new-789')).toBeTruthy();
+    expect(screen.getByText(/old one no longer works/)).toBeTruthy();
+    expect(screen.getByText(/Replace the token in it/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(onClose).toHaveBeenCalled();
+  });
+});
+
+describe('NewSecretButton', () => {
+  it('asks before replacing the secret, and does nothing on Cancel', () => {
+    const onClick = vi.fn();
+    render(<NewSecretButton revoked={false} busy={false} onClick={onClick} />);
+    fireEvent.click(screen.getByRole('button', { name: 'New secret' }));
+    expect(onClick).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onClick).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'New secret' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Yes' }));
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
+  it('is not shown for a revoked connection', () => {
+    render(<NewSecretButton revoked busy={false} onClick={vi.fn()} />);
+    expect(screen.queryByRole('button')).toBeNull();
   });
 });

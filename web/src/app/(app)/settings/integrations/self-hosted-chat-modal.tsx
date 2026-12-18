@@ -48,20 +48,40 @@ const inputCls =
   'w-full px-3 py-2 rounded-lg text-sm bg-white border border-slate-300 text-slate-900 focus:outline-none focus:border-[var(--color-brand)]';
 const buttonCls = 'flex-1 py-2 rounded-lg text-sm border border-slate-300 text-slate-600 hover:bg-slate-100';
 
-function SecretStep({ platform, secret, onDone }: { platform: Platform; secret: string; onDone: () => void }) {
+function SecretStep({
+  platform,
+  secret,
+  intro,
+  replacing = false,
+  onDone,
+}: {
+  platform: Platform;
+  secret: string;
+  intro: string;
+  replacing?: boolean;
+  onDone: () => void;
+}) {
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
   const { steps, hook } = PLATFORMS[platform];
   return (
     <div className="space-y-4 text-sm text-slate-600">
-      <p className="text-green-700">✓ Connected. Now let ChannelOps see partner replies.</p>
-      <ol className="list-decimal pl-5 space-y-1">
-        <li>{steps}</li>
-        <li>
-          Set the callback address to <code className="text-slate-900 break-all">{`${API_URL}/webhooks/${hook}`}</code>
-        </li>
-        <li>Paste the secret code below into the token field of that webhook.</li>
-      </ol>
+      <p className="text-green-700">{intro}</p>
+      {replacing ? (
+        <ol className="list-decimal pl-5 space-y-1">
+          <li>Open the webhook you set up earlier in {platform === 'mattermost' ? 'Mattermost' : 'Rocket.Chat'}.</li>
+          <li>Replace the token in it with the secret code below and save.</li>
+        </ol>
+      ) : (
+        <ol className="list-decimal pl-5 space-y-1">
+          <li>{steps}</li>
+          <li>
+            Set the callback address to{' '}
+            <code className="text-slate-900 break-all">{`${API_URL}/webhooks/${hook}`}</code>
+          </li>
+          <li>Paste the secret code below into the token field of that webhook.</li>
+        </ol>
+      )}
       <div className="rounded-lg p-3 bg-slate-50 border border-slate-200">
         <p className="text-xs text-slate-500 mb-1">Secret code. It is shown only once, so copy it now.</p>
         <code className="text-slate-900 break-all select-all">{secret}</code>
@@ -144,7 +164,12 @@ export function SelfHostedChatModal({
       >
         <h2 className="text-lg font-bold mb-4">{title}</h2>
         {secret ? (
-          <SecretStep platform={platform} secret={secret} onDone={finish} />
+          <SecretStep
+            platform={platform}
+            secret={secret}
+            intro="✓ Connected. Now let ChannelOps see partner replies."
+            onDone={finish}
+          />
         ) : (
           <form
             className="space-y-4"
@@ -182,5 +207,68 @@ export function SelfHostedChatModal({
         )}
       </div>
     </div>
+  );
+}
+
+export function NewSecretModal({
+  platform,
+  secret,
+  onClose,
+}: {
+  platform: Platform;
+  secret: string;
+  onClose: () => void;
+}) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center" style={{ background: 'rgba(0,0,0,0.7)' }}>
+      <div
+        className="rounded-2xl p-6 w-full max-w-lg"
+        style={{ background: 'var(--surface)', border: '1px solid var(--surface-border)', color: 'var(--color-text)' }}
+      >
+        <h2 className="text-lg font-bold mb-4">New secret code</h2>
+        <SecretStep
+          platform={platform}
+          secret={secret}
+          intro="Here is a new secret code. The old one no longer works, so update the webhook you set up earlier."
+          replacing
+          onDone={onClose}
+        />
+      </div>
+    </div>
+  );
+}
+
+export function NewSecretButton({ revoked, busy, onClick }: { revoked: boolean; busy: boolean; onClick: () => void }) {
+  const [confirming, setConfirming] = useState(false);
+  if (revoked) return null;
+  if (confirming)
+    return (
+      <div className="flex items-center gap-2">
+        <span className="text-xs text-slate-600">The old secret stops working. Continue?</span>
+        <button
+          onClick={() => {
+            setConfirming(false);
+            onClick();
+          }}
+          className="text-xs px-2 py-1 rounded text-red-600 border border-red-400/30 hover:bg-red-500/10 transition-colors"
+        >
+          Yes
+        </button>
+        <button
+          onClick={() => setConfirming(false)}
+          className="text-xs px-2 py-1 rounded text-slate-500 border border-slate-300 hover:bg-slate-100 transition-colors"
+        >
+          Cancel
+        </button>
+      </div>
+    );
+  return (
+    <button
+      onClick={() => setConfirming(true)}
+      disabled={busy}
+      className="text-xs px-2.5 py-1 rounded border border-slate-300 text-slate-700 hover:bg-slate-100 transition-colors disabled:opacity-40"
+    >
+      {busy ? 'Working…' : 'New secret'}
+    </button>
   );
 }

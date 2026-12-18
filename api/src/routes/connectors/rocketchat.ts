@@ -3,7 +3,7 @@ import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { getDb } from '../../database.js';
 import { orgContext } from '../../middleware/org-context.js';
-import { requireConnectorAdmin } from '../../middleware/space-access.js';
+import { requireConnectorAdmin, requireOrgAdmin } from '../../middleware/space-access.js';
 import { disconnectHandler } from './disconnect.js';
 import { connectRocketchatServer } from '../../services/rocketchat-connector.js';
 import {
@@ -18,6 +18,7 @@ import type { HonoEnv } from '../../hono-types.js';
 import { publicConnection } from '../../lib/public-connection.js';
 
 export const rocketchatRoute = new Hono<HonoEnv>();
+const requireSecretAdmin = requireOrgAdmin('Only Org Owners and Org Admins can issue a new secret code');
 
 const connectSchema = z.object({
   serverUrl: z.string().url('Must be a valid URL, e.g. https://chat.acmecorp.com'),
@@ -59,7 +60,7 @@ rocketchatRoute.get('/connections', orgContext, async (c) => {
 rocketchatRoute.delete('/connections/:id', orgContext, requireConnectorAdmin, disconnectHandler('rocketchat'));
 
 // Existing connections made before webhook secrets, or a leaked secret: issue a new one. It is returned this once.
-rocketchatRoute.post('/connections/:id/webhook-secret', orgContext, async (c) => {
+rocketchatRoute.post('/connections/:id/webhook-secret', orgContext, requireSecretAdmin, async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
   const connection = await getPlatformConnection(db, c.req.param('id'), orgId);

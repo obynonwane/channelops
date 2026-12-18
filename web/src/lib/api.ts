@@ -302,6 +302,8 @@ export const connectors = {
     connections: () => req<{ connections: unknown[] }>('/api/connectors/mattermost/connections'),
     disconnect: (id: string) =>
       req<{ ok: boolean }>(`/api/connectors/mattermost/connections/${id}`, { method: 'DELETE' }),
+    newSecret: (id: string) =>
+      req<{ webhookSecret: string }>(`/api/connectors/mattermost/connections/${id}/webhook-secret`, { method: 'POST' }),
   },
   rocketchat: {
     connect: (body: { serverUrl: string; botToken: string; userId: string; channelId: string; channelName: string }) =>
@@ -312,6 +314,8 @@ export const connectors = {
     connections: () => req<{ connections: unknown[] }>('/api/connectors/rocketchat/connections'),
     disconnect: (id: string) =>
       req<{ ok: boolean }>(`/api/connectors/rocketchat/connections/${id}`, { method: 'DELETE' }),
+    newSecret: (id: string) =>
+      req<{ webhookSecret: string }>(`/api/connectors/rocketchat/connections/${id}/webhook-secret`, { method: 'POST' }),
   },
   teams: {
     connect: (body: { webhookUrl: string; channelName: string }) =>

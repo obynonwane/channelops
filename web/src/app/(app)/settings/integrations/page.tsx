@@ -6,7 +6,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { connectors, managedBots, type ManagedBotRequest, type TelegramChannelSummary } from '../../../../lib/api';
 import { TelegramAddByChatId } from './telegram-add-by-chat-id';
-import { SelfHostedChatModal } from './self-hosted-chat-modal';
+import { NewSecretButton, NewSecretModal, SelfHostedChatModal } from './self-hosted-chat-modal';
 
 async function connectWhatsApp(accountSid: string, authToken: string): Promise<void> {
   await connectors.whatsapp.connect({ accountSid, authToken });
@@ -99,6 +99,7 @@ export default function IntegrationsPage() {
 
   // Mattermost and Rocket.Chat connect modal
   const [selfHostedModal, setSelfHostedModal] = useState<'mattermost' | 'rocketchat' | null>(null);
+  const [newSecret, setNewSecret] = useState<{ platform: 'mattermost' | 'rocketchat'; secret: string } | null>(null);
 
   // Teams connect modal
   const [teamsModal, setTeamsModal] = useState(false);
@@ -1467,6 +1468,12 @@ export default function IntegrationsPage() {
           connections={mattermostConns}
           onConnect={() => setSelfHostedModal('mattermost')}
           onDisconnect={connectors.mattermost.disconnect}
+          onNewSecret={async (connId) =>
+            setNewSecret({
+              platform: 'mattermost',
+              secret: (await connectors.mattermost.newSecret(connId)).webhookSecret,
+            })
+          }
           onRefresh={refreshConnections}
         />
         {/* Rocket.Chat */}
@@ -1477,6 +1484,12 @@ export default function IntegrationsPage() {
           connections={rocketchatConns}
           onConnect={() => setSelfHostedModal('rocketchat')}
           onDisconnect={connectors.rocketchat.disconnect}
+          onNewSecret={async (connId) =>
+            setNewSecret({
+              platform: 'rocketchat',
+              secret: (await connectors.rocketchat.newSecret(connId)).webhookSecret,
+            })
+          }
           onRefresh={refreshConnections}
         />
         {/* Line */}
@@ -1676,6 +1689,10 @@ export default function IntegrationsPage() {
           onClose={() => setSelfHostedModal(null)}
           onConnected={refreshConnections}
         />
+      )}
+
+      {newSecret && (
+        <NewSecretModal platform={newSecret.platform} secret={newSecret.secret} onClose={() => setNewSecret(null)} />
       )}
 
       {/* Teams admin consent success banner */}
@@ -2388,6 +2405,7 @@ type WebhookPlatformCardProps = {
   connections: Connection[];
   onConnect: () => void;
   onDisconnect: DisconnectFn;
+  onNewSecret?: (id: string) => Promise<void>;
   onRefresh: () => void;
   oauthReconnectUrl?: string;
 };
@@ -2399,11 +2417,27 @@ function WebhookPlatformCard({
   connections,
   onConnect,
   onDisconnect,
+  onNewSecret,
   onRefresh,
   oauthReconnectUrl,
 }: WebhookPlatformCardProps) {
+  const [secretBusy, setSecretBusy] = React.useState<string | null>(null);
+  const [secretError, setSecretError] = React.useState('');
   const [confirmId, setConfirmId] = React.useState<string | null>(null);
   const [disconnecting, setDisconnecting] = React.useState<string | null>(null);
+
+  async function handleNewSecret(connId: string) {
+    if (!onNewSecret) return;
+    setSecretBusy(connId);
+    setSecretError('');
+    try {
+      await onNewSecret(connId);
+    } catch (err) {
+      setSecretError(err instanceof Error ? err.message : 'We could not make a new secret. Try again.');
+    } finally {
+      setSecretBusy(null);
+    }
+  }
 
   async function handleDisconnect(connId: string) {
     setDisconnecting(connId);
@@ -2464,6 +2498,13 @@ function WebhookPlatformCard({
                   Reconnect →
                 </a>
               )}
+              {onNewSecret && (
+                <NewSecretButton
+                  revoked={conn.status === 'revoked'}
+                  busy={secretBusy === conn.id}
+                  onClick={() => handleNewSecret(conn.id)}
+                />
+              )}
               {confirmId === conn.id ? (
                 <div className="flex items-center gap-2">
                   <span className="text-xs text-slate-600">Disconnect?</span>
@@ -2491,6 +2532,7 @@ function WebhookPlatformCard({
               )}
             </div>
           ))}
+          {secretError && <p className="text-xs text-red-600">{secretError}</p>}
         </div>
       )}
     </div>
