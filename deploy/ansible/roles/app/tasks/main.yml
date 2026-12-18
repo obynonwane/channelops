@@ -19,12 +19,11 @@
       - vault_better_auth_secret | default('') | length >= 32
       - vault_byok_encryption_key | default('') is match('^[0-9a-fA-F]{64}$')
       - vault_admin_jwt_secret | default('') | length >= 16
-      - vault_super_admin_password | default('') | length > 0
       - vault_ghcr_user | default('') | length > 0
       - vault_ghcr_token | default('') | length > 0
     fail_msg: >-
       A required secret in group_vars/all/vault.yml is missing or malformed: database_url,
-      better_auth_secret (>=32 chars), byok_encryption_key (64 hex), admin_jwt_secret, super_admin_password, ghcr_user, ghcr_token.
+      better_auth_secret (>=32 chars), byok_encryption_key (64 hex), admin_jwt_secret, ghcr_user, ghcr_token.
   no_log: true
 
 - name: Create directories

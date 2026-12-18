@@ -53,7 +53,7 @@ app_env_web: "{{ app_env_web_base | combine(channelops_web_env | default({})) }}
 
 app_env_admin_base:
   ADMIN_JWT_SECRET: "{{ vault_admin_jwt_secret }}"
-  SUPER_ADMIN_PASSWORD: "{{ vault_super_admin_password }}"
+  SUPER_ADMIN_PASSWORD: "{{ vault_super_admin_password | default('') }}"
   APP_NAME: "{{ channelops_app_name }}"
 app_env_admin: "{{ app_env_admin_base | combine(channelops_admin_env | default({})) }}"
 

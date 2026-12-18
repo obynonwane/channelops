@@ -205,6 +205,8 @@ WEB_URL=https://app.<domain> ADMIN_URL=https://admin.<domain> API_URL=https://ap
 
 You want `SMOKE PASSED`. Then open `https://app.<domain>` in a browser.
 
+To use the admin panel, follow [First admin sign-in](RUNBOOK.md#first-admin-sign-in-one-time-owner) once: it creates your own named super admin and removes the first-run password.
+
 ---
 
 ## 3. Redeploy (second time onwards)
