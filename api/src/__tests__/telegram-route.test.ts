@@ -148,15 +148,6 @@ describe('webhook', () => {
   });
 });
 
-describe('setup-webhook', () => {
-  it('refuses a caller without the admin key, including when no admin key is configured', async () => {
-    vi.stubEnv('ADMIN_API_KEY', undefined);
-    expect((await app.request('/t/setup-webhook')).status).toBe(403);
-    vi.stubEnv('ADMIN_API_KEY', 'admin-key');
-    expect((await app.request('/t/setup-webhook', { headers: { 'x-admin-key': 'nope' } })).status).toBe(403);
-  });
-});
-
 describe('pending group detection', () => {
   it('returns the detected channel for this organisation', async () => {
     getInviteSession.mockReturnValueOnce({ orgId: 'org-1', detectedChannelId: 'chan-1' });

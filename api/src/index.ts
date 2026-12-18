@@ -4,6 +4,8 @@ import { app, setRateLimits } from './app.js';
 import { getSystemSetting } from './db/lib/system-settings.js';
 import { validateAiConfig } from './lib/ai-models.js';
 import { registerConfiguredProviders } from './services/payments/index.js';
+import { registerSharedWebhookOnStart } from './services/telegram-connector.js';
+import { apiPublicUrl } from './lib/public-url.js';
 
 async function start(): Promise<void> {
   const databaseUrl = process.env['DATABASE_URL'];
@@ -41,6 +43,7 @@ async function start(): Promise<void> {
   const server = serve({ fetch: app.fetch, port }, () => {
     console.log(`api listening on port ${port}`);
   });
+  void registerSharedWebhookOnStart(apiPublicUrl());
 
   // Graceful shutdown: stop accepting connections, let in-flight requests finish, then exit.
   // As PID 1 in a container, Node ignores SIGTERM unless a handler is registered.

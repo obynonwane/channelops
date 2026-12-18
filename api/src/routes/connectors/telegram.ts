@@ -269,24 +269,6 @@ telegramRoute.delete('/channels/:id', orgContext, async (c) => {
   return c.json({ ok: true });
 });
 
-// ── GET /setup-webhook — one-time admin call to register webhook with Telegram ─
-telegramRoute.get('/setup-webhook', async (c) => {
-  // Simple secret check so this can't be called by anyone
-  const adminKey = process.env['ADMIN_API_KEY'];
-  if (!adminKey || c.req.header('x-admin-key') !== adminKey) return c.json({ error: 'Forbidden' }, 403);
-
-  try {
-    const result = await telegramApi('setWebhook', {
-      url: `${API_BASE}/webhooks/telegram`,
-      allowed_updates: WEBHOOK_UPDATES,
-      secret_token: process.env['TELEGRAM_WEBHOOK_SECRET'],
-    });
-    return c.json(result);
-  } catch (err) {
-    return c.json({ error: String(err) }, 500);
-  }
-});
-
 // ── GET /branding — fetch bot branding ─────────────────────────
 telegramRoute.get('/branding', orgContext, async (c) => {
   const orgId = c.get('orgId');

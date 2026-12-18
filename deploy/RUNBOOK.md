@@ -389,7 +389,6 @@ new values.
 | `SLACK_SIGNING_SECRET` | api | `vault_api_extra_env` | Slack (the events address answers 503 without it) |
 | `TELEGRAM_BOT_TOKEN` | api and worker | `vault_api_extra_env` and `vault_worker_extra_env` | the shared Telegram bot only |
 | `TELEGRAM_WEBHOOK_SECRET` | api | `vault_api_extra_env` | the shared Telegram bot only (the webhook answers 503 without it) |
-| `ADMIN_API_KEY` | api | `vault_api_extra_env` | the `setup-webhook` call below; it also unlocks the admin API, so remove it afterwards |
 
 A customer's own Telegram bot needs none of the Telegram variables: its token is stored for that customer when they connect it.
 
@@ -433,17 +432,11 @@ A customer's own Telegram bot needs none of the Telegram variables: its token is
    BotFather replies with the token. Treat it like a password; `/revoke` gives a new one if it leaks.
 2. Send `/setprivacy`, choose the bot, then **Disable**, so the bot sees group messages and replies can be tracked. Telegram applies
    this only to groups the bot joins afterwards: remove and re-add the bot in groups it joined before.
-3. Shared bot only: put the token in both vault blocks as `TELEGRAM_BOT_TOKEN`, make the webhook secret with `openssl rand -hex 32`
-   and store it as `TELEGRAM_WEBHOOK_SECRET`, and add a long random `ADMIN_API_KEY`. Run the Ansible command, then register the
-   webhook:
-
-   ```bash
-   read -rs KEY; curl -H "x-admin-key: $KEY" https://<api domain>/api/connectors/telegram/setup-webhook
-   ```
-
-   It answers `{"ok":true,...}`. Run it again after any change to the webhook secret, the token or the API domain: Telegram keeps
-   the old secret until then and every update is refused. Afterwards remove `ADMIN_API_KEY` from the vault and run the Ansible
-   command again, so the admin API has no static key. `GET /api/connectors/telegram/bot-info` (signed in) shows the bot's username when the token works.
+3. Shared bot only: put the token in both vault blocks as `TELEGRAM_BOT_TOKEN` and make the webhook secret with
+   `openssl rand -hex 32`, stored as `TELEGRAM_WEBHOOK_SECRET`. Run the Ansible command. The API registers the webhook with Telegram
+   by itself each time it starts, so a changed secret, token or domain needs only a restart. The API log says
+   `[telegram] shared bot webhook registered`, and `GET /api/connectors/telegram/bot-info` (signed in) shows the bot's username when
+   the token works.
 4. Own bot: in ChannelOps open **Settings**, **Integrations**, **Telegram** and paste the bot token. No server variable is needed;
    the webhook is registered for you at `https://<api domain>/webhooks/telegram/<connection id>`.
 

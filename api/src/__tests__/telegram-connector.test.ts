@@ -30,6 +30,7 @@ import {
   getSharedBotInfo,
   handleStartCommand,
   handleMyChatMember,
+  registerSharedWebhookOnStart,
 } from '../services/telegram-connector.js';
 import { upsertChannel } from '../repositories/channels.js';
 import type { Db } from '../db/index.js';
@@ -200,5 +201,45 @@ describe('handleMyChatMember', () => {
     await handleMyChatMember(mockDb, 'member', '-3002', 'Group');
     const sent = mockFetch.mock.calls.map((c) => String(c[1]?.body ?? '')).join(' ');
     expect(sent).toContain('invite link');
+  });
+});
+
+describe('registerSharedWebhookOnStart', () => {
+  beforeEach(() => {
+    mockFetch.mockReset();
+    vi.stubEnv('TELEGRAM_BOT_TOKEN', 'tok');
+    vi.stubEnv('TELEGRAM_WEBHOOK_SECRET', 'sec');
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('registers the webhook with the secret at the https address', async () => {
+    mockFetch.mockResolvedValue({ json: async () => ({ ok: true }) });
+    expect(await registerSharedWebhookOnStart('https://api.example.com/')).toBe('registered');
+    const [url, init] = mockFetch.mock.calls[0] as [string, { body: string }];
+    expect(url).toBe('https://api.telegram.org/bottok/setWebhook');
+    const body = JSON.parse(init.body) as Record<string, unknown>;
+    expect(body['url']).toBe('https://api.example.com/webhooks/telegram');
+    expect(body['secret_token']).toBe('sec');
+  });
+
+  it('does nothing without the bot token, the webhook secret or an https address', async () => {
+    vi.stubEnv('TELEGRAM_BOT_TOKEN', '');
+    expect(await registerSharedWebhookOnStart('https://api.example.com')).toBe('skipped');
+    vi.stubEnv('TELEGRAM_BOT_TOKEN', 'tok');
+    vi.stubEnv('TELEGRAM_WEBHOOK_SECRET', '');
+    expect(await registerSharedWebhookOnStart('https://api.example.com')).toBe('skipped');
+    vi.stubEnv('TELEGRAM_WEBHOOK_SECRET', 'sec');
+    expect(await registerSharedWebhookOnStart('http://localhost:3001')).toBe('skipped');
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  it('reports a failure without throwing and without printing the token', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    mockFetch.mockResolvedValue({ json: async () => ({ ok: false, description: 'Unauthorized' }) });
+    expect(await registerSharedWebhookOnStart('https://api.example.com')).toBe('failed');
+    mockFetch.mockRejectedValue(new Error('network down'));
+    expect(await registerSharedWebhookOnStart('https://api.example.com')).toBe('failed');
+    expect(JSON.stringify(log.mock.calls)).not.toContain('tok');
+    log.mockRestore();
   });
 });

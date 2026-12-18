@@ -33,14 +33,13 @@ vault_redis_ui_password: ""
 vault_smoke_test_token: ""
 
 # Secrets only ONE service needs go here, so the other never sees them.
-# api only (Slack/Discord/Google/Microsoft OAuth, R2_*, VAPID_*, webhook secrets, ADMIN_API_KEY, ...)
+# api only (Slack/Discord/Google/Microsoft OAuth, R2_*, VAPID_*, webhook secrets, ...)
 vault_api_extra_env: {}
 #  SLACK_CLIENT_ID: ""
 #  SLACK_CLIENT_SECRET: ""
 #  SLACK_SIGNING_SECRET: ""
 #  TELEGRAM_BOT_TOKEN: ""        # shared bot only; also in vault_worker_extra_env
 #  TELEGRAM_WEBHOOK_SECRET: ""   # shared bot only: openssl rand -hex 32
-#  ADMIN_API_KEY: ""             # unlocks the admin API: set only for the Telegram setup-webhook call, then remove
 # worker only (e.g. LINEAR_API_KEY, TEAMS_*, GOOGLE_CHAT_* used by senders)
 vault_worker_extra_env: {}
 #  TELEGRAM_BOT_TOKEN: ""        # same value as in vault_api_extra_env (shared bot only)
