@@ -1,15 +1,15 @@
 /**
  * Unified email sender.
  *
- * EMAIL_PROVIDER controls which backend is used:
+ * EMAIL_PROVIDER controls which backend is used. Outside production, email goes to a capture server (Mailpit by default; stdout in tests):
  *   resend    → Resend REST API (production)
  *   smtp      → SMTP via nodemailer (dev — uses DEV_SMTP_* vars)
  *   mailtrap  → MailTrap sandbox REST API (legacy dev)
  *
  * Auto-detection (EMAIL_PROVIDER unset):
  *   production              → resend
- *   dev + DEV_SMTP_HOST set → smtp
- *   dev + no SMTP           → mailtrap (stdout fallback if no token)
+ *   dev                     → smtp: DEV_SMTP_HOST, or Mailpit on localhost:1025 when unset
+ *   test, or dev with only MAILTRAP_API_TOKEN set → mailtrap (stdout if no token), unless DEV_SMTP_HOST is set
  *
  * Required env vars:
  *   Resend:  RESEND_API_KEY, EMAIL_FROM
@@ -29,29 +29,31 @@ export interface EmailPayload {
   fromName?: string;
 }
 
+const smtpHost = (): string | undefined => process.env['DEV_SMTP_HOST']?.trim() || undefined;
+
 function resolveProvider(): 'resend' | 'smtp' | 'mailtrap' {
   const explicit = process.env['EMAIL_PROVIDER'];
   if (explicit === 'resend' || explicit === 'smtp' || explicit === 'mailtrap') return explicit;
   if (process.env['NODE_ENV'] === 'production') return 'resend';
-  if (process.env['DEV_SMTP_HOST']) return 'smtp';
-  return 'mailtrap';
+  if (!smtpHost() && (process.env['NODE_ENV'] === 'test' || process.env['MAILTRAP_API_TOKEN'])) return 'mailtrap';
+  return 'smtp';
 }
 
 async function sendViaSmtp(payload: EmailPayload): Promise<string> {
-  const host = process.env['DEV_SMTP_HOST'];
-  const port = parseInt(process.env['DEV_SMTP_PORT'] ?? '587', 10);
+  const host = smtpHost() ?? 'localhost';
+  const port = parseInt(process.env['DEV_SMTP_PORT']?.trim() || (smtpHost() ? '587' : '1025'), 10);
   const user = process.env['DEV_SMTP_USERNAME'];
   const pass = process.env['DEV_SMTP_PASSWORD'];
 
-  if (!host || !user || !pass) {
-    throw new Error('DEV_SMTP_HOST, DEV_SMTP_USERNAME, and DEV_SMTP_PASSWORD are required for SMTP transport');
+  if (Boolean(user) !== Boolean(pass)) {
+    throw new Error('DEV_SMTP_USERNAME and DEV_SMTP_PASSWORD must be set together, or both left empty (Mailpit)');
   }
 
   const transporter = nodemailer.createTransport({
     host,
     port,
     secure: port === 465,
-    auth: { user, pass },
+    ...(user && pass && { auth: { user, pass } }),
   });
 
   const defaultFrom = process.env['EMAIL_FROM'] ?? 'noreply@channelops.io';
