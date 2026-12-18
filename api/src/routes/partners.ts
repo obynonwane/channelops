@@ -204,7 +204,7 @@ partnersRoute.get('/:id/frequency', async (c) => {
   if (!partner) return c.json({ error: 'Partner not found' }, 404);
 
   const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-  const sends = await countPartnerSendsSince(db, partnerId, sevenDaysAgo);
+  const sends = await countPartnerSendsSince(db, orgId, partnerId, sevenDaysAgo);
 
   return c.json({ partnerId, name: partner.name, sendsLastSevenDays: sends });
 });
@@ -218,7 +218,7 @@ partnersRoute.get('/:id/portal-token', async (c) => {
   const partner = await getPartner(db, orgId, partnerId);
   if (!partner) return c.json({ error: 'Partner not found' }, 404);
 
-  const existing = await getPartnerPortalToken(db, partnerId);
+  const existing = await getPartnerPortalToken(db, orgId, partnerId);
 
   if (existing) {
     return c.json({

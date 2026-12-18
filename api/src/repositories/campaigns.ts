@@ -42,7 +42,7 @@ export async function getCampaign(db: Db, orgId: string, id: string) {
 }
 
 /** The caller has checked the campaign's organisation. */
-export async function listCampaignAnnouncements(db: Db, campaignId: string) {
+export async function listCampaignAnnouncements(db: Db, orgId: string, campaignId: string) {
   return db
     .select({
       id: campaignAnnouncements.id,
@@ -54,7 +54,7 @@ export async function listCampaignAnnouncements(db: Db, campaignId: string) {
     })
     .from(campaignAnnouncements)
     .innerJoin(announcements, eq(campaignAnnouncements.announcementId, announcements.id))
-    .where(eq(campaignAnnouncements.campaignId, campaignId))
+    .where(and(eq(announcements.orgId, orgId), eq(campaignAnnouncements.campaignId, campaignId)))
     .orderBy(asc(campaignAnnouncements.sendOrder));
 }
 

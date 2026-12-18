@@ -22,7 +22,12 @@ export type TestOrg = {
   userId: string;
   orgId: string;
   spaceId: string;
-  call: (method: string, path: string, body?: unknown) => Response | Promise<Response>;
+  call: (
+    method: string,
+    path: string,
+    body?: unknown,
+    headers?: Record<string, string>,
+  ) => Response | Promise<Response>;
 };
 
 /** Signs up a throwaway user (which creates its organisation and space) and returns an authenticated caller. */
@@ -45,11 +50,11 @@ export async function signUpTestOrg(label: string): Promise<TestOrg> {
   const appUser = await db.query.users.findFirst({ where: eq(users.id, userId) });
   const orgId = appUser?.orgId ?? '';
   const spaceId = (await db.query.spaces.findFirst({ where: eq(spaces.orgId, orgId) }))?.id ?? '';
-  const call: TestOrg['call'] = (method, path, body) =>
+  const call: TestOrg['call'] = (method, path, body, headers) =>
     app.fetch(
       new Request(`http://localhost${path}`, {
         method,
-        headers: { 'Content-Type': 'application/json', Cookie: `better-auth.session_token=${token}` },
+        headers: { 'Content-Type': 'application/json', Cookie: `better-auth.session_token=${token}`, ...headers },
         ...(body !== undefined && { body: JSON.stringify(body) }),
       }),
     );

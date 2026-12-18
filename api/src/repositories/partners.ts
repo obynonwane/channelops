@@ -95,18 +95,18 @@ export async function deletePartner(db: Db, orgId: string, id: string) {
   await db.delete(partners).where(and(eq(partners.id, id), eq(partners.orgId, orgId)));
 }
 
-/** The caller has checked the partner's organisation; frequency rows have no organisation column of their own. */
-export async function countPartnerSendsSince(db: Db, partnerId: string, since: Date): Promise<number> {
+export async function countPartnerSendsSince(db: Db, orgId: string, partnerId: string, since: Date): Promise<number> {
   const [row] = await db
     .select({ n: count() })
     .from(frequencyLog)
-    .where(and(eq(frequencyLog.partnerId, partnerId), gte(frequencyLog.sentAt, since)));
+    .where(and(eq(frequencyLog.orgId, orgId), eq(frequencyLog.partnerId, partnerId), gte(frequencyLog.sentAt, since)));
   return Number(row?.n ?? 0);
 }
 
-/** The caller has checked the partner's organisation. */
-export async function getPartnerPortalToken(db: Db, partnerId: string) {
-  return db.query.partnerPortalTokens.findFirst({ where: eq(partnerPortalTokens.partnerId, partnerId) });
+export async function getPartnerPortalToken(db: Db, orgId: string, partnerId: string) {
+  return db.query.partnerPortalTokens.findFirst({
+    where: and(eq(partnerPortalTokens.orgId, orgId), eq(partnerPortalTokens.partnerId, partnerId)),
+  });
 }
 
 export async function createPartnerPortalToken(db: Db, orgId: string, partnerId: string, token: string) {

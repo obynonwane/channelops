@@ -81,7 +81,7 @@ campaignsRoute.get('/:id', async (c) => {
   const campaign = await getCampaign(db, orgId, id);
   if (!campaign) return c.json({ error: 'Not found' }, 404);
 
-  const items = await listCampaignAnnouncements(db, id);
+  const items = await listCampaignAnnouncements(db, orgId, id);
   return c.json({ campaign, announcements: items });
 });
 
