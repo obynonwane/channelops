@@ -1,0 +1,85 @@
+/**
+ * The request-scoped transaction (ADR 0025). Requires a live DATABASE_URL where migration 0095 has run.
+ */
+
+import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest';
+import { sql } from 'drizzle-orm';
+import { getDb } from '../database.js';
+import { partners } from '../db/index.js';
+import { requestScopedDb, runAsOrg } from '../lib/tenant-db.js';
+import { createTestPartner, removeTestOrg, signUpTestOrg, type TestOrg } from './helpers/test-org.js';
+
+vi.mock('../queues.js', () => ({
+  announcementQueue: { add: vi.fn() },
+  reminderQueue: { add: vi.fn() },
+  correctionQueue: { add: vi.fn() },
+}));
+
+let a: TestOrg;
+let b: TestOrg;
+let aPartner = '';
+let bPartner = '';
+
+beforeAll(async () => {
+  a = await signUpTestOrg('tdb-a');
+  b = await signUpTestOrg('tdb-b');
+  aPartner = await createTestPartner(a);
+  bPartner = await createTestPartner(b);
+}, 60_000);
+
+afterAll(async () => {
+  for (const org of [a, b]) if (org?.orgId) await removeTestOrg(org);
+});
+
+afterEach(() => vi.unstubAllEnvs());
+
+describe('runAsOrg', () => {
+  it('makes getDb() see only the organisation, even for a query with no condition', async () => {
+    const seen = await runAsOrg(getDb(), a.orgId, async () => getDb().select({ id: partners.id }).from(partners));
+    const ids = seen.map((r) => r.id);
+    expect(ids).toContain(aPartner);
+    expect(ids).not.toContain(bPartner);
+  });
+
+  it('gives getDb() back to the owner connection when the request is over', async () => {
+    let inside = false;
+    await runAsOrg(getDb(), a.orgId, async () => {
+      inside = requestScopedDb() !== undefined;
+    });
+    expect(inside).toBe(true);
+    expect(requestScopedDb()).toBeUndefined();
+    const ids = (await getDb().select({ id: partners.id }).from(partners)).map((r) => r.id);
+    expect(ids).toEqual(expect.arrayContaining([aPartner, bPartner]));
+  });
+
+  it('keeps work that outlives the request working, on the owner connection', async () => {
+    let later: Promise<unknown> = Promise.resolve();
+    await runAsOrg(getDb(), a.orgId, async () => {
+      later = new Promise((resolve) => setTimeout(resolve, 20)).then(() => getDb().select().from(partners).limit(1));
+    });
+    await expect(later).resolves.toBeDefined();
+  });
+
+  it('leaves no role or organisation behind on the connection', async () => {
+    await runAsOrg(getDb(), a.orgId, async () => undefined);
+    for (let i = 0; i < 6; i++) {
+      const [row] = await getDb().execute<{ r: string; o: string | null }>(
+        sql`select current_user as r, nullif(current_setting('app.org_id', true), '') as o`,
+      );
+      expect(row?.o).toBeNull();
+      expect(row?.r).not.toBe('channelops_app');
+    }
+  });
+});
+
+describe('a customer route with TENANT_RLS=on', () => {
+  it('works as before', async () => {
+    vi.stubEnv('TENANT_RLS', 'on');
+    const res = await a.call('POST', '/api/labels', { name: 'scoped' });
+    expect(res.status).toBe(201);
+    const list = (await (await a.call('GET', '/api/labels')).json()) as
+      { labels?: { name: string }[] } | { name: string }[];
+    expect(JSON.stringify(list)).toContain('scoped');
+    expect(JSON.stringify(await (await b.call('GET', '/api/labels')).json())).not.toContain('scoped');
+  });
+});

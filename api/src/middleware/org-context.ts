@@ -4,6 +4,7 @@ import { users } from '../db/index.js';
 import { getAuth } from '../auth.js';
 import { getDb } from '../database.js';
 import type { HonoEnv } from '../hono-types.js';
+import { runAsOrg, tenantRlsEnabled } from '../lib/tenant-db.js';
 
 /**
  * Verifies the Better Auth session and attaches userId + orgId to context.
@@ -28,7 +29,8 @@ export const orgContext: MiddlewareHandler<HonoEnv> = async (c, next) => {
     c.set('orgId', user.orgId);
     c.set('orgRole', user.orgRole ?? null);
 
-    await next();
+    if (tenantRlsEnabled()) await runAsOrg(db, user.orgId, next);
+    else await next();
   } catch (err) {
     console.error('[orgContext] error:', err);
     return c.json({ error: 'Internal server error' }, 500);
