@@ -136,6 +136,16 @@ By hand: `docker compose run --rm migrate`.
 Once that release runs with `BYOK_ENCRYPTION_KEY` set, encrypt them once per environment: `docker compose run --rm api node dist/db/encrypt-sms-eins.js`
 (locally `npm run encrypt-sms-eins` in `api/`). It is safe to run again. Do not change `BYOK_ENCRYPTION_KEY` afterwards without re-saving them.
 
+**Database-enforced tenant isolation (ADR 0025).** Migration 0095 creates the role `channelops_app`, grants it the tables and adds the
+missing row-level security policies. It changes nothing for the running app until the api release that reads `TENANT_RLS` is deployed and `TENANT_RLS=on` is set. The migration stops with an error if the account running it neither owns the tables nor bypasses row-level security. Before setting it,
+check on the live database, as the account in `DATABASE_URL`:
+- `SELECT rolname, rolbypassrls FROM pg_roles WHERE rolname = 'channelops_app';` returns one row with `rolbypassrls = f`.
+- `SELECT pg_has_role(current_user, 'channelops_app', 'member');` returns `t`.
+- If the migration printed a notice that the role was not created or granted, the account may not create roles. Run as the database owner:
+  `CREATE ROLE channelops_app NOLOGIN NOBYPASSRLS; GRANT channelops_app TO <the account in DATABASE_URL>;` then re-run the grants at the end of
+  `0095_tenant_rls_role.sql`.
+- `SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user;` shows whether the main account skips the policies (expected: it does, which is what the worker and admin routes rely on).
+
 **First deploy on your existing database.** Three migrations were added so a fresh database can be built from migrations alone:
 `0042_ensure_max_email_contacts`, `0054_legacy_max_email_contacts_cleanup`, `0055_restore_email_monthly_cap`.
 On a database that already has those columns they do nothing.

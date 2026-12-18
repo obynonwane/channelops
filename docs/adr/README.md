@@ -71,3 +71,4 @@ where the original did not name one.
 - [0022. The worker starts scheduled api jobs through an internal route](0022-the-worker-starts-scheduled-api-jobs-through-an-internal-route.md): Accepted
 - [0023. The assistant merges a pull request once the checks pass](0023-the-assistant-merges-a-pull-request-once-the-checks-pass.md): Accepted
 - [0024. Tenant isolation is enforced in the application, and database row-level security is not relied on](0024-tenant-isolation-is-enforced-in-the-application.md): Accepted
+- [0025. The database enforces tenant isolation for customer requests, behind a switch](0025-database-enforced-tenant-isolation.md): Proposed
