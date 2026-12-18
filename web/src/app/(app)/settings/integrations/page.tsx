@@ -93,7 +93,7 @@ export default function IntegrationsPage() {
   // Slack admin install request
   const [slackAdminOpen, setSlackAdminOpen] = useState(false);
   const [slackNotice, setSlackNotice] = useState('');
-  const [chatNotice, setChatNotice] = useState('');
+  const [chatNotices, setChatNotices] = useState<Record<string, string>>({});
   const [slackAdminEmail, setSlackAdminEmail] = useState('');
   const [slackWorkspaceName, setSlackWorkspaceName] = useState('');
   const [slackAdminSending, setSlackAdminSending] = useState(false);
@@ -326,16 +326,20 @@ export default function IntegrationsPage() {
   }
 
   async function disconnectWithNotice<T extends { ok: boolean }>(
+    platform: string,
     disconnect: (id: string) => Promise<T>,
     notice: (result: T) => string,
     id: string,
   ) {
+    const say = (text: string) => setChatNotices((prev) => ({ ...prev, [platform]: text }));
+    say('');
     try {
-      setChatNotice(notice(await disconnect(id)));
-    } catch {
-      setChatNotice(DISCONNECT_FAILED);
+      say(notice(await disconnect(id)));
+      return { ok: true };
+    } catch (err) {
+      say(err instanceof Error && err.message ? err.message : DISCONNECT_FAILED);
+      return { ok: false };
     }
-    return { ok: true };
   }
 
   async function handleSync(platform: 'slack' | 'discord', id: string) {
@@ -1478,12 +1482,14 @@ export default function IntegrationsPage() {
         {/* Mattermost */}
         <WebhookPlatformCard
           id="mattermost"
+          notice={chatNotices['mattermost'] ?? ''}
           name="Mattermost"
           desc="Self-hosted Mattermost, with a bot account."
           connections={mattermostConns}
           onConnect={() => setSelfHostedModal('mattermost')}
           onDisconnect={(connId) =>
             disconnectWithNotice(
+              'mattermost',
               connectors.mattermost.disconnect,
               () => selfHostedDisconnectNotice('mattermost'),
               connId,
@@ -1500,12 +1506,14 @@ export default function IntegrationsPage() {
         {/* Rocket.Chat */}
         <WebhookPlatformCard
           id="rocketchat"
+          notice={chatNotices['rocketchat'] ?? ''}
           name="Rocket.Chat"
           desc="Self-hosted Rocket.Chat, with a bot user."
           connections={rocketchatConns}
           onConnect={() => setSelfHostedModal('rocketchat')}
           onDisconnect={(connId) =>
             disconnectWithNotice(
+              'rocketchat',
               connectors.rocketchat.disconnect,
               () => selfHostedDisconnectNotice('rocketchat'),
               connId,
@@ -1532,18 +1540,16 @@ export default function IntegrationsPage() {
         {/* Viber */}
         <WebhookPlatformCard
           id="viber"
+          notice={chatNotices['viber'] ?? ''}
           name="Viber"
           desc="Send via Viber Business Messages."
           connections={viberConns}
           onConnect={() => setViberModal(true)}
-          onDisconnect={(connId) => disconnectWithNotice(connectors.viber.disconnect, viberDisconnectNotice, connId)}
+          onDisconnect={(connId) =>
+            disconnectWithNotice('viber', connectors.viber.disconnect, viberDisconnectNotice, connId)
+          }
           onRefresh={refreshConnections}
         />
-        {chatNotice && (
-          <p className="text-xs text-slate-600" role="status">
-            {chatNotice}
-          </p>
-        )}
       </div>
       <div className="grid grid-cols-2 gap-3">
         {[{ id: 'sms', name: 'SMS', desc: 'Text message delivery via Twilio. US 10DLC registration included.' }].map(
@@ -2438,6 +2444,7 @@ type WebhookPlatformCardProps = {
   onConnect: () => void;
   onDisconnect: DisconnectFn;
   onNewSecret?: (id: string) => Promise<void>;
+  notice?: string;
   onRefresh: () => void;
   oauthReconnectUrl?: string;
 };
@@ -2450,6 +2457,7 @@ function WebhookPlatformCard({
   onConnect,
   onDisconnect,
   onNewSecret,
+  notice,
   onRefresh,
   oauthReconnectUrl,
 }: WebhookPlatformCardProps) {
@@ -2567,6 +2575,9 @@ function WebhookPlatformCard({
           {secretError && <p className="text-xs text-red-600">{secretError}</p>}
         </div>
       )}
+      <p className="text-xs text-slate-600 mt-3" role="status">
+        {notice}
+      </p>
     </div>
   );
 }

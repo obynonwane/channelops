@@ -1,3 +1,5 @@
+import type { ViberDisconnect } from './disconnect-notice';
+
 /**
  * Typed API client for the ChannelOps API.
  * All requests go to NEXT_PUBLIC_API_URL (defaults to localhost:3001 in dev).
@@ -352,11 +354,7 @@ export const connectors = {
         body: JSON.stringify(body),
       }),
     connections: () => req<{ connections: unknown[] }>('/api/connectors/viber/connections'),
-    disconnect: (id: string) =>
-      req<{ ok: boolean; webhookRemoved?: boolean | null; keptForOthers?: boolean }>(
-        `/api/connectors/viber/connections/${id}`,
-        { method: 'DELETE' },
-      ),
+    disconnect: (id: string) => req<ViberDisconnect>(`/api/connectors/viber/connections/${id}`, { method: 'DELETE' }),
   },
 };
 

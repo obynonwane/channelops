@@ -13,6 +13,12 @@ describe('viberDisconnectNotice', () => {
     );
   });
 
+  it('says another connection uses the bot before it says Viber did not confirm', () => {
+    expect(viberDisconnectNotice({ ok: true, webhookRemoved: false, keptForOthers: true })).toMatch(
+      /another connection/,
+    );
+  });
+
   it('says why the webhook stays when another connection uses the bot', () => {
     expect(viberDisconnectNotice({ ok: true, webhookRemoved: null, keptForOthers: true })).toMatch(
       /another connection/,
@@ -22,7 +28,7 @@ describe('viberDisconnectNotice', () => {
 
 describe('selfHostedDisconnectNotice', () => {
   it('names the chat server whose outgoing webhook is left behind', () => {
-    expect(selfHostedDisconnectNotice('mattermost')).toContain('in Mattermost');
-    expect(selfHostedDisconnectNotice('rocketchat')).toContain('in Rocket.Chat');
+    expect(selfHostedDisconnectNotice('mattermost')).toContain('webhook in Mattermost');
+    expect(selfHostedDisconnectNotice('rocketchat')).toContain('webhook in Rocket.Chat');
   });
 });

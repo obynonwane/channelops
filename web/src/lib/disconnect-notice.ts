@@ -13,7 +13,7 @@ export function viberDisconnectNotice(result: ViberDisconnect): string {
 }
 
 export function selfHostedDisconnectNotice(platform: keyof typeof SELF_HOSTED_NAMES): string {
-  return `Disconnected. Delete the outgoing webhook you set up in ${SELF_HOSTED_NAMES[platform]}, so it stops calling ChannelOps.`;
+  return `Disconnected. If you set up an outgoing webhook in ${SELF_HOSTED_NAMES[platform]}, delete it so it stops calling ChannelOps.`;
 }
 
 export const DISCONNECT_FAILED = 'Could not disconnect. Try again.';
