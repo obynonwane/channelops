@@ -126,9 +126,10 @@ export async function getPlatformDelivery(db: Db, orgId: string, spaceId?: strin
 }
 
 export async function getPlatformAcks(db: Db, orgId: string, spaceId?: string) {
+  const platform = sql<string>`coalesce(${channels.platform}, ${announcementAcks.platform})`;
   return db
     .select({
-      platform: announcementAcks.platform,
+      platform,
       total: count(announcementAcks.id),
       confirmed: ACKED_COUNT,
       avgConfirmHours: sql<
@@ -137,6 +138,7 @@ export async function getPlatformAcks(db: Db, orgId: string, spaceId?: string) {
     })
     .from(announcementAcks)
     .innerJoin(partners, eq(announcementAcks.partnerId, partners.id))
+    .leftJoin(channels, eq(channels.id, announcementAcks.channelId))
     .leftJoin(
       deliveryLog,
       and(
@@ -147,11 +149,12 @@ export async function getPlatformAcks(db: Db, orgId: string, spaceId?: string) {
     .where(
       and(
         eq(partners.orgId, orgId),
-        sql`${announcementAcks.platform} is not null`,
+        sql`${platform} is not null`,
+        eq(deliveryLog.status, 'sent'),
         ...(spaceId ? [eq(partners.spaceId, spaceId)] : []),
       ),
     )
-    .groupBy(announcementAcks.platform);
+    .groupBy(platform);
 }
 
 function channelFilter(db: Db, orgId: string, spaceId?: string) {
