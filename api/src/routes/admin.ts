@@ -83,7 +83,6 @@ import {
   getAppName,
   getLogoUrl,
 } from '../repositories/system-settings.js';
-import { setRlsBypass } from '../repositories/rls-bypass.js';
 import { wrapEmail } from '../services/email-templates.js';
 import { webAppUrl } from '../lib/web-url.js';
 
@@ -485,13 +484,7 @@ adminRoute.use('*', async (c, next) => {
     if (payload.email) c.set('adminEmail', payload.email);
   }
 
-  // Bypass RLS for admin routes — admin accesses cross-org data by design
-  const db = getDb();
-  await setRlsBypass(db, true);
-
   await next();
-
-  await setRlsBypass(db, false);
 });
 
 adminRoute.route('/', creditSettingsRoute);

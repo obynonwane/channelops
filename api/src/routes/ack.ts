@@ -3,17 +3,8 @@ import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { getDb } from '../database.js';
 import { getAckByTokenAcrossOrgs, markAckAcknowledgedByToken, markAckExtendedByToken } from '../repositories/ack.js';
-import { setRlsBypass } from '../repositories/rls-bypass.js';
 
 export const ackRoute = new Hono();
-
-// Ack routes are public token-validated endpoints — bypass RLS (app-level token validation is the gate)
-ackRoute.use('*', async (c, next) => {
-  const db = getDb();
-  await setRlsBypass(db, true);
-  await next();
-  await setRlsBypass(db, false);
-});
 
 const ACK_STYLE = `font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#F7F6F3;min-height:100vh;display:flex;align-items:center;justify-content:center;margin:0`;
 const CARD_STYLE = `background:#fff;border-radius:12px;padding:40px 36px;max-width:440px;width:100%;box-shadow:0 2px 16px rgba(0,0,0,0.08);text-align:center`;

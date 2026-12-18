@@ -4174,11 +4174,10 @@ org  (one billing account)
       └── alert_destinations (Slack ops channel, PagerDuty, Linear, webhook)
 ```
 
-Every DB query includes both `org_id` and `space_id` filters enforced by
-Postgres Row-Level Security policies. A user with access to Space A cannot
-read or write to Space B's rows even if they share the same `org_id`.
-Org Admins and Owners bypass Space-level RLS via a separate policy that
-checks `org_role IN ('org_owner', 'org_admin')` directly on the JWT claims.
+Every DB query on a tenant table includes the `org_id` filter, and space-level access is checked
+in the application (ADR 0017). Database Row-Level Security policies exist but are not enforced and
+are not relied on (ADR 0024). A user with access to Space A cannot read or write to Space B's rows
+even if they share the same `org_id`, because the application refuses the request.
 
 ### 10.2 Database — Postgres + RLS
 
@@ -9401,7 +9400,7 @@ This section defines what ChannelOps commits to and on what timeline.
 | Category              | Commitment                                                   |
 | --------------------- | ------------------------------------------------------------ |
 | Data residency        | All production data stored in AWS us-east-1 (default). EU data residency option (eu-west-1) available on Enterprise by request |
-| Data isolation        | Postgres Row Level Security on every table. Cross-tenant data access is architecturally impossible at the query layer |
+| Data isolation        | Every query on a tenant table is filtered by the organisation in the application layer (ADR 0017, ADR 0024); database row-level security is not relied on |
 | Encryption at rest    | AES-256 via AWS RDS encrypted storage                        |
 | Encryption in transit | TLS 1.2 minimum; TLS 1.3 preferred                           |
 | Secrets storage       | AWS Secrets Manager — tokens and API keys never stored in the application database |

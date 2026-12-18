@@ -5,7 +5,6 @@ import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import * as schema from '../../db/schema.js';
 import { orgs } from '../../db/schema.js';
 import type { Db } from '../../db/index.js';
-import { setRlsBypass } from '../rls-bypass.js';
 
 // Staff query: erases an organisation and everything it owns. Only the approved-deletion route imports this file.
 
@@ -91,7 +90,6 @@ const deleteOrder = childrenFirst();
  */
 export async function purgeOrgAndAllData(db: Db, orgId: string) {
   await db.transaction(async (tx) => {
-    await setRlsBypass(tx as unknown as Db, true);
     for (const step of deleteOrder) {
       await tx.delete(step.table).where(step.where(orgId, tx as unknown as Db));
     }
