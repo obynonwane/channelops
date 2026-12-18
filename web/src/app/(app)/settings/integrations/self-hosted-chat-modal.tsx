@@ -5,6 +5,8 @@ import { connectors } from '@/lib/api';
 
 const API_URL = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
 
+const fallbackCallbackUrl = (platform: Platform) => `${API_URL}/webhooks/${platform}`;
+
 type Platform = 'mattermost' | 'rocketchat';
 type Field = 'serverUrl' | 'botToken' | 'userId' | 'channelId' | 'channelName';
 
@@ -13,13 +15,11 @@ const PLATFORMS: Record<
   {
     title: string;
     fields: { key: Field; label: string; secret?: boolean; hint: string }[];
-    hook: string;
     steps: string;
   }
 > = {
   mattermost: {
     title: 'Connect Mattermost',
-    hook: 'mattermost',
     steps:
       'In Mattermost, open System Console → Integrations → Outgoing Webhooks, then add one for the channels to watch.',
     fields: [
@@ -31,7 +31,6 @@ const PLATFORMS: Record<
   },
   rocketchat: {
     title: 'Connect Rocket.Chat',
-    hook: 'rocketchat',
     steps:
       'In Rocket.Chat, open Administration → Integrations → New → Outgoing WebHook, then choose the rooms to watch.',
     fields: [
@@ -51,19 +50,21 @@ const buttonCls = 'flex-1 py-2 rounded-lg text-sm border border-slate-300 text-s
 function SecretStep({
   platform,
   secret,
+  callbackUrl,
   intro,
   replacing = false,
   onDone,
 }: {
   platform: Platform;
   secret: string;
+  callbackUrl?: string;
   intro: string;
   replacing?: boolean;
   onDone: () => void;
 }) {
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
-  const { steps, hook } = PLATFORMS[platform];
+  const { steps } = PLATFORMS[platform];
   return (
     <div className="space-y-4 text-sm text-slate-600">
       <p className="text-green-700">{intro}</p>
@@ -76,8 +77,7 @@ function SecretStep({
         <ol className="list-decimal pl-5 space-y-1">
           <li>{steps}</li>
           <li>
-            Set the callback address to{' '}
-            <code className="text-slate-900 break-all">{`${API_URL}/webhooks/${hook}`}</code>
+            Set the callback address to <code className="text-slate-900 break-all">{callbackUrl}</code>
           </li>
           <li>Paste the secret code below into the token field of that webhook.</li>
         </ol>
@@ -122,6 +122,7 @@ export function SelfHostedChatModal({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [secret, setSecret] = useState('');
+  const [callbackUrl, setCallbackUrl] = useState('');
   const ready = fields.every(({ key }) => (values[key] ?? '').trim());
 
   async function connect() {
@@ -137,6 +138,7 @@ export function SelfHostedChatModal({
         platform === 'mattermost'
           ? await connectors.mattermost.connect(body as Parameters<typeof connectors.mattermost.connect>[0])
           : await connectors.rocketchat.connect(body as Parameters<typeof connectors.rocketchat.connect>[0]);
+      setCallbackUrl(result.webhookCallbackUrl || fallbackCallbackUrl(platform));
       setSecret(result.webhookSecret);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'We could not connect. Check the details and try again.');
@@ -167,6 +169,7 @@ export function SelfHostedChatModal({
           <SecretStep
             platform={platform}
             secret={secret}
+            callbackUrl={callbackUrl}
             intro="✓ Connected. Now let ChannelOps see partner replies."
             onDone={finish}
           />

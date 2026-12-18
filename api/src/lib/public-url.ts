@@ -9,3 +9,8 @@
 export function apiPublicUrl(): string {
   return process.env['APP_URL'] || process.env['NEXT_PUBLIC_API_URL'] || 'http://localhost:3001';
 }
+
+/** The address a chat server's outgoing webhook calls, e.g. inboundWebhookUrl('mattermost'). */
+export function inboundWebhookUrl(platform: string): string {
+  return `${apiPublicUrl().replace(/\/+$/, '')}/webhooks/${platform}`;
+}

@@ -297,27 +297,39 @@ export const connectors = {
   },
   mattermost: {
     connect: (body: { serverUrl: string; botToken: string; channelId: string; channelName: string }) =>
-      req<{ connectionId: string; webhookSecret: string }>('/api/connectors/mattermost/connect', {
-        method: 'POST',
-        body: JSON.stringify(body),
-      }),
+      req<{ connectionId: string; webhookSecret: string; webhookCallbackUrl?: string }>(
+        '/api/connectors/mattermost/connect',
+        {
+          method: 'POST',
+          body: JSON.stringify(body),
+        },
+      ),
     connections: () => req<{ connections: unknown[] }>('/api/connectors/mattermost/connections'),
     disconnect: (id: string) =>
       req<{ ok: boolean }>(`/api/connectors/mattermost/connections/${id}`, { method: 'DELETE' }),
     newSecret: (id: string) =>
-      req<{ webhookSecret: string }>(`/api/connectors/mattermost/connections/${id}/webhook-secret`, { method: 'POST' }),
+      req<{ webhookSecret: string; webhookCallbackUrl?: string }>(
+        `/api/connectors/mattermost/connections/${id}/webhook-secret`,
+        { method: 'POST' },
+      ),
   },
   rocketchat: {
     connect: (body: { serverUrl: string; botToken: string; userId: string; channelId: string; channelName: string }) =>
-      req<{ connectionId: string; webhookSecret: string }>('/api/connectors/rocketchat/connect', {
-        method: 'POST',
-        body: JSON.stringify(body),
-      }),
+      req<{ connectionId: string; webhookSecret: string; webhookCallbackUrl?: string }>(
+        '/api/connectors/rocketchat/connect',
+        {
+          method: 'POST',
+          body: JSON.stringify(body),
+        },
+      ),
     connections: () => req<{ connections: unknown[] }>('/api/connectors/rocketchat/connections'),
     disconnect: (id: string) =>
       req<{ ok: boolean }>(`/api/connectors/rocketchat/connections/${id}`, { method: 'DELETE' }),
     newSecret: (id: string) =>
-      req<{ webhookSecret: string }>(`/api/connectors/rocketchat/connections/${id}/webhook-secret`, { method: 'POST' }),
+      req<{ webhookSecret: string; webhookCallbackUrl?: string }>(
+        `/api/connectors/rocketchat/connections/${id}/webhook-secret`,
+        { method: 'POST' },
+      ),
   },
   teams: {
     connect: (body: { webhookUrl: string; channelName: string }) =>

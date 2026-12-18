@@ -14,6 +14,7 @@ import {
 import { newWebhookSecret } from '../../services/webhook-secret.js';
 import { resolveMonitoringOrg } from '../../services/inbound-attribution.js';
 import { ingestMessage } from '../../services/monitoring.js';
+import { inboundWebhookUrl } from '../../lib/public-url.js';
 import type { HonoEnv } from '../../hono-types.js';
 import { publicConnection } from '../../lib/public-connection.js';
 
@@ -40,6 +41,7 @@ mattermostRoute.post('/connect', orgContext, requireConnectorAdmin, zValidator('
         channelId: result.channelId,
         serverVersion: result.serverVersion,
         webhookSecret: result.webhookSecret,
+        webhookCallbackUrl: inboundWebhookUrl('mattermost'),
         message: `Connected to Mattermost ${result.serverVersion}.`,
       },
       201,
