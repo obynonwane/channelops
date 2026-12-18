@@ -31,8 +31,8 @@ async function asApp<T>(orgId: string | null, work: (tx: Tx) => Promise<T>): Pro
   });
 }
 
-async function rows<T extends object>(tx: Tx, query: ReturnType<typeof sql>): Promise<T[]> {
-  return [...(await tx.execute<T>(query))];
+async function rows<T extends Record<string, unknown>>(tx: Tx, query: ReturnType<typeof sql>): Promise<T[]> {
+  return [...(await tx.execute(query))] as unknown as T[];
 }
 
 beforeAll(async () => {
