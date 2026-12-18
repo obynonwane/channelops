@@ -23,10 +23,12 @@ const SLACK_REDIRECT_URI = () => `${apiPublicUrl()}/api/connectors/slack/callbac
 const SCOPES = [
   'channels:read',
   'groups:read',
+  'channels:join',
   'chat:write',
   'chat:write.public',
   'chat:write.customize', // allows username + icon_url override per message
   'users:read',
+  'files:write',
 ].join(',');
 
 export function buildSlackInstallUrl(state: string, extraScopes?: string[]): string {
