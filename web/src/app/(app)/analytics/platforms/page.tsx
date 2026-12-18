@@ -9,7 +9,7 @@ type PlatformRow = {
   channelCount: number;
   deliveryRate: number;
   ackRate: number;
-  avgResponseHours: number;
+  avgResponseHours: number | null;
 };
 
 function RateBadge({ rate }: { rate: number }) {
@@ -178,7 +178,7 @@ export default function PlatformsPage() {
                           borderBottom: '1px solid #F0EEE9',
                         }}
                       >
-                        {row.avgResponseHours > 0 ? `${row.avgResponseHours}h` : '—'}
+                        {row.avgResponseHours === null ? '—' : `${row.avgResponseHours}h`}
                       </td>
                     </tr>
                   ))

@@ -1386,7 +1386,7 @@ export const analytics = {
         channelCount: number;
         deliveryRate: number;
         ackRate: number;
-        avgResponseHours: number;
+        avgResponseHours: number | null;
       }[];
     }>(`/api/analytics/platforms${spaceId ? `?spaceId=${spaceId}` : ''}`),
 

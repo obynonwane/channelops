@@ -133,10 +133,17 @@ export async function getPlatformAcks(db: Db, orgId: string, spaceId?: string) {
       confirmed: ACKED_COUNT,
       avgConfirmHours: sql<
         number | null
-      >`avg(extract(epoch from (${announcementAcks.acknowledgedAt} - ${announcementAcks.createdAt})) / 3600) filter (where ${announcementAcks.status} = 'acknowledged')`,
+      >`avg(extract(epoch from (${announcementAcks.acknowledgedAt} - ${deliveryLog.sentAt})) / 3600) filter (where ${announcementAcks.status} = 'acknowledged')`,
     })
     .from(announcementAcks)
     .innerJoin(partners, eq(announcementAcks.partnerId, partners.id))
+    .leftJoin(
+      deliveryLog,
+      and(
+        eq(deliveryLog.announcementId, announcementAcks.announcementId),
+        eq(deliveryLog.channelId, announcementAcks.channelId),
+      ),
+    )
     .where(
       and(
         eq(partners.orgId, orgId),
