@@ -25,6 +25,7 @@ import {
 import { getSpace } from '../repositories/spaces.js';
 import { orgContext } from '../middleware/org-context.js';
 import { logActivity } from '../services/activity.js';
+import { emailConfigured, sendEmail } from '../services/mailer.js';
 import type { HonoEnv } from '../hono-types.js';
 
 export const personalizationRoute = new Hono<HonoEnv>();
@@ -388,19 +389,16 @@ personalizationRoute.post('/partners/:partnerId/designated-contacts/:id/verify',
   }
 
   if (platform === 'email' && contact.email) {
-    const resendKey = process.env['RESEND_API_KEY'];
-    const emailFrom = process.env['EMAIL_FROM'] ?? 'no-reply@channelops.io';
-    if (resendKey) {
-      await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${resendKey}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          from: emailFrom,
+    if (emailConfigured()) {
+      try {
+        await sendEmail({
           to: contact.email,
           subject: 'ChannelOps — Verify as designated contact',
           html: `<p>You have been set as the designated contact for <strong>${partner.name ?? 'a partner'}</strong> in ChannelOps.</p><p>This means you will receive confirmation requests and escalations on their behalf.</p><p>If this is correct, no action is needed. If you believe this is an error, contact your account manager.</p>`,
-        }),
-      });
+        });
+      } catch (err) {
+        console.error('[designated contact] verification email failed:', err);
+      }
     }
     return c.json({ ok: true, method: 'email', to: contact.email });
   }

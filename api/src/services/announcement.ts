@@ -37,10 +37,10 @@ import {
 } from '../db/index.js';
 import { sendPushToOrg } from '../lib/push-notify.js';
 import { webAppUrl } from '../lib/web-url.js';
+import { emailConfigured, sendEmail } from './mailer.js';
 
 async function notifyAdminsUrgent(db: Db, orgId: string, announcementId: string, title: string) {
-  const resendKey = process.env['RESEND_API_KEY'];
-  if (!resendKey) return;
+  if (!emailConfigured()) return;
 
   const admins = await db.query.users.findMany({
     where: and(eq(users.orgId, orgId)),
@@ -51,20 +51,12 @@ async function notifyAdminsUrgent(db: Db, orgId: string, announcementId: string,
 
   await Promise.all(
     targets.map((t) =>
-      fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${resendKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          from: process.env['EMAIL_FROM'] ?? 'ChannelOps <noreply@channelops.io>',
-          to: t.email,
-          subject: `🚨 URGENT approval needed — "${title}"`,
-          html: `<p>Hi ${t.name},</p>
+      sendEmail({
+        to: t.email,
+        subject: `🚨 URGENT approval needed — "${title}"`,
+        html: `<p>Hi ${t.name},</p>
 <p>An urgent announcement <strong>"${title}"</strong> is waiting for your immediate approval.</p>
 <p><a href="${appUrl}/announcements/${announcementId}">Review and approve now →</a></p>`,
-        }),
       }).catch(() => {
         /* non-fatal */
       }),

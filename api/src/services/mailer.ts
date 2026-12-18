@@ -164,6 +164,11 @@ async function sendViaSmtpOrConsole(payload: EmailPayload): Promise<string> {
   }
 }
 
+/** False only when the mailer would use Resend and no Resend key is set. */
+export function emailConfigured(): boolean {
+  return resolveProvider() !== 'resend' || Boolean(process.env['RESEND_API_KEY']);
+}
+
 export async function sendEmail(payload: EmailPayload): Promise<string> {
   // Default fromName to the DB-driven platform name so renaming the platform
   // is reflected in the sender field without changing every call site.

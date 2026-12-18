@@ -13,6 +13,7 @@ import {
   partners,
 } from '../db/index.js';
 import { webAppUrl } from '../lib/web-app-url.js';
+import { emailConfigured, sendEmail } from '../services/mailer.js';
 
 type CheckResult = {
   monitorId: string;
@@ -106,19 +107,13 @@ async function fireDestination(
   now: Date,
 ): Promise<void> {
   const cfg = dest.config as Record<string, string>;
-  const resendKey = process.env['RESEND_API_KEY'];
 
-  if (dest.type === 'email' && resendKey && cfg['to']) {
+  if (dest.type === 'email' && emailConfigured() && cfg['to']) {
     const monitorUrl = cfg['monitorUrl'] ?? result.monitorId;
-    await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${resendKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        from: process.env['EMAIL_FROM'] ?? 'ChannelOps <noreply@channelops.io>',
-        to: cfg['to'],
-        subject: cfg['subject'] ?? `Monitor alert — rule fired`,
-        html: `<p>Monitor rule fired. Status: ${result.isUp ? 'up' : 'DOWN'}, code: ${result.statusCode ?? '—'}, ${result.responseTimeMs ?? '—'}ms. Monitor: ${monitorUrl}</p>${result.error ? `<p>Error: ${result.error}</p>` : ''}`,
-      }),
+    await sendEmail({
+      to: cfg['to'],
+      subject: cfg['subject'] ?? `Monitor alert — rule fired`,
+      html: `<p>Monitor rule fired. Status: ${result.isUp ? 'up' : 'DOWN'}, code: ${result.statusCode ?? '—'}, ${result.responseTimeMs ?? '—'}ms. Monitor: ${monitorUrl}</p>${result.error ? `<p>Error: ${result.error}</p>` : ''}`,
     });
     return;
   }

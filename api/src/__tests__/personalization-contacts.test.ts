@@ -40,7 +40,10 @@ beforeEach(() => {
   update.mockImplementation(() => chain([{ id: 'x' }]).builder);
   del.mockImplementation(() => chain(undefined).builder);
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
 
 describe("a partner outside the caller's organisation", () => {
   it.each([
@@ -136,7 +139,7 @@ describe('verifying a contact', () => {
   });
 
   it('sends a WhatsApp, SMS or email ping when the platform is configured, and still reports ok when it is not', async () => {
-    const fetchMock = vi.fn().mockResolvedValue({ ok: true });
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ id: 'sent' }) });
     vi.stubGlobal('fetch', fetchMock);
     vi.stubEnv('WHATSAPP_VERIFICATION_BOT_TOKEN', 'wa');
     vi.stubEnv('WHATSAPP_VERIFICATION_PHONE_NUMBER_ID', 'num');
@@ -151,6 +154,7 @@ describe('verifying a contact', () => {
     expect(await (await verify()).json()).toEqual({ ok: true, method: 'sms', to: '+1415' });
     expect(fetchMock.mock.calls[1]?.[0]).toBe('https://api.twilio.com/2010-04-01/Accounts/AC1/Messages.json');
 
+    vi.stubEnv('EMAIL_PROVIDER', 'resend');
     vi.stubEnv('RESEND_API_KEY', 'r');
     q.designatedContacts.findFirst.mockResolvedValueOnce({ platform: 'email', email: 'jo@x.com' });
     expect(await (await verify()).json()).toEqual({ ok: true, method: 'email', to: 'jo@x.com' });
@@ -162,6 +166,15 @@ describe('verifying a contact', () => {
     q.designatedContacts.findFirst.mockResolvedValueOnce({ platform: 'email', email: 'jo@x.com' });
     expect((await verify()).status).toBe(200);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('still answers ok when the email provider refuses the verification email', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 429, text: async () => 'rate limited' }));
+    vi.stubEnv('EMAIL_PROVIDER', 'resend');
+    vi.stubEnv('RESEND_API_KEY', 'r');
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    q.designatedContacts.findFirst.mockResolvedValueOnce({ platform: 'email', email: 'jo@x.com' });
+    expect(await (await verify()).json()).toEqual({ ok: true, method: 'email', to: 'jo@x.com' });
   });
 
   it('answers 400 for a contact with no usable way to reach them', async () => {

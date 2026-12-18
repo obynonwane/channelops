@@ -6,7 +6,7 @@ import { getDb } from '../database.js';
 import { correctionQueue } from '../queues.js';
 import { orgContext } from '../middleware/org-context.js';
 import { logActivity } from '../services/activity.js';
-import { sendEmail } from '../services/mailer.js';
+import { emailConfigured, sendEmail } from '../services/mailer.js';
 import { announcementApprovedEmail, announcementRejectedEmail } from '../services/email-templates.js';
 import { getAppName, getLogoUrl, getSystemSetting } from '../repositories/system-settings.js';
 import {
@@ -814,8 +814,7 @@ announcementsRoute.post('/:id/acks/remind', async (c) => {
   const blocked = await readOnlyMessage(db, orgId);
   if (blocked) return c.json({ error: blocked }, 402);
   const pending = await listPendingAcksWithPartner(db, orgId, id);
-  const resendKey = process.env['RESEND_API_KEY'];
-  const sent = resendKey ? await sendAckReminders(pending, resendKey) : 0;
+  const sent = emailConfigured() ? await sendAckReminders(pending) : 0;
   return c.json({ ok: true, pendingCount: pending.length, remindersSent: sent });
 });
 

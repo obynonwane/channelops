@@ -6,7 +6,7 @@
  */
 import { and, eq, inArray } from 'drizzle-orm';
 import { createDb, partnerSegments, partnerSegmentMembers, partners, spaces } from '../db/index.js';
-import { Resend } from 'resend';
+import { emailConfigured, sendEmail } from '../services/mailer.js';
 
 type SegmentRule = {
   field: string;
@@ -75,17 +75,12 @@ async function sendAlert(
     return;
   }
 
-  const resendKey = process.env['RESEND_API_KEY'];
-  if (!resendKey) {
-    console.warn('[segment-alert] RESEND_API_KEY not set — skipping email alert');
+  if (!emailConfigured()) {
+    console.warn('[segment-alert] email is not configured — skipping email alert');
     return;
   }
 
-  const resend = new Resend(resendKey);
-  const from = process.env['EMAIL_FROM'] ?? 'noreply@channelops.io';
-
-  await resend.emails.send({
-    from,
+  await sendEmail({
     to: destination.email,
     subject: `[ChannelOps] New partner${newPartnerIds.length > 1 ? 's' : ''} joined segment "${segment.name}"`,
     html: `
