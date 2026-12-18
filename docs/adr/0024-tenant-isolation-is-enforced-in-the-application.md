@@ -13,8 +13,8 @@ So the policies protect nothing today, and the code that feeds them could leak c
 
 ## Decision
 - Isolation between organisations is enforced by the application (ADR 0017). Row-level security is not a control we rely on, and no code may depend on it.
-- No code sets a database setting for the whole connection. A setting is allowed only inside a transaction, in its transaction-local form (`set_config(..., true)`), as `addUnsubscribeBlock` does. `api/src/__tests__/no-connection-wide-settings.test.ts` fails if a `set_config` call lasts for the connection.
-- The `orgContext` middleware, the public ack routes and the admin routes no longer set `app.org_id` or `app.admin_bypass`; the `rls-bypass` repository is removed.
+- No code in the api or the worker sets a database setting (`set_config`, or `SET app.…`). A need for one, for example real enforcement later, is a new decision. `api/src/__tests__/no-connection-wide-settings.test.ts` fails if one appears.
+- The `orgContext` middleware, the public ack routes, the admin routes and the unsubscribe block no longer set `app.org_id` or `app.admin_bypass`; the `rls-bypass` repository is removed. The worker never set them, and it works in production, which is evidence (not proof) that the live database account is exempt from the policies.
 - The existing policies stay as they are (migrations are not edited). If row-level security were ever enforced as things stand, every query would find no organisation and be refused: it fails closed, not open.
 - Revisit, and build real enforcement (a request-scoped transaction that sets the organisation, a database role that is not the table owner, `FORCE ROW LEVEL SECURITY`, and an explicit way for the admin and token routes to cross organisations), only if one of these happens: a customer or an auditor requires it (for example SOC 2), a query that leaks across organisations reaches production, or the team grows past the point where review alone can keep `orgId` in every query.
 

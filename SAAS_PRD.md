@@ -4174,12 +4174,12 @@ org  (one billing account)
       └── alert_destinations (Slack ops channel, PagerDuty, Linear, webhook)
 ```
 
-Every DB query on a tenant table includes the `org_id` filter, and space-level access is checked
-in the application (ADR 0017). Database Row-Level Security policies exist but are not enforced and
+Every DB query on a tenant table includes the `org_id` filter (ADR 0017), and space-level access is
+checked in the application. Database Row-Level Security policies exist but are not enforced and
 are not relied on (ADR 0024). A user with access to Space A cannot read or write to Space B's rows
 even if they share the same `org_id`, because the application refuses the request.
 
-### 10.2 Database — Postgres + RLS
+### 10.2 Database — Postgres (row-level security not relied on, ADR 0024)
 
 > **Table naming notes:**
 > - `platform_connections` = an OAuth/credential record for one platform at org level (a Slack token, a Telegram bot, a WhatsApp BSP account). One org may have many.
@@ -6818,7 +6818,7 @@ take it down.
 
 | Layer                    | Single-tenant (current) | SaaS                                                         |
 | ------------------------ | ----------------------- | ------------------------------------------------------------ |
-| DB                       | SQLite                  | Postgres + RLS + PgBouncer                                   |
+| DB                       | SQLite                  | Postgres + PgBouncer (isolation in the application, ADR 0024) |
 | Plan limits              | Hardcoded constants     | One seat plan; price, allowances and credit rates are settings staff edit in the admin app |
 | Secrets                  | `.env`                  | AWS Secrets Manager                                          |
 | Scheduler                | Single process          | BullMQ + Redis, per-platform rate limiting                   |
@@ -7535,7 +7535,7 @@ CREATE INDEX audit_log_actor_idx ON audit_log (actor_id, created_at DESC);
 ## 17. Build Roadmap
 
 ### Phase 1 — Foundation (Slack, Telegram, Discord)
-- [ ] Postgres + RLS + PgBouncer
+- [ ] Postgres + PgBouncer (tenant isolation in the application, ADR 0024)
 - [ ] Org signup + JWT auth + MFA (TOTP) for Owner
 - [ ] 14-day free trial, no credit card
 - [ ] Secrets Manager
