@@ -9,9 +9,10 @@ import { getDb } from '../database.js';
 import { orgs, featureFlags, orgFeatureOverrides, orgOverrideHistory, adminAuditLog } from '../db/index.js';
 import { eq, inArray, like } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
+import { adminSessionToken, ADMIN_TEST_SECRET } from './helpers/admin-session.js';
 
-const SUPER = 'flags-test-super';
-const SUPPORT = 'flags-test-support';
+const SUPER = adminSessionToken('superadmin');
+const SUPPORT = adminSessionToken('admin');
 const suffix = Date.now();
 const FLAG = `admin-test-flag-${suffix}`;
 let orgId = '';
@@ -32,8 +33,7 @@ const asSuper = (method: string, path: string, body?: unknown) => call(method, p
 const asSupport = (method: string, path: string, body?: unknown) => call(method, path, SUPPORT, body);
 
 beforeAll(async () => {
-  vi.stubEnv('SUPER_ADMIN_API_KEY', SUPER);
-  vi.stubEnv('ADMIN_API_KEY', SUPPORT);
+  vi.stubEnv('ADMIN_JWT_SECRET', ADMIN_TEST_SECRET);
   const db = getDb();
   await db.insert(featureFlags).values([
     { flag: FLAG, tier: 'starter', enabled: false },

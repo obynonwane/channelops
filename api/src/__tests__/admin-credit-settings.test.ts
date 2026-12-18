@@ -13,9 +13,10 @@ import {
 import { allowanceForOrg, getPricing, getRate } from '../services/pricing.js';
 import { listWallets } from '../services/credits.js';
 import { removeTestOrg, signUpTestOrg, type TestOrg } from './helpers/test-org.js';
+import { adminSessionToken, ADMIN_TEST_SECRET } from './helpers/admin-session.js';
 
-const SUPER = 'credit-settings-super';
-const SUPPORT = 'credit-settings-support';
+const SUPER = adminSessionToken('superadmin');
+const SUPPORT = adminSessionToken('admin');
 const ACTOR = 'ops@credit-settings.test';
 const db = getDb();
 
@@ -47,8 +48,7 @@ const auditFor = async (action: string, targetId: string) => {
 };
 
 beforeAll(async () => {
-  vi.stubEnv('SUPER_ADMIN_API_KEY', SUPER);
-  vi.stubEnv('ADMIN_API_KEY', SUPPORT);
+  vi.stubEnv('ADMIN_JWT_SECRET', ADMIN_TEST_SECRET);
   org = await signUpTestOrg('credit-settings');
   savedSettings = (await db.select().from(systemSettings)).filter((s) => SETTING_KEYS.includes(s.key));
   const sms = await db.query.creditTypes.findFirst({ where: eq(creditTypes.creditType, 'sms') });

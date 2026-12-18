@@ -26,12 +26,13 @@ import {
 import { eq, inArray, like } from 'drizzle-orm';
 import bcrypt from 'bcryptjs';
 import { randomUUID } from 'crypto';
+import { adminSessionToken, ADMIN_TEST_SECRET } from './helpers/admin-session.js';
 
 const { sendEmail } = vi.hoisted(() => ({ sendEmail: vi.fn() }));
 vi.mock('../services/mailer.js', () => ({ sendEmail }));
 
-const SUPER = 'actions-test-super';
-const SUPPORT = 'actions-test-support';
+const SUPER = adminSessionToken('superadmin');
+const SUPPORT = adminSessionToken('admin');
 const suffix = Date.now();
 const orgIds: string[] = [];
 const SETTING = `admin_test_setting_${suffix}`;
@@ -83,9 +84,7 @@ async function makeOrg(name: string) {
 }
 
 beforeAll(async () => {
-  vi.stubEnv('SUPER_ADMIN_API_KEY', SUPER);
-  vi.stubEnv('ADMIN_API_KEY', SUPPORT);
-  vi.stubEnv('ADMIN_JWT_SECRET', 'actions-test-jwt-secret');
+  vi.stubEnv('ADMIN_JWT_SECRET', ADMIN_TEST_SECRET);
   sendEmail.mockResolvedValue('id');
   await getDb().insert(systemSettings).values({ key: SETTING, value: 'one', description: 'test setting' });
 });
@@ -215,7 +214,7 @@ describe('organisation deletion', () => {
     expect(entry?.status).toBe('approved');
   }, 120_000);
 
-  it('does not let the shared key approve by sending another X-Admin-Email, and refuses a self-approval by a named admin', async () => {
+  it('does not let a sign-in without an email approve by sending another X-Admin-Email, and refuses a self-approval by a named admin', async () => {
     const org = await makeOrg('selfapprove');
     const { approvalId } = (await (await asSuper('POST', `/admin/orgs/${org.id}/delete`, { reason: 'x' })).json()) as {
       approvalId: string;

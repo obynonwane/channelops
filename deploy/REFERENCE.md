@@ -113,7 +113,6 @@ They come from GitHub repository **Variables** (not secrets):
 - Set them **before** you tag a release. Each tag keeps the values it was built with.
 - The web, admin, worker and Redis hostnames are **not** baked in. They are runtime settings in Ansible and nginx.
 - A manual workflow run can override the first two through its inputs.
-- `NEXT_PUBLIC_ADMIN_API_KEY` and `NEXT_PUBLIC_SUPER_ADMIN_API_KEY` are left empty on purpose: baking them would put an admin key in a public file.
 
 Why there is both a base domain and a web domain: the base domain (`channelops.gatrevo.com`) is the root for customer sub-sites,
 and the web domain (`app.channelops.gatrevo.com`) is the one hostname where the web app is served and where its certificate is issued.
