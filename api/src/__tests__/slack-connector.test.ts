@@ -58,6 +58,12 @@ describe('buildSlackInstallUrl', () => {
     expect(url).toContain('channels%3Aread');
     expect(url).toContain('chat%3Awrite');
   });
+
+  it('asks for the scopes the sender needs to attach files and to join a public channel', () => {
+    const url = buildSlackInstallUrl('s');
+    expect(url).toContain('files%3Awrite');
+    expect(url).toContain('channels%3Ajoin');
+  });
 });
 
 describe('listSlackChannels', () => {
