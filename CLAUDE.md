@@ -158,7 +158,8 @@ applies the DOWN of the most recent migration. `--steps N` rolls back N.
   from `APP_URL`. The API's own URL is `apiPublicUrl()` / `APP_URL`.
 - Cloud deploys run migrations as a separate step (`RUN_MIGRATIONS_ON_START=false`, `npm run migrate:prod`) and
   gate on `GET /health/ready`. Migrations must replay on an empty database; never rely on hand-made columns.
-- Document every new variable in that app's `.env.example`.
+- Document every new variable in that app's `.env.example`. The `env-example` CI job (`tools/ci/check-env-example.py`) fails when
+  non-test code reads a variable the app's example file does not list (a commented `# NAME=` line counts).
 
 ---
 

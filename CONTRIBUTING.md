@@ -82,6 +82,7 @@ cd api    && npm run typecheck && npm run lint && npm run format:check && npm ru
 cd worker && npm run typecheck && npm run lint && npm run format:check && npm run duplicates && npm test
 cd web    && npm run typecheck && npm run lint && npm run format:check && npm run duplicates && npm test
 cd admin  && npm run typecheck && npm run lint && npm run format:check && npm run duplicates
+python3 tools/ci/check-env-example.py api worker web admin   # every variable the code reads is in .env.example
 ```
 
 `npm run duplicates` needs the locked tool installed once: `cd tools/jscpd && npm ci --ignore-scripts`.
@@ -104,6 +105,7 @@ The `ci` workflow (`.github/workflows/ci.yml`) runs on every pull request. It al
 | web    | typecheck, tests                                                    |
 | admin  | typecheck                                                           |
 | lint   | ESLint in each app (no import cycles, no `any`, no cross-app imports, depth and parameter limits, ceilings) and the Prettier format check |
+| env-example | `tools/ci/check-env-example.py`: every variable the code reads is listed in that app's `.env.example` |
 | duplicates | jscpd (locked in `tools/jscpd`) copied-code threshold in each app (ADR 0018) |
 | trivy  | scan dependencies, secrets and configuration (policy below)         |
 

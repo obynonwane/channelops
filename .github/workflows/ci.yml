@@ -203,6 +203,17 @@ jobs:
       - run: npm ci --ignore-scripts --prefix ../tools/jscpd
       - run: npm run duplicates
 
+  # Every variable the code reads is listed in that app's .env.example (CLAUDE.md). tools/ci/check-env-example.py finds the
+  # reads; a new variable without an entry fails. Add it to the example file with a short comment.
+  env-example:
+    name: env-example (every variable is documented)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: bash tools/ci/test-check-env-example.sh
+      - run: python3 tools/ci/check-env-example.py api worker web admin
+
   prd-html:
     name: prd-html (generated file is current)
     if: github.event_name == 'pull_request'
