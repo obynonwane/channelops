@@ -1,39 +1,37 @@
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+const { sendEmail } = vi.hoisted(() => ({ sendEmail: vi.fn() }));
+vi.mock('../services/mailer.js', () => ({ sendEmail }));
+
 import { sendAckReminders, type PendingAck } from '../services/ack-reminders.js';
 
 const row = (over: Partial<PendingAck>): PendingAck =>
   ({ partnerName: 'Acme', ackToken: 't1', partnerMeta: { contactEmail: 'a@example.com' }, ...over }) as PendingAck;
 
-afterEach(() => vi.unstubAllGlobals());
+beforeEach(() => sendEmail.mockReset());
 
 describe('sendAckReminders', () => {
-  it('counts only the sends the mail service accepted', async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce({ ok: true })
-      .mockResolvedValueOnce({ ok: false })
+  it('counts only the sends the mailer accepted', async () => {
+    sendEmail
+      .mockResolvedValueOnce('id-1')
+      .mockRejectedValueOnce(new Error('refused'))
       .mockRejectedValueOnce(new Error('network'));
-    vi.stubGlobal('fetch', fetchMock);
     const rows = [row({}), row({ ackToken: 't2' }), row({ ackToken: 't3' })];
-    expect(await sendAckReminders(rows, 'key')).toBe(1);
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(await sendAckReminders(rows)).toBe(1);
+    expect(sendEmail).toHaveBeenCalledTimes(3);
   });
 
   it('skips partners with no confirmation link or no email on file', async () => {
-    const fetchMock = vi.fn().mockResolvedValue({ ok: true });
-    vi.stubGlobal('fetch', fetchMock);
     const rows = [row({ ackToken: null }), row({ partnerMeta: {} }), row({ partnerMeta: null })];
-    expect(await sendAckReminders(rows, 'key')).toBe(0);
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(await sendAckReminders(rows)).toBe(0);
+    expect(sendEmail).not.toHaveBeenCalled();
   });
 
-  it('sends the key and the confirmation link', async () => {
-    const fetchMock = vi.fn().mockResolvedValue({ ok: true });
-    vi.stubGlobal('fetch', fetchMock);
-    await sendAckReminders([row({})], 'secret');
-    const [url, init] = fetchMock.mock.calls[0] as [string, { headers: Record<string, string>; body: string }];
-    expect(url).toBe('https://api.resend.com/emails');
-    expect(init.headers['Authorization']).toBe('Bearer secret');
-    expect(JSON.parse(init.body).text).toContain('/ack/t1');
+  it('sends to the partner contact with the confirmation link', async () => {
+    sendEmail.mockResolvedValue('id');
+    await sendAckReminders([row({})]);
+    const payload = sendEmail.mock.calls[0]![0] as { to: string; text: string };
+    expect(payload.to).toBe('a@example.com');
+    expect(payload.text).toContain('/ack/t1');
   });
 });

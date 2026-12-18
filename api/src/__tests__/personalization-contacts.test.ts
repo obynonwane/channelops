@@ -136,7 +136,7 @@ describe('verifying a contact', () => {
   });
 
   it('sends a WhatsApp, SMS or email ping when the platform is configured, and still reports ok when it is not', async () => {
-    const fetchMock = vi.fn().mockResolvedValue({ ok: true });
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ id: 'sent' }) });
     vi.stubGlobal('fetch', fetchMock);
     vi.stubEnv('WHATSAPP_VERIFICATION_BOT_TOKEN', 'wa');
     vi.stubEnv('WHATSAPP_VERIFICATION_PHONE_NUMBER_ID', 'num');
@@ -151,6 +151,7 @@ describe('verifying a contact', () => {
     expect(await (await verify()).json()).toEqual({ ok: true, method: 'sms', to: '+1415' });
     expect(fetchMock.mock.calls[1]?.[0]).toBe('https://api.twilio.com/2010-04-01/Accounts/AC1/Messages.json');
 
+    vi.stubEnv('EMAIL_PROVIDER', 'resend');
     vi.stubEnv('RESEND_API_KEY', 'r');
     q.designatedContacts.findFirst.mockResolvedValueOnce({ platform: 'email', email: 'jo@x.com' });
     expect(await (await verify()).json()).toEqual({ ok: true, method: 'email', to: 'jo@x.com' });

@@ -36,6 +36,7 @@ import type { Db } from '../db/index.js';
 import { platformConnections, channels } from '../db/index.js';
 import { eq, and } from 'drizzle-orm';
 import { webAppUrl } from '../lib/web-url.js';
+import { emailConfigured, sendEmail } from './mailer.js';
 import { apiPublicUrl } from '../lib/public-url.js';
 import { decryptSecret, encryptSecret } from '../lib/secrets.js';
 
@@ -122,18 +123,12 @@ export function createInviteSession(
 }
 
 async function sendGroupDetectedEmail(to: string, groupName: string, channelId: string): Promise<void> {
-  const apiKey = process.env['RESEND_API_KEY'];
-  if (!apiKey) return;
+  if (!emailConfigured()) return;
   const appUrl = webAppUrl('http://localhost:3000');
-  await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      from: process.env['EMAIL_FROM'] ?? 'ChannelOps <noreply@channelops.io>',
-      to,
-      subject: `Telegram group detected: ${groupName}`,
-      html: `<p>Your Telegram invite link was accepted.</p><p><strong>${groupName}</strong> is now connected to ChannelOps.</p><p><a href="${appUrl}/channels/${channelId}">View channel →</a></p>`,
-    }),
+  await sendEmail({
+    to,
+    subject: `Telegram group detected: ${groupName}`,
+    html: `<p>Your Telegram invite link was accepted.</p><p><strong>${groupName}</strong> is now connected to ChannelOps.</p><p><a href="${appUrl}/channels/${channelId}">View channel →</a></p>`,
   }).catch(() => {
     /* non-fatal */
   });

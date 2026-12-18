@@ -28,6 +28,7 @@ import { storeOAuthSession, getOAuthSession, deleteOAuthSession } from '../../li
 import { getUserById } from '../../repositories/users.js';
 import type { HonoEnv } from '../../hono-types.js';
 import { webAppUrl } from '../../lib/web-url.js';
+import { emailConfigured, sendEmail } from '../../services/mailer.js';
 import { encryptSecret } from '../../lib/secrets.js';
 import { generateOAuthState, verifyOAuthState } from '../../lib/oauth-state.js';
 import { publicConnection } from '../../lib/public-connection.js';
@@ -258,12 +259,10 @@ const adminApprovalSchema = z.object({
 
 googleChatRoute.post('/admin-approval', orgContext, zValidator('json', adminApprovalSchema), async (c) => {
   const { adminEmail, orgName } = c.req.valid('json');
-  const resendKey = process.env['RESEND_API_KEY'];
-  const emailFrom = process.env['EMAIL_FROM'] ?? 'noreply@channelops.io';
   const appUrl = webAppUrl('https://app.channelops.io');
   const adminConsoleUrl = 'https://admin.google.com/ac/appsettings/marktoplaceappsettings';
 
-  if (!resendKey) {
+  if (!emailConfigured()) {
     return c.json({ error: 'Email not configured' }, 501);
   }
 
@@ -286,23 +285,14 @@ Questions? Reply to this email or visit ${appUrl}/help.
 
 — The ChannelOps team`;
 
-  const res = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${resendKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      from: emailFrom,
+  try {
+    await sendEmail({
       to: adminEmail,
       subject: `⚠ Action needed — Allow ChannelOps in Google Workspace Admin Console (${orgName})`,
       text: body,
-    }),
-  });
-
-  if (!res.ok) {
-    const text = await res.text();
-    console.error('[Google Chat admin approval] email failed:', text);
+    });
+  } catch (err) {
+    console.error('[Google Chat admin approval] email failed:', err);
     return c.json({ error: 'Failed to send approval request email' }, 502);
   }
 

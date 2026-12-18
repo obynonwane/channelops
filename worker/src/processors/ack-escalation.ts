@@ -15,6 +15,7 @@ import {
   partners,
 } from '../db/index.js';
 import { webAppUrl } from '../lib/web-app-url.js';
+import { emailConfigured, sendEmail } from '../services/mailer.js';
 import { orgIsReadOnly } from '../lib/read-only.js';
 
 export async function createLinearTicket(opts: {
@@ -47,7 +48,6 @@ export async function createLinearTicket(opts: {
 export async function processAckEscalation(): Promise<void> {
   const db = createDb(process.env['DATABASE_URL']!);
   const now = new Date();
-  const resendKey = process.env['RESEND_API_KEY'];
   const appUrl = webAppUrl();
 
   // Find escalation configs not yet fired whose fire window has passed
@@ -104,19 +104,14 @@ export async function processAckEscalation(): Promise<void> {
 
     // Email escalation contacts
     let emailSent = false;
-    if (resendKey && contacts.length > 0) {
-      const emailResult = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${resendKey}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          from: process.env['EMAIL_FROM'] ?? 'ChannelOps <noreply@channelops.io>',
-          to: contacts.map((c) => c.email),
-          subject,
-          text: body,
-          html: `<pre style="font-family:sans-serif;white-space:pre-wrap">${body}</pre>`,
-        }),
+    if (emailConfigured() && contacts.length > 0) {
+      const emailResult = await sendEmail({
+        to: contacts.map((c) => c.email),
+        subject,
+        text: body,
+        html: `<pre style="font-family:sans-serif;white-space:pre-wrap">${body}</pre>`,
       }).catch(() => null);
-      emailSent = !!emailResult?.ok;
+      emailSent = emailResult !== null;
     }
 
     // Record escalation events per non-responding partner

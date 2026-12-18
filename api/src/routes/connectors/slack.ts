@@ -25,6 +25,7 @@ import {
 import { getPlatformConnectionsByOrg, getPlatformConnection } from '../../repositories/platform-connections.js';
 import type { HonoEnv } from '../../hono-types.js';
 import { webAppUrl } from '../../lib/web-url.js';
+import { emailConfigured, sendEmail } from '../../services/mailer.js';
 import { consumeOAuthState, generateOAuthState } from '../../lib/oauth-state.js';
 import { decryptSecret } from '../../lib/secrets.js';
 import { publicConnection } from '../../lib/public-connection.js';
@@ -200,22 +201,16 @@ slackRoute.post(
     const user = await getUserContact(db, orgId, userId);
     const senderName = (user as { name?: string } | undefined)?.name ?? user?.email ?? 'A team member';
 
-    const apiKey = process.env['RESEND_API_KEY'];
-    if (!apiKey) return c.json({ error: 'Email not configured' }, 503);
+    if (!emailConfigured()) return c.json({ error: 'Email not configured' }, 503);
 
     const state = generateOAuthState(userId);
     const installUrl = buildSlackInstallUrl(state);
     void orgId;
 
-    await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        from: process.env['EMAIL_FROM'] ?? 'ChannelOps <noreply@channelops.io>',
-        to: adminEmail,
-        subject: `${senderName} wants to connect ChannelOps to ${workspaceName ?? 'your Slack workspace'}`,
-        html: `<p>Hi,</p><p><strong>${senderName}</strong> is requesting you install the ChannelOps app in${workspaceName ? ` <strong>${workspaceName}</strong>` : ' your Slack workspace'}.</p><p><a href="${installUrl}" style="background:#C84000;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none;display:inline-block">Install ChannelOps for Slack →</a></p><p>Only a Slack workspace admin can complete this step.</p>`,
-      }),
+    await sendEmail({
+      to: adminEmail,
+      subject: `${senderName} wants to connect ChannelOps to ${workspaceName ?? 'your Slack workspace'}`,
+      html: `<p>Hi,</p><p><strong>${senderName}</strong> is requesting you install the ChannelOps app in${workspaceName ? ` <strong>${workspaceName}</strong>` : ' your Slack workspace'}.</p><p><a href="${installUrl}" style="background:#C84000;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none;display:inline-block">Install ChannelOps for Slack →</a></p><p>Only a Slack workspace admin can complete this step.</p>`,
     }).catch(() => {
       /* non-fatal */
     });

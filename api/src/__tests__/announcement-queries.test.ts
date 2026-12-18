@@ -264,6 +264,7 @@ describe('acknowledgements', () => {
   });
 
   it('counts pending partners when reminding and sends nothing without an email provider key', async () => {
+    vi.stubEnv('EMAIL_PROVIDER', 'resend');
     vi.stubEnv('RESEND_API_KEY', '');
     const id = await insertAnnouncement({ status: 'sent', requestAck: true });
     await partnerWithAck('pending-one', 'pending', id);

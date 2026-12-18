@@ -1,11 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const mockEmailSend = vi.hoisted(() => vi.fn().mockResolvedValue({ data: { id: 'email-id' }, error: null }));
-const MockResend = vi.hoisted(() =>
-  vi.fn().mockImplementation(function () {
-    return { emails: { send: mockEmailSend } };
-  }),
-);
 
 vi.mock('../db/index.js', () => ({
   createDb: vi.fn(),
@@ -15,8 +10,9 @@ vi.mock('../db/index.js', () => ({
   spaces: {},
 }));
 
-vi.mock('resend', () => ({
-  Resend: MockResend,
+vi.mock('../services/mailer.js', () => ({
+  sendEmail: mockEmailSend,
+  emailConfigured: () => Boolean(process.env['RESEND_API_KEY']),
 }));
 
 import { processSegmentAlerts } from '../processors/segment-alert.js';
@@ -156,7 +152,7 @@ describe('processSegmentAlerts', () => {
 
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     await processSegmentAlerts();
-    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('RESEND_API_KEY'));
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('not configured'));
     warnSpy.mockRestore();
   });
 });

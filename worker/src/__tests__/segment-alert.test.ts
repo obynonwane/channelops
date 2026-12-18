@@ -4,10 +4,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const mockResendSend = vi.hoisted(() => vi.fn().mockResolvedValue({ id: 'email-id' }));
 
-vi.mock('resend', () => ({
-  Resend: vi.fn().mockImplementation(function MockResend() {
-    return { emails: { send: mockResendSend } };
-  }),
+vi.mock('../services/mailer.js', () => ({
+  sendEmail: mockResendSend,
+  emailConfigured: () => Boolean(process.env['RESEND_API_KEY']),
 }));
 
 // ── mock DB ───────────────────────────────────────────────────────────────────
