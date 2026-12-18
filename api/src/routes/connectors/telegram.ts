@@ -31,7 +31,6 @@ import {
   handleConnectWithoutCode,
   addTelegramChannel,
   getOrCreateTelegramConnection,
-  telegramApi,
   setTelegramBotBranding,
   connectCustomBot,
   getCustomBotForWebhook,
@@ -40,11 +39,9 @@ import {
   publicConnectionMeta,
   readTelegramMessage,
   disconnectOwnBot,
-  WEBHOOK_UPDATES,
 } from '../../services/telegram-connector.js';
 import { handleOwnBotUpdate, handleTelegramCallbackQuery } from '../../services/telegram-ack.js';
 import type { HonoEnv } from '../../hono-types.js';
-import { apiPublicUrl } from '../../lib/public-url.js';
 
 /** Logs the message only: a database error can carry the query's parameters, which include confirmation tokens. */
 function logFailure(what: string, err: unknown): void {
@@ -52,8 +49,6 @@ function logFailure(what: string, err: unknown): void {
 }
 
 export const telegramRoute = new Hono<HonoEnv>();
-
-const API_BASE = apiPublicUrl();
 
 // ── GET /connections — list org's Telegram channels ──────────────────────────
 telegramRoute.get('/connections', orgContext, async (c) => {
@@ -267,24 +262,6 @@ telegramRoute.delete('/channels/:id', orgContext, async (c) => {
   await markChannelDisconnected(db, chan.id);
 
   return c.json({ ok: true });
-});
-
-// ── GET /setup-webhook — one-time admin call to register webhook with Telegram ─
-telegramRoute.get('/setup-webhook', async (c) => {
-  // Simple secret check so this can't be called by anyone
-  const adminKey = process.env['ADMIN_API_KEY'];
-  if (!adminKey || c.req.header('x-admin-key') !== adminKey) return c.json({ error: 'Forbidden' }, 403);
-
-  try {
-    const result = await telegramApi('setWebhook', {
-      url: `${API_BASE}/webhooks/telegram`,
-      allowed_updates: WEBHOOK_UPDATES,
-      secret_token: process.env['TELEGRAM_WEBHOOK_SECRET'],
-    });
-    return c.json(result);
-  } catch (err) {
-    return c.json({ error: String(err) }, 500);
-  }
 });
 
 // ── GET /branding — fetch bot branding ─────────────────────────

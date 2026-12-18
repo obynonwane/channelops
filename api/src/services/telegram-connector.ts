@@ -85,6 +85,11 @@ export async function registerSharedWebhook(apiBaseUrl: string): Promise<void> {
   }
 }
 
+/**
+ * Registers the shared bot's webhook at start so every deploy points Telegram at the current address and secret.
+ * Telegram keeps one webhook per bot, so only a production build registers it, and each environment needs its own bot.
+ * Never throws: a Telegram outage must not stop the API from starting.
+ */
 // ─── invite sessions (in-memory, 24-hour TTL per PRD) ────────────────────────
 
 interface InviteSession {
