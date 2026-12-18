@@ -1,4 +1,5 @@
 import { sendEmail } from './mailer.js';
+import { ackReminderEmail } from './email-templates.js';
 import type { listPendingAcksWithPartner } from '../repositories/ack.js';
 
 export type PendingAck = Awaited<ReturnType<typeof listPendingAcksWithPartner>>[number];
@@ -11,7 +12,12 @@ function reminderEmail(row: PendingAck): Promise<string> | null {
   return sendEmail({
     to: contactEmail,
     subject: 'Reminder: your confirmation is needed',
-    text: `Hi ${row.partnerName},\n\nThis is a reminder that your confirmation is needed.\n\nClick here to confirm: ${appUrl}/ack/${row.ackToken}\n\nIf you need more time, visit: ${appUrl}/ack/extend?token=${row.ackToken}`,
+    html: ackReminderEmail({
+      partnerName: row.partnerName ?? 'there',
+      confirmUrl: `${appUrl}/ack/${row.ackToken}`,
+      extendUrl: `${appUrl}/ack/extend?token=${row.ackToken}`,
+    }),
+    text: `Hi ${row.partnerName ?? 'there'},\n\nThis is a reminder that your confirmation is needed.\n\nClick here to confirm: ${appUrl}/ack/${row.ackToken}\n\nIf you need more time, visit: ${appUrl}/ack/extend?token=${row.ackToken}`,
   });
 }
 

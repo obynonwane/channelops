@@ -83,7 +83,7 @@ import {
   getAppName,
   getLogoUrl,
 } from '../repositories/system-settings.js';
-import { wrapEmail } from '../services/email-templates.js';
+import { esc, wrapEmail } from '../services/email-templates.js';
 import { webAppUrl } from '../lib/web-url.js';
 
 type AdminVars = { adminRole: 'admin' | 'superadmin'; adminEmail: string };
@@ -195,7 +195,7 @@ export async function handleAdminAuthLogin(c: Context) {
         ...(logo && { logoUrl: logo }),
         heading: 'Your sign-in verification code',
         body: `
-<p style="margin:0 0 16px;">Hi ${user.name},</p>
+<p style="margin:0 0 16px;">Hi ${esc(user.name)},</p>
 <p style="margin:0 0 16px;">Your admin verification code is:</p>
 <p style="margin:0 0 20px;font-size:36px;font-weight:700;letter-spacing:10px;color:#C84000;text-align:center;">${otp}</p>
 <p style="margin:0;font-size:13px;color:#6B6560;">This code expires in <strong>10 minutes</strong>. If you did not attempt to sign in, contact your team immediately.</p>`,
@@ -361,10 +361,10 @@ export async function handleAdminAuthForgot(c: Context) {
         ...(logo && { logoUrl: logo }),
         heading: 'Reset your admin password',
         body: `
-<p style="margin:0 0 16px;">Hi ${user.name},</p>
-<p style="margin:0 0 20px;">Someone requested a password reset for your ${an} Admin account. Click the button below to choose a new password. The link expires in <strong>1 hour</strong>.</p>
+<p style="margin:0 0 16px;">Hi ${esc(user.name)},</p>
+<p style="margin:0 0 20px;">Someone requested a password reset for your ${esc(an)} Admin account. Click the button below to choose a new password. The link expires in <strong>1 hour</strong>.</p>
 <p style="margin:0;font-size:13px;color:#6B6560;">If you didn't request this, you can safely ignore this email.</p>`,
-        cta: { label: 'Reset password →', url: resetUrl },
+        cta: { label: 'Reset password', url: resetUrl },
         footerText: `You received this because a password reset was requested for your ${an} Admin account.`,
       }),
       text: `Reset your ${an} Admin password: ${resetUrl}\n\nThis link expires in 1 hour.`,
@@ -1342,10 +1342,10 @@ adminRoute.post('/admin-users', zValidator('json', adminUserCreateSchema), async
         ...(logo && { logoUrl: logo }),
         heading: `You're invited to ${an} Admin`,
         body: `
-<p style="margin:0 0 16px;">Hi ${body.name},</p>
-<p style="margin:0 0 20px;">You've been invited to join the ${an} Admin panel as <strong>${roleLabel}</strong>.</p>
+<p style="margin:0 0 16px;">Hi ${esc(body.name)},</p>
+<p style="margin:0 0 20px;">You've been invited to join the ${esc(an)} Admin panel as <strong>${esc(roleLabel)}</strong>.</p>
 <p style="margin:0;font-size:13px;color:#6B6560;">This link expires in 72 hours. If you weren't expecting this, you can safely ignore it.</p>`,
-        cta: { label: 'Set up your account →', url: setupUrl },
+        cta: { label: 'Set up your account', url: setupUrl },
         footerText: `You received this invite to the ${an} Admin panel.`,
       }),
       text: `You've been invited to ${an} Admin as ${roleLabel}.\n\nSet up your account: ${setupUrl}\n\nThis link expires in 72 hours.`,
@@ -1431,10 +1431,10 @@ adminRoute.post('/admin-users/:id/resend-invite', async (c) => {
         ...(logo && { logoUrl: logo }),
         heading: `Your invite has been resent`,
         body: `
-<p style="margin:0 0 16px;">Hi ${user.name},</p>
-<p style="margin:0 0 20px;">Your invitation to join the ${an} Admin panel as <strong>${roleLabel}</strong> has been resent with a fresh link.</p>
+<p style="margin:0 0 16px;">Hi ${esc(user.name)},</p>
+<p style="margin:0 0 20px;">Your invitation to join the ${esc(an)} Admin panel as <strong>${esc(roleLabel)}</strong> has been resent with a fresh link.</p>
 <p style="margin:0;font-size:13px;color:#6B6560;">This link expires in 72 hours.</p>`,
-        cta: { label: 'Set up your account →', url: setupUrl },
+        cta: { label: 'Set up your account', url: setupUrl },
         footerText: `You received this invite to the ${an} Admin panel.`,
       }),
       text: `Your ${an} Admin invite has been resent.\n\nSet up your account: ${setupUrl}\n\nExpires in 72 hours.`,

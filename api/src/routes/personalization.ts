@@ -26,6 +26,7 @@ import { getSpace } from '../repositories/spaces.js';
 import { orgContext } from '../middleware/org-context.js';
 import { logActivity } from '../services/activity.js';
 import { emailConfigured, sendEmail } from '../services/mailer.js';
+import { designatedContactEmail } from '../services/email-templates.js';
 import type { HonoEnv } from '../hono-types.js';
 
 export const personalizationRoute = new Hono<HonoEnv>();
@@ -394,7 +395,7 @@ personalizationRoute.post('/partners/:partnerId/designated-contacts/:id/verify',
         await sendEmail({
           to: contact.email,
           subject: 'ChannelOps — Verify as designated contact',
-          html: `<p>You have been set as the designated contact for <strong>${partner.name ?? 'a partner'}</strong> in ChannelOps.</p><p>This means you will receive confirmation requests and escalations on their behalf.</p><p>If this is correct, no action is needed. If you believe this is an error, contact your account manager.</p>`,
+          html: designatedContactEmail({ partnerName: partner.name ?? 'a partner' }),
         });
       } catch (err) {
         console.error('[designated contact] verification email failed:', err);

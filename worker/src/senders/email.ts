@@ -2,6 +2,7 @@ import { safeFetch } from '../lib/safe-fetch.js';
 import { sendEmail } from '../services/mailer.js';
 import { getOrgCredential } from '../lib/get-org-credentials.js';
 import { webAppUrl } from '../lib/web-app-url.js';
+import { textToHtml, wrapEmail } from '../services/email-templates.js';
 
 function htmlEscape(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -13,47 +14,40 @@ function buildHtml(opts: {
   orgDisplayName: string;
   logoUrl: string | null;
   unsubUrl: string;
+  ack?: { confirmUrl: string; extendUrl: string } | null;
   showLogo?: boolean;
   showHeader?: boolean;
   customFooter?: string | null;
 }): string {
-  const { subject, text, orgDisplayName, logoUrl, unsubUrl, showLogo = true, showHeader = true, customFooter } = opts;
-  const effectiveLogo = showLogo ? logoUrl : null;
-  const headerContent = effectiveLogo
-    ? `<img class="logo" src="${htmlEscape(effectiveLogo)}" alt="${htmlEscape(orgDisplayName)}">`
-    : `<span class="org-name">${htmlEscape(orgDisplayName)}</span>`;
-
+  const {
+    subject,
+    text,
+    orgDisplayName,
+    logoUrl,
+    unsubUrl,
+    ack,
+    showLogo = true,
+    showHeader = true,
+    customFooter,
+  } = opts;
   const customFooterHtml = customFooter
-    ? `<p style="margin-top:12px;padding-top:12px;border-top:1px solid #E5E3DF">${htmlEscape(customFooter)}</p>`
+    ? `<p style="margin:0 0 10px;font-size:12px;color:#6B6560;line-height:1.6;">${htmlEscape(customFooter)}</p>`
     : '';
+  const footerHtml = `${customFooterHtml}<p style="margin:0 0 6px;font-size:12px;color:#8A857E;line-height:1.6;">You received this message from ${htmlEscape(orgDisplayName)}.</p>
+<p style="margin:0;font-size:12px;color:#8A857E;line-height:1.6;"><a href="${htmlEscape(unsubUrl)}" style="color:#8A857E;text-decoration:underline;">Unsubscribe</a> from these messages.</p>`;
 
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<style>
-  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;max-width:600px;margin:0 auto;padding:24px;color:#0F0E0C;background:#fff}
-  .header{border-bottom:1px solid #E5E3DF;padding-bottom:16px;margin-bottom:24px}
-  .logo{height:32px;display:block}
-  .org-name{font-weight:600;font-size:16px}
-  .title{font-size:22px;font-weight:700;margin-bottom:16px;line-height:1.3}
-  .body{line-height:1.7;white-space:pre-wrap;font-size:15px}
-  .footer{border-top:1px solid #E5E3DF;margin-top:32px;padding-top:16px;font-size:12px;color:#888}
-  a{color:#C84000}
-</style>
-</head>
-<body>
-  ${showHeader ? `<div class="header">${headerContent}</div>` : ''}
-  <div class="title">${htmlEscape(subject)}</div>
-  <div class="body">${htmlEscape(text)}</div>
-  <div class="footer">
-    ${customFooterHtml}
-    <p>You received this message from ${htmlEscape(orgDisplayName)}.</p>
-    <p><a href="${htmlEscape(unsubUrl)}">Unsubscribe</a> from these messages.</p>
-  </div>
-</body>
-</html>`;
+  return wrapEmail({
+    appName: orgDisplayName,
+    logoUrl: showLogo && logoUrl ? logoUrl : '',
+    hideHeader: !showHeader,
+    heading: subject,
+    body: textToHtml(text),
+    ...(ack && {
+      cta: { label: "Confirm you've seen this", url: ack.confirmUrl },
+      secondaryLink: { prefix: 'Need more time?', label: 'Request an extension', url: ack.extendUrl },
+    }),
+    footerHtml,
+  });
 }
 
 export async function sendEmailMessage(
@@ -86,7 +80,10 @@ export async function sendEmailMessage(
 
   const html = buildHtml({
     subject,
-    text: payload.text + ackSection,
+    text: payload.text,
+    ack: ackToken
+      ? { confirmUrl: `${appUrl}/ack/${ackToken}`, extendUrl: `${appUrl}/ack/extend?token=${ackToken}` }
+      : null,
     orgDisplayName,
     logoUrl: branding.logoUrl,
     unsubUrl,

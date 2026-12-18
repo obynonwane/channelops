@@ -1,7 +1,7 @@
 import { eq, sql, lt, and, isNotNull } from 'drizzle-orm';
 import { createDb, users, orgs } from '../db/index.js';
 import { sendEmail } from '../services/mailer.js';
-import { ownerInactiveEmail } from '../lib/email-templates.js';
+import { ownerInactiveEmail } from '../services/email-templates.js';
 import { webAppUrl } from '../lib/web-app-url.js';
 
 const APP_NAME = process.env['APP_NAME'] ?? 'ChannelOps';

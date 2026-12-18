@@ -1,92 +1,191 @@
-import { webAppUrl } from '../lib/web-app-url.js';
+import { SERIF, esc, textToHtml, wrapEmail, type EmailTemplateOptions } from './email-layout.js';
 
-/**
- * Branded email template builder for the worker process.
- * Mirrors the layout from api/src/services/email-templates.ts so both apps
- * emit visually consistent emails without a shared package dependency.
- */
+export { appName, esc, textToHtml, withBrandedLayout, wrapEmail } from './email-layout.js';
+export type { EmailTemplateOptions };
 
-function esc(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+export function approvalOooBackupEmail(opts: { backupName: string; announcementUrl: string }): string {
+  return wrapEmail({
+    preheader: 'An announcement is waiting for your approval.',
+    heading: 'Pending approval — covering for OOO colleague',
+    body: `
+<p style="margin:0 0 16px;">Hi ${esc(opts.backupName)},</p>
+<p style="margin:0 0 20px;">You are covering approval duties while a colleague is out of office. An announcement is waiting for your review.</p>`,
+    cta: { label: 'Review announcement', url: opts.announcementUrl },
+    footerText: 'You received this because you are a designated approval backup.',
+  });
 }
 
-function appName(): string {
-  return process.env['APP_NAME'] ?? 'ChannelOps';
+export function approvalStuckEmail(opts: {
+  adminName: string;
+  announcementTitle: string;
+  hoursStuck: number;
+  announcementUrl: string;
+}): string {
+  return wrapEmail({
+    preheader: `"${opts.announcementTitle}" has been pending for over ${opts.hoursStuck} hours.`,
+    heading: 'Announcement needs your attention',
+    body: `
+<p style="margin:0 0 16px;">Hi ${esc(opts.adminName)},</p>
+<p style="margin:0 0 20px;">The announcement <strong>"${esc(opts.announcementTitle)}"</strong> has been waiting for approval for over <strong>${opts.hoursStuck} hours</strong>.</p>
+<p style="margin:0 0 20px;">Please review it to keep things moving — or update the escalation rules in your space settings if you'd prefer automatic handling.</p>`,
+    cta: { label: 'Review now', url: opts.announcementUrl },
+    footerText: 'You received this because you are an admin of the organisation that owns this announcement.',
+  });
 }
 
-function appUrl(): string {
-  return webAppUrl();
+export function ownerInactiveEmail(opts: {
+  adminName: string;
+  ownerEmail: string;
+  orgName: string;
+  teamSettingsUrl: string;
+}): string {
+  return wrapEmail({
+    preheader: `The owner of ${opts.orgName} has been inactive for 7 days.`,
+    heading: 'Owner has been inactive for 7 days',
+    body: `
+<p style="margin:0 0 16px;">Hi ${esc(opts.adminName)},</p>
+<p style="margin:0 0 20px;">The workspace owner of <strong>${esc(opts.orgName)}</strong> (<a href="mailto:${esc(opts.ownerEmail)}" style="color:#C84000;">${esc(opts.ownerEmail)}</a>) has not logged in for more than 7 days.</p>
+<p style="margin:0 0 20px;">As the most senior admin in the organisation, you can request an ownership transfer at any time from Team Settings — no action is required unless you need to make billing or ownership changes.</p>`,
+    cta: { label: 'Go to Team Settings', url: opts.teamSettingsUrl },
+    footerText: `You received this because you are an admin of ${opts.orgName}.`,
+  });
 }
 
-export interface EmailTemplateOptions {
-  appName?: string;
-  logoUrl?: string;
-  preheader?: string;
-  heading: string;
-  body: string;
-  cta?: { label: string; url: string };
-  footerText?: string;
+export function ackOverdueEmail(opts: { announcementTitle: string; ackUrl: string; extendUrl: string }): string {
+  return wrapEmail({
+    preheader: `Please confirm "${opts.announcementTitle}".`,
+    heading: 'Your confirmation is overdue',
+    body: `
+<p style="margin:0 0 16px;">We are still waiting for you to confirm this message:</p>
+<p style="margin:0 0 20px;font-size:18px;font-weight:600;color:#0F0E0C;">${esc(opts.announcementTitle)}</p>
+<p style="margin:0 0 20px;">Please confirm as soon as you can. It takes one click.</p>`,
+    cta: { label: 'Confirm now', url: opts.ackUrl },
+    secondaryLink: { prefix: 'Need more time?', label: 'Request an extension', url: opts.extendUrl },
+    footerHtml: `<p style="margin:0;font-size:12px;color:#8A857E;line-height:1.6;">You received this reminder because your confirmation was requested.</p>`,
+  });
 }
 
-function ctaButton(label: string, url: string): string {
-  return `
-<table width="100%" cellpadding="0" cellspacing="0" role="presentation">
-  <tr><td style="padding:4px 0 24px;">
-    <a href="${url}" style="display:inline-block;background:#C84000;color:#ffffff;padding:13px 28px;border-radius:8px;text-decoration:none;font-weight:600;font-size:15px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;">${esc(label)}</a>
-  </td></tr>
-</table>`;
+export function endpointDownEmail(opts: {
+  monitorName: string;
+  monitorUrl: string;
+  statusCode: number | null;
+  errorMessage: string | null;
+  checkedAt: string;
+}): string {
+  const details = [
+    ...(opts.statusCode != null ? [{ label: 'Status', value: String(opts.statusCode) }] : []),
+    ...(opts.errorMessage ? [{ label: 'Error', value: opts.errorMessage }] : []),
+    { label: 'Detected at', value: opts.checkedAt },
+  ];
+  return wrapEmail({
+    preheader: `${opts.monitorName} is not responding.`,
+    heading: `${opts.monitorName} is down`,
+    body: `
+<p style="margin:0 0 20px;">Your endpoint monitor found a problem. We will email you again when it recovers.</p>`,
+    details,
+    detailsTone: 'problem',
+    cta: { label: `Open ${opts.monitorName}`, url: opts.monitorUrl },
+    footerText: 'You received this because you are a contact for this endpoint monitor.',
+  });
 }
 
-export function wrapEmail(opts: EmailTemplateOptions): string {
-  const name = opts.appName ?? appName();
-  const logo = opts.logoUrl ?? process.env['APP_LOGO_URL'] ?? '';
-  const url = appUrl();
-  const footer = opts.footerText ?? `You received this from ${name}.`;
+export function endpointRecoveredEmail(opts: {
+  monitorName: string;
+  monitorUrl: string;
+  responseMs: number | null;
+  recoveredAt: string;
+}): string {
+  const details = [
+    ...(opts.responseMs != null ? [{ label: 'Response time', value: `${opts.responseMs} ms` }] : []),
+    { label: 'Recovered at', value: opts.recoveredAt },
+  ];
+  return wrapEmail({
+    preheader: `${opts.monitorName} is back online.`,
+    heading: `${opts.monitorName} is back up`,
+    body: `
+<p style="margin:0 0 20px;">Your endpoint monitor is responding normally again.</p>`,
+    details,
+    detailsTone: 'good',
+    cta: { label: 'View monitor', url: opts.monitorUrl },
+    footerText: 'You received this because you are a contact for this endpoint monitor.',
+  });
+}
 
-  const logoHtml = logo
-    ? `<img src="${logo}" alt="${esc(name)}" height="36" style="height:36px;max-width:200px;width:auto;object-fit:contain;display:block;border:0;">`
-    : `<span style="font-size:18px;font-weight:700;color:#0F0E0C;letter-spacing:-0.02em;">${esc(name)}</span>`;
+/** Numbers in a two-column grid of tiles (tables, not CSS grid, so every email client shows it). */
+export function statTiles(stats: Array<{ value: number | string; label: string }>): string {
+  const rows: string[] = [];
+  for (let i = 0; i < stats.length; i += 2) {
+    const tile = (st?: { value: number | string; label: string }) =>
+      st
+        ? `<td width="50%" style="padding:6px;"><table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#FAF9F7;border:1px solid #ECE9E4;border-radius:10px;"><tr><td align="center" style="padding:18px 8px;"><div style="font-family:${SERIF};font-size:32px;font-weight:700;color:#C84000;line-height:1.1;">${esc(String(st.value))}</div><div style="margin-top:6px;font-size:13px;color:#6B6560;">${esc(st.label)}</div></td></tr></table></td>`
+        : '<td width="50%"></td>';
+    rows.push(`<tr>${tile(stats[i])}${tile(stats[i + 1])}</tr>`);
+  }
+  return `<table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="margin:0 0 20px;">${rows.join('')}</table>`;
+}
 
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta http-equiv="X-UA-Compatible" content="IE=edge">
-</head>
-<body style="margin:0;padding:0;background:#F7F6F3;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;">
-  ${opts.preheader ? `<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;">${esc(opts.preheader)} &zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;</div>` : ''}
-  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#F7F6F3;padding:40px 16px;">
-    <tr><td align="center">
-      <table width="560" cellpadding="0" cellspacing="0" role="presentation" style="max-width:560px;width:100%;background:#ffffff;border-radius:12px;overflow:hidden;">
+export function scheduledReportEmail(opts: {
+  reportName: string;
+  frequency: 'weekly' | 'monthly';
+  periodStart: string;
+  periodEnd: string;
+  analyticsUrl: string;
+}): string {
+  return wrapEmail({
+    preheader: `Your ${opts.frequency} delivery report is attached.`,
+    heading: `${opts.reportName}: your ${opts.frequency} delivery report`,
+    body: `<p style="margin:0 0 20px;">Your report is attached to this email as a spreadsheet (CSV file).</p>`,
+    details: [
+      { label: 'Report', value: opts.reportName },
+      { label: 'Period', value: `${opts.periodStart} to ${opts.periodEnd}` },
+    ],
+    cta: { label: 'See full analytics', url: opts.analyticsUrl },
+    footerText: 'You received this because you are a recipient of this scheduled report.',
+  });
+}
 
-        <tr>
-          <td style="padding:28px 36px 22px;border-bottom:3px solid #C84000;">
-            ${logoHtml}
-          </td>
-        </tr>
+export function segmentJoinedEmail(opts: { segmentName: string; count: number; partnersUrl: string }): string {
+  const many = opts.count > 1;
+  return wrapEmail({
+    preheader: `${opts.count} new partner${many ? 's' : ''} joined ${opts.segmentName}.`,
+    heading: `${opts.count} new partner${many ? 's' : ''} in ${opts.segmentName}`,
+    body: `<p style="margin:0 0 20px;">${opts.count} new partner${many ? 's have' : ' has'} joined the segment <strong>${esc(opts.segmentName)}</strong>.</p>`,
+    cta: { label: 'View partners', url: opts.partnersUrl },
+    footerText: 'You received this because alerts are switched on for this segment.',
+  });
+}
 
-        <tr>
-          <td style="padding:32px 36px 8px;">
-            <h1 style="margin:0 0 20px;font-size:22px;font-weight:700;color:#0F0E0C;letter-spacing:-0.02em;line-height:1.3;">${esc(opts.heading)}</h1>
-            <div style="font-size:15px;color:#0F0E0C;line-height:1.65;">
-              ${opts.body}
-            </div>
-            ${opts.cta ? ctaButton(opts.cta.label, opts.cta.url) : ''}
-          </td>
-        </tr>
+export function monitorRuleFiredEmail(opts: {
+  isUp: boolean;
+  statusCode: number | null;
+  responseTimeMs: number | null;
+  monitorUrl: string;
+  error: string | null | undefined;
+}): string {
+  return wrapEmail({
+    preheader: opts.isUp ? 'The monitor is responding.' : 'The monitor is not responding.',
+    heading: opts.isUp ? 'A monitor rule fired: service is up' : 'A monitor rule fired: service is down',
+    body: `<p style="margin:0 0 20px;">One of your monitor rules matched.</p>`,
+    details: [
+      { label: 'Status', value: opts.isUp ? 'Up' : 'Down' },
+      { label: 'Response code', value: opts.statusCode != null ? String(opts.statusCode) : 'none' },
+      { label: 'Response time', value: opts.responseTimeMs != null ? `${opts.responseTimeMs} ms` : 'none' },
+      ...(opts.error ? [{ label: 'Error', value: opts.error }] : []),
+    ],
+    detailsTone: opts.isUp ? 'good' : 'problem',
+    cta: { label: 'Open the monitor', url: opts.monitorUrl },
+    footerText: 'You received this because you are a contact for this monitor rule.',
+  });
+}
 
-        <tr>
-          <td style="padding:20px 36px 24px;border-top:1px solid #E8E5E0;background:#F7F6F3;">
-            <p style="margin:0;font-size:12px;color:#94A3B8;line-height:1.6;">${esc(footer)} &bull; <a href="${url}" style="color:#94A3B8;text-decoration:underline;">Open dashboard</a></p>
-          </td>
-        </tr>
-
-      </table>
-    </td></tr>
-  </table>
-</body>
-</html>`;
+export function escalationEmail(opts: { subject: string; text: string; announcementUrl: string }): string {
+  return wrapEmail({
+    preheader: 'Some partners have not confirmed yet.',
+    heading: opts.subject,
+    body: textToHtml(opts.text),
+    cta: { label: 'See who has not confirmed', url: opts.announcementUrl },
+    footerText: 'You received this because you are an escalation contact for this announcement.',
+  });
 }
 
 export function deliveryFailureSummaryEmail(opts: {
@@ -108,7 +207,7 @@ export function deliveryFailureSummaryEmail(opts: {
 <p style="margin:0 0 16px;">Hi ${esc(opts.submitterName)},</p>
 <p style="margin:0 0 20px;">Your announcement <strong>"${esc(opts.announcementTitle)}"</strong> was delivered, but <strong>${opts.failedCount} of ${opts.totalCount} channels (${pct}%)</strong> reported delivery failures.</p>
 <p style="margin:0 0 20px;">Common causes include expired tokens, rate limits, or platform outages. Open the dashboard to review which channels failed and retry if needed.</p>`,
-    cta: { label: 'Review delivery status →', url: opts.dashboardUrl },
+    cta: { label: 'Review delivery status', url: opts.dashboardUrl },
     footerText: 'You received this because you sent this announcement.',
   });
 }

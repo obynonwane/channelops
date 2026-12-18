@@ -15,6 +15,7 @@ import {
   partners,
 } from '../db/index.js';
 import { webAppUrl } from '../lib/web-app-url.js';
+import { escalationEmail } from '../services/email-templates.js';
 import { emailConfigured, sendEmail } from '../services/mailer.js';
 import { orgIsReadOnly } from '../lib/read-only.js';
 
@@ -109,7 +110,7 @@ export async function processAckEscalation(): Promise<void> {
         to: contacts.map((c) => c.email),
         subject,
         text: body,
-        html: `<pre style="font-family:sans-serif;white-space:pre-wrap">${body}</pre>`,
+        html: escalationEmail({ subject, text: body, announcementUrl: `${appUrl}/announcements/${ann.id}` }),
       }).catch(() => null);
       emailSent = emailResult !== null;
     }

@@ -22,7 +22,7 @@ import { tellPayerAndAdmins } from '../lib/held-sends.js';
 import { pollDiscordReactions } from '../senders/discord.js';
 import { sendEmail } from '../services/mailer.js';
 import { chargeMessage, NotEnoughCredits, refundMessage } from '../lib/credit-spend.js';
-import { ackOverdueEmail } from '../lib/email-templates.js';
+import { ackOverdueEmail } from '../services/email-templates.js';
 import { webAppUrl } from '../lib/web-app-url.js';
 
 async function markAcknowledged(
@@ -267,7 +267,7 @@ export async function processAckPoll(): Promise<void> {
           ackUrl: `${appUrl}/ack/${ack.ackToken}`,
           extendUrl: `${appUrl}/ack/extend?token=${ack.ackToken}`,
         }),
-        text: `Reminder: your acknowledgment is overdue for "${ann.title}".\n\nConfirm: ${appUrl}/ack/${ack.ackToken}\nRequest extension: ${appUrl}/ack/extend?token=${ack.ackToken}`,
+        text: `Reminder: your confirmation is overdue for "${ann.title}".\n\nConfirm: ${appUrl}/ack/${ack.ackToken}\nRequest an extension: ${appUrl}/ack/extend?token=${ack.ackToken}`,
       })
         .then(() => true)
         .catch(() => false);

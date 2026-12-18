@@ -13,6 +13,7 @@ import {
   partners,
 } from '../db/index.js';
 import { webAppUrl } from '../lib/web-app-url.js';
+import { monitorRuleFiredEmail } from '../services/email-templates.js';
 import { emailConfigured, sendEmail } from '../services/mailer.js';
 
 type CheckResult = {
@@ -113,7 +114,13 @@ async function fireDestination(
     await sendEmail({
       to: cfg['to'],
       subject: cfg['subject'] ?? `Monitor alert — rule fired`,
-      html: `<p>Monitor rule fired. Status: ${result.isUp ? 'up' : 'DOWN'}, code: ${result.statusCode ?? '—'}, ${result.responseTimeMs ?? '—'}ms. Monitor: ${monitorUrl}</p>${result.error ? `<p>Error: ${result.error}</p>` : ''}`,
+      html: monitorRuleFiredEmail({
+        isUp: result.isUp,
+        statusCode: result.statusCode ?? null,
+        responseTimeMs: result.responseTimeMs ?? null,
+        monitorUrl,
+        error: result.error,
+      }),
     });
     return;
   }

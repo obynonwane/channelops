@@ -6,6 +6,7 @@ import { and, eq, lte, sql } from 'drizzle-orm';
 import { createDb, scheduledReports, announcements, deliveryLog, spaces } from '../db/index.js';
 import { sendEmail } from '../services/mailer.js';
 import { webAppUrl } from '../lib/web-app-url.js';
+import { scheduledReportEmail } from '../services/email-templates.js';
 
 function nextSendAt(frequency: string): Date {
   const now = new Date();
@@ -35,6 +36,39 @@ function toCsv(rows: Record<string, unknown>[]): string {
     ),
   ];
   return lines.join('\n');
+}
+
+async function sendReportEmail(opts: {
+  to: string;
+  reportName: string;
+  frequency: 'weekly' | 'monthly';
+  periodStart: Date;
+  now: Date;
+  csv: string;
+  appUrl: string;
+  fromEmail: string;
+}): Promise<void> {
+  const day = opts.now.toISOString().slice(0, 10);
+  await sendEmail({
+    to: opts.to,
+    subject: `${opts.reportName} — ${opts.frequency} delivery report`,
+    html: scheduledReportEmail({
+      reportName: opts.reportName,
+      frequency: opts.frequency,
+      periodStart: opts.periodStart.toISOString().slice(0, 10),
+      periodEnd: day,
+      analyticsUrl: `${opts.appUrl}/analytics`,
+    }),
+    text: `Your ${opts.frequency} delivery report for ${opts.reportName} is attached.\n\nView full analytics: ${opts.appUrl}/analytics`,
+    from: opts.fromEmail,
+    attachments: [
+      {
+        filename: `${opts.reportName.replace(/[^a-z0-9]/gi, '_')}_${day}.csv`,
+        content: Buffer.from(opts.csv).toString('base64'),
+        content_type: 'text/csv',
+      },
+    ],
+  }).catch((err) => console.error('[scheduled-reports] email failed', err));
 }
 
 export async function processScheduledReports(): Promise<void> {
@@ -98,26 +132,19 @@ export async function processScheduledReports(): Promise<void> {
 
       const csv = toCsv(csvRows);
       const periodLabel = report.frequency === 'weekly' ? 'weekly' : 'monthly';
-      const subject = `${report.name} — ${periodLabel} delivery report`;
 
       const recipients = (report.recipientEmails as string[]) ?? [];
       for (const email of recipients) {
-        await sendEmail({
+        await sendReportEmail({
           to: email,
-          subject,
-          html: `<p>Your ${periodLabel} delivery report for <strong>${report.name}</strong> is attached.</p>
-<p>Period: ${periodStart.toISOString().slice(0, 10)} to ${now.toISOString().slice(0, 10)}</p>
-<p><a href="${appUrl}/analytics">View full analytics →</a></p>`,
-          text: `Your ${periodLabel} delivery report for ${report.name} is attached.\n\nView full analytics: ${appUrl}/analytics`,
-          from: fromEmail,
-          attachments: [
-            {
-              filename: `${report.name.replace(/[^a-z0-9]/gi, '_')}_${now.toISOString().slice(0, 10)}.csv`,
-              content: Buffer.from(csv).toString('base64'),
-              content_type: 'text/csv',
-            },
-          ],
-        }).catch((err) => console.error('[scheduled-reports] email failed', err));
+          reportName: report.name,
+          frequency: periodLabel,
+          periodStart,
+          now,
+          csv,
+          appUrl,
+          fromEmail,
+        });
       }
 
       // Update last_sent_at and calculate next send

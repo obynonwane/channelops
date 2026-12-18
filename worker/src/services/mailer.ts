@@ -19,6 +19,7 @@
  */
 
 import nodemailer from 'nodemailer';
+import { withBrandedLayout } from './email-layout.js';
 
 export interface EmailAttachment {
   filename: string;
@@ -31,6 +32,8 @@ export interface EmailPayload {
   subject: string;
   html?: string;
   text?: string;
+  /** Send the text as a plain message with no branded layout, for a person-to-person message. */
+  plain?: boolean;
   from?: string;
   fromName?: string;
   headers?: Record<string, string>;
@@ -213,7 +216,9 @@ export function emailConfigured(): boolean {
   return resolveProvider() !== 'resend' || Boolean(process.env['RESEND_API_KEY']);
 }
 
-export async function sendEmail(payload: EmailPayload, apiKeyOverride?: string): Promise<string> {
+export async function sendEmail(unbranded: EmailPayload, apiKeyOverride?: string): Promise<string> {
+  const html = unbranded.plain ? undefined : withBrandedLayout(unbranded);
+  const payload: EmailPayload = html ? { ...unbranded, html } : unbranded;
   const provider = resolveProvider();
   if (provider === 'smtp') return sendViaSmtpOrConsole(payload);
   if (provider === 'mailtrap') return sendViaMailtrap(payload);

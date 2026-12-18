@@ -38,6 +38,7 @@ import {
 import { sendPushToOrg } from '../lib/push-notify.js';
 import { webAppUrl } from '../lib/web-url.js';
 import { emailConfigured, sendEmail } from './mailer.js';
+import { urgentApprovalEmail } from './email-templates.js';
 
 async function notifyAdminsUrgent(db: Db, orgId: string, announcementId: string, title: string) {
   if (!emailConfigured()) return;
@@ -54,9 +55,11 @@ async function notifyAdminsUrgent(db: Db, orgId: string, announcementId: string,
       sendEmail({
         to: t.email,
         subject: `🚨 URGENT approval needed — "${title}"`,
-        html: `<p>Hi ${t.name},</p>
-<p>An urgent announcement <strong>"${title}"</strong> is waiting for your immediate approval.</p>
-<p><a href="${appUrl}/announcements/${announcementId}">Review and approve now →</a></p>`,
+        html: urgentApprovalEmail({
+          adminName: t.name,
+          announcementTitle: title,
+          announcementUrl: `${appUrl}/announcements/${announcementId}`,
+        }),
       }).catch(() => {
         /* non-fatal */
       }),

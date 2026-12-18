@@ -26,6 +26,7 @@ import { getPlatformConnectionsByOrg, getPlatformConnection } from '../../reposi
 import type { HonoEnv } from '../../hono-types.js';
 import { webAppUrl } from '../../lib/web-url.js';
 import { emailConfigured, sendEmail } from '../../services/mailer.js';
+import { slackInstallRequestEmail } from '../../services/email-templates.js';
 import { consumeOAuthState, generateOAuthState } from '../../lib/oauth-state.js';
 import { decryptSecret } from '../../lib/secrets.js';
 import { publicConnection } from '../../lib/public-connection.js';
@@ -210,7 +211,7 @@ slackRoute.post(
     await sendEmail({
       to: adminEmail,
       subject: `${senderName} wants to connect ChannelOps to ${workspaceName ?? 'your Slack workspace'}`,
-      html: `<p>Hi,</p><p><strong>${senderName}</strong> is requesting you install the ChannelOps app in${workspaceName ? ` <strong>${workspaceName}</strong>` : ' your Slack workspace'}.</p><p><a href="${installUrl}" style="background:#C84000;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none;display:inline-block">Install ChannelOps for Slack →</a></p><p>Only a Slack workspace admin can complete this step.</p>`,
+      html: slackInstallRequestEmail({ senderName, workspaceName, installUrl }),
     }).catch(() => {
       /* non-fatal */
     });
