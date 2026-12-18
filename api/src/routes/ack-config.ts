@@ -147,7 +147,7 @@ ackConfigRoute.get('/:id/ack-export', async (c) => {
   const acks = await listAcksForExport(db, announcementId);
   // Load partner names
   const partnerIds = [...new Set(acks.map((a) => a.partnerId).filter(Boolean))] as string[];
-  const partnerRows = partnerIds.length > 0 ? await listPartnerNamesByIds(db, partnerIds) : [];
+  const partnerRows = partnerIds.length > 0 ? await listPartnerNamesByIds(db, orgId, partnerIds) : [];
   const partnerMap = Object.fromEntries(partnerRows.map((p) => [p.id, p.name]));
 
   const headers = ['partner_id', 'partner_name', 'status', 'acknowledged_at', 'platform', 'nudge_count', 'created_at'];

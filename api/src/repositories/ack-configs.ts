@@ -94,6 +94,9 @@ export async function listAcksForExport(db: Db, announcementId: string) {
 }
 
 /** Names for partner ids that came from an organisation's own confirmations. */
-export async function listPartnerNamesByIds(db: Db, partnerIds: string[]) {
-  return db.select({ id: partners.id, name: partners.name }).from(partners).where(inArray(partners.id, partnerIds));
+export async function listPartnerNamesByIds(db: Db, orgId: string, partnerIds: string[]) {
+  return db
+    .select({ id: partners.id, name: partners.name })
+    .from(partners)
+    .where(and(eq(partners.orgId, orgId), inArray(partners.id, partnerIds)));
 }

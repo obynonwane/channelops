@@ -96,12 +96,6 @@ export async function getChannelsByOrg(db: Db, orgId: string) {
   return rows.map(({ channel, ...health }) => ({ ...channel, ...withHealth(health) }));
 }
 
-export async function getChannelsByPlatformConnection(db: Db, platformConnectionId: string) {
-  return db.query.channels.findMany({
-    where: eq(channels.platformConnectionId, platformConnectionId),
-  });
-}
-
 export async function upsertChannelHealth(db: Db, channelId: string, status: string) {
   await db
     .insert(channelHealth)
