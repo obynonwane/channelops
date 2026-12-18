@@ -33,6 +33,40 @@ describe('development email goes to Mailpit', () => {
   });
 });
 
+describe('empty settings, as copied from .env.example', () => {
+  it('treats an empty host and port as unset and sends to Mailpit', async () => {
+    vi.stubEnv('NODE_ENV', 'development');
+    vi.stubEnv('EMAIL_PROVIDER', '');
+    vi.stubEnv('DEV_SMTP_HOST', '');
+    vi.stubEnv('DEV_SMTP_PORT', '');
+    await sendEmail({ to: 'a@example.com', subject: 's', text: 't' });
+    const options = createTransport.mock.calls[0]![0] as Record<string, unknown>;
+    expect(options['host']).toBe('localhost');
+    expect(options['port']).toBe(1025);
+  });
+
+  it('does not use SMTP in tests when no host is set', async () => {
+    vi.stubEnv('NODE_ENV', 'test');
+    vi.stubEnv('EMAIL_PROVIDER', '');
+    vi.stubEnv('DEV_SMTP_HOST', '');
+    vi.stubEnv('MAILTRAP_API_TOKEN', '');
+    await sendEmail({ to: 'a@example.com', subject: 's', text: 't' });
+    expect(createTransport).not.toHaveBeenCalled();
+  });
+
+  it('keeps Mailtrap REST in development when only its token is set', async () => {
+    vi.stubEnv('NODE_ENV', 'development');
+    vi.stubEnv('EMAIL_PROVIDER', '');
+    vi.stubEnv('DEV_SMTP_HOST', '');
+    vi.stubEnv('MAILTRAP_API_TOKEN', 'token');
+    vi.stubEnv('MAILTRAP_INBOX_ID', '1');
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ message_ids: ['m1'] }) }));
+    await sendEmail({ to: 'a@example.com', subject: 's', text: 't' });
+    expect(createTransport).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+});
+
 describe('SMTP transport for a capture server such as Mailpit', () => {
   it('sends without credentials when none are set', async () => {
     await sendEmail({ to: 'a@example.com', subject: 's', text: 't' });

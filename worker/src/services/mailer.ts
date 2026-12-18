@@ -1,7 +1,7 @@
 /**
  * Unified email sender (worker copy — mirrors api/src/services/mailer.ts).
  *
- * EMAIL_PROVIDER controls which backend is used. Outside production every email goes to a capture server (Mailpit by default):
+ * EMAIL_PROVIDER controls which backend is used. Outside production, email goes to a capture server (Mailpit by default; stdout in tests):
  *   resend    → Resend REST API (production)
  *   smtp      → SMTP via nodemailer (dev — uses DEV_SMTP_* vars)
  *   mailtrap  → MailTrap sandbox REST API (legacy dev)
@@ -9,7 +9,7 @@
  * Auto-detection (EMAIL_PROVIDER unset):
  *   production              → resend
  *   dev                     → smtp: DEV_SMTP_HOST, or Mailpit on localhost:1025 when unset
- *   test                    → stdout, unless DEV_SMTP_HOST is set
+ *   test, or dev with only MAILTRAP_API_TOKEN set → mailtrap (stdout if no token), unless DEV_SMTP_HOST is set
  *
  * Required env vars:
  *   Resend:  RESEND_API_KEY, EMAIL_FROM
@@ -36,17 +36,19 @@ export interface EmailPayload {
   attachments?: EmailAttachment[];
 }
 
+const smtpHost = (): string | undefined => process.env['DEV_SMTP_HOST']?.trim() || undefined;
+
 function resolveProvider(): 'resend' | 'smtp' | 'mailtrap' {
   const explicit = process.env['EMAIL_PROVIDER'];
   if (explicit === 'resend' || explicit === 'smtp' || explicit === 'mailtrap') return explicit;
   if (process.env['NODE_ENV'] === 'production') return 'resend';
-  if (process.env['NODE_ENV'] === 'test' && !process.env['DEV_SMTP_HOST']) return 'mailtrap';
+  if (!smtpHost() && (process.env['NODE_ENV'] === 'test' || process.env['MAILTRAP_API_TOKEN'])) return 'mailtrap';
   return 'smtp';
 }
 
 async function sendViaSmtp(payload: EmailPayload): Promise<string> {
-  const host = process.env['DEV_SMTP_HOST'] ?? 'localhost';
-  const port = parseInt(process.env['DEV_SMTP_PORT'] ?? (process.env['DEV_SMTP_HOST'] ? '587' : '1025'), 10);
+  const host = smtpHost() ?? 'localhost';
+  const port = parseInt(process.env['DEV_SMTP_PORT']?.trim() || (smtpHost() ? '587' : '1025'), 10);
   const user = process.env['DEV_SMTP_USERNAME'];
   const pass = process.env['DEV_SMTP_PASSWORD'];
 
