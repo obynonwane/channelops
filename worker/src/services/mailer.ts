@@ -3,6 +3,7 @@
  *
  * EMAIL_PROVIDER controls which backend is used. Outside production, email goes to a capture server (Mailpit by default; stdout in tests):
  *   resend    → Resend REST API (production)
+ *   mailpit   → Mailpit on localhost:1025 (dev default; same as smtp with DEV_SMTP_HOST empty)
  *   smtp      → SMTP via nodemailer (dev — uses DEV_SMTP_* vars)
  *   mailtrap  → MailTrap sandbox REST API (legacy dev)
  *
@@ -40,6 +41,7 @@ const smtpHost = (): string | undefined => process.env['DEV_SMTP_HOST']?.trim() 
 
 function resolveProvider(): 'resend' | 'smtp' | 'mailtrap' {
   const explicit = process.env['EMAIL_PROVIDER'];
+  if (explicit === 'mailpit') return 'smtp';
   if (explicit === 'resend' || explicit === 'smtp' || explicit === 'mailtrap') return explicit;
   if (process.env['NODE_ENV'] === 'production') return 'resend';
   if (!smtpHost() && (process.env['NODE_ENV'] === 'test' || process.env['MAILTRAP_API_TOKEN'])) return 'mailtrap';
@@ -169,7 +171,8 @@ function logToConsole(payload: EmailPayload): string {
 
 /** Without any SMTP setting, a refused connection to the default Mailpit address must not break the request. */
 async function sendViaSmtpOrConsole(payload: EmailPayload): Promise<string> {
-  const usingDefaultMailpit = !smtpHost() && !process.env['EMAIL_PROVIDER'];
+  const chosen = process.env['EMAIL_PROVIDER'];
+  const usingDefaultMailpit = !smtpHost() && (!chosen || chosen === 'mailpit');
   try {
     return await sendViaSmtp(payload);
   } catch (err) {
@@ -180,7 +183,7 @@ async function sendViaSmtpOrConsole(payload: EmailPayload): Promise<string> {
 
 export async function sendEmail(payload: EmailPayload, apiKeyOverride?: string): Promise<string> {
   const provider = resolveProvider();
-  if (provider === 'smtp') return sendViaSmtp(payload);
+  if (provider === 'smtp') return sendViaSmtpOrConsole(payload);
   if (provider === 'mailtrap') return sendViaMailtrap(payload);
   return sendViaResend(payload, apiKeyOverride);
 }

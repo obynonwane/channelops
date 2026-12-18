@@ -81,6 +81,16 @@ describe('empty settings, as copied from .env.example', () => {
   });
 });
 
+describe('EMAIL_PROVIDER=mailpit', () => {
+  it('sends to Mailpit even when NODE_ENV is test', async () => {
+    vi.stubEnv('NODE_ENV', 'test');
+    vi.stubEnv('EMAIL_PROVIDER', 'mailpit');
+    vi.stubEnv('DEV_SMTP_HOST', '');
+    await sendEmail({ to: 'a@example.com', subject: 's', text: 't' });
+    expect((createTransport.mock.calls[0]![0] as Record<string, unknown>)['port']).toBe(1025);
+  });
+});
+
 describe('SMTP transport for a capture server such as Mailpit', () => {
   it('sends without credentials when none are set', async () => {
     await sendEmail({ to: 'a@example.com', subject: 's', text: 't' });
