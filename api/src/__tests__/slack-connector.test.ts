@@ -60,9 +60,19 @@ describe('buildSlackInstallUrl', () => {
   });
 
   it('asks for the scopes the sender needs to attach files and to join a public channel', () => {
-    const url = buildSlackInstallUrl('s');
-    expect(url).toContain('files%3Awrite');
-    expect(url).toContain('channels%3Ajoin');
+    const scope = new URL(buildSlackInstallUrl('s')).searchParams.get('scope');
+    expect(scope?.split(',').sort()).toEqual(
+      [
+        'channels:join',
+        'channels:read',
+        'chat:write',
+        'chat:write.customize',
+        'chat:write.public',
+        'files:write',
+        'groups:read',
+        'users:read',
+      ].sort(),
+    );
   });
 });
 
