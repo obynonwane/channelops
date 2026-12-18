@@ -40,7 +40,7 @@ vault_api_extra_env: {}
 #  SLACK_SIGNING_SECRET: ""
 #  TELEGRAM_BOT_TOKEN: ""        # shared bot only; also in vault_worker_extra_env
 #  TELEGRAM_WEBHOOK_SECRET: ""   # shared bot only: openssl rand -hex 32
-#  ADMIN_API_KEY: ""
+#  ADMIN_API_KEY: ""             # unlocks the admin API: set only for the Telegram setup-webhook call, then remove
 # worker only (e.g. LINEAR_API_KEY, TEAMS_*, GOOGLE_CHAT_* used by senders)
 vault_worker_extra_env: {}
 #  TELEGRAM_BOT_TOKEN: ""        # same value as in vault_api_extra_env (shared bot only)
