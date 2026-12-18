@@ -210,6 +210,17 @@ BEGIN
     REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM channelops_app;
     REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM channelops_app;
     REVOKE USAGE ON SCHEMA public FROM channelops_app;
+    REVOKE channelops_app FROM current_user;
+  END IF;
+EXCEPTION WHEN insufficient_privilege THEN
+  RAISE NOTICE 'channelops_app keeps its grants: this account may not revoke them.';
+END $$;
+
+-- A role belongs to the whole database cluster, so it cannot be dropped while it still has grants in another database.
+-- That is a separate step so that failing here does not undo the revokes above.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'channelops_app') THEN
     DROP ROLE channelops_app;
   END IF;
 EXCEPTION WHEN insufficient_privilege OR dependent_objects_still_exist THEN
