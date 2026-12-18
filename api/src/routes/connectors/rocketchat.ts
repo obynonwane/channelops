@@ -59,7 +59,7 @@ rocketchatRoute.get('/connections', orgContext, async (c) => {
 rocketchatRoute.delete('/connections/:id', orgContext, requireConnectorAdmin, disconnectHandler('rocketchat'));
 
 // Existing connections made before webhook secrets, or a leaked secret: issue a new one. It is returned this once.
-rocketchatRoute.post('/connections/:id/webhook-secret', orgContext, async (c) => {
+rocketchatRoute.post('/connections/:id/webhook-secret', orgContext, requireConnectorAdmin, async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
   const connection = await getPlatformConnection(db, c.req.param('id'), orgId);

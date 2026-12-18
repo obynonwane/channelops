@@ -58,7 +58,7 @@ mattermostRoute.get('/connections', orgContext, async (c) => {
 mattermostRoute.delete('/connections/:id', orgContext, requireConnectorAdmin, disconnectHandler('mattermost'));
 
 // Existing connections made before webhook secrets, or a leaked secret: issue a new one. It is returned this once.
-mattermostRoute.post('/connections/:id/webhook-secret', orgContext, async (c) => {
+mattermostRoute.post('/connections/:id/webhook-secret', orgContext, requireConnectorAdmin, async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
   const connection = await getPlatformConnection(db, c.req.param('id'), orgId);
