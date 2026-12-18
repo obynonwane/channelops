@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { orgContext } from '../middleware/org-context.js';
-import { getDb } from '../database.js';
+import { getDb, getOwnerDb } from '../database.js';
 import { countChannelsByEnv } from '../repositories/channels.js';
 import { completeOrgSetup, getOnboardingCompletedAt } from '../repositories/orgs.js';
 import { countUsersInOrg, hasUserWithEmailDomainInOtherOrgsAcrossOrgs } from '../repositories/users.js';
@@ -72,7 +72,7 @@ onboardingRoute.get('/check-domain', async (c) => {
   const db = getDb();
 
   // Find any other org that has at least one user with this email domain
-  const conflict = await hasUserWithEmailDomainInOtherOrgsAcrossOrgs(db, orgId, domain);
+  const conflict = await hasUserWithEmailDomainInOtherOrgsAcrossOrgs(getOwnerDb(), orgId, domain);
 
   return c.json({ conflict, domain });
 });

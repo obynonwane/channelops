@@ -17,8 +17,9 @@ export async function listAppliedMigrationVersions(db: Db): Promise<string[]> {
 /** Whether the role the api switches to under TENANT_RLS exists, may be assumed by this connection and can read the org tables. */
 export async function tenantRoleReady(db: Db): Promise<boolean> {
   const rows = await db.execute<{ ok: boolean }>(sql`
-    select exists (select 1 from pg_roles where rolname = 'channelops_app')
+    select exists (select 1 from pg_roles where rolname = 'channelops_app' and not rolbypassrls)
       and pg_has_role(current_user, 'channelops_app', 'member')
-      and has_table_privilege('channelops_app', 'announcements', 'SELECT') as ok`);
+      and has_table_privilege('channelops_app', 'announcements', 'SELECT,INSERT,UPDATE,DELETE')
+      and (select relrowsecurity from pg_class where oid = 'public.announcements'::regclass) as ok`);
   return Array.from(rows)[0]?.ok === true;
 }

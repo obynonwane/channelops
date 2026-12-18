@@ -26,6 +26,6 @@ let _tenantDb: Db | undefined;
 export function getTenantPoolDb(): Db {
   const url = process.env['DATABASE_URL'];
   if (!url) throw new Error('DATABASE_URL is required');
-  if (!_tenantDb) _tenantDb = createDb(url);
+  if (!_tenantDb) _tenantDb = createDb(url, Number(process.env['TENANT_POOL_MAX']) || undefined);
   return _tenantDb;
 }

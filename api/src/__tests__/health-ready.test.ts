@@ -82,7 +82,6 @@ describe('GET /health/ready with TENANT_RLS=on', () => {
     const { status, body } = await get(deps({ tenantRoleReady: async () => true }));
     expect(status).toBe(200);
     expect(body['checks']).toMatchObject({ tenantIsolation: 'ok' });
-    vi.unstubAllEnvs();
   });
 
   it('is not ready when the role is missing or has no grants', async () => {
@@ -90,14 +89,12 @@ describe('GET /health/ready with TENANT_RLS=on', () => {
     const { status, body } = await get(deps({ tenantRoleReady: async () => false }));
     expect(status).toBe(503);
     expect(body['checks']).toMatchObject({ tenantIsolation: 'fail' });
-    vi.unstubAllEnvs();
   });
 
   it('is not ready when the check cannot be run', async () => {
     vi.stubEnv('TENANT_RLS', 'on');
     const { status } = await get(deps({ tenantRoleReady: async () => Promise.reject(new Error('down')) }));
     expect(status).toBe(503);
-    vi.unstubAllEnvs();
   });
 
   it('does not look at the role while the switch is off', async () => {

@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { resolveTxt } from 'node:dns/promises';
-import { getDb } from '../database.js';
+import { getDb, getOwnerDb } from '../database.js';
 import {
   clearOrgCustomDomain,
   clearOrgEmailDomain,
@@ -66,8 +66,8 @@ function nameLogoAndSenderUpdates(body: {
   return updates;
 }
 
-async function domainClaimedByAnother(db: ReturnType<typeof getDb>, orgId: string, domain: string) {
-  const claimedBy = await findOrgByCustomDomainAcrossOrgs(db, domain);
+async function domainClaimedByAnother(orgId: string, domain: string) {
+  const claimedBy = await findOrgByCustomDomainAcrossOrgs(getOwnerDb(), domain);
   return !!claimedBy && claimedBy.id !== orgId && claimedBy.customDomainVerified;
 }
 
@@ -84,7 +84,7 @@ brandingRoute.patch('/', requireBrandingEditAccess, zValidator('json', patchSche
     } catch (err) {
       return c.json({ error: err instanceof Error ? err.message : 'Plan limit exceeded' }, 402);
     }
-    if (body.customDomain && (await domainClaimedByAnother(db, orgId, body.customDomain))) {
+    if (body.customDomain && (await domainClaimedByAnother(orgId, body.customDomain))) {
       return c.json({ error: 'That domain is already used by another organisation' }, 409);
     }
     updates['customDomain'] = body.customDomain;

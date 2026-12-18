@@ -10,6 +10,9 @@ interface Scope {
 
 const scopes = new AsyncLocalStorage<Scope>();
 
+/** Thrown inside the request transaction to roll it back after the handler failed; the error response is already set. */
+export class RequestFailed extends Error {}
+
 export const tenantRlsEnabled = (): boolean => process.env['TENANT_RLS'] === 'on';
 
 /** The current request's transaction, only while it is open: work left running after the response uses the owner connection. */

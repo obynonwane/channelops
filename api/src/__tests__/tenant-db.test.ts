@@ -3,10 +3,10 @@
  */
 
 import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest';
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { partners } from '../db/index.js';
-import { requestScopedDb, runAsOrg } from '../lib/tenant-db.js';
+import { orgs, partners } from '../db/index.js';
+import { RequestFailed, requestScopedDb, runAsOrg } from '../lib/tenant-db.js';
 import { createTestPartner, removeTestOrg, signUpTestOrg, type TestOrg } from './helpers/test-org.js';
 
 vi.mock('../queues.js', () => ({
@@ -77,6 +77,38 @@ describe('runAsOrg', () => {
       expect(row?.o).toBeNull();
       expect(row?.r).not.toBe('channelops_app');
     }
+  });
+});
+
+describe('runAsOrg when the request fails', () => {
+  it('rolls back what the request wrote', async () => {
+    const name = `rolled-back-${Date.now()}`;
+    await expect(
+      runAsOrg(getDb(), a.orgId, async () => {
+        await getDb().insert(partners).values({ orgId: a.orgId, spaceId: a.spaceId, name });
+        throw new RequestFailed();
+      }),
+    ).rejects.toBeInstanceOf(RequestFailed);
+    const rows = await getDb().select({ id: partners.id }).from(partners).where(eq(partners.name, name));
+    expect(rows).toHaveLength(0);
+  });
+});
+
+describe('lookups across organisations with TENANT_RLS=on', () => {
+  it('still see the other organisations when asking whether an email domain is in use', async () => {
+    vi.stubEnv('TENANT_RLS', 'on');
+    const res = await a.call('GET', '/api/onboarding/check-domain?email=someone@example.com');
+    expect(((await res.json()) as { conflict: boolean }).conflict).toBe(true);
+  });
+
+  it('still see the other organisations when a custom domain is claimed', async () => {
+    vi.stubEnv('TENANT_RLS', 'on');
+    const domain = `claimed-${Date.now()}.example.com`;
+    await getDb().update(orgs).set({ customDomain: domain, customDomainVerified: true }).where(eq(orgs.id, a.orgId));
+    await getDb().update(orgs).set({ plan: 'enterprise' }).where(eq(orgs.id, b.orgId));
+    const res = await b.call('PATCH', '/api/branding', { customDomain: domain });
+    expect(res.status).toBe(409);
+    await getDb().update(orgs).set({ customDomain: null, customDomainVerified: false }).where(eq(orgs.id, a.orgId));
   });
 });
 
