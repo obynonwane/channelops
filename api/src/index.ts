@@ -4,7 +4,7 @@ import { app, setRateLimits } from './app.js';
 import { getSystemSetting } from './db/lib/system-settings.js';
 import { validateAiConfig } from './lib/ai-models.js';
 import { registerConfiguredProviders } from './services/payments/index.js';
-import { registerSharedWebhookOnStart } from './services/telegram-connector.js';
+import { registerSharedWebhookOnStart } from './services/telegram-shared-webhook.js';
 import { apiPublicUrl } from './lib/public-url.js';
 
 async function start(): Promise<void> {

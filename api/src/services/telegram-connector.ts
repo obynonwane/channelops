@@ -87,25 +87,9 @@ export async function registerSharedWebhook(apiBaseUrl: string): Promise<void> {
 
 /**
  * Registers the shared bot's webhook at start so every deploy points Telegram at the current address and secret.
- * Does nothing unless the shared bot is configured and the address is https, which Telegram requires.
+ * Telegram keeps one webhook per bot, so only a production build registers it, and each environment needs its own bot.
  * Never throws: a Telegram outage must not stop the API from starting.
  */
-export async function registerSharedWebhookOnStart(apiBaseUrl: string): Promise<'registered' | 'skipped' | 'failed'> {
-  if (!process.env['TELEGRAM_BOT_TOKEN'] || !process.env['TELEGRAM_WEBHOOK_SECRET']) return 'skipped';
-  if (!apiBaseUrl.startsWith('https://')) return 'skipped';
-  try {
-    await registerSharedWebhook(apiBaseUrl.replace(/\/+$/, ''));
-    console.log('[telegram] shared bot webhook registered');
-    return 'registered';
-  } catch (err) {
-    console.error(
-      '[telegram] could not register the shared bot webhook:',
-      err instanceof Error ? err.message : 'unknown error',
-    );
-    return 'failed';
-  }
-}
-
 // ─── invite sessions (in-memory, 24-hour TTL per PRD) ────────────────────────
 
 interface InviteSession {

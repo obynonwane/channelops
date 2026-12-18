@@ -31,7 +31,6 @@ import {
   handleConnectWithoutCode,
   addTelegramChannel,
   getOrCreateTelegramConnection,
-  telegramApi,
   setTelegramBotBranding,
   connectCustomBot,
   getCustomBotForWebhook,
@@ -40,11 +39,9 @@ import {
   publicConnectionMeta,
   readTelegramMessage,
   disconnectOwnBot,
-  WEBHOOK_UPDATES,
 } from '../../services/telegram-connector.js';
 import { handleOwnBotUpdate, handleTelegramCallbackQuery } from '../../services/telegram-ack.js';
 import type { HonoEnv } from '../../hono-types.js';
-import { apiPublicUrl } from '../../lib/public-url.js';
 
 /** Logs the message only: a database error can carry the query's parameters, which include confirmation tokens. */
 function logFailure(what: string, err: unknown): void {
@@ -52,8 +49,6 @@ function logFailure(what: string, err: unknown): void {
 }
 
 export const telegramRoute = new Hono<HonoEnv>();
-
-const API_BASE = apiPublicUrl();
 
 // ── GET /connections — list org's Telegram channels ──────────────────────────
 telegramRoute.get('/connections', orgContext, async (c) => {

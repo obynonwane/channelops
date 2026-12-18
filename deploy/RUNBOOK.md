@@ -434,7 +434,8 @@ A customer's own Telegram bot needs none of the Telegram variables: its token is
    this only to groups the bot joins afterwards: remove and re-add the bot in groups it joined before.
 3. Shared bot only: put the token in both vault blocks as `TELEGRAM_BOT_TOKEN` and make the webhook secret with
    `openssl rand -hex 32`, stored as `TELEGRAM_WEBHOOK_SECRET`. Run the Ansible command. The API registers the webhook with Telegram
-   by itself each time it starts, so a changed secret, token or domain needs only a restart. The API log says
+   by itself each time it starts, so a changed secret, token or domain needs only a restart. Telegram keeps one webhook per bot:
+   use a separate bot for staging or any other environment, never the production token. The API log says
    `[telegram] shared bot webhook registered`, and `GET /api/connectors/telegram/bot-info` (signed in) shows the bot's username when
    the token works.
 4. Own bot: in ChannelOps open **Settings**, **Integrations**, **Telegram** and paste the bot token. No server variable is needed;

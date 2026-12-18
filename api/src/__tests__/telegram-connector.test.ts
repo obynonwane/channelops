@@ -30,8 +30,8 @@ import {
   getSharedBotInfo,
   handleStartCommand,
   handleMyChatMember,
-  registerSharedWebhookOnStart,
 } from '../services/telegram-connector.js';
+import { registerSharedWebhookOnStart } from '../services/telegram-shared-webhook.js';
 import { upsertChannel } from '../repositories/channels.js';
 import type { Db } from '../db/index.js';
 
@@ -207,8 +207,9 @@ describe('handleMyChatMember', () => {
 describe('registerSharedWebhookOnStart', () => {
   beforeEach(() => {
     mockFetch.mockReset();
-    vi.stubEnv('TELEGRAM_BOT_TOKEN', 'tok');
+    vi.stubEnv('TELEGRAM_BOT_TOKEN', 'SECRET-BOT-TOKEN-123');
     vi.stubEnv('TELEGRAM_WEBHOOK_SECRET', 'sec');
+    vi.stubEnv('NODE_ENV', 'production');
   });
   afterEach(() => vi.unstubAllEnvs());
 
@@ -216,20 +217,22 @@ describe('registerSharedWebhookOnStart', () => {
     mockFetch.mockResolvedValue({ json: async () => ({ ok: true }) });
     expect(await registerSharedWebhookOnStart('https://api.example.com/')).toBe('registered');
     const [url, init] = mockFetch.mock.calls[0] as [string, { body: string }];
-    expect(url).toBe('https://api.telegram.org/bottok/setWebhook');
+    expect(url).toBe('https://api.telegram.org/botSECRET-BOT-TOKEN-123/setWebhook');
     const body = JSON.parse(init.body) as Record<string, unknown>;
     expect(body['url']).toBe('https://api.example.com/webhooks/telegram');
     expect(body['secret_token']).toBe('sec');
   });
 
-  it('does nothing without the bot token, the webhook secret or an https address', async () => {
+  it('does nothing outside production, without the bot token, the webhook secret or an https address', async () => {
     vi.stubEnv('TELEGRAM_BOT_TOKEN', '');
     expect(await registerSharedWebhookOnStart('https://api.example.com')).toBe('skipped');
-    vi.stubEnv('TELEGRAM_BOT_TOKEN', 'tok');
+    vi.stubEnv('TELEGRAM_BOT_TOKEN', 'SECRET-BOT-TOKEN-123');
     vi.stubEnv('TELEGRAM_WEBHOOK_SECRET', '');
     expect(await registerSharedWebhookOnStart('https://api.example.com')).toBe('skipped');
     vi.stubEnv('TELEGRAM_WEBHOOK_SECRET', 'sec');
     expect(await registerSharedWebhookOnStart('http://localhost:3001')).toBe('skipped');
+    vi.stubEnv('NODE_ENV', 'development');
+    expect(await registerSharedWebhookOnStart('https://api.example.com')).toBe('skipped');
     expect(mockFetch).not.toHaveBeenCalled();
   });
 
@@ -237,9 +240,11 @@ describe('registerSharedWebhookOnStart', () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     mockFetch.mockResolvedValue({ json: async () => ({ ok: false, description: 'Unauthorized' }) });
     expect(await registerSharedWebhookOnStart('https://api.example.com')).toBe('failed');
-    mockFetch.mockRejectedValue(new Error('network down'));
+    mockFetch.mockRejectedValue(
+      new Error('request to https://api.telegram.org/botSECRET-BOT-TOKEN-123/setWebhook failed'),
+    );
     expect(await registerSharedWebhookOnStart('https://api.example.com')).toBe('failed');
-    expect(JSON.stringify(log.mock.calls)).not.toContain('tok');
+    expect(JSON.stringify(log.mock.calls)).not.toContain('SECRET-BOT-TOKEN-123');
     log.mockRestore();
   });
 });
