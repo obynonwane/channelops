@@ -81,6 +81,37 @@ describe('empty settings, as copied from .env.example', () => {
   });
 });
 
+describe('EMAIL_PROVIDER=mailpit overrides', () => {
+  beforeEach(() => vi.stubEnv('EMAIL_PROVIDER', 'mailpit'));
+
+  it('uses MAILPIT_SMTP_HOST and MAILPIT_SMTP_PORT when set', async () => {
+    vi.stubEnv('MAILPIT_SMTP_HOST', 'mailpit');
+    vi.stubEnv('MAILPIT_SMTP_PORT', '2025');
+    await sendEmail({ to: 'a@example.com', subject: 's', text: 't' });
+    const options = createTransport.mock.calls[0]![0] as Record<string, unknown>;
+    expect(options['host']).toBe('mailpit');
+    expect(options['port']).toBe(2025);
+  });
+
+  it('refuses a port that is not a number', async () => {
+    vi.stubEnv('MAILPIT_SMTP_PORT', 'abc');
+    await expect(sendEmail({ to: 'a@example.com', subject: 's', text: 't' })).rejects.toThrow(/not a valid port/);
+  });
+
+  it('does not hide a refused connection to a Mailpit that was named explicitly', async () => {
+    vi.stubEnv('MAILPIT_SMTP_HOST', 'mailpit');
+    sendMail.mockRejectedValueOnce(Object.assign(new Error('refused'), { code: 'ECONNREFUSED' }));
+    await expect(sendEmail({ to: 'a@example.com', subject: 's', text: 't' })).rejects.toThrow('refused');
+  });
+
+  it('logs to the console when the default local Mailpit refuses', async () => {
+    sendMail.mockRejectedValueOnce(Object.assign(new Error('refused'), { code: 'ECONNREFUSED' }));
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    await expect(sendEmail({ to: 'a@example.com', subject: 's', text: 't' })).resolves.toBe('dev-stdout');
+    log.mockRestore();
+  });
+});
+
 describe('EMAIL_PROVIDER=mailpit', () => {
   it('ignores DEV_SMTP_* settings left over from Mailtrap', async () => {
     vi.stubEnv('EMAIL_PROVIDER', 'mailpit');
