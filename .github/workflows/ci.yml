@@ -93,6 +93,9 @@ jobs:
         run: npx tsx src/db/migrate.ts up
       - name: Tests
         run: npm test
+      # The same suite with the database enforcing tenant isolation (ADR 0025), so a route that breaks under it fails here.
+      - name: Tests with database-enforced tenant isolation
+        run: TENANT_RLS=on npm test
 
   worker:
     name: worker (typecheck, tests)

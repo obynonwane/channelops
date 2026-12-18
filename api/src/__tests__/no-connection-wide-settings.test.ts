@@ -3,7 +3,8 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 
 const ROOTS = [path.resolve(__dirname, '..'), path.resolve(__dirname, '../../../worker/src')];
-const SETTING = /\bset_config\b|\bSET\s+(SESSION\s+|LOCAL\s+)?app\./i;
+const SETTING = /\bset_config\b|\bSET\s+(SESSION\s+|LOCAL\s+)?(app\.|ROLE\b)/i;
+const ALLOWED = path.resolve(__dirname, '../lib/tenant-db.ts');
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -15,8 +16,10 @@ function sourceFiles(dir: string): string[] {
 }
 
 describe('database settings', () => {
-  it('are never set by the api or the worker: isolation is in the queries, not the connection (ADR 0024)', () => {
-    const offenders = ROOTS.flatMap(sourceFiles).filter((file) => SETTING.test(readFileSync(file, 'utf8')));
+  it('are set only in tenant-db.ts, inside a transaction (ADR 0025); nowhere else in the api or the worker', () => {
+    const offenders = ROOTS.flatMap(sourceFiles).filter(
+      (file) => file !== ALLOWED && SETTING.test(readFileSync(file, 'utf8')),
+    );
     expect(offenders.map((f) => path.relative(path.resolve(__dirname, '../../..'), f))).toEqual([]);
   });
 });

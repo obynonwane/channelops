@@ -28,11 +28,14 @@ What made 0041's version unreliable, and what this decision must avoid:
 - **Session-mode pooling.** Ties the setting to the connection, which ADR 0024 found unreliable.
 
 ## Consequences
-- A request holds one database connection for its whole duration. Streaming routes (presence) must not run inside it.
+- The request transactions use their own connection pool, apart from the one the owner-only steps use, and the middleware reuses an open transaction when several routers on one path each apply it: otherwise requests holding a connection each wait for a second one and the pool deadlocks (found by running the isolation test with the switch on).
+- A handler that throws rolls the request's transaction back (the middleware throws after `next()` when Hono recorded an error), so a failed request leaves no partial writes. A response with a 5xx status that the handler returned itself still commits.
+- Steps that must see other organisations while a customer request is open (domain claims for SSO and custom domains, the onboarding domain check, whether a Slack workspace is shared before revoking its token) call `getOwnerDb()`; every `...AcrossOrgs` repository function reachable from a route behind `orgContext` needs that. Webhook, public-token and SCIM routes are not behind `orgContext` and already use the owner connection.
+- A request holds one database connection for its whole duration, including while it waits on a slow outside call; the pool is sized with `TENANT_POOL_MAX` and requests beyond it queue. Streaming routes (presence) return before their stream starts, so they do not hold it.
 - One failed statement aborts the request's transaction in Postgres, so code that catches a database error and keeps writing in the same request would fail. The full api suite runs with the switch on to find these before release.
 - Tables added later need a policy and the grants; a test fails if a table with an `org_id` column has no policy.
 - Staff, authentication and billing-event tables have no grant for `channelops_app`, so a customer request that touches one fails instead of reading it. `system_settings` and a few reference tables are readable (not writable) because customer routes read them.
-- With the switch on, the api checks at startup that the role exists, is granted to the connecting account and has grants, and refuses to start otherwise.
+- With the switch on, `GET /health/ready` also checks that the role exists, is granted to the connecting account and can read the org tables, and answers 503 otherwise, so a release that cannot enforce isolation never takes traffic (deploys gate on that route).
 - Rolling back: unset `TENANT_RLS`. Migration 0095's DOWN removes the policies and the role.
 
 ## Later changes

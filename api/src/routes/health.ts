@@ -1,6 +1,12 @@
 import { Hono } from 'hono';
-import { getDb } from '../database.js';
-import { migrationVersionsOnDisk, pingDatabase, listAppliedMigrationVersions } from '../repositories/health.js';
+import { getDb, getOwnerDb } from '../database.js';
+import {
+  migrationVersionsOnDisk,
+  pingDatabase,
+  listAppliedMigrationVersions,
+  tenantRoleReady,
+} from '../repositories/health.js';
+import { tenantRlsEnabled } from '../lib/tenant-db.js';
 import { announcementQueue } from '../queues.js';
 
 export const healthRoute = new Hono();
@@ -24,6 +30,8 @@ export interface ReadinessDeps {
   expectedMigrations(): string[];
   /** Resolves when Redis answers a command. */
   checkRedis(): Promise<void>;
+  /** Resolves true when the role that enforces tenant isolation is usable. Only asked while TENANT_RLS=on. */
+  tenantRoleReady?(): Promise<boolean>;
 }
 
 const CHECK_TIMEOUT_MS = 3000;
@@ -50,18 +58,38 @@ export const defaultReadinessDeps: ReadinessDeps = {
     // A real round trip to Redis (a cheap read on the announcements queue).
     await announcementQueue.getJobCounts('waiting');
   },
+  async tenantRoleReady() {
+    return tenantRoleReady(getOwnerDb());
+  },
 };
 
 type CheckResult = 'ok' | 'fail';
+
+function reportedChecks(checks: Record<string, CheckResult>): Record<string, CheckResult> {
+  if (tenantRlsEnabled()) return checks;
+  const { tenantIsolation: _unused, ...rest } = checks;
+  return rest;
+}
+
+async function checkTenantIsolation(deps: ReadinessDeps): Promise<CheckResult> {
+  try {
+    const ready = await withTimeout(deps.tenantRoleReady?.() ?? Promise.resolve(false), 'tenant role');
+    return ready ? 'ok' : 'fail';
+  } catch (err) {
+    console.error('[ready] tenant role check failed:', err instanceof Error ? err.message : err);
+    return 'fail';
+  }
+}
 
 export function createReadinessRoute(deps: ReadinessDeps = defaultReadinessDeps): Hono {
   const route = new Hono();
 
   route.get('/', async (c) => {
-    const checks: Record<'database' | 'migrations' | 'redis', CheckResult> = {
+    const checks: Record<'database' | 'migrations' | 'redis' | 'tenantIsolation', CheckResult> = {
       database: 'fail',
       migrations: 'fail',
       redis: 'fail',
+      tenantIsolation: 'ok',
     };
     let pending: string[] = [];
 
@@ -83,11 +111,13 @@ export function createReadinessRoute(deps: ReadinessDeps = defaultReadinessDeps)
       console.error('[ready] redis check failed:', err instanceof Error ? err.message : err);
     }
 
+    if (tenantRlsEnabled()) checks.tenantIsolation = await checkTenantIsolation(deps);
+
     const ready = Object.values(checks).every((v) => v === 'ok');
     return c.json(
       {
         status: ready ? 'ready' : 'not_ready',
-        checks,
+        checks: reportedChecks(checks),
         ...(pending.length > 0 && { pendingMigrations: pending.length }),
         timestamp: new Date().toISOString(),
       },

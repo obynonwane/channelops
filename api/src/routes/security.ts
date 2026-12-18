@@ -3,7 +3,7 @@ import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { randomBytes, createHash } from 'crypto';
 import { resolveTxt } from 'node:dns/promises';
-import { getDb } from '../database.js';
+import { getDb, getOwnerDb } from '../database.js';
 import { getOrg, setMfaRequired, setSsoOnly } from '../repositories/orgs.js';
 import { createScimToken, deleteScimToken, listScimTokens } from '../repositories/scim-tokens.js';
 import {
@@ -160,14 +160,19 @@ securityRoute.put('/sso', zValidator('json', ssoConfigSchema), async (c) => {
   }
 
   try {
-    await saveSsoConfig(db, orgId, {
-      idpMetadataUrl: body.idpMetadataUrl,
-      idpMetadataXml: resolvedMetadataXml,
-      idpEntityId: resolvedEntityId,
-      idpSsoUrl: resolvedSsoUrl,
-      idpCertificate: resolvedCertificate,
-      emailDomain: body.emailDomain,
-    });
+    await saveSsoConfig(
+      db,
+      orgId,
+      {
+        idpMetadataUrl: body.idpMetadataUrl,
+        idpMetadataXml: resolvedMetadataXml,
+        idpEntityId: resolvedEntityId,
+        idpSsoUrl: resolvedSsoUrl,
+        idpCertificate: resolvedCertificate,
+        emailDomain: body.emailDomain,
+      },
+      getOwnerDb(),
+    );
   } catch (err) {
     if (err instanceof Error && /already verified/.test(err.message)) return c.json({ error: err.message }, 409);
     throw err;

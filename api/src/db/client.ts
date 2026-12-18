@@ -2,7 +2,7 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import * as schema from './schema.js';
 
-export function createDb(connectionString: string) {
+export function createDb(connectionString: string, poolMax?: number) {
   // In VITEST, test files run in parallel (up to ~10 workers on this machine).
   // Supabase's PgBouncer has a limited server connection pool. We cap each
   // worker pool at max:3 to stay well under the pooler limit (~10 workers × 3
@@ -23,7 +23,7 @@ export function createDb(connectionString: string) {
     : // Supabase's transaction pooler (port 6543, used by the cloud deploy) does not work with named prepared
       // statements: under concurrent queries the connections stall. Plain extended queries work on every
       // connection type (direct, session pooler, transaction pooler).
-      postgres(connectionString, { prepare: false });
+      postgres(connectionString, { prepare: false, ...(poolMax && { max: poolMax }) });
   return drizzle(client, { schema });
 }
 

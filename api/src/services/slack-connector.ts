@@ -13,6 +13,7 @@ import {
 import { disconnectConnection } from './connection-disconnect.js';
 import { upsertChannel } from '../repositories/channels.js';
 import type { Db } from '../db/index.js';
+import { getOwnerDb } from '../database.js';
 import { apiPublicUrl } from '../lib/public-url.js';
 import { decryptSecret, encryptSecret } from '../lib/secrets.js';
 
@@ -198,10 +199,10 @@ function storedSlackToken(meta: unknown): string | undefined {
   }
 }
 
-async function sharedWithOthers(db: Db, connectionId: string, meta: unknown): Promise<boolean> {
+async function sharedWithOthers(connectionId: string, meta: unknown): Promise<boolean> {
   const teamId = (meta as { teamId?: unknown } | null)?.teamId;
   if (typeof teamId !== 'string' || teamId === '') return false;
-  const sameWorkspace = await listSlackConnectionsForTeamAcrossOrgs(db, teamId);
+  const sameWorkspace = await listSlackConnectionsForTeamAcrossOrgs(getOwnerDb(), teamId);
   return sameWorkspace.some((other) => other.id !== connectionId && other.status !== 'disconnected');
 }
 
@@ -220,7 +221,7 @@ export async function disconnectSlackConnection(
   const connection = await getPlatformConnection(db, connectionId, orgId);
   if (!connection || connection.platform !== 'slack') return 'not_found';
   const token = storedSlackToken(connection.meta);
-  const keptForOthers = token !== undefined && (await sharedWithOthers(db, connectionId, connection.meta));
+  const keptForOthers = token !== undefined && (await sharedWithOthers(connectionId, connection.meta));
   const result = await disconnectConnection(db, orgId, 'slack', connectionId);
   if (result === 'not_found') return 'not_found';
   if (keptForOthers) return { tokenRevoked: false, keptForOthers };

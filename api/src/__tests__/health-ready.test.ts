@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { createReadinessRoute, type ReadinessDeps } from '../routes/health.js';
 
 function deps(over: Partial<ReadinessDeps> = {}): ReadinessDeps {
@@ -15,6 +15,9 @@ async function get(d: ReadinessDeps) {
   const res = await createReadinessRoute(d).fetch(new Request('http://localhost/'));
   return { status: res.status, body: (await res.json()) as Record<string, unknown> };
 }
+
+beforeEach(() => vi.stubEnv('TENANT_RLS', ''));
+afterEach(() => vi.unstubAllEnvs());
 
 describe('GET /health/ready', () => {
   it('is ready when db, migrations and redis are all fine', async () => {
@@ -70,5 +73,35 @@ describe('GET /health/ready', () => {
     );
     expect(status).toBe(503);
     expect(body['checks']).toMatchObject({ database: 'ok', migrations: 'fail' });
+  });
+});
+
+describe('GET /health/ready with TENANT_RLS=on', () => {
+  it('is ready when the tenant role is usable', async () => {
+    vi.stubEnv('TENANT_RLS', 'on');
+    const { status, body } = await get(deps({ tenantRoleReady: async () => true }));
+    expect(status).toBe(200);
+    expect(body['checks']).toMatchObject({ tenantIsolation: 'ok' });
+  });
+
+  it('is not ready when the role is missing or has no grants', async () => {
+    vi.stubEnv('TENANT_RLS', 'on');
+    const { status, body } = await get(deps({ tenantRoleReady: async () => false }));
+    expect(status).toBe(503);
+    expect(body['checks']).toMatchObject({ tenantIsolation: 'fail' });
+  });
+
+  it('is not ready when the check cannot be run', async () => {
+    vi.stubEnv('TENANT_RLS', 'on');
+    const { status } = await get(deps({ tenantRoleReady: async () => Promise.reject(new Error('down')) }));
+    expect(status).toBe(503);
+  });
+
+  it('does not look at the role while the switch is off', async () => {
+    const check = vi.fn(async () => false);
+    const { status, body } = await get(deps({ tenantRoleReady: check }));
+    expect(status).toBe(200);
+    expect(check).not.toHaveBeenCalled();
+    expect(body['checks']).not.toHaveProperty('tenantIsolation');
   });
 });

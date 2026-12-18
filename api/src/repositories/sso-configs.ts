@@ -27,18 +27,18 @@ async function takeDomain(db: Db, orgId: string, domain: string) {
 
 /**
  * Creates the organisation's SAML config, or updates it (keeping the email domain when none is given). A new or changed
- * domain starts unverified.
+ * domain starts unverified. `claimDb` is the connection that sees other organisations' claims on a domain.
  */
-export async function saveSsoConfig(db: Db, orgId: string, values: SsoConfigValues) {
+export async function saveSsoConfig(db: Db, orgId: string, values: SsoConfigValues, claimDb: Db = db) {
   const existing = await getSsoConfig(db, orgId);
   if (!existing) {
-    if (values.emailDomain) await takeDomain(db, orgId, values.emailDomain);
+    if (values.emailDomain) await takeDomain(claimDb, orgId, values.emailDomain);
     await db.insert(ssoConfigs).values({ orgId, ...values });
     return;
   }
   const emailDomain = values.emailDomain ?? existing.emailDomain;
   const domainChanged = emailDomain !== existing.emailDomain;
-  if (emailDomain && domainChanged) await takeDomain(db, orgId, emailDomain);
+  if (emailDomain && domainChanged) await takeDomain(claimDb, orgId, emailDomain);
   await db
     .update(ssoConfigs)
     .set({ ...values, emailDomain, ...(domainChanged && { emailDomainVerified: false }), updatedAt: new Date() })

@@ -144,6 +144,7 @@ check on the live database, as the account in `DATABASE_URL`:
 - If the migration printed a notice that the role was not created or granted, the account may not create roles. Run as the database owner:
   `CREATE ROLE channelops_app NOLOGIN NOBYPASSRLS; GRANT channelops_app TO <the account in DATABASE_URL>;` then re-run the grants at the end of
   `0095_tenant_rls_role.sql`.
+- After setting `TENANT_RLS=on`, `GET /health/ready` shows `tenantIsolation: ok`; `fail` (503) means the role is missing, not granted to the connecting account, or has no grants.
 - `SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user;` shows whether the main account skips the policies (expected: it does, which is what the worker and admin routes rely on).
 
 **First deploy on your existing database.** Three migrations were added so a fresh database can be built from migrations alone:
