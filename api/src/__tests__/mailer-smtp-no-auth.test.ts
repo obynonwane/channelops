@@ -1,0 +1,56 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+const { createTransport, sendMail } = vi.hoisted(() => ({
+  createTransport: vi.fn(),
+  sendMail: vi.fn().mockResolvedValue({ messageId: 'id-1' }),
+}));
+vi.mock('nodemailer', () => ({ default: { createTransport }, createTransport }));
+
+import { sendEmail } from '../services/mailer.js';
+
+beforeEach(() => {
+  createTransport.mockReset().mockReturnValue({ sendMail });
+  vi.stubEnv('EMAIL_PROVIDER', 'smtp');
+  vi.stubEnv('DEV_SMTP_HOST', 'localhost');
+  vi.stubEnv('DEV_SMTP_PORT', '1025');
+  vi.stubEnv('DEV_SMTP_USERNAME', '');
+  vi.stubEnv('DEV_SMTP_PASSWORD', '');
+});
+
+describe('development email goes to Mailpit', () => {
+  it('defaults to Mailpit on localhost:1025 outside production and test', async () => {
+    vi.stubEnv('NODE_ENV', 'development');
+    vi.stubEnv('EMAIL_PROVIDER', '');
+    vi.stubEnv('DEV_SMTP_USERNAME', '');
+    vi.stubEnv('DEV_SMTP_PASSWORD', '');
+    delete process.env['DEV_SMTP_HOST'];
+    delete process.env['DEV_SMTP_PORT'];
+    await sendEmail({ to: 'a@example.com', subject: 's', text: 't' });
+    const options = createTransport.mock.calls[0]![0] as Record<string, unknown>;
+    expect(options['host']).toBe('localhost');
+    expect(options['port']).toBe(1025);
+    expect(options).not.toHaveProperty('auth');
+  });
+});
+
+describe('SMTP transport for a capture server such as Mailpit', () => {
+  it('sends without credentials when none are set', async () => {
+    await sendEmail({ to: 'a@example.com', subject: 's', text: 't' });
+    const options = createTransport.mock.calls[0]![0] as Record<string, unknown>;
+    expect(options['host']).toBe('localhost');
+    expect(options['port']).toBe(1025);
+    expect(options).not.toHaveProperty('auth');
+  });
+
+  it('sends with credentials when both are set', async () => {
+    vi.stubEnv('DEV_SMTP_USERNAME', 'u');
+    vi.stubEnv('DEV_SMTP_PASSWORD', 'p');
+    await sendEmail({ to: 'a@example.com', subject: 's', text: 't' });
+    expect((createTransport.mock.calls[0]![0] as Record<string, unknown>)['auth']).toEqual({ user: 'u', pass: 'p' });
+  });
+
+  it('refuses a username without a password', async () => {
+    vi.stubEnv('DEV_SMTP_USERNAME', 'u');
+    await expect(sendEmail({ to: 'a@example.com', subject: 's', text: 't' })).rejects.toThrow(/together/);
+  });
+});

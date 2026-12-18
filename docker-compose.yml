@@ -27,6 +27,13 @@ services:
       timeout: 5s
       retries: 10
 
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+    restart: unless-stopped
+
   redis:
     image: redis:7-alpine
     volumes:
@@ -47,6 +54,9 @@ services:
     environment:
       <<: *db-env
       PORT: "3001"
+      EMAIL_PROVIDER: smtp
+      DEV_SMTP_HOST: mailpit
+      DEV_SMTP_PORT: "1025"
     ports:
       - "3001:3001"
     depends_on:
@@ -65,6 +75,9 @@ services:
     environment:
       <<: *db-env
       INTERNAL_API_URL: http://api:3001
+      EMAIL_PROVIDER: smtp
+      DEV_SMTP_HOST: mailpit
+      DEV_SMTP_PORT: "1025"
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
