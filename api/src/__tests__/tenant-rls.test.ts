@@ -53,8 +53,8 @@ afterAll(async () => {
   for (const org of [a, b]) if (org?.orgId) await removeTestOrg(org);
 });
 
-describe('policies cover every table with an org_id column', () => {
-  it('has row-level security enabled and a policy on each', async () => {
+describe('policies and grants', () => {
+  it('has row-level security enabled and a policy on every table with an org_id column', async () => {
     const covered = await getDb().execute<{ relname: string }>(
       sql`select k.relname from pg_class k
           where k.relnamespace = 'public'::regnamespace and k.relrowsecurity
@@ -63,7 +63,32 @@ describe('policies cover every table with an org_id column', () => {
     const have = new Set([...covered].map((r) => r.relname));
     expect(orgTables.filter((t) => !have.has(t))).toEqual([]);
   });
+
+  it('lets the role write only tables that have a policy, and every org table', async () => {
+    const granted = await getDb().execute<{ table_name: string }>(
+      sql`select distinct table_name from information_schema.role_table_grants
+          where grantee = 'channelops_app' and table_schema = 'public' and privilege_type = 'INSERT'`,
+    );
+    const writable = new Set([...granted].map((r) => r.table_name));
+    const withPolicy = await getDb().execute<{ tablename: string }>(
+      sql`select distinct p.tablename from pg_policies p join pg_class k on k.relname = p.tablename
+          where k.relnamespace = 'public'::regnamespace and k.relrowsecurity`,
+    );
+    const policed = new Set([...withPolicy].map((r) => r.tablename));
+    expect([...writable].filter((t) => !policed.has(t))).toEqual([]);
+    expect(orgTables.filter((t) => !writable.has(t))).toEqual([]);
+  });
 });
+
+async function refusal(run: Promise<unknown>): Promise<string> {
+  try {
+    await run;
+  } catch (err) {
+    const cause = (err as { cause?: { message?: string } }).cause;
+    return cause?.message ?? (err as Error).message;
+  }
+  return 'not refused';
+}
 
 describe('as the application role', () => {
   it('sees only its own partners without any organisation condition', async () => {
@@ -112,15 +137,22 @@ describe('as the application role', () => {
   });
 
   it('cannot create a row for another organisation', async () => {
-    await expect(
+    const message = await refusal(
       asApp(a.orgId, (tx) =>
         tx.execute(sql`insert into partners (org_id, space_id, name) values (${b.orgId}, ${b.spaceId}, 'planted')`),
       ),
-    ).rejects.toThrow();
+    );
+    expect(message).toMatch(/row-level security/);
   });
 
   it('cannot reach the staff tables', async () => {
-    await expect(asApp(a.orgId, (tx) => tx.execute(sql`select * from admin_users`))).rejects.toThrow();
+    expect(await refusal(asApp(a.orgId, (tx) => tx.execute(sql`select * from admin_users`)))).toMatch(
+      /permission denied/,
+    );
+    expect(await refusal(asApp(a.orgId, (tx) => tx.execute(sql`select * from session`)))).toMatch(/permission denied/);
+    expect(await refusal(asApp(a.orgId, (tx) => tx.execute(sql`update system_settings set key = key`)))).toMatch(
+      /permission denied/,
+    );
   });
 
   it('cannot turn the old bypass setting into access', async () => {

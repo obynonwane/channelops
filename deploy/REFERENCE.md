@@ -137,7 +137,7 @@ Once that release runs with `BYOK_ENCRYPTION_KEY` set, encrypt them once per env
 (locally `npm run encrypt-sms-eins` in `api/`). It is safe to run again. Do not change `BYOK_ENCRYPTION_KEY` afterwards without re-saving them.
 
 **Database-enforced tenant isolation (ADR 0025).** Migration 0095 creates the role `channelops_app`, grants it the tables and adds the
-missing row-level security policies. It changes nothing for the running app until `TENANT_RLS=on` is set on the api. Before setting it,
+missing row-level security policies. It changes nothing for the running app until the api release that reads `TENANT_RLS` is deployed and `TENANT_RLS=on` is set. The migration stops with an error if the account running it neither owns the tables nor bypasses row-level security. Before setting it,
 check on the live database, as the account in `DATABASE_URL`:
 - `SELECT rolname, rolbypassrls FROM pg_roles WHERE rolname = 'channelops_app';` returns one row with `rolbypassrls = f`.
 - `SELECT pg_has_role(current_user, 'channelops_app', 'member');` returns `t`.

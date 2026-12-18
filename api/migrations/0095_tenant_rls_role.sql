@@ -4,8 +4,20 @@
 -- a role that does not own the tables, so these policies apply to it. The privileged connection (table owner)
 -- is exempt, which is what the worker, the admin routes, the public token routes and migrations use.
 
--- The setting-based bypass is no longer a way in: the policies from 0041 allow a row when is_admin_bypass() is true,
--- and a session running as channelops_app could set that. Staff and token routes use the owner connection instead.
+-- The owner connection must stay exempt from the policies below. Stop here if the account running this migration is
+-- neither the owner of the tables nor allowed to bypass row-level security: it would lose access to them.
+DO $$
+DECLARE owner_name text;
+BEGIN
+  SELECT tableowner INTO owner_name FROM pg_tables WHERE schemaname = 'public' AND tablename = 'orgs';
+  IF NOT (pg_has_role(current_user, owner_name, 'USAGE')
+          OR (SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = current_user)) THEN
+    RAISE EXCEPTION 'This account (%) neither owns the tables nor bypasses row-level security; the new policies would lock it out.', current_user;
+  END IF;
+END $$;
+
+-- The policies from 0041 also allow a row when is_admin_bypass() is true, and a session running as channelops_app
+-- could set that. Staff and token routes use the owner connection instead, so the bypass is switched off.
 CREATE OR REPLACE FUNCTION is_admin_bypass() RETURNS BOOLEAN AS $$
   SELECT false;
 $$ LANGUAGE SQL STABLE SECURITY DEFINER;
@@ -64,6 +76,26 @@ CREATE POLICY sms_numbers_isolation ON sms_numbers USING (org_id = current_org_i
 ALTER TABLE subscriptions ENABLE ROW LEVEL SECURITY;
 CREATE POLICY subscriptions_isolation ON subscriptions USING (org_id = current_org_id());
 
+-- Child tables with no org_id: a row belongs to the organisation of its parent.
+ALTER TABLE ack_escalation_contacts ENABLE ROW LEVEL SECURITY;
+CREATE POLICY ack_escalation_contacts_isolation ON ack_escalation_contacts USING (config_id IN (SELECT id FROM ack_escalation_configs WHERE org_id = current_org_id()));
+ALTER TABLE ack_escalation_events ENABLE ROW LEVEL SECURITY;
+CREATE POLICY ack_escalation_events_isolation ON ack_escalation_events USING (config_id IN (SELECT id FROM ack_escalation_configs WHERE org_id = current_org_id()));
+ALTER TABLE endpoint_monitor_partner_mappings ENABLE ROW LEVEL SECURITY;
+CREATE POLICY endpoint_monitor_partner_mappings_isolation ON endpoint_monitor_partner_mappings USING (monitor_id IN (SELECT id FROM endpoint_monitors WHERE org_id = current_org_id()));
+ALTER TABLE endpoint_monitor_rule_conditions ENABLE ROW LEVEL SECURITY;
+CREATE POLICY endpoint_monitor_rule_conditions_isolation ON endpoint_monitor_rule_conditions USING (rule_id IN (SELECT id FROM endpoint_monitor_rules WHERE org_id = current_org_id()));
+ALTER TABLE endpoint_monitor_rule_destinations ENABLE ROW LEVEL SECURITY;
+CREATE POLICY endpoint_monitor_rule_destinations_isolation ON endpoint_monitor_rule_destinations USING (rule_id IN (SELECT id FROM endpoint_monitor_rules WHERE org_id = current_org_id()));
+ALTER TABLE endpoint_monitor_rule_partner_cooldowns ENABLE ROW LEVEL SECURITY;
+CREATE POLICY endpoint_monitor_rule_partner_cooldowns_isolation ON endpoint_monitor_rule_partner_cooldowns USING (rule_id IN (SELECT id FROM endpoint_monitor_rules WHERE org_id = current_org_id()));
+ALTER TABLE legal_hold_items ENABLE ROW LEVEL SECURITY;
+CREATE POLICY legal_hold_items_isolation ON legal_hold_items USING (hold_id IN (SELECT id FROM legal_holds WHERE org_id = current_org_id()));
+ALTER TABLE partner_channel_pauses ENABLE ROW LEVEL SECURITY;
+CREATE POLICY partner_channel_pauses_isolation ON partner_channel_pauses USING (partner_id IN (SELECT id FROM partners WHERE org_id = current_org_id()));
+ALTER TABLE partner_segment_members ENABLE ROW LEVEL SECURITY;
+CREATE POLICY partner_segment_members_isolation ON partner_segment_members USING (partner_id IN (SELECT id FROM partners WHERE org_id = current_org_id()));
+
 -- The role a request drops to. NOLOGIN: nobody connects as it, a connection SETs ROLE to it.
 DO $$
 BEGIN
@@ -75,19 +107,20 @@ EXCEPTION WHEN insufficient_privilege THEN
   RAISE NOTICE 'channelops_app was not created or granted: this account may not create roles. Create it as the database owner (deploy/REFERENCE.md).';
 END $$;
 
+-- Deny by default: the role gets only tables that have a policy, plus read access to a short list of reference tables.
+-- No default privileges: a table added later has no access for the role until a migration grants it and adds its policy.
 DO $$
 DECLARE t text;
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'channelops_app') THEN
     GRANT USAGE ON SCHEMA public TO channelops_app;
-    GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO channelops_app;
     GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO channelops_app;
     GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO channelops_app;
-    ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO channelops_app;
-    ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO channelops_app;
-    FOR t IN SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename LIKE 'admin\_%' LOOP
-      EXECUTE format('REVOKE ALL ON %I FROM channelops_app', t);
+    FOR t IN SELECT c.relname FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'
+               AND c.relrowsecurity AND c.relname NOT LIKE 'admin\_%' LOOP
+      EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON %I TO channelops_app', t);
     END LOOP;
+    GRANT SELECT ON blog_posts, credit_packs, credit_rates, credit_types, feature_flags, system_settings TO channelops_app;
   END IF;
 EXCEPTION WHEN insufficient_privilege THEN
   RAISE NOTICE 'channelops_app was not granted access to the tables: run the grants as the database owner (deploy/REFERENCE.md).';
@@ -151,12 +184,28 @@ DROP POLICY IF EXISTS sms_numbers_isolation ON sms_numbers;
 ALTER TABLE sms_numbers DISABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS subscriptions_isolation ON subscriptions;
 ALTER TABLE subscriptions DISABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS ack_escalation_contacts_isolation ON ack_escalation_contacts;
+ALTER TABLE ack_escalation_contacts DISABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS ack_escalation_events_isolation ON ack_escalation_events;
+ALTER TABLE ack_escalation_events DISABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS endpoint_monitor_partner_mappings_isolation ON endpoint_monitor_partner_mappings;
+ALTER TABLE endpoint_monitor_partner_mappings DISABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS endpoint_monitor_rule_conditions_isolation ON endpoint_monitor_rule_conditions;
+ALTER TABLE endpoint_monitor_rule_conditions DISABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS endpoint_monitor_rule_destinations_isolation ON endpoint_monitor_rule_destinations;
+ALTER TABLE endpoint_monitor_rule_destinations DISABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS endpoint_monitor_rule_partner_cooldowns_isolation ON endpoint_monitor_rule_partner_cooldowns;
+ALTER TABLE endpoint_monitor_rule_partner_cooldowns DISABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS legal_hold_items_isolation ON legal_hold_items;
+ALTER TABLE legal_hold_items DISABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS partner_channel_pauses_isolation ON partner_channel_pauses;
+ALTER TABLE partner_channel_pauses DISABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS partner_segment_members_isolation ON partner_segment_members;
+ALTER TABLE partner_segment_members DISABLE ROW LEVEL SECURITY;
 
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'channelops_app') THEN
-    ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM channelops_app;
-    ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON SEQUENCES FROM channelops_app;
     REVOKE ALL ON ALL TABLES IN SCHEMA public FROM channelops_app;
     REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM channelops_app;
     REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM channelops_app;
