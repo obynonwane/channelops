@@ -4,36 +4,46 @@
 Usage: check-env-example.py <app dir>...   (run from the repo root; no dependencies)
 
 A variable counts as read when non-test code under <app>/src (and <app>/next.config.*) contains
-process.env.NAME or process.env['NAME']. It counts as listed when .env.example has a line
-`NAME=...` or a commented `# NAME=...`. Variables the runtime sets itself go in IGNORED.
+process.env.NAME, process.env['NAME'], a destructuring `const { NAME } = process.env`, or, in a file
+that mentions process.env, an alias read env.NAME / env['NAME'] with an upper-case name. It counts as listed
+when .env.example has a line `NAME=...` or a commented `# NAME=...`. Variables the runtime sets itself go in IGNORED.
+
+Not found: names held in an array or built at run time (`process.env[key]`). Those need a manual entry.
 """
+import os
 import re
 import sys
 from pathlib import Path
 
-IGNORED = {'NODE_ENV', 'NEXT_RUNTIME', 'NEXT_PHASE', 'CI', 'PORT', 'HOSTNAME', 'TZ', 'npm_package_version', 'VITEST'}
+IGNORED = {'NODE_ENV', 'NEXT_RUNTIME', 'NEXT_PHASE', 'CI', 'TZ', 'npm_package_version', 'VITEST'}
 READ = re.compile(r"""process\.env(?:\.([A-Za-z_][A-Za-z0-9_]*)|\[\s*['"]([A-Za-z_][A-Za-z0-9_]*)['"]\s*\])""")
+DESTRUCTURED = re.compile(r'\{([^}]*)\}\s*=\s*process\.env\b')
+ALIAS = re.compile(r"""\benv(?:\.([A-Z][A-Z0-9_]*)|\[\s*['"]([A-Z][A-Z0-9_]*)['"]\s*\])""")
+TEST_FILE = re.compile(r'\.(test|spec)\.[cm]?[jt]sx?$')
 LISTED = re.compile(r'^\s*#?\s*([A-Za-z_][A-Za-z0-9_]*)=', re.MULTILINE)
-SKIP_DIRS = {'__tests__', 'node_modules', '.next', 'dist'}
+SKIP_DIRS = {'__tests__', 'test', 'tests'}
 
 
 def source_files(app: Path):
-    for path in app.rglob('*'):
-        if path.suffix not in {'.ts', '.tsx', '.mjs', '.js'}:
-            continue
-        parts = set(path.relative_to(app).parts)
-        if parts & SKIP_DIRS or path.name.endswith(('.test.ts', '.test.tsx', '.spec.ts')):
-            continue
-        rel = path.relative_to(app).parts[0]
-        if rel in {'src', 'next.config.ts', 'next.config.mjs', 'next.config.js'}:
+    candidates = [path for path in app.glob('next.config.*') if path.is_file()]
+    for root, dirs, files in os.walk(app / 'src'):
+        dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
+        candidates += [Path(root) / name for name in files]
+    for path in candidates:
+        if path.suffix in {'.ts', '.tsx', '.mjs', '.js'} and not TEST_FILE.search(path.name):
             yield path
 
 
 def variables_read(app: Path) -> dict[str, str]:
     found: dict[str, str] = {}
     for path in source_files(app):
-        for match in READ.finditer(path.read_text(encoding='utf-8')):
-            name = match.group(1) or match.group(2)
+        text = path.read_text(encoding='utf-8')
+        names = [m.group(1) or m.group(2) for m in READ.finditer(text)]
+        for block in DESTRUCTURED.findall(text):
+            names += [part.split(':')[0].split('=')[0].strip() for part in block.split(',') if part.strip()]
+        if 'process.env' in text:
+            names += [m.group(1) or m.group(2) for m in ALIAS.finditer(text)]
+        for name in names:
             found.setdefault(name, str(path.relative_to(app)))
     return found
 
