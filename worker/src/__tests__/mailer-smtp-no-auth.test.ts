@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 const { createTransport, sendMail } = vi.hoisted(() => ({
   createTransport: vi.fn(),
@@ -7,6 +7,11 @@ const { createTransport, sendMail } = vi.hoisted(() => ({
 vi.mock('nodemailer', () => ({ default: { createTransport }, createTransport }));
 
 import { sendEmail } from '../services/mailer.js';
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
 
 beforeEach(() => {
   createTransport.mockReset().mockReturnValue({ sendMail });
@@ -63,7 +68,16 @@ describe('empty settings, as copied from .env.example', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ message_ids: ['m1'] }) }));
     await sendEmail({ to: 'a@example.com', subject: 's', text: 't' });
     expect(createTransport).not.toHaveBeenCalled();
-    vi.unstubAllGlobals();
+  });
+
+  it('logs to the console when the default Mailpit is not running', async () => {
+    vi.stubEnv('NODE_ENV', 'development');
+    vi.stubEnv('EMAIL_PROVIDER', '');
+    vi.stubEnv('DEV_SMTP_HOST', '');
+    sendMail.mockRejectedValueOnce(Object.assign(new Error('refused'), { code: 'ECONNREFUSED' }));
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    await expect(sendEmail({ to: 'a@example.com', subject: 's', text: 't' })).resolves.toBe('dev-stdout');
+    log.mockRestore();
   });
 });
 

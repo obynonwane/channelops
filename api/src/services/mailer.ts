@@ -142,12 +142,31 @@ async function sendViaMailtrap(payload: EmailPayload): Promise<string> {
   return String((Array.isArray(ids) ? ids[0] : undefined) ?? data['id'] ?? '');
 }
 
+function logToConsole(payload: EmailPayload): string {
+  const recipients = Array.isArray(payload.to) ? payload.to.join(', ') : payload.to;
+  console.log(
+    `[mailer:dev] Mailpit is not running (docker compose up mailpit). To: ${recipients} | Subject: ${payload.subject}`,
+  );
+  return 'dev-stdout';
+}
+
+/** Without any SMTP setting, a refused connection to the default Mailpit address must not break the request. */
+async function sendViaSmtpOrConsole(payload: EmailPayload): Promise<string> {
+  const usingDefaultMailpit = !smtpHost() && !process.env['EMAIL_PROVIDER'];
+  try {
+    return await sendViaSmtp(payload);
+  } catch (err) {
+    if (usingDefaultMailpit && (err as { code?: string }).code === 'ECONNREFUSED') return logToConsole(payload);
+    throw err;
+  }
+}
+
 export async function sendEmail(payload: EmailPayload): Promise<string> {
   // Default fromName to the DB-driven platform name so renaming the platform
   // is reflected in the sender field without changing every call site.
   const resolved: EmailPayload = payload.fromName ? payload : { ...payload, fromName: await getAppName() };
   const provider = resolveProvider();
-  if (provider === 'smtp') return sendViaSmtp(resolved);
+  if (provider === 'smtp') return sendViaSmtpOrConsole(resolved);
   if (provider === 'mailtrap') return sendViaMailtrap(resolved);
   return sendViaResend(resolved);
 }
