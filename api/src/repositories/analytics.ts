@@ -118,7 +118,6 @@ export async function getPlatformDelivery(db: Db, orgId: string, spaceId?: strin
       channelCount: sql<number>`count(distinct ${channels.id})`,
       sent: count(deliveryLog.id),
       delivered: SENT_COUNT,
-      avgResponseMs: sql<number>`avg(extract(epoch from (${deliveryLog.sentAt} - ${deliveryLog.sentAt})) * 1000)`,
     })
     .from(channels)
     .leftJoin(deliveryLog, eq(deliveryLog.channelId, channels.id))
@@ -132,6 +131,9 @@ export async function getPlatformAcks(db: Db, orgId: string, spaceId?: string) {
       platform: announcementAcks.platform,
       total: count(announcementAcks.id),
       confirmed: ACKED_COUNT,
+      avgConfirmHours: sql<
+        number | null
+      >`avg(extract(epoch from (${announcementAcks.acknowledgedAt} - ${announcementAcks.createdAt})) / 3600) filter (where ${announcementAcks.status} = 'acknowledged')`,
     })
     .from(announcementAcks)
     .innerJoin(partners, eq(announcementAcks.partnerId, partners.id))

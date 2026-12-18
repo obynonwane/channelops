@@ -123,7 +123,7 @@ analyticsRoute.get(
         channelCount: Number(row.channelCount),
         deliveryRate: row.sent > 0 ? Math.round((Number(row.delivered) / Number(row.sent)) * 100) : 0,
         ackRate: ackTotal > 0 ? Math.round((ackConfirmed / ackTotal) * 100) : 0,
-        avgResponseHours: 0, // would require message receive timestamp — default 0
+        avgResponseHours: ack?.avgConfirmHours == null ? 0 : Math.round(Number(ack.avgConfirmHours) * 10) / 10,
       };
     });
 
