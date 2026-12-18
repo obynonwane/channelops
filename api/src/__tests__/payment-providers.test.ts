@@ -9,6 +9,7 @@ import { chargeForAddedSeats, startPaymentMethodUpdate, startSubscriptionCheckou
 import { clearProviders, registerProvider } from '../services/payments/registry.js';
 import { FakePaymentProvider } from './helpers/fake-payment-provider.js';
 import { addTestMember, removeTestOrg, signUpTestOrg, type TestOrg } from './helpers/test-org.js';
+import { adminSessionToken, ADMIN_TEST_SECRET } from './helpers/admin-session.js';
 
 const sent = vi.hoisted(() => [] as { to: string; subject: string }[]);
 vi.mock('../services/mailer.js', () => ({
@@ -18,8 +19,8 @@ vi.mock('../services/mailer.js', () => ({
   }),
 }));
 
-const SUPER = 'providers-super';
-const SUPPORT = 'providers-support';
+const SUPER = adminSessionToken('superadmin');
+const SUPPORT = adminSessionToken('admin');
 const ACTOR = 'ops@providers.test';
 const KEYS = ['active_payment_provider', 'disabled_payment_providers', 'seat_price_cents'];
 const db = getDb();
@@ -67,8 +68,7 @@ const overview = async () => (await (await asSuper('GET', '/admin/payment-provid
 const entry = async (name: string) => (await overview()).providers.find((p) => p.name === name)!;
 
 beforeAll(async () => {
-  vi.stubEnv('SUPER_ADMIN_API_KEY', SUPER);
-  vi.stubEnv('ADMIN_API_KEY', SUPPORT);
+  vi.stubEnv('ADMIN_JWT_SECRET', ADMIN_TEST_SECRET);
   saved = (await db.select().from(systemSettings)).filter((s) => KEYS.includes(s.key));
   org = await signUpTestOrg('providers-a');
   await db.update(users).set({ orgRole: 'org_owner' }).where(eq(users.id, org.userId));

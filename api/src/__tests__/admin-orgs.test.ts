@@ -9,9 +9,10 @@ import { getDb } from '../database.js';
 import { orgs, users, trialEvents, adminAuditLog } from '../db/index.js';
 import { eq, inArray, like } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
+import { adminSessionToken, ADMIN_TEST_SECRET } from './helpers/admin-session.js';
 
-const SUPER = 'orgs-test-super';
-const SUPPORT = 'orgs-test-support';
+const SUPER = adminSessionToken('superadmin');
+const SUPPORT = adminSessionToken('admin');
 const suffix = Date.now();
 const orgIds: string[] = [];
 
@@ -36,8 +37,7 @@ async function makeOrg(name: string, over: Partial<typeof orgs.$inferInsert> = {
 }
 
 beforeAll(() => {
-  vi.stubEnv('SUPER_ADMIN_API_KEY', SUPER);
-  vi.stubEnv('ADMIN_API_KEY', SUPPORT);
+  vi.stubEnv('ADMIN_JWT_SECRET', ADMIN_TEST_SECRET);
 });
 
 afterAll(async () => {

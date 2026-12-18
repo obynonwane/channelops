@@ -451,38 +451,29 @@ export const adminRoute = new Hono<{ Variables: AdminVars }>();
 // ── Auth ────────────────────────────────────────────────────────────────────
 
 adminRoute.use('*', async (c, next) => {
-  const adminKey = process.env['ADMIN_API_KEY'];
-  const superKey = process.env['SUPER_ADMIN_API_KEY'];
-
   const auth = c.req.header('Authorization');
   if (!auth?.startsWith('Bearer ')) return c.json({ error: 'Unauthorized' }, 401);
   const bearer = auth.slice(7);
 
-  if (superKey && bearer === superKey) {
-    c.set('adminRole', 'superadmin');
-  } else if (adminKey && bearer === adminKey) {
-    c.set('adminRole', 'admin');
-  } else {
-    const payload = verifyAdminToken(bearer);
-    if (!payload) return c.json({ error: 'Unauthorized' }, 401);
+  const payload = verifyAdminToken(bearer);
+  if (!payload) return c.json({ error: 'Unauthorized' }, 401);
 
-    // Check session revocation if JWT carries a jti
-    type JtiPayload = { jti?: string };
-    const raw = verifyToken<JtiPayload>(bearer);
-    if (raw?.jti) {
-      const db2 = getDb();
-      const session = await findAdminSessionByJti(db2, raw.jti);
-      if (session?.revokedAt) return c.json({ error: 'Session has been revoked' }, 401);
-      if (session?.id) {
-        // Update last_seen_at periodically (non-blocking)
-        touchAdminSessionByJti(db2, raw.jti).catch(() => {});
-      }
+  // Check session revocation if JWT carries a jti
+  type JtiPayload = { jti?: string };
+  const raw = verifyToken<JtiPayload>(bearer);
+  if (raw?.jti) {
+    const db2 = getDb();
+    const session = await findAdminSessionByJti(db2, raw.jti);
+    if (session?.revokedAt) return c.json({ error: 'Session has been revoked' }, 401);
+    if (session?.id) {
+      // Update last_seen_at periodically (non-blocking)
+      touchAdminSessionByJti(db2, raw.jti).catch(() => {});
     }
-
-    // growth maps to admin at the API level; frontend gates growth-specific UI
-    c.set('adminRole', payload.role === 'superadmin' ? 'superadmin' : 'admin');
-    if (payload.email) c.set('adminEmail', payload.email);
   }
+
+  // growth maps to admin at the API level; frontend gates growth-specific UI
+  c.set('adminRole', payload.role === 'superadmin' ? 'superadmin' : 'admin');
+  if (payload.email) c.set('adminEmail', payload.email);
 
   await next();
 });
@@ -522,8 +513,9 @@ async function logAction(params: {
 }
 
 /**
- * Who is acting. A signed-in staff member is identified by the email in their verified session token. The shared API keys
- * carry no identity, so the X-Admin-Email header is used for the audit log only and must not be trusted for approvals.
+ * Who is acting. A signed-in staff member is identified by the email in their verified session token. The first-run
+ * sign-in with SUPER_ADMIN_PASSWORD carries no identity, so the X-Admin-Email header is used for the audit log only and must not
+ * be trusted for approvals.
  */
 function getActorEmail(c: Context<{ Variables: AdminVars }>): string | undefined {
   return c.get('adminEmail') ?? c.req.header('X-Admin-Email') ?? undefined;
@@ -1231,7 +1223,8 @@ adminRoute.post('/approval-queue/:id/approve', zValidator('json', approvalReview
   const entryId = c.req.param('id');
   const { reason } = c.req.valid('json');
   const reviewerEmail = c.get('adminEmail');
-  if (!reviewerEmail) return c.json({ error: 'Approving needs a named admin sign-in, not a shared key' }, 403);
+  if (!reviewerEmail)
+    return c.json({ error: 'Approving needs a named admin sign-in, not the first-run password' }, 403);
 
   const entry = await getApprovalEntry(db, entryId);
   if (!entry) return c.json({ error: 'Not found' }, 404);

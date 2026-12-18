@@ -47,8 +47,6 @@ async function checkAuth(): Promise<AuthResult> {
   if (!session) return { ok: false };
   const verified = verifyToken(session);
   if (verified) return { ok: true, role: verified.role, isBootstrap: verified.bootstrap };
-  const superPassword = process.env['SUPER_ADMIN_PASSWORD'];
-  if (superPassword && session === superPassword) return { ok: true, role: 'superadmin', isBootstrap: true };
   return { ok: false };
 }
 

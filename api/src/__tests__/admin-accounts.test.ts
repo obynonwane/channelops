@@ -9,13 +9,14 @@ import { getDb } from '../database.js';
 import { adminUsers, adminAuditLog } from '../db/index.js';
 import { eq, like } from 'drizzle-orm';
 import { createHash } from 'crypto';
+import { adminSessionToken, ADMIN_TEST_SECRET } from './helpers/admin-session.js';
 
 const { sendEmail } = vi.hoisted(() => ({ sendEmail: vi.fn() }));
 vi.mock('../services/mailer.js', () => ({ sendEmail }));
 
 const DOMAIN = '@admin-accounts.test';
-const SUPER = 'test-super-key';
-const SUPPORT = 'test-support-key';
+const SUPER = adminSessionToken('superadmin');
+const SUPPORT = adminSessionToken('admin');
 const suffix = Date.now();
 const email = (name: string) => `${name}-${suffix}${DOMAIN}`;
 
@@ -35,9 +36,7 @@ const asSuper = (method: string, path: string, body?: unknown) =>
   call(method, path, { key: SUPER, body, actor: `root${DOMAIN}` });
 
 beforeAll(() => {
-  vi.stubEnv('ADMIN_JWT_SECRET', 'test-jwt-secret-for-admin-accounts');
-  vi.stubEnv('SUPER_ADMIN_API_KEY', SUPER);
-  vi.stubEnv('ADMIN_API_KEY', SUPPORT);
+  vi.stubEnv('ADMIN_JWT_SECRET', ADMIN_TEST_SECRET);
   vi.stubEnv('ADMIN_APP_URL', 'https://admin.example.test');
 });
 
