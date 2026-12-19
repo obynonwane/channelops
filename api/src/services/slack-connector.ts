@@ -119,6 +119,17 @@ export async function listSlackChannels(
 }
 
 /** Fetch Slack channels and upsert them into our DB. */
+async function tryJoinChannel(client: WebClient, channel: string): Promise<'joined' | 'missing_scope' | 'refused'> {
+  try {
+    await client.conversations.join({ channel });
+    return 'joined';
+  } catch (err) {
+    return (err as { data?: { error?: unknown } } | null)?.data?.error === 'missing_scope'
+      ? 'missing_scope'
+      : 'refused';
+  }
+}
+
 export async function syncSlackChannels(
   db: Db,
   connectionId: string,
@@ -132,6 +143,7 @@ export async function syncSlackChannels(
   let cursor: string | undefined;
   let imported = 0;
   let skipped = 0;
+  let joinBlocked = false;
   const max = options?.limit ?? Infinity;
   const filter = options?.channelIds ? new Set(options.channelIds) : null;
 
@@ -161,13 +173,12 @@ export async function syncSlackChannels(
         name: ch.name,
         env: 'live',
       });
-      // Auto-join public channels so the bot can read and post
-      if (!ch.is_private) {
-        try {
-          await client.conversations.join({ channel: ch.id });
-        } catch {
-          /* already member or restricted */
-        }
+      if (!ch.is_private && !joinBlocked) {
+        joinBlocked = (await tryJoinChannel(client, ch.id)) === 'missing_scope';
+        if (joinBlocked)
+          console.warn(
+            `Slack connection ${connectionId}: could not join public channels; it must be reconnected for channels:join`,
+          );
       }
       imported++;
     }

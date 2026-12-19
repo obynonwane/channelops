@@ -179,7 +179,7 @@ export default function IntegrationsPage() {
   const [slackPickerMsg, setSlackPickerMsg] = useState('');
 
   // Slack scope checks (re-auth prompts)
-  const [slackScopeChecks, setSlackScopeChecks] = useState<Record<string, { needsMonitoringReauth: boolean }>>({});
+  const [slackScopeChecks, setSlackScopeChecks] = useState<Record<string, { reauth: SlackReauth | null }>>({});
 
   // Email setup modal
   const [emailModal, setEmailModal] = useState<ModalStep>('idle');
@@ -207,10 +207,11 @@ export default function IntegrationsPage() {
         setSlackConns(conns);
         conns.forEach((conn) => {
           fetch(`${API_URL}/api/connectors/slack/connections/${conn.id}/scope-check`, { credentials: 'include' })
-            .then((res) => (res.ok ? (res.json() as Promise<{ hasMonitoring: boolean; hasAck: boolean }>) : null))
+            .then((res) =>
+              res.ok ? (res.json() as Promise<{ hasMonitoring: boolean; hasAck: boolean; hasUploads: boolean }>) : null,
+            )
             .then((d) => {
-              if (d)
-                setSlackScopeChecks((prev) => ({ ...prev, [conn.id]: { needsMonitoringReauth: !d.hasMonitoring } }));
+              if (d) setSlackScopeChecks((prev) => ({ ...prev, [conn.id]: { reauth: slackReauthNeeded(d) } }));
             })
             .catch(() => {});
         });
@@ -2607,7 +2608,7 @@ type PlatformCardProps = {
   onSync: (id: string) => void;
   syncing: string | null;
   syncMsg: Record<string, string>;
-  scopeChecks?: Record<string, { needsMonitoringReauth: boolean }>;
+  scopeChecks?: Record<string, { reauth: SlackReauth | null }>;
   onDisconnect?: (id: string) => Promise<unknown>;
 };
 
@@ -2661,6 +2662,19 @@ function DisconnectControl({
   );
 }
 
+type SlackReauth = 'uploads' | 'monitoring' | 'uploads,monitoring';
+
+const SLACK_REAUTH_TEXT: Record<SlackReauth, string> = {
+  uploads: 'Attachments and joining public channels need extra permissions',
+  monitoring: 'Monitoring needs extra permissions',
+  'uploads,monitoring': 'Attachments, joining public channels and monitoring need extra permissions',
+};
+
+function slackReauthNeeded(d: { hasMonitoring: boolean; hasUploads: boolean }): SlackReauth | null {
+  if (!d.hasUploads) return d.hasMonitoring ? 'uploads' : 'uploads,monitoring';
+  return d.hasMonitoring ? null : 'monitoring';
+}
+
 function PlatformCard({
   id,
   name,
@@ -2689,82 +2703,85 @@ function PlatformCard({
       </div>
       {connections.length > 0 && (
         <div className="mt-4 space-y-2">
-          {connections.map((conn) => (
-            <div key={conn.id} style={{ borderTop: '1px solid var(--surface-border)', paddingTop: '0.75rem' }}>
-              <div className="flex items-center gap-3 text-sm">
-                {conn.status === 'revoked' ? (
-                  <span className="w-1.5 h-1.5 rounded-full bg-red-400 shrink-0" />
-                ) : (
-                  <span className="w-1.5 h-1.5 rounded-full bg-green-400 shrink-0" />
-                )}
-                <span className="text-slate-700 flex-1">{conn.displayName ?? conn.name}</span>
-                {conn.status === 'revoked' && (
-                  <span
-                    className="text-xs text-red-600 font-medium px-1.5 py-0.5 rounded"
-                    style={{ background: 'rgba(248,113,113,0.12)' }}
-                  >
-                    Token revoked
-                  </span>
-                )}
-                {syncMsg[conn.id] && <span className="text-xs text-slate-500">{syncMsg[conn.id]}</span>}
-                {conn.status === 'revoked' ? (
-                  <a
-                    href={connectHref}
-                    className="text-xs text-orange-700 hover:text-orange-900 transition-colors font-medium"
-                  >
-                    Reconnect →
-                  </a>
-                ) : (
-                  <button
-                    onClick={() => onSync(conn.id)}
-                    disabled={syncing === conn.id}
-                    className="text-xs px-2.5 py-1 rounded border border-slate-300 text-slate-700 hover:bg-slate-100 transition-colors disabled:opacity-40"
-                  >
-                    {syncing === conn.id ? 'Syncing…' : 'Sync channels'}
-                  </button>
-                )}
-                {onDisconnect && <DisconnectControl onDisconnect={onDisconnect} connectionId={conn.id} />}
-              </div>
-              {scopeChecks?.[conn.id]?.needsMonitoringReauth && conn.status !== 'revoked' && (
-                <div
-                  style={{
-                    fontSize: 12,
-                    color: '#B45309',
-                    marginTop: 6,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 6,
-                  }}
-                >
-                  ⚠ Monitoring needs extra permissions
-                  <button
-                    style={{
-                      color: '#C84000',
-                      fontWeight: 600,
-                      background: 'none',
-                      border: 'none',
-                      cursor: 'pointer',
-                      padding: 0,
-                      fontSize: 12,
-                    }}
-                    onClick={async () => {
-                      const res = await fetch(
-                        `${API_URL}/api/connectors/slack/connections/${conn.id}/reauth?feature=monitoring`,
-                        { credentials: 'include' },
-                      );
-                      const d = (await res.json()) as { url?: string };
-                      if (d.url) window.location.href = d.url;
-                    }}
-                  >
-                    Re-authorize →
-                  </button>
+          {connections.map((conn) => {
+            const reauth = scopeChecks?.[conn.id]?.reauth;
+            return (
+              <div key={conn.id} style={{ borderTop: '1px solid var(--surface-border)', paddingTop: '0.75rem' }}>
+                <div className="flex items-center gap-3 text-sm">
+                  {conn.status === 'revoked' ? (
+                    <span className="w-1.5 h-1.5 rounded-full bg-red-400 shrink-0" />
+                  ) : (
+                    <span className="w-1.5 h-1.5 rounded-full bg-green-400 shrink-0" />
+                  )}
+                  <span className="text-slate-700 flex-1">{conn.displayName ?? conn.name}</span>
+                  {conn.status === 'revoked' && (
+                    <span
+                      className="text-xs text-red-600 font-medium px-1.5 py-0.5 rounded"
+                      style={{ background: 'rgba(248,113,113,0.12)' }}
+                    >
+                      Token revoked
+                    </span>
+                  )}
+                  {syncMsg[conn.id] && <span className="text-xs text-slate-500">{syncMsg[conn.id]}</span>}
+                  {conn.status === 'revoked' ? (
+                    <a
+                      href={connectHref}
+                      className="text-xs text-orange-700 hover:text-orange-900 transition-colors font-medium"
+                    >
+                      Reconnect →
+                    </a>
+                  ) : (
+                    <button
+                      onClick={() => onSync(conn.id)}
+                      disabled={syncing === conn.id}
+                      className="text-xs px-2.5 py-1 rounded border border-slate-300 text-slate-700 hover:bg-slate-100 transition-colors disabled:opacity-40"
+                    >
+                      {syncing === conn.id ? 'Syncing…' : 'Sync channels'}
+                    </button>
+                  )}
+                  {onDisconnect && <DisconnectControl onDisconnect={onDisconnect} connectionId={conn.id} />}
                 </div>
-              )}
-              {conn.channels && (
-                <ConnectionChannels channels={conn.channels} emptyHint="No channels yet. Use Sync channels." />
-              )}
-            </div>
-          ))}
+                {reauth && conn.status !== 'revoked' && (
+                  <div
+                    style={{
+                      fontSize: 12,
+                      color: '#B45309',
+                      marginTop: 6,
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 6,
+                    }}
+                  >
+                    ⚠ {SLACK_REAUTH_TEXT[reauth]}
+                    <button
+                      style={{
+                        color: '#C84000',
+                        fontWeight: 600,
+                        background: 'none',
+                        border: 'none',
+                        cursor: 'pointer',
+                        padding: 0,
+                        fontSize: 12,
+                      }}
+                      onClick={async () => {
+                        const res = await fetch(
+                          `${API_URL}/api/connectors/slack/connections/${conn.id}/reauth?feature=${reauth}`,
+                          { credentials: 'include' },
+                        );
+                        const d = (await res.json()) as { url?: string };
+                        if (d.url) window.location.href = d.url;
+                      }}
+                    >
+                      Re-authorize →
+                    </button>
+                  </div>
+                )}
+                {conn.channels && (
+                  <ConnectionChannels channels={conn.channels} emptyHint="No channels yet. Use Sync channels." />
+                )}
+              </div>
+            );
+          })}
         </div>
       )}
     </div>
