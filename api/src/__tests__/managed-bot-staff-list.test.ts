@@ -6,7 +6,7 @@ const listManagedBotRequestsForStaff = vi.fn();
 vi.stubEnv('BETTER_AUTH_SECRET', 'test-secret-for-managed-bot-staff-list');
 vi.mock('../database.js', () => ({ getDb: () => ({}) }));
 vi.mock('../middleware/org-context.js', () => ({ orgContext: vi.fn() }));
-vi.mock('../routes/admin.js', () => ({ verifyAdminToken: () => true }));
+vi.mock('../routes/admin.js', () => ({ verifyAdminSession: async () => true }));
 vi.mock('../repositories/admin/managed-bots.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   listManagedBotRequestsForStaff,

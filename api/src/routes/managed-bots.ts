@@ -135,8 +135,8 @@ managedBotsRoute.get('/admin/requests', async (c) => {
   const token = c.req.header('x-admin-token');
   if (!token) return c.json({ error: 'Unauthorized' }, 401);
 
-  const { verifyAdminToken } = await import('./admin.js');
-  if (!verifyAdminToken(token)) return c.json({ error: 'Unauthorized' }, 401);
+  const { verifyAdminSession } = await import('./admin.js');
+  if (!(await verifyAdminSession(token))) return c.json({ error: 'Unauthorized' }, 401);
 
   const db = getDb();
   const status = c.req.query('status') ?? 'pending';
@@ -166,8 +166,8 @@ managedBotsRoute.post('/admin/requests/:id/fulfil', zValidator('json', fulfilSch
   const token = c.req.header('x-admin-token');
   if (!token) return c.json({ error: 'Unauthorized' }, 401);
 
-  const { verifyAdminToken } = await import('./admin.js');
-  if (!verifyAdminToken(token)) return c.json({ error: 'Unauthorized' }, 401);
+  const { verifyAdminSession } = await import('./admin.js');
+  if (!(await verifyAdminSession(token))) return c.json({ error: 'Unauthorized' }, 401);
 
   const { id } = c.req.param();
   const { botToken, adminNotes } = c.req.valid('json');
@@ -255,8 +255,8 @@ managedBotsRoute.post('/admin/requests/:id/reject', zValidator('json', rejectSch
   const token = c.req.header('x-admin-token');
   if (!token) return c.json({ error: 'Unauthorized' }, 401);
 
-  const { verifyAdminToken } = await import('./admin.js');
-  if (!verifyAdminToken(token)) return c.json({ error: 'Unauthorized' }, 401);
+  const { verifyAdminSession } = await import('./admin.js');
+  if (!(await verifyAdminSession(token))) return c.json({ error: 'Unauthorized' }, 401);
 
   const { id } = c.req.param();
   const { adminNotes } = c.req.valid('json');

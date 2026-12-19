@@ -23,7 +23,7 @@ const mockPost = {
 const mockDraftPost = { ...mockPost, id: 'post-002', slug: 'draft-post', status: 'draft', tags: [], publishedAt: null };
 
 vi.mock('../routes/admin.js', () => ({
-  verifyAdminToken: (t: string) => (t === 'valid-admin-token' ? { role: 'admin' } : null),
+  verifyAdminSession: async (t: string) => (t === 'valid-admin-token' ? { role: 'admin' } : null),
 }));
 
 vi.mock('../repositories/blog-posts.js', () => ({

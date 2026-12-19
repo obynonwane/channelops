@@ -472,9 +472,8 @@ and `vault_resend_api_key` for Resend). Send yourself any other email first to b
 4. Sign out. Sign in with your email and password, then enter the 6-digit code that is emailed to you.
 5. Remove `vault_super_admin_password` from the vault (set it empty) and run the Ansible command again. The banner goes away.
 
-Why step 5 matters even though a set-up admin blocks the password: the block fails open when the API cannot be reached, and a
-token issued by the first-run sign-in keeps working until it expires (8 hours by default, `ADMIN_SESSION_HOURS`) and cannot be
-revoked (#350). Do not leave the password set.
+Why step 5 still matters: a first-run sign-in lasts 1 hour, and stops working as soon as any admin has a password. The
+password itself stays valid for a new first-run sign-in only while no admin has a password, so do not leave it set.
 
 If the invite email is lost, fix the email provider, sign in with the first-run password again and use **Resend invite** next to
 your name in **Admin team**. The same rule means an invite that nobody accepts leaves the password working, so remove it from the

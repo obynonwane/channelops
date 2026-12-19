@@ -130,15 +130,41 @@ function verifyToken<T extends Record<string, unknown>>(token: string): T | null
   return payload;
 }
 
-export function verifyAdminToken(
-  token: string,
-): { userId: string; email: string; role: 'admin' | 'superadmin' | 'growth' } | null {
-  type P = { role?: string; userId?: string; email?: string };
+function verifyAdminToken(token: string): {
+  userId: string;
+  email: string;
+  role: 'admin' | 'superadmin' | 'growth';
+  bootstrap: boolean;
+  issuedAt: number;
+} | null {
+  type P = { role?: string; userId?: string; email?: string; bootstrap?: boolean; iat?: number };
   const payload = verifyToken<P>(token);
   if (!payload) return null;
   const role = payload.role;
   if (role !== 'admin' && role !== 'superadmin' && role !== 'growth') return null;
-  return { userId: payload.userId ?? '', email: payload.email ?? '', role };
+  return {
+    userId: payload.userId ?? '',
+    email: payload.email ?? '',
+    role,
+    bootstrap: payload.bootstrap === true,
+    issuedAt: typeof payload.iat === 'number' ? payload.iat : 0,
+  };
+}
+
+const FIRST_RUN_TOKEN_MAX_AGE_MS = 60 * 60 * 1000;
+
+/** A verified token for a staff member who may still act: null when the signature is bad or the first-run sign-in has ended. */
+export async function verifyAdminSession(token: string): Promise<ReturnType<typeof verifyAdminToken>> {
+  const payload = verifyAdminToken(token);
+  if (!payload || (await firstRunTokenEnded(payload))) return null;
+  return payload;
+}
+
+/** The first-run sign-in has no named owner and cannot be revoked, so it ends when an admin has a password and after one hour. */
+async function firstRunTokenEnded(token: { bootstrap: boolean; issuedAt: number }): Promise<boolean> {
+  if (!token.bootstrap) return false;
+  if (Date.now() - token.issuedAt > FIRST_RUN_TOKEN_MAX_AGE_MS) return true;
+  return anyActiveAdminExists(getDb());
 }
 
 const ROLE_MAP: Record<string, 'superadmin' | 'admin' | 'growth'> = {
@@ -457,6 +483,9 @@ adminRoute.use('*', async (c, next) => {
 
   const payload = verifyAdminToken(bearer);
   if (!payload) return c.json({ error: 'Unauthorized' }, 401);
+  if (await firstRunTokenEnded(payload)) {
+    return c.json({ error: 'The first-run sign-in has ended. Sign in with your email.' }, 401);
+  }
 
   // Check session revocation if JWT carries a jti
   type JtiPayload = { jti?: string };
