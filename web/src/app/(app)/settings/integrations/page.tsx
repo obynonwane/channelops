@@ -179,7 +179,7 @@ export default function IntegrationsPage() {
   const [slackPickerMsg, setSlackPickerMsg] = useState('');
 
   // Slack scope checks (re-auth prompts)
-  const [slackScopeChecks, setSlackScopeChecks] = useState<Record<string, { needsMonitoringReauth: boolean }>>({});
+  const [slackScopeChecks, setSlackScopeChecks] = useState<Record<string, { reauth: SlackReauth | null }>>({});
 
   // Email setup modal
   const [emailModal, setEmailModal] = useState<ModalStep>('idle');
@@ -207,10 +207,11 @@ export default function IntegrationsPage() {
         setSlackConns(conns);
         conns.forEach((conn) => {
           fetch(`${API_URL}/api/connectors/slack/connections/${conn.id}/scope-check`, { credentials: 'include' })
-            .then((res) => (res.ok ? (res.json() as Promise<{ hasMonitoring: boolean; hasAck: boolean }>) : null))
+            .then((res) =>
+              res.ok ? (res.json() as Promise<{ hasMonitoring: boolean; hasAck: boolean; hasUploads: boolean }>) : null,
+            )
             .then((d) => {
-              if (d)
-                setSlackScopeChecks((prev) => ({ ...prev, [conn.id]: { needsMonitoringReauth: !d.hasMonitoring } }));
+              if (d) setSlackScopeChecks((prev) => ({ ...prev, [conn.id]: { reauth: slackReauthNeeded(d) } }));
             })
             .catch(() => {});
         });
@@ -2607,7 +2608,7 @@ type PlatformCardProps = {
   onSync: (id: string) => void;
   syncing: string | null;
   syncMsg: Record<string, string>;
-  scopeChecks?: Record<string, { needsMonitoringReauth: boolean }>;
+  scopeChecks?: Record<string, { reauth: SlackReauth | null }>;
   onDisconnect?: (id: string) => Promise<unknown>;
 };
 
@@ -2659,6 +2660,18 @@ function DisconnectControl({
       </button>
     </span>
   );
+}
+
+type SlackReauth = 'uploads' | 'monitoring';
+
+const SLACK_REAUTH_TEXT: Record<SlackReauth, string> = {
+  uploads: 'Attachments and joining public channels need extra permissions',
+  monitoring: 'Monitoring needs extra permissions',
+};
+
+function slackReauthNeeded(d: { hasMonitoring: boolean; hasUploads: boolean }): SlackReauth | null {
+  if (!d.hasUploads) return 'uploads';
+  return d.hasMonitoring ? null : 'monitoring';
 }
 
 function PlatformCard({
@@ -2725,7 +2738,7 @@ function PlatformCard({
                 )}
                 {onDisconnect && <DisconnectControl onDisconnect={onDisconnect} connectionId={conn.id} />}
               </div>
-              {scopeChecks?.[conn.id]?.needsMonitoringReauth && conn.status !== 'revoked' && (
+              {scopeChecks?.[conn.id]?.reauth && conn.status !== 'revoked' && (
                 <div
                   style={{
                     fontSize: 12,
@@ -2736,7 +2749,7 @@ function PlatformCard({
                     gap: 6,
                   }}
                 >
-                  ⚠ Monitoring needs extra permissions
+                  ⚠ {SLACK_REAUTH_TEXT[scopeChecks[conn.id]!.reauth!]}
                   <button
                     style={{
                       color: '#C84000',
@@ -2749,7 +2762,7 @@ function PlatformCard({
                     }}
                     onClick={async () => {
                       const res = await fetch(
-                        `${API_URL}/api/connectors/slack/connections/${conn.id}/reauth?feature=monitoring`,
+                        `${API_URL}/api/connectors/slack/connections/${conn.id}/reauth?feature=${scopeChecks[conn.id]!.reauth}`,
                         { credentials: 'include' },
                       );
                       const d = (await res.json()) as { url?: string };

@@ -446,7 +446,7 @@ A customer's own Telegram bot needs none of the Telegram variables: its token is
 - Slack: connect the workspace from **Settings**, **Integrations**; choose a channel; send a test announcement; reply in the
   channel and see the reply in ChannelOps.
 - Telegram: add the bot to a test group, send a test announcement, reply in the group and see the reply in ChannelOps.
-- A workspace connected before `files:write` and `channels:join` were added must reconnect once.
+- A workspace connected before `files:write` and `channels:join` were added must reconnect once. The Integrations page shows "Attachments and joining public channels need extra permissions" with a **Re-authorize** link for such a workspace.
 
 ---
 

@@ -17,6 +17,15 @@ import { getOwnerDb } from '../database.js';
 import { apiPublicUrl } from '../lib/public-url.js';
 import { decryptSecret, encryptSecret } from '../lib/secrets.js';
 
+async function joinRefusedForScope(client: WebClient, channel: string): Promise<boolean> {
+  try {
+    await client.conversations.join({ channel });
+    return false;
+  } catch (err) {
+    return (err as { data?: { error?: unknown } } | null)?.data?.error === 'missing_scope';
+  }
+}
+
 const SLACK_REDIRECT_URI = () => `${apiPublicUrl()}/api/connectors/slack/callback`;
 
 // Progressive scopes — Phase 1
@@ -132,6 +141,7 @@ export async function syncSlackChannels(
   let cursor: string | undefined;
   let imported = 0;
   let skipped = 0;
+  let warnedMissingJoinScope = false;
   const max = options?.limit ?? Infinity;
   const filter = options?.channelIds ? new Set(options.channelIds) : null;
 
@@ -161,13 +171,9 @@ export async function syncSlackChannels(
         name: ch.name,
         env: 'live',
       });
-      // Auto-join public channels so the bot can read and post
-      if (!ch.is_private) {
-        try {
-          await client.conversations.join({ channel: ch.id });
-        } catch {
-          /* already member or restricted */
-        }
+      if (!ch.is_private && (await joinRefusedForScope(client, ch.id)) && !warnedMissingJoinScope) {
+        warnedMissingJoinScope = true;
+        console.warn('Slack: could not join public channels; the workspace needs to be reconnected for channels:join');
       }
       imported++;
     }

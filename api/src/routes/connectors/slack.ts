@@ -36,6 +36,7 @@ import { isOrgAdmin } from '../../lib/space-access.js';
 
 const MONITORING_SCOPES = ['channels:history', 'groups:history'];
 const ACK_SCOPES = ['reactions:read'];
+const UPLOAD_SCOPES = ['files:write', 'channels:join'];
 
 export const slackRoute = new Hono<HonoEnv>();
 
@@ -165,15 +166,16 @@ slackRoute.get('/connections/:id/scope-check', orgContext, async (c) => {
 
   const hasMonitoring = MONITORING_SCOPES.every((s) => grantedSet.has(s));
   const hasAck = ACK_SCOPES.every((s) => grantedSet.has(s));
+  const hasUploads = UPLOAD_SCOPES.every((s) => grantedSet.has(s));
 
-  return c.json({ hasMonitoring, hasAck, grantedScopes: granted });
+  return c.json({ hasMonitoring, hasAck, hasUploads, grantedScopes: granted });
 });
 
 // Build a reauth URL requesting additional scopes.
 slackRoute.get('/connections/:id/reauth', orgContext, requireConnectorAdmin, async (c) => {
   const orgId = c.get('orgId');
   const connectionId = c.req.param('id');
-  const feature = c.req.query('feature'); // 'monitoring' | 'ack'
+  const feature = c.req.query('feature'); // 'monitoring' | 'ack' | 'uploads'
   const db = getDb();
 
   const connection = await getPlatformConnection(db, connectionId, orgId);
@@ -181,7 +183,7 @@ slackRoute.get('/connections/:id/reauth', orgContext, requireConnectorAdmin, asy
 
   const userId = c.get('userId');
   const state = generateOAuthState(userId);
-  const extraScopes = feature === 'ack' ? ACK_SCOPES : MONITORING_SCOPES;
+  const extraScopes = feature === 'ack' ? ACK_SCOPES : feature === 'uploads' ? [] : MONITORING_SCOPES;
   const url = buildSlackInstallUrl(state, extraScopes);
 
   return c.json({ url });
