@@ -251,6 +251,8 @@ describe('syncSlackChannels - auto-invite', () => {
     await expect(syncSlackChannels(mockDb, 'conn-1', 'org-1', 'enc:token')).resolves.toMatchObject({ imported: 2 });
     expect(warn).toHaveBeenCalledTimes(1);
     expect(String(warn.mock.calls[0]![0])).toContain('channels:join');
+    expect(mockJoin).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0]![0])).toContain('conn-1');
     warn.mockRestore();
   });
 

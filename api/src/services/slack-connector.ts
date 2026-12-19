@@ -17,15 +17,6 @@ import { getOwnerDb } from '../database.js';
 import { apiPublicUrl } from '../lib/public-url.js';
 import { decryptSecret, encryptSecret } from '../lib/secrets.js';
 
-async function joinRefusedForScope(client: WebClient, channel: string): Promise<boolean> {
-  try {
-    await client.conversations.join({ channel });
-    return false;
-  } catch (err) {
-    return (err as { data?: { error?: unknown } } | null)?.data?.error === 'missing_scope';
-  }
-}
-
 const SLACK_REDIRECT_URI = () => `${apiPublicUrl()}/api/connectors/slack/callback`;
 
 // Progressive scopes — Phase 1
@@ -128,6 +119,17 @@ export async function listSlackChannels(
 }
 
 /** Fetch Slack channels and upsert them into our DB. */
+async function tryJoinChannel(client: WebClient, channel: string): Promise<'joined' | 'missing_scope' | 'refused'> {
+  try {
+    await client.conversations.join({ channel });
+    return 'joined';
+  } catch (err) {
+    return (err as { data?: { error?: unknown } } | null)?.data?.error === 'missing_scope'
+      ? 'missing_scope'
+      : 'refused';
+  }
+}
+
 export async function syncSlackChannels(
   db: Db,
   connectionId: string,
@@ -141,7 +143,7 @@ export async function syncSlackChannels(
   let cursor: string | undefined;
   let imported = 0;
   let skipped = 0;
-  let warnedMissingJoinScope = false;
+  let joinBlocked = false;
   const max = options?.limit ?? Infinity;
   const filter = options?.channelIds ? new Set(options.channelIds) : null;
 
@@ -171,9 +173,12 @@ export async function syncSlackChannels(
         name: ch.name,
         env: 'live',
       });
-      if (!ch.is_private && (await joinRefusedForScope(client, ch.id)) && !warnedMissingJoinScope) {
-        warnedMissingJoinScope = true;
-        console.warn('Slack: could not join public channels; the workspace needs to be reconnected for channels:join');
+      if (!ch.is_private && !joinBlocked) {
+        joinBlocked = (await tryJoinChannel(client, ch.id)) === 'missing_scope';
+        if (joinBlocked)
+          console.warn(
+            `Slack connection ${connectionId}: could not join public channels; it must be reconnected for channels:join`,
+          );
       }
       imported++;
     }
