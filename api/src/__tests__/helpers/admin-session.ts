@@ -8,6 +8,7 @@ interface TokenOptions {
   iat?: number;
   secret?: string;
   bootstrap?: boolean;
+  jti?: string;
 }
 
 /** A signed staff session token, like the one the admin panel sends. Use with vi.stubEnv('ADMIN_JWT_SECRET', ADMIN_TEST_SECRET). */
@@ -17,6 +18,7 @@ export function adminSessionToken(role: 'admin' | 'superadmin' | 'growth', optio
       role,
       ...(options.email && { email: options.email }),
       ...(options.bootstrap && { bootstrap: true }),
+      ...(options.jti && { jti: options.jti }),
       iat: options.iat ?? Date.now(),
       exp: options.exp ?? Date.now() + 3_600_000,
     }),
