@@ -39,6 +39,13 @@ export async function adminFetch<T>(path: string, init?: RequestInit): Promise<T
       ...init?.headers,
     },
   });
+  if (res.status === 401 && typeof window !== 'undefined' && jwt) {
+    const form = new FormData();
+    form.set('_action', 'logout');
+    await fetch('/api/login', { method: 'POST', body: form });
+    window.location.href = '/login';
+    return new Promise<T>(() => undefined);
+  }
   if (!res.ok) throw new Error(await res.text());
   return res.json() as Promise<T>;
 }

@@ -130,7 +130,7 @@ function verifyToken<T extends Record<string, unknown>>(token: string): T | null
   return payload;
 }
 
-export function verifyAdminToken(token: string): {
+function verifyAdminToken(token: string): {
   userId: string;
   email: string;
   role: 'admin' | 'superadmin' | 'growth';

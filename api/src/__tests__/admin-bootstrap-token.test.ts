@@ -11,6 +11,7 @@ vi.mock('../repositories/admin/admin-accounts.js', async (importOriginal) => ({
 }));
 
 import { app } from '../app.js';
+import { verifyAdminSession } from '../routes/admin.js';
 
 const get = (bearer: string) =>
   app.fetch(new Request('http://localhost/admin/orgs', { headers: { Authorization: `Bearer ${bearer}` } }));
@@ -44,5 +45,15 @@ describe('first-run token', () => {
     anyActiveAdminExists.mockResolvedValue(true);
     expect((await get(adminSessionToken('superadmin', { email: 'staff@example.test' }))).status).toBe(200);
     expect(anyActiveAdminExists).not.toHaveBeenCalled();
+  });
+});
+
+describe('verifyAdminSession (used by the blog and managed-bot staff routes)', () => {
+  it('refuses an ended first-run token and a bad signature, and accepts a live one', async () => {
+    anyActiveAdminExists.mockResolvedValue(true);
+    expect(await verifyAdminSession(adminSessionToken('superadmin', { bootstrap: true }))).toBeNull();
+    expect(await verifyAdminSession('not-a-token')).toBeNull();
+    anyActiveAdminExists.mockResolvedValue(false);
+    expect(await verifyAdminSession(adminSessionToken('superadmin', { bootstrap: true }))).not.toBeNull();
   });
 });

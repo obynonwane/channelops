@@ -9,8 +9,12 @@ function adminJwtSecret(): string {
 
 const FIRST_RUN_SESSION_HOURS = 1;
 
+function configuredSessionHours(): number {
+  return parseInt(process.env['ADMIN_SESSION_HOURS'] ?? '8', 10);
+}
+
 function signAdminToken(payload: Record<string, unknown>, hours?: number): string {
-  const sessionHours = hours ?? parseInt(process.env['ADMIN_SESSION_HOURS'] ?? '8', 10);
+  const sessionHours = hours ?? configuredSessionHours();
   const full = { ...payload, iat: Date.now(), exp: Date.now() + sessionHours * 3600 * 1000 };
   const data = Buffer.from(JSON.stringify(full)).toString('base64url');
   const sig = createHmac('sha256', adminJwtSecret()).update(data).digest('base64url');
@@ -149,8 +153,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid password' }, { status: 401 });
   }
 
-  const token = signAdminToken({ role: 'superadmin', bootstrap: true }, FIRST_RUN_SESSION_HOURS);
+  const firstRunHours = Math.min(FIRST_RUN_SESSION_HOURS, configuredSessionHours());
+  const token = signAdminToken({ role: 'superadmin', bootstrap: true }, firstRunHours);
   const res = NextResponse.json({ ok: true, role: 'superadmin' });
-  setCookies(res, token, 'superadmin', undefined, FIRST_RUN_SESSION_HOURS * 3600);
+  setCookies(res, token, 'superadmin', undefined, firstRunHours * 3600);
   return res;
 }
