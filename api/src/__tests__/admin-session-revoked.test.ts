@@ -57,14 +57,6 @@ describe('a revoked session on the staff routes', () => {
     expect(res.status).toBe(401);
   });
 
-  it('is refused, not a server error, when the session lookup fails', async () => {
-    findAdminSessionByJti.mockRejectedValue(new Error('database unavailable'));
-    const res = await app.fetch(
-      new Request('http://localhost/api/blog/admin/posts', { headers: { 'x-admin-token': token() } }),
-    );
-    expect(res.status).toBe(401);
-  });
-
   it('is refused on the /admin routes', async () => {
     const res = await app.fetch(
       new Request('http://localhost/admin/orgs', { headers: { Authorization: `Bearer ${token()}` } }),

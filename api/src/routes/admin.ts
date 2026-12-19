@@ -136,8 +136,9 @@ function verifyAdminToken(token: string): {
   role: 'admin' | 'superadmin' | 'growth';
   bootstrap: boolean;
   issuedAt: number;
+  jti: string | undefined;
 } | null {
-  type P = { role?: string; userId?: string; email?: string; bootstrap?: boolean; iat?: number };
+  type P = { role?: string; userId?: string; email?: string; bootstrap?: boolean; iat?: number; jti?: string };
   const payload = verifyToken<P>(token);
   if (!payload) return null;
   const role = payload.role;
@@ -148,6 +149,7 @@ function verifyAdminToken(token: string): {
     role,
     bootstrap: payload.bootstrap === true,
     issuedAt: typeof payload.iat === 'number' ? payload.iat : 0,
+    jti: typeof payload.jti === 'string' ? payload.jti : undefined,
   };
 }
 
@@ -173,11 +175,15 @@ async function checkAdminSession(token: string): Promise<SessionCheck> {
   const payload = verifyAdminToken(token);
   if (!payload) return { ok: false, reason: 'invalid' };
   if (await firstRunTokenEnded(payload)) return { ok: false, reason: 'first-run-ended' };
-  const jti = verifyToken<{ jti?: string }>(token)?.jti;
+  const { jti } = payload;
   if (jti) {
-    const session = await findAdminSessionByJti(getDb(), jti);
-    if (session?.revokedAt) return { ok: false, reason: 'revoked' };
-    if (session?.id) touchAdminSessionByJti(getDb(), jti).catch(() => {});
+    try {
+      const session = await findAdminSessionByJti(getDb(), jti);
+      if (session?.revokedAt) return { ok: false, reason: 'revoked' };
+      if (session?.id) touchAdminSessionByJti(getDb(), jti).catch(() => {});
+    } catch {
+      return { ok: false, reason: 'invalid' };
+    }
   }
   return { ok: true, payload };
 }
