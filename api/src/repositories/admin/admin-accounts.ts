@@ -1,5 +1,5 @@
 import { createHash } from 'crypto';
-import { and, desc, eq, gte, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, isNotNull, isNull, sql } from 'drizzle-orm';
 import { adminAuditLog, adminSessions, adminUsers } from '../../db/index.js';
 import type { Db } from '../../db/index.js';
 import type { Tx } from '../credit-wallets.js';
@@ -18,8 +18,12 @@ export async function findActiveAdminByEmail(db: Db, email: string) {
   });
 }
 
-export async function anyActiveAdminExists(db: Db): Promise<boolean> {
-  const row = await db.query.adminUsers.findFirst({ where: active, columns: { id: true } });
+/** An admin who has set a password. A pending invite does not count, so a lost invite email cannot lock everyone out. */
+export async function anyActiveAdminExists(db: Db | Tx): Promise<boolean> {
+  const row = await db.query.adminUsers.findFirst({
+    where: and(active, isNotNull(adminUsers.passwordHash)),
+    columns: { id: true },
+  });
   return Boolean(row);
 }
 

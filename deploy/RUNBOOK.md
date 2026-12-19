@@ -474,8 +474,8 @@ Why step 5 matters even though a named admin blocks the password: the block fail
 token issued by the first-run sign-in keeps working until it expires (8 hours by default, `ADMIN_SESSION_HOURS`) and cannot be
 revoked (#350). Do not leave the password set.
 
-Check the email provider before step 3. An invited admin counts as active as soon as the invite is sent, so from that moment the
-first-run password is refused, even if the invite email never arrives. There is no tested recovery from that state yet (see #354).
+The first-run password keeps working until one admin has set a password, so a lost invite email does not lock you out: fix the
+email provider, sign in with the first-run password again, and use **Resend invite** next to your name in **Admin team**.
 
 ---
 
