@@ -265,7 +265,7 @@ export async function handleAdminAuthVerify(c: Context) {
 }
 
 // ── Public: GET /admin/auth/status ───────────────────────────────────────────
-// Returns whether the system is in bootstrap mode (no named admin accounts yet).
+// Returns whether the system is in bootstrap mode: no admin has set a password yet (a pending invite does not count).
 // Bootstrap mode is the only time shared env-var passwords are accepted at login.
 
 export async function handleAdminAuthStatus(c: Context) {

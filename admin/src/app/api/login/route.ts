@@ -114,14 +114,14 @@ export async function POST(req: NextRequest) {
 
   // ── Bootstrap login (SUPER_ADMIN_PASSWORD only) ───────────────────────────
   // Only used on first deployment to create the initial superadmin account.
-  // Once any named admin exists, this path is blocked permanently.
+  // Blocked once an admin has set a password; a pending invite does not block it.
   const superPassword = process.env['SUPER_ADMIN_PASSWORD'];
 
   if (!superPassword) {
     return NextResponse.json({ error: 'No bootstrap credential configured and no email provided.' }, { status: 503 });
   }
 
-  // Block once named accounts exist
+  // Block once an admin has set a password
   if (apiUrl) {
     try {
       const statusRes = await fetch(`${apiUrl}/admin/auth/status`);
@@ -129,7 +129,7 @@ export async function POST(req: NextRequest) {
         const status = (await statusRes.json()) as { bootstrapOnly: boolean };
         if (!status.bootstrapOnly) {
           return NextResponse.json(
-            { error: 'Named admin accounts exist. Sign in with your email and password instead.' },
+            { error: 'An admin account is already set up. Sign in with your email and password instead.' },
             { status: 403 },
           );
         }
