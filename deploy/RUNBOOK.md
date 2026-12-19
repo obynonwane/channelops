@@ -453,9 +453,11 @@ A customer's own Telegram bot needs none of the Telegram variables: its token is
 ## First admin sign-in (one-time, owner)
 
 A new install has no staff accounts, so the admin panel (`https://<admin domain>`) has a first-run password, `SUPER_ADMIN_PASSWORD`
-(vault name `vault_super_admin_password`). Its one job is to create your own named super-admin account. Once any named admin
-exists the admin app normally refuses it (403, "Named admin accounts exist"), but that refusal needs the admin app to reach the
-API: if the API is down or `API_URL` is wrong the check is skipped and the password works again. With the variable unset or
+(vault name `vault_super_admin_password`). Its one job is to create your own named super-admin account. Once an admin
+has set a password the admin app normally refuses it (403, "An admin account is already set up"). A pending invite does not
+count, so the password keeps working until you finish step 4, including if the invite email is lost or the invite expires. The
+refusal also needs the admin app to reach the API: if the API is down or `API_URL` is wrong the check is skipped and the password
+works again. With the variable unset or
 empty the sign-in returns 503. The vault value may be empty: the deploy does not require it.
 
 Before you start: staff invites and the sign-in code are sent by email, so the email provider must work (`EMAIL_PROVIDER`,
@@ -470,12 +472,13 @@ and `vault_resend_api_key` for Resend). Send yourself any other email first to b
 4. Sign out. Sign in with your email and password, then enter the 6-digit code that is emailed to you.
 5. Remove `vault_super_admin_password` from the vault (set it empty) and run the Ansible command again. The banner goes away.
 
-Why step 5 matters even though a named admin blocks the password: the block fails open when the API cannot be reached, and a
+Why step 5 matters even though a set-up admin blocks the password: the block fails open when the API cannot be reached, and a
 token issued by the first-run sign-in keeps working until it expires (8 hours by default, `ADMIN_SESSION_HOURS`) and cannot be
 revoked (#350). Do not leave the password set.
 
-Check the email provider before step 3. An invited admin counts as active as soon as the invite is sent, so from that moment the
-first-run password is refused, even if the invite email never arrives. There is no tested recovery from that state yet (see #354).
+If the invite email is lost, fix the email provider, sign in with the first-run password again and use **Resend invite** next to
+your name in **Admin team**. The same rule means an invite that nobody accepts leaves the password working, so remove it from the
+vault as soon as your own account works.
 
 ---
 
