@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import type { Context } from 'hono';
-import { verifyAdminToken } from './admin.js';
+import { verifyAdminSession } from './admin.js';
 import {
   listPublishedPosts,
   getPostBySlug,
@@ -17,9 +17,9 @@ export const blogRoute = new Hono();
 
 // ── Admin auth helper ─────────────────────────────────────────────────────────
 
-function requireAdmin(c: Context): Response | null {
+async function requireAdmin(c: Context): Promise<Response | null> {
   const token = c.req.header('x-admin-token');
-  const payload = token ? verifyAdminToken(token) : null;
+  const payload = token ? await verifyAdminSession(token) : null;
   if (!payload) return c.json({ error: 'Unauthorized' }, 401) as unknown as Response;
   return null;
 }
@@ -72,7 +72,7 @@ blogRoute.get('/:slug', async (c) => {
 // ── Admin: GET /admin/posts ───────────────────────────────────────────────────
 
 blogRoute.get('/admin/posts', async (c) => {
-  const denied = requireAdmin(c);
+  const denied = await requireAdmin(c);
   if (denied) return denied;
   const limitRaw = parseInt(c.req.query('limit') ?? '50', 10);
   const offsetRaw = parseInt(c.req.query('offset') ?? '0', 10);
@@ -85,7 +85,7 @@ blogRoute.get('/admin/posts', async (c) => {
 // ── Admin: POST /admin/posts ──────────────────────────────────────────────────
 
 blogRoute.post('/admin/posts', zValidator('json', createSchema), async (c) => {
-  const denied = requireAdmin(c);
+  const denied = await requireAdmin(c);
   if (denied) return denied;
   const body = c.req.valid('json');
   const post = await createPost({
@@ -105,7 +105,7 @@ blogRoute.post('/admin/posts', zValidator('json', createSchema), async (c) => {
 // ── Admin: PUT /admin/posts/:id ───────────────────────────────────────────────
 
 blogRoute.put('/admin/posts/:id', zValidator('json', updateSchema), async (c) => {
-  const denied = requireAdmin(c);
+  const denied = await requireAdmin(c);
   if (denied) return denied;
   const id = c.req.param('id');
   const existing = await getPostById(id);
@@ -128,7 +128,7 @@ blogRoute.put('/admin/posts/:id', zValidator('json', updateSchema), async (c) =>
 // ── Admin: DELETE /admin/posts/:id ────────────────────────────────────────────
 
 blogRoute.delete('/admin/posts/:id', async (c) => {
-  const denied = requireAdmin(c);
+  const denied = await requireAdmin(c);
   if (denied) return denied;
   const id = c.req.param('id');
   const existing = await getPostById(id);
@@ -140,7 +140,7 @@ blogRoute.delete('/admin/posts/:id', async (c) => {
 // ── Admin: POST /admin/posts/:id/publish ─────────────────────────────────────
 
 blogRoute.post('/admin/posts/:id/publish', async (c) => {
-  const denied = requireAdmin(c);
+  const denied = await requireAdmin(c);
   if (denied) return denied;
   const id = c.req.param('id');
   const existing = await getPostById(id);
@@ -155,7 +155,7 @@ blogRoute.post('/admin/posts/:id/publish', async (c) => {
 // ── Admin: POST /admin/posts/:id/unpublish ───────────────────────────────────
 
 blogRoute.post('/admin/posts/:id/unpublish', async (c) => {
-  const denied = requireAdmin(c);
+  const denied = await requireAdmin(c);
   if (denied) return denied;
   const id = c.req.param('id');
   const existing = await getPostById(id);

@@ -61,7 +61,7 @@ vi.mock('../repositories/channels.js', () => ({
 }));
 
 vi.mock('../routes/admin.js', () => ({
-  verifyAdminToken: (t: string) => t === 'valid-admin-token',
+  verifyAdminSession: async (t: string) => t === 'valid-admin-token',
 }));
 
 vi.mock('drizzle-orm', () => ({

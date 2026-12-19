@@ -7,8 +7,10 @@ function adminJwtSecret(): string {
   return secret;
 }
 
-function signAdminToken(payload: Record<string, unknown>): string {
-  const sessionHours = parseInt(process.env['ADMIN_SESSION_HOURS'] ?? '8', 10);
+const FIRST_RUN_SESSION_HOURS = 1;
+
+function signAdminToken(payload: Record<string, unknown>, hours?: number): string {
+  const sessionHours = hours ?? parseInt(process.env['ADMIN_SESSION_HOURS'] ?? '8', 10);
   const full = { ...payload, iat: Date.now(), exp: Date.now() + sessionHours * 3600 * 1000 };
   const data = Buffer.from(JSON.stringify(full)).toString('base64url');
   const sig = createHmac('sha256', adminJwtSecret()).update(data).digest('base64url');
@@ -63,13 +65,13 @@ export async function POST(req: NextRequest) {
 
   const isProd = process.env['NODE_ENV'] === 'production';
   const sessionHours = parseInt(process.env['ADMIN_SESSION_HOURS'] ?? '8', 10);
-  const maxAge = sessionHours * 3600;
+  const defaultMaxAge = sessionHours * 3600;
   // Server-side call. NEXT_PUBLIC_API_URL is baked in at build time and is often a
   // browser address like http://localhost:3001, which is unreachable from inside a
   // container, so prefer the runtime API_URL (e.g. http://api:3001 in Docker).
   const apiUrl = process.env['API_URL'] || process.env['NEXT_PUBLIC_API_URL'] || '';
 
-  function setCookies(res: NextResponse, token: string, role: string, email?: string) {
+  function setCookies(res: NextResponse, token: string, role: string, email?: string, maxAge = defaultMaxAge) {
     res.cookies.set('admin_session', token, { httpOnly: true, secure: isProd, sameSite: 'lax', maxAge, path: '/' });
     res.cookies.set('admin_role', role, { httpOnly: false, secure: isProd, sameSite: 'lax', maxAge, path: '/' });
     res.cookies.set('admin_token', token, { httpOnly: false, secure: isProd, sameSite: 'lax', maxAge, path: '/' });
@@ -121,22 +123,23 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'No bootstrap credential configured and no email provided.' }, { status: 503 });
   }
 
-  // Block once an admin has set a password
-  if (apiUrl) {
-    try {
-      const statusRes = await fetch(`${apiUrl}/admin/auth/status`);
-      if (statusRes.ok) {
-        const status = (await statusRes.json()) as { bootstrapOnly: boolean };
-        if (!status.bootstrapOnly) {
-          return NextResponse.json(
-            { error: 'An admin account is already set up. Sign in with your email and password instead.' },
-            { status: 403 },
-          );
-        }
-      }
-    } catch {
-      /* if status check fails, allow bootstrap to proceed */
+  // Block once an admin has set a password. If the API cannot be asked, refuse: the API is needed for everything after sign-in.
+  if (!apiUrl) return NextResponse.json({ error: 'API URL not configured' }, { status: 503 });
+  try {
+    const statusRes = await fetch(`${apiUrl}/admin/auth/status`);
+    if (!statusRes.ok) throw new Error('status unavailable');
+    const status = (await statusRes.json()) as { bootstrapOnly: boolean };
+    if (!status.bootstrapOnly) {
+      return NextResponse.json(
+        { error: 'An admin account is already set up. Sign in with your email and password instead.' },
+        { status: 403 },
+      );
     }
+  } catch {
+    return NextResponse.json(
+      { error: 'Could not reach the server to check the admin setup. Try again.' },
+      { status: 503 },
+    );
   }
 
   const a = Buffer.from(body.password ?? '');
@@ -146,8 +149,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid password' }, { status: 401 });
   }
 
-  const token = signAdminToken({ role: 'superadmin', bootstrap: true });
+  const token = signAdminToken({ role: 'superadmin', bootstrap: true }, FIRST_RUN_SESSION_HOURS);
   const res = NextResponse.json({ ok: true, role: 'superadmin' });
-  setCookies(res, token, 'superadmin');
+  setCookies(res, token, 'superadmin', undefined, FIRST_RUN_SESSION_HOURS * 3600);
   return res;
 }
