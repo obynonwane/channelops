@@ -16,6 +16,7 @@ beforeAll(async () => {
     old: BASE,
     current: [...BASE, 'files:write', 'channels:join'],
     partial: [...BASE, 'files:write'],
+    monitored: [...BASE, 'channels:history', 'groups:history', 'reactions:read'],
   };
   for (const [name, grantedScopes] of Object.entries(cases)) {
     const [conn] = await db
@@ -44,5 +45,34 @@ describe('scope-check hasUploads', () => {
 
   it('is true when both were granted', async () => {
     expect((await check('current')).hasUploads).toBe(true);
+  });
+});
+
+const reauthScopes = async (name: string, feature: string) => {
+  const { url } = (await (
+    await org.call('GET', `/api/connectors/slack/connections/${connectionIds[name]}/reauth?feature=${feature}`)
+  ).json()) as { url: string };
+  return new URL(url).searchParams.get('scope')!.split(',');
+};
+
+describe('reauth keeps what the workspace already has', () => {
+  it('asks for uploads and joining without dropping monitoring or reply tracking', async () => {
+    const scopes = await reauthScopes('monitored', 'uploads');
+    expect(scopes).toEqual(
+      expect.arrayContaining(['files:write', 'channels:join', 'channels:history', 'groups:history', 'reactions:read']),
+    );
+  });
+
+  it('asks for every requested feature in one go', async () => {
+    const scopes = await reauthScopes('old', 'uploads,monitoring');
+    expect(scopes).toEqual(
+      expect.arrayContaining(['files:write', 'channels:join', 'channels:history', 'groups:history']),
+    );
+    expect(scopes).not.toContain('reactions:read');
+  });
+
+  it('does not add monitoring scopes for an uploads-only request on a workspace without them', async () => {
+    const scopes = await reauthScopes('old', 'uploads');
+    expect(scopes).not.toContain('channels:history');
   });
 });
