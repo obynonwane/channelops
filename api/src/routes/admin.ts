@@ -136,8 +136,9 @@ function verifyAdminToken(token: string): {
   role: 'admin' | 'superadmin' | 'growth';
   bootstrap: boolean;
   issuedAt: number;
+  jti: string | undefined;
 } | null {
-  type P = { role?: string; userId?: string; email?: string; bootstrap?: boolean; iat?: number };
+  type P = { role?: string; userId?: string; email?: string; bootstrap?: boolean; iat?: number; jti?: string };
   const payload = verifyToken<P>(token);
   if (!payload) return null;
   const role = payload.role;
@@ -148,16 +149,43 @@ function verifyAdminToken(token: string): {
     role,
     bootstrap: payload.bootstrap === true,
     issuedAt: typeof payload.iat === 'number' ? payload.iat : 0,
+    jti: typeof payload.jti === 'string' ? payload.jti : undefined,
   };
 }
 
 const FIRST_RUN_TOKEN_MAX_AGE_MS = 60 * 60 * 1000;
 
-/** A verified token for a staff member who may still act: null when the signature is bad or the first-run sign-in has ended. */
+/** A verified token for a staff member who may still act: null when the signature is bad, the first-run sign-in has ended or the session was revoked. */
 export async function verifyAdminSession(token: string): Promise<ReturnType<typeof verifyAdminToken>> {
+  const result = await checkAdminSession(token);
+  return result.ok ? result.payload : null;
+}
+
+const REFUSAL_MESSAGES = {
+  invalid: 'Unauthorized',
+  'first-run-ended': 'The first-run sign-in has ended. Sign in with your email.',
+  revoked: 'Session has been revoked',
+} as const;
+
+type SessionCheck =
+  | { ok: true; payload: NonNullable<ReturnType<typeof verifyAdminToken>> }
+  | { ok: false; reason: 'invalid' | 'first-run-ended' | 'revoked' };
+
+async function checkAdminSession(token: string): Promise<SessionCheck> {
   const payload = verifyAdminToken(token);
-  if (!payload || (await firstRunTokenEnded(payload))) return null;
-  return payload;
+  if (!payload) return { ok: false, reason: 'invalid' };
+  if (await firstRunTokenEnded(payload)) return { ok: false, reason: 'first-run-ended' };
+  const { jti } = payload;
+  if (jti) {
+    try {
+      const session = await findAdminSessionByJti(getDb(), jti);
+      if (session?.revokedAt) return { ok: false, reason: 'revoked' };
+      if (session?.id) touchAdminSessionByJti(getDb(), jti).catch(() => {});
+    } catch {
+      return { ok: false, reason: 'invalid' };
+    }
+  }
+  return { ok: true, payload };
 }
 
 /** The first-run sign-in has no named owner and cannot be revoked, so it ends when an admin has a password and after one hour. */
@@ -481,24 +509,9 @@ adminRoute.use('*', async (c, next) => {
   if (!auth?.startsWith('Bearer ')) return c.json({ error: 'Unauthorized' }, 401);
   const bearer = auth.slice(7);
 
-  const payload = verifyAdminToken(bearer);
-  if (!payload) return c.json({ error: 'Unauthorized' }, 401);
-  if (await firstRunTokenEnded(payload)) {
-    return c.json({ error: 'The first-run sign-in has ended. Sign in with your email.' }, 401);
-  }
-
-  // Check session revocation if JWT carries a jti
-  type JtiPayload = { jti?: string };
-  const raw = verifyToken<JtiPayload>(bearer);
-  if (raw?.jti) {
-    const db2 = getDb();
-    const session = await findAdminSessionByJti(db2, raw.jti);
-    if (session?.revokedAt) return c.json({ error: 'Session has been revoked' }, 401);
-    if (session?.id) {
-      // Update last_seen_at periodically (non-blocking)
-      touchAdminSessionByJti(db2, raw.jti).catch(() => {});
-    }
-  }
+  const check = await checkAdminSession(bearer);
+  if (!check.ok) return c.json({ error: REFUSAL_MESSAGES[check.reason] }, 401);
+  const { payload } = check;
 
   // growth maps to admin at the API level; frontend gates growth-specific UI
   c.set('adminRole', payload.role === 'superadmin' ? 'superadmin' : 'admin');
