@@ -235,4 +235,36 @@ describe('syncSlackChannels - auto-invite', () => {
     mockJoin.mockRejectedValue(new Error('channel_not_found'));
     await expect(syncSlackChannels(mockDb, 'conn-1', 'org-1', 'enc:token')).resolves.toMatchObject({ imported: 1 });
   });
+
+  it('warns once when joining is refused for a missing permission, and still imports', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    mockConversationsList.mockResolvedValue({
+      channels: [
+        { id: 'C023', name: 'one', is_member: false, is_private: false },
+        { id: 'C024', name: 'two', is_member: false, is_private: false },
+      ],
+      response_metadata: { next_cursor: '' },
+    });
+    mockJoin.mockRejectedValue(
+      Object.assign(new Error('An API error occurred: missing_scope'), { data: { error: 'missing_scope' } }),
+    );
+    await expect(syncSlackChannels(mockDb, 'conn-1', 'org-1', 'enc:token')).resolves.toMatchObject({ imported: 2 });
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0]![0])).toContain('channels:join');
+    warn.mockRestore();
+  });
+
+  it('stays quiet when the bot is already in the channel', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    mockConversationsList.mockResolvedValue({
+      channels: [{ id: 'C025', name: 'three', is_member: false, is_private: false }],
+      response_metadata: { next_cursor: '' },
+    });
+    mockJoin.mockRejectedValue(
+      Object.assign(new Error('already_in_channel'), { data: { error: 'already_in_channel' } }),
+    );
+    await syncSlackChannels(mockDb, 'conn-1', 'org-1', 'enc:token');
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
 });
