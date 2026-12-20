@@ -1,12 +1,18 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 
 const me = vi.fn();
+const create = vi.fn();
 let joined: unknown[] = [];
 let query = '';
 
 vi.mock('../lib/api', () => ({
-  spaces: { directory: () => Promise.resolve({ spaces: [] }), join: vi.fn(), leave: vi.fn(), create: vi.fn() },
+  spaces: {
+    directory: () => Promise.resolve({ spaces: [] }),
+    join: vi.fn(),
+    leave: vi.fn(),
+    create: (...a: unknown[]) => create(...a),
+  },
   auth: { me: (...a: unknown[]) => me(...a) },
 }));
 vi.mock('next/link', () => ({
@@ -53,5 +59,15 @@ describe('creating a Space from the Spaces page', () => {
   it('explains what a Space is, in plain words', async () => {
     render(<SpacesDirectoryPage />);
     expect(await screen.findByText(/A Space keeps one team's channels, messages and members apart/)).toBeTruthy();
+  });
+
+  it('closes the form once the Space is created, even when the link said ?new=1', async () => {
+    query = 'new=1';
+    create.mockResolvedValue({ space: { id: 's2', name: 'Marketing' } });
+    render(<SpacesDirectoryPage />);
+    fireEvent.change(await screen.findByPlaceholderText('Space name'), { target: { value: 'Marketing' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create space' }));
+    await waitFor(() => expect(create).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByPlaceholderText('Space name')).toBeNull());
   });
 });
