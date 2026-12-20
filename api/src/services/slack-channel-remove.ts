@@ -9,12 +9,12 @@ import type { Db } from '../db/index.js';
  * The bot may be unable to leave (Slack permission, or it was already out); the channel is removed here either way.
  * It also stays when another organisation uses the same channel through the same workspace, because they share the bot.
  */
-async function botLeaves(encrypted: unknown, externalId: string): Promise<boolean> {
+async function botLeaves(encrypted: unknown, channel: { id: string; externalId: string }): Promise<boolean> {
   if (typeof encrypted !== 'string' || encrypted === '') return false;
   try {
-    const others = await listChannelsOnPlatformAcrossOrgs(getOwnerDb(), 'slack', externalId);
-    if (others.length > 0) return false;
-    await new WebClient(decryptSecret(encrypted)).conversations.leave({ channel: externalId });
+    const sameChannel = await listChannelsOnPlatformAcrossOrgs(getOwnerDb(), 'slack', channel.externalId);
+    if (sameChannel.some((c) => c.id !== channel.id)) return false;
+    await new WebClient(decryptSecret(encrypted)).conversations.leave({ channel: channel.externalId });
     return true;
   } catch {
     return false;
@@ -37,5 +37,5 @@ export async function removeSlackChannel(
   await markChannelRemoved(db, orgId, channelId);
 
   const token = (connection.meta as { token?: unknown } | null)?.token;
-  return { removed: true, botLeft: await botLeaves(token, channel.externalId) };
+  return { removed: true, botLeft: await botLeaves(token, channel) };
 }
