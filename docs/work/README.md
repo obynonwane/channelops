@@ -10,3 +10,4 @@ Units:
 - [DEV-074 Enforce design principles](DEV-074-enforce-design-principles/): lint, cycles, ceilings, formatting (#119)
 - [DEV-094 First-time experience](DEV-094-first-time-experience/): sign-up to a sent message without learning Spaces, Partners or Segments (#370)
 - [DEV-096 Slack workspaces](DEV-096-slack-workspaces/): one Slack workspace is one connection, and the bot joins only the channels you pick (#376)
+- [DEV-099 Shared channels](DEV-099-shared-channels/): Slack Connect channels and chats that two customers share (#383)
