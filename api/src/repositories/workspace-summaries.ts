@@ -8,6 +8,7 @@ import {
   partners,
   spaces,
 } from '../db/index.js';
+import { partnerNotRemoved } from '../lib/partner-visibility.js';
 import type { Db } from '../db/index.js';
 
 // Compact reads and two small writes for the MCP tools. Every query is scoped to `orgId`; delivery and
@@ -31,7 +32,13 @@ export async function searchPartnerSummaries(db: Db, orgId: string, search: stri
   return db
     .select({ id: partners.id, name: partners.name, timezone: partners.timezone, createdAt: partners.createdAt })
     .from(partners)
-    .where(and(eq(partners.orgId, orgId), ...(search ? [sql`${partners.name} ILIKE ${'%' + search + '%'}`] : [])))
+    .where(
+      and(
+        eq(partners.orgId, orgId),
+        partnerNotRemoved(),
+        ...(search ? [sql`${partners.name} ILIKE ${'%' + search + '%'}`] : []),
+      ),
+    )
     .limit(limit);
 }
 

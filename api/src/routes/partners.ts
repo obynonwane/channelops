@@ -13,6 +13,7 @@ import {
   deletePartner,
   getPartner,
   getPartnerPortalToken,
+  getVisiblePartner,
   listPartnerChannels,
   listPartnerChannelsWithHealth,
   listPartnersWithChannelCount,
@@ -99,7 +100,7 @@ partnersRoute.get('/:id', async (c) => {
   const db = getDb();
 
   try {
-    const partner = await getPartner(db, orgId, partnerId);
+    const partner = await getVisiblePartner(db, orgId, partnerId);
 
     if (!partner) return c.json({ error: 'Partner not found' }, 404);
 
