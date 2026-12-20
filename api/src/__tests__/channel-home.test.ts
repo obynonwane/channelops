@@ -106,7 +106,7 @@ describe('an organisation with one space', () => {
   it('puts the new channels of a connection with no home space into the only space', async () => {
     const conn = await newConnection();
     const ch = await newChannel(conn, 'general');
-    await placeConnectionChannelsInHomeSpace(getDb(), orgId, conn);
+    await placeConnectionChannelsInHomeSpace(getDb(), orgId, conn, [ch]);
     expect(await spaceOf(ch)).toEqual([firstSpace]);
   });
 });
@@ -124,7 +124,7 @@ describe('an organisation with several spaces', () => {
     const conn = await newConnection();
     await setConnectionHomeSpace(getDb(), orgId, conn, secondSpace);
     const ch = await newChannel(conn, 'launch');
-    await placeConnectionChannelsInHomeSpace(getDb(), orgId, conn);
+    await placeConnectionChannelsInHomeSpace(getDb(), orgId, conn, [ch]);
     expect(await spaceOf(ch)).toEqual([secondSpace]);
   });
 
@@ -138,7 +138,7 @@ describe('an organisation with several spaces', () => {
   it('leaves a channel in no space when the connection has no home space', async () => {
     const conn = await newConnection();
     const ch = await newChannel(conn, 'loose');
-    await placeConnectionChannelsInHomeSpace(getDb(), orgId, conn);
+    await placeConnectionChannelsInHomeSpace(getDb(), orgId, conn, [ch]);
     expect(await spaceOf(ch)).toEqual([]);
   });
 
@@ -147,7 +147,7 @@ describe('an organisation with several spaces', () => {
     await setConnectionHomeSpace(getDb(), orgId, conn, secondSpace);
     const ch = await newChannel(conn, 'kept');
     await getDb().insert(channelSpaceAssignments).values({ channelId: ch, spaceId: firstSpace, assignedBy: userId });
-    await placeConnectionChannelsInHomeSpace(getDb(), orgId, conn);
+    await placeConnectionChannelsInHomeSpace(getDb(), orgId, conn, [ch]);
     expect(await spaceOf(ch)).toEqual([firstSpace]);
   });
 
@@ -155,10 +155,20 @@ describe('an organisation with several spaces', () => {
     const conn = await newConnection();
     await setConnectionHomeSpace(getDb(), orgId, conn, '00000000-0000-4000-8000-000000000000');
     const ch = await newChannel(conn, 'nowhere');
-    await placeConnectionChannelsInHomeSpace(getDb(), orgId, conn);
+    await placeConnectionChannelsInHomeSpace(getDb(), orgId, conn, [ch]);
     expect(await spaceOf(ch)).toEqual([]);
     const row = await getDb().query.platformConnections.findFirst({ where: eq(platformConnections.id, conn) });
     expect(row?.meta).toEqual({});
+  });
+
+  it('places only the channels it is given, not others of the connection that were left out of a space', async () => {
+    const conn = await newConnection();
+    await setConnectionHomeSpace(getDb(), orgId, conn, secondSpace);
+    const given = await newChannel(conn, 'given');
+    const left = await newChannel(conn, 'left-out');
+    await placeConnectionChannelsInHomeSpace(getDb(), orgId, conn, [given]);
+    expect(await spaceOf(given)).toEqual([secondSpace]);
+    expect(await spaceOf(left)).toEqual([]);
   });
 
   it('is safe to run twice at the same time', async () => {
@@ -166,8 +176,8 @@ describe('an organisation with several spaces', () => {
     await setConnectionHomeSpace(getDb(), orgId, conn, secondSpace);
     const ch = await newChannel(conn, 'twice');
     await Promise.all([
-      placeConnectionChannelsInHomeSpace(getDb(), orgId, conn),
-      placeConnectionChannelsInHomeSpace(getDb(), orgId, conn),
+      placeConnectionChannelsInHomeSpace(getDb(), orgId, conn, [ch]),
+      placeConnectionChannelsInHomeSpace(getDb(), orgId, conn, [ch]),
     ]);
     expect(await spaceOf(ch)).toEqual([secondSpace]);
   });

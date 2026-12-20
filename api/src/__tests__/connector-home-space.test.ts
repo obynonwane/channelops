@@ -91,4 +91,12 @@ describe.each(['slack', 'discord'] as const)('%s install', (platform) => {
     expect((await install(platform, '?spaceId=00000000-0000-4000-8000-000000000000')).status).toBe(400);
     expect((await install(platform, '?spaceId=nope')).status).toBe(400);
   });
+
+  it('refuses a space that has been archived', async () => {
+    const [old] = await getDb()
+      .insert(spaces)
+      .values({ orgId, name: `Old ${platform}`, createdBy: userId, status: 'archived' })
+      .returning({ id: spaces.id });
+    expect((await install(platform, `?spaceId=${old!.id}`)).status).toBe(400);
+  });
 });

@@ -48,6 +48,16 @@ describe('UnplacedChannels', () => {
     await waitFor(() => expect(assign).toHaveBeenCalledWith('c1', 's2'));
   });
 
+  it('uses a space that is in the list when the working space is not one the person has joined', async () => {
+    unplaced.mockResolvedValue({ channels: [channel('c1', 'general')] });
+    assign.mockResolvedValue({});
+    render(<UnplacedChannels spaces={spaces} defaultSpaceId="s9" onMoved={vi.fn()} />);
+    const select = (await screen.findByLabelText('Space for general')) as HTMLSelectElement;
+    expect(select.value).toBe('s1');
+    fireEvent.click(screen.getByRole('button', { name: 'Add general to the space' }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('c1', 's1'));
+  });
+
   it('says so in plain words when the move fails, and keeps the channel listed', async () => {
     unplaced.mockResolvedValue({ channels: [channel('c1', 'general')] });
     assign.mockRejectedValue(new Error('boom'));

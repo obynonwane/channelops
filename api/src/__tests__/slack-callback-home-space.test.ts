@@ -35,6 +35,12 @@ describe('Slack OAuth callback and the home space', () => {
     expect(remember).toHaveBeenCalledWith(expect.anything(), 'org-1', 'conn-1', state);
   });
 
+  it('still reports the workspace as connected when the home-space step fails', async () => {
+    remember.mockRejectedValue(new Error('meta update failed'));
+    const res = await app.request('/api/connectors/slack/callback?code=c&state=s');
+    expect(res.headers.get('location')).toContain('connected=slack&id=conn-1');
+  });
+
   it('does not reach it when the code exchange fails', async () => {
     exchange.mockRejectedValue(new Error('bad code'));
     await app.request('/api/connectors/slack/callback?code=c&state=s');
