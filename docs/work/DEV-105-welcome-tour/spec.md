@@ -69,3 +69,9 @@ None.
 - A tour for individual pages, a "What's new" popup after releases, translated tours, tour analytics (completion rate).
 - Resetting the stored mark for a user from the admin app.
 - A sidebar redesign; only a Help block and `data-tour` attributes are added.
+
+## As built
+- Requirement 6: replaying leaves the stored mark alone for a person who has already seen the tour; for a person who has not (for example from the setup page), finishing the replay marks it as seen, so the welcome window does not follow.
+- Data: the shipped migration is `ALTER TABLE users ADD COLUMN tour_seen_at TIMESTAMPTZ DEFAULT now(); ALTER TABLE users ALTER COLUMN tour_seen_at DROP DEFAULT;` (existing users marked, no table rewrite); its DOWN drops the column.
+- Interfaces: the flag is read by `getUserTourSeen`; `getUserOrgRole` is unchanged.
+- Known limits: a staff member who dismisses the welcome window while impersonating a brand-new customer marks the customer's tour as seen (Help replays it); the browser fallback mark is per browser, not per person; a click on the dimmed page closes the tour, as requirement 5 says.

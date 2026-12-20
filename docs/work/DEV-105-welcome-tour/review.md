@@ -37,5 +37,15 @@ One section per pull request. Dispositions: **fix**, **accept**, **later**.
 | 7 | Finishing a replay leaves an unseen person unseen | **fix** |
 | 8 | The card height is assumed | **fix**: measured |
 
-## PR (this unit record)
-Docs only.
+## PR #396: this unit record (2026-12-20)
+
+| # | Finding | Disposition |
+|---|---|---|
+| 1 | Spec requirement 6 contradicts the replay change | **fix**: spec As built |
+| 2 | Spec shows the old migration SQL | **fix**: spec As built |
+| 3 | Spec names `getUserOrgRole` | **fix**: spec As built |
+| 4 | Plan `done` and review `closed` while owner checks are open | **accept**: the owner checks are listed in `notes/verification.md` and #393 stays open, as in DEV-096 and DEV-099 |
+| 5 | No review recorded for this PR | **fix**: this section |
+| 6 | Impersonation limit not recorded | **fix**: spec Known limits |
+| 7 | Intent questions unticked | **fix** |
+
