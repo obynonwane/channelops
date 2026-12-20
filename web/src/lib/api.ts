@@ -204,6 +204,8 @@ export type TelegramChannelSummary = {
 export const channels = {
   list: (spaceId?: string) => req<{ channels: Channel[] }>(`/api/channels${spaceId ? `?spaceId=${spaceId}` : ''}`),
 
+  unplaced: () => req<{ channels: Channel[] }>('/api/channels/unplaced'),
+
   assign: (channelId: string, spaceId: string) =>
     req(`/api/channels/${channelId}/assign`, {
       method: 'POST',
