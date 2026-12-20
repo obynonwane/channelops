@@ -126,6 +126,17 @@ describe('webhook', () => {
     expect(ingestMessage.mock.calls.map((c) => (c[1] as { orgId: string }).orgId).sort()).toEqual(['org-1', 'org-2']);
   });
 
+  it('keeps storing for the other organisation when one organisation fails', async () => {
+    findMonitored.mockResolvedValueOnce([
+      { id: 'chan-1', orgId: 'org-1', platformConnectionId: 'conn-1' },
+      { id: 'chan-2', orgId: 'org-2', platformConnectionId: 'conn-2' },
+    ]);
+    ingestMessage.mockRejectedValueOnce(new Error('classifier down'));
+    const res = await webhook(groupMessage);
+    expect(res.status).toBe(200);
+    expect(ingestMessage).toHaveBeenCalledTimes(2);
+  });
+
   it('ignores a message from a channel that is not monitored', async () => {
     findMonitored.mockResolvedValueOnce([]);
     await webhook(groupMessage);

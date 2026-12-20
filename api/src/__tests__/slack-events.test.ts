@@ -193,6 +193,24 @@ describe('POST /api/connectors/slack/events', () => {
     expect(ingestMessage).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ orgId: 'org-2' }));
   });
 
+  it('keeps storing for the other organisation when one organisation fails, and still answers 200', async () => {
+    mockFindMany.mockResolvedValue([
+      { id: 'a', orgId: 'org-1', platformConnectionId: 'conn-1' },
+      { id: 'b', orgId: 'org-2', platformConnectionId: 'conn-2' },
+    ]);
+    mockPlatformConnFindFirst
+      .mockResolvedValueOnce({ id: 'conn-1', orgId: 'org-1' })
+      .mockResolvedValueOnce({ id: 'conn-2', orgId: 'org-2' });
+    const { ingestMessage } = await import('../services/monitoring.js');
+    vi.mocked(ingestMessage).mockRejectedValueOnce(new Error('classifier down'));
+    const res = await post({
+      type: 'event_callback',
+      event: { type: 'message', channel: 'C006', user: 'U6', text: 'hi', ts: '6.1' },
+    });
+    expect(res.status).toBe(200);
+    expect(ingestMessage).toHaveBeenCalledTimes(2);
+  });
+
   it('returns 200 for unknown type', async () => {
     const res = await post({ type: 'something_new' });
     expect(res.status).toBe(200);
