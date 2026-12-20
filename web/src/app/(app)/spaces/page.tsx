@@ -1,8 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { auth, spaces as api, type Space } from '../../../lib/api';
+import { SpaceStrip } from '../../../components/SpaceStrip';
+import { canCreateSpace } from '../../../lib/space-permissions';
 import { useSpace } from '../../../contexts/SpaceContext';
 import { PageContainer } from '../../../components/PageContainer';
 
@@ -67,14 +70,23 @@ function SpaceActions({
   );
 }
 
+function OpenFormWhenAsked({ onOpen }: { onOpen: () => void }) {
+  const wanted = useSearchParams().get('new') === '1';
+  useEffect(() => {
+    if (wanted) onOpen();
+  }, [wanted, onOpen]);
+  return null;
+}
+
 export default function SpacesDirectoryPage() {
   const [list, setList] = useState<DirectorySpace[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
-  const { refresh, setActiveSpaceId } = useSpace();
+  const { refresh, setActiveSpaceId, joinedSpaces } = useSpace();
   const [orgRole, setOrgRole] = useState<string | null>(null);
   const [error, setError] = useState('');
-  const canCreate = orgRole === 'org_owner' || orgRole === 'org_admin';
+  const isOrgAdmin = orgRole === 'org_owner' || orgRole === 'org_admin';
+  const canCreate = canCreateSpace(orgRole, joinedSpaces);
 
   // create form
   const [showCreate, setShowCreate] = useState(false);
@@ -175,8 +187,14 @@ export default function SpacesDirectoryPage() {
         )}
       </div>
       <p style={{ fontSize: 14, color: 'var(--color-text-secondary)', margin: '0 0 20px' }}>
-        Join the spaces relevant to your work. Each space has its own channels, contacts, and announcements.
+        A Space keeps one team's channels, messages and members apart from another's. Join the ones relevant to your
+        work.
       </p>
+
+      <Suspense fallback={null}>
+        <OpenFormWhenAsked onOpen={() => setShowCreate(true)} />
+      </Suspense>
+      <SpaceStrip orgRole={orgRole} />
 
       {error && (
         <p role="alert" style={{ fontSize: 13, color: '#F87171', margin: '0 0 14px' }}>
@@ -311,7 +329,7 @@ export default function SpacesDirectoryPage() {
             </div>
             <SpaceActions
               space={s}
-              canManage={canCreate || s.myRole === 'space_admin'}
+              canManage={isOrgAdmin || s.myRole === 'space_admin'}
               canJoin={s.openToJoin || orgRole === 'org_owner'}
               busy={busy === s.id}
               onJoin={() => void join(s.id)}

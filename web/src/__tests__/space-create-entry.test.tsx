@@ -1,0 +1,57 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen } from '@testing-library/react';
+
+const me = vi.fn();
+let joined: unknown[] = [];
+let query = '';
+
+vi.mock('../lib/api', () => ({
+  spaces: { directory: () => Promise.resolve({ spaces: [] }), join: vi.fn(), leave: vi.fn(), create: vi.fn() },
+  auth: { me: (...a: unknown[]) => me(...a) },
+}));
+vi.mock('next/link', () => ({
+  default: ({ children, href }: { children: React.ReactNode; href: string }) => <a href={href}>{children}</a>,
+}));
+vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams(query) }));
+vi.mock('../contexts/SpaceContext', () => ({
+  useSpace: () => ({
+    refresh: vi.fn(),
+    setActiveSpaceId: vi.fn(),
+    joinedSpaces: joined,
+    activeSpaceId: 's1',
+  }),
+}));
+
+import SpacesDirectoryPage from '../app/(app)/spaces/page';
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  me.mockResolvedValue({ orgRole: null });
+  joined = [{ id: 's1', name: 'Ops', myRole: 'space_operator' }];
+  query = '';
+});
+
+describe('creating a Space from the Spaces page', () => {
+  it('shows "+ New Space" to an operator, not only to owners and admins', async () => {
+    render(<SpacesDirectoryPage />);
+    expect(await screen.findByRole('button', { name: '+ New Space' })).toBeTruthy();
+  });
+
+  it('does not show it to a viewer', async () => {
+    joined = [{ id: 's1', name: 'Ops', myRole: 'space_viewer' }];
+    render(<SpacesDirectoryPage />);
+    await screen.findByText('Spaces');
+    expect(screen.queryByRole('button', { name: '+ New Space' })).toBeNull();
+  });
+
+  it('opens the form when the link says ?new=1', async () => {
+    query = 'new=1';
+    render(<SpacesDirectoryPage />);
+    expect(await screen.findByPlaceholderText('Space name')).toBeTruthy();
+  });
+
+  it('explains what a Space is, in plain words', async () => {
+    render(<SpacesDirectoryPage />);
+    expect(await screen.findByText(/A Space keeps one team's channels, messages and members apart/)).toBeTruthy();
+  });
+});

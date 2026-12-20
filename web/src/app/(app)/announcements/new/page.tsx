@@ -20,6 +20,7 @@ import { PLATFORM_COLORS, PLATFORM_LABELS } from '../../../../lib/platform';
 import { PresenceAvatars } from '../../../../components/PresenceAvatars';
 import { CostConfirmModal } from '../../../../components/CostConfirmModal';
 import { NoChannelNotice } from '../../../../components/NoChannelNotice';
+import { ActiveSpaceLine } from '../../../../components/ActiveSpaceLine';
 
 type Stage = 'compose' | 'preview' | 'confirm';
 
@@ -795,7 +796,7 @@ export default function NewAnnouncementPage() {
           <div style={{ flex: 1, minWidth: 0, padding: '36px 40px 56px' }}>
             <h1
               style={{
-                margin: '0 0 28px',
+                margin: '0 0 6px',
                 fontSize: 22,
                 fontWeight: 800,
                 letterSpacing: '-0.02em',
@@ -806,6 +807,9 @@ export default function NewAnnouncementPage() {
             >
               New announcement
             </h1>
+            <div style={{ marginBottom: 22 }}>
+              <ActiveSpaceLine label="Sending in" />
+            </div>
 
             {noChannel && (
               <NoChannelNotice
