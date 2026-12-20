@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import ChannelStatus from './ChannelStatus';
+import { SharedTag } from './SharedTag';
 
 export type ConnectionChannel = {
   id: string;
@@ -9,6 +10,7 @@ export type ConnectionChannel = {
   env: string;
   healthStatus?: string | undefined;
   disconnectedAt?: string | null | undefined;
+  isShared?: boolean | undefined;
 };
 
 const linkButton = {
@@ -82,6 +84,7 @@ export default function ConnectionChannels({
       {channels.map((c) => (
         <li key={c.id} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12, fontSize: 13 }}>
           <span style={{ fontWeight: 500, color: 'var(--color-text)' }}>{c.name}</span>
+          {c.isShared && <SharedTag />}
           {c.env === 'test' && <span style={{ fontSize: 12, color: 'var(--color-warning)' }}>Test</span>}
           <ChannelStatus healthStatus={c.healthStatus} disconnectedAt={c.disconnectedAt} showReconnect={false} />
           {onRemove && <RemoveControl channel={c} onRemove={onRemove} />}

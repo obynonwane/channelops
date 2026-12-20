@@ -166,6 +166,7 @@ export type Channel = {
   platform: string;
   env: string;
   externalId: string;
+  isShared?: boolean;
   healthStatus?: 'connected' | 'disconnected';
   disconnectedAt?: string | null;
   lastCheckedAt?: string | null;
@@ -258,9 +259,12 @@ export const connectors = {
         body: JSON.stringify({ spaceId }),
       }),
     pollPending: (code: string) =>
-      req<{ detected: boolean; expired: boolean; channel?: { id: string; name: string } }>(
-        `/api/connectors/telegram/pending/${code}`,
-      ),
+      req<{
+        detected: boolean;
+        expired: boolean;
+        channel?: { id: string; name: string };
+        sharedWithOthers?: boolean;
+      }>(`/api/connectors/telegram/pending/${code}`),
     connections: () =>
       req<{ connections: { id: string; name: string; channels: TelegramChannelSummary[] }[] }>(
         '/api/connectors/telegram/connections',

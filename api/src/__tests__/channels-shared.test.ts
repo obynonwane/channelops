@@ -9,7 +9,7 @@ vi.stubGlobal(
 
 import { getDb } from '../database.js';
 import { channels, platformConnections } from '../db/index.js';
-import { upsertChannel } from '../repositories/channels.js';
+import { listChannelSummariesByConnection, upsertChannel } from '../repositories/channels.js';
 import { markChatSharedIfUsedElsewhere } from '../repositories/shared-chats.js';
 import { createInviteSession, handleStartCommand } from '../services/telegram-connector.js';
 import { signUpTestOrg, removeTestOrg, type TestOrg } from './helpers/test-org.js';
@@ -49,6 +49,21 @@ describe('the shared flag', () => {
     expect(first.isShared).toBe(true);
     const again = await upsertChannel(db, { ...base, externalId: 'S1', name: 's', isShared: false });
     expect(again.isShared).toBe(false);
+  });
+
+  it('shows on the connection summary the Slack and Telegram cards read', async () => {
+    const db = getDb();
+    const connectionId = await connection(a.orgId);
+    await upsertChannel(db, {
+      orgId: a.orgId,
+      platformConnectionId: connectionId,
+      platform: 'telegram',
+      externalId: 'S3',
+      name: 's',
+      isShared: true,
+    });
+    const list = await listChannelSummariesByConnection(db, a.orgId, connectionId);
+    expect(list.map((c) => c.isShared)).toEqual([true]);
   });
 
   it('is left alone by an upsert that does not say', async () => {

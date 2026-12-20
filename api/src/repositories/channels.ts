@@ -398,6 +398,7 @@ export async function listChannelSummariesByConnection(db: Db, orgId: string, pl
       name: channels.name,
       env: channels.env,
       externalId: channels.externalId,
+      isShared: channels.isShared,
       ...healthColumns(),
     })
     .from(channels)
