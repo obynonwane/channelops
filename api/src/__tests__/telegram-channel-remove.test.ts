@@ -137,15 +137,13 @@ describe('POST /channels/:id/remove', () => {
     const db = getDb();
     await db.update(channels).set({ removedAt: null }).where(eq(channels.id, channelId));
     const [oc] = await db.select().from(platformConnections).where(eq(platformConnections.orgId, other.orgId));
-    await db
-      .insert(channels)
-      .values({
-        orgId: other.orgId,
-        platformConnectionId: oc!.id,
-        platform: 'telegram',
-        externalId: GROUP,
-        name: 'Partners',
-      });
+    await db.insert(channels).values({
+      orgId: other.orgId,
+      platformConnectionId: oc!.id,
+      platform: 'telegram',
+      externalId: GROUP,
+      name: 'Partners',
+    });
     const res = await org.call('POST', url(channelId));
     expect(await res.json()).toEqual({ removed: true, botLeft: false });
     expect(mockFetch).not.toHaveBeenCalled();
