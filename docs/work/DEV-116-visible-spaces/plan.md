@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: draft
+status: approved
 spec: ./spec.md
 intent: ./intent.md
 author: Claude (for the owner)
@@ -55,4 +55,4 @@ PR 2, `feat/dev-116-visible-spaces-ui` (web, docs):
 - Manual: the browser check in step 7.
 
 ## Deviations log
-- None yet.
+- 2026-12-21: PR 2 uses this branch (`feat/dev-116-visible-spaces`), which already carries the intent, spec and plan, instead of a new `feat/dev-116-visible-spaces-ui`. PR 1 branches from main.
