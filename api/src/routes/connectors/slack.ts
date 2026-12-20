@@ -68,7 +68,6 @@ slackRoute.get('/install', orgContext, requireConnectorAdmin, zValidator('query'
   return c.redirect(buildSlackInstallUrl(state));
 });
 
-// Slack redirects here after auth.
 async function connectWorkspace(db: ReturnType<typeof getDb>, code: string, orgId: string, state: string) {
   const { connectionId, already } = await exchangeSlackCode(db, code, orgId);
   if (!already) await saveHomeSpace(db, orgId, connectionId, state);
@@ -76,6 +75,7 @@ async function connectWorkspace(db: ReturnType<typeof getDb>, code: string, orgI
   return `${WEB_URL()}/settings/integrations?connected=slack&id=${connectionId}${seen}`;
 }
 
+// Slack redirects here after auth.
 slackRoute.get('/callback', async (c) => {
   const { code, state, error } = c.req.query() as Record<string, string | undefined>;
 

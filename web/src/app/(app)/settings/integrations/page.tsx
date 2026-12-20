@@ -297,11 +297,14 @@ export default function IntegrationsPage() {
     setSlackPickerConn(id);
     setSlackPickerLoading(true);
     setSlackPickerMsg('');
+    setSlackPickerChannels([]);
+    setSlackPickerSelected(new Set());
     fetch(`${API_URL}/api/connectors/slack/connections/${id}/channels`, { credentials: 'include' })
-      .then((r) => r.json() as Promise<{ channels: typeof slackPickerChannels }>)
-      .then((d) => {
-        setSlackPickerChannels(d.channels);
-        setSlackPickerSelected(new Set(d.channels.filter((c) => c.added).map((c) => c.id)));
+      .then(async (r) => ({ ok: r.ok, body: (await r.json()) as { channels?: typeof slackPickerChannels } }))
+      .then(({ ok, body }) => {
+        if (!ok || !Array.isArray(body.channels)) throw new Error('Could not load the channels. Try again.');
+        setSlackPickerChannels(body.channels);
+        setSlackPickerSelected(new Set(body.channels.filter((c) => c.added).map((c) => c.id)));
       })
       .catch(() => setSlackPickerMsg('Could not load the channels. Try again.'))
       .finally(() => setSlackPickerLoading(false));

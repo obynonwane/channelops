@@ -1,4 +1,4 @@
-import { eq, and, ne, inArray, sql } from 'drizzle-orm';
+import { eq, and, ne, asc, inArray, sql } from 'drizzle-orm';
 import { platformConnections, channels, channelHealth } from '../db/index.js';
 import type { Db } from '../db/index.js';
 import type { Platform } from '../types/index.js';
@@ -28,6 +28,7 @@ export async function findSlackConnectionByTeam(db: Db, orgId: string, teamId: s
       IN_USE,
       sql`${platformConnections.meta}->>'teamId' = ${teamId}`,
     ),
+    orderBy: asc(platformConnections.createdAt),
   });
 }
 
