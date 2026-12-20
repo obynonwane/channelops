@@ -16,6 +16,7 @@ import type { Db } from '../db/index.js';
 import { getOwnerDb } from '../database.js';
 import { apiPublicUrl } from '../lib/public-url.js';
 import { decryptSecret, encryptSecret } from '../lib/secrets.js';
+import { placeConnectionChannelsInHomeSpace } from './channel-home.js';
 
 const SLACK_REDIRECT_URI = () => `${apiPublicUrl()}/api/connectors/slack/callback`;
 
@@ -186,6 +187,7 @@ export async function syncSlackChannels(
     cursor = response.response_metadata?.next_cursor ?? undefined;
   } while (cursor);
 
+  await placeConnectionChannelsInHomeSpace(db, orgId, connectionId);
   return { imported, skipped };
 }
 

@@ -33,6 +33,8 @@ import { publicConnection } from '../../lib/public-connection.js';
 import { requireConnectorAdmin } from '../../middleware/space-access.js';
 import { handleSlackLifecycleEvent } from '../../services/slack-events.js';
 import { isOrgAdmin } from '../../lib/space-access.js';
+import { rememberHomeSpaceFromState } from '../../services/channel-home.js';
+import { installQuery, refuseSpaceTheCallerCannotManage } from './home-space.js';
 
 const MONITORING_SCOPES = ['channels:history', 'groups:history'];
 const ACK_SCOPES = ['reactions:read'];
@@ -48,12 +50,18 @@ export const slackRoute = new Hono<HonoEnv>();
 const WEB_URL = () => webAppUrl('http://localhost:3000');
 
 // Start OAuth — redirect the browser to Slack.
-slackRoute.get('/install', orgContext, requireConnectorAdmin, async (c) => {
+slackRoute.get('/install', orgContext, requireConnectorAdmin, zValidator('query', installQuery), async (c) => {
   if (!process.env['SLACK_CLIENT_ID'] || !process.env['SLACK_CLIENT_SECRET']) {
     return c.json({ error: 'Slack OAuth not configured. Set SLACK_CLIENT_ID and SLACK_CLIENT_SECRET.' }, 503);
   }
   const userId = c.get('userId');
-  const state = generateOAuthState(userId);
+  const { spaceId } = c.req.valid('query');
+  const refused = await refuseSpaceTheCallerCannotManage(
+    { userId, orgId: c.get('orgId'), orgRole: c.get('orgRole') },
+    spaceId,
+  );
+  if (refused) return c.json({ error: refused.error }, refused.status);
+  const state = generateOAuthState(userId, spaceId);
   return c.redirect(buildSlackInstallUrl(state));
 });
 
@@ -80,6 +88,7 @@ slackRoute.get('/callback', async (c) => {
 
   try {
     const { connectionId } = await exchangeSlackCode(db, code, user.orgId);
+    await rememberHomeSpaceFromState(db, user.orgId, connectionId, state);
     return c.redirect(`${WEB_URL()}/settings/integrations?connected=slack&id=${connectionId}`);
   } catch (err) {
     console.error('[Slack OAuth] code exchange failed:', err);

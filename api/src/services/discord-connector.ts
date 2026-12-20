@@ -9,6 +9,7 @@ import { upsertChannel } from '../repositories/channels.js';
 import type { Db } from '../db/index.js';
 import { apiPublicUrl } from '../lib/public-url.js';
 import { decryptSecret, encryptSecret } from '../lib/secrets.js';
+import { placeConnectionChannelsInHomeSpace } from './channel-home.js';
 
 const getClientId = () => process.env['DISCORD_CLIENT_ID'] ?? '';
 const getClientSecret = () => process.env['DISCORD_CLIENT_SECRET'] ?? '';
@@ -94,6 +95,7 @@ export async function connectDiscordWebhook(
     env: 'live',
   });
 
+  await placeConnectionChannelsInHomeSpace(db, orgId, connection.id);
   return { connectionId: connection.id, channelId: channel.id };
 }
 
@@ -221,5 +223,6 @@ export async function syncDiscordChannels(
     imported++;
   }
 
+  await placeConnectionChannelsInHomeSpace(db, orgId, connectionId);
   return { imported };
 }

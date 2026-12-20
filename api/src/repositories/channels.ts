@@ -166,6 +166,34 @@ export async function countChannelsByEnv(db: Db, orgId: string, env: ChannelEnv)
   return row?.n ?? 0;
 }
 
+export async function assignUnplacedChannelsOfConnection(
+  db: Db,
+  orgId: string,
+  connectionId: string,
+  space: { id: string; createdBy: string },
+): Promise<void> {
+  const unplaced = await db
+    .select({ id: channels.id })
+    .from(channels)
+    .where(
+      and(
+        eq(channels.orgId, orgId),
+        eq(channels.platformConnectionId, connectionId),
+        notExists(
+          db
+            .select({ one: sql`1` })
+            .from(channelSpaceAssignments)
+            .where(eq(channelSpaceAssignments.channelId, channels.id)),
+        ),
+      ),
+    );
+  if (unplaced.length === 0) return;
+  await db
+    .insert(channelSpaceAssignments)
+    .values(unplaced.map((c) => ({ channelId: c.id, spaceId: space.id, assignedBy: space.createdBy })))
+    .onConflictDoNothing();
+}
+
 export async function countChannelsInSpaceByEnv(db: Db, orgId: string, spaceId: string, env: ChannelEnv) {
   await assignLooseChannelsToOnlySpace(db, orgId, spaceId);
   const [row] = await db
