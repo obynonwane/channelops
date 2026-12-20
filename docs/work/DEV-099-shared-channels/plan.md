@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: approved
+status: done
 spec: ./spec.md
 intent: ./intent.md
 author: Obinna Johnson
@@ -63,4 +63,10 @@ Each runs `/code-review high` (by branch name when the PRD HTML makes the diff t
 - Manual (mine): browser check of the picker and notice with a mocked api. Manual (yours): a real Slack Connect channel in the picker, and a Telegram group linked by two customers, then a reply seen by both; recorded in `notes/`.
 
 ## Deviations log
-- none yet
+- Sender name: a shared channel's message uses the display name, else the organisation name (`orgName`), passed to the Slack and Telegram senders in `channel-dispatch.ts`.
+- A Slack Connect channel with a pending invite counts as shared (review of PR #387).
+- Manual Telegram add (PR #387 marked such a chat shared): PR 2 reversed this. With replies stored for every organisation that has the chat, a chat id typed by hand proves nothing, so `addTelegramChannel` now refuses a chat another organisation uses and says to use the invite code in the group. A chat claimed by hand before the real customer links it remains a small residual risk, accepted.
+- Step 8: the custom Telegram bot path (`ingestForBot`) is unchanged, because a custom bot belongs to one organisation. LINE and other platforms are #384.
+- One organisation failing no longer stops the others: each organisation is ingested independently (`Promise.allSettled`).
+- The per-channel sender-name switch was dropped (#386). The flag is not cleared when a customer leaves (#385).
+- api lint ceiling lowered 99 to 98 in PR 2.
