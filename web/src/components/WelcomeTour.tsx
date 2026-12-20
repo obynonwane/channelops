@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { auth } from '../lib/api';
 import { placeCard, START_TOUR_EVENT, TOUR_SEEN_KEY, TOUR_STEPS, type Box, type TourStep } from './tour-steps';
@@ -93,7 +93,10 @@ function trapTab(e: KeyboardEvent, container: HTMLElement | null): void {
   const first = items[0];
   const last = items[items.length - 1];
   if (!first || !last) return;
-  if (e.shiftKey && document.activeElement === first) {
+  if (!container.contains(document.activeElement)) {
+    e.preventDefault();
+    first.focus();
+  } else if (e.shiftKey && document.activeElement === first) {
     e.preventDefault();
     last.focus();
   } else if (!e.shiftKey && document.activeElement === last) {
@@ -104,7 +107,7 @@ function trapTab(e: KeyboardEvent, container: HTMLElement | null): void {
 
 const PRIMARY_BUTTON = {
   background: 'var(--color-brand)',
-  color: '#fff',
+  color: 'var(--color-surface)',
   border: 'none',
   borderRadius: 999,
   padding: '10px 20px',
@@ -157,7 +160,7 @@ function Illustration() {
           cx={d.x}
           cy={d.y}
           r="10"
-          fill="#fff"
+          fill="var(--color-surface)"
           stroke="var(--color-brand)"
           strokeWidth="2"
         />
@@ -165,7 +168,7 @@ function Illustration() {
       <circle cx="120" cy="58" r="22" fill="var(--color-brand)" />
       <path
         d="M110 58h20M124 51l7 7-7 7"
-        stroke="#fff"
+        stroke="var(--color-surface)"
         strokeWidth="3"
         fill="none"
         strokeLinecap="round"
@@ -191,7 +194,7 @@ function WelcomeCard({ name, onStart, onSkip }: { name: string; onStart: () => v
         position: 'fixed',
         inset: 0,
         zIndex: Z,
-        background: 'rgba(15,23,42,0.55)',
+        background: 'var(--overlay-dim)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -209,7 +212,7 @@ function WelcomeCard({ name, onStart, onSkip }: { name: string; onStart: () => v
           maxWidth: 440,
           background: 'var(--color-surface)',
           borderRadius: 20,
-          boxShadow: '0 24px 60px rgba(15,23,42,0.28)',
+          boxShadow: 'var(--shadow-popover)',
           overflow: 'hidden',
           textAlign: 'center',
         }}
@@ -270,6 +273,16 @@ interface TourCardProps {
   onSkip: () => void;
 }
 
+function useCardPlacement(card: React.RefObject<HTMLDivElement | null>, box: Box | null) {
+  const [height, setHeight] = useState(0);
+  useLayoutEffect(() => {
+    const h = card.current?.offsetHeight ?? 0;
+    if (h > 0 && h !== height) setHeight(h);
+  });
+  if (!box) return null;
+  return placeCard(box, { width: window.innerWidth, height: window.innerHeight }, height || undefined);
+}
+
 function TourCard({ step, index, total, box, onBack, onNext, onSkip }: TourCardProps) {
   const card = useRef<HTMLDivElement>(null);
   const next = useRef<HTMLButtonElement>(null);
@@ -280,7 +293,7 @@ function TourCard({ step, index, total, box, onBack, onNext, onSkip }: TourCardP
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, []);
-  const place = box ? placeCard(box, { width: window.innerWidth, height: window.innerHeight }) : null;
+  const place = useCardPlacement(card, box);
   return (
     <div
       ref={card}
@@ -297,7 +310,7 @@ function TourCard({ step, index, total, box, onBack, onNext, onSkip }: TourCardP
         width: place?.width ?? 316,
         background: 'var(--color-surface)',
         borderRadius: 14,
-        boxShadow: '0 18px 44px rgba(15,23,42,0.3)',
+        boxShadow: 'var(--shadow-popover)',
         padding: '18px 18px 14px',
       }}
     >
@@ -343,9 +356,9 @@ function Spotlight({ box, onClose }: { box: Box | null; onClose: () => void }) {
         top: box.top - pad,
         width: box.width + pad * 2,
         height: box.height + pad * 2,
-        boxShadow: '0 0 0 9999px rgba(15,23,42,0.6), 0 0 0 2px var(--color-brand)',
+        boxShadow: '0 0 0 9999px var(--overlay-dim), 0 0 0 2px var(--color-brand)',
       }
-    : { left: '50%', top: '50%', width: 0, height: 0, boxShadow: '0 0 0 9999px rgba(15,23,42,0.6)' };
+    : { left: '50%', top: '50%', width: 0, height: 0, boxShadow: '0 0 0 9999px var(--overlay-dim)' };
   return (
     <>
       <div onClick={onClose} aria-hidden="true" style={{ position: 'fixed', inset: 0, zIndex: Z }} />
@@ -382,6 +395,12 @@ function TourSteps({ steps, onDone }: { steps: TourStep[]; onDone: () => void })
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [forward, back, index, steps.length]);
+  useEffect(() => {
+    if (steps.length === 0) onDone();
+  }, [steps.length, onDone]);
+  useEffect(() => {
+    if (step) findTarget(step.target)?.scrollIntoView?.({ block: 'nearest' });
+  }, [step]);
   if (!step) return null;
   return (
     <>
@@ -417,18 +436,23 @@ export function WelcomeTour({ onOpenSidebar, onCloseSidebar }: Props) {
   const [phase, setPhase] = useState<Phase>('idle');
   const [steps, setSteps] = useState<TourStep[]>([]);
   const replay = useRef(false);
+  const previousFocus = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     void loadAccount().then(setAccount);
   }, []);
 
   useEffect(() => {
-    if (account && !account.seen && phase === 'idle' && pathname !== '/onboarding') setPhase('welcome');
+    if (account && !account.seen && phase === 'idle' && pathname !== '/onboarding') {
+      previousFocus.current = document.activeElement as HTMLElement | null;
+      setPhase('welcome');
+    }
   }, [account, phase, pathname]);
 
   const begin = useCallback(
     (isReplay: boolean) => {
       replay.current = isReplay;
+      previousFocus.current ??= document.activeElement as HTMLElement | null;
       onOpenSidebar();
       setSteps(stepsOnScreen());
       setPhase('tour');
@@ -439,12 +463,18 @@ export function WelcomeTour({ onOpenSidebar, onCloseSidebar }: Props) {
   const finish = useCallback(() => {
     setPhase('idle');
     if (phase === 'tour') onCloseSidebar();
-    if (!replay.current) {
+    if (!replay.current || account?.seen === false) {
       setAccount((a) => (a ? { ...a, seen: true } : a));
       auth.markTourSeen().catch(writeSeenMark);
     }
     replay.current = false;
-  }, [phase, onCloseSidebar]);
+  }, [phase, account, onCloseSidebar]);
+
+  useEffect(() => {
+    if (phase !== 'idle') return;
+    previousFocus.current?.focus();
+    previousFocus.current = null;
+  }, [phase]);
 
   useEffect(() => {
     const onStart = () => begin(true);

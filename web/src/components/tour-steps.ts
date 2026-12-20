@@ -55,7 +55,7 @@ export interface Box {
 }
 
 const CARD_WIDTH = 340;
-const CARD_HEIGHT = 190;
+const DEFAULT_CARD_HEIGHT = 190;
 const GAP = 16;
 const EDGE = 12;
 
@@ -65,15 +65,16 @@ const clamp = (value: number, min: number, max: number) => Math.max(min, Math.mi
 export function placeCard(
   target: Box,
   viewport: { width: number; height: number },
+  cardHeight = DEFAULT_CARD_HEIGHT,
 ): { left: number; top: number; width: number } {
   const width = Math.min(CARD_WIDTH, viewport.width - EDGE * 2);
   const maxLeft = viewport.width - width - EDGE;
-  const maxTop = viewport.height - CARD_HEIGHT - EDGE;
+  const maxTop = viewport.height - cardHeight - EDGE;
   const right = target.left + target.width + GAP;
   if (right + width <= viewport.width - EDGE) {
     return { left: right, top: clamp(target.top, EDGE, maxTop), width };
   }
   const below = target.top + target.height + GAP;
-  const top = below <= maxTop ? below : target.top - CARD_HEIGHT - GAP;
+  const top = below <= maxTop ? below : target.top - cardHeight - GAP;
   return { left: clamp(target.left, EDGE, maxLeft), top: clamp(top, EDGE, maxTop), width };
 }
