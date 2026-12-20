@@ -1,6 +1,9 @@
 /** Anyone who can send may create a Space; nobody may leave their only Space. Requires a live DATABASE_URL. */
 
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
+import { eq } from 'drizzle-orm';
+import { getDb } from '../database.js';
+import { spaceMembers, spaces } from '../db/index.js';
 import { addTestMember, removeTestOrg, signUpTestOrg, type TestMember, type TestOrg } from './helpers/test-org.js';
 
 vi.mock('../queues.js', () => ({
@@ -24,7 +27,12 @@ beforeAll(async () => {
 }, 60_000);
 
 afterAll(async () => {
-  for (const member of Object.values(members)) await member.remove();
+  for (const member of Object.values(members)) {
+    const made = await getDb().select({ id: spaces.id }).from(spaces).where(eq(spaces.createdBy, member.userId));
+    for (const { id } of made) await getDb().delete(spaceMembers).where(eq(spaceMembers.spaceId, id));
+    await getDb().delete(spaces).where(eq(spaces.createdBy, member.userId));
+    await member.remove();
+  }
   await removeTestOrg(org);
 });
 
