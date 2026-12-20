@@ -17,10 +17,10 @@ import {
   castApprovalVote,
   rejectAnnouncement,
   cancelAnnouncement,
+  recordMessageChange,
 } from '../services/announcement.js';
 import {
   deleteDraftAnnouncement,
-  deleteVariants,
   getAnnouncement,
   getVariants,
   listAnnouncements,
@@ -176,20 +176,7 @@ announcementsRoute.patch('/:id', zValidator('json', updateSchema), async (c) => 
   }
   if (!(await canDraftInSpace(db, userId, c.get('orgRole'), announcement.spaceId))) return c.json(NOT_DRAFTER, 403);
 
-  // Auto-save version snapshot when source is being changed
-  if (body.source !== undefined && body.source !== announcement.source) {
-    await saveVersion(db, orgId, {
-      announcementId: id,
-      source: announcement.source,
-      savedBy: userId,
-      saveType: 'auto',
-    });
-  }
-
-  const messageChanged =
-    (body.source !== undefined && body.source !== announcement.source) ||
-    (body.title !== undefined && body.title !== announcement.title);
-  if (messageChanged) await deleteVariants(db, id);
+  await recordMessageChange(db, { orgId, userId, announcement, ...body });
 
   const updated = await updateAnnouncement(db, id, orgId, {
     ...(body.sendAt !== undefined && { sendAt: body.sendAt ? new Date(body.sendAt) : null }),
