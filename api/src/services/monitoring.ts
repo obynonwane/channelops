@@ -4,7 +4,7 @@
  */
 
 import Anthropic from '@anthropic-ai/sdk';
-import { eq, and } from 'drizzle-orm';
+import { eq, and, isNull } from 'drizzle-orm';
 import { channels, monitoredMessages } from '../db/index.js';
 import { isChannelDisconnected } from '../repositories/channels.js';
 import type { Db } from '../db/index.js';
@@ -83,6 +83,7 @@ export async function ingestMessage(
       eq(channels.orgId, opts.orgId),
       eq(channels.platform, opts.platform),
       eq(channels.externalId, opts.externalChannelId),
+      isNull(channels.removedAt),
     ),
   });
 

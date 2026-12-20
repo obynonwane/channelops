@@ -1,4 +1,4 @@
-import { eq, and } from 'drizzle-orm';
+import { eq, and, isNull } from 'drizzle-orm';
 import { createDb, channels, channelHealth, platformConnections, decryptSecret } from '../db/index.js';
 import {
   checkSlackChannel,
@@ -152,7 +152,7 @@ export async function scheduleChannelHealthChecks(queue: import('bullmq').Queue<
 
   const liveChannels = await db.query.channels.findMany({
     columns: { id: true },
-    where: eq(channels.env, 'live'),
+    where: and(eq(channels.env, 'live'), isNull(channels.removedAt)),
   });
 
   await Promise.all(liveChannels.map((ch) => queue.add('check', { channelId: ch.id }, { jobId: `health-${ch.id}` })));

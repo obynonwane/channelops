@@ -27,7 +27,10 @@ export async function processFirstMonthDigest(): Promise<void> {
     try {
       // Collect stats
       const [annCount] = await db.select({ count: count() }).from(announcements).where(eq(announcements.orgId, org.id));
-      const [channelCount] = await db.select({ count: count() }).from(channels).where(eq(channels.orgId, org.id));
+      const [channelCount] = await db
+        .select({ count: count() })
+        .from(channels)
+        .where(and(eq(channels.orgId, org.id), isNull(channels.removedAt)));
       const [partnerCount] = await db.select({ count: count() }).from(partners).where(eq(partners.orgId, org.id));
       const [deliveredCount] = await db
         .select({ count: sql<number>`count(*)` })

@@ -9,7 +9,12 @@ function timingSafeEqual(a: string, b: string): boolean {
   if (bufA.length !== bufB.length) return false;
   return cryptoTimingSafeEqual(bufA, bufB);
 }
-import { findMonitoredChannelsAcrossOrgs, listChannelSummariesByConnection } from '../../repositories/channels.js';
+import {
+  findMonitoredChannelsAcrossOrgs,
+  listChannelExternalIdsOfConnection,
+  listChannelSummariesByConnection,
+} from '../../repositories/channels.js';
+import { removeSlackChannel } from '../../services/slack-channel-remove.js';
 import { soleOwner } from '../../lib/sole-owner.js';
 import { getUserById, getUserContact } from '../../repositories/users.js';
 import { getDb } from '../../database.js';
@@ -64,6 +69,13 @@ slackRoute.get('/install', orgContext, requireConnectorAdmin, zValidator('query'
   return c.redirect(buildSlackInstallUrl(state));
 });
 
+async function connectWorkspace(db: ReturnType<typeof getDb>, code: string, orgId: string, state: string) {
+  const { connectionId, already } = await exchangeSlackCode(db, code, orgId);
+  if (!already) await saveHomeSpace(db, orgId, connectionId, state);
+  const seen = already ? '&already=1' : '';
+  return `${WEB_URL()}/settings/integrations?connected=slack&id=${connectionId}${seen}`;
+}
+
 // Slack redirects here after auth.
 slackRoute.get('/callback', async (c) => {
   const { code, state, error } = c.req.query() as Record<string, string | undefined>;
@@ -86,9 +98,7 @@ slackRoute.get('/callback', async (c) => {
   if (!isOrgAdmin(user.orgRole)) return c.redirect(`${WEB_URL()}/settings/integrations?error=slack_forbidden`);
 
   try {
-    const { connectionId } = await exchangeSlackCode(db, code, user.orgId);
-    await saveHomeSpace(db, user.orgId, connectionId, state);
-    return c.redirect(`${WEB_URL()}/settings/integrations?connected=slack&id=${connectionId}`);
+    return c.redirect(await connectWorkspace(db, code, user.orgId, state));
   } catch (err) {
     console.error('[Slack OAuth] code exchange failed:', err);
     return c.redirect(`${WEB_URL()}/settings/integrations?error=slack_token`);
@@ -121,7 +131,9 @@ slackRoute.post('/connections/:id/sync', orgContext, async (c) => {
   const meta = connection.meta as Record<string, string> | null;
   if (!meta?.['token']) return c.json({ error: 'No token on connection' }, 400);
 
-  const result = await syncSlackChannels(db, connectionId, orgId, meta['token']);
+  const known = await listChannelExternalIdsOfConnection(db, orgId, connectionId);
+  if (known.length === 0) return c.json({ imported: 0, skipped: 0 });
+  const result = await syncSlackChannels(db, connectionId, orgId, meta['token'], { channelIds: known, join: false });
   return c.json(result);
 });
 
@@ -138,8 +150,12 @@ slackRoute.get('/connections/:id/channels', orgContext, async (c) => {
   if (!meta?.['token']) return c.json({ error: 'No token on connection' }, 400);
 
   const token = decryptSecret(meta['token']);
-  const slackChannels = await listSlackChannels(token);
-  return c.json({ channels: slackChannels });
+  const [slackChannels, known] = await Promise.all([
+    listSlackChannels(token),
+    listChannelExternalIdsOfConnection(db, orgId, connectionId),
+  ]);
+  const added = new Set(known);
+  return c.json({ channels: slackChannels.map((ch) => ({ ...ch, added: added.has(ch.id) })) });
 });
 
 // Import specific selected channels.
@@ -301,6 +317,19 @@ slackRoute.post('/events', async (c) => {
 
   return c.json({ ok: true });
 });
+
+slackRoute.post(
+  '/connections/:id/channels/:channelId/remove',
+  orgContext,
+  requireConnectorAdmin,
+  zValidator('param', z.object({ id: z.string().uuid(), channelId: z.string().uuid() })),
+  async (c) => {
+    const { id, channelId } = c.req.valid('param');
+    const result = await removeSlackChannel(getDb(), c.get('orgId'), id, channelId);
+    if (result === 'not_found') return c.json({ error: 'Channel not found' }, 404);
+    return c.json(result);
+  },
+);
 
 slackRoute.delete('/connections/:id', orgContext, requireConnectorAdmin, async (c) => {
   const result = await disconnectSlackConnection(getDb(), c.get('orgId'), c.req.param('id') ?? '');

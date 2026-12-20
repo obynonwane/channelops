@@ -53,8 +53,8 @@ export async function processReminder(data: ReminderJob): Promise<void> {
   for (const target of targets) {
     const ch = target.channel;
 
-    // If deadline passed or max sends reached, opt out this target.
-    if (deadlinePassed || target.sendCount >= reminder.maxSends) {
+    // If deadline passed, max sends reached or the channel was removed, opt out this target.
+    if (deadlinePassed || target.sendCount >= reminder.maxSends || ch.removedAt) {
       await db.update(reminderTargets).set({ status: 'opted_out' }).where(eq(reminderTargets.id, target.id));
       continue;
     }
