@@ -19,6 +19,7 @@ import {
   cancelAnnouncement,
 } from '../services/announcement.js';
 import {
+  deleteDraftAnnouncement,
   getAnnouncement,
   getVariants,
   listAnnouncements,
@@ -201,6 +202,29 @@ announcementsRoute.patch('/:id', zValidator('json', updateSchema), async (c) => 
     metadata: { title: announcement.title },
   });
   return c.json({ announcement: updated });
+});
+
+// Delete a draft. A sent or scheduled announcement is kept for its history.
+announcementsRoute.delete('/:id', async (c) => {
+  const orgId = c.get('orgId');
+  const id = c.req.param('id');
+  const db = getDb();
+  const announcement = await getAnnouncement(db, id, orgId);
+  if (!announcement) return c.json({ error: 'Not found' }, 404);
+  if (!(await canDraftInSpace(db, c.get('userId'), c.get('orgRole'), announcement.spaceId))) {
+    return c.json({ error: 'You need to be able to write drafts in this space to do this.' }, 403);
+  }
+  if (!(await deleteDraftAnnouncement(db, id, orgId))) return c.json({ error: 'Only a draft can be deleted.' }, 400);
+  await logActivity(db, {
+    orgId,
+    actorId: c.get('userId'),
+    action: 'announcement.deleted',
+    spaceId: announcement.spaceId,
+    targetType: 'announcement',
+    targetId: id,
+    metadata: { title: announcement.title },
+  });
+  return c.json({ ok: true });
 });
 
 // Format — call Claude for all platforms in the space.

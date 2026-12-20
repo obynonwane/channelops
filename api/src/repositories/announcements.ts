@@ -96,6 +96,15 @@ export async function updateAnnouncement(
   return row;
 }
 
+/** Deletes the announcement only while it is a draft; its previews, history and other rows go with it. */
+export async function deleteDraftAnnouncement(db: Db, id: string, orgId: string): Promise<boolean> {
+  const rows = await db
+    .delete(announcements)
+    .where(and(eq(announcements.id, id), eq(announcements.orgId, orgId), eq(announcements.status, 'draft')))
+    .returning({ id: announcements.id });
+  return rows.length > 0;
+}
+
 export async function updateAnnouncementStatus(
   db: Db,
   id: string,
