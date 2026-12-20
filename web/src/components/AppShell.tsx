@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, type ReactNode } from 'react';
 import { SidebarNav } from './SidebarNav';
 import { Toaster } from './Toaster';
 import { TrialBanner } from './TrialBanner';
+import { WelcomeTour } from './WelcomeTour';
 
 export function AppShell({ children }: { children: ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -18,6 +19,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, []);
 
   const close = useCallback(() => setSidebarOpen(false), []);
+  const openOnPhone = useCallback(() => {
+    if (window.innerWidth < 768) setSidebarOpen(true);
+  }, []);
 
   return (
     <div className="flex h-screen overflow-hidden" style={{ background: 'var(--color-bg)' }}>
@@ -55,6 +59,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       >
         <SidebarNav onClose={close} />
       </div>
+
+      <WelcomeTour onOpenSidebar={openOnPhone} onCloseSidebar={close} />
 
       {/* Main content */}
       <main className="flex-1 overflow-y-auto min-w-0">

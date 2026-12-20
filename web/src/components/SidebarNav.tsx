@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { auth, onboarding } from '../lib/api';
+import { START_TOUR_EVENT } from './tour-steps';
 import { useSpace } from '../contexts/SpaceContext';
 
 function isAdminRole(role: string | null | undefined): boolean {
@@ -204,6 +205,12 @@ const SECTION_LABEL_STYLE: React.CSSProperties = {
   display: 'block',
 };
 
+const TOUR_TARGETS: Record<string, string> = {
+  '/channels': 'channels',
+  '/announcements': 'announcements',
+  '/conversations': 'conversations',
+};
+
 function NavLink({ item, onClose }: { item: NavItem; onClose?: () => void }) {
   const pathname = usePathname();
   const isActive =
@@ -212,6 +219,7 @@ function NavLink({ item, onClose }: { item: NavItem; onClose?: () => void }) {
   return (
     <Link
       href={item.href}
+      data-tour={TOUR_TARGETS[item.href]}
       className={`nav-item ${isActive ? 'active' : ''}`}
       {...(onClose ? { onClick: onClose } : {})}
     >
@@ -568,6 +576,7 @@ export function SidebarNav({ onClose }: { onClose?: () => void }) {
       <div style={{ padding: '10px 12px 0' }}>
         <Link
           href="/announcements/new"
+          data-tour="compose"
           {...(onClose ? { onClick: onClose } : {})}
           style={{
             display: 'flex',
@@ -686,11 +695,34 @@ export function SidebarNav({ onClose }: { onClose?: () => void }) {
       {/* Onboarding checklist */}
       <OnboardingChecklist />
 
+      <HelpBlock />
+
       {/* User info at bottom */}
       <div style={{ borderTop: '1px solid rgba(255,255,255,0.07)', padding: '6px 4px 8px' }}>
         <UserBlock />
       </div>
     </aside>
+  );
+}
+
+function HelpBlock() {
+  return (
+    <div data-tour="help" style={{ padding: '8px 12px 2px' }}>
+      <button
+        type="button"
+        onClick={() => window.dispatchEvent(new Event(START_TOUR_EVENT))}
+        style={{
+          background: 'none',
+          border: 'none',
+          padding: '4px 0',
+          cursor: 'pointer',
+          fontSize: 12,
+          color: 'rgba(255,255,255,0.55)',
+        }}
+      >
+        Help: take the tour
+      </button>
+    </div>
   );
 }
 
@@ -753,6 +785,7 @@ function OnboardingChecklist() {
 
   return (
     <div
+      data-tour="checklist"
       style={{
         margin: '8px 8px 0',
         padding: '10px 12px',
