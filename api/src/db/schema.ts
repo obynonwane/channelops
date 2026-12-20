@@ -94,6 +94,7 @@ export const users = pgTable('users', {
   approvalBackupUserId: uuid('approval_backup_user_id').references((): AnyPgColumn => users.id),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   deactivatedAt: timestamp('deactivated_at', { withTimezone: true }),
+  tourSeenAt: timestamp('tour_seen_at', { withTimezone: true }),
 });
 
 // ─── SPACES ──────────────────────────────────────────────────────────────────

@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { getDb } from '../database.js';
-import { getUserOrgRole } from '../repositories/users.js';
+import { getUserOrgRole, markTourSeen } from '../repositories/users.js';
 import { orgContext } from '../middleware/org-context.js';
 import type { HonoEnv } from '../hono-types.js';
 
@@ -12,5 +12,10 @@ meRoute.get('/', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
   const user = await getUserOrgRole(db, userId, orgId);
-  return c.json({ orgRole: user?.orgRole ?? null });
+  return c.json({ orgRole: user?.orgRole ?? null, tourSeen: user?.tourSeenAt != null });
+});
+
+meRoute.post('/tour', async (c) => {
+  await markTourSeen(getDb(), c.get('userId'), c.get('orgId'));
+  return c.json({ ok: true });
 });
