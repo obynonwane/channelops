@@ -195,6 +195,13 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
 
   const channel = await db.query.channels.findFirst({ where: eq(channels.id, channelId) });
   if (!channel || channel.env !== env) return;
+  if (channel.removedAt) {
+    await db
+      .update(deliveryLog)
+      .set({ status: 'skipped', error: 'This channel was removed' })
+      .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channelId)));
+    return;
+  }
 
   // Circuit breaker check — skip channels that have been tripped open
   const health = await db.query.channelHealth.findFirst({

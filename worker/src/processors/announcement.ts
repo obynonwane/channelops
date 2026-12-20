@@ -3,7 +3,7 @@
  * Reads variants from DB, fans out to channels, updates delivery_log.
  */
 
-import { eq, and, sql } from 'drizzle-orm';
+import { eq, and, isNull, sql } from 'drizzle-orm';
 import {
   createDb,
   announcements,
@@ -185,6 +185,7 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
     where: and(
       // Only channels matching the env (live or test).
       eq(channels.env, env),
+      isNull(channels.removedAt),
     ),
   });
 
