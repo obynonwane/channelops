@@ -9,16 +9,7 @@ import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { app } from '../app.js';
 import { getDb } from '../database.js';
-import {
-  baUser,
-  baSession,
-  users,
-  orgs,
-  spaces,
-  spaceMembers,
-  channels,
-  platformConnections,
-} from '../db/index.js';
+import { baUser, baSession, users, orgs, spaces, spaceMembers, channels, platformConnections } from '../db/index.js';
 
 vi.mock('../queues.js', () => ({
   announcementQueue: { add: vi.fn().mockResolvedValue({ id: 'mock-job' }) },
@@ -86,7 +77,7 @@ describe('GET /api/spaces activeSpaceCount', () => {
     expect(body.activeSpaceCount).toBe(1);
   });
 
-  it('counts every active space in the organisation, not only the caller\'s, and not archived ones', async () => {
+  it("counts every active space in the organisation, not only the caller's, and not archived ones", async () => {
     const db = getDb();
     await db.insert(spaces).values({ orgId, name: 'Not mine', createdBy: userId });
     await db.insert(spaces).values({ orgId, name: 'Old', createdBy: userId, status: 'archived' });
