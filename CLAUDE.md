@@ -186,7 +186,7 @@ Full schema with all columns, indexes, and FK constraints: see SAAS_PRD.md §10.
 
 ## Key product rules (do not violate)
 
-- **Plain language everywhere.** No jargon in the UI. "Variant" → "Preview". "Ack" → "Confirmation". "Space" hidden during onboarding until a second team joins. "Monitoring" → "See partner replies". If a word needs defining, change the word.
+- **Plain language everywhere.** No jargon in the UI. "Variant" → "Preview". "Ack" → "Confirmation". "Space" is a Space everywhere (the switcher is always visible); its one-line meaning is "A Space keeps one team's channels, messages and members apart from another's." "Monitoring" → "See partner replies". If a word needs defining, change the word.
 - **One variant per platform, not per channel.** Render once, fan out to all channels on that platform. Never render separately per channel — wastes tokens, risks inconsistency.
 - **Test sends are always immediate.** `env=test` channels receive instantly, every time. No scheduling option for test.
 - **`env` is the safety gate.** Test and production targets never cross. Enforced in dispatcher before every send.
