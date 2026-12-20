@@ -86,11 +86,7 @@ beforeAll(async () => {
   await waitForOrg();
   const db = getDb();
   firstSpaceId = (await db.query.spaces.findFirst({ where: eq(spaces.orgId, orgId) }))?.id ?? '';
-  const [second] = await db
-    .insert(spaces)
-    .values({ orgId, name: 'Second', createdBy: userId })
-    .returning({ id: spaces.id });
-  secondSpaceId = second!.id;
+  expect(firstSpaceId, 'the first space').not.toBe('');
   const [conn] = await db
     .insert(platformConnections)
     .values({ orgId, platform: 'telegram', name: 'bot' })
@@ -112,31 +108,46 @@ afterAll(async () => {
   await db.delete(baUser).where(eq(baUser.id, userId));
 });
 
-describe('a channel with no space', () => {
-  it('shows up in the organisation’s first space', async () => {
+const assignmentCount = async (spaceId: string): Promise<number> =>
+  (
+    await getDb()
+      .select({ id: channelSpaceAssignments.id })
+      .from(channelSpaceAssignments)
+      .where(eq(channelSpaceAssignments.spaceId, spaceId))
+  ).length;
+
+describe('an organisation with one space', () => {
+  it('lists a channel that has no space in that space', async () => {
     await addChannel('Selkon One');
     expect(await listChannels(firstSpaceId)).toEqual(['Selkon One']);
   });
 
-  it('is assigned once, so listing again does not duplicate it', async () => {
-    await listChannels(firstSpaceId);
+  it('assigns it once, however often or at the same time it is listed', async () => {
+    await Promise.all([listChannels(firstSpaceId), listChannels(firstSpaceId), listChannels(firstSpaceId)]);
     expect(await listChannels(firstSpaceId)).toEqual(['Selkon One']);
-    const rows = await getDb()
-      .select({ id: channelSpaceAssignments.id })
-      .from(channelSpaceAssignments)
-      .where(eq(channelSpaceAssignments.spaceId, firstSpaceId));
-    expect(rows).toHaveLength(1);
+    expect(await assignmentCount(firstSpaceId)).toBe(1);
+  });
+});
+
+describe('an organisation with several spaces', () => {
+  beforeAll(async () => {
+    const [second] = await getDb()
+      .insert(spaces)
+      .values({ orgId, name: 'Second', createdBy: userId })
+      .returning({ id: spaces.id });
+    secondSpaceId = second!.id;
   });
 
-  it('is not taken into a later space', async () => {
-    await addChannel('Loose channel');
+  it('does not guess a space for a new channel that has none', async () => {
+    await addChannel('Second team channel');
+    expect(await listChannels(firstSpaceId)).toEqual(['Selkon One']);
     expect(await listChannels(secondSpaceId)).toEqual([]);
   });
 
-  it('leaves a channel that is already in another space where it is', async () => {
+  it('keeps a channel that is already in a space where it is', async () => {
     const id = await addChannel('Partner news');
     await getDb().insert(channelSpaceAssignments).values({ channelId: id, spaceId: secondSpaceId, assignedBy: userId });
-    expect(await listChannels(firstSpaceId)).toEqual(['Loose channel', 'Selkon One']);
+    expect(await listChannels(firstSpaceId)).toEqual(['Selkon One']);
     expect(await listChannels(secondSpaceId)).toEqual(['Partner news']);
   });
 });
