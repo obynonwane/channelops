@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import { getDb } from '../../database.js';
 import { canManageSpace } from '../../lib/space-access.js';
-import type { Db } from '../../db/index.js';
 import { rememberHomeSpaceFromState } from '../../services/channel-home.js';
 import { getActiveSpace } from '../../repositories/spaces.js';
 
@@ -22,7 +21,12 @@ export async function refuseSpaceTheCallerCannotManage(
 }
 
 /** The connection is already saved; a failure here must not turn a connected workspace into a failed one. */
-export async function saveHomeSpace(db: Db, orgId: string, connectionId: string, state: string): Promise<void> {
+export async function saveHomeSpace(
+  db: ReturnType<typeof getDb>,
+  orgId: string,
+  connectionId: string,
+  state: string,
+): Promise<void> {
   try {
     await rememberHomeSpaceFromState(db, orgId, connectionId, state);
   } catch (err) {
