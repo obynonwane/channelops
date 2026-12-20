@@ -16,9 +16,16 @@ function errorMessage(error: unknown, status: number): string {
   return error ? 'Some details are not valid. Please check them and try again.' : `HTTP ${status}`;
 }
 
+/** The auth routes refuse a JSON request that has no body, so a body-less POST to them sends an empty object. */
+function emptyAuthBody(path: string, init?: RequestInit): { body: string } | undefined {
+  return init?.method === 'POST' && init.body === undefined && path.startsWith('/api/auth/')
+    ? { body: '{}' }
+    : undefined;
+}
+
 export async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {
-    ...(init?.method === 'POST' && init.body === undefined && path.startsWith('/api/auth/') && { body: '{}' }),
+    ...emptyAuthBody(path, init),
     ...init,
     credentials: 'include',
     headers: {
