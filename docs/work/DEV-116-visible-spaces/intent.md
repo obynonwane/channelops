@@ -1,6 +1,6 @@
 ---
 stage: intent
-status: draft
+status: accepted
 author: Claude (for the owner)
 created: 2026-12-21
 branch: feat/dev-116-visible-spaces
@@ -20,6 +20,7 @@ The owner cannot see Spaces. The Space picker, the "Spaces" sidebar item and the
 - Creating one is open to anyone who can send (Space Operator and above, Org Admin, Org Owner). The creator becomes its Space Admin.
 - The compose page and the Channels page say which Space they act on, so nobody sends or adds to the wrong one.
 - The word stays "Space" (owner decision).
+- The `/spaces` page shows Spaces as cards, one per Space: a coloured letter tile, the name, and an arrow to open it, plus a dashed "Create a Space" card (owner's sketch, as a direction, not a pixel spec).
 
 ## Affected users and systems
 - Users: every member; operators and above for creating; a Space Admin for who may join.
@@ -33,9 +34,9 @@ The owner cannot see Spaces. The Space picker, the "Spaces" sidebar item and the
 - API and web are released together because the create permission changes.
 
 ## Open questions
-- [ ] Leaving your only Space. Proposed: refused with "You need to be in at least one Space. Join another first." Owner: the owner.
-- [ ] Joining. Today a non-owner can join only a Space whose admin opened it, and joins read-only. Proposed: keep that; Browse Spaces shows which are open and which need an invite. Owner: the owner.
-- [ ] Where Space-level facts show: Proposed the sidebar switcher, a line under the page title on compose and Channels ("Sending in: Tech Operations"), and the `/spaces` page for the full list. Owner: the owner.
+- [x] Leaving your only Space: refused with "You need to be in at least one Space. Join another first." Decided by the owner ("you must be in a space"). Read as: you cannot leave your only Space.
+- [x] Joining: stays as today (a Space an admin opened, joined read-only); Browse Spaces shows which are open and which need an invite. Decided by the owner.
+- [x] Where it shows: the sidebar switcher, a line under the page title on compose and Channels ("Sending in: Tech Operations"), and the card page `/spaces`. Decided by the owner.
 
 ## Acceptance
 - A new account sees its Space name at the top of the sidebar and can open the menu without hunting.
