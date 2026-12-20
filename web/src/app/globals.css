@@ -41,6 +41,14 @@
   --color-info: #0284c7;
   --color-info-light: #f0f9ff;
 
+  /* Space tiles */
+  --space-tile-1: #4f46e5;
+  --space-tile-2: #0d9488;
+  --space-tile-3: #d97706;
+  --space-tile-4: #db2777;
+  --space-tile-5: #0284c7;
+  --space-tile-6: #65a30d;
+
   /* Sidebar */
   --sidebar-width: 240px;
   --overlay-dim: rgba(15, 23, 42, 0.6);
