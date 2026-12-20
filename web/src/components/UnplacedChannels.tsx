@@ -12,6 +12,7 @@ export function UnplacedChannels({
   defaultSpaceId: string | null;
   onMoved: () => void;
 }) {
+  const fallbackId = spaces.find((s) => s.id === defaultSpaceId)?.id ?? spaces[0]?.id;
   const [rows, setRows] = useState<Channel[]>([]);
   const [choice, setChoice] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
@@ -27,7 +28,7 @@ export function UnplacedChannels({
   useEffect(load, [load]);
 
   async function move(channelId: string) {
-    const spaceId = choice[channelId] ?? defaultSpaceId ?? spaces[0]?.id;
+    const spaceId = choice[channelId] ?? fallbackId;
     if (!spaceId) return;
     setBusy(channelId);
     setError('');
@@ -62,7 +63,7 @@ export function UnplacedChannels({
             <span style={{ minWidth: 140, fontWeight: 500 }}>{ch.name}</span>
             <select
               aria-label={`Space for ${ch.name}`}
-              value={choice[ch.id] ?? defaultSpaceId ?? spaces[0]?.id ?? ''}
+              value={choice[ch.id] ?? fallbackId ?? ''}
               onChange={(e) => setChoice((prev) => ({ ...prev, [ch.id]: e.target.value }))}
               style={{ padding: '4px 8px', borderRadius: 6, border: '1px solid var(--color-border)', fontSize: 13 }}
             >

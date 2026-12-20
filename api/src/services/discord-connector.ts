@@ -95,7 +95,7 @@ export async function connectDiscordWebhook(
     env: 'live',
   });
 
-  await placeConnectionChannelsInHomeSpace(db, orgId, connection.id);
+  await placeConnectionChannelsInHomeSpace(db, orgId, connection.id, [channel.id]);
   return { connectionId: connection.id, channelId: channel.id };
 }
 
@@ -208,11 +208,12 @@ export async function syncDiscordChannels(
   // Type 0 = GUILD_TEXT
   const textChannels = chList.filter((ch) => ch['type'] === 0);
   let imported = 0;
+  const importedIds: string[] = [];
 
   for (const ch of textChannels) {
     const id = String(ch['id']);
     const name = String(ch['name'] ?? id);
-    await upsertChannel(db, {
+    const row = await upsertChannel(db, {
       orgId,
       platformConnectionId: connectionId,
       platform: 'discord',
@@ -220,9 +221,10 @@ export async function syncDiscordChannels(
       name,
       env: 'live',
     });
+    importedIds.push(row.id);
     imported++;
   }
 
-  await placeConnectionChannelsInHomeSpace(db, orgId, connectionId);
+  await placeConnectionChannelsInHomeSpace(db, orgId, connectionId, importedIds);
   return { imported };
 }

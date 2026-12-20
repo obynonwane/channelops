@@ -20,8 +20,7 @@ import { publicConnection } from '../../lib/public-connection.js';
 import { requireConnectorAdmin } from '../../middleware/space-access.js';
 import { disconnectHandler } from './disconnect.js';
 import { isOrgAdmin } from '../../lib/space-access.js';
-import { rememberHomeSpaceFromState } from '../../services/channel-home.js';
-import { installQuery, refuseSpaceTheCallerCannotManage } from './home-space.js';
+import { installQuery, refuseSpaceTheCallerCannotManage, saveHomeSpace } from './home-space.js';
 
 export const discordRoute = new Hono<HonoEnv>();
 
@@ -63,7 +62,7 @@ discordRoute.get('/callback', async (c) => {
 
   try {
     const { connectionId } = await exchangeDiscordCode(db, code, user.orgId);
-    await rememberHomeSpaceFromState(db, user.orgId, connectionId, state);
+    await saveHomeSpace(db, user.orgId, connectionId, state);
     return c.redirect(`${WEB_URL()}/settings/integrations?connected=discord&id=${connectionId}`);
   } catch (err) {
     const msg = err instanceof Error ? err.message : '';

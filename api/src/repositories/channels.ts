@@ -171,7 +171,9 @@ export async function assignUnplacedChannelsOfConnection(
   orgId: string,
   connectionId: string,
   space: { id: string; createdBy: string },
+  channelIds: string[],
 ): Promise<void> {
+  if (channelIds.length === 0) return;
   const unplaced = await db
     .select({ id: channels.id })
     .from(channels)
@@ -179,6 +181,7 @@ export async function assignUnplacedChannelsOfConnection(
       and(
         eq(channels.orgId, orgId),
         eq(channels.platformConnectionId, connectionId),
+        inArray(channels.id, channelIds),
         notExists(
           db
             .select({ one: sql`1` })

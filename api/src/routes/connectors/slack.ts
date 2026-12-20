@@ -33,8 +33,7 @@ import { publicConnection } from '../../lib/public-connection.js';
 import { requireConnectorAdmin } from '../../middleware/space-access.js';
 import { handleSlackLifecycleEvent } from '../../services/slack-events.js';
 import { isOrgAdmin } from '../../lib/space-access.js';
-import { rememberHomeSpaceFromState } from '../../services/channel-home.js';
-import { installQuery, refuseSpaceTheCallerCannotManage } from './home-space.js';
+import { installQuery, refuseSpaceTheCallerCannotManage, saveHomeSpace } from './home-space.js';
 
 const MONITORING_SCOPES = ['channels:history', 'groups:history'];
 const ACK_SCOPES = ['reactions:read'];
@@ -88,7 +87,7 @@ slackRoute.get('/callback', async (c) => {
 
   try {
     const { connectionId } = await exchangeSlackCode(db, code, user.orgId);
-    await rememberHomeSpaceFromState(db, user.orgId, connectionId, state);
+    await saveHomeSpace(db, user.orgId, connectionId, state);
     return c.redirect(`${WEB_URL()}/settings/integrations?connected=slack&id=${connectionId}`);
   } catch (err) {
     console.error('[Slack OAuth] code exchange failed:', err);
