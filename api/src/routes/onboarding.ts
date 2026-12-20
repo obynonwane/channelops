@@ -3,7 +3,8 @@ import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { orgContext } from '../middleware/org-context.js';
 import { getDb, getOwnerDb } from '../database.js';
-import { countChannelsByEnv, orgHasChannels } from '../repositories/channels.js';
+import { countChannelsByEnv, countChannelsInSpaceByEnv, orgHasChannels } from '../repositories/channels.js';
+import { getActiveSpace, getSpaceMember } from '../repositories/spaces.js';
 import { completeOrgSetup, getOnboardingCompletedAt } from '../repositories/orgs.js';
 import { countUsersInOrg, hasUserWithEmailDomainInOtherOrgsAcrossOrgs } from '../repositories/users.js';
 import type { HonoEnv } from '../hono-types.js';
@@ -12,19 +13,32 @@ export const onboardingRoute = new Hono<HonoEnv>();
 
 onboardingRoute.use(orgContext);
 
-// GET /api/onboarding/status
-// Returns whether org setup is complete plus the 3-step channel-connection checklist.
-onboardingRoute.get('/status', async (c) => {
+const statusQuery = z.object({ spaceId: z.string().uuid().optional() });
+
+// GET /api/onboarding/status[?spaceId=]
+// The setup checklist. With a spaceId, channelConnected is about that space; the other steps and `complete` stay
+// about the whole organisation.
+onboardingRoute.get('/status', zValidator('query', statusQuery), async (c) => {
   const orgId = c.get('orgId');
+  const { spaceId } = c.req.valid('query');
   const db = getDb();
 
+  if (spaceId) {
+    const space = await getActiveSpace(db, orgId, spaceId);
+    const member = space ? await getSpaceMember(db, spaceId, c.get('userId')) : undefined;
+    if (!member) return c.json({ error: 'You do not have access to that team' }, 403);
+  }
+
   const orgSetupComplete = (await getOnboardingCompletedAt(db, orgId)) != null;
-  const channelConnected = (await countChannelsByEnv(db, orgId, 'live')) > 0;
+  const orgLiveChannels = (await countChannelsByEnv(db, orgId, 'live')) > 0;
+  const channelConnected = spaceId
+    ? (await countChannelsInSpaceByEnv(db, orgId, spaceId, 'live')) > 0
+    : orgLiveChannels;
   const hasChannels = await orgHasChannels(db, orgId);
   const testSent = (await countChannelsByEnv(db, orgId, 'test')) > 0;
   const teammateInvited = (await countUsersInOrg(db, orgId)) > 1;
 
-  const complete = channelConnected && testSent && teammateInvited;
+  const complete = orgLiveChannels && testSent && teammateInvited;
 
   return c.json({ orgSetupComplete, channelConnected, hasChannels, testSent, teammateInvited, complete });
 });

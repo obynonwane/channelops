@@ -84,3 +84,24 @@ describe('the sidebar of a new account', () => {
     expect(await screen.findByRole('link', { name: 'Partners' })).toBeTruthy();
   });
 });
+
+describe('the setup checklist', () => {
+  it('asks for the channel in the space the person works in', async () => {
+    status.mockResolvedValue({
+      channelConnected: false,
+      hasChannels: true,
+      testSent: false,
+      teammateInvited: false,
+      complete: false,
+    });
+    space = {
+      activeSpace: onlySpace,
+      joinedSpaces: [onlySpace],
+      showSpaces: false,
+      activeSpaceId: 's1',
+    } as typeof space;
+    render(<SidebarNav />);
+    await waitFor(() => expect(status).toHaveBeenCalledWith('s1'));
+    expect(await screen.findByText('Connect a channel')).toBeTruthy();
+  });
+});

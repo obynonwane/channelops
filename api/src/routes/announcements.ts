@@ -214,7 +214,7 @@ announcementsRoute.post('/:id/format', async (c) => {
     return c.json(result);
   } catch (err) {
     if (err instanceof AiCreditsError) return c.json({ error: err.message }, 402);
-    return c.json({ error: String(err) }, 400);
+    return c.json({ error: err instanceof Error ? err.message : String(err) }, 400);
   }
 });
 
