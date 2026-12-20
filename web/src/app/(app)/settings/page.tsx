@@ -51,7 +51,7 @@ const SECTIONS: Section[] = [
         description: 'MFA enforcement, SAML SSO, SCIM provisioning.',
       },
       {
-        href: '/spaces',
+        href: '/settings/spaces',
         iconBg: '#FFFBEB',
         icon: (
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#D97706" {...ICON_STYLE}>
