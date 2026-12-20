@@ -18,6 +18,7 @@ function errorMessage(error: unknown, status: number): string {
 
 export async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {
+    ...(init?.method === 'POST' && init.body === undefined && path.startsWith('/api/auth/') && { body: '{}' }),
     ...init,
     credentials: 'include',
     headers: {
@@ -56,7 +57,7 @@ export const auth = {
       body: JSON.stringify({ email, password }),
     }),
 
-  signOut: () => req('/api/auth/sign-out', { method: 'POST', body: JSON.stringify({}) }),
+  signOut: () => req('/api/auth/sign-out', { method: 'POST' }),
 
   session: () => req<{ user?: { id: string; name: string; email: string } }>('/api/auth/get-session'),
 

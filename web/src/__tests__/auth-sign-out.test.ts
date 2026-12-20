@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const fetchMock = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ success: true }) }));
 vi.stubGlobal('fetch', fetchMock);
 
-import { auth } from '../lib/api';
+import { auth, req } from '../lib/api';
 
 type Sent = { url: string; method: string; body?: string };
 
@@ -28,8 +28,8 @@ describe('a POST with nothing to send', () => {
     expectValidJsonBody(sent);
   });
 
-  it('every other body-less POST does too', async () => {
-    await auth.markTourSeen();
+  it('any body-less POST to the auth routes does too', async () => {
+    await req('/api/auth/two-factor/generate-backup-codes', { method: 'POST' });
     expectValidJsonBody(lastSent());
   });
 });
