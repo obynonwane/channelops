@@ -3,7 +3,7 @@ import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { orgContext } from '../middleware/org-context.js';
 import { getDb, getOwnerDb } from '../database.js';
-import { countChannelsByEnv } from '../repositories/channels.js';
+import { countChannelsByEnv, orgHasChannels } from '../repositories/channels.js';
 import { completeOrgSetup, getOnboardingCompletedAt } from '../repositories/orgs.js';
 import { countUsersInOrg, hasUserWithEmailDomainInOtherOrgsAcrossOrgs } from '../repositories/users.js';
 import type { HonoEnv } from '../hono-types.js';
@@ -20,12 +20,13 @@ onboardingRoute.get('/status', async (c) => {
 
   const orgSetupComplete = (await getOnboardingCompletedAt(db, orgId)) != null;
   const channelConnected = (await countChannelsByEnv(db, orgId, 'live')) > 0;
+  const hasChannels = await orgHasChannels(db, orgId);
   const testSent = (await countChannelsByEnv(db, orgId, 'test')) > 0;
   const teammateInvited = (await countUsersInOrg(db, orgId)) > 1;
 
   const complete = channelConnected && testSent && teammateInvited;
 
-  return c.json({ orgSetupComplete, channelConnected, testSent, teammateInvited, complete });
+  return c.json({ orgSetupComplete, channelConnected, hasChannels, testSent, teammateInvited, complete });
 });
 
 // PATCH /api/onboarding/org-setup
