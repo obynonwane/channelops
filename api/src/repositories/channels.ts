@@ -1,5 +1,5 @@
 import { eq, and, inArray, isNull, notExists, sql } from 'drizzle-orm';
-import { channels, channelHealth, channelSpaceAssignments, spaces } from '../db/index.js';
+import { channels, channelHealth, channelSpaceAssignments, platformConnections, spaces } from '../db/index.js';
 import type { Db } from '../db/index.js';
 import type { Platform, ChannelEnv } from '../types/index.js';
 
@@ -111,13 +111,17 @@ export async function getChannelsBySpace(db: Db, spaceId: string, orgId: string,
   ];
 
   const rows = await db
-    .select({ channel: channels, ...healthColumns() })
+    .select({ channel: channels, workspaceName: platformConnections.name, ...healthColumns() })
     .from(channelSpaceAssignments)
     .innerJoin(channels, eq(channelSpaceAssignments.channelId, channels.id))
+    .leftJoin(
+      platformConnections,
+      and(eq(platformConnections.id, channels.platformConnectionId), eq(platformConnections.orgId, channels.orgId)),
+    )
     .leftJoin(channelHealth, eq(channelHealth.channelId, channels.id))
     .where(and(...conditions));
 
-  return rows.map(({ channel, ...health }) => ({ ...channel, ...withHealth(health) }));
+  return rows.map(({ channel, workspaceName, ...health }) => ({ ...channel, workspaceName, ...withHealth(health) }));
 }
 
 const healthColumns = () => ({
@@ -135,11 +139,15 @@ const withHealth = <T extends { healthStatus: string | null }>(row: T) => ({
 /** Channels with their health; a channel nobody has checked yet reads connected. */
 export async function getChannelsByOrg(db: Db, orgId: string) {
   const rows = await db
-    .select({ channel: channels, ...healthColumns() })
+    .select({ channel: channels, workspaceName: platformConnections.name, ...healthColumns() })
     .from(channels)
+    .leftJoin(
+      platformConnections,
+      and(eq(platformConnections.id, channels.platformConnectionId), eq(platformConnections.orgId, channels.orgId)),
+    )
     .leftJoin(channelHealth, eq(channelHealth.channelId, channels.id))
     .where(and(eq(channels.orgId, orgId), channelInUse));
-  return rows.map(({ channel, ...health }) => ({ ...channel, ...withHealth(health) }));
+  return rows.map(({ channel, workspaceName, ...health }) => ({ ...channel, workspaceName, ...withHealth(health) }));
 }
 
 export async function listChannelExternalIdsOfConnection(db: Db, orgId: string, connectionId: string) {

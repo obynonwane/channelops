@@ -14,6 +14,7 @@ import {
 } from '../../../lib/api';
 import { useSpace } from '../../../contexts/SpaceContext';
 import { PLATFORM_COLORS, PLATFORM_LABELS } from '../../../lib/platform';
+import { PlatformWithWorkspace } from '../../../components/PlatformWithWorkspace';
 import { PageHeader } from '../../../components/PageHeader';
 import { EmptyState } from '../../../components/EmptyState';
 import { PageContainer } from '../../../components/PageContainer';
@@ -1177,7 +1178,7 @@ export default function ChannelsPage() {
                         </div>
                       </td>
                       <td style={{ padding: '0 16px', fontSize: 13, color: 'var(--color-text-secondary)' }}>
-                        {PLATFORM_LABELS[ch.platform] ?? ch.platform}
+                        <PlatformWithWorkspace platform={ch.platform} workspaceName={ch.workspaceName} />
                       </td>
                       <td style={{ padding: '0 16px' }}>
                         <span className={`badge ${ch.env === 'test' ? 'badge-test' : 'badge-live'}`}>
