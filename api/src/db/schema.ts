@@ -210,6 +210,7 @@ export const channels = pgTable(
     noiseThreshold: text('noise_threshold').notNull().default('balanced'),
     // 'strict' | 'balanced' | 'permissive'
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    removedAt: timestamp('removed_at', { withTimezone: true }),
   },
   (t) => [unique().on(t.orgId, t.platform, t.externalId)],
 );
