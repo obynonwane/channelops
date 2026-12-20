@@ -60,7 +60,9 @@ export const auth = {
 
   session: () => req<{ user?: { id: string; name: string; email: string } }>('/api/auth/get-session'),
 
-  me: () => req<{ orgRole: string | null }>('/api/me'),
+  me: () => req<{ orgRole: string | null; tourSeen?: boolean }>('/api/me'),
+
+  markTourSeen: () => req<{ ok: boolean }>('/api/me/tour', { method: 'POST' }),
 };
 
 // ─── Announcements ─────────────────────────────────────────────────────────

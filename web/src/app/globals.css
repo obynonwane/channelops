@@ -43,6 +43,8 @@
 
   /* Sidebar */
   --sidebar-width: 240px;
+  --overlay-dim: rgba(15, 23, 42, 0.6);
+  --shadow-popover: 0 20px 50px rgba(15, 23, 42, 0.3);
 
   /* shadcn token overrides — indigo brand */
   --background: oklch(0.984 0.003 247.858);

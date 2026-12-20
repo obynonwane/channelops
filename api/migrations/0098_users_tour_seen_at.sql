@@ -1,0 +1,6 @@
+-- UP
+ALTER TABLE users ADD COLUMN tour_seen_at TIMESTAMPTZ DEFAULT now();
+ALTER TABLE users ALTER COLUMN tour_seen_at DROP DEFAULT;
+
+-- DOWN
+ALTER TABLE users DROP COLUMN tour_seen_at;
