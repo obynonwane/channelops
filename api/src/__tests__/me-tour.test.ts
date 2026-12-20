@@ -37,6 +37,7 @@ describe('the welcome tour mark', () => {
   });
 
   it('keeps the first time when it is posted again', async () => {
+    await a.call('POST', '/api/me/tour');
     const first = await stored(a.userId);
     expect(first).toBeInstanceOf(Date);
     await a.call('POST', '/api/me/tour');

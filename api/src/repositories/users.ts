@@ -6,8 +6,16 @@ import type { Db } from '../db/index.js';
 export async function getUserOrgRole(db: Db, userId: string, orgId: string) {
   return db.query.users.findFirst({
     where: and(eq(users.id, userId), eq(users.orgId, orgId)),
-    columns: { orgRole: true, tourSeenAt: true },
+    columns: { orgRole: true },
   });
+}
+
+export async function getUserTourSeen(db: Db, userId: string, orgId: string): Promise<boolean> {
+  const row = await db.query.users.findFirst({
+    where: and(eq(users.id, userId), eq(users.orgId, orgId)),
+    columns: { tourSeenAt: true },
+  });
+  return row?.tourSeenAt != null;
 }
 
 export async function markTourSeen(db: Db, userId: string, orgId: string): Promise<void> {
