@@ -9,6 +9,7 @@ import { TelegramAddByChatId } from './telegram-add-by-chat-id';
 import { TelegramWaitingSteps } from './telegram-waiting-steps';
 import { DISCONNECT_FAILED, selfHostedDisconnectNotice, viberDisconnectNotice } from '@/lib/disconnect-notice';
 import { NewSecretButton, NewSecretModal, SelfHostedChatModal } from './self-hosted-chat-modal';
+import { useSpace } from '../../../../contexts/SpaceContext';
 
 async function connectWhatsApp(accountSid: string, authToken: string): Promise<void> {
   await connectors.whatsapp.connect({ accountSid, authToken });
@@ -67,6 +68,8 @@ const PLATFORM_COLOR: Record<string, string> = {
 };
 
 export default function IntegrationsPage() {
+  const { activeSpaceId } = useSpace();
+  const withSpace = activeSpaceId ? `?spaceId=${activeSpaceId}` : '';
   const params = useSearchParams();
   const justConnected = params.get('connected');
   const justConnectedId = params.get('id');
@@ -386,7 +389,7 @@ export default function IntegrationsPage() {
     setTgDetected(null);
     setTgWaitSeconds(0);
     try {
-      const { code, botUsername, startgroupLink } = await connectors.telegram.invite();
+      const { code, botUsername, startgroupLink } = await connectors.telegram.invite(activeSpaceId ?? undefined);
       setTgInviteCode(code);
       setTgBotUsername(botUsername);
       setTgStartgroupLink(startgroupLink);
@@ -699,7 +702,7 @@ export default function IntegrationsPage() {
           name="Slack"
           desc="Connect a workspace. One OAuth install, every channel."
           connections={slackConns}
-          connectHref={`${API_URL}/api/connectors/slack/install`}
+          connectHref={`${API_URL}/api/connectors/slack/install${withSpace}`}
           onSync={(id) => handleSync('slack', id)}
           onDisconnect={disconnectSlack}
           syncing={syncing}
@@ -796,7 +799,7 @@ export default function IntegrationsPage() {
           name="Discord"
           desc="Add the bot to a server to post in text channels. Includes reaction-based acknowledgement tracking."
           connections={discordConns}
-          connectHref={`${API_URL}/api/connectors/discord/install`}
+          connectHref={`${API_URL}/api/connectors/discord/install${withSpace}`}
           onSync={(id) => handleSync('discord', id)}
           syncing={syncing}
           syncMsg={syncMsg}

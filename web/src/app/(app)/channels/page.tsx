@@ -16,6 +16,7 @@ import { PLATFORM_COLORS, PLATFORM_LABELS } from '../../../lib/platform';
 import { PageHeader } from '../../../components/PageHeader';
 import { EmptyState } from '../../../components/EmptyState';
 import { PageContainer } from '../../../components/PageContainer';
+import { UnplacedChannels } from '../../../components/UnplacedChannels';
 
 type AddContactsTab = 'email' | 'phone' | 'csv';
 type CsvImportType = 'email-channels' | 'sms-channels';
@@ -901,7 +902,8 @@ export default function ChannelsPage() {
   const [loading, setLoading] = useState(true);
   const [kitChannelId, setKitChannelId] = useState<string | null>(null);
   const [showAddContacts, setShowAddContacts] = useState(false);
-  const { activeSpaceId: defaultSpaceId } = useSpace();
+  const { activeSpaceId: defaultSpaceId, showSpaces, joinedSpaces } = useSpace();
+  const [reloadKey, setReloadKey] = useState(0);
   const [smsReg, setSmsReg] = useState<SmsRegistration | null>(null);
   const [activeTab, setActiveTab] = useState<'channels' | 'activity'>('channels');
   const [classStats, setClassStats] = useState<ClassificationStat[]>([]);
@@ -933,10 +935,17 @@ export default function ChannelsPage() {
       .then((r) => r.json() as Promise<{ stats: ClassificationStat[] }>)
       .then((d) => setClassStats(d.stats ?? []))
       .catch(() => {});
-  }, [defaultSpaceId]);
+  }, [defaultSpaceId, reloadKey]);
 
   return (
     <PageContainer style={{ padding: 32 }}>
+      {showSpaces && (
+        <UnplacedChannels
+          spaces={joinedSpaces}
+          defaultSpaceId={defaultSpaceId}
+          onMoved={() => setReloadKey((k) => k + 1)}
+        />
+      )}
       {kitChannelId && <KitModal channelId={kitChannelId} onClose={() => setKitChannelId(null)} />}
       {showAddContacts && (
         <AddContactsModal

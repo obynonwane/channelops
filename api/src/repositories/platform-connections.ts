@@ -44,6 +44,15 @@ export async function updatePlatformConnectionMeta(db: Db, id: string, orgId: st
   return row;
 }
 
+export async function mergePlatformConnectionMeta(db: Db, id: string, orgId: string, patch: Record<string, unknown>) {
+  const [row] = await db
+    .update(platformConnections)
+    .set({ meta: sql`coalesce(${platformConnections.meta}, '{}'::jsonb) || ${JSON.stringify(patch)}::jsonb` })
+    .where(and(eq(platformConnections.id, id), eq(platformConnections.orgId, orgId)))
+    .returning({ id: platformConnections.id });
+  if (!row) throw new Error('connection not found');
+}
+
 export async function setPlatformConnectionStatus(db: Db, id: string, orgId: string, status: string) {
   await db
     .update(platformConnections)

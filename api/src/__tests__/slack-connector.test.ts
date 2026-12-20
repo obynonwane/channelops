@@ -20,6 +20,7 @@ vi.mock('../lib/secrets.js', () => ({
 }));
 
 vi.mock('../db/index.js', () => ({}));
+vi.mock('../services/channel-home.js', () => ({ placeConnectionChannelsInHomeSpace: vi.fn() }));
 
 vi.mock('../repositories/platform-connections.js', () => ({
   createPlatformConnection: vi.fn().mockResolvedValue({ id: 'conn-slack-1' }),

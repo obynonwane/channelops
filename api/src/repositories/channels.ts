@@ -166,6 +166,56 @@ export async function countChannelsByEnv(db: Db, orgId: string, env: ChannelEnv)
   return row?.n ?? 0;
 }
 
+export async function assignUnplacedChannelsOfConnection(
+  db: Db,
+  orgId: string,
+  connectionId: string,
+  space: { id: string; createdBy: string },
+  channelIds: string[],
+): Promise<void> {
+  if (channelIds.length === 0) return;
+  const unplaced = await db
+    .select({ id: channels.id })
+    .from(channels)
+    .where(
+      and(
+        eq(channels.orgId, orgId),
+        eq(channels.platformConnectionId, connectionId),
+        inArray(channels.id, channelIds),
+        notExists(
+          db
+            .select({ one: sql`1` })
+            .from(channelSpaceAssignments)
+            .where(eq(channelSpaceAssignments.channelId, channels.id)),
+        ),
+      ),
+    );
+  if (unplaced.length === 0) return;
+  await db
+    .insert(channelSpaceAssignments)
+    .values(unplaced.map((c) => ({ channelId: c.id, spaceId: space.id, assignedBy: space.createdBy })))
+    .onConflictDoNothing();
+}
+
+export async function getUnplacedChannels(db: Db, orgId: string) {
+  const rows = await db
+    .select({ channel: channels, ...healthColumns() })
+    .from(channels)
+    .leftJoin(channelHealth, eq(channelHealth.channelId, channels.id))
+    .where(
+      and(
+        eq(channels.orgId, orgId),
+        notExists(
+          db
+            .select({ one: sql`1` })
+            .from(channelSpaceAssignments)
+            .where(eq(channelSpaceAssignments.channelId, channels.id)),
+        ),
+      ),
+    );
+  return rows.map(({ channel, ...health }) => ({ ...channel, ...withHealth(health) }));
+}
+
 export async function countChannelsInSpaceByEnv(db: Db, orgId: string, spaceId: string, env: ChannelEnv) {
   await assignLooseChannelsToOnlySpace(db, orgId, spaceId);
   const [row] = await db
