@@ -59,7 +59,7 @@ Each PR: typecheck, lint (no ceiling raised), format check, api and web tests ag
 - PR 2: Before the first send (5-7), `Refs #370`.
 - PR 3: Channels go into the working space (8-11), `Refs #370`.
 - PR 4: PRD update and unit close (12), `Closes #370`, plan status `done`.
-This unit's own PR #371 (intent, spec, plan) merges with PR 4's branch work or first; you decide.
+This unit's own PR #371 merged last, after PRs 1 to 4, and closes the unit.
 
 ### Risks and mitigations
 - Web ahead of api: the web needs the new api fields. -> release together; the web treats a missing `activeSpaceCount` as "show Spaces" so an older api degrades to today's behaviour.

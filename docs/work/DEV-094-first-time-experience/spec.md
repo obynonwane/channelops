@@ -19,7 +19,7 @@ A new account no longer shows Spaces, and Partners and Segments appear only afte
 
 **A connected channel goes into the working space**
 4. When the person connects a channel from Settings → Integrations, the web sends the space they are working in. Telegram's invite already accepts `spaceId`; Slack's and Discord's install-start routes accept an optional `spaceId` the same way. The api checks the person may manage that space (the same check Telegram's invite uses) and refuses otherwise.
-5. For Slack and Discord the space travels in the signed OAuth state and is saved as `homeSpaceId` in the new connection's `meta`. Channels that connection later creates (Slack and Discord sync, Telegram detection) are put in that space when they have none. A channel already in a space stays there.
+5. For Slack and Discord the space travels in the signed OAuth state and is saved as `homeSpaceId` in the new connection's `meta`. Channels that connection later creates (Slack and Discord sync) are put in that space when they have none. Telegram keeps its existing invite session, which already carries the space. A channel already in a space stays there.
 6. With no home space (older connections, other platforms), PR #369's rule still applies: the organisation's only space, when there is exactly one. Otherwise the channel stays in no space. In an organisation with several spaces, the Channels page then shows a notice listing channels in no space, each with a control to move it into a space (the existing `POST /api/channels/:channelId/assign`). The notice is absent when there are none.
 
 **Before the first send**

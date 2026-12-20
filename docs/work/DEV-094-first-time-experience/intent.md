@@ -6,7 +6,7 @@ created: 2026-12-20
 branch: feat/dev-094-first-time-experience
 adr: none
 implements: []
-external_refs: ["#370", "#368 (PR #369)", "SAAS_PRD.md sections 7, 7.0, 7.0.2 (Progressive Onboarding)", "SAAS_PRD.md first-value rule (under three minutes)"]
+external_refs: ["#370", "#368 (PR #369)", "SAAS_PRD.md sections 7, 7.0, 7.0.2, 7.0.3 (Progressive Onboarding)", "SAAS_PRD.md first-value rule (under three minutes)"]
 ---
 
 # Intent: First-time experience, from sign-up to a sent message
