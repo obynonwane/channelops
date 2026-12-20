@@ -22,7 +22,10 @@ vi.mock('next/link', () => ({
 vi.mock('../contexts/SpaceContext', () => ({
   useSpace: () => ({ refresh: vi.fn(), setActiveSpaceId: vi.fn(), joinedSpaces: [], activeSpaceId: null }),
 }));
-vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams() }));
+vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ replace: vi.fn() }),
+}));
 
 import SpacesDirectoryPage from '../app/(app)/spaces/page';
 

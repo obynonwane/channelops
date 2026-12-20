@@ -59,6 +59,7 @@ describe('SpaceSwitcher', () => {
   });
 
   it('asks before leaving, then leaves and refreshes', async () => {
+    ctx = { activeSpace: ops, joinedSpaces: [ops, mkt] };
     leave.mockResolvedValue({ ok: true });
     render(<SpaceSwitcher orgRole={null} />);
     fireEvent.click(screen.getByRole('button', { name: /Tech Operations/ }));
@@ -71,6 +72,7 @@ describe('SpaceSwitcher', () => {
   });
 
   it('shows the reason when leaving is refused', async () => {
+    ctx = { activeSpace: ops, joinedSpaces: [ops, mkt] };
     leave.mockRejectedValue(new Error('You need to be in at least one Space. Join another first.'));
     render(<SpaceSwitcher orgRole={null} />);
     fireEvent.click(screen.getByRole('button', { name: /Tech Operations/ }));
@@ -78,5 +80,31 @@ describe('SpaceSwitcher', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Yes, leave' }));
     expect(await screen.findByText('You need to be in at least one Space. Join another first.')).toBeTruthy();
     expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it('does not offer to leave the only Space', () => {
+    render(<SpaceSwitcher orgRole={null} />);
+    fireEvent.click(screen.getByRole('button', { name: /Tech Operations/ }));
+    expect(screen.queryByRole('button', { name: 'Leave this Space' })).toBeNull();
+  });
+
+  it('is still there, with Create a Space, for an admin who is in no Space yet', () => {
+    ctx = { activeSpace: null, joinedSpaces: [] };
+    render(<SpaceSwitcher orgRole="org_admin" />);
+    fireEvent.click(screen.getByRole('button', { name: /Choose a Space/ }));
+    expect(screen.getByRole('link', { name: 'All Spaces' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Create a Space' })).toBeTruthy();
+  });
+
+  it('tells the drawer to close when a link or a Space is chosen', () => {
+    ctx = { activeSpace: ops, joinedSpaces: [ops, mkt] };
+    const onNavigate = vi.fn();
+    render(<SpaceSwitcher orgRole={null} onNavigate={onNavigate} />);
+    fireEvent.click(screen.getByRole('button', { name: /Tech Operations/ }));
+    fireEvent.click(screen.getByRole('link', { name: 'All Spaces' }));
+    expect(onNavigate).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: /Tech Operations/ }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /Marketing/ }));
+    expect(onNavigate).toHaveBeenCalledTimes(2);
   });
 });

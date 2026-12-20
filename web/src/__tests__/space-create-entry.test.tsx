@@ -18,7 +18,11 @@ vi.mock('../lib/api', () => ({
 vi.mock('next/link', () => ({
   default: ({ children, href }: { children: React.ReactNode; href: string }) => <a href={href}>{children}</a>,
 }));
-vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams(query) }));
+const replace = vi.fn();
+vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(query),
+  useRouter: () => ({ replace }),
+}));
 vi.mock('../contexts/SpaceContext', () => ({
   useSpace: () => ({
     refresh: vi.fn(),
@@ -69,5 +73,12 @@ describe('creating a Space from the Spaces page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create space' }));
     await waitFor(() => expect(create).toHaveBeenCalled());
     await waitFor(() => expect(screen.queryByPlaceholderText('Space name')).toBeNull());
+  });
+
+  it('clears ?new=1 once the form is open, so the Create a Space link works again after Cancel', async () => {
+    query = 'new=1';
+    render(<SpacesDirectoryPage />);
+    await screen.findByPlaceholderText('Space name');
+    expect(replace).toHaveBeenCalledWith('/spaces');
   });
 });
