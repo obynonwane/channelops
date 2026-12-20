@@ -133,15 +133,15 @@ export async function bootstrapNewUser(
   }
 
   // Fire welcome email after confirmed successful bootstrap (non-blocking).
-  const webUrl = webAppUrl('https://app.channelops.io');
+  const dashboardUrl = `${webAppUrl('https://app.channelops.io')}/dashboard`;
   const displayName = firstName || user.name.split(' ')[0] || 'there';
   Promise.all([getAppName(), getLogoUrl()])
     .then(([an, logo]) =>
       sendEmail({
         to: user.email,
         subject: `Welcome to ${an}!`,
-        html: welcomeEmail({ name: displayName, dashboardUrl: webUrl, appName: an, logoUrl: logo }),
-        text: `Hi ${displayName},\n\nYour workspace is ready. Open the dashboard at ${webUrl}\n\nCheck your inbox for a separate email to verify your address.`,
+        html: welcomeEmail({ name: displayName, dashboardUrl, appName: an, logoUrl: logo }),
+        text: `Hi ${displayName},\n\nYour workspace is ready. Open the dashboard at ${dashboardUrl}\n\nCheck your inbox for a separate email to verify your address.`,
       }),
     )
     .catch((err) => console.error('[auth:bootstrap] welcome email failed:', err));
