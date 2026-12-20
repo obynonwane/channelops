@@ -21,7 +21,11 @@ export async function setPartnerLanguage(
 
 /** Partners in one space with how many channels each has, optionally only one engagement status. */
 export async function listPartnersWithChannelCount(db: Db, orgId: string, spaceId: string, engagement?: string) {
-  const conditions = [eq(partners.orgId, orgId), eq(partners.spaceId, spaceId)];
+  const conditions = [
+    eq(partners.orgId, orgId),
+    eq(partners.spaceId, spaceId),
+    sql`coalesce(${partners.meta}->>'suppressed', 'false') <> 'true'`,
+  ];
   if (engagement && ['active', 'at_risk', 'inactive'].includes(engagement)) {
     conditions.push(eq(partners.engagementStatus, engagement));
   }
