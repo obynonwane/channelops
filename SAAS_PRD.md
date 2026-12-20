@@ -2940,7 +2940,7 @@ Week 1  — "See what partners are saying — turn on partner replies for your m
 Week 2  — "Route partner messages to Linear / PagerDuty so nothing gets missed."
 Week 3  — "Watch a partner API for issues before they report them — set up an API health check."
 Month 2 — "Automate acknowledgment follow-up reminders."
-Month 3 — "A second team wants to use ChannelOps — create a new Space for them." (Growth+)
+Month 3 — "A second team wants to use ChannelOps — create a new Space for them."
 Month 4 — "Connect ChannelOps to your AI workflow with the MCP server." (all paid tiers)
 ```
 
@@ -2977,17 +2977,31 @@ operator back on a blank list. This is the moment they go from zero to ready.
 ✓  FastCo Partners Group is ready to receive announcements.
 
    Platform:  Telegram
-   Partner:   FastCo
    Status:    Active — production
 
    Your partners will see messages from "Acme Corp Comms" posted by @ChannelOpsBot.
-   (Growth+ lets you set a custom display name and avatar.)
+   (You can set a custom display name and avatar in Settings → Branding.)
 
    ──────────────────────────────────────────────────────
    → [Send a test message →]          ← primary — advances to Step 2
    → [Add another channel →]          ← secondary — returns to Step 1b modal
+   → [Add a partner (optional)]       ← tertiary
    → [Go to dashboard]                ← tertiary
 ```
+
+A partner is not needed to send. The success screen does not ask for one; it
+offers "Add a partner" as an optional action. Partners and Segments appear in
+the sidebar only after the first channel is connected, each marked "Optional"
+with one line saying what it is: "A partner is a company or person you send to.
+You can send to your channels without adding any." and "A segment is a saved group
+of partners, for example everyone tagged 'validators'."
+
+**Before the first send:** the compose page checks that the space the person is
+writing in has a channel. If it has none, it says so at the top, before the
+person writes — "Connect a channel first so there is somewhere to send." — with a
+link to Settings → Integrations, and the format button stays off until a channel
+exists. The setup checklist ticks "Connect a channel" only when the working space
+has a live channel.
 
 Every first channel is a concrete win. The operator can see it, name it, and
 immediately test it. The next action is always clear and singular.
@@ -3033,31 +3047,31 @@ when all items resolve. No badge accumulation elsewhere while this is open.
 ### 7.0.2 First Context — Set During Onboarding (Space created invisibly)
 
 The operator's first Space is created automatically during signup. The word
-"Space" never appears in the onboarding flow — instead, we ask a single
-plain-English question that captures the same information:
+"Space" never appears in the onboarding flow. Setup asks two plain questions
+instead, the organisation name and the name partners see as the sender:
 
 ```
-Step 0.5 — One quick question
+Set up your organisation
 
-  What will you be sending announcements about?
-
-  [ Tech Operations              ]
-
-  Examples: "Partner updates", "Partner alerts", "Marketing", "Internal news"
+  Organisation name:    [ Acme Corp                   ]
+  Sender display name:  [ Acme Corp Partner Updates   ]
 
   [Continue →]
 ```
 
-The answer becomes the Space name and the dashboard heading. The operator
-never learns a new concept — they simply describe what they do, and that
-becomes their working context. From this point on, every channel added in
-onboarding is assigned to this context automatically.
+The operator never learns a new concept. From this point on, every channel added
+is assigned to the space the person is working in, which is the first space until
+there is a second one.
 
-The word "Space" only surfaces if the operator explicitly creates a second
-one (Growth+ plan), at which point a brief inline explanation is shown:
-"Spaces let you manage separate teams or topics independently."
+The Space picker, the "Spaces" sidebar item and the space selector on the compose
+page are hidden until the organisation has two or more active spaces. An
+organisation admin can create a second one from Settings → Spaces, where a brief
+inline explanation is shown: "Spaces let you manage separate teams or topics
+independently." When a channel cannot be put in a space automatically (several
+spaces and no working space), the Channels page lists it with a control to add it
+to one.
 
-**When a second team joins (Growth+, month 3+):**
+**When a second team joins (month 3+):**
 
 When a new team member signs up with a different email domain, or an existing
 member requests access to a separate operational context, a nudge appears:
@@ -3080,7 +3094,7 @@ After the first channel connects and the operator sends their first test:
 Your setup is working. Invite a teammate to help manage channels.
 
   Email:       [colleague@acmecorp.com    ]
-  Space:       [Tech Operations ▾   ]  ← defaults to the current Space
+  Space:       [Tech Operations ▾   ]  ← defaults to the current Space; shown only when there are two or more Spaces
   Space role:  [Space Operator ▾         ]
 
   [Send invite →]
