@@ -29,3 +29,17 @@ export async function markChatSharedIfUsedElsewhere(
     );
   return true;
 }
+
+/** Cross-organisation (ADR 0025): run it with the owner connection. True when another organisation has this chat in use. */
+export async function chatUsedByAnotherOrg(
+  ownerDb: Db,
+  orgId: string,
+  platform: Platform,
+  externalId: string,
+): Promise<boolean> {
+  const rows = await ownerDb
+    .select({ orgId: channels.orgId })
+    .from(channels)
+    .where(and(eq(channels.platform, platform), eq(channels.externalId, externalId), isNull(channels.removedAt)));
+  return rows.some((r) => r.orgId !== orgId);
+}

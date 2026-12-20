@@ -264,19 +264,22 @@ async function ingestSlackMessageEvent(event: Record<string, unknown>): Promise<
   const db = getDb();
   const userId = String(event['user'] ?? '');
   const { ingestMessage } = await import('../../services/monitoring.js');
-  for (const chan of onePerOrg(await findMonitoredChannelsAcrossOrgs(db, 'slack', channelId))) {
-    const conn = await getPlatformConnection(db, chan.platformConnectionId, chan.orgId);
-    if (!conn || conn.status === 'disconnected') continue;
-    await ingestMessage(db, {
-      orgId: conn.orgId,
-      platform: 'slack',
-      externalChannelId: channelId,
-      externalMsgId: String(event['ts'] ?? ''),
-      senderId: userId,
-      senderName: userId,
-      body: text,
-    });
-  }
+  const owners = onePerOrg(await findMonitoredChannelsAcrossOrgs(db, 'slack', channelId));
+  await Promise.allSettled(
+    owners.map(async (chan) => {
+      const conn = await getPlatformConnection(db, chan.platformConnectionId, chan.orgId);
+      if (!conn || conn.status === 'disconnected') return;
+      await ingestMessage(db, {
+        orgId: conn.orgId,
+        platform: 'slack',
+        externalChannelId: channelId,
+        externalMsgId: String(event['ts'] ?? ''),
+        senderId: userId,
+        senderName: userId,
+        body: text,
+      });
+    }),
+  );
 }
 
 // POST /events — Slack Events API (no auth — called by Slack directly).

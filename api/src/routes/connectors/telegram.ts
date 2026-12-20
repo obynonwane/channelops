@@ -186,17 +186,19 @@ telegramRoute.post('/webhook', async (c) => {
     if (chatId && text.trim() && !startMatch) {
       const owners = onePerOrg(await findMonitoredChannelsAcrossOrgs(db, 'telegram', chatId));
       const { ingestMessage } = await import('../../services/monitoring.js');
-      for (const chan of owners) {
-        await ingestMessage(db, {
-          orgId: chan.orgId,
-          platform: 'telegram',
-          externalChannelId: chatId,
-          externalMsgId: msgId,
-          senderId: m.senderId,
-          senderName: m.senderName,
-          body: text,
-        });
-      }
+      await Promise.allSettled(
+        owners.map((chan) =>
+          ingestMessage(db, {
+            orgId: chan.orgId,
+            platform: 'telegram',
+            externalChannelId: chatId,
+            externalMsgId: msgId,
+            senderId: m.senderId,
+            senderName: m.senderName,
+            body: text,
+          }),
+        ),
+      );
     }
   }
 
