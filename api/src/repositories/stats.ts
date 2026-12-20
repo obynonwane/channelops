@@ -1,4 +1,4 @@
-import { and, count, eq, inArray } from 'drizzle-orm';
+import { and, count, eq, inArray, isNull } from 'drizzle-orm';
 import { announcements, channels, channelSpaceAssignments, reminderConfigs } from '../db/index.js';
 import type { Db } from '../db/index.js';
 
@@ -25,7 +25,13 @@ export async function getOrgStats(db: Db, orgId: string, spaceId?: string) {
     db
       .select({ n: count() })
       .from(channels)
-      .where(and(eq(channels.orgId, orgId), ...(channelSubquery ? [inArray(channels.id, channelSubquery)] : []))),
+      .where(
+        and(
+          eq(channels.orgId, orgId),
+          isNull(channels.removedAt),
+          ...(channelSubquery ? [inArray(channels.id, channelSubquery)] : []),
+        ),
+      ),
     db
       .select({ n: count() })
       .from(reminderConfigs)

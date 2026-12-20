@@ -17,6 +17,7 @@ vi.mock('drizzle-orm', () => ({
   and: vi.fn((...args: unknown[]) => args),
   count: vi.fn(() => ({})),
   ne: vi.fn(() => ({})),
+  isNull: vi.fn(() => ({})),
 }));
 
 vi.mock('../db/index.js', () => ({

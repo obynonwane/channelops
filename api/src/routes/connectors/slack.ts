@@ -14,6 +14,7 @@ import {
   listChannelExternalIdsOfConnection,
   listChannelSummariesByConnection,
 } from '../../repositories/channels.js';
+import { removeSlackChannel } from '../../services/slack-channel-remove.js';
 import { soleOwner } from '../../lib/sole-owner.js';
 import { getUserById, getUserContact } from '../../repositories/users.js';
 import { getDb } from '../../database.js';
@@ -316,6 +317,19 @@ slackRoute.post('/events', async (c) => {
 
   return c.json({ ok: true });
 });
+
+slackRoute.post(
+  '/connections/:id/channels/:channelId/remove',
+  orgContext,
+  requireConnectorAdmin,
+  zValidator('param', z.object({ id: z.string().uuid(), channelId: z.string().uuid() })),
+  async (c) => {
+    const { id, channelId } = c.req.valid('param');
+    const result = await removeSlackChannel(getDb(), c.get('orgId'), id, channelId);
+    if (result === 'not_found') return c.json({ error: 'Channel not found' }, 404);
+    return c.json(result);
+  },
+);
 
 slackRoute.delete('/connections/:id', orgContext, requireConnectorAdmin, async (c) => {
   const result = await disconnectSlackConnection(getDb(), c.get('orgId'), c.req.param('id') ?? '');

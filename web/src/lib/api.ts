@@ -244,6 +244,11 @@ export const connectors = {
       req(`/api/connectors/slack/connections/${connectionId}/sync`, {
         method: 'POST',
       }),
+    removeChannel: (connectionId: string, channelId: string) =>
+      req<{ removed: boolean; botLeft: boolean }>(
+        `/api/connectors/slack/connections/${connectionId}/channels/${channelId}/remove`,
+        { method: 'POST' },
+      ),
   },
   telegram: {
     botInfo: () => req<{ botUsername: string; startgroupBase: string }>('/api/connectors/telegram/bot-info'),

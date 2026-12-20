@@ -186,14 +186,18 @@ export async function syncSlackChannels(
         skipped++;
         continue;
       }
-      const row = await upsertChannel(db, {
-        orgId,
-        platformConnectionId: connectionId,
-        platform: 'slack',
-        externalId: ch.id,
-        name: ch.name,
-        env: 'live',
-      });
+      const row = await upsertChannel(
+        db,
+        {
+          orgId,
+          platformConnectionId: connectionId,
+          platform: 'slack',
+          externalId: ch.id,
+          name: ch.name,
+          env: 'live',
+        },
+        { revive: options?.join !== false },
+      );
       importedIds.push(row.id);
       if (!ch.is_private && !joinBlocked) {
         joinBlocked = (await tryJoinChannel(client, ch.id)) === 'missing_scope';
