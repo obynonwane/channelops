@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: approved
+status: done
 spec: ./spec.md
 intent: ./intent.md
 author: Obinna Johnson
@@ -58,4 +58,8 @@ Each runs `/code-review high` (by branch name when the PRD HTML makes the diff t
 - Manual (mine): sign up a throwaway account on the local stack, see the welcome window, take the tour at desktop and phone width, replay from Help. Manual (yours): the same on the live app after the release; recorded in `notes/`.
 
 ## Deviations log
-- none yet
+- PR 2's branch is `feat/dev-105-tour-ui`: the name in the plan, `feat/dev-105-welcome-tour`, is this unit's own branch.
+- The migration adds the column with `DEFAULT now()` and then drops the default, instead of an `UPDATE` after the `ALTER`, so existing users are marked as seen without rewriting the table (review of PR #394).
+- `getUserTourSeen` is a separate lookup; `getUserOrgRole` is unchanged.
+- Added after review of PR #395: an empty step list ends the tour; each step scrolls its target into view; Tab from outside the card returns focus to it and focus is restored on close; finishing a replay marks an unseen person as seen; overlay and shadow colours are CSS variables; the card height is measured.
+- The 360 px phone layout was not checked in a browser (the window would not shrink): owner check.
