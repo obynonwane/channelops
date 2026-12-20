@@ -41,6 +41,34 @@ const createSchema = z.object({
 
 const updateSchema = createSchema.partial();
 
+type PartnerRow = {
+  id: string;
+  name: string;
+  meta: unknown;
+  channelCount: number;
+  engagementStatus?: string | null;
+  lastContactedAt: Date | string | null;
+  createdAt: Date | string;
+};
+
+/** A partner as the list and the add form's reply show it. */
+function listedPartner(r: PartnerRow) {
+  const meta = (r.meta ?? {}) as Record<string, unknown>;
+  return {
+    id: r.id,
+    name: r.name,
+    description: (meta['description'] as string | undefined) ?? null,
+    contactName: (meta['contactName'] as string | undefined) ?? null,
+    contactEmail: (meta['contactEmail'] as string | undefined) ?? null,
+    website: (meta['website'] as string | undefined) ?? null,
+    tags: (meta['tags'] as string[] | undefined) ?? [],
+    channelCount: r.channelCount,
+    engagementStatus: r.engagementStatus ?? 'active',
+    lastContactedAt: r.lastContactedAt,
+    createdAt: r.createdAt,
+  };
+}
+
 // List partners for the org with channel count.
 partnersRoute.get('/', async (c) => {
   const orgId = c.get('orgId');
@@ -56,22 +84,7 @@ partnersRoute.get('/', async (c) => {
   try {
     const rows = await listPartnersWithChannelCount(db, orgId, spaceId, engagement);
 
-    const result = rows.map((r) => {
-      const meta = (r.meta ?? {}) as Record<string, unknown>;
-      return {
-        id: r.id,
-        name: r.name,
-        description: (meta['description'] as string | undefined) ?? null,
-        contactName: (meta['contactName'] as string | undefined) ?? null,
-        contactEmail: (meta['contactEmail'] as string | undefined) ?? null,
-        website: (meta['website'] as string | undefined) ?? null,
-        tags: (meta['tags'] as string[] | undefined) ?? [],
-        channelCount: r.channelCount,
-        engagementStatus: r.engagementStatus ?? 'active',
-        lastContactedAt: r.lastContactedAt,
-        createdAt: r.createdAt,
-      };
-    });
+    const result = rows.map(listedPartner);
 
     return c.json({ partners: result });
   } catch {
@@ -153,7 +166,7 @@ partnersRoute.post('/', zValidator('json', createSchema), async (c) => {
       targetId: created!.id,
       metadata: { name: body.name },
     });
-    return c.json({ partner: created }, 201);
+    return c.json({ partner: listedPartner({ ...created!, channelCount: 0, lastContactedAt: null }) }, 201);
   } catch {
     return c.json({ error: 'Failed to create partner' }, 500);
   }
