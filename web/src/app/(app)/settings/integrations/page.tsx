@@ -161,6 +161,7 @@ export default function IntegrationsPage() {
       channels: TelegramChannelSummary[];
     }[]
   >([]);
+  const [tgNotice, setTgNotice] = useState('');
   const [tgStep, setTgStep] = useState<'idle' | 'waiting' | 'done'>('idle');
   const [tgWaitSeconds, setTgWaitSeconds] = useState(0);
 
@@ -358,11 +359,15 @@ export default function IntegrationsPage() {
   }
 
   async function removeTelegramGroup(channelId: string): Promise<string> {
-    const { botLeft } = await connectors.telegram.removeChannel(channelId);
-    refreshConnections();
-    return botLeft
+    const { botLeft, groupShared } = await connectors.telegram.removeChannel(channelId);
+    const message = botLeft
       ? 'Removed. ChannelOps left the group.'
-      : 'Removed here. Telegram would not let ChannelOps leave, so remove the bot from the group in Telegram.';
+      : groupShared
+        ? 'Removed here. Another organisation still uses this group, so the bot stays in it.'
+        : 'Removed here. Telegram would not let ChannelOps leave, so remove the bot from the group in Telegram.';
+    setTgNotice(message);
+    refreshConnections();
+    return message;
   }
 
   async function disconnectSlack(id: string) {
@@ -951,6 +956,12 @@ export default function IntegrationsPage() {
             <PlatformDot id="telegram" />
             <div className="flex-1">
               <p className="font-semibold mb-0.5">Telegram</p>
+
+              {tgNotice && (
+                <p className="text-sm mb-3" role="status" style={{ color: 'var(--color-text-secondary)' }}>
+                  {tgNotice}
+                </p>
+              )}
 
               {/* Already-connected groups */}
               {tgConns.flatMap((c) => c.channels).length > 0 && (

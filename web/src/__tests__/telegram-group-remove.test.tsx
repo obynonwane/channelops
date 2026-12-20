@@ -89,6 +89,6 @@ describe('removing a group another organisation also uses', () => {
     render(<IntegrationsPage />);
     fireEvent.click(await screen.findByRole('button', { name: 'Remove' }));
     fireEvent.click(screen.getByRole('button', { name: 'Yes, remove' }));
-    await screen.findByText(/another organisation still uses this group, so the bot stays/);
+    await screen.findByText(/another organisation still uses this group, so the bot stays/i);
   });
 });
