@@ -66,15 +66,26 @@ describe('a removed channel', () => {
     await db.update(channels).set({ removedAt: null }).where(eq(channels.id, keptId));
   });
 
-  it('comes back, with the same id, when it is added again', async () => {
+  it('stays removed when a background sync upserts it', async () => {
     const db = getDb();
-    const back = await upsertChannel(db, {
+    const same = await upsertChannel(db, {
       orgId: org.orgId,
       platformConnectionId: connectionId,
       platform: 'slack',
       externalId: 'gone',
       name: 'gone',
     });
+    expect(same.id).toBe(removedId);
+    expect((await getChannelsByOrg(db, org.orgId)).length).toBe(1);
+  });
+
+  it('comes back, with the same id, when it is added again', async () => {
+    const db = getDb();
+    const back = await upsertChannel(
+      db,
+      { orgId: org.orgId, platformConnectionId: connectionId, platform: 'slack', externalId: 'gone', name: 'gone' },
+      { revive: true },
+    );
     expect(back.id).toBe(removedId);
     expect(back.removedAt).toBeNull();
     expect((await getChannelsByOrg(db, org.orgId)).length).toBe(2);

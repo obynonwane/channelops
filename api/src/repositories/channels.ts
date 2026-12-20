@@ -16,13 +16,17 @@ export type NewChannel = {
 /** A channel the organisation removed keeps its row, for its delivery history, but is left out of every list and send. */
 export const channelInUse = isNull(channels.removedAt);
 
-export async function upsertChannel(db: Db, data: NewChannel) {
+export async function upsertChannel(db: Db, data: NewChannel, options?: { revive?: boolean }) {
   const [row] = await db
     .insert(channels)
     .values(data)
     .onConflictDoUpdate({
       target: [channels.orgId, channels.platform, channels.externalId],
-      set: { name: data.name, platformConnectionId: data.platformConnectionId, removedAt: null },
+      set: {
+        name: data.name,
+        platformConnectionId: data.platformConnectionId,
+        ...(options?.revive && { removedAt: null }),
+      },
     })
     .returning();
   if (!row) throw new Error('upsert returned no rows');
@@ -282,7 +286,7 @@ export async function countOrgChannelsAmong(db: Db, orgId: string, ids: string[]
 }
 
 export async function getChannel(db: Db, orgId: string, id: string) {
-  return db.query.channels.findFirst({ where: and(eq(channels.id, id), eq(channels.orgId, orgId)) });
+  return db.query.channels.findFirst({ where: and(eq(channels.id, id), eq(channels.orgId, orgId), channelInUse) });
 }
 
 export async function updateChannel(

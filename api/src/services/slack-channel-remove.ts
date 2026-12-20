@@ -1,13 +1,19 @@
 import { WebClient } from '@slack/web-api';
 import { decryptSecret } from '../lib/secrets.js';
-import { getChannel, markChannelRemoved } from '../repositories/channels.js';
+import { getChannel, listChannelsOnPlatformAcrossOrgs, markChannelRemoved } from '../repositories/channels.js';
 import { getPlatformConnection } from '../repositories/platform-connections.js';
 import type { Db } from '../db/index.js';
 
-/** The bot may be unable to leave (Slack permission, or it was already out); the channel is removed here either way. */
-async function botLeaves(token: string, externalId: string): Promise<boolean> {
+/**
+ * The bot may be unable to leave (Slack permission, or it was already out); the channel is removed here either way.
+ * It also stays when another organisation uses the same channel through the same workspace, because they share the bot.
+ */
+async function botLeaves(db: Db, encrypted: unknown, externalId: string): Promise<boolean> {
+  if (typeof encrypted !== 'string' || encrypted === '') return false;
   try {
-    await new WebClient(token).conversations.leave({ channel: externalId });
+    const others = await listChannelsOnPlatformAcrossOrgs(db, 'slack', externalId);
+    if (others.length > 0) return false;
+    await new WebClient(decryptSecret(encrypted)).conversations.leave({ channel: externalId });
     return true;
   } catch {
     return false;
@@ -24,12 +30,11 @@ export async function removeSlackChannel(
     getPlatformConnection(db, connectionId, orgId),
     getChannel(db, orgId, channelId),
   ]);
-  if (!connection || !channel || channel.platformConnectionId !== connection.id || channel.removedAt)
-    return 'not_found';
+  if (!connection || connection.platform !== 'slack') return 'not_found';
+  if (!channel || channel.platformConnectionId !== connection.id) return 'not_found';
 
   await markChannelRemoved(db, orgId, channelId);
 
-  const encrypted = (connection.meta as { token?: unknown } | null)?.token;
-  if (typeof encrypted !== 'string' || encrypted === '') return { removed: true, botLeft: false };
-  return { removed: true, botLeft: await botLeaves(decryptSecret(encrypted), channel.externalId) };
+  const token = (connection.meta as { token?: unknown } | null)?.token;
+  return { removed: true, botLeft: await botLeaves(db, token, channel.externalId) };
 }

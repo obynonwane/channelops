@@ -199,7 +199,14 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
     await db
       .update(deliveryLog)
       .set({ status: 'skipped', error: 'This channel was removed' })
-      .where(and(eq(deliveryLog.announcementId, announcementId), eq(deliveryLog.channelId, channelId)));
+      .where(
+        and(
+          eq(deliveryLog.announcementId, announcementId),
+          eq(deliveryLog.channelId, channelId),
+          inArray(deliveryLog.status, ['pending', 'held']),
+        ),
+      );
+    await completeIfDone(db, data, announcement);
     return;
   }
 

@@ -105,4 +105,39 @@ describe('POST /connections/:id/channels/:channelId/remove', () => {
     expect(await res.json()).toEqual({ removed: true, botLeft: false });
     expect((await row(channelId)).removedAt).not.toBeNull();
   });
+
+  it('does not use another platform connection', async () => {
+    const db = getDb();
+    const [conn] = await db
+      .insert(platformConnections)
+      .values({ orgId: org.orgId, platform: 'discord', name: 'D', status: 'active', meta: { token: 'enc:bot' } })
+      .returning({ id: platformConnections.id });
+    const [ch] = await db
+      .insert(channels)
+      .values({ orgId: org.orgId, platformConnectionId: conn!.id, platform: 'discord', externalId: 'D1', name: 'd' })
+      .returning({ id: channels.id });
+    const res = await org.call('POST', url(conn!.id, ch!.id));
+    expect(res.status).toBe(404);
+    expect(leave).not.toHaveBeenCalled();
+    expect((await row(ch!.id)).removedAt).toBeNull();
+  });
+
+  it('keeps the bot in a channel another organisation also uses', async () => {
+    const db = getDb();
+    await db.update(channels).set({ removedAt: null }).where(eq(channels.id, channelId));
+    const [oc] = await db.select().from(platformConnections).where(eq(platformConnections.orgId, other.orgId));
+    await db
+      .insert(channels)
+      .values({
+        orgId: other.orgId,
+        platformConnectionId: oc!.id,
+        platform: 'slack',
+        externalId: 'C1',
+        name: 'general',
+      });
+    const res = await org.call('POST', url(connectionId, channelId));
+    expect(await res.json()).toEqual({ removed: true, botLeft: false });
+    expect(leave).not.toHaveBeenCalled();
+    expect((await row(channelId)).removedAt).not.toBeNull();
+  });
 });

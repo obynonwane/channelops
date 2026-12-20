@@ -1,4 +1,4 @@
-import { and, count, eq, gte, inArray, sql } from 'drizzle-orm';
+import { and, count, eq, gte, inArray, isNull, sql } from 'drizzle-orm';
 import {
   announcements,
   askLog,
@@ -48,7 +48,10 @@ export async function loadWorkspaceSnapshotData(db: Db, orgId: string, spaceId?:
       : [];
 
   const [partnerCount] = await db.select({ total: count() }).from(partners).where(eq(partners.orgId, orgId));
-  const [channelCount] = await db.select({ total: count() }).from(channels).where(eq(channels.orgId, orgId));
+  const [channelCount] = await db
+    .select({ total: count() })
+    .from(channels)
+    .where(and(eq(channels.orgId, orgId), isNull(channels.removedAt)));
   const [openConvs] = await db
     .select({ total: count() })
     .from(monitoredMessages)

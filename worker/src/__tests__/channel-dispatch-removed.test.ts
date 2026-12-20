@@ -14,6 +14,7 @@ vi.mock('../db/index.js', () => ({
       platformConnections: { findFirst: mockFindFirst },
     },
     update: mockUpdate,
+    select: () => ({ from: () => ({ where: async () => [{ cnt: 0 }] }) }),
   })),
   announcements: {},
   orgs: {},

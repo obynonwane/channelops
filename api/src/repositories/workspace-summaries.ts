@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import {
   announcementAcks,
   announcements,
@@ -23,7 +23,7 @@ export async function listChannelSummaries(db: Db, orgId: string, limit: number)
       createdAt: channels.createdAt,
     })
     .from(channels)
-    .where(eq(channels.orgId, orgId))
+    .where(and(eq(channels.orgId, orgId), isNull(channels.removedAt)))
     .limit(limit);
 }
 
