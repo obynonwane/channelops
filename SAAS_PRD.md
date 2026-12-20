@@ -2941,7 +2941,7 @@ Week 2  — "Route partner messages to Linear / PagerDuty so nothing gets missed
 Week 3  — "Watch a partner API for issues before they report them — set up an API health check."
 Month 2 — "Automate acknowledgment follow-up reminders."
 Month 3 — "A second team wants to use ChannelOps — create a new Space for them."
-Month 4 — "Connect ChannelOps to your AI workflow with the MCP server." (all paid tiers)
+Month 4 — "Connect ChannelOps to your AI workflow with the MCP server."
 ```
 
 All banners: dismissible, 7-day cooldown, one active at a time, never stack.
@@ -2986,7 +2986,7 @@ operator back on a blank list. This is the moment they go from zero to ready.
    → [Send a test message →]          ← primary — advances to Step 2
    → [Add another channel →]          ← secondary — returns to Step 1b modal
    → [Add a partner (optional)]       ← tertiary
-   → [Go to dashboard]                ← tertiary
+   → Go to dashboard                  ← plain link
 ```
 
 A partner is not needed to send. The success screen does not ask for one; it
@@ -3095,7 +3095,7 @@ Your setup is working. Invite a teammate to help manage channels.
 
   Email:       [colleague@acmecorp.com    ]
   Space:       [Tech Operations ▾   ]  ← defaults to the current Space; shown only when there are two or more Spaces
-  Space role:  [Space Operator ▾         ]
+  Space role:  [Space Operator ▾         ]  ← labelled just "Role" when there is one Space
 
   [Send invite →]
 
@@ -3105,7 +3105,8 @@ Your setup is working. Invite a teammate to help manage channels.
 ```
 
 The invite includes the Space assignment at the point of invite — the invited user
-arrives already scoped to the correct Space and role. The inviting Owner can change
+arrives already scoped to the correct Space and role. With one Space the person
+only picks a role, and the invite goes to that Space. The inviting Owner can change
 either at any time from Settings → Team.
 
 Space role options in the invite dropdown, with inline descriptions:
@@ -8666,7 +8667,7 @@ have a working product. Settings only need touching when a default is not right.
 **Current Space always visible in the header:**
 
 The active Space name is permanently displayed in the top navigation bar as
-a context anchor. On single-Space orgs it is a plain label. On multi-Space orgs
+a context anchor. On single-Space orgs it is not shown (section 7.0.2). On multi-Space orgs
 it is a dropdown that lets the user switch without leaving the current page:
 
 ```
@@ -10105,6 +10106,9 @@ CREATE TABLE partner_field_definitions (
 ---
 
 ## 29. Dynamic Partner Segments
+
+Segments, like Partners, appear in the sidebar once the first channel is connected, and are
+optional (section 7.0).
 
 Tags are manually assigned and static. Dynamic segments are rule-based groups
 that automatically include or exclude partners as their data changes.
