@@ -326,7 +326,7 @@ export default function IntegrationsPage() {
     ['connected', 'id', 'already'].forEach((k) => rest.delete(k));
     const query = rest.toString();
     router.replace(query ? `${pathname}?${query}` : pathname);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once on arrival; the parameters are read at mount
   }, []);
 
   function closeSlackPicker() {
@@ -690,7 +690,7 @@ export default function IntegrationsPage() {
       <h1 className="text-2xl font-bold mb-2">Integrations</h1>
       <p className="text-slate-600 mb-8 text-sm">Connect messaging platforms and services to your workspace.</p>
 
-      {justConnected && (
+      {justConnected && !(slackPickerMsg && slackPickerChannels.length === 0) && (
         <div
           className="rounded-xl px-4 py-3 mb-6 text-sm text-green-700"
           style={{ background: 'rgba(74,222,128,0.08)', border: '1px solid rgba(74,222,128,0.2)' }}
@@ -2225,7 +2225,6 @@ export default function IntegrationsPage() {
       {slackPickerConn && (
         <div
           role="dialog"
-          aria-modal="true"
           aria-label="Select channels to import"
           style={{
             position: 'fixed',
