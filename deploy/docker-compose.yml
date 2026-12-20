@@ -3,7 +3,7 @@
 #   1. cp backend.env.example backend.env; cp frontend.env.example frontend.env
 #      then fill in the values.
 #   2. docker login ghcr.io -u <github-username>     (token needs read:packages; images are private)
-#   3. docker compose pull
+#   3. export GHCR_TAG=<release tag, e.g. v0.1.3>; docker compose pull
 #   4. docker compose up -d
 #
 # Architecture: the published images are multi-platform (linux/amd64 + linux/arm64) from the first release
@@ -14,7 +14,7 @@
 #
 # Ports: web 3000 · api 3001 · admin 3002
 # Optional shell variables (defaults in brackets): GHCR_OWNER [obynonwane, lowercase],
-# GHCR_TAG (required: a release tag such as v0.1.3; images exist only for tags, ADR 0026).
+# GHCR_TAG (set it to a release tag such as v0.1.3; images exist only for tags, ADR 0026; the cloud overlay pins images itself).
 #
 # Database (Supabase) is external: DATABASE_URL comes from backend.env.
 # Redis runs HERE as a container (job queue, no request quota). The api and worker get REDIS_URL from the
@@ -49,7 +49,7 @@ services:
     restart: unless-stopped
 
   api:
-    image: ghcr.io/${GHCR_OWNER:-obynonwane}/channelops-api:${GHCR_TAG:?set GHCR_TAG to a release tag such as v0.1.3}
+    image: ghcr.io/${GHCR_OWNER:-obynonwane}/channelops-api:${GHCR_TAG:-set-GHCR_TAG}
     pull_policy: always
     env_file: [backend.env]
     environment:
@@ -62,7 +62,7 @@ services:
     restart: unless-stopped
 
   worker:
-    image: ghcr.io/${GHCR_OWNER:-obynonwane}/channelops-worker:${GHCR_TAG:?set GHCR_TAG to a release tag such as v0.1.3}
+    image: ghcr.io/${GHCR_OWNER:-obynonwane}/channelops-worker:${GHCR_TAG:-set-GHCR_TAG}
     pull_policy: always
     # Same file as the api: the worker needs the same secrets (BETTER_AUTH_SECRET, ANTHROPIC_API_KEY, ...).
     env_file: [backend.env]
@@ -75,7 +75,7 @@ services:
     restart: unless-stopped
 
   web:
-    image: ghcr.io/${GHCR_OWNER:-obynonwane}/channelops-web:${GHCR_TAG:?set GHCR_TAG to a release tag such as v0.1.3}
+    image: ghcr.io/${GHCR_OWNER:-obynonwane}/channelops-web:${GHCR_TAG:-set-GHCR_TAG}
     pull_policy: always
     # NEXT_PUBLIC_* settings were baked in at build time; frontend.env holds the rest.
     env_file: [frontend.env]
@@ -88,7 +88,7 @@ services:
     restart: unless-stopped
 
   admin:
-    image: ghcr.io/${GHCR_OWNER:-obynonwane}/channelops-admin:${GHCR_TAG:?set GHCR_TAG to a release tag such as v0.1.3}
+    image: ghcr.io/${GHCR_OWNER:-obynonwane}/channelops-admin:${GHCR_TAG:-set-GHCR_TAG}
     pull_policy: always
     env_file: [frontend.env]
     environment:

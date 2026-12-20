@@ -176,7 +176,7 @@ A newly published CVE can fail Trivy and stop a release. There is no switch to s
 Images exist only for a version tag: pushing `v*` runs the `ci` checks and, once they pass, publishes the four images
 (ADR 0026). A merge to `main` publishes nothing.
 
-1. Make sure everything you want is merged and the checks on those pull requests were green.
+1. Make sure everything you want is merged and the checks on those pull requests were green. Nothing re-checks `main` after a merge: run `ci` by hand (Actions, `ci`, Run workflow) first if you want that signal before tagging.
 2. Tag and push: `git tag v0.2.0 && git push origin v0.2.0`. Wait for that build to finish.
 3. If the API contract changed, release api and web **together** (same tag), or old web images
    will call endpoints that moved.

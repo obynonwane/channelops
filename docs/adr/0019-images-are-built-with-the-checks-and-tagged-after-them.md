@@ -17,7 +17,7 @@ change. `latest` moves only if the built commit is still the head of the branch.
 the image version that only carries the pending tag. Deployments pin a release tag and digest and never use a `pending-` tag.
 
 ## Later changes
-- ADR 0026: publishing now happens only for a `v*` tag; a push to `main` and a manual run publish nothing, and `latest` is no longer created.
+- ADR 0026: publishing now happens only for a `v*` tag; a push to `main` and a manual run publish nothing, `latest` is no longer created, and `tools/ci/select-tags.sh` is removed.
 
 ## Consequences
 A publish run takes about as long as the slower of the checks and the builds. Cost: for the minutes the checks run, an image
