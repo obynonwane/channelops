@@ -106,6 +106,12 @@ export async function exchangeSlackCode(
   return { connectionId: connection.id, already: false };
 }
 
+/** A Slack Connect channel counts as shared as soon as the invite is sent, not only once it is accepted. */
+function sharedWithAnotherWorkspace(ch: object): boolean {
+  const flags = ch as Record<string, unknown>;
+  return flags['is_ext_shared'] === true || flags['is_pending_ext_shared'] === true;
+}
+
 /** List channels in a Slack workspace without writing to DB (for the selection UI). */
 export async function listSlackChannels(
   token: string,
@@ -129,7 +135,7 @@ export async function listSlackChannels(
         name: ch.name,
         is_member: ch.is_member ?? false,
         is_private: ch.is_private ?? false,
-        is_ext_shared: (ch as Record<string, unknown>)['is_ext_shared'] === true,
+        is_ext_shared: sharedWithAnotherWorkspace(ch),
       });
     }
     cursor = response.response_metadata?.next_cursor ?? undefined;
@@ -195,6 +201,7 @@ export async function syncSlackChannels(
           externalId: ch.id,
           name: ch.name,
           env: 'live',
+          isShared: sharedWithAnotherWorkspace(ch),
         },
         { revive: options?.join !== false },
       );

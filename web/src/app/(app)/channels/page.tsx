@@ -1,6 +1,7 @@
 'use client';
 
 import ChannelStatus from '../../../components/ChannelStatus';
+import { SharedTag } from '../../../components/SharedTag';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -1186,6 +1187,7 @@ export default function ChannelsPage() {
                       </td>
                       <td style={{ padding: '0 16px' }}>
                         <ChannelStatus healthStatus={ch.healthStatus} disconnectedAt={ch.disconnectedAt} />
+                        {ch.isShared && <SharedTag />}
                       </td>
                       <td style={{ padding: '0 16px' }}>
                         {effectScores[ch.id] !== undefined ? (

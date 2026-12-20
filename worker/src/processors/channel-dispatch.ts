@@ -210,6 +210,9 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
     return;
   }
 
+  // A shared channel is read by another company, so a message must always say who it is from.
+  const senderBranding = channel.isShared && !branding.displayName ? { ...branding, displayName: orgName } : branding;
+
   // Circuit breaker check — skip channels that have been tripped open
   const health = await db.query.channelHealth.findFirst({
     where: eq(channelHealth.channelId, channelId),
@@ -387,10 +390,12 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
     if (channel.platform !== 'whatsapp' && channel.platform !== 'sms') charge = await pay();
 
     if (channel.platform === 'slack') {
-      ({ messageId, note } = await sendSlackMessage(encryptedToken ?? '', channel.externalId, payload, branding));
+      ({ messageId, note } = await sendSlackMessage(encryptedToken ?? '', channel.externalId, payload, senderBranding));
     } else if (channel.platform === 'telegram') {
       const ackToken = await ackTokenFor(db, announcement, announcementId, channel.partnerId);
-      const sent = await sendTelegramMessage(encryptedToken ?? '', channel.externalId, payload, branding, { ackToken });
+      const sent = await sendTelegramMessage(encryptedToken ?? '', channel.externalId, payload, senderBranding, {
+        ackToken,
+      });
       ({ messageId, note, messageIds } = sent);
     } else if (channel.platform === 'discord') {
       ({ messageId } = await sendDiscordMessage(encryptedToken ?? '', channel.externalId, payload));

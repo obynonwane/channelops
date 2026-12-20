@@ -196,6 +196,7 @@ export const channels = pgTable(
     // 'strict' | 'balanced' | 'permissive'
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     removedAt: timestamp('removed_at', { withTimezone: true }),
+    isShared: boolean('is_shared').notNull().default(false),
   },
   (t) => [unique().on(t.orgId, t.platform, t.externalId)],
 );

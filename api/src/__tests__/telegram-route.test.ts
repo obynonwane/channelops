@@ -116,13 +116,25 @@ describe('webhook', () => {
     });
   });
 
-  it('drops a message when two organisations monitor the same chat, since it cannot tell whose it is', async () => {
+  it('stores a message once for each organisation that monitors the same chat', async () => {
     findMonitored.mockResolvedValueOnce([
       { id: 'chan-1', orgId: 'org-1', platformConnectionId: 'conn-1' },
       { id: 'chan-2', orgId: 'org-2', platformConnectionId: 'conn-2' },
     ]);
     await webhook(groupMessage);
-    expect(ingestMessage).not.toHaveBeenCalled();
+    expect(ingestMessage).toHaveBeenCalledTimes(2);
+    expect(ingestMessage.mock.calls.map((c) => (c[1] as { orgId: string }).orgId).sort()).toEqual(['org-1', 'org-2']);
+  });
+
+  it('keeps storing for the other organisation when one organisation fails', async () => {
+    findMonitored.mockResolvedValueOnce([
+      { id: 'chan-1', orgId: 'org-1', platformConnectionId: 'conn-1' },
+      { id: 'chan-2', orgId: 'org-2', platformConnectionId: 'conn-2' },
+    ]);
+    ingestMessage.mockRejectedValueOnce(new Error('classifier down'));
+    const res = await webhook(groupMessage);
+    expect(res.status).toBe(200);
+    expect(ingestMessage).toHaveBeenCalledTimes(2);
   });
 
   it('ignores a message from a channel that is not monitored', async () => {
@@ -153,7 +165,11 @@ describe('pending group detection', () => {
     getInviteSession.mockReturnValueOnce({ orgId: 'org-1', detectedChannelId: 'chan-1' });
     getChannel.mockResolvedValueOnce({ id: 'chan-1', name: 'Group' });
     const res = await app.request('/t/pending/abc');
-    expect(await res.json()).toEqual({ detected: true, channel: { id: 'chan-1', name: 'Group' } });
+    expect(await res.json()).toEqual({
+      detected: true,
+      channel: { id: 'chan-1', name: 'Group' },
+      sharedWithOthers: false,
+    });
   });
 
   it('treats another organisation’s code as expired', async () => {

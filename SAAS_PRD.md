@@ -657,6 +657,9 @@ Environment: ● Production
 
 - Token stored in Secrets Manager — customer never sees it
 - Bot joins only the channels the customer ticks, never the whole workspace
+- A Slack channel shared with another company (Slack Connect) is labelled "Shared with another company" in the picker, with a warning that people from that company can read what is sent; private and shared channels appear only after the bot is added to them in Slack
+- A message sent to a shared channel (Slack, or a Telegram group two customers use) always names the sending company: the display name, else the organisation name
+- When two customers link the same Telegram group, both can send; the second sees "Another ChannelOps customer also uses this group", and the other customer is never named
 - Connecting a workspace that is already connected refreshes the existing connection (no second entry)
 - "Choose channels" on the Slack card reopens the picker, with the channels already added ticked
 - "Remove" on a channel stops sends to it and has the bot leave when Slack allows; past deliveries stay in the history

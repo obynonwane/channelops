@@ -154,18 +154,61 @@ describe('POST /api/connectors/slack/events', () => {
     expect(ingestMessage).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ orgId: 'org-2' }));
   });
 
-  it('drops a message when two organisations monitor the same channel, since it cannot tell whose it is', async () => {
-    mockFindFirst.mockResolvedValue({ id: 'a', orgId: 'org-1', monitor: true, platformConnectionId: 'conn-1' });
+  it('stores a message once for each organisation that monitors the same channel', async () => {
     mockFindMany.mockResolvedValue([
       { id: 'a', orgId: 'org-1', platformConnectionId: 'conn-1' },
       { id: 'b', orgId: 'org-2', platformConnectionId: 'conn-2' },
     ]);
+    mockPlatformConnFindFirst
+      .mockResolvedValueOnce({ id: 'conn-1', orgId: 'org-1' })
+      .mockResolvedValueOnce({ id: 'conn-2', orgId: 'org-2' });
     const { ingestMessage } = await import('../services/monitoring.js');
     await post({
       type: 'event_callback',
       event: { type: 'message', channel: 'C004', user: 'U4', text: 'hi', ts: '4.1' },
     });
-    expect(ingestMessage).not.toHaveBeenCalled();
+    expect(ingestMessage).toHaveBeenCalledTimes(2);
+    expect(
+      vi
+        .mocked(ingestMessage)
+        .mock.calls.map((c) => c[1].orgId)
+        .sort(),
+    ).toEqual(['org-1', 'org-2']);
+  });
+
+  it('still skips an organisation whose connection is disconnected and stores for the other', async () => {
+    mockFindMany.mockResolvedValue([
+      { id: 'a', orgId: 'org-1', platformConnectionId: 'conn-1' },
+      { id: 'b', orgId: 'org-2', platformConnectionId: 'conn-2' },
+    ]);
+    mockPlatformConnFindFirst
+      .mockResolvedValueOnce({ id: 'conn-1', orgId: 'org-1', status: 'disconnected' })
+      .mockResolvedValueOnce({ id: 'conn-2', orgId: 'org-2' });
+    const { ingestMessage } = await import('../services/monitoring.js');
+    await post({
+      type: 'event_callback',
+      event: { type: 'message', channel: 'C005', user: 'U5', text: 'hi', ts: '5.1' },
+    });
+    expect(ingestMessage).toHaveBeenCalledTimes(1);
+    expect(ingestMessage).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ orgId: 'org-2' }));
+  });
+
+  it('keeps storing for the other organisation when one organisation fails, and still answers 200', async () => {
+    mockFindMany.mockResolvedValue([
+      { id: 'a', orgId: 'org-1', platformConnectionId: 'conn-1' },
+      { id: 'b', orgId: 'org-2', platformConnectionId: 'conn-2' },
+    ]);
+    mockPlatformConnFindFirst
+      .mockResolvedValueOnce({ id: 'conn-1', orgId: 'org-1' })
+      .mockResolvedValueOnce({ id: 'conn-2', orgId: 'org-2' });
+    const { ingestMessage } = await import('../services/monitoring.js');
+    vi.mocked(ingestMessage).mockRejectedValueOnce(new Error('classifier down'));
+    const res = await post({
+      type: 'event_callback',
+      event: { type: 'message', channel: 'C006', user: 'U6', text: 'hi', ts: '6.1' },
+    });
+    expect(res.status).toBe(200);
+    expect(ingestMessage).toHaveBeenCalledTimes(2);
   });
 
   it('returns 200 for unknown type', async () => {

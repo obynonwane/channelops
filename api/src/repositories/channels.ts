@@ -11,6 +11,7 @@ export type NewChannel = {
   name: string;
   env?: ChannelEnv;
   partnerId?: string;
+  isShared?: boolean;
 };
 
 /** A channel the organisation removed keeps its row, for its delivery history, but is left out of every list and send. */
@@ -26,6 +27,7 @@ export async function upsertChannel(db: Db, data: NewChannel, options?: { revive
         name: data.name,
         platformConnectionId: data.platformConnectionId,
         ...(options?.revive && { removedAt: null }),
+        ...(data.isShared !== undefined && { isShared: data.isShared }),
       },
     })
     .returning();
@@ -165,7 +167,8 @@ export async function upsertChannelHealth(db: Db, channelId: string, status: str
 /**
  * Every organisation's monitored channels with this external id on this platform. Inbound webhooks carry no
  * organisation, so the channel they name is the only thing that says whose message it is (ADR 0017,
- * cross-organisation queries). The caller must act only when exactly one organisation comes back.
+ * cross-organisation queries). A caller that acts for one organisation must check that exactly one comes back (soleOwner); one
+ * that stores for each organisation uses onePerOrg.
  */
 export async function findMonitoredChannelsAcrossOrgs(db: Db, platform: Platform, externalId: string) {
   return db.query.channels.findMany({
@@ -396,6 +399,7 @@ export async function listChannelSummariesByConnection(db: Db, orgId: string, pl
       name: channels.name,
       env: channels.env,
       externalId: channels.externalId,
+      isShared: channels.isShared,
       ...healthColumns(),
     })
     .from(channels)

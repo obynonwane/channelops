@@ -2,6 +2,8 @@
 
 import ConnectionChannels, { type ConnectionChannel } from '../../../../components/ConnectionChannels';
 import ChannelStatus from '../../../../components/ChannelStatus';
+import { SharedTag } from '../../../../components/SharedTag';
+import { SharedGroupNotice } from '../../../../components/SharedGroupNotice';
 import React, { useEffect, useState, useCallback } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { connectors, managedBots, type ManagedBotRequest, type TelegramChannelSummary } from '../../../../lib/api';
@@ -142,6 +144,7 @@ export default function IntegrationsPage() {
   const [tgInviteCode, setTgInviteCode] = useState(''); // active invite session
   const [tgPolling, setTgPolling] = useState(false);
   const [tgDetected, setTgDetected] = useState<{ id: string; name: string } | null>(null);
+  const [tgSharedWithOthers, setTgSharedWithOthers] = useState(false);
   const [tgInviteLoading, setTgInviteLoading] = useState(false);
   const [tgInviteError, setTgInviteError] = useState('');
   const [tgConns, setTgConns] = useState<
@@ -424,6 +427,7 @@ export default function IntegrationsPage() {
           if (res.detected && res.channel) {
             stopTgPolling();
             setTgDetected(res.channel);
+            setTgSharedWithOthers(res.sharedWithOthers === true);
             setTgStep('done');
             connectors.telegram
               .connections()
@@ -927,6 +931,7 @@ export default function IntegrationsPage() {
                         style={{ color: 'var(--color-text)' }}
                       >
                         <span className="font-medium">{ch.name}</span>
+                        {ch.isShared && <SharedTag />}
                         <span className="text-xs" style={{ color: 'var(--color-text-secondary)' }}>
                           {ch.env}
                         </span>
@@ -980,6 +985,7 @@ export default function IntegrationsPage() {
                   <p className="text-green-700 text-sm mb-3">
                     ✓ <strong>{tgDetected.name}</strong> connected successfully.
                   </p>
+                  {tgSharedWithOthers && <SharedGroupNotice />}
                   <button
                     onClick={() => {
                       setTgStep('idle');
@@ -2227,6 +2233,10 @@ export default function IntegrationsPage() {
               <p style={{ fontSize: 13, color: 'var(--color-text-secondary)' }}>
                 Only the channels you select will be imported.
               </p>
+              <p style={{ fontSize: 12, color: 'var(--color-text-secondary)', marginTop: 4 }}>
+                Don&apos;t see a private or shared channel? In Slack, open the channel, go to Agents and apps and add
+                ChannelOps, then choose channels again.
+              </p>
             </div>
             <div style={{ flex: 1, overflowY: 'auto', padding: '8px 24px' }}>
               {slackPickerLoading ? (
@@ -2266,7 +2276,6 @@ export default function IntegrationsPage() {
                     {ch.is_private && <span style={{ fontSize: 11, color: '#94A3B8' }}>private</span>}
                     {ch.is_ext_shared && (
                       <span
-                        title="Slack Connect channel — the bot may need to be manually invited by the workspace owner"
                         style={{
                           fontSize: 11,
                           color: '#B45309',
@@ -2275,7 +2284,7 @@ export default function IntegrationsPage() {
                           borderRadius: 4,
                         }}
                       >
-                        ⚠ Slack Connect
+                        Shared with another company
                       </span>
                     )}
                   </label>
@@ -2341,6 +2350,11 @@ export default function IntegrationsPage() {
               >
                 Skip for now
               </button>
+              {slackPickerChannels.some((c) => c.is_ext_shared && slackPickerSelected.has(c.id)) && (
+                <span style={{ fontSize: 12, color: '#B45309' }}>
+                  People from another company can read what you send to shared channels.
+                </span>
+              )}
               {slackPickerMsg && <span style={{ fontSize: 12, color: 'var(--color-error)' }}>{slackPickerMsg}</span>}
             </div>
           </div>

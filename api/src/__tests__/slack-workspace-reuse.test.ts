@@ -98,6 +98,14 @@ describe('importing channels from Slack', () => {
     expect(join).toHaveBeenCalledWith({ channel: 'C1' });
   });
 
+  it('treats a channel whose sharing invite is still pending as shared', async () => {
+    list.mockResolvedValue({
+      channels: [{ id: 'C3', name: 'partners', is_private: true, is_pending_ext_shared: true }],
+    });
+    await syncSlackChannels(db, 'conn-1', 'org-1', 'enc:t', { channelIds: ['C3'] });
+    expect(upsert).toHaveBeenCalledWith(db, expect.objectContaining({ isShared: true }), expect.anything());
+  });
+
   it('can refresh channels without joining any', async () => {
     await syncSlackChannels(db, 'conn-1', 'org-1', 'enc:t', { channelIds: ['C1', 'C2'], join: false });
     expect(upsert).toHaveBeenCalledTimes(2);
