@@ -7608,7 +7608,7 @@ CREATE INDEX audit_log_actor_idx ON audit_log (actor_id, created_at DESC);
       - Cross-Space send (Org Admin)
       - Spaces scoped to announcement history, analytics, and approval chains
 - [ ] **Seats model:** seat cap enforcement per tier, 90%/100% banners, overage billing
-- [ ] **SSO:** Google Workspace OAuth + Microsoft Entra OAuth (all tiers)
+- [ ] **SSO:** Google Workspace OAuth (all tiers). The Microsoft button was removed from sign-in and sign-up on 2026-12-21.
 - [ ] Audit log (cross-Space, immutable, 2-year retention)
 - [ ] Global suppression list
 - [ ] All existing features in multi-tenant mode
@@ -7797,7 +7797,7 @@ CREATE INDEX audit_log_actor_idx ON audit_log (actor_id, created_at DESC);
 | 72  | No self-serve path to branding below Enterprise ($799+ → custom) | Hard jump from "shared bot" to "contact sales"               | Branded Reach Add-on at $49/mo for Scale: dedicated WhatsApp/SMS number + Telegram bot username. Self-serve, 24h activation |
 | 73  | WhatsApp "save our number" deeplink uses ChannelOps number — saved contact says "ChannelOps" not org name | wa.me link pre-fills wrong name                              | The wa.me deeplink encodes the org's display name as the contact name, not "ChannelOps" |
 | 74  | Logo settings ask for a URL — non-tech users have a PNG file, not a URL | URL input field assumes technical knowledge                  | Logo field = file upload (PNG/JPG, hosted by us). URL input as secondary option |
-| 75  | Signup requires creating a new password — most corporate users have Google/Microsoft accounts | Missing SSO shortcuts                                        | "Continue with Google" and "Continue with Microsoft" at signup from Phase 1 |
+| 75  | Signup requires creating a new password — most corporate users have Google/Microsoft accounts | Missing SSO shortcuts                                        | "Continue with Google" at signup from Phase 1 (the Microsoft button was removed on 2026-12-21) |
 | 76  | Email verification email delayed by corporate mail filters — user sits waiting | Verification email can take minutes                          | 6-digit OTP alternative to link click; onboarding wizard starts immediately without verification (send blocked until verified) |
 | 77  | Trial expiry = full lockout — customer loses all their setup and panics | Abrupt access cut                                            | Trial expiry → read-only mode. Channels stay connected. Upgrade = full access in 60 seconds. No setup lost |
 | 78  | Owner leaves the company → account is orphaned               | No successor process                                         | Oldest Admin auto-promoted after 7 days; warning banner when only one admin exists; domain-email account recovery |
@@ -8506,12 +8506,12 @@ Password:      [ ••••••••••••••           ]
     ─────────── or ───────────
 
     [Continue with Google →]
-    [Continue with Microsoft →]
 ```
 
-"Continue with Google" and "Continue with Microsoft" are available from Phase 1.
-They are expected by any business SaaS user. Most corporate accounts use one of
-these and do not want to create a new password.
+"Continue with Google" is available from Phase 1. Most corporate accounts use a
+Google account and do not want to create a new password. "Continue with Microsoft"
+was removed from the sign-in and sign-up screens on 2026-12-21 at the owner's
+request; Microsoft Entra single sign-on for Enterprise (above) is separate and stays.
 
 **Personal email soft prompt:**
 
