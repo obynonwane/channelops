@@ -32,6 +32,8 @@ import {
 } from '../repositories/channels.js';
 import { getSpace } from '../repositories/spaces.js';
 import { soleOwner } from '../lib/sole-owner.js';
+import { getOwnerDb } from '../database.js';
+import { markChatSharedIfUsedElsewhere } from '../repositories/shared-chats.js';
 import type { Db } from '../db/index.js';
 import { platformConnections, channels } from '../db/index.js';
 import { eq, and } from 'drizzle-orm';
@@ -196,6 +198,15 @@ async function assignInvitedChannelToSpace(db: Db, session: InviteSession, chann
 
 // ─── auto-register a group when the bot receives /start <code> ───────────────
 
+/** A failure here must not stop the group being confirmed; the group is simply not marked shared. */
+async function markSharedChat(orgId: string, chatId: string): Promise<void> {
+  try {
+    await markChatSharedIfUsedElsewhere(getOwnerDb(), orgId, 'telegram', chatId);
+  } catch (err) {
+    console.error('[Telegram] could not check whether the group is shared:', err);
+  }
+}
+
 export async function handleStartCommand(
   db: Db,
   code: string,
@@ -220,6 +231,7 @@ export async function handleStartCommand(
     env: 'live',
   });
 
+  await markSharedChat(session.orgId, chatId);
   markSessionDetected(code, channel.id);
   await assignInvitedChannelToSpace(db, session, channel.id);
   await sendBotMessage(chatId, 'ChannelOps is now connected to this group. 🎉', bot?.token);

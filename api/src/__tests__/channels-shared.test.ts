@@ -31,6 +31,7 @@ const flag = async (orgId: string, chat: string) =>
     ?.isShared;
 
 beforeAll(async () => {
+  vi.stubEnv('TELEGRAM_BOT_TOKEN', 'test-token');
   a = await signUpTestOrg('sharedA');
   b = await signUpTestOrg('sharedB');
 }, 60_000);

@@ -195,6 +195,7 @@ export async function syncSlackChannels(
           externalId: ch.id,
           name: ch.name,
           env: 'live',
+          isShared: (ch as Record<string, unknown>)['is_ext_shared'] === true,
         },
         { revive: options?.join !== false },
       );
