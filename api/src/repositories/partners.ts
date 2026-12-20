@@ -1,5 +1,6 @@
 import { and, count, eq, gte, isNull, sql } from 'drizzle-orm';
 import { channelHealth, channels, frequencyLog, partnerPortalTokens, partners } from '../db/index.js';
+import { partnerNotRemoved } from '../lib/partner-visibility.js';
 import type { Db } from '../db/index.js';
 
 export type EngagementStatus = 'active' | 'at_risk' | 'inactive';
@@ -20,11 +21,8 @@ export async function setPartnerLanguage(
 }
 
 /** Partners in one space with how many channels each has, optionally only one engagement status. */
-/** Remove marks a partner suppressed in its meta; it stays for history but is left out of lists and search. */
-export const partnerNotRemoved = sql`coalesce(${partners.meta}->>'suppressed', 'false') <> 'true'`;
-
 export async function listPartnersWithChannelCount(db: Db, orgId: string, spaceId: string, engagement?: string) {
-  const conditions = [eq(partners.orgId, orgId), eq(partners.spaceId, spaceId), partnerNotRemoved];
+  const conditions = [eq(partners.orgId, orgId), eq(partners.spaceId, spaceId), partnerNotRemoved()];
   if (engagement && ['active', 'at_risk', 'inactive'].includes(engagement)) {
     conditions.push(eq(partners.engagementStatus, engagement));
   }
