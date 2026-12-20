@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 
 let botLeft = true;
+let groupShared = false;
+let removed = false;
 const calls: string[] = [];
 
 vi.mock('next/navigation', () => ({
@@ -19,14 +21,23 @@ vi.stubGlobal(
   vi.fn(async (url: string, init?: { method?: string }) => {
     calls.push(`${init?.method ?? 'GET'} ${url}`);
     if (url.endsWith('/telegram/channels/g1/remove')) {
-      return { ok: true, status: 200, json: async () => ({ removed: true, botLeft }) };
+      return {
+        ok: true,
+        status: 200,
+        json: async () => {
+          removed = true;
+          return { removed: true, botLeft, groupShared };
+        },
+      };
     }
     if (url.endsWith('/telegram/connections')) {
       return {
         ok: true,
         status: 200,
         json: async () => ({
-          connections: [{ id: 't1', name: '@bot', channels: [{ id: 'g1', name: 'Partners', env: 'live' }] }],
+          connections: [
+            { id: 't1', name: '@bot', channels: removed ? [] : [{ id: 'g1', name: 'Partners', env: 'live' }] },
+          ],
         }),
       };
     }
@@ -43,6 +54,8 @@ import IntegrationsPage from '../app/(app)/settings/integrations/page';
 
 beforeEach(() => {
   botLeft = true;
+  groupShared = false;
+  removed = false;
   calls.length = 0;
 });
 
@@ -66,5 +79,16 @@ describe('removing a Telegram group', () => {
         screen.getByText(/Telegram would not let ChannelOps leave, so remove the bot from the group in Telegram/),
       ).toBeTruthy(),
     );
+  });
+});
+
+describe('removing a group another organisation also uses', () => {
+  it('says the bot stays, and the message survives the group leaving the list', async () => {
+    botLeft = false;
+    groupShared = true;
+    render(<IntegrationsPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, remove' }));
+    await screen.findByText(/another organisation still uses this group, so the bot stays/);
   });
 });

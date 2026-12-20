@@ -66,7 +66,8 @@ afterAll(async () => {
   await removeTestOrg(org);
 });
 
-beforeEach(() => {
+beforeEach(async () => {
+  await getDb().update(channels).set({ removedAt: null }).where(eq(channels.id, channelId));
   mockFetch.mockReset();
   mockFetch.mockImplementation(() => reply(true));
 });
@@ -89,7 +90,7 @@ describe('POST /channels/:id/remove', () => {
   it('removes the group and has the bot leave', async () => {
     const res = await org.call('POST', url(channelId));
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ removed: true, botLeft: true });
+    expect(await res.json()).toEqual({ removed: true, botLeft: true, groupShared: false });
     const [calledUrl, init] = mockFetch.mock.calls[0] as [string, { body: string }];
     expect(calledUrl).toBe('https://api.telegram.org/bot111:shared/leaveChat');
     expect(JSON.parse(init.body)).toEqual({ chat_id: GROUP });
@@ -97,24 +98,33 @@ describe('POST /channels/:id/remove', () => {
   });
 
   it('is gone from the list afterwards', async () => {
+    await org.call('POST', url(channelId));
     const res = await org.call('GET', '/api/connectors/telegram/connections');
     const { connections } = (await res.json()) as { connections: { channels: unknown[] }[] };
     expect(connections[0]!.channels).toEqual([]);
   });
 
   it('still removes the group when Telegram will not let the bot leave', async () => {
-    await getDb().update(channels).set({ removedAt: null }).where(eq(channels.id, channelId));
     mockFetch.mockImplementation(() => reply(false));
     const res = await org.call('POST', url(channelId));
-    expect(await res.json()).toEqual({ removed: true, botLeft: false });
+    expect(await res.json()).toEqual({ removed: true, botLeft: false, groupShared: false });
     expect((await row(channelId)).removedAt).not.toBeNull();
   });
 
   it('still removes the group when the call to Telegram fails', async () => {
-    await getDb().update(channels).set({ removedAt: null }).where(eq(channels.id, channelId));
     mockFetch.mockRejectedValue(new Error('network'));
     const res = await org.call('POST', url(channelId));
-    expect(await res.json()).toEqual({ removed: true, botLeft: false });
+    expect(await res.json()).toEqual({ removed: true, botLeft: false, groupShared: false });
+  });
+
+  it('gives not found when the organisation has no Telegram connection', async () => {
+    const lone = await signUpTestOrg('tgrmnone');
+    try {
+      const res = await lone.call('POST', url(channelId));
+      expect(res.status).toBe(404);
+    } finally {
+      await removeTestOrg(lone);
+    }
   });
 
   it('does not use another platform connection', async () => {
@@ -145,7 +155,7 @@ describe('POST /channels/:id/remove', () => {
       name: 'Partners',
     });
     const res = await org.call('POST', url(channelId));
-    expect(await res.json()).toEqual({ removed: true, botLeft: false });
+    expect(await res.json()).toEqual({ removed: true, botLeft: false, groupShared: true });
     expect(mockFetch).not.toHaveBeenCalled();
     expect((await row(channelId)).removedAt).not.toBeNull();
   });
