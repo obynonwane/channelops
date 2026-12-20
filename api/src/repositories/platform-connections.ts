@@ -20,6 +20,32 @@ export async function createPlatformConnection(db: Db, data: NewPlatformConnecti
   return row;
 }
 
+export async function findSlackConnectionByTeam(db: Db, orgId: string, teamId: string) {
+  return db.query.platformConnections.findFirst({
+    where: and(
+      eq(platformConnections.orgId, orgId),
+      eq(platformConnections.platform, 'slack'),
+      IN_USE,
+      sql`${platformConnections.meta}->>'teamId' = ${teamId}`,
+    ),
+  });
+}
+
+export async function refreshPlatformConnection(
+  db: Db,
+  id: string,
+  orgId: string,
+  patch: { meta: Record<string, unknown>; name: string; status: string },
+) {
+  const [row] = await db
+    .update(platformConnections)
+    .set(patch)
+    .where(and(eq(platformConnections.id, id), eq(platformConnections.orgId, orgId)))
+    .returning();
+  if (!row) throw new Error('connection not found');
+  return row;
+}
+
 export async function getPlatformConnection(db: Db, id: string, orgId: string) {
   return db.query.platformConnections.findFirst({
     where: and(eq(platformConnections.id, id), eq(platformConnections.orgId, orgId)),

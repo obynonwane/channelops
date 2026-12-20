@@ -1,6 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-const { join, list } = vi.hoisted(() => ({ join: vi.fn(), list: vi.fn() }));
+const { join, list, create, findByTeam, refresh, upsert } = vi.hoisted(() => ({
+  join: vi.fn(),
+  list: vi.fn(),
+  create: vi.fn(),
+  findByTeam: vi.fn(),
+  refresh: vi.fn(),
+  upsert: vi.fn(),
+}));
 
 vi.mock('@slack/web-api', () => ({
   WebClient: vi.fn(function (this: Record<string, unknown>) {
@@ -14,16 +21,12 @@ vi.mock('../lib/secrets.js', () => ({
 vi.mock('../db/index.js', () => ({}));
 vi.mock('../services/channel-home.js', () => ({ placeConnectionChannelsInHomeSpace: vi.fn() }));
 
-const create = vi.fn();
-const findByTeam = vi.fn();
-const refresh = vi.fn();
 vi.mock('../repositories/platform-connections.js', () => ({
   createPlatformConnection: create,
   findSlackConnectionByTeam: findByTeam,
   refreshPlatformConnection: refresh,
   updatePlatformConnectionMeta: vi.fn(),
 }));
-const upsert = vi.fn();
 vi.mock('../repositories/channels.js', () => ({ upsertChannel: upsert }));
 
 import { exchangeSlackCode, syncSlackChannels } from '../services/slack-connector.js';
