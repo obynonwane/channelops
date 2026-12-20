@@ -37,7 +37,7 @@ let cookie = '';
 let userId = '';
 let orgId = '';
 
-const call = (path: string, init: RequestInit = {}): Promise<Response> =>
+const call = async (path: string, init: RequestInit = {}): Promise<Response> =>
   app.fetch(
     new Request(`http://localhost${path}`, {
       ...init,
