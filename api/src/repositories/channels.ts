@@ -1,4 +1,4 @@
-import { eq, and, asc, inArray, notExists, sql } from 'drizzle-orm';
+import { eq, and, inArray, notExists, sql } from 'drizzle-orm';
 import { channels, channelHealth, channelSpaceAssignments, spaces } from '../db/index.js';
 import type { Db } from '../db/index.js';
 import type { Platform, ChannelEnv } from '../types/index.js';
@@ -58,17 +58,17 @@ export async function channelHasSpaceAssignment(db: Db, channelId: string): Prom
 }
 
 /**
- * A channel connected without naming a Space belongs to the organisation's first Space. Connectors do not pick a Space, so
- * the assignment is made when that Space's channels are listed; this also repairs channels connected before this rule.
+ * With exactly one active Space there is no choice, so a channel that has no Space belongs to it. Connectors do not pick
+ * a Space, and nothing else assigns one. With several Spaces nothing is assigned.
  */
-async function assignLooseChannelsToFirstSpace(db: Db, orgId: string, spaceId: string): Promise<void> {
-  const [first] = await db
+async function assignLooseChannelsToOnlySpace(db: Db, orgId: string, spaceId: string): Promise<void> {
+  const active = await db
     .select({ id: spaces.id, createdBy: spaces.createdBy })
     .from(spaces)
     .where(and(eq(spaces.orgId, orgId), eq(spaces.status, 'active')))
-    .orderBy(asc(spaces.createdAt))
-    .limit(1);
-  if (!first || first.id !== spaceId) return;
+    .limit(2);
+  const [only] = active;
+  if (active.length !== 1 || !only || only.id !== spaceId) return;
 
   const loose = await db
     .select({ id: channels.id })
@@ -88,12 +88,12 @@ async function assignLooseChannelsToFirstSpace(db: Db, orgId: string, spaceId: s
 
   await db
     .insert(channelSpaceAssignments)
-    .values(loose.map((c) => ({ channelId: c.id, spaceId: first.id, assignedBy: first.createdBy })))
+    .values(loose.map((c) => ({ channelId: c.id, spaceId: only.id, assignedBy: only.createdBy })))
     .onConflictDoNothing();
 }
 
 export async function getChannelsBySpace(db: Db, spaceId: string, orgId: string, env?: ChannelEnv) {
-  await assignLooseChannelsToFirstSpace(db, orgId, spaceId);
+  await assignLooseChannelsToOnlySpace(db, orgId, spaceId);
   const conditions = [
     eq(channelSpaceAssignments.spaceId, spaceId),
     eq(channels.orgId, orgId),
