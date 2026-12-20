@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: approved
+status: done
 spec: ./spec.md
 intent: ./intent.md
 author: Obinna Johnson
@@ -73,4 +73,7 @@ This unit's own PR #371 (intent, spec, plan) merges with PR 4's branch work or f
 - Manual: fresh sign-up in a browser shows no Spaces, a notice on compose, then a connected channel clears it; the Channels page is centred at 2576 px; an org with two spaces still shows the picker.
 
 ## Deviations log
-- None yet.
+- 2026-12-20 (PR 1): the Settings entry for a second Space reuses the existing Spaces card, which links to `/settings/spaces` (it already has the "New space" form), with the PRD line as its description. No new Organisation page. The compose space selector was already hidden below two spaces, so it needed no change.
+- 2026-12-20 (PR 2): the compose notice and the disabled format button apply when the working space has no channel of either kind (live or test), because formatting accepts a space with only a test channel. The setup checklist still needs a live channel (requirement 9). `complete` stays an organisation-wide fact; only `channelConnected` follows the space. The notice also points to the Channels page when the organisation has channels not added to the space, and tells non-admins to ask an admin.
+- 2026-12-20 (PR 3): sync placement passes the ids a sync imported, so a channel someone took out of a space is not put back. Added after review: `POST /api/channels/:id/assign` now needs `canManageSpace`, and `GET /api/channels/unplaced` shows only to org admins and space admins. The install routes refuse an archived space. Connections made before this have no home space and keep the one-space rule.
+- 2026-12-20 (PR 4): sections 7 to 7.0.3 only; other "Growth+" mentions elsewhere in the PRD are not touched.
