@@ -8,6 +8,7 @@ import { useSpace } from '../../../contexts/SpaceContext';
 import { PageHeader } from '../../../components/PageHeader';
 import { EmptyState } from '../../../components/EmptyState';
 import { DiscoveryBanner } from '../../../components/DiscoveryBanner';
+import { PageContainer } from '../../../components/PageContainer';
 
 const STATUS_BADGE: Record<string, string> = {
   draft: 'badge-draft',
@@ -97,7 +98,7 @@ export default function AnnouncementsPage() {
   const hasSent = rows.some((r) => r.status === 'sent');
 
   return (
-    <div className="p-4 md:p-8" style={{ maxWidth: 960 }}>
+    <PageContainer className="p-4 md:p-8">
       {hasSent && (
         <DiscoveryBanner
           id="discovery-reminders"
@@ -231,6 +232,6 @@ export default function AnnouncementsPage() {
           </table>
         )}
       </div>
-    </div>
+    </PageContainer>
   );
 }

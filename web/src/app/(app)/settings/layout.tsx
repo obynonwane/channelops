@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { auth } from '../../../lib/api';
 import { SettingsNav } from '../../../components/SettingsNav';
+import { PageContainer } from '../../../components/PageContainer';
 
 export default function SettingsLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
@@ -44,7 +45,9 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
   return (
     <div className="flex flex-col md:flex-row h-full" style={{ background: 'var(--color-bg)' }}>
       <SettingsNav />
-      <div className="flex-1 min-w-0 overflow-y-auto p-4 md:px-10 md:py-8">{children}</div>
+      <div className="flex-1 min-w-0 overflow-y-auto p-4 md:px-10 md:py-8">
+        <PageContainer>{children}</PageContainer>
+      </div>
     </div>
   );
 }

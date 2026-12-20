@@ -51,7 +51,7 @@ const SECTIONS: Section[] = [
         description: 'MFA enforcement, SAML SSO, SCIM provisioning.',
       },
       {
-        href: '/settings/spaces',
+        href: '/spaces',
         iconBg: '#FFFBEB',
         icon: (
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#D97706" {...ICON_STYLE}>
@@ -62,7 +62,7 @@ const SECTIONS: Section[] = [
           </svg>
         ),
         title: 'Spaces',
-        description: 'Separate operational areas for different teams.',
+        description: 'Spaces let you manage separate teams or topics independently.',
       },
       {
         href: '/settings/api-keys',
