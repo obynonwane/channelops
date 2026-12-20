@@ -20,8 +20,9 @@ vi.mock('next/link', () => ({
   default: ({ children, href }: { children: React.ReactNode; href: string }) => <a href={href}>{children}</a>,
 }));
 vi.mock('../contexts/SpaceContext', () => ({
-  useSpace: () => ({ refresh: vi.fn(), setActiveSpaceId: vi.fn() }),
+  useSpace: () => ({ refresh: vi.fn(), setActiveSpaceId: vi.fn(), joinedSpaces: [], activeSpaceId: null }),
 }));
+vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams() }));
 
 import SpacesDirectoryPage from '../app/(app)/spaces/page';
 
