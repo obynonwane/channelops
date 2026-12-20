@@ -1,6 +1,6 @@
 import { PLATFORM_LABELS } from '../lib/platform';
 
-const HAS_WORKSPACES = new Set(['slack', 'discord', 'teams']);
+const HAS_WORKSPACES = new Set(['slack']);
 
 export function PlatformWithWorkspace({
   platform,

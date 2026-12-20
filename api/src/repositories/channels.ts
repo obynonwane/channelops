@@ -114,7 +114,10 @@ export async function getChannelsBySpace(db: Db, spaceId: string, orgId: string,
     .select({ channel: channels, workspaceName: platformConnections.name, ...healthColumns() })
     .from(channelSpaceAssignments)
     .innerJoin(channels, eq(channelSpaceAssignments.channelId, channels.id))
-    .leftJoin(platformConnections, eq(platformConnections.id, channels.platformConnectionId))
+    .leftJoin(
+      platformConnections,
+      and(eq(platformConnections.id, channels.platformConnectionId), eq(platformConnections.orgId, channels.orgId)),
+    )
     .leftJoin(channelHealth, eq(channelHealth.channelId, channels.id))
     .where(and(...conditions));
 
@@ -138,7 +141,10 @@ export async function getChannelsByOrg(db: Db, orgId: string) {
   const rows = await db
     .select({ channel: channels, workspaceName: platformConnections.name, ...healthColumns() })
     .from(channels)
-    .leftJoin(platformConnections, eq(platformConnections.id, channels.platformConnectionId))
+    .leftJoin(
+      platformConnections,
+      and(eq(platformConnections.id, channels.platformConnectionId), eq(platformConnections.orgId, channels.orgId)),
+    )
     .leftJoin(channelHealth, eq(channelHealth.channelId, channels.id))
     .where(and(eq(channels.orgId, orgId), channelInUse));
   return rows.map(({ channel, workspaceName, ...health }) => ({ ...channel, workspaceName, ...withHealth(health) }));
