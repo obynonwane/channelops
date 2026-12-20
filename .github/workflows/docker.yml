@@ -4,17 +4,15 @@ name: docker
 # and pushes them to GitHub Container Registry.
 # Images: ghcr.io/<owner>/channelops-{api,worker,web,admin}
 #
-# When it publishes:
-#   - push to main            -> :sha-<commit> and :latest
-#   - push of a tag v*        -> :<tag> (this is what cloud deployments should pin)
-#   - manual (Run workflow)   -> :sha-<commit> (and :latest if run on main)
-# Pull requests only BUILD (both architectures, no login, no push) so Dockerfile breakage shows up before merge, and only
-# the apps whose folder changed (the `changes` job). Changing this workflow builds all four.
+# When it publishes (ADR 0026): only when a tag v* is pushed -> :<tag> and :sha-<commit> (cloud deployments pin the tag).
+# A push to main and a manual run publish nothing. Pull requests only BUILD (both architectures, no login, no push) so
+# Dockerfile breakage shows up before merge, and only the apps whose folder changed (the `changes` job). Changing this
+# workflow builds all four. A manual run builds all four without pushing.
 #
-# THE GATE: anything that publishes (push to main, a v* tag, a manual run) runs the `ci` workflow (typecheck,
+# THE GATE: anything that publishes (a v* tag) runs the `ci` workflow (typecheck,
 # tests, Trivy) through the `checks` job below. The images are built at the same time, and pushed only under the
-# temporary tag pending-<commit>, which no deployment uses. The `publish` job gives them their real tags (sha-<commit>,
-# latest, the release tag) only if `checks` AND the build succeeded. If `ci` fails, no real tag is ever created.
+# temporary tag pending-<commit>, which no deployment uses. The `publish` job gives them their real tags (sha-<commit>
+# and the release tag) only if `checks` AND the build succeeded. If `ci` fails, no real tag is ever created.
 # (ADR 0019.) Pull requests do not call `checks` from here, because ci.yml already runs on every pull request by itself.
 # To publish after a failure: fix the cause, then re-run the failed jobs (or push again). There is deliberately no
 # switch to skip the checks. Every action below is pinned to a commit SHA, because this workflow holds the
@@ -30,7 +28,6 @@ name: docker
 
 on:
   push:
-    branches: [main]
     tags: ["v*"]
   pull_request:
     paths:
@@ -57,16 +54,14 @@ env:
   TAG_RULES: |
     type=sha
     type=ref,event=tag
-    type=raw,value=latest,enable={{is_default_branch}}
 
 concurrency:
-  # A new push to a pull request cancels that pull request's older image build. Anything that publishes (main, tags,
-  # manual runs) gets its own group per commit and is never cancelled, so a published commit always has its images.
+  # A new push to a pull request cancels that pull request's older image build. Anything that publishes (a tag) gets its own group per commit and is never cancelled, so a published commit always has its images.
   group: docker-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'pull_request' && 'pr' || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Which apps need an image build. A pull request only builds the apps it changed (Actions minutes are limited); a push to main, a tag or a manual run always builds all four.
+  # Which apps need an image build. A pull request only builds the apps it changed (Actions minutes are limited); a tag or a manual run always builds all four.
   changes:
     runs-on: ubuntu-latest
     outputs:
@@ -97,10 +92,10 @@ jobs:
 
   # Required checks for every run that publishes. Reuses .github/workflows/ci.yml as is.
   checks:
-    if: github.event_name != 'pull_request'
+    if: (github.ref_type == 'tag' && github.event_name == 'push')
     uses: ./.github/workflows/ci.yml
 
-  # Runs alongside `checks`. On a push, tag or manual run it only ever pushes pending-<commit>; real tags come from `publish`.
+  # Runs alongside `checks`. On a tag it only ever pushes pending-<commit>; real tags come from `publish`.
   build:
     needs: [changes]
     if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.apps != '[]' }}
@@ -120,7 +115,7 @@ jobs:
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-      - if: github.event_name != 'pull_request'
+      - if: (github.ref_type == 'tag' && github.event_name == 'push')
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
@@ -141,11 +136,11 @@ jobs:
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ./${{ matrix.app }}
-          push: ${{ github.event_name != 'pull_request' }}
+          push: ${{ (github.ref_type == 'tag' && github.event_name == 'push') }}
           platforms: linux/amd64,linux/arm64
           # Plain image index (amd64 + arm64) without the extra "unknown/unknown" attestation entries.
           provenance: false
-          tags: ${{ github.event_name == 'pull_request' && steps.meta.outputs.tags || format('{0}:pending-{1}', steps.image.outputs.name, github.sha) }}
+          tags: ${{ !((github.ref_type == 'tag' && github.event_name == 'push') && github.event_name == 'push') && steps.meta.outputs.tags || format('{0}:pending-{1}', steps.image.outputs.name, github.sha) }}
           labels: ${{ steps.meta.outputs.labels }}
           # Args a Dockerfile does not declare are ignored with a warning, so one list serves all apps.
           build-args: |
@@ -153,14 +148,14 @@ jobs:
             NEXT_PUBLIC_CHANNELOPS_BASE_DOMAIN=${{ inputs.public_base_domain || vars.PUBLIC_BASE_DOMAIN }}
             NEXT_PUBLIC_APP_NAME=${{ vars.PUBLIC_APP_NAME }}
           cache-from: type=gha,scope=${{ matrix.app }}
-          # Pull requests read the cache but do not write it.
-          cache-to: ${{ github.event_name != 'pull_request' && format('type=gha,mode=max,scope={0}', matrix.app) || '' }}
+          # Only a release tag writes the cache.
+          cache-to: ${{ (github.ref_type == 'tag' && github.event_name == 'push') && format('type=gha,mode=max,scope={0}', matrix.app) || '' }}
 
   # Gives the images their real tags once the checks and the build have both succeeded. Nothing is rebuilt: the tags
   # are added to the image that was already pushed as pending-<commit>, so the digest does not change.
   publish:
     needs: [checks, build, changes]
-    if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.checks.result == 'success' && needs.build.result == 'success' }}
+    if: ${{ !cancelled() && (github.ref_type == 'tag' && github.event_name == 'push') && needs.checks.result == 'success' && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -187,22 +182,14 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # Two quick merges can finish out of order, so `latest` moves only if this commit is still the head of the branch.
-      - id: head
-        if: github.ref_type == 'branch'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: echo "sha=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_REF_NAME}" --jq .sha)" >> "$GITHUB_OUTPUT"
-
       - id: retag
         env:
           IMAGE: ${{ steps.image.outputs.name }}
           TAGS: ${{ steps.meta.outputs.tags }}
           SHA: ${{ github.sha }}
-          HEAD_SHA: ${{ steps.head.outputs.sha }}
         run: |
           args=()
-          while IFS= read -r tag; do args+=(-t "$tag"); done < <(bash tools/ci/select-tags.sh)
+          while IFS= read -r tag; do args+=(-t "$tag"); done <<<"$TAGS"
           docker buildx imagetools create "${args[@]}" "$IMAGE:pending-$SHA"
           echo "digest=$(docker buildx imagetools inspect "$IMAGE:pending-$SHA" --format '{{json .Manifest.Digest}}' | tr -d '"')" >> "$GITHUB_OUTPUT"
 
@@ -225,7 +212,7 @@ jobs:
   # pass is not left in the registry. On success the pending tag shares its version with the real tags and stays.
   discard:
     needs: [checks, build, changes]
-    if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.build.result == 'success' && needs.checks.result != 'success' }}
+    if: ${{ !cancelled() && (github.ref_type == 'tag' && github.event_name == 'push') && needs.build.result == 'success' && needs.checks.result != 'success' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false

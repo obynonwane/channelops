@@ -42,6 +42,7 @@ DECISIONS.md               pointer to docs/adr/, where the decisions now live (o
 cp backend.env.example backend.env       # fill in DATABASE_URL and secrets
 cp frontend.env.example frontend.env
 docker login ghcr.io -u <github-username>   # token with read:packages
+export GHCR_TAG=v0.1.3                      # a release tag; images exist only for tags
 docker compose pull
 docker compose up -d
 scripts/smoke.sh                            # should end with SMOKE PASSED
