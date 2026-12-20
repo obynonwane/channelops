@@ -366,6 +366,11 @@ export default function IntegrationsPage() {
     setTgInviteCode('');
   }
 
+  function retryTelegramInvite() {
+    stopTgPolling();
+    void startTelegramInvite();
+  }
+
   function stopTgPolling() {
     if (tgPollRef.current) {
       clearInterval(tgPollRef.current);
@@ -940,7 +945,7 @@ export default function IntegrationsPage() {
                   inviteCode={tgInviteCode}
                   showHelp={tgWaitSeconds >= 20}
                   onCancel={resetTelegramInvite}
-                  onRetry={resetTelegramInvite}
+                  onRetry={retryTelegramInvite}
                 />
               )}
 

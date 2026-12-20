@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 interface Props {
   botUsername: string;
@@ -17,10 +17,22 @@ export function TelegramWaitingSteps({ botUsername, startgroupLink, inviteCode, 
   const [copied, setCopied] = useState(false);
   const connectLine = `/connect ${inviteCode}`;
 
+  const resetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (resetTimer.current) clearTimeout(resetTimer.current);
+    },
+    [],
+  );
+
   function copy() {
     navigator.clipboard
-      .writeText(connectLine)
-      .then(() => setCopied(true))
+      ?.writeText(connectLine)
+      .then(() => {
+        setCopied(true);
+        if (resetTimer.current) clearTimeout(resetTimer.current);
+        resetTimer.current = setTimeout(() => setCopied(false), 2000);
+      })
       .catch(() => {});
   }
 
@@ -77,7 +89,7 @@ export function TelegramWaitingSteps({ botUsername, startgroupLink, inviteCode, 
               Make sure the bot is an <strong className="text-slate-600">admin</strong> — not just a member
             </li>
             <li>Some corporate Telegram accounts block bots by policy — check with your IT team</li>
-            <li>The code works once. If the message is refused, click Retry for a new one</li>
+            <li>The code lasts 24 hours. If the message is refused, click Retry for a new code</li>
           </ul>
           <div className="flex items-center gap-3 pt-1">
             <button onClick={onRetry} className="text-[var(--color-brand)] text-xs font-medium hover:underline">
