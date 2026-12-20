@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { auth, spaces as api, type Space } from '../../../lib/api';
@@ -90,6 +90,7 @@ export default function SpacesDirectoryPage() {
 
   // create form
   const [showCreate, setShowCreate] = useState(false);
+  const openForm = useCallback(() => setShowCreate(true), []);
   const [createName, setCreateName] = useState('');
   const [createDesc, setCreateDesc] = useState('');
   const [createError, setCreateError] = useState('');
@@ -192,7 +193,7 @@ export default function SpacesDirectoryPage() {
       </p>
 
       <Suspense fallback={null}>
-        <OpenFormWhenAsked onOpen={() => setShowCreate(true)} />
+        <OpenFormWhenAsked onOpen={openForm} />
       </Suspense>
       <SpaceStrip orgRole={orgRole} />
 
