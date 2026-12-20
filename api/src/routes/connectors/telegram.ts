@@ -129,7 +129,7 @@ telegramRoute.get('/pending/:code', orgContext, async (c) => {
   if (session.detectedChannelId) {
     const db = getDb();
     const channel = await getChannel(db, orgId, session.detectedChannelId);
-    return c.json({ detected: true, channel });
+    return c.json({ detected: true, channel, sharedWithOthers: channel?.isShared === true });
   }
 
   return c.json({ detected: false, expired: false });

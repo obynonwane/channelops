@@ -153,7 +153,11 @@ describe('pending group detection', () => {
     getInviteSession.mockReturnValueOnce({ orgId: 'org-1', detectedChannelId: 'chan-1' });
     getChannel.mockResolvedValueOnce({ id: 'chan-1', name: 'Group' });
     const res = await app.request('/t/pending/abc');
-    expect(await res.json()).toEqual({ detected: true, channel: { id: 'chan-1', name: 'Group' } });
+    expect(await res.json()).toEqual({
+      detected: true,
+      channel: { id: 'chan-1', name: 'Group' },
+      sharedWithOthers: false,
+    });
   });
 
   it('treats another organisation’s code as expired', async () => {
