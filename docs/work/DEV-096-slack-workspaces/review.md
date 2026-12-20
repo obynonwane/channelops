@@ -36,3 +36,14 @@ One section per pull request. Dispositions: **fix**, **accept**, **later**.
 | 8 | `channels.ts` | Single-channel routes accepted a removed id | **fix**: `getChannel` hides them |
 
 CI also caught two things the local run did not: the shared-bot check must use the owner connection (row-level security hides other organisations from a request), and it must ignore the channel being removed, which the owner connection still sees inside the request transaction. Both fixed and the api suite now passes with `TENANT_RLS=on`.
+
+## PR #381: unit record (2026-12-20)
+
+| # | Where | Finding | Disposition |
+|---|-------|---------|-------------|
+| 1 | `notes/verification.md` | PR closes #376 although the real-Slack checks were not run | **fix**: the PR says `Refs #376`; the issue stays open until the owner runs the checks |
+| 2 | `intent.md` | "The bot leaves" cannot be guaranteed without new permissions | **fix**: recorded in the spec's As built section and the plan's Deviations log |
+| 3 | `spec.md` | Accepted text differs from what shipped | **fix**: As built section |
+| 4 | `spec.md` | Rollback order for migration 0096 | **fix**: stated in As built |
+| 5 | `review.md` | No uniqueness in the database for one connection per workspace | **later**: #https://github.com/obynonwane/channelops/issues/382 |
+| 6 | branch name | `feat/` prefix on a docs PR | **accept**: the unit branch is named `feat/dev-NNN-slug` by the ai-sdlc skill |

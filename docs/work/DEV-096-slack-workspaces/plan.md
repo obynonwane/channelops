@@ -69,4 +69,5 @@ Each runs `/code-review high`, with findings fixed or accepted with a reason, th
 - 2026-12-20: History readers (analytics, data export, conversations list, reply dispatch, corrections, ack polling) keep removed channels, so past numbers and exports stay complete. Dashboard counts, snapshot, summaries, partner pages, search, picker, lists and every send path skip them.
 - 2026-12-20: Added a reminder opt-out for removed channels, a shared-bot check (the bot stays in a channel another organisation uses) and a Slack-only guard on the remove service, from the review of PR #380.
 - 2026-12-20: Only the picker brings a removed channel back; background upserts leave it removed (review of PR #380).
+- 2026-12-20: The intent's "the bot leaves the Slack channel" holds only when Slack allows it (no new permissions requested) and no other organisation uses the channel; see the spec's As built section.
 - 2026-12-20: PR 1 added a `join` option to `syncSlackChannels`; the old sync route passes known channel ids and `join: false`.

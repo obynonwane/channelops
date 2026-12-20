@@ -79,3 +79,12 @@ Repository changes: a `findSlackConnectionByTeam(db, orgId, teamId)` query, `upd
 - Asking Slack for extra permissions at install.
 - The same behaviour for Discord or Telegram.
 - Removing a channel from other platforms' cards.
+
+## As built
+The accepted text above is kept. What shipped differs in these ways (the plan's Deviations log has the dates):
+- Only the Slack picker brings a removed channel back; other connectors' background upserts leave it removed (requirement 9 and the Data section).
+- "Not counted" (requirement 8) covers lists, the dashboard count, snapshot, summaries, partner pages, search, the picker and every send path. Analytics, data export, the conversations list, reply dispatch and corrections keep removed channels so history stays complete.
+- Requirement 7's opening sentence about `DELETE /api/channels/:channelId` is not implemented: that route is unchanged, and Remove goes through the new Slack route.
+- The bot leaves only when Slack allows it and no other organisation uses the same channel; otherwise `botLeft` is false. The intent's "the bot leaves" is met only on those terms.
+- Rollback: redeploy the previous api, worker and web before `migrate down` of 0096, because the current code selects `removed_at`.
+- A unique index for one connection per workspace is not part of this unit (#https://github.com/obynonwane/channelops/issues/382).
