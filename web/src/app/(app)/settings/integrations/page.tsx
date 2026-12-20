@@ -1,6 +1,6 @@
 'use client';
 
-import ConnectionChannels, { type ConnectionChannel } from '../../../../components/ConnectionChannels';
+import ConnectionChannels, { RemoveControl, type ConnectionChannel } from '../../../../components/ConnectionChannels';
 import ChannelStatus from '../../../../components/ChannelStatus';
 import { SharedTag } from '../../../../components/SharedTag';
 import { SharedGroupNotice } from '../../../../components/SharedGroupNotice';
@@ -161,6 +161,7 @@ export default function IntegrationsPage() {
       channels: TelegramChannelSummary[];
     }[]
   >([]);
+  const [tgNotice, setTgNotice] = useState('');
   const [tgStep, setTgStep] = useState<'idle' | 'waiting' | 'done'>('idle');
   const [tgWaitSeconds, setTgWaitSeconds] = useState(0);
 
@@ -353,6 +354,18 @@ export default function IntegrationsPage() {
       ? 'Removed. ChannelOps left the channel.'
       : 'Removed here. Slack would not let ChannelOps leave, so remove the app from that channel in Slack.';
     setSlackNotice(message);
+    refreshConnections();
+    return message;
+  }
+
+  async function removeTelegramGroup(channelId: string): Promise<string> {
+    const { botLeft, groupShared } = await connectors.telegram.removeChannel(channelId);
+    const message = botLeft
+      ? 'Removed. ChannelOps left the group.'
+      : groupShared
+        ? 'Removed here. Another organisation still uses this group, so the bot stays in it.'
+        : 'Removed here. Telegram would not let ChannelOps leave, so remove the bot from the group in Telegram.';
+    setTgNotice(message);
     refreshConnections();
     return message;
   }
@@ -944,6 +957,12 @@ export default function IntegrationsPage() {
             <div className="flex-1">
               <p className="font-semibold mb-0.5">Telegram</p>
 
+              {tgNotice && (
+                <p className="text-sm mb-3" role="status" style={{ color: 'var(--color-text-secondary)' }}>
+                  {tgNotice}
+                </p>
+              )}
+
               {/* Already-connected groups */}
               {tgConns.flatMap((c) => c.channels).length > 0 && (
                 <div className="mb-3 space-y-1">
@@ -965,6 +984,7 @@ export default function IntegrationsPage() {
                           disconnectedAt={ch.disconnectedAt}
                           showReconnect={false}
                         />
+                        <RemoveControl channel={ch} onRemove={removeTelegramGroup} />
                       </p>
                     ))}
                 </div>

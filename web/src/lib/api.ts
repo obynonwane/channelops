@@ -255,6 +255,13 @@ export const connectors = {
       ),
   },
   telegram: {
+    removeChannel: (channelId: string) =>
+      req<{ removed: boolean; botLeft: boolean; groupShared: boolean }>(
+        `/api/connectors/telegram/channels/${channelId}/remove`,
+        {
+          method: 'POST',
+        },
+      ),
     botInfo: () => req<{ botUsername: string; startgroupBase: string }>('/api/connectors/telegram/bot-info'),
     invite: (spaceId?: string) =>
       req<{ code: string; botUsername: string; startgroupLink: string }>('/api/connectors/telegram/invite', {
