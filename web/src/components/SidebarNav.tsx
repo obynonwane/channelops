@@ -695,6 +695,7 @@ export function SidebarNav({ onClose }: { onClose?: () => void }) {
 }
 
 function OnboardingChecklist() {
+  const { activeSpaceId } = useSpace();
   const [status, setStatus] = useState<{
     channelConnected: boolean;
     testSent: boolean;
@@ -715,14 +716,14 @@ function OnboardingChecklist() {
       /* ignore */
     }
     onboarding
-      .status()
+      .status(activeSpaceId ?? undefined)
       .then((s) => setStatus(s))
       .catch(() => {});
     auth
       .me()
       .then((r) => setChecklistOrgRole(r.orgRole))
       .catch(() => setChecklistOrgRole(null));
-  }, []);
+  }, [activeSpaceId]);
 
   if (dismissed || !status || status.complete) return null;
 

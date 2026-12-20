@@ -668,14 +668,14 @@ export const team = {
 };
 
 export const onboarding = {
-  status: () =>
+  status: (spaceId?: string) =>
     req<{
       channelConnected: boolean;
       hasChannels?: boolean;
       testSent: boolean;
       teammateInvited: boolean;
       complete: boolean;
-    }>('/api/onboarding/status'),
+    }>(`/api/onboarding/status${spaceId ? `?spaceId=${spaceId}` : ''}`),
 };
 
 export const invites = {
