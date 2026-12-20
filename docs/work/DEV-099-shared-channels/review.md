@@ -36,5 +36,14 @@ One section per pull request. Dispositions: **fix**, **accept**, **later**.
 | 5 | LINE and the custom bot still differ | **accept**: spec covers Telegram and Slack; others are #384; a custom bot has one owner |
 | 6 | `onePerOrg` relied on `Set.add` truthiness | **fix**: plain loop; the revoked-connection scenario accepted as contrived |
 
-## PR (this unit record)
-Docs only.
+## PR #389: this unit record (2026-12-20)
+
+| # | Finding | Disposition |
+|---|---|---|
+| 1 | Plan says `Closes #383` while the issue must stay open | **fix**: `Refs #383` |
+| 2 | Fan-out by chat id needs an ADR or a stated binding | **accept**: no new ADR (ADR 0025 already allows chat-id lookups for inbound webhooks); recorded in the spec's As built; the hand-typed id residual is #390 |
+| 3 | Browser check not run and not logged | **fix**: logged as an owner check |
+| 4 | Spec and intent not updated for the deviations | **fix**: spec As built, intent questions ticked |
+| 5 | Review marked closed with no entry for this PR | **fix**: this section |
+| 6 | Migration 0096 unexplained | **fix**: named as DEV-096's |
+

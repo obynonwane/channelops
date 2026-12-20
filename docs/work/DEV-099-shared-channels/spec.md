@@ -75,3 +75,10 @@ Migration `0097_channel_is_shared.sql`: `ALTER TABLE channels ADD COLUMN is_shar
 - A per-channel switch for the sender name.
 - Clearing the shared flag when a customer leaves.
 - Telling one customer that the other removed the channel.
+
+## As built
+- The sender name is always on in a shared channel (display name, else organisation name); the per-channel switch was dropped (#386).
+- A Slack Connect channel with a pending invite counts as shared.
+- Requirement 3: a Telegram chat added by hand is not marked shared; the manual add is refused when another organisation uses the chat, because a bare chat id proves nothing now that replies reach every organisation that has the chat. Residual risk (a hand-typed id claimed before the real owner links) is #390.
+- Requirement 8: each organisation is ingested independently; a failure for one does not stop the others. Telegram's custom-bot path is unchanged (one owner). LINE and the rest are #384.
+- Tenant isolation: the cross-organisation lookups use the owner connection (ADR 0025) and expose only a yes or no (shared flag), never who. No new ADR: the pattern is the one ADR 0025 already allows for inbound webhooks, which name only a chat.

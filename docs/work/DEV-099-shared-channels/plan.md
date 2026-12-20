@@ -46,7 +46,7 @@ PR 2
 8. `onePerOrg` and the three ingest paths. Verify: tests pass; full suites green, also with `TENANT_RLS=on`.
 
 ### Pull requests
-- This unit PR (docs: intent, spec, plan, review log, notes), merged last, `Closes #383`.
+- This unit PR (docs: intent, spec, plan, review log, notes), merged last, `Refs #383`.
 - PR 1 `feat/dev-099-shared-flag-and-labels`: steps 1 to 6, `Refs #383`.
 - PR 2 `feat/dev-099-shared-replies`: steps 7 and 8, `Refs #383`.
 Each runs `/code-review high` (by branch name when the PRD HTML makes the diff too large), findings fixed or accepted with a reason, recorded as a comment, then I merge on green checks. The unit PR keeps `Refs` and the issue stays open until you have run the real-account checks. Api, worker and web are released together, migration first.
@@ -69,4 +69,5 @@ Each runs `/code-review high` (by branch name when the PRD HTML makes the diff t
 - Step 8: the custom Telegram bot path (`ingestForBot`) is unchanged, because a custom bot belongs to one organisation. LINE and other platforms are #384.
 - One organisation failing no longer stops the others: each organisation is ingested independently (`Promise.allSettled`).
 - The per-channel sender-name switch was dropped (#386). The flag is not cleared when a customer leaves (#385).
+- Step 5 browser check was not run: the pages are covered by component tests, so the browser check is an owner check (see `notes/verification.md`).
 - api lint ceiling lowered 99 to 98 in PR 2.
