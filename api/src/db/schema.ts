@@ -251,6 +251,36 @@ export const channelSpaceAssignments = pgTable(
   (t) => [unique().on(t.channelId, t.spaceId)],
 );
 
+export const audiences = pgTable(
+  'audiences',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('audiences_org_name_idx').on(t.orgId, sql`lower(${t.name})`)],
+);
+
+export const channelAudiences = pgTable(
+  'channel_audiences',
+  {
+    channelId: uuid('channel_id')
+      .notNull()
+      .references(() => channels.id, { onDelete: 'cascade' }),
+    audienceId: uuid('audience_id')
+      .notNull()
+      .references(() => audiences.id, { onDelete: 'restrict' }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.channelId, t.audienceId] }),
+    index('channel_audiences_audience_idx').on(t.audienceId),
+  ],
+);
+
 // ─── INVITES ────────────────────────────────────────────────────────────────
 
 export const orgInvites = pgTable('org_invites', {

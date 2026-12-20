@@ -22,6 +22,8 @@ import { getPartner } from '../repositories/partners.js';
 import { getPlatformConnection } from '../repositories/platform-connections.js';
 import { getSpace, listUserSpaceIds } from '../repositories/spaces.js';
 import { canManageSpace, isOrgAdmin } from '../lib/space-access.js';
+import { requireSender } from '../middleware/space-access.js';
+import { changeChannelAudiences } from '../services/audiences.js';
 import type { HonoEnv } from '../hono-types.js';
 
 export const channelsRoute = new Hono<HonoEnv>();
@@ -38,6 +40,22 @@ channelsRoute.get('/', async (c) => {
 
   return c.json({ channels: rows });
 });
+
+channelsRoute.put(
+  '/:channelId/audiences',
+  requireSender('Only people who can send announcements can change audiences.'),
+  zValidator('param', z.object({ channelId: z.string().uuid() })),
+  zValidator(
+    'json',
+    z.object({ audienceIds: z.array(z.string().uuid()).min(1, 'Pick an audience for this channel.') }),
+  ),
+  async (c) => {
+    const { channelId } = c.req.valid('param');
+    const result = await changeChannelAudiences(getDb(), c.get('orgId'), channelId, c.req.valid('json').audienceIds);
+    if (result === 'not_found') return c.json({ error: 'Channel or audience not found' }, 404);
+    return c.json({ ok: true });
+  },
+);
 
 channelsRoute.get('/unplaced', async (c) => {
   const db = getDb();

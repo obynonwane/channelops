@@ -28,3 +28,7 @@ export function createDb(connectionString: string, poolMax?: number) {
 }
 
 export type Db = ReturnType<typeof createDb>;
+
+/** What a transaction callback receives: the same queries as `Db`. */
+export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
+export type DbOrTx = Db | Tx;
