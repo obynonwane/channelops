@@ -21,6 +21,7 @@ import { deliveryStatusLabel, isFailedDelivery } from '../../../../lib/delivery-
 import Markdown from '../../../../components/Markdown';
 import { useRefreshWhile } from '../../../../lib/use-refresh-while';
 import DeliveryRetryButton from '../../../../components/DeliveryRetryButton';
+import DraftControls from '../../../../components/DraftControls';
 import { operatorGate } from '../../../../lib/operator-gate';
 
 const BANNER_COLOURS = {
@@ -888,6 +889,17 @@ export default function AnnouncementDetailPage() {
         <p className="text-xs text-slate-500 font-medium uppercase tracking-wide mb-3">Message</p>
         <Markdown source={ann.source} />
       </div>
+
+      {ann.status === 'draft' && id && (
+        <DraftControls
+          key={`${ann.title}|${ann.source}`}
+          id={id}
+          title={ann.title}
+          source={ann.source}
+          onSaved={(fields) => setAnn({ ...ann, ...fields })}
+          onDeleted={() => router.push('/announcements')}
+        />
+      )}
 
       {/* Version history panel */}
       {showHistory && (
