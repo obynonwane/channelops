@@ -30,6 +30,7 @@ import {
   getSharedBotInfo,
   handleStartCommand,
   handleMyChatMember,
+  handleConnectWithoutCode,
 } from '../services/telegram-connector.js';
 import { registerSharedWebhookOnStart } from '../services/telegram-shared-webhook.js';
 import { upsertChannel } from '../repositories/channels.js';
@@ -193,14 +194,40 @@ describe('handleMyChatMember', () => {
     expect(getInviteSession(codeA)?.detectedChannelId).toBeUndefined();
     expect(getInviteSession(codeB)?.detectedChannelId).toBeUndefined();
     const sent = mockFetch.mock.calls.map((c) => String(c[1]?.body ?? '')).join(' ');
-    expect(sent).toContain('invite link');
+    expect(sent).toContain('a few seconds');
   });
 
   it('tells the group how to link it', async () => {
     createInviteSession('org-c', null);
     await handleMyChatMember(mockDb, 'member', '-3002', 'Group');
     const sent = mockFetch.mock.calls.map((c) => String(c[1]?.body ?? '')).join(' ');
-    expect(sent).toContain('invite link');
+    expect(sent).toContain('Settings');
+    expect(sent).toContain('/connect');
+    expect(sent).toContain('If you added it with the link');
+    expect(sent).not.toContain('Add a Telegram group');
+    expect(sent).not.toContain('not linked yet');
+    expect(sent).not.toContain('invite link');
+  });
+});
+
+describe('handleConnectWithoutCode', () => {
+  beforeEach(() => {
+    process.env['TELEGRAM_BOT_TOKEN'] = 'test-token';
+    mockFetch.mockResolvedValue({ json: () => Promise.resolve({ ok: true, result: {} }) });
+  });
+  afterEach(() => {
+    delete process.env['TELEGRAM_BOT_TOKEN'];
+    vi.clearAllMocks();
+  });
+
+  it('tells an unlinked group where to get the code and to send /connect', async () => {
+    await handleConnectWithoutCode(mockDb, '-4001');
+    const sent = mockFetch.mock.calls.map((c) => String(c[1]?.body ?? '')).join(' ');
+    expect(sent).toContain('not linked yet');
+    expect(sent).toContain('Settings');
+    expect(sent).toContain('/connect');
+    expect(sent).not.toContain('Add a Telegram group');
+    expect(sent).not.toContain('invite link');
   });
 });
 
