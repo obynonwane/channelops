@@ -43,7 +43,7 @@ beforeAll(async () => {
       orgId: org.orgId,
       platformConnectionId: connectionId,
       platform: 'slack',
-      externalId: 'C1',
+      externalId: 'CRM1',
       name: 'general',
     })
     .returning({ id: channels.id });
@@ -54,7 +54,7 @@ beforeAll(async () => {
     .returning({ id: platformConnections.id });
   const [fc] = await db
     .insert(channels)
-    .values({ orgId: other.orgId, platformConnectionId: oc!.id, platform: 'slack', externalId: 'C9', name: 'theirs' })
+    .values({ orgId: other.orgId, platformConnectionId: oc!.id, platform: 'slack', externalId: 'CRM9', name: 'theirs' })
     .returning({ id: channels.id });
   foreignChannelId = fc!.id;
 }, 60_000);
@@ -88,7 +88,7 @@ describe('POST /connections/:id/channels/:channelId/remove', () => {
     const res = await org.call('POST', url(connectionId, channelId));
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ removed: true, botLeft: true });
-    expect(leave).toHaveBeenCalledWith({ channel: 'C1' });
+    expect(leave).toHaveBeenCalledWith({ channel: 'CRM1' });
     expect((await row(channelId)).removedAt).not.toBeNull();
   });
 
@@ -126,15 +126,13 @@ describe('POST /connections/:id/channels/:channelId/remove', () => {
     const db = getDb();
     await db.update(channels).set({ removedAt: null }).where(eq(channels.id, channelId));
     const [oc] = await db.select().from(platformConnections).where(eq(platformConnections.orgId, other.orgId));
-    await db
-      .insert(channels)
-      .values({
-        orgId: other.orgId,
-        platformConnectionId: oc!.id,
-        platform: 'slack',
-        externalId: 'C1',
-        name: 'general',
-      });
+    await db.insert(channels).values({
+      orgId: other.orgId,
+      platformConnectionId: oc!.id,
+      platform: 'slack',
+      externalId: 'CRM1',
+      name: 'general',
+    });
     const res = await org.call('POST', url(connectionId, channelId));
     expect(await res.json()).toEqual({ removed: true, botLeft: false });
     expect(leave).not.toHaveBeenCalled();
