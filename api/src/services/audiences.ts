@@ -1,7 +1,5 @@
 import { z } from 'zod';
 import {
-  channelsOnlyIn,
-  countOwnedAudiences,
   deleteAudience as deleteAudienceRow,
   ensureAudience,
   getAudience,
@@ -9,7 +7,6 @@ import {
   renameAudience as renameAudienceRow,
   setChannelAudiences,
 } from '../repositories/audiences.js';
-import { getChannel } from '../repositories/channels.js';
 import type { Db, DbOrTx } from '../db/index.js';
 
 export const audienceNameSchema = z
@@ -29,11 +26,7 @@ export async function renameAudience(db: DbOrTx, orgId: string, id: string, name
 }
 
 export async function removeAudience(db: DbOrTx, orgId: string, id: string) {
-  if (!(await getAudience(db, orgId, id))) return { result: 'not_found' as const };
-  const stranded = await channelsOnlyIn(db, orgId, id);
-  if (stranded.length > 0) return { result: 'in_use' as const, channels: stranded };
-  await deleteAudienceRow(db, orgId, id);
-  return { result: 'ok' as const };
+  return deleteAudienceRow(db, orgId, id);
 }
 
 /** Audiences by name for an add-channel request: names that do not exist yet are created. */
@@ -46,8 +39,5 @@ export async function resolveAudiences(db: DbOrTx, orgId: string, userId: string
 
 export async function changeChannelAudiences(db: Db, orgId: string, channelId: string, audienceIds: string[]) {
   const ids = [...new Set(audienceIds)];
-  const channel = await getChannel(db, orgId, channelId);
-  if (!channel || (await countOwnedAudiences(db, orgId, ids)) !== ids.length) return 'not_found' as const;
-  await setChannelAudiences(db, channelId, ids);
-  return 'ok' as const;
+  return (await setChannelAudiences(db, orgId, channelId, ids)) ? ('ok' as const) : ('not_found' as const);
 }

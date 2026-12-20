@@ -54,14 +54,24 @@ export async function ensureAudience(db: DbOrTx, orgId: string, name: string, cr
   return existing;
 }
 
+function isUniqueViolation(err: unknown): boolean {
+  const code = (e: unknown) => (typeof e === 'object' && e !== null ? (e as { code?: unknown }).code : undefined);
+  return code(err) === '23505' || code((err as { cause?: unknown } | null)?.cause) === '23505';
+}
+
 /** Returns false when the name belongs to another audience. */
 export async function renameAudience(db: DbOrTx, orgId: string, id: string, name: string): Promise<boolean> {
   const taken = (await findAudiencesByName(db, orgId, [name])).some((a) => a.id !== id);
   if (taken) return false;
-  await db
-    .update(audiences)
-    .set({ name })
-    .where(and(eq(audiences.id, id), eq(audiences.orgId, orgId)));
+  try {
+    await db
+      .update(audiences)
+      .set({ name })
+      .where(and(eq(audiences.id, id), eq(audiences.orgId, orgId)));
+  } catch (err) {
+    if (isUniqueViolation(err)) return false;
+    throw err;
+  }
   return true;
 }
 
@@ -92,12 +102,30 @@ export async function channelsOnlyIn(db: DbOrTx, orgId: string, audienceId: stri
   return rows.map((r) => r.name);
 }
 
-export async function deleteAudience(db: DbOrTx, orgId: string, id: string) {
-  await db.transaction(async (tx) => {
-    const own = await getAudience(tx, orgId, id);
-    if (!own) return;
+export type DeleteAudienceResult = { result: 'ok' | 'not_found' } | { result: 'in_use'; channels: string[] };
+
+/** Locks the audience's channels, then the audience, so a concurrent change to a channel's audiences cannot leave it with none. */
+export async function deleteAudience(db: DbOrTx, orgId: string, id: string): Promise<DeleteAudienceResult> {
+  return db.transaction(async (tx) => {
+    if (!(await getAudience(tx, orgId, id))) return { result: 'not_found' };
+    await tx
+      .select({ id: channels.id })
+      .from(channelAudiences)
+      .innerJoin(channels, eq(channels.id, channelAudiences.channelId))
+      .where(eq(channelAudiences.audienceId, id))
+      .orderBy(channels.id)
+      .for('update', { of: channels });
+    const [own] = await tx
+      .select({ id: audiences.id })
+      .from(audiences)
+      .where(and(eq(audiences.id, id), eq(audiences.orgId, orgId)))
+      .for('update');
+    if (!own) return { result: 'not_found' };
+    const stranded = await channelsOnlyIn(tx, orgId, id);
+    if (stranded.length > 0) return { result: 'in_use', channels: stranded };
     await tx.delete(channelAudiences).where(eq(channelAudiences.audienceId, id));
     await tx.delete(audiences).where(and(eq(audiences.id, id), eq(audiences.orgId, orgId)));
+    return { result: 'ok' };
   });
 }
 
@@ -109,10 +137,29 @@ export async function addChannelAudiences(db: DbOrTx, channelId: string, audienc
     .onConflictDoNothing();
 }
 
-export async function setChannelAudiences(db: DbOrTx, channelId: string, audienceIds: string[]) {
-  await db.transaction(async (tx) => {
+/** Returns false when the channel or one of the audiences is gone or belongs to another organisation. */
+export async function setChannelAudiences(
+  db: DbOrTx,
+  orgId: string,
+  channelId: string,
+  audienceIds: string[],
+): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const locked = await tx
+      .select({ id: channels.id })
+      .from(channels)
+      .where(and(eq(channels.id, channelId), eq(channels.orgId, orgId)))
+      .for('update');
+    if (locked.length === 0) return false;
+    const owned = await tx
+      .select({ id: audiences.id })
+      .from(audiences)
+      .where(and(eq(audiences.orgId, orgId), inArray(audiences.id, audienceIds)))
+      .for('share');
+    if (owned.length !== audienceIds.length) return false;
     await tx.delete(channelAudiences).where(eq(channelAudiences.channelId, channelId));
     await addChannelAudiences(tx, channelId, audienceIds);
+    return true;
   });
 }
 

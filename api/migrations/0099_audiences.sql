@@ -10,7 +10,7 @@ CREATE UNIQUE INDEX audiences_org_name_idx ON audiences (org_id, lower(name));
 
 CREATE TABLE channel_audiences (
   channel_id   UUID NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
-  audience_id  UUID NOT NULL REFERENCES audiences(id) ON DELETE RESTRICT,
+  audience_id  UUID NOT NULL REFERENCES audiences(id),
   PRIMARY KEY (channel_id, audience_id)
 );
 CREATE INDEX channel_audiences_audience_idx ON channel_audiences (audience_id);

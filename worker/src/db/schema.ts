@@ -257,7 +257,7 @@ export const channelAudiences = pgTable(
       .references(() => channels.id, { onDelete: 'cascade' }),
     audienceId: uuid('audience_id')
       .notNull()
-      .references(() => audiences.id, { onDelete: 'restrict' }),
+      .references(() => audiences.id),
   },
   (t) => [
     primaryKey({ columns: [t.channelId, t.audienceId] }),

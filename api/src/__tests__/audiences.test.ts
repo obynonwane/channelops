@@ -174,4 +174,18 @@ describe('deleting an audience', () => {
     const theirs = (await listAudiences(other))[0]!;
     expect((await org.call('DELETE', `/api/audiences/${theirs.id}`)).status).toBe(404);
   });
+
+  it('never leaves a channel without an audience when it is deleted while the channel is being moved', async () => {
+    for (let round = 0; round < 5; round++) {
+      const a = ((await (await create(`Race A ${round}`)).json()) as { audience: { id: string } }).audience.id;
+      const b = ((await (await create(`Race B ${round}`)).json()) as { audience: { id: string } }).audience.id;
+      const chId = await newChannel(org.orgId, connectionId, `C-RACE-${round}`, [a, b]);
+      await Promise.all([
+        org.call('DELETE', `/api/audiences/${a}`),
+        org.call('PUT', `/api/channels/${chId}/audiences`, { audienceIds: [a] }),
+      ]);
+      const channel = (await listChannels()).find((c) => c.id === chId)!;
+      expect(channel.audiences.length).toBeGreaterThan(0);
+    }
+  });
 });
