@@ -33,7 +33,7 @@ import {
 import { getSpace } from '../repositories/spaces.js';
 import { soleOwner } from '../lib/sole-owner.js';
 import { getOwnerDb } from '../database.js';
-import { markChatSharedIfUsedElsewhere } from '../repositories/shared-chats.js';
+import { chatUsedByAnotherOrg, markChatSharedIfUsedElsewhere } from '../repositories/shared-chats.js';
 import type { Db } from '../db/index.js';
 import { platformConnections, channels } from '../db/index.js';
 import { eq, and } from 'drizzle-orm';
@@ -598,9 +598,14 @@ export async function addTelegramChannel(
   chatName: string,
   env: 'live' | 'test' = 'live',
 ) {
+  if (await chatUsedByAnotherOrg(getOwnerDb(), orgId, 'telegram', chatId)) {
+    throw new Error(
+      'Another company already uses this group. Add the bot to the group and use your invite code there.',
+    );
+  }
   const { username: botUsername } = await getSharedBotInfo();
   const connectionId = await getOrCreateTelegramConnection(db, orgId, botUsername);
-  const channel = await upsertChannel(db, {
+  return upsertChannel(db, {
     orgId,
     platformConnectionId: connectionId,
     platform: 'telegram',
@@ -608,8 +613,6 @@ export async function addTelegramChannel(
     name: chatName,
     env,
   });
-  await markSharedChat(orgId, chatId);
-  return channel;
 }
 
 /** Update bot display name and about text — Growth+ plan only. */

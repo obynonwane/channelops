@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { timingSafeEqual } from 'crypto';
-import { soleOwner } from '../../lib/sole-owner.js';
+import { onePerOrg } from '../../lib/sole-owner.js';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { getDb } from '../../database.js';
@@ -184,19 +184,21 @@ telegramRoute.post('/webhook', async (c) => {
 
     // Ingest as a monitored message for any already-registered channel
     if (chatId && text.trim() && !startMatch) {
-      const chan = soleOwner(await findMonitoredChannelsAcrossOrgs(db, 'telegram', chatId));
-      if (chan) {
-        const { ingestMessage } = await import('../../services/monitoring.js');
-        await ingestMessage(db, {
-          orgId: chan.orgId,
-          platform: 'telegram',
-          externalChannelId: chatId,
-          externalMsgId: msgId,
-          senderId: m.senderId,
-          senderName: m.senderName,
-          body: text,
-        });
-      }
+      const owners = onePerOrg(await findMonitoredChannelsAcrossOrgs(db, 'telegram', chatId));
+      const { ingestMessage } = await import('../../services/monitoring.js');
+      await Promise.allSettled(
+        owners.map((chan) =>
+          ingestMessage(db, {
+            orgId: chan.orgId,
+            platform: 'telegram',
+            externalChannelId: chatId,
+            externalMsgId: msgId,
+            senderId: m.senderId,
+            senderName: m.senderName,
+            body: text,
+          }),
+        ),
+      );
     }
   }
 
