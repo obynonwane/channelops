@@ -5,6 +5,7 @@ import { segments as api, type Segment, type SegmentRule, type Space } from '../
 import { useSpace } from '../../../contexts/SpaceContext';
 import { PageHeader } from '../../../components/PageHeader';
 import { EmptyState } from '../../../components/EmptyState';
+import { PageContainer } from '../../../components/PageContainer';
 
 const FIELD_OPTIONS = [
   { value: 'name', label: 'Partner name' },
@@ -358,10 +359,11 @@ export default function SegmentsPage() {
   }
 
   return (
-    <div style={{ padding: 32, maxWidth: 960 }}>
+    <PageContainer style={{ padding: 32 }}>
       <PageHeader
         title="Segments"
-        description="Group partners by shared attributes to target announcements more precisely."
+        optional
+        description="A segment is a saved group of partners, for example everyone tagged 'validators'."
         action={
           spaceId ? (
             <button
@@ -524,6 +526,6 @@ export default function SegmentsPage() {
           onSaved={handleSaved}
         />
       )}
-    </div>
+    </PageContainer>
   );
 }

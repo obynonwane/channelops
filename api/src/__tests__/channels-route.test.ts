@@ -48,6 +48,10 @@ const db = {
 };
 
 vi.mock('../database.js', () => ({ getDb: () => db }));
+vi.mock('../lib/space-access.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  canManageSpace: async () => true,
+}));
 vi.mock('../middleware/org-context.js', () => ({
   orgContext: vi.fn(async (c: { set: (k: string, v: string) => void }, next: () => Promise<void>) => {
     c.set('orgId', 'org-1');

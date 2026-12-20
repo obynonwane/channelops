@@ -100,7 +100,7 @@ export async function formatAnnouncement(db: Db, id: string, orgId: string): Pro
   const platforms = [...new Set(channels.map((ch) => ch.platform))] as Platform[];
 
   if (platforms.length === 0) {
-    throw new Error('No channels connected to this space');
+    throw new Error('There is no channel to send to yet. Connect one under Settings → Integrations.');
   }
 
   // Format in parallel.

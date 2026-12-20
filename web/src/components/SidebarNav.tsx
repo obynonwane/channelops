@@ -467,8 +467,23 @@ function UserBlock() {
   );
 }
 
+const AFTER_FIRST_CHANNEL = new Set(['/partners', '/segments']);
+
+function useHasChannels(): boolean {
+  const pathname = usePathname();
+  const [hasChannels, setHasChannels] = useState(false);
+  useEffect(() => {
+    onboarding
+      .status()
+      .then((s) => setHasChannels(s.hasChannels ?? true))
+      .catch(() => setHasChannels(true));
+  }, [pathname]);
+  return hasChannels;
+}
+
 export function SidebarNav({ onClose }: { onClose?: () => void }) {
-  const { activeSpace, joinedSpaces, setActiveSpaceId } = useSpace();
+  const { activeSpace, joinedSpaces, showSpaces, setActiveSpaceId } = useSpace();
+  const hasChannels = useHasChannels();
   const [orgRole, setOrgRole] = useState<string | null | undefined>(undefined);
 
   useEffect(() => {
@@ -592,7 +607,7 @@ export function SidebarNav({ onClose }: { onClose?: () => void }) {
       </div>
 
       {/* Space switcher */}
-      {joinedSpaces.length > 0 && (
+      {showSpaces && joinedSpaces.length > 0 && (
         <div style={{ padding: '8px 12px', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
           <p
             style={{
@@ -646,14 +661,14 @@ export function SidebarNav({ onClose }: { onClose?: () => void }) {
       <nav className="flex flex-col p-3 flex-1 overflow-y-auto" style={{ gap: 0 }}>
         <span style={SECTION_LABEL_STYLE}>Workspace</span>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 1, marginBottom: 16 }}>
-          {WORKSPACE_NAV.map((item) => (
+          {WORKSPACE_NAV.filter((item) => showSpaces || item.href !== '/spaces').map((item) => (
             <NavLink key={item.href} item={item} {...(onClose ? { onClose } : {})} />
           ))}
         </div>
 
         <span style={SECTION_LABEL_STYLE}>People</span>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 1, marginBottom: 16 }}>
-          {PEOPLE_NAV.map((item) => (
+          {PEOPLE_NAV.filter((item) => hasChannels || !AFTER_FIRST_CHANNEL.has(item.href)).map((item) => (
             <NavLink key={item.href} item={item} {...(onClose ? { onClose } : {})} />
           ))}
         </div>
@@ -680,6 +695,7 @@ export function SidebarNav({ onClose }: { onClose?: () => void }) {
 }
 
 function OnboardingChecklist() {
+  const { activeSpaceId } = useSpace();
   const [status, setStatus] = useState<{
     channelConnected: boolean;
     testSent: boolean;
@@ -699,15 +715,21 @@ function OnboardingChecklist() {
     } catch {
       /* ignore */
     }
+    let stale = false;
     onboarding
-      .status()
-      .then((s) => setStatus(s))
+      .status(activeSpaceId ?? undefined)
+      .then((s) => {
+        if (!stale) setStatus(s);
+      })
       .catch(() => {});
     auth
       .me()
       .then((r) => setChecklistOrgRole(r.orgRole))
       .catch(() => setChecklistOrgRole(null));
-  }, []);
+    return () => {
+      stale = true;
+    };
+  }, [activeSpaceId]);
 
   if (dismissed || !status || status.complete) return null;
 

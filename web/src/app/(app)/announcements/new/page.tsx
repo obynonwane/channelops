@@ -19,6 +19,7 @@ import {
 import { PLATFORM_COLORS, PLATFORM_LABELS } from '../../../../lib/platform';
 import { PresenceAvatars } from '../../../../components/PresenceAvatars';
 import { CostConfirmModal } from '../../../../components/CostConfirmModal';
+import { NoChannelNotice } from '../../../../components/NoChannelNotice';
 
 type Stage = 'compose' | 'preview' | 'confirm';
 
@@ -166,6 +167,8 @@ export default function NewAnnouncementPage() {
   const [previewPlatform, setPreviewPlatform] = useState<string>('slack');
   const [connectedPlatforms, setConnectedPlatforms] = useState<string[]>([]);
   const [channelsLoading, setChannelsLoading] = useState(false);
+  const [spaceHasChannel, setSpaceHasChannel] = useState<boolean | null>(null);
+  const [channelsElsewhere, setChannelsElsewhere] = useState(false);
   const [aiPanelOpen, setAiPanelOpen] = useState(false);
   const [previewWidth, setPreviewWidth] = useState(340);
   const isDraggingRef = useRef(false);
@@ -243,10 +246,23 @@ export default function NewAnnouncementPage() {
   // Fetch connected live channels for the selected space, derive unique platforms
   useEffect(() => {
     if (!spaceId) return;
+    let stale = false;
     setChannelsLoading(true);
+    setSpaceHasChannel(null);
+    setChannelsElsewhere(false);
     channelsApi
       .list(spaceId)
       .then((r) => {
+        if (stale) return;
+        setSpaceHasChannel(r.channels.length > 0);
+        if (r.channels.length === 0) {
+          channelsApi
+            .list()
+            .then((all) => {
+              if (!stale) setChannelsElsewhere(all.channels.length > 0);
+            })
+            .catch(() => {});
+        }
         const live = r.channels.filter((c) => c.env === 'live');
         const unique = [...new Set(live.map((c) => c.platform))];
         setConnectedPlatforms(unique);
@@ -259,7 +275,12 @@ export default function NewAnnouncementPage() {
         }
       })
       .catch(() => {})
-      .finally(() => setChannelsLoading(false));
+      .finally(() => {
+        if (!stale) setChannelsLoading(false);
+      });
+    return () => {
+      stale = true;
+    };
   }, [spaceId]);
 
   // Auto-clear the autosave indicator after 3s
@@ -460,7 +481,8 @@ export default function NewAnnouncementPage() {
   const stageIdx = STEPS.findIndex((s) => s.key === stage);
   const len = source.length;
   const warnings = source.length > 0 ? getPlatformWarnings(source) : [];
-  const canFormat = !loading && title.trim().length > 0 && source.trim().length > 0 && spaceId.length > 0;
+  const noChannel = spaceHasChannel === false;
+  const canFormat = !loading && !noChannel && title.trim().length > 0 && source.trim().length > 0 && spaceId.length > 0;
 
   const tightestLimit =
     connectedPlatforms
@@ -758,7 +780,17 @@ export default function NewAnnouncementPage() {
 
       {/* ── Compose stage ── */}
       {stage === 'compose' && (
-        <div style={{ display: 'flex', alignItems: 'flex-start', flex: 1 }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'flex-start',
+            flex: 1,
+            maxWidth: 1440,
+            width: '100%',
+            marginLeft: 'auto',
+            marginRight: 'auto',
+          }}
+        >
           {/* Left: editor panel */}
           <div style={{ flex: 1, minWidth: 0, padding: '36px 40px 56px' }}>
             <h1
@@ -774,6 +806,14 @@ export default function NewAnnouncementPage() {
             >
               New announcement
             </h1>
+
+            {noChannel && (
+              <NoChannelNotice
+                channelsElsewhere={channelsElsewhere}
+                canConnect={isOrgAdmin}
+                {...(spaceList.length > 1 ? { spaceName: spaceList.find((x) => x.id === spaceId)?.name ?? '' } : {})}
+              />
+            )}
 
             {/* Space selector */}
             {spaceList.length > 1 && (
@@ -1762,7 +1802,7 @@ export default function NewAnnouncementPage() {
             <button
               onClick={() => void handleFormat()}
               disabled={!canFormat}
-              title={canFormat ? undefined : 'Add a title and a message first'}
+              title={canFormat ? undefined : noChannel ? 'Connect a channel first' : 'Add a title and a message first'}
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',

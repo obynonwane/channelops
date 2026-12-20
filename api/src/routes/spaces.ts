@@ -9,6 +9,7 @@ import { isOrgOwner } from '../lib/space-access.js';
 import { requireOrgAdmin, requireSpaceManager, requireSpaceUpdateAccess } from '../middleware/space-access.js';
 import { orgContext } from '../middleware/org-context.js';
 import {
+  countActiveSpaces,
   createSpace,
   createSpaceMember,
   getActiveSpace,
@@ -38,7 +39,8 @@ spacesRoute.get('/', async (c) => {
   const { userId, orgId } = { userId: c.get('userId'), orgId: c.get('orgId') };
   const db = getDb();
   const items = await listSpacesForUser(db, userId, orgId);
-  return c.json({ spaces: items });
+  const activeSpaceCount = await countActiveSpaces(db, orgId);
+  return c.json({ spaces: items, activeSpaceCount });
 });
 
 // ── GET /spaces/directory — all org spaces with caller's membership status ────

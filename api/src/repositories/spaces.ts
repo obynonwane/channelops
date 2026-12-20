@@ -1,4 +1,4 @@
-import { eq, and, ne, asc } from 'drizzle-orm';
+import { eq, and, ne, asc, sql } from 'drizzle-orm';
 import { spaces, spaceMembers, users } from '../db/index.js';
 import type { Db } from '../db/index.js';
 
@@ -49,6 +49,14 @@ export async function listActiveSpaces(db: Db, orgId: string) {
     where: and(eq(spaces.orgId, orgId), eq(spaces.status, 'active')),
     orderBy: asc(spaces.createdAt),
   });
+}
+
+export async function countActiveSpaces(db: Db, orgId: string): Promise<number> {
+  const [row] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(spaces)
+    .where(and(eq(spaces.orgId, orgId), eq(spaces.status, 'active')));
+  return row?.n ?? 0;
 }
 
 export async function getActiveSpace(db: Db, orgId: string, id: string) {

@@ -1,5 +1,5 @@
-import { eq, and, inArray, sql } from 'drizzle-orm';
-import { channels, channelHealth, channelSpaceAssignments } from '../db/index.js';
+import { eq, and, inArray, notExists, sql } from 'drizzle-orm';
+import { channels, channelHealth, channelSpaceAssignments, spaces } from '../db/index.js';
 import type { Db } from '../db/index.js';
 import type { Platform, ChannelEnv } from '../types/index.js';
 
@@ -57,7 +57,43 @@ export async function channelHasSpaceAssignment(db: Db, channelId: string): Prom
   return rows.length > 0;
 }
 
+/**
+ * With exactly one active Space there is no choice, so a channel that has no Space belongs to it. Connectors do not pick
+ * a Space, and nothing else assigns one. With several Spaces nothing is assigned.
+ */
+async function assignLooseChannelsToOnlySpace(db: Db, orgId: string, spaceId: string): Promise<void> {
+  const active = await db
+    .select({ id: spaces.id, createdBy: spaces.createdBy })
+    .from(spaces)
+    .where(and(eq(spaces.orgId, orgId), eq(spaces.status, 'active')))
+    .limit(2);
+  const [only] = active;
+  if (active.length !== 1 || !only || only.id !== spaceId) return;
+
+  const loose = await db
+    .select({ id: channels.id })
+    .from(channels)
+    .where(
+      and(
+        eq(channels.orgId, orgId),
+        notExists(
+          db
+            .select({ one: sql`1` })
+            .from(channelSpaceAssignments)
+            .where(eq(channelSpaceAssignments.channelId, channels.id)),
+        ),
+      ),
+    );
+  if (loose.length === 0) return;
+
+  await db
+    .insert(channelSpaceAssignments)
+    .values(loose.map((c) => ({ channelId: c.id, spaceId: only.id, assignedBy: only.createdBy })))
+    .onConflictDoNothing();
+}
+
 export async function getChannelsBySpace(db: Db, spaceId: string, orgId: string, env?: ChannelEnv) {
+  await assignLooseChannelsToOnlySpace(db, orgId, spaceId);
   const conditions = [
     eq(channelSpaceAssignments.spaceId, spaceId),
     eq(channels.orgId, orgId),
@@ -128,6 +164,71 @@ export async function countChannelsByEnv(db: Db, orgId: string, env: ChannelEnv)
     .from(channels)
     .where(and(eq(channels.orgId, orgId), eq(channels.env, env)));
   return row?.n ?? 0;
+}
+
+export async function assignUnplacedChannelsOfConnection(
+  db: Db,
+  orgId: string,
+  connectionId: string,
+  space: { id: string; createdBy: string },
+  channelIds: string[],
+): Promise<void> {
+  if (channelIds.length === 0) return;
+  const unplaced = await db
+    .select({ id: channels.id })
+    .from(channels)
+    .where(
+      and(
+        eq(channels.orgId, orgId),
+        eq(channels.platformConnectionId, connectionId),
+        inArray(channels.id, channelIds),
+        notExists(
+          db
+            .select({ one: sql`1` })
+            .from(channelSpaceAssignments)
+            .where(eq(channelSpaceAssignments.channelId, channels.id)),
+        ),
+      ),
+    );
+  if (unplaced.length === 0) return;
+  await db
+    .insert(channelSpaceAssignments)
+    .values(unplaced.map((c) => ({ channelId: c.id, spaceId: space.id, assignedBy: space.createdBy })))
+    .onConflictDoNothing();
+}
+
+export async function getUnplacedChannels(db: Db, orgId: string) {
+  const rows = await db
+    .select({ channel: channels, ...healthColumns() })
+    .from(channels)
+    .leftJoin(channelHealth, eq(channelHealth.channelId, channels.id))
+    .where(
+      and(
+        eq(channels.orgId, orgId),
+        notExists(
+          db
+            .select({ one: sql`1` })
+            .from(channelSpaceAssignments)
+            .where(eq(channelSpaceAssignments.channelId, channels.id)),
+        ),
+      ),
+    );
+  return rows.map(({ channel, ...health }) => ({ ...channel, ...withHealth(health) }));
+}
+
+export async function countChannelsInSpaceByEnv(db: Db, orgId: string, spaceId: string, env: ChannelEnv) {
+  await assignLooseChannelsToOnlySpace(db, orgId, spaceId);
+  const [row] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(channelSpaceAssignments)
+    .innerJoin(channels, eq(channelSpaceAssignments.channelId, channels.id))
+    .where(and(eq(channelSpaceAssignments.spaceId, spaceId), eq(channels.orgId, orgId), eq(channels.env, env)));
+  return row?.n ?? 0;
+}
+
+export async function orgHasChannels(db: Db, orgId: string): Promise<boolean> {
+  const [row] = await db.select({ id: channels.id }).from(channels).where(eq(channels.orgId, orgId)).limit(1);
+  return row !== undefined;
 }
 
 /** Cross-organisation: every email channel that uses this address; a bounce names only the address. */

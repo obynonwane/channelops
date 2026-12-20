@@ -16,6 +16,7 @@ import type { Db } from '../db/index.js';
 import { getOwnerDb } from '../database.js';
 import { apiPublicUrl } from '../lib/public-url.js';
 import { decryptSecret, encryptSecret } from '../lib/secrets.js';
+import { placeConnectionChannelsInHomeSpace } from './channel-home.js';
 
 const SLACK_REDIRECT_URI = () => `${apiPublicUrl()}/api/connectors/slack/callback`;
 
@@ -144,6 +145,7 @@ export async function syncSlackChannels(
   let imported = 0;
   let skipped = 0;
   let joinBlocked = false;
+  const importedIds: string[] = [];
   const max = options?.limit ?? Infinity;
   const filter = options?.channelIds ? new Set(options.channelIds) : null;
 
@@ -165,7 +167,7 @@ export async function syncSlackChannels(
         skipped++;
         continue;
       }
-      await upsertChannel(db, {
+      const row = await upsertChannel(db, {
         orgId,
         platformConnectionId: connectionId,
         platform: 'slack',
@@ -173,6 +175,7 @@ export async function syncSlackChannels(
         name: ch.name,
         env: 'live',
       });
+      importedIds.push(row.id);
       if (!ch.is_private && !joinBlocked) {
         joinBlocked = (await tryJoinChannel(client, ch.id)) === 'missing_scope';
         if (joinBlocked)
@@ -186,6 +189,7 @@ export async function syncSlackChannels(
     cursor = response.response_metadata?.next_cursor ?? undefined;
   } while (cursor);
 
+  await placeConnectionChannelsInHomeSpace(db, orgId, connectionId, importedIds);
   return { imported, skipped };
 }
 
