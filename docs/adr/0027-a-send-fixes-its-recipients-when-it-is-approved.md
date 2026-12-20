@@ -1,6 +1,6 @@
 # 0027. A send fixes its recipients when it is approved, and the worker sends to exactly those
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-20
 - Issue: #411
 
