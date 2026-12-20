@@ -166,6 +166,16 @@ export async function countChannelsByEnv(db: Db, orgId: string, env: ChannelEnv)
   return row?.n ?? 0;
 }
 
+export async function countChannelsInSpaceByEnv(db: Db, orgId: string, spaceId: string, env: ChannelEnv) {
+  await assignLooseChannelsToOnlySpace(db, orgId, spaceId);
+  const [row] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(channelSpaceAssignments)
+    .innerJoin(channels, eq(channelSpaceAssignments.channelId, channels.id))
+    .where(and(eq(channelSpaceAssignments.spaceId, spaceId), eq(channels.orgId, orgId), eq(channels.env, env)));
+  return row?.n ?? 0;
+}
+
 export async function orgHasChannels(db: Db, orgId: string): Promise<boolean> {
   const [row] = await db.select({ id: channels.id }).from(channels).where(eq(channels.orgId, orgId)).limit(1);
   return row !== undefined;
