@@ -3,7 +3,7 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { auditLog } from '../db/index.js';
+import { announcementVersions, auditLog } from '../db/index.js';
 import { upsertVariant } from '../repositories/announcements.js';
 import { addTestMember, removeTestOrg, signUpTestOrg, type TestMember, type TestOrg } from './helpers/test-org.js';
 
@@ -32,6 +32,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   for (const member of Object.values(members)) {
+    await getDb().delete(announcementVersions).where(eq(announcementVersions.savedBy, member.userId));
     await getDb().delete(auditLog).where(eq(auditLog.actorId, member.userId));
     await member.remove();
   }
