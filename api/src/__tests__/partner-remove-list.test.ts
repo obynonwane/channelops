@@ -31,4 +31,19 @@ describe('POST /api/partners/:id/remove', () => {
     expect(res.status).toBe(200);
     expect(await names()).toEqual(['Staying Co']);
   });
+
+  it('also takes it out of search and out of its own page', async () => {
+    const id = (
+      (await (await org.call('POST', '/api/partners', { spaceId: org.spaceId, name: 'Zebra Hidden Co' })).json()) as {
+        partner: { id: string };
+      }
+    ).partner.id;
+    const found = async () =>
+      ((await (await org.call('GET', '/api/search?q=Zebra')).json()) as { partners: { name: string }[] }).partners;
+    expect(await found()).toHaveLength(1);
+
+    await org.call('POST', `/api/partners/${id}/remove`, { sendFarewell: false });
+    expect(await found()).toHaveLength(0);
+    expect((await org.call('GET', `/api/partners/${id}`)).status).toBe(404);
+  });
 });
