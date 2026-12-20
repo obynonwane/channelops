@@ -6,7 +6,13 @@ import { createDraftCopy, getAnnouncement } from '../repositories/announcements.
 import { getEmailDomain } from '../repositories/org-email-domains.js';
 import { getUserInOrg, getUserOrgRole, listOrgUsers } from '../repositories/users.js';
 import { isOrgOwner } from '../lib/space-access.js';
-import { requireOrgAdmin, requireSpaceManager, requireSpaceUpdateAccess } from '../middleware/space-access.js';
+import {
+  requireOrgAdmin,
+  requireSender,
+  requireSpaceManager,
+  requireSpaceUpdateAccess,
+} from '../middleware/space-access.js';
+import { LAST_SPACE, leaveSpace } from '../services/space-leave.js';
 import { orgContext } from '../middleware/org-context.js';
 import {
   countActiveSpaces,
@@ -76,7 +82,7 @@ const createSchema = z.object({
 
 spacesRoute.post(
   '/',
-  requireOrgAdmin('Only Org Owners and Org Admins can create Spaces'),
+  requireSender('You need to be able to send to create a Space.'),
   zValidator('json', createSchema),
   async (c) => {
     const { userId, orgId } = { userId: c.get('userId'), orgId: c.get('orgId') };
@@ -174,7 +180,7 @@ spacesRoute.post('/:id/leave', async (c) => {
 
   if (!(await spaceExistsInOrg(db, orgId, id))) return c.json({ error: 'Space not found' }, 404);
 
-  await removeSpaceMember(db, id, userId);
+  if ((await leaveSpace(db, orgId, userId, id)) === 'last_space') return c.json({ error: LAST_SPACE }, 409);
 
   return c.json({ ok: true });
 });
