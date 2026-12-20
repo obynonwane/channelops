@@ -98,7 +98,8 @@ spacesRoute.post(
       });
       return c.json({ space }, 201);
     } catch (err) {
-      return c.json({ error: String(err) }, 400);
+      console.error('[spaces] create failed', err);
+      return c.json({ error: 'Could not create the Space. Please try again.' }, 400);
     }
   },
 );

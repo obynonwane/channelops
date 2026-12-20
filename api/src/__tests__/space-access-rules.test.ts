@@ -150,7 +150,7 @@ describe('archiving through the update call', () => {
 });
 
 describe('who may create a space', () => {
-  it.each([members[0]!, members[1]!, members[3]!])('$name may NOT', async (actor) => {
+  it.each(members.filter((m) => m.spaceRole !== 'space_operator'))('$name may NOT', async (actor) => {
     as(actor);
     const res = await send('POST', '', { name: 'New' });
     expect(res.status).toBe(403);
@@ -158,10 +158,13 @@ describe('who may create a space', () => {
     expect(insert).not.toHaveBeenCalled();
   });
 
-  it.each([members[2]!, spaceAdmin, orgAdmin, orgOwner])('$name may', async (actor) => {
-    as(actor);
-    expect((await send('POST', '', { name: 'New' })).status).not.toBe(403);
-  });
+  it.each([...members.filter((m) => m.spaceRole === 'space_operator'), spaceAdmin, orgAdmin, orgOwner])(
+    '$name may',
+    async (actor) => {
+      as(actor);
+      expect((await send('POST', '', { name: 'New' })).status).not.toBe(403);
+    },
+  );
 });
 
 describe('joining and leaving', () => {
