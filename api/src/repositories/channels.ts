@@ -1,5 +1,5 @@
-import { eq, and, inArray, sql } from 'drizzle-orm';
-import { channels, channelHealth, channelSpaceAssignments } from '../db/index.js';
+import { eq, and, inArray, notExists, sql } from 'drizzle-orm';
+import { channels, channelHealth, channelSpaceAssignments, spaces } from '../db/index.js';
 import type { Db } from '../db/index.js';
 import type { Platform, ChannelEnv } from '../types/index.js';
 
@@ -57,7 +57,43 @@ export async function channelHasSpaceAssignment(db: Db, channelId: string): Prom
   return rows.length > 0;
 }
 
+/**
+ * With exactly one active Space there is no choice, so a channel that has no Space belongs to it. Connectors do not pick
+ * a Space, and nothing else assigns one. With several Spaces nothing is assigned.
+ */
+async function assignLooseChannelsToOnlySpace(db: Db, orgId: string, spaceId: string): Promise<void> {
+  const active = await db
+    .select({ id: spaces.id, createdBy: spaces.createdBy })
+    .from(spaces)
+    .where(and(eq(spaces.orgId, orgId), eq(spaces.status, 'active')))
+    .limit(2);
+  const [only] = active;
+  if (active.length !== 1 || !only || only.id !== spaceId) return;
+
+  const loose = await db
+    .select({ id: channels.id })
+    .from(channels)
+    .where(
+      and(
+        eq(channels.orgId, orgId),
+        notExists(
+          db
+            .select({ one: sql`1` })
+            .from(channelSpaceAssignments)
+            .where(eq(channelSpaceAssignments.channelId, channels.id)),
+        ),
+      ),
+    );
+  if (loose.length === 0) return;
+
+  await db
+    .insert(channelSpaceAssignments)
+    .values(loose.map((c) => ({ channelId: c.id, spaceId: only.id, assignedBy: only.createdBy })))
+    .onConflictDoNothing();
+}
+
 export async function getChannelsBySpace(db: Db, spaceId: string, orgId: string, env?: ChannelEnv) {
+  await assignLooseChannelsToOnlySpace(db, orgId, spaceId);
   const conditions = [
     eq(channelSpaceAssignments.spaceId, spaceId),
     eq(channels.orgId, orgId),
