@@ -79,6 +79,7 @@ export type Announcement = {
   id: string;
   /** Whether the caller may send, cancel and correct in the announcement's space. Absent from older api builds. */
   canOperate?: boolean;
+  canDraft?: boolean;
   title: string;
   source: string;
   status: string;
@@ -102,6 +103,7 @@ export const announcements = {
     req<{ announcements: Announcement[] }>(`/api/announcements${spaceId ? `?spaceId=${spaceId}` : ''}`),
 
   get: (id: string) => req<{ announcement: Announcement }>(`/api/announcements/${id}`),
+  delete: (id: string) => req<{ ok: boolean }>(`/api/announcements/${id}`, { method: 'DELETE' }),
 
   create: (body: {
     spaceId: string;
@@ -116,7 +118,10 @@ export const announcements = {
       body: JSON.stringify(body),
     }),
 
-  update: (id: string, body: { sendAt?: string | null; trackLinks?: boolean; localTimeSend?: boolean }) =>
+  update: (
+    id: string,
+    body: { sendAt?: string | null; trackLinks?: boolean; localTimeSend?: boolean; title?: string; source?: string },
+  ) =>
     req<{ announcement: Announcement }>(`/api/announcements/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(body),

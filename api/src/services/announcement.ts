@@ -14,7 +14,9 @@ import {
   upsertVariant,
   getVariants,
   getAnnouncement,
+  deleteVariants,
 } from '../repositories/announcements.js';
+import { saveVersion } from '../repositories/announcement-versions.js';
 import { getChannelsBySpace } from '../repositories/channels.js';
 import { initDeliveryRows } from '../repositories/delivery.js';
 import { formatForPlatforms } from './formatter.js';
@@ -424,4 +426,28 @@ export async function cancelAnnouncement(db: Db, id: string, orgId: string): Pro
   }
   await updateAnnouncementStatus(db, id, orgId, 'cancelled');
   await releaseHolds(db, orgId, id);
+}
+
+type MessageChange = {
+  orgId: string;
+  userId: string;
+  announcement: { id: string; source: string; title: string };
+  source?: string | undefined;
+  title?: string | undefined;
+};
+
+/** A changed message keeps the old text in the history and drops the previews, so the draft is previewed again before it is sent. */
+export async function recordMessageChange(db: Db, change: MessageChange) {
+  const { announcement } = change;
+  const sourceChanged = change.source !== undefined && change.source !== announcement.source;
+  const titleChanged = change.title !== undefined && change.title !== announcement.title;
+  if (sourceChanged) {
+    await saveVersion(db, change.orgId, {
+      announcementId: announcement.id,
+      source: announcement.source,
+      savedBy: change.userId,
+      saveType: 'auto',
+    });
+  }
+  if (sourceChanged || titleChanged) await deleteVariants(db, announcement.id);
 }

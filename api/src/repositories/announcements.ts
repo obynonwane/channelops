@@ -96,6 +96,15 @@ export async function updateAnnouncement(
   return row;
 }
 
+/** Deletes the announcement only while it is a draft; its previews, history and other rows go with it. */
+export async function deleteDraftAnnouncement(db: Db, id: string, orgId: string): Promise<boolean> {
+  const rows = await db
+    .delete(announcements)
+    .where(and(eq(announcements.id, id), eq(announcements.orgId, orgId), eq(announcements.status, 'draft')))
+    .returning({ id: announcements.id });
+  return rows.length > 0;
+}
+
 export async function updateAnnouncementStatus(
   db: Db,
   id: string,
@@ -133,6 +142,10 @@ export async function upsertVariant(
     .returning();
   if (!row) throw new Error('upsert returned no rows');
   return row;
+}
+
+export async function deleteVariants(db: Db, announcementId: string) {
+  await db.delete(variants).where(eq(variants.announcementId, announcementId));
 }
 
 export async function getVariants(db: Db, announcementId: string) {

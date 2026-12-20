@@ -17,8 +17,10 @@ import {
   castApprovalVote,
   rejectAnnouncement,
   cancelAnnouncement,
+  recordMessageChange,
 } from '../services/announcement.js';
 import {
+  deleteDraftAnnouncement,
   getAnnouncement,
   getVariants,
   listAnnouncements,
@@ -45,6 +47,7 @@ import { aiMaxTokens, aiModel } from '../lib/ai-models.js';
 export const announcementsRoute = new Hono<HonoEnv>();
 
 const NOT_OPERATOR = { error: 'You need to be an operator in this space to do this.' };
+const NOT_DRAFTER = { error: 'You need to be able to write drafts in this space to do this.' };
 const NOT_SPACE_ADMIN = { error: 'You need to be an admin of this space to do this.' };
 
 async function mayApprove(c: Context<HonoEnv>, spaceId: string): Promise<boolean> {
@@ -138,7 +141,10 @@ announcementsRoute.get('/:id', async (c) => {
   try {
     const announcement = await getAnnouncement(db, id, orgId);
     if (!announcement) return c.json({ error: 'Not found' }, 404);
-    return c.json({ announcement: { ...announcement, canOperate: await mayOperate(c, announcement.spaceId) } });
+    const canDraft = await canDraftInSpace(db, c.get('userId'), c.get('orgRole'), announcement.spaceId);
+    return c.json({
+      announcement: { ...announcement, canOperate: await mayOperate(c, announcement.spaceId), canDraft },
+    });
   } catch {
     return c.json({ error: 'Failed to load announcement' }, 500);
   }
@@ -168,16 +174,9 @@ announcementsRoute.patch('/:id', zValidator('json', updateSchema), async (c) => 
   if (announcement.status !== 'draft') {
     return c.json({ error: 'Can only update draft announcements' }, 400);
   }
+  if (!(await canDraftInSpace(db, userId, c.get('orgRole'), announcement.spaceId))) return c.json(NOT_DRAFTER, 403);
 
-  // Auto-save version snapshot when source is being changed
-  if (body.source !== undefined && body.source !== announcement.source) {
-    await saveVersion(db, orgId, {
-      announcementId: id,
-      source: announcement.source,
-      savedBy: userId,
-      saveType: 'auto',
-    });
-  }
+  await recordMessageChange(db, { orgId, userId, announcement, ...body });
 
   const updated = await updateAnnouncement(db, id, orgId, {
     ...(body.sendAt !== undefined && { sendAt: body.sendAt ? new Date(body.sendAt) : null }),
@@ -201,6 +200,29 @@ announcementsRoute.patch('/:id', zValidator('json', updateSchema), async (c) => 
     metadata: { title: announcement.title },
   });
   return c.json({ announcement: updated });
+});
+
+// Delete a draft. A sent or scheduled announcement is kept for its history.
+announcementsRoute.delete('/:id', async (c) => {
+  const orgId = c.get('orgId');
+  const id = c.req.param('id');
+  const db = getDb();
+  const announcement = await getAnnouncement(db, id, orgId);
+  if (!announcement) return c.json({ error: 'Not found' }, 404);
+  if (!(await canDraftInSpace(db, c.get('userId'), c.get('orgRole'), announcement.spaceId))) {
+    return c.json(NOT_DRAFTER, 403);
+  }
+  if (!(await deleteDraftAnnouncement(db, id, orgId))) return c.json({ error: 'Only a draft can be deleted.' }, 400);
+  await logActivity(db, {
+    orgId,
+    actorId: c.get('userId'),
+    action: 'announcement.deleted',
+    spaceId: announcement.spaceId,
+    targetType: 'announcement',
+    targetId: id,
+    metadata: { title: announcement.title },
+  });
+  return c.json({ ok: true });
 });
 
 // Format — call Claude for all platforms in the space.
