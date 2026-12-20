@@ -1,0 +1,156 @@
+'use client';
+
+import { useState } from 'react';
+import Link from 'next/link';
+import { spaces as spacesApi } from '../lib/api';
+import { useSpace } from '../contexts/SpaceContext';
+import { canCreateSpace } from '../lib/space-permissions';
+import { SpaceTile } from './SpaceTile';
+
+const ITEM: React.CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 8,
+  width: '100%',
+  padding: '7px 8px',
+  borderRadius: 6,
+  fontSize: 13,
+  color: 'rgba(255,255,255,0.85)',
+  background: 'transparent',
+  border: 'none',
+  textAlign: 'left',
+  textDecoration: 'none',
+  cursor: 'pointer',
+};
+
+function LeaveSpace({ id, name, onDone }: { id: string; name: string; onDone: () => void }) {
+  const { refresh } = useSpace();
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function leave() {
+    setBusy(true);
+    setError('');
+    try {
+      await spacesApi.leave(id);
+      await refresh();
+      onDone();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not leave this Space.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div style={{ padding: '6px 8px', fontSize: 13, color: 'rgba(255,255,255,0.85)' }}>
+      <p style={{ margin: '0 0 6px' }}>Leave {name}?</p>
+      <div style={{ display: 'flex', gap: 6 }}>
+        <button
+          type="button"
+          style={{ ...ITEM, width: 'auto', border: '1px solid rgba(255,255,255,0.3)' }}
+          onClick={leave}
+          disabled={busy}
+        >
+          Yes, leave
+        </button>
+        <button type="button" style={{ ...ITEM, width: 'auto' }} onClick={onDone} disabled={busy}>
+          Keep it
+        </button>
+      </div>
+      {error && (
+        <p role="alert" style={{ margin: '6px 0 0', color: 'var(--color-error-light)' }}>
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function SpaceSwitcher({ orgRole }: { orgRole: string | null | undefined }) {
+  const { activeSpace, joinedSpaces, setActiveSpaceId } = useSpace();
+  const [open, setOpen] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  if (!activeSpace) return null;
+
+  const close = () => {
+    setOpen(false);
+    setLeaving(false);
+  };
+
+  return (
+    <div
+      style={{ position: 'relative', padding: '8px 12px', borderBottom: '1px solid rgba(255,255,255,0.08)' }}
+      onKeyDown={(e) => e.key === 'Escape' && close()}
+    >
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => (open ? close() : setOpen(true))}
+        style={{
+          ...ITEM,
+          background: 'rgba(255,255,255,0.08)',
+          border: '1px solid rgba(255,255,255,0.15)',
+          fontWeight: 600,
+        }}
+      >
+        <SpaceTile name={activeSpace.name} size={22} />
+        <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          {activeSpace.name}
+        </span>
+        <span aria-hidden="true">▾</span>
+      </button>
+      {open && (
+        <div
+          role="menu"
+          style={{
+            position: 'absolute',
+            left: 12,
+            right: 12,
+            top: '100%',
+            zIndex: 30,
+            padding: 6,
+            borderRadius: 8,
+            background: '#1a1a1a',
+            border: '1px solid rgba(255,255,255,0.15)',
+            boxShadow: 'var(--shadow-popover)',
+          }}
+        >
+          {joinedSpaces.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              role="menuitem"
+              aria-current={s.id === activeSpace.id ? 'true' : undefined}
+              style={{ ...ITEM, fontWeight: s.id === activeSpace.id ? 700 : 400 }}
+              onClick={() => {
+                setActiveSpaceId(s.id);
+                close();
+              }}
+            >
+              <SpaceTile name={s.name} size={20} />
+              {s.name}
+            </button>
+          ))}
+          <hr style={{ border: 0, borderTop: '1px solid rgba(255,255,255,0.1)', margin: '6px 0' }} />
+          <Link href="/spaces" style={ITEM} onClick={close}>
+            All Spaces
+          </Link>
+          {canCreateSpace(orgRole, joinedSpaces) && (
+            <Link href="/spaces?new=1" style={ITEM} onClick={close}>
+              Create a Space
+            </Link>
+          )}
+          {leaving ? (
+            <LeaveSpace id={activeSpace.id} name={activeSpace.name} onDone={close} />
+          ) : (
+            <button type="button" style={ITEM} onClick={() => setLeaving(true)}>
+              Leave this Space
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
