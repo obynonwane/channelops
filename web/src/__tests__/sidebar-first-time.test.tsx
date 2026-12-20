@@ -21,7 +21,7 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
 }));
 vi.mock('../contexts/SpaceContext', () => ({
-  useSpace: () => ({ ...space, setActiveSpaceId: vi.fn() }),
+  useSpace: () => ({ ...space, setActiveSpaceId: vi.fn(), refresh: vi.fn() }),
 }));
 
 import { SidebarNav } from '../components/SidebarNav';
@@ -42,19 +42,11 @@ beforeEach(() => {
 });
 
 describe('the sidebar of a new account', () => {
-  it('shows no Spaces: no picker, no Spaces item, no browse link', async () => {
+  it('always shows the Space it is in, and the Spaces item, even with one Space', async () => {
     render(<SidebarNav />);
     await waitFor(() => expect(me).toHaveBeenCalled());
-    expect(screen.queryByRole('link', { name: 'Spaces' })).toBeNull();
-    expect(screen.queryByText('Browse spaces →')).toBeNull();
-    expect(screen.queryByRole('combobox')).toBeNull();
-  });
-
-  it('shows Spaces once there are two or more', async () => {
-    space = { activeSpace: onlySpace, joinedSpaces: [onlySpace], showSpaces: true };
-    render(<SidebarNav />);
+    expect(screen.getByRole('button', { name: /Default/ })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Spaces' })).toBeTruthy();
-    expect(screen.getByText('Browse spaces →')).toBeTruthy();
   });
 
   it('hides Partners and Segments until a channel exists', async () => {

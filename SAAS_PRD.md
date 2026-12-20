@@ -3050,10 +3050,10 @@ Getting ready — 2 items pending
 One widget. Clear ETAs. Always a suggested next action. Disappears automatically
 when all items resolve. No badge accumulation elsewhere while this is open.
 
-### 7.0.2 First Context — Set During Onboarding (Space created invisibly)
+### 7.0.2 First Context — Set During Onboarding (the first Space is created for you)
 
-The operator's first Space is created automatically during signup. The word
-"Space" never appears in the onboarding flow. Setup asks two plain questions
+The operator's first Space is created automatically during signup. Setup does not ask
+about Spaces. It asks two plain questions
 instead, the organisation name and the name partners see as the sender:
 
 ```
@@ -3069,13 +3069,20 @@ The operator never learns a new concept. From this point on, every channel added
 is assigned to the space the person is working in, which is the first space until
 there is a second one.
 
-The Space picker, the "Spaces" sidebar item and the space selector on the compose
-page are hidden until the organisation has two or more active spaces. An
-organisation admin can create a second one from Settings → Spaces, where a brief
-inline explanation is shown: "Spaces let you manage separate teams or topics
-independently." When a channel cannot be put in a space automatically (several
-spaces and no working space), the Channels page lists it with a control to add it
-to one.
+Spaces are always visible. The top of the sidebar shows the Space the person is
+in, by name, even when there is only one; its menu lists their Spaces and offers
+"All Spaces", "Create a Space" and "Leave this Space". A compact scrollable strip
+of Spaces, with a dashed "Create a Space" card first, tops the Dashboard and the
+Spaces page. Compose and Channels say which Space they act on ("Sending in: Tech
+Operations", "Channels in: Tech Operations"). The one-line explanation is: "A Space
+keeps one team's channels, messages and members apart from another's." The choice
+of Space on the compose page and when adding a channel is still shown only to
+people who belong to two or more Spaces, since there is nothing to choose among
+one. Anyone who can send (Space Operator and above, Org Admin, Org Owner) can
+create a Space and becomes its Space Admin. Nobody can leave their only Space:
+"You need to be in at least one Space. Join another first." When a channel cannot
+be put in a space automatically (several spaces and no working space), the
+Channels page lists it with a control to add it to one.
 
 **When a second team joins (month 3+):**
 
@@ -3100,7 +3107,7 @@ After the first channel connects and the operator sends their first test:
 Your setup is working. Invite a teammate to help manage channels.
 
   Email:       [colleague@acmecorp.com    ]
-  Space:       [Tech Operations ▾   ]  ← defaults to the current Space; shown only when there are two or more Spaces
+  Space:       [Tech Operations ▾   ]  ← defaults to the current Space; the choice is shown only when there are two or more Spaces
   Space role:  [Space Operator ▾         ]  ← labelled just "Role" when there is one Space
 
   [Send invite →]
@@ -7158,17 +7165,23 @@ Each Space has its own:
 - Audit log (full cross-Space activity, Org Admin only)
 - Partner registry (partner names are org-wide; channels under them are Space-scoped)
 
-**Creating a Space:**
+**Creating a Space:** anyone who can send (Space Operator and above, Org Admin, Org Owner)
+creates one from the Spaces page, from the "Create a Space" card in the strip on the
+Dashboard and the Spaces page, or from the Space menu at the top of the sidebar. The
+creator becomes its Space Admin. Drafters and viewers cannot.
 
 ```
-Settings → Spaces → [+ New Space]
+Spaces → [+ Create a Space]
 
   Space name:     [ Tech Operations          ]
   Description:    [ Partner update alerts and partner communications ]
-  Space Admin:    [ Alice Chen ▾ ]  (must be an existing org member)
 
-  [Create Space →]
+  [Create space →]
 ```
+
+**Joining and leaving:** a person joins a Space its admin has opened, read-only until
+given a role that can send; the Org Owner may join any Space. A person may leave a
+Space at any time except their last one.
 
 After creation, the Space Admin is emailed and prompted to:
 1. Assign channels to this Space (from the org's connected channels)

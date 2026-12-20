@@ -6,6 +6,8 @@ import { isUnhealthy } from '../../../lib/channel-health';
 import { stats, auth, partners, channels as channelsApi, type DashboardStats } from '../../../lib/api';
 import { useSpace } from '../../../contexts/SpaceContext';
 import NeedsYou from '../../../components/NeedsYou';
+import { SpaceStrip } from '../../../components/SpaceStrip';
+import { useOrgRole } from '../../../lib/use-org-role';
 import { PageContainer } from '../../../components/PageContainer';
 
 function greeting(): string {
@@ -566,6 +568,7 @@ function GettingReadyWidget({ items }: { items: PendingItem[] }) {
 
 export default function DashboardPage() {
   const { activeSpaceId } = useSpace();
+  const orgRole = useOrgRole();
   const [data, setData] = useState<DashboardStats | null>(null);
   const [partnerCount, setPartnerCount] = useState<number | null>(null);
   const [userName, setUserName] = useState<string>('');
@@ -694,6 +697,8 @@ export default function DashboardPage() {
           Here is what is happening in your workspace.
         </p>
       </div>
+
+      <SpaceStrip orgRole={orgRole} />
 
       {activeSpaceId && <NeedsYou spaceId={activeSpaceId} />}
 

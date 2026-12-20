@@ -16,6 +16,7 @@ import { useSpace } from '../../../contexts/SpaceContext';
 import { PLATFORM_COLORS, PLATFORM_LABELS } from '../../../lib/platform';
 import { PlatformWithWorkspace } from '../../../components/PlatformWithWorkspace';
 import { PageHeader } from '../../../components/PageHeader';
+import { ActiveSpaceLine } from '../../../components/ActiveSpaceLine';
 import { EmptyState } from '../../../components/EmptyState';
 import { PageContainer } from '../../../components/PageContainer';
 import { UnplacedChannels } from '../../../components/UnplacedChannels';
@@ -961,9 +962,10 @@ export default function ChannelsPage() {
           }}
         />
       )}
+      <ActiveSpaceLine label="Channels in" />
       <PageHeader
         title="Channels"
-        description="All connected channels across your workspace."
+        description="All connected channels in this Space."
         action={
           <div style={{ display: 'flex', gap: 8 }}>
             <button

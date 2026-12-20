@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { SpaceSwitcher } from './SpaceSwitcher';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -490,7 +491,6 @@ function useHasChannels(): boolean {
 }
 
 export function SidebarNav({ onClose }: { onClose?: () => void }) {
-  const { activeSpace, joinedSpaces, showSpaces, setActiveSpaceId } = useSpace();
   const hasChannels = useHasChannels();
   const [orgRole, setOrgRole] = useState<string | null | undefined>(undefined);
 
@@ -615,62 +615,13 @@ export function SidebarNav({ onClose }: { onClose?: () => void }) {
         </Link>
       </div>
 
-      {/* Space switcher */}
-      {showSpaces && joinedSpaces.length > 0 && (
-        <div style={{ padding: '8px 12px', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
-          <p
-            style={{
-              fontSize: 10,
-              fontWeight: 700,
-              letterSpacing: '0.08em',
-              color: 'rgba(255,255,255,0.35)',
-              margin: '0 0 4px',
-              textTransform: 'uppercase',
-            }}
-          >
-            Space
-          </p>
-          <select
-            value={activeSpace?.id ?? ''}
-            onChange={(e) => setActiveSpaceId(e.target.value)}
-            style={{
-              width: '100%',
-              padding: '5px 8px',
-              borderRadius: 6,
-              fontSize: 13,
-              fontWeight: 600,
-              background: 'rgba(255,255,255,0.08)',
-              color: '#fff',
-              border: '1px solid rgba(255,255,255,0.15)',
-              cursor: 'pointer',
-            }}
-          >
-            {joinedSpaces.map((s) => (
-              <option key={s.id} value={s.id} style={{ background: '#1a1a1a' }}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-          <Link
-            href="/spaces"
-            style={{
-              display: 'block',
-              fontSize: 11,
-              color: 'rgba(255,255,255,0.4)',
-              marginTop: 4,
-              textDecoration: 'none',
-            }}
-          >
-            Browse spaces →
-          </Link>
-        </div>
-      )}
+      <SpaceSwitcher orgRole={orgRole} {...(onClose ? { onNavigate: onClose } : {})} />
 
       {/* Primary nav */}
       <nav className="flex flex-col p-3 flex-1 overflow-y-auto" style={{ gap: 0 }}>
-        <span style={SECTION_LABEL_STYLE}>Workspace</span>
+        <span style={SECTION_LABEL_STYLE}>Main</span>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 1, marginBottom: 16 }}>
-          {WORKSPACE_NAV.filter((item) => showSpaces || item.href !== '/spaces').map((item) => (
+          {WORKSPACE_NAV.map((item) => (
             <NavLink key={item.href} item={item} {...(onClose ? { onClose } : {})} />
           ))}
         </div>
