@@ -202,3 +202,51 @@ describe('Take the tour', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 });
+
+describe('review fixes', () => {
+  it('ends and marks the tour seen when no step has anything to point at', async () => {
+    const { onCloseSidebar } = renderTour([]);
+    await startTour();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(markTourSeen).toHaveBeenCalledTimes(1);
+    expect(onCloseSidebar).toHaveBeenCalled();
+  });
+
+  it('marks an unseen person as having seen it when they finish a replay from the setup page', async () => {
+    pathname = '/onboarding';
+    renderTour();
+    await waitFor(() => expect(me).toHaveBeenCalled());
+    act(() => {
+      window.dispatchEvent(new Event('channelops:start-tour'));
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Skip tour' }));
+    expect(markTourSeen).toHaveBeenCalledTimes(1);
+  });
+
+  it('scrolls the target into view for each step', async () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    renderTour();
+    await startTour();
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(scrollIntoView).toHaveBeenCalledTimes(2);
+  });
+
+  it('pulls focus back into the card when Tab is pressed from outside it', async () => {
+    renderTour();
+    await startTour();
+    (document.activeElement as HTMLElement).blur();
+    fireEvent.keyDown(document, { key: 'Tab' });
+    expect(document.activeElement?.closest('[role="dialog"]')).toBeTruthy();
+  });
+
+  it('gives focus back to what had it before the tour', async () => {
+    renderTour();
+    const trigger = document.querySelector<HTMLElement>('[data-tour="compose"]');
+    trigger?.focus();
+    await startTour();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(document.activeElement).toBe(trigger);
+  });
+});
