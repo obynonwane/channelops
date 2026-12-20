@@ -271,7 +271,7 @@ export async function handleMyChatMember(
   // Adding the bot proves nothing about who added it, so a chat is linked only by /start or /connect with an invite code.
   await sendBotMessage(
     chatId,
-    'ChannelOps bot added. To link this group to your account, use the group invite link from your ChannelOps dashboard.',
+    'The ChannelOps bot is here, but this group is not linked yet. In ChannelOps, open Settings → Integrations → Telegram and click "Add a Telegram group". Then send the /connect message it shows you in this group.',
   );
   return null;
 }
@@ -298,7 +298,7 @@ export async function handleConnectWithoutCode(db: Db, chatId: string): Promise<
   }
   await sendBotMessage(
     chatId,
-    'To link this group to your ChannelOps account, use the group invite link from your dashboard.',
+    'This group is not linked yet. In ChannelOps, open Settings → Integrations → Telegram and click "Add a Telegram group". Then send the /connect message it shows you here.',
   );
 }
 

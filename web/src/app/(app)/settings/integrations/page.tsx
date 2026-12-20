@@ -6,6 +6,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { connectors, managedBots, type ManagedBotRequest, type TelegramChannelSummary } from '../../../../lib/api';
 import { TelegramAddByChatId } from './telegram-add-by-chat-id';
+import { TelegramWaitingSteps } from './telegram-waiting-steps';
 import { DISCONNECT_FAILED, selfHostedDisconnectNotice, viberDisconnectNotice } from '@/lib/disconnect-notice';
 import { NewSecretButton, NewSecretModal, SelfHostedChatModal } from './self-hosted-chat-modal';
 
@@ -358,6 +359,12 @@ export default function IntegrationsPage() {
   }
 
   const tgPollRef = React.useRef<ReturnType<typeof setInterval> | null>(null);
+
+  function resetTelegramInvite() {
+    stopTgPolling();
+    setTgStep('idle');
+    setTgInviteCode('');
+  }
 
   function stopTgPolling() {
     if (tgPollRef.current) {
@@ -908,7 +915,7 @@ export default function IntegrationsPage() {
                 <>
                   <p className="text-slate-600 text-sm mb-3">
                     Add the ChannelOps bot{tgBotUsername ? ` (@${tgBotUsername})` : ''} to your Telegram group with the
-                    link we give you, and make it an admin. We detect the group automatically — no chat ID needed.
+                    link we give you, and make it an admin. No chat ID needed.
                   </p>
                   <button
                     onClick={startTelegramInvite}
@@ -927,78 +934,14 @@ export default function IntegrationsPage() {
 
               {/* Step waiting — deep link shown, polling */}
               {tgStep === 'waiting' && (
-                <div className="mt-2">
-                  <div
-                    className="rounded-lg p-4 text-sm space-y-3"
-                    style={{ background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)' }}
-                  >
-                    <p className="font-medium">Follow these steps on your phone:</p>
-                    <ol className="text-slate-600 space-y-2 list-decimal list-inside leading-relaxed">
-                      <li>
-                        <a
-                          href={tgStartgroupLink}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-[var(--color-brand)] underline underline-offset-2"
-                        >
-                          Open Telegram → Add @{tgBotUsername} to a group
-                        </a>
-                      </li>
-                      <li>
-                        Make the bot an <strong className="text-slate-700">admin</strong> in that group.
-                      </li>
-                      <li>Come back here — the group appears automatically.</li>
-                    </ol>
-                  </div>
-                  <div className="flex items-center gap-2 mt-3">
-                    <span className="inline-block w-3 h-3 rounded-full bg-[#C84000] animate-pulse" />
-                    <p className="text-slate-600 text-sm">Waiting for group to be detected…</p>
-                  </div>
-                  <button
-                    onClick={() => {
-                      stopTgPolling();
-                      setTgStep('idle');
-                      setTgInviteCode('');
-                    }}
-                    className="text-slate-500 text-xs mt-3 underline underline-offset-2"
-                  >
-                    Cancel
-                  </button>
-                  {tgWaitSeconds >= 20 && (
-                    <div
-                      className="mt-3 rounded-lg p-3 text-xs space-y-1.5"
-                      style={{ background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)' }}
-                    >
-                      <p className="text-slate-600 font-medium">Still not detected?</p>
-                      <ul className="text-slate-500 space-y-1 list-disc list-inside leading-relaxed">
-                        <li>
-                          Make sure you added the bot with the link above, as an{' '}
-                          <strong className="text-slate-600">admin</strong> — not just a member
-                        </li>
-                        <li>Some corporate Telegram accounts block bots by policy — check with your IT team</li>
-                        <li>
-                          If the bot was already in the group, type{' '}
-                          <code className="text-slate-700">/connect {tgInviteCode}</code> in the group
-                        </li>
-                      </ul>
-                      <div className="flex items-center gap-3 pt-1">
-                        <button
-                          onClick={() => {
-                            stopTgPolling();
-                            setTgStep('idle');
-                            setTgInviteCode('');
-                          }}
-                          className="text-[var(--color-brand)] text-xs font-medium hover:underline"
-                        >
-                          Retry →
-                        </button>
-                        <a href="mailto:support@channelops.io" className="text-slate-500 text-xs hover:text-slate-700">
-                          Talk to support
-                        </a>
-                      </div>
-                    </div>
-                  )}
-                </div>
+                <TelegramWaitingSteps
+                  botUsername={tgBotUsername}
+                  startgroupLink={tgStartgroupLink}
+                  inviteCode={tgInviteCode}
+                  showHelp={tgWaitSeconds >= 20}
+                  onCancel={resetTelegramInvite}
+                  onRetry={resetTelegramInvite}
+                />
               )}
 
               {/* Step done — group detected */}
