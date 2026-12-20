@@ -600,7 +600,7 @@ export async function addTelegramChannel(
 ) {
   const { username: botUsername } = await getSharedBotInfo();
   const connectionId = await getOrCreateTelegramConnection(db, orgId, botUsername);
-  return upsertChannel(db, {
+  const channel = await upsertChannel(db, {
     orgId,
     platformConnectionId: connectionId,
     platform: 'telegram',
@@ -608,6 +608,8 @@ export async function addTelegramChannel(
     name: chatName,
     env,
   });
+  await markSharedChat(orgId, chatId);
+  return channel;
 }
 
 /** Update bot display name and about text — Growth+ plan only. */

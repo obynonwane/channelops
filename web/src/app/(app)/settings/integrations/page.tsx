@@ -2,6 +2,7 @@
 
 import ConnectionChannels, { type ConnectionChannel } from '../../../../components/ConnectionChannels';
 import ChannelStatus from '../../../../components/ChannelStatus';
+import { SharedTag } from '../../../../components/SharedTag';
 import { SharedGroupNotice } from '../../../../components/SharedGroupNotice';
 import React, { useEffect, useState, useCallback } from 'react';
 import { useSearchParams } from 'next/navigation';
@@ -930,6 +931,7 @@ export default function IntegrationsPage() {
                         style={{ color: 'var(--color-text)' }}
                       >
                         <span className="font-medium">{ch.name}</span>
+                        {ch.isShared && <SharedTag />}
                         <span className="text-xs" style={{ color: 'var(--color-text-secondary)' }}>
                           {ch.env}
                         </span>

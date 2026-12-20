@@ -200,6 +200,7 @@ export type TelegramChannelSummary = {
   env: string;
   healthStatus?: string;
   disconnectedAt?: string | null;
+  isShared?: boolean;
 };
 
 export const channels = {
