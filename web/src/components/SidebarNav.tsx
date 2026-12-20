@@ -715,14 +715,20 @@ function OnboardingChecklist() {
     } catch {
       /* ignore */
     }
+    let stale = false;
     onboarding
       .status(activeSpaceId ?? undefined)
-      .then((s) => setStatus(s))
+      .then((s) => {
+        if (!stale) setStatus(s);
+      })
       .catch(() => {});
     auth
       .me()
       .then((r) => setChecklistOrgRole(r.orgRole))
       .catch(() => setChecklistOrgRole(null));
+    return () => {
+      stale = true;
+    };
   }, [activeSpaceId]);
 
   if (dismissed || !status || status.complete) return null;

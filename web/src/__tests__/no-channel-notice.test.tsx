@@ -20,3 +20,16 @@ describe('NoChannelNotice', () => {
     expect(screen.getByText('Partners team has no channel yet.')).toBeTruthy();
   });
 });
+
+describe('NoChannelNotice for the other cases', () => {
+  it('points to the channels the organisation already has when it has some', () => {
+    render(<NoChannelNotice channelsElsewhere />);
+    expect(screen.getByRole('link', { name: 'Add a channel you already have' }).getAttribute('href')).toBe('/channels');
+  });
+
+  it('asks someone who cannot connect a channel to ask an admin, with no link', () => {
+    render(<NoChannelNotice canConnect={false} />);
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.getByText('Ask an organisation admin to do this.')).toBeTruthy();
+  });
+});

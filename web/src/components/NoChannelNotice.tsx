@@ -1,6 +1,17 @@
 import Link from 'next/link';
 
-export function NoChannelNotice({ spaceName }: { spaceName?: string }) {
+export function NoChannelNotice({
+  spaceName,
+  channelsElsewhere = false,
+  canConnect = true,
+}: {
+  spaceName?: string;
+  channelsElsewhere?: boolean;
+  canConnect?: boolean;
+}) {
+  const link = channelsElsewhere
+    ? { href: '/channels', label: 'Add a channel you already have' }
+    : { href: '/settings/integrations', label: 'Connect a channel' };
   return (
     <div
       role="status"
@@ -18,12 +29,21 @@ export function NoChannelNotice({ spaceName }: { spaceName?: string }) {
       {spaceName && (
         <p style={{ margin: '4px 0 0', color: 'var(--color-text-secondary)' }}>{spaceName} has no channel yet.</p>
       )}
-      <Link
-        href="/settings/integrations"
-        style={{ display: 'inline-block', marginTop: 8, fontWeight: 600, color: 'var(--color-brand)' }}
-      >
-        Connect a channel
-      </Link>
+      {channelsElsewhere && (
+        <p style={{ margin: '4px 0 0', color: 'var(--color-text-secondary)' }}>
+          Your other channels are not added here yet.
+        </p>
+      )}
+      {canConnect ? (
+        <Link
+          href={link.href}
+          style={{ display: 'inline-block', marginTop: 8, fontWeight: 600, color: 'var(--color-brand)' }}
+        >
+          {link.label}
+        </Link>
+      ) : (
+        <p style={{ margin: '4px 0 0', color: 'var(--color-text-secondary)' }}>Ask an organisation admin to do this.</p>
+      )}
     </div>
   );
 }

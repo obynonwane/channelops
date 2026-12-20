@@ -168,6 +168,7 @@ export default function NewAnnouncementPage() {
   const [connectedPlatforms, setConnectedPlatforms] = useState<string[]>([]);
   const [channelsLoading, setChannelsLoading] = useState(false);
   const [spaceHasChannel, setSpaceHasChannel] = useState<boolean | null>(null);
+  const [channelsElsewhere, setChannelsElsewhere] = useState(false);
   const [aiPanelOpen, setAiPanelOpen] = useState(false);
   const [previewWidth, setPreviewWidth] = useState(340);
   const isDraggingRef = useRef(false);
@@ -245,12 +246,23 @@ export default function NewAnnouncementPage() {
   // Fetch connected live channels for the selected space, derive unique platforms
   useEffect(() => {
     if (!spaceId) return;
+    let stale = false;
     setChannelsLoading(true);
     setSpaceHasChannel(null);
+    setChannelsElsewhere(false);
     channelsApi
       .list(spaceId)
       .then((r) => {
+        if (stale) return;
         setSpaceHasChannel(r.channels.length > 0);
+        if (r.channels.length === 0) {
+          channelsApi
+            .list()
+            .then((all) => {
+              if (!stale) setChannelsElsewhere(all.channels.length > 0);
+            })
+            .catch(() => {});
+        }
         const live = r.channels.filter((c) => c.env === 'live');
         const unique = [...new Set(live.map((c) => c.platform))];
         setConnectedPlatforms(unique);
@@ -263,7 +275,12 @@ export default function NewAnnouncementPage() {
         }
       })
       .catch(() => {})
-      .finally(() => setChannelsLoading(false));
+      .finally(() => {
+        if (!stale) setChannelsLoading(false);
+      });
+    return () => {
+      stale = true;
+    };
   }, [spaceId]);
 
   // Auto-clear the autosave indicator after 3s
@@ -792,6 +809,8 @@ export default function NewAnnouncementPage() {
 
             {noChannel && (
               <NoChannelNotice
+                channelsElsewhere={channelsElsewhere}
+                canConnect={isOrgAdmin}
                 {...(spaceList.length > 1 ? { spaceName: spaceList.find((x) => x.id === spaceId)?.name ?? '' } : {})}
               />
             )}

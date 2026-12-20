@@ -13,10 +13,11 @@ export const onboardingRoute = new Hono<HonoEnv>();
 
 onboardingRoute.use(orgContext);
 
-// GET /api/onboarding/status
-// Returns whether org setup is complete plus the 3-step channel-connection checklist.
 const statusQuery = z.object({ spaceId: z.string().uuid().optional() });
 
+// GET /api/onboarding/status[?spaceId=]
+// The setup checklist. With a spaceId, channelConnected is about that space; the other steps and `complete` stay
+// about the whole organisation.
 onboardingRoute.get('/status', zValidator('query', statusQuery), async (c) => {
   const orgId = c.get('orgId');
   const { spaceId } = c.req.valid('query');
@@ -25,19 +26,19 @@ onboardingRoute.get('/status', zValidator('query', statusQuery), async (c) => {
   if (spaceId) {
     const space = await getActiveSpace(db, orgId, spaceId);
     const member = space ? await getSpaceMember(db, spaceId, c.get('userId')) : undefined;
-    if (!member) return c.json({ error: 'You are not a member of that space' }, 403);
+    if (!member) return c.json({ error: 'You do not have access to that team' }, 403);
   }
 
   const orgSetupComplete = (await getOnboardingCompletedAt(db, orgId)) != null;
-  const liveChannels = spaceId
-    ? await countChannelsInSpaceByEnv(db, orgId, spaceId, 'live')
-    : await countChannelsByEnv(db, orgId, 'live');
-  const channelConnected = liveChannels > 0;
+  const orgLiveChannels = (await countChannelsByEnv(db, orgId, 'live')) > 0;
+  const channelConnected = spaceId
+    ? (await countChannelsInSpaceByEnv(db, orgId, spaceId, 'live')) > 0
+    : orgLiveChannels;
   const hasChannels = await orgHasChannels(db, orgId);
   const testSent = (await countChannelsByEnv(db, orgId, 'test')) > 0;
   const teammateInvited = (await countUsersInOrg(db, orgId)) > 1;
 
-  const complete = channelConnected && testSent && teammateInvited;
+  const complete = orgLiveChannels && testSent && teammateInvited;
 
   return c.json({ orgSetupComplete, channelConnected, hasChannels, testSent, teammateInvited, complete });
 });
