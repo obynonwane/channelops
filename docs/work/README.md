@@ -11,3 +11,4 @@ Units:
 - [DEV-094 First-time experience](DEV-094-first-time-experience/): sign-up to a sent message without learning Spaces, Partners or Segments (#370)
 - [DEV-096 Slack workspaces](DEV-096-slack-workspaces/): one Slack workspace is one connection, and the bot joins only the channels you pick (#376)
 - [DEV-099 Shared channels](DEV-099-shared-channels/): Slack Connect channels and chats that two customers share (#383)
+- [DEV-105 Welcome tour](DEV-105-welcome-tour/): a first sign-in welcome and guided tour, replayable from Help (#393)
