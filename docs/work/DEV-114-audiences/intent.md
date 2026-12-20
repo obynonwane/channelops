@@ -1,6 +1,6 @@
 ---
 stage: intent
-status: draft
+status: accepted
 author: Obinna Johnson
 created: 2026-12-20
 branch: feat/dev-114-audiences
@@ -45,7 +45,7 @@ Decided by the owner on 2026-12-20, recorded here:
 - [x] No channel or group is ever without an audience; there is no Unsorted. Owner: Obinna Johnson
 - [x] Anyone can create an audience. Taken to mean anyone who can add channels or send (operators and above); viewers stay read-only. Owner: Obinna Johnson
 - [x] Reminders choose an audience too, limited to audiences that got the original message. Owner: Obinna Johnson
-- [ ] A group that arrives by itself is held as "Waiting for an audience" until someone picks one. Is that acceptable, given it cannot ask at that moment? Owner: Obinna Johnson
+- [x] A group that arrives by itself is held as "Waiting for an audience" until someone picks one. Accepted by the owner 2026-12-20. Owner: Obinna Johnson
 
 ## Acceptance
 - A person cannot add a channel or group on any platform without an audience, and cannot create one through the API without it.
