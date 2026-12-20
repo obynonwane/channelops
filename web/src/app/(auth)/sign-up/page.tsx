@@ -4,15 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { auth } from '../../../lib/api';
-import {
-  AuthPage,
-  SocialButton,
-  GoogleIcon,
-  MicrosoftIcon,
-  Divider,
-  ErrorBanner,
-  PasswordInput,
-} from '../../../components/AuthShell';
+import { AuthPage, SocialButton, GoogleIcon, Divider, ErrorBanner, PasswordInput } from '../../../components/AuthShell';
 
 export default function SignUpPage() {
   const router = useRouter();
@@ -48,7 +40,6 @@ export default function SignUpPage() {
 
       <div style={{ display: 'flex', gap: 10, marginBottom: 4 }}>
         <SocialButton provider="google" label="Google" icon={<GoogleIcon />} />
-        <SocialButton provider="microsoftEntraId" label="Microsoft" icon={<MicrosoftIcon />} />
       </div>
 
       <Divider label="or" />

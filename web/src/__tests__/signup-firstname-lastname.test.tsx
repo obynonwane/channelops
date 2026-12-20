@@ -48,7 +48,6 @@ vi.mock('../components/AuthShell', () => ({
     [k: string]: unknown;
   }) => <input type="password" value={value} onChange={(e) => onChange(e.target.value)} {...rest} />,
   GoogleIcon: () => null,
-  MicrosoftIcon: () => null,
 }));
 
 const mockSignUp = vi.fn();

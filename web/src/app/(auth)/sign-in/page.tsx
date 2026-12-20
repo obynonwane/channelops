@@ -8,7 +8,6 @@ import {
   AuthPage,
   SocialButton,
   GoogleIcon,
-  MicrosoftIcon,
   Divider,
   ErrorBanner,
   InfoBanner,
@@ -64,7 +63,6 @@ function SignInForm() {
 
       <div style={{ display: 'flex', gap: 10, marginBottom: 4 }}>
         <SocialButton provider="google" label="Google" icon={<GoogleIcon />} />
-        <SocialButton provider="microsoftEntraId" label="Microsoft" icon={<MicrosoftIcon />} />
       </div>
 
       <Divider label="or" />
