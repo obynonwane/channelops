@@ -3125,6 +3125,17 @@ Why this matters: teams that involve at least 2 people in the first week have
 dramatically lower churn. Solo operators have no one to hand off to when they
 leave the company — and an orphaned ChannelOps account is a support problem.
 
+### 7.0.4 Welcome Tour
+
+The first time a person signs in to the app (not on the connect-a-platform setup page), a welcome window greets them by
+first name with "Write once. Deliver everywhere. Track every response." and offers "Show me around" or "Skip for now".
+The tour has up to six steps, each dimming the page and highlighting one real part of the sidebar (Compose, Channels,
+Announcements, Conversations, the setup checklist, Help); a step the person's role does not see is dropped. Finishing,
+skipping or closing marks it as seen on the person's account (`users.tour_seen_at`; everyone who existed when it shipped is
+marked as seen), with a browser mark as a fallback if the call fails. "Help: take the tour" at the bottom of the sidebar
+replays it at any time without changing the mark. It is keyboard friendly, opens the sidebar on a phone, and does not
+animate when the person prefers reduced motion.
+
 ### 7.1 Test-First Gate for New Users
 
 ```
