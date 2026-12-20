@@ -6,7 +6,7 @@ naming, migrations, definition of done) are in `CLAUDE.md`. This file is the wor
 ## The rule
 
 **Nothing goes straight to `main`.** Every change is a branch, then a pull request (PR), then a merge.
-Pushing to `main` builds and publishes container images, so a direct push ships immediately.
+Images are published only when a `v*` tag is pushed (ADR 0026), so a push to `main` publishes nothing, but it still skips review and checks.
 
 GitHub can enforce this with branch protection, but this is a private repository on the free plan,
 where that feature is not available. So it works by agreement. Follow it anyway.
@@ -130,14 +130,14 @@ a red mark does not block the merge button. If the repository goes public or mov
 `process / issue link` and `process / fix has test first` on `main`. The assistant and the owner use one GitHub login, so a
 required review would not separate them; the hook is what keeps the assistant from merging.
 
-Publishing waits for it: a push to `main`, a `v*` tag or a manual run of the `docker` workflow runs these same
-checks while the images build. The build pushes only a temporary `pending-<commit>` tag; the `publish` job adds the
-real tags (`sha-<commit>`, `latest`, the release tag) once the checks and the build have both passed. If they fail,
+Publishing waits for it: a `v*` tag runs these same checks while the images build (a push to `main` or a manual run
+of the `docker` workflow publishes nothing). The build pushes only a temporary `pending-<commit>` tag; the `publish` job
+adds the real tags (`sha-<commit>` and the release tag) once the checks and the build have both passed. If they fail,
 no real tag exists; fix the cause and re-run the failed jobs. There is no switch to skip them. Nothing deploys from a
 `pending-` tag; if the checks fail, a `discard` job deletes it (ADR 0019).
 
-After a merge, the result for `main` is under **Actions, then `docker`, then the latest run on `main`**, in the
-jobs named `checks / api ...`. The `ci` workflow's own run list only shows pull request runs.
+The checks run on every pull request and again on a release tag, in the jobs named `checks / api ...` under
+**Actions, then `docker`**. A merge to `main` runs no workflow of its own.
 
 A failing job shows as a red check on the PR. GitHub cannot block the merge on a private repository on the free
 plan, so the rule is: **do not merge a PR with a red check** unless you have understood why and said so in the PR.
@@ -173,10 +173,10 @@ A newly published CVE can fail Trivy and stop a release. There is no switch to s
 
 ## Releasing
 
-A merge to `main` publishes images tagged with the commit and `latest`, once the `ci` checks pass. Deploying uses a
-version tag.
+Images exist only for a version tag: pushing `v*` runs the `ci` checks and, once they pass, publishes the four images
+(ADR 0026). A merge to `main` publishes nothing.
 
-1. Make sure everything you want is merged and the `main` checks are green (Actions, `docker`, latest run on `main`).
+1. Make sure everything you want is merged and the checks on those pull requests were green.
 2. Tag and push: `git tag v0.2.0 && git push origin v0.2.0`. Wait for that build to finish.
 3. If the API contract changed, release api and web **together** (same tag), or old web images
    will call endpoints that moved.

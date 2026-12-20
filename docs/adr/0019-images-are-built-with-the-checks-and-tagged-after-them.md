@@ -16,6 +16,9 @@ The build runs at the same time as the checks and pushes only `pending-<commit>`
 change. `latest` moves only if the built commit is still the head of the branch. If the checks fail, a `discard` job deletes
 the image version that only carries the pending tag. Deployments pin a release tag and digest and never use a `pending-` tag.
 
+## Later changes
+- ADR 0026: publishing now happens only for a `v*` tag; a push to `main` and a manual run publish nothing, and `latest` is no longer created.
+
 ## Consequences
 A publish run takes about as long as the slower of the checks and the builds. Cost: for the minutes the checks run, an image
 that has not passed them is in the registry under a tag nothing deploys from; if the `discard` job fails, one stays. Two more
