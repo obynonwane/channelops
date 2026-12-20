@@ -25,7 +25,7 @@ A new person goes from sign-up to a sent test message without meeting a term nob
 - Users: a new customer (the person who signs up and connects the first channel); later, any operator who writes a first announcement.
 - Systems: web (sidebar, setup checklist, org setup, channels, compose, partners, segments, spaces pages, layout of the app screens); api (error messages from announcements; where the first space comes from); `SAAS_PRD.md` sections 7, 7.0 (first channel added), 7.0.2 (first context) and the first-value rule, which also need their plan-tier wording brought in line with ADR 0020.
 - Governing ADRs: 0017 (layering), 0020 (seats and credits, for what a trial shows). The "plain language" and "Space hidden during onboarding" rules in `CLAUDE.md`.
-- Already done separately: #368, a channel connected with no space joins the organisation's first space (PR #369).
+- In progress separately: #368 (PR #369, not merged yet): a channel connected with no space joins the organisation's only space when there is exactly one.
 
 ## Constraints
 - Plain language in every word a customer sees ("Variant", "Ack" and similar words stay out). `CLAUDE.md` and the PRD say "Space" stays hidden during onboarding until a second team joins; question 1 asks whether that rule stays.
@@ -41,7 +41,7 @@ A new person goes from sign-up to a sent test message without meeting a term nob
 - [ ] What must be true before the first send (a channel is connected and usable in the space the person writes in; an email address is verified; the PRD's test-first step; something else), and where does the app ask for each? The owner's run hit the first of these; the rest are unknown. Owner: Obinna Johnson
 - [ ] The setup checklist ticks "Connect a channel" when the organisation has one. Should it tick only when the channel can be used in the space the person is working in? Owner: Obinna Johnson
 - [ ] Layout: centre the content, fill the width, or cap it at a width, and on which pages? Owner: Obinna Johnson
-- [ ] When an organisation has several spaces and connects a channel, which space gets it? Today it is the first (#368). Should the app use the space the person is working in? Owner: Obinna Johnson
+- [ ] When an organisation has several spaces and connects a channel, which space gets it? PR #369 assigns nothing in that case, so the channel stays in no space. Should the app use the space the person is working in, or ask? Owner: Obinna Johnson
 
 ## Acceptance
 - A fresh account goes from sign-up to a sent test message in under three minutes with no unexplained term and no dead end, checked in a browser and recorded in this unit's notes.
