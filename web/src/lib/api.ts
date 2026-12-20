@@ -522,7 +522,7 @@ export type SpaceMember = {
 };
 
 export const spaces = {
-  list: () => req<{ spaces: Space[] }>('/api/spaces'),
+  list: () => req<{ spaces: Space[]; activeSpaceCount?: number }>('/api/spaces'),
   get: (id: string) => req<{ space: Space }>(`/api/spaces/${id}`),
   create: (body: { name: string; description?: string }) =>
     req<{ space: Space }>('/api/spaces', {
@@ -669,9 +669,13 @@ export const team = {
 
 export const onboarding = {
   status: () =>
-    req<{ channelConnected: boolean; testSent: boolean; teammateInvited: boolean; complete: boolean }>(
-      '/api/onboarding/status',
-    ),
+    req<{
+      channelConnected: boolean;
+      hasChannels?: boolean;
+      testSent: boolean;
+      teammateInvited: boolean;
+      complete: boolean;
+    }>('/api/onboarding/status'),
 };
 
 export const invites = {

@@ -166,6 +166,11 @@ export async function countChannelsByEnv(db: Db, orgId: string, env: ChannelEnv)
   return row?.n ?? 0;
 }
 
+export async function orgHasChannels(db: Db, orgId: string): Promise<boolean> {
+  const [row] = await db.select({ id: channels.id }).from(channels).where(eq(channels.orgId, orgId)).limit(1);
+  return row !== undefined;
+}
+
 /** Cross-organisation: every email channel that uses this address; a bounce names only the address. */
 export async function listEmailChannelsByAddressAcrossOrgs(db: Db, address: string) {
   return db.query.channels.findMany({

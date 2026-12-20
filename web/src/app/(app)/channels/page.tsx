@@ -15,6 +15,7 @@ import { useSpace } from '../../../contexts/SpaceContext';
 import { PLATFORM_COLORS, PLATFORM_LABELS } from '../../../lib/platform';
 import { PageHeader } from '../../../components/PageHeader';
 import { EmptyState } from '../../../components/EmptyState';
+import { PageContainer } from '../../../components/PageContainer';
 
 type AddContactsTab = 'email' | 'phone' | 'csv';
 type CsvImportType = 'email-channels' | 'sms-channels';
@@ -935,7 +936,7 @@ export default function ChannelsPage() {
   }, [defaultSpaceId]);
 
   return (
-    <div style={{ padding: 32, maxWidth: 960 }}>
+    <PageContainer style={{ padding: 32 }}>
       {kitChannelId && <KitModal channelId={kitChannelId} onClose={() => setKitChannelId(null)} />}
       {showAddContacts && (
         <AddContactsModal
@@ -1222,6 +1223,6 @@ export default function ChannelsPage() {
           )}
         </div>
       )}
-    </div>
+    </PageContainer>
   );
 }

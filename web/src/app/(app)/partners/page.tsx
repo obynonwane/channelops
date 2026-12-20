@@ -6,6 +6,7 @@ import { useSpace } from '../../../contexts/SpaceContext';
 import { PageHeader } from '../../../components/PageHeader';
 import { EmptyState } from '../../../components/EmptyState';
 import { DiscoveryBanner } from '../../../components/DiscoveryBanner';
+import { PageContainer } from '../../../components/PageContainer';
 
 function ImportCsvModal({
   spaceId,
@@ -798,18 +799,21 @@ export default function PartnersPage() {
 
   return (
     <>
-      <div style={{ padding: 32, maxWidth: 1040 }}>
-        <DiscoveryBanner
-          id="discovery-segments"
-          icon="🎯"
-          title="Send to exactly the right partners"
-          description="Create segments to group partners by tag, platform, or activity — then target them in a single announcement."
-          ctaLabel="Create a segment"
-          ctaHref="/segments/new"
-        />
+      <PageContainer style={{ padding: 32 }}>
+        {rows.length > 0 && (
+          <DiscoveryBanner
+            id="discovery-segments"
+            icon="🎯"
+            title="Send to exactly the right partners"
+            description="Create segments to group partners by tag, platform, or activity — then target them in a single announcement."
+            ctaLabel="Create a segment"
+            ctaHref="/segments/new"
+          />
+        )}
         <PageHeader
           title="Partners"
-          description="External stakeholders grouped by company or team."
+          optional
+          description="A partner is a company or person you send to. You can send to your channels without adding any."
           action={
             <div style={{ display: 'flex', gap: 8 }}>
               <button
@@ -984,7 +988,7 @@ export default function PartnersPage() {
             ))}
           </div>
         )}
-      </div>
+      </PageContainer>
 
       {showImport && (
         <ImportCsvModal

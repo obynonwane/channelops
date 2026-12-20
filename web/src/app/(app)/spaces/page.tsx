@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { auth, spaces as api, type Space } from '../../../lib/api';
 import { useSpace } from '../../../contexts/SpaceContext';
+import { PageContainer } from '../../../components/PageContainer';
 
 type DirectorySpace = Space & { isMember: boolean };
 
@@ -148,7 +149,7 @@ export default function SpacesDirectoryPage() {
   };
 
   return (
-    <div style={{ padding: '32px 40px', maxWidth: 720 }}>
+    <PageContainer maxWidth={720} style={{ padding: '32px 40px' }}>
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 6 }}>
         <h1 style={{ fontSize: 22, fontWeight: 700, margin: 0, color: 'var(--color-text)' }}>Spaces</h1>
         {canCreate && (
@@ -324,6 +325,6 @@ export default function SpacesDirectoryPage() {
           No spaces yet. Create one with the button above.
         </p>
       )}
-    </div>
+    </PageContainer>
   );
 }

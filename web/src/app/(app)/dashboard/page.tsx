@@ -6,6 +6,7 @@ import { isUnhealthy } from '../../../lib/channel-health';
 import { stats, auth, partners, channels as channelsApi, type DashboardStats } from '../../../lib/api';
 import { useSpace } from '../../../contexts/SpaceContext';
 import NeedsYou from '../../../components/NeedsYou';
+import { PageContainer } from '../../../components/PageContainer';
 
 function greeting(): string {
   const h = new Date().getHours();
@@ -674,7 +675,7 @@ export default function DashboardPage() {
   const firstName = userName.split(' ')[0] ?? userName;
 
   return (
-    <div className="px-4 py-6 md:px-10 md:py-9" style={{ maxWidth: 1040 }}>
+    <PageContainer className="px-4 py-6 md:px-10 md:py-9">
       {/* Greeting */}
       <div style={{ marginBottom: 32 }}>
         <h1
@@ -992,6 +993,6 @@ export default function DashboardPage() {
           </div>
         </div>
       )}
-    </div>
+    </PageContainer>
   );
 }

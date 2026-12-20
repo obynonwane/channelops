@@ -62,7 +62,7 @@ const SECTIONS: Section[] = [
           </svg>
         ),
         title: 'Spaces',
-        description: 'Separate operational areas for different teams.',
+        description: 'Spaces let you manage separate teams or topics independently.',
       },
       {
         href: '/settings/api-keys',

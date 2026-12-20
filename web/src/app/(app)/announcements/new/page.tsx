@@ -758,7 +758,17 @@ export default function NewAnnouncementPage() {
 
       {/* ── Compose stage ── */}
       {stage === 'compose' && (
-        <div style={{ display: 'flex', alignItems: 'flex-start', flex: 1 }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'flex-start',
+            flex: 1,
+            maxWidth: 1440,
+            width: '100%',
+            marginLeft: 'auto',
+            marginRight: 'auto',
+          }}
+        >
           {/* Left: editor panel */}
           <div style={{ flex: 1, minWidth: 0, padding: '36px 40px 56px' }}>
             <h1
