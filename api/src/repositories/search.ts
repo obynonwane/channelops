@@ -1,4 +1,5 @@
 import { and, eq, ilike, isNull, or } from 'drizzle-orm';
+import { partnerNotRemoved } from './partners.js';
 import { announcements, channels, monitoredMessages, partners } from '../db/schema.js';
 import type { Db } from '../db/index.js';
 
@@ -23,7 +24,7 @@ export async function searchOrg(db: Db, orgId: string, q: string) {
     db
       .select({ id: partners.id, name: partners.name })
       .from(partners)
-      .where(and(eq(partners.orgId, orgId), ilike(partners.name, `%${q}%`)))
+      .where(and(eq(partners.orgId, orgId), partnerNotRemoved, ilike(partners.name, `%${q}%`)))
       .limit(5),
     db
       .select({ id: channels.id, name: channels.name, platform: channels.platform })
