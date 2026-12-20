@@ -9,18 +9,7 @@ describe('PlatformWithWorkspace', () => {
     expect(screen.getByText('Acme Workspace')).toBeTruthy();
   });
 
-  it('shows the Discord server and the Teams team too', () => {
-    render(
-      <>
-        <PlatformWithWorkspace platform="discord" workspaceName="Builders" />
-        <PlatformWithWorkspace platform="teams" workspaceName="Contoso" />
-      </>,
-    );
-    expect(screen.getByText('Builders')).toBeTruthy();
-    expect(screen.getByText('Contoso')).toBeTruthy();
-  });
-
-  it('shows only the platform when there is no name, or the platform has no workspaces', () => {
+  it('shows only the platform when there is no name, or the connection name is not a workspace name', () => {
     render(
       <>
         <p>
@@ -29,10 +18,18 @@ describe('PlatformWithWorkspace', () => {
         <p>
           <PlatformWithWorkspace platform="telegram" workspaceName="@my_bot" />
         </p>
+        <p>
+          <PlatformWithWorkspace platform="teams" workspaceName="General" />
+        </p>
+        <p>
+          <PlatformWithWorkspace platform="discord" workspaceName="Captain Hook" />
+        </p>
       </>,
     );
     expect(screen.getByText('Slack')).toBeTruthy();
     expect(screen.getByText('Telegram')).toBeTruthy();
     expect(screen.queryByText('@my_bot')).toBeNull();
+    expect(screen.queryByText('General')).toBeNull();
+    expect(screen.queryByText('Captain Hook')).toBeNull();
   });
 });
