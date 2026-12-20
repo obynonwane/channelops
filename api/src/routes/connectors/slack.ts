@@ -15,7 +15,7 @@ import {
   listChannelSummariesByConnection,
 } from '../../repositories/channels.js';
 import { removeSlackChannel } from '../../services/slack-channel-remove.js';
-import { soleOwner } from '../../lib/sole-owner.js';
+import { onePerOrg } from '../../lib/sole-owner.js';
 import { getUserById, getUserContact } from '../../repositories/users.js';
 import { getDb } from '../../database.js';
 import { getAuth } from '../../auth.js';
@@ -262,22 +262,21 @@ async function ingestSlackMessageEvent(event: Record<string, unknown>): Promise<
   if (!channelId || !text.trim()) return;
 
   const db = getDb();
-  const chan = soleOwner(await findMonitoredChannelsAcrossOrgs(db, 'slack', channelId));
-  if (!chan) return;
-  const conn = await getPlatformConnection(db, chan.platformConnectionId, chan.orgId);
-  if (!conn || conn.status === 'disconnected') return;
-
   const userId = String(event['user'] ?? '');
   const { ingestMessage } = await import('../../services/monitoring.js');
-  await ingestMessage(db, {
-    orgId: conn.orgId,
-    platform: 'slack',
-    externalChannelId: channelId,
-    externalMsgId: String(event['ts'] ?? ''),
-    senderId: userId,
-    senderName: userId,
-    body: text,
-  });
+  for (const chan of onePerOrg(await findMonitoredChannelsAcrossOrgs(db, 'slack', channelId))) {
+    const conn = await getPlatformConnection(db, chan.platformConnectionId, chan.orgId);
+    if (!conn || conn.status === 'disconnected') continue;
+    await ingestMessage(db, {
+      orgId: conn.orgId,
+      platform: 'slack',
+      externalChannelId: channelId,
+      externalMsgId: String(event['ts'] ?? ''),
+      senderId: userId,
+      senderName: userId,
+      body: text,
+    });
+  }
 }
 
 // POST /events — Slack Events API (no auth — called by Slack directly).
