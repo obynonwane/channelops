@@ -1,0 +1,82 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+
+const leave = vi.fn();
+const refresh = vi.fn();
+const setActiveSpaceId = vi.fn();
+let ctx: { activeSpace: unknown; joinedSpaces: unknown[] };
+
+vi.mock('../lib/api', () => ({ spaces: { leave: (...a: unknown[]) => leave(...a) } }));
+vi.mock('next/link', () => ({
+  default: ({ children, href }: { children: React.ReactNode; href: string }) => <a href={href}>{children}</a>,
+}));
+vi.mock('../contexts/SpaceContext', () => ({
+  useSpace: () => ({ ...ctx, setActiveSpaceId, refresh }),
+}));
+
+import { SpaceSwitcher } from '../components/SpaceSwitcher';
+
+const space = (id: string, name: string, myRole = 'space_operator') => ({ id, name, myRole });
+const ops = space('s1', 'Tech Operations');
+const mkt = space('s2', 'Marketing');
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  ctx = { activeSpace: ops, joinedSpaces: [ops] };
+});
+
+describe('SpaceSwitcher', () => {
+  it('always shows the name of the Space you are in, even with only one', () => {
+    render(<SpaceSwitcher orgRole={null} />);
+    expect(screen.getByRole('button', { name: /Tech Operations/ })).toBeTruthy();
+  });
+
+  it('lists your Spaces when opened, marks the active one, and switches', () => {
+    ctx = { activeSpace: ops, joinedSpaces: [ops, mkt] };
+    render(<SpaceSwitcher orgRole={null} />);
+    fireEvent.click(screen.getByRole('button', { name: /Tech Operations/ }));
+    expect(screen.getByRole('menuitem', { name: /Tech Operations/ }).getAttribute('aria-current')).toBe('true');
+    fireEvent.click(screen.getByRole('menuitem', { name: /Marketing/ }));
+    expect(setActiveSpaceId).toHaveBeenCalledWith('s2');
+  });
+
+  it('links to all Spaces', () => {
+    render(<SpaceSwitcher orgRole={null} />);
+    fireEvent.click(screen.getByRole('button', { name: /Tech Operations/ }));
+    expect(screen.getByRole('link', { name: 'All Spaces' }).getAttribute('href')).toBe('/spaces');
+  });
+
+  it('offers "Create a Space" to someone who can send, and not to a viewer', () => {
+    const { unmount } = render(<SpaceSwitcher orgRole={null} />);
+    fireEvent.click(screen.getByRole('button', { name: /Tech Operations/ }));
+    expect(screen.getByRole('link', { name: 'Create a Space' }).getAttribute('href')).toBe('/spaces?new=1');
+    unmount();
+    const viewer = space('s1', 'Tech Operations', 'space_viewer');
+    ctx = { activeSpace: viewer, joinedSpaces: [viewer] };
+    render(<SpaceSwitcher orgRole={null} />);
+    fireEvent.click(screen.getByRole('button', { name: /Tech Operations/ }));
+    expect(screen.queryByRole('link', { name: 'Create a Space' })).toBeNull();
+  });
+
+  it('asks before leaving, then leaves and refreshes', async () => {
+    leave.mockResolvedValue({ ok: true });
+    render(<SpaceSwitcher orgRole={null} />);
+    fireEvent.click(screen.getByRole('button', { name: /Tech Operations/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Leave this Space' }));
+    expect(screen.getByText('Leave Tech Operations?')).toBeTruthy();
+    expect(leave).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, leave' }));
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    expect(leave).toHaveBeenCalledWith('s1');
+  });
+
+  it('shows the reason when leaving is refused', async () => {
+    leave.mockRejectedValue(new Error('You need to be in at least one Space. Join another first.'));
+    render(<SpaceSwitcher orgRole={null} />);
+    fireEvent.click(screen.getByRole('button', { name: /Tech Operations/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Leave this Space' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, leave' }));
+    expect(await screen.findByText('You need to be in at least one Space. Join another first.')).toBeTruthy();
+    expect(refresh).not.toHaveBeenCalled();
+  });
+});
