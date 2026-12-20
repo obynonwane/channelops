@@ -56,7 +56,7 @@ export const auth = {
       body: JSON.stringify({ email, password }),
     }),
 
-  signOut: () => req('/api/auth/sign-out', { method: 'POST' }),
+  signOut: () => req('/api/auth/sign-out', { method: 'POST', body: JSON.stringify({}) }),
 
   session: () => req<{ user?: { id: string; name: string; email: string } }>('/api/auth/get-session'),
 
