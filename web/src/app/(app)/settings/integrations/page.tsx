@@ -5,7 +5,7 @@ import ChannelStatus from '../../../../components/ChannelStatus';
 import { SharedTag } from '../../../../components/SharedTag';
 import { SharedGroupNotice } from '../../../../components/SharedGroupNotice';
 import React, { useEffect, useState, useCallback } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { connectors, managedBots, type ManagedBotRequest, type TelegramChannelSummary } from '../../../../lib/api';
 import { TelegramAddByChatId } from './telegram-add-by-chat-id';
 import { TelegramWaitingSteps } from './telegram-waiting-steps';
@@ -73,8 +73,15 @@ export default function IntegrationsPage() {
   const { activeSpaceId } = useSpace();
   const withSpace = activeSpaceId ? `?spaceId=${activeSpaceId}` : '';
   const params = useSearchParams();
-  const justConnected = params.get('connected');
-  const justConnectedId = params.get('id');
+  const router = useRouter();
+  const pathname = usePathname();
+  const [arrival, setArrival] = useState(() => ({
+    connected: params.get('connected'),
+    id: params.get('id'),
+    already: params.get('already') === '1',
+  }));
+  const justConnected = arrival.connected;
+  const justConnectedId = arrival.id;
   const oauthError = params.get('error');
   const teamsAdminConsent = params.get('teams_admin_consent');
 
@@ -314,8 +321,26 @@ export default function IntegrationsPage() {
   }
 
   useEffect(() => {
+    if (!params.get('connected') && !params.get('id') && !params.get('already')) return;
+    const rest = new URLSearchParams(params.toString());
+    ['connected', 'id', 'already'].forEach((k) => rest.delete(k));
+    const query = rest.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function closeSlackPicker() {
+    setSlackPickerConn(null);
+    setSlackPickerChannels([]);
+    setSlackPickerSelected(new Set());
+    setSlackPickerMsg('');
+    setArrival((a) => ({ ...a, connected: null }));
+    refreshConnections();
+  }
+
+  useEffect(() => {
     if (!justConnectedId || justConnected !== 'slack') return;
-    if (params.get('already') === '1') {
+    if (arrival.already) {
       setSlackNotice('This Slack workspace was already connected. Its access has been refreshed.');
     }
     openSlackPicker(justConnectedId);
@@ -2199,10 +2224,13 @@ export default function IntegrationsPage() {
       {/* Slack channel picker modal — shown after OAuth callback */}
       {slackPickerConn && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Select channels to import"
           style={{
             position: 'fixed',
             inset: 0,
-            background: 'rgba(0,0,0,0.6)',
+            background: 'var(--overlay-dim)',
             zIndex: 50,
             display: 'flex',
             alignItems: 'center',
@@ -2212,8 +2240,8 @@ export default function IntegrationsPage() {
         >
           <div
             style={{
-              background: 'var(--surface, #1A1D24)',
-              border: '1px solid var(--surface-border, rgba(255,255,255,0.1))',
+              background: 'var(--surface)',
+              border: '1px solid var(--surface-border)',
               borderRadius: 16,
               width: '100%',
               maxWidth: 480,
@@ -2226,7 +2254,7 @@ export default function IntegrationsPage() {
             <div
               style={{
                 padding: '20px 24px 16px',
-                borderBottom: '1px solid var(--surface-border, rgba(255,255,255,0.1))',
+                borderBottom: '1px solid var(--surface-border)',
               }}
             >
               <h3 style={{ fontSize: 16, fontWeight: 600, marginBottom: 4 }}>Select channels to import</h3>
@@ -2243,6 +2271,8 @@ export default function IntegrationsPage() {
                 <p style={{ color: 'var(--color-text-secondary)', fontSize: 13, padding: '16px 0' }}>
                   Loading channels…
                 </p>
+              ) : slackPickerMsg && slackPickerChannels.length === 0 ? (
+                <p style={{ color: 'var(--color-error)', fontSize: 13, padding: '16px 0' }}>{slackPickerMsg}</p>
               ) : slackPickerChannels.length === 0 ? (
                 <p style={{ color: 'var(--color-text-secondary)', fontSize: 13, padding: '16px 0' }}>
                   No channels found in this workspace.
@@ -2294,53 +2324,53 @@ export default function IntegrationsPage() {
             <div
               style={{
                 padding: '16px 24px',
-                borderTop: '1px solid var(--surface-border, rgba(255,255,255,0.1))',
+                borderTop: '1px solid var(--surface-border)',
                 display: 'flex',
+                flexWrap: 'wrap',
                 alignItems: 'center',
                 gap: 12,
               }}
             >
-              <button
-                disabled={slackPickerImporting || slackPickerSelected.size === 0}
-                onClick={async () => {
-                  setSlackPickerImporting(true);
-                  setSlackPickerMsg('');
-                  try {
-                    const res = await fetch(`${API_URL}/api/connectors/slack/connections/${slackPickerConn}/channels`, {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
-                      credentials: 'include',
-                      body: JSON.stringify({ channelIds: [...slackPickerSelected] }),
-                    });
-                    const data = (await res.json()) as { imported?: number; skipped?: number; error?: string };
-                    if (data.error) {
-                      setSlackPickerMsg(data.error);
-                    } else {
-                      setSlackPickerConn(null);
-                      setSlackPickerChannels([]);
-                      setSlackPickerSelected(new Set());
-                      refreshConnections();
+              {(slackPickerLoading || slackPickerChannels.length > 0) && (
+                <button
+                  disabled={slackPickerImporting || slackPickerSelected.size === 0}
+                  onClick={async () => {
+                    setSlackPickerImporting(true);
+                    setSlackPickerMsg('');
+                    try {
+                      const res = await fetch(
+                        `${API_URL}/api/connectors/slack/connections/${slackPickerConn}/channels`,
+                        {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          credentials: 'include',
+                          body: JSON.stringify({ channelIds: [...slackPickerSelected] }),
+                        },
+                      );
+                      const data = (await res.json()) as { imported?: number; skipped?: number; error?: string };
+                      if (data.error) {
+                        setSlackPickerMsg(data.error);
+                      } else {
+                        closeSlackPicker();
+                      }
+                    } catch (err) {
+                      setSlackPickerMsg(err instanceof Error ? err.message : 'Import failed');
+                    } finally {
+                      setSlackPickerImporting(false);
                     }
-                  } catch (err) {
-                    setSlackPickerMsg(err instanceof Error ? err.message : 'Import failed');
-                  } finally {
-                    setSlackPickerImporting(false);
-                  }
-                }}
-                className="primary-btn px-4 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-40"
-              >
-                {slackPickerImporting
-                  ? 'Importing…'
-                  : `Import ${slackPickerSelected.size} channel${slackPickerSelected.size === 1 ? '' : 's'}`}
-              </button>
+                  }}
+                  className="primary-btn px-4 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-40"
+                  style={{ whiteSpace: 'nowrap' }}
+                >
+                  {slackPickerImporting
+                    ? 'Importing…'
+                    : `Import ${slackPickerSelected.size} channel${slackPickerSelected.size === 1 ? '' : 's'}`}
+                </button>
+              )}
               <button
-                onClick={() => {
-                  setSlackPickerConn(null);
-                  setSlackPickerChannels([]);
-                  setSlackPickerSelected(new Set());
-                  refreshConnections();
-                }}
+                onClick={closeSlackPicker}
                 style={{
+                  whiteSpace: 'nowrap',
                   fontSize: 13,
                   color: 'var(--color-text-secondary)',
                   background: 'none',
@@ -2348,14 +2378,16 @@ export default function IntegrationsPage() {
                   cursor: 'pointer',
                 }}
               >
-                Skip for now
+                {slackPickerChannels.length === 0 && !slackPickerLoading ? 'Close' : 'Skip for now'}
               </button>
               {slackPickerChannels.some((c) => c.is_ext_shared && slackPickerSelected.has(c.id)) && (
-                <span style={{ fontSize: 12, color: '#B45309' }}>
+                <span style={{ fontSize: 12, color: '#B45309', flexBasis: '100%' }}>
                   People from another company can read what you send to shared channels.
                 </span>
               )}
-              {slackPickerMsg && <span style={{ fontSize: 12, color: 'var(--color-error)' }}>{slackPickerMsg}</span>}
+              {slackPickerMsg && slackPickerChannels.length > 0 && (
+                <span style={{ fontSize: 12, color: 'var(--color-error)', flexBasis: '100%' }}>{slackPickerMsg}</span>
+              )}
             </div>
           </div>
         </div>
