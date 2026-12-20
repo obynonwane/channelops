@@ -38,7 +38,8 @@ describe('POST /api/partners', () => {
     const list = (await (await org.call('GET', `/api/partners?spaceId=${org.spaceId}`)).json()) as {
       partners: ({ id: string } & Record<string, unknown>)[];
     };
-    const listed = list.partners.find((p) => p.id === created.partner.id)!;
-    expect(Object.keys(created.partner).sort()).toEqual(Object.keys(listed).sort());
+    const listed = list.partners.find((p) => p.id === created.partner.id);
+    expect(listed).toBeDefined();
+    expect(created.partner).toEqual(listed);
   });
 });
