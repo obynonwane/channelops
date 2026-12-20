@@ -168,6 +168,7 @@ export type Channel = {
   platform: string;
   env: string;
   externalId: string;
+  workspaceName?: string | null;
   isShared?: boolean;
   healthStatus?: 'connected' | 'disconnected';
   disconnectedAt?: string | null;

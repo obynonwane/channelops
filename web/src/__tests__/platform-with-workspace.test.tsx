@@ -23,8 +23,12 @@ describe('PlatformWithWorkspace', () => {
   it('shows only the platform when there is no name, or the platform has no workspaces', () => {
     render(
       <>
-        <PlatformWithWorkspace platform="slack" workspaceName={null} />
-        <PlatformWithWorkspace platform="telegram" workspaceName="@my_bot" />
+        <p>
+          <PlatformWithWorkspace platform="slack" workspaceName={null} />
+        </p>
+        <p>
+          <PlatformWithWorkspace platform="telegram" workspaceName="@my_bot" />
+        </p>
       </>,
     );
     expect(screen.getByText('Slack')).toBeTruthy();
