@@ -1,5 +1,5 @@
 import { getDb } from '../database.js';
-import { canManageSpace, isOrgAdmin, isOrgOwner } from '../lib/space-access.js';
+import { canManageSpace, canSendInAnySpace, isOrgAdmin, isOrgOwner } from '../lib/space-access.js';
 import type { MiddlewareHandler } from 'hono';
 import type { HonoEnv } from '../hono-types.js';
 
@@ -10,6 +10,14 @@ export const requireOrgAdmin =
   (message: string): MiddlewareHandler<HonoEnv> =>
   async (c, next) => {
     if (!isOrgAdmin(c.get('orgRole'))) return c.json({ error: message }, 403);
+    await next();
+  };
+
+/** Anyone who may send in at least one Space (Space Admins and Operators), Org Admins and the Org Owner. */
+export const requireSender =
+  (message: string): MiddlewareHandler<HonoEnv> =>
+  async (c, next) => {
+    if (!(await canSendInAnySpace(getDb(), c.get('userId'), c.get('orgRole')))) return c.json({ error: message }, 403);
     await next();
   };
 

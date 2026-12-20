@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { getSpaceMember } from '../repositories/spaces.js';
+import { getSpaceMember, listUserSpaceIds } from '../repositories/spaces.js';
 import type { Db } from '../db/index.js';
 
 /** Org Owners and Org Admins act across every Space (SAAS_PRD.md section 16.3). */
@@ -83,4 +83,11 @@ export async function canApproveInSpace(
   if (!named.includes(userId)) return false;
   if (isOrgAdmin(orgRole)) return true;
   return (await getSpaceMember(db, space.id, userId)) !== undefined;
+}
+
+/** Who may change audiences: anyone who may send in at least one Space, and Org Owners and Org Admins. */
+export async function canSendInAnySpace(db: Db, userId: string, orgRole: string | null | undefined): Promise<boolean> {
+  if (isOrgAdmin(orgRole)) return true;
+  const memberships = await listUserSpaceIds(db, userId);
+  return memberships.some((m) => OPERATOR_ROLES.has(m.role));
 }
