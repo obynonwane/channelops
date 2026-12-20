@@ -144,6 +144,10 @@ export async function upsertVariant(
   return row;
 }
 
+export async function deleteVariants(db: Db, announcementId: string) {
+  await db.delete(variants).where(eq(variants.announcementId, announcementId));
+}
+
 export async function getVariants(db: Db, announcementId: string) {
   return db.query.variants.findMany({
     where: eq(variants.announcementId, announcementId),

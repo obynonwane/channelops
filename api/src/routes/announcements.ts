@@ -20,6 +20,7 @@ import {
 } from '../services/announcement.js';
 import {
   deleteDraftAnnouncement,
+  deleteVariants,
   getAnnouncement,
   getVariants,
   listAnnouncements,
@@ -46,6 +47,7 @@ import { aiMaxTokens, aiModel } from '../lib/ai-models.js';
 export const announcementsRoute = new Hono<HonoEnv>();
 
 const NOT_OPERATOR = { error: 'You need to be an operator in this space to do this.' };
+const NOT_DRAFTER = { error: 'You need to be able to write drafts in this space to do this.' };
 const NOT_SPACE_ADMIN = { error: 'You need to be an admin of this space to do this.' };
 
 async function mayApprove(c: Context<HonoEnv>, spaceId: string): Promise<boolean> {
@@ -139,7 +141,10 @@ announcementsRoute.get('/:id', async (c) => {
   try {
     const announcement = await getAnnouncement(db, id, orgId);
     if (!announcement) return c.json({ error: 'Not found' }, 404);
-    return c.json({ announcement: { ...announcement, canOperate: await mayOperate(c, announcement.spaceId) } });
+    const canDraft = await canDraftInSpace(db, c.get('userId'), c.get('orgRole'), announcement.spaceId);
+    return c.json({
+      announcement: { ...announcement, canOperate: await mayOperate(c, announcement.spaceId), canDraft },
+    });
   } catch {
     return c.json({ error: 'Failed to load announcement' }, 500);
   }
@@ -169,6 +174,7 @@ announcementsRoute.patch('/:id', zValidator('json', updateSchema), async (c) => 
   if (announcement.status !== 'draft') {
     return c.json({ error: 'Can only update draft announcements' }, 400);
   }
+  if (!(await canDraftInSpace(db, userId, c.get('orgRole'), announcement.spaceId))) return c.json(NOT_DRAFTER, 403);
 
   // Auto-save version snapshot when source is being changed
   if (body.source !== undefined && body.source !== announcement.source) {
@@ -179,6 +185,11 @@ announcementsRoute.patch('/:id', zValidator('json', updateSchema), async (c) => 
       saveType: 'auto',
     });
   }
+
+  const messageChanged =
+    (body.source !== undefined && body.source !== announcement.source) ||
+    (body.title !== undefined && body.title !== announcement.title);
+  if (messageChanged) await deleteVariants(db, id);
 
   const updated = await updateAnnouncement(db, id, orgId, {
     ...(body.sendAt !== undefined && { sendAt: body.sendAt ? new Date(body.sendAt) : null }),
@@ -212,7 +223,7 @@ announcementsRoute.delete('/:id', async (c) => {
   const announcement = await getAnnouncement(db, id, orgId);
   if (!announcement) return c.json({ error: 'Not found' }, 404);
   if (!(await canDraftInSpace(db, c.get('userId'), c.get('orgRole'), announcement.spaceId))) {
-    return c.json({ error: 'You need to be able to write drafts in this space to do this.' }, 403);
+    return c.json(NOT_DRAFTER, 403);
   }
   if (!(await deleteDraftAnnouncement(db, id, orgId))) return c.json({ error: 'Only a draft can be deleted.' }, 400);
   await logActivity(db, {

@@ -890,7 +890,7 @@ export default function AnnouncementDetailPage() {
         <Markdown source={ann.source} />
       </div>
 
-      {ann.status === 'draft' && id && (
+      {ann.status === 'draft' && id && ann.canDraft && (
         <DraftControls
           key={`${ann.title}|${ann.source}`}
           id={id}
