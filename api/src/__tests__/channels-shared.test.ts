@@ -11,7 +11,7 @@ import { getDb } from '../database.js';
 import { channels, platformConnections } from '../db/index.js';
 import { listChannelSummariesByConnection, upsertChannel } from '../repositories/channels.js';
 import { markChatSharedIfUsedElsewhere } from '../repositories/shared-chats.js';
-import { createInviteSession, handleStartCommand } from '../services/telegram-connector.js';
+import { addTelegramChannel, createInviteSession, handleStartCommand } from '../services/telegram-connector.js';
 import { signUpTestOrg, removeTestOrg, type TestOrg } from './helpers/test-org.js';
 
 let a: TestOrg;
@@ -129,6 +129,15 @@ describe('linking a Telegram group another customer already uses', () => {
     expect(JSON.stringify(body)).not.toContain(a.orgId);
 
     expect(await flag(a.orgId, group)).toBe(true);
+  });
+
+  it('also marks a group two customers add by chat id', async () => {
+    const group = `-500${Date.now()}`;
+    const db = getDb();
+    await addTelegramChannel(db, a.orgId, group, 'Manual group');
+    await addTelegramChannel(db, b.orgId, group, 'Manual group');
+    expect(await flag(a.orgId, group)).toBe(true);
+    expect(await flag(b.orgId, group)).toBe(true);
   });
 
   it('reports not shared for a group nobody else uses', async () => {

@@ -21,7 +21,17 @@ vi.stubGlobal(
   vi.fn(async (url: string) => {
     const body = url.endsWith('/slack/connections/c1/channels')
       ? { channels: slackChannels }
-      : { connections: [], channels: [], groups: [], request: null };
+      : url.endsWith('/telegram/connections')
+        ? {
+            connections: [
+              {
+                id: 't1',
+                name: 'Telegram',
+                channels: [{ id: 'g1', name: 'Binance and Polygon', env: 'live', isShared: true }],
+              },
+            ],
+          }
+        : { connections: [], channels: [], groups: [], request: null };
     return { ok: true, status: 200, json: async () => body, text: async () => '' };
   }),
 );
@@ -51,6 +61,14 @@ describe('Telegram group another customer uses', () => {
     expect(
       screen.getByText('Another ChannelOps customer also uses this group. Messages you send show your company name.'),
     ).toBeTruthy();
+  });
+});
+
+describe('Telegram card on the Integrations page', () => {
+  it('tags a group another customer also uses', async () => {
+    render(<IntegrationsPage />);
+    await screen.findByText('Binance and Polygon');
+    expect(screen.getAllByText('Shared').length).toBeGreaterThan(0);
   });
 });
 
