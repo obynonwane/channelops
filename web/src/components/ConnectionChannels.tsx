@@ -22,7 +22,7 @@ const linkButton = {
   padding: 0,
 } as const;
 
-function RemoveControl({
+export function RemoveControl({
   channel,
   onRemove,
 }: {

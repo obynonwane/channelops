@@ -1,6 +1,6 @@
 'use client';
 
-import ConnectionChannels, { type ConnectionChannel } from '../../../../components/ConnectionChannels';
+import ConnectionChannels, { RemoveControl, type ConnectionChannel } from '../../../../components/ConnectionChannels';
 import ChannelStatus from '../../../../components/ChannelStatus';
 import { SharedTag } from '../../../../components/SharedTag';
 import { SharedGroupNotice } from '../../../../components/SharedGroupNotice';
@@ -355,6 +355,14 @@ export default function IntegrationsPage() {
     setSlackNotice(message);
     refreshConnections();
     return message;
+  }
+
+  async function removeTelegramGroup(channelId: string): Promise<string> {
+    const { botLeft } = await connectors.telegram.removeChannel(channelId);
+    refreshConnections();
+    return botLeft
+      ? 'Removed. ChannelOps left the group.'
+      : 'Removed here. Telegram would not let ChannelOps leave, so remove the bot from the group in Telegram.';
   }
 
   async function disconnectSlack(id: string) {
@@ -965,6 +973,7 @@ export default function IntegrationsPage() {
                           disconnectedAt={ch.disconnectedAt}
                           showReconnect={false}
                         />
+                        <RemoveControl channel={ch} onRemove={removeTelegramGroup} />
                       </p>
                     ))}
                 </div>

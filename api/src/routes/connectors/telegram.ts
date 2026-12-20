@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { timingSafeEqual } from 'crypto';
 import { onePerOrg } from '../../lib/sole-owner.js';
+import { removeTelegramChannel } from '../../services/telegram-channel-remove.js';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { getDb } from '../../database.js';
@@ -265,6 +266,18 @@ telegramRoute.delete('/channels/:id', orgContext, async (c) => {
 
   return c.json({ ok: true });
 });
+
+telegramRoute.post(
+  '/channels/:id/remove',
+  orgContext,
+  requireConnectorAdmin,
+  zValidator('param', z.object({ id: z.string().uuid() })),
+  async (c) => {
+    const result = await removeTelegramChannel(getDb(), c.get('orgId'), c.req.valid('param').id);
+    if (result === 'not_found') return c.json({ error: 'Channel not found' }, 404);
+    return c.json(result);
+  },
+);
 
 // ── GET /branding — fetch bot branding ─────────────────────────
 telegramRoute.get('/branding', orgContext, async (c) => {
