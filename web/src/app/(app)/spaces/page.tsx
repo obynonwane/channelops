@@ -1,7 +1,7 @@
 'use client';
 
 import { Suspense, useCallback, useEffect, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { auth, spaces as api, type Space } from '../../../lib/api';
 import { SpaceStrip } from '../../../components/SpaceStrip';
@@ -72,9 +72,12 @@ function SpaceActions({
 
 function OpenFormWhenAsked({ onOpen }: { onOpen: () => void }) {
   const wanted = useSearchParams().get('new') === '1';
+  const router = useRouter();
   useEffect(() => {
-    if (wanted) onOpen();
-  }, [wanted, onOpen]);
+    if (!wanted) return;
+    onOpen();
+    router.replace('/spaces');
+  }, [wanted, onOpen, router]);
   return null;
 }
 

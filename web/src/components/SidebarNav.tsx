@@ -615,11 +615,11 @@ export function SidebarNav({ onClose }: { onClose?: () => void }) {
         </Link>
       </div>
 
-      <SpaceSwitcher orgRole={orgRole} />
+      <SpaceSwitcher orgRole={orgRole} {...(onClose ? { onNavigate: onClose } : {})} />
 
       {/* Primary nav */}
       <nav className="flex flex-col p-3 flex-1 overflow-y-auto" style={{ gap: 0 }}>
-        <span style={SECTION_LABEL_STYLE}>Workspace</span>
+        <span style={SECTION_LABEL_STYLE}>Main</span>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 1, marginBottom: 16 }}>
           {WORKSPACE_NAV.map((item) => (
             <NavLink key={item.href} item={item} {...(onClose ? { onClose } : {})} />

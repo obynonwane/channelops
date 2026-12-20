@@ -8,7 +8,11 @@ let ctx: { activeSpace: unknown; joinedSpaces: unknown[] };
 
 vi.mock('../lib/api', () => ({ spaces: { leave: (...a: unknown[]) => leave(...a) } }));
 vi.mock('next/link', () => ({
-  default: ({ children, href }: { children: React.ReactNode; href: string }) => <a href={href}>{children}</a>,
+  default: ({ children, href, onClick }: { children: React.ReactNode; href: string; onClick?: () => void }) => (
+    <a href={href} onClick={onClick}>
+      {children}
+    </a>
+  ),
 }));
 vi.mock('../contexts/SpaceContext', () => ({
   useSpace: () => ({ ...ctx, setActiveSpaceId, refresh }),

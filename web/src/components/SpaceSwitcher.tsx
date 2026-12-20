@@ -67,16 +67,22 @@ function LeaveSpace({ id, name, onDone }: { id: string; name: string; onDone: ()
   );
 }
 
-export function SpaceSwitcher({ orgRole }: { orgRole: string | null | undefined }) {
+export function SpaceSwitcher({
+  orgRole,
+  onNavigate,
+}: {
+  orgRole: string | null | undefined;
+  onNavigate?: () => void;
+}) {
   const { activeSpace, joinedSpaces, setActiveSpaceId } = useSpace();
   const [open, setOpen] = useState(false);
   const [leaving, setLeaving] = useState(false);
-  if (!activeSpace) return null;
-
   const close = () => {
     setOpen(false);
     setLeaving(false);
+    onNavigate?.();
   };
+  const label = activeSpace?.name ?? 'Choose a Space';
 
   return (
     <div
@@ -95,10 +101,8 @@ export function SpaceSwitcher({ orgRole }: { orgRole: string | null | undefined 
           fontWeight: 600,
         }}
       >
-        <SpaceTile name={activeSpace.name} size={22} />
-        <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          {activeSpace.name}
-        </span>
+        <SpaceTile name={label} size={22} />
+        <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</span>
         <span aria-hidden="true">▾</span>
       </button>
       {open && (
@@ -122,8 +126,8 @@ export function SpaceSwitcher({ orgRole }: { orgRole: string | null | undefined 
               key={s.id}
               type="button"
               role="menuitem"
-              aria-current={s.id === activeSpace.id ? 'true' : undefined}
-              style={{ ...ITEM, fontWeight: s.id === activeSpace.id ? 700 : 400 }}
+              aria-current={s.id === activeSpace?.id ? 'true' : undefined}
+              style={{ ...ITEM, fontWeight: s.id === activeSpace?.id ? 700 : 400 }}
               onClick={() => {
                 setActiveSpaceId(s.id);
                 close();
@@ -142,13 +146,15 @@ export function SpaceSwitcher({ orgRole }: { orgRole: string | null | undefined 
               Create a Space
             </Link>
           )}
-          {leaving ? (
-            <LeaveSpace id={activeSpace.id} name={activeSpace.name} onDone={close} />
-          ) : (
-            <button type="button" style={ITEM} onClick={() => setLeaving(true)}>
-              Leave this Space
-            </button>
-          )}
+          {activeSpace &&
+            joinedSpaces.length > 1 &&
+            (leaving ? (
+              <LeaveSpace id={activeSpace.id} name={activeSpace.name} onDone={close} />
+            ) : (
+              <button type="button" style={ITEM} onClick={() => setLeaving(true)}>
+                Leave this Space
+              </button>
+            ))}
         </div>
       )}
     </div>
