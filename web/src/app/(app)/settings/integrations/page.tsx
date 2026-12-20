@@ -319,6 +319,16 @@ export default function IntegrationsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [justConnectedId]);
 
+  async function removeSlackChannel(connectionId: string, channelId: string): Promise<string> {
+    const { botLeft } = await connectors.slack.removeChannel(connectionId, channelId);
+    const message = botLeft
+      ? 'Removed. ChannelOps left the channel.'
+      : 'Removed here. Slack would not let ChannelOps leave, so remove the app from that channel in Slack.';
+    setSlackNotice(message);
+    refreshConnections();
+    return message;
+  }
+
   async function disconnectSlack(id: string) {
     try {
       const result = await connectors.slack.disconnect(id);
@@ -715,6 +725,7 @@ export default function IntegrationsPage() {
           connectHref={`${API_URL}/api/connectors/slack/install${withSpace}`}
           onSync={openSlackPicker}
           syncLabel="Choose channels"
+          removeChannel={removeSlackChannel}
           onDisconnect={disconnectSlack}
           syncing={syncing}
           syncMsg={syncMsg}
@@ -2570,6 +2581,7 @@ type PlatformCardProps = {
   onSync: (id: string) => void;
   syncing: string | null;
   syncLabel?: string;
+  removeChannel?: (connectionId: string, channelId: string) => Promise<string>;
   syncMsg: Record<string, string>;
   scopeChecks?: Record<string, { reauth: SlackReauth | null }>;
   onDisconnect?: (id: string) => Promise<unknown>;
@@ -2647,6 +2659,7 @@ function PlatformCard({
   onSync,
   syncing,
   syncLabel,
+  removeChannel,
   syncMsg,
   scopeChecks,
   onDisconnect,
@@ -2744,6 +2757,7 @@ function PlatformCard({
                   <ConnectionChannels
                     channels={conn.channels}
                     emptyHint={`No channels yet. Use ${syncLabel ?? 'Sync channels'}.`}
+                    {...(removeChannel && { onRemove: (channelId: string) => removeChannel(conn.id, channelId) })}
                   />
                 )}
               </div>

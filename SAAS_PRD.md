@@ -656,7 +656,10 @@ Environment: ● Production
 ```
 
 - Token stored in Secrets Manager — customer never sees it
-- Bot auto-invited to selected channels
+- Bot joins only the channels the customer ticks, never the whole workspace
+- Connecting a workspace that is already connected refreshes the existing connection (no second entry)
+- "Choose channels" on the Slack card reopens the picker, with the channels already added ticked
+- "Remove" on a channel stops sends to it and has the bot leave when Slack allows; past deliveries stay in the history
 - Auto-tagger runs async on import — customer can send while it processes
 - Channel picker has search/filter (required for 50+ channel workspaces)
 
