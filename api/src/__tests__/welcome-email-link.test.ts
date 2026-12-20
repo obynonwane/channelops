@@ -78,6 +78,6 @@ describe('welcome email link', () => {
   });
 
   it('the plain-text version links to the dashboard too', () => {
-    expect(mail.text).toContain(`${WEB_URL}/dashboard`);
+    expect(mail.text).toContain(`Open the dashboard at ${WEB_URL}/dashboard\n`);
   });
 });
