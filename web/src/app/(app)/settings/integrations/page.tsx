@@ -175,7 +175,7 @@ export default function IntegrationsPage() {
   // Slack channel picker (shown after OAuth callback)
   const [slackPickerConn, setSlackPickerConn] = useState<string | null>(null);
   const [slackPickerChannels, setSlackPickerChannels] = useState<
-    Array<{ id: string; name: string; is_member: boolean; is_private: boolean; is_ext_shared: boolean }>
+    Array<{ id: string; name: string; is_member: boolean; is_private: boolean; is_ext_shared: boolean; added: boolean }>
   >([]);
   const [slackPickerSelected, setSlackPickerSelected] = useState<Set<string>>(new Set());
   const [slackPickerLoading, setSlackPickerLoading] = useState(false);
@@ -293,19 +293,29 @@ export default function IntegrationsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [justConnectedId]);
 
-  // After Slack OAuth callback — open channel picker instead of auto-syncing
+  function openSlackPicker(id: string) {
+    setSlackPickerConn(id);
+    setSlackPickerLoading(true);
+    setSlackPickerMsg('');
+    setSlackPickerChannels([]);
+    setSlackPickerSelected(new Set());
+    fetch(`${API_URL}/api/connectors/slack/connections/${id}/channels`, { credentials: 'include' })
+      .then(async (r) => ({ ok: r.ok, body: (await r.json()) as { channels?: typeof slackPickerChannels } }))
+      .then(({ ok, body }) => {
+        if (!ok || !Array.isArray(body.channels)) throw new Error('Could not load the channels. Try again.');
+        setSlackPickerChannels(body.channels);
+        setSlackPickerSelected(new Set(body.channels.filter((c) => c.added).map((c) => c.id)));
+      })
+      .catch(() => setSlackPickerMsg('Could not load the channels. Try again.'))
+      .finally(() => setSlackPickerLoading(false));
+  }
+
   useEffect(() => {
     if (!justConnectedId || justConnected !== 'slack') return;
-    setSlackPickerConn(justConnectedId);
-    setSlackPickerLoading(true);
-    fetch(`${API_URL}/api/connectors/slack/connections/${justConnectedId}/channels`, { credentials: 'include' })
-      .then((r) => r.json() as Promise<{ channels: typeof slackPickerChannels }>)
-      .then((d) => {
-        setSlackPickerChannels(d.channels);
-        setSlackPickerSelected(new Set(d.channels.filter((c) => c.is_member).map((c) => c.id)));
-      })
-      .catch(() => {})
-      .finally(() => setSlackPickerLoading(false));
+    if (params.get('already') === '1') {
+      setSlackNotice('This Slack workspace was already connected. Its access has been refreshed.');
+    }
+    openSlackPicker(justConnectedId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [justConnectedId]);
 
@@ -703,7 +713,8 @@ export default function IntegrationsPage() {
           desc="Connect a workspace. One OAuth install, every channel."
           connections={slackConns}
           connectHref={`${API_URL}/api/connectors/slack/install${withSpace}`}
-          onSync={(id) => handleSync('slack', id)}
+          onSync={openSlackPicker}
+          syncLabel="Choose channels"
           onDisconnect={disconnectSlack}
           syncing={syncing}
           syncMsg={syncMsg}
@@ -2558,6 +2569,7 @@ type PlatformCardProps = {
   connectHref: string;
   onSync: (id: string) => void;
   syncing: string | null;
+  syncLabel?: string;
   syncMsg: Record<string, string>;
   scopeChecks?: Record<string, { reauth: SlackReauth | null }>;
   onDisconnect?: (id: string) => Promise<unknown>;
@@ -2634,6 +2646,7 @@ function PlatformCard({
   connectHref,
   onSync,
   syncing,
+  syncLabel,
   syncMsg,
   scopeChecks,
   onDisconnect,
@@ -2687,7 +2700,7 @@ function PlatformCard({
                       disabled={syncing === conn.id}
                       className="text-xs px-2.5 py-1 rounded border border-slate-300 text-slate-700 hover:bg-slate-100 transition-colors disabled:opacity-40"
                     >
-                      {syncing === conn.id ? 'Syncing…' : 'Sync channels'}
+                      {syncing === conn.id ? 'Syncing…' : (syncLabel ?? 'Sync channels')}
                     </button>
                   )}
                   {onDisconnect && <DisconnectControl onDisconnect={onDisconnect} connectionId={conn.id} />}
@@ -2728,7 +2741,10 @@ function PlatformCard({
                   </div>
                 )}
                 {conn.channels && (
-                  <ConnectionChannels channels={conn.channels} emptyHint="No channels yet. Use Sync channels." />
+                  <ConnectionChannels
+                    channels={conn.channels}
+                    emptyHint={`No channels yet. Use ${syncLabel ?? 'Sync channels'}.`}
+                  />
                 )}
               </div>
             );

@@ -1,4 +1,4 @@
-import { eq, and, ne, inArray, sql } from 'drizzle-orm';
+import { eq, and, ne, asc, inArray, sql } from 'drizzle-orm';
 import { platformConnections, channels, channelHealth } from '../db/index.js';
 import type { Db } from '../db/index.js';
 import type { Platform } from '../types/index.js';
@@ -17,6 +17,33 @@ export type NewPlatformConnection = {
 export async function createPlatformConnection(db: Db, data: NewPlatformConnection) {
   const [row] = await db.insert(platformConnections).values(data).returning();
   if (!row) throw new Error('insert returned no rows');
+  return row;
+}
+
+export async function findSlackConnectionByTeam(db: Db, orgId: string, teamId: string) {
+  return db.query.platformConnections.findFirst({
+    where: and(
+      eq(platformConnections.orgId, orgId),
+      eq(platformConnections.platform, 'slack'),
+      IN_USE,
+      sql`${platformConnections.meta}->>'teamId' = ${teamId}`,
+    ),
+    orderBy: asc(platformConnections.createdAt),
+  });
+}
+
+export async function refreshPlatformConnection(
+  db: Db,
+  id: string,
+  orgId: string,
+  patch: { meta: Record<string, unknown>; name: string; status: string },
+) {
+  const [row] = await db
+    .update(platformConnections)
+    .set(patch)
+    .where(and(eq(platformConnections.id, id), eq(platformConnections.orgId, orgId)))
+    .returning();
+  if (!row) throw new Error('connection not found');
   return row;
 }
 

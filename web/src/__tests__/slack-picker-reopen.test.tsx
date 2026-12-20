@@ -1,0 +1,38 @@
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+
+vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams('connected=slack&id=c1&already=1'),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  usePathname: () => '/settings/integrations',
+}));
+vi.mock('next/link', () => ({
+  default: ({ children, href }: { children: React.ReactNode; href: string }) => <a href={href}>{children}</a>,
+}));
+vi.mock('../contexts/SpaceContext', () => ({ useSpace: () => ({ activeSpaceId: null }) }));
+
+const slackChannels = [
+  { id: 'C1', name: 'general', is_member: true, is_private: false, is_ext_shared: false, added: true },
+  { id: 'C2', name: 'random', is_member: true, is_private: false, is_ext_shared: false, added: false },
+];
+
+vi.stubGlobal(
+  'fetch',
+  vi.fn(async (url: string) => {
+    const body = url.endsWith('/slack/connections/c1/channels')
+      ? { channels: slackChannels }
+      : { connections: [], channels: [], groups: [], request: null };
+    return { ok: true, status: 200, json: async () => body, text: async () => '' };
+  }),
+);
+
+import IntegrationsPage from '../app/(app)/settings/integrations/page';
+
+describe('Slack connect, second time', () => {
+  it('says the workspace was already connected and ticks only the channels already added', async () => {
+    render(<IntegrationsPage />);
+    await screen.findByText('This Slack workspace was already connected. Its access has been refreshed.');
+    await waitFor(() => expect(screen.getByText('Import 1 channel')).toBeTruthy());
+    expect(screen.getByText('#general')).toBeTruthy();
+  });
+});

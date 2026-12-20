@@ -132,6 +132,14 @@ export async function getChannelsByOrg(db: Db, orgId: string) {
   return rows.map(({ channel, ...health }) => ({ ...channel, ...withHealth(health) }));
 }
 
+export async function listChannelExternalIdsOfConnection(db: Db, orgId: string, connectionId: string) {
+  const rows = await db
+    .select({ externalId: channels.externalId })
+    .from(channels)
+    .where(and(eq(channels.orgId, orgId), eq(channels.platformConnectionId, connectionId)));
+  return rows.map((r) => r.externalId);
+}
+
 export async function upsertChannelHealth(db: Db, channelId: string, status: string) {
   await db
     .insert(channelHealth)

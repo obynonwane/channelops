@@ -6,8 +6,10 @@
 import { WebClient } from '@slack/web-api';
 import {
   createPlatformConnection,
+  findSlackConnectionByTeam,
   getPlatformConnection,
   listSlackConnectionsForTeamAcrossOrgs,
+  refreshPlatformConnection,
   updatePlatformConnectionMeta,
 } from '../repositories/platform-connections.js';
 import { disconnectConnection } from './connection-disconnect.js';
@@ -43,7 +45,11 @@ export function buildSlackInstallUrl(state: string, extraScopes?: string[]): str
   return `https://slack.com/oauth/v2/authorize?${params.toString()}`;
 }
 
-export async function exchangeSlackCode(db: Db, code: string, orgId: string): Promise<{ connectionId: string }> {
+export async function exchangeSlackCode(
+  db: Db,
+  code: string,
+  orgId: string,
+): Promise<{ connectionId: string; already: boolean }> {
   const res = await fetch('https://slack.com/api/oauth.v2.access', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -69,22 +75,35 @@ export async function exchangeSlackCode(db: Db, code: string, orgId: string): Pr
     .split(',')
     .filter(Boolean);
 
+  const meta = {
+    teamId,
+    teamName,
+    botUserId,
+    grantedScopes,
+    // Token is encrypted at rest.
+    token: encryptSecret(accessToken),
+  };
+
+  const existing = teamId ? await findSlackConnectionByTeam(db, orgId, teamId) : undefined;
+  if (existing) {
+    const kept = (existing.meta as Record<string, unknown> | null) ?? {};
+    await refreshPlatformConnection(db, existing.id, orgId, {
+      meta: { ...kept, ...meta },
+      name: teamName,
+      status: 'active',
+    });
+    return { connectionId: existing.id, already: true };
+  }
+
   const connection = await createPlatformConnection(db, {
     orgId,
     platform: 'slack',
     name: teamName,
     status: 'active',
-    meta: {
-      teamId,
-      teamName,
-      botUserId,
-      grantedScopes,
-      // Token is encrypted at rest.
-      token: encryptSecret(accessToken),
-    },
+    meta,
   });
 
-  return { connectionId: connection.id };
+  return { connectionId: connection.id, already: false };
 }
 
 /** List channels in a Slack workspace without writing to DB (for the selection UI). */
@@ -136,7 +155,7 @@ export async function syncSlackChannels(
   connectionId: string,
   orgId: string,
   encryptedToken: string,
-  options?: { channelIds?: string[]; limit?: number },
+  options?: { channelIds?: string[]; limit?: number; join?: boolean },
 ): Promise<{ imported: number; skipped: number }> {
   const token = decryptSecret(encryptedToken);
   const client = new WebClient(token);
@@ -144,7 +163,7 @@ export async function syncSlackChannels(
   let cursor: string | undefined;
   let imported = 0;
   let skipped = 0;
-  let joinBlocked = false;
+  let joinBlocked = options?.join === false;
   const importedIds: string[] = [];
   const max = options?.limit ?? Infinity;
   const filter = options?.channelIds ? new Set(options.channelIds) : null;
