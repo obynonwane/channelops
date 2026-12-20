@@ -45,10 +45,12 @@ const call = async (path: string, init: RequestInit = {}): Promise<Response> =>
     }),
   );
 
-const status = async (spaceId?: string): Promise<{ channelConnected: boolean; hasChannels: boolean }> => {
+const status = async (
+  spaceId?: string,
+): Promise<{ channelConnected: boolean; hasChannels: boolean; complete: boolean }> => {
   const res = await call(`/api/onboarding/status${spaceId ? `?spaceId=${spaceId}` : ''}`);
   expect(res.status).toBe(200);
-  return (await res.json()) as { channelConnected: boolean; hasChannels: boolean };
+  return (await res.json()) as { channelConnected: boolean; hasChannels: boolean; complete: boolean };
 };
 
 async function signUp(): Promise<void> {
@@ -145,6 +147,22 @@ describe('GET /api/onboarding/status with a space', () => {
     expect((await status(spaceB)).channelConnected).toBe(true);
     expect((await status(spaceA)).channelConnected).toBe(false);
     expect((await status(spaceA)).hasChannels).toBe(true);
+  });
+
+  it('keeps setup complete for the whole organisation whichever space is asked about', async () => {
+    const db = getDb();
+    await db.insert(users).values({ email: `mate-${Date.now()}@example.com`, name: 'Mate', orgId });
+    await db.insert(channels).values({
+      orgId,
+      platformConnectionId: connectionId,
+      platform: 'telegram',
+      externalId: `t-${Date.now()}`,
+      name: 'Test one',
+      env: 'test',
+    });
+    expect((await status()).complete).toBe(true);
+    expect((await status(spaceB)).complete).toBe(true);
+    expect((await status(spaceA)).complete).toBe(true);
   });
 
   it('refuses a space the caller does not belong to, or one that does not exist', async () => {
