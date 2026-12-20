@@ -1,5 +1,5 @@
-import { eq, and, inArray, sql } from 'drizzle-orm';
-import { channels, channelHealth, channelSpaceAssignments } from '../db/index.js';
+import { eq, and, asc, inArray, notExists, sql } from 'drizzle-orm';
+import { channels, channelHealth, channelSpaceAssignments, spaces } from '../db/index.js';
 import type { Db } from '../db/index.js';
 import type { Platform, ChannelEnv } from '../types/index.js';
 
@@ -57,7 +57,43 @@ export async function channelHasSpaceAssignment(db: Db, channelId: string): Prom
   return rows.length > 0;
 }
 
+/**
+ * A channel connected without naming a Space belongs to the organisation's first Space. Connectors do not pick a Space, so
+ * the assignment is made when that Space's channels are listed; this also repairs channels connected before this rule.
+ */
+async function assignLooseChannelsToFirstSpace(db: Db, orgId: string, spaceId: string): Promise<void> {
+  const [first] = await db
+    .select({ id: spaces.id, createdBy: spaces.createdBy })
+    .from(spaces)
+    .where(and(eq(spaces.orgId, orgId), eq(spaces.status, 'active')))
+    .orderBy(asc(spaces.createdAt))
+    .limit(1);
+  if (!first || first.id !== spaceId) return;
+
+  const loose = await db
+    .select({ id: channels.id })
+    .from(channels)
+    .where(
+      and(
+        eq(channels.orgId, orgId),
+        notExists(
+          db
+            .select({ one: sql`1` })
+            .from(channelSpaceAssignments)
+            .where(eq(channelSpaceAssignments.channelId, channels.id)),
+        ),
+      ),
+    );
+  if (loose.length === 0) return;
+
+  await db
+    .insert(channelSpaceAssignments)
+    .values(loose.map((c) => ({ channelId: c.id, spaceId: first.id, assignedBy: first.createdBy })))
+    .onConflictDoNothing();
+}
+
 export async function getChannelsBySpace(db: Db, spaceId: string, orgId: string, env?: ChannelEnv) {
+  await assignLooseChannelsToFirstSpace(db, orgId, spaceId);
   const conditions = [
     eq(channelSpaceAssignments.spaceId, spaceId),
     eq(channels.orgId, orgId),
