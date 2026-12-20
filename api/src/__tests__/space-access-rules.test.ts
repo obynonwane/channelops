@@ -50,7 +50,15 @@ const orgOwner: Actor = { name: 'the org owner', orgRole: 'org_owner' };
 function as(actor: Actor) {
   ctx.orgRole = actor.orgRole;
   q.spaceMembers.findFirst.mockImplementation(async () => (actor.spaceRole ? { role: actor.spaceRole } : undefined));
+  q.spaceMembers.findMany.mockImplementation(async () => (actor.spaceRole ? [membership(actor.spaceRole, 's-1')] : []));
 }
+
+/** One row of the caller's memberships, shaped for both the membership list and the Spaces-with-roles list. */
+const membership = (role: string, spaceId: string) => ({
+  spaceId,
+  role,
+  space: { id: spaceId, orgId: 'org-1', status: 'active' },
+});
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -142,16 +150,21 @@ describe('archiving through the update call', () => {
 });
 
 describe('who may create a space', () => {
-  it.each([...members, spaceAdmin])('$name may NOT', async (actor) => {
+  it.each(members.filter((m) => m.spaceRole !== 'space_operator'))('$name may NOT', async (actor) => {
     as(actor);
-    expect((await send('POST', '', { name: 'New' })).status).toBe(403);
+    const res = await send('POST', '', { name: 'New' });
+    expect(res.status).toBe(403);
+    expect(((await res.json()) as { error: string }).error).toBe('You need to be able to send to create a Space.');
     expect(insert).not.toHaveBeenCalled();
   });
 
-  it.each([orgAdmin, orgOwner])('$name may', async (actor) => {
-    as(actor);
-    expect((await send('POST', '', { name: 'New' })).status).not.toBe(403);
-  });
+  it.each([...members.filter((m) => m.spaceRole === 'space_operator'), spaceAdmin, orgAdmin, orgOwner])(
+    '$name may',
+    async (actor) => {
+      as(actor);
+      expect((await send('POST', '', { name: 'New' })).status).not.toBe(403);
+    },
+  );
 });
 
 describe('joining and leaving', () => {
@@ -192,9 +205,20 @@ describe('joining and leaving', () => {
     expect((await send('POST', '/s-9/join')).status).toBe(404);
   });
 
-  it('lets any member leave a space', async () => {
+  it('lets a member of two spaces leave one', async () => {
     as(members[1]!);
+    q.spaceMembers.findMany.mockResolvedValue([membership('space_viewer', 's-1'), membership('space_viewer', 's-2')]);
     expect((await send('POST', '/s-1/leave')).status).toBe(200);
     expect(del).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not let a member leave their only space', async () => {
+    as(members[1]!);
+    const res = await send('POST', '/s-1/leave');
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as { error: string }).error).toBe(
+      'You need to be in at least one Space. Join another first.',
+    );
+    expect(del).not.toHaveBeenCalled();
   });
 });
