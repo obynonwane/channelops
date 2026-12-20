@@ -194,6 +194,25 @@ export async function assignUnplacedChannelsOfConnection(
     .onConflictDoNothing();
 }
 
+export async function getUnplacedChannels(db: Db, orgId: string) {
+  const rows = await db
+    .select({ channel: channels, ...healthColumns() })
+    .from(channels)
+    .leftJoin(channelHealth, eq(channelHealth.channelId, channels.id))
+    .where(
+      and(
+        eq(channels.orgId, orgId),
+        notExists(
+          db
+            .select({ one: sql`1` })
+            .from(channelSpaceAssignments)
+            .where(eq(channelSpaceAssignments.channelId, channels.id)),
+        ),
+      ),
+    );
+  return rows.map(({ channel, ...health }) => ({ ...channel, ...withHealth(health) }));
+}
+
 export async function countChannelsInSpaceByEnv(db: Db, orgId: string, spaceId: string, env: ChannelEnv) {
   await assignLooseChannelsToOnlySpace(db, orgId, spaceId);
   const [row] = await db

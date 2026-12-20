@@ -10,6 +10,7 @@ import {
   getChannel,
   getChannelSpaceAssignment,
   getChannelsByOrg,
+  getUnplacedChannels,
   getChannelsBySpace,
   removeChannelSpaceAssignment,
   resetChannelCircuit,
@@ -34,6 +35,12 @@ channelsRoute.get('/', async (c) => {
 
   const rows = spaceId ? await getChannelsBySpace(db, spaceId, orgId) : await getChannelsByOrg(db, orgId);
 
+  return c.json({ channels: rows });
+});
+
+// Channels that are in no space, so the person can put them in one.
+channelsRoute.get('/unplaced', async (c) => {
+  const rows = await getUnplacedChannels(getDb(), c.get('orgId'));
   return c.json({ channels: rows });
 });
 
