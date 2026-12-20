@@ -1,4 +1,4 @@
-import { and, count, eq, gte, sql } from 'drizzle-orm';
+import { and, count, eq, gte, isNull, sql } from 'drizzle-orm';
 import { channelHealth, channels, frequencyLog, partnerPortalTokens, partners } from '../db/index.js';
 import type { Db } from '../db/index.js';
 
@@ -36,7 +36,7 @@ export async function listPartnersWithChannelCount(db: Db, orgId: string, spaceI
       channelCount: sql<number>`count(${channels.id})::int`,
     })
     .from(partners)
-    .leftJoin(channels, eq(channels.partnerId, partners.id))
+    .leftJoin(channels, and(eq(channels.partnerId, partners.id), isNull(channels.removedAt)))
     .where(and(...conditions))
     .groupBy(partners.id)
     .orderBy(partners.name);
@@ -47,7 +47,9 @@ export async function getPartner(db: Db, orgId: string, id: string) {
 }
 
 export async function listPartnerChannels(db: Db, orgId: string, partnerId: string) {
-  return db.query.channels.findMany({ where: and(eq(channels.partnerId, partnerId), eq(channels.orgId, orgId)) });
+  return db.query.channels.findMany({
+    where: and(eq(channels.partnerId, partnerId), eq(channels.orgId, orgId), isNull(channels.removedAt)),
+  });
 }
 
 /** The partner's channels, each with its health; a channel nobody has checked yet reads connected. */
@@ -60,7 +62,7 @@ export async function listPartnerChannelsWithHealth(db: Db, orgId: string, partn
     })
     .from(channels)
     .leftJoin(channelHealth, eq(channelHealth.channelId, channels.id))
-    .where(and(eq(channels.partnerId, partnerId), eq(channels.orgId, orgId)))
+    .where(and(eq(channels.partnerId, partnerId), eq(channels.orgId, orgId), isNull(channels.removedAt)))
     .orderBy(channels.name);
   return rows.map(({ channel, healthStatus, disconnectedAt }) => ({
     ...channel,

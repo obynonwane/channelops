@@ -1,4 +1,4 @@
-import { eq, and, inArray, notExists, sql } from 'drizzle-orm';
+import { eq, and, inArray, isNull, notExists, sql } from 'drizzle-orm';
 import { channels, channelHealth, channelSpaceAssignments, spaces } from '../db/index.js';
 import type { Db } from '../db/index.js';
 import type { Platform, ChannelEnv } from '../types/index.js';
@@ -13,13 +13,16 @@ export type NewChannel = {
   partnerId?: string;
 };
 
+/** A channel the organisation removed keeps its row, for its delivery history, but is left out of every list and send. */
+export const channelInUse = isNull(channels.removedAt);
+
 export async function upsertChannel(db: Db, data: NewChannel) {
   const [row] = await db
     .insert(channels)
     .values(data)
     .onConflictDoUpdate({
       target: [channels.orgId, channels.platform, channels.externalId],
-      set: { name: data.name, platformConnectionId: data.platformConnectionId },
+      set: { name: data.name, platformConnectionId: data.platformConnectionId, removedAt: null },
     })
     .returning();
   if (!row) throw new Error('upsert returned no rows');
@@ -97,6 +100,7 @@ export async function getChannelsBySpace(db: Db, spaceId: string, orgId: string,
   const conditions = [
     eq(channelSpaceAssignments.spaceId, spaceId),
     eq(channels.orgId, orgId),
+    channelInUse,
     ...(env ? [eq(channels.env, env)] : []),
   ];
 
@@ -128,7 +132,7 @@ export async function getChannelsByOrg(db: Db, orgId: string) {
     .select({ channel: channels, ...healthColumns() })
     .from(channels)
     .leftJoin(channelHealth, eq(channelHealth.channelId, channels.id))
-    .where(eq(channels.orgId, orgId));
+    .where(and(eq(channels.orgId, orgId), channelInUse));
   return rows.map(({ channel, ...health }) => ({ ...channel, ...withHealth(health) }));
 }
 
@@ -136,7 +140,7 @@ export async function listChannelExternalIdsOfConnection(db: Db, orgId: string, 
   const rows = await db
     .select({ externalId: channels.externalId })
     .from(channels)
-    .where(and(eq(channels.orgId, orgId), eq(channels.platformConnectionId, connectionId)));
+    .where(and(eq(channels.orgId, orgId), eq(channels.platformConnectionId, connectionId), channelInUse));
   return rows.map((r) => r.externalId);
 }
 
@@ -161,7 +165,12 @@ export async function upsertChannelHealth(db: Db, channelId: string, status: str
  */
 export async function findMonitoredChannelsAcrossOrgs(db: Db, platform: Platform, externalId: string) {
   return db.query.channels.findMany({
-    where: and(eq(channels.platform, platform), eq(channels.externalId, externalId), eq(channels.monitor, true)),
+    where: and(
+      eq(channels.platform, platform),
+      eq(channels.externalId, externalId),
+      eq(channels.monitor, true),
+      channelInUse,
+    ),
     columns: { id: true, orgId: true, platformConnectionId: true },
   });
 }
@@ -170,7 +179,7 @@ export async function countChannelsByEnv(db: Db, orgId: string, env: ChannelEnv)
   const [row] = await db
     .select({ n: sql<number>`count(*)::int` })
     .from(channels)
-    .where(and(eq(channels.orgId, orgId), eq(channels.env, env)));
+    .where(and(eq(channels.orgId, orgId), eq(channels.env, env), channelInUse));
   return row?.n ?? 0;
 }
 
@@ -213,6 +222,7 @@ export async function getUnplacedChannels(db: Db, orgId: string) {
     .where(
       and(
         eq(channels.orgId, orgId),
+        channelInUse,
         notExists(
           db
             .select({ one: sql`1` })
@@ -230,12 +240,18 @@ export async function countChannelsInSpaceByEnv(db: Db, orgId: string, spaceId: 
     .select({ n: sql<number>`count(*)::int` })
     .from(channelSpaceAssignments)
     .innerJoin(channels, eq(channelSpaceAssignments.channelId, channels.id))
-    .where(and(eq(channelSpaceAssignments.spaceId, spaceId), eq(channels.orgId, orgId), eq(channels.env, env)));
+    .where(
+      and(eq(channelSpaceAssignments.spaceId, spaceId), eq(channels.orgId, orgId), eq(channels.env, env), channelInUse),
+    );
   return row?.n ?? 0;
 }
 
 export async function orgHasChannels(db: Db, orgId: string): Promise<boolean> {
-  const [row] = await db.select({ id: channels.id }).from(channels).where(eq(channels.orgId, orgId)).limit(1);
+  const [row] = await db
+    .select({ id: channels.id })
+    .from(channels)
+    .where(and(eq(channels.orgId, orgId), channelInUse))
+    .limit(1);
   return row !== undefined;
 }
 
@@ -252,7 +268,7 @@ export async function listLiveChannelExternalIds(db: Db, orgId: string, platform
   return db
     .select({ externalId: channels.externalId })
     .from(channels)
-    .where(and(eq(channels.orgId, orgId), eq(channels.platform, platform), eq(channels.env, 'live')));
+    .where(and(eq(channels.orgId, orgId), eq(channels.platform, platform), eq(channels.env, 'live'), channelInUse));
 }
 
 /** How many of these channel ids belong to the organisation. */
@@ -261,7 +277,7 @@ export async function countOrgChannelsAmong(db: Db, orgId: string, ids: string[]
   const [row] = await db
     .select({ n: sql<number>`count(*)::int` })
     .from(channels)
-    .where(and(eq(channels.orgId, orgId), inArray(channels.id, ids)));
+    .where(and(eq(channels.orgId, orgId), inArray(channels.id, ids), channelInUse));
   return row?.n ?? 0;
 }
 
@@ -283,6 +299,13 @@ export async function updateChannel(
     .where(and(eq(channels.id, id), eq(channels.orgId, orgId)))
     .returning();
   return updated;
+}
+
+export async function markChannelRemoved(db: Db, orgId: string, id: string) {
+  await db
+    .update(channels)
+    .set({ removedAt: new Date() })
+    .where(and(eq(channels.id, id), eq(channels.orgId, orgId)));
 }
 
 export async function deleteChannel(db: Db, orgId: string, id: string) {
@@ -373,14 +396,14 @@ export async function listChannelSummariesByConnection(db: Db, orgId: string, pl
     })
     .from(channels)
     .leftJoin(channelHealth, eq(channelHealth.channelId, channels.id))
-    .where(and(eq(channels.orgId, orgId), eq(channels.platformConnectionId, platformConnectionId)));
+    .where(and(eq(channels.orgId, orgId), eq(channels.platformConnectionId, platformConnectionId), channelInUse));
   return rows.map(withHealth);
 }
 
 /** Cross-organisation: every channel on the platform with this external id. */
 export async function listChannelsOnPlatformAcrossOrgs(db: Db, platform: Platform, externalId: string) {
   return db.query.channels.findMany({
-    where: and(eq(channels.platform, platform), eq(channels.externalId, externalId)),
+    where: and(eq(channels.platform, platform), eq(channels.externalId, externalId), channelInUse),
     columns: { id: true, platformConnectionId: true, partnerId: true },
   });
 }
@@ -407,7 +430,10 @@ export async function isChannelDisconnected(db: Db, channelId: string): Promise<
 /** Cross-organisation: the ids of every channel on these connections. Used only to queue health checks. */
 export async function listChannelIdsForConnectionsAcrossOrgs(db: Db, connectionIds: string[]) {
   if (connectionIds.length === 0) return [];
-  return db.select({ id: channels.id }).from(channels).where(inArray(channels.platformConnectionId, connectionIds));
+  return db
+    .select({ id: channels.id })
+    .from(channels)
+    .where(and(inArray(channels.platformConnectionId, connectionIds), channelInUse));
 }
 
 /** Which of these channels are paused by their circuit breaker until an operator resets it. */
