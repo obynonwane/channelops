@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { generateOAuthState, readOAuthStateSpace, verifyOAuthState } from '../lib/oauth-state.js';
+import { generateOAuthState, verifyOAuthState } from '../lib/oauth-state.js';
+import { readOAuthStateSpace } from '../lib/oauth-state-space.js';
 
 const USER = '5a3f6a60-1111-4222-8333-444455556666';
 const SPACE = '9b1d2c30-aaaa-4bbb-8ccc-ddddeeeeffff';
