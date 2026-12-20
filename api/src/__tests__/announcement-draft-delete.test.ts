@@ -3,7 +3,7 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { announcements } from '../db/index.js';
+import { announcements, auditLog } from '../db/index.js';
 import { addTestMember, removeTestOrg, signUpTestOrg, type TestMember, type TestOrg } from './helpers/test-org.js';
 
 vi.mock('../queues.js', () => ({
@@ -31,7 +31,10 @@ beforeAll(async () => {
 }, 60_000);
 
 afterAll(async () => {
-  for (const member of Object.values(members)) await member.remove();
+  for (const member of Object.values(members)) {
+    await getDb().delete(auditLog).where(eq(auditLog.actorId, member.userId));
+    await member.remove();
+  }
   await removeTestOrg(other);
   await removeTestOrg(org);
 });
