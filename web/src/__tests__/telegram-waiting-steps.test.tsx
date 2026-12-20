@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 
 import { TelegramWaitingSteps } from '../app/(app)/settings/integrations/telegram-waiting-steps';
 
@@ -78,5 +78,44 @@ describe('TelegramWaitingSteps', () => {
     fireEvent.click(screen.getByRole('button', { name: /Retry/ }));
     expect(onCancel).toHaveBeenCalledTimes(1);
     expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('says the code lasts 24 hours, not that it works once', () => {
+    renderSteps({ showHelp: true });
+    expect(screen.getByText(/lasts 24 hours/)).toBeTruthy();
+    expect(screen.queryByText(/works once/)).toBeNull();
+  });
+
+  it('does not raise an error when the browser has no clipboard', () => {
+    Object.assign(navigator, { clipboard: undefined });
+    const errors: unknown[] = [];
+    const onError = (e: ErrorEvent) => {
+      errors.push(e.error);
+      e.preventDefault();
+    };
+    window.addEventListener('error', onError);
+    renderSteps();
+    fireEvent.click(screen.getByText('Copy'));
+    window.removeEventListener('error', onError);
+    expect(errors).toEqual([]);
+    expect(screen.queryByText('Copied')).toBeNull();
+  });
+
+  describe('Copied label', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it('goes back to Copy after a moment, so a second copy shows feedback', async () => {
+      renderSteps();
+      fireEvent.click(screen.getByText('Copy'));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(screen.getByText('Copied')).toBeTruthy();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2100);
+      });
+      expect(screen.getByText('Copy')).toBeTruthy();
+    });
   });
 });

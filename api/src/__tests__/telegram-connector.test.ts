@@ -194,7 +194,7 @@ describe('handleMyChatMember', () => {
     expect(getInviteSession(codeA)?.detectedChannelId).toBeUndefined();
     expect(getInviteSession(codeB)?.detectedChannelId).toBeUndefined();
     const sent = mockFetch.mock.calls.map((c) => String(c[1]?.body ?? '')).join(' ');
-    expect(sent).toContain('not linked yet');
+    expect(sent).toContain('a few seconds');
   });
 
   it('tells the group how to link it', async () => {
@@ -202,8 +202,10 @@ describe('handleMyChatMember', () => {
     await handleMyChatMember(mockDb, 'member', '-3002', 'Group');
     const sent = mockFetch.mock.calls.map((c) => String(c[1]?.body ?? '')).join(' ');
     expect(sent).toContain('Settings');
-    expect(sent).toContain('Add a Telegram group');
     expect(sent).toContain('/connect');
+    expect(sent).toContain('If you added it with the link');
+    expect(sent).not.toContain('Add a Telegram group');
+    expect(sent).not.toContain('not linked yet');
     expect(sent).not.toContain('invite link');
   });
 });
@@ -222,7 +224,9 @@ describe('handleConnectWithoutCode', () => {
     await handleConnectWithoutCode(mockDb, '-4001');
     const sent = mockFetch.mock.calls.map((c) => String(c[1]?.body ?? '')).join(' ');
     expect(sent).toContain('not linked yet');
-    expect(sent).toContain('Add a Telegram group');
+    expect(sent).toContain('Settings');
+    expect(sent).toContain('/connect');
+    expect(sent).not.toContain('Add a Telegram group');
     expect(sent).not.toContain('invite link');
   });
 });
