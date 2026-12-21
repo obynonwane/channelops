@@ -2,9 +2,11 @@ import { and, eq, ilike, isNull, or } from 'drizzle-orm';
 import { partnerNotRemoved } from '../lib/partner-visibility.js';
 import { announcements, channels, monitoredMessages, partners } from '../db/schema.js';
 import type { Db } from '../db/index.js';
+import type { SpaceScope } from '../lib/space-access.js';
+import { channelInScope } from './space-channels.js';
 
 /** Up to five matches each across the organisation's announcements, partners, channels and conversations. */
-export async function searchOrg(db: Db, orgId: string, q: string) {
+export async function searchOrg(db: Db, orgId: string, q: string, conversationScope: SpaceScope) {
   const [announcementResults, partnerResults, channelResults, conversationResults] = await Promise.all([
     db
       .select({
@@ -39,7 +41,13 @@ export async function searchOrg(db: Db, orgId: string, q: string) {
         classification: monitoredMessages.classification,
       })
       .from(monitoredMessages)
-      .where(and(eq(monitoredMessages.orgId, orgId), ilike(monitoredMessages.body, `%${q}%`)))
+      .where(
+        and(
+          eq(monitoredMessages.orgId, orgId),
+          channelInScope(db, monitoredMessages.channelId, conversationScope),
+          ilike(monitoredMessages.body, `%${q}%`),
+        ),
+      )
       .limit(5),
   ]);
   return { announcementResults, partnerResults, channelResults, conversationResults };

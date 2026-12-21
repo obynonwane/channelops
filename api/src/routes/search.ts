@@ -5,6 +5,7 @@ import { getDb } from '../database.js';
 import { orgContext } from '../middleware/org-context.js';
 import type { HonoEnv } from '../hono-types.js';
 import { searchOrg } from '../repositories/search.js';
+import { callerOf, resolveSpaceScope } from '../lib/space-access.js';
 export const searchRoute = new Hono<HonoEnv>();
 searchRoute.use(orgContext);
 
@@ -15,11 +16,18 @@ const searchSchema = z.object({
 
 searchRoute.get('/', zValidator('query', searchSchema), async (c) => {
   const orgId = c.get('orgId');
-  const { q } = c.req.valid('query');
+  const { q, spaceId } = c.req.valid('query');
   const db = getDb();
 
   try {
-    const { announcementResults, partnerResults, channelResults, conversationResults } = await searchOrg(db, orgId, q);
+    const scope = await resolveSpaceScope(db, { orgId, userId: c.get('userId'), orgRole: c.get('orgRole') }, spaceId);
+    if (scope === undefined) return c.json({ error: 'Space not found' }, 404);
+    const { announcementResults, partnerResults, channelResults, conversationResults } = await searchOrg(
+      db,
+      orgId,
+      q,
+      scope,
+    );
 
     return c.json({
       announcements: announcementResults,

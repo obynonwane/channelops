@@ -164,7 +164,7 @@ inboundWebhooksRoute.post('/resolve', async (c) => {
   }
 
   const db = getDb();
-  const existing = await getConversation(db, body.orgId, body.conversationId);
+  const existing = await getConversation(db, body.orgId, body.conversationId, null);
   if (!existing) return c.json({ error: 'Conversation not found' }, 404);
 
   await updateConversation(db, body.orgId, body.conversationId, { status: 'resolved', resolvedAt: new Date() });

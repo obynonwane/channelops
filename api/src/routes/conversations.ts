@@ -8,7 +8,8 @@ import { getConversation, listConversations, updateConversation } from '../repos
 import { getOrg } from '../repositories/orgs.js';
 import { orgContext } from '../middleware/org-context.js';
 import { dispatchReply } from '../services/reply-dispatcher.js';
-import { sendFailure } from '../services/can-send.js';
+import { assertCanSend, sendFailure } from '../services/can-send.js';
+import { callerOf, resolveSpaceScope, type Caller } from '../lib/space-access.js';
 import type { HonoEnv } from '../hono-types.js';
 import { aiMaxTokens, aiModel } from '../lib/ai-models.js';
 
@@ -23,6 +24,11 @@ export const conversationsRoute = new Hono<HonoEnv>();
 
 conversationsRoute.use(orgContext);
 
+async function visibleConversation(db: ReturnType<typeof getDb>, caller: Caller, id: string) {
+  const scope = await resolveSpaceScope(db, caller);
+  return scope === undefined ? undefined : getConversation(db, caller.orgId, id, scope);
+}
+
 const patchSchema = z.object({
   status: z.enum(['open', 'resolved', 'snoozed']).optional(),
   assigneeId: z.string().uuid().nullable().optional(),
@@ -35,12 +41,19 @@ const replySchema = z.object({
 
 conversationsRoute.get('/', async (c) => {
   const orgId = c.get('orgId');
-  const { status, type, held } = c.req.query() as { status?: string; type?: string; held?: string };
+  const { status, type, held, spaceId } = c.req.query() as {
+    status?: string;
+    type?: string;
+    held?: string;
+    spaceId?: string;
+  };
   const db = getDb();
 
   try {
+    const scope = await resolveSpaceScope(db, callerOf(c), spaceId);
+    if (scope === undefined) return c.json({ error: 'Space not found' }, 404);
     const isHeld = held === '1' || held === 'true';
-    const rows = await listConversations(db, orgId, { status, type, held: isHeld });
+    const rows = await listConversations(db, orgId, { status, type, held: isHeld, scope });
 
     return c.json({ conversations: rows, meta: { status: status ?? 'all', type: type ?? 'all', held: isHeld } });
   } catch {
@@ -54,7 +67,7 @@ conversationsRoute.get('/:id', async (c) => {
   const db = getDb();
 
   try {
-    const row = await getConversation(db, orgId, id);
+    const row = await visibleConversation(db, callerOf(c), id);
 
     if (!row) return c.json({ error: 'Conversation not found' }, 404);
     return c.json({ conversation: row });
@@ -69,7 +82,7 @@ conversationsRoute.patch('/:id', zValidator('json', patchSchema), async (c) => {
   const body = c.req.valid('json');
   const db = getDb();
 
-  const existing = await getConversation(db, orgId, id);
+  const existing = await visibleConversation(db, callerOf(c), id);
   if (!existing) return c.json({ error: 'Conversation not found' }, 404);
 
   const updated = await updateConversation(db, orgId, id, {
@@ -91,6 +104,8 @@ conversationsRoute.post('/:id/reply', zValidator('json', replySchema), async (c)
   const db = getDb();
 
   try {
+    await assertCanSend(db, orgId);
+    if (!(await visibleConversation(db, callerOf(c), id))) return c.json({ error: 'Conversation not found' }, 404);
     const result = await dispatchReply(db, id, orgId, message);
     return c.json({ sent: result.sent, platform: result.platform });
   } catch (err) {
@@ -111,7 +126,7 @@ conversationsRoute.post('/:id/reclassify', zValidator('json', reclassifySchema),
   const { classification, reason } = c.req.valid('json');
   const db = getDb();
 
-  const existing = await getConversation(db, orgId, id);
+  const existing = await visibleConversation(db, callerOf(c), id);
   if (!existing) return c.json({ error: 'Conversation not found' }, 404);
 
   const updated = await updateConversation(db, orgId, id, {
@@ -135,7 +150,7 @@ conversationsRoute.post('/:id/internal-note', zValidator('json', internalNoteSch
   const { note } = c.req.valid('json');
   const db = getDb();
 
-  const existing = await getConversation(db, orgId, id);
+  const existing = await visibleConversation(db, callerOf(c), id);
   if (!existing) return c.json({ error: 'Conversation not found' }, 404);
 
   const currentNotes =
@@ -157,7 +172,7 @@ conversationsRoute.post('/:id/suggest-reply', async (c) => {
   const db = getDb();
 
   try {
-    const conversation = await getConversation(db, orgId, id);
+    const conversation = await visibleConversation(db, callerOf(c), id);
     if (!conversation) return c.json({ error: 'Conversation not found' }, 404);
 
     const org = await getOrg(db, orgId);

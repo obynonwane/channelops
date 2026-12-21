@@ -1,6 +1,8 @@
-import { and, desc, eq, gte, lte } from 'drizzle-orm';
-import { slaBreaches, slaConfigs } from '../db/index.js';
+import { and, desc, eq, gte, inArray, lte } from 'drizzle-orm';
+import { monitoredMessages, slaBreaches, slaConfigs } from '../db/index.js';
 import type { Db } from '../db/index.js';
+import type { SpaceScope } from '../lib/space-access.js';
+import { channelInScope } from './space-channels.js';
 
 export type NewSlaConfig = Omit<typeof slaConfigs.$inferInsert, 'orgId'>;
 export type SlaConfigChanges = { [K in keyof NewSlaConfig]?: NewSlaConfig[K] | undefined };
@@ -37,9 +39,16 @@ export async function deleteSlaConfig(db: Db, orgId: string, id: string) {
 export async function listSlaBreaches(
   db: Db,
   orgId: string,
-  filter: { from?: Date; to?: Date; conversationId?: string },
+  filter: { from?: Date; to?: Date; conversationId?: string; scope: SpaceScope },
 ) {
   const conditions = [eq(slaBreaches.orgId, orgId)];
+  if (filter.scope) {
+    const visible = db
+      .select({ id: monitoredMessages.id })
+      .from(monitoredMessages)
+      .where(and(eq(monitoredMessages.orgId, orgId), channelInScope(db, monitoredMessages.channelId, filter.scope)));
+    conditions.push(inArray(slaBreaches.conversationId, visible));
+  }
   if (filter.from) conditions.push(gte(slaBreaches.breachedAt, filter.from));
   if (filter.to) conditions.push(lte(slaBreaches.breachedAt, filter.to));
   if (filter.conversationId) conditions.push(eq(slaBreaches.conversationId, filter.conversationId));
