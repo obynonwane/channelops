@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { analytics } from '../../../../lib/api';
-import { useSpace } from '../../../../contexts/SpaceContext';
+import { useAnalyticsScope } from '../scope';
 
 type DeliveryData = {
   byPlatform: { platform: string; sent: number; delivered: number; failed: number; rate: number }[];
@@ -47,13 +47,13 @@ function SkeletonTile() {
 }
 
 export default function DeliveryPage() {
-  const { activeSpaceId } = useSpace();
+  const { ready, spaceId } = useAnalyticsScope();
   const [data, setData] = useState<DeliveryData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [range, setRange] = useState<Range>('30d');
 
-  function load(r: Range, spaceId: string) {
+  function load(r: Range, spaceId: string | undefined) {
     setLoading(true);
     setError('');
     const days = RANGE_DAYS[r];
@@ -66,8 +66,8 @@ export default function DeliveryPage() {
   }
 
   useEffect(() => {
-    if (activeSpaceId) load(range, activeSpaceId);
-  }, [range, activeSpaceId]);
+    if (ready) load(range, spaceId);
+  }, [range, ready, spaceId]);
 
   const overallRate = data && data.totalSent > 0 ? Math.round((data.totalDelivered / data.totalSent) * 100) : 0;
 
@@ -138,7 +138,7 @@ export default function DeliveryPage() {
           <p style={{ fontSize: 14, color: '#dc2626', margin: '0 0 1rem' }}>{error}</p>
           <button
             onClick={() => {
-              if (activeSpaceId) load(range, activeSpaceId);
+              if (ready) load(range, spaceId);
             }}
             style={{
               background: '#C84000',

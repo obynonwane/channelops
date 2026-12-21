@@ -5,6 +5,8 @@ import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { DiscoveryBanner } from '../../../components/DiscoveryBanner';
 import { PageContainer } from '../../../components/PageContainer';
+import { useSpace } from '../../../contexts/SpaceContext';
+import { AnalyticsScopeProvider, useAnalyticsScopeChoice } from './scope';
 
 const TABS = [
   { href: '/analytics/delivery', label: 'Delivery' },
@@ -13,7 +15,20 @@ const TABS = [
   { href: '/analytics/links', label: 'Link Clicks' },
 ];
 
-export default function AnalyticsLayout({ children }: { children: ReactNode }) {
+function ScopeToggle() {
+  const { activeSpace, showSpaces } = useSpace();
+  const { allSpaces, setAllSpaces } = useAnalyticsScopeChoice();
+  if (!showSpaces) return null;
+  return (
+    <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: '#6B7280', marginTop: 10 }}>
+      <input type="checkbox" checked={allSpaces} onChange={(e) => setAllSpaces(e.target.checked)} />
+      {allSpaces ? 'Showing all my Spaces' : `Showing ${activeSpace?.name ?? 'this Space'} only`}
+      <span style={{ color: '#9CA3AF' }}>(tick to show all my Spaces)</span>
+    </label>
+  );
+}
+
+function AnalyticsFrame({ children }: { children: ReactNode }) {
   const pathname = usePathname();
 
   return (
@@ -31,6 +46,7 @@ export default function AnalyticsLayout({ children }: { children: ReactNode }) {
         <p style={{ color: '#6B7280', fontSize: 14, margin: 0 }}>
           Delivery performance, confirmation rates, and engagement across all channels.
         </p>
+        <ScopeToggle />
       </div>
 
       {/* Tab bar */}
@@ -61,5 +77,13 @@ export default function AnalyticsLayout({ children }: { children: ReactNode }) {
 
       {children}
     </PageContainer>
+  );
+}
+
+export default function AnalyticsLayout({ children }: { children: ReactNode }) {
+  return (
+    <AnalyticsScopeProvider>
+      <AnalyticsFrame>{children}</AnalyticsFrame>
+    </AnalyticsScopeProvider>
   );
 }

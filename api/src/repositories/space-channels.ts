@@ -15,3 +15,9 @@ export function channelInScope(db: Db, channelId: AnyColumn, scope: SpaceScope):
       .where(inArray(channelSpaceAssignments.spaceId, scope.spaceIds)),
   );
 }
+
+/** Restricts a Space id column to the scope's Spaces. `null` scope (everything) adds no restriction. */
+export function spaceInScope(spaceId: AnyColumn, scope: SpaceScope): SQL | undefined {
+  if (!scope) return undefined;
+  return scope.spaceIds.length === 0 ? sql`false` : inArray(spaceId, scope.spaceIds);
+}

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { analytics } from '../../../../lib/api';
-import { useSpace } from '../../../../contexts/SpaceContext';
+import { useAnalyticsScope } from '../scope';
 
 type PlatformRow = {
   platform: string;
@@ -23,21 +23,21 @@ function RateBadge({ rate }: { rate: number }) {
 }
 
 export default function PlatformsPage() {
-  const { activeSpaceId } = useSpace();
+  const { ready, spaceId } = useAnalyticsScope();
   const [data, setData] = useState<{ platforms: PlatformRow[] } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    if (!activeSpaceId) return;
+    if (!ready) return;
     setLoading(true);
     setError('');
     analytics
-      .platforms(activeSpaceId)
+      .platforms(spaceId)
       .then(setData)
       .catch((e) => setError(e instanceof Error ? e.message : 'Failed to load platform data.'))
       .finally(() => setLoading(false));
-  }, [activeSpaceId]);
+  }, [ready, spaceId]);
 
   return (
     <div>
@@ -70,11 +70,11 @@ export default function PlatformsPage() {
           <p style={{ fontSize: 14, color: '#dc2626', margin: '0 0 1rem' }}>{error}</p>
           <button
             onClick={() => {
-              if (activeSpaceId) {
+              if (ready) {
                 setLoading(true);
                 setError('');
                 analytics
-                  .platforms(activeSpaceId)
+                  .platforms(spaceId)
                   .then(setData)
                   .catch((e) => setError(e instanceof Error ? e.message : 'Failed to load platform data.'))
                   .finally(() => setLoading(false));
