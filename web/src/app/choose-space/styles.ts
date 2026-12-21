@@ -32,9 +32,11 @@ export const CHOOSE_SPACE_CSS = `
 .cs-quiet:hover{color:var(--color-text)}
 .cs-waiting{background:var(--color-brand-light);border:1px solid var(--color-brand-border);border-radius:10px;padding:10px 12px;font-size:13px;color:var(--color-text)}
 .cs-waiting strong{display:block}
-.cs-create{background:transparent;border-style:dashed;cursor:pointer;font:inherit;color:inherit;align-items:center;justify-content:center;text-align:center}
-.cs-plus{font-size:32px;line-height:1;font-weight:300;color:var(--color-brand)}
-.cs-create h3{color:var(--color-brand)}
+.cs-count{background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:underline;text-decoration-color:var(--color-border-strong);text-underline-offset:3px;cursor:pointer}
+.cs-count:hover{color:var(--color-text)}
+.cs-create{background:var(--color-success-light);border:1px dashed var(--color-success);cursor:pointer;font:inherit;color:inherit;align-items:center;justify-content:center;text-align:center}
+.cs-plus{font-size:32px;line-height:1;font-weight:300;color:var(--color-success)}
+.cs-create h3{color:var(--color-success)}
 .cs-input{border:1px solid var(--color-border-strong);border-radius:10px;padding:10px 12px;font-size:14px;width:100%;background:var(--color-surface);color:var(--color-text)}
 .cs-error{background:var(--color-error-light);color:var(--color-error);border-radius:10px;padding:10px 14px;font-size:14px;margin:0 0 20px}
 .cs-muted{font-size:14px;color:var(--color-text-muted)}

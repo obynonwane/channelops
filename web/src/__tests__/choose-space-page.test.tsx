@@ -205,7 +205,7 @@ describe('the first-sign-in page', () => {
     });
     directory.mockResolvedValue({ spaces: [space({ openToJoin: true })] });
     render(<ChooseSpacePage />);
-    fireEvent.click(await screen.findByRole('button', { name: 'See who is in it' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'People in Support' }));
     const panel = await screen.findByRole('dialog');
     expect(within(panel).getByText('Ada Obi')).toBeTruthy();
     expect(within(panel).getByText('Space Admin')).toBeTruthy();

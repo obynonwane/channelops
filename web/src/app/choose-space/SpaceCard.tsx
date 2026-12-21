@@ -12,11 +12,13 @@ type Props = {
   onPeople: (space: DirectorySpace) => void;
 };
 
-function Facts({ space }: { space: DirectorySpace }) {
+function Facts({ space, onPeople }: { space: DirectorySpace; onPeople: (space: DirectorySpace) => void }) {
   const admins = space.admins.length > 0 ? ` · Admin: ${space.admins.slice(0, 2).join(', ')}` : '';
   return (
     <p className="cs-meta">
-      {space.memberCount} {space.memberCount === 1 ? 'person' : 'people'}
+      <button type="button" className="cs-count" aria-label={`People in ${space.name}`} onClick={() => onPeople(space)}>
+        {space.memberCount} {space.memberCount === 1 ? 'person' : 'people'}
+      </button>
       {admins}
     </p>
   );
@@ -99,7 +101,7 @@ export function SpaceCard({ space, hero, busy, onPrimary, onWithdraw, onPeople }
       <Role space={space} />
       <h3>{space.name}</h3>
       {space.description && <p className="cs-desc">{space.description}</p>}
-      <Facts space={space} />
+      <Facts space={space} onPeople={onPeople} />
       {action === 'join' && (
         <p className="cs-note">
           You will join as a viewer: you can look around now, and a Space admin can give you the right to send.
@@ -108,9 +110,6 @@ export function SpaceCard({ space, hero, busy, onPrimary, onWithdraw, onPeople }
       {waiting && <Waiting canResend={action === 'resend'} />}
       <div className="cs-actions">
         <Actions space={space} action={action} hero={hero} busy={busy} onPrimary={onPrimary} onWithdraw={onWithdraw} />
-        <button type="button" className="cs-quiet" onClick={() => onPeople(space)}>
-          See who is in it
-        </button>
       </div>
     </article>
   );
