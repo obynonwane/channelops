@@ -55,7 +55,7 @@ type Prepared = { ok: true; channelIds: string[] } | { ok: false; status: 400 | 
 export async function prepareReminderTargets(db: Db, orgId: string, input: Input): Promise<Prepared> {
   if (input.announcementId) {
     const first = await getAnnouncement(db, input.announcementId, orgId);
-    if (!first) return { ok: false, status: 404, error: 'Not found' };
+    if (!first) return { ok: false, status: 404, error: 'We could not find that announcement.' };
     if (first.spaceId !== input.spaceId) {
       return { ok: false, status: 400, error: 'That announcement is in another Space.' };
     }
