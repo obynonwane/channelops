@@ -1,31 +1,15 @@
 import { and, count, eq, gte, inArray, lte, sql, sum } from 'drizzle-orm';
-import {
-  announcementAcks,
-  channelSpaceAssignments,
-  channels,
-  deliveryLog,
-  linkClicks,
-  monitoredMessages,
-  partners,
-} from '../db/schema.js';
+import { announcementAcks, channels, deliveryLog, linkClicks, monitoredMessages, partners } from '../db/schema.js';
 import type { Db } from '../db/index.js';
+import type { SpaceScope } from '../lib/space-access.js';
+import { channelInScope, spaceInScope } from './space-channels.js';
 
 // Every query here is scoped to the organisation (directly, or through the channel or partner it joins).
 
 const SENT_COUNT = sql<number>`sum(case when ${deliveryLog.status} = 'sent' then 1 else 0 end)`;
 const ACKED_COUNT = sql<number>`sum(case when ${announcementAcks.status} = 'acknowledged' then 1 else 0 end)`;
 
-function spaceChannelIds(db: Db, spaceId: string | undefined) {
-  return spaceId
-    ? db
-        .select({ id: channelSpaceAssignments.channelId })
-        .from(channelSpaceAssignments)
-        .where(eq(channelSpaceAssignments.spaceId, spaceId))
-    : null;
-}
-
-export async function getDeliveryByPlatform(db: Db, orgId: string, from: Date, to: Date, spaceId?: string) {
-  const channelSubquery = spaceChannelIds(db, spaceId);
+export async function getDeliveryByPlatform(db: Db, orgId: string, from: Date, to: Date, scope: SpaceScope) {
   return db
     .select({
       platform: channels.platform,
@@ -40,14 +24,13 @@ export async function getDeliveryByPlatform(db: Db, orgId: string, from: Date, t
         eq(channels.orgId, orgId),
         gte(deliveryLog.sentAt, from),
         lte(deliveryLog.sentAt, to),
-        ...(channelSubquery ? [inArray(channels.id, channelSubquery)] : []),
+        channelInScope(db, channels.id, scope),
       ),
     )
     .groupBy(channels.platform);
 }
 
-export async function getDeliveryTrend(db: Db, orgId: string, from: Date, to: Date, spaceId?: string) {
-  const channelSubquery = spaceChannelIds(db, spaceId);
+export async function getDeliveryTrend(db: Db, orgId: string, from: Date, to: Date, scope: SpaceScope) {
   return db
     .select({
       date: sql<string>`date_trunc('day', ${deliveryLog.sentAt})::date::text`,
@@ -61,26 +44,26 @@ export async function getDeliveryTrend(db: Db, orgId: string, from: Date, to: Da
         eq(channels.orgId, orgId),
         gte(deliveryLog.sentAt, from),
         lte(deliveryLog.sentAt, to),
-        ...(channelSubquery ? [inArray(channels.id, channelSubquery)] : []),
+        channelInScope(db, channels.id, scope),
       ),
     )
     .groupBy(sql`date_trunc('day', ${deliveryLog.sentAt})::date`)
     .orderBy(sql`date_trunc('day', ${deliveryLog.sentAt})::date`);
 }
 
-const partnerFilter = (orgId: string, spaceId?: string) =>
-  and(eq(partners.orgId, orgId), ...(spaceId ? [eq(partners.spaceId, spaceId)] : []));
+const partnerFilter = (orgId: string, scope: SpaceScope) =>
+  and(eq(partners.orgId, orgId), spaceInScope(partners.spaceId, scope));
 
-export async function getAckTotals(db: Db, orgId: string, spaceId?: string) {
+export async function getAckTotals(db: Db, orgId: string, scope: SpaceScope) {
   const rows = await db
     .select({ requested: count(announcementAcks.id), confirmed: ACKED_COUNT })
     .from(announcementAcks)
     .innerJoin(partners, eq(announcementAcks.partnerId, partners.id))
-    .where(partnerFilter(orgId, spaceId));
+    .where(partnerFilter(orgId, scope));
   return rows[0];
 }
 
-export async function getAckByPartner(db: Db, orgId: string, spaceId?: string) {
+export async function getAckByPartner(db: Db, orgId: string, scope: SpaceScope) {
   return db
     .select({
       partnerId: announcementAcks.partnerId,
@@ -90,13 +73,13 @@ export async function getAckByPartner(db: Db, orgId: string, spaceId?: string) {
     })
     .from(announcementAcks)
     .innerJoin(partners, eq(announcementAcks.partnerId, partners.id))
-    .where(partnerFilter(orgId, spaceId))
+    .where(partnerFilter(orgId, scope))
     .groupBy(announcementAcks.partnerId, partners.name)
     .orderBy(sql`sum(case when ${announcementAcks.status} = 'acknowledged' then 1 else 0 end) desc`)
     .limit(50);
 }
 
-export async function getAckWeeklyTrend(db: Db, orgId: string, since: Date, spaceId?: string) {
+export async function getAckWeeklyTrend(db: Db, orgId: string, since: Date, scope: SpaceScope) {
   return db
     .select({
       week: sql<string>`date_trunc('week', ${announcementAcks.createdAt})::date::text`,
@@ -105,13 +88,12 @@ export async function getAckWeeklyTrend(db: Db, orgId: string, since: Date, spac
     })
     .from(announcementAcks)
     .innerJoin(partners, eq(announcementAcks.partnerId, partners.id))
-    .where(and(partnerFilter(orgId, spaceId), gte(announcementAcks.createdAt, since)))
+    .where(and(partnerFilter(orgId, scope), gte(announcementAcks.createdAt, since)))
     .groupBy(sql`date_trunc('week', ${announcementAcks.createdAt})::date`)
     .orderBy(sql`date_trunc('week', ${announcementAcks.createdAt})::date`);
 }
 
-export async function getPlatformDelivery(db: Db, orgId: string, spaceId?: string) {
-  const channelSubquery = spaceChannelIds(db, spaceId);
+export async function getPlatformDelivery(db: Db, orgId: string, scope: SpaceScope) {
   return db
     .select({
       platform: channels.platform,
@@ -121,11 +103,11 @@ export async function getPlatformDelivery(db: Db, orgId: string, spaceId?: strin
     })
     .from(channels)
     .leftJoin(deliveryLog, eq(deliveryLog.channelId, channels.id))
-    .where(and(eq(channels.orgId, orgId), ...(channelSubquery ? [inArray(channels.id, channelSubquery)] : [])))
+    .where(and(eq(channels.orgId, orgId), channelInScope(db, channels.id, scope)))
     .groupBy(channels.platform);
 }
 
-export async function getPlatformAcks(db: Db, orgId: string, spaceId?: string) {
+export async function getPlatformAcks(db: Db, orgId: string, scope: SpaceScope) {
   const platform = sql<string>`coalesce(${channels.platform}, ${announcementAcks.platform})`;
   return db
     .select({
@@ -151,18 +133,17 @@ export async function getPlatformAcks(db: Db, orgId: string, spaceId?: string) {
         eq(partners.orgId, orgId),
         sql`${platform} is not null`,
         eq(deliveryLog.status, 'sent'),
-        ...(spaceId ? [eq(partners.spaceId, spaceId)] : []),
+        spaceInScope(partners.spaceId, scope),
       ),
     )
     .groupBy(platform);
 }
 
-function channelFilter(db: Db, orgId: string, spaceId?: string) {
-  const channelSubquery = spaceChannelIds(db, spaceId);
-  return and(eq(channels.orgId, orgId), ...(channelSubquery ? [inArray(channels.id, channelSubquery)] : []));
+function channelFilter(db: Db, orgId: string, scope: SpaceScope) {
+  return and(eq(channels.orgId, orgId), channelInScope(db, channels.id, scope));
 }
 
-export async function getTopLinks(db: Db, orgId: string, spaceId?: string) {
+export async function getTopLinks(db: Db, orgId: string, scope: SpaceScope) {
   return db
     .select({
       announcementId: linkClicks.announcementId,
@@ -172,22 +153,22 @@ export async function getTopLinks(db: Db, orgId: string, spaceId?: string) {
     })
     .from(linkClicks)
     .innerJoin(channels, eq(linkClicks.channelId, channels.id))
-    .where(channelFilter(db, orgId, spaceId))
+    .where(channelFilter(db, orgId, scope))
     .groupBy(linkClicks.announcementId, linkClicks.originalUrl)
     .orderBy(sql`sum(${linkClicks.clickCount}) desc`)
     .limit(20);
 }
 
-export async function getTotalLinkClicks(db: Db, orgId: string, spaceId?: string) {
+export async function getTotalLinkClicks(db: Db, orgId: string, scope: SpaceScope) {
   const rows = await db
     .select({ total: sum(linkClicks.clickCount) })
     .from(linkClicks)
     .innerJoin(channels, eq(linkClicks.channelId, channels.id))
-    .where(channelFilter(db, orgId, spaceId));
+    .where(channelFilter(db, orgId, scope));
   return rows[0];
 }
 
-export async function getClassificationByChannel(db: Db, orgId: string) {
+export async function getClassificationByChannel(db: Db, orgId: string, scope: SpaceScope) {
   return db
     .select({
       channelId: monitoredMessages.channelId,
@@ -202,6 +183,6 @@ export async function getClassificationByChannel(db: Db, orgId: string) {
     })
     .from(monitoredMessages)
     .innerJoin(channels, eq(monitoredMessages.channelId, channels.id))
-    .where(eq(monitoredMessages.orgId, orgId))
+    .where(and(eq(monitoredMessages.orgId, orgId), channelInScope(db, monitoredMessages.channelId, scope)))
     .groupBy(monitoredMessages.channelId, channels.name, channels.platform);
 }

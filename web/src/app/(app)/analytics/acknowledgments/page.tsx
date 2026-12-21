@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { analytics } from '../../../../lib/api';
-import { useSpace } from '../../../../contexts/SpaceContext';
+import { useAnalyticsScope } from '../scope';
 
 type AckData = {
   overall: { requested: number; confirmed: number; rate: number };
@@ -20,21 +20,21 @@ function SkeletonTile() {
 }
 
 export default function AcknowledgmentsPage() {
-  const { activeSpaceId } = useSpace();
+  const { ready, spaceId } = useAnalyticsScope();
   const [data, setData] = useState<AckData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    if (!activeSpaceId) return;
+    if (!ready) return;
     setLoading(true);
     setError('');
     analytics
-      .acknowledgments(activeSpaceId)
+      .acknowledgments(spaceId)
       .then(setData)
       .catch((e) => setError(e instanceof Error ? e.message : 'Failed to load confirmation data.'))
       .finally(() => setLoading(false));
-  }, [activeSpaceId]);
+  }, [ready, spaceId]);
 
   return (
     <div>
@@ -81,11 +81,11 @@ export default function AcknowledgmentsPage() {
           <p style={{ fontSize: 14, color: '#dc2626', margin: '0 0 1rem' }}>{error}</p>
           <button
             onClick={() => {
-              if (activeSpaceId) {
+              if (ready) {
                 setLoading(true);
                 setError('');
                 analytics
-                  .acknowledgments(activeSpaceId)
+                  .acknowledgments(spaceId)
                   .then(setData)
                   .catch((e) => setError(e instanceof Error ? e.message : 'Failed to load confirmation data.'))
                   .finally(() => setLoading(false));

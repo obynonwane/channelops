@@ -15,16 +15,19 @@ import {
   getTopLinks,
   getTotalLinkClicks,
 } from '../repositories/analytics.js';
+import { callerOf, resolveSpaceScope } from '../lib/space-access.js';
 import type { HonoEnv } from '../hono-types.js';
 
 export const analyticsRoute = new Hono<HonoEnv>();
+
+const NOT_FOUND = { error: 'That Space was not found.' };
 
 analyticsRoute.use(orgContext);
 
 const rangeSchema = z.object({
   from: z.string().datetime().optional(),
   to: z.string().datetime().optional(),
-  spaceId: z.string().uuid().optional(),
+  spaceId: z.string().optional(),
 });
 
 // GET /api/analytics/delivery
@@ -32,12 +35,14 @@ analyticsRoute.get('/delivery', zValidator('query', rangeSchema), async (c) => {
   const orgId = c.get('orgId');
   const { from, to, spaceId } = c.req.valid('query');
   const db = getDb();
+  const scope = await resolveSpaceScope(db, callerOf(c), spaceId);
+  if (scope === undefined) return c.json(NOT_FOUND, 404);
 
   const fromDate = from ? new Date(from) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
   const toDate = to ? new Date(to) : new Date();
 
   // Aggregate by platform
-  const byPlatformRaw = await getDeliveryByPlatform(db, orgId, fromDate, toDate, spaceId);
+  const byPlatformRaw = await getDeliveryByPlatform(db, orgId, fromDate, toDate, scope);
 
   const byPlatform = byPlatformRaw.map((row) => ({
     platform: row.platform,
@@ -48,7 +53,7 @@ analyticsRoute.get('/delivery', zValidator('query', rangeSchema), async (c) => {
   }));
 
   // Daily trend for last 30 days
-  const trendRaw = await getDeliveryTrend(db, orgId, fromDate, toDate, spaceId);
+  const trendRaw = await getDeliveryTrend(db, orgId, fromDate, toDate, scope);
 
   const trend = trendRaw.map((row) => ({
     date: row.date,
@@ -68,13 +73,15 @@ analyticsRoute.get('/acknowledgments', zValidator('query', rangeSchema), async (
   const orgId = c.get('orgId');
   const { spaceId } = c.req.valid('query');
   const db = getDb();
+  const scope = await resolveSpaceScope(db, callerOf(c), spaceId);
+  if (scope === undefined) return c.json(NOT_FOUND, 404);
 
-  const totalRow = await getAckTotals(db, orgId, spaceId);
+  const totalRow = await getAckTotals(db, orgId, scope);
 
   const requested = Number(totalRow?.requested ?? 0);
   const confirmed = Number(totalRow?.confirmed ?? 0);
 
-  const byPartnerRaw = await getAckByPartner(db, orgId, spaceId);
+  const byPartnerRaw = await getAckByPartner(db, orgId, scope);
 
   const byPartner = byPartnerRaw.map((row) => ({
     partnerId: row.partnerId,
@@ -86,7 +93,7 @@ analyticsRoute.get('/acknowledgments', zValidator('query', rangeSchema), async (
 
   // Weekly trend — last 12 weeks
   const twelveWeeksAgo = new Date(Date.now() - 12 * 7 * 24 * 60 * 60 * 1000);
-  const trendRaw = await getAckWeeklyTrend(db, orgId, twelveWeeksAgo, spaceId);
+  const trendRaw = await getAckWeeklyTrend(db, orgId, twelveWeeksAgo, scope);
 
   const trend = trendRaw.map((row) => ({
     date: row.week,
@@ -101,44 +108,44 @@ analyticsRoute.get('/acknowledgments', zValidator('query', rangeSchema), async (
 });
 
 // GET /api/analytics/platforms
-analyticsRoute.get(
-  '/platforms',
-  zValidator('query', z.object({ spaceId: z.string().uuid().optional() })),
-  async (c) => {
-    const orgId = c.get('orgId');
-    const { spaceId } = c.req.valid('query');
-    const db = getDb();
-
-    const deliveryRaw = await getPlatformDelivery(db, orgId, spaceId);
-    const ackRaw = await getPlatformAcks(db, orgId, spaceId);
-
-    const ackByPlatform = new Map(ackRaw.map((r) => [r.platform, r]));
-
-    const platformsResult = deliveryRaw.map((row) => {
-      const ack = ackByPlatform.get(row.platform);
-      const ackTotal = Number(ack?.total ?? 0);
-      const ackConfirmed = Number(ack?.confirmed ?? 0);
-      return {
-        platform: row.platform,
-        channelCount: Number(row.channelCount),
-        deliveryRate: row.sent > 0 ? Math.round((Number(row.delivered) / Number(row.sent)) * 100) : 0,
-        ackRate: ackTotal > 0 ? Math.round((ackConfirmed / ackTotal) * 100) : 0,
-        avgResponseHours: ack?.avgConfirmHours == null ? null : Math.round(Number(ack.avgConfirmHours) * 100) / 100,
-      };
-    });
-
-    return c.json({ platforms: platformsResult });
-  },
-);
-
-// GET /api/analytics/links
-analyticsRoute.get('/links', zValidator('query', z.object({ spaceId: z.string().uuid().optional() })), async (c) => {
+analyticsRoute.get('/platforms', zValidator('query', z.object({ spaceId: z.string().optional() })), async (c) => {
   const orgId = c.get('orgId');
   const { spaceId } = c.req.valid('query');
   const db = getDb();
+  const scope = await resolveSpaceScope(db, callerOf(c), spaceId);
+  if (scope === undefined) return c.json(NOT_FOUND, 404);
 
-  const topLinksRaw = await getTopLinks(db, orgId, spaceId);
-  const totalClicksRaw = await getTotalLinkClicks(db, orgId, spaceId);
+  const deliveryRaw = await getPlatformDelivery(db, orgId, scope);
+  const ackRaw = await getPlatformAcks(db, orgId, scope);
+
+  const ackByPlatform = new Map(ackRaw.map((r) => [r.platform, r]));
+
+  const platformsResult = deliveryRaw.map((row) => {
+    const ack = ackByPlatform.get(row.platform);
+    const ackTotal = Number(ack?.total ?? 0);
+    const ackConfirmed = Number(ack?.confirmed ?? 0);
+    return {
+      platform: row.platform,
+      channelCount: Number(row.channelCount),
+      deliveryRate: row.sent > 0 ? Math.round((Number(row.delivered) / Number(row.sent)) * 100) : 0,
+      ackRate: ackTotal > 0 ? Math.round((ackConfirmed / ackTotal) * 100) : 0,
+      avgResponseHours: ack?.avgConfirmHours == null ? null : Math.round(Number(ack.avgConfirmHours) * 100) / 100,
+    };
+  });
+
+  return c.json({ platforms: platformsResult });
+});
+
+// GET /api/analytics/links
+analyticsRoute.get('/links', zValidator('query', z.object({ spaceId: z.string().optional() })), async (c) => {
+  const orgId = c.get('orgId');
+  const { spaceId } = c.req.valid('query');
+  const db = getDb();
+  const scope = await resolveSpaceScope(db, callerOf(c), spaceId);
+  if (scope === undefined) return c.json(NOT_FOUND, 404);
+
+  const topLinksRaw = await getTopLinks(db, orgId, scope);
+  const totalClicksRaw = await getTotalLinkClicks(db, orgId, scope);
 
   const totalClicks = Number(totalClicksRaw?.total ?? 0);
 
@@ -153,36 +160,35 @@ analyticsRoute.get('/links', zValidator('query', z.object({ spaceId: z.string().
 });
 
 // GET /api/analytics/classification — classification accuracy per channel
-analyticsRoute.get(
-  '/classification',
-  zValidator('query', z.object({ spaceId: z.string().uuid().optional() })),
-  async (c) => {
-    const orgId = c.get('orgId');
-    const db = getDb();
+analyticsRoute.get('/classification', zValidator('query', z.object({ spaceId: z.string().optional() })), async (c) => {
+  const orgId = c.get('orgId');
+  const { spaceId } = c.req.valid('query');
+  const db = getDb();
+  const scope = await resolveSpaceScope(db, callerOf(c), spaceId);
+  if (scope === undefined) return c.json(NOT_FOUND, 404);
 
-    try {
-      const rows = await getClassificationByChannel(db, orgId);
+  try {
+    const rows = await getClassificationByChannel(db, orgId, scope);
 
-      const data = rows.map((r) => {
-        const total = Number(r.total);
-        const reclassified = Number(r.reclassified);
-        return {
-          channelId: r.channelId,
-          channelName: r.channelName,
-          platform: r.platform,
-          total,
-          urgent: Number(r.urgent),
-          followUp: Number(r.followUp),
-          noise: Number(r.noise),
-          confirmation: Number(r.confirmation),
-          reclassified,
-          accuracyPct: total > 0 ? Math.round((1 - reclassified / total) * 100) : null,
-        };
-      });
+    const data = rows.map((r) => {
+      const total = Number(r.total);
+      const reclassified = Number(r.reclassified);
+      return {
+        channelId: r.channelId,
+        channelName: r.channelName,
+        platform: r.platform,
+        total,
+        urgent: Number(r.urgent),
+        followUp: Number(r.followUp),
+        noise: Number(r.noise),
+        confirmation: Number(r.confirmation),
+        reclassified,
+        accuracyPct: total > 0 ? Math.round((1 - reclassified / total) * 100) : null,
+      };
+    });
 
-      return c.json({ data });
-    } catch {
-      return c.json({ error: 'Failed to load classification stats' }, 500);
-    }
-  },
-);
+    return c.json({ data });
+  } catch {
+    return c.json({ error: 'Failed to load classification stats' }, 500);
+  }
+});

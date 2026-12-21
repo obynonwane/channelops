@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { analytics } from '../../../../lib/api';
-import { useSpace } from '../../../../contexts/SpaceContext';
+import { useAnalyticsScope } from '../scope';
 
 type LinksData = {
   topLinks: { announcementId: string; originalUrl: string; clicks: number; uniquePartners: number }[];
@@ -11,21 +11,21 @@ type LinksData = {
 };
 
 export default function LinksPage() {
-  const { activeSpaceId } = useSpace();
+  const { ready, spaceId } = useAnalyticsScope();
   const [data, setData] = useState<LinksData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    if (!activeSpaceId) return;
+    if (!ready) return;
     setLoading(true);
     setError('');
     analytics
-      .links(activeSpaceId)
+      .links(spaceId)
       .then(setData)
       .catch((e) => setError(e instanceof Error ? e.message : 'Failed to load link click data.'))
       .finally(() => setLoading(false));
-  }, [activeSpaceId]);
+  }, [ready, spaceId]);
 
   return (
     <div>
@@ -58,11 +58,11 @@ export default function LinksPage() {
           <p style={{ fontSize: 14, color: '#dc2626', margin: '0 0 1rem' }}>{error}</p>
           <button
             onClick={() => {
-              if (activeSpaceId) {
+              if (ready) {
                 setLoading(true);
                 setError('');
                 analytics
-                  .links(activeSpaceId)
+                  .links(spaceId)
                   .then(setData)
                   .catch((e) => setError(e instanceof Error ? e.message : 'Failed to load link click data.'))
                   .finally(() => setLoading(false));
