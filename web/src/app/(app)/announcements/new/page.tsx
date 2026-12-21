@@ -2843,7 +2843,7 @@ export default function NewAnnouncementPage() {
           <p style={{ fontSize: 12, color: 'var(--color-text-secondary)', marginBottom: 20, lineHeight: 1.5 }}>
             {distributeToAllSpaces
               ? `This will create drafts in all ${spaceList.length} active Spaces. You cannot undo a send.`
-              : 'This will send to all live channels in the space. You cannot undo a send.'}
+              : `${recipients ? '' : 'This will send to all live channels in the space. '}You cannot undo a send.`}
           </p>
 
           {error && (
