@@ -19,6 +19,7 @@ import {
   type AnnouncementRecipients,
 } from '../../../../lib/api';
 import { PLATFORM_COLORS, PLATFORM_LABELS } from '../../../../lib/platform';
+import { toLocalInputValue } from '../../../../lib/fmt';
 import { PresenceAvatars } from '../../../../components/PresenceAvatars';
 import SendToPicker, { type SendTo } from '../../../../components/SendToPicker';
 import RecipientSummary from '../../../../components/RecipientSummary';
@@ -2629,7 +2630,7 @@ export default function NewAnnouncementPage() {
                   type="checkbox"
                   checked={sendAt !== ''}
                   onChange={(e) =>
-                    setSendAt(e.target.checked ? new Date(Date.now() + 3600_000).toISOString().slice(0, 16) : '')
+                    setSendAt(e.target.checked ? toLocalInputValue(new Date(Date.now() + 3600_000)) : '')
                   }
                   style={{ width: 16, height: 16, cursor: 'pointer', accentColor: '#C84000' }}
                 />

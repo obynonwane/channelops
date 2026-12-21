@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { approvalAvailability, type OrgMember } from '../../../../lib/api';
+import { toLocalInputValue } from '../../../../lib/fmt';
 
 export default function ApprovalAvailabilityPage() {
   const [available, setAvailable] = useState(true);
@@ -18,8 +19,7 @@ export default function ApprovalAvailabilityPage() {
       .then(([status, { members: m }]) => {
         setAvailable(status.available);
         if (status.unavailableUntil) {
-          // Format for datetime-local input (strip seconds + Z)
-          setUnavailableUntil(status.unavailableUntil.slice(0, 16));
+          setUnavailableUntil(toLocalInputValue(status.unavailableUntil));
         }
         setBackupUserId(status.backupUser?.id ?? '');
         setMembers(m);
