@@ -112,7 +112,6 @@ describe('features that used to need a higher plan work on a trial org', () => {
     expect([402, 403]).not.toContain(res.status);
     vi.unstubAllGlobals();
   });
-
 });
 
 describe('Enterprise features still need Enterprise', () => {
