@@ -228,7 +228,7 @@ export const channels = {
   assign: (channelId: string, spaceId: string) =>
     req(`/api/channels/${channelId}/assign`, {
       method: 'POST',
-      body: JSON.stringify({ spaceId, audiences }),
+      body: JSON.stringify({ spaceId }),
     }),
 
   update: (
@@ -299,7 +299,7 @@ export const connectors = {
     invite: (spaceId: string | undefined, audiences: string[]) =>
       req<{ code: string; botUsername: string; startgroupLink: string }>('/api/connectors/telegram/invite', {
         method: 'POST',
-        body: JSON.stringify({ spaceId }),
+        body: JSON.stringify({ spaceId, audiences }),
       }),
     pollPending: (code: string) =>
       req<{

@@ -62,6 +62,7 @@ export default function AudiencePicker({ value, onChange }: Props) {
           id={inputId}
           value={typed}
           onChange={(e) => setTyped(e.target.value)}
+          onBlur={() => add(typed)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ',') {
               e.preventDefault();
