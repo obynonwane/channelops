@@ -6,6 +6,8 @@ const getOrg = vi.fn();
 const getUserById = vi.fn();
 const getSpace = vi.fn();
 const createInvite = vi.fn();
+const getPendingInvite = vi.fn();
+const getInviteByToken = vi.fn();
 
 vi.mock('../database.js', () => ({ getDb: () => ({}) }));
 vi.mock('../middleware/org-context.js', () => ({
@@ -23,7 +25,12 @@ vi.mock('../db/lib/system-settings.js', () => ({
 vi.mock('../repositories/orgs.js', async (importOriginal) => ({ ...(await importOriginal<object>()), getOrg }));
 vi.mock('../repositories/users.js', async (importOriginal) => ({ ...(await importOriginal<object>()), getUserById }));
 vi.mock('../repositories/spaces.js', async (importOriginal) => ({ ...(await importOriginal<object>()), getSpace }));
-vi.mock('../repositories/team.js', async (importOriginal) => ({ ...(await importOriginal<object>()), createInvite }));
+vi.mock('../repositories/team.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  createInvite,
+  getPendingInvite,
+  getInviteByToken,
+}));
 
 const { teamRoute } = await import('../routes/team.js');
 const app = new Hono().route('/api/team', teamRoute);
@@ -69,5 +76,18 @@ describe('the link in an invite email', () => {
     vi.stubEnv('WEB_APP_URL', 'https://new-home.example.org/');
     await sendInvite();
     expect(linkInEmail()).toMatch(/^https:\/\/new-home\.example\.org\/invite\//);
+  });
+
+  it('uses the platform address when an invite is sent again', async () => {
+    vi.stubEnv('WEB_APP_URL', 'https://app.platform.example');
+    getPendingInvite.mockResolvedValue({
+      id: 'inv-1',
+      email: 'new@example.com',
+      token: 'a'.repeat(64),
+      expiresAt: new Date(Date.now() + 86_400_000),
+    });
+    getInviteByToken.mockResolvedValue({ inviteSpaces: [{ name: 'Ops', role: 'space_viewer' }] });
+    expect((await app.request('/api/team/invites/inv-1/resend', { method: 'POST' })).status).toBe(200);
+    expect(linkInEmail()).toBe(`https://app.platform.example/invite/${'a'.repeat(64)}`);
   });
 });

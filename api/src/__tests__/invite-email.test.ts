@@ -22,7 +22,6 @@ describe('sendInviteEmail', () => {
       inviterName: 'Bob',
       spaces: [{ name: 'Default', role: 'space_operator' }],
       token: 'tok123',
-      baseUrl: 'http://localhost:3000',
     });
 
     expect(mockSendEmail).toHaveBeenCalledOnce();
@@ -39,7 +38,6 @@ describe('sendInviteEmail', () => {
       inviterName: 'Bob',
       spaces: [],
       token: 'tok456',
-      baseUrl: 'http://localhost:3000',
     });
 
     const call = mockSendEmail.mock.calls[0]![0];
@@ -56,7 +54,6 @@ describe('sendInviteEmail', () => {
       inviterName: 'Charlie',
       spaces: [],
       token: 't',
-      baseUrl: 'http://localhost:3000',
     });
 
     expect(mockSendEmail.mock.calls[0]![0].html).toContain('Charlie');
@@ -70,7 +67,6 @@ describe('sendInviteEmail', () => {
       inviterName: 'Bob',
       spaces: [],
       token: 'tok789',
-      baseUrl: 'http://localhost:3000',
     });
 
     const call = mockSendEmail.mock.calls[0]![0];
@@ -85,7 +81,6 @@ describe('sendInviteEmail', () => {
       inviterName: 'Bob',
       spaces: [{ name: 'Engineering', role: 'space_admin' }],
       token: 't',
-      baseUrl: 'http://localhost:3000',
     });
 
     const html = mockSendEmail.mock.calls[0]![0].html as string;
