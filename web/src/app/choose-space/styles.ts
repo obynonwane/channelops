@@ -41,6 +41,13 @@ export const CHOOSE_SPACE_CSS = `
 .cs-open{cursor:pointer;transition:border-color .2s}
 .cs-open:hover,.cs-open:focus-within{border-color:var(--color-brand)}
 .cs-open .cs-count{position:relative;z-index:1}
+.cs-open::after{content:'\\2192';position:absolute;color:var(--color-text-disabled);transition:color .2s,transform .2s;pointer-events:none}
+.cs-card.cs-open::after{top:10px;right:14px;font-size:16px}
+.cs-hero.cs-open::after{top:50%;right:26px;font-size:28px;transform:translateY(-50%)}
+.cs-open:hover::after,.cs-open:focus-within::after{color:var(--color-brand)}
+.cs-hero.cs-open:hover::after{transform:translate(4px,-50%)}
+.cs-card.cs-open h3{padding-right:20px}
+.cs-hero.cs-open{padding-right:72px}
 .cs-card .cs-actions,.cs-hero .cs-actions{flex-direction:column;align-items:stretch;gap:6px}
 .cs-card .cs-actions .cs-primary,.cs-card .cs-actions .cs-secondary,.cs-hero .cs-actions .cs-primary,.cs-hero .cs-actions .cs-secondary{width:100%;text-align:center}
 .cs-card .cs-actions .cs-quiet{align-self:center}
@@ -75,5 +82,5 @@ export const CHOOSE_SPACE_CSS = `
   .cs-scrim{align-items:flex-end}
   .cs-sheet{width:100%;max-height:80vh;border-radius:20px 20px 0 0;animation-name:cs-rise}
 }
-@media (prefers-reduced-motion:reduce){.cs-wrap,.cs-scrim,.cs-sheet{animation:none}.cs-card{transition:none}}
+@media (prefers-reduced-motion:reduce){.cs-wrap,.cs-scrim,.cs-sheet{animation:none}.cs-card,.cs-open::after{transition:none}}
 `;
