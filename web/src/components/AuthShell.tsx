@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { auth } from '../lib/api';
 
 /* ─── Brand constants ───────────────────────────────────────────────────── */
 const BRAND = '#C84000';
@@ -23,40 +24,54 @@ export function AuthLogo({ size = 22 }: { size?: number }) {
 
 /* ─── Social buttons ────────────────────────────────────────────────────── */
 export function SocialButton({ provider, label, icon }: { provider: string; label: string; icon: ReactNode }) {
-  function handleClick() {
-    const api = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
-    window.location.href = `${api}/api/auth/sign-in/social?provider=${provider}&callbackURL=${window.location.origin}/dashboard`;
+  const [failed, setFailed] = useState(false);
+  async function handleClick() {
+    setFailed(false);
+    try {
+      const { url } = await auth.socialSignIn(provider, `${window.location.origin}/dashboard`);
+      if (!url) throw new Error('no address');
+      window.location.href = url;
+    } catch {
+      setFailed(true);
+    }
   }
   return (
-    <button
-      type="button"
-      onClick={handleClick}
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 8,
-        flex: 1,
-        padding: '10px 12px',
-        borderRadius: 8,
-        cursor: 'pointer',
-        fontSize: 13,
-        fontWeight: 500,
-        background: '#fff',
-        border: `1px solid ${BORDER}`,
-        color: INK,
-        transition: 'background 120ms, border-color 120ms',
-      }}
-      onMouseEnter={(e) => {
-        (e.currentTarget as HTMLButtonElement).style.background = '#FAFAF9';
-      }}
-      onMouseLeave={(e) => {
-        (e.currentTarget as HTMLButtonElement).style.background = '#fff';
-      }}
-    >
-      {icon}
-      Continue with {label}
-    </button>
+    <div style={{ flex: 1 }}>
+      <button
+        type="button"
+        onClick={handleClick}
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 8,
+          width: '100%',
+          padding: '10px 12px',
+          borderRadius: 8,
+          cursor: 'pointer',
+          fontSize: 13,
+          fontWeight: 500,
+          background: '#fff',
+          border: `1px solid ${BORDER}`,
+          color: INK,
+          transition: 'background 120ms, border-color 120ms',
+        }}
+        onMouseEnter={(e) => {
+          (e.currentTarget as HTMLButtonElement).style.background = '#FAFAF9';
+        }}
+        onMouseLeave={(e) => {
+          (e.currentTarget as HTMLButtonElement).style.background = '#fff';
+        }}
+      >
+        {icon}
+        Continue with {label}
+      </button>
+      {failed && (
+        <p role="alert" style={{ margin: '6px 0 0', fontSize: 12, color: BRAND }}>
+          We could not start sign-in with {label}. Please try again.
+        </p>
+      )}
+    </div>
   );
 }
 
