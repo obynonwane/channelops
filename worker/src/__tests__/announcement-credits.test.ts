@@ -46,7 +46,9 @@ vi.mock('../db/index.js', () => {
       query: Object.fromEntries(tables.map((t) => [t, { findFirst: h.findFirst, findMany: h.findMany }])),
       update: vi.fn(() => ({ set: h.set })),
       insert: vi.fn(() => ({ values: vi.fn().mockResolvedValue([]) })),
-      select: vi.fn(() => ({ from: vi.fn(() => ({ where: vi.fn().mockResolvedValue([{ n: 0 }]) })) })),
+      select: vi.fn(() => ({
+        from: vi.fn(() => ({ where: vi.fn().mockResolvedValue([{ n: 0, channelId: 'ch-1' }]) })),
+      })),
     })),
     getSystemSetting: vi.fn().mockResolvedValue('9'),
     ...Object.fromEntries(tables.map((t) => [t, {}])),

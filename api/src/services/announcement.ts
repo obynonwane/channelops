@@ -19,6 +19,7 @@ import {
 import { saveVersion } from '../repositories/announcement-versions.js';
 import { getChannelsBySpace } from '../repositories/channels.js';
 import { initDeliveryRows } from '../repositories/delivery.js';
+import { assertRecipientsReady, platformsToPreview } from './announcement-recipients.js';
 import { formatForPlatforms } from './formatter.js';
 import { dispatchAnnouncement } from './dispatcher.js';
 import { assertCanSend } from './can-send.js';
@@ -98,8 +99,7 @@ export async function formatAnnouncement(db: Db, id: string, orgId: string): Pro
   }
 
   // Discover which platforms have channels in the space.
-  const channels = await getChannelsBySpace(db, announcement.spaceId, orgId);
-  const platforms = [...new Set(channels.map((ch) => ch.platform))] as Platform[];
+  const platforms = (await platformsToPreview(db, orgId, announcement)) as Platform[];
 
   if (platforms.length === 0) {
     throw new Error('There is no channel to send to yet. Connect one under Settings → Integrations.');
@@ -170,6 +170,12 @@ export async function submitAnnouncement(
   if (existing.length === 0) {
     throw new Error('Format the announcement before submitting');
   }
+  await assertRecipientsReady(
+    db,
+    orgId,
+    announcement,
+    existing.map((v) => v.platform),
+  );
 
   if (spaceApprovalMode) {
     // Persist urgent + escalation settings onto the announcement
@@ -321,7 +327,7 @@ export async function approveAndSend(
   }
 
   // ── Frequency capping ────────────────────────────────────────────────────────
-  const liveChannels = await getChannelsBySpace(db, announcement.spaceId, orgId, 'live');
+  const liveChannels = await assertRecipientsReady(db, orgId, announcement, null);
   const partnerIds = [...new Set(liveChannels.map((ch) => ch.partnerId).filter((p): p is string => p != null))];
 
   const warnings: string[] = [];
