@@ -2036,6 +2036,10 @@ For customers who need more brand control:
 > `WEB_APP_URL` setting (so a change of domain is one setting). Company subdomains and custom
 > domains are not used for invite links; the per-plan addresses in this table, and in the plan
 > matrix in section 14, are not built.
+>
+> Invite email is sent from the company's own verified email domain when it has one, and
+> otherwise from the shared platform address (`EMAIL_FROM`), on every plan. The per-company
+> sender subdomains (`noreply@acmecorp.channelops.io`) shown elsewhere in this document are not built.
 
 Scale subdomain is configured in Settings → Branding → Custom subdomain. Activates in
 under 1 hour — no DNS changes required (we handle the CNAME). Enterprise uses the
