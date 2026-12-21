@@ -27,6 +27,7 @@ function Field({ id, label, value, placeholder, type = 'text', onChange }: Field
       <input
         id={id}
         type={type}
+        autoComplete="off"
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}

@@ -2162,12 +2162,6 @@ export default function IntegrationsPage() {
                 </p>
                 <div className="flex gap-3">
                   <button
-                    onClick={() => setWaStep(1)}
-                    className="flex-1 py-2 rounded-lg text-sm text-slate-600 border border-slate-300 hover:bg-slate-100 hover:text-slate-900 transition-colors"
-                  >
-                    ← Back
-                  </button>
-                  <button
                     onClick={() => setWaModal(false)}
                     className="flex-1 primary-btn py-2 rounded-lg text-sm font-semibold text-white"
                   >
