@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import type { DirectorySpace } from '../../lib/api';
 import { otherSpaces, yourSpaces } from '../../lib/choose-space';
 import { canCreateSpace } from '../../lib/space-permissions';
@@ -78,12 +78,15 @@ function Sections({ spaces, orgRole, ...h }: { spaces: DirectorySpace[]; orgRole
           {card(first, true)}
         </section>
       )}
+      {!first && others.length === 0 && !mayCreate && (
+        <p className="cs-muted">There are no Spaces to join yet. Ask an admin to add you to one, then sign in again.</p>
+      )}
       {(others.length > 0 || mayCreate) && (
         <section className="cs-section" aria-label="Other Spaces">
           <p className="cs-eyebrow">{first ? 'Or choose another' : 'Spaces in your company'}</p>
           <div className="cs-grid">
-            {others.map((s) => card(s))}
             {mayCreate && <CreateCard busy={h.busy} onCreate={h.onCreate} />}
+            {others.map((s) => card(s))}
           </div>
         </section>
       )}
@@ -101,8 +104,9 @@ function ErrorLine({ message }: { message: string }) {
 }
 
 export default function ChooseSpacePage() {
-  const { data, error, busy, onPrimary, onWithdraw, onCreate } = useChooseSpace();
+  const { data, error, busy, onPrimary, onWithdraw, onCreate, onSignOut } = useChooseSpace();
   const [people, setPeople] = useState<DirectorySpace | null>(null);
+  const closePeople = useCallback(() => setPeople(null), []);
 
   return (
     <main className="cs-page">
@@ -111,7 +115,12 @@ export default function ChooseSpacePage() {
         <div className="cs-wrap">{error ? <ErrorLine message={error} /> : <p className="cs-muted">Loading…</p>}</div>
       ) : (
         <div className="cs-wrap">
-          <p className="cs-brand">ChannelOps</p>
+          <div className="cs-top">
+            <p className="cs-brand">ChannelOps</p>
+            <button type="button" className="cs-quiet" disabled={busy} onClick={onSignOut}>
+              Sign out
+            </button>
+          </div>
           <h1 className="cs-title">Choose your Space</h1>
           <p className="cs-lede">
             A Space keeps one team&apos;s channels, messages and members apart from another&apos;s. Pick where you want
@@ -129,7 +138,7 @@ export default function ChooseSpacePage() {
           />
         </div>
       )}
-      {people && <SpacePeoplePanel spaceId={people.id} spaceName={people.name} onClose={() => setPeople(null)} />}
+      {people && <SpacePeoplePanel spaceId={people.id} spaceName={people.name} onClose={closePeople} />}
     </main>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { spaces as api, type JoinRequest, type SpaceRole } from '../lib/api';
+import { JOIN_REQUESTS_CHANGED } from '../lib/use-join-request-count';
 import { roleLabel } from '../lib/choose-space';
 
 const ROLES: SpaceRole[] = ['space_viewer', 'space_drafter', 'space_operator', 'space_admin'];
@@ -47,6 +48,7 @@ export function JoinRequestsList({ spaceId, onDecided }: { spaceId: string; onDe
     try {
       await api.decideRequest(spaceId, request.id, approve, roles[request.id] ?? 'space_viewer');
       setRequests((list) => list.filter((r) => r.id !== request.id));
+      window.dispatchEvent(new Event(JOIN_REQUESTS_CHANGED));
       onDecided?.();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Something went wrong. Please try again.');

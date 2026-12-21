@@ -61,9 +61,12 @@ spacesRoute.get('/directory', async (c) => {
 
   const memberships = await listUserSpaceIds(db, userId);
   const roleBySpace = new Map(memberships.map((m) => [m.spaceId, m.role]));
-  const summaries = await summariseSpaces(db, orgId);
-  const adders = await listAdderNames(db, orgId, userId);
-  const myRequests = new Map((await listMyPendingRequests(db, orgId, userId)).map((r) => [r.spaceId, r]));
+  const [summaries, adders, myPending] = await Promise.all([
+    summariseSpaces(db, orgId),
+    listAdderNames(db, orgId, userId),
+    listMyPendingRequests(db, orgId, userId),
+  ]);
+  const myRequests = new Map(myPending.map((r) => [r.spaceId, r]));
 
   return c.json({
     spaces: allSpaces.map((s) => ({

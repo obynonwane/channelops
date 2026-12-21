@@ -2,9 +2,9 @@
 
 import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from 'react';
 import { spaces as spacesApi, type Space } from '../lib/api';
-import { recordRecentSpace } from '../lib/recent-spaces';
+import { ACTIVE_SPACE_KEY, recordRecentSpace } from '../lib/recent-spaces';
 
-const LS_KEY = 'channelops_active_space';
+const LS_KEY = ACTIVE_SPACE_KEY;
 
 type SpaceCtx = {
   activeSpaceId: string | null;

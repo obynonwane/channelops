@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { auth, spaces as api, type DirectorySpace } from '../../lib/api';
 import { rememberActiveSpace } from '../../lib/recent-spaces';
@@ -25,7 +25,7 @@ export function useChooseSpace() {
     let cancelled = false;
     const start = async () => {
       const s = await auth.session();
-      if (!s.user) return router.replace('/sign-in');
+      if (!s?.user) return router.replace('/sign-in');
       const loaded = await load();
       if (cancelled) return;
       if (loaded.chosen) return router.replace('/dashboard');
@@ -72,11 +72,18 @@ export function useChooseSpace() {
       setRequest(space.id, null);
     });
 
+  const created = useRef<string | null>(null);
   const onCreate = (name: string) =>
     run(async () => {
-      const { space } = await api.create({ name });
-      await enter(space.id);
+      created.current ??= (await api.create({ name })).space.id;
+      await enter(created.current);
     });
 
-  return { data, error, busy, onPrimary, onWithdraw, onCreate };
+  const onSignOut = () =>
+    run(async () => {
+      await auth.signOut();
+      router.push('/sign-in');
+    });
+
+  return { data, error, busy, onPrimary, onWithdraw, onCreate, onSignOut };
 }
