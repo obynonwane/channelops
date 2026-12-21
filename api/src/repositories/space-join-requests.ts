@@ -1,6 +1,6 @@
-import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, notExists, or, sql } from 'drizzle-orm';
 import { spaceJoinRequests, spaceMembers, spaces, users } from '../db/index.js';
-import type { Db } from '../db/index.js';
+import type { Db, DbOrTx } from '../db/index.js';
 
 export async function getPendingRequest(db: Db, orgId: string, spaceId: string, userId: string) {
   return db.query.spaceJoinRequests.findFirst({
@@ -13,17 +13,45 @@ export async function getPendingRequest(db: Db, orgId: string, spaceId: string, 
   });
 }
 
+/** The person's most recent request for the Space, whatever happened to it. */
+export async function getLatestRequest(db: Db, orgId: string, spaceId: string, userId: string) {
+  return db.query.spaceJoinRequests.findFirst({
+    where: and(
+      eq(spaceJoinRequests.orgId, orgId),
+      eq(spaceJoinRequests.spaceId, spaceId),
+      eq(spaceJoinRequests.userId, userId),
+    ),
+    orderBy: desc(spaceJoinRequests.createdAt),
+  });
+}
+
+/** Returns undefined when another request for the same person and Space is already waiting. */
 export async function createRequest(db: Db, data: { orgId: string; spaceId: string; userId: string }) {
-  const [row] = await db.insert(spaceJoinRequests).values(data).returning();
-  if (!row) throw new Error('insert returned no rows');
+  const [row] = await db.insert(spaceJoinRequests).values(data).onConflictDoNothing().returning();
   return row;
 }
 
-export async function markNotified(db: Db, orgId: string, id: string, at: Date) {
-  await db
+/** Moves the notice time forward only if nobody else did first, so one caller sends the emails. */
+export async function markNotified(db: Db, orgId: string, id: string, previous: Date, at: Date): Promise<boolean> {
+  const rows = await db
     .update(spaceJoinRequests)
     .set({ lastNotifiedAt: at })
-    .where(and(eq(spaceJoinRequests.id, id), eq(spaceJoinRequests.orgId, orgId)));
+    .where(
+      and(
+        eq(spaceJoinRequests.id, id),
+        eq(spaceJoinRequests.orgId, orgId),
+        eq(spaceJoinRequests.lastNotifiedAt, previous),
+      ),
+    )
+    .returning({ id: spaceJoinRequests.id });
+  return rows.length > 0;
+}
+
+export async function addMemberIfMissing(
+  db: DbOrTx,
+  data: { spaceId: string; userId: string; role: string; addedBy: string },
+) {
+  await db.insert(spaceMembers).values(data).onConflictDoNothing();
 }
 
 export async function withdrawRequest(db: Db, orgId: string, spaceId: string, userId: string): Promise<boolean> {
@@ -54,7 +82,7 @@ export async function getRequestInSpace(db: Db, orgId: string, spaceId: string, 
 
 /** Closes a waiting request. Returns false when it was no longer waiting. */
 export async function closeRequest(
-  db: Db,
+  db: DbOrTx,
   orgId: string,
   id: string,
   decision: { status: 'approved' | 'declined'; decidedBy: string; grantedRole?: string },
@@ -94,6 +122,18 @@ export async function listPendingRequests(db: Db, orgId: string, spaceIds: strin
       and(
         eq(spaceJoinRequests.orgId, orgId),
         eq(spaceJoinRequests.status, 'pending'),
+        isNull(users.deactivatedAt),
+        notExists(
+          db
+            .select({ one: sql`1` })
+            .from(spaceMembers)
+            .where(
+              and(
+                eq(spaceMembers.spaceId, spaceJoinRequests.spaceId),
+                eq(spaceMembers.userId, spaceJoinRequests.userId),
+              ),
+            ),
+        ),
         ...(spaceIds ? [inArray(spaceJoinRequests.spaceId, spaceIds)] : []),
       ),
     )

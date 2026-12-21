@@ -27,7 +27,7 @@ export async function sendJoinRequestEmail(opts: {
 export async function sendJoinDecisionEmail(opts: { to: string; spaceName: string; approved: boolean }): Promise<void> {
   const brand = await branding();
   const base = webAppUrl('http://localhost:3000');
-  const spaceUrl = opts.approved ? `${base}/dashboard` : `${base}/choose-space`;
+  const spaceUrl = opts.approved ? `${base}/dashboard` : `${base}/spaces`;
   await sendEmail({
     to: opts.to,
     subject: opts.approved ? `You are in ${opts.spaceName}` : `Your request to join ${opts.spaceName} was declined`,

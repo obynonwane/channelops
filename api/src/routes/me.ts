@@ -2,14 +2,9 @@ import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { getDb } from '../database.js';
-import {
-  getSpaceChosenAt,
-  getUserOrgRole,
-  getUserTourSeen,
-  markSpaceChosen,
-  markTourSeen,
-} from '../repositories/users.js';
-import { getSpaceMember, listSpacesForUser } from '../repositories/spaces.js';
+import { getSpaceChosenAt, getUserOrgRole, getUserTourSeen, markTourSeen } from '../repositories/users.js';
+import { listSpacesForUser } from '../repositories/spaces.js';
+import { chooseSpace } from '../services/space-join-requests.js';
 import { orgContext } from '../middleware/org-context.js';
 import type { HonoEnv } from '../hono-types.js';
 
@@ -36,14 +31,9 @@ meRoute.post('/tour', async (c) => {
 });
 
 meRoute.post('/space-choice', zValidator('json', z.object({ spaceId: z.string().uuid() })), async (c) => {
-  const userId = c.get('userId');
-  const orgId = c.get('orgId');
-  const db = getDb();
   const { spaceId } = c.req.valid('json');
-  const spacesOfPerson = await listSpacesForUser(db, userId, orgId);
-  if (!spacesOfPerson.some((s) => s.id === spaceId) || !(await getSpaceMember(db, spaceId, userId))) {
+  if (!(await chooseSpace(getDb(), c.get('orgId'), c.get('userId'), spaceId))) {
     return c.json({ error: 'Space not found' }, 404);
   }
-  await markSpaceChosen(db, userId, orgId);
   return c.json({ ok: true, spaceId });
 });
