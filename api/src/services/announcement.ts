@@ -19,7 +19,7 @@ import {
 import { saveVersion } from '../repositories/announcement-versions.js';
 import { getChannelsBySpace } from '../repositories/channels.js';
 import { initDeliveryRows } from '../repositories/delivery.js';
-import { assertRecipientsReady, platformsToPreview, resolveRecipients } from './announcement-recipients.js';
+import { assertRecipientsReady, platformsToPreview } from './announcement-recipients.js';
 import { formatForPlatforms } from './formatter.js';
 import { dispatchAnnouncement } from './dispatcher.js';
 import { assertCanSend } from './can-send.js';
@@ -327,7 +327,7 @@ export async function approveAndSend(
   }
 
   // ── Frequency capping ────────────────────────────────────────────────────────
-  const liveChannels = await resolveRecipients(db, orgId, announcement);
+  const liveChannels = await assertRecipientsReady(db, orgId, announcement, null);
   const partnerIds = [...new Set(liveChannels.map((ch) => ch.partnerId).filter((p): p is string => p != null))];
 
   const warnings: string[] = [];

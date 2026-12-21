@@ -56,15 +56,16 @@ export async function setRecipients(
   await replaceSelection(db, announcement.id, orgId, { mode: next.mode, audienceIds, channelIds });
 }
 
-/** Refuses an empty choice and a channel whose platform has no preview yet. */
+/** Refuses an empty choice, and a channel whose platform has no preview yet unless the previews are not being checked. */
 export async function assertRecipientsReady(
   db: Db,
   orgId: string,
   announcement: Announcement,
-  previewPlatforms: string[],
+  previewPlatforms: string[] | null,
 ) {
   const recipients = await resolveRecipients(db, orgId, announcement);
   if (recipients.length === 0 && modeOf(announcement) !== 'all') throw new RecipientError(CHOOSE_RECIPIENTS);
+  if (previewPlatforms === null) return recipients;
   const missing = [...new Set(recipients.map((ch) => ch.platform))].filter((p) => !previewPlatforms.includes(p));
   if (missing.length > 0) {
     throw new RecipientError(`Preview again to include ${missing.map(platformName).join(' and ')}.`);
@@ -85,10 +86,11 @@ export async function applyRecipientChoice(
   announcement: Announcement,
   choice: RecipientChoice,
 ): Promise<string | null> {
-  if (choice.audienceMode === undefined) return null;
+  const mode = choice.audienceMode ?? (choice.audienceIds || choice.channelIds ? modeOf(announcement) : undefined);
+  if (mode === undefined) return null;
   try {
     await setRecipients(db, orgId, announcement, {
-      mode: choice.audienceMode,
+      mode,
       audienceIds: choice.audienceIds ?? [],
       channelIds: choice.channelIds ?? [],
     });
@@ -128,5 +130,6 @@ export async function platformsToPreview(db: Db, orgId: string, announcement: An
     resolveRecipients(db, orgId, announcement),
     getChannelsBySpace(db, announcement.spaceId, orgId, 'test'),
   ]);
+  if (chosen.length === 0) throw new RecipientError(CHOOSE_RECIPIENTS);
   return [...new Set([...chosen, ...test].map((ch) => ch.platform))];
 }

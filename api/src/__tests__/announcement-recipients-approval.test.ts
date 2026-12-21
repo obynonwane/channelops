@@ -23,7 +23,9 @@ let channelId: string;
 
 const draft = async () =>
   (
-    (await (await org.call('POST', '/api/announcements', { spaceId: org.spaceId, title: 'Hi', source: 'Hi' })).json()) as {
+    (await (
+      await org.call('POST', '/api/announcements', { spaceId: org.spaceId, title: 'Hi', source: 'Hi' })
+    ).json()) as {
       announcement: { id: string };
     }
   ).announcement.id;

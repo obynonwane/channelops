@@ -359,7 +359,6 @@ export const announcements = pgTable(
   ],
 );
 
-// One row per platform per announcement — rendered once, fanned out to all channels
 export const announcementAudiences = pgTable(
   'announcement_audiences',
   {
@@ -392,6 +391,7 @@ export const announcementChannels = pgTable(
   ],
 );
 
+// One row per platform per announcement — rendered once, fanned out to all channels
 export const variants = pgTable(
   'variants',
   {
