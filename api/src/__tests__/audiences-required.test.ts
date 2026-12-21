@@ -1,0 +1,73 @@
+/** A channel is never created without an audience. Requires a live DATABASE_URL. */
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { getDb } from '../database.js';
+import { platformConnections } from '../db/index.js';
+import { insertChannelIfNew, upsertChannel } from '../repositories/channels.js';
+import { ensureAudience } from '../repositories/audiences.js';
+import { signUpTestOrg, removeTestOrg, type TestOrg } from './helpers/test-org.js';
+
+let org: TestOrg;
+let connectionId: string;
+
+beforeAll(async () => {
+  org = await signUpTestOrg('audreq');
+  const [c] = await getDb()
+    .insert(platformConnections)
+    .values({ orgId: org.orgId, platform: 'slack', name: 'Acme', status: 'active', meta: {} })
+    .returning({ id: platformConnections.id });
+  connectionId = c!.id;
+}, 60_000);
+
+afterAll(async () => {
+  await removeTestOrg(org);
+});
+
+const base = () => ({
+  orgId: org.orgId,
+  platformConnectionId: connectionId,
+  externalId: `C${Math.random()}`,
+  name: 'x',
+});
+
+describe('every channel has an audience', () => {
+  it('upsertChannel refuses a channel with no audience', async () => {
+    await expect(upsertChannel(getDb(), { ...base(), platform: 'slack' }, { audienceIds: [] })).rejects.toThrow(
+      'Pick an audience for this channel.',
+    );
+    await expect(upsertChannel(getDb(), { ...base(), platform: 'slack' })).rejects.toThrow(
+      'Pick an audience for this channel.',
+    );
+  });
+
+  it('insertChannelIfNew refuses a channel with no audience', async () => {
+    await expect(insertChannelIfNew(getDb(), { ...base(), platform: 'email' }, [])).rejects.toThrow(
+      'Pick an audience for this channel.',
+    );
+  });
+
+  it('insertChannelIfNew links the given audience', async () => {
+    const aud = await ensureAudience(getDb(), org.orgId, 'Imports', null);
+    expect(await insertChannelIfNew(getDb(), { ...base(), platform: 'email' }, [aud.id])).toBe(true);
+  });
+});
+
+function sourceFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) return name === '__tests__' ? [] : sourceFiles(path);
+    return path.endsWith('.ts') ? [path] : [];
+  });
+}
+
+describe('who inserts into channels', () => {
+  it('only the two repository functions do', () => {
+    const root = join(import.meta.dirname, '..');
+    const offenders = sourceFiles(root).filter(
+      (f) =>
+        /\.insert\(\s*channels\s*\)/.test(readFileSync(f, 'utf8')) && !f.endsWith(join('repositories', 'channels.ts')),
+    );
+    expect(offenders).toEqual([]);
+  });
+});
