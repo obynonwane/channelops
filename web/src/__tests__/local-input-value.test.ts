@@ -1,7 +1,19 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeAll } from 'vitest';
 import { toLocalInputValue } from '../lib/fmt';
 
 describe('toLocalInputValue', () => {
+  beforeAll(() => {
+    process.env['TZ'] = 'America/New_York';
+  });
+
+  it('shows a known instant on the New York clock, not the UTC one', () => {
+    expect(toLocalInputValue(new Date('2026-12-21T14:57:00Z'))).toBe('2026-12-21T09:57');
+  });
+
+  it('is empty for a date it cannot read', () => {
+    expect(toLocalInputValue('not a date')).toBe('');
+  });
+
   it('writes the local clock time a datetime-local input expects', () => {
     expect(toLocalInputValue(new Date(2026, 11, 21, 9, 57))).toBe('2026-12-21T09:57');
   });
