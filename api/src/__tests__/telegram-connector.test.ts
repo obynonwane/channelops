@@ -164,7 +164,7 @@ describe('handleStartCommand', () => {
   });
 
   it('registers channel for valid session code', async () => {
-    const code = createInviteSession('org-reg', null);
+    const code = createInviteSession('org-reg', null, null, null, ['aud-1']);
     const result = await handleStartCommand(mockDb, code, '-2001', 'FastCo Group');
     expect(result).not.toBeNull();
     expect(result?.channelId).toBeTruthy();

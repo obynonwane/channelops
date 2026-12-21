@@ -57,6 +57,7 @@ describe('connectMattermostServer', () => {
 
     const result = await connectMattermostServer(mockDb, {
       orgId: 'org-1',
+      audienceIds: ['aud-1'],
       serverUrl: 'https://mattermost.example.com',
       botToken: 'mm-token',
       channelId: 'chan-id',
@@ -73,6 +74,7 @@ describe('connectMattermostServer', () => {
     expect(upsertChannel).toHaveBeenCalledWith(
       mockDb,
       expect.objectContaining({ platform: 'mattermost', externalId: 'chan-id' }),
+      { audienceIds: ['aud-1'] },
     );
   });
 
@@ -83,6 +85,7 @@ describe('connectMattermostServer', () => {
 
     await connectMattermostServer(mockDb, {
       orgId: 'org-1',
+      audienceIds: ['aud-1'],
       serverUrl: 'https://mm.example.com',
       botToken: 'tok',
       channelId: 'c1',
@@ -99,6 +102,7 @@ describe('connectMattermostServer', () => {
 
     await connectMattermostServer(mockDb, {
       orgId: 'org-1',
+      audienceIds: ['aud-1'],
       serverUrl: 'https://mm.example.com',
       botToken: 'tok',
       channelId: 'c1',
@@ -114,6 +118,7 @@ describe('connectMattermostServer', () => {
     await expect(
       connectMattermostServer(mockDb, {
         orgId: 'org-1',
+        audienceIds: ['aud-1'],
         serverUrl: 'https://mm.example.com',
         botToken: 'bad-token',
         channelId: 'c1',
@@ -130,6 +135,7 @@ describe('connectMattermostServer', () => {
     await expect(
       connectMattermostServer(mockDb, {
         orgId: 'org-1',
+        audienceIds: ['aud-1'],
         serverUrl: 'https://mm.example.com',
         botToken: 'tok',
         channelId: 'c1',
@@ -145,6 +151,7 @@ describe('connectMattermostServer', () => {
 
     const result = await connectMattermostServer(mockDb, {
       orgId: 'org-1',
+      audienceIds: ['aud-1'],
       serverUrl: 'https://mm.example.com',
       botToken: 'tok',
       channelId: 'c1',
@@ -161,6 +168,7 @@ describe('connectMattermostServer', () => {
 
     await connectMattermostServer(mockDb, {
       orgId: 'org-1',
+      audienceIds: ['aud-1'],
       serverUrl: 'https://mm.example.com',
       botToken: 'super-secret',
       channelId: 'c1',
@@ -182,6 +190,7 @@ describe('connectMattermostServer', () => {
 
     await connectMattermostServer(mockDb, {
       orgId: 'org-1',
+      audienceIds: ['aud-1'],
       serverUrl: 'https://mm.example.com/',
       botToken: 'tok',
       channelId: 'c1',

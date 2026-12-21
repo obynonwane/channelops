@@ -30,6 +30,11 @@ vi.mock('../middleware/org-context.js', () => ({
     await next();
   },
 }));
+vi.mock('../services/audiences.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  resolveAudiences: async (_db: unknown, _org: unknown, _user: unknown, names: string[]) =>
+    names.map((name) => ({ id: 'aud-1', name })),
+}));
 vi.mock('../services/telegram-connector.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getSharedBotInfo: vi.fn().mockResolvedValue({ id: 1, username: 'TestBot' }),
@@ -43,7 +48,7 @@ const invite = (body: object) =>
   app.request('/t/invite', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
+    body: JSON.stringify({ audiences: ['Partners'], ...body }),
   });
 
 beforeEach(() => {
@@ -78,6 +83,7 @@ describe('POST /invite with a Space', () => {
       '11111111-1111-4111-8111-111111111111',
       'op@example.com',
       'user-1',
+      ['aud-1'],
     );
   });
 

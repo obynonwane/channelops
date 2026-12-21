@@ -13,8 +13,8 @@ vi.mock('../lib/secrets.js', () => ({
 }));
 
 import { getDb } from '../database.js';
-import { channels, platformConnections } from '../db/index.js';
-import { signUpTestOrg, removeTestOrg, type TestOrg } from './helpers/test-org.js';
+import { channelAudiences, channels, platformConnections } from '../db/index.js';
+import { signUpTestOrg, removeTestOrg, testAudienceId, type TestOrg } from './helpers/test-org.js';
 
 let org: TestOrg;
 let emptyId: string;
@@ -32,9 +32,11 @@ beforeAll(async () => {
   };
   fullId = await make('Full');
   emptyId = await make('Empty');
-  await db
+  const [seeded] = await db
     .insert(channels)
-    .values({ orgId: org.orgId, platformConnectionId: fullId, platform: 'slack', externalId: 'C1', name: 'general' });
+    .values({ orgId: org.orgId, platformConnectionId: fullId, platform: 'slack', externalId: 'C1', name: 'general' })
+    .returning({ id: channels.id });
+  await db.insert(channelAudiences).values({ channelId: seeded!.id, audienceId: await testAudienceId(org.orgId) });
 }, 30_000);
 
 afterAll(() => removeTestOrg(org));

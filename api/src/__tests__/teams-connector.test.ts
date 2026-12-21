@@ -55,6 +55,7 @@ describe('addTeamsChannel', () => {
     await expect(
       addTeamsChannel(mockDb as never, {
         orgId: 'org-1',
+        audienceIds: ['aud-1'],
         webhookUrl: 'https://hooks.slack.com/services/xxx',
         channelName: 'general',
       }),
@@ -64,6 +65,7 @@ describe('addTeamsChannel', () => {
   it('accepts webhook.office.com URLs', async () => {
     await addTeamsChannel(mockDb as never, {
       orgId: 'org-1',
+      audienceIds: ['aud-1'],
       webhookUrl: 'https://org.webhook.office.com/webhookb2/abc123/IncomingWebhook/def/ghi',
       channelName: 'Partner Ops',
     });
@@ -74,6 +76,7 @@ describe('addTeamsChannel', () => {
     expect(upsertChannel).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ platform: 'teams', name: 'Partner Ops' }),
+      { audienceIds: ['aud-1'] },
     );
   });
 
@@ -81,6 +84,7 @@ describe('addTeamsChannel', () => {
     await expect(
       addTeamsChannel(mockDb as never, {
         orgId: 'org-1',
+        audienceIds: ['aud-1'],
         webhookUrl: 'https://org.webhook.office365.com/webhookb2/abc/IncomingWebhook/xyz',
         channelName: 'Test',
       }),
@@ -91,6 +95,7 @@ describe('addTeamsChannel', () => {
     const url = 'https://org.webhook.office.com/webhookb2/secret/IncomingWebhook/xyz';
     await addTeamsChannel(mockDb as never, {
       orgId: 'org-1',
+      audienceIds: ['aud-1'],
       webhookUrl: url,
       channelName: 'Ops',
     });

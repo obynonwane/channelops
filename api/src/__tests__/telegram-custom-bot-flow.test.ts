@@ -196,7 +196,7 @@ describe('the bot webhook', () => {
   });
 
   it('names the organisation’s own bot in the invite link', async () => {
-    const res = await asUser('POST', '/api/connectors/telegram/invite', {});
+    const res = await asUser('POST', '/api/connectors/telegram/invite', { audiences: ['Partners'] });
     const invite = (await res.json()) as { code: string; botUsername: string; startgroupLink: string };
     expect(invite.botUsername).toBe('E2EBot');
     expect(invite.startgroupLink).toBe(`https://t.me/E2EBot?startgroup=${invite.code}`);

@@ -100,7 +100,14 @@ describe('connectors that take a server address', () => {
     'Mattermost does not call %s',
     async (serverUrl) => {
       await expect(
-        connectMattermostServer(db, { orgId: 'o', serverUrl, botToken: 't', channelId: 'c', channelName: 'n' }),
+        connectMattermostServer(db, {
+          orgId: 'o',
+          audienceIds: ['a'],
+          serverUrl,
+          botToken: 't',
+          channelId: 'c',
+          channelName: 'n',
+        }),
       ).rejects.toThrow(/not allowed/);
       expect(fetchMock).not.toHaveBeenCalled();
     },
@@ -130,7 +137,7 @@ describe('connectors that take a server address', () => {
       'https://discord.com/somewhere/else',
     ]) {
       expect(isDiscordWebhookUrl(url)).toBe(false);
-      await expect(connectDiscordWebhook(db, url, 'org-1')).rejects.toThrow(/Discord webhook address/);
+      await expect(connectDiscordWebhook(db, url, 'org-1', ['a'])).rejects.toThrow(/Discord webhook address/);
     }
     expect(fetchMock).not.toHaveBeenCalled();
   });

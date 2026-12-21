@@ -18,6 +18,12 @@ vi.mock('../middleware/org-context.js', () => ({
     await next();
   },
 }));
+vi.mock('../services/audiences.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  resolveAudiences: async (_db: unknown, _org: unknown, _user: unknown, names: string[]) =>
+    names.map((name) => ({ id: 'aud-1', name })),
+  resolveAudienceChoice: async () => ({ ids: ['aud-1'], byChannel: new Map<string, string[]>() }),
+}));
 vi.mock('../services/line-connector.js', () => ({ connectLineChannel }));
 vi.mock('../services/monitoring.js', () => ({ ingestMessage }));
 vi.mock('../repositories/platform-connections.js', async (importOriginal) => ({
@@ -65,7 +71,7 @@ describe('connections', () => {
     const res = await app.request('/api/connectors/line/connect', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ channelAccessToken: 't', channelName: 'Acme', chatId: 'C1' }),
+      body: JSON.stringify({ channelAccessToken: 't', channelName: 'Acme', chatId: 'C1', audiences: ['Partners'] }),
     });
     expect(res.status).toBe(201);
     expect(((await res.json()) as { message: string }).message).toContain('webhook registered');
@@ -74,12 +80,13 @@ describe('connections', () => {
       channelAccessToken: 't',
       channelName: 'Acme',
       chatId: 'C1',
+      audienceIds: ['aud-1'],
     });
     connectLineChannel.mockRejectedValueOnce(new Error('bad token'));
     const failed = await app.request('/api/connectors/line/connect', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ channelAccessToken: 't', channelName: 'Acme', chatId: 'C1' }),
+      body: JSON.stringify({ channelAccessToken: 't', channelName: 'Acme', chatId: 'C1', audiences: ['Partners'] }),
     });
     expect(failed.status).toBe(400);
   });

@@ -60,6 +60,11 @@ vi.mock('../middleware/org-context.js', () => ({
     await next();
   },
 }));
+vi.mock('../services/audiences.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  resolveAudiences: async (_db: unknown, _org: unknown, _user: unknown, names: string[]) =>
+    names.map((name) => ({ id: 'aud-1', name })),
+}));
 vi.mock('../services/monitoring.js', () => ({ ingestMessage }));
 
 const { telegramRoute } = await import('../routes/connectors/telegram.js');
@@ -175,7 +180,7 @@ describe('POST /webhook/:connectionId', () => {
   });
 
   it("links a group to the bot's connection when the invite code is the organisation's own", async () => {
-    const code = createInviteSession('org-1', null);
+    const code = createInviteSession('org-1', null, null, null, ['aud-1']);
     const res = await post(`/webhook/${CONN_ID}`, group(`/start ${code}`), { [SECRET_HEADER]: WEBHOOK_SECRET });
 
     expect(res.status).toBe(200);
@@ -187,12 +192,13 @@ describe('POST /webhook/:connectionId', () => {
         externalId: '-1001',
         platform: 'telegram',
       }),
+      { audienceIds: ['aud-1'] },
     );
     expect(fetchedUrls().some((u) => u.includes(`bot${BOT_TOKEN}/sendMessage`))).toBe(true);
   });
 
   it('accepts /connect with the code too', async () => {
-    const code = createInviteSession('org-1', null);
+    const code = createInviteSession('org-1', null, null, null, ['aud-1']);
     await post(`/webhook/${CONN_ID}`, group(`/connect ${code}`), { [SECRET_HEADER]: WEBHOOK_SECRET });
     expect(upsertChannel).toHaveBeenCalledTimes(1);
   });
@@ -253,7 +259,7 @@ describe("connections, invite, branding and disconnect with a bot of the organis
 
   it("POST /invite names the organisation's own bot and does not need the shared one", async () => {
     findConnection.mockResolvedValue({ id: CONN_ID, meta: ownMeta() });
-    const res = await post('/invite', {});
+    const res = await post('/invite', { audiences: ['Partners'] });
     const body = (await res.json()) as { botUsername: string; startgroupLink: string };
     expect(body.botUsername).toBe('AcmeBot');
     expect(body.startgroupLink).toContain('t.me/AcmeBot?startgroup=');

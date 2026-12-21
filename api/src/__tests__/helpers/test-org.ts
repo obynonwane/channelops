@@ -17,6 +17,7 @@ import {
   partners,
   auditLog,
 } from '../../db/index.js';
+import { ensureAudience } from '../../repositories/audiences.js';
 
 export type TestOrg = {
   userId: string;
@@ -119,4 +120,8 @@ export async function createTestPartner(org: Pick<TestOrg, 'orgId' | 'spaceId'>)
     .values({ orgId: org.orgId, spaceId: org.spaceId, name: 'Partner' })
     .returning({ id: partners.id });
   return row!.id;
+}
+
+export async function testAudienceId(orgId: string, name = 'Test audience'): Promise<string> {
+  return (await ensureAudience(getDb(), orgId, name, null)).id;
 }
