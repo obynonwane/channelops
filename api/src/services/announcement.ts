@@ -158,7 +158,7 @@ export async function submitAnnouncement(
   id: string,
   orgId: string,
   spaceApprovalMode: boolean,
-  opts?: { urgent?: boolean; escalationTimeoutHours?: number; escalationAction?: string },
+  opts?: { urgent?: boolean; escalationTimeoutHours?: number; escalationAction?: string; sentBy?: string },
 ): Promise<{ status: string }> {
   const announcement = await getAnnouncement(db, id, orgId);
   if (!announcement) throw new Error('Announcement not found');
@@ -204,7 +204,7 @@ export async function submitAnnouncement(
   }
 
   // No approval — go straight to send.
-  return approveAndSend(db, id, orgId, orgId /* approvedBy = system */);
+  return approveAndSend(db, id, orgId, opts?.sentBy ?? null);
 }
 
 /**
@@ -286,7 +286,7 @@ export async function approveAndSend(
   db: Db,
   id: string,
   orgId: string,
-  approvedBy: string,
+  approvedBy: string | null,
 ): Promise<{ status: string; warnings?: string[] }> {
   await assertCanSend(db, orgId);
   const announcement = await getAnnouncement(db, id, orgId);
@@ -374,7 +374,7 @@ export async function approveAndSend(
   }
 
   const newStatus = isScheduled ? 'scheduled' : 'sending';
-  await updateAnnouncementStatus(db, id, orgId, newStatus, { approvedBy });
+  await updateAnnouncementStatus(db, id, orgId, newStatus, approvedBy ? { approvedBy } : undefined);
 
   // Prepare delivery rows for live channels.
   await initDeliveryRows(

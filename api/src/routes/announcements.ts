@@ -362,7 +362,14 @@ announcementsRoute.post('/:id/submit', zValidator('json', submitSchemaFull), asy
   }
 
   try {
-    const submitOpts: { urgent?: boolean; escalationTimeoutHours?: number; escalationAction?: string } = {};
+    const submitOpts: {
+      urgent?: boolean;
+      escalationTimeoutHours?: number;
+      escalationAction?: string;
+      sentBy?: string;
+    } = {
+      sentBy: c.get('userId'),
+    };
     if (body.urgent !== undefined) submitOpts.urgent = body.urgent;
     if (body.escalationTimeoutHours !== undefined) submitOpts.escalationTimeoutHours = body.escalationTimeoutHours;
     if (body.escalationAction !== undefined) submitOpts.escalationAction = body.escalationAction;
