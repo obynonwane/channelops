@@ -20,10 +20,6 @@ vi.mock('../repositories/sso-configs.js', async (importOriginal) => ({
   saveSsoConfig,
   getSsoConfig: vi.fn().mockResolvedValue(undefined),
 }));
-vi.mock('../repositories/plan-limits.js', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  getOrgPlan: vi.fn().mockResolvedValue('enterprise'),
-}));
 vi.mock('../repositories/users.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getUserOrgRole,

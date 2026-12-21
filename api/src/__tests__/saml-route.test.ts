@@ -25,11 +25,6 @@ vi.mock('../auth.js', () => ({
     }),
   }),
 }));
-const getOrgPlan = vi.fn();
-vi.mock('../repositories/plan-limits.js', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  getOrgPlan,
-}));
 vi.mock('../services/allowance.js', () => ({ startSeatAllowance }));
 vi.mock('../database.js', () => ({
   getDb: () => ({
@@ -71,7 +66,6 @@ beforeEach(() => {
     },
   }));
   ssoFindFirst.mockResolvedValue(config);
-  getOrgPlan.mockResolvedValue('enterprise');
   validatePostResponseAsync.mockResolvedValue({ profile: { nameID: 'dana@acme.com', displayName: 'Dana' } });
 });
 
@@ -79,7 +73,9 @@ describe('discover, metadata and login', () => {
   it('finds the organisation for an email domain that has SSO set up', async () => {
     expect((await samlRoute.request('/discover?email=nobody')).status).toBe(400);
     ssoFindFirst.mockResolvedValueOnce(undefined);
-    expect((await samlRoute.request('/discover?email=a@nowhere.com')).status).toBe(404);
+    const none = await samlRoute.request('/discover?email=a@nowhere.com');
+    expect(none.status).toBe(404);
+    expect(((await none.json()) as { error: string }).error).toContain('Ask your admin');
     expect(await (await samlRoute.request('/discover?email=Dana@Acme.com')).json()).toEqual({
       orgId: 'org-1',
       loginUrl: '/api/auth/saml/login/org-1',

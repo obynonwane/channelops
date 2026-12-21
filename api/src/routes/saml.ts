@@ -10,7 +10,6 @@ import { createHmac } from 'node:crypto';
 import { Hono } from 'hono';
 import { SAML, type Profile } from '@node-saml/node-saml';
 import { getDb } from '../database.js';
-import { getOrgPlan } from '../repositories/plan-limits.js';
 import { createAuthSession, createAuthUser } from '../repositories/auth-accounts.js';
 import { findSsoConfigByEmailDomainAcrossOrgs, getSsoConfig } from '../repositories/sso-configs.js';
 import type { SsoConfigRow } from '../repositories/sso-configs.js';
@@ -62,19 +61,8 @@ samlRoute.get('/discover', async (c) => {
   const db = getDb();
   const config = await findSsoConfigByEmailDomainAcrossOrgs(db, domain);
 
-  if (
-    !config?.idpSsoUrl ||
-    !config.idpCertificate ||
-    !config.emailDomainVerified ||
-    (await getOrgPlan(db, config.orgId)) !== 'enterprise'
-  ) {
-    return c.json(
-      {
-        error:
-          'Single sign-on is not set up for this email domain. Ask your admin to set it up, or go back and sign in with your email and password.',
-      },
-      404,
-    );
+  if (!config?.idpSsoUrl || !config.idpCertificate || !config.emailDomainVerified) {
+    return c.json({ error: 'Single sign-on is not set up for this email domain. Ask your admin to set it up.' }, 404);
   }
 
   return c.json({ orgId: config.orgId, loginUrl: `/api/auth/saml/login/${config.orgId}` });
