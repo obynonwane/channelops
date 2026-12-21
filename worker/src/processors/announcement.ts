@@ -41,7 +41,7 @@ import type { DispatchJob } from './types.js';
 import { sendEmail } from '../services/mailer.js';
 import { deliveryFailureSummaryEmail } from '../services/email-templates.js';
 import { recordFailedSend } from '../lib/channel-disconnect.js';
-import { failUnreachableChannel } from '../lib/unreachable-channel.js';
+import { failUnsendable } from '../lib/fail-unsendable.js';
 import { sendSlackMessage } from '../senders/slack.js';
 import { sendTelegramMessage } from '../senders/telegram.js';
 import { ackTokenFor } from '../lib/ack-token.js';
@@ -246,7 +246,7 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
       where: eq(platformConnections.id, channel.platformConnectionId),
     });
     if (!conn) {
-      await failUnreachableChannel(db, announcementId, channel.id);
+      await failUnsendable(db, announcementId, channel.id, 'no-connection');
       continue;
     }
 
@@ -267,8 +267,8 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
       // where the credits check and platform Twilio send happen.
       if (channel.platform === 'sms') {
         await channelDispatchQueue.add('channel-dispatch', { announcementId, channelId: channel.id, env });
-      } else {
-        await failUnreachableChannel(db, announcementId, channel.id);
+      } else if (channel.platform !== 'email') {
+        await failUnsendable(db, announcementId, channel.id, 'no-credentials');
       }
       continue;
     }

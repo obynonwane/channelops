@@ -11,6 +11,7 @@ const h = vi.hoisted(() => ({
   release: vi.fn(),
   failed: vi.fn(),
   hold: vi.fn(),
+  dispatch: vi.fn(),
 }));
 
 vi.mock('../senders/email.js', () => ({ sendEmailMessage: h.sendEmail }));
@@ -18,7 +19,7 @@ vi.mock('../lib/held-sends.js', () => ({ holdForCredits: h.hold }));
 vi.mock('../lib/credit-holds.js', () => ({ releaseHolds: h.release }));
 vi.mock('../lib/channel-disconnect.js', () => ({ recordFailedSend: h.failed }));
 vi.mock('../services/mailer.js', () => ({ sendEmail: vi.fn().mockResolvedValue(undefined) }));
-vi.mock('../queues/index.js', () => ({ channelDispatchQueue: { add: vi.fn() } }));
+vi.mock('../queues/index.js', () => ({ channelDispatchQueue: { add: h.dispatch } }));
 vi.mock('../lib/credit-wallet.js', () => ({ refundCredits: h.refund, spendCredits: vi.fn() }));
 vi.mock('../lib/credit-spend.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../lib/credit-spend.js')>()),
@@ -79,19 +80,19 @@ const channel = {
   partnerId: null,
 };
 
-function arrange(connection: unknown) {
+function arrange(connection: unknown, platform = 'slack') {
   const rows = [
     announcement,
     { name: 'T', emergencyStopActive: false },
     { emailDomainId: null, emailFromAddress: '', emailFromName: '' },
     null,
-    { id: 'v1', announcementId: 'ann-1', platform: 'slack', payload: { title: 'Hi', text: 'There' } },
+    { id: 'v1', announcementId: 'ann-1', platform, payload: { title: 'Hi', text: 'There' } },
     connection,
   ];
   let i = 0;
   h.findFirst.mockImplementation(async () => rows[i++] ?? null);
   let call = 0;
-  h.findMany.mockImplementation(async () => (call++ === 0 ? [{ channelId: 'ch-1' }] : [channel]));
+  h.findMany.mockImplementation(async () => (call++ === 0 ? [{ channelId: 'ch-1' }] : [{ ...channel, platform }]));
 }
 
 beforeEach(() => {
@@ -106,15 +107,31 @@ describe('a send to a channel that cannot be reached', () => {
     arrange(null);
     await processAnnouncement({ announcementId: 'ann-1', env: 'live' } as never);
     expect(h.set).toHaveBeenCalledWith(
-      expect.objectContaining({ status: 'failed', error: expect.stringMatching(/reconnect/i) }),
+      expect.objectContaining({ status: 'failed', error: expect.stringMatching(/no longer exists/i) }),
     );
+    expect(h.sendEmail).not.toHaveBeenCalled();
+    expect(h.dispatch).not.toHaveBeenCalled();
   });
 
   it('fails the delivery row when the connection has no saved token', async () => {
     arrange({ id: 'pc-1', meta: {} });
     await processAnnouncement({ announcementId: 'ann-1', env: 'live' } as never);
     expect(h.set).toHaveBeenCalledWith(
-      expect.objectContaining({ status: 'failed', error: expect.stringMatching(/reconnect/i) }),
+      expect.objectContaining({ status: 'failed', error: expect.stringMatching(/no saved credentials/i) }),
     );
+    expect(h.dispatch).not.toHaveBeenCalled();
+  });
+
+  it('hands an SMS channel with no token to channel-dispatch and does not fail it', async () => {
+    arrange({ id: 'pc-1', meta: {} }, 'sms');
+    await processAnnouncement({ announcementId: 'ann-1', env: 'live' } as never);
+    expect(h.dispatch).toHaveBeenCalledTimes(1);
+    expect(h.set).not.toHaveBeenCalledWith(expect.objectContaining({ status: 'failed' }));
+  });
+
+  it('leaves an email channel, which has no token, to its own handling', async () => {
+    arrange({ id: 'pc-1', meta: { fromEmail: 'f@example.com' } }, 'email');
+    await processAnnouncement({ announcementId: 'ann-1', env: 'live' } as never);
+    expect(h.set).not.toHaveBeenCalledWith(expect.objectContaining({ status: 'failed' }));
   });
 });
