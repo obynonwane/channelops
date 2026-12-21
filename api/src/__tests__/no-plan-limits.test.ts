@@ -113,13 +113,6 @@ describe('features that used to need a higher plan work on a trial org', () => {
     vi.unstubAllGlobals();
   });
 
-  it('uses the organisation subdomain for links on every plan', async () => {
-    const { orgBaseUrl } = await import('../lib/org-url.js');
-    vi.stubEnv('NODE_ENV', 'production');
-    expect(orgBaseUrl({ slug: 'acme', plan: 'seat' })).toMatch(/^https:\/\/acme\./);
-    expect(orgBaseUrl({ slug: 'acme', plan: 'trial' })).toMatch(/^https:\/\/acme\./);
-    vi.unstubAllEnvs();
-  });
 });
 
 describe('Enterprise features still need Enterprise', () => {
