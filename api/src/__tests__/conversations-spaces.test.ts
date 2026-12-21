@@ -129,6 +129,11 @@ describe('Conversations follow the Spaces of their channel', () => {
     expect((await inOne.call('GET', `/api/conversations?spaceId=${spaceTwo}`)).status).toBe(404);
   });
 
+  it('a Space id that is not an id is not found, not a server error', async () => {
+    expect((await inOne.call('GET', '/api/conversations?spaceId=not-a-uuid')).status).toBe(404);
+    expect((await inOne.call('GET', '/api/sla/breaches?spaceId=not-a-uuid')).status).toBe(404);
+  });
+
   it('the owner sees every reply, including a channel in no Space, and can narrow to one Space', async () => {
     const all = await idsOf(await org.call('GET', '/api/conversations'));
     expect(all).toEqual(expect.arrayContaining([msg.one, msg.two, msg.both, msg.none]));
