@@ -123,10 +123,34 @@ describe('asking to join a Space that is by invitation', () => {
     expect((await closedAdmin.call('POST', `/api/spaces/${closedSpace}/join-requests`, {})).status).toBe(409);
   });
 
-  it('can be withdrawn, and a new request is then allowed', async () => {
+  it('can be withdrawn, but asking again within a day is refused and sends nothing', async () => {
     await ask();
     expect((await newcomer.call('DELETE', `/api/spaces/${closedSpace}/join-requests/mine`)).status).toBe(200);
+    mockSendEmail.mockClear();
+    expect((await ask()).status).toBe(429);
+    expect(mockSendEmail).not.toHaveBeenCalled();
+  });
+
+  it('allows a new request after a day, also after withdrawing or being declined', async () => {
+    await ask();
+    await newcomer.call('DELETE', `/api/spaces/${closedSpace}/join-requests/mine`);
+    await getDb()
+      .update(spaceJoinRequests)
+      .set({ lastNotifiedAt: new Date(Date.now() - DAY_MS - 60_000) })
+      .where(eq(spaceJoinRequests.spaceId, closedSpace));
     expect((await ask()).status).toBe(201);
+  });
+
+  it('refuses a declined person who asks again within a day', async () => {
+    await ask();
+    const [row] = await getDb().select().from(spaceJoinRequests).where(eq(spaceJoinRequests.spaceId, closedSpace));
+    await closedAdmin.call('POST', `/api/spaces/${closedSpace}/join-requests/${row!.id}/decline`, {});
+    expect((await ask()).status).toBe(429);
+  });
+
+  it('answers one of two simultaneous requests with 201 and the other with 429, never an error', async () => {
+    const statuses = (await Promise.all([ask(), ask()])).map((r) => r.status).sort();
+    expect(statuses).toEqual([201, 429]);
   });
 
   it('sends one email to a person who is both a Space admin and an org admin', async () => {
@@ -194,6 +218,53 @@ describe('deciding a request', () => {
   it('answers not found to someone who may not decide', async () => {
     const id = await requestId();
     expect((await bystander.call('POST', `/api/spaces/${closedSpace}/join-requests/${id}/approve`, {})).status).toBe(
+      404,
+    );
+  });
+});
+
+describe('edge cases when deciding', () => {
+  async function waiting(): Promise<string> {
+    await ask();
+    const [row] = await getDb().select().from(spaceJoinRequests).where(eq(spaceJoinRequests.spaceId, closedSpace));
+    return row!.id;
+  }
+
+  it('approves cleanly when the person was added another way in the meantime', async () => {
+    const id = await waiting();
+    await getDb()
+      .insert(spaceMembers)
+      .values({ spaceId: closedSpace, userId: newcomer.userId, role: 'space_viewer', addedBy: org.userId });
+    const res = await closedAdmin.call('POST', `/api/spaces/${closedSpace}/join-requests/${id}/approve`, {});
+    expect(res.status).toBe(200);
+    const rows = await getDb()
+      .select()
+      .from(spaceMembers)
+      .where(and(eq(spaceMembers.spaceId, closedSpace), eq(spaceMembers.userId, newcomer.userId)));
+    expect(rows).toHaveLength(1);
+  });
+
+  it('does not list a request from someone who is already in the Space', async () => {
+    await waiting();
+    await getDb()
+      .insert(spaceMembers)
+      .values({ spaceId: closedSpace, userId: newcomer.userId, role: 'space_viewer', addedBy: org.userId });
+    const res = await closedAdmin.call('GET', `/api/spaces/${closedSpace}/join-requests`);
+    expect(((await res.json()) as { requests: unknown[] }).requests).toHaveLength(0);
+  });
+
+  it('does not decide a request for a Space that has been archived', async () => {
+    const id = await waiting();
+    await getDb().update(spaces).set({ status: 'archived' }).where(eq(spaces.id, closedSpace));
+    const res = await closedAdmin.call('POST', `/api/spaces/${closedSpace}/join-requests/${id}/approve`, {});
+    await getDb().update(spaces).set({ status: 'active' }).where(eq(spaces.id, closedSpace));
+    expect(res.status).toBe(404);
+  });
+
+  it('answers not found, not a server error, for an id that is not an id', async () => {
+    expect((await newcomer.call('GET', '/api/spaces/not-a-uuid/people')).status).toBe(404);
+    expect((await newcomer.call('DELETE', '/api/spaces/abc/join-requests/mine')).status).toBe(404);
+    expect((await closedAdmin.call('POST', `/api/spaces/${closedSpace}/join-requests/nope/approve`, {})).status).toBe(
       404,
     );
   });
