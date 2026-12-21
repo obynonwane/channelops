@@ -1,6 +1,6 @@
 # 0028. What belongs to a Space is decided by its own Space or by its channel's Spaces, checked in the api
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-21
 - Issue: #445
 
