@@ -69,4 +69,13 @@ describe('the Spaces directory', () => {
     expect(closed?.admins).toHaveLength(1);
     expect(closed?.myRequest).toBeNull();
   });
+
+  it('names who added the caller to a Space, and nobody for a Space they made themselves', async () => {
+    const asOperator = await operator.call('GET', '/api/spaces/directory');
+    const mine = ((await asOperator.json()) as { spaces: { id: string; addedByName: string | null }[] }).spaces;
+    expect(mine.find((x) => x.id === org.spaceId)?.addedByName).toBe('people');
+    const asOwner = await org.call('GET', '/api/spaces/directory');
+    const owners = ((await asOwner.json()) as { spaces: { id: string; addedByName: string | null }[] }).spaces;
+    expect(owners.find((x) => x.id === closedSpace)?.addedByName).toBeNull();
+  });
 });
