@@ -799,7 +799,7 @@ export default function PartnersPage() {
 
   return (
     <>
-      <PageContainer style={{ padding: 32 }}>
+      <PageContainer>
         {rows.length > 0 && (
           <DiscoveryBanner
             id="discovery-segments"

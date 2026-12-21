@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { PageContainer } from '../../../components/PageContainer';
 
 const BASE = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
 
@@ -231,7 +232,7 @@ export default function WhatsAppTemplatesPage() {
 
   if (connections.length === 0) {
     return (
-      <div style={{ padding: '32px 40px' }}>
+      <PageContainer>
         <h1 style={{ fontSize: 22, fontWeight: 600, color: '#0F0E0C', margin: '0 0 0.5rem' }}>
           WhatsApp Message Templates
         </h1>
@@ -242,12 +243,12 @@ export default function WhatsAppTemplatesPage() {
           </a>{' '}
           first.
         </p>
-      </div>
+      </PageContainer>
     );
   }
 
   return (
-    <div style={{ padding: '32px 40px' }}>
+    <PageContainer>
       <div
         style={{
           display: 'flex',
@@ -871,6 +872,6 @@ export default function WhatsAppTemplatesPage() {
           </div>
         </div>
       )}
-    </div>
+    </PageContainer>
   );
 }

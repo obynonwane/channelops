@@ -1,6 +1,8 @@
+import { PageContainer } from '../../../components/PageContainer';
+
 export default function DashboardLoading() {
   return (
-    <div style={{ padding: '36px 40px', maxWidth: 1040 }}>
+    <PageContainer>
       {/* Greeting skeleton */}
       <div style={{ marginBottom: 32 }}>
         <div className="skeleton" style={{ width: 240, height: 24, marginBottom: 8 }} />
@@ -64,6 +66,6 @@ export default function DashboardLoading() {
           ))}
         </div>
       </div>
-    </div>
+    </PageContainer>
   );
 }

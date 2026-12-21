@@ -7,6 +7,7 @@ import { PLATFORM_COLORS, PLATFORM_LABELS } from '../../../lib/platform';
 import { useSpace } from '../../../contexts/SpaceContext';
 import { PageHeader } from '../../../components/PageHeader';
 import { DiscoveryBanner } from '../../../components/DiscoveryBanner';
+import { PageContainer } from '../../../components/PageContainer';
 
 const TYPE_BADGE: Record<Conversation['type'], { label: string; color: string; bg: string }> = {
   question: { label: 'Question', color: '#60A5FA', bg: 'rgba(59,130,246,0.12)' },
@@ -253,7 +254,7 @@ export default function ConversationsPage() {
         });
 
   return (
-    <div className="p-4 md:p-8" style={{ maxWidth: 1000 }}>
+    <PageContainer>
       <DiscoveryBanner
         id="discovery-routing-rules"
         icon="🔀"
@@ -409,6 +410,6 @@ export default function ConversationsPage() {
           )}
         </div>
       )}
-    </div>
+    </PageContainer>
   );
 }

@@ -4,14 +4,15 @@ import { PageContainer } from '../components/PageContainer';
 import { PageHeader } from '../components/PageHeader';
 
 describe('PageContainer', () => {
-  it('caps the width at 1040 and centres the content', () => {
+  it('caps the width at 1120, centres the content and gives every page the same side padding', () => {
     render(
       <PageContainer>
         <p>hello</p>
       </PageContainer>,
     );
     const box = screen.getByText('hello').parentElement as HTMLElement;
-    expect(box.style.maxWidth).toBe('1040px');
+    expect(box.style.maxWidth).toBe('1120px');
+    expect(box.className).toContain('md:px-10');
     expect(box.style.marginLeft).toBe('auto');
     expect(box.style.marginRight).toBe('auto');
   });

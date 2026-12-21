@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { DiscoveryBanner } from '../../../components/DiscoveryBanner';
+import { PageContainer } from '../../../components/PageContainer';
 
 const TABS = [
   { href: '/analytics/delivery', label: 'Delivery' },
@@ -16,7 +17,7 @@ export default function AnalyticsLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
 
   return (
-    <div style={{ padding: '2rem', maxWidth: 1100, margin: '0 auto' }}>
+    <PageContainer>
       <DiscoveryBanner
         id="discovery-scheduled-reports"
         icon="📊"
@@ -59,6 +60,6 @@ export default function AnalyticsLayout({ children }: { children: ReactNode }) {
       </div>
 
       {children}
-    </div>
+    </PageContainer>
   );
 }

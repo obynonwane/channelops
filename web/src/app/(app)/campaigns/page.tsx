@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { campaigns as campaignsApi } from '../../../lib/api';
 import { useSpace } from '../../../contexts/SpaceContext';
+import { PageContainer } from '../../../components/PageContainer';
 
 type Campaign = {
   id: string;
@@ -140,7 +141,7 @@ export default function CampaignsPage() {
     const { campaign, announcements } = selected;
     const badge = STATUS_COLORS[campaign.status] ?? STATUS_COLORS['draft']!;
     return (
-      <div style={{ padding: '2rem', maxWidth: 900, margin: '0 auto' }}>
+      <PageContainer>
         <button
           onClick={() => setSelected(null)}
           style={{
@@ -303,12 +304,12 @@ export default function CampaignsPage() {
         {detailLoading && (
           <div style={{ textAlign: 'center', padding: '1rem', color: '#6B7280', fontSize: 13 }}>Refreshing…</div>
         )}
-      </div>
+      </PageContainer>
     );
   }
 
   return (
-    <div style={{ padding: '2rem', maxWidth: 900, margin: '0 auto' }}>
+    <PageContainer>
       <div
         style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '1.5rem' }}
       >
@@ -574,6 +575,6 @@ export default function CampaignsPage() {
           })}
         </div>
       )}
-    </div>
+    </PageContainer>
   );
 }

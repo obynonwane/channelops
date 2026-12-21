@@ -1,6 +1,8 @@
+import { PageContainer } from '../../../components/PageContainer';
+
 export default function CampaignsLoading() {
   return (
-    <div style={{ padding: '36px 40px', maxWidth: 1040 }}>
+    <PageContainer>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 28 }}>
         <div className="skeleton" style={{ width: 140, height: 24 }} />
         <div className="skeleton" style={{ width: 140, height: 36, borderRadius: 8 }} />
@@ -33,6 +35,6 @@ export default function CampaignsLoading() {
           </div>
         </div>
       ))}
-    </div>
+    </PageContainer>
   );
 }

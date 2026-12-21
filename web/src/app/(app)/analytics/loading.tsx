@@ -1,6 +1,8 @@
+import { PageContainer } from '../../../components/PageContainer';
+
 export default function AnalyticsLoading() {
   return (
-    <div style={{ padding: '32px 40px', maxWidth: 1040 }}>
+    <PageContainer>
       {/* Header */}
       <div style={{ marginBottom: 28 }}>
         <div className="skeleton" style={{ width: 120, height: 22, marginBottom: 8 }} />
@@ -74,6 +76,6 @@ export default function AnalyticsLoading() {
           </div>
         ))}
       </div>
-    </div>
+    </PageContainer>
   );
 }
