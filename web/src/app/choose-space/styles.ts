@@ -15,8 +15,8 @@ export const CHOOSE_SPACE_CSS = `
 .cs-card h3{font-size:15px;font-weight:600;margin:0}
 .cs-card .cs-desc,.cs-card .cs-note{font-size:12px;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
 .cs-card .cs-meta{font-size:12px}
+.cs-card .cs-note{display:block;-webkit-line-clamp:unset;overflow:visible}
 .cs-card .cs-primary,.cs-card .cs-secondary{padding:7px 12px;font-size:13px}
-.cs-card .cs-actions{gap:10px;padding-top:4px;flex-wrap:nowrap}
 .cs-card .cs-quiet{white-space:nowrap}
 .cs-desc{font-size:14px;line-height:1.5;color:var(--color-text-secondary);margin:0}
 .cs-meta{font-size:13px;color:var(--color-text-muted);margin:0}
@@ -32,6 +32,15 @@ export const CHOOSE_SPACE_CSS = `
 .cs-quiet:hover{color:var(--color-text)}
 .cs-waiting{background:var(--color-brand-light);border:1px solid var(--color-brand-border);border-radius:10px;padding:10px 12px;font-size:13px;color:var(--color-text)}
 .cs-waiting strong{display:block}
+.cs-card,.cs-hero{position:relative}
+.cs-stretch{background:none;border:0;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.cs-stretch::after{content:'';position:absolute;inset:0;border-radius:inherit}
+.cs-open{cursor:pointer;transition:border-color .2s}
+.cs-open:hover,.cs-open:focus-within{border-color:var(--color-brand)}
+.cs-open .cs-count{position:relative;z-index:1}
+.cs-card .cs-actions,.cs-hero .cs-actions{flex-direction:column;align-items:stretch;gap:6px}
+.cs-card .cs-actions .cs-primary,.cs-card .cs-actions .cs-secondary,.cs-hero .cs-actions .cs-primary,.cs-hero .cs-actions .cs-secondary{width:100%;text-align:center}
+.cs-card .cs-actions .cs-quiet{align-self:center}
 .cs-count{background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:underline;text-decoration-color:var(--color-border-strong);text-underline-offset:3px;cursor:pointer}
 .cs-count:hover{color:var(--color-text)}
 .cs-create{background:var(--color-success-light);border:1px dashed var(--color-success);cursor:pointer;font:inherit;color:inherit;align-items:center;justify-content:center;text-align:center}
@@ -50,6 +59,8 @@ export const CHOOSE_SPACE_CSS = `
 .cs-person-name{flex:1;font-size:15px}
 .cs-role{font-size:13px;color:var(--color-text-muted)}
 .cs-page button:focus-visible{outline:2px solid var(--color-brand);outline-offset:2px}
+.cs-stretch:focus-visible{outline:none}
+.cs-open:focus-within{outline:2px solid var(--color-brand);outline-offset:2px}
 @keyframes cs-rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @keyframes cs-fade{from{opacity:0}to{opacity:1}}
 @keyframes cs-slide{from{transform:translateX(24px);opacity:0}to{transform:none;opacity:1}}

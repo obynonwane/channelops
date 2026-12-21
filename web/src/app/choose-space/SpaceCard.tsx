@@ -35,28 +35,8 @@ function Waiting({ canResend }: { canResend: boolean }) {
   );
 }
 
-function Actions({
-  space,
-  action,
-  hero,
-  busy,
-  onPrimary,
-  onWithdraw,
-}: Omit<Props, 'onPeople'> & { action: SpaceAction }) {
+function Actions({ space, action, busy, onPrimary, onWithdraw }: Omit<Props, 'onPeople'> & { action: SpaceAction }) {
   const press = () => onPrimary(space);
-  if (action === 'continue') {
-    return (
-      <button
-        type="button"
-        className={hero ? 'cs-primary' : 'cs-secondary'}
-        aria-label={`Open ${space.name}`}
-        disabled={busy}
-        onClick={press}
-      >
-        Open
-      </button>
-    );
-  }
   if (action === 'join') {
     return (
       <button type="button" className="cs-primary" disabled={busy} onClick={press}>
@@ -97,9 +77,23 @@ export function SpaceCard({ space, hero, busy, onPrimary, onWithdraw, onPeople }
   const waiting = action === 'waiting' || action === 'resend';
 
   return (
-    <article className={hero ? 'cs-hero' : 'cs-card'}>
+    <article className={`${hero ? 'cs-hero' : 'cs-card'}${action === 'continue' ? ' cs-open' : ''}`}>
       <Role space={space} />
-      <h3>{space.name}</h3>
+      <h3>
+        {action === 'continue' ? (
+          <button
+            type="button"
+            className="cs-stretch"
+            aria-label={`Open ${space.name}`}
+            disabled={busy}
+            onClick={() => onPrimary(space)}
+          >
+            {space.name}
+          </button>
+        ) : (
+          space.name
+        )}
+      </h3>
       {space.description && <p className="cs-desc">{space.description}</p>}
       <Facts space={space} onPeople={onPeople} />
       {action === 'join' && (
@@ -108,9 +102,11 @@ export function SpaceCard({ space, hero, busy, onPrimary, onWithdraw, onPeople }
         </p>
       )}
       {waiting && <Waiting canResend={action === 'resend'} />}
-      <div className="cs-actions">
-        <Actions space={space} action={action} hero={hero} busy={busy} onPrimary={onPrimary} onWithdraw={onWithdraw} />
-      </div>
+      {action !== 'continue' && (
+        <div className="cs-actions">
+          <Actions space={space} action={action} busy={busy} onPrimary={onPrimary} onWithdraw={onWithdraw} />
+        </div>
+      )}
     </article>
   );
 }
