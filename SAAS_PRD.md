@@ -3052,9 +3052,9 @@ when all items resolve. No badge accumulation elsewhere while this is open.
 
 ### 7.0.2 First Context — Set During Onboarding (the first Space is created for you)
 
-The operator's first Space is created automatically during signup. Setup does not ask
-about Spaces. It asks two plain questions
-instead, the organisation name and the name partners see as the sender:
+The operator's first Space is created automatically during signup, and a new company's
+first Space is open to join. Setup itself does not ask about Spaces. It asks two plain
+questions, the organisation name and the name partners see as the sender:
 
 ```
 Set up your organisation
@@ -3065,7 +3065,20 @@ Set up your organisation
   [Continue →]
 ```
 
-The operator never learns a new concept. From this point on, every channel added
+Then, once per person, a full-screen "Choose your Space" page appears before the dashboard.
+It is shown to everyone on their first sign-in: the company creator, an invited member, an
+admin. There is no way to skip it, because everyone must belong to a Space. The page offers:
+continue in a Space they already belong to (a Space they were invited to comes first, with
+"Invited by <name> · <role>"); join an open Space, as a viewer, said plainly ("You will join as
+a viewer: you can look around now, and a Space admin can give you the right to send.");
+ask to join a by-invitation Space; and, for people who may create Spaces, create a new Space.
+Every Space card has "See who is in it", which lists names and roles, never emails. A request
+to join never expires, can be withdrawn, and can be sent again once a day. Space Admins and
+Org Owners and Admins are emailed, see a badge on Spaces and a banner on the Spaces page, and
+approve (as a viewer, or a role they pick) or decline on the Space settings page; the person is
+emailed the answer. The welcome tour runs after the choice. Existing people are not asked again.
+
+Every channel added
 is assigned to the space the person is working in, which is the first space until
 there is a second one.
 

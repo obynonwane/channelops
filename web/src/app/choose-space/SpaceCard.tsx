@@ -36,14 +36,15 @@ function Waiting({ canResend }: { canResend: boolean }) {
 function Actions({
   space,
   action,
+  hero,
   busy,
   onPrimary,
   onWithdraw,
-}: Omit<Props, 'hero' | 'onPeople'> & { action: SpaceAction }) {
+}: Omit<Props, 'onPeople'> & { action: SpaceAction }) {
   const press = () => onPrimary(space);
   if (action === 'continue') {
     return (
-      <button type="button" className="cs-primary" disabled={busy} onClick={press}>
+      <button type="button" className={hero ? 'cs-primary' : 'cs-secondary'} disabled={busy} onClick={press}>
         Continue in {space.name}
       </button>
     );
@@ -102,7 +103,7 @@ export function SpaceCard({ space, hero, busy, onPrimary, onWithdraw, onPeople }
       )}
       {waiting && <Waiting canResend={action === 'resend'} />}
       <div className="cs-actions">
-        <Actions space={space} action={action} busy={busy} onPrimary={onPrimary} onWithdraw={onWithdraw} />
+        <Actions space={space} action={action} hero={hero} busy={busy} onPrimary={onPrimary} onWithdraw={onWithdraw} />
         <button type="button" className="cs-quiet" onClick={() => onPeople(space)}>
           See who is in it
         </button>

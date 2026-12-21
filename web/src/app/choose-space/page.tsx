@@ -56,7 +56,8 @@ type Handlers = {
 
 function Sections({ spaces, orgRole, ...h }: { spaces: DirectorySpace[]; orgRole: string | null } & Handlers) {
   const mine = yourSpaces(spaces);
-  const others = otherSpaces(spaces);
+  const [first, ...restOfMine] = mine;
+  const others = [...restOfMine, ...otherSpaces(spaces)];
   const mayCreate = canCreateSpace(orgRole, mine);
   const card = (space: DirectorySpace, hero?: boolean) => (
     <SpaceCard
@@ -71,15 +72,15 @@ function Sections({ spaces, orgRole, ...h }: { spaces: DirectorySpace[]; orgRole
   );
   return (
     <>
-      {mine.length > 0 && (
+      {first && (
         <section className="cs-section" aria-label="Your Space">
-          <p className="cs-eyebrow">{mine.length === 1 ? 'Your Space' : 'Your Spaces'}</p>
-          {mine.map((s) => card(s, true))}
+          <p className="cs-eyebrow">Your Space</p>
+          {card(first, true)}
         </section>
       )}
       {(others.length > 0 || mayCreate) && (
         <section className="cs-section" aria-label="Other Spaces">
-          <p className="cs-eyebrow">{mine.length > 0 ? 'Or look at another' : 'Spaces in your company'}</p>
+          <p className="cs-eyebrow">{first ? 'Or choose another' : 'Spaces in your company'}</p>
           <div className="cs-grid">
             {others.map((s) => card(s))}
             {mayCreate && <CreateCard busy={h.busy} onCreate={h.onCreate} />}

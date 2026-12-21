@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: approved
+status: done
 spec: ./spec.md
 intent: ./intent.md
 author: Obinna Johnson
@@ -62,4 +62,6 @@ One release tag after PR 2, and then the owner checks the running app. The tag i
 - Manual: sign up a new person, an invited person and an admin on the local stack; check each path, a request from ask to approval, withdraw, and the once-a-day limit.
 
 ## Deviations log
-- None yet.
+- `space-people-panel.test.tsx` was not written as a separate file: the panel is tested inside `choose-space-page.test.tsx` (names, roles, no emails). A `join-requests-list.test.tsx` was added for the admin list.
+- Five existing test files got api-mock additions (own commit) because the sidebar and Spaces pages now ask for waiting requests.
+- Only the first Space a person belongs to is a large card; the rest sit in the grid, so someone in many Spaces is not shown a wall of large cards.
