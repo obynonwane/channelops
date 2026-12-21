@@ -101,13 +101,13 @@ describe('the first-sign-in page', () => {
     render(<ChooseSpacePage />);
     expect(await screen.findByText(/Invited by Maria Silva/)).toBeTruthy();
     expect(screen.getByText(/Operator/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Continue in Support' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Open Support' })).toBeTruthy();
   });
 
   it('continues in a Space the person already belongs to', async () => {
     directory.mockResolvedValue({ spaces: [space({ isMember: true, myRole: 'space_admin' })] });
     render(<ChooseSpacePage />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Continue in Support' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Open Support' }));
     await waitFor(() => expect(chooseSpace).toHaveBeenCalledWith('s1'));
     await waitFor(() => expect(push).toHaveBeenCalledWith('/dashboard'));
     expect(localStorage.getItem('channelops_active_space')).toBe('s1');

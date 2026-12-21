@@ -15,8 +15,10 @@ function CreateCard({ busy, onCreate }: { busy: boolean; onCreate: (name: string
   if (!open) {
     return (
       <button type="button" className="cs-card cs-create" onClick={() => setOpen(true)}>
+        <span className="cs-plus" aria-hidden="true">
+          +
+        </span>
         <h3>Create a new Space</h3>
-        <p className="cs-desc">Start a Space for your own team. You will be its admin.</p>
       </button>
     );
   }

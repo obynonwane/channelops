@@ -10,13 +10,14 @@ export const CHOOSE_SPACE_CSS = `
 .cs-hero{background:var(--color-surface);border:1px solid var(--color-border);border-radius:16px;padding:22px;box-shadow:0 1px 2px var(--color-border);margin-bottom:16px}
 .cs-hero h3{font-family:var(--font-fraunces),serif;font-weight:500;font-size:22px;margin:0 0 6px}
 .cs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
-.cs-card{background:var(--color-surface);border:1px solid var(--color-border);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:6px;transition:border-color .2s,box-shadow .2s}
+.cs-card{background:var(--color-surface);border:1px solid var(--color-border);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:4px;transition:border-color .2s,box-shadow .2s}
 .cs-card:hover{border-color:var(--color-border-strong)}
 .cs-card h3{font-size:15px;font-weight:600;margin:0}
-.cs-card .cs-desc,.cs-card .cs-note{font-size:12px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.cs-card .cs-desc,.cs-card .cs-note{font-size:12px;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
 .cs-card .cs-meta{font-size:12px}
 .cs-card .cs-primary,.cs-card .cs-secondary{padding:7px 12px;font-size:13px}
-.cs-card .cs-actions{gap:8px;padding-top:2px}
+.cs-card .cs-actions{gap:10px;padding-top:4px;flex-wrap:nowrap}
+.cs-card .cs-quiet{white-space:nowrap}
 .cs-desc{font-size:14px;line-height:1.5;color:var(--color-text-secondary);margin:0}
 .cs-meta{font-size:13px;color:var(--color-text-muted);margin:0}
 .cs-note{font-size:13px;line-height:1.5;color:var(--color-text-secondary);margin:0}
@@ -31,7 +32,8 @@ export const CHOOSE_SPACE_CSS = `
 .cs-quiet:hover{color:var(--color-text)}
 .cs-waiting{background:var(--color-brand-light);border:1px solid var(--color-brand-border);border-radius:10px;padding:10px 12px;font-size:13px;color:var(--color-text)}
 .cs-waiting strong{display:block}
-.cs-create{background:transparent;border-style:dashed;cursor:pointer;text-align:left;font:inherit;color:inherit}
+.cs-create{background:transparent;border-style:dashed;cursor:pointer;font:inherit;color:inherit;align-items:center;justify-content:center;text-align:center}
+.cs-plus{font-size:32px;line-height:1;font-weight:300;color:var(--color-brand)}
 .cs-create h3{color:var(--color-brand)}
 .cs-input{border:1px solid var(--color-border-strong);border-radius:10px;padding:10px 12px;font-size:14px;width:100%;background:var(--color-surface);color:var(--color-text)}
 .cs-error{background:var(--color-error-light);color:var(--color-error);border-radius:10px;padding:10px 14px;font-size:14px;margin:0 0 20px}

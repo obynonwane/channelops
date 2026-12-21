@@ -44,8 +44,14 @@ function Actions({
   const press = () => onPrimary(space);
   if (action === 'continue') {
     return (
-      <button type="button" className={hero ? 'cs-primary' : 'cs-secondary'} disabled={busy} onClick={press}>
-        Continue in {space.name}
+      <button
+        type="button"
+        className={hero ? 'cs-primary' : 'cs-secondary'}
+        aria-label={`Open ${space.name}`}
+        disabled={busy}
+        onClick={press}
+      >
+        Open
       </button>
     );
   }
@@ -81,9 +87,7 @@ function Role({ space }: { space: DirectorySpace }) {
     <p className="cs-invited">
       Invited by {space.addedByName} · {roleLabel(space.myRole)}
     </p>
-  ) : (
-    <p className="cs-meta">Your role: {roleLabel(space.myRole)}</p>
-  );
+  ) : null;
 }
 
 export function SpaceCard({ space, hero, busy, onPrimary, onWithdraw, onPeople }: Props) {
