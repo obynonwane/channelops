@@ -467,7 +467,7 @@ Settings → Branding (Growth+)
 Display name:    [Acme Corp Comms              ]
 Logo URL:        [https://acmecorp.com/logo.png]
 Email from name: [Acme Corp Comms              ]
-                 → "Acme Corp Comms" <noreply@acmecorp.channelops.io>
+                 → "Acme Corp Comms" <noreply@acmecorp.channelops.io>   (not built: see the sender note in section 5.12)
 
 [Save →]
 ```
@@ -1337,6 +1337,8 @@ discovering it after paying causes churn.
 | **Slack app in workspace directory** | Listed as "ChannelOps" in all workspace app directories      | Same                                                         | Same                                                         | Listed under own app name and logo                    |
 | **What partners can Google**         | Twilio number → Twilio/ChannelOps. `@ChannelOpsBot` → ChannelOps product page | Same (username unchanged)                                    | Same (username unchanged unless Branded Add-on)              | Own number and own bot — points to customer's org     |
 
+> **Not built:** the company-subdomain and custom-domain addresses in the Email, Partner portal link, Email ack link and Invite page rows. Invite links use `WEB_APP_URL` and invite mail uses the company's verified email domain or `EMAIL_FROM`, on every plan (see the note in section 5.12).
+
 **For Starter/Growth/Scale — setting expectations before confusion:**
 
 When a new channel is connected for the first time, we show:
@@ -2035,7 +2037,11 @@ For customers who need more brand control:
 > **Current behaviour:** invite emails link to the platform address on every plan, read from the
 > `WEB_APP_URL` setting (so a change of domain is one setting). Company subdomains and custom
 > domains are not used for invite links; the per-plan addresses in this table, and in the plan
-> matrix in section 14, are not built.
+> matrix in section 5.5.8, are not built.
+>
+> Invite email is sent from the company's own verified email domain when it has one, and
+> otherwise from the shared platform address (`EMAIL_FROM`), on every plan. The per-company
+> sender subdomains (`noreply@acmecorp.channelops.io`) shown elsewhere in this document are not built.
 
 Scale subdomain is configured in Settings → Branding → Custom subdomain. Activates in
 under 1 hour — no DNS changes required (we handle the CNAME). Enterprise uses the
