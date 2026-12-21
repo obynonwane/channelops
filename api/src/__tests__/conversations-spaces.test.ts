@@ -6,6 +6,7 @@ import {
   channelSpaceAssignments,
   monitoredMessages,
   platformConnections,
+  slaBreaches,
   spaceMembers,
   spaces,
 } from '../db/index.js';
@@ -94,6 +95,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   const db = getDb();
+  await db.delete(slaBreaches).where(eq(slaBreaches.orgId, org.orgId));
   await db.delete(monitoredMessages).where(eq(monitoredMessages.orgId, org.orgId));
   await db.delete(channelSpaceAssignments).where(eq(channelSpaceAssignments.spaceId, spaceTwo));
   await db.delete(channelSpaceAssignments).where(eq(channelSpaceAssignments.spaceId, org.spaceId));
@@ -154,5 +156,31 @@ describe('Conversations follow the Spaces of their channel', () => {
     expect(row?.status).toBe('open');
     expect(row?.classification).toBe('question');
     expect((await inOne.call('PATCH', `/api/conversations/${msg.one}`, { status: 'resolved' })).status).toBe(200);
+  });
+});
+
+describe('Search and SLA breaches follow the same rule', () => {
+  it('global search finds only the replies a member may see', async () => {
+    const res = await inOne.call('GET', '/api/search?q=message');
+    const found = ((await res.json()) as { conversations: { id: string }[] }).conversations.map((c) => c.id);
+    expect(found).toContain(msg.one);
+    expect(found).not.toContain(msg.two);
+    expect(found).not.toContain(msg.none);
+  });
+
+  it('SLA breaches are listed only for replies a member may see', async () => {
+    const db = getDb();
+    await db.insert(slaBreaches).values([
+      { orgId: org.orgId, conversationId: msg.one },
+      { orgId: org.orgId, conversationId: msg.two },
+    ]);
+    const res = await inOne.call('GET', '/api/sla/breaches');
+    const rows = ((await res.json()) as { data: { conversationId: string }[] }).data.map((b) => b.conversationId);
+    expect(rows).toContain(msg.one);
+    expect(rows).not.toContain(msg.two);
+    const owner = (
+      (await (await org.call('GET', '/api/sla/breaches')).json()) as { data: { conversationId: string }[] }
+    ).data;
+    expect(owner.map((b) => b.conversationId)).toEqual(expect.arrayContaining([msg.one, msg.two]));
   });
 });
