@@ -129,6 +129,8 @@ describe('SpaceSwitcher with many Spaces', () => {
     fireEvent.click(screen.getByRole('button', { name: /Team 0/ }));
     fireEvent.change(screen.getByLabelText('Search Spaces'), { target: { value: 'team 5' } });
     expect(screen.getAllByRole('menuitem').filter((el) => /Team/.test(el.textContent ?? ''))).toHaveLength(1);
+    fireEvent.change(screen.getByLabelText('Search Spaces'), { target: { value: 'zzz' } });
+    expect(screen.getByText('No Space matches.')).toBeTruthy();
   });
 
   it('lists the most recently used Spaces first', () => {

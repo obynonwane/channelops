@@ -72,7 +72,7 @@ export default function AskPage() {
   }
 
   return (
-    <PageContainer className="flex flex-col h-full !py-0">
+    <PageContainer padded={false} className="flex flex-col h-full px-4 md:px-10">
       {/* Header */}
       <div
         className="shrink-0 flex items-center gap-3 px-0 py-4"

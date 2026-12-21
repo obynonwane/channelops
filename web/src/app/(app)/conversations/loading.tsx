@@ -3,7 +3,7 @@ import { PageContainer } from '../../../components/PageContainer';
 export default function ConversationsLoading() {
   return (
     <PageContainer>
-      <div style={{ display: 'flex', height: '100%', minHeight: 'calc(100vh - 56px)' }}>
+      <div style={{ display: 'flex', height: '100%' }}>
         {/* Conversation list pane */}
         <div
           style={{

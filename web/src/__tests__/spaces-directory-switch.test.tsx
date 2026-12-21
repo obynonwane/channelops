@@ -76,4 +76,14 @@ describe('Spaces page: knowing which Space you are in', () => {
     fireEvent.click(screen.getByRole('button', { name: /Show more \(3 left\)/ }));
     expect(screen.getByText('Space 12')).toBeTruthy();
   });
+
+  it('lists the current Space first even when it would fall past the first 10', async () => {
+    directory.mockResolvedValue({
+      spaces: [...Array.from({ length: 12 }, (_, i) => space(`x${i}`, `Space ${i}`)), space('s2', 'Marketing')],
+    });
+    render(<SpacesDirectoryPage />);
+    await screen.findByText('Space 0');
+    expect(screen.getByText('CURRENT')).toBeTruthy();
+    expect(screen.getByText('Marketing')).toBeTruthy();
+  });
 });

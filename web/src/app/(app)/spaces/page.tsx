@@ -94,7 +94,7 @@ function JoinOrInvite({ canJoin, busy, onJoin }: { canJoin: boolean; busy: boole
 }
 
 function rowBackground(isCurrent: boolean, isMember: boolean) {
-  if (isCurrent) return 'rgba(200,64,0,0.1)';
+  if (isCurrent) return 'var(--color-brand-light)';
   return isMember ? 'rgba(200,64,0,0.04)' : 'var(--color-surface)';
 }
 
@@ -249,7 +249,9 @@ export default function SpacesDirectoryPage() {
     router.push('/dashboard');
   };
 
-  const matching = list.filter((s) => matchesSpace(s, query));
+  const matching = list
+    .filter((s) => matchesSpace(s, query))
+    .sort((a, b) => Number(b.id === activeSpaceId) - Number(a.id === activeSpaceId));
 
   const handleCreate = async () => {
     if (!createName.trim()) return;

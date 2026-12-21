@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { spaces as spacesApi } from '../lib/api';
+import { spaces as spacesApi, type Space } from '../lib/api';
 import { useSpace } from '../contexts/SpaceContext';
 import { canCreateSpace } from '../lib/space-permissions';
 import { SpaceTile } from './SpaceTile';
@@ -66,6 +66,40 @@ function LeaveSpace({ id, name, onDone }: { id: string; name: string; onDone: ()
           {error}
         </p>
       )}
+    </div>
+  );
+}
+
+function SpaceMenuList({
+  spaces,
+  query,
+  activeId,
+  onPick,
+}: {
+  spaces: Space[];
+  query: string;
+  activeId: string | undefined;
+  onPick: (id: string) => void;
+}) {
+  const visible = recentFirst(spaces).filter((s) => matchesSpace(s, query));
+  return (
+    <div style={{ maxHeight: 260, overflowY: 'auto' }}>
+      {visible.length === 0 && (
+        <p style={{ margin: 0, padding: '6px 8px', fontSize: 13, color: 'rgba(255,255,255,0.6)' }}>No Space matches.</p>
+      )}
+      {visible.map((s) => (
+        <button
+          key={s.id}
+          type="button"
+          role="menuitem"
+          aria-current={s.id === activeId ? 'true' : undefined}
+          style={{ ...ITEM, fontWeight: s.id === activeId ? 700 : 400 }}
+          onClick={() => onPick(s.id)}
+        >
+          <SpaceTile name={s.name} size={20} />
+          {s.name}
+        </button>
+      ))}
     </div>
   );
 }
@@ -146,26 +180,15 @@ export function SpaceSwitcher({
               }}
             />
           )}
-          <div style={{ maxHeight: 260, overflowY: 'auto' }}>
-            {recentFirst(joinedSpaces)
-              .filter((s) => matchesSpace(s, query))
-              .map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  role="menuitem"
-                  aria-current={s.id === activeSpace?.id ? 'true' : undefined}
-                  style={{ ...ITEM, fontWeight: s.id === activeSpace?.id ? 700 : 400 }}
-                  onClick={() => {
-                    setActiveSpaceId(s.id);
-                    close();
-                  }}
-                >
-                  <SpaceTile name={s.name} size={20} />
-                  {s.name}
-                </button>
-              ))}
-          </div>
+          <SpaceMenuList
+            spaces={joinedSpaces}
+            query={query}
+            activeId={activeSpace?.id}
+            onPick={(id) => {
+              setActiveSpaceId(id);
+              close();
+            }}
+          />
           <hr style={{ border: 0, borderTop: '1px solid rgba(255,255,255,0.1)', margin: '6px 0' }} />
           <Link href="/spaces" style={ITEM} onClick={close}>
             All Spaces
