@@ -2032,6 +2032,11 @@ For customers who need more brand control:
 | Scale            | `acmecorp.channelops.io/invite/...` | "Powered by ChannelOps" in small footer |
 | Enterprise       | `connect.acmecorp.com/invite/...`   | No ChannelOps mention (white-label)     |
 
+> **Current behaviour:** invite emails link to the platform address on every plan, read from the
+> `WEB_APP_URL` setting (so a change of domain is one setting). Company subdomains and custom
+> domains are not used for invite links; the per-plan addresses in this table, and in the plan
+> matrix in section 14, are not built.
+
 Scale subdomain is configured in Settings → Branding → Custom subdomain. Activates in
 under 1 hour — no DNS changes required (we handle the CNAME). Enterprise uses the
 customer's own domain with a CNAME record we generate.
