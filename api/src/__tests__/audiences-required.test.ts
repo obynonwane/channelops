@@ -61,6 +61,21 @@ function sourceFiles(dir: string): string[] {
   });
 }
 
+describe('a channel that already has an audience', () => {
+  it('keeps its audiences when it is added again with another one', async () => {
+    const first = await ensureAudience(getDb(), org.orgId, 'Exchanges', null);
+    const second = await ensureAudience(getDb(), org.orgId, 'Partners', null);
+    const data = { ...base(), platform: 'slack' as const };
+    await upsertChannel(getDb(), data, { audienceIds: [first.id] });
+    const row = await upsertChannel(getDb(), data, { audienceIds: [second.id] });
+    const listed = await org.call('GET', '/api/channels');
+    const channel = (
+      (await listed.json()) as { channels: { id: string; audiences: { name: string }[] }[] }
+    ).channels.find((c) => c.id === row.id);
+    expect(channel?.audiences.map((a) => a.name)).toEqual(['Exchanges']);
+  });
+});
+
 describe('who inserts into channels', () => {
   it('only the two repository functions do', () => {
     const root = join(import.meta.dirname, '..');

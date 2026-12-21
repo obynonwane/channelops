@@ -49,8 +49,10 @@ export async function upsertChannel(db: Db, data: NewChannel, options?: { revive
       .update(channelHealth)
       .set({ status: 'connected', disconnectedAt: null })
       .where(and(eq(channelHealth.channelId, row.id), eq(channelHealth.status, 'disconnected')));
-    await addChannelAudiences(tx, row.id, audienceIds);
-    if (!(await channelHasAudience(tx, row.id))) throw new Error(PICK_AUDIENCE);
+    if (!(await channelHasAudience(tx, row.id))) {
+      if (audienceIds.length === 0) throw new Error(PICK_AUDIENCE);
+      await addChannelAudiences(tx, row.id, audienceIds);
+    }
     return row;
   });
 }

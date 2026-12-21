@@ -172,6 +172,14 @@ describe('handleStartCommand', () => {
     expect(sent).toContain('Open ChannelOps and start the invite again so you can pick an audience.');
   });
 
+  it('asks the group to start again when the invite audience was deleted since', async () => {
+    const code = createInviteSession('org-del', null, null, null, ['aud-gone']);
+    vi.mocked(upsertChannel).mockRejectedValueOnce(new Error('That audience does not belong to this organisation'));
+    expect(await handleStartCommand(mockDb, code, '-2003', 'Group')).toBeNull();
+    const sent = mockFetch.mock.calls.map((c) => String(c[1]?.body ?? '')).join(' ');
+    expect(sent).toContain('start the invite again');
+  });
+
   it('registers channel for valid session code', async () => {
     const code = createInviteSession('org-reg', null, null, null, ['aud-1']);
     const result = await handleStartCommand(mockDb, code, '-2001', 'FastCo Group');

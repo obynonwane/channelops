@@ -12,9 +12,8 @@
  * stored per-org in platform_connections (future: POST /connect-custom-bot).
  */
 
-import { createInviteSession, getInviteSession, markSessionDetected, type InviteSession } from './telegram-invites.js';
-export { createInviteSession, getInviteSession, markSessionDetected };
 import { randomBytes } from 'crypto';
+import { createInviteSession, getInviteSession, markSessionDetected, type InviteSession } from './telegram-invites.js';
 import {
   createPlatformConnection,
   deletePlatformConnection,
@@ -94,6 +93,8 @@ export async function registerSharedWebhook(apiBaseUrl: string): Promise<void> {
  * Telegram keeps one webhook per bot, so only a production build registers it, and each environment needs its own bot.
  * Never throws: a Telegram outage must not stop the API from starting.
  */
+export { createInviteSession, getInviteSession, markSessionDetected };
+
 async function sendGroupDetectedEmail(to: string, groupName: string, channelId: string): Promise<void> {
   if (!emailConfigured()) return;
   const appUrl = webAppUrl('http://localhost:3000');
@@ -158,10 +159,37 @@ async function markSharedChat(orgId: string, chatId: string): Promise<void> {
 
 const OLD_INVITE_MESSAGE = 'Open ChannelOps and start the invite again so you can pick an audience.';
 
-async function refuseInviteWithoutAudience(session: InviteSession, chatId: string, token?: string): Promise<boolean> {
-  if (session.audienceIds.length > 0) return false;
-  await sendBotMessage(chatId, OLD_INVITE_MESSAGE, token);
-  return true;
+/**
+ * Links the invited group. A group is asked to start the invite again when the invite has no audience (made before
+ * audiences existed) or the audience picked for it was deleted since.
+ */
+async function registerInvitedChannel(
+  db: Db,
+  { session, chatId, groupName, bot }: { session: InviteSession; chatId: string; groupName: string; bot?: CustomBot },
+) {
+  if (session.audienceIds.length > 0) {
+    const connectionId = bot
+      ? bot.connectionId
+      : await getOrCreateTelegramConnection(db, session.orgId, (await getSharedBotInfo()).username);
+    try {
+      return await upsertChannel(
+        db,
+        {
+          orgId: session.orgId,
+          platformConnectionId: connectionId,
+          platform: 'telegram',
+          externalId: chatId,
+          name: groupName,
+          env: 'live',
+        },
+        { audienceIds: session.audienceIds },
+      );
+    } catch (err) {
+      if (!(err instanceof Error && err.message.includes('does not belong'))) throw err;
+    }
+  }
+  await sendBotMessage(chatId, OLD_INVITE_MESSAGE, bot?.token);
+  return null;
 }
 
 export async function handleStartCommand(
@@ -174,25 +202,9 @@ export async function handleStartCommand(
   const session = getInviteSession(code);
   if (!session) return null;
   if (bot && session.orgId !== bot.orgId) return null;
-  if (await refuseInviteWithoutAudience(session, chatId, bot?.token)) return null;
-
   const groupName = chatTitle || `Group ${chatId}`;
-  const connectionId = bot
-    ? bot.connectionId
-    : await getOrCreateTelegramConnection(db, session.orgId, (await getSharedBotInfo()).username);
-
-  const channel = await upsertChannel(
-    db,
-    {
-      orgId: session.orgId,
-      platformConnectionId: connectionId,
-      platform: 'telegram',
-      externalId: chatId,
-      name: groupName,
-      env: 'live',
-    },
-    { audienceIds: session.audienceIds },
-  );
+  const channel = await registerInvitedChannel(db, { session, chatId, groupName, ...(bot && { bot }) });
+  if (!channel) return null;
 
   await markSharedChat(session.orgId, chatId);
   markSessionDetected(code, channel.id);

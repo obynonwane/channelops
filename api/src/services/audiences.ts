@@ -62,13 +62,16 @@ export async function resolveAudienceChoice(
   userId: string | null,
   body: { audiences: string[]; audiencesByChannel?: Record<string, string[]> | undefined },
 ): Promise<AudienceChoice> {
-  const ids = (await resolveAudiences(db, orgId, userId, body.audiences)).map((a) => a.id);
+  const resolved = new Map<string, string>();
+  const idsOf = async (names: string[]) => {
+    const missing = names.filter((n) => !resolved.has(n.trim().toLowerCase()));
+    for (const a of await resolveAudiences(db, orgId, userId, missing)) resolved.set(a.name.toLowerCase(), a.id);
+    return [...new Set(names.map((n) => resolved.get(n.trim().toLowerCase())!))];
+  };
+  const ids = await idsOf(body.audiences);
   const byChannel = new Map<string, string[]>();
   for (const [externalId, names] of Object.entries(body.audiencesByChannel ?? {})) {
-    byChannel.set(
-      externalId,
-      (await resolveAudiences(db, orgId, userId, names)).map((a) => a.id),
-    );
+    byChannel.set(externalId, await idsOf(names));
   }
   return { ids, byChannel };
 }
