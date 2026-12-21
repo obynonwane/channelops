@@ -35,6 +35,28 @@ vi.mock('../database.js', () => ({
   })),
 }));
 
+vi.mock('../services/audiences.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  resolveAudiences: async (_db: unknown, _org: unknown, _user: unknown, names: string[]) =>
+    names.map((name) => ({ id: 'aud-1', name })),
+}));
+vi.mock('../repositories/channels.js', () => ({
+  insertChannelIfNew: async (
+    db: {
+      insert: (t: unknown) => {
+        values: (v: unknown) => { onConflictDoNothing: () => { returning: (c?: unknown) => Promise<unknown[]> } };
+      };
+    },
+    data: Record<string, unknown>,
+  ) => {
+    const rows = await db
+      .insert('channels')
+      .values({ ...data, env: 'live' })
+      .onConflictDoNothing()
+      .returning({});
+    return rows.length > 0;
+  },
+}));
 vi.mock('../middleware/org-context.js', () => ({
   orgContext: vi.fn(async (c: { set: (k: string, v: string) => void }, next: () => Promise<void>) => {
     c.set('orgId', 'org-1');
@@ -83,6 +105,7 @@ describe('POST /api/import/:spaceId/email-contacts', () => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        audiences: ['Partners'],
         contacts: [
           { email: 'alice@acme.com', name: 'Alice', partnerName: 'Acme Corp' },
           { email: 'bob@beta.io', name: 'Bob' },
@@ -109,7 +132,7 @@ describe('POST /api/import/:spaceId/email-contacts', () => {
     const res = await app.request('/api/import/sp-1/email-contacts', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ contacts: [{ email: 'test@example.com' }] }),
+      body: JSON.stringify({ audiences: ['Partners'], contacts: [{ email: 'test@example.com' }] }),
     });
 
     expect(res.status).toBe(400);
@@ -121,7 +144,7 @@ describe('POST /api/import/:spaceId/email-contacts', () => {
     const res = await app.request('/api/import/sp-1/email-contacts', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ contacts: [{ email: 'not-an-email' }] }),
+      body: JSON.stringify({ audiences: ['Partners'], contacts: [{ email: 'not-an-email' }] }),
     });
 
     expect(res.status).toBe(400);
@@ -131,7 +154,7 @@ describe('POST /api/import/:spaceId/email-contacts', () => {
     const res = await app.request('/api/import/sp-1/email-contacts', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ contacts: [] }),
+      body: JSON.stringify({ audiences: ['Partners'], contacts: [] }),
     });
 
     expect(res.status).toBe(400);
@@ -170,6 +193,7 @@ describe('POST /api/import/:spaceId/email-contacts', () => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        audiences: ['Partners'],
         contacts: [{ email: 'fail@acme.com' }, { email: 'ok@acme.com' }],
       }),
     });
@@ -193,7 +217,7 @@ describe('POST /api/import/:spaceId/email-contacts', () => {
     await app.request('/api/import/sp-1/email-contacts', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ contacts: [{ email: 'Alice@ACME.COM' }] }),
+      body: JSON.stringify({ audiences: ['Partners'], contacts: [{ email: 'Alice@ACME.COM' }] }),
     });
 
     // The channel insert (even call) uses externalId = lowercased email
@@ -213,7 +237,7 @@ describe('POST /api/import/:spaceId/email-contacts', () => {
     await app.request('/api/import/sp-1/email-contacts', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ contacts: [{ email: 'jane@example.com' }] }),
+      body: JSON.stringify({ audiences: ['Partners'], contacts: [{ email: 'jane@example.com' }] }),
     });
 
     // channel insert has name = 'jane'
@@ -226,7 +250,7 @@ describe('POST /api/import/:spaceId/email-contacts', () => {
     const res = await app.request('/api/import/sp-1/email-contacts', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ contacts }),
+      body: JSON.stringify({ audiences: ['Partners'], contacts }),
     });
 
     expect(res.status).toBe(400);

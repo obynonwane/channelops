@@ -14,6 +14,7 @@ import {
 } from '../repositories/platform-connections.js';
 import { disconnectConnection } from './connection-disconnect.js';
 import { upsertChannel } from '../repositories/channels.js';
+import { audienceIdsFor, type AudienceChoice } from './audiences.js';
 import type { Db } from '../db/index.js';
 import { getOwnerDb } from '../database.js';
 import { apiPublicUrl } from '../lib/public-url.js';
@@ -161,7 +162,7 @@ export async function syncSlackChannels(
   connectionId: string,
   orgId: string,
   encryptedToken: string,
-  options?: { channelIds?: string[]; limit?: number; join?: boolean },
+  options?: { channelIds?: string[]; limit?: number; join?: boolean; audience?: AudienceChoice },
 ): Promise<{ imported: number; skipped: number }> {
   const token = decryptSecret(encryptedToken);
   const client = new WebClient(token);
@@ -203,7 +204,10 @@ export async function syncSlackChannels(
           env: 'live',
           isShared: sharedWithAnotherWorkspace(ch),
         },
-        { revive: options?.join !== false },
+        {
+          revive: options?.join !== false,
+          ...(options?.audience && { audienceIds: audienceIdsFor(options.audience, ch.id) }),
+        },
       );
       importedIds.push(row.id);
       if (!ch.is_private && !joinBlocked) {

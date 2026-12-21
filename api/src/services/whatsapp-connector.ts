@@ -23,6 +23,7 @@ const META_API_BASE = 'https://graph.facebook.com/v19.0';
 export async function addWhatsAppNumber(
   db: Db,
   opts: {
+    audienceIds: string[];
     orgId: string;
     phoneNumberId: string;
     accessToken: string;
@@ -57,14 +58,18 @@ export async function addWhatsAppNumber(
   });
 
   // Create the "own number" channel — this represents the sending endpoint.
-  const channel = await upsertChannel(db, {
-    orgId: opts.orgId,
-    platformConnectionId: connection.id,
-    platform: 'whatsapp',
-    externalId: opts.phoneNumberId,
-    name: `${displayName} (${opts.phoneNumber})`,
-    env: 'live',
-  });
+  const channel = await upsertChannel(
+    db,
+    {
+      orgId: opts.orgId,
+      platformConnectionId: connection.id,
+      platform: 'whatsapp',
+      externalId: opts.phoneNumberId,
+      name: `${displayName} (${opts.phoneNumber})`,
+      env: 'live',
+    },
+    { audienceIds: opts.audienceIds },
+  );
 
   return { connectionId: connection.id, channelId: channel.id };
 }

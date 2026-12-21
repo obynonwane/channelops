@@ -14,6 +14,7 @@
 
 import crypto from 'node:crypto';
 import { Hono } from 'hono';
+import { audiencesField, resolveAudiences } from '../../services/audiences.js';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { getDb } from '../../database.js';
@@ -215,6 +216,7 @@ const oauthConnectSchema = z.object({
   teamName: z.string().min(1),
   channelId: z.string().min(1),
   channelName: z.string().min(1),
+  audiences: audiencesField,
 });
 
 teamsRoute.post(
@@ -224,7 +226,7 @@ teamsRoute.post(
   zValidator('json', oauthConnectSchema),
   async (c) => {
     const orgId = c.get('orgId');
-    const { session: sessionId, teamId, teamName, channelId, channelName } = c.req.valid('json');
+    const { session: sessionId, teamId, teamName, channelId, channelName, audiences } = c.req.valid('json');
 
     const oauthSession = getOAuthSession(sessionId);
     if (!oauthSession || oauthSession.provider !== 'teams' || oauthSession.orgId !== orgId) {
@@ -251,14 +253,19 @@ teamsRoute.post(
       },
     });
 
-    await upsertChannel(db, {
-      orgId,
-      platformConnectionId: connection.id,
-      platform: 'teams',
-      externalId,
-      name: `${teamName} / ${channelName}`,
-      env: 'live',
-    });
+    const audienceIds = (await resolveAudiences(db, orgId, c.get('userId'), audiences)).map((a) => a.id);
+    await upsertChannel(
+      db,
+      {
+        orgId,
+        platformConnectionId: connection.id,
+        platform: 'teams',
+        externalId,
+        name: `${teamName} / ${channelName}`,
+        env: 'live',
+      },
+      { audienceIds },
+    );
 
     deleteOAuthSession(sessionId);
     return c.json({ ok: true, connectionId: connection.id }, 201);
@@ -270,15 +277,17 @@ teamsRoute.post(
 const connectSchema = z.object({
   webhookUrl: z.string().url(),
   channelName: z.string().min(1).max(200),
+  audiences: audiencesField,
 });
 
 teamsRoute.post('/connect', orgContext, requireConnectorAdmin, zValidator('json', connectSchema), async (c) => {
   const orgId = c.get('orgId');
-  const { webhookUrl, channelName } = c.req.valid('json');
+  const { webhookUrl, channelName, audiences } = c.req.valid('json');
   const db = getDb();
 
   try {
-    const result = await addTeamsChannel(db, { orgId, webhookUrl, channelName });
+    const audienceIds = (await resolveAudiences(db, orgId, c.get('userId'), audiences)).map((a) => a.id);
+    const result = await addTeamsChannel(db, { orgId, webhookUrl, channelName, audienceIds });
     return c.json(result, 201);
   } catch (err) {
     return c.json({ error: String(err) }, 400);

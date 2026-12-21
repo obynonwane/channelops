@@ -7,6 +7,7 @@ import { encryptSecret } from '../lib/secrets.js';
 export async function addGoogleChatWebhook(
   db: Db,
   opts: {
+    audienceIds: string[];
     orgId: string;
     webhookUrl: string;
     spaceName: string;
@@ -31,14 +32,18 @@ export async function addGoogleChatWebhook(
     },
   });
 
-  const channel = await upsertChannel(db, {
-    orgId: opts.orgId,
-    platformConnectionId: connection.id,
-    platform: 'google_chat',
-    externalId,
-    name: opts.spaceName,
-    env: 'live',
-  });
+  const channel = await upsertChannel(
+    db,
+    {
+      orgId: opts.orgId,
+      platformConnectionId: connection.id,
+      platform: 'google_chat',
+      externalId,
+      name: opts.spaceName,
+      env: 'live',
+    },
+    { audienceIds: opts.audienceIds },
+  );
 
   return { connectionId: connection.id, channelId: channel.id };
 }

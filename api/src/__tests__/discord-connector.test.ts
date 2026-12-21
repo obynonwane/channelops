@@ -199,7 +199,11 @@ describe('syncDiscordChannels', () => {
     ];
     vi.spyOn(global, 'fetch').mockResolvedValueOnce(new Response(JSON.stringify(mockChannels), { status: 200 }));
 
-    const result = await syncDiscordChannels(mockDb, 'conn-1', 'org-1', 'guild-1', 'bot-token');
+    const result = await syncDiscordChannels(mockDb, 'conn-1', 'org-1', {
+      guildId: 'guild-1',
+      botToken: 'bot-token',
+      audience: { ids: ['aud-1'], byChannel: new Map() },
+    });
 
     expect(result.imported).toBe(2);
     expect(upsertChannel).toHaveBeenCalledTimes(2);
@@ -210,16 +214,24 @@ describe('syncDiscordChannels', () => {
       new Response(JSON.stringify([{ id: 'c1', name: 'voice', type: 2 }]), { status: 200 }),
     );
 
-    const result = await syncDiscordChannels(mockDb, 'conn-1', 'org-1', 'guild-1', 'bot-token');
+    const result = await syncDiscordChannels(mockDb, 'conn-1', 'org-1', {
+      guildId: 'guild-1',
+      botToken: 'bot-token',
+      audience: { ids: ['aud-1'], byChannel: new Map() },
+    });
     expect(result.imported).toBe(0);
   });
 
   it('throws on Discord API error', async () => {
     vi.spyOn(global, 'fetch').mockResolvedValueOnce(new Response('Unauthorized', { status: 401 }));
 
-    await expect(syncDiscordChannels(mockDb, 'conn-1', 'org-1', 'guild-1', 'bad-token')).rejects.toThrow(
-      'Discord API error 401',
-    );
+    await expect(
+      syncDiscordChannels(mockDb, 'conn-1', 'org-1', {
+        guildId: 'guild-1',
+        botToken: 'bad-token',
+        audience: { ids: ['aud-1'], byChannel: new Map() },
+      }),
+    ).rejects.toThrow('Discord API error 401');
   });
 });
 
@@ -237,7 +249,9 @@ describe('connectDiscordWebhook', () => {
     };
     vi.spyOn(global, 'fetch').mockResolvedValueOnce(new Response(JSON.stringify(webhookMeta), { status: 200 }));
 
-    const result = await connectDiscordWebhook(mockDb, 'https://discord.com/api/webhooks/123/token', 'org-1');
+    const result = await connectDiscordWebhook(mockDb, 'https://discord.com/api/webhooks/123/token', 'org-1', [
+      'aud-1',
+    ]);
 
     expect(result.connectionId).toBe('conn-discord-1');
     expect(createPlatformConnection).toHaveBeenCalledWith(
@@ -251,9 +265,9 @@ describe('connectDiscordWebhook', () => {
   it('rejects an invalid webhook URL', async () => {
     vi.spyOn(global, 'fetch').mockResolvedValueOnce(new Response('Not found', { status: 404 }));
 
-    await expect(connectDiscordWebhook(mockDb, 'https://discord.com/api/webhooks/bad/token', 'org-1')).rejects.toThrow(
-      'Invalid webhook URL',
-    );
+    await expect(
+      connectDiscordWebhook(mockDb, 'https://discord.com/api/webhooks/bad/token', 'org-1', ['aud-1']),
+    ).rejects.toThrow('Invalid webhook URL');
   });
 
   it('encrypts the webhook URL in meta', async () => {
@@ -261,7 +275,7 @@ describe('connectDiscordWebhook', () => {
     vi.spyOn(global, 'fetch').mockResolvedValueOnce(new Response(JSON.stringify(webhookMeta), { status: 200 }));
 
     const webhookUrl = 'https://discord.com/api/webhooks/456/secret-token';
-    await connectDiscordWebhook(mockDb, webhookUrl, 'org-1');
+    await connectDiscordWebhook(mockDb, webhookUrl, 'org-1', ['aud-1']);
 
     expect(createPlatformConnection).toHaveBeenCalledWith(
       mockDb,

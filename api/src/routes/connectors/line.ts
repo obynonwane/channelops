@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { audiencesField, resolveAudiences } from '../../services/audiences.js';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import crypto from 'node:crypto';
@@ -20,14 +21,17 @@ const connectSchema = z.object({
   channelAccessToken: z.string().min(1),
   channelName: z.string().min(1),
   chatId: z.string().min(1),
+  audiences: audiencesField,
 });
 
 lineRoute.post('/connect', orgContext, requireConnectorAdmin, zValidator('json', connectSchema), async (c) => {
   const orgId = c.get('orgId');
-  const { channelAccessToken, channelName, chatId } = c.req.valid('json');
+  const { channelAccessToken, channelName, chatId, audiences } = c.req.valid('json');
   const db = getDb();
+  const audienceIds = (await resolveAudiences(db, orgId, c.get('userId'), audiences)).map((a) => a.id);
+
   try {
-    const result = await connectLineChannel(db, { orgId, channelAccessToken, channelName, chatId });
+    const result = await connectLineChannel(db, { orgId, channelAccessToken, channelName, chatId, audienceIds });
     return c.json(
       {
         connectionId: result.connectionId,

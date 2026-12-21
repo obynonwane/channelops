@@ -2,7 +2,7 @@ import { and, count, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { audiences, channelAudiences, channels } from '../db/index.js';
 import type { DbOrTx } from '../db/index.js';
 
-export const GENERAL_AUDIENCE = 'General';
+export const PICK_AUDIENCE = 'Pick an audience for this channel.';
 
 export async function listAudiencesWithCounts(db: DbOrTx, orgId: string) {
   return db

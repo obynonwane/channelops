@@ -19,6 +19,7 @@ import {
   channelHealth,
   platformConnections,
 } from '../db/index.js';
+import { testAudienceId } from './helpers/test-org.js';
 
 const PASSWORD = 'Test!Password1234';
 const ROUTES = [
@@ -191,13 +192,17 @@ describe.each(ROUTES)('after a disconnect: $path', ({ platform, path }) => {
       .values({ orgId: mine.orgId, platform, name: 'again', status: 'active', meta: { token: 'new' } })
       .returning();
     const channel = await getDb().query.channels.findFirst({ where: eq(channels.id, old.channelId!) });
-    await upsertChannel(getDb(), {
-      orgId: mine.orgId,
-      platformConnectionId: fresh!.id,
-      platform,
-      externalId: channel!.externalId,
-      name: 'group',
-    });
+    await upsertChannel(
+      getDb(),
+      {
+        orgId: mine.orgId,
+        platformConnectionId: fresh!.id,
+        platform,
+        externalId: channel!.externalId,
+        name: 'group',
+      },
+      { audienceIds: [await testAudienceId(mine.orgId)] },
+    );
     const moved = await getDb().query.channels.findFirst({ where: eq(channels.id, old.channelId!) });
     expect(moved?.platformConnectionId).toBe(fresh!.id);
     const health = await getDb().query.channelHealth.findFirst({ where: eq(channelHealth.channelId, old.channelId!) });

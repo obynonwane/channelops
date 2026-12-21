@@ -19,6 +19,7 @@ function versionAtLeast(actual: string, min: string): boolean {
 export async function connectRocketchatServer(
   db: Db,
   opts: {
+    audienceIds: string[];
     orgId: string;
     serverUrl: string;
     botToken: string;
@@ -74,14 +75,18 @@ export async function connectRocketchatServer(
     },
   });
 
-  const channel = await upsertChannel(db, {
-    orgId: opts.orgId,
-    platformConnectionId: connection.id,
-    platform: 'rocketchat',
-    externalId: opts.channelId,
-    name: resolvedChannelName,
-    env: 'live',
-  });
+  const channel = await upsertChannel(
+    db,
+    {
+      orgId: opts.orgId,
+      platformConnectionId: connection.id,
+      platform: 'rocketchat',
+      externalId: opts.channelId,
+      name: resolvedChannelName,
+      env: 'live',
+    },
+    { audienceIds: opts.audienceIds },
+  );
 
   return { connectionId: connection.id, channelId: channel.id, serverVersion, webhookSecret: webhook.secret };
 }

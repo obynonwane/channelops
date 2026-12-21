@@ -13,7 +13,7 @@ import {
   orgHasChannels,
   upsertChannel,
 } from '../repositories/channels.js';
-import { signUpTestOrg, removeTestOrg, type TestOrg } from './helpers/test-org.js';
+import { signUpTestOrg, removeTestOrg, testAudienceId, type TestOrg } from './helpers/test-org.js';
 
 let org: TestOrg;
 let connectionId: string;
@@ -68,13 +68,17 @@ describe('a removed channel', () => {
 
   it('stays removed when a background sync upserts it', async () => {
     const db = getDb();
-    const same = await upsertChannel(db, {
-      orgId: org.orgId,
-      platformConnectionId: connectionId,
-      platform: 'slack',
-      externalId: 'gone',
-      name: 'gone',
-    });
+    const same = await upsertChannel(
+      db,
+      {
+        orgId: org.orgId,
+        platformConnectionId: connectionId,
+        platform: 'slack',
+        externalId: 'gone',
+        name: 'gone',
+      },
+      { audienceIds: [await testAudienceId(org.orgId)] },
+    );
     expect(same.id).toBe(removedId);
     expect((await getChannelsByOrg(db, org.orgId)).length).toBe(1);
   });
@@ -84,7 +88,7 @@ describe('a removed channel', () => {
     const back = await upsertChannel(
       db,
       { orgId: org.orgId, platformConnectionId: connectionId, platform: 'slack', externalId: 'gone', name: 'gone' },
-      { revive: true },
+      { revive: true, audienceIds: [await testAudienceId(org.orgId)] },
     );
     expect(back.id).toBe(removedId);
     expect(back.removedAt).toBeNull();

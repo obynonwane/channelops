@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { audienceBodyFields, resolveAudienceChoice } from '../../services/audiences.js';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { createHmac, timingSafeEqual as cryptoTimingSafeEqual } from 'crypto';
@@ -162,11 +163,11 @@ slackRoute.get('/connections/:id/channels', orgContext, async (c) => {
 slackRoute.post(
   '/connections/:id/channels',
   orgContext,
-  zValidator('json', z.object({ channelIds: z.array(z.string().min(1)).min(1) })),
+  zValidator('json', z.object({ channelIds: z.array(z.string().min(1)).min(1), ...audienceBodyFields })),
   async (c) => {
     const orgId = c.get('orgId');
     const connectionId = c.req.param('id');
-    const { channelIds } = c.req.valid('json');
+    const { channelIds, ...picked } = c.req.valid('json');
     const db = getDb();
 
     const connection = await getPlatformConnection(db, connectionId, orgId);
@@ -175,7 +176,8 @@ slackRoute.post(
     const meta = connection.meta as Record<string, string> | null;
     if (!meta?.['token']) return c.json({ error: 'No token on connection' }, 400);
 
-    const result = await syncSlackChannels(db, connectionId, orgId, meta['token'], { channelIds });
+    const audience = await resolveAudienceChoice(db, orgId, c.get('userId'), picked);
+    const result = await syncSlackChannels(db, connectionId, orgId, meta['token'], { channelIds, audience });
     return c.json(result);
   },
 );

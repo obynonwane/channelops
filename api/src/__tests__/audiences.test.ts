@@ -4,7 +4,14 @@ import { eq } from 'drizzle-orm';
 import { getDb } from '../database.js';
 import { channels, platformConnections } from '../db/index.js';
 import { upsertChannel } from '../repositories/channels.js';
-import { signUpTestOrg, removeTestOrg, addTestMember, type TestOrg, type TestMember } from './helpers/test-org.js';
+import {
+  signUpTestOrg,
+  removeTestOrg,
+  addTestMember,
+  testAudienceId,
+  type TestOrg,
+  type TestMember,
+} from './helpers/test-org.js';
 
 let org: TestOrg;
 let other: TestOrg;
@@ -96,16 +103,15 @@ describe('creating and listing audiences', () => {
   });
 
   it('does not rename another organisation audience', async () => {
-    const theirs = (await listAudiences(other))[0]!;
+    const theirs = { id: await testAudienceId(other.orgId) };
     expect((await org.call('PATCH', `/api/audiences/${theirs.id}`, { name: 'Mine now' })).status).toBe(404);
   });
 });
 
 describe('a channel and its audiences', () => {
-  it('gets "General" when it is added without one, so no channel is ever without an audience', async () => {
-    await newChannel(org.orgId, connectionId, 'C-PLAIN');
-    const row = (await listChannels()).find((c) => c.name === 'C-PLAIN')!;
-    expect(row.audiences.map((a) => a.name)).toEqual(['General']);
+  it('is refused when it is added without one, so no channel is ever without an audience', async () => {
+    await expect(newChannel(org.orgId, connectionId, 'C-PLAIN')).rejects.toThrow('Pick an audience for this channel.');
+    expect((await listChannels()).find((c) => c.name === 'C-PLAIN')).toBeUndefined();
   });
 
   it('is put in the audiences it is added with, and counted in them', async () => {
@@ -132,9 +138,9 @@ describe('a channel and its audiences', () => {
 
   it('refuses an audience of another organisation, and a channel of another organisation', async () => {
     const [ch] = await getDb().select().from(channels).where(eq(channels.externalId, 'C-VAL'));
+    const foreign = await newChannel(other.orgId, otherConnectionId, 'C-FOREIGN', [await testAudienceId(other.orgId)]);
     const theirs = (await listAudiences(other))[0]!;
     expect((await org.call('PUT', `/api/channels/${ch!.id}/audiences`, { audienceIds: [theirs.id] })).status).toBe(404);
-    const foreign = await newChannel(other.orgId, otherConnectionId, 'C-FOREIGN');
     const mine = (await listAudiences())[0]!;
     expect((await org.call('PUT', `/api/channels/${foreign}/audiences`, { audienceIds: [mine.id] })).status).toBe(404);
   });

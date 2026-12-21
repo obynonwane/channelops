@@ -6,6 +6,7 @@ import { encryptSecret } from '../lib/secrets.js';
 export async function connectLineChannel(
   db: Db,
   opts: {
+    audienceIds: string[];
     orgId: string;
     channelAccessToken: string;
     channelName: string;
@@ -33,14 +34,18 @@ export async function connectLineChannel(
     },
   });
 
-  const channel = await upsertChannel(db, {
-    orgId: opts.orgId,
-    platformConnectionId: connection.id,
-    platform: 'line',
-    externalId: opts.chatId,
-    name: opts.channelName,
-    env: 'live',
-  });
+  const channel = await upsertChannel(
+    db,
+    {
+      orgId: opts.orgId,
+      platformConnectionId: connection.id,
+      platform: 'line',
+      externalId: opts.chatId,
+      name: opts.channelName,
+      env: 'live',
+    },
+    { audienceIds: opts.audienceIds },
+  );
 
   // Register webhook URL with LINE Messaging API
   const appUrl = process.env['APP_URL'] ?? '';

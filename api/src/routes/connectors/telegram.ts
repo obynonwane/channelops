@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { audiencesField, resolveAudiences } from '../../services/audiences.js';
 import { timingSafeEqual } from 'crypto';
 import { onePerOrg } from '../../lib/sole-owner.js';
 import { removeTelegramChannel } from '../../services/telegram-channel-remove.js';
@@ -84,11 +85,11 @@ telegramRoute.get('/bot-info', orgContext, async (c) => {
 telegramRoute.post(
   '/invite',
   orgContext,
-  zValidator('json', z.object({ spaceId: z.string().uuid().optional() })),
+  zValidator('json', z.object({ spaceId: z.string().uuid().optional(), audiences: audiencesField })),
   async (c) => {
     const orgId = c.get('orgId');
     const userId = c.get('userId');
-    const { spaceId } = c.req.valid('json');
+    const { spaceId, audiences } = c.req.valid('json');
 
     const db = getDb();
     const own = ownBotUsernameOf((await findConnectionForPlatform(db, orgId, 'telegram'))?.meta);
@@ -110,7 +111,8 @@ telegramRoute.post(
     const user = await getUserContact(db, orgId, userId);
     const notifyEmail = user?.email ?? null;
 
-    const code = createInviteSession(orgId, spaceId ?? null, notifyEmail, userId);
+    const audienceIds = (await resolveAudiences(db, orgId, userId, audiences)).map((a) => a.id);
+    const code = createInviteSession(orgId, spaceId ?? null, notifyEmail, userId, audienceIds);
     const startgroupLink = `https://t.me/${botUsername}?startgroup=${code}`;
 
     return c.json({ code, botUsername, startgroupLink });
@@ -235,14 +237,16 @@ telegramRoute.post(
       chatId: z.string().min(1),
       chatName: z.string().min(1),
       env: z.enum(['live', 'test']).default('live'),
+      audiences: audiencesField,
     }),
   ),
   async (c) => {
     const orgId = c.get('orgId');
-    const { chatId, chatName, env } = c.req.valid('json');
+    const { chatId, chatName, env, audiences } = c.req.valid('json');
     const db = getDb();
     try {
-      const channel = await addTelegramChannel(db, orgId, chatId, chatName, env);
+      const audienceIds = (await resolveAudiences(db, orgId, c.get('userId'), audiences)).map((a) => a.id);
+      const channel = await addTelegramChannel(db, orgId, { chatId, chatName, env, audienceIds });
       return c.json({ channel }, 201);
     } catch (err) {
       return c.json({ error: String(err) }, 400);

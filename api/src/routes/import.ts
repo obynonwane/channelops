@@ -8,6 +8,8 @@ import { getSpace } from '../repositories/spaces.js';
 import { findConnectionForPlatform } from '../repositories/platform-connections.js';
 import { importPartner, insertPartnerIfNew } from '../repositories/partners.js';
 import { orgContext } from '../middleware/org-context.js';
+import { PICK_AUDIENCE } from '../repositories/audiences.js';
+import { audiencesField, resolveAudiences } from '../services/audiences.js';
 import type { HonoEnv } from '../hono-types.js';
 
 export const importRoute = new Hono<HonoEnv>();
@@ -19,6 +21,15 @@ const requireSpaceInOrg: MiddlewareHandler<HonoEnv> = async (c, next) => {
   if (!space) return c.json({ error: 'Space not found' }, 404);
   await next();
 };
+
+async function batchAudienceIds(orgId: string, userId: string, names: string[]) {
+  return (await resolveAudiences(getDb(), orgId, userId, names)).map((a) => a.id);
+}
+
+/** The audiences a CSV upload names in its repeated "audiences" form field. */
+function csvAudiences(formData: FormData) {
+  return audiencesField.safeParse(formData.getAll('audiences').filter((v): v is string => typeof v === 'string'));
+}
 
 /** Parse a simple CSV. Returns header array + rows as string arrays. */
 function parseCsv(text: string): { headers: string[]; rows: string[][] } {
@@ -129,6 +140,9 @@ importRoute.post('/:spaceId/email-channels', requireSpaceInOrg, async (c) => {
   const file = formData.get('file');
   if (!file || typeof file === 'string') return c.json({ error: 'No file uploaded' }, 400);
 
+  const picked = csvAudiences(formData);
+  if (!picked.success) return c.json({ error: PICK_AUDIENCE }, 400);
+
   const text = await (file as File).text();
   const { headers, rows } = parseCsv(text);
 
@@ -140,6 +154,7 @@ importRoute.post('/:spaceId/email-channels', requireSpaceInOrg, async (c) => {
   const emailConn = await findConnectionForPlatform(db, orgId, 'email');
   if (!emailConn) return c.json({ error: 'No email connection found. Connect an email channel first.' }, 400);
 
+  const audienceIds = await batchAudienceIds(orgId, c.get('userId'), picked.data);
   let imported = 0,
     skipped = 0;
   const errors: string[] = [];
@@ -157,14 +172,18 @@ importRoute.post('/:spaceId/email-channels', requireSpaceInOrg, async (c) => {
       // Upsert partner
       const partnerId = await insertPartnerIfNew(db, { orgId, spaceId, name: partnerName });
 
-      await insertChannelIfNew(db, {
-        orgId,
-        platformConnectionId: emailConn.id,
-        ...(partnerId ? { partnerId } : {}),
-        platform: 'email',
-        externalId: email,
-        name,
-      });
+      await insertChannelIfNew(
+        db,
+        {
+          orgId,
+          platformConnectionId: emailConn.id,
+          ...(partnerId ? { partnerId } : {}),
+          platform: 'email',
+          externalId: email,
+          name,
+        },
+        audienceIds,
+      );
       imported++;
     } catch (err) {
       errors.push(`Row ${idx + 2}: ${err instanceof Error ? err.message : String(err)}`);
@@ -186,6 +205,9 @@ importRoute.post('/:spaceId/sms-channels', requireSpaceInOrg, async (c) => {
   const file = formData.get('file');
   if (!file || typeof file === 'string') return c.json({ error: 'No file uploaded' }, 400);
 
+  const picked = csvAudiences(formData);
+  if (!picked.success) return c.json({ error: PICK_AUDIENCE }, 400);
+
   const text = await (file as File).text();
   const { headers, rows } = parseCsv(text);
 
@@ -195,6 +217,7 @@ importRoute.post('/:spaceId/sms-channels', requireSpaceInOrg, async (c) => {
   const smsConn = await findConnectionForPlatform(db, orgId, 'sms');
   if (!smsConn) return c.json({ error: 'No SMS connection found. Connect an SMS channel first.' }, 400);
 
+  const audienceIds = await batchAudienceIds(orgId, c.get('userId'), picked.data);
   let imported = 0,
     skipped = 0;
   const errors: string[] = [];
@@ -214,14 +237,18 @@ importRoute.post('/:spaceId/sms-channels', requireSpaceInOrg, async (c) => {
     try {
       const partnerId = await insertPartnerIfNew(db, { orgId, spaceId, name: partnerName });
 
-      await insertChannelIfNew(db, {
-        orgId,
-        platformConnectionId: smsConn.id,
-        ...(partnerId ? { partnerId } : {}),
-        platform: 'sms',
-        externalId: phone,
-        name,
-      });
+      await insertChannelIfNew(
+        db,
+        {
+          orgId,
+          platformConnectionId: smsConn.id,
+          ...(partnerId ? { partnerId } : {}),
+          platform: 'sms',
+          externalId: phone,
+          name,
+        },
+        audienceIds,
+      );
       imported++;
     } catch (err) {
       errors.push(`Row ${idx + 2}: ${err instanceof Error ? err.message : String(err)}`);
@@ -245,18 +272,20 @@ const emailContactsSchema = z.object({
     )
     .min(1, 'At least one contact is required')
     .max(500, 'Maximum 500 contacts per request'),
+  audiences: audiencesField,
 });
 
 importRoute.post('/:spaceId/email-contacts', requireSpaceInOrg, zValidator('json', emailContactsSchema), async (c) => {
   const orgId = c.get('orgId');
   const spaceId = c.req.param('spaceId');
-  const { contacts } = c.req.valid('json');
+  const { contacts, audiences } = c.req.valid('json');
 
   const db = getDb();
 
   const emailConn = await findConnectionForPlatform(db, orgId, 'email');
   if (!emailConn) return c.json({ error: 'No email connection found. Connect an email channel first.' }, 400);
 
+  const audienceIds = await batchAudienceIds(orgId, c.get('userId'), audiences);
   let imported = 0,
     skipped = 0;
   const errors: string[] = [];
@@ -269,14 +298,18 @@ importRoute.post('/:spaceId/email-contacts', requireSpaceInOrg, zValidator('json
     try {
       const partnerId = await insertPartnerIfNew(db, { orgId, spaceId, name: partnerName });
 
-      await insertChannelIfNew(db, {
-        orgId,
-        platformConnectionId: emailConn.id,
-        ...(partnerId ? { partnerId } : {}),
-        platform: 'email',
-        externalId: email,
-        name,
-      });
+      await insertChannelIfNew(
+        db,
+        {
+          orgId,
+          platformConnectionId: emailConn.id,
+          ...(partnerId ? { partnerId } : {}),
+          platform: 'email',
+          externalId: email,
+          name,
+        },
+        audienceIds,
+      );
       imported++;
     } catch (err) {
       errors.push(`Contact ${idx + 1} (${contact.email}): ${err instanceof Error ? err.message : String(err)}`);
@@ -300,18 +333,20 @@ const smsContactsSchema = z.object({
     )
     .min(1, 'At least one contact is required')
     .max(500, 'Maximum 500 contacts per request'),
+  audiences: audiencesField,
 });
 
 importRoute.post('/:spaceId/sms-contacts', requireSpaceInOrg, zValidator('json', smsContactsSchema), async (c) => {
   const orgId = c.get('orgId');
   const spaceId = c.req.param('spaceId');
-  const { contacts } = c.req.valid('json');
+  const { contacts, audiences } = c.req.valid('json');
 
   const db = getDb();
 
   const smsConn = await findConnectionForPlatform(db, orgId, 'sms');
   if (!smsConn) return c.json({ error: 'No SMS connection found. Connect an SMS channel first in Integrations.' }, 400);
 
+  const audienceIds = await batchAudienceIds(orgId, c.get('userId'), audiences);
   let imported = 0,
     skipped = 0;
   const errors: string[] = [];
@@ -329,14 +364,18 @@ importRoute.post('/:spaceId/sms-contacts', requireSpaceInOrg, zValidator('json',
     try {
       const partnerId = await insertPartnerIfNew(db, { orgId, spaceId, name: partnerName });
 
-      await insertChannelIfNew(db, {
-        orgId,
-        platformConnectionId: smsConn.id,
-        ...(partnerId ? { partnerId } : {}),
-        platform: 'sms',
-        externalId: phone,
-        name,
-      });
+      await insertChannelIfNew(
+        db,
+        {
+          orgId,
+          platformConnectionId: smsConn.id,
+          ...(partnerId ? { partnerId } : {}),
+          platform: 'sms',
+          externalId: phone,
+          name,
+        },
+        audienceIds,
+      );
       imported++;
     } catch (err) {
       errors.push(`Contact ${idx + 1} (${contact.phone}): ${err instanceof Error ? err.message : String(err)}`);

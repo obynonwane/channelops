@@ -12,7 +12,8 @@
  * stored per-org in platform_connections (future: POST /connect-custom-bot).
  */
 
-import { randomBytes, randomUUID } from 'crypto';
+import { randomBytes } from 'crypto';
+import { createInviteSession, getInviteSession, markSessionDetected, type InviteSession } from './telegram-invites.js';
 import {
   createPlatformConnection,
   deletePlatformConnection,
@@ -92,43 +93,7 @@ export async function registerSharedWebhook(apiBaseUrl: string): Promise<void> {
  * Telegram keeps one webhook per bot, so only a production build registers it, and each environment needs its own bot.
  * Never throws: a Telegram outage must not stop the API from starting.
  */
-// ─── invite sessions (in-memory, 24-hour TTL per PRD) ────────────────────────
-
-interface InviteSession {
-  orgId: string;
-  spaceId: string | null;
-  expiresAt: number;
-  notifyEmail: string | null;
-  createdBy: string | null;
-  detectedChannelId?: string; // set when the group is auto-registered
-}
-
-const inviteSessions = new Map<string, InviteSession>();
-
-// Prune expired sessions every 10 minutes.
-setInterval(() => {
-  const now = Date.now();
-  for (const [code, session] of inviteSessions) {
-    if (now > session.expiresAt) inviteSessions.delete(code);
-  }
-}, 10 * 60_000);
-
-export function createInviteSession(
-  orgId: string,
-  spaceId: string | null,
-  notifyEmail: string | null = null,
-  createdBy: string | null = null,
-): string {
-  const code = randomUUID().replace(/-/g, '').slice(0, 16); // short alphanumeric
-  inviteSessions.set(code, {
-    orgId,
-    spaceId,
-    expiresAt: Date.now() + 24 * 60 * 60_000,
-    notifyEmail,
-    createdBy,
-  });
-  return code;
-}
+export { createInviteSession, getInviteSession, markSessionDetected };
 
 async function sendGroupDetectedEmail(to: string, groupName: string, channelId: string): Promise<void> {
   if (!emailConfigured()) return;
@@ -140,21 +105,6 @@ async function sendGroupDetectedEmail(to: string, groupName: string, channelId: 
   }).catch(() => {
     /* non-fatal */
   });
-}
-
-export function getInviteSession(code: string): InviteSession | undefined {
-  const session = inviteSessions.get(code);
-  if (!session) return undefined;
-  if (Date.now() > session.expiresAt) {
-    inviteSessions.delete(code);
-    return undefined;
-  }
-  return session;
-}
-
-export function markSessionDetected(code: string, channelId: string): void {
-  const session = inviteSessions.get(code);
-  if (session) session.detectedChannelId = channelId;
 }
 
 // ─── org-level platform_connection helper ────────────────────────────────────
@@ -207,6 +157,41 @@ async function markSharedChat(orgId: string, chatId: string): Promise<void> {
   }
 }
 
+const OLD_INVITE_MESSAGE = 'Open ChannelOps and start the invite again so you can pick an audience.';
+
+/**
+ * Links the invited group. A group is asked to start the invite again when the invite has no audience (made before
+ * audiences existed) or the audience picked for it was deleted since.
+ */
+async function registerInvitedChannel(
+  db: Db,
+  { session, chatId, groupName, bot }: { session: InviteSession; chatId: string; groupName: string; bot?: CustomBot },
+) {
+  if (session.audienceIds.length > 0) {
+    const connectionId = bot
+      ? bot.connectionId
+      : await getOrCreateTelegramConnection(db, session.orgId, (await getSharedBotInfo()).username);
+    try {
+      return await upsertChannel(
+        db,
+        {
+          orgId: session.orgId,
+          platformConnectionId: connectionId,
+          platform: 'telegram',
+          externalId: chatId,
+          name: groupName,
+          env: 'live',
+        },
+        { audienceIds: session.audienceIds },
+      );
+    } catch (err) {
+      if (!(err instanceof Error && err.message.includes('does not belong'))) throw err;
+    }
+  }
+  await sendBotMessage(chatId, OLD_INVITE_MESSAGE, bot?.token);
+  return null;
+}
+
 export async function handleStartCommand(
   db: Db,
   code: string,
@@ -217,19 +202,9 @@ export async function handleStartCommand(
   const session = getInviteSession(code);
   if (!session) return null;
   if (bot && session.orgId !== bot.orgId) return null;
-
-  const connectionId = bot
-    ? bot.connectionId
-    : await getOrCreateTelegramConnection(db, session.orgId, (await getSharedBotInfo()).username);
-
-  const channel = await upsertChannel(db, {
-    orgId: session.orgId,
-    platformConnectionId: connectionId,
-    platform: 'telegram',
-    externalId: chatId,
-    name: chatTitle || `Group ${chatId}`,
-    env: 'live',
-  });
+  const groupName = chatTitle || `Group ${chatId}`;
+  const channel = await registerInvitedChannel(db, { session, chatId, groupName, ...(bot && { bot }) });
+  if (!channel) return null;
 
   await markSharedChat(session.orgId, chatId);
   markSessionDetected(code, channel.id);
@@ -237,7 +212,7 @@ export async function handleStartCommand(
   await sendBotMessage(chatId, 'ChannelOps is now connected to this group. 🎉', bot?.token);
 
   if (session.notifyEmail) {
-    await sendGroupDetectedEmail(session.notifyEmail, chatTitle || `Group ${chatId}`, channel.id);
+    await sendGroupDetectedEmail(session.notifyEmail, groupName, channel.id);
   }
 
   return { channelId: channel.id };
@@ -594,9 +569,12 @@ export async function handleCustomBotUpdate(db: Db, bot: CustomBot, update: Reco
 export async function addTelegramChannel(
   db: Db,
   orgId: string,
-  chatId: string,
-  chatName: string,
-  env: 'live' | 'test' = 'live',
+  {
+    chatId,
+    chatName,
+    env,
+    audienceIds,
+  }: { chatId: string; chatName: string; env: 'live' | 'test'; audienceIds: string[] },
 ) {
   if (await chatUsedByAnotherOrg(getOwnerDb(), orgId, 'telegram', chatId)) {
     throw new Error(
@@ -605,14 +583,18 @@ export async function addTelegramChannel(
   }
   const { username: botUsername } = await getSharedBotInfo();
   const connectionId = await getOrCreateTelegramConnection(db, orgId, botUsername);
-  return upsertChannel(db, {
-    orgId,
-    platformConnectionId: connectionId,
-    platform: 'telegram',
-    externalId: chatId,
-    name: chatName,
-    env,
-  });
+  return upsertChannel(
+    db,
+    {
+      orgId,
+      platformConnectionId: connectionId,
+      platform: 'telegram',
+      externalId: chatId,
+      name: chatName,
+      env,
+    },
+    { audienceIds },
+  );
 }
 
 /** Update bot display name and about text — Growth+ plan only. */

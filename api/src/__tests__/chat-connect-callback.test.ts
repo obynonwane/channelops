@@ -44,6 +44,7 @@ const body = {
   userId: 'u1',
   channelId: 'r1',
   channelName: 'general',
+  audiences: ['Partners'],
 };
 
 describe.each(['mattermost', 'rocketchat'])('POST /api/connectors/%s/connect', (platform) => {

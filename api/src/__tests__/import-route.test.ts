@@ -16,11 +16,27 @@ vi.mock('../middleware/org-context.js', () => ({
   },
 }));
 
+vi.mock('../services/audiences.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  resolveAudiences: async (_db: unknown, _org: unknown, _user: unknown, names: string[]) =>
+    names.map((name) => ({ id: 'aud-1', name })),
+}));
+vi.mock('../repositories/channels.js', () => ({
+  insertChannelIfNew: async (_db: unknown, data: Record<string, unknown>, audienceIds: string[]) => {
+    const { channels } = await import('../db/index.js');
+    const record = { table: channels, values: { ...data, env: 'live' }, audienceIds };
+    const error = failOn?.(record) ?? null;
+    inserts.push(record);
+    if (error) throw error;
+    return true;
+  },
+}));
+
 const { importRoute } = await import('../routes/import.js');
 const { partners, channels } = await import('../db/index.js');
 const app = new Hono().route('/api/import', importRoute);
 
-type Insert = { table: unknown; values: Record<string, unknown> };
+type Insert = { table: unknown; values: Record<string, unknown>; audienceIds?: string[] };
 const inserts: Insert[] = [];
 let partnerResult: unknown[] = [{ id: 'p-1' }];
 let failOn: ((i: Insert) => Error | null) | null = null;
@@ -28,13 +44,14 @@ let failOn: ((i: Insert) => Error | null) | null = null;
 function upload(path: string, csv: string | null) {
   const form = new FormData();
   if (csv !== null) form.append('file', new File([csv], 'x.csv', { type: 'text/csv' }));
+  form.append('audiences', 'Partners');
   return app.request(`/api/import/s-1${path}`, { method: 'POST', body: form });
 }
 const json = (path: string, body: unknown) =>
   app.request(`/api/import/s-1${path}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
+    body: JSON.stringify({ audiences: ['Partners'], ...(body as object) }),
   });
 const connection = (platform: string) => select.mockReturnValueOnce(chain([{ id: `conn-${platform}` }]).builder);
 const noConnection = () => select.mockReturnValueOnce(chain([]).builder);
@@ -137,6 +154,17 @@ describe('email and SMS channel CSV', () => {
       '+14155550101',
     ]);
     expect(inserts[1]?.values).toMatchObject({ platform: 'sms', platformConnectionId: 'conn-sms' });
+  });
+});
+
+describe('a CSV upload without an audience', () => {
+  it.each(['/email-channels', '/sms-channels'])('refuses %s and imports nothing', async (path) => {
+    const form = new FormData();
+    form.append('file', new File(['email,phone_number\na@b.com,4155550100'], 'x.csv', { type: 'text/csv' }));
+    const res = await app.request(`/api/import/s-1${path}`, { method: 'POST', body: form });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'Pick an audience for this channel.' });
+    expect(inserts).toHaveLength(0);
   });
 });
 

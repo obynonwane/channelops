@@ -60,6 +60,7 @@ describe('connectLineChannel', () => {
 
     const result = await connectLineChannel(mockDb, {
       orgId: 'org-1',
+      audienceIds: ['aud-1'],
       channelAccessToken: 'access-token-123',
       channelName: 'My Channel',
       chatId: 'chat-id-1',
@@ -80,6 +81,7 @@ describe('connectLineChannel', () => {
         platform: 'line',
         externalId: 'chat-id-1',
       }),
+      { audienceIds: ['aud-1'] },
     );
   });
 
@@ -90,6 +92,7 @@ describe('connectLineChannel', () => {
 
     await connectLineChannel(mockDb, {
       orgId: 'org-1',
+      audienceIds: ['aud-1'],
       channelAccessToken: 'token',
       channelName: 'Fallback Name',
       chatId: 'chat-1',
@@ -103,6 +106,7 @@ describe('connectLineChannel', () => {
 
     await connectLineChannel(mockDb, {
       orgId: 'org-1',
+      audienceIds: ['aud-1'],
       channelAccessToken: 'token',
       channelName: 'Fallback Channel',
       chatId: 'chat-2',
@@ -120,6 +124,7 @@ describe('connectLineChannel', () => {
     await expect(
       connectLineChannel(mockDb, {
         orgId: 'org-1',
+        audienceIds: ['aud-1'],
         channelAccessToken: 'bad-token',
         channelName: 'My Channel',
         chatId: 'chat-1',
@@ -134,6 +139,7 @@ describe('connectLineChannel', () => {
 
     await connectLineChannel(mockDb, {
       orgId: 'org-1',
+      audienceIds: ['aud-1'],
       channelAccessToken: 'my-secret-token',
       channelName: 'Ch',
       chatId: 'c1',
@@ -156,6 +162,7 @@ describe('connectLineChannel', () => {
 
     const result = await connectLineChannel(mockDb, {
       orgId: 'org-1',
+      audienceIds: ['aud-1'],
       channelAccessToken: 'tok',
       channelName: 'Ch',
       chatId: 'c1',
@@ -174,6 +181,7 @@ describe('connectLineChannel', () => {
 
     const result = await connectLineChannel(mockDb, {
       orgId: 'org-1',
+      audienceIds: ['aud-1'],
       channelAccessToken: 'tok',
       channelName: 'Ch',
       chatId: 'c1',

@@ -2,13 +2,12 @@ import { eq, and, inArray, isNull, notExists, sql } from 'drizzle-orm';
 import { channels, channelHealth, channelSpaceAssignments, platformConnections, spaces } from '../db/index.js';
 import {
   addChannelAudiences,
-  audiencesOfChannels,
   channelHasAudience,
+  PICK_AUDIENCE,
+  audiencesOfChannels,
   countOwnedAudiences,
-  ensureAudience,
-  GENERAL_AUDIENCE,
 } from './audiences.js';
-import type { Db, DbOrTx } from '../db/index.js';
+import type { Db } from '../db/index.js';
 import type { Platform, ChannelEnv } from '../types/index.js';
 
 export type NewChannel = {
@@ -25,10 +24,10 @@ export type NewChannel = {
 /** A channel the organisation removed keeps its row, for its delivery history, but is left out of every list and send. */
 export const channelInUse = isNull(channels.removedAt);
 
-/** Links the channel to its audiences in the same transaction; a channel that still has none is put in General. */
+/** Links the channel to its audiences in the same transaction. A new channel needs at least one; one that already has some keeps them. */
 export async function upsertChannel(db: Db, data: NewChannel, options?: { revive?: boolean; audienceIds?: string[] }) {
+  const audienceIds = [...new Set(options?.audienceIds ?? [])];
   return db.transaction(async (tx) => {
-    const audienceIds = [...new Set(options?.audienceIds ?? [])];
     if ((await countOwnedAudiences(tx, data.orgId, audienceIds)) !== audienceIds.length) {
       throw new Error('That audience does not belong to this organisation');
     }
@@ -50,16 +49,12 @@ export async function upsertChannel(db: Db, data: NewChannel, options?: { revive
       .update(channelHealth)
       .set({ status: 'connected', disconnectedAt: null })
       .where(and(eq(channelHealth.channelId, row.id), eq(channelHealth.status, 'disconnected')));
-    await linkAudiences(tx, data.orgId, row.id, audienceIds);
+    if (!(await channelHasAudience(tx, row.id))) {
+      if (audienceIds.length === 0) throw new Error(PICK_AUDIENCE);
+      await addChannelAudiences(tx, row.id, audienceIds);
+    }
     return row;
   });
-}
-
-async function linkAudiences(db: DbOrTx, orgId: string, channelId: string, audienceIds: string[]) {
-  await addChannelAudiences(db, channelId, audienceIds);
-  if (await channelHasAudience(db, channelId)) return;
-  const general = await ensureAudience(db, orgId, GENERAL_AUDIENCE, null);
-  await addChannelAudiences(db, channelId, [general.id]);
 }
 
 export async function assignChannelToSpace(
@@ -406,7 +401,7 @@ export async function resetChannelCircuit(db: Db, channelId: string) {
     .where(eq(channelHealth.channelId, channelId));
 }
 
-/** Adds a live channel from an import; one that already exists is left alone. */
+/** Adds a live channel from an import with its audiences; one that already exists is left alone. */
 export async function insertChannelIfNew(
   db: Db,
   data: {
@@ -417,21 +412,32 @@ export async function insertChannelIfNew(
     externalId: string;
     name: string;
   },
+  audienceIds: string[],
 ) {
-  const inserted = await db
-    .insert(channels)
-    .values({
-      orgId: data.orgId,
-      platformConnectionId: data.platformConnectionId,
-      ...(data.partnerId ? { partnerId: data.partnerId } : {}),
-      platform: data.platform,
-      externalId: data.externalId,
-      name: data.name,
-      env: 'live',
-    })
-    .onConflictDoNothing()
-    .returning({ id: channels.id });
-  return inserted.length > 0;
+  const ids = [...new Set(audienceIds)];
+  if (ids.length === 0) throw new Error(PICK_AUDIENCE);
+  return db.transaction(async (tx) => {
+    if ((await countOwnedAudiences(tx, data.orgId, ids)) !== ids.length) {
+      throw new Error('That audience does not belong to this organisation');
+    }
+    const inserted = await tx
+      .insert(channels)
+      .values({
+        orgId: data.orgId,
+        platformConnectionId: data.platformConnectionId,
+        ...(data.partnerId ? { partnerId: data.partnerId } : {}),
+        platform: data.platform,
+        externalId: data.externalId,
+        name: data.name,
+        env: 'live',
+      })
+      .onConflictDoNothing()
+      .returning({ id: channels.id });
+    const row = inserted[0];
+    if (!row) return false;
+    await addChannelAudiences(tx, row.id, ids);
+    return true;
+  });
 }
 
 export async function findChannelByExternalId(db: Db, orgId: string, platform: Platform, externalId: string) {
