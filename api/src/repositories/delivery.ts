@@ -126,3 +126,19 @@ export async function restoreFailedDelivery(
       ),
     );
 }
+
+/** Channels that received an announcement of this organisation. */
+export async function listSentChannelIds(db: Db, orgId: string, announcementId: string): Promise<string[]> {
+  const rows = await db
+    .select({ channelId: deliveryLog.channelId })
+    .from(deliveryLog)
+    .innerJoin(announcements, eq(announcements.id, deliveryLog.announcementId))
+    .where(
+      and(
+        eq(deliveryLog.announcementId, announcementId),
+        eq(deliveryLog.status, 'sent'),
+        eq(announcements.orgId, orgId),
+      ),
+    );
+  return rows.map((r) => r.channelId);
+}

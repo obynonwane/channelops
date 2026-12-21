@@ -516,6 +516,7 @@ export const reminderConfigs = pgTable(
       .notNull()
       .references(() => users.id),
     payerUserId: uuid('payer_user_id').references(() => users.id, { onDelete: 'set null' }),
+    announcementId: uuid('announcement_id').references(() => announcements.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

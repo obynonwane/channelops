@@ -14,6 +14,7 @@ import {
 } from '../repositories/reminders.js';
 import { reminderQueue } from '../queues.js';
 import { readOnlyMessage } from '../services/can-send.js';
+import { prepareReminderTargets } from '../services/reminder-recipients.js';
 import { logActivity } from '../services/activity.js';
 import type { HonoEnv } from '../hono-types.js';
 
@@ -56,7 +57,9 @@ const createSchema = z.object({
   intervalHours: z.number().int().min(1).max(720).optional(),
   deadlineAt: z.string().datetime().optional(),
   maxSends: z.number().int().min(1).max(100).optional(),
-  channelIds: z.array(z.string().uuid()).min(1),
+  announcementId: z.string().uuid().optional(),
+  channelIds: z.array(z.string().uuid()).optional(),
+  audienceIds: z.array(z.string().uuid()).optional(),
 });
 
 // Create a reminder
@@ -67,9 +70,13 @@ remindersRoute.post('/', zValidator('json', createSchema), async (c) => {
   const blocked = await readOnlyMessage(db, orgId);
   if (blocked) return c.json({ error: blocked }, 402);
 
+  const prepared = await prepareReminderTargets(db, orgId, body);
+  if (!prepared.ok) return c.json({ error: prepared.error }, prepared.status);
+
   const reminder = await createReminderConfig(db, {
     orgId,
     spaceId: body.spaceId,
+    ...(body.announcementId !== undefined && { announcementId: body.announcementId }),
     title: body.title,
     message: body.message,
     createdBy: userId,
@@ -79,7 +86,7 @@ remindersRoute.post('/', zValidator('json', createSchema), async (c) => {
     ...(body.maxSends !== undefined && { maxSends: body.maxSends }),
   });
 
-  const targets = await addReminderTargets(db, reminder.id, body.channelIds);
+  const targets = await addReminderTargets(db, reminder.id, prepared.channelIds);
 
   // Enqueue a repeating BullMQ job for this reminder.
   // The job key is the reminder ID so pause/resume/end can find and manage it.

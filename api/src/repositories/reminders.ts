@@ -12,6 +12,7 @@ export type NewReminderConfig = {
   maxSends?: number;
   createdBy: string;
   payerUserId?: string;
+  announcementId?: string;
 };
 
 export async function createReminderConfig(db: Db, data: NewReminderConfig) {
@@ -25,6 +26,7 @@ export async function createReminderConfig(db: Db, data: NewReminderConfig) {
       ...(data.intervalHours !== undefined && { intervalHours: data.intervalHours }),
       ...(data.deadlineAt !== undefined && { deadlineAt: data.deadlineAt }),
       ...(data.maxSends !== undefined && { maxSends: data.maxSends }),
+      ...(data.announcementId !== undefined && { announcementId: data.announcementId }),
       createdBy: data.createdBy,
     })
     .returning();
