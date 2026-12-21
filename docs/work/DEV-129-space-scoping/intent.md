@@ -1,6 +1,6 @@
 ---
 stage: intent
-status: draft
+status: accepted
 author: Obinna Johnson
 created: 2026-12-21
 branch: feat/dev-129-space-scoping
@@ -45,11 +45,12 @@ Owner decided on 2026-12-21 that all seven are per Space, and that shared things
 - Several PRs, one per area, each safe to deploy alone. No new dependency.
 
 ## Open questions
-- [ ] A channel is in two Spaces. Its audience labels: one audience per Space, so each Space labels the channel itself. Proposed; the spec confirms. Owner: Obinna Johnson
-- [ ] Replies that arrive on a channel with no Space (a group the bot joined by itself, "Waiting for an audience"): held for an org admin, shown to no Space, until the channel is given a Space. Proposed. Owner: Obinna Johnson
-- [ ] Order of the PRs. Proposed: Conversations, then Analytics (privacy first), then Audiences and templates, then webhooks and monitors, then email domains. Owner: Obinna Johnson
-- [ ] Is "All my Spaces" in Analytics for org admins only, or for anyone in several Spaces? Proposed: anyone, limited to Spaces they are in. Owner: Obinna Johnson
-- [ ] Customers on the live app today have one Space for most. Is a visible "moved to your Space" note needed on first sign-in? Proposed: no. Owner: Obinna Johnson
+All five proposed answers accepted by the owner on 2026-12-21.
+- [x] A channel is in two Spaces. Its audience labels: one audience per Space, so each Space labels the channel itself. Proposed; the spec confirms. Owner: Obinna Johnson
+- [x] Replies that arrive on a channel with no Space (a group the bot joined by itself, "Waiting for an audience"): held for an org admin, shown to no Space, until the channel is given a Space. Proposed. Owner: Obinna Johnson
+- [x] Order of the PRs. Proposed: Conversations, then Analytics (privacy first), then Audiences and templates, then webhooks and monitors, then email domains. Owner: Obinna Johnson
+- [x] Is "All my Spaces" in Analytics for org admins only, or for anyone in several Spaces? Proposed: anyone, limited to Spaces they are in. Owner: Obinna Johnson
+- [x] Customers on the live app today have one Space for most. Is a visible "moved to your Space" note needed on first sign-in? Proposed: no. Owner: Obinna Johnson
 
 ## Acceptance
 - Signed in as a member of one Space only, I cannot see another Space's replies, analytics, audiences, templates, webhooks or endpoint monitors, in the app or by calling the API.
