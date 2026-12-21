@@ -98,6 +98,7 @@ Ansible writes `/opt/channelops/env/<service>.env` (mode 0600) on the server fro
 - **Two database addresses.** `vault_database_url` is the Supabase transaction pooler (port 6543), used by the running services.
   `vault_migration_database_url` is the session pooler (port 5432), used only by the migrate step.
   The app disables prepared statements (`prepare: false`) because the transaction pooler stalls under concurrent queries without that.
+  The pools close idle connections after 20 seconds and give up opening a new one after 10 (`DB_IDLE_TIMEOUT_SECONDS`, `DB_CONNECT_TIMEOUT_SECONDS`), so a connection the pooler dropped is not kept. If `/health/ready` shows `database timed out`, save `docker logs` before restarting the api.
 
 ## Addresses baked into the images
 

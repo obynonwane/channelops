@@ -1,5 +1,6 @@
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
+import { poolOptions } from './pool-options.js';
 import * as schema from './schema.js';
 
 export function createDb(connectionString: string, poolMax?: number) {
@@ -23,7 +24,7 @@ export function createDb(connectionString: string, poolMax?: number) {
     : // Supabase's transaction pooler (port 6543, used by the cloud deploy) does not work with named prepared
       // statements: under concurrent queries the connections stall. Plain extended queries work on every
       // connection type (direct, session pooler, transaction pooler).
-      postgres(connectionString, { prepare: false, ...(poolMax && { max: poolMax }) });
+      postgres(connectionString, poolOptions(process.env, poolMax));
   return drizzle(client, { schema });
 }
 
