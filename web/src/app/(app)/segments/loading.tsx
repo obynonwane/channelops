@@ -1,6 +1,8 @@
+import { PageContainer } from '../../../components/PageContainer';
+
 export default function SegmentsLoading() {
   return (
-    <div style={{ padding: '36px 40px', maxWidth: 900 }}>
+    <PageContainer>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 28 }}>
         <div className="skeleton" style={{ width: 120, height: 24 }} />
         <div className="skeleton" style={{ width: 130, height: 36, borderRadius: 8 }} />
@@ -27,6 +29,6 @@ export default function SegmentsLoading() {
           <div className="skeleton" style={{ width: 80, height: 30, borderRadius: 6 }} />
         </div>
       ))}
-    </div>
+    </PageContainer>
   );
 }

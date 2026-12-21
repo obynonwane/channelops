@@ -4,6 +4,7 @@ import { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
 import { spaces as spacesApi, audit, type SpaceMember, type AuditEntry } from '../../../lib/api';
 import { useSpace } from '../../../contexts/SpaceContext';
+import { PageContainer } from '../../../components/PageContainer';
 
 // ── Colour palette ────────────────────────────────────────────────────────────
 
@@ -351,7 +352,7 @@ export default function ActivityPage() {
   }
 
   return (
-    <div style={{ maxWidth: 960, padding: 32 }}>
+    <PageContainer>
       {/* ── Header ── */}
       <div style={{ marginBottom: 32 }}>
         <div
@@ -772,7 +773,7 @@ export default function ActivityPage() {
           100% { background-position: -200% 0 }
         }
       `}</style>
-    </div>
+    </PageContainer>
   );
 }
 

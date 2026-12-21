@@ -112,3 +112,33 @@ describe('SpaceSwitcher', () => {
     expect(onNavigate).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('SpaceSwitcher with many Spaces', () => {
+  const many = Array.from({ length: 8 }, (_, i) => space(`m${i}`, `Team ${i}`));
+
+  beforeEach(() => localStorage.clear());
+
+  it('has no search box for a few Spaces and has one for many', () => {
+    ctx = { activeSpace: ops, joinedSpaces: [ops, mkt] };
+    const { unmount } = render(<SpaceSwitcher orgRole={null} />);
+    fireEvent.click(screen.getByRole('button', { name: /Tech Operations/ }));
+    expect(screen.queryByLabelText('Search Spaces')).toBeNull();
+    unmount();
+    ctx = { activeSpace: many[0], joinedSpaces: many };
+    render(<SpaceSwitcher orgRole={null} />);
+    fireEvent.click(screen.getByRole('button', { name: /Team 0/ }));
+    fireEvent.change(screen.getByLabelText('Search Spaces'), { target: { value: 'team 5' } });
+    expect(screen.getAllByRole('menuitem').filter((el) => /Team/.test(el.textContent ?? ''))).toHaveLength(1);
+    fireEvent.change(screen.getByLabelText('Search Spaces'), { target: { value: 'zzz' } });
+    expect(screen.getByText('No Space matches.')).toBeTruthy();
+  });
+
+  it('lists the most recently used Spaces first', () => {
+    localStorage.setItem('channelops_recent_spaces', JSON.stringify(['m6', 'm3']));
+    ctx = { activeSpace: many[0], joinedSpaces: many };
+    render(<SpaceSwitcher orgRole={null} />);
+    fireEvent.click(screen.getByRole('button', { name: /Team 0/ }));
+    const names = screen.getAllByRole('menuitem').map((el) => el.textContent);
+    expect(names.slice(0, 2)).toEqual(['TTeam 6', 'TTeam 3']);
+  });
+});

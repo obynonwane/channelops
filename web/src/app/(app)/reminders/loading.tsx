@@ -1,6 +1,8 @@
+import { PageContainer } from '../../../components/PageContainer';
+
 export default function RemindersLoading() {
   return (
-    <div style={{ padding: '36px 40px', maxWidth: 900 }}>
+    <PageContainer>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 28 }}>
         <div className="skeleton" style={{ width: 140, height: 24 }} />
         <div className="skeleton" style={{ width: 120, height: 36, borderRadius: 8 }} />
@@ -27,6 +29,6 @@ export default function RemindersLoading() {
           <div className="skeleton" style={{ width: 70, height: 24, borderRadius: 12 }} />
         </div>
       ))}
-    </div>
+    </PageContainer>
   );
 }

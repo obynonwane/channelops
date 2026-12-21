@@ -4,6 +4,7 @@ import { useState, useRef, useEffect } from 'react';
 
 const APP_NAME = process.env['NEXT_PUBLIC_APP_NAME'] ?? 'ChannelOps';
 import { ask } from '../../../lib/api';
+import { PageContainer } from '../../../components/PageContainer';
 
 type Message = {
   id: string;
@@ -71,10 +72,10 @@ export default function AskPage() {
   }
 
   return (
-    <div className="flex flex-col h-full">
+    <PageContainer padded={false} className="flex flex-col h-full px-4 md:px-10">
       {/* Header */}
       <div
-        className="shrink-0 flex items-center gap-3 px-6 py-4"
+        className="shrink-0 flex items-center gap-3 px-0 py-4"
         style={{ borderBottom: '1px solid var(--surface-border)' }}
       >
         <div
@@ -98,7 +99,7 @@ export default function AskPage() {
       </div>
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto px-6 py-4 space-y-4">
+      <div className="flex-1 overflow-y-auto px-0 py-4 space-y-4">
         {messages.map((msg) => (
           <div key={msg.id} className={`flex gap-3 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
             {msg.role === 'assistant' && (
@@ -155,7 +156,7 @@ export default function AskPage() {
 
       {/* Suggested prompts (shown only on first message state) */}
       {messages.length === 1 && (
-        <div className="px-6 pb-3">
+        <div className="px-0 pb-3">
           <p className="text-xs text-slate-600 mb-2">Try asking:</p>
           <div className="flex flex-wrap gap-2">
             {SUGGESTED.map((s) => (
@@ -173,7 +174,7 @@ export default function AskPage() {
       )}
 
       {/* Input */}
-      <div className="shrink-0 px-6 py-4" style={{ borderTop: '1px solid var(--surface-border)' }}>
+      <div className="shrink-0 px-0 py-4" style={{ borderTop: '1px solid var(--surface-border)' }}>
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -212,6 +213,6 @@ export default function AskPage() {
         </form>
         <p className="text-xs text-slate-600 mt-2">AI may make mistakes. Verify important information before acting.</p>
       </div>
-    </div>
+    </PageContainer>
   );
 }

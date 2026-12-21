@@ -359,7 +359,7 @@ export default function SegmentsPage() {
   }
 
   return (
-    <PageContainer style={{ padding: 32 }}>
+    <PageContainer>
       <PageHeader
         title="Segments"
         optional

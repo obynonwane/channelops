@@ -7,6 +7,7 @@ import { fmtDate } from '../../../lib/fmt';
 import { useSpace } from '../../../contexts/SpaceContext';
 import { PageHeader } from '../../../components/PageHeader';
 import { EmptyState } from '../../../components/EmptyState';
+import { PageContainer } from '../../../components/PageContainer';
 
 const STATUS_BADGE: Record<string, string> = {
   active: 'badge-active',
@@ -71,7 +72,7 @@ export default function RemindersPage() {
   }, [activeSpaceId]);
 
   return (
-    <div style={{ padding: 32, maxWidth: 960 }}>
+    <PageContainer>
       <PageHeader
         title="Reminders"
         description="Recurring check-ins until every partner confirms."
@@ -184,6 +185,6 @@ export default function RemindersPage() {
           </table>
         )}
       </div>
-    </div>
+    </PageContainer>
   );
 }

@@ -956,7 +956,7 @@ export default function ChannelsPage() {
   }, [defaultSpaceId, reloadKey]);
 
   return (
-    <PageContainer style={{ padding: 32 }}>
+    <PageContainer>
       {showSpaces && (
         <UnplacedChannels
           spaces={joinedSpaces}

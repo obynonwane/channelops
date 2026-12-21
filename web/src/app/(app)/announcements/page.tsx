@@ -98,7 +98,7 @@ export default function AnnouncementsPage() {
   const hasSent = rows.some((r) => r.status === 'sent');
 
   return (
-    <PageContainer className="p-4 md:p-8">
+    <PageContainer>
       {hasSent && (
         <DiscoveryBanner
           id="discovery-reminders"

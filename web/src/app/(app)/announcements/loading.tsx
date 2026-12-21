@@ -1,6 +1,8 @@
+import { PageContainer } from '../../../components/PageContainer';
+
 export default function AnnouncementsLoading() {
   return (
-    <div style={{ padding: '32px 40px', maxWidth: 1040 }}>
+    <PageContainer>
       {/* Header */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 28 }}>
         <div>
@@ -39,6 +41,6 @@ export default function AnnouncementsLoading() {
           </div>
         ))}
       </div>
-    </div>
+    </PageContainer>
   );
 }

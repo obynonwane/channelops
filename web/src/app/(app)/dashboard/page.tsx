@@ -6,8 +6,6 @@ import { isUnhealthy } from '../../../lib/channel-health';
 import { stats, auth, partners, channels as channelsApi, type DashboardStats } from '../../../lib/api';
 import { useSpace } from '../../../contexts/SpaceContext';
 import NeedsYou from '../../../components/NeedsYou';
-import { SpaceStrip } from '../../../components/SpaceStrip';
-import { useOrgRole } from '../../../lib/use-org-role';
 import { PageContainer } from '../../../components/PageContainer';
 
 function greeting(): string {
@@ -567,8 +565,7 @@ function GettingReadyWidget({ items }: { items: PendingItem[] }) {
 }
 
 export default function DashboardPage() {
-  const { activeSpaceId } = useSpace();
-  const orgRole = useOrgRole();
+  const { activeSpaceId, activeSpace, joinedSpaces } = useSpace();
   const [data, setData] = useState<DashboardStats | null>(null);
   const [partnerCount, setPartnerCount] = useState<number | null>(null);
   const [userName, setUserName] = useState<string>('');
@@ -678,7 +675,7 @@ export default function DashboardPage() {
   const firstName = userName.split(' ')[0] ?? userName;
 
   return (
-    <PageContainer className="px-4 py-6 md:px-10 md:py-9">
+    <PageContainer>
       {/* Greeting */}
       <div style={{ marginBottom: 32 }}>
         <h1
@@ -694,11 +691,17 @@ export default function DashboardPage() {
           {firstName ? `, ${firstName}` : ''}.
         </h1>
         <p style={{ fontSize: 13, color: 'var(--color-text-secondary)' }}>
-          Here is what is happening in your workspace.
+          Here is what is happening in {activeSpace ? activeSpace.name : 'your workspace'}.
+          {joinedSpaces.length > 1 && (
+            <>
+              {' '}
+              <Link href="/spaces" style={{ color: 'var(--color-brand)', fontWeight: 600 }}>
+                Switch Space
+              </Link>
+            </>
+          )}
         </p>
       </div>
-
-      <SpaceStrip orgRole={orgRole} />
 
       {activeSpaceId && <NeedsYou spaceId={activeSpaceId} />}
 
