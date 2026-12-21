@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import {
   announcements as announcementsApi,
@@ -420,12 +421,12 @@ export default function AnnouncementDetailPage() {
               </button>
             )}
             {ann.status === 'sent' && (
-              <a
+              <Link
                 href={`/reminders/new?announcementId=${ann.id}`}
                 className="text-sm px-4 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50"
               >
                 Send a reminder
-              </a>
+              </Link>
             )}
             {ann.status === 'sent' && (
               <button

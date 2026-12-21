@@ -91,4 +91,33 @@ describe('new reminder page', () => {
     expect(body.announcementId).toBe('a1');
     expect(body.channelIds).toEqual(['c1']);
   });
+
+  it('from an announcement in the second Space, keeps that Space even when the Spaces list loads last', async () => {
+    h.search = 'announcementId=a1';
+    h.spacesList.mockImplementation(
+      () =>
+        new Promise((resolve) =>
+          setTimeout(
+            () =>
+              resolve({
+                spaces: [
+                  { id: 's1', name: 'One' },
+                  { id: 's2', name: 'Two' },
+                ],
+              }),
+            30,
+          ),
+        ),
+    );
+    h.get.mockResolvedValue({ announcement: { id: 'a1', spaceId: 's2', title: 'First' } });
+    h.recipients.mockResolvedValue({ mode: 'all', audienceIds: [], channelIds: [], count: 1, channels: [alpha] });
+    render(<NewReminderPage />);
+    await fillAndSubmit();
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'alpha' }));
+    await new Promise((r) => setTimeout(r, 60));
+    expect(screen.queryByText('Space')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /create reminder/i }));
+    await waitFor(() => expect(h.create).toHaveBeenCalled());
+    expect(h.create.mock.calls[0]![0].spaceId).toBe('s2');
+  });
 });

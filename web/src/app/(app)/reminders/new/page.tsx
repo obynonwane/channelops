@@ -32,7 +32,8 @@ export default function NewReminderPage() {
       .list()
       .then((r) => {
         setSpaceList(r.spaces);
-        if (r.spaces.length > 0 && r.spaces[0]) setSpaceId(r.spaces[0].id);
+        const first = r.spaces[0];
+        if (first) setSpaceId((current) => current || first.id);
       })
       .catch(() => {});
   }, []);
@@ -91,12 +92,15 @@ export default function NewReminderPage() {
 
       <div className="space-y-6">
         {/* Space */}
-        {spaceList.length > 1 && (
+        {spaceList.length > 1 && !announcementId && (
           <div>
             <label className="block text-sm font-medium mb-1.5">Space</label>
             <select
               value={spaceId}
-              onChange={(e) => setSpaceId(e.target.value)}
+              onChange={(e) => {
+                setSpaceId(e.target.value);
+                setTarget({ mode: 'channels', audienceIds: [], channelIds: [] });
+              }}
               className="w-full px-4 py-2.5 rounded-lg bg-white border border-slate-300 text-slate-900 focus:outline-none focus:border-[var(--color-brand)] transition-colors"
             >
               {spaceList.map((s) => (

@@ -255,6 +255,7 @@ export default function NewAnnouncementPage() {
   useEffect(() => {
     if (!spaceId) return;
     let stale = false;
+    setSendTo({ mode: 'all', audienceIds: [], channelIds: [] });
     setChannelsLoading(true);
     setSpaceHasChannel(null);
     setChannelsElsewhere(false);
