@@ -46,4 +46,27 @@ describe('SocialButton', () => {
     await waitFor(() => expect(screen.getByText(/could not start/i)).toBeTruthy());
     expect(assigned).toBe('');
   });
+
+  it('treats an answer with no address as a failure and clears the message on a good retry', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    socialSignIn.mockResolvedValueOnce({});
+    render(<SocialButton provider="google" label="Google" icon={null} />);
+    const button = screen.getByRole('button', { name: /Continue with Google/ });
+    fireEvent.click(button);
+    await waitFor(() => expect(screen.getByText(/could not start/i)).toBeTruthy());
+    expect(assigned).toBe('');
+    socialSignIn.mockResolvedValueOnce({ url: 'https://accounts.google.com/x' });
+    fireEvent.click(button);
+    await waitFor(() => expect(assigned).toBe('https://accounts.google.com/x'));
+    expect(screen.queryByText(/could not start/i)).toBeNull();
+  });
+
+  it('ignores a second click while the first is still waiting', async () => {
+    socialSignIn.mockReturnValueOnce(new Promise(() => {}));
+    render(<SocialButton provider="google" label="Google" icon={null} />);
+    const button = screen.getByRole('button', { name: /Continue with Google/ });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(socialSignIn).toHaveBeenCalledTimes(1);
+  });
 });

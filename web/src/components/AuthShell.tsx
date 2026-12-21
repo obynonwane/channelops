@@ -25,14 +25,19 @@ export function AuthLogo({ size = 22 }: { size?: number }) {
 /* ─── Social buttons ────────────────────────────────────────────────────── */
 export function SocialButton({ provider, label, icon }: { provider: string; label: string; icon: ReactNode }) {
   const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
   async function handleClick() {
+    if (busy) return;
     setFailed(false);
+    setBusy(true);
     try {
       const { url } = await auth.socialSignIn(provider, `${window.location.origin}/dashboard`);
       if (!url) throw new Error('no address');
       window.location.href = url;
-    } catch {
+    } catch (err) {
+      console.error('[sign-in] could not start social sign-in', err);
       setFailed(true);
+      setBusy(false);
     }
   }
   return (
