@@ -42,10 +42,18 @@ inviteRoute.get('/:token', async (c) => {
   });
 });
 
-const acceptSchema = z.object({
-  name: z.string().min(1).max(200),
-  password: z.string().min(8),
-});
+const acceptSchema = z
+  .object({
+    firstName: z.string().trim().max(100).optional(),
+    lastName: z.string().trim().max(100).optional(),
+    name: z.string().trim().max(200).optional(),
+    password: z.string().min(8),
+  })
+  .transform(({ firstName, lastName, name, password }) => ({
+    name: name || `${firstName ?? ''} ${lastName ?? ''}`.trim(),
+    password,
+  }))
+  .refine((body) => body.name.length > 0, { path: ['name'], message: 'Enter your name' });
 
 // POST /api/invite/:token/accept — create account + join org
 inviteRoute.post('/:token/accept', zValidator('json', acceptSchema), async (c) => {
