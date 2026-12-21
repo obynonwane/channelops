@@ -12,7 +12,10 @@ export const CHOOSE_SPACE_CSS = `
 .cs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
 .cs-card{background:var(--color-surface);border:1px solid var(--color-border);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:4px;transition:border-color .2s,box-shadow .2s}
 .cs-card:hover{border-color:var(--color-border-strong)}
-.cs-card h3{font-size:15px;font-weight:600;margin:0}
+.cs-card h3,.cs-hero h3{overflow-wrap:anywhere;min-width:0}
+.cs-card h3{font-size:15px;font-weight:600;margin:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.cs-card,.cs-hero{min-width:0}
+.cs-meta{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cs-card .cs-desc,.cs-card .cs-note{font-size:12px;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
 .cs-card .cs-meta{font-size:12px}
 .cs-card .cs-note{display:block;-webkit-line-clamp:unset;overflow:visible}

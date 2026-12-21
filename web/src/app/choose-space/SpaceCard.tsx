@@ -79,7 +79,7 @@ export function SpaceCard({ space, hero, busy, onPrimary, onWithdraw, onPeople }
   return (
     <article className={`${hero ? 'cs-hero' : 'cs-card'}${action === 'continue' ? ' cs-open' : ''}`}>
       <Role space={space} />
-      <h3>
+      <h3 title={space.name}>
         {action === 'continue' ? (
           <button
             type="button"
