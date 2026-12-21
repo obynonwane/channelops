@@ -9,12 +9,10 @@ export async function sendInviteEmail(opts: {
   inviterName: string;
   spaces: Array<{ name: string; role: string }>;
   token: string;
-  baseUrl?: string;
   fromEmail?: string;
   fromName?: string;
 }) {
-  const baseUrl = opts.baseUrl ?? webAppUrl('http://localhost:3000');
-  const inviteUrl = `${baseUrl}/invite/${opts.token}`;
+  const inviteUrl = `${webAppUrl('http://localhost:3000')}/invite/${opts.token}`;
   const [an, logo] = await Promise.all([getAppName(), getLogoUrl()]);
 
   const html = inviteEmail({
