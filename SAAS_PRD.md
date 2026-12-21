@@ -4488,8 +4488,8 @@ CREATE POLICY space_isolation ON announcements
 ### 10.3 Limits — Seats and Credits Only
 
 The only limits are seats and credits. There is no cap on channels, partners, Spaces or
-team members, and no feature is held back by plan, except single sign-on (SSO), SCIM,
-a custom domain and the SLA, which are Enterprise only (ADR 0020).
+team members, and no feature is held back by plan. Single sign-on (SSO), SCIM and a
+custom domain are open to every customer (ADR 0020).
 
 - A **seat** is a person in the org with a login who is not deactivated. A pending invite
   is not a seat until it is accepted. One service (`services/seats.ts`) counts seats.
@@ -6755,7 +6755,7 @@ the old and the new value (ADR 0020).
   payments, through one `PaymentProvider` interface, and the active provider is an admin
   setting (ADR 0021). The first adapter is Flutterwave. Prices are in USD.
 - **Failed payment:** a 14-day grace period (setting), then the org is read-only.
-- **Enterprise:** custom pricing, with SSO, SCIM, custom domain and the SLA.
+- **Enterprise:** custom pricing and the SLA. Every feature, SSO, SCIM and a custom domain included, is open to every plan.
 
 The public pricing page reads the price, the annual discount and the allowances from
 `GET /api/pricing`. The earlier four-tier table (Starter, Pro, Growth, Scale) is retired.
@@ -7394,13 +7394,13 @@ Settings → Spaces → Internal IT → Members → [+ Add member]
 | Feature                                            | Tier                 |
 | -------------------------------------------------- | -------------------- |
 | Email + password                                   | All                  |
-| Google Workspace SSO (OAuth)                       | Starter+             |
-| Microsoft Entra SSO (OAuth)                        | Starter+             |
-| SAML 2.0 (Okta, Azure AD, etc.)                    | Growth+              |
-| SCIM provisioning (auto-create/deactivate via IdP) | Scale+               |
+| Google Workspace SSO (OAuth)                       | All                  |
+| Microsoft Entra SSO (OAuth)                        | All                  |
+| SAML 2.0 (Okta, Azure AD, etc.)                    | All                  |
+| SCIM provisioning (auto-create/deactivate via IdP) | All                  |
 | MFA enforcement (Org-wide mandate)                 | All (Owner enforces) |
 
-**SAML setup (Growth+):**
+**SAML setup (every plan):**
 
 ```
 Settings → Security → SSO
