@@ -6,6 +6,7 @@
 import { safeFetch } from '../lib/safe-fetch.js';
 import { createPlatformConnection } from '../repositories/platform-connections.js';
 import { upsertChannel } from '../repositories/channels.js';
+import { audienceIdsFor, type AudienceChoice } from './audiences.js';
 import type { Db } from '../db/index.js';
 import { apiPublicUrl } from '../lib/public-url.js';
 import { decryptSecret, encryptSecret } from '../lib/secrets.js';
@@ -56,6 +57,7 @@ export async function connectDiscordWebhook(
   db: Db,
   webhookUrl: string,
   orgId: string,
+  audienceIds: string[],
 ): Promise<{ connectionId: string; channelId: string }> {
   // Validate the webhook URL format and fetch its metadata. Only Discord's own webhook address is called.
   if (!isDiscordWebhookUrl(webhookUrl)) {
@@ -86,14 +88,18 @@ export async function connectDiscordWebhook(
     },
   });
 
-  const channel = await upsertChannel(db, {
-    orgId,
-    platformConnectionId: connection.id,
-    platform: 'discord',
-    externalId: channelIdExternal,
-    name: `#${channelIdExternal} (send-only)`,
-    env: 'live',
-  });
+  const channel = await upsertChannel(
+    db,
+    {
+      orgId,
+      platformConnectionId: connection.id,
+      platform: 'discord',
+      externalId: channelIdExternal,
+      name: `#${channelIdExternal} (send-only)`,
+      env: 'live',
+    },
+    { audienceIds },
+  );
 
   await placeConnectionChannelsInHomeSpace(db, orgId, connection.id, [channel.id]);
   return { connectionId: connection.id, channelId: channel.id };
@@ -200,6 +206,7 @@ export async function syncDiscordChannels(
   orgId: string,
   guildId: string,
   botToken: string,
+  audience: AudienceChoice,
 ): Promise<{ imported: number }> {
   const chList = (await discordApi(`/guilds/${guildId}/channels`, {
     headers: { Authorization: `Bot ${botToken}` },
@@ -213,14 +220,18 @@ export async function syncDiscordChannels(
   for (const ch of textChannels) {
     const id = String(ch['id']);
     const name = String(ch['name'] ?? id);
-    const row = await upsertChannel(db, {
-      orgId,
-      platformConnectionId: connectionId,
-      platform: 'discord',
-      externalId: id,
-      name,
-      env: 'live',
-    });
+    const row = await upsertChannel(
+      db,
+      {
+        orgId,
+        platformConnectionId: connectionId,
+        platform: 'discord',
+        externalId: id,
+        name,
+        env: 'live',
+      },
+      { audienceIds: audienceIdsFor(audience, id) },
+    );
     importedIds.push(row.id);
     imported++;
   }

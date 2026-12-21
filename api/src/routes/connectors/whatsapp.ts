@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { audiencesField, resolveAudiences } from '../../services/audiences.js';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import crypto from 'node:crypto';
@@ -24,16 +25,19 @@ const connectSchema = z.object({
   phoneNumberId: z.string().min(1),
   accessToken: z.string().min(1),
   phoneNumber: z.string().min(1),
+  audiences: audiencesField,
 });
 
 // Connect a WhatsApp Business number.
 whatsappRoute.post('/connect', orgContext, requireConnectorAdmin, zValidator('json', connectSchema), async (c) => {
   const orgId = c.get('orgId');
-  const { phoneNumberId, accessToken, phoneNumber } = c.req.valid('json');
+  const { phoneNumberId, accessToken, phoneNumber, audiences } = c.req.valid('json');
   const db = getDb();
 
+  const audienceIds = (await resolveAudiences(db, orgId, c.get('userId'), audiences)).map((a) => a.id);
+
   try {
-    const result = await addWhatsAppNumber(db, { orgId, phoneNumberId, accessToken, phoneNumber });
+    const result = await addWhatsAppNumber(db, { orgId, phoneNumberId, accessToken, phoneNumber, audienceIds });
     // Pause trial while WhatsApp Business verification is pending
     await pauseTrial(db, orgId, 'whatsapp_approval_pending').catch(() => {});
     return c.json(result, 201);

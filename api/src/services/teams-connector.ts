@@ -13,6 +13,7 @@ import { encryptSecret } from '../lib/secrets.js';
 export async function addTeamsChannel(
   db: Db,
   opts: {
+    audienceIds: string[];
     orgId: string;
     webhookUrl: string;
     channelName: string;
@@ -37,14 +38,18 @@ export async function addTeamsChannel(
     },
   });
 
-  const channel = await upsertChannel(db, {
-    orgId: opts.orgId,
-    platformConnectionId: connection.id,
-    platform: 'teams',
-    externalId,
-    name: opts.channelName,
-    env: 'live',
-  });
+  const channel = await upsertChannel(
+    db,
+    {
+      orgId: opts.orgId,
+      platformConnectionId: connection.id,
+      platform: 'teams',
+      externalId,
+      name: opts.channelName,
+      env: 'live',
+    },
+    { audienceIds: opts.audienceIds },
+  );
 
   return { connectionId: connection.id, channelId: channel.id };
 }

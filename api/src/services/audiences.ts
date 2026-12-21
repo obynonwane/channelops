@@ -4,6 +4,7 @@ import {
   ensureAudience,
   getAudience,
   insertAudience,
+  PICK_AUDIENCE,
   renameAudience as renameAudienceRow,
   setChannelAudiences,
 } from '../repositories/audiences.js';
@@ -13,6 +14,18 @@ export const audienceNameSchema = z
   .string()
   .transform((s) => s.trim())
   .pipe(z.string().min(1, 'Give the audience a name.').max(60, 'Keep the name to 60 characters or fewer.'));
+
+export const audiencesField = z.array(audienceNameSchema).min(1, PICK_AUDIENCE);
+export const audienceBodyFields = {
+  audiences: audiencesField,
+  audiencesByChannel: z.record(z.string(), audiencesField).optional(),
+};
+
+export type AudienceChoice = { ids: string[]; byChannel: Map<string, string[]> };
+
+export function audienceIdsFor(choice: AudienceChoice, externalId: string): string[] {
+  return choice.byChannel.get(externalId) ?? choice.ids;
+}
 
 export const NAME_TAKEN = 'You already have an audience with that name.';
 
@@ -40,4 +53,22 @@ export async function resolveAudiences(db: DbOrTx, orgId: string, userId: string
 export async function changeChannelAudiences(db: Db, orgId: string, channelId: string, audienceIds: string[]) {
   const ids = [...new Set(audienceIds)];
   return (await setChannelAudiences(db, orgId, channelId, ids)) ? ('ok' as const) : ('not_found' as const);
+}
+
+/** The audiences an add-channel request names, with any per-channel overrides, created when new. */
+export async function resolveAudienceChoice(
+  db: DbOrTx,
+  orgId: string,
+  userId: string | null,
+  body: { audiences: string[]; audiencesByChannel?: Record<string, string[]> | undefined },
+): Promise<AudienceChoice> {
+  const ids = (await resolveAudiences(db, orgId, userId, body.audiences)).map((a) => a.id);
+  const byChannel = new Map<string, string[]>();
+  for (const [externalId, names] of Object.entries(body.audiencesByChannel ?? {})) {
+    byChannel.set(
+      externalId,
+      (await resolveAudiences(db, orgId, userId, names)).map((a) => a.id),
+    );
+  }
+  return { ids, byChannel };
 }

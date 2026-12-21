@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { audiencesField, resolveAudiences } from '../../services/audiences.js';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { getDb } from '../../database.js';
@@ -27,15 +28,26 @@ const connectSchema = z.object({
   userId: z.string().min(1, 'User ID is required'),
   channelId: z.string().min(1, 'Channel ID (room ID) is required'),
   channelName: z.string().min(1).max(200).default('general'),
+  audiences: audiencesField,
 });
 
 rocketchatRoute.post('/connect', orgContext, requireConnectorAdmin, zValidator('json', connectSchema), async (c) => {
   const orgId = c.get('orgId');
-  const { serverUrl, botToken, userId, channelId, channelName } = c.req.valid('json');
+  const { serverUrl, botToken, userId, channelId, channelName, audiences } = c.req.valid('json');
   const db = getDb();
 
+  const audienceIds = (await resolveAudiences(db, orgId, c.get('userId'), audiences)).map((a) => a.id);
+
   try {
-    const result = await connectRocketchatServer(db, { orgId, serverUrl, botToken, userId, channelId, channelName });
+    const result = await connectRocketchatServer(db, {
+      orgId,
+      serverUrl,
+      botToken,
+      userId,
+      channelId,
+      channelName,
+      audienceIds,
+    });
     return c.json(
       {
         connectionId: result.connectionId,

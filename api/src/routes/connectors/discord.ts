@@ -1,4 +1,10 @@
 import { Hono } from 'hono';
+import {
+  audienceBodyFields,
+  audiencesField,
+  resolveAudienceChoice,
+  resolveAudiences,
+} from '../../services/audiences.js';
 import { z } from 'zod';
 import { zValidator } from '@hono/zod-validator';
 import { getDb } from '../../database.js';
@@ -84,7 +90,7 @@ discordRoute.get('/connections', orgContext, async (c) => {
   return c.json({ connections: connections.map(publicConnection) });
 });
 
-discordRoute.post('/connections/:id/sync', orgContext, async (c) => {
+discordRoute.post('/connections/:id/sync', orgContext, zValidator('json', z.object(audienceBodyFields)), async (c) => {
   const orgId = c.get('orgId');
   const connectionId = c.req.param('id');
   const db = getDb();
@@ -98,7 +104,8 @@ discordRoute.post('/connections/:id/sync', orgContext, async (c) => {
   }
 
   const botToken = decryptSecret(meta['token']);
-  const result = await syncDiscordChannels(db, connectionId, orgId, meta['guildId'], botToken);
+  const audience = await resolveAudienceChoice(db, orgId, c.get('userId'), c.req.valid('json'));
+  const result = await syncDiscordChannels(db, connectionId, orgId, meta['guildId'], botToken, audience);
   return c.json(result);
 });
 
@@ -107,10 +114,10 @@ discordRoute.post(
   '/webhook-connect',
   orgContext,
   requireConnectorAdmin,
-  zValidator('json', z.object({ webhookUrl: z.string().url() })),
+  zValidator('json', z.object({ webhookUrl: z.string().url(), audiences: audiencesField })),
   async (c) => {
     const orgId = c.get('orgId');
-    const { webhookUrl } = c.req.valid('json');
+    const { webhookUrl, audiences } = c.req.valid('json');
 
     if (!webhookUrl.startsWith('https://discord.com/api/webhooks/')) {
       return c.json({ error: 'Invalid Discord webhook URL format' }, 400);
@@ -118,7 +125,8 @@ discordRoute.post(
 
     const db = getDb();
     try {
-      const result = await connectDiscordWebhook(db, webhookUrl, orgId);
+      const audienceIds = (await resolveAudiences(db, orgId, c.get('userId'), audiences)).map((a) => a.id);
+      const result = await connectDiscordWebhook(db, webhookUrl, orgId, audienceIds);
       return c.json({ ...result, mode: 'webhook', limitation: 'send-only — ack and monitoring not available' });
     } catch (err) {
       return c.json({ error: err instanceof Error ? err.message : 'Failed to connect webhook' }, 400);

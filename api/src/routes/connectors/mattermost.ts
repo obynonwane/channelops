@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { audiencesField, resolveAudiences } from '../../services/audiences.js';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { getDb } from '../../database.js';
@@ -26,15 +27,25 @@ const connectSchema = z.object({
   botToken: z.string().min(1, 'Bot token is required'),
   channelId: z.string().min(1, 'Channel ID is required'),
   channelName: z.string().min(1).max(200).default('General'),
+  audiences: audiencesField,
 });
 
 mattermostRoute.post('/connect', orgContext, requireConnectorAdmin, zValidator('json', connectSchema), async (c) => {
   const orgId = c.get('orgId');
-  const { serverUrl, botToken, channelId, channelName } = c.req.valid('json');
+  const { serverUrl, botToken, channelId, channelName, audiences } = c.req.valid('json');
   const db = getDb();
 
+  const audienceIds = (await resolveAudiences(db, orgId, c.get('userId'), audiences)).map((a) => a.id);
+
   try {
-    const result = await connectMattermostServer(db, { orgId, serverUrl, botToken, channelId, channelName });
+    const result = await connectMattermostServer(db, {
+      orgId,
+      serverUrl,
+      botToken,
+      channelId,
+      channelName,
+      audienceIds,
+    });
     return c.json(
       {
         connectionId: result.connectionId,
