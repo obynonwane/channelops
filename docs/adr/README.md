@@ -73,3 +73,4 @@ where the original did not name one.
 - [0024. Tenant isolation is enforced in the application, and database row-level security is not relied on](0024-tenant-isolation-is-enforced-in-the-application.md): Accepted
 - [0025. The database enforces tenant isolation for customer requests, behind a switch](0025-database-enforced-tenant-isolation.md): Proposed
 - [0026. Images are published only when a release tag is pushed](0026-images-are-published-only-for-a-release-tag.md): Proposed
+- [0027. A send fixes its recipients when it is approved, and the worker sends to exactly those](0027-a-send-fixes-its-recipients-when-it-is-approved.md): Accepted
