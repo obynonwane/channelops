@@ -109,7 +109,11 @@ export async function acceptInvite(
   },
 ) {
   await db.transaction(async (tx) => {
-    await tx.update(orgInvites).set({ acceptedAt: new Date() }).where(eq(orgInvites.id, data.inviteId));
+    const [accepted] = await tx
+      .update(orgInvites)
+      .set({ acceptedAt: new Date() })
+      .where(eq(orgInvites.id, data.inviteId))
+      .returning({ invitedBy: orgInvites.invitedBy });
 
     for (const sa of data.spaceAssignments) {
       await tx
@@ -118,7 +122,7 @@ export async function acceptInvite(
           spaceId: sa.spaceId,
           userId: data.userId,
           role: sa.role,
-          addedBy: data.userId,
+          addedBy: accepted?.invitedBy ?? data.userId,
         })
         .onConflictDoNothing();
     }
