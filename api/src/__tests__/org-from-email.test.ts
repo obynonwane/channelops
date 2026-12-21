@@ -4,7 +4,6 @@ import { orgFromEmail } from '../lib/org-url.js';
 beforeEach(() => {
   vi.stubEnv('NODE_ENV', 'production');
   vi.stubEnv('EMAIL_FROM', 'noreply@shared.test');
-  vi.stubEnv('CHANNELOPS_BASE_DOMAIN', 'platform.example');
 });
 
 afterEach(() => vi.unstubAllEnvs());
@@ -20,7 +19,9 @@ describe('the From address of invite email', () => {
   it.each(['trial', 'seat', 'enterprise', 'growth', 'scale'])(
     'uses the shared platform address on the %s plan',
     (plan) => {
-      expect(orgFromEmail(company(plan, noDomain))).toBe('noreply@shared.test');
+      const from = orgFromEmail(company(plan, noDomain));
+      expect(from).toBe('noreply@shared.test');
+      expect(from).not.toContain('acme');
     },
   );
 
