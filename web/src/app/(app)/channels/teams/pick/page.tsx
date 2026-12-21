@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
+import AudiencePicker from '@/components/AudiencePicker';
 
 const API = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
 
@@ -22,6 +23,7 @@ export default function TeamsPickPage() {
   const [loadingChannels, setLoadingChannels] = useState(false);
   const [connecting, setConnecting] = useState(false);
   const [error, setError] = useState('');
+  const [audienceNames, setAudienceNames] = useState<string[]>([]);
 
   useEffect(() => {
     if (!session) {
@@ -75,6 +77,7 @@ export default function TeamsPickPage() {
           teamName: selectedTeam.name,
           channelId: selectedChannel.id,
           channelName: selectedChannel.name,
+          audiences: audienceNames,
         }),
       });
       const data = (await res.json()) as { ok?: boolean; error?: string };
@@ -238,9 +241,12 @@ export default function TeamsPickPage() {
               </div>
             )}
 
+            <div style={{ marginBottom: 16 }}>
+              <AudiencePicker value={audienceNames} onChange={setAudienceNames} />
+            </div>
             <button
               onClick={connect}
-              disabled={!selectedTeam || !selectedChannel || connecting}
+              disabled={!selectedTeam || !selectedChannel || connecting || audienceNames.length === 0}
               style={{
                 width: '100%',
                 padding: '0.75rem',

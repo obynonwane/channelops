@@ -3,6 +3,10 @@
 import ChannelStatus from '../../../components/ChannelStatus';
 import { SharedTag } from '../../../components/SharedTag';
 import { useEffect, useState } from 'react';
+import AudiencePicker from '@/components/AudiencePicker';
+import AudienceFilter, { audienceOptions } from '@/components/AudienceFilter';
+import ChannelAudiences from '@/components/ChannelAudiences';
+import { filterByAudience } from '@/lib/audience-filter';
 import Link from 'next/link';
 import {
   channels as api,
@@ -92,6 +96,8 @@ function AddContactsModal({
 
   // email tab
   const [emailRows, setEmailRows] = useState<EmailRow[]>([{ email: '', name: '', partnerName: '' }]);
+  const [audienceNames, setAudienceNames] = useState<string[]>([]);
+  const noAudience = audienceNames.length === 0;
   const [emailBusy, setEmailBusy] = useState(false);
   const [emailErr, setEmailErr] = useState('');
 
@@ -145,6 +151,7 @@ function AddContactsModal({
           ...(r.name.trim() ? { name: r.name.trim() } : {}),
           ...(r.partnerName.trim() ? { partnerName: r.partnerName.trim() } : {}),
         })),
+        audienceNames,
       );
       setResult(res);
       if (res.imported > 0) onDone();
@@ -186,6 +193,7 @@ function AddContactsModal({
           ...(r.name.trim() ? { name: r.name.trim() } : {}),
           ...(r.partnerName.trim() ? { partnerName: r.partnerName.trim() } : {}),
         })),
+        audienceNames,
       );
       setResult(res);
       if (res.imported > 0) onDone();
@@ -211,8 +219,8 @@ function AddContactsModal({
     try {
       const res =
         csvType === 'email-channels'
-          ? await csvImport.emailChannels(spaceId, csvFile)
-          : await csvImport.smsChannels(spaceId, csvFile);
+          ? await csvImport.emailChannels(spaceId, csvFile, audienceNames)
+          : await csvImport.smsChannels(spaceId, csvFile, audienceNames);
       setResult(res);
       if (res.imported > 0) onDone();
     } catch (e) {
@@ -303,6 +311,12 @@ function AddContactsModal({
             Import CSV
           </button>
         </div>
+
+        {!result && (
+          <div style={{ marginBottom: 16 }}>
+            <AudiencePicker value={audienceNames} onChange={setAudienceNames} />
+          </div>
+        )}
 
         {result ? (
           <ResultSummary result={result} noun={tab === 'csv' ? 'channel' : 'contact'} onClose={onClose} />
@@ -420,7 +434,7 @@ function AddContactsModal({
                 </button>
                 <button
                   onClick={submitEmails}
-                  disabled={emailBusy}
+                  disabled={emailBusy || noAudience}
                   style={{
                     padding: '8px 18px',
                     borderRadius: 7,
@@ -554,7 +568,7 @@ function AddContactsModal({
                 </button>
                 <button
                   onClick={submitPhones}
-                  disabled={phoneBusy}
+                  disabled={phoneBusy || noAudience}
                   style={{
                     padding: '8px 18px',
                     borderRadius: 7,
@@ -676,7 +690,7 @@ function AddContactsModal({
               </button>
               <button
                 onClick={submitCsv}
-                disabled={csvBusy || !csvFile}
+                disabled={csvBusy || !csvFile || noAudience}
                 style={{
                   padding: '8px 18px',
                   borderRadius: 7,
@@ -911,6 +925,7 @@ export default function ChannelsPage() {
   const [activeTab, setActiveTab] = useState<'channels' | 'activity'>('channels');
   const [classStats, setClassStats] = useState<ClassificationStat[]>([]);
   const [effectScores, setEffectScores] = useState<Record<string, number>>({});
+  const [audienceFilter, setAudienceFilter] = useState('');
   const hasSms = rows.some((ch) => ch.platform === 'sms');
 
   useEffect(() => {
@@ -1123,6 +1138,9 @@ export default function ChannelsPage() {
         </div>
       )}
       {activeTab === 'channels' && (
+        <AudienceFilter options={audienceOptions(rows)} value={audienceFilter} onChange={setAudienceFilter} />
+      )}
+      {activeTab === 'channels' && (
         <div className="card" style={{ overflow: 'hidden' }}>
           {!loading && rows.length === 0 ? (
             <EmptyState
@@ -1152,7 +1170,7 @@ export default function ChannelsPage() {
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ borderBottom: '1px solid var(--color-border)' }}>
-                  {['Channel', 'Platform', 'Type', 'Status', 'Score', ''].map((h) => (
+                  {['Channel', 'Platform', 'Audiences', 'Type', 'Status', 'Score', ''].map((h) => (
                     <th key={h} style={TH}>
                       {h}
                     </th>
@@ -1163,7 +1181,7 @@ export default function ChannelsPage() {
                 {loading ? (
                   <SkeletonRows />
                 ) : (
-                  rows.map((ch) => (
+                  filterByAudience(rows, audienceFilter).map((ch) => (
                     <tr key={ch.id} className="table-row">
                       <td style={{ padding: '0 16px' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -1181,6 +1199,13 @@ export default function ChannelsPage() {
                       </td>
                       <td style={{ padding: '0 16px', fontSize: 13, color: 'var(--color-text-secondary)' }}>
                         <PlatformWithWorkspace platform={ch.platform} workspaceName={ch.workspaceName} />
+                      </td>
+                      <td style={{ padding: '4px 16px' }}>
+                        <ChannelAudiences
+                          channelId={ch.id}
+                          audiences={ch.audiences ?? []}
+                          onChanged={() => setReloadKey((k) => k + 1)}
+                        />
                       </td>
                       <td style={{ padding: '0 16px' }}>
                         <span className={`badge ${ch.env === 'test' ? 'badge-test' : 'badge-live'}`}>

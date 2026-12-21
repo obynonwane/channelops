@@ -2,11 +2,13 @@
 
 import { useState } from 'react';
 import { connectors } from '@/lib/api';
+import AudiencePicker from '@/components/AudiencePicker';
 
 export function TelegramAddByChatId({ onAdded }: { onAdded: () => void }) {
   const [open, setOpen] = useState(false);
   const [chatId, setChatId] = useState('');
   const [chatName, setChatName] = useState('');
+  const [audienceNames, setAudienceNames] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [added, setAdded] = useState('');
@@ -19,6 +21,7 @@ export function TelegramAddByChatId({ onAdded }: { onAdded: () => void }) {
         chatId: chatId.trim(),
         chatName: chatName.trim(),
         env: 'live',
+        audiences: audienceNames,
       });
       setAdded(channel.name);
       setChatId('');
@@ -84,11 +87,12 @@ export function TelegramAddByChatId({ onAdded }: { onAdded: () => void }) {
           className="mt-1 w-full rounded-lg px-3 py-2 bg-white border border-slate-300 text-slate-900 focus:outline-none focus:border-[var(--color-brand)]"
         />
       </label>
+      <AudiencePicker value={audienceNames} onChange={setAudienceNames} />
       {error && <p className="text-red-600">{error}</p>}
       <div className="flex items-center gap-3">
         <button
           onClick={submit}
-          disabled={busy || !chatId.trim() || !chatName.trim()}
+          disabled={busy || !chatId.trim() || !chatName.trim() || audienceNames.length === 0}
           className="primary-btn px-4 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-50"
         >
           {busy ? 'Adding…' : 'Add'}

@@ -7,6 +7,7 @@ const { connectMattermost, connectRocketchat } = vi.hoisted(() => ({
 }));
 vi.mock('../lib/api', () => ({
   connectors: { mattermost: { connect: connectMattermost }, rocketchat: { connect: connectRocketchat } },
+  audiences: { list: () => Promise.resolve({ audiences: [] }) },
 }));
 
 import {
@@ -16,6 +17,10 @@ import {
 } from '../app/(app)/settings/integrations/self-hosted-chat-modal';
 
 const fill = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const pickAudience = () => {
+  fill('Audience', 'Partners');
+  fireEvent.keyDown(screen.getByLabelText('Audience'), { key: 'Enter' });
+};
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -40,6 +45,7 @@ describe('SelfHostedChatModal', () => {
     fill('Bot token', 'tok');
     fill('Channel ID', 'abc123');
     fill('Channel name', 'partners');
+    pickAudience();
     fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
     expect(await screen.findByText('secret-mm-123')).toBeTruthy();
     expect(screen.getByText('https://api.acme.test/webhooks/mattermost')).toBeTruthy();
@@ -48,6 +54,7 @@ describe('SelfHostedChatModal', () => {
       botToken: 'tok',
       channelId: 'abc123',
       channelName: 'partners',
+      audiences: ['Partners'],
     });
     expect(screen.getByText(/Outgoing Webhooks/)).toBeTruthy();
     expect(onConnected).not.toHaveBeenCalled();
@@ -60,6 +67,7 @@ describe('SelfHostedChatModal', () => {
     fill('Bot user ID', 'u1');
     fill('Room ID', 'r1');
     fill('Channel name', 'general');
+    pickAudience();
     fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
     expect(await screen.findByText('secret-rc-456')).toBeTruthy();
     expect(connectRocketchat).toHaveBeenCalledWith({
@@ -68,6 +76,7 @@ describe('SelfHostedChatModal', () => {
       userId: 'u1',
       channelId: 'r1',
       channelName: 'general',
+      audiences: ['Partners'],
     });
   });
 
@@ -81,6 +90,7 @@ describe('SelfHostedChatModal', () => {
     fill('Bot token', 'tok');
     fill('Channel ID', 'abc123');
     fill('Channel name', 'partners');
+    pickAudience();
     fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Copy secret' }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith('secret-mm-123'));
@@ -96,6 +106,7 @@ describe('SelfHostedChatModal', () => {
     fill('Bot token', 'tok');
     fill('Channel ID', 'abc123');
     fill('Channel name', 'partners');
+    pickAudience();
     fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
     expect(await screen.findByText('Could not reach that server')).toBeTruthy();
     expect((screen.getByLabelText('Bot token') as HTMLInputElement).value).toBe('tok');
@@ -107,6 +118,7 @@ describe('SelfHostedChatModal', () => {
     fill('Bot token', 'tok');
     fill('Channel ID', 'abc123');
     fill('Channel name', 'partners');
+    pickAudience();
     fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
     expect(await screen.findByText(/must start with https/)).toBeTruthy();
     expect(connectMattermost).not.toHaveBeenCalled();
@@ -119,6 +131,7 @@ describe('SelfHostedChatModal', () => {
     fill('Bot token', 'tok');
     fill('Channel ID', 'abc123');
     fill('Channel name', 'partners');
+    pickAudience();
     fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Copy secret' }));
     expect(await screen.findByText(/could not copy it/)).toBeTruthy();
@@ -133,6 +146,7 @@ describe('callback address fallback', () => {
     fill('Bot user ID', 'u1');
     fill('Room ID', 'r1');
     fill('Channel name', 'general');
+    pickAudience();
     fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
     expect(await screen.findByText('secret-rc-456')).toBeTruthy();
     expect(
