@@ -1,0 +1,169 @@
+import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
+import { spaceJoinRequests, spaceMembers, spaces, users } from '../db/index.js';
+import type { Db } from '../db/index.js';
+
+export async function getPendingRequest(db: Db, orgId: string, spaceId: string, userId: string) {
+  return db.query.spaceJoinRequests.findFirst({
+    where: and(
+      eq(spaceJoinRequests.orgId, orgId),
+      eq(spaceJoinRequests.spaceId, spaceId),
+      eq(spaceJoinRequests.userId, userId),
+      eq(spaceJoinRequests.status, 'pending'),
+    ),
+  });
+}
+
+export async function createRequest(db: Db, data: { orgId: string; spaceId: string; userId: string }) {
+  const [row] = await db.insert(spaceJoinRequests).values(data).returning();
+  if (!row) throw new Error('insert returned no rows');
+  return row;
+}
+
+export async function markNotified(db: Db, orgId: string, id: string, at: Date) {
+  await db
+    .update(spaceJoinRequests)
+    .set({ lastNotifiedAt: at })
+    .where(and(eq(spaceJoinRequests.id, id), eq(spaceJoinRequests.orgId, orgId)));
+}
+
+export async function withdrawRequest(db: Db, orgId: string, spaceId: string, userId: string): Promise<boolean> {
+  const rows = await db
+    .update(spaceJoinRequests)
+    .set({ status: 'withdrawn', decidedAt: new Date() })
+    .where(
+      and(
+        eq(spaceJoinRequests.orgId, orgId),
+        eq(spaceJoinRequests.spaceId, spaceId),
+        eq(spaceJoinRequests.userId, userId),
+        eq(spaceJoinRequests.status, 'pending'),
+      ),
+    )
+    .returning({ id: spaceJoinRequests.id });
+  return rows.length > 0;
+}
+
+export async function getRequestInSpace(db: Db, orgId: string, spaceId: string, id: string) {
+  return db.query.spaceJoinRequests.findFirst({
+    where: and(
+      eq(spaceJoinRequests.id, id),
+      eq(spaceJoinRequests.orgId, orgId),
+      eq(spaceJoinRequests.spaceId, spaceId),
+    ),
+  });
+}
+
+/** Closes a waiting request. Returns false when it was no longer waiting. */
+export async function closeRequest(
+  db: Db,
+  orgId: string,
+  id: string,
+  decision: { status: 'approved' | 'declined'; decidedBy: string; grantedRole?: string },
+): Promise<boolean> {
+  const rows = await db
+    .update(spaceJoinRequests)
+    .set({
+      status: decision.status,
+      decidedBy: decision.decidedBy,
+      decidedAt: new Date(),
+      ...(decision.grantedRole !== undefined && { grantedRole: decision.grantedRole }),
+    })
+    .where(
+      and(eq(spaceJoinRequests.id, id), eq(spaceJoinRequests.orgId, orgId), eq(spaceJoinRequests.status, 'pending')),
+    )
+    .returning({ id: spaceJoinRequests.id });
+  return rows.length > 0;
+}
+
+/** Waiting requests, oldest first, for the given Spaces (`null` means every Space in the organisation). */
+export async function listPendingRequests(db: Db, orgId: string, spaceIds: string[] | null) {
+  if (spaceIds && spaceIds.length === 0) return [];
+  return db
+    .select({
+      id: spaceJoinRequests.id,
+      spaceId: spaceJoinRequests.spaceId,
+      spaceName: spaces.name,
+      userId: spaceJoinRequests.userId,
+      name: users.name,
+      createdAt: spaceJoinRequests.createdAt,
+      lastNotifiedAt: spaceJoinRequests.lastNotifiedAt,
+    })
+    .from(spaceJoinRequests)
+    .innerJoin(spaces, eq(spaces.id, spaceJoinRequests.spaceId))
+    .innerJoin(users, eq(users.id, spaceJoinRequests.userId))
+    .where(
+      and(
+        eq(spaceJoinRequests.orgId, orgId),
+        eq(spaceJoinRequests.status, 'pending'),
+        ...(spaceIds ? [inArray(spaceJoinRequests.spaceId, spaceIds)] : []),
+      ),
+    )
+    .orderBy(asc(spaceJoinRequests.createdAt));
+}
+
+export async function listMyPendingRequests(db: Db, orgId: string, userId: string) {
+  return db
+    .select({
+      id: spaceJoinRequests.id,
+      spaceId: spaceJoinRequests.spaceId,
+      status: spaceJoinRequests.status,
+      lastNotifiedAt: spaceJoinRequests.lastNotifiedAt,
+    })
+    .from(spaceJoinRequests)
+    .where(
+      and(
+        eq(spaceJoinRequests.orgId, orgId),
+        eq(spaceJoinRequests.userId, userId),
+        eq(spaceJoinRequests.status, 'pending'),
+      ),
+    );
+}
+
+/** The people who may decide a request: the Space's admins and the organisation's owners and admins, each once. */
+export async function listDeciders(db: Db, orgId: string, spaceId: string) {
+  const adminIds = db
+    .select({ id: spaceMembers.userId })
+    .from(spaceMembers)
+    .where(and(eq(spaceMembers.spaceId, spaceId), eq(spaceMembers.role, 'space_admin')));
+  return db
+    .select({ id: users.id, name: users.name, email: users.email })
+    .from(users)
+    .where(
+      and(
+        eq(users.orgId, orgId),
+        isNull(users.deactivatedAt),
+        or(inArray(users.orgRole, ['org_owner', 'org_admin']), inArray(users.id, adminIds)),
+      ),
+    );
+}
+
+/** Names and roles of a Space's people, admins first. No email addresses. */
+export async function listSpacePeople(db: Db, orgId: string, spaceId: string) {
+  return db
+    .select({ name: users.name, role: spaceMembers.role })
+    .from(spaceMembers)
+    .innerJoin(users, eq(users.id, spaceMembers.userId))
+    .where(and(eq(spaceMembers.spaceId, spaceId), eq(users.orgId, orgId), isNull(users.deactivatedAt)))
+    .orderBy(
+      sql`case ${spaceMembers.role} when 'space_admin' then 0 when 'space_operator' then 1 when 'space_drafter' then 2 else 3 end`,
+      asc(users.name),
+    );
+}
+
+/** Per Space of the organisation: how many people it has and the names of its admins. */
+export async function summariseSpaces(db: Db, orgId: string) {
+  const rows = await db
+    .select({ spaceId: spaceMembers.spaceId, role: spaceMembers.role, name: users.name })
+    .from(spaceMembers)
+    .innerJoin(spaces, eq(spaces.id, spaceMembers.spaceId))
+    .innerJoin(users, eq(users.id, spaceMembers.userId))
+    .where(and(eq(spaces.orgId, orgId), isNull(users.deactivatedAt)))
+    .orderBy(desc(spaceMembers.role), asc(users.name));
+  const bySpace = new Map<string, { memberCount: number; admins: string[] }>();
+  for (const r of rows) {
+    const entry = bySpace.get(r.spaceId) ?? { memberCount: 0, admins: [] };
+    entry.memberCount += 1;
+    if (r.role === 'space_admin') entry.admins.push(r.name);
+    bySpace.set(r.spaceId, entry);
+  }
+  return bySpace;
+}

@@ -92,6 +92,44 @@ ${spacesBlock}`,
   });
 }
 
+export function joinRequestEmail(opts: {
+  requesterName: string;
+  spaceName: string;
+  reviewUrl: string;
+  appName?: string;
+  logoUrl?: string;
+}): string {
+  return wrapEmail({
+    ...(opts.appName !== undefined && { appName: opts.appName }),
+    ...(opts.logoUrl !== undefined && { logoUrl: opts.logoUrl }),
+    preheader: `${opts.requesterName} would like to join ${opts.spaceName}.`,
+    heading: `${opts.requesterName} would like to join ${opts.spaceName}`,
+    body: `<p style="margin:0 0 16px;"><strong>${esc(opts.requesterName)}</strong> asked to join the Space <strong>${esc(opts.spaceName)}</strong>. You can let them in or decline.</p>`,
+    cta: { label: 'Review the request', url: opts.reviewUrl },
+    note: 'They join as a viewer unless you choose another role.',
+    footerText: 'You received this because you can decide who joins this Space.',
+  });
+}
+
+export function joinDecisionEmail(opts: {
+  spaceName: string;
+  approved: boolean;
+  spaceUrl: string;
+  appName?: string;
+  logoUrl?: string;
+}): string {
+  return wrapEmail({
+    ...(opts.appName !== undefined && { appName: opts.appName }),
+    ...(opts.logoUrl !== undefined && { logoUrl: opts.logoUrl }),
+    preheader: opts.approved ? `You are in ${opts.spaceName}.` : `Your request to join ${opts.spaceName} was declined.`,
+    heading: opts.approved ? `You are in ${opts.spaceName}` : `Your request to join ${opts.spaceName} was declined`,
+    body: opts.approved
+      ? `<p style="margin:0 0 16px;">An admin let you into <strong>${esc(opts.spaceName)}</strong>. Open it to start.</p>`
+      : `<p style="margin:0 0 16px;">An admin of <strong>${esc(opts.spaceName)}</strong> declined your request. You can ask another Space, or create your own.</p>`,
+    cta: { label: opts.approved ? 'Open your Space' : 'See other Spaces', url: opts.spaceUrl },
+  });
+}
+
 export function approvalOooBackupEmail(opts: { backupName: string; announcementUrl: string }): string {
   return wrapEmail({
     preheader: 'An announcement is waiting for your approval.',

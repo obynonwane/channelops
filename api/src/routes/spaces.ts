@@ -12,6 +12,7 @@ import {
   requireSpaceManager,
   requireSpaceUpdateAccess,
 } from '../middleware/space-access.js';
+import { listMyPendingRequests, summariseSpaces } from '../repositories/space-join-requests.js';
 import { LAST_SPACE, leaveSpace } from '../services/space-leave.js';
 import { orgContext } from '../middleware/org-context.js';
 import {
@@ -60,9 +61,18 @@ spacesRoute.get('/directory', async (c) => {
 
   const memberships = await listUserSpaceIds(db, userId);
   const roleBySpace = new Map(memberships.map((m) => [m.spaceId, m.role]));
+  const summaries = await summariseSpaces(db, orgId);
+  const myRequests = new Map((await listMyPendingRequests(db, orgId, userId)).map((r) => [r.spaceId, r]));
 
   return c.json({
-    spaces: allSpaces.map((s) => ({ ...s, isMember: roleBySpace.has(s.id), myRole: roleBySpace.get(s.id) ?? null })),
+    spaces: allSpaces.map((s) => ({
+      ...s,
+      isMember: roleBySpace.has(s.id),
+      myRole: roleBySpace.get(s.id) ?? null,
+      memberCount: summaries.get(s.id)?.memberCount ?? 0,
+      admins: summaries.get(s.id)?.admins ?? [],
+      myRequest: myRequests.get(s.id) ?? null,
+    })),
   });
 });
 

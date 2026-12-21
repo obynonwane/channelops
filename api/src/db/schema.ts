@@ -95,6 +95,7 @@ export const users = pgTable('users', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   deactivatedAt: timestamp('deactivated_at', { withTimezone: true }),
   tourSeenAt: timestamp('tour_seen_at', { withTimezone: true }),
+  spaceChosenAt: timestamp('space_chosen_at', { withTimezone: true }),
 });
 
 // ─── SPACES ──────────────────────────────────────────────────────────────────
@@ -144,6 +145,35 @@ export const spaceMembers = pgTable(
     addedAt: timestamp('added_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [unique().on(t.spaceId, t.userId)],
+);
+
+export const spaceJoinRequests = pgTable(
+  'space_join_requests',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    spaceId: uuid('space_id')
+      .notNull()
+      .references(() => spaces.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    status: text('status').notNull().default('pending'), // 'pending' | 'approved' | 'declined' | 'withdrawn'
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    lastNotifiedAt: timestamp('last_notified_at', { withTimezone: true }).notNull().defaultNow(),
+    decidedBy: uuid('decided_by').references(() => users.id, { onDelete: 'set null' }),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    grantedRole: text('granted_role'),
+  },
+  (t) => [
+    uniqueIndex('space_join_requests_one_waiting_idx')
+      .on(t.spaceId, t.userId)
+      .where(sql`${t.status} = 'pending'`),
+    index('space_join_requests_space_status_idx').on(t.spaceId, t.status),
+    index('space_join_requests_org_status_idx').on(t.orgId, t.status),
+  ],
 );
 
 // ─── PLATFORM CONNECTIONS ───────────────────────────────────────────────────

@@ -14,6 +14,7 @@ import { channelsRoute } from './routes/channels.js';
 import { audiencesRoute } from './routes/audiences.js';
 import { announcementsRoute } from './routes/announcements.js';
 import { spacesRoute } from './routes/spaces.js';
+import { spaceJoinRequestsRoute } from './routes/space-join-requests.js';
 import { remindersRoute } from './routes/reminders.js';
 import { statsRoute } from './routes/stats.js';
 import { teamRoute } from './routes/team.js';
@@ -512,6 +513,7 @@ app.post('/webhooks/gchat', async (c) => {
 
 // Core product routes
 app.route('/api/me', meRoute);
+app.route('/api/spaces', spaceJoinRequestsRoute);
 app.route('/api/spaces', spacesRoute);
 app.route('/api/channels', channelsRoute);
 app.route('/api/audiences', audiencesRoute);

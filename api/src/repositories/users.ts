@@ -25,6 +25,21 @@ export async function markTourSeen(db: Db, userId: string, orgId: string): Promi
     .where(and(eq(users.id, userId), eq(users.orgId, orgId), isNull(users.tourSeenAt)));
 }
 
+export async function markSpaceChosen(db: Db, userId: string, orgId: string): Promise<void> {
+  await db
+    .update(users)
+    .set({ spaceChosenAt: new Date() })
+    .where(and(eq(users.id, userId), eq(users.orgId, orgId), isNull(users.spaceChosenAt)));
+}
+
+export async function getSpaceChosenAt(db: Db, userId: string, orgId: string): Promise<Date | null> {
+  const row = await db.query.users.findFirst({
+    where: and(eq(users.id, userId), eq(users.orgId, orgId)),
+    columns: { spaceChosenAt: true },
+  });
+  return row?.spaceChosenAt ?? null;
+}
+
 /**
  * Looks a user up by id alone, without checking an organisation. For callers that already hold an authenticated user id
  * (a session, or the authenticated request itself) and need that user's row, including the OAuth callbacks, which must
