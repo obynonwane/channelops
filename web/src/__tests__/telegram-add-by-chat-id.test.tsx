@@ -2,7 +2,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 
 const addChannel = vi.fn();
-vi.mock('../lib/api', () => ({ connectors: { telegram: { addChannel: (...a: unknown[]) => addChannel(...a) } } }));
+vi.mock('../lib/api', () => ({
+  connectors: { telegram: { addChannel: (...a: unknown[]) => addChannel(...a) } },
+  audiences: { list: () => Promise.resolve({ audiences: [] }) },
+}));
 
 import { TelegramAddByChatId } from '../app/(app)/settings/integrations/telegram-add-by-chat-id';
 
@@ -12,6 +15,8 @@ function fillAndOpen() {
   fireEvent.click(screen.getByText(/Add a channel or group by chat ID/));
   fireEvent.change(screen.getByLabelText('Chat ID'), { target: { value: ' -1001234 ' } });
   fireEvent.change(screen.getByLabelText('Name'), { target: { value: ' Partner news ' } });
+  fireEvent.change(screen.getByLabelText('Audience'), { target: { value: 'Partners' } });
+  fireEvent.keyDown(screen.getByLabelText('Audience'), { key: 'Enter' });
 }
 
 describe('TelegramAddByChatId', () => {
@@ -21,7 +26,7 @@ describe('TelegramAddByChatId', () => {
     expect(screen.getByText('admin')).toBeTruthy();
   });
 
-  it('keeps Add disabled until both fields are filled', () => {
+  it('keeps Add disabled until both fields and an audience are filled', () => {
     render(<TelegramAddByChatId onAdded={vi.fn()} />);
     fireEvent.click(screen.getByText(/Add a channel or group by chat ID/));
     expect((screen.getByText('Add') as HTMLButtonElement).disabled).toBe(true);
@@ -34,7 +39,12 @@ describe('TelegramAddByChatId', () => {
     fillAndOpen();
     fireEvent.click(screen.getByText('Add'));
     await waitFor(() => expect(onAdded).toHaveBeenCalled());
-    expect(addChannel).toHaveBeenCalledWith({ chatId: '-1001234', chatName: 'Partner news', env: 'live' });
+    expect(addChannel).toHaveBeenCalledWith({
+      chatId: '-1001234',
+      chatName: 'Partner news',
+      env: 'live',
+      audiences: ['Partners'],
+    });
     expect(screen.getByText('Partner news')).toBeTruthy();
   });
 
