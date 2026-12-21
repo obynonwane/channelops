@@ -55,14 +55,14 @@ PR 6 `feat/dev-129-monitors` (migration 0105)
 
 PR 7 `feat/dev-129-sender-and-record`
 14. Failing tests: a Space Admin sets their Space's domain and from fields and sees domain names without provider ids or DNS records; a Space Admin cannot add or verify a domain; the fallback to the primary domain holds. Verify: fail on `main`.
-15. Route and web changes. Then the record: `SAAS_PRD.md` (and `SAAS_PRD.html`), `CLAUDE.md` data model lines, ADR 0028 to Accepted with its index line, spec "As built", `review.md`, `notes/verification.md`, plan status done. Verify: all suites, format, `python3 build_prd_html.py`.
+15. Route and web changes. Then the record: `SAAS_PRD.md` (and `SAAS_PRD.html`), `CLAUDE.md` data model lines, ADR 0028 stays Accepted (it was accepted with the plan), spec "As built", `review.md`, `notes/verification.md`, plan status done. Verify: all suites, format, `python3 build_prd_html.py`.
 
 ### Pull requests
 Seven, in the order above, each branched from an up-to-date `main`, each with its own `/code-review high`, and each safe to deploy alone. The migrations (0102 to 0105) arrive with their code, so the release runs them in order as the separate migrate step. The release tag is the owner's, after PR 7 and a check on the running app.
 
 ### Risks and mitigations
 - A route is missed and leaks across Spaces, with no database guard -> the helper is the only way a Space route may read rows, one test per route for the 404, and `/code-review` checks it.
-- The audience migration is the riskiest (copies, re-pointing three link tables) -> it is tested on a seeded database and on an empty one, and DOWN is documented as lossy.
+- The audience migration is the riskiest (copies, re-pointing the channel and announcement link tables) -> it is tested on a seeded database and on an empty one, and DOWN is documented as lossy.
 - Copied webhooks double-deliver if an event is matched twice -> the filter takes exactly one Space per event; a test counts deliveries.
 - A channel moved between Spaces moves history -> stated in the spec and the PRD; no data is deleted.
 - Lint and duplicate-code ceilings -> new code adds none; repeated routes share the helper.
@@ -72,3 +72,4 @@ Seven, in the order above, each branched from an up-to-date `main`, each with it
 - Manual: in the running app, two Spaces and two people: each sees only their own replies, analytics, audiences, templates, webhooks and monitors; an admin sees both; a Space Admin sets their sender domain.
 
 ## Deviations log
+- 2026-12-21: plan wording fixed after review (two audience link tables, not three; ADR 0028 accepted at the plan gate, not in PR 7). The spec gained a clarifications section binding the migration rules for audiences, monitors and webhooks, and read access for webhooks and monitors. Steps 6, 10 and 12 each gain the seeded-database case named there.

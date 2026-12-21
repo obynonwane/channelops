@@ -64,7 +64,7 @@ Migration numbers are the next free from 0102, one per PR, each with UP and DOWN
 | Secrets stay out of code, logs, images, telemetry; new env vars in .env.example | pass | webhook secrets are copied inside the database only; no new variable |
 | API contract change: api and web released together | pass | one tag, as always |
 | CLAUDE.md, deploy docs and the PRD updated in this unit | pass | in PR 7 |
-| Decision made or changed (write the ADR now) | yes | ADR 0028, Proposed |
+| Decision made or changed (write the ADR now) | yes | ADR 0028, Accepted with the plan (the plan gate flips it) |
 
 ## Flagged concerns
 1. **No database guard.** Row-level security does not know Spaces. A missed check leaks across Spaces. Mitigation: one helper, and a test per route that a member of another Space gets "not found". Space-level security in the database is out of scope.
@@ -72,6 +72,15 @@ Migration numbers are the next free from 0102, one per PR, each with UP and DOWN
 3. **Moving a channel moves its history.** Replies and numbers follow the channel's Space assignments, so removing a channel from a Space removes its history from that Space.
 4. **Event names (found while researching, not fixed here).** The api accepts webhook events `announcement.sent`, `announcement.failed`, `announcement.approved`, `ack.received`, `reminder.fired` that the worker never emits; the worker emits `announcement.delivery_failed` and `ack.completed`. A separate issue will be filed.
 5. **Channels in no Space.** Their replies are visible to org owners and admins only, and their audiences move to the oldest Space.
+
+## Clarifications from review (2026-12-21)
+`/code-review` of the unit record found gaps in the placement rules. They stay inside what the owner accepted (nothing is lost, every row has a Space) and are binding on the build:
+1. **Audience backfill.** A channel in N Spaces gets N links, one to each Space's copy (the original link is duplicated, not moved). If an announcement used an audience that has no copy in the announcement's Space, a copy is created there on demand and linked, so no `announcement_audiences` row is lost to the cascade when the original is removed. Test: a sent announcement whose audience has channels only in another Space keeps its audience. Reminders hold no audience link of their own (they read the announcement's), so the "own Space" rule is enforced once, on the announcement.
+2. **Monitor backfill.** After placing a monitor, any partner mapping or rule destination that names a partner or channel outside the monitor's Space is removed, and the monitor is flagged "needs attention" with a plain note listing what was removed, so an edit is never refused later for an old row. Test on a seeded database.
+3. **Webhook events.** `channel.disconnected` is delivered once per distinct webhook URL and secret, carrying all the Space ids of the channel, so copies of one webhook in several Spaces never deliver the same event twice. An event on a channel in no Space goes to the webhooks of the organisation's oldest Space. The delivery-count test covers a channel in two Spaces.
+4. **Webhook history.** Before the original is removed, its `outbound_webhook_deliveries` rows are re-pointed to the oldest Space's copy. DOWN keeps the oldest Space's copy per (organisation, url, events, secret).
+5. **Who may read.** Reading webhooks, their delivery history and endpoint monitors needs Space Admin of that Space or org admin (URLs and payloads can carry tokens and message content). Other features follow requirement 1 (any member reads).
+6. **Admins and channels in no Space.** For an org owner or admin, "All my Spaces" in Analytics includes channels in no Space, so Conversations and Analytics agree.
 
 ## Open questions resolved
 - Audience labels for a channel in two Spaces -> one audience per Space; each Space labels the channel itself.

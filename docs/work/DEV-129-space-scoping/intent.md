@@ -4,7 +4,7 @@ status: accepted
 author: Obinna Johnson
 created: 2026-12-21
 branch: feat/dev-129-space-scoping
-adr: none
+adr: ../../adr/0028-space-scoping-rule.md
 implements: [0017]
 external_refs: ["#445", "SAAS_PRD.md §47.15 (audiences), Spaces sections"]
 ---
