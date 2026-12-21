@@ -1,7 +1,9 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { spaceMembers, spaces } from '../db/index.js';
+import { orgInviteSpaces, orgInvites, spaceMembers, spaces } from '../db/index.js';
+import { acceptInvite, createInvite } from '../repositories/team.js';
+import { listAdderNames } from '../repositories/space-join-requests.js';
 import { addTestMember, removeTestOrg, signUpTestOrg, type TestMember, type TestOrg } from './helpers/test-org.js';
 
 let org: TestOrg;
@@ -77,5 +79,32 @@ describe('the Spaces directory', () => {
     const asOwner = await org.call('GET', '/api/spaces/directory');
     const owners = ((await asOwner.json()) as { spaces: { id: string; addedByName: string | null }[] }).spaces;
     expect(owners.find((x) => x.id === closedSpace)?.addedByName).toBeNull();
+  });
+
+  it('names the person who sent an organisation invite, once the invite is accepted', async () => {
+    const db = getDb();
+    const invitee = await addTestMember(org, 'people-invitee', 'space_viewer');
+    await db.delete(spaceMembers).where(eq(spaceMembers.userId, invitee.userId));
+    const invite = await createInvite(db, {
+      orgId: org.orgId,
+      email: 'invitee-people@example.com',
+      orgRole: null,
+      invitedBy: org.userId,
+      token: `tok-${Date.now()}`,
+      spaceAssignments: [{ spaceId: org.spaceId, role: 'space_operator' }],
+    });
+    await acceptInvite(db, {
+      inviteId: invite.id,
+      userId: invitee.userId,
+      spaceAssignments: [{ spaceId: org.spaceId, role: 'space_operator' }],
+    });
+    try {
+      const names = await listAdderNames(db, org.orgId, invitee.userId);
+      expect(names.get(org.spaceId)).toBe('people');
+    } finally {
+      await db.delete(orgInviteSpaces).where(eq(orgInviteSpaces.inviteId, invite.id));
+      await db.delete(orgInvites).where(eq(orgInvites.id, invite.id));
+      await invitee.remove();
+    }
   });
 });
