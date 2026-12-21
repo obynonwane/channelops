@@ -59,6 +59,7 @@ vi.mock('../database.js', () => ({ getDb: () => db }));
 vi.mock('../repositories/space-join-requests.js', () => ({
   summariseSpaces: vi.fn().mockResolvedValue(new Map()),
   listMyPendingRequests: vi.fn().mockResolvedValue([]),
+  listAdderNames: vi.fn().mockResolvedValue(new Map()),
 }));
 
 vi.mock('../middleware/org-context.js', () => ({

@@ -7,7 +7,13 @@ const push = vi.fn();
 const toastSuccess = vi.fn();
 
 vi.mock('../lib/api', () => ({
-  spaces: { directory: (...a: unknown[]) => directory(...a), join: vi.fn(), leave: vi.fn(), create: vi.fn() },
+  spaces: {
+    allJoinRequests: () => Promise.resolve({ requests: [], count: 0 }),
+    directory: (...a: unknown[]) => directory(...a),
+    join: vi.fn(),
+    leave: vi.fn(),
+    create: vi.fn(),
+  },
   auth: { me: () => Promise.resolve({ orgRole: null }) },
 }));
 vi.mock('next/link', () => ({

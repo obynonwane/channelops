@@ -176,6 +176,7 @@ audiences, channel_audiences — named labels on channels (at least one per chan
 partners              — external stakeholder entities (company or individual)
 announcements         — one row per announcement (source markdown, status, send_at)
 announcement_audiences, announcement_channels — who an announcement goes to (fixed at approval, ADR 0027)
+space_join_requests   — a person asking to join a by-invitation Space (pending|approved|declined|withdrawn)
 variants              — one row per platform per announcement (rendered payload)
 delivery_log          — one row per channel per announcement (status, sent_at, error)
 reminder_configs      — recurring check-in configs (interval, deadline, status); announcement_id ties one to an announcement

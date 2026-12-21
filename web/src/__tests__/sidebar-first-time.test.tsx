@@ -11,6 +11,7 @@ vi.mock('../lib/api', () => ({
     session: () => Promise.resolve({ user: null }),
     signOut: vi.fn(),
   },
+  spaces: { allJoinRequests: () => Promise.resolve({ requests: [], count: 0 }) },
   onboarding: { status: (...a: unknown[]) => status(...a) },
 }));
 vi.mock('next/link', () => ({

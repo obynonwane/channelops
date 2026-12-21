@@ -68,7 +68,10 @@ export const auth = {
 
   session: () => req<{ user?: { id: string; name: string; email: string } }>('/api/auth/get-session'),
 
-  me: () => req<{ orgRole: string | null; tourSeen?: boolean }>('/api/me'),
+  me: () => req<{ orgRole: string | null; tourSeen?: boolean; spaceChosen?: boolean }>('/api/me'),
+
+  chooseSpace: (spaceId: string) =>
+    req<{ ok: boolean }>('/api/me/space-choice', { method: 'POST', body: JSON.stringify({ spaceId }) }),
 
   markTourSeen: () => req<{ ok: boolean }>('/api/me/tour', { method: 'POST' }),
 };
@@ -604,6 +607,27 @@ export type Space = {
   myRole?: string | null;
 };
 
+export type SpacePerson = { name: string; role: string };
+
+export type JoinRequestSummary = { id: string; status: string; lastNotifiedAt: string };
+
+export type JoinRequest = {
+  id: string;
+  spaceId: string;
+  spaceName?: string;
+  userId: string;
+  name?: string;
+  createdAt: string;
+};
+
+export type DirectorySpace = Space & {
+  isMember: boolean;
+  memberCount: number;
+  admins: string[];
+  myRequest: JoinRequestSummary | null;
+  addedByName: string | null;
+};
+
 export type SpaceRole = 'space_admin' | 'space_operator' | 'space_drafter' | 'space_viewer';
 
 export type SpaceMember = {
@@ -651,7 +675,18 @@ export const spaces = {
       method: 'PATCH',
       body: JSON.stringify(body),
     }),
-  directory: () => req<{ spaces: (Space & { isMember: boolean })[] }>('/api/spaces/directory'),
+  directory: () => req<{ spaces: DirectorySpace[] }>('/api/spaces/directory'),
+  people: (id: string) => req<{ people: SpacePerson[] }>(`/api/spaces/${id}/people`),
+  askToJoin: (id: string) =>
+    req<{ request: JoinRequestSummary }>(`/api/spaces/${id}/join-requests`, { method: 'POST' }),
+  withdrawRequest: (id: string) => req<{ ok: boolean }>(`/api/spaces/${id}/join-requests/mine`, { method: 'DELETE' }),
+  joinRequests: (id: string) => req<{ requests: JoinRequest[] }>(`/api/spaces/${id}/join-requests`),
+  allJoinRequests: () => req<{ requests: JoinRequest[]; count: number }>('/api/spaces/join-requests'),
+  decideRequest: (id: string, requestId: string, approve: boolean, role?: SpaceRole) =>
+    req<{ ok: boolean }>(`/api/spaces/${id}/join-requests/${requestId}/${approve ? 'approve' : 'decline'}`, {
+      method: 'POST',
+      body: JSON.stringify(approve && role ? { role } : {}),
+    }),
   join: (id: string) => req<{ ok: boolean }>(`/api/spaces/${id}/join`, { method: 'POST' }),
   leave: (id: string) => req<{ ok: boolean }>(`/api/spaces/${id}/leave`, { method: 'POST' }),
   members: (id: string) => req<{ members: SpaceMember[] }>(`/api/spaces/${id}/members`),

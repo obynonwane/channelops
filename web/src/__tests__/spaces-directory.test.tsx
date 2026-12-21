@@ -9,6 +9,7 @@ const me = vi.fn();
 
 vi.mock('../lib/api', () => ({
   spaces: {
+    allJoinRequests: () => Promise.resolve({ requests: [], count: 0 }),
     directory: (...a: unknown[]) => directory(...a),
     join: (...a: unknown[]) => join(...a),
     leave: (...a: unknown[]) => leave(...a),

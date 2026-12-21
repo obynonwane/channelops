@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { auth } from '../lib/api';
 
@@ -10,6 +10,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const [ready, setReady] = useState(false);
+  const choiceChecked = useRef(false);
 
   useEffect(() => {
     auth
@@ -36,6 +37,19 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
           }
         } catch {
           /* non-fatal — let them through if check fails */
+        }
+
+        try {
+          if (!choiceChecked.current) {
+            const me = await auth.me();
+            if (me.spaceChosen === false && pathname !== '/choose-space') {
+              router.replace('/choose-space');
+              return;
+            }
+            choiceChecked.current = true;
+          }
+        } catch {
+          /* non-fatal: never lock someone out because this check failed */
         }
 
         setReady(true);
