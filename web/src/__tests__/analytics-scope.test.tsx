@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 
-let ctx: { activeSpaceId: string | null };
+let ctx: { activeSpaceId: string | null; showSpaces: boolean };
 
 vi.mock('../contexts/SpaceContext', () => ({ useSpace: () => ctx }));
 
@@ -27,7 +27,7 @@ const show = () =>
 
 beforeEach(() => {
   localStorage.clear();
-  ctx = { activeSpaceId: 's1' };
+  ctx = { activeSpaceId: 's1', showSpaces: true };
 });
 
 describe('analytics scope', () => {
@@ -37,9 +37,16 @@ describe('analytics scope', () => {
   });
 
   it('waits until a Space is active', () => {
-    ctx = { activeSpaceId: null };
+    ctx = { activeSpaceId: null, showSpaces: true };
     show();
     expect(screen.getByTestId('scope').textContent).toBe('false:all');
+  });
+
+  it('ignores a stored All my Spaces choice when the person has only one Space', () => {
+    localStorage.setItem('channelops_analytics_all_spaces', '1');
+    ctx = { activeSpaceId: 's1', showSpaces: false };
+    show();
+    expect(screen.getByTestId('scope').textContent).toBe('true:s1');
   });
 
   it('asks for no Space when All my Spaces is chosen', () => {
