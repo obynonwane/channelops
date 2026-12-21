@@ -1,6 +1,6 @@
 ---
 stage: spec
-status: draft
+status: accepted
 intent: ./intent.md
 author: Obinna Johnson
 created: 2026-12-21
@@ -94,7 +94,7 @@ Layering: routes handle HTTP only; a `services/space-join-requests.ts` holds the
 7. **Email volume.** One email per decision-maker for each request, at most once a day per request. Space Admins who are also org admins get one email, not two.
 
 ## Amendment (2026-12-21, after acceptance)
-The owner asked that the default Space be open to join, so a new person is never left waiting. Added requirement 15. Effect: `auth.ts` creates the default Space with `openToJoin: true`; the Space settings page labels it; existing companies are untouched. Trade-off accepted: anyone in a new company can read its default Space as a viewer until an owner or Space Admin closes it. This spec returns to draft until the owner accepts the amendment.
+The owner asked that the default Space be open to join, so a new person is never left waiting. Added requirement 15. Effect: `auth.ts` creates the default Space with `openToJoin: true`; the Space settings page labels it; existing companies are untouched. Trade-off accepted: anyone in a new company can read its default Space as a viewer until an owner or Space Admin closes it. The owner accepted the amendment on 2026-12-21.
 
 ## Open questions resolved
 - Joining an open Space -> viewer, said plainly on the page (requirement 3).
