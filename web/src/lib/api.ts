@@ -58,6 +58,12 @@ export const auth = {
       body: JSON.stringify({ firstName, lastName, email, password }),
     }),
 
+  socialSignIn: (provider: string, callbackURL: string) =>
+    req<{ url?: string }>('/api/auth/sign-in/social', {
+      method: 'POST',
+      body: JSON.stringify({ provider, callbackURL }),
+    }),
+
   signIn: (email: string, password: string) =>
     req('/api/auth/sign-in/email', {
       method: 'POST',
