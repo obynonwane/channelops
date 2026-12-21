@@ -1,6 +1,6 @@
 ---
 stage: spec
-status: accepted
+status: draft
 intent: ./intent.md
 author: Obinna Johnson
 created: 2026-12-21
@@ -25,7 +25,8 @@ Every person sees one page, "Choose your Space", the first time they sign in, be
 12. **Space controls stay visible.** The sidebar Space switcher always lists "New Space" for people who can create one, also when the company has one Space. Compose and the channel forms still show the Space choice only to people in two or more Spaces.
 13. **Tour.** The welcome tour gains one step about Spaces ("Spaces keep teams apart. Add one for each team."), shown to people who can create one. The tour never starts before the choice is made.
 14. **Design.** The page meets the design brief below and is checked in a browser on a computer and a phone in light mode, with screenshots in the PR. It respects reduced motion and is usable by keyboard.
-15. **No new limits.** Joining a Space adds no seat: seats count people with a login. Nothing on this page sends a message to partners.
+15. **The default Space is open.** The Space created for a new company at sign-up is created open to join (`open_to_join = true`), so a newcomer can always join it, as a viewer, without waiting for anyone. The Space's settings page says so ("Everyone in your company can join this Space as a viewer") and an org owner or Space Admin can close it with the existing switch. Companies that already exist keep their current setting: no migration changes any existing Space.
+16. **No new limits.** Joining a Space adds no seat: seats count people with a login. Nothing on this page sends a message to partners.
 
 ## Design
 **Flow.** After sign-in the web app asks `/api/me`, which now also returns `spaceChosen` (false when `space_chosen_at` is empty or the person has no active Space). While it is false, every app route redirects to `/choose-space`. The guard is a guided step in the web app, not a security boundary: the api does not refuse other routes (a person with no Space has no data to reach anyway).
@@ -34,7 +35,7 @@ Every person sees one page, "Choose your Space", the first time they sign in, be
 - An invited person already belongs to the Spaces their invite named (`invite_spaces`), with the roles the inviter chose. The invited Space is first, labelled with the inviter and role, with a "Continue" button. Other Spaces appear below.
 - A company creator belongs to the default Space and sees it as "Your Space: <name>, the first Space for your team", then "Create a new Space" and any others.
 - A person added to the company with no Space has no "Your Space" section; the page shows the others, and every Space offers Join or Ask to join.
-- If nothing can be joined and the person cannot create, every Space still offers Ask to join, so the page always has a next step.
+- A new company's default Space is open to join, so a newcomer always has a working Join. If a company has closed its default Space and nothing else is open, every Space still offers Ask to join, so the page always has a next step (the person then waits for approval).
 
 **Page layout (design brief).** Full-screen, calm, one column.
 - Background `var(--color-bg)` (warm off-white), content centred, 880px wide at most, generous space (at least 48px between sections), the product wordmark small at the top, no sidebar.
@@ -89,7 +90,11 @@ Layering: routes handle HTTP only; a `services/space-join-requests.ts` holds the
 3. **The existing members route shows emails to everyone.** `GET /api/spaces/:id/members` returns names and email addresses to any person in the organisation, with no role check. The new people route is names and roles only, as you asked. I suggest a separate small fix to limit the old route to Space Admins and org admins; I would file it as an issue, not do it here.
 4. **The guard is web-only.** A person can call the api directly without choosing. That is fine: it is a guided step, and a person with no Space can reach no data.
 5. **One extra click for solo sign-ups.** A company creator sees the page once with one Space. Accepted by the owner.
-6. **Email volume.** One email per decision-maker for each request, at most once a day per request. Space Admins who are also org admins get one email, not two.
+6. **Open default Space shows its content to the whole company.** A viewer can read a Space's channels, announcements and replies. A new company's default Space starts open, so every new member can look at it. The owner can close it in one switch. Existing companies are not changed.
+7. **Email volume.** One email per decision-maker for each request, at most once a day per request. Space Admins who are also org admins get one email, not two.
+
+## Amendment (2026-12-21, after acceptance)
+The owner asked that the default Space be open to join, so a new person is never left waiting. Added requirement 15. Effect: `auth.ts` creates the default Space with `openToJoin: true`; the Space settings page labels it; existing companies are untouched. Trade-off accepted: anyone in a new company can read its default Space as a viewer until an owner or Space Admin closes it. This spec returns to draft until the owner accepts the amendment.
 
 ## Open questions resolved
 - Joining an open Space -> viewer, said plainly on the page (requirement 3).
