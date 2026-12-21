@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNull, notExists, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, ne, notExists, or, sql } from 'drizzle-orm';
 import { spaceJoinRequests, spaceMembers, spaces, users } from '../db/index.js';
 import type { Db, DbOrTx } from '../db/index.js';
 
@@ -206,4 +206,15 @@ export async function summariseSpaces(db: Db, orgId: string) {
     bySpace.set(r.spaceId, entry);
   }
   return bySpace;
+}
+
+/** For each Space the person is in, the name of whoever added them, left out when they added themselves. */
+export async function listAdderNames(db: Db, orgId: string, userId: string) {
+  const rows = await db
+    .select({ spaceId: spaceMembers.spaceId, name: users.name })
+    .from(spaceMembers)
+    .innerJoin(spaces, eq(spaces.id, spaceMembers.spaceId))
+    .innerJoin(users, eq(users.id, spaceMembers.addedBy))
+    .where(and(eq(spaces.orgId, orgId), eq(spaceMembers.userId, userId), ne(spaceMembers.addedBy, userId)));
+  return new Map(rows.map((r) => [r.spaceId, r.name]));
 }
