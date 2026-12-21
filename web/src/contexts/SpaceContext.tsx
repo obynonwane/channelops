@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from 'react';
 import { spaces as spacesApi, type Space } from '../lib/api';
+import { recordRecentSpace } from '../lib/recent-spaces';
 
 const LS_KEY = 'channelops_active_space';
 
@@ -47,6 +48,7 @@ export function SpaceProvider({ children }: { children: ReactNode }) {
 
   const setActiveSpaceId = useCallback((id: string) => {
     setActiveSpaceIdState(id);
+    recordRecentSpace(id);
     try {
       localStorage.setItem(LS_KEY, id);
     } catch {

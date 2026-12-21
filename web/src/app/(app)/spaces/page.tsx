@@ -4,12 +4,15 @@ import { Suspense, useCallback, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { auth, spaces as api, type Space } from '../../../lib/api';
-import { SpaceStrip } from '../../../components/SpaceStrip';
+import { toast } from '../../../components/Toaster';
+import { matchesSpace } from '../../../lib/recent-spaces';
 import { canCreateSpace } from '../../../lib/space-permissions';
 import { useSpace } from '../../../contexts/SpaceContext';
 import { PageContainer } from '../../../components/PageContainer';
 
 type DirectorySpace = Space & { isMember: boolean };
+
+const PAGE_SIZE = 10;
 
 const messageOf = (err: unknown, fallback: string) =>
   err instanceof Error ? err.message.replace(/^Error:\s*/i, '') : fallback;
@@ -19,15 +22,19 @@ function SpaceActions({
   canManage,
   canJoin,
   busy,
+  isCurrent,
   onJoin,
   onLeave,
+  onSwitch,
 }: {
   space: DirectorySpace;
   canManage: boolean;
   canJoin: boolean;
   busy: boolean;
+  isCurrent: boolean;
   onJoin: () => void;
   onLeave: () => void;
+  onSwitch: () => void;
 }) {
   const base = { padding: '6px 14px', fontSize: 13, fontWeight: 600, borderRadius: 6, cursor: 'pointer' } as const;
   return (
@@ -39,6 +46,11 @@ function SpaceActions({
         >
           Settings
         </Link>
+      )}
+      {space.isMember && !isCurrent && (
+        <button onClick={onSwitch} style={{ ...base, border: 'none', background: '#C84000', color: '#fff' }}>
+          Switch to this Space
+        </button>
       )}
       {space.isMember && (
         <button
@@ -54,18 +66,103 @@ function SpaceActions({
           {busy ? '…' : 'Leave'}
         </button>
       )}
-      {!space.isMember && !canJoin && (
-        <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>By invitation</span>
-      )}
-      {!space.isMember && canJoin && (
-        <button
-          onClick={onJoin}
-          disabled={busy}
-          style={{ ...base, border: 'none', background: '#C84000', color: '#fff' }}
-        >
-          {busy ? '…' : 'Join'}
-        </button>
-      )}
+      {!space.isMember && <JoinOrInvite canJoin={canJoin} busy={busy} onJoin={onJoin} />}
+    </div>
+  );
+}
+
+function JoinOrInvite({ canJoin, busy, onJoin }: { canJoin: boolean; busy: boolean; onJoin: () => void }) {
+  if (!canJoin) return <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>By invitation</span>;
+  return (
+    <button
+      onClick={onJoin}
+      disabled={busy}
+      style={{
+        padding: '6px 14px',
+        fontSize: 13,
+        fontWeight: 600,
+        borderRadius: 6,
+        cursor: 'pointer',
+        border: 'none',
+        background: '#C84000',
+        color: '#fff',
+      }}
+    >
+      {busy ? '…' : 'Join'}
+    </button>
+  );
+}
+
+function rowBackground(isCurrent: boolean, isMember: boolean) {
+  if (isCurrent) return 'rgba(200,64,0,0.1)';
+  return isMember ? 'rgba(200,64,0,0.04)' : 'var(--color-surface)';
+}
+
+function SpaceRow({
+  space,
+  isCurrent,
+  canManage,
+  canJoin,
+  busy,
+  onSwitch,
+  onJoin,
+  onLeave,
+}: {
+  space: DirectorySpace;
+  isCurrent: boolean;
+  canManage: boolean;
+  canJoin: boolean;
+  busy: boolean;
+  onSwitch: () => void;
+  onJoin: () => void;
+  onLeave: () => void;
+}) {
+  return (
+    <div
+      aria-current={isCurrent ? 'true' : undefined}
+      style={{
+        padding: '16px 20px',
+        marginBottom: 10,
+        borderRadius: 10,
+        border: `${isCurrent ? 2 : 1}px solid ${space.isMember ? '#C84000' : 'var(--color-border)'}`,
+        background: rowBackground(isCurrent, space.isMember),
+        display: 'flex',
+        alignItems: 'center',
+        gap: 16,
+      }}
+    >
+      <div style={{ flex: 1 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 2 }}>
+          <span style={{ fontWeight: 700, fontSize: 15, color: 'var(--color-text)' }}>{space.name}</span>
+          {space.isMember && (
+            <span
+              style={{
+                fontSize: 10,
+                fontWeight: 700,
+                padding: '2px 6px',
+                borderRadius: 4,
+                background: 'rgba(200,64,0,0.12)',
+                color: '#C84000',
+              }}
+            >
+              {isCurrent ? 'CURRENT' : 'JOINED'}
+            </span>
+          )}
+        </div>
+        {space.description && (
+          <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: 0 }}>{space.description}</p>
+        )}
+      </div>
+      <SpaceActions
+        space={space}
+        canManage={canManage}
+        canJoin={canJoin}
+        busy={busy}
+        isCurrent={isCurrent}
+        onSwitch={onSwitch}
+        onJoin={onJoin}
+        onLeave={onLeave}
+      />
     </div>
   );
 }
@@ -85,7 +182,10 @@ export default function SpacesDirectoryPage() {
   const [list, setList] = useState<DirectorySpace[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
-  const { refresh, setActiveSpaceId, joinedSpaces } = useSpace();
+  const { refresh, setActiveSpaceId, joinedSpaces, activeSpaceId } = useSpace();
+  const router = useRouter();
+  const [query, setQuery] = useState('');
+  const [shown, setShown] = useState(PAGE_SIZE);
   const [orgRole, setOrgRole] = useState<string | null>(null);
   const [error, setError] = useState('');
   const isOrgAdmin = orgRole === 'org_owner' || orgRole === 'org_admin';
@@ -143,6 +243,14 @@ export default function SpacesDirectoryPage() {
     setBusy(null);
   };
 
+  const switchTo = (space: DirectorySpace) => {
+    setActiveSpaceId(space.id);
+    toast.success(`Now in ${space.name}`);
+    router.push('/dashboard');
+  };
+
+  const matching = list.filter((s) => matchesSpace(s, query));
+
   const handleCreate = async () => {
     if (!createName.trim()) return;
     setCreating(true);
@@ -165,7 +273,7 @@ export default function SpacesDirectoryPage() {
   };
 
   return (
-    <PageContainer maxWidth={720} style={{ padding: '32px 40px' }}>
+    <PageContainer>
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 6 }}>
         <h1 style={{ fontSize: 22, fontWeight: 700, margin: 0, color: 'var(--color-text)' }}>Spaces</h1>
         {canCreate && (
@@ -198,7 +306,27 @@ export default function SpacesDirectoryPage() {
       <Suspense fallback={null}>
         <OpenFormWhenAsked onOpen={openForm} />
       </Suspense>
-      <SpaceStrip orgRole={orgRole} />
+      <input
+        type="search"
+        aria-label="Search Spaces"
+        placeholder="Search Spaces"
+        value={query}
+        onChange={(e) => {
+          setQuery(e.target.value);
+          setShown(PAGE_SIZE);
+        }}
+        style={{
+          width: '100%',
+          padding: '8px 12px',
+          borderRadius: 6,
+          border: '1px solid var(--color-border)',
+          background: 'var(--color-surface)',
+          color: 'var(--color-text)',
+          fontSize: 14,
+          marginBottom: 16,
+          boxSizing: 'border-box',
+        }}
+      />
 
       {error && (
         <p role="alert" style={{ fontSize: 13, color: '#F87171', margin: '0 0 14px' }}>
@@ -295,52 +423,44 @@ export default function SpacesDirectoryPage() {
       {loading && <p style={{ fontSize: 14, color: 'var(--color-text-secondary)' }}>Loading…</p>}
 
       {!loading &&
-        list.map((s) => (
-          <div
-            key={s.id}
-            style={{
-              padding: '16px 20px',
-              marginBottom: 10,
-              borderRadius: 10,
-              border: `1px solid ${s.isMember ? '#C84000' : 'var(--color-border)'}`,
-              background: s.isMember ? 'rgba(200,64,0,0.04)' : 'var(--color-surface)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 16,
-            }}
-          >
-            <div style={{ flex: 1 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 2 }}>
-                <span style={{ fontWeight: 700, fontSize: 15, color: 'var(--color-text)' }}>{s.name}</span>
-                {s.isMember && (
-                  <span
-                    style={{
-                      fontSize: 10,
-                      fontWeight: 700,
-                      padding: '2px 6px',
-                      borderRadius: 4,
-                      background: 'rgba(200,64,0,0.12)',
-                      color: '#C84000',
-                    }}
-                  >
-                    JOINED
-                  </span>
-                )}
-              </div>
-              {s.description && (
-                <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: 0 }}>{s.description}</p>
-              )}
-            </div>
-            <SpaceActions
+        matching
+          .slice(0, shown)
+          .map((s) => (
+            <SpaceRow
+              key={s.id}
               space={s}
+              isCurrent={s.id === activeSpaceId}
               canManage={isOrgAdmin || s.myRole === 'space_admin'}
               canJoin={s.openToJoin || orgRole === 'org_owner'}
               busy={busy === s.id}
+              onSwitch={() => switchTo(s)}
               onJoin={() => void join(s.id)}
               onLeave={() => void leave(s.id)}
             />
-          </div>
-        ))}
+          ))}
+
+      {!loading && matching.length > shown && (
+        <button
+          type="button"
+          onClick={() => setShown((n) => n + PAGE_SIZE)}
+          style={{
+            padding: '8px 16px',
+            borderRadius: 6,
+            border: '1px solid var(--color-border)',
+            background: 'transparent',
+            color: 'var(--color-text-secondary)',
+            fontWeight: 600,
+            fontSize: 13,
+            cursor: 'pointer',
+          }}
+        >
+          Show more ({matching.length - shown} left)
+        </button>
+      )}
+
+      {!loading && list.length > 0 && matching.length === 0 && (
+        <p style={{ fontSize: 14, color: 'var(--color-text-secondary)' }}>No Space matches "{query}".</p>
+      )}
 
       {!loading && list.length === 0 && (
         <p style={{ fontSize: 14, color: 'var(--color-text-secondary)' }}>
