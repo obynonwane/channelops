@@ -84,7 +84,7 @@ describe('POST /api/invite/:token/accept', () => {
     expect(res.status).toBe(200);
     expect(markInviteAccept).toHaveBeenCalledWith('new@example.com');
     expect(signUpEmail).toHaveBeenCalledWith({
-      body: { name: 'New Person', email: 'new@example.com', password: accept.password },
+      body: { name: 'New Person', firstName: '', lastName: '', email: 'new@example.com', password: accept.password },
     });
     expect(insert).toHaveBeenCalledTimes(1);
     expect(acceptInvite).toHaveBeenCalledWith(expect.anything(), {
@@ -93,6 +93,41 @@ describe('POST /api/invite/:token/accept', () => {
       spaceAssignments: [{ spaceId: 's-1', role: 'operator' }],
     });
     expect(startSeatAllowance).toHaveBeenCalledWith(expect.anything(), 'org-1', 'u-new');
+  });
+
+  it('accepts the first and last name the invite page sends and signs up with the full name', async () => {
+    getInviteByToken.mockResolvedValueOnce(invite());
+    baFindFirst.mockResolvedValueOnce(undefined).mockResolvedValueOnce({ id: 'u-new', name: 'Glory Adika' });
+    const res = await post('/accept', { firstName: 'Glory', lastName: 'Adika', password: accept.password });
+    expect(res.status).toBe(200);
+    expect(signUpEmail).toHaveBeenCalledWith({
+      body: {
+        name: 'Glory Adika',
+        firstName: 'Glory',
+        lastName: 'Adika',
+        email: 'new@example.com',
+        password: accept.password,
+      },
+    });
+  });
+
+  it('uses the first and last name over name when a client sends both, and accepts a first name alone', async () => {
+    getInviteByToken.mockResolvedValueOnce(invite());
+    baFindFirst.mockResolvedValueOnce(undefined).mockResolvedValueOnce({ id: 'u-new', name: 'x' });
+    await post('/accept', { name: 'Bob', firstName: 'Robert', lastName: 'Smith', password: accept.password });
+    expect(signUpEmail).toHaveBeenLastCalledWith({
+      body: expect.objectContaining({ name: 'Robert Smith', firstName: 'Robert', lastName: 'Smith' }),
+    });
+    getInviteByToken.mockResolvedValueOnce(invite());
+    baFindFirst.mockResolvedValueOnce(undefined).mockResolvedValueOnce({ id: 'u-new', name: 'x' });
+    expect((await post('/accept', { firstName: 'Glory', password: accept.password })).status).toBe(200);
+    expect(signUpEmail).toHaveBeenLastCalledWith({ body: expect.objectContaining({ name: 'Glory' }) });
+  });
+
+  it('rejects a missing or blank name', async () => {
+    expect((await post('/accept', { password: accept.password })).status).toBe(400);
+    expect((await post('/accept', { name: '   ', firstName: ' ', password: accept.password })).status).toBe(400);
+    expect(getInviteByToken).not.toHaveBeenCalled();
   });
 
   it('refuses an email that already belongs to another workspace, creating nothing', async () => {
