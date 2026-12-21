@@ -56,6 +56,11 @@ const db = {
 
 vi.mock('../database.js', () => ({ getDb: () => db }));
 
+vi.mock('../repositories/space-join-requests.js', () => ({
+  summariseSpaces: vi.fn().mockResolvedValue(new Map()),
+  listMyPendingRequests: vi.fn().mockResolvedValue([]),
+}));
+
 vi.mock('../middleware/org-context.js', () => ({
   orgContext: vi.fn(async (c: { set: (k: string, v: string) => void }, next: () => Promise<void>) => {
     c.set('orgId', ORG_ID);

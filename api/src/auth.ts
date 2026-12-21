@@ -92,7 +92,7 @@ export async function bootstrapNewUser(
 
       const [space] = await tx
         .insert(spaces)
-        .values({ orgId: org.id, name: 'Default', createdBy: user.id })
+        .values({ orgId: org.id, name: 'Default', createdBy: user.id, openToJoin: true })
         .returning();
 
       if (!space) throw new Error('failed to create space');
