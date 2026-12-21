@@ -1,0 +1,87 @@
+---
+stage: spec
+status: draft
+intent: ./intent.md
+author: Obinna Johnson
+created: 2026-12-21
+---
+
+# Spec: Each Space keeps its own replies, numbers, labels, templates and integrations
+
+Seven things stop being shared across the organisation and become per Space. Replies and numbers follow the Space of their channel. Audiences, templates, webhooks and monitors get their own Space. The email sender is chosen per Space from the organisation's verified domains. One api rule decides who may see a Space's rows, and every existing row is placed in a Space so nothing is lost.
+
+## Requirements
+1. **Access rule.** A person can read a Space's rows if they are a member (any role), and change them with the role the feature already asks for. Org owners and admins can read and change every Space. A request for a row in a Space they cannot see answers "not found". This is one helper in `api/src/lib/space-access.ts`, used by every route below.
+2. **Conversations.** The list, detail, update, reply, reclassify, note and suggest-reply routes only return and change messages whose channel is assigned to a Space the person can see. `spaceId` on the list narrows to one Space (a Space the person cannot see is "not found"). Without `spaceId`, a member sees the union of their Spaces; an org owner or admin also sees messages on channels in no Space. The count that drives "needs you" and the SLA breaches follow the same rule.
+3. **Analytics.** Every analytics route (delivery, trend, confirmations, by partner, weekly trend, platforms, links, classification) takes `spaceId`; classification gets it for the first time. The web passes the Space you are in by default and offers "All my Spaces", which sends no `spaceId` and means the union of the Spaces the person can see.
+4. **Audiences.** An audience has one Space; its name is unique within that Space (case-insensitive), not within the organisation. A channel in a Space must have at least one audience of that Space. An announcement or reminder may only name audiences of its own Space. Connecting a channel (every platform and the imports) creates or finds the audiences by name in the Space the channel is added to.
+5. **Announcement templates.** A template has one Space, or none, meaning shared with every Space. The picker for a Space lists its own and the shared ones (still hiding other people's personal ones). Saving defaults to "this Space only" with a switch "Share with every Space". The WhatsApp templates are unchanged.
+6. **Outbound webhooks.** A webhook has one Space. An event fires only the webhooks of the event's Space; `channel.disconnected` fires for each Space the channel is in. Creating, editing and deleting need Space Admin of that Space, or org admin. Delivery history is listed per webhook as today.
+7. **Endpoint monitors.** A monitor, and its rules, have one Space. Its partner mappings and rule destinations may only name partners and channels of that Space (checked when saved). Managing needs Space Admin of that Space, or org admin.
+8. **Email sender.** Domains are still added and verified by org admins only. A Space Admin chooses, for their own Space, which verified domain it sends from and its from name and address (already stored on the Space). The org primary domain stays the fallback, so nothing changes until someone chooses. Space Admins see domain names and status, not the provider ids or DNS records.
+9. **Existing data** is placed by the rules below; after the migrations no audience, webhook or monitor is left without a Space, and every channel still has an audience of each Space it is in.
+10. **Nothing else changes.** Platform connections, billing, credits, team, branding, SSO, API keys, security, legal holds, data requests and WhatsApp templates stay organisation-wide.
+
+## Design
+The api has no "current Space": each request names it (query or body), as announcements do. The new helper has two forms: "may this person see Space X" (membership or org admin) and "which Spaces may this person see" (for the union views). Repositories take `orgId` plus either one Space or a list of Spaces (ADR 0017, ADR 0028). Row-level security is unchanged and org-only.
+
+Conversations and analytics reuse the channel-to-Space join already in `repositories/analytics.ts` (`spaceChannelIds`), moved to one shared place. No column is added to `monitored_messages`.
+
+The worker changes in three places: `emitWebhookEvent` now filters on the event's Space (the field exists and no caller sets it; callers pass the announcement's Space, and `channel.disconnected` emits once per Space of the channel); the sender resolution is already per Space; and `worker/src/db/schema.ts` gets the new columns.
+
+### Data
+Migration numbers are the next free from 0102, one per PR, each with UP and DOWN and replaying on an empty database. Row-level security stays as is; new columns are covered by the existing org policy.
+- **0102 audiences:** `audiences.space_id uuid NOT NULL REFERENCES spaces(id)`; drop `audiences_org_name_idx`, add unique `(space_id, lower(name))`. Backfill: for each audience and each Space that has at least one channel in it, create a copy in that Space, move those channels' `channel_audiences` rows to the copy, and move `announcement_audiences` rows to the copy in the announcement's Space. An audience with no channel and no announcement goes to the organisation's oldest Space. A channel in no Space keeps its audiences by moving them to the oldest Space's copies. The original org-level rows are then removed. DOWN: merge copies back by lowercase name per organisation (documented as lossy if the same name was reused for different meanings).
+- **0103 announcement templates:** `announcement_templates.space_id uuid NULL REFERENCES spaces(id)`. Backfill: templates with `visibility = 'org'` stay NULL (shared with every Space, so nothing is lost); `personal` ones stay NULL and personal (only their creator sees them). New templates set a Space unless shared. DOWN drops the column.
+- **0104 outbound webhooks:** `outbound_webhooks.space_id uuid NOT NULL`. Backfill: each existing webhook is copied into every Space of its organisation (same url, secret and events; a new id), so each event still reaches the URL once, as before, and the original is removed. Delivery history stays with the copy of the oldest Space. DOWN: keep the oldest Space's copy per (org, url, events).
+- **0105 endpoint monitors:** `endpoint_monitors.space_id` and `endpoint_monitor_rules.space_id`, `NOT NULL`. Backfill: a monitor with a `partner_id` takes that partner's Space; one without, the oldest Space of the organisation; a rule takes its monitor's Space. Monitors are not copied, because copies would poll the same endpoint twice and send duplicate alerts. DOWN drops the columns.
+- Conversations, analytics, email domains: no schema change.
+
+### Interfaces
+- Routes keep their paths. Added `spaceId` (uuid): `audiences` list and create; `announcement-templates` list and create; `webhooks` list and create; `endpoint-monitors` list and create; analytics classification; conversations list already sends it. An id route (get, patch, delete) derives the Space from the row and applies requirement 1. Responses add `spaceId` (and for templates `shared: boolean`).
+- Web: each page sends the Space you are in. Audiences pickers show only that Space's. Templates: "Share with every Space" switch. Webhooks and Endpoint monitors list the current Space's and say so in the heading ("Webhooks in Support Space"). Space settings gets the sender domain choice for Space Admins. Wording stays plain: "this Space", "every Space", "Not found" pages as today.
+- No new environment variable, queue or dependency.
+- API and web change together; each PR is safe to deploy alone (columns are added and backfilled before code relies on them within the same PR).
+
+## PR plan
+1. Access helper + Conversations + the shared channel-to-Space join.
+2. Analytics.
+3. Audiences (migration 0102, connect flows, announcement and reminder checks, pickers). The largest.
+4. Announcement templates (0103).
+5. Outbound webhooks (0104, worker `emitWebhookEvent`).
+6. Endpoint monitors (0105).
+7. Email sender per Space for Space Admins, then the unit record (PRD §47, CLAUDE.md data model, ADR to Accepted).
+
+## Policy check
+| Policy | Result | Note |
+|--------|--------|------|
+| Consistent with SAAS_PRD.md (or the departure is stated) | pass | PRD sections on Spaces, conversations, analytics, audiences (§47.15), webhooks and monitors are updated in PR 7; §47.15 says audiences are organisation-wide today and is changed |
+| Locked stack and accepted ADRs not contradicted, or a new ADR | pass | 0017 extended by ADR 0028; 0027 holds (audiences inside one Space) |
+| CLAUDE.md product rules hold (plain language, env gate, UTC, one variant per platform) | pass | no send path changes |
+| Layering: routes HTTP only, services logic, repositories queries | pass | access helper in `lib`, queries in repositories |
+| Migrations have a working DOWN and replay on an empty database | pass | 0102 and 0104 DOWN are lossy by design and say so; replay is tested in CI |
+| Tenant isolation: no query can return another org's rows | pass | `orgId` stays on every query; the Space check is extra |
+| Secrets stay out of code, logs, images, telemetry; new env vars in .env.example | pass | webhook secrets are copied inside the database only; no new variable |
+| API contract change: api and web released together | pass | one tag, as always |
+| CLAUDE.md, deploy docs and the PRD updated in this unit | pass | in PR 7 |
+| Decision made or changed (write the ADR now) | yes | ADR 0028, Proposed |
+
+## Flagged concerns
+1. **No database guard.** Row-level security does not know Spaces. A missed check leaks across Spaces. Mitigation: one helper, and a test per route that a member of another Space gets "not found". Space-level security in the database is out of scope.
+2. **Copies.** The migration copies audiences and webhooks into each Space so no team loses anything. People will find duplicates to delete. I think that is better than losing data silently; say if you prefer to place them in the oldest Space only.
+3. **Moving a channel moves its history.** Replies and numbers follow the channel's Space assignments, so removing a channel from a Space removes its history from that Space.
+4. **Event names (found while researching, not fixed here).** The api accepts webhook events `announcement.sent`, `announcement.failed`, `announcement.approved`, `ack.received`, `reminder.fired` that the worker never emits; the worker emits `announcement.delivery_failed` and `ack.completed`. A separate issue will be filed.
+5. **Channels in no Space.** Their replies are visible to org owners and admins only, and their audiences move to the oldest Space.
+
+## Open questions resolved
+- Audience labels for a channel in two Spaces -> one audience per Space; each Space labels the channel itself.
+- Replies on a channel with no Space -> visible to org owners and admins only until it gets a Space.
+- Order of PRs -> as in the PR plan above.
+- "All my Spaces" in Analytics -> anyone in several Spaces, limited to the Spaces they are in.
+- First sign-in note -> none.
+
+## Out of scope
+- Space-level row-level security in the database.
+- Fixing the webhook event-name mismatch.
+- Moving platform connections, billing, credits, team, SSO or WhatsApp templates to Spaces.
+- Letting a Space have its own verified domain (domains stay verified once, by an org admin).
