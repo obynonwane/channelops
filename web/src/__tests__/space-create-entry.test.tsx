@@ -19,9 +19,10 @@ vi.mock('next/link', () => ({
   default: ({ children, href }: { children: React.ReactNode; href: string }) => <a href={href}>{children}</a>,
 }));
 const replace = vi.fn();
+const router = { replace, push: vi.fn() };
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(query),
-  useRouter: () => ({ replace }),
+  useRouter: () => router,
 }));
 vi.mock('../contexts/SpaceContext', () => ({
   useSpace: () => ({
