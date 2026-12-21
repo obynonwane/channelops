@@ -105,7 +105,7 @@ discordRoute.post('/connections/:id/sync', orgContext, zValidator('json', z.obje
 
   const botToken = decryptSecret(meta['token']);
   const audience = await resolveAudienceChoice(db, orgId, c.get('userId'), c.req.valid('json'));
-  const result = await syncDiscordChannels(db, connectionId, orgId, meta['guildId'], botToken, audience);
+  const result = await syncDiscordChannels(db, connectionId, orgId, { guildId: meta['guildId'], botToken, audience });
   return c.json(result);
 });
 

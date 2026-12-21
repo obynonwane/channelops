@@ -199,9 +199,10 @@ describe('syncDiscordChannels', () => {
     ];
     vi.spyOn(global, 'fetch').mockResolvedValueOnce(new Response(JSON.stringify(mockChannels), { status: 200 }));
 
-    const result = await syncDiscordChannels(mockDb, 'conn-1', 'org-1', 'guild-1', 'bot-token', {
-      ids: ['aud-1'],
-      byChannel: new Map(),
+    const result = await syncDiscordChannels(mockDb, 'conn-1', 'org-1', {
+      guildId: 'guild-1',
+      botToken: 'bot-token',
+      audience: { ids: ['aud-1'], byChannel: new Map() },
     });
 
     expect(result.imported).toBe(2);
@@ -213,9 +214,10 @@ describe('syncDiscordChannels', () => {
       new Response(JSON.stringify([{ id: 'c1', name: 'voice', type: 2 }]), { status: 200 }),
     );
 
-    const result = await syncDiscordChannels(mockDb, 'conn-1', 'org-1', 'guild-1', 'bot-token', {
-      ids: ['aud-1'],
-      byChannel: new Map(),
+    const result = await syncDiscordChannels(mockDb, 'conn-1', 'org-1', {
+      guildId: 'guild-1',
+      botToken: 'bot-token',
+      audience: { ids: ['aud-1'], byChannel: new Map() },
     });
     expect(result.imported).toBe(0);
   });
@@ -224,7 +226,11 @@ describe('syncDiscordChannels', () => {
     vi.spyOn(global, 'fetch').mockResolvedValueOnce(new Response('Unauthorized', { status: 401 }));
 
     await expect(
-      syncDiscordChannels(mockDb, 'conn-1', 'org-1', 'guild-1', 'bad-token', { ids: ['aud-1'], byChannel: new Map() }),
+      syncDiscordChannels(mockDb, 'conn-1', 'org-1', {
+        guildId: 'guild-1',
+        botToken: 'bad-token',
+        audience: { ids: ['aud-1'], byChannel: new Map() },
+      }),
     ).rejects.toThrow('Discord API error 401');
   });
 });

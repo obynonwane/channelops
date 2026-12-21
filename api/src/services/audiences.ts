@@ -15,7 +15,7 @@ export const audienceNameSchema = z
   .transform((s) => s.trim())
   .pipe(z.string().min(1, 'Give the audience a name.').max(60, 'Keep the name to 60 characters or fewer.'));
 
-export const audiencesField = z.array(audienceNameSchema).min(1, PICK_AUDIENCE);
+export const audiencesField = z.array(audienceNameSchema, { error: PICK_AUDIENCE }).min(1, PICK_AUDIENCE);
 export const audienceBodyFields = {
   audiences: audiencesField,
   audiencesByChannel: z.record(z.string(), audiencesField).optional(),

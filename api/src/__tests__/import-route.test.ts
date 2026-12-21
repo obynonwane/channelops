@@ -157,6 +157,17 @@ describe('email and SMS channel CSV', () => {
   });
 });
 
+describe('a CSV upload without an audience', () => {
+  it.each(['/email-channels', '/sms-channels'])('refuses %s and imports nothing', async (path) => {
+    const form = new FormData();
+    form.append('file', new File(['email,phone_number\na@b.com,4155550100'], 'x.csv', { type: 'text/csv' }));
+    const res = await app.request(`/api/import/s-1${path}`, { method: 'POST', body: form });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'Pick an audience for this channel.' });
+    expect(inserts).toHaveLength(0);
+  });
+});
+
 describe('contacts JSON', () => {
   it('imports email contacts lowercased, with names from the address, and needs an email connection', async () => {
     noConnection();

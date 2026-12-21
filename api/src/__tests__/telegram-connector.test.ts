@@ -163,6 +163,15 @@ describe('handleStartCommand', () => {
     expect(result).toBeNull();
   });
 
+  it('refuses an invite made without an audience and says how to start again', async () => {
+    const code = createInviteSession('org-old', null);
+    const result = await handleStartCommand(mockDb, code, '-2002', 'Old Group');
+    expect(result).toBeNull();
+    expect(upsertChannel).not.toHaveBeenCalled();
+    const sent = mockFetch.mock.calls.map((c) => String(c[1]?.body ?? '')).join(' ');
+    expect(sent).toContain('Open ChannelOps and start the invite again so you can pick an audience.');
+  });
+
   it('registers channel for valid session code', async () => {
     const code = createInviteSession('org-reg', null, null, null, ['aud-1']);
     const result = await handleStartCommand(mockDb, code, '-2001', 'FastCo Group');

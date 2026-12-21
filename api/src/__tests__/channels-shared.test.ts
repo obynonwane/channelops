@@ -167,10 +167,15 @@ describe('linking a Telegram group another customer already uses', () => {
   it('refuses a chat id another customer already uses, since a chat id alone does not show who is in the group', async () => {
     const group = `-500${Date.now()}`;
     const db = getDb();
-    await addTelegramChannel(db, a.orgId, group, 'Manual group', 'live', [audA]);
-    await expect(addTelegramChannel(db, b.orgId, group, 'Manual group', 'live', [audB])).rejects.toThrow(
-      /invite code/i,
-    );
+    await addTelegramChannel(db, a.orgId, {
+      chatId: group,
+      chatName: 'Manual group',
+      env: 'live',
+      audienceIds: [audA],
+    });
+    await expect(
+      addTelegramChannel(db, b.orgId, { chatId: group, chatName: 'Manual group', env: 'live', audienceIds: [audB] }),
+    ).rejects.toThrow(/invite code/i);
     expect(await flag(b.orgId, group)).toBeUndefined();
   });
 

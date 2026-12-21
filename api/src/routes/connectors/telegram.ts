@@ -246,7 +246,7 @@ telegramRoute.post(
     const db = getDb();
     try {
       const audienceIds = (await resolveAudiences(db, orgId, c.get('userId'), audiences)).map((a) => a.id);
-      const channel = await addTelegramChannel(db, orgId, chatId, chatName, env, audienceIds);
+      const channel = await addTelegramChannel(db, orgId, { chatId, chatName, env, audienceIds });
       return c.json({ channel }, 201);
     } catch (err) {
       return c.json({ error: String(err) }, 400);

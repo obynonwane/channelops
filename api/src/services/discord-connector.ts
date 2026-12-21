@@ -204,9 +204,7 @@ export async function syncDiscordChannels(
   db: Db,
   connectionId: string,
   orgId: string,
-  guildId: string,
-  botToken: string,
-  audience: AudienceChoice,
+  { guildId, botToken, audience }: { guildId: string; botToken: string; audience: AudienceChoice },
 ): Promise<{ imported: number }> {
   const chList = (await discordApi(`/guilds/${guildId}/channels`, {
     headers: { Authorization: `Bot ${botToken}` },
