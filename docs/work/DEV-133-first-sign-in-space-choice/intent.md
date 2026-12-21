@@ -23,7 +23,7 @@ A new person is put straight into the default Space. Nothing tells them what a S
 - The person must choose one. There is no "decide later" link. They do not get into the app until they belong to a Space.
 - The choice is made once. A marker on the person's account (not on the browser) records it, so a second device or browser does not ask again.
 - Everyone who signs in today is marked as having chosen, so nobody is interrupted when this ships.
-- Every member of a Space can see who else is in it and each person's role (Space Admin, Operator, Drafter, Viewer), so people know whom to ask for more rights. A person who is not in a Space can also see its members and their roles (names and roles, not email addresses), so they can tell whether the Space is the right one for them.
+- Every member of a Space can see who else is in it and each person's role (Space Admin, Operator, Drafter, Viewer), so people know whom to ask for more rights. A person who is not in a Space can also see its members and their roles (names and roles only, no email addresses), so they can tell whether the Space is the right one for them.
 - When the person cannot join any Space and cannot create one, the page offers "Ask to join" on every Space, so nobody is left without a way forward.
 - The page is designed with care: calm, spacious, clear, and in the product's own palette and type (warm off-white, burnt orange accent, Fraunces headings, Inter text). Each Space is a clean card, the explanation is one short line, and it works on a phone.
 - The welcome tour starts after the choice, in the chosen Space, and gains a short step about Spaces.
@@ -56,9 +56,8 @@ Also resolved by the owner on 2026-12-21:
 - [x] A request never expires. The person can send it again (which tells the admins again) in case it was missed, and can withdraw it.
 - [x] A person who is not in a Space can see all its members and their roles.
 
-Still to settle in the spec:
-- [ ] How often a request may be sent again (suggested: once a day, so an admin is not flooded). Owner: owner, at the spec.
-- [ ] Whether a non-member sees member email addresses (suggested: names and roles only). Owner: owner, at the spec.
+- [x] A request can be sent again once a day.
+- [x] A person who is not in a Space sees member names and roles only, no email addresses.
 
 ## Acceptance
 - A new person who signs up, or is invited, sees "Choose your Space" before any other page and cannot reach the dashboard until they have a Space.
