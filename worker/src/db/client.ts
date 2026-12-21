@@ -3,11 +3,15 @@ import postgres from 'postgres';
 import { poolOptions } from './pool-options.js';
 import * as schema from './schema.js';
 
-export function createDb(connectionString: string) {
-  // prepare: false so this also works through Supabase's transaction pooler (port 6543), where named
-  // prepared statements stall under concurrent queries.
-  const client = postgres(connectionString, poolOptions(process.env));
-  return drizzle(client, { schema });
+const pools = new Map<string, Db>();
+
+/** One pool per connection string: the processors call this on every job, and a pool per job exhausts the database's connections. */
+export function createDb(connectionString: string): Db {
+  const existing = pools.get(connectionString);
+  if (existing) return existing;
+  const db = drizzle(postgres(connectionString, poolOptions(process.env)), { schema });
+  pools.set(connectionString, db);
+  return db;
 }
 
-export type Db = ReturnType<typeof createDb>;
+export type Db = ReturnType<typeof drizzle<typeof schema>>;

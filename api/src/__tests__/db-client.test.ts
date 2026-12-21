@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-const postgresMock = vi.fn(() => ({}));
-vi.mock('postgres', () => ({ default: (...args: unknown[]) => postgresMock(...(args as [])) }));
+const postgresMock = vi.fn((..._args: unknown[]) => ({}));
+vi.mock('postgres', () => ({ default: (...args: unknown[]) => postgresMock(...args) }));
 vi.mock('drizzle-orm/postgres-js', () => ({ drizzle: () => ({}) }));
 
 import { createDb } from '../db/client.js';
