@@ -15,6 +15,7 @@ vi.mock('next/navigation', () => ({ useParams: () => ({ id: 's-1' }) }));
 vi.mock('next/link', () => ({ default: ({ children }: { children: React.ReactNode }) => <a>{children}</a> }));
 vi.mock('../lib/api', () => ({
   spaces: {
+    joinRequests: () => Promise.resolve({ requests: [] }),
     list: (...a: unknown[]) => list(...a),
     get: (...a: unknown[]) => get(...a),
     update: (...a: unknown[]) => update(...a),
