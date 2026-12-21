@@ -10,6 +10,7 @@ import {
   listSlaConfigs,
   updateSlaConfig,
 } from '../repositories/sla.js';
+import { resolveSpaceScope } from '../lib/space-access.js';
 import type { HonoEnv } from '../hono-types.js';
 
 export const slaRoute = new Hono<HonoEnv>();
@@ -97,10 +98,12 @@ slaRoute.delete('/configs/:id', async (c) => {
 // GET /api/sla/breaches
 slaRoute.get('/breaches', async (c) => {
   const { orgId } = c.var;
-  const { from, to, conversationId } = c.req.query();
+  const { from, to, conversationId, spaceId } = c.req.query();
   const db = getDb();
   try {
-    const filter: { from?: Date; to?: Date; conversationId?: string } = {};
+    const scope = await resolveSpaceScope(db, { orgId, userId: c.var.userId, orgRole: c.var.orgRole }, spaceId);
+    if (scope === undefined) return c.json({ error: 'Space not found' }, 404);
+    const filter: { from?: Date; to?: Date; conversationId?: string; scope: typeof scope } = { scope };
     if (from) {
       const d = new Date(from);
       if (isNaN(d.getTime())) return c.json({ error: 'Invalid from date' }, 400);

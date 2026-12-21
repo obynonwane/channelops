@@ -1,11 +1,18 @@
 import { and, desc, eq, isNull, lt, or } from 'drizzle-orm';
 import { channels, monitoredMessages, users } from '../db/index.js';
 import type { Db } from '../db/index.js';
+import type { SpaceScope } from '../lib/space-access.js';
+import { channelInScope } from './space-channels.js';
 
-export type ConversationFilter = { status?: string | undefined; type?: string | undefined; held: boolean };
+export type ConversationFilter = {
+  status?: string | undefined;
+  type?: string | undefined;
+  held: boolean;
+  scope: SpaceScope;
+};
 
 export async function listConversations(db: Db, orgId: string, filter: ConversationFilter) {
-  const { status, type, held } = filter;
+  const { status, type, held, scope } = filter;
   return db
     .select({
       id: monitoredMessages.id,
@@ -30,6 +37,7 @@ export async function listConversations(db: Db, orgId: string, filter: Conversat
     .where(
       and(
         eq(monitoredMessages.orgId, orgId),
+        channelInScope(db, monitoredMessages.channelId, scope),
         // Held queue: confidence < 50 OR classification null (pending manual review)
         ...(held
           ? [or(lt(monitoredMessages.confidence, 50), isNull(monitoredMessages.classification))]
@@ -43,9 +51,13 @@ export async function listConversations(db: Db, orgId: string, filter: Conversat
     .limit(100);
 }
 
-export async function getConversation(db: Db, orgId: string, id: string) {
+export async function getConversation(db: Db, orgId: string, id: string, scope: SpaceScope) {
   return db.query.monitoredMessages.findFirst({
-    where: and(eq(monitoredMessages.id, id), eq(monitoredMessages.orgId, orgId)),
+    where: and(
+      eq(monitoredMessages.id, id),
+      eq(monitoredMessages.orgId, orgId),
+      channelInScope(db, monitoredMessages.channelId, scope),
+    ),
   });
 }
 

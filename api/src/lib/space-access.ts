@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { getSpaceMember, listUserSpaceIds } from '../repositories/spaces.js';
+import { getSpace, getSpaceMember, listUserSpaceIds } from '../repositories/spaces.js';
 import type { Db } from '../db/index.js';
 
 /** Org Owners and Org Admins act across every Space (SAAS_PRD.md section 16.3). */
@@ -90,4 +90,26 @@ export async function canSendInAnySpace(db: Db, userId: string, orgRole: string 
   if (isOrgAdmin(orgRole)) return true;
   const memberships = await listUserSpaceIds(db, userId);
   return memberships.some((m) => OPERATOR_ROLES.has(m.role));
+}
+
+export type Caller = { orgId: string; userId: string; orgRole: string | null | undefined };
+
+/** The Spaces a person may see. `null` means all of them, and also things that sit in no Space (Org Owners and Org Admins). */
+export type SpaceScope = { spaceIds: string[] } | null;
+
+/** Whether the Space is in the caller's organisation and they may see it: a member of any role, an Org Owner or an Org Admin. */
+export async function canSeeSpace(db: Db, caller: Caller, spaceId: string): Promise<boolean> {
+  if (!(await getSpace(db, spaceId, caller.orgId))) return false;
+  if (isOrgAdmin(caller.orgRole)) return true;
+  return (await getSpaceMember(db, spaceId, caller.userId)) !== undefined;
+}
+
+/**
+ * The Spaces a request covers. With a `spaceId`: that Space, or `undefined` when the caller may not see it (answer "not
+ * found", never "forbidden"). Without one: every Space the caller belongs to, or everything for an Org Owner or Admin.
+ */
+export async function resolveSpaceScope(db: Db, caller: Caller, spaceId?: string): Promise<SpaceScope | undefined> {
+  if (spaceId) return (await canSeeSpace(db, caller, spaceId)) ? { spaceIds: [spaceId] } : undefined;
+  if (isOrgAdmin(caller.orgRole)) return null;
+  return { spaceIds: (await listUserSpaceIds(db, caller.userId)).map((m) => m.spaceId) };
 }
