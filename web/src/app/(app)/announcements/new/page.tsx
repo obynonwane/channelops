@@ -15,9 +15,13 @@ import {
   type Space,
   type Variant,
   type EmailDomain,
+  type Channel,
+  type AnnouncementRecipients,
 } from '../../../../lib/api';
 import { PLATFORM_COLORS, PLATFORM_LABELS } from '../../../../lib/platform';
 import { PresenceAvatars } from '../../../../components/PresenceAvatars';
+import SendToPicker, { type SendTo } from '../../../../components/SendToPicker';
+import RecipientSummary from '../../../../components/RecipientSummary';
 import { CostConfirmModal } from '../../../../components/CostConfirmModal';
 import { NoChannelNotice } from '../../../../components/NoChannelNotice';
 import { ActiveSpaceLine } from '../../../../components/ActiveSpaceLine';
@@ -133,6 +137,9 @@ export default function NewAnnouncementPage() {
   const [spaceId, setSpaceId] = useState('');
   const [spaceList, setSpaceList] = useState<Space[]>([]);
   const [announcementId, setAnnouncementId] = useState('');
+  const [liveChannels, setLiveChannels] = useState<Channel[]>([]);
+  const [sendTo, setSendTo] = useState<SendTo>({ mode: 'all', audienceIds: [], channelIds: [] });
+  const [recipients, setRecipients] = useState<AnnouncementRecipients | null>(null);
   const [variants, setVariants] = useState<Variant[]>([]);
   const [activeVariant, setActiveVariant] = useState<string>('');
   const [error, setError] = useState('');
@@ -266,6 +273,7 @@ export default function NewAnnouncementPage() {
         }
         const live = r.channels.filter((c) => c.env === 'live');
         const unique = [...new Set(live.map((c) => c.platform))];
+        setLiveChannels(live);
         setConnectedPlatforms(unique);
         setPreviewPlatform((prev) => (unique.includes(prev) ? prev : (unique[0] ?? prev)));
         if (unique.includes('email')) {
@@ -334,7 +342,15 @@ export default function NewAnnouncementPage() {
         ...(attachments.length > 0 && { attachmentUrls: attachments.map((a) => a.url) }),
       });
       setAnnouncementId(announcement.id);
+      if (sendTo.mode !== 'all') {
+        await announcements.update(announcement.id, {
+          audienceMode: sendTo.mode,
+          audienceIds: sendTo.audienceIds,
+          channelIds: sendTo.channelIds,
+        });
+      }
       await announcements.format(announcement.id);
+      setRecipients(await announcements.recipients(announcement.id));
       const { variants: v } = await announcements.variants(announcement.id);
       setVariants(v);
       if (v.length > 0 && v[0]) setActiveVariant(v[0].platform);
@@ -483,7 +499,9 @@ export default function NewAnnouncementPage() {
   const len = source.length;
   const warnings = source.length > 0 ? getPlatformWarnings(source) : [];
   const noChannel = spaceHasChannel === false;
-  const canFormat = !loading && !noChannel && title.trim().length > 0 && source.trim().length > 0 && spaceId.length > 0;
+  const sendToReady = sendTo.mode === 'all' || sendTo.audienceIds.length + sendTo.channelIds.length > 0;
+  const canFormat =
+    !loading && !noChannel && sendToReady && title.trim().length > 0 && source.trim().length > 0 && spaceId.length > 0;
 
   const tightestLimit =
     connectedPlatforms
@@ -1802,6 +1820,13 @@ export default function NewAnnouncementPage() {
               </div>
             )}
 
+            {liveChannels.length > 0 && (
+              <div style={{ marginBottom: 20 }}>
+                <p style={{ margin: '0 0 8px', fontSize: 13, fontWeight: 600, color: 'var(--color-text)' }}>Send to</p>
+                <SendToPicker channels={liveChannels} value={sendTo} onChange={setSendTo} />
+              </div>
+            )}
+
             {/* Format CTA */}
             <button
               onClick={() => void handleFormat()}
@@ -2546,6 +2571,16 @@ export default function NewAnnouncementPage() {
             <p style={{ margin: '0 0 14px', fontSize: 13, color: 'var(--color-text-secondary)' }}>
               Sending to {variants.length} platform{variants.length !== 1 ? 's' : ''}
             </p>
+            {recipients && (
+              <div style={{ margin: '0 0 14px' }}>
+                <RecipientSummary
+                  mode={recipients.mode}
+                  audienceIds={recipients.audienceIds}
+                  count={recipients.count}
+                  channels={recipients.channels}
+                />
+              </div>
+            )}
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
               {variants.map((v) => (
                 <span

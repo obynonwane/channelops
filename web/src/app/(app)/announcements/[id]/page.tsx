@@ -420,6 +420,14 @@ export default function AnnouncementDetailPage() {
               </button>
             )}
             {ann.status === 'sent' && (
+              <a
+                href={`/reminders/new?announcementId=${ann.id}`}
+                className="text-sm px-4 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50"
+              >
+                Send a reminder
+              </a>
+            )}
+            {ann.status === 'sent' && (
               <button
                 onClick={() => {
                   setCorrectionSource(ann.source ?? '');

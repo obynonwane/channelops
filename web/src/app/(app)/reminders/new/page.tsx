@@ -1,27 +1,29 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
+  announcements as announcementsApi,
   reminders as remindersApi,
   channels as channelsApi,
   spaces as spacesApi,
   type Space,
   type Channel,
 } from '../../../../lib/api';
-import { PLATFORM_COLORS } from '../../../../lib/platform';
+import SendToPicker, { type SendTo } from '../../../../components/SendToPicker';
 
 export default function NewReminderPage() {
   const router = useRouter();
+  const announcementId = useSearchParams().get('announcementId') ?? '';
   const [spaceList, setSpaceList] = useState<Space[]>([]);
-  const [channelList, setChannelList] = useState<Channel[]>([]);
+  const [channelList, setChannelList] = useState<Pick<Channel, 'id' | 'name' | 'platform' | 'audiences'>[]>([]);
   const [spaceId, setSpaceId] = useState('');
   const [title, setTitle] = useState('');
   const [message, setMessage] = useState('');
   const [intervalHours, setIntervalHours] = useState(24);
   const [deadlineAt, setDeadlineAt] = useState('');
   const [maxSends, setMaxSends] = useState(10);
-  const [selectedChannels, setSelectedChannels] = useState<Set<string>>(new Set());
+  const [target, setTarget] = useState<SendTo>({ mode: 'channels', audienceIds: [], channelIds: [] });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -36,24 +38,25 @@ export default function NewReminderPage() {
   }, []);
 
   useEffect(() => {
-    if (!spaceId) return;
-    channelsApi
-      .list(spaceId)
-      .then((r) => setChannelList(r.channels.filter((c) => c.env === 'live')))
+    if (!announcementId) return;
+    announcementsApi
+      .get(announcementId)
+      .then((r) => setSpaceId(r.announcement.spaceId))
       .catch(() => {});
-  }, [spaceId]);
+  }, [announcementId]);
 
-  function toggleChannel(id: string) {
-    setSelectedChannels((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }
+  useEffect(() => {
+    if (!spaceId) return;
+    const load = announcementId
+      ? announcementsApi.recipients(announcementId).then((r) => r.channels)
+      : channelsApi.list(spaceId).then((r) => r.channels.filter((c) => c.env === 'live'));
+    load.then(setChannelList).catch(() => {});
+  }, [spaceId, announcementId]);
+
+  const chosen = target.audienceIds.length + target.channelIds.length;
 
   async function handleSubmit() {
-    if (!title.trim() || !message.trim() || selectedChannels.size === 0) return;
+    if (!title.trim() || !message.trim() || !chosen) return;
     setLoading(true);
     setError('');
     try {
@@ -64,7 +67,8 @@ export default function NewReminderPage() {
         intervalHours,
         maxSends,
         ...(deadlineAt && { deadlineAt: new Date(deadlineAt).toISOString() }),
-        channelIds: [...selectedChannels],
+        ...(announcementId && { announcementId }),
+        ...(target.mode === 'audiences' ? { audienceIds: target.audienceIds } : { channelIds: target.channelIds }),
       });
       router.push(`/reminders/${reminder.id}`);
     } catch (err) {
@@ -168,54 +172,16 @@ export default function NewReminderPage() {
           </div>
         </div>
 
-        {/* Channel picker */}
         <div>
-          <label className="block text-sm font-medium mb-2">
-            Target channels
-            {selectedChannels.size > 0 && (
-              <span className="ml-2 text-slate-500 font-normal text-xs">{selectedChannels.size} selected</span>
-            )}
-          </label>
-          {channelList.length === 0 ? (
-            <p className="text-slate-500 text-sm">No live channels in this space.</p>
-          ) : (
-            <div
-              className="rounded-xl divide-y"
-              style={
-                {
-                  border: '1px solid var(--surface-border)',
-                  '--divide-color': 'var(--surface-border)',
-                } as React.CSSProperties
-              }
-            >
-              {channelList.map((ch) => (
-                <label
-                  key={ch.id}
-                  className="flex items-center gap-3 px-4 py-3 cursor-pointer hover:bg-slate-50 transition-colors"
-                >
-                  <input
-                    type="checkbox"
-                    checked={selectedChannels.has(ch.id)}
-                    onChange={() => toggleChannel(ch.id)}
-                    className="rounded"
-                  />
-                  <span
-                    className="w-2 h-2 rounded-full shrink-0"
-                    style={{ background: PLATFORM_COLORS[ch.platform] ?? '#6B7280' }}
-                  />
-                  <span className="text-sm font-medium flex-1">{ch.name}</span>
-                  <span className="text-xs text-slate-500 capitalize">{ch.platform}</span>
-                </label>
-              ))}
-            </div>
-          )}
+          <label className="block text-sm font-medium mb-2">Send the reminder to</label>
+          <SendToPicker channels={channelList} value={target} onChange={setTarget} allowEveryone={false} />
         </div>
 
         {error && <p className="text-red-600 text-sm bg-red-50 px-4 py-2 rounded-lg">{error}</p>}
 
         <button
           onClick={handleSubmit}
-          disabled={loading || !title.trim() || !message.trim() || selectedChannels.size === 0}
+          disabled={loading || !title.trim() || !message.trim() || !chosen}
           className="primary-btn px-6 py-3 rounded-lg font-semibold text-white disabled:opacity-50"
         >
           {loading ? 'Creating…' : 'Create reminder'}

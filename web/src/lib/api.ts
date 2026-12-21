@@ -98,6 +98,20 @@ export type Variant = {
   payload: { title: string; text: string };
 };
 
+export type AnnouncementRecipients = {
+  mode: 'all' | 'audiences' | 'channels';
+  audienceIds: string[];
+  channelIds: string[];
+  count: number;
+  channels: {
+    id: string;
+    name: string;
+    platform: string;
+    workspaceName: string | null;
+    audiences: { id: string; name: string }[];
+  }[];
+};
+
 export const announcements = {
   list: (spaceId?: string) =>
     req<{ announcements: Announcement[] }>(`/api/announcements${spaceId ? `?spaceId=${spaceId}` : ''}`),
@@ -120,7 +134,16 @@ export const announcements = {
 
   update: (
     id: string,
-    body: { sendAt?: string | null; trackLinks?: boolean; localTimeSend?: boolean; title?: string; source?: string },
+    body: {
+      sendAt?: string | null;
+      trackLinks?: boolean;
+      localTimeSend?: boolean;
+      title?: string;
+      source?: string;
+      audienceMode?: 'all' | 'audiences' | 'channels';
+      audienceIds?: string[];
+      channelIds?: string[];
+    },
   ) =>
     req<{ announcement: Announcement }>(`/api/announcements/${id}`, {
       method: 'PATCH',
@@ -133,6 +156,8 @@ export const announcements = {
     }),
 
   variants: (id: string) => req<{ variants: Variant[] }>(`/api/announcements/${id}/variants`),
+
+  recipients: (id: string) => req<AnnouncementRecipients>(`/api/announcements/${id}/recipients`),
 
   test: (id: string) =>
     req<{ jobId: string }>(`/api/announcements/${id}/test`, {
@@ -676,7 +701,9 @@ export const reminders = {
     intervalHours?: number;
     deadlineAt?: string;
     maxSends?: number;
-    channelIds: string[];
+    announcementId?: string;
+    channelIds?: string[];
+    audienceIds?: string[];
   }) =>
     req<{ reminder: ReminderConfig }>('/api/reminders', {
       method: 'POST',
