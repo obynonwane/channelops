@@ -259,7 +259,7 @@ function makeAuth() {
     databaseHooks: {
       user: {
         create: {
-          // Fallback bootstrap for social-auth sign-ups (Google) that
+          // Fallback bootstrap for social-auth sign-ups that
           // bypass the /api/auth/sign-up/email interceptor in app.ts. For email
           // sign-ups, the interceptor calls bootstrapNewUser() synchronously
           // before returning the response, so this hook is a no-op (the users
