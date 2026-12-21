@@ -172,11 +172,13 @@ spaces                — isolated operational contexts within an org
 space_members         — user ↔ space with a role (space_admin|operator|drafter|viewer)
 platform_connections  — one row per connected workspace/account per platform
 channels              — one row per connected channel/group (linked to platform_connection)
+audiences, channel_audiences — named labels on channels (at least one per channel)
 partners              — external stakeholder entities (company or individual)
 announcements         — one row per announcement (source markdown, status, send_at)
+announcement_audiences, announcement_channels — who an announcement goes to (fixed at approval, ADR 0027)
 variants              — one row per platform per announcement (rendered payload)
 delivery_log          — one row per channel per announcement (status, sent_at, error)
-reminder_configs      — recurring check-in configs (interval, deadline, status)
+reminder_configs      — recurring check-in configs (interval, deadline, status); announcement_id ties one to an announcement
 target_acknowledgments — per-target ack tracking for reminders
 ```
 

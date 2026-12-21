@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: approved
+status: done
 spec: ./spec.md
 intent: ./intent.md
 author: Obinna Johnson
@@ -72,3 +72,10 @@ Seven, in the order above. Each PR leaves `main` working. The web add screens (P
 - Manual: on the local stack, add channels with audiences on three platforms, send to an audience, to specific channels and to one from each; schedule a send, add a channel to the audience afterwards and confirm it does not receive. The owner then checks the wording and the flow on the live app after the release.
 
 ## Deviations log
+
+- `insertChannelIfNew` added so connectors share one insert path with audiences.
+- Connector tests were written after the implementation for some platforms, not before.
+- Approval check limited to an empty choice (see spec "As built").
+- Direct send stored the org id as approver (FK violation): fixed in #427 (issue #425).
+- WhatsApp connect form sent the wrong fields: fixed in #428 (issue #426).
+- Discord sync modal now asks for an audience; covered by tests only, not checked in a browser.

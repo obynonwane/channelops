@@ -100,3 +100,11 @@ Web (plain language; light screens, CSS variables only):
 - Reminder sending on platforms other than Slack, Telegram and Discord.
 - The never-queued sandbox job beyond giving its channel an audience; cleaning it up.
 - Changing which team a channel is in; the auto-assign of loose channels to the only team.
+
+## As built
+
+Delivered in seven PRs: #412, #422, #424 (audiences, tagging, add-channel flows), #429 (recipients API, worker sends from stored delivery rows, migration 0100), #431 (reminders, migration 0101), #433 (web Send to and reminder screens) and this record.
+Differences from the spec:
+- Approval re-checks only that recipients are not empty; the missing-platform check runs at submit (several existing paths approve without previews).
+- `GET /api/announcements/:id/recipients` runs a write (`assignLooseChannelsToOnlySpace`): #430.
+- Reminder creation has no Space access check: #432. Add-channel routes need only org membership: #423.

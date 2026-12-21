@@ -12,3 +12,4 @@ Units:
 - [DEV-096 Slack workspaces](DEV-096-slack-workspaces/): one Slack workspace is one connection, and the bot joins only the channels you pick (#376)
 - [DEV-099 Shared channels](DEV-099-shared-channels/): Slack Connect channels and chats that two customers share (#383)
 - [DEV-105 Welcome tour](DEV-105-welcome-tour/): a first sign-in welcome and guided tour, replayable from Help (#393)
+- [DEV-114 Audiences](DEV-114-audiences/): name groups of channels, send to some or all, remind only those who got it (#411)

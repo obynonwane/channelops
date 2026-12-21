@@ -15248,3 +15248,24 @@ for initial deployment (see Open Question §22 Q18).
 and `mcp:write` for create/update tools. Keys are created in Settings → Developer
 API → API Keys.
 
+
+### 47.15 Audiences
+
+> Unit: DEV-114 (#411). Decision: ADR 0027.
+
+An audience is a named label on channels (for example Validators, Exchanges). Every channel
+has at least one; a channel can have several. Audiences belong to the organisation.
+
+- **Adding a channel** (Slack, Telegram, Discord, WhatsApp, Teams, and the rest) asks for at least one audience.
+- **Sending** an announcement asks "Send to": Everyone (all live channels in the Space), Audiences, or Specific channels.
+  "One from each audience" picks one channel per audience.
+- **Fixed at approval.** The channels are decided when the announcement is approved and stored as its delivery rows.
+  The worker sends to exactly those. A channel added to an audience later does not receive a scheduled send.
+- **Preview** is built only for the platforms of the chosen channels. Nothing chosen: "Choose who this goes to."
+- **Reminders** take audiences or channels. A reminder tied to an announcement only reaches channels that
+  received it ("That channel did not receive the first message.").
+
+Tables: `audiences`, `channel_audiences`, `announcement_audiences`, `announcement_channels`;
+columns `announcements.audience_mode` (`all`, `audiences`, `channels`) and `reminder_configs.announcement_id`.
+API: `GET /api/announcements/:id/recipients`; `PATCH /api/announcements/:id` takes `audienceMode`,
+`audienceIds`, `channelIds`; `POST /api/reminders` takes `announcementId`, `channelIds`, `audienceIds`.
