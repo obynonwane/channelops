@@ -10,6 +10,7 @@ const create = vi.fn();
 const askToJoin = vi.fn();
 const withdrawRequest = vi.fn();
 const people = vi.fn();
+const signOut = vi.fn();
 const push = vi.fn();
 const replace = vi.fn();
 const router = { push, replace };
@@ -19,6 +20,7 @@ vi.mock('../lib/api', () => ({
     session: (...a: unknown[]) => session(...a),
     me: (...a: unknown[]) => me(...a),
     chooseSpace: (...a: unknown[]) => chooseSpace(...a),
+    signOut: (...a: unknown[]) => signOut(...a),
   },
   spaces: {
     directory: (...a: unknown[]) => directory(...a),
@@ -79,6 +81,12 @@ describe('the first-sign-in page', () => {
 
   it('sends a person who is not signed in to sign in', async () => {
     session.mockResolvedValue({});
+    render(<ChooseSpacePage />);
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/sign-in'));
+  });
+
+  it('sends a person whose session has ended (no body at all) to sign in', async () => {
+    session.mockResolvedValue(null);
     render(<ChooseSpacePage />);
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/sign-in'));
   });
@@ -203,5 +211,30 @@ describe('the first-sign-in page', () => {
     expect(within(panel).getByText('Space Admin')).toBeTruthy();
     expect(within(panel).getByText('Viewer')).toBeTruthy();
     expect(panel.textContent).not.toContain('@');
+  });
+
+  it('always offers a way out, and says so when there is nothing to choose', async () => {
+    signOut.mockResolvedValue({});
+    directory.mockResolvedValue({ spaces: [] });
+    render(<ChooseSpacePage />);
+    expect(await screen.findByText(/no Spaces to join yet/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    await waitFor(() => expect(signOut).toHaveBeenCalled());
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/sign-in'));
+  });
+
+  it('does not make a second Space when the first one was made but entering it failed', async () => {
+    me.mockResolvedValue({ orgRole: 'org_owner', spaceChosen: false });
+    create.mockResolvedValue({ space: { id: 's9', name: 'Growth' } });
+    chooseSpace.mockRejectedValueOnce(new Error('network')).mockResolvedValue({ ok: true });
+    directory.mockResolvedValue({ spaces: [space({ isMember: true, myRole: 'space_admin' })] });
+    render(<ChooseSpacePage />);
+    fireEvent.click(await screen.findByText('Create a new Space'));
+    fireEvent.change(screen.getByPlaceholderText('Space name'), { target: { value: 'Growth' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create and continue' }));
+    await screen.findByRole('alert');
+    fireEvent.click(screen.getByRole('button', { name: 'Create and continue' }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/dashboard'));
+    expect(create).toHaveBeenCalledTimes(1);
   });
 });

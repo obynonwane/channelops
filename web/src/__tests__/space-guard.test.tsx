@@ -55,4 +55,14 @@ describe('the first-sign-in guard', () => {
     render(<AuthGuard>app content</AuthGuard>);
     expect(await screen.findByText('app content')).toBeTruthy();
   });
+
+  it('checks the choice once, not on every click inside the app', async () => {
+    me.mockResolvedValue({ orgRole: null, spaceChosen: true });
+    const { rerender } = render(<AuthGuard>app content</AuthGuard>);
+    await screen.findByText('app content');
+    pathname = '/channels';
+    rerender(<AuthGuard>app content</AuthGuard>);
+    await waitFor(() => expect(session).toHaveBeenCalled());
+    expect(me).toHaveBeenCalledTimes(1);
+  });
 });
