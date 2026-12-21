@@ -28,7 +28,6 @@ app_env_api_base:
   # The web and admin apps' URLs (CORS, trusted origins, links in emails).
   WEB_APP_URL: "{{ app_scheme }}://{{ channelops_domains.web }}"
   ADMIN_APP_URL: "{{ app_scheme }}://{{ channelops_domains.admin }}"
-  CHANNELOPS_BASE_DOMAIN: "{{ channelops_base_domain | default('') }}"
   # nginx overwrites X-Forwarded-For with the real client IP; trust it for per-IP rate limiting.
   AUTH_IP_HEADER: x-forwarded-for
   SMOKE_TEST_ENABLED: "{{ 'true' if app_smoke | bool else '' }}"

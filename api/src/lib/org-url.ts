@@ -8,7 +8,5 @@ export function orgFromEmail(org: { emailDomain?: string | null; emailDomainVeri
     return `noreply@${org.emailDomain}`;
   }
 
-  const defaultFrom = process.env['EMAIL_FROM'] ?? 'noreply@channelops.io';
-
-  return defaultFrom;
+  return process.env['EMAIL_FROM'] ?? 'noreply@channelops.io';
 }
