@@ -80,11 +80,11 @@ Web (plain language; light screens, CSS variables only):
 | Secrets stay out of code, logs, images, telemetry; new env vars in .env.example | pass | No new variables |
 | API contract change: api and web released together | pass | One release tag for api, web and worker |
 | CLAUDE.md, deploy docs and the PRD updated in this unit | pass | PRD section, §29 pointer, data-model list |
-| Decision made or changed (write the ADR now) | yes | ADR 0027, Proposed |
+| Decision made or changed (write the ADR now) | yes | ADR 0027, Accepted with the plan |
 
 ## Flagged concerns
 - The accepted intent said an unattached group would be "held as Waiting for an audience". Reading the code shows the bot never creates a channel by itself (`handleMyChatMember` only confirms known groups); a group is connected only by an invite code or a manual add, and both can carry audiences. So nothing needs holding and requirement 5 refuses an invite that has none. This is simpler and keeps "no channel without an audience" true; flagged because it departs from the intent's wording.
-- Requirement 13 changes scheduled sends: channels added to an audience after scheduling do not receive it. The intent says a scheduled send keeps the audience it was created with; this is the stricter reading (the channels, not just the audience names). Owner to confirm.
+- Requirement 13 changes scheduled sends: channels added to an audience after scheduling do not receive it. The intent says a scheduled send keeps the audience it was created with; this is the stricter reading (the channels, not just the audience names). Confirmed by the owner when accepting the spec and the plan.
 - The worker's reminder sender supports only Slack, Telegram and Discord today. Audience reminders inherit that; other platforms are skipped as now.
 
 ## Open questions resolved
@@ -106,5 +106,6 @@ Web (plain language; light screens, CSS variables only):
 Delivered in seven PRs: #412, #422, #424 (audiences, tagging, add-channel flows), #429 (recipients API, worker sends from stored delivery rows, migration 0100), #431 (reminders, migration 0101), #433 (web Send to and reminder screens) and this record.
 Differences from the spec:
 - Approval re-checks only that recipients are not empty; the missing-platform check runs at submit (several existing paths approve without previews).
+- Migrations as built: `0099_audiences.sql`, `0100_announcement_recipients.sql`, and `0101_reminder_announcement.sql` (the reminder column moved out of 0100).
 - `GET /api/announcements/:id/recipients` runs a write (`assignLooseChannelsToOnlySpace`): #430.
 - Reminder creation has no Space access check: #432. Add-channel routes need only org membership: #423.

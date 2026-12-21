@@ -10137,6 +10137,8 @@ CREATE TABLE partner_field_definitions (
 
 ## 29. Dynamic Partner Segments
 
+> Segments group partners. Audiences group channels and are what a send or reminder targets: see §47.15.
+
 Segments, like Partners, appear in the sidebar once the first channel is connected, and are
 optional (section 7.0).
 
@@ -15263,9 +15265,11 @@ has at least one; a channel can have several. Audiences belong to the organisati
   The worker sends to exactly those. A channel added to an audience later does not receive a scheduled send.
 - **Preview** is built only for the platforms of the chosen channels. Nothing chosen: "Choose who this goes to."
 - **Reminders** take audiences or channels. A reminder tied to an announcement only reaches channels that
-  received it ("That channel did not receive the first message.").
+  received it ("That channel did not receive the first message." or, for an audience, "That audience did not receive the first message.").
 
 Tables: `audiences`, `channel_audiences`, `announcement_audiences`, `announcement_channels`;
 columns `announcements.audience_mode` (`all`, `audiences`, `channels`) and `reminder_configs.announcement_id`.
 API: `GET /api/announcements/:id/recipients`; `PATCH /api/announcements/:id` takes `audienceMode`,
 `audienceIds`, `channelIds`; `POST /api/reminders` takes `announcementId`, `channelIds`, `audienceIds`.
+
+**Known gaps:** any org member can create a reminder in any Space (#432); add-channel routes need only org membership (#423); the recipients read performs a write (#430).

@@ -73,6 +73,7 @@ Seven, in the order above. Each PR leaves `main` working. The web add screens (P
 
 ## Deviations log
 
+- Migrations are `0099_audiences`, `0100_announcement_recipients` and `0101_reminder_announcement` (not `0100_audience_targeting`).
 - `insertChannelIfNew` added so connectors share one insert path with audiences.
 - Connector tests were written after the implementation for some platforms, not before.
 - Approval check limited to an empty choice (see spec "As built").
