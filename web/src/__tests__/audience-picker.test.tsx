@@ -34,7 +34,7 @@ describe('AudiencePicker', () => {
     render(<Harness />);
     fireEvent.click(await screen.findByRole('button', { name: 'Validators' }));
     expect(latest).toEqual(['Validators']);
-    expect(screen.getByText('Remove Validators')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove Validators' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Validators' })).not.toBeInTheDocument();
   });
 

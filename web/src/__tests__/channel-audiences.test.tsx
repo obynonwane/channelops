@@ -73,7 +73,13 @@ describe('ChannelAudiences', () => {
 describe('filterByAudience', () => {
   const rows = [
     { id: 'c1', audiences: [{ id: 'a1', name: 'Validators' }] },
-    { id: 'c2', audiences: [{ id: 'a2', name: 'Exchanges' }, { id: 'a1', name: 'Validators' }] },
+    {
+      id: 'c2',
+      audiences: [
+        { id: 'a2', name: 'Exchanges' },
+        { id: 'a1', name: 'Validators' },
+      ],
+    },
     { id: 'c3', audiences: [] },
   ];
 

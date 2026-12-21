@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { connectors } from '@/lib/api';
+import AudiencePicker from '@/components/AudiencePicker';
 
 const API_URL = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
 
@@ -123,7 +124,8 @@ export function SelfHostedChatModal({
   const [error, setError] = useState('');
   const [secret, setSecret] = useState('');
   const [callbackUrl, setCallbackUrl] = useState('');
-  const ready = fields.every(({ key }) => (values[key] ?? '').trim());
+  const [audienceNames, setAudienceNames] = useState<string[]>([]);
+  const ready = fields.every(({ key }) => (values[key] ?? '').trim()) && audienceNames.length > 0;
 
   async function connect() {
     setError('');
@@ -132,12 +134,15 @@ export function SelfHostedChatModal({
       return;
     }
     setBusy(true);
-    const body = Object.fromEntries(fields.map(({ key }) => [key, (values[key] ?? '').trim()]));
+    const body = {
+      ...Object.fromEntries(fields.map(({ key }) => [key, (values[key] ?? '').trim()])),
+      audiences: audienceNames,
+    };
     try {
       const result =
         platform === 'mattermost'
-          ? await connectors.mattermost.connect(body as Parameters<typeof connectors.mattermost.connect>[0])
-          : await connectors.rocketchat.connect(body as Parameters<typeof connectors.rocketchat.connect>[0]);
+          ? await connectors.mattermost.connect(body as unknown as Parameters<typeof connectors.mattermost.connect>[0])
+          : await connectors.rocketchat.connect(body as unknown as Parameters<typeof connectors.rocketchat.connect>[0]);
       setCallbackUrl(result.webhookCallbackUrl || fallbackCallbackUrl(platform));
       setSecret(result.webhookSecret);
     } catch (err) {
@@ -193,6 +198,7 @@ export function SelfHostedChatModal({
                 />
               </label>
             ))}
+            <AudiencePicker value={audienceNames} onChange={setAudienceNames} />
             {error && <p className="text-red-600 text-sm">{error}</p>}
             <div className="flex gap-3 pt-2">
               <button type="button" onClick={onClose} className={buttonCls}>

@@ -183,6 +183,7 @@ export type Channel = {
   externalId: string;
   workspaceName?: string | null;
   isShared?: boolean;
+  audiences?: { id: string; name: string }[];
   healthStatus?: 'connected' | 'disconnected';
   disconnectedAt?: string | null;
   lastCheckedAt?: string | null;
@@ -227,7 +228,7 @@ export const channels = {
   assign: (channelId: string, spaceId: string) =>
     req(`/api/channels/${channelId}/assign`, {
       method: 'POST',
-      body: JSON.stringify({ spaceId }),
+      body: JSON.stringify({ spaceId, audiences }),
     }),
 
   update: (
@@ -247,6 +248,24 @@ export const channels = {
     }),
 
   delete: (channelId: string) => req(`/api/channels/${channelId}`, { method: 'DELETE' }),
+};
+
+// ─── Audiences ─────────────────────────────────────────────────────────────
+
+export type Audience = { id: string; name: string; channelCount: number };
+
+export const audiences = {
+  list: () => req<{ audiences: Audience[] }>('/api/audiences'),
+  create: (name: string) =>
+    req<{ audience: { id: string; name: string } }>('/api/audiences', {
+      method: 'POST',
+      body: JSON.stringify({ name }),
+    }),
+  setForChannel: (channelId: string, audienceIds: string[]) =>
+    req<{ ok: boolean }>(`/api/channels/${channelId}/audiences`, {
+      method: 'PUT',
+      body: JSON.stringify({ audienceIds }),
+    }),
 };
 
 // ─── Connectors ────────────────────────────────────────────────────────────
@@ -277,7 +296,7 @@ export const connectors = {
         },
       ),
     botInfo: () => req<{ botUsername: string; startgroupBase: string }>('/api/connectors/telegram/bot-info'),
-    invite: (spaceId?: string) =>
+    invite: (spaceId: string | undefined, audiences: string[]) =>
       req<{ code: string; botUsername: string; startgroupLink: string }>('/api/connectors/telegram/invite', {
         method: 'POST',
         body: JSON.stringify({ spaceId }),
@@ -293,7 +312,7 @@ export const connectors = {
       req<{ connections: { id: string; name: string; channels: TelegramChannelSummary[] }[] }>(
         '/api/connectors/telegram/connections',
       ),
-    addChannel: (body: { chatId: string; chatName: string; env: 'live' | 'test' }) =>
+    addChannel: (body: { chatId: string; chatName: string; env: 'live' | 'test'; audiences: string[] }) =>
       req<{ channel: { id: string; name: string } }>('/api/connectors/telegram/channels', {
         method: 'POST',
         body: JSON.stringify(body),
@@ -301,9 +320,10 @@ export const connectors = {
   },
   discord: {
     connections: () => req<{ connections: unknown[] }>('/api/connectors/discord/connections'),
-    sync: (connectionId: string) =>
+    sync: (connectionId: string, audiences: string[]) =>
       req(`/api/connectors/discord/connections/${connectionId}/sync`, {
         method: 'POST',
+        body: JSON.stringify({ audiences }),
       }),
   },
   email: {
@@ -331,7 +351,13 @@ export const connectors = {
     connections: () => req<{ connections: unknown[] }>('/api/connectors/whatsapp/connections'),
   },
   mattermost: {
-    connect: (body: { serverUrl: string; botToken: string; channelId: string; channelName: string }) =>
+    connect: (body: {
+      serverUrl: string;
+      botToken: string;
+      channelId: string;
+      channelName: string;
+      audiences: string[];
+    }) =>
       req<{ connectionId: string; webhookSecret: string; webhookCallbackUrl?: string }>(
         '/api/connectors/mattermost/connect',
         {
@@ -349,7 +375,14 @@ export const connectors = {
       ),
   },
   rocketchat: {
-    connect: (body: { serverUrl: string; botToken: string; userId: string; channelId: string; channelName: string }) =>
+    connect: (body: {
+      serverUrl: string;
+      botToken: string;
+      userId: string;
+      channelId: string;
+      channelName: string;
+      audiences: string[];
+    }) =>
       req<{ connectionId: string; webhookSecret: string; webhookCallbackUrl?: string }>(
         '/api/connectors/rocketchat/connect',
         {
@@ -367,7 +400,7 @@ export const connectors = {
       ),
   },
   teams: {
-    connect: (body: { webhookUrl: string; channelName: string }) =>
+    connect: (body: { webhookUrl: string; channelName: string; audiences: string[] }) =>
       req<{ connectionId: string }>('/api/connectors/teams/connect', {
         method: 'POST',
         body: JSON.stringify(body),
@@ -376,7 +409,7 @@ export const connectors = {
     disconnect: (id: string) => req<{ ok: boolean }>(`/api/connectors/teams/connections/${id}`, { method: 'DELETE' }),
   },
   google_chat: {
-    connect: (body: { webhookUrl: string; spaceName: string }) =>
+    connect: (body: { webhookUrl: string; spaceName: string; audiences: string[] }) =>
       req<{ connectionId: string }>('/api/connectors/google-chat/connect', {
         method: 'POST',
         body: JSON.stringify(body),
@@ -386,7 +419,7 @@ export const connectors = {
       req<{ ok: boolean }>(`/api/connectors/google-chat/connections/${id}`, { method: 'DELETE' }),
   },
   line: {
-    connect: (body: { channelAccessToken: string; channelName: string; chatId: string }) =>
+    connect: (body: { channelAccessToken: string; channelName: string; chatId: string; audiences: string[] }) =>
       req<{ connectionId: string }>('/api/connectors/line/connect', {
         method: 'POST',
         body: JSON.stringify(body),
@@ -1610,27 +1643,37 @@ export const csvImport = {
     fd.append('file', file);
     return req<ImportResult>(`/api/import/${spaceId}/partners`, { method: 'POST', body: fd });
   },
-  emailChannels: (spaceId: string, file: File) => {
+  emailChannels: (spaceId: string, file: File, audiences: string[]) => {
     const fd = new FormData();
     fd.append('file', file);
+    for (const name of audiences) fd.append('audiences', name);
     return req<ImportResult>(`/api/import/${spaceId}/email-channels`, { method: 'POST', body: fd });
   },
-  smsChannels: (spaceId: string, file: File) => {
+  smsChannels: (spaceId: string, file: File, audiences: string[]) => {
     const fd = new FormData();
     fd.append('file', file);
+    for (const name of audiences) fd.append('audiences', name);
     return req<ImportResult>(`/api/import/${spaceId}/sms-channels`, { method: 'POST', body: fd });
   },
-  addEmailContacts: (spaceId: string, contacts: { email: string; name?: string; partnerName?: string }[]) =>
+  addEmailContacts: (
+    spaceId: string,
+    contacts: { email: string; name?: string; partnerName?: string }[],
+    audiences: string[],
+  ) =>
     req<ImportResult>(`/api/import/${spaceId}/email-contacts`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ contacts }),
+      body: JSON.stringify({ contacts, audiences }),
     }),
-  addSmsContacts: (spaceId: string, contacts: { phone: string; name?: string; partnerName?: string }[]) =>
+  addSmsContacts: (
+    spaceId: string,
+    contacts: { phone: string; name?: string; partnerName?: string }[],
+    audiences: string[],
+  ) =>
     req<ImportResult>(`/api/import/${spaceId}/sms-contacts`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ contacts }),
+      body: JSON.stringify({ contacts, audiences }),
     }),
   templateUrl: (type: 'partners' | 'email-channels' | 'sms-channels') => `/api/import/templates/${type}`,
 };

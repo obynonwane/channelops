@@ -12,6 +12,8 @@ import { TelegramWaitingSteps } from './telegram-waiting-steps';
 import { DISCONNECT_FAILED, selfHostedDisconnectNotice, viberDisconnectNotice } from '@/lib/disconnect-notice';
 import { NewSecretButton, NewSecretModal, SelfHostedChatModal } from './self-hosted-chat-modal';
 import { useSpace } from '../../../../contexts/SpaceContext';
+import DiscordSyncModal from '../../../../components/DiscordSyncModal';
+import AudiencePicker from '../../../../components/AudiencePicker';
 
 async function connectWhatsApp(accountSid: string, authToken: string): Promise<void> {
   await connectors.whatsapp.connect({ accountSid, authToken });
@@ -98,6 +100,8 @@ export default function IntegrationsPage() {
   const [syncMsg, setSyncMsg] = useState<Record<string, string>>({});
 
   // Discord webhook (send-only) connect modal
+  const [audienceNames, setAudienceNames] = useState<string[]>([]);
+  const [discordSyncFor, setDiscordSyncFor] = useState<string | null>(null);
   const [discordWebhookModal, setDiscordWebhookModal] = useState(false);
   const [discordWebhookUrl, setDiscordWebhookUrl] = useState('');
   const [discordWebhookConnecting, setDiscordWebhookConnecting] = useState(false);
@@ -286,23 +290,9 @@ export default function IntegrationsPage() {
     refreshConnections();
   }, [refreshConnections]);
 
-  // After Discord OAuth callback — auto-sync channels
   useEffect(() => {
-    if (!justConnectedId || justConnected !== 'discord') return;
-    setSyncing(justConnectedId);
-    connectors.discord
-      .sync(justConnectedId)
-      .then(() => {
-        setSyncMsg((prev) => ({ ...prev, [justConnectedId]: 'Channels synced' }));
-        connectors.discord
-          .connections()
-          .then((r) => setDiscordConns(r.connections as Connection[]))
-          .catch(() => {});
-      })
-      .catch((err) => setSyncMsg((prev) => ({ ...prev, [justConnectedId]: String(err) })))
-      .finally(() => setSyncing(null));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [justConnectedId]);
+    if (justConnectedId && justConnected === 'discord') setDiscordSyncFor(justConnectedId);
+  }, [justConnectedId, justConnected]);
 
   function openSlackPicker(id: string) {
     setSlackPickerConn(id);
@@ -408,11 +398,11 @@ export default function IntegrationsPage() {
     }
   }
 
-  async function handleSync(platform: 'slack' | 'discord', id: string) {
+  async function handleSync(platform: 'slack' | 'discord', id: string, audiences: string[] = []) {
     setSyncing(id);
-    const fn = platform === 'slack' ? connectors.slack.sync : connectors.discord.sync;
     try {
-      await fn(id);
+      if (platform === 'slack') await connectors.slack.sync(id);
+      else await connectors.discord.sync(id, audiences);
       setSyncMsg((prev) => ({ ...prev, [id]: 'Synced' }));
       refreshConnections();
     } catch (err) {
@@ -450,7 +440,10 @@ export default function IntegrationsPage() {
     setTgDetected(null);
     setTgWaitSeconds(0);
     try {
-      const { code, botUsername, startgroupLink } = await connectors.telegram.invite(activeSpaceId ?? undefined);
+      const { code, botUsername, startgroupLink } = await connectors.telegram.invite(
+        activeSpaceId ?? undefined,
+        audienceNames,
+      );
       setTgInviteCode(code);
       setTgBotUsername(botUsername);
       setTgStartgroupLink(startgroupLink);
@@ -605,7 +598,7 @@ export default function IntegrationsPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ webhookUrl: discordWebhookUrl.trim() }),
+        body: JSON.stringify({ webhookUrl: discordWebhookUrl.trim(), audiences: audienceNames }),
       });
       if (!res.ok) {
         const body = (await res.json()) as { error?: string };
@@ -627,7 +620,11 @@ export default function IntegrationsPage() {
     setTeamsConnecting(true);
     setTeamsError('');
     try {
-      await connectors.teams.connect({ webhookUrl: teamsWebhookUrl.trim(), channelName: teamsChannelName.trim() });
+      await connectors.teams.connect({
+        webhookUrl: teamsWebhookUrl.trim(),
+        channelName: teamsChannelName.trim(),
+        audiences: audienceNames,
+      });
       setTeamsModal(false);
       setTeamsWebhookUrl('');
       setTeamsChannelName('');
@@ -644,7 +641,11 @@ export default function IntegrationsPage() {
     setGcConnecting(true);
     setGcError('');
     try {
-      await connectors.google_chat.connect({ webhookUrl: gcWebhookUrl.trim(), spaceName: gcSpaceName.trim() });
+      await connectors.google_chat.connect({
+        webhookUrl: gcWebhookUrl.trim(),
+        spaceName: gcSpaceName.trim(),
+        audiences: audienceNames,
+      });
       setGcModal(false);
       setGcWebhookUrl('');
       setGcSpaceName('');
@@ -665,6 +666,7 @@ export default function IntegrationsPage() {
         channelAccessToken: lineToken.trim(),
         channelName: lineChannelName.trim(),
         chatId: lineChatId.trim(),
+        audiences: audienceNames,
       });
       setLineModal(false);
       setLineToken('');
@@ -864,7 +866,7 @@ export default function IntegrationsPage() {
           desc="Add the bot to a server to post in text channels. Includes reaction-based acknowledgement tracking."
           connections={discordConns}
           connectHref={`${API_URL}/api/connectors/discord/install${withSpace}`}
-          onSync={(id) => handleSync('discord', id)}
+          onSync={(id) => setDiscordSyncFor(id)}
           syncing={syncing}
           syncMsg={syncMsg}
         />
@@ -918,6 +920,9 @@ export default function IntegrationsPage() {
                 value={discordWebhookUrl}
                 onChange={(e) => setDiscordWebhookUrl(e.target.value)}
               />
+              <div className="mb-4">
+                <AudiencePicker value={audienceNames} onChange={setAudienceNames} />
+              </div>
               {discordWebhookError && (
                 <p className="text-xs mb-3" style={{ color: '#C84000' }}>
                   {discordWebhookError}
@@ -926,7 +931,7 @@ export default function IntegrationsPage() {
               <div className="flex gap-3">
                 <button
                   className="primary-btn px-5 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-40"
-                  disabled={discordWebhookConnecting || !discordWebhookUrl.trim()}
+                  disabled={discordWebhookConnecting || !discordWebhookUrl.trim() || audienceNames.length === 0}
                   onClick={connectDiscordWebhookOnly}
                 >
                   {discordWebhookConnecting ? 'Connecting…' : 'Connect'}
@@ -997,9 +1002,12 @@ export default function IntegrationsPage() {
                     Add the ChannelOps bot{tgBotUsername ? ` (@${tgBotUsername})` : ''} to your Telegram group with the
                     link we give you, and make it an admin. No chat ID needed.
                   </p>
+                  <div className="mb-3">
+                    <AudiencePicker value={audienceNames} onChange={setAudienceNames} />
+                  </div>
                   <button
                     onClick={startTelegramInvite}
-                    disabled={tgInviteLoading}
+                    disabled={tgInviteLoading || audienceNames.length === 0}
                     className="primary-btn px-4 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-50"
                   >
                     {tgInviteLoading
@@ -1885,12 +1893,13 @@ export default function IntegrationsPage() {
                 className={inputCls}
               />
             </div>
+            <AudiencePicker value={audienceNames} onChange={setAudienceNames} />
             {teamsError && <p className="text-red-600 text-sm">{teamsError}</p>}
             <ModalActions
               onCancel={() => setTeamsModal(false)}
               onConfirm={connectTeams}
               loading={teamsConnecting}
-              disabled={!teamsWebhookUrl || !teamsChannelName}
+              disabled={!teamsWebhookUrl || !teamsChannelName || audienceNames.length === 0}
             />
           </div>
         </ConnectModal>
@@ -1967,12 +1976,13 @@ export default function IntegrationsPage() {
                 className={inputCls}
               />
             </div>
+            <AudiencePicker value={audienceNames} onChange={setAudienceNames} />
             {gcError && <p className="text-red-600 text-sm">{gcError}</p>}
             <ModalActions
               onCancel={() => setGcModal(false)}
               onConfirm={connectGoogleChat}
               loading={gcConnecting}
-              disabled={!gcWebhookUrl || !gcSpaceName}
+              disabled={!gcWebhookUrl || !gcSpaceName || audienceNames.length === 0}
             />
           </div>
         </ConnectModal>
@@ -2021,12 +2031,13 @@ export default function IntegrationsPage() {
                 Found in the Line Developer Console under your channel's group or room settings.
               </p>
             </div>
+            <AudiencePicker value={audienceNames} onChange={setAudienceNames} />
             {lineError && <p className="text-red-600 text-sm">{lineError}</p>}
             <ModalActions
               onCancel={() => setLineModal(false)}
               onConfirm={connectLine}
               loading={lineConnecting}
-              disabled={!lineToken || !lineChannelName || !lineChatId}
+              disabled={!lineToken || !lineChannelName || !lineChatId || audienceNames.length === 0}
             />
           </div>
         </ConnectModal>
@@ -2241,6 +2252,17 @@ export default function IntegrationsPage() {
         </div>
       )}
 
+      {discordSyncFor && (
+        <DiscordSyncModal
+          onClose={() => setDiscordSyncFor(null)}
+          onSync={(names) => {
+            const id = discordSyncFor;
+            setDiscordSyncFor(null);
+            void handleSync('discord', id, names);
+          }}
+        />
+      )}
+
       {/* Slack channel picker modal — shown after OAuth callback */}
       {slackPickerConn && (
         <div
@@ -2340,10 +2362,15 @@ export default function IntegrationsPage() {
                 ))
               )}
             </div>
+            {slackPickerChannels.length > 0 && (
+              <div style={{ padding: '12px 24px 0', borderTop: '1px solid var(--surface-border)' }}>
+                <AudiencePicker value={audienceNames} onChange={setAudienceNames} />
+              </div>
+            )}
             <div
               style={{
                 padding: '16px 24px',
-                borderTop: '1px solid var(--surface-border)',
+                borderTop: slackPickerChannels.length > 0 ? 'none' : '1px solid var(--surface-border)',
                 display: 'flex',
                 flexWrap: 'wrap',
                 alignItems: 'center',
@@ -2352,7 +2379,7 @@ export default function IntegrationsPage() {
             >
               {(slackPickerLoading || slackPickerChannels.length > 0) && (
                 <button
-                  disabled={slackPickerImporting || slackPickerSelected.size === 0}
+                  disabled={slackPickerImporting || slackPickerSelected.size === 0 || audienceNames.length === 0}
                   onClick={async () => {
                     setSlackPickerImporting(true);
                     setSlackPickerMsg('');
@@ -2363,7 +2390,7 @@ export default function IntegrationsPage() {
                           method: 'POST',
                           headers: { 'Content-Type': 'application/json' },
                           credentials: 'include',
-                          body: JSON.stringify({ channelIds: [...slackPickerSelected] }),
+                          body: JSON.stringify({ channelIds: [...slackPickerSelected], audiences: audienceNames }),
                         },
                       );
                       const data = (await res.json()) as { imported?: number; skipped?: number; error?: string };
