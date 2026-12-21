@@ -219,9 +219,9 @@ Full RBAC matrix: SAAS_PRD.md §16.
 
 One seat-based plan (ADR 0020). Every customer has every feature and pays for seats (people with a login, not deactivated).
 The only limits are seats and credits: no cap on channels, Spaces or team members. Credits (email, SMS, WhatsApp, Line,
-Viber, AI) are held in a wallet for each seat. No feature is held back by plan: SSO, SCIM and a custom domain are open to
-every customer, and a new gate on a feature needs a new ADR. An org's plan is `trial`, `seat` or `enterprise`; `enterprise`
-is a custom price set by staff.
+Viber, AI) are held in a wallet for each seat. SSO and SCIM are open to every customer. A custom domain and the SLA are
+still Enterprise only until the owner decides whether `enterprise` stays a product tier (#467). An org's plan is `trial`, `seat`
+or `enterprise`.
 
 The price per seat, annual discount, grace days, allowances, credits per send and packs are set by `super_admin` staff in the
 admin app (audited), never in code. Payments go through the `PaymentProvider` interface (ADR 0021).

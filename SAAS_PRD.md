@@ -4488,8 +4488,8 @@ CREATE POLICY space_isolation ON announcements
 ### 10.3 Limits — Seats and Credits Only
 
 The only limits are seats and credits. There is no cap on channels, partners, Spaces or
-team members, and no feature is held back by plan. Single sign-on (SSO), SCIM and a
-custom domain are open to every customer (ADR 0020).
+team members. Single sign-on (SSO) and SCIM are open to every customer (ADR 0020). A custom
+domain and the SLA are still Enterprise only, until the owner decides whether Enterprise stays a product tier (#467).
 
 - A **seat** is a person in the org with a login who is not deactivated. A pending invite
   is not a seat until it is accepted. One service (`services/seats.ts`) counts seats.
@@ -6755,7 +6755,7 @@ the old and the new value (ADR 0020).
   payments, through one `PaymentProvider` interface, and the active provider is an admin
   setting (ADR 0021). The first adapter is Flutterwave. Prices are in USD.
 - **Failed payment:** a 14-day grace period (setting), then the org is read-only.
-- **Enterprise:** custom pricing and the SLA. Every feature, SSO, SCIM and a custom domain included, is open to every plan.
+- **Enterprise:** custom pricing, the SLA and a custom domain. SSO and SCIM are on every plan.
 
 The public pricing page reads the price, the annual discount and the allowances from
 `GET /api/pricing`. The earlier four-tier table (Starter, Pro, Growth, Scale) is retired.
@@ -7101,7 +7101,7 @@ without the constraints of the Next.js runtime.
 
 | Layer            | Library                  | Notes                                                                   |
 | ---------------- | ------------------------ | ----------------------------------------------------------------------- |
-| Auth             | Better Auth              | Self-hosted, open-source (MIT). Sessions, MFA (TOTP + backup codes), SSO (SAML/OIDC for Enterprise), org membership, invite flows. Runs on our infrastructure — no third party holds user credentials. |
+| Auth             | Better Auth              | Self-hosted, open-source (MIT). Sessions, MFA (TOTP + backup codes), SSO (SAML/OIDC), org membership, invite flows. Runs on our infrastructure — no third party holds user credentials. |
 | ORM              | Drizzle ORM              | TypeScript-first, SQL-close, fast. No magic — queries are readable      |
 | Job queue        | BullMQ + Redis           | Scheduled announcements, reminder fire-and-retry, ack polling, AI jobs. Dead-letter queues and per-platform rate limiting built in |
 | Payments         | `PaymentProvider` interface (Flutterwave first) | ChannelOps owns seats, renewals and credits; the provider only takes payments (ADR 0021) |
@@ -7418,7 +7418,7 @@ Settings → Security → SSO
   Org Owner can force SSO-only (disable email/password login).
 ```
 
-**SCIM provisioning (Scale+):**
+**SCIM provisioning (every plan):**
 
 SCIM automates member lifecycle from the IdP:
 - New hire in Okta → ChannelOps account created automatically
@@ -7714,7 +7714,7 @@ CREATE INDEX audit_log_actor_idx ON audit_log (actor_id, created_at DESC);
 - [ ] Branded Viber Service Account
 - [ ] Managed branded Telegram bot (no BotFather)
 - [ ] Custom email sender domain + full DMARC for Enterprise
-- [ ] SSO (SAML / Okta) + SCIM provisioning (Scale+)
+- [ ] SSO (SAML / Okta) + SCIM provisioning (every plan)
 - [ ] Audit log compliance export
 - [ ] White-label (custom domain)
 - [ ] Pre-built status page connectors (Datadog, New Relic)
@@ -8535,7 +8535,7 @@ Password:      [ ••••••••••••••           ]
 "Continue with Google" is available from Phase 1. Most corporate accounts use a
 Google account and do not want to create a new password. "Continue with Microsoft"
 was removed from the sign-in and sign-up screens on 2026-12-21 at the owner's
-request; Microsoft Entra single sign-on for Enterprise (above) is separate and stays.
+request; Microsoft Entra single sign-on (above) is separate and stays.
 
 **Personal email soft prompt:**
 
