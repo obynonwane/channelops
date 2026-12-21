@@ -13,3 +13,4 @@ Units:
 - [DEV-099 Shared channels](DEV-099-shared-channels/): Slack Connect channels and chats that two customers share (#383)
 - [DEV-105 Welcome tour](DEV-105-welcome-tour/): a first sign-in welcome and guided tour, replayable from Help (#393)
 - [DEV-114 Audiences](DEV-114-audiences/): name groups of channels, send to some or all, remind only those who got it (#411)
+- [DEV-129 Space scoping](DEV-129-space-scoping/): replies, analytics, audiences, templates, webhooks, endpoint monitors and the email sender per Space (#445)
