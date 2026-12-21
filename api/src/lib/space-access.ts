@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import type { Context } from 'hono';
+import type { HonoEnv } from '../hono-types.js';
 import { getSpace, getSpaceMember, listUserSpaceIds } from '../repositories/spaces.js';
 import type { Db } from '../db/index.js';
 
@@ -94,6 +96,12 @@ export async function canSendInAnySpace(db: Db, userId: string, orgRole: string 
 
 export type Caller = { orgId: string; userId: string; orgRole: string | null | undefined };
 
+export const callerOf = (c: Context<HonoEnv>): Caller => ({
+  orgId: c.get('orgId'),
+  userId: c.get('userId'),
+  orgRole: c.get('orgRole'),
+});
+
 /** The Spaces a person may see. `null` means all of them, and also things that sit in no Space (Org Owners and Org Admins). */
 export type SpaceScope = { spaceIds: string[] } | null;
 
@@ -109,7 +117,10 @@ export async function canSeeSpace(db: Db, caller: Caller, spaceId: string): Prom
  * found", never "forbidden"). Without one: every Space the caller belongs to, or everything for an Org Owner or Admin.
  */
 export async function resolveSpaceScope(db: Db, caller: Caller, spaceId?: string): Promise<SpaceScope | undefined> {
-  if (spaceId) return (await canSeeSpace(db, caller, spaceId)) ? { spaceIds: [spaceId] } : undefined;
+  if (spaceId) {
+    const known = z.string().uuid().safeParse(spaceId).success && (await canSeeSpace(db, caller, spaceId));
+    return known ? { spaceIds: [spaceId] } : undefined;
+  }
   if (isOrgAdmin(caller.orgRole)) return null;
   return { spaceIds: (await listUserSpaceIds(db, caller.userId)).map((m) => m.spaceId) };
 }

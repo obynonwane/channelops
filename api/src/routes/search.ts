@@ -5,7 +5,7 @@ import { getDb } from '../database.js';
 import { orgContext } from '../middleware/org-context.js';
 import type { HonoEnv } from '../hono-types.js';
 import { searchOrg } from '../repositories/search.js';
-import { resolveSpaceScope } from '../lib/space-access.js';
+import { callerOf, resolveSpaceScope } from '../lib/space-access.js';
 export const searchRoute = new Hono<HonoEnv>();
 searchRoute.use(orgContext);
 

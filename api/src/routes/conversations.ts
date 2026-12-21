@@ -1,5 +1,5 @@
 import { AiCreditsError, withAiCredits } from '../services/ai-credits.js';
-import { Hono, type Context } from 'hono';
+import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import Anthropic from '@anthropic-ai/sdk';
@@ -9,7 +9,7 @@ import { getOrg } from '../repositories/orgs.js';
 import { orgContext } from '../middleware/org-context.js';
 import { dispatchReply } from '../services/reply-dispatcher.js';
 import { assertCanSend, sendFailure } from '../services/can-send.js';
-import { resolveSpaceScope, type Caller } from '../lib/space-access.js';
+import { callerOf, resolveSpaceScope, type Caller } from '../lib/space-access.js';
 import type { HonoEnv } from '../hono-types.js';
 import { aiMaxTokens, aiModel } from '../lib/ai-models.js';
 
@@ -28,12 +28,6 @@ async function visibleConversation(db: ReturnType<typeof getDb>, caller: Caller,
   const scope = await resolveSpaceScope(db, caller);
   return scope === undefined ? undefined : getConversation(db, caller.orgId, id, scope);
 }
-
-const callerOf = (c: Context<HonoEnv>): Caller => ({
-  orgId: c.get('orgId'),
-  userId: c.get('userId'),
-  orgRole: c.get('orgRole'),
-});
 
 const patchSchema = z.object({
   status: z.enum(['open', 'resolved', 'snoozed']).optional(),
