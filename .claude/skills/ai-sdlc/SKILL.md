@@ -1,6 +1,6 @@
 ---
 name: ai-sdlc
-description: Drive a multi-PR piece of ChannelOps product work through six stages (Plan, Design, Build, Test, Deploy, Maintain), producing intent.md, spec.md, plan.md and review.md in docs/work/DEV-NNN-slug/. Use when the user wants to start a feature or rewrite ("start work on", "new intent", "write the spec for", "plan this", "what's next for <slug>", "review PR"), when an incident or finding must become work, or when it is unclear which stage a task is in. Skip for a small change that fits one PR.
+description: Drive a multi-PR piece of ChannelOps product work through six stages (Plan, Design, Build, Test, Deploy, Maintain), producing intent.md, spec.md and plan.md in docs/work/DEV-NNN-slug/. Use when the user wants to start a feature or rewrite ("start work on", "new intent", "write the spec for", "plan this", "what's next for <slug>", "review PR"), when an incident or finding must become work, or when it is unclear which stage a task is in. Skip for a small change that fits one PR.
 ---
 
 # AI-native SDLC for ChannelOps
@@ -10,7 +10,7 @@ bottleneck; the human-speed steps around it are. Each stage commits an artifact 
 together they are the audit trail.
 
 ```
-intent.md -> spec.md (+ ADR) -> plan.md -> diff + tests -> PR + review.md -> incident/drift -> intent.md
+intent.md -> spec.md (+ ADR) -> plan.md -> diff + tests -> PR + review comment -> incident/drift -> intent.md
 ```
 
 Governance that never changes:
@@ -56,7 +56,6 @@ docs/work/DEV-NNN-<slug>/     one folder per unit; NNN is the backlog issue's DE
   intent.md                   Stage 1. Template: templates/intent.md
   spec.md                     Stage 2. Template: templates/spec.md
   plan.md                     Stage 3. Template: templates/plan.md
-  review.md                   Stage 5. Template: templates/review.md. Append-only, one section per PR.
   notes/                      research, trial output, test and review output
 docs/adr/NNNN-<slug>.md       the ADR, only when the unit makes or changes a decision
 ```
@@ -145,7 +144,7 @@ Implementing:
 - For every app touched: `npm run typecheck` and `npm test` (admin has typecheck only). Paste the real
   output into the PR, not a claim.
 - Never run api tests against a hosted or production database; use a throwaway local Postgres.
-- A page changed: run it and check the golden path in a browser, light and dark mode.
+- A page is new or its layout changed: run it and check the golden path in a browser (light mode; the app has no dark theme). A copy or wiring change that component tests cover needs no browser check; say so in the PR.
 - A migration added: apply it up, down and up again on an empty database.
 - For every app touched: `npm run lint` (its `--max-warnings` ceiling must not rise; a change that removes warnings lowers it) and, in
   api, worker, web and admin, `npm run duplicates`. Nesting over 4 and more than 5 parameters are errors; function length, cognitive
@@ -162,8 +161,8 @@ Implementing:
 - Open the PR with a link to the work folder, the plan's human summary, test output, the Deviations log if
   non-empty, and any process tweaks.
 - Report Important findings first and cap nits, as `REVIEW.md` says.
-- Record the review in `review.md`: one H2 per PR with the range, a findings table, and a disposition per
-  finding (fix, accept, later). Address findings on the same branch and re-run Stage 4.
+- Record the review once, as the PR comment headed `## /code-review` (findings table, a disposition per
+  finding: fix, accept, later). There is no `review.md`. Address findings on the same branch and re-run Stage 4.
 - Merge your own PR only when every check is green, the review is recorded and the PR asks the owner nothing; otherwise the owner decides. Never use `--admin`.
 - A release tag or a fleet rollout needs explicit owner approval recorded in the PR or the plan.
 - Set plan `status: done` in the final commit, so the merge makes it true.

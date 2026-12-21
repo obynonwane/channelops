@@ -18,7 +18,7 @@ Refs #
 - [ ] API tests were NOT run against a hosted or production database
 - [ ] New route, service or sender has a test file
 - [ ] If this is a bug fix: the failing test is its own commit, before the fix (and the failing run is shown below)
-- [ ] If I changed a page: checked in a browser, light and dark mode
+- [ ] If I added or re-laid-out a page: checked in a browser (light mode). Copy or wiring changes covered by component tests: no browser check, say so
 - [ ] If I added a migration: it has a working DOWN and replays on an empty database
 
 ## Release impact

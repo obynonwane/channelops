@@ -91,7 +91,7 @@ python3 tools/ci/check-env-example.py api worker web admin   # every variable th
   users and organisations in whatever `DATABASE_URL` points to. Use a throwaway local Postgres.
   CI does this safely: the `api` job runs the tests against a throwaway Postgres container that exists only for
   that job (see `.github/workflows/ci.yml`).
-- If you changed a page, run it and check the golden path in a browser, in light and dark mode.
+- If you added a page or changed its layout, run it and check the golden path in a browser (light mode). A copy or wiring change covered by component tests needs no browser check.
 - If you added a migration, it needs a working DOWN, and it must replay on an empty database.
 
 ## What CI checks

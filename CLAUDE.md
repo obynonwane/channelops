@@ -384,10 +384,12 @@ CI, or in a throwaway local Postgres from the root `docker-compose.yml`). The te
 is not localhost, a loopback address or a container service name, unless `ALLOW_REMOTE_TEST_DB=1` is set on purpose.
 
 ### 6. UI changes (web only)
-If any page or component changed:
+If any page or component changed, the component tests must cover it. If a page is new or its layout changed:
 - Start `cd web && npm run dev`
 - Open the page in the browser and verify the golden path works
 - Check for visual regressions on adjacent pages
+
+A copy or wiring change that component tests cover needs no browser check; say so in the PR.
 - The app screens (`web/src/app/(app)`) are light-only, with no dark theme, so check light mode (the landing page's dark scenes and the shadcn `dark:` classes in `components/ui` are not part of this rule), and use the CSS variables from `globals.css` (no hardcoded `rgba`, no undefined variables, no dark-theme Tailwind colours such as `text-slate-300` on a light page). Check dark mode again only once a dark theme exists
 
 ### 7. Commit
