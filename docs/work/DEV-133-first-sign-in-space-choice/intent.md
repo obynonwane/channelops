@@ -23,7 +23,7 @@ A new person is put straight into the default Space. Nothing tells them what a S
 - The person must choose one. There is no "decide later" link. They do not get into the app until they belong to a Space.
 - The choice is made once. A marker on the person's account (not on the browser) records it, so a second device or browser does not ask again.
 - Everyone who signs in today is marked as having chosen, so nobody is interrupted when this ships.
-- Every member of a Space can see who else is in it and each person's role (Space Admin, Operator, Drafter, Viewer), so people know whom to ask for more rights. A person who is not in a Space sees its admins and its member count, not the full list.
+- Every member of a Space can see who else is in it and each person's role (Space Admin, Operator, Drafter, Viewer), so people know whom to ask for more rights. A person who is not in a Space can also see its members and their roles (names and roles, not email addresses), so they can tell whether the Space is the right one for them.
 - When the person cannot join any Space and cannot create one, the page offers "Ask to join" on every Space, so nobody is left without a way forward.
 - The page is designed with care: calm, spacious, clear, and in the product's own palette and type (warm off-white, burnt orange accent, Fraunces headings, Inter text). Each Space is a clean card, the explanation is one short line, and it works on a phone.
 - The welcome tour starts after the choice, in the chosen Space, and gains a short step about Spaces.
@@ -37,7 +37,7 @@ A new person is put straight into the default Space. Nothing tells them what a S
 ## Constraints
 - Plain language: "Space" everywhere, no jargon, with the standard one-line meaning.
 - Today a Space is either open to join (the person joins as a read-only viewer until an admin gives a sender role) or by invitation. This unit adds the "ask to join" request for the second kind.
-- A request is for one person and one Space at a time, and cannot be repeated while one is waiting.
+- A request is for one person and one Space at a time. Only one can be waiting; sending it again re-notifies the admins instead of adding a second.
 - Creating a Space is limited by `canCreateSpace`: org owners and admins, and operators and Space Admins of any Space. A person with no Space and no such role cannot create one.
 - App screens are light-only and use the CSS variables in `globals.css`. The page's design is part of acceptance, not polish for later: the owner asked for a very beautiful, clean, elegant page.
 - A migration needs UP and DOWN, a backfill, and must replay on an empty database. The api and web release together.
@@ -51,10 +51,14 @@ Resolved by the owner on 2026-12-21:
 - [x] Choose first, then the welcome tour in the chosen Space.
 - [x] Members of a Space can see the roles of the Space's members.
 
+Also resolved by the owner on 2026-12-21:
+- [x] Space Admins and org owners and admins decide a join request. An approved person gets the viewer role, and admins are told by an in-app notice and an email.
+- [x] A request never expires. The person can send it again (which tells the admins again) in case it was missed, and can withdraw it.
+- [x] A person who is not in a Space can see all its members and their roles.
+
 Still to settle in the spec:
-- [ ] Who may decide a join request (Space Admins and org owners and admins), what role an approved person gets (default viewer), and how admins are told (in-app notice and email). Owner: owner, at the spec.
-- [ ] How long a request waits before it expires, and whether a person may withdraw it. Owner: owner, at the spec.
-- [ ] What a person who is not in a Space may see about it (name, description, member count, admins' names; not the full list). Owner: owner, at the spec.
+- [ ] How often a request may be sent again (suggested: once a day, so an admin is not flooded). Owner: owner, at the spec.
+- [ ] Whether a non-member sees member email addresses (suggested: names and roles only). Owner: owner, at the spec.
 
 ## Acceptance
 - A new person who signs up, or is invited, sees "Choose your Space" before any other page and cannot reach the dashboard until they have a Space.
