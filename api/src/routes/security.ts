@@ -5,6 +5,7 @@ import { randomBytes, createHash } from 'crypto';
 import { resolveTxt } from 'node:dns/promises';
 import { getDb, getOwnerDb } from '../database.js';
 import { getOrg, setMfaRequired, setSsoOnly } from '../repositories/orgs.js';
+import { requireEnterprise } from '../services/plan-access.js';
 import { createScimToken, deleteScimToken, listScimTokens } from '../repositories/scim-tokens.js';
 import {
   deleteSsoConfig,
@@ -62,6 +63,24 @@ securityRoute.patch('/mfa-enforcement', zValidator('json', mfaEnforcementSchema)
 /** The DNS record that proves the organisation owns the email domain it routes SAML sign-ins for. */
 function domainVerification(orgId: string, domain: string, verified: boolean) {
   return { domain, host: `_channelops.${domain}`, value: `channelops-verify-sso=${orgId}`, verified };
+}
+
+/** Why this person may not set up SSO for the organisation, or null when they may: owners and admins, on Enterprise. */
+async function ssoSetupRefusal(
+  db: ReturnType<typeof getDb>,
+  orgId: string,
+  userId: string,
+): Promise<{ error: string; status: 402 | 403 } | null> {
+  const user = await getUserOrgRole(db, userId, orgId);
+  if (!user?.orgRole || !['org_owner', 'org_admin'].includes(user.orgRole)) {
+    return { error: 'Only org owners and admins can configure SSO', status: 403 };
+  }
+  try {
+    await requireEnterprise(db, orgId, 'sso');
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : 'Single sign-on is not on your plan', status: 402 };
+  }
+  return null;
 }
 
 // GET /api/security/sso
@@ -132,10 +151,8 @@ securityRoute.put('/sso', zValidator('json', ssoConfigSchema), async (c) => {
   const body = c.req.valid('json');
   const db = getDb();
 
-  const user = await getUserOrgRole(db, c.get('userId'), orgId);
-  if (!user?.orgRole || !['org_owner', 'org_admin'].includes(user.orgRole)) {
-    return c.json({ error: 'Only org owners and admins can configure SSO' }, 403);
-  }
+  const refusal = await ssoSetupRefusal(db, orgId, c.get('userId'));
+  if (refusal) return c.json({ error: refusal.error }, refusal.status);
 
   // If metadata URL provided, fetch and parse it
   let resolvedEntityId = body.idpEntityId;
@@ -192,10 +209,8 @@ securityRoute.post('/sso/verify-domain', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
 
-  const user = await getUserOrgRole(db, c.get('userId'), orgId);
-  if (!user?.orgRole || !['org_owner', 'org_admin'].includes(user.orgRole)) {
-    return c.json({ error: 'Only org owners and admins can configure SSO' }, 403);
-  }
+  const refusal = await ssoSetupRefusal(db, orgId, c.get('userId'));
+  if (refusal) return c.json({ error: refusal.error }, refusal.status);
   const config = await getSsoConfig(db, orgId);
   if (!config?.emailDomain) return c.json({ error: 'Set an email domain for SSO first' }, 400);
 

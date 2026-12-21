@@ -25,9 +25,10 @@ vi.mock('../auth.js', () => ({
     }),
   }),
 }));
+const getOrgPlan = vi.fn();
 vi.mock('../repositories/plan-limits.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  getOrgPlan: vi.fn().mockResolvedValue('enterprise'),
+  getOrgPlan,
 }));
 vi.mock('../services/allowance.js', () => ({ startSeatAllowance }));
 vi.mock('../database.js', () => ({
@@ -70,6 +71,7 @@ beforeEach(() => {
     },
   }));
   ssoFindFirst.mockResolvedValue(config);
+  getOrgPlan.mockResolvedValue('enterprise');
   validatePostResponseAsync.mockResolvedValue({ profile: { nameID: 'dana@acme.com', displayName: 'Dana' } });
 });
 

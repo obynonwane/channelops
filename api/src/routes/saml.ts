@@ -6,9 +6,11 @@
  * GET  /api/auth/saml/metadata/:orgId   — SP metadata XML (public)
  */
 
+import { createHmac } from 'node:crypto';
 import { Hono } from 'hono';
 import { SAML, type Profile } from '@node-saml/node-saml';
 import { getDb } from '../database.js';
+import { getOrgPlan } from '../repositories/plan-limits.js';
 import { createAuthSession, createAuthUser } from '../repositories/auth-accounts.js';
 import { findSsoConfigByEmailDomainAcrossOrgs, getSsoConfig } from '../repositories/sso-configs.js';
 import type { SsoConfigRow } from '../repositories/sso-configs.js';
@@ -35,6 +37,22 @@ function getSaml(orgId: string, config: SsoConfigRow): SAML {
   });
 }
 
+/** Set-Cookie value for a Better Auth session: the name, signing and attributes Better Auth itself uses. */
+async function signedSessionCookie(auth: ReturnType<typeof getAuth>, token: string, expiresAt: Date): Promise<string> {
+  const ctx = await auth.$context;
+  const { name, attributes } = ctx.authCookies.sessionToken;
+  const sameSite = attributes.sameSite ?? 'lax';
+  const signature = createHmac('sha256', ctx.secret).update(token).digest('base64');
+  return [
+    `${name}=${encodeURIComponent(`${token}.${signature}`)}`,
+    `Path=${attributes.path ?? '/'}`,
+    'HttpOnly',
+    `Expires=${expiresAt.toUTCString()}`,
+    `SameSite=${sameSite.charAt(0).toUpperCase()}${sameSite.slice(1).toLowerCase()}`,
+    ...(attributes.secure ? ['Secure'] : []),
+  ].join('; ');
+}
+
 // GET /api/auth/saml/discover?email=user@company.com — find org SSO by email domain
 samlRoute.get('/discover', async (c) => {
   const email = c.req.query('email') ?? '';
@@ -44,8 +62,19 @@ samlRoute.get('/discover', async (c) => {
   const db = getDb();
   const config = await findSsoConfigByEmailDomainAcrossOrgs(db, domain);
 
-  if (!config?.idpSsoUrl || !config.idpCertificate || !config.emailDomainVerified) {
-    return c.json({ error: 'No SSO configured for this domain' }, 404);
+  if (
+    !config?.idpSsoUrl ||
+    !config.idpCertificate ||
+    !config.emailDomainVerified ||
+    (await getOrgPlan(db, config.orgId)) !== 'enterprise'
+  ) {
+    return c.json(
+      {
+        error:
+          'Single sign-on is not set up for this email domain. Ask your admin to set it up, or go back and sign in with your email and password.',
+      },
+      404,
+    );
   }
 
   return c.json({ orgId: config.orgId, loginUrl: `/api/auth/saml/login/${config.orgId}` });
@@ -187,10 +216,7 @@ samlRoute.post('/callback/:orgId', async (c) => {
     return c.redirect(`${APP_URL}/sign-in?error=saml_session_failed`);
   }
 
-  // Set session cookie and redirect to app
-  const isSecure = BASE_URL.startsWith('https');
-  const cookieValue = `better-auth.session_token=${sessionToken}; Path=/; HttpOnly; ${isSecure ? 'Secure; SameSite=None' : 'SameSite=Lax'}; Expires=${expiresAt.toUTCString()}`;
-
+  const cookieValue = await signedSessionCookie(auth, sessionToken, expiresAt);
   c.header('Set-Cookie', cookieValue);
   return c.redirect(`${APP_URL}/dashboard`, 302);
 });

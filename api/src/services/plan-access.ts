@@ -1,10 +1,11 @@
 import type { Db } from '../db/index.js';
 import { getOrgPlan } from '../repositories/plan-limits.js';
 
-export type EnterpriseFeature = 'custom_domain';
+export type EnterpriseFeature = 'custom_domain' | 'sso';
 
 const LABELS: Record<EnterpriseFeature, string> = {
   custom_domain: 'A custom domain',
+  sso: 'Single sign-on',
 };
 
 /** Throws a plain-English error unless the organisation is on the Enterprise plan. */
