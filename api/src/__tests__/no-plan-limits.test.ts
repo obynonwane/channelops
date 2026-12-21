@@ -135,7 +135,7 @@ describe('review fixes', () => {
     const { orgFromEmail } = await import('../lib/org-url.js');
     vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('EMAIL_FROM', 'noreply@shared.test');
-    const org = { slug: 'acme', plan: 'seat' };
+    const org = { slug: 'acme', plan: 'seat', emailDomain: null, emailDomainVerified: false };
     expect(orgFromEmail(org)).toBe('noreply@shared.test');
     vi.unstubAllEnvs();
   });
