@@ -40,6 +40,7 @@ import { retryDelivery, type RetryOutcome } from '../services/delivery-retry.js'
 import { retrySmsDeliveries } from '../services/sms-retry.js';
 import { READ_ONLY_MESSAGE, readOnlyMessage, sendFailure } from '../services/can-send.js';
 import { canApproveInSpace, canDraftInSpace, canOperateSpace } from '../lib/space-access.js';
+import { applyRecipientChoice } from '../services/announcement-recipients.js';
 import { getUserContact } from '../repositories/users.js';
 import type { HonoEnv } from '../hono-types.js';
 import { aiMaxTokens, aiModel } from '../lib/ai-models.js';
@@ -159,6 +160,9 @@ const updateSchema = z.object({
   emailSubject: z.string().max(200).nullable().optional(),
   requestAck: z.boolean().optional(),
   ackDeadlineAt: z.string().datetime().nullable().optional(),
+  audienceMode: z.enum(['all', 'audiences', 'channels']).optional(),
+  audienceIds: z.array(z.string().uuid()).max(500).optional(),
+  channelIds: z.array(z.string().uuid()).max(5000).optional(),
 });
 
 // Update draft fields before submitting. Auto-saves a version when source changes.
@@ -175,6 +179,9 @@ announcementsRoute.patch('/:id', zValidator('json', updateSchema), async (c) => 
     return c.json({ error: 'Can only update draft announcements' }, 400);
   }
   if (!(await canDraftInSpace(db, userId, c.get('orgRole'), announcement.spaceId))) return c.json(NOT_DRAFTER, 403);
+
+  const refused = await applyRecipientChoice(db, orgId, announcement, body);
+  if (refused) return c.json({ error: refused }, 400);
 
   await recordMessageChange(db, { orgId, userId, announcement, ...body });
 

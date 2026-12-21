@@ -340,6 +340,7 @@ export const announcements = pgTable(
     urgent: boolean('urgent').notNull().default(false),
     escalationTimeoutHours: integer('escalation_timeout_hours'),
     escalationAction: text('escalation_action').default('expire'), // 'expire' | 'auto_approve' | 'escalate'
+    audienceMode: text('audience_mode').notNull().default('all'),
     requestAck: boolean('request_ack').notNull().default(false),
     ackDeadlineAt: timestamp('ack_deadline_at', { withTimezone: true }),
     maxAckFollowUps: integer('max_ack_follow_ups').notNull().default(3),
@@ -359,6 +360,38 @@ export const announcements = pgTable(
 );
 
 // One row per platform per announcement — rendered once, fanned out to all channels
+export const announcementAudiences = pgTable(
+  'announcement_audiences',
+  {
+    announcementId: uuid('announcement_id')
+      .notNull()
+      .references(() => announcements.id, { onDelete: 'cascade' }),
+    audienceId: uuid('audience_id')
+      .notNull()
+      .references(() => audiences.id, { onDelete: 'cascade' }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.announcementId, t.audienceId] }),
+    index('announcement_audiences_audience_idx').on(t.audienceId),
+  ],
+);
+
+export const announcementChannels = pgTable(
+  'announcement_channels',
+  {
+    announcementId: uuid('announcement_id')
+      .notNull()
+      .references(() => announcements.id, { onDelete: 'cascade' }),
+    channelId: uuid('channel_id')
+      .notNull()
+      .references(() => channels.id, { onDelete: 'cascade' }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.announcementId, t.channelId] }),
+    index('announcement_channels_channel_idx').on(t.channelId),
+  ],
+);
+
 export const variants = pgTable(
   'variants',
   {

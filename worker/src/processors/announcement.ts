@@ -3,6 +3,7 @@
  * Reads variants from DB, fans out to channels, updates delivery_log.
  */
 
+import { channelsToSendTo } from '../lib/announcement-recipients.js';
 import { eq, and, isNull, sql } from 'drizzle-orm';
 import {
   createDb,
@@ -189,7 +190,18 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
     ),
   });
 
-  const filteredChannels = targetChannels.filter((ch) => channelIds.includes(ch.id));
+  const storedRows =
+    env === 'live'
+      ? await db
+          .select({ channelId: deliveryLog.channelId })
+          .from(deliveryLog)
+          .where(eq(deliveryLog.announcementId, announcementId))
+      : [];
+  const filteredChannels = channelsToSendTo(
+    targetChannels.filter((ch) => channelIds.includes(ch.id)),
+    env,
+    storedRows.map((r) => r.channelId),
+  );
 
   // Local-time scheduling: fan out to per-channel delayed jobs instead of sending now.
   if (announcement.localTimeSend && env === 'live') {
