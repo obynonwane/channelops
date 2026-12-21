@@ -38,6 +38,16 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
           /* non-fatal — let them through if check fails */
         }
 
+        try {
+          const me = await auth.me();
+          if (me.spaceChosen === false && pathname !== '/choose-space') {
+            router.replace('/choose-space');
+            return;
+          }
+        } catch {
+          /* non-fatal: never lock someone out because this check failed */
+        }
+
         setReady(true);
       })
       .catch(() => {

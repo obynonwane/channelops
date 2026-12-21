@@ -18,6 +18,17 @@ export function recordRecentSpace(id: string) {
   }
 }
 
+export const ACTIVE_SPACE_KEY = 'channelops_active_space';
+
+export function rememberActiveSpace(id: string) {
+  try {
+    localStorage.setItem(ACTIVE_SPACE_KEY, id);
+  } catch {
+    /* storage unavailable */
+  }
+  recordRecentSpace(id);
+}
+
 export function recentFirst<T extends { id: string }>(spaces: T[]): T[] {
   const order = read();
   const rank = (id: string) => {

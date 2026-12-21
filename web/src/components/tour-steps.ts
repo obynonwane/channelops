@@ -34,6 +34,12 @@ export const TOUR_STEPS: TourStep[] = [
     body: 'Replies from your partners come back here.',
   },
   {
+    id: 'spaces',
+    target: 'spaces',
+    title: 'Spaces',
+    body: 'Move between your Spaces and see who is in each.',
+  },
+  {
     id: 'checklist',
     target: 'checklist',
     title: 'Your first steps',

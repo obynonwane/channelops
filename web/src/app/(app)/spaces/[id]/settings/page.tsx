@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
+import { JoinRequestsList } from '../../../../../components/JoinRequestsList';
 import { auth, spaces as api, type Space, type SpaceMember, type SpaceRole } from '../../../../../lib/api';
 
 const ROLES: { value: SpaceRole; label: string }[] = [
@@ -241,6 +242,8 @@ export default function SpaceSettingsPage() {
               </div>
             )}
           </div>
+
+          <JoinRequestsList spaceId={id} onDecided={() => void loadPeople()} />
 
           <div style={card}>
             <p style={heading}>Members</p>

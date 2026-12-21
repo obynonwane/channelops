@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { SpaceSwitcher } from './SpaceSwitcher';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { useJoinRequests } from '../lib/use-join-request-count';
 import type { ReactNode } from 'react';
 import { auth, onboarding } from '../lib/api';
 import { START_TOUR_EVENT } from './tour-steps';
@@ -210,7 +211,29 @@ const TOUR_TARGETS: Record<string, string> = {
   '/channels': 'channels',
   '/announcements': 'announcements',
   '/conversations': 'conversations',
+  '/spaces': 'spaces',
 };
+
+function WaitingBadge() {
+  const waiting = useJoinRequests().length;
+  if (waiting === 0) return null;
+  return (
+    <span
+      aria-label={`${waiting} waiting to join`}
+      style={{
+        marginLeft: 'auto',
+        background: 'var(--color-brand)',
+        color: 'var(--color-surface)',
+        borderRadius: 999,
+        fontSize: 11,
+        fontWeight: 600,
+        padding: '1px 7px',
+      }}
+    >
+      {waiting}
+    </span>
+  );
+}
 
 function NavLink({ item, onClose }: { item: NavItem; onClose?: () => void }) {
   const pathname = usePathname();
@@ -226,6 +249,7 @@ function NavLink({ item, onClose }: { item: NavItem; onClose?: () => void }) {
     >
       {item.icon}
       {item.label}
+      {item.href === '/spaces' && <WaitingBadge />}
     </Link>
   );
 }

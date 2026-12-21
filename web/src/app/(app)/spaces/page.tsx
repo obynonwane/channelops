@@ -9,6 +9,7 @@ import { matchesSpace } from '../../../lib/recent-spaces';
 import { canCreateSpace } from '../../../lib/space-permissions';
 import { useSpace } from '../../../contexts/SpaceContext';
 import { PageContainer } from '../../../components/PageContainer';
+import { JoinRequestsBanner } from '../../../components/JoinRequestsBanner';
 
 type DirectorySpace = Space & { isMember: boolean };
 
@@ -304,6 +305,7 @@ export default function SpacesDirectoryPage() {
         A Space keeps one team's channels, messages and members apart from another's. Join the ones relevant to your
         work.
       </p>
+      <JoinRequestsBanner />
 
       <Suspense fallback={null}>
         <OpenFormWhenAsked onOpen={openForm} />
