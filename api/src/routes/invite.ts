@@ -49,16 +49,16 @@ const acceptSchema = z
     name: z.string().trim().max(200).optional(),
     password: z.string().min(8),
   })
-  .transform(({ firstName, lastName, name, password }) => ({
-    name: name || `${firstName ?? ''} ${lastName ?? ''}`.trim(),
-    password,
-  }))
+  .transform(({ firstName = '', lastName = '', name = '', password }) => {
+    const joined = `${firstName} ${lastName}`.trim();
+    return { firstName, lastName, name: joined || name, password };
+  })
   .refine((body) => body.name.length > 0, { path: ['name'], message: 'Enter your name' });
 
 // POST /api/invite/:token/accept — create account + join org
 inviteRoute.post('/:token/accept', zValidator('json', acceptSchema), async (c) => {
   const token = c.req.param('token');
-  const { name, password } = c.req.valid('json');
+  const { name, firstName, lastName, password } = c.req.valid('json');
   const db = getDb();
 
   const result = await getInviteByToken(db, token);
@@ -99,7 +99,7 @@ inviteRoute.post('/:token/accept', zValidator('json', acceptSchema), async (c) =
     const auth = getAuth();
     try {
       await auth.api.signUpEmail({
-        body: { name, email: invite.email, password },
+        body: { name, firstName, lastName, email: invite.email, password },
       });
     } catch (err) {
       return c.json({ error: String(err) }, 400);
@@ -116,6 +116,8 @@ inviteRoute.post('/:token/accept', zValidator('json', acceptSchema), async (c) =
       id: userId,
       email: invite.email,
       name,
+      firstName,
+      lastName,
       orgId: invite.orgId,
       orgRole: invite.orgRole ?? null,
     });

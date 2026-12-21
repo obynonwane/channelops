@@ -139,7 +139,7 @@ export async function findAuthUserByEmailAcrossOrgs(db: Db, email: string) {
 
 export async function createAppUser(
   db: Db,
-  data: Pick<typeof users.$inferInsert, 'id' | 'email' | 'name' | 'orgId' | 'orgRole'>,
+  data: Pick<typeof users.$inferInsert, 'id' | 'email' | 'name' | 'firstName' | 'lastName' | 'orgId' | 'orgRole'>,
 ) {
   await db.insert(users).values(data);
 }
