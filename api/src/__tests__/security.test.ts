@@ -80,6 +80,7 @@ beforeAll(async () => {
   const db = getDb();
   const appUser = await db.query.users.findFirst({ where: eq(users.id, createdUserId) });
   createdOrgId = appUser?.orgId ?? '';
+  await db.update(orgs).set({ plan: 'enterprise' }).where(eq(orgs.id, createdOrgId));
 });
 
 afterAll(async () => {

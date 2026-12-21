@@ -59,6 +59,7 @@ beforeAll(async () => {
   cookie = `better-auth.session_token=${(res.headers.get('set-cookie') ?? '').match(/better-auth\.session_token=([^;,\s]+)/)?.[1] ?? ''}`;
   const db = getDb();
   orgId = (await db.query.users.findFirst({ where: eq(users.id, userId) }))!.orgId!;
+  await db.update(orgs).set({ plan: 'enterprise' }).where(eq(orgs.id, orgId));
   const [rival] = await db
     .insert(orgs)
     .values({ name: `Rival ${suffix}`, slug: `sso-rival-${suffix}` })

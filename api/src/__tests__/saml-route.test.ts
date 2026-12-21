@@ -15,7 +15,20 @@ vi.mock('@node-saml/node-saml', () => ({
     getAuthorizeUrlAsync = getAuthorizeUrlAsync;
   },
 }));
-vi.mock('../auth.js', () => ({ getAuth: () => ({}) }));
+vi.mock('../auth.js', () => ({
+  getAuth: () => ({
+    $context: Promise.resolve({
+      secret: 'test-secret',
+      authCookies: {
+        sessionToken: { name: 'better-auth.session_token', attributes: { httpOnly: true, sameSite: 'lax', path: '/' } },
+      },
+    }),
+  }),
+}));
+vi.mock('../repositories/plan-limits.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  getOrgPlan: vi.fn().mockResolvedValue('enterprise'),
+}));
 vi.mock('../services/allowance.js', () => ({ startSeatAllowance }));
 vi.mock('../database.js', () => ({
   getDb: () => ({
