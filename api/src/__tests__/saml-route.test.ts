@@ -15,7 +15,16 @@ vi.mock('@node-saml/node-saml', () => ({
     getAuthorizeUrlAsync = getAuthorizeUrlAsync;
   },
 }));
-vi.mock('../auth.js', () => ({ getAuth: () => ({}) }));
+vi.mock('../auth.js', () => ({
+  getAuth: () => ({
+    $context: Promise.resolve({
+      secret: 'test-secret',
+      authCookies: {
+        sessionToken: { name: 'better-auth.session_token', attributes: { httpOnly: true, sameSite: 'lax', path: '/' } },
+      },
+    }),
+  }),
+}));
 vi.mock('../services/allowance.js', () => ({ startSeatAllowance }));
 vi.mock('../database.js', () => ({
   getDb: () => ({
@@ -64,7 +73,9 @@ describe('discover, metadata and login', () => {
   it('finds the organisation for an email domain that has SSO set up', async () => {
     expect((await samlRoute.request('/discover?email=nobody')).status).toBe(400);
     ssoFindFirst.mockResolvedValueOnce(undefined);
-    expect((await samlRoute.request('/discover?email=a@nowhere.com')).status).toBe(404);
+    const none = await samlRoute.request('/discover?email=a@nowhere.com');
+    expect(none.status).toBe(404);
+    expect(((await none.json()) as { error: string }).error).toContain('Ask your admin');
     expect(await (await samlRoute.request('/discover?email=Dana@Acme.com')).json()).toEqual({
       orgId: 'org-1',
       loginUrl: '/api/auth/saml/login/org-1',
