@@ -13,11 +13,8 @@ import { DISCONNECT_FAILED, selfHostedDisconnectNotice, viberDisconnectNotice } 
 import { NewSecretButton, NewSecretModal, SelfHostedChatModal } from './self-hosted-chat-modal';
 import { useSpace } from '../../../../contexts/SpaceContext';
 import DiscordSyncModal from '../../../../components/DiscordSyncModal';
+import WhatsAppConnectForm from './whatsapp-connect-form';
 import AudiencePicker from '../../../../components/AudiencePicker';
-
-async function connectWhatsApp(accountSid: string, authToken: string): Promise<void> {
-  await connectors.whatsapp.connect({ accountSid, authToken });
-}
 
 const API_URL = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
 
@@ -212,11 +209,7 @@ export default function IntegrationsPage() {
 
   // WhatsApp setup modal
   const [waModal, setWaModal] = useState(false);
-  const [waSid, setWaSid] = useState('');
-  const [waToken, setWaToken] = useState('');
   const [waStep, setWaStep] = useState(0);
-  const [waConnecting, setWaConnecting] = useState(false);
-  const [waError, setWaError] = useState('');
 
   const refreshConnections = useCallback(() => {
     connectors.slack
@@ -2140,72 +2133,7 @@ export default function IntegrationsPage() {
               </>
             )}
 
-            {waStep === 1 && (
-              <>
-                <p className="text-slate-600 text-sm mb-5">
-                  WhatsApp Business API via Twilio. You&apos;ll need a Twilio account with WhatsApp enabled.
-                </p>
-                <div className="space-y-4">
-                  <div>
-                    <label className="block text-xs font-medium text-slate-600 mb-1.5">Twilio Account SID</label>
-                    <input
-                      type="text"
-                      value={waSid}
-                      onChange={(e) => setWaSid(e.target.value)}
-                      placeholder="ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-                      className={inputCls}
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-slate-600 mb-1.5">Twilio Auth Token</label>
-                    <input
-                      type="password"
-                      value={waToken}
-                      onChange={(e) => setWaToken(e.target.value)}
-                      placeholder="••••••••••••••••••••"
-                      className={inputCls}
-                    />
-                  </div>
-                  <div
-                    className="rounded-lg px-3 py-2.5 text-xs text-slate-600"
-                    style={{ background: 'var(--color-surface-subtle)', border: '1px solid var(--color-border)' }}
-                  >
-                    <p className="font-medium text-slate-700 mb-1">Virtual WhatsApp number included</p>
-                    <p>
-                      We'll provision a dedicated WhatsApp number via Twilio for $2/mo. Your partners will see your
-                      organisation name, not "ChannelOps".
-                    </p>
-                  </div>
-                  {waError && <p className="text-red-600 text-sm">{waError}</p>}
-                  <div className="flex gap-3 pt-2">
-                    <button
-                      onClick={() => setWaStep(0)}
-                      className="flex-1 py-2 rounded-lg text-sm text-slate-600 border border-slate-300 hover:bg-slate-100 hover:text-slate-900 transition-colors"
-                    >
-                      ← Back
-                    </button>
-                    <button
-                      onClick={async () => {
-                        setWaConnecting(true);
-                        setWaError('');
-                        try {
-                          await connectWhatsApp(waSid, waToken);
-                          setWaStep(2);
-                        } catch (err) {
-                          setWaError(err instanceof Error ? err.message : 'Connection failed');
-                        } finally {
-                          setWaConnecting(false);
-                        }
-                      }}
-                      disabled={waConnecting || !waSid || !waToken}
-                      className="flex-1 primary-btn py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-50"
-                    >
-                      {waConnecting ? 'Connecting…' : 'Next →'}
-                    </button>
-                  </div>
-                </div>
-              </>
-            )}
+            {waStep === 1 && <WhatsAppConnectForm onBack={() => setWaStep(0)} onConnected={() => setWaStep(2)} />}
 
             {waStep === 2 && (
               <>

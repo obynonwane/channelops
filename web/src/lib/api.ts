@@ -343,7 +343,7 @@ export const connectors = {
       }),
   },
   whatsapp: {
-    connect: (body: { accountSid: string; authToken: string }) =>
+    connect: (body: { phoneNumberId: string; accessToken: string; phoneNumber: string; audiences: string[] }) =>
       req<{ connectionId: string; webhookUrl: string }>('/api/connectors/whatsapp/connect', {
         method: 'POST',
         body: JSON.stringify(body),

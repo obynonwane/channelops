@@ -1,15 +1,17 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
 
-const connect = vi.fn();
-vi.mock('../lib/api', () => ({
-  connectors: { whatsapp: { connect: (...a: unknown[]) => connect(...a) } },
-  audiences: { list: vi.fn().mockResolvedValue({ audiences: [] }) },
-}));
+const { connect, list } = vi.hoisted(() => ({ connect: vi.fn(), list: vi.fn() }));
+vi.mock('../lib/api', () => ({ connectors: { whatsapp: { connect } }, audiences: { list } }));
 
-import WhatsAppConnectForm from '../components/WhatsAppConnectForm';
+import WhatsAppConnectForm from '../app/(app)/settings/integrations/whatsapp-connect-form';
 
-beforeEach(() => connect.mockReset());
+beforeEach(() => {
+  connect.mockReset();
+  list.mockReset();
+  list.mockResolvedValue({ audiences: [] });
+});
+afterEach(cleanup);
 
 function fill() {
   fireEvent.change(screen.getByLabelText('Phone number ID'), { target: { value: '1234567890' } });
