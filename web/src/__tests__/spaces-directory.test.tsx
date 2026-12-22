@@ -53,12 +53,13 @@ beforeEach(() => {
 });
 
 describe('Spaces directory', () => {
-  it('offers Join only on a Space that is open to join, and says the others are by invitation', async () => {
+  it('offers Join only on a Space that is open to join, and Ask to join on the others', async () => {
     me.mockResolvedValue({ orgRole: null });
     render(<SpacesDirectoryPage />);
     await screen.findByText('Open space');
     expect(screen.getAllByRole('button', { name: 'Join' })).toHaveLength(1);
-    expect(screen.getByText(/By invitation/i)).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Ask to join' })).toHaveLength(1);
+    expect(screen.queryByText(/By invitation/i)).toBeNull();
   });
 
   it('lets the Org Owner join any Space', async () => {
