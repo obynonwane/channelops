@@ -6,8 +6,15 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { announcements, orgEmailDomains } from '../db/index.js';
-import { addTestMember, removeTestOrg, signUpTestOrg, type TestMember, type TestOrg } from './helpers/test-org.js';
+import { announcements, audiences, orgEmailDomains } from '../db/index.js';
+import {
+  addTestMember,
+  removeTestOrg,
+  signUpTestOrg,
+  testAudienceId,
+  type TestMember,
+  type TestOrg,
+} from './helpers/test-org.js';
 
 let org: TestOrg;
 let other: TestOrg;
@@ -40,6 +47,7 @@ beforeAll(async () => {
 afterAll(async () => {
   const db = getDb();
   await db.delete(announcements).where(eq(announcements.orgId, org.orgId));
+  await db.delete(audiences).where(eq(audiences.orgId, org.orgId));
   await db.delete(orgEmailDomains).where(eq(orgEmailDomains.orgId, org.orgId));
   await db.delete(orgEmailDomains).where(eq(orgEmailDomains.orgId, other.orgId));
   await viewer.remove();
@@ -85,6 +93,18 @@ describe('updating a draft', () => {
     expect(res.status).toBe(400);
     const saved = await getDb().query.announcements.findFirst({ where: eq(announcements.id, id) });
     expect(saved?.emailDomainId).toBeNull();
+  });
+
+  it('saves nothing when the email sender is refused, recipients included', async () => {
+    const id = await newDraft();
+    const res = await org.call('PATCH', `/api/announcements/${id}`, {
+      audienceMode: 'audiences',
+      audienceIds: [await testAudienceId(org.orgId, 'Draft update')],
+      emailDomainId: foreignDomain,
+    });
+    expect(res.status).toBe(400);
+    const saved = await getDb().query.announcements.findFirst({ where: eq(announcements.id, id) });
+    expect(saved?.audienceMode).toBe('all');
   });
 
   it('refuses a person who cannot draft in the Space', async () => {
