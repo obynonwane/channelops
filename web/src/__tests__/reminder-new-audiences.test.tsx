@@ -7,7 +7,10 @@ const h = vi.hoisted(() => ({
   create: vi.fn(),
   recipients: vi.fn(),
   get: vi.fn(),
-  channelsList: vi.fn(),
+  summary: vi.fn(),
+  pick: vi.fn(),
+  recent: vi.fn(),
+  onePerAudience: vi.fn(),
   spacesList: vi.fn(),
 }));
 
@@ -18,7 +21,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('../lib/api', () => ({
   reminders: { create: h.create },
   announcements: { recipients: h.recipients, get: h.get },
-  channels: { list: h.channelsList },
+  channels: { summary: h.summary, pick: h.pick, recent: h.recent, onePerAudience: h.onePerAudience },
   spaces: { list: h.spacesList },
 }));
 
@@ -47,7 +50,16 @@ beforeEach(() => {
   );
   h.search = '';
   h.spacesList.mockResolvedValue({ spaces: [{ id: 's1', name: 'Default' }] });
-  h.channelsList.mockResolvedValue({ channels: [alpha, beta] });
+  h.summary.mockResolvedValue({
+    total: 2,
+    platforms: ['slack'],
+    audiences: [
+      { id: 'v', name: 'Validators', channelCount: 1 },
+      { id: 'e', name: 'Exchanges', channelCount: 1 },
+    ],
+  });
+  h.pick.mockResolvedValue({ channels: [], total: 0, nextCursor: null });
+  h.recent.mockResolvedValue({ channels: [] });
   h.create.mockResolvedValue({ reminder: { id: 'r1' } });
 });
 afterEach(cleanup);
@@ -84,7 +96,7 @@ describe('new reminder page', () => {
     await fillAndSubmit();
     fireEvent.click(await screen.findByRole('radio', { name: 'Specific channels' }));
     expect(screen.queryByRole('checkbox', { name: 'beta' })).toBeNull();
-    fireEvent.click(screen.getAllByRole('checkbox', { name: 'alpha' })[0]!);
+    fireEvent.click((await screen.findAllByRole('checkbox', { name: 'alpha' }))[0]!);
     fireEvent.click(screen.getByRole('button', { name: /create reminder/i }));
     await waitFor(() => expect(h.create).toHaveBeenCalled());
     const body = h.create.mock.calls[0]![0];

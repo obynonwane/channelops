@@ -1,6 +1,7 @@
 import { and, asc, eq, gt, gte, ilike, inArray, or, sql, desc } from 'drizzle-orm';
 import {
   announcements,
+  audiences,
   channelAudiences,
   channelSpaceAssignments,
   channels,
@@ -120,7 +121,20 @@ export async function summariseChannels(db: Db, orgId: string, spaceId: string, 
     .where(inSpace(orgId, spaceId, env))
     .groupBy(channels.platform)
     .orderBy(asc(channels.platform));
-  return { total: rows.reduce((sum, r) => sum + r.n, 0), platforms: rows.map((r) => r.platform) };
+  const audienceRows = await db
+    .select({ id: audiences.id, name: audiences.name, channelCount: sql<number>`count(*)::int` })
+    .from(channelSpaceAssignments)
+    .innerJoin(channels, eq(channelSpaceAssignments.channelId, channels.id))
+    .innerJoin(channelAudiences, eq(channelAudiences.channelId, channels.id))
+    .innerJoin(audiences, and(eq(audiences.id, channelAudiences.audienceId), eq(audiences.orgId, orgId)))
+    .where(inSpace(orgId, spaceId, env))
+    .groupBy(audiences.id, audiences.name)
+    .orderBy(asc(sql`lower(${audiences.name})`));
+  return {
+    total: rows.reduce((sum, r) => sum + r.n, 0),
+    platforms: rows.map((r) => r.platform),
+    audiences: audienceRows,
+  };
 }
 
 /** Channels this Space sent to since `since`, the most recent send first, one row per channel. */

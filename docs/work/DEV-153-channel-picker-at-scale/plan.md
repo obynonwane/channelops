@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: in-progress
+status: done
 spec: ./spec.md
 intent: ./intent.md
 author: Claude (for the owner)
@@ -89,3 +89,6 @@ PR 2 (web and docs)
 
 - PR 1: the one-from-each-audience rule lives in `api/src/services/channel-picker.ts` (not `services/audiences.ts`), next to the other picker reads. Its tests, and the cursor tests, are in `api/src/__tests__/channel-picker.test.ts` instead of a separate `channel-picker-service.test.ts`, because they need the database through the route.
 - PR 1: the paging cursor holds the database-lowered name (`sortName`), and an unreadable cursor answers 400.
+- PR 2: `GET /api/channels/summary` also returns the Space's audiences with channel counts (`audiences: [{id, name, channelCount}]`), so "Audiences" mode and the Audience filter need no full channel list. Failing api test committed first.
+- PR 2: compose treats a Space with only test channels as having channels (a second summary call with `env=test` when the live count is 0), as before. The "channels elsewhere" hint still lists the organisation's channels, only when the Space has none.
+- PR 2: the 3,000-channel browser check: first page 40 ms, search 110 ms on the API; no trigram index needed.

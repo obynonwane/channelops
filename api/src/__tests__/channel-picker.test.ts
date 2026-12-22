@@ -225,9 +225,16 @@ describe('the summary', () => {
   it('gives the live count and the platforms of a Space', async () => {
     const res = await org.call('GET', `/api/channels/summary?spaceId=${org.spaceId}`);
     expect(res.status).toBe(200);
-    const body = (await res.json()) as { total: number; platforms: string[] };
+    const body = (await res.json()) as {
+      total: number;
+      platforms: string[];
+      audiences: { id: string; name: string; channelCount: number }[];
+    };
     expect(body.total).toBeGreaterThan(30);
     expect(body.platforms).toEqual(expect.arrayContaining(['slack', 'telegram', 'discord']));
+    const named = Object.fromEntries(body.audiences.map((a) => [a.name, a.channelCount]));
+    expect(named['Exchanges']).toBe(2);
+    expect(named['Validators']).toBeGreaterThan(named['Exchanges'] ?? 0);
     expect((await other.call('GET', `/api/channels/summary?spaceId=${org.spaceId}`)).status).toBe(404);
   });
 });

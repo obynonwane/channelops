@@ -15120,7 +15120,14 @@ has at least one; a channel can have several. Audiences belong to the organisati
 
 - **Adding a channel** (Slack, Telegram, Discord, WhatsApp, Teams, and the rest) asks for at least one audience.
 - **Sending** an announcement asks "Send to": Everyone (all live channels in the Space), Audiences, or Specific channels.
-  "One from each audience" picks one channel per audience.
+  "One from each audience" picks one channel per audience, the server preferring a channel that covers several.
+- **Specific channels works at any size.** It is one list: each channel once, with its platform and audiences beside it.
+  A Space with 8 channels or fewer shows the plain list. A larger one adds a search (by channel name, workspace or
+  platform, 250 ms after typing stops), an Audience and a Platform filter, and "Show more" (50 at a time, with "Showing 50
+  of 1,240"). A picked row above the list shows every pick as a chip with a remove button, the count ("12 picked") and
+  "Clear all", and keeps picks that a search no longer lists. "Recently used" offers the 8 channels this Space sent to in
+  the last 30 days. There is no "select everything that matches". The reads are `GET /api/channels/pick`, `summary`,
+  `recent` and `one-per-audience`, all answering "not found" for a Space the person cannot see (ADR 0028).
 - **Fixed at approval.** The channels are decided when the announcement is approved and stored as its delivery rows.
   The worker sends to exactly those. A channel added to an audience later does not receive a scheduled send.
 - **Preview** is built only for the platforms of the chosen channels. Nothing chosen: "Choose who this goes to."

@@ -142,7 +142,7 @@ export default function NewAnnouncementPage() {
   const [spaceId, setSpaceId] = useState('');
   const [spaceList, setSpaceList] = useState<Space[]>([]);
   const [announcementId, setAnnouncementId] = useState('');
-  const [liveChannels, setLiveChannels] = useState<Channel[]>([]);
+  const [liveChannelCount, setLiveChannelCount] = useState(0);
   const [sendTo, setSendTo] = useState<SendTo>({ mode: 'all', audienceIds: [], channelIds: [] });
   const [recipients, setRecipients] = useState<AnnouncementRecipients | null>(null);
   const [variants, setVariants] = useState<Variant[]>([]);
@@ -262,14 +262,17 @@ export default function NewAnnouncementPage() {
     let stale = false;
     setSendTo({ mode: 'all', audienceIds: [], channelIds: [] });
     setChannelsLoading(true);
+    setLiveChannelCount(0);
+    setConnectedPlatforms([]);
     setSpaceHasChannel(null);
     setChannelsElsewhere(false);
     channelsApi
-      .list(spaceId)
-      .then((r) => {
+      .summary(spaceId)
+      .then(async (live) => {
+        const hasTest = live.total === 0 && (await channelsApi.summary(spaceId, 'test')).total > 0;
         if (stale) return;
-        setSpaceHasChannel(r.channels.length > 0);
-        if (r.channels.length === 0) {
+        setSpaceHasChannel(live.total > 0 || hasTest);
+        if (live.total === 0 && !hasTest) {
           channelsApi
             .list()
             .then((all) => {
@@ -277,12 +280,10 @@ export default function NewAnnouncementPage() {
             })
             .catch(() => {});
         }
-        const live = r.channels.filter((c) => c.env === 'live');
-        const unique = [...new Set(live.map((c) => c.platform))];
-        setLiveChannels(live);
-        setConnectedPlatforms(unique);
-        setPreviewPlatform((prev) => (unique.includes(prev) ? prev : (unique[0] ?? prev)));
-        if (unique.includes('email')) {
+        setLiveChannelCount(live.total);
+        setConnectedPlatforms(live.platforms);
+        setPreviewPlatform((prev) => (live.platforms.includes(prev) ? prev : (live.platforms[0] ?? prev)));
+        if (live.platforms.includes('email')) {
           emailDomainsApi
             .list()
             .then((d) => setOrgDomains(d.domains))
@@ -1831,10 +1832,10 @@ export default function NewAnnouncementPage() {
               </div>
             )}
 
-            {liveChannels.length > 0 && (
+            {liveChannelCount > 0 && (
               <div style={{ marginBottom: 20 }}>
                 <p style={{ margin: '0 0 8px', fontSize: 13, fontWeight: 600, color: 'var(--color-text)' }}>Send to</p>
-                <SendToPicker channels={liveChannels} value={sendTo} onChange={setSendTo} />
+                <SendToPicker spaceId={spaceId} value={sendTo} onChange={setSendTo} />
               </div>
             )}
 

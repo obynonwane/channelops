@@ -5,18 +5,36 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import {
   announcements as announcementsApi,
   reminders as remindersApi,
-  channels as channelsApi,
   spaces as spacesApi,
   type Space,
-  type Channel,
+  type PickChannel,
 } from '../../../../lib/api';
 import SendToPicker, { type SendTo } from '../../../../components/SendToPicker';
+
+type RecipientPickerProps = {
+  announcementId: string;
+  channelList: PickChannel[] | null;
+  listFailed: boolean;
+  spaceId: string;
+  value: SendTo;
+  onChange: (next: SendTo) => void;
+};
+
+function RecipientPicker({ announcementId, channelList, listFailed, spaceId, value, onChange }: RecipientPickerProps) {
+  if (announcementId) {
+    return (
+      channelList && <SendToPicker channels={channelList} value={value} onChange={onChange} allowEveryone={false} />
+    );
+  }
+  return spaceId && <SendToPicker spaceId={spaceId} value={value} onChange={onChange} allowEveryone={false} />;
+}
 
 export default function NewReminderPage() {
   const router = useRouter();
   const announcementId = useSearchParams().get('announcementId') ?? '';
   const [spaceList, setSpaceList] = useState<Space[]>([]);
-  const [channelList, setChannelList] = useState<Pick<Channel, 'id' | 'name' | 'platform' | 'audiences'>[]>([]);
+  const [channelList, setChannelList] = useState<PickChannel[] | null>(null);
+  const [listFailed, setListFailed] = useState(false);
   const [spaceId, setSpaceId] = useState('');
   const [title, setTitle] = useState('');
   const [message, setMessage] = useState('');
@@ -47,12 +65,12 @@ export default function NewReminderPage() {
   }, [announcementId]);
 
   useEffect(() => {
-    if (!spaceId) return;
-    const load = announcementId
-      ? announcementsApi.recipients(announcementId).then((r) => r.channels)
-      : channelsApi.list(spaceId).then((r) => r.channels.filter((c) => c.env === 'live'));
-    load.then(setChannelList).catch(() => {});
-  }, [spaceId, announcementId]);
+    if (!announcementId) return;
+    announcementsApi
+      .recipients(announcementId)
+      .then((r) => setChannelList(r.channels))
+      .catch(() => setListFailed(true));
+  }, [announcementId]);
 
   const chosen = target.audienceIds.length + target.channelIds.length;
 
@@ -178,7 +196,14 @@ export default function NewReminderPage() {
 
         <div>
           <label className="block text-sm font-medium mb-2">Send the reminder to</label>
-          <SendToPicker channels={channelList} value={target} onChange={setTarget} allowEveryone={false} />
+          <RecipientPicker
+            announcementId={announcementId}
+            channelList={channelList}
+            listFailed={listFailed}
+            spaceId={spaceId}
+            value={target}
+            onChange={setTarget}
+          />
         </div>
 
         {error && <p className="text-red-600 text-sm bg-red-50 px-4 py-2 rounded-lg">{error}</p>}

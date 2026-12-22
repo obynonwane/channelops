@@ -1,50 +1,26 @@
 'use client';
 
-import type { Channel } from '../lib/api';
-
-type PickableChannel = Pick<Channel, 'id' | 'name' | 'platform' | 'audiences'>;
+import { useCallback, useState } from 'react';
+import type { PickChannel } from '../lib/api';
+import ChannelSearch from './send-to/ChannelSearch';
+import PickedRow from './send-to/PickedRow';
+import RecentRow from './send-to/RecentRow';
+import { useChannelSource, type ChannelSource, type PickedChannel, type StaticChannel } from './send-to/sources';
 
 export type SendTo = { mode: 'all' | 'audiences' | 'channels'; audienceIds: string[]; channelIds: string[] };
 
 type Props = {
-  channels: PickableChannel[];
   value: SendTo;
   onChange: (next: SendTo) => void;
   allowEveryone?: boolean;
+  /** Channels of this Space are searched on the server. */
+  spaceId?: string;
+  /** A ready-made list, searched in the browser. Used instead of `spaceId` when given. */
+  channels?: StaticChannel[];
 };
-
-type AudienceOption = { id: string; name: string; channels: PickableChannel[] };
-
-function audienceOptions(channels: PickableChannel[]): AudienceOption[] {
-  const byId = new Map<string, AudienceOption>();
-  for (const channel of channels) {
-    for (const a of channel.audiences ?? []) {
-      const entry = byId.get(a.id) ?? { id: a.id, name: a.name, channels: [] };
-      entry.channels.push(channel);
-      byId.set(a.id, entry);
-    }
-  }
-  return [...byId.values()].sort((x, y) => x.name.localeCompare(y.name));
-}
 
 const toggle = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
-/** One channel for each audience, preferring a channel that covers several audiences at once. */
-function oneFromEach(options: AudienceOption[]): string[] {
-  const covered = new Set<string>();
-  const picked: string[] = [];
-  for (const option of options) {
-    if (covered.has(option.id)) continue;
-    const best = option.channels.reduce((a, b) => {
-      const gain = (c: PickableChannel) => (c.audiences ?? []).filter((x) => !covered.has(x.id)).length;
-      return gain(b) > gain(a) ? b : a;
-    });
-    picked.push(best.id);
-    for (const a of best.audiences ?? []) covered.add(a.id);
-  }
-  return picked;
-}
 
 const MODES: { mode: SendTo['mode']; label: string }[] = [
   { mode: 'all', label: 'Everyone' },
@@ -61,14 +37,62 @@ function Check({ label, checked, onChange }: { label: string; checked: boolean; 
   );
 }
 
-export default function SendToPicker({ channels, value, onChange, allowEveryone = true }: Props) {
-  const options = audienceOptions(channels);
+function loadStatus(source: ChannelSource | null, failed: boolean, retry: () => void) {
+  if (!source && failed) {
+    return (
+      <p className="text-sm text-slate-600">
+        Could not load channels.{' '}
+        <button type="button" className="underline" onClick={retry}>
+          Try again
+        </button>
+      </p>
+    );
+  }
+  if (!source) return <p className="text-sm text-slate-500">Loading channels…</p>;
+  if (source.summary.total === 0) {
+    return <p className="text-sm text-slate-500">There are no channels in this Space yet.</p>;
+  }
+  return null;
+}
+
+export default function SendToPicker({ value, onChange, allowEveryone = true, spaceId, channels }: Props) {
+  const { source, failed, retry } = useChannelSource(spaceId, channels);
+  const [chooseFailed, setChooseFailed] = useState(false);
+  const [known, setKnown] = useState<Record<string, PickedChannel>>({});
   const modes = allowEveryone ? MODES : MODES.filter((m) => m.mode !== 'all');
   const set = (patch: Partial<SendTo>) => onChange({ ...value, ...patch });
 
-  if (channels.length === 0) {
-    return <p className="text-sm text-slate-500">There are no channels in this Space yet.</p>;
-  }
+  const remember = useCallback((list: PickedChannel[]) => {
+    setKnown((old) => {
+      const next = { ...old };
+      for (const c of list) next[c.id] = { id: c.id, name: c.name, ...(c.platform && { platform: c.platform }) };
+      return next;
+    });
+  }, []);
+  const toggleChannel = (c: PickChannel) => {
+    remember([c]);
+    set({ channelIds: toggle(value.channelIds, c.id) });
+  };
+  const pickRecent = (c: PickedChannel) => {
+    remember([c]);
+    set({ channelIds: [...value.channelIds, c.id] });
+  };
+  const useOneFromEach = async () => {
+    if (!source) return;
+    setChooseFailed(false);
+    try {
+      const chosen = await source.oneFromEach();
+      remember(chosen);
+      set({ channelIds: chosen.map((c) => c.id) });
+    } catch {
+      setChooseFailed(true);
+    }
+  };
+
+  const status = loadStatus(source, failed, retry);
+  if (status || !source) return status;
+
+  const picked = value.channelIds.map((id) => known[id] ?? { id, name: 'Channel' });
 
   return (
     <div className="space-y-3 text-sm">
@@ -89,10 +113,10 @@ export default function SendToPicker({ channels, value, onChange, allowEveryone 
 
       {value.mode === 'audiences' && (
         <div>
-          {options.map((o) => (
+          {source.summary.audiences.map((o) => (
             <Check
               key={o.id}
-              label={`${o.name} (${plural(o.channels.length, 'channel', 'channels')})`}
+              label={`${o.name} (${plural(o.channelCount, 'channel', 'channels')})`}
               checked={value.audienceIds.includes(o.id)}
               onChange={() => set({ audienceIds: toggle(value.audienceIds, o.id) })}
             />
@@ -102,26 +126,23 @@ export default function SendToPicker({ channels, value, onChange, allowEveryone 
 
       {value.mode === 'channels' && (
         <div className="space-y-3">
-          <button
-            type="button"
-            className="text-xs rounded-lg px-3 py-1.5 border border-slate-300 hover:bg-slate-50"
-            onClick={() => set({ channelIds: oneFromEach(options) })}
-          >
-            One from each audience
-          </button>
-          {options.map((o) => (
-            <div key={o.id}>
-              <p className="text-xs font-semibold text-slate-600 mb-1">{o.name}</p>
-              {o.channels.map((c) => (
-                <Check
-                  key={c.id}
-                  label={c.name}
-                  checked={value.channelIds.includes(c.id)}
-                  onChange={() => set({ channelIds: toggle(value.channelIds, c.id) })}
-                />
-              ))}
-            </div>
-          ))}
+          <PickedRow
+            picked={picked}
+            onRemove={(id) => set({ channelIds: value.channelIds.filter((x) => x !== id) })}
+            onClear={() => set({ channelIds: [] })}
+          />
+          <RecentRow source={source} pickedIds={value.channelIds} onPick={pickRecent} />
+          {source.summary.audiences.length > 0 && (
+            <button
+              type="button"
+              className="text-xs rounded-lg px-3 py-1.5 border border-slate-300 hover:bg-slate-50"
+              onClick={useOneFromEach}
+            >
+              One from each audience
+            </button>
+          )}
+          {chooseFailed && <p className="text-xs text-slate-600">Could not choose channels. Try again.</p>}
+          <ChannelSearch source={source} pickedIds={value.channelIds} onToggle={toggleChannel} onSeen={remember} />
         </div>
       )}
     </div>
