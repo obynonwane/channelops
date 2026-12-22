@@ -16,13 +16,16 @@ export class TwoFactorResetError extends Error {
 export async function resetTwoFactor(
   db: Db,
   authDb: Db,
-  input: { orgId: string; actorId: string; targetUserId: string },
+  input: { orgId: string; actorId: string; actorRole: string | null; targetUserId: string },
 ): Promise<void> {
   if (input.targetUserId === input.actorId) {
     throw new TwoFactorResetError('You cannot reset your own two-factor sign-in here.', 403);
   }
   const target = await getUserOrgRole(db, input.targetUserId, input.orgId);
   if (!target) throw new TwoFactorResetError('That person is not in your team.', 404);
+  if (target.orgRole === 'org_owner' && input.actorRole !== 'org_owner') {
+    throw new TwoFactorResetError('Only the owner can reset the owner.', 403);
+  }
   await resetTwoFactorRows(authDb, input.targetUserId);
   await logActivity(db, {
     orgId: input.orgId,

@@ -7,7 +7,7 @@ import type { HonoEnv } from '../hono-types.js';
 import { RequestFailed, runAsOrg, tenantRlsEnabled } from '../lib/tenant-db.js';
 import { mfaSetupRequired } from '../repositories/two-factor.js';
 
-const OPEN_WITHOUT_TWO_FACTOR = /^\/api\/(me|auth\/.*|security\/two-factor\/.*)$/;
+const OPEN_WITHOUT_TWO_FACTOR = /^\/api\/(me|auth\/.*|security\/two-factor\/.*|security\/mfa-enforcement)\/?$/;
 
 async function needsTwoFactorSetup(path: string, userId: string, orgId: string): Promise<boolean> {
   return !OPEN_WITHOUT_TWO_FACTOR.test(path) && (await mfaSetupRequired(getDb(), userId, orgId));

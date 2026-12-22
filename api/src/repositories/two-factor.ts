@@ -32,7 +32,9 @@ export async function usesPasswordSignIn(db: Db, userId: string): Promise<boolea
 }
 
 export async function resetTwoFactorRows(db: Db, userId: string): Promise<void> {
-  await db.delete(baTwoFactor).where(eq(baTwoFactor.userId, userId));
-  await db.update(baUser).set({ twoFactorEnabled: false }).where(eq(baUser.id, userId));
-  await db.delete(baSession).where(eq(baSession.userId, userId));
+  await db.transaction(async (tx) => {
+    await tx.delete(baTwoFactor).where(eq(baTwoFactor.userId, userId));
+    await tx.update(baUser).set({ twoFactorEnabled: false }).where(eq(baUser.id, userId));
+    await tx.delete(baSession).where(eq(baSession.userId, userId));
+  });
 }

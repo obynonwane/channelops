@@ -257,6 +257,7 @@ teamRoute.post('/members/:userId/two-factor/reset', resetAdminsOnly, personParam
     await resetTwoFactor(getDb(), getOwnerDb(), {
       orgId: c.get('orgId'),
       actorId: c.get('userId'),
+      actorRole: c.get('orgRole'),
       targetUserId: c.req.valid('param').userId,
     });
     return c.json({ ok: true });

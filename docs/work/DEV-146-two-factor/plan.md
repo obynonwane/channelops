@@ -58,3 +58,6 @@ PR 2 (web and docs):
 - Manual: step 10.
 
 ## Deviations log
+- 2026-12-22: the repository functions landed in the new `api/src/repositories/two-factor.ts`, not `users.ts` (the sign-in tables are global, like `auth-accounts.ts`), and they are read on `getOwnerDb()` because the tenant role has no grants on them.
+- 2026-12-22: `mfaSetupRequired` always reads `orgs.mfa_required` first, so there is one extra indexed lookup per request, not none when the organisation does not require it. Accepted: one primary-key lookup.
+- 2026-12-22: review findings added: an Org Admin cannot reset the owner; the reset runs in one transaction; the disable guard no longer fails open and applies only to password sign-ins; `/api/security/mfa-enforcement` stays open so a stopped owner can switch the requirement off.

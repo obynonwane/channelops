@@ -95,6 +95,13 @@ describe('switching the requirement on and turning two-factor off', () => {
     expect(await res.json()).toEqual({ message: 'Your organisation requires two-factor sign-in.' });
   });
 
+  it('leaves the requirement switch reachable for an owner who is stopped, so it can be switched off', async () => {
+    await setRequired(true);
+    await setEnabled(org.userId, false);
+    expect((await org.call('GET', '/api/security/mfa-enforcement')).status).toBe(200);
+    expect((await org.call('PATCH', '/api/security/mfa-enforcement', { mfaRequired: false })).status).toBe(200);
+  });
+
   it('answers a backup-code request without two-factor in plain words', async () => {
     const res = await member.call('POST', '/api/security/backup-codes/generate');
     expect(res.status).toBe(400);
