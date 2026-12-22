@@ -303,7 +303,43 @@ export type TelegramChannelSummary = {
   isShared?: boolean;
 };
 
+export type PickChannel = {
+  id: string;
+  name: string;
+  platform: string;
+  workspaceName?: string | null | undefined;
+  audiences: { id: string; name: string }[];
+};
+
+export type PickPage = { channels: PickChannel[]; total: number; nextCursor: string | null };
+
+export type ChannelSummary = {
+  total: number;
+  platforms: string[];
+  audiences: { id: string; name: string; channelCount: number }[];
+};
+
+export type PickParams = { spaceId: string; q?: string; audienceId?: string; platform?: string; cursor?: string };
+
+const query = (params: Record<string, string | undefined>) =>
+  new URLSearchParams(Object.entries(params).filter((e): e is [string, string] => !!e[1])).toString();
+
 export const channels = {
+  pick: ({ spaceId, ...rest }: PickParams) =>
+    req<PickPage>(`/api/channels/pick?${query({ spaceId, env: 'live', ...rest })}`),
+
+  summary: (spaceId: string) => req<ChannelSummary>(`/api/channels/summary?${query({ spaceId, env: 'live' })}`),
+
+  recent: (spaceId: string) =>
+    req<{ channels: { id: string; name: string; platform: string }[] }>(
+      `/api/channels/recent?${query({ spaceId, env: 'live' })}`,
+    ),
+
+  onePerAudience: (spaceId: string) =>
+    req<{ channels: { id: string; name: string }[] }>(
+      `/api/channels/one-per-audience?${query({ spaceId, env: 'live' })}`,
+    ),
+
   list: (spaceId?: string) => req<{ channels: Channel[] }>(`/api/channels${spaceId ? `?spaceId=${spaceId}` : ''}`),
 
   unplaced: () => req<{ channels: Channel[] }>('/api/channels/unplaced'),
