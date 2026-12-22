@@ -173,7 +173,7 @@ export const announcements = {
       method: 'POST',
     }),
 
-  submit: (id: string, opts?: { sendAt?: string }) =>
+  submit: (id: string, opts?: { sendAt?: string; force?: boolean; forApproval?: boolean }) =>
     req<{ status: string }>(`/api/announcements/${id}/submit`, {
       method: 'POST',
       body: JSON.stringify(opts ?? {}),

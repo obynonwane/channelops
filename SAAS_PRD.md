@@ -3148,7 +3148,7 @@ either at any time from Settings → Team.
 
 Space role options in the invite dropdown, with inline descriptions:
 - **Space Admin** — full control, approves sends
-- **Space Operator** — compose and send; cannot manage team
+- **Space Operator** — runs the Space day to day and approves; cannot change settings or remove people
 - **Space Drafter** — write drafts only; Admins approve
 - **Space Viewer** — read-only access
 
@@ -7248,18 +7248,22 @@ Admin in one Space and Viewer in another.
 | ------------------ | -------------- | ------------------------------------------------------------ |
 | **Org Owner**      | Org-wide       | Everything. Billing, org deletion, MFA enforcement, all Spaces. One per org |
 | **Org Admin**      | Org-wide       | Everything except billing. Cross-Space visibility and sends. Create/archive Spaces. Cannot delete org |
-| **Space Admin**    | Their Space(s) | Full control within their Space: create/send/approve announcements, manage Space members and channels, configure approval chain |
-| **Space Operator** | Their Space(s) | Draft, test, send (or submit for approval). View and act on ops alerts: reply to partner, assign, resolve. Manage reminders |
-| **Space Drafter**  | Their Space(s) | Create and edit drafts only. Submit for approval. Cannot test-send or send directly |
+| **Space Admin**    | Their Space(s) | Full control within their Space: create/send/approve announcements, manage Space members and channels, change the Space's settings, configure the approval chain |
+| **Space Operator** | Their Space(s) | Everything a Space Admin can do, including approving other people's announcements, except: change Space settings (name, description, open or closed, email sender, approval rules, people's roles), remove people, archive. Can add people (never as Space Admin), answer requests to join, place channels, send directly or submit for approval by choice (unless a Space Admin turned approval on, then always submit) |
+| **Space Drafter**  | Their Space(s) | Create and edit drafts, submit them for approval when approval is on. Cannot test-send, send directly, approve, change settings, remove people or archive |
 | **Space Viewer**   | Their Space(s) | Read-only: delivery logs, announcement history, ops alerts (view only), ack progress, analytics. Cannot create or send anything |
 
 **Full permission matrix:**
 
 | Permission                        | Org Owner | Org Admin | Space Admin   | Space Operator | Space Drafter | Space Viewer |
 | --------------------------------- | --------- | --------- | ------------- | -------------- | ------------- | ------------ |
-| Create / archive Spaces           | ✓         | ✓         | —             | —              | —             | —            |
+| Create Spaces                     | ✓         | ✓         | —             | —              | —             | —            |
+| Archive Spaces (a Space is archived, never deleted) | ✓ | ✓ | —       | —              | —             | —            |
 | Invite org members                | ✓         | ✓         | —             | —              | —             | —            |
-| Assign members to Spaces          | ✓         | ✓         | ✓ their Space | —              | —             | —            |
+| Assign members to Spaces (never as Space Admin) | ✓ | ✓   | ✓ their Space | ✓ their Space  | —             | —            |
+| Give the Space Admin role, change a person's role, remove a person | ✓ | ✓ | ✓ their Space | —       | —             | —            |
+| Answer a request to join (Space Admin role only by Admins) | ✓ | ✓ | ✓ their Space | ✓ their Space | — | —       |
+| Change a Space's name, description, email sender | ✓ | ✓  | ✓ their Space | —              | —             | —            |
 | Join an open Space (read-only until given a role) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Join any Space, with full rights  | ✓         | —         | —             | —              | —             | —            |
 | Open a Space so members can join  | ✓         | ✓         | ✓ their Space | —              | —             | —            |
@@ -7267,13 +7271,13 @@ Admin in one Space and Viewer in another.
 | Change branding and the email sending domain | ✓ | ✓      | —             | —              | —             | —            |
 | Set the custom (white-label) domain | ✓       | —         | —             | —              | —             | —            |
 | Connect new platform (org-level)  | ✓         | ✓         | —             | —              | —             | —            |
-| Assign connected channel to Space | ✓         | ✓         | ✓ their Space | —              | —             | —            |
+| Assign connected channel to Space (not one another team holds) | ✓ | ✓ | ✓ their Space | ✓ their Space | — | —       |
 | Create announcement               | ✓         | ✓         | ✓             | ✓              | ✓             | —            |
 | Edit own draft                    | ✓         | ✓         | ✓             | ✓              | ✓             | —            |
 | Test send                         | ✓         | ✓         | ✓             | ✓              | —             | —            |
 | Send (approval off)               | ✓         | ✓         | ✓             | ✓              | —             | —            |
-| Submit for approval               | ✓         | ✓         | ✓             | ✓              | ✓             | —            |
-| Approve and send                  | ✓         | ✓         | ✓             | —              | —             | —            |
+| Submit for approval (Operators: by choice when approval is off, required when it is on) | ✓ | ✓ | ✓ | ✓ | ✓ | —  |
+| Approve and send (when approvers are named, only they) | ✓ | ✓ | ✓ | ✓          | —             | —            |
 | Cross-Space send                  | ✓         | ✓         | —             | —              | —             | —            |
 | Reply to partner (ops alert)      | ✓         | ✓         | ✓             | ✓              | —             | —            |
 | View delivery logs                | ✓         | ✓         | ✓             | ✓              | ✓             | ✓            |
@@ -7291,10 +7295,11 @@ role that can send. Anyone may leave a Space at any time. The Org Owner may join
 Space Admin. Only the Org Owner and Org Admins can create, archive or unarchive Spaces. "Space Admin" is a role a person
 is given in a Space; anyone holding it in a Space has the Space Admin rights for that Space only.
 
-**Self-approval rule:** When a Space has approval mode on, even a Space Admin
-cannot approve their own announcements — a second Space Admin (or Org Admin)
-must approve. Prevents rubber-stamp approvals. If only one Space Admin exists,
-the system prompts to add a second before enabling approval mode.
+**Self-approval rule:** When a Space has approval mode on, nobody approves an announcement they wrote unless they can
+also change the approval rules. An Operator cannot approve their own announcement; another person who runs the Space must.
+A Space Admin, an Org Admin or the Org Owner may approve their own, because they could switch approval off, and
+so a one-person team is never stuck. If only one Space Admin exists, the system still prompts to add a second before
+enabling approval mode. When approval mode is off, an Operator may send directly, or choose "Submit for approval".
 
 **Approval mode per Space:**
 
@@ -7302,8 +7307,8 @@ the system prompts to add a second before enabling approval mode.
 Settings → Spaces → Tech Operations → Approval
 
   Approval mode:
-  ● Off  — Space Operators can send directly
-  ○ On   — all sends must be approved by a Space Admin or Org Admin
+  ● Off  — Space Operators can send directly, or submit for approval if they wish
+  ○ On   — all sends must be approved by someone other than the author who runs the Space (Operators, Space Admins, Org Admins, Org Owner), or by the named approvers
 
   If on, approvers: [Alice Chen ✓]  [Bob Lee ✓]  [+ Add approver]
   Fallback (all unavailable): [Escalate to Org Admin]
