@@ -14,7 +14,7 @@ export type LoadedDraft = {
   channels: { id: string; name: string; platform: string }[];
 };
 
-type State = 'none' | 'loading' | 'ready' | 'unavailable';
+type State = 'none' | 'loading' | 'ready' | 'unavailable' | 'failed';
 
 /** Loads the draft named by `draftId` so the compose page can carry on with it. */
 export function useDraftToContinue(draftId: string | null): { state: State; draft?: LoadedDraft } {
@@ -46,7 +46,10 @@ export function useDraftToContinue(draftId: string | null): { state: State; draf
           },
         });
       })
-      .catch(() => !stale && setResult({ state: 'unavailable' }));
+      .catch((err: unknown) => {
+        if (stale) return;
+        setResult({ state: err instanceof Error && err.message === 'Not found' ? 'unavailable' : 'failed' });
+      });
     return () => {
       stale = true;
     };

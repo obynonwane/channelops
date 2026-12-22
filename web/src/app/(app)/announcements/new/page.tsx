@@ -135,6 +135,15 @@ function levenshtein(a: string, b: string): number {
   return dp[m]?.[n] ?? 0;
 }
 
+function fileNameOf(url: string): string {
+  const last = (url.split('?')[0] ?? url).split('/').pop() ?? url;
+  try {
+    return decodeURIComponent(last);
+  } catch {
+    return last;
+  }
+}
+
 export default function NewAnnouncementPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -231,18 +240,18 @@ export default function NewAnnouncementPage() {
   useEffect(() => {
     if (!loadedDraft) return;
     applyDraft(loadedDraft);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- applyDraft only sets state, and the draft is applied once when it loads
   }, [loadedDraft]);
 
   function applyDraft(d: LoadedDraft) {
-    keepRecipientsFor.current = d.spaceId;
-    setTitle(d.title);
-    setSource(d.source);
+    keepRecipientsFor.current = d.spaceId === spaceId ? '' : d.spaceId;
+    setTitle((typed) => typed || d.title);
+    setSource((typed) => typed || d.source);
     setEmailSubject(d.emailSubject);
     setEmailDomainId(d.emailDomainId);
     setAttachments(
       d.attachmentUrls.map((url) => ({
-        name: decodeURIComponent(url.split('/').pop() ?? url),
+        name: fileNameOf(url),
         size: 0,
         type: '',
         url,
@@ -867,6 +876,11 @@ export default function NewAnnouncementPage() {
               <ActiveSpaceLine label="Sending in" />
             </div>
 
+            {continuing.state === 'failed' && (
+              <p style={{ margin: '0 0 16px', fontSize: 13, color: 'var(--color-text-secondary)' }}>
+                Could not open that draft. Reload the page to try again.
+              </p>
+            )}
             {continuing.state === 'unavailable' && (
               <p style={{ margin: '0 0 16px', fontSize: 13, color: 'var(--color-text-secondary)' }}>
                 That draft is no longer available. <Link href="/announcements">Back to announcements</Link>
@@ -899,8 +913,11 @@ export default function NewAnnouncementPage() {
                 </label>
                 <select
                   value={spaceId}
-                  disabled={announcementId !== ''}
-                  onChange={(e) => setSpaceId(e.target.value)}
+                  disabled={draftId !== null}
+                  onChange={(e) => {
+                    setSpaceId(e.target.value);
+                    setAnnouncementId('');
+                  }}
                   style={{
                     padding: '8px 12px',
                     border: '1.5px solid var(--color-border)',

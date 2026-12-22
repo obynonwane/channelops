@@ -88,6 +88,15 @@ describe('loading a draft into the compose page', () => {
   });
 });
 
+describe('a draft that fails to load for another reason', () => {
+  it('says it could not be opened, not that it is gone', async () => {
+    api.get.mockResolvedValue({ announcement: draft });
+    api.recipients.mockRejectedValue(new Error('Network down'));
+    const { result } = renderHook(() => useDraftToContinue('a1'));
+    await waitFor(() => expect(result.current.state).toBe('failed'));
+  });
+});
+
 describe('saving a draft before it is formatted', () => {
   const fields = {
     spaceId: 's1',
