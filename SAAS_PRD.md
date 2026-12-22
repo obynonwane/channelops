@@ -15161,5 +15161,5 @@ effectiveness `score`, so the page makes no request per channel; `GET /api/chann
 and how many are disconnected, for the Dashboard) and Partners (`GET /api/partners` with `spaceId`, `q` over name, contact name and
 contact email, `engagement`; name order; channel counts for the page's partners only) and Segments (`GET /api/personalization/spaces/:spaceId/segments`
 pages; `.../segments/:id/partners` returns one page of matching partner ids plus `count` on the first page, the rules being matched in the
-database). The guard is `api/src/__tests__/list-queries-are-bounded.test.ts`: a repository `list*` function with no limit must be named in
+database) and Reminders (`GET /api/reminders` with `spaceId`, `q` over title, `status`; newest first; the Space rule as for announcements). The guard is `api/src/__tests__/list-queries-are-bounded.test.ts`: a repository `list*` function with no limit must be named in
 `list-queries.allowlist.ts` with a reason.

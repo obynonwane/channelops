@@ -867,9 +867,19 @@ export type ReminderTarget = {
   channel: Channel;
 };
 
+export type ReminderListOptions = {
+  spaceId?: string | undefined;
+  q?: string | undefined;
+  status?: string | undefined;
+  cursor?: string | undefined;
+  limit?: number | undefined;
+};
+
 export const reminders = {
-  list: (spaceId?: string) =>
-    req<{ reminders: ReminderConfig[] }>(`/api/reminders${spaceId ? `?spaceId=${spaceId}` : ''}`),
+  list: (opts: ReminderListOptions = {}) =>
+    req<{ reminders: ReminderConfig[]; nextCursor: string | null; total?: number }>(
+      `/api/reminders${listQueryString(opts)}`,
+    ),
   get: (id: string) => req<{ reminder: ReminderConfig; targets: ReminderTarget[] }>(`/api/reminders/${id}`),
   create: (body: {
     spaceId: string;
