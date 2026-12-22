@@ -16,7 +16,9 @@ import { getUserOrgRole } from '../repositories/users.js';
 import { orgContext } from '../middleware/org-context.js';
 import { getAuth } from '../auth.js';
 import { fetchPublicHttpsText } from '../lib/safe-fetch.js';
-import { joinCertificates, readSigningCertificates } from '../services/saml-certificates.js';
+import { joinCertificates, latestCertificateExpiry, readSigningCertificates } from '../services/saml-certificates.js';
+import { samlIdentifier, samlReplyUrl } from '../services/saml-client.js';
+import { startTestSignIn } from '../services/saml-test-connection.js';
 import type { HonoEnv } from '../hono-types.js';
 
 export const securityRoute = new Hono<HonoEnv>();
@@ -70,10 +72,12 @@ securityRoute.get('/sso', async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
   const config = await getSsoConfig(db, orgId);
-  if (!config) return c.json({ config: null });
+  const serviceProvider = { replyUrl: samlReplyUrl(orgId), identifier: samlIdentifier(orgId) };
+  if (!config) return c.json({ config: null, serviceProvider });
 
   // Never return private key
   return c.json({
+    serviceProvider,
     config: {
       id: config.id,
       provider: config.provider,
@@ -87,10 +91,30 @@ securityRoute.get('/sso', async (c) => {
         : null,
       hasIdpMetadataXml: !!config.idpMetadataXml,
       hasIdpCertificate: !!config.idpCertificate,
+      certificateExpiresAt: latestCertificateExpiry(config.idpCertificate),
+      testedAt: config.ssoTestedAt,
       createdAt: config.createdAt,
       updatedAt: config.updatedAt,
     },
   });
+});
+
+// POST /api/security/sso/test — start a sign-in at the provider that only tests the connection
+securityRoute.post('/sso/test', async (c) => {
+  const orgId = c.get('orgId');
+  const db = getDb();
+  const user = await getUserOrgRole(db, c.get('userId'), orgId);
+  if (!user?.orgRole || !['org_owner', 'org_admin'].includes(user.orgRole)) {
+    return c.json({ error: 'Only org owners and admins can test SSO' }, 403);
+  }
+  const config = await getSsoConfig(db, orgId);
+  if (!config?.idpSsoUrl || !config.idpCertificate) {
+    return c.json({ error: 'Save your identity provider details first.' }, 400);
+  }
+  if (!config.emailDomainVerified) {
+    return c.json({ error: 'Prove you own your email domain first, then run the test.' }, 400);
+  }
+  return c.json({ url: await startTestSignIn(db, orgId, config, c.get('userId')) });
 });
 
 // GET /api/security/sso/sp-metadata — the XML metadata to give to the IdP
@@ -253,6 +277,12 @@ securityRoute.patch('/sso/sso-only', zValidator('json', z.object({ ssoOnly: z.bo
   if (ssoOnly) {
     const config = await getSsoConfig(db, orgId);
     if (!config) return c.json({ error: 'Configure SAML SSO before enabling SSO-only mode' }, 400);
+    if (!config.ssoTestedAt) {
+      return c.json(
+        { error: 'Run Test connection first. SSO only can be turned on once a test sign-in has passed.' },
+        400,
+      );
+    }
   }
 
   await setSsoOnly(db, orgId, ssoOnly);

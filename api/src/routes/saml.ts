@@ -19,7 +19,8 @@ import { randomBytes } from 'crypto';
 import { getAuth } from '../auth.js';
 import { webAppUrl } from '../lib/web-url.js';
 import { createSamlClient, samlIdentifier, samlReplyUrl } from '../services/saml-client.js';
-import { refreshCertificates } from '../services/saml-certificate-refresh.js';
+import { validateReply } from '../services/saml-reply.js';
+import { finishTestSignIn, isTestReply } from '../services/saml-test-connection.js';
 
 export const samlRoute = new Hono();
 
@@ -39,27 +40,6 @@ async function signedSessionCookie(auth: ReturnType<typeof getAuth>, token: stri
     `SameSite=${sameSite.charAt(0).toUpperCase()}${sameSite.slice(1).toLowerCase()}`,
     ...(attributes.secure ? ['Secure'] : []),
   ].join('; ');
-}
-
-const SIGNATURE_FAILURE = /signature/i;
-
-/** Validates a reply. If the signature fails and the provider's metadata address is saved, reads its certificates once more and tries again. */
-async function validateReply(
-  db: ReturnType<typeof getDb>,
-  orgId: string,
-  config: SsoConfigRow,
-  samlResponse: string,
-): Promise<Profile | null> {
-  try {
-    return (await createSamlClient(db, orgId, config).validatePostResponseAsync({ SAMLResponse: samlResponse }))
-      .profile;
-  } catch (err) {
-    if (!(err instanceof Error) || !SIGNATURE_FAILURE.test(err.message)) throw err;
-    const refreshed = await refreshCertificates(db, orgId, config);
-    if (!refreshed) throw err;
-    return (await createSamlClient(db, orgId, refreshed).validatePostResponseAsync({ SAMLResponse: samlResponse }))
-      .profile;
-  }
 }
 
 // GET /api/auth/saml/discover?email=user@company.com — find org SSO by email domain
@@ -128,13 +108,17 @@ samlRoute.post('/callback/:orgId', async (c) => {
     return c.redirect(`${APP_URL}/sign-in?error=saml_not_configured`);
   }
 
+  const body = await c.req.parseBody().catch(() => ({}) as Record<string, unknown>);
+  const samlResponse = body['SAMLResponse'];
+  if (typeof samlResponse === 'string' && (await isTestReply(db, orgId, samlResponse))) {
+    const outcome = await finishTestSignIn(db, orgId, config, samlResponse);
+    return c.redirect(`${APP_URL}/settings/security?sso=${outcome}`);
+  }
+
   let profile: Profile | null = null;
 
   try {
-    const body = await c.req.parseBody();
-    const samlResponse = body['SAMLResponse'];
     if (typeof samlResponse !== 'string') throw new Error('No SAMLResponse in body');
-
     profile = await validateReply(db, orgId, config, samlResponse);
   } catch (err) {
     console.error('[saml] assertion validation failed:', err);
