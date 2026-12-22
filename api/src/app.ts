@@ -11,6 +11,7 @@ import { slackRoute } from './routes/connectors/slack.js';
 import { telegramRoute } from './routes/connectors/telegram.js';
 import { discordRoute } from './routes/connectors/discord.js';
 import { channelsRoute } from './routes/channels.js';
+import { channelPickerRoute } from './routes/channel-picker.js';
 import { audiencesRoute } from './routes/audiences.js';
 import { announcementsRoute } from './routes/announcements.js';
 import { spacesRoute } from './routes/spaces.js';
@@ -535,6 +536,7 @@ app.post('/webhooks/gchat', async (c) => {
 app.route('/api/me', meRoute);
 app.route('/api/spaces', spaceJoinRequestsRoute);
 app.route('/api/spaces', spacesRoute);
+app.route('/api/channels', channelPickerRoute);
 app.route('/api/channels', channelsRoute);
 app.route('/api/audiences', audiencesRoute);
 app.route('/api/announcements', announcementsRoute);
