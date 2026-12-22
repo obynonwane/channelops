@@ -324,24 +324,22 @@ does not change as new adapters are added.
 | **Community**       | Discord                                            | Markdown embeds               | Reaction (requires full bot, not webhook) |
 | **Universal reach** | Email, SMS                                         | HTML / plain text             | Link click / keyword reply                |
 
-A "channel" is platform-agnostic. The channel limit covers all platforms **except email**.
-Email contacts are counted separately and have their own limit per plan.
+A "channel" is platform-agnostic. There is no channel cap. Email contacts are
+counted separately from messaging channels and are not capped either.
 
-Customers on Growth (250 channels + 10,000 email contacts) mix freely:
-30 Slack + 20 WhatsApp + 15 Teams + 10 Telegram = 75 of 250 channels.
-500 email contacts = 500 of 10,000 email limit.
+Customers mix platforms freely:
+30 Slack + 20 WhatsApp + 15 Teams + 10 Telegram = 75 channels. There is no cap on channels
+or email contacts (ADR 0020); the only limits are seats and credits.
 
-**Why email is separate:** A team with 400 email partners would burn through a 250-channel cap
-on email alone, leaving nothing for Slack, Telegram, or WhatsApp. Email contacts and
-messaging channels serve different mental models and scale differently.
+**Why email is counted separately:** Email contacts and messaging channels serve
+different mental models and scale differently.
 
 **Bot identity and branding — set expectations before setup:**
 
-On Starter and Growth, messages arrive from the shared ChannelOps bot identity
+Messages arrive from the shared ChannelOps bot identity
 (`@ChannelOpsBot`, a Twilio number, a shared email subdomain). Most partners quickly
-learn to associate the bot with your organisation. Full branding details per tier
-and per platform are in **§5.5.8** — read that section before committing to a plan
-if bot identity matters to your use case.
+learn to associate the bot with your organisation. Full branding details per platform
+are in **§5.5.8** — read that section before setup if bot identity matters to your use case.
 
 **Variant system** — one rendered payload per platform per announcement:
 
@@ -446,14 +444,13 @@ Customers immediately see the result in their own device/inbox. No extra configu
 
 ---
 
-### 5.0.3 Shared Sender Display Name — Mid-Tier Branding
+### 5.0.3 Shared Sender Display Name
 
-For Starter/Growth/Scale, messages come from the shared ChannelOps bot/number/address.
-The platform username (`@ChannelOpsBot`, a Twilio number) cannot be changed without
-Enterprise provisioning.
+Messages come from the shared ChannelOps bot/number/address.
+The platform username (`@ChannelOpsBot`, a Twilio number) cannot be changed (a per-customer
+branded bot is not built yet; it is planned for every customer).
 
-But the **display name** — what recipients actually read — can be customised from
-Growth tier:
+But the **display name** — what recipients actually read — can be customised by every customer:
 
 | What the customer sets    | Where it appears                                         |
 | ------------------------- | -------------------------------------------------------- |
@@ -462,7 +459,7 @@ Growth tier:
 | Custom email "From" name  | `"Acme Corp Comms" <announcements@channelops.io>`        |
 
 ```
-Settings → Branding (Growth+)
+Settings → Branding
 
 Display name:    [Acme Corp Comms              ]
 Logo URL:        [https://acmecorp.com/logo.png]
@@ -472,10 +469,9 @@ Email from name: [Acme Corp Comms              ]
 [Save →]
 ```
 
-This is meaningfully different from Enterprise (where the bot username itself is
-branded and the number/domain is owned by the customer). But it reduces confusion
-for partners who see "Acme Corp Comms" instead of "ChannelOps" — at no extra cost
-beyond the plan price.
+This is meaningfully different from a fully branded bot (not built yet), where the bot username itself is
+branded and the number/domain is owned by the customer. But it reduces confusion
+for partners who see "Acme Corp Comms" instead of "ChannelOps" — at no extra cost.
 
 ---
 
@@ -684,21 +680,21 @@ Can't install? You may not be the Slack admin.
                               (admin does not need a ChannelOps account)
 ```
 
-**Channel limit enforcement at import:**
+**Channel selection at import:**
 
-If importing channels from a Slack workspace (or any platform) would exceed the
-plan's channel limit, the importer shows a selection step before committing:
+If a Slack workspace (or any platform) has many channels, the importer shows a selection
+step before committing. There is no channel cap (ADR 0020), so every channel can be imported:
 
 ```
-You have 35 channels in this workspace, but your plan includes 20.
+You have 35 channels in this workspace.
 
-Select up to 20 to import now. You can add more after upgrading.
+Select the ones to import now. You can add more later.
 
 ☑ #partners-emea        ☑ #partners-apac        ☑ #ops-alerts
 ☑ #rpc-providers        ☐ #general               ☐ #random
 ... 29 more
 
-[Channels selected: 20 / 20 limit]   [Import selected →]   [Upgrade to import all →]
+[Channels selected: 4]   [Import selected →]   [Import all →]
 ```
 
 The customer always decides which channels to import. The importer never silently
@@ -731,10 +727,10 @@ This is disclosed at connection time:
 ℹ When installed, the ChannelOps app appears in this workspace's app directory
   visible to all members and admins as "ChannelOps."
 
-  On Enterprise, you can register your own Slack app under your own name and
-  logo — it appears as your brand in every workspace you install it in.
+  Registering your own Slack app under your own name and logo is not built
+  yet; it is planned for every customer.
 
-  [Continue with ChannelOps app →]   [Learn about Enterprise branding →]
+  [Continue with ChannelOps app →]
 ```
 
 **Multi-workspace — adding channels from different Slack workspaces:**
@@ -759,8 +755,7 @@ Add a Slack channel
 ```
 
 Multiple connected workspaces appear as separate groups in the channel list and
-send targeting picker. There is no limit on the number of connected workspaces —
-only on the total channel count toward the plan limit.
+send targeting picker. There is no limit on the number of connected workspaces or channels.
 
 **Slack Connect — cross-org shared channels:**
 
@@ -933,25 +928,20 @@ The bot sends a self-identification message when added: "ChannelOps is now
 connected to this group." If the bot is already a member, the user can type
 `/connect` in the group and the bot re-registers — no need to remove and re-add.
 
-**Enterprise — branded bot, zero BotFather:**
+**Branded bot, zero BotFather (not built yet; planned for every customer):**
 Customer types a display name, we provision the bot via our service accounts.
 At offboarding, we transfer the bot to the customer's own Telegram account.
 
 No codes. No commands. Works from a phone in 60 seconds.
 
-**Enterprise — branded bot, zero BotFather:**
-Customer types a display name, we provision the bot via our service accounts.
-At offboarding, we transfer the bot to the customer's own Telegram account.
-
 **Ack model:**
 Inline keyboard button. After tap: keyboard replaced with "✅ Confirmed by @username
 at [time]" — visible to the whole group.
 
-**Bot "About" text — visible to all group members (Growth+):**
+**Bot "About" text — visible to all group members:**
 
 Every Telegram bot has an "About" description visible when any group member taps
-the bot's name. Below Growth, this shows generic ChannelOps copy. From Growth,
-operators set their own:
+the bot's name. By default this shows generic ChannelOps copy. Operators can set their own:
 
 ```
 Settings → Branding → Telegram
@@ -964,8 +954,7 @@ Settings → Branding → Telegram
   [Save → pushes to Telegram Bot API within ~1 min]
 ```
 
-Starter customers see a read-only view of the shared ChannelOps About text with
-an upgrade prompt. Partners who tap the bot and see relevant org-specific text
+Partners who tap the bot and see relevant org-specific text
 are significantly less likely to question or remove it.
 
 ---
@@ -1103,7 +1092,7 @@ handled explicitly:
 No template rejection is ever silent. The operator always knows the state of
 their templates and what the fallback behaviour is until approval is granted.
 
-Custom templates can be added by Growth+ customers.
+Custom templates can be added by every customer.
 
 **First-message handling in the dispatcher:**
 
@@ -1221,9 +1210,9 @@ per list. For customers with large partner networks, the dispatcher automaticall
 splits into multiple broadcast lists. The operator sees one "list" in the dashboard;
 the splitting is transparent.
 
-#### 5.5.6 Enterprise — Branded Number
+#### 5.5.6 Branded Number (not built yet; planned for every customer)
 
-Enterprise customers connect their own WhatsApp Business number via the Meta Cloud
+Customers connect their own WhatsApp Business number via the Meta Cloud
 API directly. Their partners already have the number saved as a contact — trust is
 established before the first message. No templates needed for ongoing partners.
 
@@ -1281,7 +1270,7 @@ is saved, and lists every error with the row number.
 Supported formats: `.csv`, `.xlsx`. Phone numbers accepted in any format
 (with or without country code, spaces, dashes) — we normalise to E.164 on import.
 
-**CRM / system sync (Growth+)**
+**CRM / system sync**
 
 ```
 Connect your contacts system:
@@ -1314,32 +1303,32 @@ before adding it.** We generate a one-tap `wa.me` link that does this automatica
 
 ---
 
-### 5.5.8 Branding Tiers — What Recipients Actually See
+### 5.5.8 Branding — What Recipients Actually See
 
-This table is the honest answer to "will my partners know this is from us?" at each plan.
+This table is the honest answer to "will my partners know this is from us?".
 If a customer needs full brand ownership, they need to know before they sign up —
 discovering it after paying causes churn.
 
-| Platform                             | Starter ($99)                                                | Growth ($299)                                                | Scale ($799)                                                 | Enterprise (custom)                                   |
-| ------------------------------------ | ------------------------------------------------------------ | ------------------------------------------------------------ | ------------------------------------------------------------ | ----------------------------------------------------- |
-| **Slack**                            | Bot name: `@ChannelOpsBot` · "Acme Corp" display name + logo in messages | Same                                                         | Same                                                         | Own bot name: `@AcmeBot` (own Slack app registration) |
-| **Telegram**                         | Bot: `@ChannelOpsBot` · "Acme Corp" display name · custom About text from Growth | Custom About text + display name in header                   | Same + Branded Reach add-on: own `@username`                 | Own bot: `@AcmeCorpBot`                               |
-| **WhatsApp**                         | Shared Twilio number · "[Acme Corp]" text prefix             | Shared number + display name                                 | Same + Branded Reach add-on: dedicated number registered to org name | Own WhatsApp Business number                          |
-| **SMS**                              | Dedicated Twilio long code (credit-funded) · "[Acme Corp]" text prefix | Same                                                         | Same + alphanumeric sender ID (non-US)                       | Own short code or long code                           |
-| **Email**                            | From: "Acme Corp Comms" `<noreply@acmecorp.channelops.io>`   | From: "Acme Corp Comms" `<noreply@acmecorp.com>` (custom domain) | Same as Growth                                               | Same as Growth                                        |
-| **Teams**                            | Messages posted as "ChannelOps" app                          | Same + custom display name in card                           | Same                                                         | Own Azure bot registration                            |
-| **Discord**                          | Bot: `@ChannelOpsBot` · ChannelOps logo · shared bot (max 100 servers total) | Same + custom display name and avatar                        | Same                                                         | Own Discord app (own bot, own branding)               |
-| **Line**                             | `@ChannelOpsBot` (verified green badge)                      | Same + display name                                          | Same                                                         | Own LINE Official Account                             |
-| **Viber**                            | ChannelOps service account                                   | Same + display name                                          | Same                                                         | Own Viber Business Account                            |
-| **Partner portal link**              | `channelops.io/portal/...` · "Powered by ChannelOps"         | `acmecorp.channelops.io/portal/...` · small footer link      | Same as Growth                                               | `portal.acmecorp.com` · no ChannelOps mention         |
-| **Email ack link**                   | `channelops.io/ack/...`                                      | `acmecorp.channelops.io/ack/...`                             | Same as Growth                                               | `acmecorp.com/ack/...`                                |
-| **Invite page**                      | `channelops.io/invite/...` · "Powered by ChannelOps"         | `acmecorp.channelops.io/invite/...` · small footer           | Same as Growth                                               | `connect.acmecorp.com/invite/...` · no mention        |
-| **Slack app in workspace directory** | Listed as "ChannelOps" in all workspace app directories      | Same                                                         | Same                                                         | Listed under own app name and logo                    |
-| **What partners can Google**         | Twilio number → Twilio/ChannelOps. `@ChannelOpsBot` → ChannelOps product page | Same (username unchanged)                                    | Same (username unchanged unless Branded Add-on)              | Own number and own bot — points to customer's org     |
+| Platform                             | What partners see today (every customer)                      | Fully branded (not built yet; planned for every customer) |
+| ------------------------------------ | ------------------------------------------------------------ | --------------------------------------------------------- |
+| **Slack**                            | Bot name: `@ChannelOpsBot` · "Acme Corp" display name + logo in messages | Own bot name: `@AcmeBot` (own Slack app registration)     |
+| **Telegram**                         | Bot: `@ChannelOpsBot` · "Acme Corp" display name · custom About text | Own bot: `@AcmeCorpBot`                                   |
+| **WhatsApp**                         | Shared Twilio number · "[Acme Corp]" text prefix · display name | Own WhatsApp Business number                              |
+| **SMS**                              | Dedicated Twilio long code (credit-funded) · "[Acme Corp]" text prefix | Own short code or long code                               |
+| **Email**                            | From: "Acme Corp Comms" `<noreply@acmecorp.channelops.io>`; custom domain `<noreply@acmecorp.com>` once verified | Same                                                      |
+| **Teams**                            | Messages posted as "ChannelOps" app · custom display name in card | Own Azure bot registration                                |
+| **Discord**                          | Bot: `@ChannelOpsBot` · ChannelOps logo · shared bot (max 100 servers total) · custom display name and avatar | Own Discord app (own bot, own branding)                   |
+| **Line**                             | `@ChannelOpsBot` (verified green badge) · display name       | Own LINE Official Account                                 |
+| **Viber**                            | ChannelOps service account · display name                    | Own Viber Business Account                                |
+| **Partner portal link**              | `channelops.io/portal/...` · "Powered by ChannelOps"; company subdomain `acmecorp.channelops.io/portal/...` with a small footer link | `portal.acmecorp.com` · no ChannelOps mention             |
+| **Email ack link**                   | `channelops.io/ack/...`; company subdomain `acmecorp.channelops.io/ack/...` | `acmecorp.com/ack/...`                                    |
+| **Invite page**                      | `channelops.io/invite/...` · "Powered by ChannelOps"; company subdomain `acmecorp.channelops.io/invite/...` with a small footer | `connect.acmecorp.com/invite/...` · no mention            |
+| **Slack app in workspace directory** | Listed as "ChannelOps" in all workspace app directories      | Listed under own app name and logo                        |
+| **What partners can Google**         | Twilio number → Twilio/ChannelOps. `@ChannelOpsBot` → ChannelOps product page | Own number and own bot — points to customer's org        |
 
 > **Not built:** the company-subdomain and custom-domain addresses in the Email, Partner portal link, Email ack link and Invite page rows. Invite links use `WEB_APP_URL` and invite mail uses the company's verified email domain or `EMAIL_FROM`, on every plan (see the note in section 5.12).
 
-**For Starter/Growth/Scale — setting expectations before confusion:**
+**Setting expectations before confusion:**
 
 When a new channel is connected for the first time, we show:
 
@@ -1352,45 +1341,44 @@ Most partners quickly learn to associate the bot with your organisation.
 If you want messages to appear entirely under your own brand:
   → Dedicated number for WhatsApp: available as add-on ($2–5/mo)
   → SMS dedicated number: included via SMS credits (see Settings → SMS)
-  → Fully branded bot on all platforms: available on Enterprise
+  → Fully branded bot on all platforms: not built yet (planned for every customer)
   [Learn more →]
 ```
 
 No surprises. The customer knows what they're getting before they send to real partners.
 
-**Slack bot rename (Growth+) — self-serve partial branding:**
+**Slack bot rename — self-serve partial branding:**
 
 On the Slack workspace level, the bot's display name can be changed. This is not
 the same as a branded bot (the username `@channelopsbot` remains in the workspace
-URL) but it changes what users see in messages. From Growth, the bot's display
+URL) but it changes what users see in messages. The bot's display
 name in Slack is set to the org's display name automatically.
 
 ```
 Slack workspace: Acme Corp workspace
 Bot display name:  Acme Corp Announcements   ← set from org display name
-Bot username:      @channelopsbot             ← shared, cannot change below Enterprise
+Bot username:      @channelopsbot             ← shared, cannot be changed (own bot not built yet)
 Bot avatar:        Acme Corp logo             ← set from branding settings
 ```
 
-This is enough for most Starter/Growth use cases. Customers who have tried it and
-still need the username changed should upgrade to Enterprise.
+This is enough for most use cases. A bot with its own username is not built yet.
 
-**Self-serve branding add-on (Scale — $799/mo):**
+**Self-serve branding add-on:**
 
-Scale customers can optionally purchase a "Branded Reach" add-on for $49/mo that includes:
+Any customer can optionally purchase a "Branded Reach" add-on for $49/mo that includes:
 - Dedicated WhatsApp number (Meta-registered to org name)
 - Custom Telegram bot username (`@YourOrgBot`) provisioned under our service account
 
 Note: SMS dedicated numbers are provisioned for all customers via the credit system (see §5.11).
 The Branded Reach add-on does not apply to SMS — every customer already gets their own number.
 
-This is not the same as Enterprise (the customer doesn't own the bot). But it
-closes the gap between "shared everything" and "contact sales." Self-serve, activates
+This is not the same as a fully branded bot (the customer doesn't own the bot). But it
+closes the gap between "shared everything" and a branded sender. Self-serve, activates
 in under 24 hours.
 
-**WhatsApp Business Profile editor (Growth+, dedicated number required):**
+**WhatsApp Business Profile editor (dedicated number required):**
 
-For Growth+ customers with a dedicated WhatsApp number, ChannelOps exposes a
+For customers with a dedicated WhatsApp number, ChannelOps exposes a
 WhatsApp Business Profile editor so operators can manage their business identity
 without needing to log into Meta Business Manager:
 
@@ -1409,8 +1397,8 @@ Settings → Platforms → WhatsApp → Business Profile
 ```
 
 Changes are pushed to the Meta API immediately. Partners see the updated profile
-in their WhatsApp contacts within minutes. This editor is not available on Starter
-(shared number) — shared numbers display ChannelOps's registered profile.
+in their WhatsApp contacts within minutes. This editor is not available on
+the shared number — shared numbers display ChannelOps's registered profile.
 
 **WhatsApp number migration:**
 
@@ -1476,7 +1464,7 @@ Essential for customers with partners in Japan, Thailand, Taiwan, and Indonesia.
 **Multi-language / localisation (Line, Viber, WhatsApp):**
 
 For platforms where recipients may not read English, the announcement formatter
-supports sending the body in multiple languages. From Growth+, operators can add
+supports sending the body in multiple languages. Operators can add
 a translated version of any announcement:
 
 ```
@@ -1500,8 +1488,8 @@ Near-identical to Telegram. Deep link, auto-registration, postback button ack.
 Unverified Line Official Accounts show a grey shield — looks untrustworthy to Line
 users. Verified accounts show a green badge and appear in Line search results.
 
-We apply for verified status for our shared account (one-time process). Enterprise
-customers with high message volumes get their own verified account provisioned.
+We apply for verified status for our shared account (one-time process). A separate
+verified account per customer is not built yet; it is planned for every customer.
 The verification status is shown on the channel connection page:
 
 ```
@@ -1627,7 +1615,7 @@ connection returns a clear error:
   [Get notified when resolved →]
 ```
 
-Per-customer Discord bots (own app, own branding) are Enterprise only.
+Per-customer Discord bots (own app, own branding) are not built yet; planned for every customer.
 
 **Discord webhook URL security:**
 
@@ -1754,8 +1742,8 @@ Every partner has email. Email ensures no partner is unreachable.
 [Add email list ▶]
 
 List name:     [ EMEA Partners Newsletter    ]
-From address:  announcements@acmecorp.channelops.io  (Starter)
-               announcements@acmecorp.com             (Growth+ with custom domain)
+From address:  announcements@acmecorp.channelops.io  (shared sender)
+               announcements@acmecorp.com             (custom domain, every customer)
 
 Add recipients:
   [john@partner1.com   ] [Add]
@@ -1769,7 +1757,7 @@ Every announcement has a title. The subject is auto-set to that title. For remin
 `"[Acme Corp] Action required by Fri 14 Nov — v3.2 SDK upgrade"` — generated from
 the reminder config. Operators can override the subject before sending.
 
-#### 5.10.1 Custom Domain — SPF/DKIM/DMARC Guided Setup (Growth+)
+#### 5.10.1 Custom Domain — SPF/DKIM/DMARC Guided Setup
 
 Without proper DNS records, email from a custom domain lands in spam. We walk the
 customer through the setup with live DNS verification:
@@ -1855,7 +1843,7 @@ Time-critical alerts only. Not for rich content or monitoring.
 
 #### SMS Credits
 
-SMS runs on a separate credit system, independent of the subscription tier.
+SMS runs on a separate credit system, independent of the seat plan.
 Credits are purchased in blocks and cover two things:
 
 1. **Number reservation** — a dedicated Twilio long code provisioned exclusively
@@ -1868,9 +1856,9 @@ Credits never expire. The number does — on the date chosen at activation.
 
 | Block       | Credits | Approx. value |
 |-------------|---------|---------------|
-| Starter     | 500     | $5            |
+| Small       | 500     | $5            |
 | Standard    | 2,000   | $18           |
-| Pro         | 5,000   | $40           |
+| Large       | 5,000   | $40           |
 | Volume      | 15,000  | $100          |
 
 **Number reservation cost (deducted from credits at activation):**
@@ -2028,24 +2016,24 @@ and includes "Powered by ChannelOps" in the footer. For most customers this is f
 
 For customers who need more brand control:
 
-| Plan             | Invite page URL                     | ChannelOps branding                     |
+| Option           | Invite page URL                     | ChannelOps branding                     |
 | ---------------- | ----------------------------------- | --------------------------------------- |
-| Starter / Growth | `channelops.io/invite/...`          | "Powered by ChannelOps" in footer       |
-| Scale            | `acmecorp.channelops.io/invite/...` | "Powered by ChannelOps" in small footer |
-| Enterprise       | `connect.acmecorp.com/invite/...`   | No ChannelOps mention (white-label)     |
+| Default          | `channelops.io/invite/...`          | "Powered by ChannelOps" in footer       |
+| Company subdomain | `acmecorp.channelops.io/invite/...` | "Powered by ChannelOps" in small footer |
+| Custom domain    | `connect.acmecorp.com/invite/...`   | No ChannelOps mention (white-label)     |
 
 > **Current behaviour:** invite emails link to the platform address on every plan, read from the
 > `WEB_APP_URL` setting (so a change of domain is one setting). Company subdomains and custom
-> domains are not used for invite links; the per-plan addresses in this table, and in the plan
+> domains are not used for invite links; the alternative addresses in this table, and in the plan
 > matrix in section 5.5.8, are not built.
 >
 > Invite email is sent from the company's own verified email domain when it has one, and
 > otherwise from the shared platform address (`EMAIL_FROM`), on every plan. The per-company
 > sender subdomains (`noreply@acmecorp.channelops.io`) shown elsewhere in this document are not built.
 
-Scale subdomain is configured in Settings → Branding → Custom subdomain. Activates in
-under 1 hour — no DNS changes required (we handle the CNAME). Enterprise uses the
-customer's own domain with a CNAME record we generate.
+The company subdomain is configured in Settings → Branding → Custom subdomain. Activates in
+under 1 hour — no DNS changes required (we handle the CNAME). A custom domain uses the
+customer's own domain with a CNAME record we generate. Both are open to every customer once built.
 
 **Two invite page variants — honesty about capabilities:**
 
@@ -2477,8 +2465,8 @@ too widely or the partner relationship changes.
 **Authentication model:**
 
 The portal uses a long-lived signed token in the URL — no password, no account.
-Partners access it like a shareable document link. For high-security customers
-(Enterprise), the portal can require an email verification OTP before viewing:
+Partners access it like a shareable document link. For high-security customers,
+the portal can require an email verification OTP before viewing:
 
 ```
 Settings → Partners → Portal security
@@ -2526,10 +2514,8 @@ is recorded in the audit log.
 
 **Portal availability:**
 
-Growth+ customers. Not available on Starter — the partner list management features
-needed to generate meaningful per-partner views are Growth features (CRM sync,
-partner entities). Starter customers can share individual announcement links
-(public read-only view of a single announcement) as a partial alternative.
+Available to every customer. Individual announcement links (public read-only view of a
+single announcement) are a lighter alternative to the full partner portal.
 
 **DB addition:**
 
@@ -3547,8 +3533,8 @@ compose, format, and send without AI — the AI is an enhancement, never a block
 If the failure is due to plan quota exhaustion, the error is specific:
 ```
 ⚠ AI quota reached for this month (30,000 / 30,000 used).
-  Your message is ready to send as-is, or upgrade to Growth for more AI usage.
-  [Upgrade →]   [Send as-is]
+  Your message is ready to send as-is, or buy more AI credits.
+  [Buy credits →]   [Send as-is]
 ```
 
 **"Paste and clean" — the most common non-tech workflow:**
@@ -4277,8 +4263,8 @@ CREATE TABLE orgs (
   slug         TEXT NOT NULL UNIQUE,
   name         TEXT NOT NULL,
   plan         TEXT NOT NULL DEFAULT 'trial',
-  -- 'trial' | 'starter' | 'pro' | 'growth' | 'scale' | 'enterprise'
-  display_name TEXT,           -- custom sender display name (Growth+)
+  -- 'trial' | 'seat'
+  display_name TEXT,           -- custom sender display name
   logo_url     TEXT,           -- used in email headers and invite pages
   trial_ends_at TIMESTAMPTZ,
   created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -4488,8 +4474,7 @@ CREATE POLICY space_isolation ON announcements
 ### 10.3 Limits — Seats and Credits Only
 
 The only limits are seats and credits. There is no cap on channels, partners, Spaces or
-team members. Single sign-on (SSO) and SCIM are open to every customer (ADR 0020). A custom
-domain and the SLA are still Enterprise only, until the owner decides whether Enterprise stays a product tier (#467).
+team members. Single sign-on (SSO), SCIM and a custom domain are open to every customer (ADR 0020, 0029).
 
 - A **seat** is a person in the org with a login who is not deactivated. A pending invite
   is not a seat until it is accepted. One service (`services/seats.ts`) counts seats.
@@ -4498,8 +4483,8 @@ domain and the SLA are still Enterprise only, until the owner decides whether En
   allowance, the credits one send costs and the credit packs in the admin app, with no
   deploy. Every change is audited (§14.1).
 - Adding a member never fails because of a cap. It creates or changes a billed seat.
-- A plan is one of `trial`, `seat` or `enterprise`. Enterprise-only features call
-  `requireEnterprise` (`services/plan-access.ts`).
+- A plan is `trial` or `seat`. There is no plan-gated feature: the custom domain was the last and is now
+  open to everyone, and `services/plan-access.ts` is deleted.
 
 
 ### 10.4 Secrets
@@ -4538,7 +4523,7 @@ Dispatcher queues per-platform and respects limits transparently.
 The `reaction-poll` job checks for ✅ reactions on every active ack/reminder message
 across all Slack channels (2.5-min interval). At 250 monitored Slack channels,
 this is 250 API calls per 2.5 minutes = 100 calls/min. Slack's tier 3 rate limit
-is ~50+ req/min per workspace but varies. At Scale, reaction polling is **batched
+is ~50+ req/min per workspace but varies. At high channel counts, reaction polling is **batched
 per workspace** (one API call returns all reactions for all channels in that workspace
 if the calls are spread across the 2.5-min window). Customers with many channels
 across a single workspace are more efficient than those spread across many workspaces.
@@ -4882,7 +4867,7 @@ Acme Corp Comms:   Hi, error 0x4A2 is a config issue...
 ```
 
 The reply is always from the bot, attributed to the org. The team member who
-wrote it is shown in the ops card only (internal). Enterprise branded bots show
+wrote it is shown in the ops card only (internal). A branded bot (not built yet) would show
 the org's own bot name.
 
 **Reply from Linear / Jira (ticket-based destinations):**
@@ -4967,7 +4952,7 @@ before sending. "Write my own" clears the field and focuses it.
 
 The AI draft is generated using the question text, the conversation thread so far,
 and (if connected) relevant documentation from the org's linked knowledge base.
-The draft is suggested, never auto-sent. Enterprise customers can connect their
+The draft is suggested, never auto-sent. Customers can connect their
 own documentation sources (Notion, Confluence, Linear) for context-aware drafts.
 
 If the AI cannot generate a useful draft (question is too ambiguous, or knowledge
@@ -6519,10 +6504,10 @@ Full details: channelops.io/r/abc123
 
 ### 12.6 Branding
 
-**Starter/Growth/Scale:** sender is shared bot/number/email. Message always prefixed
-with `[Org Name]`. Display name customizable from Growth (§5.0.3).
+**Today:** sender is shared bot/number/email. Message always prefixed
+with `[Org Name]`. Display name is customizable by every customer (§5.0.3).
 
-**Enterprise:** branded bot, number, and sender domain. Recipients recognise the
+**Branded bot, number and sender domain (not built yet; planned for every customer):** Recipients recognise the
 sender — acceptance and response rates significantly higher.
 
 ---
@@ -6575,7 +6560,7 @@ GET    /workspaces/gchat/oauth/callback
 
 POST   /workspaces/telegram/link/start
 POST   /workspaces/telegram/link/confirm
-POST   /workspaces/telegram/provision-bot        Enterprise: create branded bot
+POST   /workspaces/telegram/provision-bot        create branded bot (not built yet)
 
 POST   /workspaces/whatsapp/connect              provision via Twilio BSP
 POST   /workspaces/whatsapp/verify-otp
@@ -6755,7 +6740,7 @@ the old and the new value (ADR 0020).
   payments, through one `PaymentProvider` interface, and the active provider is an admin
   setting (ADR 0021). The first adapter is Flutterwave. Prices are in USD.
 - **Failed payment:** a 14-day grace period (setting), then the org is read-only.
-- **Enterprise:** custom pricing, the SLA and a custom domain. SSO and SCIM are on every plan.
+- **One plan:** every feature is included; there is no Enterprise tier and no custom pricing (ADR 0029). SSO, SCIM and a custom domain are open to every customer.
 
 The public pricing page reads the price, the annual discount and the allowances from
 `GET /api/pricing`. The earlier four-tier table (Starter, Pro, Growth, Scale) is retired.
@@ -6796,28 +6781,14 @@ operator can either reschedule within the remaining plan period or export the
 content before confirming cancellation. This prevents silent loss of scheduled
 work the operator may have forgotten about.
 
-**Plan downgrade — excess channels:**
-
-If a customer downgrades to a tier with a lower channel limit (e.g., Growth 75 → Pro 40),
-they will have more channels than the new plan allows.
-
-```
-You're downgrading to Pro (40 channels). You currently have 75 channels.
-
-You need to remove 35 channels before the downgrade takes effect.
-
-[Review channels →]    [Keep Growth plan]
-
-Your plan stays at Growth until you reduce to 40 channels or below.
-Downgrade takes effect at the next billing cycle after you confirm.
-```
+**Plan downgrade:** there is no channel limit, so a change of seat count never forces the customer to remove channels. A change takes effect at the next billing cycle.
 
 The operator is shown a list of their channels sorted by last-active date, making
 it easy to archive the least-used ones first. Channels removed from ChannelOps are
 not deleted from the platforms (the bot stays in the group) — they can be re-added
 later if the customer upgrades.
 
-**Data export (all paid plans):**
+**Data export (every customer):**
 ```
 Settings → Export data
 
@@ -6850,13 +6821,13 @@ A final "your account has been deleted" email is sent to the Owner.
 ### 14.3 AI Provider Model
 
 Classification and formatting run on our Anthropic API key — baked into pricing.
-Enterprise BYOK available.
+Bring-your-own-key (BYOK) is not built yet; it is planned for every customer.
 
 ### 14.4 Implementation
 
 - Billing is owned by ChannelOps (seats, renewals, credits, grace period). A payment provider only takes the payment,
   through the `PaymentProvider` interface (ADR 0021). The first adapter is Flutterwave.
-- Annual billing is the same plan with the discount months set by staff. An invoice-based option is available for Enterprise.
+- Annual billing is the same plan with the discount months set by staff. An invoice-based option is not built yet.
 - Settings → Billing shows the plan, the seats, the next renewal, the payment method and the invoices
   (`GET /api/subscription`, `GET /api/subscription/invoices`).
 - Settings → Credits shows each credit wallet for the signed-in person and the org reserve (`GET /api/credits`).
@@ -6900,19 +6871,19 @@ take it down.
 | SMS                      | —                       | Twilio + 10DLC registration + keyword-reply ack              |
 | Channels                 | `targets.toml`          | DB-backed + partner entity + auto-tagger + health monitor    |
 | Spaces                   | None                    | Isolated operational contexts within an org; per-Space roles, channels, approval chains, analytics |
-| Seats                    | None                    | Flat per-org seat cap per tier; enforced via DB, not code constants |
+| Seats                    | None                    | Billed per seat; enforced via DB, not code constants |
 | Plan limits              | Hardcoded               | Seats and credits are the only limits; both are settings staff edit in the admin app, no deploy |
-| Branding                 | None                    | Display name + logo (Growth+), full branded infra (Enterprise) |
+| Branding                 | None                    | Display name + logo for every customer; full branded infra not built yet |
 | Approval flow            | None                    | Operator → Admin → Send (optional per Space)                 |
 | Acknowledgment           | None                    | Per-announcement ack config + partner-level tracking + auto follow-up scheduler |
 | Bidirectional triage     | None                    | Reply from ops channel → sent to partner source channel in original thread; full conversation in ops card |
 | Suppression              | None                    | Cross-platform suppression list                              |
 | Demo mode                | None                    | WYSIWYG + localStorage persistence                           |
 | Notifications            | None                    | Email + Slack opt-in for all send outcomes                   |
-| AI (composition)         | None                    | Claude per-platform formatting + tone checks + smart schedule suggestions; all tiers |
-| AI (conversational)      | None                    | Natural language queries + send commands; all paid tiers     |
-| AI (Developer API)       | None                    | ChannelOps as MCP tool source; all paid tiers; rate-limited by tier |
-| AI (Auto-pilot triggers) | None                    | PagerDuty / incident.io / Datadog / Grafana / GitHub / webhook → auto-draft; all paid tiers (1 rule on Starter) |
+| AI (composition)         | None                    | Claude per-platform formatting + tone checks + smart schedule suggestions; every customer |
+| AI (conversational)      | None                    | Natural language queries + send commands; every customer     |
+| AI (Developer API)       | None                    | ChannelOps as MCP tool source; every customer; rate-limited |
+| AI (Auto-pilot triggers) | None                    | PagerDuty / incident.io / Datadog / Grafana / GitHub / webhook → auto-draft; every customer |
 | Audit log                | None                    | Customer audit log (Space-scoped, 2yr) + internal admin audit log (permanent) |
 | Admin panel              | None                    | Internal ops console: plan config, per-org overrides, feature flags, trial management, impersonation, cross-org analytics |
 | Mobile                   | None                    | Phase 2                                                      |
@@ -7145,7 +7116,7 @@ is higher than any DX benefit.
 | Database       | Postgres (Railway)       | PgBouncer for connection pooling at scale                          |
 | Cache / queue  | Redis (Railway)          | BullMQ queue backend + session cache                               |
 | Object storage | Cloudflare R2            | Separate from Railway; zero egress cost                            |
-| Secrets        | Railway environment vars | Promote to AWS Secrets Manager at Enterprise tier                  |
+| Secrets        | Railway environment vars | Promote to AWS Secrets Manager at larger scale                  |
 | CDN            | Cloudflare               | In front of app.channelops.io and api.channelops.io                |
 
 ---
@@ -7507,7 +7478,7 @@ Settings → Audit Log
 ```
 
 Audit log entries are immutable — they cannot be edited or deleted, even by
-the Org Owner. Retained for 2 years on all paid plans.
+the Org Owner. Retained for 2 years for every customer.
 
 ---
 
@@ -7631,17 +7602,17 @@ CREATE INDEX audit_log_actor_idx ON audit_log (actor_id, created_at DESC);
       - Invite flow with Space role assignment
       - Cross-Space send (Org Admin)
       - Spaces scoped to announcement history, analytics, and approval chains
-- [ ] **Seats model:** seat cap enforcement per tier, 90%/100% banners, overage billing
-- [ ] **SSO:** Google Workspace OAuth (all tiers). The Microsoft button was removed from sign-in and sign-up on 2026-12-21.
+- [ ] **Seats model:** billed per seat, 90%/100% banners, overage billing
+- [ ] **SSO:** Google Workspace OAuth (every plan). The Microsoft button was removed from sign-in and sign-up on 2026-12-21.
 - [ ] Audit log (cross-Space, immutable, 2-year retention)
 - [ ] Global suppression list
 - [ ] All existing features in multi-tenant mode
 - [ ] **Internal Admin Panel (§44) — Phase 1 requirement:**
-      - Plan tier configuration UI (all limits + features, no code deploy needed)
-      - Per-org override (limits, features, expiry)
+      - Plan configuration UI (seat price, allowances and credit rates, no code deploy needed)
+      - Per-org override (allowances, expiry)
       - Trial management (extend, reset, pause/resume, convert)
       - Pricing tools (credits, overage waive, force plan change)
-      - Feature flags (global per tier + per-org overrides)
+      - Feature flags (global + per-org overrides)
       - Org management (suspend, delete with dual approval)
       - Impersonation (read-only, MFA required, full audit trail)
       - Cross-org analytics dashboard
@@ -7671,7 +7642,7 @@ CREATE INDEX audit_log_actor_idx ON audit_log (actor_id, created_at DESC);
       - Manual controls: mark done, send now, remove from tracking, end reminders
       - Deadline-passed summary email + post-deadline manual send option
       - CSV export of full acknowledgment report
-- [ ] Shared sender display name + logo (Growth+)
+- [ ] Shared sender display name + logo
 - [ ] Mobile-responsive dashboard (send/approve/view): built, ticked after the real-phone check
       - Built for phone widths (375 and 390 px) in the web app: a "Needs you" list on the dashboard,
         approve and send back (with an optional note) on the announcement page, reply to a partner,
@@ -7702,24 +7673,24 @@ CREATE INDEX audit_log_actor_idx ON audit_log (actor_id, created_at DESC);
 - [ ] Viber: Business API + deep link
 - [ ] Rocket.Chat: token connect + outgoing webhook
 - [x] Payments through the `PaymentProvider` interface (Flutterwave) + credit wallets (replaces the Stripe four-tier plan, ADR 0020 and 0021)
-- [ ] BYOK (Anthropic API key) for Enterprise
+- [ ] BYOK (Anthropic API key)
 - [ ] Usage dashboard (channels, AI, email, SMS)
 - [ ] In-app upgrade prompts at quota limits
 - [ ] Jira integration
 - [ ] Demo mode → signup conversion tracking
 
-### Phase 4 — Enterprise & AI Agents
+### Phase 4 — AI Agents and advanced controls
 - [ ] Branded WhatsApp number (Meta Cloud API direct)
 - [ ] Branded Line Official Account (own verified account)
 - [ ] Branded Viber Service Account
 - [ ] Managed branded Telegram bot (no BotFather)
-- [ ] Custom email sender domain + full DMARC for Enterprise
+- [ ] Custom email sender domain + full DMARC
 - [ ] SSO (SAML / Okta) + SCIM provisioning (every plan)
 - [ ] Audit log compliance export
 - [ ] White-label (custom domain)
 - [ ] Pre-built status page connectors (Datadog, New Relic)
 - [ ] Discord as inbound message source
-- [ ] MFA enforcement for all org members (Enterprise setting)
+- [ ] MFA enforcement for all org members (organisation setting; not enforced in code yet, issue #482)
 - [ ] **MCP Server (§43.2):**
       - ChannelOps as an MCP server endpoint
       - Tools: create_announcement, send_announcement, get_delivery_status,
@@ -7763,11 +7734,11 @@ CREATE INDEX audit_log_actor_idx ON audit_log (actor_id, created_at DESC);
 | 14  | WhatsApp: partners don't receive messages (unsaved number)   | Anti-spam contact requirement                                | "Save contact" step after WhatsApp goes live; shareable wa.me link |
 | 15  | WhatsApp: group invite more complex than Telegram            | Admin must save number first                                 | Invite flow generates pre-filled WhatsApp message link for admin |
 | 16  | WhatsApp broadcast lists capped at 256                       | Platform hard limit                                          | Auto-split into multiple lists transparently                 |
-| 17  | Enterprise Telegram: BotFather too technical                 | Non-technical operators fail                                 | We provision the bot; customer types a name                  |
+| 17  | Branded Telegram bot: BotFather too technical | Non-technical operators fail                                 | We provision the bot; customer types a name                  |
 | 18  | External admins won't add unknown bot                        | No trust signal                                              | Invite page shows customer logo + name; send-only vs monitor-enabled honesty |
 | 19  | Invite page misleads: "can't read messages" when monitoring is on | One invite variant for both cases                            | Two invite page variants auto-selected based on `monitor` flag |
 | 20  | Customer doesn't know who the group admin is                 | Long-running partner groups                                  | Bot detects admins via platform API; dashboard surfaces them |
-| 21  | Email hits spam on shared domain                             | No SPF/DKIM on shared sender                                 | Custom domain from Growth; SPF/DKIM wizard with live DNS verification |
+| 21  | Email hits spam on shared domain                             | No SPF/DKIM on shared sender                                 | Custom domain for every customer; SPF/DKIM wizard with live DNS verification |
 | 22  | Email with custom domain still hits spam without DNS records | Customers skip DKIM setup                                    | Guided step-by-step with live record detection; sends blocked until all 4 records verified |
 | 23  | No unsubscribe link in emails                                | Legal requirement missed                                     | Mandatory unsubscribe footer on every email; auto-adds to suppression list |
 | 24  | Bounced emails silently stay on list                         | No bounce management                                         | Hard bounce → auto-remove + notify; soft bounce → retry 2x then flag |
@@ -7791,14 +7762,14 @@ CREATE INDEX audit_log_actor_idx ON audit_log (actor_id, created_at DESC);
 | 42  | SMS 160-char limit truncates announcements                   | Rich content too long                                        | Auto-generated short-form SMS variant with link to full version |
 | 43  | Scheduled time timezone confusion                            | "9am — 9am where?"                                           | Always show timezone name in UI; stored in UTC               |
 | 44  | Rate limits cause bulk send failures                         | 250 channels → API limits                                    | Per-platform rate limiting in dispatcher queue               |
-| 45  | Pricing cliff: Growth → Enterprise                           | Forces sales conversation                                    | Scale tier at $799 (250 channels, self-serve)                |
-| 46  | $199 Starter too high for trial conversion                   | First payment too large                                      | Starter at $99                                               |
+| 45  | Pricing cliff between tiers | Forces sales conversation | Resolved: one seat plan (ADR 0020, 0029) |
+| 46  | First payment too large for trial conversion | First payment too large                                      | Resolved: one seat plan (ADR 0020, 0029) |
 | 47  | Demo mode draft lost on tab close                            | No persistence without account                               | localStorage draft; "Welcome back" restore on return         |
 | 48  | Mobile deferred to Phase 4                                   | Features before reach                                        | Mobile-responsive send/approve/view in Phase 2               |
 | 49  | Audit log deferred to Phase 4                                | Not treated as day-1 need                                    | Basic audit log in Phase 1                                   |
 | 50  | Feature banners become nagging                               | No dismissal limits                                          | Dismissible, 7-day cooldown, one active at a time            |
 | 51  | No support for setup questions                               | Self-serve only at $99-$799                                  | Intercom in-app chat for paid plans                          |
-| 52  | Account compromise sends to all partner channels             | No MFA                                                       | TOTP MFA for Owner; enforced for all members at Enterprise   |
+| 52  | Account compromise sends to all partner channels             | No MFA                                                       | TOTP MFA for Owner; enforcement for all members is an organisation setting (not enforced in code yet, issue #482) |
 | 53  | Non-tech user doesn't know what a "bot token" is             | Technical term shown in UI                                   | Never surface "token" in non-admin flows; IT request flow handles Mattermost/Rocket.Chat entirely |
 | 54  | DNS record setup (SPF/DKIM) is foreign to non-developers     | Requires DNS knowledge                                       | "Send setup to IT" button generates complete email with every record pre-filled; IT doesn't need a ChannelOps account |
 | 55  | "How do I add my partners' emails/phone numbers?" — no answer visible | Recipient import is undocumented in UI                       | CSV template downloadable from every list; manual entry + CRM sync clearly surfaced at list creation |
@@ -7817,8 +7788,8 @@ CREATE INDEX audit_log_actor_idx ON audit_log (actor_id, created_at DESC);
 | 68  | Operator has no idea what to do after first send             | No guided next step                                          | Post-send screen shows: "Nice — that's your first send. Next: [See what partners reply →]" |
 | 69  | CRM sync: operator doesn't know which CRMs are supported or how it works | Feature is vague                                             | CRM sync page shows platform logos (HubSpot, Salesforce, etc.) and a 3-step visual: Connect → Map fields → Auto-synced |
 | 70  | Operator panic: "Did my message actually send?" — no confirmation | Success state unclear                                        | Post-send confirmation page shows: green checkmark, channel count, timestamp, and link to delivery log. Also emailed. |
-| 71  | Starter customer shocked: "@ChannelOpsBot" posting in their partner channels | Bot identity is shared; recipients ask "who is this?"        | §5.5.8 branding tiers table shown at connection time so customer knows before they send; Growth+ gets bot display name + logo |
-| 72  | No self-serve path to branding below Enterprise ($799+ → custom) | Hard jump from "shared bot" to "contact sales"               | Branded Reach Add-on at $49/mo for Scale: dedicated WhatsApp/SMS number + Telegram bot username. Self-serve, 24h activation |
+| 71  | New customer shocked: "@ChannelOpsBot" posting in their partner channels | Bot identity is shared; recipients ask "who is this?"        | §5.5.8 branding table shown at connection time so customer knows before they send; every customer gets bot display name + logo |
+| 72  | No self-serve path to a fully branded bot | Hard jump from "shared bot" to a branded bot | Branded Reach Add-on at $49/mo: dedicated WhatsApp/SMS number + Telegram bot username. Self-serve, 24h activation |
 | 73  | WhatsApp "save our number" deeplink uses ChannelOps number — saved contact says "ChannelOps" not org name | wa.me link pre-fills wrong name                              | The wa.me deeplink encodes the org's display name as the contact name, not "ChannelOps" |
 | 74  | Logo settings ask for a URL — non-tech users have a PNG file, not a URL | URL input field assumes technical knowledge                  | Logo field = file upload (PNG/JPG, hosted by us). URL input as secondary option |
 | 75  | Signup requires creating a new password — most corporate users have Google/Microsoft accounts | Missing SSO shortcuts                                        | "Continue with Google" at signup from Phase 1 (the Microsoft button was removed on 2026-12-21) |
@@ -7829,7 +7800,7 @@ CREATE INDEX audit_log_actor_idx ON audit_log (actor_id, created_at DESC);
 | 80  | Cancellation requires contacting support                     | "Call to cancel" wall                                        | Self-serve cancellation from Settings → Billing. No humans required |
 | 81  | No data export — customer can't leave even if they want to   | GDPR + trust issue                                           | Settings → Export data → ZIP with all CSVs. Pro-rata refund on annual cancellation |
 | 82  | "Broadcasts/mo" in pricing is undefined — does 1 send to 50 channels = 1 or 50? | Ambiguous metric                                             | Definition shown inline: "1 broadcast = 1 send event, any number of channels" |
-| 83  | Email/SMS volume limits per tier not visible in pricing table | Plan comparison requires support chat                        | Inline tooltips on each pricing table cell. Full feature comparison table below pricing |
+| 83  | Email/SMS volume limits not visible in pricing table | Credit costs not shown up front | Inline tooltips on each pricing item. Full feature list below pricing |
 | 84  | Approval stuck when Admin is unavailable                     | No escalation path                                           | Configurable escalation: auto-escalate to backup approver, or auto-approve after N hours for non-urgent; Urgent flag bypasses wait |
 | 85  | Accidental double-send — operator clicks Send twice          | No duplicate guard                                           | Duplicate-send guard: if same announcement was sent to same channels < 2 hours ago, require explicit confirmation |
 | 86  | "AI ✦" button in composer is unexplained                     | Jargon                                                       | Renamed to "Improve ✦". Tooltip: "Improve clarity and format for each platform." Side-by-side preview before accepting |
@@ -7840,7 +7811,7 @@ CREATE INDEX audit_log_actor_idx ON audit_log (actor_id, created_at DESC);
 | 91  | Two operators editing the same announcement simultaneously — silent conflict | Last write wins with no warning                              | Presence indicator shows who else is viewing. Conflict dialog on save: Compare / Keep mine / Use theirs |
 | 92  | No way to discuss an announcement internally before sending  | Team must use Slack/email sidebar                            | Internal notes field on every announcement — visible to team only, never sent |
 | 93  | Reminder has no emergency stop                               | Operator can't pause all reminders instantly                 | "Pause all reminders" global toggle in Settings. Instant effect |
-| 94  | Sandbox channel name "#channelops-sandbox" leaks the product name to IT | Enterprise customers may not want their IT to know which SaaS they're trialling | Sandbox named after org: "#acmecorp-comms-test" or configured by operator |
+| 94  | Sandbox channel name "#channelops-sandbox" leaks the product name to IT | Customers may not want their IT to know which SaaS they're trialling | Sandbox named after org: "#acmecorp-comms-test" or configured by operator |
 | 95  | Rocket.Chat section is one line vs Mattermost's full section | Inconsistent depth                                           | Rocket.Chat mirrors Mattermost section: admin IT request flow, version check, outgoing webhook monitoring setup |
 | 96  | No way to know which partners actually did the upgrade after an announcement | Delivery ≠ action. Read receipt doesn't exist                | Announcement acknowledgment (§19): one-click/tap/reaction per platform, tracked per partner, with auto follow-up |
 | 97  | Operator must create a separate reminder after an announcement to follow up | Two-step operation for what should be one                    | "Request acknowledgment" toggle in composer (§8.6) starts follow-up cycle from the same send flow |
@@ -7853,8 +7824,8 @@ CREATE INDEX audit_log_actor_idx ON audit_log (actor_id, created_at DESC);
 | 104 | Discord: webhook cannot read reactions — ack silently broken | Webhook is write-only; reactions require Gateway intents     | Discord always installs a full bot (bot OAuth scope), not just a webhook. Webhook-only available for send-only mode with a visible limitation note |
 | 105 | Discord: non-server-owner without Manage Server can't install the bot | OAuth bot scope requires broader permissions than webhook    | Detect at OAuth; generate server-owner invite with pre-auth URL; owner doesn't need a ChannelOps account |
 | 106 | WhatsApp circular bootstrap: can't send "save our number" link via ChannelOps before number is saved | Partners haven't saved the number yet                        | On WhatsApp go-live, prompt operator to choose a bootstrap channel: personal WA, email, or temporary ChannelOps Email list |
-| 107 | Invite page URL shows "channelops.io" — erodes customer's brand with external partners | Shared domain exposes product name                           | Scale gets custom subdomain (acmecorp.channelops.io); Enterprise gets white-label domain (connect.acmecorp.com) |
-| 108 | Starter ($99/20 channels) → Growth ($299/75 channels): 3× price jump with no intermediate option | No tier between them                                         | Pro tier at $169/mo (40 channels, 250 broadcasts/mo) — fills the gap for growing teams not yet needing 75 channels |
+| 107 | Invite page URL shows "channelops.io" — erodes customer's brand with external partners | Shared domain exposes product name                           | Company subdomain (acmecorp.channelops.io) and white-label domain (connect.acmecorp.com) open to every customer once built |
+| 108 | Price jump between tiers with no intermediate option | No tier between them | Resolved: one seat plan (ADR 0020, 0029) |
 | 109 | Mattermost: very locked-down environments block even outbound HTTPS by IP | Firewall policy stricter than port-level                     | Publish static IP range for webhook receiver; IT request email includes IP range for allowlisting |
 | 110 | No "exclude" option in send targeting — operator must deselect manually from large lists | Additive-only selection model                                | "Exclude" option in send targeting: "send to all [partners] except [PartnerX]" |
 | 111 | Slack reactions:read scope not added when announcement ack is enabled — ack silently fails | Scope table only mentions standalone reminders               | reactions:read added to progressive scope request when either reminders OR announcement ack is enabled |
@@ -7862,34 +7833,34 @@ CREATE INDEX audit_log_actor_idx ON audit_log (actor_id, created_at DESC);
 | 113 | Bot stays in WhatsApp/Telegram groups after partner is suppressed — silent ghost member | Suppression only stops sends, doesn't clean up membership    | Post-suppression prompt: "Bot is still a member of 2 groups — remove it?" One-click bot leave; WhatsApp sends farewell before leaving |
 | 114 | Standalone reminder + announcement ack running simultaneously on same channels = two "please confirm" messages | Separate systems with no awareness of each other             | Conflict detection at ack-config creation; prompt to pause one or merge; enforced 4h gap if both kept active |
 | 115 | "Improve ✦" side-by-side shows full text in both panels — operator must read everything to find the change | No diff highlighting                                         | Inline diff highlighting: green for additions, strikethrough for deletions, within the improved-version panel |
-| 116 | No multi-language support — Line/Viber partners in Japan/SEA receive English-only announcements | Product is English-only                                      | Multi-language variant support (Growth+): tag channels by language; AI drafts translation; operator reviews; per-language payload sent to matching channels |
+| 116 | No multi-language support — Line/Viber partners in Japan/SEA receive English-only announcements | Product is English-only                                      | Multi-language variant support: tag channels by language; AI drafts translation; operator reviews; per-language payload sent to matching channels |
 | 117 | Annual renewal catches customer by surprise — card expired, sends stop mid-campaign | No renewal warning cadence                                   | Renewal warning emails at 30 days and 7 days before billing date; 3-retry grace period (7 days) before read-only mode; queued scheduled sends held and fired on payment restore |
-| 118 | Agency managing 5 clients must maintain 5 separate logins and switch accounts manually | No multi-org support                                         | Open question §22 Q27 — flag as Enterprise negotiation for now; single-login org switcher is a Phase 4 candidate |
+| 118 | Agency managing 5 clients must maintain 5 separate logins and switch accounts manually | No multi-org support                                         | Open question §22 Q27 — not offered yet; single-login org switcher is a Phase 4 candidate |
 | 119 | No partner offboarding documented anywhere — partners never removed from channels | Platform considers partner gone, channels still have bot     | §5.14 partner offboarding flow: suppress → prompt to remove bot from groups → leave command sent; re-adding requires Invite Admin flow |
-| 120 | Invite page says "Powered by ChannelOps" even for Scale customers paying $799/mo | Shared branding on a premium plan                            | Scale gets acmecorp.channelops.io subdomain + "Powered by ChannelOps" minimised to small footer link; Enterprise is fully white-label |
+| 120 | Invite page says "Powered by ChannelOps" even for paying customers | Shared branding on a paid plan | Company subdomain (acmecorp.channelops.io) with "Powered by ChannelOps" minimised to a small footer link once built; white-label domain for every customer once built |
 | 121 | Monitoring is buried as a one-line checkbox — operator doesn't know what it does or what to expect | Monitoring UX not documented                                 | §11.2 full monitoring section: what gets classified vs ignored, noise threshold slider, activity log per channel, invite page variant auto-update |
 | 122 | Team has to switch to Telegram/WhatsApp/Slack to reply to a partner question — defeats the ops channel | No reply path from ops destination back to source            | Bidirectional reply (§11.3): "Reply to partner" modal in every ops alert; reply lands in original thread; ops card shows full conversation history |
 | 123 | Internal team discussion in the ops thread gets accidentally sent to the partner | Thread reply and partner reply are the same action           | Internal notes (thread replies) vs partner replies (explicit button/modal) are visually distinct and technically separate paths |
 | 124 | Team member using Linear to triage has no way to reply to the partner without switching apps | No Linear→partner channel bridge                             | `[customer-reply]` label on Linear/Jira comments triggers ChannelOps to send that comment to the partner channel |
 | 125 | No way to see what a monitored channel has been receiving — operator blind to classification quality | No monitoring activity view                                  | Per-channel activity log: last 7 days, received / classified / routed / ignored counts + per-message classification with override option |
 | 126 | Team doesn't know who is handling which partner question     | No assignment or ownership on alerts                         | "Assign →" action on every ops alert card; assigned user gets notified; ops card shows who owns it; filter by assignee in ops channel |
-| 127 | Plan downgrade removes channel access immediately — operator loses data and panics | No graceful offboarding path on downgrade                    | Downgrade blocked until operator manually archives down to the new channel limit; channels sorted by last-active to guide removal; removed channels stay in platform groups (bot is not ejected) |
+| 127 | Plan downgrade removes channel access immediately — operator loses data and panics | No graceful offboarding path on downgrade                    | No channel limit, so a change of seats never removes channel access (ADR 0020, 0029) |
 | 128 | Viewer role gives no useful access — they can't see ops alerts or monitoring, so why exist? | Role description was too thin                                | Viewer can read delivery logs, ops alert cards and conversation threads (view only), monitoring activity log, and health status — useful for managers who need visibility without send access |
 | 129 | WhatsApp group monitoring silently misses all messages that don't @-mention the bot | WhatsApp Business API only delivers group messages directed at the bot | WhatsApp group monitoring disabled by default with clear explanation; monitoring toggle hidden for WA groups with explanation; Telegram recommended for reliable inbound monitoring |
 | 130 | WhatsApp ack follow-up after session expiry silently loses the button — partner gets text with no tap target | Interactive button templates require separate Meta approval beyond standard templates | Interactive ack template (with postback buttons) submitted as a distinct template type at account approval; both standard and interactive templates pre-approved before any ack campaign can fire |
 | 131 | Farewell message sent on WA group leave fails if session is expired — bot sends nothing and leaves silently | No farewell template pre-approved                            | "This announcement channel has been closed" farewell included in the standard template set submitted at account approval |
 | 132 | External admin clicks "Decline" on invite page — operator never knows | No decline event recorded or notified                        | Decline triggers immediate notification to operator; invite status changes to "Declined" in dashboard; new invite can be generated; follow-up prompt offered |
 | 133 | Conflict detection only fires when ack-config is created — not when a standalone reminder is added after an ack is already active | Conflict detection was one-directional                       | Detection runs in both directions: creating either Pattern A or Pattern B checks the other is already running on the same channels |
-| 134 | Slack workspace import tries to import 35 channels on a 20-channel plan — unclear which are added | Channel limit not enforced in import picker                  | Import shows selection step with channel limit visible; customer picks up to their limit; [Upgrade to import all →] option shown; never silently truncates |
+| 134 | Slack workspace import tries to import 35 channels — unclear which are added | No selection step in the import picker | Import shows a selection step; customer picks which channels to import; never silently truncates |
 | 135 | Admin edits announcement content during approval without operator knowing | No audit trail of admin edits shown to operator              | Operator notified when Admin changes message body (not just metadata); diff view shown in notification; change recorded in audit log |
 | 136 | Scheduled announcement misses its send time because approval wasn't given — work is lost | Expired announcements were silently deleted                  | Expired announcements preserved in draft with "missed scheduled time" state; operator sees prompt to reschedule and resubmit; no work lost |
 | 137 | Operator discovers a wrong message was sent and has no way to stop remaining sends | No emergency stop existed                                    | "Pause all sends" global toggle in Settings → Emergency stop; also in top nav; holds queued sends, pauses reminders and ack follow-ups; sends already dispatched cannot be recalled |
 | 138 | Line group admin receives invite but has no instructions — doesn't know what to do | Line had no partner kit unlike WhatsApp                      | Line partner kit added to §5.15: ready-to-forward message with human-language instructions and deep link for the group admin; shareable via email or Line DM |
 | 139 | "Improve ✦" fails silently when Anthropic API is unavailable | No fallback state documented                                 | Clear error with [Retry →] and [Send as-is] options; if quota exhausted, shows specific upgrade prompt; operator can always send without AI |
 | 140 | Ack progress shows 6 "no response" but operator confirmed all verbally — must click "Mark as done" 6 times | No bulk action on ack dashboard                              | Multi-select checkboxes on ack dashboard; "Mark all as done" and "Remove all from tracking" bulk actions on selected partners |
-| 141 | Reaction polling on 250 Slack channels at Scale approaches API rate limits | High-volume ack polling not designed for                     | Reactions batched per workspace; polling interval auto-extends to 5 min if rate limit approached; dashboard note shown; no silent failures |
+| 141 | Reaction polling on 250 Slack channels approaches API rate limits | High-volume ack polling not designed for                     | Reactions batched per workspace; polling interval auto-extends to 5 min if rate limit approached; dashboard note shown; no silent failures |
 | 142 | Viber Business messages are not free — customer discovers per-message cost after connecting | Viber pricing not disclosed                                  | Cost estimate shown before enabling Viber connection; per-message rate range displayed; opt-in required before any send; cost is transparent not absorbed |
-| 143 | Branding tiers table buried in WhatsApp section — customers on Slack-only plans never see it | Table placed in §5.5 (WhatsApp) not §5.0                     | Reference added at §5.0 level pointing to §5.5.8; customers are directed to read it before investing in any platform setup |
+| 143 | Branding table buried in WhatsApp section — customers on Slack-only setups never see it | Table placed in §5.5 (WhatsApp) not §5.0                     | Reference added at §5.0 level pointing to §5.5.8; customers are directed to read it before investing in any platform setup |
 | 144 | Endpoint monitor auth fails silently — operator enters wrong token, gets 401, has no idea why | No debug tooling for monitor setup                           | "Test now" fires one live poll and returns the full raw response (status code, headers, body) before saving; operator sees the 401 and fixes the token in the same screen |
 | 145 | JSON path syntax is unfamiliar — operator writes `data["error_count"]` instead of `data.error_count` and the check never fires | No guidance on path format                                   | Auto-detect reads the last test response and lists all available field names by type; operator picks from a list, never types a path manually |
 | 146 | Partner alert text defaults to internal field paths — partner receives "data.error_rate = 0.23" with no context | Auto-generated message exposes implementation details        | Operator-customisable per-monitor partner alert text; default is a plain-language template using the check's `unhealthy_message`; raw field path never shown to partner unless operator puts it there |
@@ -7910,8 +7881,8 @@ CREATE INDEX audit_log_actor_idx ON audit_log (actor_id, created_at DESC);
 | 156 | Team member can't see an announcement the operator can see   | They're in a different Space — or no Space                   | Blank state shows which Space they're viewing and who to contact: "You don't have access to Tech Operations — contact Alice Chen to be added" |
 | 157 | Org Admin sends a cross-Space announcement and it bypasses one Space's approval chain | Cross-Space sends always give Org Admin self-approve authority | Cross-Space send confirmation explicitly states which Spaces have approval requirements and that the Org Admin is self-approving on their behalf |
 | 158 | Operator is in 3 Spaces; the composer defaults to the wrong Space | Last-used Space is remembered but not always what they want  | Composer always shows the current Space in the header with a [Switch Space] control; switching closes the draft with a save prompt |
-| 159 | Growth customer hits 5 Space limit unexpectedly mid-setup    | Space limit not surfaced until they try to create            | Space count shown in Settings → Spaces at all times with progress bar; "You're using 4 of 5 Spaces" warning before hitting the cap |
-| 160 | Starter customer asks why they can't create a second Space   | 1-Space limit feels arbitrary                                | Upgrade prompt explains the limit with context: "Starter includes 1 Space for a single team. As you grow and add departments, Pro gives you 2 Spaces" |
+| 159 | Customer hits a Space limit unexpectedly mid-setup | Space limit not surfaced until they try to create            | Resolved: one seat plan (ADR 0020, 0029): there is no Space limit |
+| 160 | Customer asks why they can't create a second Space | Limit feels arbitrary | Resolved: one seat plan (ADR 0020, 0029): there is no Space limit |
 
 **AI Agent friction:**
 
@@ -7924,7 +7895,7 @@ CREATE INDEX audit_log_actor_idx ON audit_log (actor_id, created_at DESC);
 | 165 | MCP API key scoped to Org was used to send to a Space the caller shouldn't access | API key had no Space restriction                             | API keys are Space-scoped by default; an org-wide key requires an explicit "grant org-wide access" step with an additional confirmation |
 | 166 | Conversational query sends to wrong channels because the AI misunderstood the filter | Natural language targeting is ambiguous                      | All conversational sends show the exact matched channel list before confirming — operator sees "18 channels matched" with the full list and must tap Confirm |
 | 167 | Operator asks a question and the AI returns a wrong ack count — they act on bad data | LLM hallucination or stale context                           | Conversational responses that include statistics always cite the source: "(from delivery log, updated 2 min ago)". Numbers are fetched from the DB in real-time via function calls, not generated by the LLM |
-| 168 | Starter customer sets up their 1 agent trigger rule incorrectly — fires on every minor alert — gives up on AI agents entirely | 1 rule, no room for error, no test environment               | Trigger test-fire button lets them send a sample payload and review the draft before going live. Onboarding prompts walk through trigger config step by step. |
+| 168 | Customer sets up an agent trigger rule incorrectly — fires on every minor alert — gives up on AI agents entirely | No test environment                                          | Trigger test-fire button lets them send a sample payload and review the draft before going live. Onboarding prompts walk through trigger config step by step. |
 | 169 | incident.io and PagerDuty both fire on the same incident — partner receives two near-identical announcements | No deduplication across trigger sources                      | Agent trigger event log detects duplicate incident drafts within 5 minutes (same Space, same channels, similar body) and shows "Possible duplicate — review before approving" on the second draft |
 | 170 | Grafana alert flaps (fires, resolves, fires) — agent creates 3 drafts in rapid succession | No flap detection                                            | Per-trigger rule: configurable minimum interval between fires (default 15 minutes). If a trigger fires again within the interval, the new event is logged but no draft is created; the operator sees "Suppressed — too soon after last fire (fired 4 min ago)" |
 
@@ -7932,7 +7903,7 @@ CREATE INDEX audit_log_actor_idx ON audit_log (actor_id, created_at DESC);
 
 | #   | Friction Point                                               | Root Cause                                           | Mitigation                                                   |
 | --- | ------------------------------------------------------------ | ---------------------------------------------------- | ------------------------------------------------------------ |
-| 171 | Support agent accidentally changes a tier limit affecting all 342 orgs on that tier | No confirmation step for global changes              | Tier config changes show "Preview diff" with affected org count before committing. Changes require confirming the number of affected orgs by typing it |
+| 171 | Support agent accidentally changes a plan setting affecting all orgs | No confirmation step for global changes              | Plan configuration changes show "Preview diff" with affected org count before committing. Changes require confirming the number of affected orgs by typing it |
 | 172 | Support agent uses impersonation to make a change (e.g., deletes a draft) — customer is confused | Impersonation is read-only in spec but misconfigured | All write actions blocked at API level during impersonation (not just UI). The customer's activity log never shows the support agent's views — only their own actions |
 | 173 | Per-org override expires silently — customer's SAML SSO stops working without warning | Override expiry not surfaced                         | Customer emailed 7 days before expiry: "Your custom SSO configuration expires in 7 days". Admin panel shows a banner on the org record: "3 overrides expiring in the next 30 days" |
 | 174 | Two support agents extend the same org's trial simultaneously — trial extended twice | No locking on concurrent admin actions               | Optimistic locking on trial_events: second insert within 60 seconds of first is rejected with "trial already extended recently — check the audit log" |
@@ -8690,29 +8661,29 @@ Everything a customer or implementation team can configure, organised by context
 Most settings have sensible defaults — a customer can ignore this list entirely and
 have a working product. Settings only need touching when a default is not right.
 
-**Tier availability key:** ✓ All paid · S Starter+ · G Growth+ · Sc Scale+ · E Enterprise
+**Availability key:** ✓ every customer (one seat plan, ADR 0029)
 
 ---
 
 ### 21.1 Organisation Settings
 
-| Setting                                        | Default                | Tier | Who         |
+| Setting                                        | Default                | Avail | Who         |
 | ---------------------------------------------- | ---------------------- | ---- | ----------- |
 | Organisation display name                      | Company name at signup | ✓    | Owner/Admin |
-| Logo (file upload — PNG/JPG)                   | None                   | G    | Owner/Admin |
-| Custom email "From" name                       | Organisation name      | G    | Owner/Admin |
-| Custom email sending domain (SPF/DKIM guided)  | `@org.channelops.io`   | G    | Owner/Admin |
+| Logo (file upload — PNG/JPG)                   | None                   | ✓    | Owner/Admin |
+| Custom email "From" name                       | Organisation name      | ✓    | Owner/Admin |
+| Custom email sending domain (SPF/DKIM guided)  | `@org.channelops.io`   | ✓    | Owner/Admin |
 | Announcement approval required before sending  | Off                    | ✓    | Owner/Admin |
 | Approval escalation — timer before escalating  | 24 hours               | ✓    | Owner/Admin |
 | Approval escalation — backup approver          | None                   | ✓    | Owner/Admin |
 | Approval escalation — auto-approve after timer | Off                    | ✓    | Owner/Admin |
 | Urgent flag bypasses approval wait             | On                     | ✓    | Owner/Admin |
-| MFA enforcement for all org members            | Off                    | E    | Owner       |
+| MFA enforcement for all org members            | Off                    | ✓    | Owner       |
 | Sandbox channel name                           | `#org-comms-test`      | ✓    | Owner/Admin |
 | **Emergency stop — pause all outgoing sends**  | Off                    | ✓    | Owner/Admin |
 | **Pause all reminders (global)**               | Off                    | ✓    | Owner/Admin |
-| Branded Reach Add-on (dedicated WA/SMS/TG bot) | Off                    | Sc   | Owner       |
-| White-label dashboard domain                   | `org.channelops.io`    | E    | Owner       |
+| Branded Reach Add-on (dedicated WA/SMS/TG bot) | Off                    | ✓    | Owner       |
+| White-label dashboard domain                   | `org.channelops.io`    | ✓    | Owner       |
 
 ---
 
@@ -8734,9 +8705,9 @@ When the user switches Space, any open draft is auto-saved with a toast:
 "Draft saved — switched to Marketing." This prevents the common problem of
 composing a message and sending it to the wrong Space's channels.
 
-| Setting                                 | Default                  | Tier | Who                         |
+| Setting                                 | Default                  | Avail | Who                         |
 | --------------------------------------- | ------------------------ | ---- | --------------------------- |
-| Create new Space                        | —                        | P+   | Owner/Org Admin             |
+| Create new Space                        | —                        | ✓    | Owner/Org Admin             |
 | Rename Space                            | Space name from creation | ✓    | Owner/Org Admin/Space Admin |
 | Archive Space                           | —                        | ✓    | Owner/Org Admin             |
 | Approval mode (per Space)               | Off                      | ✓    | Space Admin                 |
@@ -8749,7 +8720,7 @@ composing a message and sending it to the wrong Space's channels.
 
 ### 21.2 Team & Access
 
-| Setting                                              | Default | Tier | Who                         |
+| Setting                                              | Default | Avail | Who                         |
 | ---------------------------------------------------- | ------- | ---- | --------------------------- |
 | Invite teammate (email + Space assignment + role)    | —       | ✓    | Owner/Org Admin             |
 | Change member's org role (Org Admin / no org role)   | —       | ✓    | Owner                       |
@@ -8758,9 +8729,9 @@ composing a message and sending it to the wrong Space's channels.
 | Designate backup Owner                               | —       | ✓    | Owner                       |
 | Transfer ownership                                   | —       | ✓    | Owner                       |
 | SSO configuration (Google, Microsoft OAuth)          | Off     | ✓    | Owner                       |
-| SAML 2.0 configuration (Okta, Azure AD, etc.)        | Off     | G+   | Owner                       |
-| SCIM provisioning (auto-create / deactivate via IdP) | Off     | Sc+  | Owner                       |
-| MFA enforcement for all org members                  | Off     | E    | Owner                       |
+| SAML 2.0 configuration (Okta, Azure AD, etc.)        | Off     | ✓    | Owner                       |
+| SCIM provisioning (auto-create / deactivate via IdP) | Off     | ✓    | Owner                       |
+| MFA enforcement for all org members                  | Off     | ✓    | Owner                       |
 
 ---
 
@@ -8792,29 +8763,29 @@ composing a message and sending it to the wrong Space's channels.
 | Setting                          | Default                   |
 | -------------------------------- | ------------------------- |
 | Which group (deep link invite)   | —                         |
-| Enterprise: branded bot username | Provisioned by ChannelOps |
+| Branded bot username (not built yet) | Provisioned by ChannelOps |
 
 #### WhatsApp
 | Setting                                      | Default                           |
 | -------------------------------------------- | --------------------------------- |
 | Phone number — own number or virtual ($2/mo) | Virtual if no number provided     |
 | Group vs broadcast list                      | Operator chooses                  |
-| Custom message templates (Growth+)           | 5 generic templates pre-submitted |
-| Enterprise: own WhatsApp Business number     | Meta Cloud API direct             |
+| Custom message templates                     | 5 generic templates pre-submitted |
+| Own WhatsApp Business number (not built yet) | Meta Cloud API direct             |
 
 #### Email
 | Setting                           | Default                          |
 | --------------------------------- | -------------------------------- |
 | List name                         | Operator defined                 |
 | From name                         | Organisation display name        |
-| Custom sending domain (Growth+)   | `org.channelops.io`              |
+| Custom sending domain             | `org.channelops.io`              |
 | Subject override per announcement | Auto-set from announcement title |
 
 #### SMS
 | Setting                             | Default                                                      |
 | ----------------------------------- | ------------------------------------------------------------ |
 | List name                           | Operator defined                                             |
-| Sender number — shared or dedicated | Shared (dedicated included on Scale; $5/mo add-on on Growth) |
+| Sender number — shared or dedicated | Shared (dedicated number as a $5/mo add-on)                 |
 | `[Org Name]` prefix in all messages | Always on — not optional                                     |
 
 #### Discord
@@ -8836,7 +8807,7 @@ composing a message and sending it to the wrong Space's channels.
 | Setting                                            | Default                   |
 | -------------------------------------------------- | ------------------------- |
 | Group (deep link invite)                           | —                         |
-| Enterprise: own Official Account / Service Account | Provisioned by ChannelOps |
+| Own Official Account / Service Account (not built yet) | Provisioned by ChannelOps |
 
 ---
 
@@ -8900,7 +8871,7 @@ in bulk operations selects all search results, not just what is visible.
 
 Customers with 50+ channels need to act on groups at once. Hovering any channel
 row reveals a checkbox. "Select all matching filter" selects every channel matching
-the current search or filter (not just the visible page), up to the plan limit.
+the current search or filter (not just the visible page).
 A confirmation step lists how many channels will be affected before committing.
 
 | Bulk action                 | How to trigger                                      | What it affects                                              |
@@ -9031,10 +9002,10 @@ Bulk disconnect requires typing the count of affected channels to confirm
 
 | Setting                       | Who   |
 | ----------------------------- | ----- |
-| Plan (upgrade / downgrade)    | Owner |
+| Plan (seats)                  | Owner |
 | Monthly vs annual billing     | Owner |
 | Payment method                | Owner |
-| Branded Reach Add-on (Scale)  | Owner |
+| Branded Reach Add-on          | Owner |
 | Cancel subscription           | Owner |
 | Export all data (ZIP of CSVs) | Owner |
 | Delete organisation           | Owner |
@@ -9052,25 +9023,24 @@ Bulk disconnect requires typing the count of affected channels to confirm
 
 ### 21.14a AI & MCP Settings
 
-All AI features are available to all paid tiers. Limits are tier-based and
-overridable by the internal super admin (§44) without code changes.
+All AI features are available to every customer. Limits are credits and seats, set by the internal super admin (§44) without code changes.
 
-| Setting                                | Default            | Tier                    | Who                             |
+| Setting                                | Default            | Avail                   | Who                             |
 | -------------------------------------- | ------------------ | ----------------------- | ------------------------------- |
-| Conversational interface               | On                 | All paid                | All members                     |
-| Create MCP API key                     | —                  | Starter+                | Owner/Org Admin                 |
-| Scope API key to specific Space        | Org-wide           | Starter+                | Owner/Org Admin                 |
-| Revoke API key                         | —                  | Starter+                | Owner/Org Admin                 |
-| Create AI agent trigger rule           | —                  | Starter+ (1 rule limit) | Space Admin                     |
-| Agent trigger: source                  | —                  | Starter+                | Space Admin                     |
-| Agent trigger: severity / label filter | All                | Starter+                | Space Admin                     |
-| Agent trigger: prompt template         | Default            | Starter+                | Space Admin                     |
-| Agent trigger: target channels         | All Space channels | Starter+                | Space Admin                     |
-| Agent trigger: test-fire (manual)      | —                  | Starter+                | Space Admin                     |
-| Agent trigger: auto-approve drafts     | Off                | Growth+                 | Space Admin (with confirmation) |
-| Agent trigger: approver                | Space Admins       | Starter+                | Space Admin                     |
-| BYOK — use own Anthropic API key       | Off                | Enterprise              | Owner                           |
-| EU data residency for AI calls         | Off                | Enterprise              | Owner                           |
+| Conversational interface               | On                 | ✓                       | All members                     |
+| Create MCP API key                     | —                  | ✓                       | Owner/Org Admin                 |
+| Scope API key to specific Space        | Org-wide           | ✓                       | Owner/Org Admin                 |
+| Revoke API key                         | —                  | ✓                       | Owner/Org Admin                 |
+| Create AI agent trigger rule           | —                  | ✓                       | Space Admin                     |
+| Agent trigger: source                  | —                  | ✓                       | Space Admin                     |
+| Agent trigger: severity / label filter | All                | ✓                       | Space Admin                     |
+| Agent trigger: prompt template         | Default            | ✓                       | Space Admin                     |
+| Agent trigger: target channels         | All Space channels | ✓                       | Space Admin                     |
+| Agent trigger: test-fire (manual)      | —                  | ✓                       | Space Admin                     |
+| Agent trigger: auto-approve drafts     | Off                | ✓                       | Space Admin (with confirmation) |
+| Agent trigger: approver                | Space Admins       | ✓                       | Space Admin                     |
+| BYOK — use own Anthropic API key (not built yet) | Off                | ✓                       | Owner                           |
+| EU data residency for AI calls (not built yet) | Off                | ✓                       | Owner                           |
 
 ---
 
@@ -9100,25 +9070,25 @@ Some things are intentionally fixed to prevent misconfiguration:
 7. **Line/Viber:** Phase 2 or Phase 3? Depends on early customer geography.
 8. **Managed bot provisioning (Telegram):** ChannelOps service accounts, or partner with a Telegram-certified provider?
 9. **Teams external channels:** Document the limitation clearly and push customers to alternatives, or invest in building the guest-invite flow?
-10. **Approval workflow:** On by default for Enterprise, off for all others — or always opt-in?
+10. **Approval workflow:** On by default for new Spaces, or always opt-in?
 11. **Partner entity:** Auto-detect and suggest grouping, or always manual?
-12. **In-app support:** Intercom from day 1, or email-only for Starter?
+12. **In-app support:** Intercom from day 1, or email-only?
 13. **MFA:** Required for all users or owner-enforced per org?
-14. **Space limit enforcement:** Hard block on creating a Space above the tier limit (current spec), or soft block with a one-time grace override before requiring upgrade?
-15. **AI Agent tier gate:** Agent triggers at Scale+ (current spec) — is this the right tier, or should it be Growth+ to compete with lower-priced AI-native tools?
+14. **Space limit enforcement:** There is no Space limit (ADR 0020), so this question is closed.
+15. **AI Agent gate:** Closed: agent triggers are open to every customer (ADR 0029).
 16. **Conversational interface LLM:** Claude claude-sonnet-4-6 for all queries (current spec) — or use a cheaper model (Haiku) for simple queries, Sonnet only for complex intent? Affects cost and latency.
 17. **Agent auto-approve safety:** Current spec requires typing "I understand" to enable. Should this require a second approval from Owner level (not just Space Admin) given the risk of autonomous partner sends?
 18. **MCP server hosting:** Separate subdomain (mcp.channelops.io) or same origin with a `/mcp/v1/` path prefix? Affects SSL cert management and CORS.
-19. **SCIM group mapping:** Should SCIM group → Space mapping be configurable via the UI or require a support ticket for Enterprise? Self-serve is faster to activate but complex to validate.
+19. **SCIM group mapping:** Should SCIM group → Space mapping be configurable via the UI or require a support ticket? Self-serve is faster to activate but complex to validate.
 20. **Admin panel availability SLA:** The admin panel is an internal tool but support teams depend on it. What's the uptime commitment? Should it be on the same infra as the customer product or separate?
 21. **Admin panel impersonation notice:** Should customers be notified in real-time when a support agent impersonates their account, or only on request (current spec)? Real-time is more transparent but may alarm customers unnecessarily.
-22. **Feature flag granularity:** The current spec has global per-tier flags and per-org overrides. Is there a need for per-Space feature flags (e.g., enable agent triggers in one Space of an org but not another)?
-23. **Dual-approval scope:** Current spec requires dual approval for org deletion, overage waives >$500, and Enterprise feature grants to non-Enterprise orgs. Is this the right set? Should all per-org override creations require dual approval regardless of value?
-24. **Agent trigger rule count — Starter=1:** Is 1 rule enough for Starter to experience value, or should it be 0 (agent triggers from Pro+) to keep Starter simple? Risk of 1 rule: Starter customer misconfigures it and gets poor first impression of the feature.
+22. **Feature flag granularity:** The current spec has global flags and per-org overrides. Is there a need for per-Space feature flags (e.g., enable agent triggers in one Space of an org but not another)?
+23. **Dual-approval scope:** Current spec requires dual approval for org deletion, and overage waives >$500. Is this the right set? Should all per-org override creations require dual approval regardless of value?
+24. **Agent trigger rule count:** Closed: there is no per-plan rule limit (ADR 0029).
 25. **incident.io vs PagerDuty priority:** Both are incident management. For customers who use both, should ChannelOps deduplicate if both fire on the same incident? Deduplication requires correlating incident IDs across sources.
 26. **Mobile app:** Native mobile (iOS/Android) for on-the-go approvals, or mobile-responsive web only?
-27. **Multi-org / agency accounts:** Agencies managing communications for multiple clients today must create separate accounts and log in/out. Should we offer an "agency account" type — one login, org switcher, consolidated billing? Or is this an Enterprise negotiation?
-28. **Designated contact per partner:** Should the "designated contact" for ack enforcement be a CRM field (name/email/phone), or do we ask the operator to tag a specific channel member? CRM integration means it's automatable but requires Growth+.
+27. **Multi-org / agency accounts:** Agencies managing communications for multiple clients today must create separate accounts and log in/out. Should we offer an "agency account" type — one login, org switcher, consolidated billing? Or is this a separate product decision?
+28. **Designated contact per partner:** Should the "designated contact" for ack enforcement be a CRM field (name/email/phone), or do we ask the operator to tag a specific channel member? CRM integration means it's automatable.
 29. **Multi-language AI translation:** Should the AI draft translations in Phase 2 or Phase 3? Scope: Line/Viber markets (Japanese, Thai, Tagalog, Vietnamese). The variant system already supports per-language payloads — this is primarily a product decision about when to expose it.
 
 ---
@@ -9138,8 +9108,7 @@ analyse, and export from that record.
 | Management | Are partners actually engaging? Which partners are responsive vs consistently non-compliant? |
 | Compliance | Full audit trail of what was sent, to whom, and when.        |
 
-Reports are available at Growth+. Starter has access to per-announcement delivery
-logs but no aggregated reporting or trend views.
+Reports are available to every customer, alongside the per-announcement delivery logs.
 
 ---
 
@@ -9168,7 +9137,7 @@ Period: [Last 30 days ▾]   Platform: [All ▾]   Partner: [All ▾]
 ─────────────────────────────────────────────────────────────────
 ```
 
-**Delivery time percentiles** (Growth+, Scale+):
+**Delivery time percentiles:**
 
 How long between "operator clicks Send" and "last channel receives the message."
 Useful for SLA tracking on time-sensitive announcements.
@@ -9324,7 +9293,7 @@ For customers with contractual or operational SLAs around partner communication,
 ChannelOps can track whether communication timelines were met.
 
 ```
-Analytics → SLA Tracker  (Scale+)
+Analytics → SLA Tracker
 ─────────────────────────────────────────────────────────────────
 SLA definition:
   "All partners must be notified within 30 minutes of an incident being declared"
@@ -9396,17 +9365,12 @@ Subject: Your first month with ChannelOps — here's what you accomplished
 
   Your 3 non-responding partners: [View →]
 
-  You're currently on the Pro plan (40 channels). Based on your usage,
-  you're projected to need 52 channels in the next 60 days as you add more
-  partners. [View Growth plan →]
-
   — The ChannelOps team
 ```
 
 The digest:
 - Always sent (cannot be opted out during trial — it is a product milestone, not marketing)
 - Pulls from delivery_log, announcement_acknowledgments, monitoring data
-- Plan recommendation is based on current channel growth rate (linear projection)
 - "Needs attention" section only appears if delivery rate on any platform < 90% or ack rate < 70%
 - After day 30, reverts to the standard scheduled reports system for ongoing digests
 
@@ -9460,7 +9424,7 @@ CREATE MATERIALIZED VIEW partner_ack_stats AS
 ## 24. Compliance & Security Posture
 
 ChannelOps transmits partner communications, processes message content, and stores
-delivery and acknowledgment records. Enterprise customers in regulated industries
+delivery and acknowledgment records. Customers in regulated industries
 (fintech, healthcare, legal, government) ask about security posture before signing.
 This section defines what ChannelOps commits to and on what timeline.
 
@@ -9468,7 +9432,7 @@ This section defines what ChannelOps commits to and on what timeline.
 
 | Category              | Commitment                                                   |
 | --------------------- | ------------------------------------------------------------ |
-| Data residency        | All production data stored in AWS us-east-1 (default). EU data residency option (eu-west-1) available on Enterprise by request |
+| Data residency        | All production data stored in AWS us-east-1 (default). EU data residency (eu-west-1) is not built yet; planned for every customer |
 | Data isolation        | Every query on a tenant table is filtered by the organisation in the application layer (ADR 0017, ADR 0024); database row-level security is a second lock when `TENANT_RLS=on` (ADR 0025) |
 | Encryption at rest    | AES-256 via AWS RDS encrypted storage                        |
 | Encryption in transit | TLS 1.2 minimum; TLS 1.3 preferred                           |
@@ -9476,7 +9440,7 @@ This section defines what ChannelOps commits to and on what timeline.
 | Backup                | Daily full backups; point-in-time recovery to 5 minutes. Retained 30 days |
 | Data deletion         | Org deletion purges all data within 24 hours, including secrets. Confirmed by email |
 | AI data usage         | Message content sent to Anthropic Claude API for formatting and classification. Anthropic's Zero Data Retention (ZDR) agreement is in effect — content is not used to train models |
-| BYOK (Enterprise)     | Customers can supply their own Anthropic API key; message content flows through their key and is governed by their agreement with Anthropic |
+| BYOK                  | Not built yet; planned for every customer. Customers would supply their own Anthropic API key; message content would flow through their key and be governed by their agreement with Anthropic |
 
 ---
 
@@ -9484,11 +9448,11 @@ This section defines what ChannelOps commits to and on what timeline.
 
 | Control                | Detail                                                       |
 | ---------------------- | ------------------------------------------------------------ |
-| MFA                    | TOTP-based MFA available for all users. Mandatory for Owner on Enterprise; enforceable for all org members on Enterprise |
+| MFA                    | TOTP-based MFA available for all users. MFA enforcement for all org members is an organisation setting (not enforced in code yet, issue #482) |
 | Session management     | JWT tokens. Short-lived (1h) with refresh. Revoked on password change or suspicious activity |
 | Brute force protection | Rate limiting on auth endpoints; account lockout after 10 failed attempts |
-| SSO                    | SAML 2.0 / Okta / Azure AD — Phase 4 (Enterprise)            |
-| IP allowlisting        | API access can be restricted to specified IP ranges. Enterprise only |
+| SSO                    | SAML 2.0 / Okta / Azure AD — every plan                      |
+| IP allowlisting        | API access can be restricted to specified IP ranges. Not built yet; planned for every customer |
 | API key management     | API keys can be scoped to read-only or write; per-key rate limits; revocable |
 
 ---
@@ -9503,14 +9467,13 @@ This section defines what ChannelOps commits to and on what timeline.
 | CCPA (California) | Covered under GDPR-equivalent controls                       | Available on request         |
 | CASL (Canada)     | Covered by email unsubscribe + consent mechanisms            | In product                   |
 | CAN-SPAM          | Covered by email unsubscribe + org name enforcement          | In product                   |
-| HIPAA             | Not in scope for v1. Enterprise evaluation on request        | Phase 4 (if customer demand) |
+| HIPAA             | Not in scope for v1. Evaluation on request                   | Phase 4 (if customer demand) |
 | ISO 27001         | Phase 4                                                      | 36 months from GA            |
 | PCI DSS           | Not applicable — ChannelOps does not process payment card data | —                            |
 
 **GDPR Data Processing Agreement (DPA):**
 
-Available as a signed PDF on request for any paid customer. Included automatically
-in Enterprise contracts. The DPA covers:
+Available as a signed PDF on request for any paid customer. The DPA covers:
 - ChannelOps as a Data Processor; customer as Data Controller
 - Processing purposes limited to: message delivery, classification, and ack tracking
 - Data subject access requests: customer is responsible for responding; ChannelOps
@@ -9523,7 +9486,7 @@ in Enterprise contracts. The DPA covers:
 ### 24.4 Penetration Testing
 
 External penetration tests are conducted annually against the production
-environment. Reports are available to Enterprise customers under NDA.
+environment. Reports are available to customers under NDA.
 
 Pre-launch penetration test covers:
 - Authentication and session management
@@ -9556,44 +9519,44 @@ Filter:  [All actions ▾]  [User ▾]  [Date range ▾]
 [Export CSV →]   [Export PDF →]
 ```
 
-| Logged action                             | Always  | Growth+ | Scale+ | Enterprise |
-| ----------------------------------------- | ------- | ------- | ------ | ---------- |
-| Send / schedule / cancel announcement     | ✓       | ✓       | ✓      | ✓          |
-| Approve / reject announcement             | ✓       | ✓       | ✓      | ✓          |
-| Channel connect / disconnect              | ✓       | ✓       | ✓      | ✓          |
-| Partner create / suppress / delete        | ✓       | ✓       | ✓      | ✓          |
-| Team member invite / role change / remove | ✓       | ✓       | ✓      | ✓          |
-| Approval override (Owner bypass)          | ✓       | ✓       | ✓      | ✓          |
-| Settings change                           | ✓       | ✓       | ✓      | ✓          |
-| Audit log export                          | —       | ✓       | ✓      | ✓          |
-| Audit log retention                       | 30 days | 90 days | 1 year | Unlimited  |
-| SIEM export (webhook or S3)               | —       | —       | —      | ✓          |
+| Logged action                             | Every customer |
+| ----------------------------------------- | -------------- |
+| Send / schedule / cancel announcement     | ✓              |
+| Approve / reject announcement             | ✓              |
+| Channel connect / disconnect              | ✓              |
+| Partner create / suppress / delete        | ✓              |
+| Team member invite / role change / remove | ✓              |
+| Approval override (Owner bypass)          | ✓              |
+| Settings change                           | ✓              |
+| Audit log export                          | ✓              |
+| Audit log retention                       | 2 years        |
+| SIEM export (webhook or S3)               | Not built yet; planned for every customer |
 
-Enterprise SIEM export streams audit events in real-time to the customer's
+SIEM export (not built yet) would stream audit events in real-time to the customer's
 own security tooling (Splunk, Datadog, Elastic, or any S3-compatible destination).
 
 ---
 
 ### 24.6 Security Questionnaire Readiness
 
-Enterprise deals commonly require a vendor security questionnaire. The answers to
+Larger deals commonly require a vendor security questionnaire. The answers to
 the most common questions are:
 
 | Question                                       | Answer                                                       |
 | ---------------------------------------------- | ------------------------------------------------------------ |
-| Where is data stored?                          | AWS us-east-1 (default); eu-west-1 available on Enterprise   |
+| Where is data stored?                          | AWS us-east-1 (default); eu-west-1 not built yet             |
 | Is data encrypted at rest?                     | Yes — AES-256 (AWS RDS)                                      |
 | Is data encrypted in transit?                  | Yes — TLS 1.2+                                               |
 | Do you have SOC 2?                             | Phase 3 (12 months). Type I letter available post-Phase 3    |
 | Do you have a DPA?                             | Yes — available on request for any paid customer             |
 | Do you use sub-processors?                     | Yes — AWS, Anthropic, SendGrid, Twilio, Stripe (full list in DPA) |
 | Is message content used for AI training?       | No — Anthropic ZDR agreement in effect                       |
-| Can we use our own AI key?                     | Yes — BYOK available on Enterprise                           |
-| Do you perform pen testing?                    | Annual. Reports available under NDA (Enterprise)             |
+| Can we use our own AI key?                     | Not yet — BYOK is not built; planned for every customer      |
+| Do you perform pen testing?                    | Annual. Reports available under NDA                          |
 | What is your SLA for critical security issues? | Acknowledged within 24h; fix timeline based on severity      |
-| Do you support SSO?                            | Phase 4 — SAML / Okta / Azure AD                             |
-| Do you support MFA?                            | Yes — TOTP for all users; mandatory enforcement on Enterprise |
-| Do you have an audit log?                      | Yes — all actions logged; retention up to unlimited on Enterprise |
+| Do you support SSO?                            | Yes — SAML / Okta / Azure AD on every plan                   |
+| Do you support MFA?                            | Yes — TOTP for all users; enforcement is an org setting (issue #482) |
+| Do you have an audit log?                      | Yes — all actions logged; retained 2 years                        |
 
 ---
 
@@ -9847,8 +9810,7 @@ results with filters by type, date range, and status.
 ### 26.3 Implementation Notes
 
 Search uses Postgres full-text search (`tsvector` + `tsquery`) with GIN indexes
-on the content columns. No external search infrastructure in v1. For Enterprise
-customers with very large content volumes (100,000+ announcements, millions of
+on the content columns. No external search infrastructure in v1. For customers with very large content volumes (100,000+ announcements, millions of
 delivery log rows), the full-text search can be backed by an Elasticsearch /
 OpenSearch index maintained via CDC. This is a Phase 4 scaling option, not a
 day-one requirement.
@@ -10051,7 +10013,7 @@ value for the first partner in the target list.
 | `{{partner.tags}}`     | Partner tag list, comma-separated | "enterprise, eu-west" |
 | `{{partner.notes}}`    | Partner notes field               | freeform text         |
 
-**Custom partner fields (Growth+):**
+**Custom partner fields:**
 
 Operators can define custom fields on partner entities (tier, account manager,
 contract end date, etc.) and reference them as `{{partner.custom.field_name}}`.
@@ -10508,7 +10470,7 @@ its more powerful conditional logic and lower per-operation cost.
 
 Self-hosted n8n users can use the ChannelOps REST API directly via n8n's
 built-in HTTP Request node. An official n8n community node (`n8n-nodes-channelops`)
-is published for Growth+ customers, providing a node-based UI for all API actions
+is published for every customer, providing a node-based UI for all API actions
 without manual URL construction.
 
 ### 32.4 Webhook-to-ChannelOps (inbound trigger)
@@ -10563,9 +10525,9 @@ The scheduler monitors outbound message volume per org. If an org sends more tha
 High-volume spikes are logged for compliance review. Persistent anomalies trigger
 automatic temporary send suspension and an email to the Owner explaining why.
 
-**Content scanning (optional, Enterprise):**
+**Content scanning (optional):**
 
-Enterprise customers can enable content scanning: every announcement body is
+Customers can enable content scanning: every announcement body is
 evaluated against a configurable blocklist (regex patterns) before send. Matches
 are held for approval rather than blocked outright — a false positive on legitimate
 content would be worse than the alternative.
@@ -10616,30 +10578,13 @@ their data at any point before suspension becomes permanent.
 
 ---
 
-## 34. Reliability, Uptime SLA & Disaster Recovery
+## 34. Reliability & Disaster Recovery
 
 ### 34.1 ChannelOps Uptime Commitment
 
-| Tier           | Monthly uptime SLA             | Applies to                                                   |
-| -------------- | ------------------------------ | ------------------------------------------------------------ |
-| Starter / Pro  | 99.5% (commercial best-effort) | API + scheduler                                              |
-| Growth / Scale | 99.9%                          | API + scheduler + webhook receivers                          |
-| Enterprise     | 99.95%                         | API + scheduler + webhook receivers + dedicated send workers |
-
-SLA is measured as the percentage of minutes in the month where the API returns
-2xx responses to health-check requests. Planned maintenance (announced ≥ 24h ahead
-on `status.channelops.io`) is excluded from the calculation.
-
-**SLA breach credits:**
-
-| Monthly uptime             | Credit             |
-| -------------------------- | ------------------ |
-| < 99.9% (Growth/Scale SLA) | 10% of monthly fee |
-| < 99.0%                    | 25% of monthly fee |
-| < 95.0%                    | 50% of monthly fee |
-
-Credits are applied to the next invoice automatically. No support ticket required
-— ChannelOps monitors and applies credits without the customer having to claim them.
+No uptime SLA is promised as part of a plan. ChannelOps aims for high availability of the
+API and scheduler and reports incidents on the status page below. Planned maintenance is
+announced at least 24h ahead on `status.channelops.io`.
 
 ### 34.2 ChannelOps Status Page
 
@@ -10664,7 +10609,7 @@ Past 90 days:     ████████████████████�
 [Subscribe to updates →]  (email + SMS notifications when status changes)
 ```
 
-Enterprise customers can subscribe specific channels (their own Slack ops channel,
+Customers can subscribe specific channels (their own Slack ops channel,
 a PagerDuty service) to ChannelOps status changes via webhook — so their on-call
 engineer is alerted automatically if ChannelOps has an incident that could affect
 scheduled sends.
@@ -10703,19 +10648,19 @@ whether to send late or cancel.
 | Object storage (attachments, exports) | S3 cross-region replication          | Continuous                 | 90 days   |
 
 Backups are tested monthly via automated restore to a staging environment.
-Results are logged. Enterprise customers can request a backup restore test report
+Results are logged. Customers can request a backup restore test report
 as part of their vendor review process.
 
 ---
 
 ## 35. White-Label — Full Specification
 
-White-labeling on Enterprise means ChannelOps is completely invisible to the
+White-labeling (not built yet; open to every customer once built) means ChannelOps is completely invisible to the
 end user (partner admins who install the bot, partners who receive messages, and
 the operator's own team members using the dashboard). This section defines exactly
 what is white-labelled and what requires custom provisioning.
 
-### 35.1 What Is White-Labelled on Enterprise
+### 35.1 What Is White-Labelled
 
 | Component                    | White-label implementation                                   |
 | ---------------------------- | ------------------------------------------------------------ |
@@ -10736,14 +10681,14 @@ what is white-labelled and what requires custom provisioning.
 
 | Component                                           | Reason                                                       |
 | --------------------------------------------------- | ------------------------------------------------------------ |
-| Twilio's `Powered by Twilio` in SMS footers         | Twilio carrier-level requirement. Enterprise customers using their own Twilio account via BYOK bypass this |
+| Twilio's `Powered by Twilio` in SMS footers         | Twilio carrier-level requirement. Customers using their own Twilio account via BYOK (not built yet) bypass this |
 | Meta's WhatsApp Business account verification badge | Shows "Registered business" not ChannelOps — already business-neutral |
 | Line Official Account footer links                  | Line platform requirement — cannot be removed                |
-| Underlying Stripe receipts                          | Billing emails come from Stripe. ChannelOps sets the statement descriptor and support email but cannot fully white-label Stripe receipts. Alternative: invoice-only billing (Enterprise option) |
+| Underlying Stripe receipts                          | Billing emails come from Stripe. ChannelOps sets the statement descriptor and support email but cannot fully white-label Stripe receipts. Alternative: invoice-only billing (not built yet) |
 
 ### 35.3 Provisioning Timeline
 
-White-label is provisioned at contract signature, not self-serve:
+White-label is provisioned at setup, not self-serve:
 
 | Step                                               | Owner                    | Time      |
 | -------------------------------------------------- | ------------------------ | --------- |
@@ -10755,14 +10700,14 @@ White-label is provisioned at contract signature, not self-serve:
 | SMS number / 10DLC registration                    | Customer + Twilio        | 5–10 days |
 | SSO (Okta / Azure AD) configuration                | Customer IT + ChannelOps | 1–3 days  |
 
-Total expected provisioning time from contract signature: **2–4 weeks** (WhatsApp
+Total expected provisioning time from the start of setup: **2–4 weeks** (WhatsApp
 and SMS are the longest poles). Operators can use the ChannelOps shared identity
 while custom provisioning is in progress — the transition is seamless from the
 partner's perspective.
 
-### 35.4 BYOK — Bring Your Own API Keys (Enterprise)
+### 35.4 BYOK — Bring Your Own API Keys (not built yet; planned for every customer)
 
-Enterprise customers can supply their own credentials for underlying services,
+Customers can supply their own credentials for underlying services,
 avoiding any data flow through ChannelOps-managed accounts:
 
 | Service              | BYOK support          | What it means                                                |
@@ -10770,7 +10715,7 @@ avoiding any data flow through ChannelOps-managed accounts:
 | Anthropic            | Yes                   | Customer's Claude API key used for AI formatting + classification. Data subject to customer's Anthropic agreement |
 | Twilio               | Yes                   | Customer's Twilio account. WhatsApp, SMS, and voice via their own account number and credentials |
 | SendGrid / SES       | Yes                   | Email sent via customer's own SendGrid account or AWS SES    |
-| Slack                | Yes (Enterprise Grid) | Customer's own Slack app registration                        |
+| Slack                | Yes (customer's own app) | Customer's own Slack app registration                        |
 | AWS (infrastructure) | Phase 4               | Customer's own AWS account for full data residency control   |
 
 ---
@@ -10941,13 +10886,7 @@ an extra step worth the friction for an irreversible action.
 These are limits on customers calling the **ChannelOps API** — separate from
 the per-platform rate limits the dispatcher enforces internally.
 
-| Plan       | Requests per minute | Burst  | Notes                            |
-| ---------- | ------------------: | -----: | -------------------------------- |
-| Starter    | 60                  | 100    | Shared with all Starter accounts |
-| Pro        | 120                 | 200    |                                  |
-| Growth     | 300                 | 500    |                                  |
-| Scale      | 600                 | 1,000  |                                  |
-| Enterprise | Custom              | Custom | Dedicated rate limit tier        |
+One rate limit applies to every customer. The requests-per-minute and burst values are settings staff edit in the admin app, not tied to a plan.
 
 Rate limit headers are included on every response:
 
@@ -10991,8 +10930,7 @@ exponentially rather than retrying immediately.
 **Version support:**
 
 At most two API versions are supported simultaneously. When v3 ships, v1 is
-sunset. v2 is always supported until v4 ships. Customers on Enterprise can
-negotiate a longer support window for a specific version.
+sunset. v2 is always supported until v4 ships. No customer gets a longer support window for a specific version.
 
 ### 38.3 Changelog
 
@@ -11066,7 +11004,7 @@ Regulated industries (financial services, healthcare, legal) are required to ret
 records of all external communications. ChannelOps message archiving stores every
 outbound announcement — content, recipients, timestamps — in a tamper-evident log.
 
-**Enabling archiving (Scale+ / Enterprise):**
+**Enabling archiving (every customer):**
 
 ```
 Settings → Compliance → Message Archive
@@ -11159,23 +11097,23 @@ three root causes of churn that are present across the entire PRD:
 
 ### 40.1 Third-Party Branding — The Full Reality Map
 
-§5.5.8 covers the branding tier table. But it understates several specific leakage
+§5.5.8 covers the branding table. But it understates several specific leakage
 points that remain even when a customer believes they have "their brand" on a platform.
 
-**Leakage points that persist below Enterprise, even with display name set:**
+**Leakage points that persist even with display name set:**
 
 | Leakage point                                                | Platforms affected | When it matters                                              | Fix                                                          |
 | ------------------------------------------------------------ | ------------------ | ------------------------------------------------------------ | ------------------------------------------------------------ |
-| Bot `@username` appears in Slack @mentions and search        | Slack              | Partners search "channelopsbot" — finds ChannelOps product page | Enterprise only (own username). Below Enterprise: acknowledge in branding notice |
+| Bot `@username` appears in Slack @mentions and search        | Slack              | Partners search "channelopsbot" — finds ChannelOps product page | Own username is not built yet (planned for every customer). Until then: acknowledge in branding notice |
 | Telegram bot username in URL and share links                 | Telegram           | Partners share bot link — exposes `t.me/channelopsbot`       | Branded Reach Add-on gives own `@username`; make this explicit in the add-on pitch |
 | WhatsApp Business Profile (About, business category, website) | WhatsApp           | Partners tap the sending number — see ChannelOps profile, not customer's | **New: Business Profile editor in ChannelOps** — customer sets About text, category, and URL; pushed to Twilio WABA profile via API |
 | WhatsApp number Google search                                | WhatsApp           | Partners Google the shared Twilio number — see Twilio/ChannelOps | Dedicated number (Branded Add-on) is the only fix; make explicit in setup |
-| Teams app identity in Microsoft AppSource                    | Teams              | Partners' IT team searches the app — see "ChannelOps" in the Microsoft marketplace | Enterprise Azure Bot registration required; document clearly |
-| Discord verified bot badge                                   | Discord            | Partners see "ChannelOps" in the bot's profile page          | Enterprise own bot. Disclose clearly in §5.8                 |
-| Email ack one-click URL domain                               | Email              | Ack link goes to `channelops.io/ack/...`; partners see domain briefly | Scale: `acmecorp.channelops.io/ack/...`; Enterprise: `confirm.acmecorp.com/ack/...` |
-| Partner portal URL                                           | All                | Portal at `channelops.io/portal/{token}` — partners see ChannelOps | Growth: `acmecorp.channelops.io/portal/...`; move custom domain from Scale to Growth |
-| Ack "powered by" in email footer                             | Email ack          | Footer text mentions ChannelOps in text-only acknowledgment emails | Growth+: footer replaceable with customer's own text         |
-| Discord unverified bot server limit                          | Discord            | Shared ChannelOps Discord bot can only join 100 servers total (Discord limit for unverified apps) | ChannelOps must maintain Discord verified app status; currently not stated in PRD. Add to §5.8 explicitly. Per-customer Discord apps = Enterprise only |
+| Teams app identity in Microsoft AppSource                    | Teams              | Partners' IT team searches the app — see "ChannelOps" in the Microsoft marketplace | Own Azure Bot registration required (not built yet); document clearly |
+| Discord verified bot badge                                   | Discord            | Partners see "ChannelOps" in the bot's profile page          | Own bot (not built yet). Disclose clearly in §5.8                 |
+| Email ack one-click URL domain                               | Email              | Ack link goes to `channelops.io/ack/...`; partners see domain briefly | Company subdomain `acmecorp.channelops.io/ack/...` or custom domain `confirm.acmecorp.com/ack/...`, open to every customer once built |
+| Partner portal URL                                           | All                | Portal at `channelops.io/portal/{token}` — partners see ChannelOps | Company subdomain `acmecorp.channelops.io/portal/...` for every customer, once built |
+| Ack "powered by" in email footer                             | Email ack          | Footer text mentions ChannelOps in text-only acknowledgment emails | Footer replaceable with customer's own text, for every customer         |
+| Discord unverified bot server limit                          | Discord            | Shared ChannelOps Discord bot can only join 100 servers total (Discord limit for unverified apps) | ChannelOps must maintain Discord verified app status; currently not stated in PRD. Add to §5.8 explicitly. Per-customer Discord apps are not built yet (planned for every customer) |
 
 **WhatsApp Business Profile — new feature spec:**
 
@@ -11191,21 +11129,19 @@ Settings → Channels → WhatsApp → Business Profile
 
   [Save and push to WhatsApp →]  — updates within ~5 minutes
 
-  ⚠ On shared numbers (Starter/Pro): this profile is shared with all ChannelOps
+  ⚠ On the shared number: this profile is shared with all ChannelOps
     customers using the same number. Individual profile cannot be set.
     [Upgrade to Branded Reach to get a dedicated number →]
 ```
 
-This is a Phase 2 feature, Growth+ only (requires dedicated or semi-dedicated WABA
-profile). Starter/Pro customers see the banner explaining the shared number limitation.
+This is a Phase 2 feature (requires dedicated or semi-dedicated WABA
+profile). Customers on the shared number see the banner explaining the limitation.
 
 **Immediate action items for §5.5.8:**
 
-- Move partner portal custom domain from Scale to Growth (currently only Scale gets
-  `acmecorp.channelops.io` — this should be Growth at $299/mo)
-- Ack email link domain: move to Growth (same subdomain)
-- Add Discord 100-server limit to §5.8 and the branding tiers table
-- Add "WhatsApp Business Profile" row to branding tiers table
+- Partner portal and ack email link company subdomain (`acmecorp.channelops.io`) open to every customer once built
+- Add Discord 100-server limit to §5.8 and the branding table
+- Add "WhatsApp Business Profile" row to branding table
 
 ---
 
@@ -11251,7 +11187,7 @@ The customer never has personal-account dependency. Add to §5.5:
 Your WhatsApp Business Account is managed by ChannelOps as your BSP (Business
 Solution Provider). You do not need a personal Facebook account. No ChannelOps
 employee is personally linked to your WhatsApp channel. If you move to a different
-BSP or to Enterprise, your WABA can be transferred.
+BSP or to your own number, your WABA can be transferred.
 ```
 
 **New problem: interactive template rejection**
@@ -11379,8 +11315,8 @@ connection will fail silently.
 **Required product action:**
 - Obtain Discord app verification before launch
 - Document the server limit in §5.8 so customers understand that per-customer
-  bots require Enterprise
-- For Scale customers with multiple Discord servers, the shared bot can join
+  bots are not built yet (planned for every customer)
+- For customers with multiple Discord servers, the shared bot can join
   all servers under one customer (these count toward the 100-server total)
 
 #### 40.2.5 Google Chat — Workspace Is Not Optional
@@ -11491,7 +11427,7 @@ a message from a bot they've never seen before, in a channel they don't recognis
 as the customer's, and have no way to verify it's legitimate.
 
 **Current mitigations:**
-- Display name set (Growth+)
+- Display name set
 - Invite page shows customer logo
 - Partner kit (§5.15) gives human-language instructions
 
@@ -11571,44 +11507,14 @@ send to confirm."
 
 ### 40.5 The "Billing Metric Mismatch" Problem
 
-Customers think in terms of **partners**. They say "I have 15 partners."
-ChannelOps bills on **channels**. Those 15 partners on 3 platforms = 45 channels.
-
-The customer discovers they're on Growth (75 channels) when they feel like they
-should be on Starter (they have "only 15 partners"). This causes pricing confusion
-and churn at plan-selection time.
-
-**Fix 1 — Show partner count prominently alongside channel count:**
+Resolved: one seat plan (ADR 0020, 0029). Customers are billed per seat, not per channel or per
+partner, so the number of partners and channels never changes the price. The channel count is shown
+alongside the partner count for information only:
 
 ```
-Your channels:  43 / 75   (Growth plan)
+Your channels:  43
 Your partners:  15         (avg 2.9 channels per partner)
 ```
-
-The partner count makes the channel count make sense. "You have 15 partners connected
-across an average of 2.9 channels each" is more intuitive than "43 channels."
-
-**Fix 2 — Plan recommendation based on partner count, not channel count:**
-
-In the platform wizard and in plan comparison:
-
-```
-Based on your setup (15 partners, 3 platforms):
-  → Expected channel count: 30–50
-  → Recommended plan: Growth (75 channels at $299/mo)
-
-If you add more platforms per partner, Growth handles up to ~25 partners on 3 platforms
-or ~15 partners on 5 platforms.
-
-[See Growth →]   [Show me all plans →]
-```
-
-**Fix 3 — "Partner-centric" billing option (Phase 4):**
-
-Consider an alternative billing axis: price per partner (unlimited channels per
-partner), rather than per channel. "50 partners, any platforms" at a fixed price.
-This aligns with how customers think and removes the sticker shock from multi-platform
-setups. Evaluate after launch with real customer feedback.
 
 ---
 
@@ -11736,7 +11642,7 @@ These rows extend the §18 friction audit with issues identified in this re-audi
 
 | #   | Friction Point                                               | Root Cause                                                   | Mitigation                                                   |
 | --- | ------------------------------------------------------------ | ------------------------------------------------------------ | ------------------------------------------------------------ |
-| 154 | WhatsApp Business Profile shows ChannelOps info — partners tap sending number and see wrong business | Shared WABA profile uneditable on shared number              | Business Profile editor in ChannelOps (Growth+, dedicated number required). Shared-number customers see clear limitation notice |
+| 154 | WhatsApp Business Profile shows ChannelOps info — partners tap sending number and see wrong business | Shared WABA profile uneditable on shared number              | Business Profile editor in ChannelOps (dedicated number required). Shared-number customers see clear limitation notice |
 | 155 | Interactive WhatsApp template rejected by Meta — ack follow-ups silently send text with no button | Meta rejects interactive templates separately from standard templates | Rejection detected at submission; operator notified; fallback to text-only shown in ack config; resubmission with corrected template auto-triggered |
 | 156 | Customer assumes WhatsApp = group chat where partners reply to each other | WhatsApp Business API is broadcast (one-way), not group chat | Broadcast-vs-group clarification modal at connection time; "Telegram is better for discussion" option offered |
 | 157 | SMS campaign wrong type → messages silently carrier-filtered | 10DLC campaign type must match use case; wrong type causes filtering | Use case questionnaire at 10DLC registration; ChannelOps auto-selects correct campaign type; business info collection form in setup |
@@ -11753,7 +11659,7 @@ These rows extend the §18 friction audit with issues identified in this re-audi
 | 168 | First message to a new partner group has no context — they don't know who's messaging them | No intro message before first announcement                   | Optional "channel introduction message" sent once on first channel activation; one-click from channel settings |
 | 169 | Email sending domain newly set up has poor reputation — deliverability low initially | New domains need warmup; switching from established domain causes drop | Email deliverability warmup guide in docs; first-send volume capped automatically (100 → 500 → 2000/day over 2 weeks); warmup progress visible in Email channel settings |
 | 170 | Annual renewal catches customer by surprise — card expired, sends stop | No renewal warning                                           | 30-day and 7-day renewal warning emails; 7-day payment grace period; queued sends held and fired on payment restore (not lost) |
-| 171 | Partner portal domain says channelops.io — partners see shared product brand | Partner portal at channelops.io/portal/... on all plans      | Partner portal custom subdomain (acmecorp.channelops.io) moved to Growth (from Scale); full custom domain at Enterprise |
+| 171 | Partner portal domain says channelops.io — partners see shared product brand | Partner portal at channelops.io/portal/... on all plans      | Partner portal company subdomain (acmecorp.channelops.io) and custom domain open to every customer once built |
 | 172 | "Fastest to first send" recommendation not shown at onboarding | Platform wizard shows all options equally                    | Pre-wizard question: "How quickly do you need to send?" routes to Telegram/Slack (< 5 min) vs WhatsApp/SMS (2–3 days) |
 | 173 | Email warmup sends fail deliverability check if sent from fresh domain before DNS propagates | Customer clicks "Send" before DNS is fully propagated        | Deliverability pre-flight check: verifies SPF/DKIM/DMARC resolve before allowing production email send; if not resolved, shows estimated propagation time and blocks send with "Try again in Xh" |
 | 174 | Adding a new partner channel requires navigating to Settings — operators lose context mid-workflow | Channel registration treated as a setup activity, not operations | Quick-add modal accessible from anywhere: composer, alert config, partner page, channel list. Never requires a page navigation. Partner creation flow surfaces channel add immediately. |
@@ -11769,11 +11675,11 @@ These rows extend the §18 friction audit with issues identified in this re-audi
 Based on the re-audit above, the following existing sections need targeted amendments.
 These are not new features — they are corrections to specifications already written.
 
-**§5.5.8 Branding Tiers table — required additions:**
+**§5.5.8 Branding table — required additions:**
 
-1. Add row: `Discord` — note 100-server shared bot limit; per-customer bot = Enterprise
-2. Add row: `Partner portal link` — Growth gets `acmecorp.channelops.io`; move from Scale
-3. Add row: `Email ack link` — Growth gets subdomain; Enterprise gets full custom domain
+1. Add row: `Discord` — note 100-server shared bot limit; per-customer bot not built yet
+2. Add row: `Partner portal link` — company subdomain `acmecorp.channelops.io` for every customer once built
+3. Add row: `Email ack link` — company subdomain or full custom domain for every customer once built
 4. Add column: "What partners can Google to find out who's behind this" — honest disclosure
 
 **§5.6 Line — required addition:**
@@ -11858,28 +11764,17 @@ No customer should discover a multi-day wait after they've already signed up.
 
 **Gap 2: Customers don't know they're on shared sending infrastructure**
 
-On Starter, Pro, and Growth, a customer's partners receive messages from a shared
+A customer's partners receive messages from a shared
 Twilio number (SMS/WhatsApp) and a shared bot identity (Telegram/Slack). The customer
 discovers this when a partner asks "who is this?" or when they Google the number.
 
 Fix: state the shared infrastructure reality on the pricing page before signup,
-not only after in §5.5.8. Every pricing plan should show "Sender identity" as a
-row in the plan comparison table — the same table that exists post-signup in §5.5.8.
+not only after in §5.5.8. The pricing page should show "Sender identity" as a
+row — the same table that exists post-signup in §5.5.8.
 
 **Gap 3: The "channels" billing metric isn't explained until after signup**
 
-The pricing page shows "20 channels / 75 channels / 250 channels" but never defines
-what a channel is in the context of partner relationships. A customer with 20 partners
-on 3 platforms has 60 channels and would be on Growth, not Starter — but they read
-"20 channels" and assume Starter is right for 20 partners.
-
-Fix: add inline to each pricing tier:
-```
-20 channels
-  e.g. 10 partners × 2 platforms each
-  or 4 partners × 5 platforms each
-  Mix freely across all supported platforms
-```
+Resolved: one seat plan (ADR 0020, 0029). Customers pay per seat and there is no channel cap, so the pricing page has no channel count to explain.
 
 **Gap 4: No duplicate org detection at signup**
 
@@ -11920,7 +11815,7 @@ outlook.com, yahoo.com, etc.), prompt:
   This enables:
   • Colleague access requests from your company domain
   • Domain-based account recovery
-  • SSO connection (Enterprise)
+  • SSO connection
 
   [Use company email instead →]   [Continue with personal email]
 ```
@@ -11990,8 +11885,7 @@ Discord:   "ChannelOpsBot joined #partner-alerts"
 WhatsApp:  "[+1-415-xxxxxxx] was added to the group"
 ```
 
-This is the partner's very first impression of the channel — and on Starter/Growth
-it names ChannelOps, not the customer's organisation. Partners ask "who added this
+This is the partner's very first impression of the channel — and it names ChannelOps, not the customer's organisation. Partners ask "who added this
 bot?" and the operator has to explain it's their announcement tool.
 
 Fix: immediately after the bot joins, it sends a configurable greeting message
@@ -12019,15 +11913,15 @@ A new channel is ready: FastCo Partners Group (Telegram)
 **Gap 9: Telegram bot "About" text is visible to all group members**
 
 Every Telegram bot has an "About" description visible when members tap the bot's
-name. Below Enterprise, this says something generic about ChannelOps. Partners
+name. By default, this says something generic about ChannelOps. Partners
 who are curious tap the bot and see the product name.
 
-Fix: on Growth+, operators can set the bot's "About" text:
+Fix: operators can set the bot's "About" text:
 
 ```
 Settings → Branding → Telegram
 
-  Bot display name:  [Acme Corp Comms        ]  (Growth+)
+  Bot display name:  [Acme Corp Comms        ]
   Bot "About" text:  [Official announcement bot for Acme Corp partners.
                       Questions? Email enterprise@acmecorp.com     ]
                      ← Visible when partners tap the bot in Telegram.
@@ -12036,8 +11930,7 @@ Settings → Branding → Telegram
   [Save →]
 ```
 
-This updates via the Telegram Bot API. Operators on Starter see a read-only
-view showing the current shared ChannelOps text with an upgrade prompt.
+This updates via the Telegram Bot API.
 
 **Gap 10: Slack app listed in workspace App Directory as "ChannelOps"**
 
@@ -12056,10 +11949,10 @@ Fix: transparent disclosure at connection time:
   installed apps list as "ChannelOps". Members and admins of the workspace
   can see this.
 
-  On Enterprise, you can register your own Slack app (custom name and logo)
-  so it appears under your own brand in every workspace.
+  Registering your own Slack app (custom name and logo) is not built yet;
+  it is planned for every customer.
 
-  [Learn about Enterprise branding →]   [Continue with ChannelOps app]
+  [Continue with ChannelOps app]
 ```
 
 **Gap 11: WhatsApp read receipts behave differently for Business API**
@@ -12130,7 +12023,7 @@ Add a Slack channel
 ```
 
 Each workspace is a separate OAuth connection. There is no limit to the number
-of workspaces that can be connected — only the total channel count toward the plan limit.
+of workspaces that can be connected.
 
 **Gap 14: WhatsApp number migration — the customer wants to change their number**
 
@@ -12303,8 +12196,8 @@ Search matches against: channel name, partner name, tag, and platform.
 An operator enables ack tracking on an announcement and sets 3 follow-up reminders.
 They have 50 channels. The announcement = 1 broadcast. Each follow-up = 1 broadcast
 × 50 channel targets = 50 broadcast events. With 3 follow-ups, they've consumed
-150 broadcasts for one announcement. On Starter (100 broadcasts/mo), this one
-announcement exhausts their entire monthly allowance.
+150 broadcasts for one announcement. Against a small monthly allowance (100 broadcasts), this one
+announcement can exhaust it.
 
 This is not disclosed anywhere in the ack setup flow.
 
@@ -12322,7 +12215,7 @@ Enable acknowledgment tracking
     Up to 3 follow-ups    =  up to 3 broadcasts
     Total for this send:     up to 4 broadcasts
 
-  Your plan: Starter (100 broadcasts/mo, 62 remaining this month)
+  Your allowance: 62 broadcasts remaining this month
   ⚠ After this send you will have 58 broadcasts remaining.
 
   [Enable ack →]   [Adjust settings]
@@ -12386,7 +12279,7 @@ recently, not just disconnected channels in general:
 
 **Gap 23: Shared number reputation contamination — not disclosed**
 
-On shared Twilio numbers (Starter/Pro/Growth), if another ChannelOps customer
+On shared Twilio numbers, if another ChannelOps customer
 on the same number sends content that violates carrier policies or Meta ToS,
 all customers on that number are affected: deliverability drops, messages are
 filtered, or the number is flagged.
@@ -12395,10 +12288,10 @@ Customers discover this when their previously-working SMS or WhatsApp starts
 failing — and they cannot diagnose the root cause because it's another customer's
 behaviour, not theirs.
 
-Fix: this risk must be disclosed at plan selection:
+Fix: this risk must be disclosed at signup:
 
 ```
-Starter / Pro / Growth — Shared sending infrastructure
+Shared sending infrastructure
 
   Your messages are sent via shared Twilio numbers used by multiple ChannelOps
   customers. This keeps the price low but means:
@@ -12408,8 +12301,8 @@ Starter / Pro / Growth — Shared sending infrastructure
   • ChannelOps monitors shared number health and can re-route your sends to
     a clean number if a shared number is flagged.
   • For isolated reputation, use a dedicated number:
-    WhatsApp/SMS: $2–5/mo add-on on Growth+
-    Branded Reach add-on on Scale: dedicated number + brand registration
+    WhatsApp/SMS: $2–5/mo add-on
+    Branded Reach add-on: dedicated number + brand registration
 
   [I understand →]   [Get a dedicated number →]
 ```
@@ -12472,15 +12365,9 @@ WhatsApp Business API pricing is:
 A customer with 200 WhatsApp recipients sending daily would generate significant
 Twilio costs that ChannelOps absorbs. There must be a fair-use cap:
 
-Fix: specify and display the WhatsApp fair-use cap per tier:
+Fix: specify and display the WhatsApp fair-use cap:
 
-| Plan       | WhatsApp messages included/mo | Overage        |
-| ---------- | ----------------------------- | -------------- |
-| Starter    | 1,000 messages/mo             | $0.008/message |
-| Pro        | 3,000 messages/mo             | $0.008/message |
-| Growth     | 10,000 messages/mo            | $0.007/message |
-| Scale      | 50,000 messages/mo            | $0.006/message |
-| Enterprise | Negotiated                    | Negotiated     |
+One fair-use cap applies to every customer. The included messages per month and the overage rate are settings staff edit in the admin app, not tied to a plan.
 
 Customers approaching their cap see a warning 7 days before month end. Overage
 is charged to the payment method on file with a separate line item.
@@ -12490,9 +12377,9 @@ is charged to the payment method on file with a separate line item.
 "$0.02/classification overage" — but one classification is one AI API call, which
 happens once per inbound monitored message. With monitoring on 50 channels
 receiving 20 messages/day each, that is 1,000 classifications/day = 30,000/month.
-Growth includes 75,000 AI classifications — so a moderately active monitoring
-setup uses roughly half the allowance. Scale customers with 250 monitored channels
-could hit the 300,000 limit.
+With an allowance of 75,000 AI classifications, a moderately active monitoring
+setup uses roughly half of it. Customers with 250 monitored channels
+could hit a 300,000 limit.
 
 Customers need visibility:
 
@@ -12505,7 +12392,7 @@ Usage this month
   AI classifications:    28,400 / 75,000  (38%)
   WhatsApp messages:     2,100 / 10,000   (21%)
   Email sends:           4,200 / 10,000   (42%)
-  Channels:              43 / 75
+  Channels:              43
 ```
 
 One number per resource, one bar per resource, on the dashboard and in
@@ -12548,14 +12435,14 @@ Cancel subscription — Acme Corp
 | #   | Friction Point                                               | Root Cause                                                   | Mitigation                                                   |
 | --- | ------------------------------------------------------------ | ------------------------------------------------------------ | ------------------------------------------------------------ |
 | 179 | Customer signs up expecting WhatsApp today — discovers 1–3 day wait after signup | Multi-day waits not shown before signup                      | Setup time estimates per platform shown on pricing page before signup |
-| 180 | Starter customer discovers they're on shared sending infrastructure after first partner asks "who is this?" | Shared infrastructure not disclosed pre-signup               | Shared vs dedicated sender row in pricing table before signup, same as §5.5.8 |
-| 181 | "20 channels" in pricing means 10 partners on 2 platforms — customer thought it meant 20 partners | "Channel" as billing unit not defined on pricing page        | Inline example per pricing tier: "e.g. 10 partners × 2 platforms" |
+| 180 | New customer discovers they're on shared sending infrastructure after first partner asks "who is this?" | Shared infrastructure not disclosed pre-signup               | Shared vs dedicated sender row shown before signup, same as §5.5.8 |
+| 181 | "20 channels" in pricing means 10 partners on 2 platforms — customer thought it meant 20 partners | "Channel" as billing unit not defined on pricing page        | Resolved: one seat plan (ADR 0020, 0029); there is no channel count in pricing |
 | 182 | Two colleagues sign up separately — two orphaned accounts, no channels shared | No duplicate org detection                                   | Email domain match at signup → "your colleague already has an account, request access?" |
 | 183 | Signing up with personal Gmail creates an account not tied to company domain — breaks domain-based features | No guidance toward company email                             | Soft prompt to use company email if free consumer domain detected |
 | 184 | Org name at signup used directly as partner-facing display name — wrong name in messages | No distinction between internal org name and partner-facing display name | Separate fields: "Organisation name (billing)" and "Display name (what partners see)" |
 | 185 | Bot system message "@ChannelOpsBot joined the group" is the partner's first impression — ChannelOps-branded | Platform-generated system messages can't be controlled       | Auto-suggested introduction message sent seconds after bot joins, turning the second impression into the real first impression |
-| 186 | Telegram bot "About" text shows ChannelOps description — partners see product brand when they tap the bot | Shared bot About text not customisable below Enterprise      | Bot About text editor on Growth+ — updates via Telegram Bot API |
-| 187 | Slack app appears as "ChannelOps" in partner workspace app directory — confuses partner IT admins | Shared Slack app registration shows product brand            | Disclosed at connection time; Enterprise = own Slack app registration |
+| 186 | Telegram bot "About" text shows ChannelOps description — partners see product brand when they tap the bot | Shared bot About text not customisable by default | Bot About text editor for every customer — updates via Telegram Bot API |
+| 187 | Slack app appears as "ChannelOps" in partner workspace app directory — confuses partner IT admins | Shared Slack app registration shows product brand            | Disclosed at connection time; own Slack app registration is not built yet (planned for every customer) |
 | 188 | WhatsApp double-tick read receipts misread as "partner has read" — delivery ≠ read | Business API delivery semantics differ from personal WhatsApp | Inline note in delivery log: "delivered to device ≠ read"; ack prompt shown |
 | 189 | Discord webhook URL stored and displayed in logs — security risk | Sensitive URL shown in cleartext                             | Webhook URLs stored encrypted; displayed as partial (last 5 chars only); full URL requires Owner auth |
 | 190 | Customer has partners in 3 different Slack workspaces — not obvious you can connect multiple workspaces | Multi-workspace case undocumented                            | Quick-add modal shows connected workspaces with "Connect another workspace →" option clearly visible |
@@ -12569,7 +12456,7 @@ Cancel subscription — Acme Corp
 | 198 | Token expiry detected but operator doesn't check email for 3 days — announcement already skipped silently | Notification exists but urgency insufficient                 | Extra banner on dashboard for channels that disconnected since a recent send; escalation email if a send was affected |
 | 199 | Shared number reputation contamination — another ChannelOps customer damages shared number health | Shared infrastructure risk not disclosed                     | Shared infrastructure risk section on pricing page; ChannelOps health monitoring re-routes affected customers to clean number |
 | 200 | Partner wants to stop email but keep Telegram — no self-service option | Partner preferences require operator action                  | Partner portal channel preferences: partner pauses individual channels; operator notified |
-| 201 | WhatsApp message overage cost undefined — "absorbed" creates unlimited cost expectation | No fair-use cap on WhatsApp messages                         | Per-tier WhatsApp message inclusions with overage rate defined in pricing table |
+| 201 | WhatsApp message overage cost undefined — "absorbed" creates unlimited cost expectation | No fair-use cap on WhatsApp messages                         | WhatsApp message inclusion with overage rate defined in pricing table |
 | 202 | AI classification count ambiguous — customers don't know they may hit limits with monitoring enabled | No classification usage visibility                           | Classification usage shown in dashboard usage bar alongside broadcasts and channels |
 | 203 | Scheduled announcements silently not sent after annual cancellation — partners get nothing | Scheduled sends in cancellation flow not surfaced            | Cancellation flow lists all future scheduled sends with: discard / send now / download options |
 
@@ -13046,16 +12933,16 @@ the platform without touching code or deploying a new release.
 - MFA required for all admin panel users — no exceptions
 
 **Core principle:** Any setting that might need to change in response to business
-conditions (trial length, plan limits, pricing, feature availability) must be
+conditions (trial length, allowances, pricing, feature availability) must be
 configurable here. Code changes should be reserved for behaviour changes, not
 value changes.
 
 **What is configurable here (no code deploy needed):**
-- Plan tier definitions — all limits, quotas, and feature flags globally per tier
-- Per-org overrides — any limit or feature for any individual org
+- Plan configuration — seat price, allowances, quotas and credit rates, globally
+- Per-org overrides — any allowance for any individual org
 - Trial settings — duration, data retention, extension
 - Pricing rates — overages, add-on prices, credit issuance
-- Feature flags — enable/disable specific features per tier or per org
+- Feature flags — enable/disable specific features globally or per org
 - Org suspension, freeze, deletion
 - Support tooling — impersonation, trial reset, org merge
 
@@ -13069,126 +12956,81 @@ value changes.
 
 ---
 
-### 44.2 Plan & Tier Management
+### 44.2 Plan Configuration
 
-The plan configuration screen defines the limits and features for every tier.
-Changes here take effect immediately for all orgs on that tier (unless a
-per-org override exists — overrides always win).
+There is one seat plan (ADR 0020, 0029); every customer has every feature. The plan
+configuration screen sets the price per seat, the annual discount, the grace days, the
+allowances, the credits one send costs and the credit packs. Changes take effect
+immediately for all orgs (unless a per-org override exists — overrides always win) and
+every change is audited.
 
 ```
-Admin → Plans → Tier Configuration
+Admin → Plans → Plan Configuration
 
-  Tier:  [Starter ▾]
-
-  ─── Limits ───────────────────────────────────────────────────────────
-  Channels (max):               [ 20        ]
-  Spaces (max):                 [ 1         ]
-  Seats (max):                  [ 3         ]
-  Broadcasts per month:         [ 100       ]
-  AI classifications per month: [ 10,000    ]
-  Agent trigger rules (max):    [ 1         ]
-  WhatsApp conversations/mo:    [ 500       ]
-  Email sends/mo (included):    [ 10,000    ]
-
-  ─── Features ─────────────────────────────────────────────────────────
-  [✓] Conversational interface
-  [✓] MCP Server access
-  [✓] AI composition checks
-  [✓] Agent trigger rules
-  [ ] Agent auto-approve
-  [ ] SAML SSO
-  [ ] SCIM provisioning
-  [ ] Custom email domain
-  [ ] Branded Reach Add-on eligible
-  [ ] White-label dashboard
-  [ ] BYOK (own Anthropic key)
+  ─── Seats and credits ────────────────────────────────────────────────
+  Price per seat (USD per month):   [ set by staff ]
+  Annual discount (months free):    [ set by staff ]
+  Failed-payment grace:             [ 14 ] days
+  Broadcasts per month:             [ allowance ]
+  AI classifications per month:     [ allowance ]
+  Credits per send (email, SMS, WhatsApp, Line, Viber, AI): [ set by staff ]
 
   ─── Trial settings (applies to all new signups) ──────────────────────
   Trial duration:               [ 14   ] days
   Post-trial read-only grace:   [ 0    ] days  (0 = immediate lock on expiry)
   Data deletion after expiry:   [ 30   ] days
 
-  [Save tier configuration →]   [Preview diff vs current →]
+  [Save plan configuration →]   [Preview diff vs current →]
 ```
 
-"Preview diff" shows exactly what changes before committing — how many orgs are
-affected, and which limits are increasing vs decreasing. Decreases that would
-cause existing orgs to exceed their new limits are flagged:
-
-```
-  ⚠ 3 orgs currently have more channels than the new limit of 20.
-    Their existing channels are NOT removed — they are grandfathered until
-    they next downgrade or you apply a per-org override.
-    [View affected orgs →]
-```
-
-**Grandfathering:** Reducing a tier limit never forcibly removes existing
-customer data. Orgs that exceed a new lower limit are grandfathered — they can
-keep what they have but cannot add more until they're back within limits.
-This is shown on their settings page:
-
-```
-  ⚠ Your plan limit was updated to 20 channels. You currently have 23.
-    You can continue using all 23 channels. To add more, upgrade your plan.
-```
+There are no channel, Space or feature limits to configure: the only limits are seats and
+credits. "Preview diff" shows exactly what changes before committing — how many orgs are
+affected, and which allowances are increasing vs decreasing. A lower allowance never
+removes existing customer data.
 
 ---
 
 ### 44.3 Per-Org Overrides
 
-Any limit or feature flag can be overridden for a single org — useful for
-Enterprise custom plans, sales POCs, support resolutions, and beta testing.
+Any allowance can be overridden for a single org — useful for sales POCs, support
+resolutions, and beta testing. Overrides change allowances only; every feature is
+already available to every customer.
 
 ```
 Admin → Orgs → Search: [ acmecorp        ]
 
-  Acme Corp  ·  Growth plan  ·  38 channels  ·  4 members  ·  since Mar 2025
+  Acme Corp  ·  Seat plan  ·  38 channels  ·  4 members  ·  since Mar 2025
   Owner: alice@acmecorp.com
-  MRR: $299/mo  ·  Next billing: 1 Dec 2025
+  Next billing: 1 Dec 2025
   Status: Active
 
   [View org →]   [Impersonate →]   [Suspend →]   [Delete →]
 
   ─── Overrides ─────────────────────────────────────────────────────────
-  These override Acme Corp's Growth plan defaults.
-  Leave blank to use tier default.
+  These override the plan defaults for Acme Corp.
+  Leave blank to use the plan default.
 
-  Channels (max):               [ 100      ]  ← override (tier default: 75)
-  Spaces (max):                 [          ]  ← using tier default (5)
-  Seats (max):                  [          ]  ← using tier default (20)
-  Broadcasts per month:         [          ]  ← using tier default (500)
-  Agent trigger rules (max):    [ 25       ]  ← override (tier default: 10)
+  Broadcasts per month:         [          ]  ← using plan default
+  AI classifications per month: [ 50,000   ]  ← override
 
-  Feature overrides:
-  [✓] SAML SSO                  ← enabled (tier: Growth does not include)
-  [ ] White-label dashboard      ← using tier default (off)
-  [✓] BYOK                      ← enabled (tier: Enterprise only)
-
-  Override reason:  [ Enterprise POC — expires 31 Dec 2025            ]
-  Override expiry:  [ 31 Dec 2025 ▾ ]  (reverts to tier defaults on expiry)
+  Override reason:  [ POC — expires 31 Dec 2025            ]
+  Override expiry:  [ 31 Dec 2025 ▾ ]  (reverts to plan defaults on expiry)
 
   [Save overrides →]
 
   ─── Override history ──────────────────────────────────────────────────
-  14 Nov 2025  sarah@channelops.io  Set channels override: 75 → 100
-               Reason: "Enterprise POC — 6-week evaluation"
-  01 Oct 2025  james@channelops.io  Enabled SAML SSO override
-               Reason: "Customer requested for IT SSO pilot"
+  14 Nov 2025  sarah@channelops.io  Set AI classifications override to 50,000
+               Reason: "POC — 6-week evaluation"
 ```
 
-Override expiry: when an override expires, the org reverts to tier defaults
-automatically. If the reversion would cause limit violations (e.g., they used
-100 channels during the POC but tier allows 75), they are placed in
-"grandfathered" state (§44.2) and notified by email 7 days before expiry:
+Override expiry: when an override expires, the org reverts to the plan defaults
+automatically and is notified by email 7 days before expiry:
 
 ```
-Subject: Your ChannelOps expanded limits expire in 7 days
+Subject: Your ChannelOps expanded allowance expires in 7 days
 
-  Your extended channel limit (100 channels) expires on 31 Dec 2025.
-  After that date you'll return to the Growth plan limit of 75 channels.
-
-  You currently have 94 channels. To keep all of them, upgrade to Scale.
-  [Upgrade to Scale →]   [Review channels to remove →]
+  Your extended AI classification allowance (50,000) expires on 31 Dec 2025.
+  After that date you'll return to the plan allowance.
 ```
 
 ---
@@ -13241,13 +13083,11 @@ what happened.
 ```
 Admin → Orgs → Acme Corp → Billing
 
-  Current plan:   Growth ($299/mo)
+  Current plan:   Seat plan (4 seats)
   Billing period: 1 Nov – 30 Nov 2025
-  Next charge:    $299.00  on 1 Dec 2025
+  Next charge:    4 seats × price per seat, on 1 Dec 2025
 
   Overages this period:
-    Extra channels:  0  ($0.00)
-    Extra seats:     2  ($24.00)  → total: $323.00 next invoice
     AI overage:      0  ($0.00)
 
   Actions:
@@ -13255,10 +13095,9 @@ Admin → Orgs → Acme Corp → Billing
   [Gift credits →]            add credits to a wallet (Credit settings, audited)
 ```
 
-**Force plan change:** Moves the org to any plan immediately. The change takes
-effect at once. Used for: Enterprise contracts that start mid-cycle, emergency
-downgrades at customer request, correcting a plan that was set incorrectly at
-signup.
+**Force plan change:** Moves the org between `trial` and `seat` immediately. The change takes
+effect at once. Used for: emergency changes at customer request and correcting a
+plan that was set incorrectly at signup.
 
 ---
 
@@ -13270,21 +13109,21 @@ per-org custom feature access without code changes.
 ```
 Admin → Feature Flags
 
-  ─── Global flags (affect all orgs on the specified tier) ──────────────
+  ─── Global flags (affect all orgs) ───────────────────────────────────
 
-  Flag                        Starter  Pro   Growth  Scale   Enterprise
+  Flag                        Default
   ─────────────────────────────────────────────────────────────────────
-  conversational_interface    ON       ON    ON      ON      ON
-  mcp_server                  ON       ON    ON      ON      ON
-  agent_triggers              ON       ON    ON      ON      ON
-  agent_auto_approve          OFF      OFF   ON      ON      ON
-  saml_sso                    OFF      OFF   ON      ON      ON
-  scim_provisioning           OFF      OFF   OFF     ON      ON
-  white_label                 OFF      OFF   OFF     OFF     ON
-  byok_anthropic              OFF      OFF   OFF     OFF     ON
-  incident_io_trigger         ON       ON    ON      ON      ON   ← new integration
-  datadog_trigger             ON       ON    ON      ON      ON   ← new integration
-  grafana_trigger             ON       ON    ON      ON      ON   ← new integration
+  conversational_interface    ON
+  mcp_server                  ON
+  agent_triggers              ON
+  agent_auto_approve          ON
+  saml_sso                    ON
+  scim_provisioning           ON
+  white_label                 OFF   ← not built yet
+  byok_anthropic              OFF   ← not built yet
+  incident_io_trigger         ON    ← new integration
+  datadog_trigger             ON    ← new integration
+  grafana_trigger             ON    ← new integration
 
   ─── Beta flags (OFF for all unless per-org override) ──────────────────
 
@@ -13306,18 +13145,18 @@ Any flag can be individually overridden for a single org. Useful for:
 ```
 Admin → Orgs → Acme Corp → Feature Flags
 
-  Global default (Growth):   saml_sso = OFF
-  Org override:              saml_sso = ON   ← set 1 Oct 2025 by james@channelops.io
+  Global default:            ai_tone_check_v2 = OFF
+  Org override:              ai_tone_check_v2 = ON   ← set 1 Oct 2025 by james@channelops.io
   Expires:                   31 Dec 2025
 
   [Remove override →]   [Change expiry →]
 ```
 
 **Rollout workflow (for new features):**
-1. Feature built and tested → flag set to OFF globally for all tiers
+1. Feature built and tested → flag set to OFF globally
 2. Enable for specific beta orgs via per-org override
-3. After beta validation → enable for Enterprise globally
-4. Gradual rollout: Growth → Pro → Starter (using the global tier flag table)
+3. After beta validation → enable globally
+4. Gradual rollout by percentage of orgs (using the global flag table)
 5. No code deploy needed for steps 2–4
 
 ---
@@ -13438,12 +13277,6 @@ Admin → Analytics
 
   ─── Revenue ────────────────────────────────────────────────────────────
   MRR:                         $142,300
-  MRR breakdown by tier:
-    Starter:   $12,800  (129 orgs)
-    Pro:       $24,700  (146 orgs)
-    Growth:    $52,200  (174 orgs)
-    Scale:     $38,400   (48 orgs)
-    Enterprise: $14,200    (6 orgs — custom)
   Overage revenue:             $4,100/mo
   Churn rate (MRR):             1.8%
 
@@ -13474,9 +13307,9 @@ Admin → Audit Log
                 Reason: "Investigating delivery failure — ticket #4821"
   13 Nov 17:02  sarah@channelops.io    Issued $50 credit to EMEA Partners
                 Reason: "Compensation for integration issue"
-  13 Nov 16:44  admin@channelops.io    Changed Starter tier: channels 15 → 20
-                Before: {channels: 15}  After: {channels: 20}
-  12 Nov 11:00  james@channelops.io    Enabled SAML override for Acme Corp
+  13 Nov 16:44  admin@channelops.io    Changed plan allowance: AI classifications per month 10,000 → 20,000
+                Before: {ai_classifications: 10000}  After: {ai_classifications: 20000}
+  12 Nov 11:00  james@channelops.io    Enabled ai_tone_check_v2 override for Acme Corp
                 Expires: 31 Dec 2025   Reason: "POC evaluation"
 ```
 
@@ -13500,7 +13333,7 @@ The admin panel is a separate application on a separate subdomain:
 | Session                         | 4-hour session timeout, re-auth required                     |
 | IP allowlist                    | Admin panel only accessible from ChannelOps office IPs + approved VPN |
 | Roles                           | Super Admin (full access) / Support (read + impersonate, no billing or delete) / Growth (analytics only) |
-| Actions requiring dual approval | Org deletion, waiving overages >$500, overriding Enterprise features for non-Enterprise orgs |
+| Actions requiring dual approval | Org deletion, waiving overages >$500 |
 
 **Dual approval:** High-impact actions require a second admin to approve before
 executing. The requesting admin submits the action with a reason; a second admin
@@ -13582,7 +13415,7 @@ CREATE TABLE admin_audit_log (
 CREATE TABLE admin_approval_queue (
   id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   requested_by    UUID NOT NULL REFERENCES admin_users(id),
-  action_type     TEXT NOT NULL,   -- 'org_delete' | 'large_overage_waive' | 'enterprise_feature_grant'
+  action_type     TEXT NOT NULL,   -- 'org_delete' | 'large_overage_waive'
   action_payload  JSONB NOT NULL,  -- the full action to execute if approved
   reason          TEXT NOT NULL,
   status          TEXT NOT NULL DEFAULT 'pending',
@@ -13719,7 +13552,7 @@ write to the Marketing Space — Spaces isolation is enforced at the API level.
 ```
 Settings → API & Integrations → MCP Server
 
-  MCP endpoint:  mcp.channelops.io/v1  (or your-product.io/v1 for Enterprise)
+  MCP endpoint:  mcp.channelops.io/v1  (or your-product.io/v1 for a custom domain)
 
   API keys:
 
@@ -13735,16 +13568,10 @@ Settings → API & Integrations → MCP Server
 
 **MCP tool-call rate limits:**
 
-MCP access is available from Starter. Limits are managed via the admin panel
-(§44) and can be adjusted per tier or per org without a code deploy.
+MCP access is available to every customer. Limits are managed via the admin panel
+(§44) and can be adjusted per org without a code deploy.
 
-| Tier       | Calls/minute | Calls/day |
-| ---------- | ------------ | --------- |
-| Starter    | 20           | 200       |
-| Pro        | 40           | 500       |
-| Growth     | 60           | 1,000     |
-| Scale      | 300          | 10,000    |
-| Enterprise | Custom       | Custom    |
+One set of limits applies to every customer; the calls per minute and per day are settings staff edit in the admin panel.
 
 Every MCP tool call is recorded in the audit log with `actor_type: 'api_key'`
 and the key name, so operators can see exactly what their external agents did.
@@ -14101,8 +13928,8 @@ own delivery and ack history (high-ack announcements vs low-ack ones).
 
 **Data retention:**
 Anthropic's standard API terms apply. Prompts are not used to train models.
-Enterprise customers can use BYOK (Bring Your Own Key) to route all Claude
-calls through their own Anthropic account, ensuring complete data sovereignty.
+BYOK (Bring Your Own Key, not built yet; planned for every customer) would route all Claude
+calls through the customer's own Anthropic account, ensuring complete data sovereignty.
 
 **EU data residency:**
 For customers requiring EU data residency, all Claude API calls are routed
@@ -14111,35 +13938,28 @@ at org level (Settings → Security → Data residency).
 
 ---
 
-### 43.7 AI Pricing — Available to All Tiers
+### 43.7 AI Pricing — Available to Every Customer
 
-AI is not a premium gate. Every paid customer — including Starter — gets access
-to all AI capabilities. The differentiation between tiers is **volume and scale**,
-not access. This applies to compostion, conversational interface, MCP server, and
-agent triggers.
+AI is not a premium gate. Every customer gets access to all AI capabilities. The
+only limits are seats and credits (ADR 0020, 0029). This applies to composition,
+conversational interface, MCP server, and agent triggers.
 
-All tier limits below are managed via the internal admin panel (§44) and can be
+All limits are managed via the internal admin panel (§44) and can be
 adjusted without a code deployment.
 
-| Feature                        | Free Trial | Starter | Pro | Growth | Scale     | Enterprise |
-| ------------------------------ | ---------- | ------- | --- | ------ | --------- | ---------- |
-| AI composition + formatting    | ✓          | ✓       | ✓   | ✓      | ✓         | ✓          |
-| AI-assisted composition checks | ✓          | ✓       | ✓   | ✓      | ✓         | ✓          |
-| Conversational interface       | ✓          | ✓       | ✓   | ✓      | ✓         | ✓          |
-| MCP Server access              | —          | ✓       | ✓   | ✓      | ✓         | ✓          |
-| Agent trigger rules            | —          | 1       | 2   | 10     | Unlimited | Unlimited  |
-| Auto-approve on agent drafts   | —          | —       | —   | ✓      | ✓         | ✓          |
-| BYOK (own Anthropic key)       | —          | —       | —   | —      | —         | ✓          |
+| Feature                        | Free Trial | Every customer |
+| ------------------------------ | ---------- | -------------- |
+| AI composition + formatting    | ✓          | ✓              |
+| AI-assisted composition checks | ✓          | ✓              |
+| Conversational interface       | ✓          | ✓              |
+| MCP Server access              | —          | ✓              |
+| Agent trigger rules            | —          | ✓ (no rule limit) |
+| Auto-approve on agent drafts   | —          | ✓ (explicit confirmation) |
+| BYOK (own Anthropic key)       | —          | Not built yet; planned for every customer |
 
-**Agent trigger rule limits** are the only per-tier AI gate. A Starter customer
-gets 1 rule — enough to experience the trigger → draft → approve → send flow and
-understand its value. Growth unlocks 10 rules, covering multi-source monitoring
-setups. Scale removes the limit entirely.
-
-**Why auto-approve is Growth+:** Auto-approve sends to real partner channels
-without human review. This is a significant trust escalation. Smaller teams on
-Starter/Pro are more likely to misconfigure it. Growth+ orgs have had enough
-product time to understand the implications.
+**Auto-approve** sends to real partner channels without human review. This is a
+significant trust escalation, so enabling it requires explicit confirmation by a
+Space Admin.
 
 **AI classification quota** (used by formatting, composition checks, monitoring
 classification, and agent draft generation) is governed by the existing
@@ -14558,10 +14378,10 @@ empty states (§45.4).
 → Reference: notion.so (new workspace, before any pages are created)
 
 **Visual inspiration — pricing page: Vercel / Linear**
-Both use a clean 3–4 column card layout. The most important number (price)
-is large. Feature lists use simple checkmarks, not long prose. The enterprise
-column always ends with "Contact us." Matching §14.1 — the public pricing
-card shows three numbers only; the full table is under an expander.
+Both use a clean card layout. The most important number (price)
+is large. Feature lists use simple checkmarks, not long prose. Unlike them, ChannelOps has one plan
+and no "Contact us" column (ADR 0029). Matching §14.1 — the public pricing
+card shows the seat price, the annual discount and the allowances.
 
 **Colour palette — implemented**
 
@@ -15093,11 +14913,11 @@ POST /webhooks/resend
 
 > New feature — not previously documented.
 
-Scale and Enterprise orgs can configure long-term archiving of announcement
+Every org can configure long-term archiving of announcement
 and delivery data to their own S3-compatible bucket (Cloudflare R2, AWS S3,
 MinIO, etc.). Archived data is formatted as newline-delimited JSON.
 
-**API** (session required, Scale/Enterprise plan required):
+**API** (session required):
 
 ```
 GET  /api/archive/settings
@@ -15116,7 +14936,6 @@ PATCH /api/archive/settings
         s3Prefix?: string | null
       }
       → { ok: true }
-      — 403 if org is not on Scale or Enterprise plan
 
 GET  /api/archive
      query: ?limit=50&offset=0
@@ -15141,8 +14960,7 @@ GET  /api/archive/:announcementId
 
 Branded Reach is an optional add-on ($49/month) that enables dedicated platform
 identities: a custom `@username` on Telegram, a dedicated WhatsApp number registered
-under the org's own name, and a custom Line Official Account. It is available on
-Scale and Enterprise plans.
+under the org's own name, and a custom Line Official Account. It is available to every customer.
 
 **API** (session required):
 
@@ -15158,7 +14976,6 @@ GET  /api/settings/branded-reach
 POST /api/settings/branded-reach/activate
      body: { platforms: ['telegram' | 'whatsapp' | 'line'] }
      → { ok: true, subscription: { ... } }
-     — 402 if org is not on Scale or Enterprise plan
      — 409 if already active
 
 POST /api/settings/branded-reach/deactivate
