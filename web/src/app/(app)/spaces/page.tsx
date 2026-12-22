@@ -10,6 +10,7 @@ import { canCreateSpace } from '../../../lib/space-permissions';
 import { useSpace } from '../../../contexts/SpaceContext';
 import { PageContainer } from '../../../components/PageContainer';
 import { JoinRequestsBanner } from '../../../components/JoinRequestsBanner';
+import { JoinControls } from './JoinControls';
 
 type DirectorySpace = Space & { isMember: boolean };
 
@@ -25,6 +26,8 @@ function SpaceActions({
   busy,
   isCurrent,
   onJoin,
+  onAsk,
+  onWithdraw,
   onLeave,
   onSwitch,
 }: {
@@ -34,6 +37,8 @@ function SpaceActions({
   busy: boolean;
   isCurrent: boolean;
   onJoin: () => void;
+  onAsk: () => void;
+  onWithdraw: () => void;
   onLeave: () => void;
   onSwitch: () => void;
 }) {
@@ -67,30 +72,17 @@ function SpaceActions({
           {busy ? '…' : 'Leave'}
         </button>
       )}
-      {!space.isMember && <JoinOrInvite canJoin={canJoin} busy={busy} onJoin={onJoin} />}
+      {!space.isMember && (
+        <JoinControls
+          space={space}
+          canJoin={canJoin}
+          busy={busy}
+          onJoin={onJoin}
+          onAsk={onAsk}
+          onWithdraw={onWithdraw}
+        />
+      )}
     </div>
-  );
-}
-
-function JoinOrInvite({ canJoin, busy, onJoin }: { canJoin: boolean; busy: boolean; onJoin: () => void }) {
-  if (!canJoin) return <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>By invitation</span>;
-  return (
-    <button
-      onClick={onJoin}
-      disabled={busy}
-      style={{
-        padding: '6px 14px',
-        fontSize: 13,
-        fontWeight: 600,
-        borderRadius: 6,
-        cursor: 'pointer',
-        border: 'none',
-        background: '#C84000',
-        color: '#fff',
-      }}
-    >
-      {busy ? '…' : 'Join'}
-    </button>
   );
 }
 
@@ -107,6 +99,8 @@ function SpaceRow({
   busy,
   onSwitch,
   onJoin,
+  onAsk,
+  onWithdraw,
   onLeave,
 }: {
   space: DirectorySpace;
@@ -116,6 +110,8 @@ function SpaceRow({
   busy: boolean;
   onSwitch: () => void;
   onJoin: () => void;
+  onAsk: () => void;
+  onWithdraw: () => void;
   onLeave: () => void;
 }) {
   return (
@@ -162,6 +158,8 @@ function SpaceRow({
         isCurrent={isCurrent}
         onSwitch={onSwitch}
         onJoin={onJoin}
+        onAsk={onAsk}
+        onWithdraw={onWithdraw}
         onLeave={onLeave}
       />
     </div>
@@ -228,6 +226,30 @@ export default function SpacesDirectoryPage() {
       setActiveSpaceId(id);
     } catch (err) {
       setError(messageOf(err, 'Could not join this space.'));
+    }
+    setBusy(null);
+  };
+
+  const ask = async (id: string) => {
+    setBusy(id);
+    setError('');
+    try {
+      await api.askToJoin(id);
+      await load();
+    } catch (err) {
+      setError(messageOf(err, 'Could not send your request. Please try again.'));
+    }
+    setBusy(null);
+  };
+
+  const withdraw = async (id: string) => {
+    setBusy(id);
+    setError('');
+    try {
+      await api.withdrawRequest(id);
+      await load();
+    } catch (err) {
+      setError(messageOf(err, 'Could not withdraw your request. Please try again.'));
     }
     setBusy(null);
   };
@@ -439,6 +461,8 @@ export default function SpacesDirectoryPage() {
               busy={busy === s.id}
               onSwitch={() => switchTo(s)}
               onJoin={() => void join(s.id)}
+              onAsk={() => void ask(s.id)}
+              onWithdraw={() => void withdraw(s.id)}
               onLeave={() => void leave(s.id)}
             />
           ))}
