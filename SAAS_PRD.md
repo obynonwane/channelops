@@ -15158,5 +15158,8 @@ answers "not found". The pages show "Showing 50 of 1,240" and "Show more".
 Done so far: Announcements (`GET /api/announcements` with `q`, `status`, `spaceId`; newest first; migration 0106 adds the paging
 indexes) and Channels (`GET /api/channels` with `spaceId`, `q`, `audienceId`, `platform`, `status`; name order; each row carries its
 effectiveness `score`, so the page makes no request per channel; `GET /api/channels/health-summary` gives each platform's channel count
-and how many are disconnected, for the Dashboard). The guard is `api/src/__tests__/list-queries-are-bounded.test.ts`: a repository `list*` function with no limit must be named in
+and how many are disconnected, for the Dashboard) and Partners (`GET /api/partners` with `spaceId`, `q` over name, contact name and
+contact email, `engagement`; name order; channel counts for the page's partners only) and Segments (`GET /api/personalization/spaces/:spaceId/segments`
+pages; `.../segments/:id/partners` returns one page of matching partner ids plus `count` on the first page, the rules being matched in the
+database). The guard is `api/src/__tests__/list-queries-are-bounded.test.ts`: a repository `list*` function with no limit must be named in
 `list-queries.allowlist.ts` with a reason.

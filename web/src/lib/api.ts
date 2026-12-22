@@ -684,9 +684,17 @@ export type PartnerChannel = {
 
 export type PartnerDetail = Partner & { channels: PartnerChannel[] };
 
+export type PartnerListOptions = {
+  spaceId: string;
+  q?: string | undefined;
+  engagement?: 'active' | 'at_risk' | 'inactive' | undefined;
+  cursor?: string | undefined;
+  limit?: number | undefined;
+};
+
 export const partners = {
-  list: (spaceId: string, engagement?: 'active' | 'at_risk' | 'inactive') =>
-    req<{ partners: Partner[] }>(`/api/partners?spaceId=${spaceId}${engagement ? `&engagement=${engagement}` : ''}`),
+  list: (opts: PartnerListOptions) =>
+    req<{ partners: Partner[]; nextCursor: string | null; total?: number }>(`/api/partners${listQueryString(opts)}`),
   get: (id: string) => req<{ partner: PartnerDetail }>(`/api/partners/${id}`),
   create: (body: {
     spaceId: string;
@@ -1620,7 +1628,10 @@ export const customFields = {
 };
 
 export const segments = {
-  list: (spaceId: string) => req<{ segments: Segment[] }>(`/api/personalization/spaces/${spaceId}/segments`),
+  list: (spaceId: string, opts: { cursor?: string | undefined; limit?: number | undefined } = {}) =>
+    req<{ segments: Segment[]; nextCursor: string | null; total?: number }>(
+      `/api/personalization/spaces/${spaceId}/segments${listQueryString(opts)}`,
+    ),
   create: (spaceId: string, body: { name: string; rules: SegmentRule[] }) =>
     req<{ segment: Segment }>(`/api/personalization/spaces/${spaceId}/segments`, {
       method: 'POST',
@@ -1633,8 +1644,10 @@ export const segments = {
     }),
   delete: (spaceId: string, id: string) =>
     req(`/api/personalization/spaces/${spaceId}/segments/${id}`, { method: 'DELETE' }),
-  evaluate: (spaceId: string, id: string) =>
-    req<{ partnerIds: string[]; count: number }>(`/api/personalization/spaces/${spaceId}/segments/${id}/partners`),
+  evaluate: (spaceId: string, id: string, opts: { cursor?: string | undefined; limit?: number | undefined } = {}) =>
+    req<{ partnerIds: string[]; count?: number; nextCursor: string | null }>(
+      `/api/personalization/spaces/${spaceId}/segments/${id}/partners${listQueryString(opts)}`,
+    ),
 };
 
 export const designatedContacts = {

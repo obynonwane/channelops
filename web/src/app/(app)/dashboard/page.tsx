@@ -592,8 +592,8 @@ export default function DashboardPage() {
     Promise.all([
       stats.dashboard(activeSpaceId),
       partners
-        .list(activeSpaceId)
-        .then((p) => p.partners.length)
+        .list({ spaceId: activeSpaceId, limit: 1 })
+        .then((p) => p.total ?? p.partners.length)
         .catch(() => 0),
       auth
         .session()

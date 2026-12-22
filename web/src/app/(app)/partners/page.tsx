@@ -1,12 +1,15 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { partners as api, csvImport, type Partner, type ImportResult } from '../../../lib/api';
 import { useSpace } from '../../../contexts/SpaceContext';
 import { PageHeader } from '../../../components/PageHeader';
 import { EmptyState } from '../../../components/EmptyState';
 import { DiscoveryBanner } from '../../../components/DiscoveryBanner';
 import { PageContainer } from '../../../components/PageContainer';
+import ShowMore from '../../../components/ShowMore';
+import { usePagedList } from '../../../lib/use-paged-list';
+import { useDebounced } from '../../../lib/use-debounced';
 
 function ImportCsvModal({
   spaceId,
@@ -764,8 +767,6 @@ function PartnerCard({ partner, onRemove }: { partner: Partner; onRemove: (p: Pa
 }
 
 export default function PartnersPage() {
-  const [rows, setRows] = useState<Partner[]>([]);
-  const [loading, setLoading] = useState(true);
   const [showAdd, setShowAdd] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const [search, setSearch] = useState('');
@@ -775,27 +776,21 @@ export default function PartnersPage() {
   const spaceList = joinedSpaces;
   const selectedSpaceId = activeSpaceId;
   const setSelectedSpaceId = setActiveSpaceId;
-  const [loadError, setLoadError] = useState('');
+  const q = useDebounced(search.trim(), 250);
+  const engagement = engagementFilter === 'all' ? undefined : engagementFilter;
 
-  useEffect(() => {
-    if (!selectedSpaceId) return;
-    setLoading(true);
-    setLoadError('');
-    api
-      .list(selectedSpaceId)
-      .then((r) => setRows(r.partners))
-      .catch(() => setLoadError('Could not load partners. Check your connection and refresh.'))
-      .finally(() => setLoading(false));
-  }, [selectedSpaceId]);
-
-  const filtered = rows.filter((p) => {
-    const matchesSearch =
-      p.name.toLowerCase().includes(search.toLowerCase()) ||
-      (p.contactName ?? '').toLowerCase().includes(search.toLowerCase()) ||
-      (p.contactEmail ?? '').toLowerCase().includes(search.toLowerCase());
-    const matchesEngagement = engagementFilter === 'all' || p.engagementStatus === engagementFilter;
-    return matchesSearch && matchesEngagement;
-  });
+  const list = usePagedList<Partner>(
+    async (cursor) => {
+      const r = await api.list({ spaceId: selectedSpaceId ?? '', q, engagement, cursor });
+      return { items: r.partners, nextCursor: r.nextCursor, total: r.total };
+    },
+    `${selectedSpaceId}|${q}|${engagementFilter}`,
+    Boolean(selectedSpaceId),
+  );
+  const { rows, loading } = list;
+  const loadError =
+    list.failed && rows.length === 0 ? 'Could not load partners. Check your connection and refresh.' : '';
+  const filtering = q !== '' || engagementFilter !== 'all';
 
   return (
     <>
@@ -878,12 +873,13 @@ export default function PartnersPage() {
           </div>
         )}
 
-        {!loading && rows.length > 0 && (
+        {(!loading || filtering) && (rows.length > 0 || filtering) && (
           <div style={{ marginBottom: 20, display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search partners…"
+              maxLength={100}
               style={{
                 width: 260,
                 padding: '8px 12px',
@@ -942,7 +938,7 @@ export default function PartnersPage() {
               </div>
             ))}
           </div>
-        ) : rows.length === 0 ? (
+        ) : rows.length === 0 && !filtering ? (
           <EmptyState
             icon={
               <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.3">
@@ -971,9 +967,9 @@ export default function PartnersPage() {
               </button>
             }
           />
-        ) : filtered.length === 0 ? (
+        ) : rows.length === 0 ? (
           <p style={{ fontSize: 14, color: 'var(--color-text-secondary)', marginTop: 32, textAlign: 'center' }}>
-            No partners match "{search}"
+            No partners match. Clear the search or the filter.
           </p>
         ) : (
           <div
@@ -983,11 +979,21 @@ export default function PartnersPage() {
               gap: 14,
             }}
           >
-            {filtered.map((p) => (
+            {rows.map((p) => (
               <PartnerCard key={p.id} partner={p} onRemove={setRemoveTarget} />
             ))}
           </div>
         )}
+        <ShowMore
+          shown={rows.length}
+          total={list.total}
+          hasMore={list.hasMore}
+          loading={list.loadingMore}
+          failed={list.failed && rows.length > 0}
+          noun="partners"
+          onMore={() => void list.loadMore()}
+          onRetry={() => void list.retry()}
+        />
       </PageContainer>
 
       {showImport && (
@@ -995,11 +1001,7 @@ export default function PartnersPage() {
           spaceId={selectedSpaceId}
           onClose={() => setShowImport(false)}
           onDone={() => {
-            if (selectedSpaceId)
-              api
-                .list(selectedSpaceId)
-                .then((r) => setRows(r.partners))
-                .catch(() => {});
+            void list.refresh();
             setShowImport(false);
           }}
         />
@@ -1009,8 +1011,8 @@ export default function PartnersPage() {
         <AddPartnerModal
           spaceId={selectedSpaceId}
           onClose={() => setShowAdd(false)}
-          onCreated={(partner) => {
-            setRows((prev) => [partner as Partner, ...prev]);
+          onCreated={() => {
+            void list.refresh();
             setShowAdd(false);
           }}
         />
@@ -1021,7 +1023,7 @@ export default function PartnersPage() {
           partner={removeTarget}
           onClose={() => setRemoveTarget(null)}
           onRemoved={() => {
-            setRows((prev) => prev.filter((p) => p.id !== removeTarget.id));
+            void list.refresh();
             setRemoveTarget(null);
           }}
         />
