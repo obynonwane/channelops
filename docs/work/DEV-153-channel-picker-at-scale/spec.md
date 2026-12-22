@@ -38,7 +38,11 @@ compose screen.
     another organisation's channels.
 12. **Plain words.** Search placeholder "Search channels", filters "Audience" and "Platform", "Show more", "12 picked",
     "Clear all", empty result "No channels match. Clear the search or the filters." No jargon.
-13. **Accessible.** Every control has a label; the picked row and the list are reachable by keyboard; removing a chip is a
+13. **Recently used, per Space.** Above the list, "Recently used" shows up to 8 channels this Space sent to most recently
+    in the last 30 days, whoever sent. Each is a button that adds it to the picks. A channel that was removed, moved out of
+    the Space, or is not live is not shown. The row is hidden when there is nothing recent, and in a Space of 8 channels or
+    fewer.
+14. **Accessible.** Every control has a label; the picked row and the list are reachable by keyboard; removing a chip is a
     button with a label such as "Remove Selkon One".
 
 ## Design
@@ -48,6 +52,7 @@ SendToPicker (web)
   Specific channels: search + filters  -> GET /api/channels/pick?spaceId&q&audienceId&platform&env=live&limit=50&cursor
                      list (page)       <- { channels[], total, nextCursor }
                      picked row        <- held in the component as {id,name,platform}[] (names remembered when picked)
+                     Recently used     -> GET /api/channels/recent?spaceId&env=live  -> { channels[] }
                      One from each     -> GET /api/channels/one-per-audience?spaceId&env=live  -> { channels[] }
   Compose page      -> GET /api/channels/summary?spaceId&env=live  -> { total, platforms[] }
   Reminders (with an announcement) -> existing recipients list; picker filters it in the browser (same component, static source)
@@ -71,6 +76,10 @@ No migration. Read-only queries over `channels`, `channel_space_assignments`, `c
 - `GET /api/channels/summary` (new). Query: `spaceId` uuid, `env` default `live`. Returns `{ total, platforms: string[] }`.
 - `GET /api/channels/one-per-audience` (new). Query: `spaceId`, `env` default `live`. Returns
   `{ channels: { id, name, platform }[] }`. The rule moves from the web component into `api/src/services/audiences.ts`.
+- `GET /api/channels/recent` (new). Query: `spaceId`, `env` default `live`. Returns `{ channels: { id, name, platform }[] }`,
+  at most 8, newest send first. It reads `delivery_log` joined to `announcements` (`org_id` and `space_id` of the
+  announcement, `sent_at` in the last 30 days, status sent), one row per channel by its latest send, and keeps only channels
+  still in the Space and not removed.
 - `GET /api/channels` is unchanged (other pages use it).
 - Layering (ADR 0017): routes parse and answer; a service picks the page and builds the cursor; repository functions hold
   the queries and take `orgId` and the Space together.
@@ -92,13 +101,11 @@ No migration. Read-only queries over `channels`, `channel_space_assignments`, `c
 | Decision made or changed (write the ADR now) | no | |
 
 ## Flagged concerns
-- **Recently used channels** (an idea in the intent) is left out of this spec. It needs a new rule for what "recent" means
-  (per person, per Space, last 30 days?) and a query on delivery history. It can follow as its own small unit once the
-  picker exists. Owner: say if you want it in this unit.
-- **The compose page still loads the full list elsewhere?** No: requirement 9 replaces the one place that does. Other
-  pages that list channels (Channels page) are out of scope and unchanged.
+- None. "Recently used" is in this unit, per Space (the owner's answer): 8 channels, 30 days, anyone's sends in the Space.
+  The size (8) and the period (30 days) are constants; say if they should differ.
 
 ## Open questions resolved
+- Recently used -> per Space (requirement 13).
 - Size -> works for hundreds and thousands: server search and paging (requirements 2 and 4).
 - Use -> an everyday route: full treatment, not a patch.
 - A channel in several audiences -> shown once with its audiences; audience is a filter (requirements 1 and 3).
@@ -107,7 +114,7 @@ No migration. Read-only queries over `channels`, `channel_space_assignments`, `c
 
 ## Out of scope
 - "Audiences" mode (it lists audiences, not channels, and stays as it is).
-- Recently used channels.
+- Recently used per person, or as a setting.
 - Selecting everything that matches a search.
 - The Channels page and other lists of channels.
 - Changing who receives a send, or when it is fixed (ADR 0027).
