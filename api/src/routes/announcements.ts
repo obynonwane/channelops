@@ -282,6 +282,9 @@ const submitSchema = z.object({
   escalationAction: z.enum(['expire', 'auto_approve', 'escalate']).optional(),
 });
 
+/** Fewer deliveries than this in 24 hours is never unusual enough to stop a send. */
+const VOLUME_WARNING_FLOOR = 10;
+
 const submitSchemaFull = submitSchema.extend({
   force: z.boolean().optional(),
   forApproval: z.boolean().optional(),
@@ -334,7 +337,7 @@ announcementsRoute.post('/:id/submit', zValidator('json', submitSchemaFull), asy
     ]);
     const dailyAvg = thirtyDayTotal / 30;
 
-    if (dailyAvg > 0 && dayTotal > dailyAvg * 3) {
+    if (dailyAvg > 0 && dayTotal >= VOLUME_WARNING_FLOOR && dayTotal > dailyAvg * 3) {
       return c.json(
         {
           warning: `This announcement would send to significantly more channels than your 30-day daily average (${dayTotal} vs ~${Math.round(dailyAvg)} avg/day). Add force: true to send anyway.`,
