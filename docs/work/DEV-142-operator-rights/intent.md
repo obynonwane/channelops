@@ -1,6 +1,6 @@
 ---
 stage: intent
-status: accepted
+status: draft
 author: Obinna Johnson
 created: 2026-12-22
 branch: feat/dev-142-operator-rights
@@ -44,3 +44,14 @@ A Space Operator can send, schedule, test and reply, but cannot do the other day
 ## Acceptance
 - An Operator can do what a Space Admin can, except approve, delete or archive the Space, and delete or remove a person, shown by tests for each role.
 - The PRD matrix matches the behaviour, and the Space pages show an Operator only what they may use.
+
+## Amendment 2026-12-22 (replaces the outcome above)
+The owner restated the rule after the first spec was built. The rule now is:
+- **Operator:** everything a Space Admin can do, including approving announcements, except **Space settings** (details, open or closed to joining, email sender, who must approve and how, people's roles), **removing people** and **archiving** the Space. An Operator may submit an announcement for approval if they wish, or send without approval, unless a Space Admin has switched approval on for the Space, in which case Operators submit like everyone else.
+- **Drafter:** writes drafts and submits them for approval; an announcement is sent only once it has been approved. A Drafter cannot approve, archive, remove people or change settings.
+- **Archiving and deleting a Space:** a Space is never deleted, only archived, and only by an Org Owner or Org Admin as today.
+- Viewers are unchanged.
+
+What this means against today: Operators gain approving, placing channels, adding people and answering join requests, and may choose to submit for approval. Everything else an Operator is refused today stays refused. Drafters stay as they are. The first spec (Operators changing settings) is superseded; its api build is reworked.
+
+Open questions raised by the amendment (recommendations in the spec): may Operators approve their own sends (no, the self-approval rule stays); who approves by default when no approvers are named (Space Admins and Operators); may a Drafter submit when approval is off (no, as today).
