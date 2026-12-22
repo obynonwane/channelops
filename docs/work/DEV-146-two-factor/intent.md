@@ -1,6 +1,6 @@
 ---
 stage: intent
-status: draft
+status: accepted
 author: Claude (for the owner)
 created: 2026-12-22
 branch: feat/dev-146-two-factor
@@ -33,11 +33,11 @@ The Security page offers two-factor authentication, a switch "MFA is required fo
 - API and web are released together.
 
 ## Open questions
-- [ ] When the switch is turned on, do people already signed in get a grace period (for example 7 days) or are they stopped at their next sign-in? Owner: owner.
-- [ ] Does the requirement apply to Org Owners and Org Admins too? Proposal: yes, everyone. Owner: owner.
-- [ ] If someone loses their device and has no backup codes, who resets them? Proposal: an Org Owner or Org Admin can reset another member's two-factor from the Team page, and it is recorded in the audit log. Owner: owner.
-- [ ] Authenticator app only, or also email or SMS codes? Proposal: authenticator app and backup codes only. Owner: owner.
-- [ ] Should people be able to turn two-factor on for themselves when the org does not require it? Proposal: yes. Owner: owner.
+- [x] When the switch is turned on, do people already signed in get a grace period (for example 7 days) or are they stopped at their next sign-in? Owner: owner. Accepted as drafted.
+- [x] Does the requirement apply to Org Owners and Org Admins too? Proposal: yes, everyone. Owner: owner. Accepted as drafted.
+- [x] If someone loses their device and has no backup codes, who resets them? Proposal: an Org Owner or Org Admin can reset another member's two-factor from the Team page, and it is recorded in the audit log. Owner: owner. Accepted as drafted.
+- [x] Authenticator app only, or also email or SMS codes? Proposal: authenticator app and backup codes only. Owner: owner. Accepted as drafted.
+- [x] Should people be able to turn two-factor on for themselves when the org does not require it? Proposal: yes. Owner: owner. Accepted as drafted.
 
 ## Acceptance
 - A new member can set up two-factor, sign out, and sign in again with a code.
