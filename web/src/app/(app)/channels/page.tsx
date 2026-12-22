@@ -4,11 +4,13 @@ import ChannelStatus from '../../../components/ChannelStatus';
 import { SharedTag } from '../../../components/SharedTag';
 import { useEffect, useState } from 'react';
 import AudiencePicker from '@/components/AudiencePicker';
-import AudienceFilter, { audienceOptions } from '@/components/AudienceFilter';
+import ChannelFilters, { type ChannelFilterValues } from '@/components/ChannelFilters';
+import ShowMore from '@/components/ShowMore';
+import { usePagedList } from '@/lib/use-paged-list';
 import ChannelAudiences from '@/components/ChannelAudiences';
-import { filterByAudience } from '@/lib/audience-filter';
 import Link from 'next/link';
 import {
+  audiences as audiencesApi,
   channels as api,
   csvImport,
   smsRegistration,
@@ -912,39 +914,73 @@ function SmsBadge({ reg }: { reg: SmsRegistration | null }) {
 }
 
 type ClassificationStat = { channelId: string; platform: string; total: number; correct: number; accuracy: number };
-type EffectivenessScore = { channelId: string; score: number };
+
+const NO_FILTERS: ChannelFilterValues = { q: '', audienceId: '', platform: '', status: '' };
+const SEARCH_WAIT_MS = 250;
+
+function ScoreBadge({ score }: { score: number | undefined }) {
+  if (score === undefined) return <span style={{ color: 'var(--color-text-disabled)', fontSize: 12 }}>—</span>;
+  return (
+    <span
+      title={`Effectiveness score: ${score}/100`}
+      style={{
+        fontSize: 12,
+        fontWeight: 600,
+        padding: '2px 8px',
+        borderRadius: 10,
+        background: score >= 70 ? '#dcfce7' : score >= 40 ? '#fef3c7' : '#fee2e2',
+        color: score >= 70 ? '#166534' : score >= 40 ? '#92400e' : '#991b1b',
+        whiteSpace: 'nowrap',
+      }}
+    >
+      {score}/100
+    </span>
+  );
+}
+
+function useChannelList(spaceId: string | null, reloadKey: number) {
+  const [draft, setDraft] = useState('');
+  const [filters, setFilters] = useState<ChannelFilterValues>(NO_FILTERS);
+  useEffect(() => {
+    const timer = setTimeout(() => setFilters((old) => ({ ...old, q: draft.trim() })), SEARCH_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [draft]);
+  const list = usePagedList<Channel>(
+    async (cursor) => {
+      const r = await api.list({ spaceId: spaceId ?? undefined, ...filters, cursor });
+      return { items: r.channels, nextCursor: r.nextCursor, total: r.total };
+    },
+    `${spaceId}|${reloadKey}|${JSON.stringify(filters)}`,
+    Boolean(spaceId),
+  );
+  const filtered = Object.values(filters).some((v) => v !== '');
+  return { list, draft, setDraft, filters, setFilters, filtered };
+}
 
 export default function ChannelsPage() {
-  const [rows, setRows] = useState<Channel[]>([]);
-  const [loading, setLoading] = useState(true);
   const [kitChannelId, setKitChannelId] = useState<string | null>(null);
   const [showAddContacts, setShowAddContacts] = useState(false);
   const { activeSpaceId: defaultSpaceId, showSpaces, joinedSpaces } = useSpace();
   const [reloadKey, setReloadKey] = useState(0);
+  const { list, draft, setDraft, filters, setFilters, filtered } = useChannelList(defaultSpaceId, reloadKey);
+  const { rows, loading } = list;
   const [smsReg, setSmsReg] = useState<SmsRegistration | null>(null);
   const [activeTab, setActiveTab] = useState<'channels' | 'activity'>('channels');
   const [classStats, setClassStats] = useState<ClassificationStat[]>([]);
-  const [effectScores, setEffectScores] = useState<Record<string, number>>({});
-  const [audienceFilter, setAudienceFilter] = useState('');
-  const hasSms = rows.some((ch) => ch.platform === 'sms');
+  const [audienceOptions, setAudienceOptions] = useState<{ id: string; name: string }[]>([]);
+  const [platformOptions, setPlatformOptions] = useState<string[]>([]);
+  const hasSms = platformOptions.includes('sms');
 
   useEffect(() => {
     if (!defaultSpaceId) return;
-    setLoading(true);
     api
-      .list(defaultSpaceId)
-      .then((r) => {
-        setRows(r.channels);
-        // fetch effectiveness scores for all channels
-        r.channels.forEach((ch) => {
-          fetch(`${BASE}/api/channels/${ch.id}/effectiveness`, { credentials: 'include' })
-            .then((res) => res.json() as Promise<{ score: number }>)
-            .then((d) => setEffectScores((prev) => ({ ...prev, [ch.id]: d.score })))
-            .catch(() => {});
-        });
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false));
+      .healthSummary(defaultSpaceId)
+      .then((r) => setPlatformOptions(r.platforms.map((p) => p.platform)))
+      .catch(() => {});
+    audiencesApi
+      .list()
+      .then((r) => setAudienceOptions(r.audiences.map((a) => ({ id: a.id, name: a.name }))))
+      .catch(() => {});
     smsRegistration
       .get()
       .then(setSmsReg)
@@ -969,12 +1005,7 @@ export default function ChannelsPage() {
         <AddContactsModal
           spaceId={defaultSpaceId}
           onClose={() => setShowAddContacts(false)}
-          onDone={() => {
-            api
-              .list(defaultSpaceId ?? undefined)
-              .then((r) => setRows(r.channels))
-              .catch(() => {});
-          }}
+          onDone={() => setReloadKey((k) => k + 1)}
         />
       )}
       <ActiveSpaceLine label="Channels in" />
@@ -1138,11 +1169,20 @@ export default function ChannelsPage() {
         </div>
       )}
       {activeTab === 'channels' && (
-        <AudienceFilter options={audienceOptions(rows)} value={audienceFilter} onChange={setAudienceFilter} />
+        <ChannelFilters
+          draft={draft}
+          values={filters}
+          audiences={audienceOptions}
+          platforms={platformOptions}
+          onDraft={setDraft}
+          onChange={(patch) => setFilters((old) => ({ ...old, ...patch }))}
+        />
       )}
       {activeTab === 'channels' && (
         <div className="card" style={{ overflow: 'hidden' }}>
-          {!loading && rows.length === 0 ? (
+          {!loading && !list.failed && rows.length === 0 && filtered ? (
+            <EmptyState icon={null} message="No channels match. Clear the search or the filters." />
+          ) : !loading && !list.failed && rows.length === 0 ? (
             <EmptyState
               icon={
                 <svg
@@ -1181,7 +1221,7 @@ export default function ChannelsPage() {
                 {loading ? (
                   <SkeletonRows />
                 ) : (
-                  filterByAudience(rows, audienceFilter).map((ch) => (
+                  rows.map((ch) => (
                     <tr key={ch.id} className="table-row">
                       <td style={{ padding: '0 16px' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -1218,29 +1258,7 @@ export default function ChannelsPage() {
                         {ch.isShared && <SharedTag />}
                       </td>
                       <td style={{ padding: '0 16px' }}>
-                        {effectScores[ch.id] !== undefined ? (
-                          (() => {
-                            const score = effectScores[ch.id] as number;
-                            return (
-                              <span
-                                title={`Effectiveness score: ${score}/100`}
-                                style={{
-                                  fontSize: 12,
-                                  fontWeight: 600,
-                                  padding: '2px 8px',
-                                  borderRadius: 10,
-                                  background: score >= 70 ? '#dcfce7' : score >= 40 ? '#fef3c7' : '#fee2e2',
-                                  color: score >= 70 ? '#166534' : score >= 40 ? '#92400e' : '#991b1b',
-                                  whiteSpace: 'nowrap',
-                                }}
-                              >
-                                {score}/100
-                              </span>
-                            );
-                          })()
-                        ) : (
-                          <span style={{ color: 'var(--color-text-disabled)', fontSize: 12 }}>—</span>
-                        )}
+                        <ScoreBadge score={ch.score} />
                       </td>
                       <td style={{ padding: '0 16px', textAlign: 'right' }}>
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8 }}>
@@ -1260,6 +1278,16 @@ export default function ChannelsPage() {
               </tbody>
             </table>
           )}
+          <ShowMore
+            shown={rows.length}
+            total={list.total}
+            hasMore={list.hasMore}
+            loading={list.loadingMore}
+            failed={list.failed}
+            noun="channels"
+            onMore={() => void list.loadMore()}
+            onRetry={() => void list.retry()}
+          />
         </div>
       )}
     </PageContainer>

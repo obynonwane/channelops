@@ -295,6 +295,7 @@ export type Channel = {
   healthStatus?: 'connected' | 'disconnected';
   disconnectedAt?: string | null;
   lastCheckedAt?: string | null;
+  score?: number;
 };
 
 export type DeliveryRow = {
@@ -349,6 +350,18 @@ export type PickParams = { spaceId: string; q?: string; audienceId?: string; pla
 const query = (params: Record<string, string | undefined>) =>
   new URLSearchParams(Object.entries(params).filter((e): e is [string, string] => !!e[1])).toString();
 
+export type ChannelListOptions = {
+  spaceId?: string | undefined;
+  q?: string | undefined;
+  audienceId?: string | undefined;
+  platform?: string | undefined;
+  status?: string | undefined;
+  limit?: number | undefined;
+  cursor?: string | undefined;
+};
+
+export type PlatformHealth = { platform: string; total: number; disconnected: number };
+
 export const channels = {
   pick: ({ spaceId, ...rest }: PickParams) =>
     req<PickPage>(`/api/channels/pick?${query({ spaceId, env: 'live', ...rest })}`),
@@ -366,7 +379,11 @@ export const channels = {
       `/api/channels/one-per-audience?${query({ spaceId, env: 'live' })}`,
     ),
 
-  list: (spaceId?: string) => req<{ channels: Channel[] }>(`/api/channels${spaceId ? `?spaceId=${spaceId}` : ''}`),
+  list: (opts: ChannelListOptions = {}) =>
+    req<{ channels: Channel[]; nextCursor: string | null; total?: number }>(`/api/channels${listQueryString(opts)}`),
+
+  healthSummary: (spaceId?: string) =>
+    req<{ platforms: PlatformHealth[] }>(`/api/channels/health-summary${listQueryString({ spaceId })}`),
 
   unplaced: () => req<{ channels: Channel[] }>('/api/channels/unplaced'),
 

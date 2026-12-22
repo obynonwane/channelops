@@ -91,7 +91,7 @@ export default function WhatsAppTemplatesPage() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    fetch(`${BASE}/api/channels`)
+    fetch(`${BASE}/api/channels?platform=whatsapp&limit=100`)
       .then((r) => r.json())
       .then((d: { channels?: Array<{ platformConnectionId: string; platform: string; name: string }> }) => {
         const seen = new Set<string>();
