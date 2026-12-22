@@ -1,0 +1,56 @@
+import { useEffect, useState } from 'react';
+import { announcements } from './api';
+import type { SendTo } from '../components/SendToPicker';
+
+export type LoadedDraft = {
+  id: string;
+  spaceId: string;
+  title: string;
+  source: string;
+  emailSubject: string;
+  emailDomainId: string;
+  attachmentUrls: string[];
+  sendTo: SendTo;
+  channels: { id: string; name: string; platform: string }[];
+};
+
+type State = 'none' | 'loading' | 'ready' | 'unavailable';
+
+/** Loads the draft named by `draftId` so the compose page can carry on with it. */
+export function useDraftToContinue(draftId: string | null): { state: State; draft?: LoadedDraft } {
+  const [result, setResult] = useState<{ state: State; draft?: LoadedDraft }>({ state: draftId ? 'loading' : 'none' });
+
+  useEffect(() => {
+    if (!draftId) {
+      setResult({ state: 'none' });
+      return;
+    }
+    let stale = false;
+    setResult({ state: 'loading' });
+    Promise.all([announcements.get(draftId), announcements.recipients(draftId)])
+      .then(([{ announcement: a }, r]) => {
+        if (stale) return;
+        if (a.status !== 'draft' || a.canDraft !== true) return setResult({ state: 'unavailable' });
+        setResult({
+          state: 'ready',
+          draft: {
+            id: a.id,
+            spaceId: a.spaceId,
+            title: a.title,
+            source: a.source,
+            emailSubject: a.emailSubject ?? '',
+            emailDomainId: a.emailDomainId ?? '',
+            attachmentUrls: a.attachmentUrls ?? [],
+            sendTo: { mode: r.mode, audienceIds: r.audienceIds, channelIds: r.channelIds },
+            channels: r.channels.map((c) => ({ id: c.id, name: c.name, platform: c.platform })),
+          },
+        });
+      })
+      .catch(() => !stale && setResult({ state: 'unavailable' }));
+    return () => {
+      stale = true;
+    };
+  }, [draftId]);
+
+  return result;
+}

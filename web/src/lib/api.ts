@@ -144,6 +144,9 @@ export type Announcement = {
   deliveredCount?: number;
   targetedCount?: number;
   confirmedCount?: number;
+  emailSubject?: string | null;
+  emailDomainId?: string | null;
+  attachmentUrls?: string[];
 };
 
 export type Variant = {
@@ -181,6 +184,7 @@ export const announcements = {
     sendAt?: string;
     emailSubject?: string;
     emailDomainId?: string;
+    attachmentUrls?: string[];
   }) =>
     req<{ announcement: Announcement }>('/api/announcements', {
       method: 'POST',
@@ -195,6 +199,9 @@ export const announcements = {
       localTimeSend?: boolean;
       title?: string;
       source?: string;
+      emailSubject?: string | null;
+      emailDomainId?: string | null;
+      attachmentUrls?: string[];
       audienceMode?: 'all' | 'audiences' | 'channels';
       audienceIds?: string[];
       channelIds?: string[];
