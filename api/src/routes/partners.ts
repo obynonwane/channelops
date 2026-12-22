@@ -16,7 +16,6 @@ import {
   getVisiblePartner,
   listPartnerChannels,
   listPartnerChannelsWithHealth,
-  listPartnersWithChannelCount,
   markContactVerificationSent,
   replacePartnerPortalToken,
   suppressPartner,
@@ -25,6 +24,8 @@ import {
 import { markChannelDisconnected } from '../repositories/channels.js';
 import type { HonoEnv } from '../hono-types.js';
 import { webAppUrl } from '../lib/web-url.js';
+import { BAD_CURSOR_MESSAGE, pageQuery, searchQuery } from '../lib/paging.js';
+import { partnersPage } from '../services/partner-list.js';
 
 export const partnersRoute = new Hono<HonoEnv>();
 
@@ -70,24 +71,30 @@ function listedPartner(r: PartnerRow) {
   };
 }
 
-// List partners for the org with channel count.
-partnersRoute.get('/', async (c) => {
+const listQuery = pageQuery.extend({
+  spaceId: z.string().optional(),
+  q: searchQuery,
+  engagement: z.enum(['active', 'at_risk', 'inactive']).optional(),
+});
+
+// List a Space's partners, one page at a time, in name order, with channel counts.
+partnersRoute.get('/', zValidator('query', listQuery), async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
-  const engagement = c.req.query('engagement'); // 'active' | 'at_risk' | 'inactive'
-  const spaceId = c.req.query('spaceId');
+  const { spaceId, limit, cursor, ...filter } = c.req.valid('query');
   if (!spaceId) return c.json({ error: 'spaceId query param is required' }, 400);
 
-  // Verify space belongs to this org
   const space = await getSpace(db, spaceId, orgId);
   if (!space) return c.json({ error: 'Space not found' }, 404);
 
   try {
-    const rows = await listPartnersWithChannelCount(db, orgId, spaceId, engagement);
-
-    const result = rows.map(listedPartner);
-
-    return c.json({ partners: result });
+    const page = await partnersPage(db, orgId, spaceId, filter, { limit, cursor });
+    if (page === 'bad_cursor') return c.json({ error: BAD_CURSOR_MESSAGE }, 400);
+    return c.json({
+      partners: page.items.map((row) => listedPartner(row)),
+      nextCursor: page.nextCursor,
+      ...(page.total !== undefined && { total: page.total }),
+    });
   } catch {
     return c.json({ error: 'Failed to load partners' }, 500);
   }

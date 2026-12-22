@@ -20,29 +20,6 @@ export async function setPartnerLanguage(
   return !!updated;
 }
 
-/** Partners in one space with how many channels each has, optionally only one engagement status. */
-export async function listPartnersWithChannelCount(db: Db, orgId: string, spaceId: string, engagement?: string) {
-  const conditions = [eq(partners.orgId, orgId), eq(partners.spaceId, spaceId), partnerNotRemoved()];
-  if (engagement && ['active', 'at_risk', 'inactive'].includes(engagement)) {
-    conditions.push(eq(partners.engagementStatus, engagement));
-  }
-  return db
-    .select({
-      id: partners.id,
-      name: partners.name,
-      meta: partners.meta,
-      createdAt: partners.createdAt,
-      engagementStatus: partners.engagementStatus,
-      lastContactedAt: partners.lastContactedAt,
-      channelCount: sql<number>`count(${channels.id})::int`,
-    })
-    .from(partners)
-    .leftJoin(channels, and(eq(channels.partnerId, partners.id), isNull(channels.removedAt)))
-    .where(and(...conditions))
-    .groupBy(partners.id)
-    .orderBy(partners.name);
-}
-
 export async function getVisiblePartner(db: Db, orgId: string, id: string) {
   const partner = await getPartner(db, orgId, id);
   return (partner?.meta as { suppressed?: unknown } | null)?.suppressed === true ? undefined : partner;
@@ -169,9 +146,4 @@ export async function importPartner(
 export async function insertPartnerIfNew(db: Db, data: { orgId: string; spaceId: string; name: string }) {
   const [partner] = await db.insert(partners).values(data).onConflictDoNothing().returning();
   return partner?.id;
-}
-
-/** Every partner of the organisation, for evaluating a segment's rules. */
-export async function listAllPartners(db: Db, orgId: string) {
-  return db.query.partners.findMany({ where: eq(partners.orgId, orgId) });
 }

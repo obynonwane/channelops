@@ -1,7 +1,8 @@
 import { Hono } from 'hono';
+import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { getDb } from '../database.js';
-import { getPartner, listAllPartners } from '../repositories/partners.js';
+import { getPartner } from '../repositories/partners.js';
 import {
   clearPrimaryContact,
   createDesignatedContact,
@@ -16,17 +17,19 @@ import {
   listDesignatedContacts,
   listFieldDefinitions,
   listPartnerCustomFields,
-  listSegments,
   updateDesignatedContact,
   updateFieldDefinition,
   updateSegment,
   upsertPartnerCustomField,
+  type SegmentRule,
 } from '../repositories/personalization.js';
 import { getSpace } from '../repositories/spaces.js';
 import { orgContext } from '../middleware/org-context.js';
 import { logActivity } from '../services/activity.js';
 import { emailConfigured, sendEmail } from '../services/mailer.js';
 import { designatedContactEmail } from '../services/email-templates.js';
+import { BAD_CURSOR_MESSAGE, pageQuery } from '../lib/paging.js';
+import { segmentMatchesPage, segmentsPage } from '../services/partner-list.js';
 import type { HonoEnv } from '../hono-types.js';
 
 export const personalizationRoute = new Hono<HonoEnv>();
@@ -163,14 +166,19 @@ const segmentBodySchema = z.object({
   rules: segmentRuleSchema,
 });
 
-personalizationRoute.get('/spaces/:spaceId/segments', async (c) => {
+personalizationRoute.get('/spaces/:spaceId/segments', zValidator('query', pageQuery), async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
   const { spaceId } = c.req.param();
   const space = await getSpace(db, spaceId, orgId);
   if (!space) return c.json({ error: 'Not found' }, 404);
-  const segs = await listSegments(db, spaceId);
-  return c.json({ segments: segs });
+  const page = await segmentsPage(db, spaceId, c.req.valid('query'));
+  if (page === 'bad_cursor') return c.json({ error: BAD_CURSOR_MESSAGE }, 400);
+  return c.json({
+    segments: page.items,
+    nextCursor: page.nextCursor,
+    ...(page.total !== undefined && { total: page.total }),
+  });
 });
 
 personalizationRoute.post('/spaces/:spaceId/segments', async (c) => {
@@ -229,8 +237,8 @@ personalizationRoute.delete('/spaces/:spaceId/segments/:id', async (c) => {
   return c.json({ ok: true });
 });
 
-// Evaluate a segment — returns partner IDs that match its rules
-personalizationRoute.get('/spaces/:spaceId/segments/:id/partners', async (c) => {
+// The partners that match a segment's rules, one page at a time; `count` is how many match, on the first page only.
+personalizationRoute.get('/spaces/:spaceId/segments/:id/partners', zValidator('query', pageQuery), async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
   const { spaceId, id } = c.req.param();
@@ -239,41 +247,13 @@ personalizationRoute.get('/spaces/:spaceId/segments/:id/partners', async (c) => 
   const seg = await getSegment(db, spaceId, id);
   if (!seg) return c.json({ error: 'Not found' }, 404);
 
-  const allPartners = await listAllPartners(db, orgId);
-  const rules = seg.rules as Array<{ field: string; op: string; value?: string }>;
-
-  const matched = allPartners.filter((p) => {
-    if (rules.length === 0) return true;
-    return rules.every((rule) => {
-      const meta = p.meta as Record<string, unknown> | null;
-      const fieldVal: string =
-        rule.field === 'name'
-          ? p.name
-          : rule.field === 'timezone'
-            ? (p.timezone ?? '')
-            : String(meta?.[rule.field] ?? '');
-      const v = (rule.value ?? '').toLowerCase();
-      const fv = fieldVal.toLowerCase();
-      switch (rule.op) {
-        case 'is':
-          return fv === v;
-        case 'is_not':
-          return fv !== v;
-        case 'contains':
-          return fv.includes(v);
-        case 'starts_with':
-          return fv.startsWith(v);
-        case 'is_set':
-          return fv.length > 0;
-        case 'is_not_set':
-          return fv.length === 0;
-        default:
-          return true;
-      }
-    });
+  const page = await segmentMatchesPage(db, orgId, seg.rules as SegmentRule[], c.req.valid('query'));
+  if (page === 'bad_cursor') return c.json({ error: BAD_CURSOR_MESSAGE }, 400);
+  return c.json({
+    partnerIds: page.partnerIds,
+    nextCursor: page.nextCursor,
+    ...(page.total !== undefined && { count: page.total, total: page.total }),
   });
-
-  return c.json({ partnerIds: matched.map((p) => p.id), count: matched.length });
 });
 
 // ── Designated Contacts ───────────────────────────────────────────────────────

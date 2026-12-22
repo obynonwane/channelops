@@ -1,6 +1,7 @@
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import { designatedContacts, partnerCustomFields, partnerFieldDefinitions, partnerSegments } from '../db/index.js';
 import type { Db } from '../db/index.js';
+import type { PageCursor } from '../lib/paging.js';
 
 // Field definitions and segments belong to a space; custom field values and designated contacts belong to a partner.
 // None has an organisation column of its own: callers check the space or partner against the organisation first.
@@ -91,11 +92,31 @@ export async function upsertPartnerCustomField(db: Db, partnerId: string, fieldD
   return upserted;
 }
 
-export async function listSegments(db: Db, spaceId: string) {
-  return db.query.partnerSegments.findMany({
-    where: eq(partnerSegments.spaceId, spaceId),
-    orderBy: (t, { asc }) => [asc(t.name)],
-  });
+/** One keyset page of a space's segments in name order; the total on the first page only. */
+export async function listSegmentsPage(
+  db: Db,
+  spaceId: string,
+  page: { limit: number; after?: PageCursor | undefined },
+) {
+  const sortName = sql<string>`lower(${partnerSegments.name})`;
+  const after = page.after
+    ? sql`(${sortName}, ${partnerSegments.id}) > (${page.after.v}, ${page.after.id}::uuid)`
+    : undefined;
+  const [rows, totals] = await Promise.all([
+    db
+      .select({ segment: partnerSegments, sortKey: sortName })
+      .from(partnerSegments)
+      .where(and(eq(partnerSegments.spaceId, spaceId), after))
+      .orderBy(asc(sortName), asc(partnerSegments.id))
+      .limit(page.limit + 1),
+    page.after
+      ? Promise.resolve(undefined)
+      : db
+          .select({ n: sql<number>`count(*)::int` })
+          .from(partnerSegments)
+          .where(eq(partnerSegments.spaceId, spaceId)),
+  ]);
+  return { rows: rows.map(({ segment, sortKey }) => ({ ...segment, sortKey })), total: totals?.[0]?.n };
 }
 
 export async function getSegment(db: Db, spaceId: string, id: string) {
