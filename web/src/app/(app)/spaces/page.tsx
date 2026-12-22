@@ -3,7 +3,7 @@
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { auth, spaces as api, type Space } from '../../../lib/api';
+import { auth, spaces as api, type DirectorySpace } from '../../../lib/api';
 import { toast } from '../../../components/Toaster';
 import { matchesSpace } from '../../../lib/recent-spaces';
 import { canCreateSpace } from '../../../lib/space-permissions';
@@ -11,8 +11,6 @@ import { useSpace } from '../../../contexts/SpaceContext';
 import { PageContainer } from '../../../components/PageContainer';
 import { JoinRequestsBanner } from '../../../components/JoinRequestsBanner';
 import { JoinControls } from './JoinControls';
-
-type DirectorySpace = Space & { isMember: boolean };
 
 const PAGE_SIZE = 10;
 
@@ -202,7 +200,7 @@ export default function SpacesDirectoryPage() {
     setLoading(true);
     try {
       const { spaces } = await api.directory();
-      setList(spaces as DirectorySpace[]);
+      setList(spaces);
     } catch {
       /* silent */
     }
