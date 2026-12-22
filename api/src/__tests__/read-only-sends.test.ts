@@ -5,7 +5,7 @@ import { getDb } from '../database.js';
 import { announcements, approvalVotes, channels, deliveryLog, orgs, platformConnections, spaces } from '../db/index.js';
 import { assertCanSend, OrgReadOnlyError, readOnlyMessage } from '../services/can-send.js';
 import { dispatchReply } from '../services/reply-dispatcher.js';
-import { removeTestOrg, signUpTestOrg, type TestOrg } from './helpers/test-org.js';
+import { addTestMember, removeTestOrg, signUpTestOrg, type TestMember, type TestOrg } from './helpers/test-org.js';
 
 const queues = vi.hoisted(() => ({
   announcement: vi.fn(),
@@ -23,6 +23,7 @@ vi.mock('../queues.js', () => ({
 const OVERDUE = /payment is overdue/i;
 const db = getDb();
 let org: TestOrg;
+let author: TestMember;
 let announcementId = '';
 let sentAnnouncementId = '';
 let channelId = '';
@@ -67,6 +68,10 @@ beforeAll(async () => {
 }, 90_000);
 
 afterAll(async () => {
+  if (author) {
+    await db.update(announcements).set({ createdBy: org.userId }).where(eq(announcements.createdBy, author.userId));
+    await author.remove();
+  }
   await removeTestOrg(org);
 });
 
@@ -114,7 +119,11 @@ describe('a read-only organisation sends nothing', () => {
   });
 
   it('refuses an approval without recording the vote', async () => {
-    await db.update(announcements).set({ status: 'pending_approval' }).where(eq(announcements.id, announcementId));
+    author = await addTestMember(org, 'readonly-author', 'space_drafter');
+    await db
+      .update(announcements)
+      .set({ status: 'pending_approval', createdBy: author.userId })
+      .where(eq(announcements.id, announcementId));
     await expectRefused(org.call('POST', `/api/announcements/${announcementId}/approve`));
     const votes = await db.query.approvalVotes.findMany({ where: eq(approvalVotes.announcementId, announcementId) });
     expect(votes).toHaveLength(0);
