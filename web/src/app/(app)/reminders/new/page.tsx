@@ -11,6 +11,23 @@ import {
 } from '../../../../lib/api';
 import SendToPicker, { type SendTo } from '../../../../components/SendToPicker';
 
+type RecipientPickerProps = {
+  announcementId: string;
+  channelList: PickChannel[] | null;
+  spaceId: string;
+  value: SendTo;
+  onChange: (next: SendTo) => void;
+};
+
+function RecipientPicker({ announcementId, channelList, spaceId, value, onChange }: RecipientPickerProps) {
+  if (announcementId) {
+    return (
+      channelList && <SendToPicker channels={channelList} value={value} onChange={onChange} allowEveryone={false} />
+    );
+  }
+  return spaceId && <SendToPicker spaceId={spaceId} value={value} onChange={onChange} allowEveryone={false} />;
+}
+
 export default function NewReminderPage() {
   const router = useRouter();
   const announcementId = useSearchParams().get('announcementId') ?? '';
@@ -177,11 +194,13 @@ export default function NewReminderPage() {
 
         <div>
           <label className="block text-sm font-medium mb-2">Send the reminder to</label>
-          {announcementId
-            ? channelList && (
-                <SendToPicker channels={channelList} value={target} onChange={setTarget} allowEveryone={false} />
-              )
-            : spaceId && <SendToPicker spaceId={spaceId} value={target} onChange={setTarget} allowEveryone={false} />}
+          <RecipientPicker
+            announcementId={announcementId}
+            channelList={channelList}
+            spaceId={spaceId}
+            value={target}
+            onChange={setTarget}
+          />
         </div>
 
         {error && <p className="text-red-600 text-sm bg-red-50 px-4 py-2 rounded-lg">{error}</p>}

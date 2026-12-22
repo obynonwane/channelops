@@ -328,7 +328,8 @@ export const channels = {
   pick: ({ spaceId, ...rest }: PickParams) =>
     req<PickPage>(`/api/channels/pick?${query({ spaceId, env: 'live', ...rest })}`),
 
-  summary: (spaceId: string) => req<ChannelSummary>(`/api/channels/summary?${query({ spaceId, env: 'live' })}`),
+  summary: (spaceId: string, env: 'live' | 'test' = 'live') =>
+    req<ChannelSummary>(`/api/channels/summary?${query({ spaceId, env })}`),
 
   recent: (spaceId: string) =>
     req<{ channels: { id: string; name: string; platform: string }[] }>(

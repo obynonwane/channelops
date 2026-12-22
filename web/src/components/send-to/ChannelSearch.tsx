@@ -16,6 +16,63 @@ type Props = {
 
 const EMPTY: PickQuery = { q: '', audienceId: '', platform: '' };
 
+type FiltersProps = {
+  summary: ChannelSource['summary'];
+  draft: string;
+  query: PickQuery;
+  onDraft: (text: string) => void;
+  onQuery: (patch: Partial<PickQuery>) => void;
+  onClear: () => void;
+};
+
+function Filters({ summary, draft, query, onDraft, onQuery, onClear }: FiltersProps) {
+  const filtered = query.q !== '' || query.audienceId !== '' || query.platform !== '';
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <input
+        type="search"
+        role="searchbox"
+        aria-label="Search channels"
+        placeholder="Search channels"
+        className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+        value={draft}
+        onChange={(e) => onDraft(e.target.value)}
+      />
+      <select
+        aria-label="Audience"
+        className="rounded-lg border border-slate-300 px-2 py-1.5 text-sm"
+        value={query.audienceId}
+        onChange={(e) => onQuery({ audienceId: e.target.value })}
+      >
+        <option value="">All audiences</option>
+        {summary.audiences.map((a) => (
+          <option key={a.id} value={a.id}>
+            {a.name}
+          </option>
+        ))}
+      </select>
+      <select
+        aria-label="Platform"
+        className="rounded-lg border border-slate-300 px-2 py-1.5 text-sm"
+        value={query.platform}
+        onChange={(e) => onQuery({ platform: e.target.value })}
+      >
+        <option value="">All platforms</option>
+        {summary.platforms.map((p) => (
+          <option key={p} value={p}>
+            {p}
+          </option>
+        ))}
+      </select>
+      {filtered && (
+        <button type="button" className="text-xs text-slate-600 underline" onClick={onClear}>
+          Clear filters
+        </button>
+      )}
+    </div>
+  );
+}
+
 export default function ChannelSearch({ source, pickedIds, onToggle, onSeen }: Props) {
   const { summary } = source;
   const small = summary.total <= SMALL_SPACE;
@@ -56,7 +113,6 @@ export default function ChannelSearch({ source, pickedIds, onToggle, onSeen }: P
     return () => clearTimeout(timer);
   }, [draft, query.q]);
 
-  const filtered = query.q !== '' || query.audienceId !== '' || query.platform !== '';
   const clear = () => {
     setDraft('');
     setQuery(EMPTY);
@@ -65,48 +121,14 @@ export default function ChannelSearch({ source, pickedIds, onToggle, onSeen }: P
   return (
     <div className="space-y-2">
       {!small && (
-        <div className="flex flex-wrap items-center gap-2">
-          <input
-            type="search"
-            role="searchbox"
-            aria-label="Search channels"
-            placeholder="Search channels"
-            className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-          />
-          <select
-            aria-label="Audience"
-            className="rounded-lg border border-slate-300 px-2 py-1.5 text-sm"
-            value={query.audienceId}
-            onChange={(e) => setQuery((old) => ({ ...old, audienceId: e.target.value }))}
-          >
-            <option value="">All audiences</option>
-            {summary.audiences.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label="Platform"
-            className="rounded-lg border border-slate-300 px-2 py-1.5 text-sm"
-            value={query.platform}
-            onChange={(e) => setQuery((old) => ({ ...old, platform: e.target.value }))}
-          >
-            <option value="">All platforms</option>
-            {summary.platforms.map((p) => (
-              <option key={p} value={p}>
-                {p}
-              </option>
-            ))}
-          </select>
-          {filtered && (
-            <button type="button" className="text-xs text-slate-600 underline" onClick={clear}>
-              Clear filters
-            </button>
-          )}
-        </div>
+        <Filters
+          summary={summary}
+          draft={draft}
+          query={query}
+          onDraft={setDraft}
+          onQuery={(patch) => setQuery((old) => ({ ...old, ...patch }))}
+          onClear={clear}
+        />
       )}
 
       {!small && !loading && total > 0 && (
