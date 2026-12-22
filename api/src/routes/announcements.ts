@@ -274,7 +274,7 @@ const submitSchema = z.object({
   escalationAction: z.enum(['expire', 'auto_approve', 'escalate']).optional(),
 });
 
-const submitSchemaFull = submitSchema.extend({ force: z.boolean().optional() });
+const submitSchemaFull = submitSchema.extend({ force: z.boolean().optional(), forApproval: z.boolean().optional() });
 
 announcementsRoute.post('/:id/submit', zValidator('json', submitSchemaFull), async (c) => {
   const orgId = c.get('orgId');
@@ -380,7 +380,13 @@ announcementsRoute.post('/:id/submit', zValidator('json', submitSchemaFull), asy
     if (body.urgent !== undefined) submitOpts.urgent = body.urgent;
     if (body.escalationTimeoutHours !== undefined) submitOpts.escalationTimeoutHours = body.escalationTimeoutHours;
     if (body.escalationAction !== undefined) submitOpts.escalationAction = body.escalationAction;
-    const result = await submitAnnouncement(db, id, orgId, space?.approvalMode ?? false, submitOpts);
+    const result = await submitAnnouncement(
+      db,
+      id,
+      orgId,
+      (space?.approvalMode ?? false) || body.forApproval === true,
+      submitOpts,
+    );
     const userId = c.get('userId');
     await logActivity(db, {
       orgId,
@@ -407,6 +413,9 @@ announcementsRoute.post('/:id/approve', async (c) => {
 
   const refusal = await refuseApproval(c, id);
   if (refusal) return refusal;
+  if ((await getAnnouncement(db, id, orgId))?.createdBy === userId) {
+    return c.json({ error: 'You cannot approve your own announcement. Ask someone else to.' }, 403);
+  }
 
   try {
     const result = await castApprovalVote(db, id, orgId, { approverId: userId, vote: 'approved' });

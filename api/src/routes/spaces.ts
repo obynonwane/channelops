@@ -525,9 +525,7 @@ const emailSenderSchema = z.object({
 
 spacesRoute.patch(
   '/:id/email-sender',
-  requireSpaceRunner(
-    'Only a Space Admin or Operator of this Space, an Org Admin or the Org Owner can change its email sender',
-  ),
+  requireSpaceManager('Only a Space Admin of this Space, an Org Admin or the Org Owner can change its email sender'),
   zValidator('json', emailSenderSchema),
   async (c) => {
     const orgId = c.get('orgId');

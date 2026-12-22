@@ -71,7 +71,7 @@ export function parseDesignated(raw: string | null): string[] | null {
 
 /**
  * Who may approve or reject a Space's announcements (SAAS_PRD.md section 16.3). With no designated list: Space
- * Admins and above. With a list: only the people named, and only while they still belong to the Space (an Org Owner
+ * Operators, Space Admins and above. With a list: only the people named, and only while they still belong to the Space (an Org Owner
  * or Org Admin named in it always counts).
  */
 export async function canApproveInSpace(
@@ -81,7 +81,7 @@ export async function canApproveInSpace(
   space: { id: string; approvalDesignated: string | null },
 ): Promise<boolean> {
   const named = parseDesignated(space.approvalDesignated);
-  if (!named) return canManageSpace(db, userId, orgRole, space.id);
+  if (!named) return canOperateSpace(db, userId, orgRole, space.id);
   if (!named.includes(userId)) return false;
   if (isOrgAdmin(orgRole)) return true;
   return (await getSpaceMember(db, space.id, userId)) !== undefined;
