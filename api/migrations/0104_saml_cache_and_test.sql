@@ -10,6 +10,18 @@ CREATE TABLE saml_cache (
 );
 CREATE INDEX saml_cache_expires_at_idx ON saml_cache (expires_at);
 
+ALTER TABLE saml_cache ENABLE ROW LEVEL SECURITY;
+CREATE POLICY saml_cache_isolation ON saml_cache USING (org_id = current_org_id() OR is_admin_bypass());
+
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'channelops_app') THEN
+    GRANT SELECT, INSERT, UPDATE, DELETE ON saml_cache TO channelops_app;
+  END IF;
+EXCEPTION WHEN insufficient_privilege THEN
+  RAISE NOTICE 'channelops_app was not granted access to saml_cache: run the grants as the database owner (deploy/REFERENCE.md).';
+END $$;
+
 ALTER TABLE sso_configs ADD COLUMN sso_tested_at TIMESTAMPTZ;
 
 -- DOWN

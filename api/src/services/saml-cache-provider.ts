@@ -31,11 +31,11 @@ export class DbCacheProvider implements CacheProvider {
   }
 
   getAsync(key: string): Promise<string | null> {
-    return getSamlCacheEntry(this.db, this.scoped(key));
+    return getSamlCacheEntry(this.db, this.orgId, this.scoped(key));
   }
 
   consumeAsync(key: string): Promise<string | null> {
-    return takeSamlCacheEntry(this.db, this.scoped(key));
+    return takeSamlCacheEntry(this.db, this.orgId, this.scoped(key));
   }
 
   saveIfAbsentAsync(key: string, value: string, expiresAtMs: number): Promise<boolean> {
@@ -48,6 +48,6 @@ export class DbCacheProvider implements CacheProvider {
   }
 
   async removeAsync(key: string | null): Promise<string | null> {
-    return key === null ? null : takeSamlCacheEntry(this.db, this.scoped(key));
+    return key === null ? null : takeSamlCacheEntry(this.db, this.orgId, this.scoped(key));
   }
 }
