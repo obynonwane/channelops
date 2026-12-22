@@ -82,6 +82,8 @@ export async function updateAnnouncement(
     trackLinks?: boolean;
     localTimeSend?: boolean;
     emailSubject?: string | null;
+    emailDomainId?: string | null;
+    attachmentUrls?: string[];
     requestAck?: boolean;
     ackDeadlineAt?: Date | null;
     updatedAt?: Date;

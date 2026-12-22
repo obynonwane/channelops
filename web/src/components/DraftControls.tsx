@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { announcements } from '../lib/api';
 
 type Props = {
@@ -70,6 +71,9 @@ export default function DraftControls({ id, title, source, onSaved, onDeleted }:
     <div className="mb-4">
       {mode === 'view' && (
         <div className="flex flex-wrap gap-2">
+          <Link className="btn btn-primary" href={`/announcements/new?draftId=${id}`}>
+            Continue
+          </Link>
           <button className="btn btn-secondary" onClick={() => open('edit')}>
             Edit draft
           </button>

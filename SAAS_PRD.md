@@ -4077,6 +4077,12 @@ the delivery log alongside the actual UTC send time for each partner.
 
 ### 8.11 Draft History and Version Control
 
+**Continuing a draft.** A draft's page has a "Continue" button. It reopens the compose page with the draft's title, message, Space,
+email details, attachments and recipients filled in, and the person formats, reviews and sends (or submits for approval) as for a new
+announcement. Compose updates that same draft instead of creating another, so going back from Preview and formatting again leaves no
+copy. The Space cannot be changed once a draft exists. A Space Drafter ends at "Submit for approval" in a Space that needs approval,
+and sees that an operator has to send it in a Space that does not.
+
 Every save of a draft announcement creates a versioned snapshot. This covers the
 full pre-send editing lifecycle — compose, improve with AI, edit, re-improve, edit
 again. Operators can always recover an earlier version if they overwrite something

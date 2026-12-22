@@ -39,6 +39,7 @@ import { sendAckReminders } from '../services/ack-reminders.js';
 import { retryDelivery, type RetryOutcome } from '../services/delivery-retry.js';
 import { retrySmsDeliveries } from '../services/sms-retry.js';
 import { READ_ONLY_MESSAGE, readOnlyMessage, sendFailure } from '../services/can-send.js';
+import { findEmailDomainById } from '../repositories/org-email-domains.js';
 import { canApproveInSpace, canDraftInSpace, canManageSpace, canOperateSpace } from '../lib/space-access.js';
 import { applyRecipientChoice } from '../services/announcement-recipients.js';
 import { getUserContact } from '../repositories/users.js';
@@ -166,12 +167,33 @@ const updateSchema = z.object({
   trackLinks: z.boolean().optional(),
   localTimeSend: z.boolean().optional(),
   emailSubject: z.string().max(200).nullable().optional(),
+  emailDomainId: z.string().uuid().nullable().optional(),
+  attachmentUrls: z.array(z.string().url()).max(5).optional(),
   requestAck: z.boolean().optional(),
   ackDeadlineAt: z.string().datetime().nullable().optional(),
   audienceMode: z.enum(['all', 'audiences', 'channels']).optional(),
   audienceIds: z.array(z.string().uuid()).max(500).optional(),
   channelIds: z.array(z.string().uuid()).max(5000).optional(),
 });
+
+type DraftUpdate = z.infer<typeof updateSchema>;
+
+function draftChanges(body: DraftUpdate) {
+  return {
+    ...(body.sendAt !== undefined && { sendAt: body.sendAt ? new Date(body.sendAt) : null }),
+    ...(body.source !== undefined && { source: body.source }),
+    ...(body.title !== undefined && { title: body.title }),
+    ...(body.trackLinks !== undefined && { trackLinks: body.trackLinks }),
+    ...(body.localTimeSend !== undefined && { localTimeSend: body.localTimeSend }),
+    ...(body.emailSubject !== undefined && { emailSubject: body.emailSubject }),
+    ...(body.emailDomainId !== undefined && { emailDomainId: body.emailDomainId }),
+    ...(body.attachmentUrls !== undefined && { attachmentUrls: body.attachmentUrls }),
+    ...(body.requestAck !== undefined && { requestAck: body.requestAck }),
+    ...(body.ackDeadlineAt !== undefined && {
+      ackDeadlineAt: body.ackDeadlineAt ? new Date(body.ackDeadlineAt) : null,
+    }),
+  };
+}
 
 // Update draft fields before submitting. Auto-saves a version when source changes.
 announcementsRoute.patch('/:id', zValidator('json', updateSchema), async (c) => {
@@ -188,23 +210,15 @@ announcementsRoute.patch('/:id', zValidator('json', updateSchema), async (c) => 
   }
   if (!(await canDraftInSpace(db, userId, c.get('orgRole'), announcement.spaceId))) return c.json(NOT_DRAFTER, 403);
 
+  if (body.emailDomainId && !(await findEmailDomainById(db, orgId, body.emailDomainId))) {
+    return c.json({ error: 'Email sender not found' }, 400);
+  }
   const refused = await applyRecipientChoice(db, orgId, announcement, body);
   if (refused) return c.json({ error: refused }, 400);
 
   await recordMessageChange(db, { orgId, userId, announcement, ...body });
 
-  const updated = await updateAnnouncement(db, id, orgId, {
-    ...(body.sendAt !== undefined && { sendAt: body.sendAt ? new Date(body.sendAt) : null }),
-    ...(body.source !== undefined && { source: body.source }),
-    ...(body.title !== undefined && { title: body.title }),
-    ...(body.trackLinks !== undefined && { trackLinks: body.trackLinks }),
-    ...(body.localTimeSend !== undefined && { localTimeSend: body.localTimeSend }),
-    ...(body.emailSubject !== undefined && { emailSubject: body.emailSubject }),
-    ...(body.requestAck !== undefined && { requestAck: body.requestAck }),
-    ...(body.ackDeadlineAt !== undefined && {
-      ackDeadlineAt: body.ackDeadlineAt ? new Date(body.ackDeadlineAt) : null,
-    }),
-  });
+  const updated = await updateAnnouncement(db, id, orgId, draftChanges(body));
   await logActivity(db, {
     orgId,
     actorId: userId,
