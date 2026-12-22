@@ -70,6 +70,13 @@ describe('Space settings page', () => {
     expect(screen.queryByRole('button', { name: /Add member/ })).toBeNull();
   });
 
+  it('shows only the failure, not a permission line, when the Space cannot be loaded', async () => {
+    get.mockRejectedValue(new Error('Too many requests. Please slow down.'));
+    render(<SpaceSettingsPage />);
+    expect(await screen.findByText('Too many requests. Please slow down.')).toBeTruthy();
+    expect(screen.queryByText(/Only people who run this Space can open this page/)).toBeNull();
+  });
+
   it('shows a Space Admin the details, who can join, approval and members controls', async () => {
     render(<SpaceSettingsPage />);
     expect(await screen.findByLabelText(/Open to join/)).toBeTruthy();

@@ -69,7 +69,7 @@ async function refuseApproval(c: Context<HonoEnv>, id: string): Promise<Response
   if (refusal) return refusal;
   const announcement = await getAnnouncement(getDb(), id, c.get('orgId'));
   if (announcement?.createdBy === c.get('userId') && !(await mayManage(c, announcement.spaceId))) {
-    return c.json({ error: 'You cannot approve your own announcement. Ask someone else to.' }, 403);
+    return c.json({ error: 'You cannot approve your own announcement. Ask another approver to approve it.' }, 403);
   }
   const blocked = await readOnlyMessage(getDb(), c.get('orgId'));
   return blocked ? c.json({ error: blocked }, 402) : null;

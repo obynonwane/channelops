@@ -156,9 +156,11 @@ export default function SpaceSettingsPage() {
       )}
 
       {!canRun || !space ? (
-        <p style={{ fontSize: 14, color: 'var(--color-text-secondary)' }}>
-          Only people who run this Space can open this page.
-        </p>
+        !error && (
+          <p style={{ fontSize: 14, color: 'var(--color-text-secondary)' }}>
+            Only people who run this Space can open this page.
+          </p>
+        )
       ) : (
         <>
           <div style={card}>
