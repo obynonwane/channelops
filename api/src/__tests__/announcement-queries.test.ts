@@ -201,19 +201,21 @@ async function seedRecentDeliveries(announcementId: string, count: number) {
     .insert(platformConnections)
     .values({ orgId, platform: 'telegram', name: 'bot' })
     .returning({ id: platformConnections.id });
-  for (let i = 0; i < count; i++) {
-    const [ch] = await db
-      .insert(channels)
-      .values({
+  const made = await db
+    .insert(channels)
+    .values(
+      Array.from({ length: count }, (_, i) => ({
         orgId,
         platformConnectionId: conn!.id,
-        platform: 'telegram',
+        platform: 'telegram' as const,
         externalId: `vol-${Date.now()}-${i}`,
         name: `c${i}`,
-      })
-      .returning({ id: channels.id });
-    await db.insert(deliveryLog).values({ announcementId, channelId: ch!.id, status: 'sent', sentAt: new Date() });
-  }
+      })),
+    )
+    .returning({ id: channels.id });
+  await db
+    .insert(deliveryLog)
+    .values(made.map((ch) => ({ announcementId, channelId: ch.id, status: 'sent' as const, sentAt: new Date() })));
 }
 
 describe('send guards', () => {
@@ -249,7 +251,8 @@ describe('the volume warning floor', () => {
     await seedRecentDeliveries(past, 9);
     const id = await insertAnnouncement({ title: `Floor now ${Date.now()}` });
     const res = await call('POST', `/api/announcements/${id}/submit`, {});
-    expect(res.status).not.toBe(409);
+    // An unformatted announcement is refused after the guards, so this error shows the volume guard let it through.
+    expect(await res.json()).toEqual({ error: 'Error: Format the announcement before submitting' });
     await db.delete(deliveryLog).where(eq(deliveryLog.announcementId, past));
   });
 });
