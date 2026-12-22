@@ -223,7 +223,7 @@ export default function AuditLogPage() {
       </div>
 
       <p style={{ marginTop: 16, fontSize: 12, color: 'var(--color-text-secondary)', textAlign: 'right' }}>
-        Audit log retained for 2 years. Export available on Pro and above.
+        Audit log retained for 2 years. Export is available to every customer.
       </p>
     </div>
   );

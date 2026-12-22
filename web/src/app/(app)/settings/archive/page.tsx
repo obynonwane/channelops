@@ -96,7 +96,7 @@ export default function ArchiveSettingsPage() {
       <div style={{ marginBottom: 28 }}>
         <h1 style={{ fontSize: 20, fontWeight: 700, color: 'var(--color-text)', marginBottom: 4 }}>Message Archive</h1>
         <p style={{ fontSize: 13, color: 'var(--color-text-secondary)' }}>
-          Retain every outbound announcement as a tamper-evident archive. Available on Scale and Enterprise plans.
+          Retain every outbound announcement as a tamper-evident archive.
         </p>
       </div>
 
@@ -112,25 +112,10 @@ export default function ArchiveSettingsPage() {
             textAlign: 'center',
           }}
         >
-          <p style={{ fontSize: 15, fontWeight: 600, marginBottom: 8 }}>Scale or Enterprise required</p>
+          <p style={{ fontSize: 15, fontWeight: 600, marginBottom: 8 }}>The archive is not available to you</p>
           <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', marginBottom: 20 }}>
-            Message archive is a compliance feature available on Scale and Enterprise plans.
+            Your access to this workspace may have ended. Ask your Org Owner to check.
           </p>
-          <a
-            href="/settings/billing"
-            style={{
-              display: 'inline-block',
-              padding: '9px 20px',
-              borderRadius: 7,
-              background: 'var(--color-brand)',
-              color: '#fff',
-              fontSize: 13,
-              fontWeight: 600,
-              textDecoration: 'none',
-            }}
-          >
-            View plans →
-          </a>
         </div>
       )}
 

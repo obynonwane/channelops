@@ -19,12 +19,12 @@ const caps = [
   {
     icon: '📣',
     title: 'Release and deprecation notices',
-    desc: 'New major release, security advisory, breaking change — send it to every channel in seconds. Contributors and enterprise adopters hear at the same time.',
+    desc: 'New major release, security advisory, breaking change — send it to every channel in seconds. Contributors and company adopters hear at the same time.',
   },
   {
     icon: '🎯',
     title: 'Segment by audience',
-    desc: 'Different messages for contributors, enterprise users, and casual community members. One platform, structured targeting, no separate mailing lists to maintain.',
+    desc: 'Different messages for contributors, company users, and casual community members. One platform, structured targeting, no separate mailing lists to maintain.',
   },
 ];
 

@@ -107,7 +107,7 @@ export default function BYOKPage() {
     <div style={{ maxWidth: '640px' }}>
       <h1 style={{ fontSize: '20px', fontWeight: 700, marginBottom: '8px' }}>Bring Your Own Key</h1>
       <p style={{ color: '#6B7280', fontSize: '14px', marginBottom: '24px' }}>
-        Enterprise plan. Supply your own API keys so traffic uses your accounts for these providers.
+        Supply your own API keys so traffic uses your accounts for these providers.
       </p>
 
       {PROVIDERS.map((p) => {

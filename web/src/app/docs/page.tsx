@@ -33,7 +33,7 @@ const QUICK_LINKS = [
   {
     icon: '🔒',
     title: 'Security & SSO',
-    desc: 'SAML, SCIM, MFA, and enterprise-grade data controls.',
+    desc: 'SAML, SCIM, MFA, and data controls.',
     href: '#security',
   },
 ];
@@ -470,11 +470,10 @@ export default function DocsPage() {
       <div id="security" style={{ maxWidth: 1200, margin: '0 auto', padding: '64px 60px 0', scrollMarginTop: 80 }}>
         <SectionLabel>Security & compliance</SectionLabel>
         <h2 style={{ fontSize: 28, fontWeight: 800, letterSpacing: '-0.025em', color: INK, margin: '0 0 8px' }}>
-          Enterprise-grade from day one
+          Secure from day one
         </h2>
         <p style={{ fontSize: 15, color: SUB, margin: '0 0 36px', lineHeight: 1.6 }}>
-          Every security feature ships on Scale and Enterprise plans. SSO, SCIM, and audit logs are available on Pro and
-          above.
+          Every security feature is included for every customer. You pay per seat.
         </p>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 16 }}>
           {SECURITY_ITEMS.map((s) => (

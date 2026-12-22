@@ -188,7 +188,7 @@ export default function CrmPage() {
             ))}
           </div>
           <p style={{ fontFamily: INTER, fontSize: 12, color: SUB, textAlign: 'center', marginTop: 12 }}>
-            All 6 CRM integrations available on Growth plan and above
+            All 6 CRM integrations are included for every customer
           </p>
         </section>
 

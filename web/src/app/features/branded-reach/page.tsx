@@ -31,7 +31,7 @@ const steps = [
   {
     n: 1,
     title: 'Activate the Branded Reach add-on',
-    desc: 'Available on Scale and Enterprise plans. Enable it in Settings → Branded Reach. No contract required.',
+    desc: 'Available as an add-on for every customer. Enable it in Settings → Branded Reach. No contract required.',
   },
   {
     n: 2,
@@ -90,7 +90,7 @@ export default function BrandedReachPage() {
               marginBottom: 20,
             }}
           >
-            Add-on · Scale & Enterprise
+            Add-on · every customer
           </div>
           <h1
             style={{
@@ -136,7 +136,7 @@ export default function BrandedReachPage() {
                 textDecoration: 'none',
               }}
             >
-              Get started on Scale
+              Get started
             </Link>
             <Link
               href="/pricing"
@@ -262,7 +262,7 @@ export default function BrandedReachPage() {
             Make every message unmistakably yours.
           </h2>
           <p style={{ fontFamily: INTER, fontSize: 15, color: 'rgba(255,255,255,0.65)', margin: '0 0 28px' }}>
-            Available as an add-on on Scale & Enterprise plans. See pricing for details.
+            Available as an add-on for every customer. See pricing for details.
           </p>
           <Link
             href="/pricing"
@@ -277,7 +277,7 @@ export default function BrandedReachPage() {
               textDecoration: 'none',
             }}
           >
-            See Scale & Enterprise plans
+            See pricing
           </Link>
         </section>
       </main>
