@@ -28,6 +28,11 @@ An audit of the other list pages (read only, 2026-12-22) found the same gap on m
   (`listAllPartners`, then a JavaScript filter), not in the database.
 - Capped, so older rows cannot be reached: Conversations (first 100, no paging) and Activity (the page asks for 200 audit rows, no paging).
 - Staff admin app: the users search stops at 100 and the orgs list has no cap; neither pages.
+- Settings > Platforms (the integrations page): each connected workspace or account lists every one of its channels inline
+  (`ConnectionChannels` renders the whole array; Telegram flattens all groups into one list), and the connection reads return all
+  channels with them. "Choose channels" for Slack fetches the whole workspace channel list from Slack, 200 per call in a loop
+  (`listSlackChannels`), then shows every channel in one scrolling list. With hundreds of channels the page is long and slow, and a
+  large workspace makes many Slack calls before anything shows.
 - Fine as they are: the audit log, the channel picker, and Analytics (it totals in the database over a date range).
 
 ## Proposed outcome
@@ -40,11 +45,13 @@ An audit of the other list pages (read only, 2026-12-22) found the same gap on m
   type, status, score, "Change audiences" and "Partner kit".
 - Every list above gets the same behaviour: a first page of 50, "Show more", a total for the current filters, a search or filter that
   runs on the server where the page has something to search by, and no row that cannot be reached.
+- The Platforms page shows a connection with a count ("all-nubiapay and 499 more") and the first few channels, with "Show all" that
+  pages and searches; "Choose channels" pages through Slack's list and searches, and does not wait for the whole list.
 - Segments match partners in the database, with paging, instead of in memory.
 - Lists that stay small by nature (Spaces, Team, API keys, Labels, Audiences, Templates, Campaigns) get a generous server cap and
   a "Show more", without new filters.
 - It ships as several pull requests, in order: announcements, channels, partners and segments, reminders, suppression list,
-  conversations and activity, the small lists, then the staff admin app.
+  conversations and activity, the Platforms page, the small lists, then the staff admin app.
 - A guard so new lists cannot repeat this: a test or lint that fails when a tenant list route returns rows with no limit. Whether
   that needs an ADR is decided in the spec.
 
