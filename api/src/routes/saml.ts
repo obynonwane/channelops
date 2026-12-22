@@ -11,7 +11,7 @@ import { Hono } from 'hono';
 import type { Profile } from '@node-saml/node-saml';
 import { getDb } from '../database.js';
 import { createAuthSession, createAuthUser } from '../repositories/auth-accounts.js';
-import { findSsoConfigByEmailDomainAcrossOrgs, getSsoConfig } from '../repositories/sso-configs.js';
+import { findSsoConfigByEmailDomainAcrossOrgs, getSsoConfig, type SsoConfigRow } from '../repositories/sso-configs.js';
 import { startSeatAllowance } from '../services/allowance.js';
 import { createAppUser, findAuthUserByEmailAcrossOrgs } from '../repositories/team.js';
 import { findUserByEmailAcrossOrgs, getUserById } from '../repositories/users.js';
@@ -19,6 +19,7 @@ import { randomBytes } from 'crypto';
 import { getAuth } from '../auth.js';
 import { webAppUrl } from '../lib/web-url.js';
 import { createSamlClient, samlIdentifier, samlReplyUrl } from '../services/saml-client.js';
+import { refreshCertificates } from '../services/saml-certificate-refresh.js';
 
 export const samlRoute = new Hono();
 
@@ -38,6 +39,27 @@ async function signedSessionCookie(auth: ReturnType<typeof getAuth>, token: stri
     `SameSite=${sameSite.charAt(0).toUpperCase()}${sameSite.slice(1).toLowerCase()}`,
     ...(attributes.secure ? ['Secure'] : []),
   ].join('; ');
+}
+
+const SIGNATURE_FAILURE = /signature/i;
+
+/** Validates a reply. If the signature fails and the provider's metadata address is saved, reads its certificates once more and tries again. */
+async function validateReply(
+  db: ReturnType<typeof getDb>,
+  orgId: string,
+  config: SsoConfigRow,
+  samlResponse: string,
+): Promise<Profile | null> {
+  try {
+    return (await createSamlClient(db, orgId, config).validatePostResponseAsync({ SAMLResponse: samlResponse }))
+      .profile;
+  } catch (err) {
+    if (!(err instanceof Error) || !SIGNATURE_FAILURE.test(err.message)) throw err;
+    const refreshed = await refreshCertificates(db, orgId, config);
+    if (!refreshed) throw err;
+    return (await createSamlClient(db, orgId, refreshed).validatePostResponseAsync({ SAMLResponse: samlResponse }))
+      .profile;
+  }
 }
 
 // GET /api/auth/saml/discover?email=user@company.com — find org SSO by email domain
@@ -113,9 +135,7 @@ samlRoute.post('/callback/:orgId', async (c) => {
     const samlResponse = body['SAMLResponse'];
     if (typeof samlResponse !== 'string') throw new Error('No SAMLResponse in body');
 
-    const saml = createSamlClient(db, orgId, config);
-    const result = await saml.validatePostResponseAsync({ SAMLResponse: samlResponse });
-    profile = result.profile;
+    profile = await validateReply(db, orgId, config, samlResponse);
   } catch (err) {
     console.error('[saml] assertion validation failed:', err);
     return c.redirect(`${APP_URL}/sign-in?error=saml_invalid`);

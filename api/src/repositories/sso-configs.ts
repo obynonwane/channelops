@@ -45,6 +45,14 @@ export async function saveSsoConfig(db: Db, orgId: string, values: SsoConfigValu
     .where(eq(ssoConfigs.orgId, orgId));
 }
 
+/** Replaces the saved signing certificates (one PEM block after another). */
+export async function saveIdpCertificates(db: Db, orgId: string, certificates: string) {
+  await db
+    .update(ssoConfigs)
+    .set({ idpCertificate: certificates, updatedAt: new Date() })
+    .where(eq(ssoConfigs.orgId, orgId));
+}
+
 /** Marks the organisation's claimed domain as proven. */
 export async function markSsoEmailDomainVerified(db: Db, orgId: string) {
   await db
