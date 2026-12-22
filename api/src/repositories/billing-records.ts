@@ -139,12 +139,12 @@ export async function updateSubscription(
     .where(eq(subscriptions.orgId, orgId));
 }
 
-/** Puts the organisation on the seat plan (an Enterprise organisation keeps its plan) with a clean payment record. */
+/** Puts the organisation on the seat plan with a clean payment record. */
 export async function markOrgPaid(tx: Tx, orgId: string, renewsAt: Date): Promise<void> {
   await tx
     .update(orgs)
     .set({
-      plan: sql`CASE WHEN ${orgs.plan} = 'enterprise' THEN ${orgs.plan} ELSE 'seat' END`,
+      plan: 'seat',
       subscriptionRenewsAt: renewsAt,
       paymentFailedAt: null,
       paymentFailureCount: 0,
