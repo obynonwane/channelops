@@ -143,10 +143,11 @@ describe('a send to a channel that cannot be reached', () => {
     await processAnnouncement({ announcementId: 'ann-1', env: 'live' } as never);
     expect(h.set).not.toHaveBeenCalledWith(expect.objectContaining({ status: 'failed' }));
     expect(h.telegram).toHaveBeenCalledTimes(1);
+    expect(h.telegram.mock.calls[0]?.[0]).toBe('');
   });
 
   it('still fails a Telegram connection with neither a token nor the shared bot', async () => {
-    arrange({ id: 'pc-1', meta: {} }, 'telegram');
+    arrange({ id: 'pc-1', meta: { sharedBot: false } }, 'telegram');
     await processAnnouncement({ announcementId: 'ann-1', env: 'live' } as never);
     expect(h.set).toHaveBeenCalledWith(
       expect.objectContaining({ status: 'failed', error: expect.stringMatching(/no saved credentials/i) }),
