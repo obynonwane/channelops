@@ -282,7 +282,11 @@ const submitSchema = z.object({
   escalationAction: z.enum(['expire', 'auto_approve', 'escalate']).optional(),
 });
 
-const submitSchemaFull = submitSchema.extend({ force: z.boolean().optional(), forApproval: z.boolean().optional() });
+const submitSchemaFull = submitSchema.extend({
+  force: z.boolean().optional(),
+  forApproval: z.boolean().optional(),
+  confirm: z.array(z.enum(['duplicate', 'volume'])).optional(),
+});
 
 announcementsRoute.post('/:id/submit', zValidator('json', submitSchemaFull), async (c) => {
   const orgId = c.get('orgId');
@@ -302,7 +306,7 @@ announcementsRoute.post('/:id/submit', zValidator('json', submitSchemaFull), asy
   if (blocked) return c.json({ error: blocked }, 402);
 
   // Duplicate send guard — warn if same title was sent in the last 30 minutes
-  if (!body.force) {
+  if (!body.force && !body.confirm?.includes('duplicate')) {
     const thirtyMinutesAgo = new Date(Date.now() - 30 * 60 * 1000);
     const recent = await findRecentlySentWithTitle(db, orgId, announcement.title, id, thirtyMinutesAgo);
 
@@ -320,7 +324,7 @@ announcementsRoute.post('/:id/submit', zValidator('json', submitSchemaFull), asy
   }
 
   // Volume anomaly detection — warn if this send is 3× the 30-day rolling daily average
-  if (!body.force) {
+  if (!body.force && !body.confirm?.includes('volume')) {
     const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
     const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
 

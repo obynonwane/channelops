@@ -23,6 +23,40 @@ function emptyAuthBody(path: string, init?: RequestInit): { body: string } | und
     : undefined;
 }
 
+/** The server asks the sender to confirm before it sends: the same title went out lately, or more sends than usual today. */
+export type SendConflict = {
+  requiresConfirmation: true;
+  conflictId?: string;
+  volumeAnomaly?: boolean;
+  currentDayCount?: number;
+  dailyAverage?: number;
+};
+
+export class ApiConflict extends Error {
+  constructor(readonly body: SendConflict) {
+    super('Please confirm before sending.');
+  }
+}
+
+function asConflict(status: number, body: Record<string, unknown>): ApiConflict | null {
+  if (status !== 409 || body['requiresConfirmation'] !== true) return null;
+  const num = (v: unknown) => (typeof v === 'number' ? v : undefined);
+  return new ApiConflict({
+    requiresConfirmation: true,
+    ...(typeof body['conflictId'] === 'string' ? { conflictId: body['conflictId'] } : {}),
+    ...(body['volumeAnomaly'] === true ? { volumeAnomaly: true } : {}),
+    ...(num(body['currentDayCount']) !== undefined ? { currentDayCount: num(body['currentDayCount'])! } : {}),
+    ...(num(body['dailyAverage']) !== undefined ? { dailyAverage: num(body['dailyAverage'])! } : {}),
+  });
+}
+
+type ErrorBody = { error?: unknown; message?: unknown; code?: unknown; requiresConfirmation?: unknown };
+
+async function errorBody(res: Response): Promise<ErrorBody> {
+  const parsed: unknown = await res.json().catch(() => ({ error: res.statusText }));
+  return parsed && typeof parsed === 'object' ? (parsed as ErrorBody) : {};
+}
+
 async function failed<T>(res: Response, path: string): Promise<T> {
   // Expired or invalid session — bounce to sign-in, except for auth routes
   // themselves (wrong password returns 401 and must not cause a redirect loop).
@@ -31,11 +65,9 @@ async function failed<T>(res: Response, path: string): Promise<T> {
     // Return a never-resolving promise so callers don't see a stale error
     return new Promise(() => {}) as Promise<T>;
   }
-  const body = (await res.json().catch(() => ({ error: res.statusText }))) as {
-    error?: unknown;
-    message?: unknown;
-    code?: unknown;
-  };
+  const body = await errorBody(res);
+  const conflict = asConflict(res.status, body as Record<string, unknown>);
+  if (conflict) throw conflict;
   if (res.status === 403 && body.code === 'two_factor_setup_required' && typeof window !== 'undefined') {
     if (window.location.pathname !== '/two-factor-setup') window.location.href = '/two-factor-setup';
     return new Promise(() => {}) as Promise<T>;
@@ -187,7 +219,10 @@ export const announcements = {
       method: 'POST',
     }),
 
-  submit: (id: string, opts?: { sendAt?: string; force?: boolean; forApproval?: boolean }) =>
+  submit: (
+    id: string,
+    opts?: { sendAt?: string; force?: boolean; forApproval?: boolean; confirm?: ('duplicate' | 'volume')[] },
+  ) =>
     req<{ status: string }>(`/api/announcements/${id}/submit`, {
       method: 'POST',
       body: JSON.stringify(opts ?? {}),
