@@ -12,7 +12,7 @@ export async function channelsPage(
 ) {
   const after = cursorOf(page.cursor);
   if (after === 'bad') return 'bad_cursor' as const;
-  if (page.spaceId) await assignLooseChannelsToOnlySpace(db, orgId, page.spaceId);
+  if (page.spaceId && !page.cursor) await assignLooseChannelsToOnlySpace(db, orgId, page.spaceId);
   const { rows, total } = await listChannelsPage(db, orgId, filter, { limit: page.limit, after });
   const { items, nextCursor } = pageOf(rows, page.limit, (row) => row.sortKey);
   const scores = await channelScores(

@@ -52,7 +52,10 @@ beforeAll(async () => {
   await db.insert(channelAudiences).values(ordered.slice(0, 3).map((c) => ({ channelId: c.id, audienceId })));
   await db
     .insert(channelHealth)
-    .values(ordered.slice(0, 2).map((c) => ({ channelId: c.id, status: 'disconnected', lastCheckedAt: new Date() })));
+    .values([
+      ...ordered.slice(0, 2).map((c) => ({ channelId: c.id, status: 'disconnected', lastCheckedAt: new Date() })),
+      ...ordered.slice(5, 6).map((c) => ({ channelId: c.id, status: 'pending', lastCheckedAt: new Date() })),
+    ]);
 }, 60_000);
 
 afterAll(async () => {
@@ -90,7 +93,7 @@ describe('GET /api/channels paging', () => {
     expect((await read('platform=telegram')).body.total).toBe(6);
     expect((await read(`audienceId=${audienceId}`)).body.total).toBe(3);
     expect((await read('status=disconnected')).body.total).toBe(2);
-    expect((await read('status=connected')).body.total).toBe(10);
+    expect((await read('status=connected')).body.total).toBe(10); // includes one still being checked
     expect((await read(`platform=slack&audienceId=${audienceId}&status=disconnected`)).body.total).toBeLessThanOrEqual(
       2,
     );

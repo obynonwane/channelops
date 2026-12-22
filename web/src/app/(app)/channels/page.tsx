@@ -938,7 +938,7 @@ function ScoreBadge({ score }: { score: number | undefined }) {
   );
 }
 
-function useChannelList(spaceId: string | null, reloadKey: number) {
+function useChannelList(spaceId: string | null) {
   const [draft, setDraft] = useState('');
   const [filters, setFilters] = useState<ChannelFilterValues>(NO_FILTERS);
   useEffect(() => {
@@ -950,7 +950,7 @@ function useChannelList(spaceId: string | null, reloadKey: number) {
       const r = await api.list({ spaceId: spaceId ?? undefined, ...filters, cursor });
       return { items: r.channels, nextCursor: r.nextCursor, total: r.total };
     },
-    `${spaceId}|${reloadKey}|${JSON.stringify(filters)}`,
+    `${spaceId}|${JSON.stringify(filters)}`,
     Boolean(spaceId),
   );
   const filtered = Object.values(filters).some((v) => v !== '');
@@ -962,8 +962,12 @@ export default function ChannelsPage() {
   const [showAddContacts, setShowAddContacts] = useState(false);
   const { activeSpaceId: defaultSpaceId, showSpaces, joinedSpaces } = useSpace();
   const [reloadKey, setReloadKey] = useState(0);
-  const { list, draft, setDraft, filters, setFilters, filtered } = useChannelList(defaultSpaceId, reloadKey);
+  const { list, draft, setDraft, filters, setFilters, filtered } = useChannelList(defaultSpaceId);
   const { rows, loading } = list;
+  const reload = () => {
+    setReloadKey((k) => k + 1);
+    void list.refresh();
+  };
   const [smsReg, setSmsReg] = useState<SmsRegistration | null>(null);
   const [activeTab, setActiveTab] = useState<'channels' | 'activity'>('channels');
   const [classStats, setClassStats] = useState<ClassificationStat[]>([]);
@@ -993,20 +997,10 @@ export default function ChannelsPage() {
 
   return (
     <PageContainer>
-      {showSpaces && (
-        <UnplacedChannels
-          spaces={joinedSpaces}
-          defaultSpaceId={defaultSpaceId}
-          onMoved={() => setReloadKey((k) => k + 1)}
-        />
-      )}
+      {showSpaces && <UnplacedChannels spaces={joinedSpaces} defaultSpaceId={defaultSpaceId} onMoved={reload} />}
       {kitChannelId && <KitModal channelId={kitChannelId} onClose={() => setKitChannelId(null)} />}
       {showAddContacts && (
-        <AddContactsModal
-          spaceId={defaultSpaceId}
-          onClose={() => setShowAddContacts(false)}
-          onDone={() => setReloadKey((k) => k + 1)}
-        />
+        <AddContactsModal spaceId={defaultSpaceId} onClose={() => setShowAddContacts(false)} onDone={reload} />
       )}
       <ActiveSpaceLine label="Channels in" />
       <PageHeader
@@ -1241,11 +1235,7 @@ export default function ChannelsPage() {
                         <PlatformWithWorkspace platform={ch.platform} workspaceName={ch.workspaceName} />
                       </td>
                       <td style={{ padding: '4px 16px' }}>
-                        <ChannelAudiences
-                          channelId={ch.id}
-                          audiences={ch.audiences ?? []}
-                          onChanged={() => setReloadKey((k) => k + 1)}
-                        />
+                        <ChannelAudiences channelId={ch.id} audiences={ch.audiences ?? []} onChanged={reload} />
                       </td>
                       <td style={{ padding: '0 16px' }}>
                         <span className={`badge ${ch.env === 'test' ? 'badge-test' : 'badge-live'}`}>

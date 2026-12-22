@@ -425,9 +425,9 @@ type ChannelHealth = { total: number; disconnected: number; names: string[]; pla
 
 function ConnectionHealthStrip({ health }: { health: ChannelHealth }) {
   if (health.total === 0) return null;
-  const unhealthy = { length: health.disconnected };
-  const color = unhealthy.length > 0 ? 'var(--color-warning)' : 'var(--color-success)';
-  const bg = unhealthy.length > 0 ? 'var(--color-warning-light)' : 'var(--color-success-light)';
+  const unhealthyCount = health.disconnected;
+  const color = unhealthyCount > 0 ? 'var(--color-warning)' : 'var(--color-success)';
+  const bg = unhealthyCount > 0 ? 'var(--color-warning-light)' : 'var(--color-success-light)';
   const border = color;
 
   return (
@@ -447,14 +447,14 @@ function ConnectionHealthStrip({ health }: { health: ChannelHealth }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
         <div style={{ width: 8, height: 8, borderRadius: '50%', background: color }} />
         <span style={{ fontSize: 13, fontWeight: 600, color }}>
-          {unhealthy.length > 0
+          {unhealthyCount > 0
             ? `${health.disconnected.toLocaleString('en-US')} of ${health.total.toLocaleString('en-US')} channels need attention: ${health.names.join(', ')}${
                 health.disconnected > health.names.length ? ' and more' : ''
               }`
             : `All ${health.total.toLocaleString('en-US')} channel${health.total > 1 ? 's' : ''} connected`}
         </span>
       </div>
-      {unhealthy.length > 0 && (
+      {unhealthyCount > 0 && (
         <Link
           href="/channels"
           style={{

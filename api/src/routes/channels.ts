@@ -15,11 +15,8 @@ import {
   resetChannelCircuit,
   updateChannel,
 } from '../repositories/channels.js';
-import {
-  countChannelConfirmations,
-  effectivenessScore,
-  getChannelDeliveryStats,
-} from '../repositories/channel-stats.js';
+import { countChannelConfirmations, getChannelDeliveryStats } from '../repositories/channel-stats.js';
+import { effectivenessScore } from '../lib/effectiveness.js';
 import { getOrg } from '../repositories/orgs.js';
 import { getPartner } from '../repositories/partners.js';
 import { getPlatformConnection } from '../repositories/platform-connections.js';

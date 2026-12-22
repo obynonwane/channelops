@@ -1,6 +1,7 @@
 import { and, count, eq, inArray, sql } from 'drizzle-orm';
 import { announcementAcks, deliveryLog } from '../db/index.js';
 import type { Db } from '../db/index.js';
+import { effectivenessScore } from '../lib/effectiveness.js';
 
 // The caller has checked the channel's organisation; delivery and confirmation rows are scoped through it.
 
@@ -23,12 +24,6 @@ export async function countChannelConfirmations(db: Db, channelId: string): Prom
     .where(and(eq(announcementAcks.channelId, channelId), sql`${announcementAcks.status} = 'acknowledged'`));
   return Number(row?.confirmed ?? 0);
 }
-
-export const effectivenessScore = (total: number, delivered: number, confirmed: number) => {
-  const deliveredRate = total > 0 ? delivered / total : 1;
-  const confirmationRate = delivered > 0 ? Math.min(confirmed / delivered, 1) : 0;
-  return Math.round(deliveredRate * 60 + confirmationRate * 40);
-};
 
 /** The effectiveness score of each of these channels, read together. */
 export async function channelScores(db: Db, channelIds: string[]): Promise<Map<string, number>> {

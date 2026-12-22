@@ -18,3 +18,17 @@ status: in-progress
 | 6 | Unused indexes in 0106 and no `CONCURRENTLY` | Accepted: the spec and plan call for one migration; the runner is transactional (plan deviation); the tables are small |
 | 7 | `announcementsPage` repeated `pageOf` | Fixed |
 | 8 | Guard matched the word "limit" in comments | Fixed: comments removed, needs `.limit(` or `limit:`; still a floor |
+
+## PR 2 (#505): Channels
+`/code-review high`, 8 findings.
+
+| # | Finding | Disposition |
+|---|---------|-------------|
+| 1 | WhatsApp template pages could lose connections beyond the first 100 channels | Fixed: they read the connections endpoint |
+| 2 | An in-row change reset the list to the first page | Fixed: `refresh` re-reads the pages already shown |
+| 3 | Onboarding's `channels.list()` with no Space is now Space-scoped for non-admins | Accepted: matches ADR 0028 and the Dashboard |
+| 4 | Space auto-assign write ran on every page | Fixed: first page only |
+| 5 | No index for the name order | Fixed: migration 0107 |
+| 6 | Effectiveness formula in a repository | Fixed: moved to `lib/effectiveness.ts` |
+| 7 | A `pending` health row matched neither filter | Fixed: connected means not disconnected; test added |
+| 8 | Dashboard used a stand-in `{length}` object | Fixed: `unhealthyCount` |

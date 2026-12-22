@@ -39,7 +39,8 @@ function matching(orgId: string, filter: ChannelListFilter) {
     if (name) conditions.push(name);
   }
   if (filter.platform) conditions.push(eq(channels.platform, filter.platform));
-  if (filter.status) conditions.push(sql`${healthStatus} = ${filter.status}`);
+  if (filter.status === 'disconnected') conditions.push(sql`${healthStatus} = 'disconnected'`);
+  if (filter.status === 'connected') conditions.push(sql`${healthStatus} <> 'disconnected'`);
   if (filter.audienceId) {
     conditions.push(
       exists(

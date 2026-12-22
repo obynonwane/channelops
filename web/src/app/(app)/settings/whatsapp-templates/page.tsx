@@ -91,19 +91,10 @@ export default function WhatsAppTemplatesPage() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    fetch(`${BASE}/api/channels?platform=whatsapp&limit=100`)
+    fetch(`${BASE}/api/connectors/whatsapp/connections`, { credentials: 'include' })
       .then((r) => r.json())
-      .then((d: { channels?: Array<{ platformConnectionId: string; platform: string; name: string }> }) => {
-        const seen = new Set<string>();
-        const conns: Connection[] = [];
-        (d.channels ?? [])
-          .filter((c) => c.platform === 'whatsapp')
-          .forEach((c) => {
-            if (!seen.has(c.platformConnectionId)) {
-              seen.add(c.platformConnectionId);
-              conns.push({ id: c.platformConnectionId, name: c.name });
-            }
-          });
+      .then((d: { connections?: Connection[] }) => {
+        const conns = (d.connections ?? []).map((c) => ({ id: c.id, name: c.name }));
         setConnections(conns);
         if (conns[0]) setSelectedConn(conns[0].id);
       })
