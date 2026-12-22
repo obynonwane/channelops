@@ -167,7 +167,8 @@ describe('designated approvers', () => {
     await db.update(spaces).set({ approvalDesignated: '{}' }).where(eq(spaces.id, org.spaceId));
     try {
       expect((await approve(members['spaceadmin']!)).status).toBe(200);
-      expect((await approve(members['operator']!)).status).toBe(403);
+      expect((await approve(members['operator']!)).status).toBe(200);
+      expect((await approve(members['drafter']!)).status).toBe(403);
     } finally {
       await db.update(spaces).set({ approvalDesignated: null }).where(eq(spaces.id, org.spaceId));
     }
