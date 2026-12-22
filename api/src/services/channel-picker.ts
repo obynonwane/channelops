@@ -37,12 +37,13 @@ export async function pickPage(
   page: { limit: number; cursor?: string | undefined },
 ) {
   const after = page.cursor ? decodeCursor(page.cursor) : undefined;
+  if (page.cursor && !after) return 'bad_cursor' as const;
   const result = await pickChannels(db, orgId, spaceId, filter, { limit: page.limit, after });
   const last = result.channels[result.channels.length - 1];
   return {
-    channels: result.channels,
+    channels: result.channels.map(({ sortName: _sortName, ...channel }) => channel),
     total: result.total,
-    nextCursor: result.hasMore && last ? encodeCursor({ name: last.name, id: last.id }) : null,
+    nextCursor: result.hasMore && last ? encodeCursor({ name: last.sortName, id: last.id }) : null,
   };
 }
 

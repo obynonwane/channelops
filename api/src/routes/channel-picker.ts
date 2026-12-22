@@ -20,11 +20,11 @@ channelPickerRoute.use(orgContext);
 
 const spaceQuery = z.object({ spaceId: z.string(), env: z.enum(['live', 'test']).default('live') });
 const pickQuery = spaceQuery.extend({
-  q: z.string().max(200).optional(),
+  q: z.string().max(100).optional(),
   audienceId: z.string().uuid().optional(),
   platform: z.string().max(40).optional(),
   limit: z.coerce.number().int().min(1).max(PICK_MAX_PAGE_SIZE).default(PICK_PAGE_SIZE),
-  cursor: z.string().max(500).optional(),
+  cursor: z.string().max(4000).optional(),
 });
 
 const notFound = { error: 'Space not found' };
@@ -36,7 +36,9 @@ async function visible(c: Parameters<typeof callerOf>[0], spaceId: string): Prom
 channelPickerRoute.get('/pick', zValidator('query', pickQuery), async (c) => {
   const { spaceId, env, limit, cursor, ...filter } = c.req.valid('query');
   if (!(await visible(c, spaceId))) return c.json(notFound, 404);
-  return c.json(await pickPage(getDb(), c.get('orgId'), spaceId, { ...filter, env }, { limit, cursor }));
+  const page = await pickPage(getDb(), c.get('orgId'), spaceId, { ...filter, env }, { limit, cursor });
+  if (page === 'bad_cursor') return c.json({ error: 'That page is no longer available. Search again.' }, 400);
+  return c.json(page);
 });
 
 channelPickerRoute.get('/summary', zValidator('query', spaceQuery), async (c) => {

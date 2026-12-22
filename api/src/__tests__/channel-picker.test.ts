@@ -193,6 +193,34 @@ describe('a page of channels', () => {
   });
 });
 
+describe('the page cursor', () => {
+  it('pages through names with accents, upper case and long non-Latin names without repeating', async () => {
+    const tricky = ['ΟΔΟΣ one', 'ΟΔΟΣ two', 'İstanbul a', 'İstanbul b', '渠'.repeat(130) + 'a', '渠'.repeat(130) + 'b'];
+    for (const name of tricky) await addChannel(org, name);
+    const seen: string[] = [];
+    let cursor = '';
+    for (let guard = 0; guard < 10; guard++) {
+      const page = await pick(
+        `q=${encodeURIComponent('ΟΔΟΣ')}&limit=1${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
+      );
+      expect(page.status).toBe(200);
+      seen.push(...page.body.channels.map((c) => c.id));
+      if (!page.body.nextCursor) break;
+      cursor = page.body.nextCursor;
+    }
+    expect(new Set(seen).size).toBe(seen.length);
+    const long = await pick(`q=${'渠'.repeat(90)}&limit=1`);
+    expect(long.body.nextCursor).not.toBeNull();
+    const next = await pick(`q=${'渠'.repeat(90)}&limit=1&cursor=${encodeURIComponent(long.body.nextCursor ?? '')}`);
+    expect(next.status).toBe(200);
+  });
+
+  it('answers a clear message when the cursor is not one it issued', async () => {
+    const res = await org.call('GET', `/api/channels/pick?spaceId=${org.spaceId}&cursor=garbage`);
+    expect(res.status).toBe(400);
+  });
+});
+
 describe('the summary', () => {
   it('gives the live count and the platforms of a Space', async () => {
     const res = await org.call('GET', `/api/channels/summary?spaceId=${org.spaceId}`);
@@ -240,6 +268,21 @@ describe('one channel from each audience', () => {
     const ids = ((await res.json()) as { channels: { id: string }[] }).channels.map((c) => c.id);
     expect(ids).toContain(both);
     expect(new Set(ids).size).toBe(ids.length);
+    const x = await testAudienceId(org.orgId, 'RuleX');
+    const y = await testAudienceId(org.orgId, 'RuleY');
+    const z = await testAudienceId(org.orgId, 'RuleZ');
+    const a = await addChannel(org, 'rule-a', { audienceIds: [x, y] });
+    await addChannel(org, 'rule-b', { audienceIds: [x] });
+    await addChannel(org, 'rule-c', { audienceIds: [y] });
+    const d = await addChannel(org, 'rule-d', { audienceIds: [z] });
+    const again = await org.call('GET', `/api/channels/one-per-audience?spaceId=${org.spaceId}`);
+    const chosen = ((await again.json()) as { channels: { id: string }[] }).channels.map((c) => c.id);
+    expect(chosen).toEqual(expect.arrayContaining([a, d]));
+    expect(chosen).not.toContain(
+      await getDb()
+        .query.channels.findFirst({ where: eq(channels.name, 'rule-b') })
+        .then((r) => r?.id),
+    );
     expect((await other.call('GET', `/api/channels/one-per-audience?spaceId=${org.spaceId}`)).status).toBe(404);
   });
 });

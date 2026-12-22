@@ -86,3 +86,6 @@ PR 2 (web and docs)
 - Manual: step 11, with the numbers and what was seen recorded in the PR body.
 
 ## Deviations log
+
+- PR 1: the one-from-each-audience rule lives in `api/src/services/channel-picker.ts` (not `services/audiences.ts`), next to the other picker reads. Its tests, and the cursor tests, are in `api/src/__tests__/channel-picker.test.ts` instead of a separate `channel-picker-service.test.ts`, because they need the database through the route.
+- PR 1: the paging cursor holds the database-lowered name (`sortName`), and an unreadable cursor answers 400.

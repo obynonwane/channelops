@@ -58,6 +58,7 @@ function pickBase(db: Db) {
     .select({
       id: channels.id,
       name: channels.name,
+      sortName: sql<string>`lower(${channels.name})`,
       platform: channels.platform,
       workspaceName: platformConnections.name,
     })
@@ -82,10 +83,7 @@ export async function pickChannels(
   const lowerName = sql`lower(${channels.name})`;
   const after = page.after;
   const afterCondition = after
-    ? or(
-        gt(lowerName, after.name.toLowerCase()),
-        and(eq(lowerName, after.name.toLowerCase()), gt(channels.id, after.id)),
-      )
+    ? or(gt(lowerName, after.name), and(eq(lowerName, after.name), gt(channels.id, after.id)))
     : undefined;
   const rows = await pickBase(db)
     .where(and(where, afterCondition))
