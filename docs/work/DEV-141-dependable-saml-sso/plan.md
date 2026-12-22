@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: in-progress
+status: done
 spec: ./spec.md
 intent: ./intent.md
 author: Obinna Johnson
@@ -62,3 +62,4 @@ We first build the automated sign-in test against a real test identity provider,
 - 2026-12-22: `saml_cache` has row-level security and an `org_id = current_org_id()` policy, and its repository functions take `orgId`, because the tenant tests (`tenant-rls.test.ts`, `repository-org-scope.test.ts`) require both for every table with an `org_id` column. The spec's "no tenant policy" line is superseded. The SAML routes still run on the owner connection, as `sso_configs` does.
 - 2026-12-22: starting a sign-in is rate limited like password sign-in (review finding).
 - 2026-12-22 (PR 2): `PUT /api/security/sso` refuses metadata that has no signing certificate only when no certificate was also given by hand, so a setup that pastes a certificate keeps working. A reply that fails the signature check triggers one metadata read only when the saved setup has a metadata address; the retry is skipped when the published certificates are the same as the saved ones.
+- 2026-12-22 (PR 3): the test marker is a second cache row (`test:<request id>`) rather than a changed value on the request row, so the sign-in library's own bookkeeping is untouched. `PATCH /sso/sso-only` still turns off always. Changing provider settings clears the test but does not turn off an SSO only that is already on.
