@@ -215,4 +215,14 @@ describe('SAML sign-in against a real identity provider implementation', () => {
     expect(res.headers.get('location')).toContain('error=saml_invalid');
     expect(res.headers.get('set-cookie')).toBeNull();
   });
+
+  it('limits how often one address can start a sign-in', async () => {
+    const start = () =>
+      app.fetch(
+        new Request(`http://localhost/api/auth/saml/login/${orgId}`, { headers: { 'x-forwarded-for': '10.9.7.7' } }),
+      );
+    let last = 302;
+    for (let i = 0; i < 12; i++) last = (await start()).status;
+    expect(last).toBe(429);
+  });
 });

@@ -59,3 +59,5 @@ We first build the automated sign-in test against a real test identity provider,
 
 ## Deviations log
 - 2026-12-22: the first run of the real-provider test showed the sign-in client also demanded a signed reply, not only a signed assertion, so a provider that signs only the assertion (Okta's default) was refused. PR 1 sets `wantAuthnResponseSigned: false` (the assertion must still be signed). Not in the spec; it is a defect the test found and fits requirement 1.
+- 2026-12-22: `saml_cache` has row-level security and an `org_id = current_org_id()` policy, and its repository functions take `orgId`, because the tenant tests (`tenant-rls.test.ts`, `repository-org-scope.test.ts`) require both for every table with an `org_id` column. The spec's "no tenant policy" line is superseded. The SAML routes still run on the owner connection, as `sso_configs` does.
+- 2026-12-22: starting a sign-in is rate limited like password sign-in (review finding).

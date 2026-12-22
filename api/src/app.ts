@@ -227,6 +227,12 @@ app.use(
   rateLimit(() => _authRpm),
 );
 
+// Starting a SAML sign-in writes a database row, so it gets the same limit as password sign-in.
+app.use(
+  '/api/auth/saml/login/*',
+  rateLimit(() => _authRpm),
+);
+
 // SAML sign-in. Mounted before Better Auth's /api/auth/* catch-all, which would otherwise answer these paths first.
 app.route('/api/auth/saml', samlRoute);
 

@@ -60,10 +60,11 @@ describe('database sign-in cache', () => {
     expect(await new DbCacheProvider(db, orgA, 60_000).consumeAsync('_shared')).toBe('a');
   });
 
-  it('does not return an expired id', async () => {
-    const cache = new DbCacheProvider(db, orgA, -1000);
-    await cache.saveAsync('_old', 'now');
-    expect(await cache.getAsync('_old')).toBeNull();
-    expect(await db.query.samlCache.findFirst({ where: eq(samlCache.orgId, orgB) })).toBeUndefined();
+  it('does not return an expired id, and removes it the next time one is saved', async () => {
+    await new DbCacheProvider(db, orgA, -1000).saveAsync('_old', 'now');
+    expect(await new DbCacheProvider(db, orgA, 60_000).getAsync('_old')).toBeNull();
+    await new DbCacheProvider(db, orgA, 60_000).saveAsync('_fresh', 'now');
+    const left = await db.query.samlCache.findFirst({ where: eq(samlCache.key, `${orgA}:_old`) });
+    expect(left).toBeUndefined();
   });
 });
