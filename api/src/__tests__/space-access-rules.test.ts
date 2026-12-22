@@ -71,13 +71,13 @@ beforeEach(() => {
 });
 
 const runCalls: [string, string, string, unknown?][] = [
-  ['rename the space', 'PATCH', '/s-1', { name: 'New name' }],
-  ['open or close the space to joining', 'PATCH', '/s-1', { openToJoin: true }],
   ['add a member', 'POST', '/s-1/members', { userId: U, role: 'space_operator' }],
-  ['change the email sender', 'PATCH', '/s-1/email-sender', { emailFromName: 'Ops' }],
 ];
 
 const manageCalls: [string, string, string, unknown?][] = [
+  ['rename the space', 'PATCH', '/s-1', { name: 'New name' }],
+  ['open or close the space to joining', 'PATCH', '/s-1', { openToJoin: true }],
+  ['change the email sender', 'PATCH', '/s-1/email-sender', { emailFromName: 'Ops' }],
   ['turn approvals on or off', 'PATCH', '/s-1', { approvalMode: true }],
   ['change the approval settings', 'PATCH', '/s-1/approval-settings', { quorum: 2 }],
   ["change a member's role", 'PATCH', `/s-1/members/${U}`, { role: 'space_admin' }],
@@ -86,7 +86,7 @@ const manageCalls: [string, string, string, unknown?][] = [
 
 const operator = members.find((m) => m.spaceRole === 'space_operator')!;
 
-describe('who may run a space (details, adding people, email sender)', () => {
+describe('who may run a space (adding people)', () => {
   for (const [what, method, path, body] of runCalls) {
     for (const actor of members.filter((m) => m !== operator)) {
       it(`${actor.name} may NOT ${what}`, async () => {
