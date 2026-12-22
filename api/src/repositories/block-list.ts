@@ -1,6 +1,7 @@
-import { and, eq } from 'drizzle-orm';
+import { and, count, desc, eq, ilike, sql } from 'drizzle-orm';
 import { blockList } from '../db/index.js';
 import type { Db } from '../db/index.js';
+import { escapeLike, type PageCursor } from '../lib/paging.js';
 
 /**
  * Adds an email address to an organisation's block list because the recipient unsubscribed. Already blocked is not an error.
@@ -13,8 +14,38 @@ export async function addUnsubscribeBlock(db: Db, orgId: string, email: string) 
     .onConflictDoNothing();
 }
 
-export async function listBlockedIdentifiers(db: Db, orgId: string) {
-  return db.select().from(blockList).where(eq(blockList.orgId, orgId)).orderBy(blockList.createdAt);
+export type BlockListFilter = {
+  q?: string | undefined;
+  reason?: 'unsubscribe' | 'bounce' | 'manual' | 'stop' | undefined;
+};
+
+const createdText = sql<string>`${blockList.createdAt}::text`;
+
+/** One keyset page of blocked identifiers, newest first; the total is counted on the first page only. */
+export async function listBlockedPage(
+  db: Db,
+  orgId: string,
+  filter: BlockListFilter,
+  page: { limit: number; after?: PageCursor | undefined },
+) {
+  const conditions = [eq(blockList.orgId, orgId)];
+  if (filter.reason) conditions.push(eq(blockList.reason, filter.reason));
+  const q = filter.q?.trim();
+  if (q) conditions.push(ilike(blockList.identifier, `%${escapeLike(q)}%`));
+  const matching = and(...conditions);
+  const after = page.after
+    ? sql`(${blockList.createdAt}, ${blockList.id}) < (${page.after.v}::timestamptz, ${page.after.id}::uuid)`
+    : undefined;
+  const [rows, totals] = await Promise.all([
+    db
+      .select({ item: blockList, sortKey: createdText })
+      .from(blockList)
+      .where(and(matching, after))
+      .orderBy(desc(blockList.createdAt), desc(blockList.id))
+      .limit(page.limit + 1),
+    page.after ? Promise.resolve(undefined) : db.select({ cnt: count() }).from(blockList).where(matching),
+  ]);
+  return { rows: rows.map((r) => ({ ...r.item, sortKey: r.sortKey })), total: totals?.[0]?.cnt };
 }
 
 /** Returns the new row, or undefined when the identifier is already blocked on that platform. */

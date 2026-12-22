@@ -2,7 +2,6 @@
 export const UNBOUNDED_LIST_REASONS: Record<string, readonly string[]> = {
   'Needed whole by the send and recipient paths, which must reach every channel of a Space; the Channels page reads pages through listChannelsPage':
     ['getChannelsBySpace'],
-  'Converted to paged reads in DEV-156 PR 5 (suppression list)': ['listBlockedIdentifiers'],
   'Converted to paged reads in DEV-156 PR 7 (Platforms page)': [
     'listChannelExternalIdsOfConnection',
     'listChannelSummariesByConnection',
