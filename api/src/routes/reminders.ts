@@ -5,7 +5,6 @@ import { getDb } from '../database.js';
 import { orgContext } from '../middleware/org-context.js';
 import {
   createReminderConfig,
-  listReminderConfigs,
   getReminderConfig,
   updateReminderStatus,
   addReminderTargets,
@@ -13,6 +12,9 @@ import {
   acknowledgeTarget,
 } from '../repositories/reminders.js';
 import { reminderQueue } from '../queues.js';
+import { callerOf, resolveSpaceScope } from '../lib/space-access.js';
+import { BAD_CURSOR_MESSAGE, pageQuery, searchQuery } from '../lib/paging.js';
+import { remindersPage } from '../services/reminder-list.js';
 import { readOnlyMessage } from '../services/can-send.js';
 import { prepareReminderTargets } from '../services/reminder-recipients.js';
 import { logActivity } from '../services/activity.js';
@@ -22,14 +24,22 @@ export const remindersRoute = new Hono<HonoEnv>();
 
 remindersRoute.use(orgContext);
 
-// List reminders (optionally filtered by spaceId)
-remindersRoute.get('/', async (c) => {
-  const orgId = c.get('orgId');
-  const { spaceId } = c.req.query() as { spaceId?: string };
+const listQuery = pageQuery.extend({
+  spaceId: z.string().optional(),
+  q: searchQuery,
+  status: z.enum(['active', 'paused', 'ended']).optional(),
+});
+
+// List reminders one page at a time, newest first (optionally for one Space).
+remindersRoute.get('/', zValidator('query', listQuery), async (c) => {
+  const { spaceId, limit, cursor, ...filter } = c.req.valid('query');
   const db = getDb();
   try {
-    const items = await listReminderConfigs(db, orgId, spaceId);
-    return c.json({ reminders: items });
+    const scope = await resolveSpaceScope(db, callerOf(c), spaceId);
+    if (scope === undefined) return c.json({ error: 'Space not found' }, 404);
+    const page = await remindersPage(db, c.get('orgId'), { ...filter, scope }, { limit, cursor });
+    if (page === 'bad_cursor') return c.json({ error: BAD_CURSOR_MESSAGE }, 400);
+    return c.json(page);
   } catch {
     return c.json({ error: 'Failed to load reminders' }, 500);
   }

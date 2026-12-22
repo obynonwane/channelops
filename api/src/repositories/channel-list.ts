@@ -71,7 +71,7 @@ export async function listChannelsPage(
   filter: ChannelListFilter,
   page: { limit: number; after?: PageCursor | undefined },
 ) {
-  if (filter.scope && filter.scope.spaceIds.length === 0) return { rows: [], total: 0 };
+  if (filter.scope && filter.scope.spaceIds.length === 0) return { rows: [], total: page.after ? undefined : 0 };
   const where = matching(orgId, filter);
   const after = page.after ? sql`(${sortName}, ${channels.id}) > (${page.after.v}, ${page.after.id}::uuid)` : undefined;
 
