@@ -43,8 +43,8 @@ function SignInForm() {
     setLoading(true);
     setError('');
     try {
-      await auth.signIn(email, password);
-      router.push('/dashboard');
+      const result = await auth.signIn(email, password);
+      router.push(result?.twoFactorRedirect ? '/security/mfa' : '/dashboard');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Sign in failed');
     } finally {

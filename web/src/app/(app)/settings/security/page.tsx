@@ -3,66 +3,9 @@
 import { useState, useEffect } from 'react';
 import { security, type SsoConfig, type ScimToken } from '../../../../lib/api';
 import { SsoConnectionPanel } from '../../../../components/SsoConnectionPanel';
-
-// ─── Section wrapper ─────────────────────────────────────────────────────────
-
-function Section({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
-  return (
-    <div style={{ borderBottom: '1px solid var(--color-border)', paddingBottom: 32, marginBottom: 32 }}>
-      <div style={{ marginBottom: 16 }}>
-        <h2 style={{ fontSize: 15, fontWeight: 600, margin: 0 }}>{title}</h2>
-        {description && (
-          <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: '4px 0 0' }}>{description}</p>
-        )}
-      </div>
-      {children}
-    </div>
-  );
-}
-
-function Toggle({
-  checked,
-  onChange,
-  disabled,
-}: {
-  checked: boolean;
-  onChange: (v: boolean) => void;
-  disabled?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={() => !disabled && onChange(!checked)}
-      disabled={disabled}
-      style={{
-        width: 40,
-        height: 22,
-        borderRadius: 11,
-        border: 'none',
-        cursor: disabled ? 'not-allowed' : 'pointer',
-        background: checked ? 'var(--color-brand, #C84000)' : 'var(--color-border, #E0DDD7)',
-        position: 'relative',
-        transition: 'background 150ms',
-        flexShrink: 0,
-      }}
-      aria-checked={checked}
-      role="switch"
-    >
-      <span
-        style={{
-          position: 'absolute',
-          top: 3,
-          left: checked ? 21 : 3,
-          width: 16,
-          height: 16,
-          borderRadius: '50%',
-          background: '#fff',
-          transition: 'left 150ms',
-        }}
-      />
-    </button>
-  );
-}
+import { TwoFactorSection } from '../../../../components/TwoFactorSection';
+import { Section } from '../../../../components/SettingsSection';
+import { Toggle } from '../../../../components/Toggle';
 
 function StatusBadge({ ok }: { ok: boolean }) {
   return (
@@ -91,53 +34,6 @@ function StatusBadge({ ok }: { ok: boolean }) {
       />
       {ok ? 'Configured' : 'Not configured'}
     </span>
-  );
-}
-
-// ─── MFA Enforcement ─────────────────────────────────────────────────────────
-
-function MfaSection() {
-  const [mfaRequired, setMfaRequired] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    security
-      .getMfaEnforcement()
-      .then((d) => setMfaRequired(d.mfaRequired))
-      .catch(() => setError('Failed to load MFA settings'))
-      .finally(() => setLoading(false));
-  }, []);
-
-  async function toggle(val: boolean) {
-    setSaving(true);
-    setError('');
-    try {
-      const result = await security.setMfaEnforcement(val);
-      setMfaRequired(result.mfaRequired);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save');
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  return (
-    <Section
-      title="Two-factor authentication"
-      description="Require all workspace members to enable two-factor authentication when signing in with email and password."
-    >
-      {loading ? (
-        <p style={{ fontSize: 13, color: 'var(--color-text-secondary)' }}>Loading…</p>
-      ) : (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <Toggle checked={mfaRequired} onChange={toggle} disabled={saving} />
-          <span style={{ fontSize: 13 }}>{mfaRequired ? 'MFA is required for all members' : 'MFA is optional'}</span>
-        </div>
-      )}
-      {error && <p style={{ fontSize: 13, color: 'var(--color-error)', marginTop: 8 }}>{error}</p>}
-    </Section>
   );
 }
 
@@ -735,7 +631,7 @@ export default function SecurityPage() {
         </p>
       </div>
 
-      <MfaSection />
+      <TwoFactorSection />
       <BackupCodesSection />
       <SsoSection />
       <ScimSection />

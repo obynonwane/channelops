@@ -167,9 +167,9 @@ const SECURITY_ITEMS = [
   },
   {
     id: 'mfa',
-    title: 'MFA enforcement',
+    title: 'Two-factor sign-in',
     icon: '🛡️',
-    desc: 'Require TOTP-based two-factor authentication for all workspace members. Backup codes are provided at enrolment. MFA can be enforced at org or space level.',
+    desc: 'Require two-factor sign-in for every member who signs in with a password. They set it up with an authenticator app, and get backup codes once. Sign-ins through Google or your company’s identity provider follow that provider’s own rules. An admin can reset a member’s two-factor if they lose their phone.',
   },
   {
     id: 'data-residency',

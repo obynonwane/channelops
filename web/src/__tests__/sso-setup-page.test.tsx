@@ -6,6 +6,8 @@ const getMfaEnforcement = vi.fn();
 const testSso = vi.fn();
 
 vi.mock('../lib/api', () => ({
+  auth: { session: () => Promise.resolve({ user: { id: 'u-1', name: 'Ada', email: 'a@x.com' } }) },
+  twoFactor: { disable: vi.fn() },
   security: {
     getSso: (...a: unknown[]) => getSso(...a),
     getMfaEnforcement: (...a: unknown[]) => getMfaEnforcement(...a),

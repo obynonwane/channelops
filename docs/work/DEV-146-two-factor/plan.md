@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: in-progress
+status: done
 spec: ./spec.md
 intent: ./intent.md
 author: Claude (for the owner)
@@ -61,3 +61,5 @@ PR 2 (web and docs):
 - 2026-12-22: the repository functions landed in the new `api/src/repositories/two-factor.ts`, not `users.ts` (the sign-in tables are global, like `auth-accounts.ts`), and they are read on `getOwnerDb()` because the tenant role has no grants on them.
 - 2026-12-22: `mfaSetupRequired` always reads `orgs.mfa_required` first, so there is one extra indexed lookup per request, not none when the organisation does not require it. Accepted: one primary-key lookup.
 - 2026-12-22: review findings added: an Org Admin cannot reset the owner; the reset runs in one transaction; the disable guard no longer fails open and applies only to password sign-ins; `/api/security/mfa-enforcement` stays open so a stopped owner can switch the requirement off.
+- 2026-12-22: the setup page is `web/src/app/two-factor-setup/page.tsx`, outside the `(app)` folder, not `settings/security/two-factor`, so it shows without the app menu while a member is stopped. The app shell sends a stopped member there.
+- 2026-12-22: the Security section moved to `web/src/components/TwoFactorSection.tsx` (with `Toggle` and `Section` split out) so the page does not gain lint warnings. The SSO page test mock gained a session call, in its own commit.
