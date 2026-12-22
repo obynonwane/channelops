@@ -1,6 +1,6 @@
 ---
 stage: intent
-status: draft
+status: accepted
 author: Claude (for the owner)
 created: 2026-12-22
 branch: feat/dev-154-continue-a-draft
@@ -39,11 +39,12 @@ A draft is created when someone clicks "Format for all channels", so every perso
 - Must not weaken the send checks: a continued draft goes through the same validation as a new one.
 
 ## Open questions
-- [ ] Should "Continue" reopen the compose page (the same screens as today) or should the draft page itself gain Format, Review and Send?
-  Owner: owner. Suggested: reopen compose, so there is one way to send.
-- [ ] Should drafts also be listed with a "Continue" action on the announcements list, not only inside the draft page? Owner: owner.
-- [ ] What should a Drafter see: "Continue" that ends at "Submit for approval", or only Edit? Owner: owner.
-- [ ] Should an untouched draft older than some days be cleaned up or flagged? Suggested: no, out of scope. Owner: owner.
+Answered by the owner on 2026-12-22 ("accepted with your recommendations"):
+- [x] Continue reopens the compose page, so there is one way to send. The draft page does not gain its own Format, Review and Send.
+- [x] "Continue" is on the draft page. A "Continue" action on the announcements list is not part of this unit (no recommendation was
+  made for it, so the smaller scope stands; it can follow as its own unit).
+- [x] A Drafter's "Continue" ends at "Submit for approval", never at a send they may not do.
+- [x] Old untouched drafts are not cleaned up or flagged. Out of scope.
 
 ## Acceptance
 - From the draft in the screenshot, one click on "Continue" reaches the format and review steps with the text and recipients kept, and
