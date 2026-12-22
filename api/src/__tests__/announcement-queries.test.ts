@@ -195,6 +195,29 @@ describe('corrections', () => {
   });
 });
 
+async function seedRecentDeliveries(announcementId: string, count: number) {
+  const db = getDb();
+  const [conn] = await db
+    .insert(platformConnections)
+    .values({ orgId, platform: 'telegram', name: 'bot' })
+    .returning({ id: platformConnections.id });
+  const made = await db
+    .insert(channels)
+    .values(
+      Array.from({ length: count }, (_, i) => ({
+        orgId,
+        platformConnectionId: conn!.id,
+        platform: 'telegram' as const,
+        externalId: `vol-${Date.now()}-${i}`,
+        name: `c${i}`,
+      })),
+    )
+    .returning({ id: channels.id });
+  await db
+    .insert(deliveryLog)
+    .values(made.map((ch) => ({ announcementId, channelId: ch.id, status: 'sent' as const, sentAt: new Date() })));
+}
+
 describe('send guards', () => {
   it('warns when an announcement with the same title was sent in the last 30 minutes, unless forced', async () => {
     const title = `Same title ${Date.now()}`;
@@ -209,30 +232,27 @@ describe('send guards', () => {
 
   it('warns when today’s deliveries are far above the 30-day average, unless forced', async () => {
     const db = getDb();
-    const [conn] = await db
-      .insert(platformConnections)
-      .values({ orgId, platform: 'telegram', name: 'bot' })
-      .returning({ id: platformConnections.id });
-    const [ch] = await db
-      .insert(channels)
-      .values({
-        orgId,
-        platformConnectionId: conn!.id,
-        platform: 'telegram',
-        externalId: `vol-${Date.now()}`,
-        name: 'c',
-      })
-      .returning({ id: channels.id });
     const past = await insertAnnouncement({ title: `Volume past ${Date.now()}`, status: 'sent' });
-    await db
-      .insert(deliveryLog)
-      .values({ announcementId: past, channelId: ch!.id, status: 'sent', sentAt: new Date() });
+    await seedRecentDeliveries(past, 10);
 
     const id = await insertAnnouncement({ title: `Volume now ${Date.now()}` });
     const res = await call('POST', `/api/announcements/${id}/submit`, {});
     expect(res.status).toBe(409);
-    expect(await res.json()).toMatchObject({ volumeAnomaly: true, currentDayCount: 1, requiresConfirmation: true });
+    expect(await res.json()).toMatchObject({ volumeAnomaly: true, currentDayCount: 10, requiresConfirmation: true });
     expect((await call('POST', `/api/announcements/${id}/submit`, { force: true })).status).not.toBe(409);
+    await db.delete(deliveryLog).where(eq(deliveryLog.announcementId, past));
+  });
+});
+
+describe('the volume warning floor', () => {
+  it('stays quiet below 10 deliveries in 24 hours, however low the 30-day average is', async () => {
+    const db = getDb();
+    const past = await insertAnnouncement({ title: `Floor past ${Date.now()}`, status: 'sent' });
+    await seedRecentDeliveries(past, 9);
+    const id = await insertAnnouncement({ title: `Floor now ${Date.now()}` });
+    const res = await call('POST', `/api/announcements/${id}/submit`, {});
+    // An unformatted announcement is refused after the guards, so this error shows the volume guard let it through.
+    expect(await res.json()).toEqual({ error: 'Error: Format the announcement before submitting' });
     await db.delete(deliveryLog).where(eq(deliveryLog.announcementId, past));
   });
 });
@@ -240,25 +260,9 @@ describe('send guards', () => {
 describe('confirming one send guard', () => {
   it('confirms each guard on its own: confirming the repeat title does not skip the volume check', async () => {
     const db = getDb();
-    const [conn] = await db
-      .insert(platformConnections)
-      .values({ orgId, platform: 'telegram', name: 'bot' })
-      .returning({ id: platformConnections.id });
-    const [ch] = await db
-      .insert(channels)
-      .values({
-        orgId,
-        platformConnectionId: conn!.id,
-        platform: 'telegram',
-        externalId: `own-${Date.now()}`,
-        name: 'c',
-      })
-      .returning({ id: channels.id });
     const title = `Own guard ${Date.now()}`;
     const past = await insertAnnouncement({ title, status: 'sent' });
-    await db
-      .insert(deliveryLog)
-      .values({ announcementId: past, channelId: ch!.id, status: 'sent', sentAt: new Date() });
+    await seedRecentDeliveries(past, 10);
     const id = await insertAnnouncement({ title });
 
     expect(await (await call('POST', `/api/announcements/${id}/submit`, {})).json()).toMatchObject({
