@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: draft            # draft | approved | in-progress | done | superseded
+status: approved
 spec: ./spec.md
 intent: ./intent.md
 author: Claude (for the owner)
