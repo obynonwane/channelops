@@ -17,14 +17,39 @@ function toPem(base64: string): string | null {
   }
 }
 
-/** Every certificate in a provider's metadata that is for signing (or not marked), none that is for encryption. */
-export function readSigningCertificates(metadataXml: string): string[] {
+const ENTITY = /<(?:[\w-]+:)?EntityDescriptor\b([^>]*)>([\s\S]*?)<\/(?:[\w-]+:)?EntityDescriptor>/g;
+const IDP_DESCRIPTOR = /<(?:[\w-]+:)?IDPSSODescriptor\b[^>]*>([\s\S]*?)<\/(?:[\w-]+:)?IDPSSODescriptor>/g;
+
+/** The part of the metadata that describes the provider: one entity (the saved one when there are several), its sign-in descriptor only. */
+function identityProviderBlocks(xml: string, entityId: string | null | undefined): string[] {
+  const clean = xml.replace(/<!--[\s\S]*?-->/g, '');
+  const entities = [...clean.matchAll(ENTITY)];
+  const wanted =
+    entities.length > 1
+      ? entities.filter(
+          (e) => entityId && new RegExp(`entityID\\s*=\\s*["']${escapeRegExp(entityId)}["']`).test(e[1] ?? ''),
+        )
+      : entities;
+  return wanted.flatMap((e) => [...(e[2] ?? '').matchAll(IDP_DESCRIPTOR)].map((d) => d[1] ?? ''));
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Every certificate for signing (or not marked) in the provider's own sign-in description, none for encryption.
+ * Keys that belong to a service provider, another entity in a federation file, or a comment are not trusted.
+ */
+export function readSigningCertificates(metadataXml: string, entityId?: string | null): string[] {
   const found = new Set<string>();
-  for (const descriptor of metadataXml.matchAll(KEY_DESCRIPTOR)) {
-    if (/\buse\s*=\s*["']encryption["']/.test(descriptor[1] ?? '')) continue;
-    for (const cert of (descriptor[2] ?? '').matchAll(CERTIFICATE)) {
-      const pem = toPem(cert[1] ?? '');
-      if (pem) found.add(pem);
+  for (const block of identityProviderBlocks(metadataXml, entityId)) {
+    for (const descriptor of block.matchAll(KEY_DESCRIPTOR)) {
+      if (/\buse\s*=\s*["']encryption["']/.test(descriptor[1] ?? '')) continue;
+      for (const cert of (descriptor[2] ?? '').matchAll(CERTIFICATE)) {
+        const pem = toPem(cert[1] ?? '');
+        if (pem) found.add(pem);
+      }
     }
   }
   return [...found];

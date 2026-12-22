@@ -233,6 +233,12 @@ app.use(
   rateLimit(() => _authRpm),
 );
 
+// A reply that fails its signature can make the api read the provider's metadata address, so the return step is limited too.
+app.use(
+  '/api/auth/saml/callback/*',
+  rateLimit(() => _authRpm),
+);
+
 // SAML sign-in. Mounted before Better Auth's /api/auth/* catch-all, which would otherwise answer these paths first.
 app.route('/api/auth/saml', samlRoute);
 

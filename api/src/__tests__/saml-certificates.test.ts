@@ -25,7 +25,7 @@ const key = (use: string | null, pem: string, prefix = '') =>
 describe('readSigningCertificates', () => {
   it('keeps every signing certificate and those not marked, and drops encryption ones', async () => {
     const [a, b, c, enc] = [await cert(30), await cert(60), await cert(90), await cert(120)];
-    const xml = `<EntityDescriptor><IDPSSODescriptor>${key('signing', a)}${key('signing', b)}${key(null, c)}${key('encryption', enc)}</IDPSSODescriptor></EntityDescriptor>`;
+    const xml = `<EntityDescriptor entityID="idp"><IDPSSODescriptor>${key('signing', a)}${key('signing', b)}${key(null, c)}${key('encryption', enc)}</IDPSSODescriptor></EntityDescriptor>`;
     const found = readSigningCertificates(xml);
     expect(found).toHaveLength(3);
     expect(found.join('')).toContain(body(a).slice(0, 40));
@@ -35,24 +35,56 @@ describe('readSigningCertificates', () => {
   it('reads metadata whose tags carry a prefix', async () => {
     const a = await cert(30);
     expect(
-      readSigningCertificates(`<md:EntityDescriptor>${key('signing', a, 'md:')}</md:EntityDescriptor>`),
+      readSigningCertificates(
+        `<md:EntityDescriptor entityID="idp"><md:IDPSSODescriptor>${key('signing', a, 'md:')}</md:IDPSSODescriptor></md:EntityDescriptor>`,
+      ),
     ).toHaveLength(1);
   });
 
   it('finds nothing in metadata with no usable certificate', async () => {
     const enc = await cert(30);
-    expect(readSigningCertificates(`<EntityDescriptor>${key('encryption', enc)}</EntityDescriptor>`)).toEqual([]);
+    expect(
+      readSigningCertificates(
+        `<EntityDescriptor entityID="idp"><IDPSSODescriptor>${key('encryption', enc)}</IDPSSODescriptor></EntityDescriptor>`,
+      ),
+    ).toEqual([]);
     expect(readSigningCertificates('<EntityDescriptor/>')).toEqual([]);
     expect(
       readSigningCertificates(
-        '<KeyDescriptor use="signing"><X509Certificate>not a certificate</X509Certificate></KeyDescriptor>',
+        '<IDPSSODescriptor><KeyDescriptor use="signing"><X509Certificate>not a certificate</X509Certificate></KeyDescriptor></IDPSSODescriptor>',
       ),
     ).toEqual([]);
   });
 
   it('does not list the same certificate twice', async () => {
     const a = await cert(30);
-    expect(readSigningCertificates(`${key('signing', a)}${key(null, a)}`)).toHaveLength(1);
+    expect(
+      readSigningCertificates(
+        `<EntityDescriptor entityID="idp"><IDPSSODescriptor>${key('signing', a)}${key(null, a)}</IDPSSODescriptor></EntityDescriptor>`,
+      ),
+    ).toHaveLength(1);
+  });
+});
+
+describe('which keys in the metadata are trusted', () => {
+  it('ignores keys of a service provider, of a comment, and of another entity in a federation file', async () => {
+    const [mine, sp, other, commented] = [await cert(30), await cert(30), await cert(30), await cert(30)];
+    const xml = `<EntitiesDescriptor>
+      <EntityDescriptor entityID="other"><IDPSSODescriptor>${key('signing', other)}</IDPSSODescriptor></EntityDescriptor>
+      <EntityDescriptor entityID="mine">
+        <IDPSSODescriptor>${key('signing', mine)}<!-- ${key('signing', commented)} --></IDPSSODescriptor>
+        <SPSSODescriptor>${key('signing', sp)}</SPSSODescriptor>
+      </EntityDescriptor></EntitiesDescriptor>`;
+    const found = readSigningCertificates(xml, 'mine');
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain(body(mine).slice(0, 40));
+  });
+
+  it('trusts nothing from a federation file when the saved entity is not in it', async () => {
+    const [a, b] = [await cert(30), await cert(30)];
+    const xml = `<EntitiesDescriptor><EntityDescriptor entityID="x"><IDPSSODescriptor>${key('signing', a)}</IDPSSODescriptor></EntityDescriptor><EntityDescriptor entityID="y"><IDPSSODescriptor>${key('signing', b)}</IDPSSODescriptor></EntityDescriptor></EntitiesDescriptor>`;
+    expect(readSigningCertificates(xml, 'z')).toEqual([]);
+    expect(readSigningCertificates(xml)).toEqual([]);
   });
 });
 

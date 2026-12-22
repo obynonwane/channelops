@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, afterAll, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { inflateRawSync } from 'node:zlib';
 import { randomBytes } from 'node:crypto';
@@ -19,6 +19,7 @@ vi.mock('../lib/safe-fetch.js', async (orig) => ({
 
 const { app } = await import('../app.js');
 const { getDb } = await import('../database.js');
+const { resetRefreshThrottle } = await import('../services/saml-certificate-refresh.js');
 const { baUser, baSession, users, orgs, spaces, spaceMembers, ssoConfigs } = await import('../db/index.js');
 
 type IdpInstance = ReturnType<typeof samlify.IdentityProvider>;
@@ -60,8 +61,12 @@ function post(path: string, body: Record<string, string>, ip: string) {
 }
 
 /** What ChannelOps sends the provider when a person starts sign-in: the id of the request it made. */
-async function startLogin(): Promise<string> {
-  const res = await app.fetch(new Request(`http://localhost/api/auth/saml/login/${orgId}`));
+async function startLogin(
+  ip = `10.8.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`,
+): Promise<string> {
+  const res = await app.fetch(
+    new Request(`http://localhost/api/auth/saml/login/${orgId}`, { headers: { 'x-forwarded-for': ip } }),
+  );
   expect(res.status).toBe(302);
   const request = new URL(res.headers.get('location') ?? '').searchParams.get('SAMLRequest') ?? '';
   const xml = inflateRawSync(Buffer.from(request, 'base64')).toString('utf8');
@@ -235,6 +240,8 @@ describe('SAML sign-in against a real identity provider implementation', () => {
   });
 
   describe('when the provider changes its signing certificate', () => {
+    beforeEach(() => resetRefreshThrottle());
+
     const metadataWith = (...certs: string[]) =>
       `<EntityDescriptor entityID="${IDP_ENTITY}"><IDPSSODescriptor>${certs
         .map(
@@ -306,6 +313,23 @@ describe('SAML sign-in against a real identity provider implementation', () => {
       );
       expect(res.headers.get('location')).toContain('error=saml_invalid');
       expect(metadataFetch).not.toHaveBeenCalled();
+    });
+
+    it('reads the metadata at most once a minute, however many bad replies arrive', async () => {
+      metadataFetch.mockReset();
+      metadataFetch.mockResolvedValue(metadataWith(realCert));
+      await setCertificates(realCert, `https://idp-${TS}.example.test/metadata.xml`);
+      for (const ip of ['10.9.3.1', '10.9.3.2', '10.9.3.3']) {
+        const id = await startLogin();
+        const res = await post(
+          `/api/auth/saml/callback/${orgId}`,
+          { SAMLResponse: await signedReply(otherIdp, id) },
+          ip,
+        );
+        expect(res.headers.get('location')).toContain('error=saml_invalid');
+      }
+      expect(metadataFetch).toHaveBeenCalledTimes(1);
+      await setCertificates(realCert, null);
     });
   });
 });

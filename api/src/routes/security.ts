@@ -158,9 +158,10 @@ securityRoute.put('/sso', zValidator('json', ssoConfigSchema), async (c) => {
   }
 
   if (resolvedMetadataXml) {
-    const found = readSigningCertificates(resolvedMetadataXml);
-    if (found.length > 0) resolvedCertificate = joinCertificates(found);
-    else if (!resolvedCertificate?.trim()) {
+    const found = readSigningCertificates(resolvedMetadataXml, body.idpEntityId ?? resolvedEntityId);
+    if (found.length > 0 && (body.idpMetadataUrl || !body.idpCertificate?.trim())) {
+      resolvedCertificate = joinCertificates(found);
+    } else if (found.length === 0 && !resolvedCertificate?.trim()) {
       return c.json(
         { error: 'That metadata has no signing certificate. Ask your identity provider for its metadata.' },
         400,

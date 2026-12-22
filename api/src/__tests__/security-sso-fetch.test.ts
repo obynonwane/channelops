@@ -8,6 +8,7 @@ async function pem() {
   return (await generate([{ name: 'commonName', value: 'idp' }], { keySize: 2048, algorithm: 'sha256' })).cert;
 }
 const bare = (p: string) => p.replace(/-----[A-Z ]+-----|\s+/g, '');
+const idp = (inner: string) => `<IDPSSODescriptor>${inner}</IDPSSODescriptor>`;
 const keyDescriptor = (use: string, p: string) =>
   `<KeyDescriptor use="${use}"><X509Data><X509Certificate>${bare(p)}</X509Certificate></X509Data></KeyDescriptor>`;
 const saveSsoConfig = vi.fn();
@@ -61,7 +62,7 @@ describe('PUT /api/security/sso with an IdP metadata address', () => {
   it('reads the entity id, sign-on address and certificate from the fetched metadata', async () => {
     const cert = await pem();
     fetchPublicHttpsText.mockResolvedValueOnce(
-      `<EntityDescriptor entityID="https://idp.example.com/e"><SingleSignOnService Binding="x" Location="https://idp.example.com/sso"/>${keyDescriptor('signing', cert)}</EntityDescriptor>`,
+      `<EntityDescriptor entityID="https://idp.example.com/e"><SingleSignOnService Binding="x" Location="https://idp.example.com/sso"/>${idp(keyDescriptor('signing', cert))}</EntityDescriptor>`,
     );
     expect((await put({ idpMetadataUrl: 'https://idp.example.com/m.xml' })).status).toBe(200);
     expect(fetchPublicHttpsText).toHaveBeenCalledWith('https://idp.example.com/m.xml');
@@ -75,7 +76,7 @@ describe('PUT /api/security/sso with an IdP metadata address', () => {
   it('saves every signing certificate in the metadata and leaves out the encryption one', async () => {
     const [old, next, enc] = [await pem(), await pem(), await pem()];
     fetchPublicHttpsText.mockResolvedValueOnce(
-      `<EntityDescriptor entityID="e">${keyDescriptor('signing', old)}${keyDescriptor('signing', next)}${keyDescriptor('encryption', enc)}</EntityDescriptor>`,
+      `<EntityDescriptor entityID="e">${idp(keyDescriptor('signing', old) + keyDescriptor('signing', next) + keyDescriptor('encryption', enc))}</EntityDescriptor>`,
     );
     expect((await put({ idpMetadataUrl: 'https://idp.example.com/m.xml' })).status).toBe(200);
     const saved = saveSsoConfig.mock.calls[0]?.[2].idpCertificate as string;
