@@ -19,8 +19,8 @@ owner raised it from the hosted app while sending to Slack and Telegram.
 
 ## Proposed outcome
 A sender with hundreds of channels can pick a handful of specific ones quickly and can always see and undo what they picked.
-Sending to a whole group of channels (an audience) stays the main, fast path. With a few channels the picker still feels
-as simple as it does today.
+Picking specific channels is a main route next to sending to an audience, so both are fast. With a few channels the picker
+still feels as simple as it does today.
 
 ## Affected users and systems
 - Users: operators and drafters composing an announcement or a reminder in a Space with many channels.
@@ -40,15 +40,15 @@ as simple as it does today.
 ## Decisions from the owner (2026-12-22)
 - Size: teams differ, some have hundreds of channels in a Space and some have thousands. The picker must work for both,
   so it cannot assume the whole list is loaded in the browser. Loading in parts is in scope.
-- Use: picking specific channels is not the main route but happens, so it cannot be ruled out. It gets a proportionate
-  fix, not a rebuild. Audiences stay the main path.
+- Use: picking specific channels happens often, as often as sending to an audience. It is a main route, so it gets the full
+  treatment, and it must be quick for a sender who does it every day. Do not treat audiences as the main path.
 - A channel in several audiences is shown once, with its audiences beside it.
 - No "select everything that matches my search" action.
 
 ## Open questions
 - [ ] Is "select all in this group" wanted for an audience group, or does choosing the audience itself already cover
   that? (Not covered by the answers above.) Owner: the owner.
-- [ ] Solution ideas, not decided: a search box that asks the server; a "picked" row with a remove button on each;
+- [ ] Solution ideas, not decided: a search box that asks the server; recently used channels near the top; a "picked" row with a remove button on each;
   audience as a filter on one flat list; more results loaded as the sender scrolls or asks.
 
 ## Acceptance
