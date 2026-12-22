@@ -6,22 +6,40 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { reminderConfigs } from '../db/index.js';
-import { removeTestOrg, signUpTestOrg, type TestOrg } from './helpers/test-org.js';
+import { reminderConfigs, spaces } from '../db/index.js';
+import { addTestMember, removeTestOrg, signUpTestOrg, type TestMember, type TestOrg } from './helpers/test-org.js';
 
 type Page = { reminders: { id: string; title: string; status: string }[]; nextCursor: string | null; total?: number };
 
 let org: TestOrg;
 let other: TestOrg;
+let member: TestMember;
+let secondSpaceId = '';
 
 async function read(query: string): Promise<{ status: number; body: Page }> {
-  const res = await org.call('GET', `/api/reminders?${query}`);
+  const res = await org.call('GET', `/api/reminders?spaceId=${org.spaceId}&${query}`);
   return { status: res.status, body: (await res.json()) as Page };
 }
 
 beforeAll(async () => {
   org = await signUpTestOrg('rem-paging');
   other = await signUpTestOrg('rem-paging-other');
+  member = await addTestMember(org, 'rem-paging-member', 'space_viewer');
+  const [second] = await getDb()
+    .insert(spaces)
+    .values({ orgId: org.orgId, name: 'Other team', createdBy: org.userId })
+    .returning({ id: spaces.id });
+  secondSpaceId = second?.id ?? '';
+  await getDb()
+    .insert(reminderConfigs)
+    .values({
+      orgId: org.orgId,
+      spaceId: secondSpaceId,
+      createdBy: org.userId,
+      title: 'Hidden from members',
+      message: 'm',
+      createdAt: new Date('2026-11-01T10:00:00.000Z'),
+    });
   const base = Date.parse('2026-12-01T10:00:00.000Z');
   await getDb()
     .insert(reminderConfigs)
@@ -39,12 +57,24 @@ beforeAll(async () => {
 }, 60_000);
 
 afterAll(async () => {
+  await member.remove();
   await getDb().delete(reminderConfigs).where(eq(reminderConfigs.orgId, org.orgId));
   await removeTestOrg(other);
   await removeTestOrg(org);
 }, 60_000);
 
 describe('GET /api/reminders paging', () => {
+  it('shows a member only the Spaces they belong to', async () => {
+    const own = await member.call('GET', '/api/reminders');
+    const page = (await own.json()) as Page;
+    expect(page.total).toBe(12);
+    expect(page.reminders.map((r) => r.title)).not.toContain('Hidden from members');
+    const hidden = await member.call('GET', `/api/reminders?spaceId=${secondSpaceId}`);
+    expect(hidden.status).toBe(404);
+    const admin = await org.call('GET', '/api/reminders?q=hidden');
+    expect(((await admin.json()) as Page).total).toBe(1);
+  });
+
   it('returns the first page with a total and a cursor', async () => {
     const { status, body } = await read('limit=5');
     expect(status).toBe(200);
@@ -81,7 +111,7 @@ describe('GET /api/reminders paging', () => {
   });
 
   it('reads one Space, and answers not found for a Space the caller cannot see', async () => {
-    expect((await read(`spaceId=${org.spaceId}`)).body.total).toBe(12);
+    expect((await read('limit=1')).body.total).toBe(12);
     const hidden = await other.call('GET', `/api/reminders?spaceId=${org.spaceId}`);
     expect(hidden.status).toBe(404);
     const { body } = await (async () => {

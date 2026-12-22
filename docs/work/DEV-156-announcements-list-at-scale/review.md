@@ -44,3 +44,15 @@ status: in-progress
 | 4 | Search box had no length limit, but the API refuses more than 100 characters | Fixed: `maxLength` 100 |
 | 5 | Endpoint monitor partner mappings page calls the list with no Space and `limit=200` | Later: it already failed before this PR; issue #507 |
 | 6 | Unknown `engagement` value now answers 400 | Fixed: an unknown value is ignored as before; test changed |
+
+## PR 4 (#508): Reminders
+`/code-review high`, 5 findings.
+
+| # | Finding | Disposition |
+|---|---------|-------------|
+| 1 | The reminder id routes (open, pause, resume, end) ignore the Space rule the list now applies | Later: it was already so before this PR; issue #509 |
+| 2 | No test for a member seeing only their Spaces | Fixed: test added (member in one Space, a reminder in another) |
+| 3 | Duplicated code with the announcements list | No change needed: `npm run duplicates` exits 0 in api and web |
+| 4 | An empty scope returned `total: 0` even with a cursor | Fixed in reminders, announcements and channels |
+| 5 | The 0109 index does not serve a member's multi-Space order | Accepted: a member's Spaces keep the sets small; revisit with EXPLAIN if a large organisation reports slowness |
+

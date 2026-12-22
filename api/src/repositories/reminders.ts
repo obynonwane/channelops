@@ -60,7 +60,7 @@ export async function listReminderConfigsPage(
   filter: ReminderListFilter,
   page: { limit: number; after?: PageCursor | undefined },
 ) {
-  if (filter.scope && filter.scope.spaceIds.length === 0) return { rows: [], total: 0 };
+  if (filter.scope && filter.scope.spaceIds.length === 0) return { rows: [], total: page.after ? undefined : 0 };
   const matching = and(...listConditions(orgId, filter));
   const after = page.after
     ? sql`(${reminderConfigs.createdAt}, ${reminderConfigs.id}) < (${page.after.v}::timestamptz, ${page.after.id}::uuid)`

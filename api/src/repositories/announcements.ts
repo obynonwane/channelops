@@ -54,7 +54,7 @@ export async function listAnnouncementsPage(
   filter: AnnouncementListFilter,
   page: { limit: number; after?: PageCursor | undefined },
 ) {
-  if (filter.scope && filter.scope.spaceIds.length === 0) return { rows: [], total: 0 };
+  if (filter.scope && filter.scope.spaceIds.length === 0) return { rows: [], total: page.after ? undefined : 0 };
   const conditions = listConditions(orgId, filter);
   const matching = and(...conditions);
   const after = page.after
