@@ -43,7 +43,7 @@ describe('the confirmation panel', () => {
         onConfirm={onConfirm}
       />,
     );
-    expect(screen.getByText(/40 channels today/)).toBeTruthy();
+    expect(screen.getByText(/40 channels in the last 24 hours/)).toBeTruthy();
     expect(screen.getByText(/about 8 a day/)).toBeTruthy();
     expect(screen.queryByText(/HTTP|force/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Send anyway' }));

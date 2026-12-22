@@ -1,16 +1,17 @@
+import { useEffect, useRef } from 'react';
 import type { SendConflict } from '../lib/api';
 
 function reason(c: SendConflict): { title: string; text: string } {
   if (c.volumeAnomaly) {
     return {
       title: 'More sends than usual today',
-      text: `You have sent to ${c.currentDayCount ?? 0} channels today. Your usual is about ${c.dailyAverage ?? 0} a day.`,
+      text: `You have sent to ${c.currentDayCount ?? 0} channels in the last 24 hours. Your usual is about ${c.dailyAverage ?? 0} a day.`,
     };
   }
-  return {
-    title: 'Send this again?',
-    text: 'A message with the same title went out in the last 30 minutes.',
-  };
+  if (c.conflictId) {
+    return { title: 'Send this again?', text: 'A message with the same title went out in the last 30 minutes.' };
+  }
+  return { title: 'Please confirm', text: 'This send needs your confirmation before it goes out.' };
 }
 
 export function SendConfirmation({
@@ -23,13 +24,17 @@ export function SendConfirmation({
   onConfirm: () => void;
 }) {
   const { title, text } = reason(conflict);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => box.current?.focus(), []);
   return (
     <div
+      ref={box}
+      tabIndex={-1}
       role="alertdialog"
       aria-label={title}
       style={{
         border: '1px solid var(--color-border)',
-        background: 'var(--color-surface, #fff)',
+        background: 'var(--color-surface)',
         borderRadius: 10,
         padding: 16,
         marginBottom: 12,

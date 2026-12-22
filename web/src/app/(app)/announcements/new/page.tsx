@@ -412,6 +412,12 @@ export default function NewAnnouncementPage() {
 
   const chosenSpace = spaceList.find((x) => x.id === spaceId);
   const viaApprovalRef = useRef(false);
+  const confirmedRef = useRef<('duplicate' | 'volume')[]>([]);
+
+  useEffect(() => {
+    setConflict(null);
+    confirmedRef.current = [];
+  }, [title, source, sendTo, sendAt]);
 
   async function handleSendClick(forApproval = false) {
     viaApprovalRef.current = forApproval;
@@ -460,7 +466,7 @@ export default function NewAnnouncementPage() {
     }
   }
 
-  async function handleSend(force = false, forApproval = viaApprovalRef.current) {
+  async function handleSend(confirm: ('duplicate' | 'volume')[] = [], forApproval = viaApprovalRef.current) {
     setLoading(true);
     setError('');
     setConflict(null);
@@ -474,7 +480,7 @@ export default function NewAnnouncementPage() {
       if (Object.keys(updateFields).length > 0) {
         await announcements.update(announcementId, updateFields as Parameters<typeof announcements.update>[1]);
       }
-      const opts = submitOptions({ sendAt, force, forApproval });
+      const opts = submitOptions({ sendAt, force: false, forApproval, confirm });
       await announcements.submit(announcementId, opts);
       if (!requestAck) {
         try {
@@ -490,6 +496,7 @@ export default function NewAnnouncementPage() {
     } catch (err) {
       if (err instanceof ApiConflict) {
         setConflict(err.body);
+        confirmedRef.current = confirm;
         return;
       }
       const msg = err instanceof Error ? err.message : '';
@@ -2856,7 +2863,7 @@ export default function NewAnnouncementPage() {
               onCancel={() => setConflict(null)}
               onConfirm={() => {
                 setConflict(null);
-                void handleSend(true);
+                void handleSend([...confirmedRef.current, conflict.volumeAnomaly ? 'volume' : 'duplicate']);
               }}
             />
           )}

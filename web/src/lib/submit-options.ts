@@ -2,15 +2,18 @@ export function submitOptions({
   sendAt,
   force,
   forApproval,
+  confirm = [],
 }: {
   sendAt: string;
   force: boolean;
   forApproval: boolean;
-}): { sendAt?: string; force?: boolean; forApproval?: boolean } {
+  confirm?: ('duplicate' | 'volume')[];
+}): { sendAt?: string; force?: boolean; forApproval?: boolean; confirm?: ('duplicate' | 'volume')[] } {
   return {
     ...(sendAt !== '' ? { sendAt: new Date(sendAt).toISOString() } : {}),
     ...(force ? { force: true } : {}),
     ...(forApproval ? { forApproval: true } : {}),
+    ...(confirm.length > 0 ? { confirm } : {}),
   };
 }
 
