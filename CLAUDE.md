@@ -91,8 +91,8 @@ imports `drizzle-orm` or the `db` folder fails lint (`api/eslint.config.mjs`).
 ### Why Better Auth over Clerk/Auth0
 
 Better Auth is open-source MIT, runs on our Postgres DB, no third party holds
-user credentials. Covers: sessions, MFA (TOTP + backup codes), SSO (SAML/OIDC
-for Enterprise), org membership, invite flows, API key issuance. Do not switch
+user credentials. Covers: sessions, MFA (TOTP + backup codes), SSO (SAML/OIDC)
+on every plan, org membership, invite flows, API key issuance. Do not switch
 to a managed provider unless Better Auth has a critical unpatched CVE.
 
 ---

@@ -23,7 +23,7 @@ const caps = [
   },
   {
     icon: '🔒',
-    title: 'Enterprise-grade security',
+    title: 'Built-in security',
     desc: 'SAML SSO, SCIM provisioning, MFA enforcement, and BYOK encryption. Built for teams that operate under SOC 2, ISO 27001, or FCA oversight.',
   },
 ];
@@ -207,8 +207,7 @@ export default function FintechPage() {
             Built for regulated teams.
           </h2>
           <p style={{ fontFamily: INTER, fontSize: 16, color: SUB, marginBottom: 28 }}>
-            Enterprise plan includes SSO, SCIM, and dedicated infra. Book a call to discuss your compliance
-            requirements.
+            Every plan includes SSO and SCIM. Book a call to discuss your compliance requirements.
           </p>
           <Link
             href="/sign-up"

@@ -14,7 +14,7 @@ const caps = [
   {
     icon: '🎯',
     title: 'Rule-based segments',
-    desc: 'Combine any number of conditions: tier = Enterprise AND region = EMEA AND status = active. The segment updates automatically as partner data changes — no manual list maintenance.',
+    desc: 'Combine any number of conditions: tier = Gold AND region = EMEA AND status = active. The segment updates automatically as partner data changes — no manual list maintenance.',
   },
   {
     icon: '🏷️',

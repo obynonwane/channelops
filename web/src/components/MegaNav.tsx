@@ -640,7 +640,6 @@ export function MegaNav() {
       ['Get started', '/sign-up'],
       ['Documentation', '/docs'],
       ['REST API & MCP', '/docs'],
-      ['Enterprise', '/features/enterprise'],
       ['Branded Reach', '/features/branded-reach'],
       ['API Health Checks', '/features/api'],
       ['Contact us', 'mailto:hello@channelops.io'],
@@ -674,14 +673,6 @@ export function MegaNav() {
           ))}
           <Link href="/pricing" className="mn-trigger" style={{ textDecoration: 'none' }} onClick={closeAll}>
             Pricing
-          </Link>
-          <Link
-            href="/features/enterprise"
-            className="mn-trigger"
-            style={{ textDecoration: 'none' }}
-            onClick={closeAll}
-          >
-            Enterprise
           </Link>
         </div>
 
