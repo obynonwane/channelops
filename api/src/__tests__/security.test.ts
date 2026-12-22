@@ -107,6 +107,7 @@ describe('MFA enforcement', () => {
   });
 
   it('PATCH /api/security/mfa-enforcement enables MFA (org_owner)', async () => {
+    await getDb().update(baUser).set({ twoFactorEnabled: true }).where(eq(baUser.id, createdUserId));
     const res = await apiPatch('/api/security/mfa-enforcement', { mfaRequired: true });
     expect(res.status).toBe(200);
     const body = (await res.json()) as { mfaRequired: boolean };
