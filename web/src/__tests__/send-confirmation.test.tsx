@@ -20,14 +20,12 @@ describe('a send the server wants confirmed', () => {
   it('leaves other 409s as plain errors', async () => {
     vi.stubGlobal(
       'fetch',
-      vi
-        .fn()
-        .mockResolvedValue({
-          ok: false,
-          status: 409,
-          statusText: 'Conflict',
-          json: async () => ({ error: 'Already sent' }),
-        }),
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 409,
+        statusText: 'Conflict',
+        json: async () => ({ error: 'Already sent' }),
+      }),
     );
     const err = await announcements.submit('a1').catch((e: unknown) => e);
     expect(err).not.toBeInstanceOf(ApiConflict);

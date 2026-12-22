@@ -18,7 +18,10 @@ import {
   type EmailDomain,
   type Channel,
   type AnnouncementRecipients,
+  type SendConflict,
+  ApiConflict,
 } from '../../../../lib/api';
+import { SendConfirmation } from '../../../../components/SendConfirmation';
 import { PLATFORM_COLORS, PLATFORM_LABELS } from '../../../../lib/platform';
 import { toLocalInputValue } from '../../../../lib/fmt';
 import { PresenceAvatars } from '../../../../components/PresenceAvatars';
@@ -151,7 +154,7 @@ export default function NewAnnouncementPage() {
   const [ackDeadline, setAckDeadline] = useState('');
   const [sendAt, setSendAt] = useState('');
   const [trackLinks, setTrackLinks] = useState(false);
-  const [volumeWarning, setVolumeWarning] = useState<{ currentDayCount: number; dailyAverage: number } | null>(null);
+  const [conflict, setConflict] = useState<SendConflict | null>(null);
   const [currentUserId, setCurrentUserId] = useState('');
   const [showCostModal, setShowCostModal] = useState(false);
   const [pastedHadFormatting, setPastedHadFormatting] = useState(false);
@@ -460,7 +463,7 @@ export default function NewAnnouncementPage() {
   async function handleSend(force = false, forApproval = viaApprovalRef.current) {
     setLoading(true);
     setError('');
-    setVolumeWarning(null);
+    setConflict(null);
     try {
       const updateFields: Record<string, unknown> = {};
       if (trackLinks) updateFields['trackLinks'] = true;
@@ -485,16 +488,11 @@ export default function NewAnnouncementPage() {
       await new Promise((r) => setTimeout(r, 600));
       router.push('/announcements');
     } catch (err) {
-      const msg = err instanceof Error ? err.message : '';
-      try {
-        const parsed = JSON.parse(msg);
-        if (parsed?.volumeAnomaly) {
-          setVolumeWarning({ currentDayCount: parsed.currentDayCount, dailyAverage: parsed.dailyAverage });
-          return;
-        }
-      } catch {
-        /* not JSON */
+      if (err instanceof ApiConflict) {
+        setConflict(err.body);
+        return;
       }
+      const msg = err instanceof Error ? err.message : '';
       setError(msg || 'Send failed');
     } finally {
       setLoading(false);
@@ -2852,6 +2850,17 @@ export default function NewAnnouncementPage() {
               : `${recipients ? '' : 'This will send to all live channels in the space. '}You cannot undo a send.`}
           </p>
 
+          {conflict && (
+            <SendConfirmation
+              conflict={conflict}
+              onCancel={() => setConflict(null)}
+              onConfirm={() => {
+                setConflict(null);
+                void handleSend(true);
+              }}
+            />
+          )}
+
           {error && (
             <div
               style={{
@@ -3013,81 +3022,6 @@ export default function NewAnnouncementPage() {
                 }}
               >
                 Yes, send again
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Volume anomaly */}
-      {volumeWarning && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 50,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            background: 'rgba(0,0,0,0.6)',
-          }}
-        >
-          <div
-            style={{
-              background: '#1A1D24',
-              border: '1px solid rgba(248,113,113,0.3)',
-              borderRadius: 14,
-              padding: 28,
-              maxWidth: 440,
-              width: '90%',
-              boxShadow: '0 20px 60px rgba(0,0,0,0.4)',
-            }}
-          >
-            <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 10, color: '#F87171' }}>
-              Unusually high send volume
-            </h3>
-            <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.65)', marginBottom: 16, lineHeight: 1.6 }}>
-              Your account has sent to <strong style={{ color: '#fff' }}>{volumeWarning.currentDayCount}</strong>{' '}
-              channels today, compared to a daily average of{' '}
-              <strong style={{ color: '#fff' }}>{volumeWarning.dailyAverage}</strong>. This is more than 3× your usual
-              volume.
-            </p>
-            <p style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)', marginBottom: 22 }}>
-              If this is intentional (e.g. a new partner cohort was added), you can proceed. Otherwise, review your
-              channel list before sending.
-            </p>
-            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-              <button
-                onClick={() => setVolumeWarning(null)}
-                style={{
-                  padding: '8px 18px',
-                  borderRadius: 7,
-                  border: '1px solid rgba(255,255,255,0.12)',
-                  background: 'none',
-                  color: 'rgba(255,255,255,0.7)',
-                  cursor: 'pointer',
-                  fontSize: 13,
-                }}
-              >
-                Cancel
-              </button>
-              <button
-                onClick={() => {
-                  setVolumeWarning(null);
-                  void handleSend(true);
-                }}
-                style={{
-                  padding: '8px 18px',
-                  borderRadius: 7,
-                  border: 'none',
-                  background: '#C84000',
-                  color: '#fff',
-                  cursor: 'pointer',
-                  fontSize: 13,
-                  fontWeight: 700,
-                }}
-              >
-                Send anyway
               </button>
             </div>
           </div>

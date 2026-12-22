@@ -23,6 +23,26 @@ function emptyAuthBody(path: string, init?: RequestInit): { body: string } | und
     : undefined;
 }
 
+/** The server asks the sender to confirm before it sends: the same title went out lately, or more sends than usual today. */
+export type SendConflict = {
+  requiresConfirmation: true;
+  warning?: string;
+  conflictId?: string;
+  volumeAnomaly?: boolean;
+  currentDayCount?: number;
+  dailyAverage?: number;
+};
+
+export class ApiConflict extends Error {
+  constructor(readonly body: SendConflict) {
+    super(body.warning ?? 'Please confirm before sending.');
+  }
+}
+
+function asConflict(status: number, body: { requiresConfirmation?: unknown }): ApiConflict | null {
+  return status === 409 && body.requiresConfirmation === true ? new ApiConflict(body as SendConflict) : null;
+}
+
 async function failed<T>(res: Response, path: string): Promise<T> {
   // Expired or invalid session — bounce to sign-in, except for auth routes
   // themselves (wrong password returns 401 and must not cause a redirect loop).
@@ -35,7 +55,10 @@ async function failed<T>(res: Response, path: string): Promise<T> {
     error?: unknown;
     message?: unknown;
     code?: unknown;
+    requiresConfirmation?: unknown;
   };
+  const conflict = asConflict(res.status, body);
+  if (conflict) throw conflict;
   if (res.status === 403 && body.code === 'two_factor_setup_required' && typeof window !== 'undefined') {
     if (window.location.pathname !== '/two-factor-setup') window.location.href = '/two-factor-setup';
     return new Promise(() => {}) as Promise<T>;
