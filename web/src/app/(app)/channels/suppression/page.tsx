@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { suppression, type BlockItem } from '../../../../lib/api';
+import ShowMore from '../../../../components/ShowMore';
+import { usePagedList } from '../../../../lib/use-paged-list';
 
 type Reason = 'unsubscribe' | 'bounce' | 'manual' | 'stop';
 
@@ -21,9 +23,78 @@ const REASON_COLORS: Record<Reason, string> = {
   stop: 'var(--color-warning)',
 };
 
+function SuppressionRow(props: { item: SuppressionItem; removing: boolean; onRemove: (id: string) => void }) {
+  const { item, removing, onRemove } = props;
+  const r = item.reason ?? 'manual';
+  return (
+    <tr style={{ borderBottom: '1px solid var(--surface-border)' }}>
+      <td className="px-4 py-3 font-mono text-sm">{item.identifier}</td>
+      <td className="px-4 py-3 text-slate-600 text-sm">{item.platform ?? '—'}</td>
+      <td className="px-4 py-3">
+        <span
+          className="text-xs px-2 py-0.5 rounded-full font-medium"
+          style={{ background: `${REASON_COLORS[r as Reason]}22`, color: REASON_COLORS[r as Reason] }}
+        >
+          {REASON_LABELS[r as Reason] ?? r}
+        </span>
+      </td>
+      <td className="px-4 py-3 text-slate-600 text-xs">{new Date(item.createdAt).toLocaleDateString()}</td>
+      <td className="px-4 py-3">
+        <button
+          onClick={() => onRemove(item.id)}
+          disabled={removing}
+          className="text-xs text-red-600 hover:text-red-700 transition-colors disabled:opacity-50"
+        >
+          {removing ? 'Removing…' : 'Remove'}
+        </button>
+      </td>
+    </tr>
+  );
+}
+
+function Filters(props: {
+  draft: string;
+  reason: string;
+  onDraft: (text: string) => void;
+  onReason: (reason: string) => void;
+}) {
+  const box = { background: 'var(--surface)', border: '1px solid var(--surface-border)', color: 'var(--color-text)' };
+  return (
+    <div className="flex flex-wrap gap-2 mb-4">
+      <input
+        type="search"
+        aria-label="Search suppression list"
+        placeholder="Search by address or number"
+        maxLength={100}
+        value={props.draft}
+        onChange={(e) => props.onDraft(e.target.value)}
+        className="rounded-lg px-3 py-2 text-sm"
+        style={{ ...box, maxWidth: 280, width: '100%' }}
+      />
+      <select
+        aria-label="Reason"
+        value={props.reason}
+        onChange={(e) => props.onReason(e.target.value)}
+        className="rounded-lg px-3 py-2 text-sm"
+        style={box}
+      >
+        <option value="">All reasons</option>
+        {(Object.keys(REASON_LABELS) as Reason[]).map((value) => (
+          <option key={value} value={value}>
+            {REASON_LABELS[value]}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+const SEARCH_WAIT_MS = 250;
+
 export default function SuppressionPage() {
-  const [items, setItems] = useState<SuppressionItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [draft, setDraft] = useState('');
+  const [q, setQ] = useState('');
+  const [filterReason, setFilterReason] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [identifier, setIdentifier] = useState('');
   const [platform, setPlatform] = useState('');
@@ -33,24 +104,29 @@ export default function SuppressionPage() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    suppression
-      .list()
-      .then((d) => setItems(d.items as SuppressionItem[]))
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, []);
+    const timer = setTimeout(() => setQ(draft.trim()), SEARCH_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [draft]);
+
+  const list = usePagedList<SuppressionItem>(async (cursor) => {
+    const d = await suppression.list({ q, reason: filterReason, cursor });
+    return { items: d.items as SuppressionItem[], nextCursor: d.nextCursor, total: d.total };
+  }, `${q}|${filterReason}`);
+  const items = list.rows;
+  const loading = list.loading;
+  const narrowed = q !== '' || filterReason !== '';
 
   async function handleAdd() {
     if (!identifier.trim()) return;
     setSaving(true);
     setError('');
     try {
-      const data = await suppression.add({
+      await suppression.add({
         identifier: identifier.trim(),
         reason,
         ...(platform.trim() && { platform: platform.trim() }),
       });
-      setItems((prev) => [data.item as SuppressionItem, ...prev]);
+      void list.refresh();
       setShowForm(false);
       setIdentifier('');
       setPlatform('');
@@ -66,7 +142,7 @@ export default function SuppressionPage() {
     setRemovingId(id);
     try {
       await suppression.remove(id);
-      setItems((prev) => prev.filter((i) => i.id !== id));
+      void list.refresh();
     } catch {
       /* ignore */
     } finally {
@@ -176,13 +252,17 @@ export default function SuppressionPage() {
         </div>
       )}
 
+      <Filters draft={draft} reason={filterReason} onDraft={setDraft} onReason={setFilterReason} />
+
       {/* Table */}
       {loading ? (
         <p className="text-slate-500 text-sm">Loading…</p>
       ) : items.length === 0 ? (
         <div style={{ ...card, padding: 48, textAlign: 'center' }}>
-          <p className="text-slate-600 text-sm">No suppressed identifiers.</p>
-          <p className="text-slate-500 text-xs mt-1">Entries removed from sends will appear here.</p>
+          <p className="text-slate-600 text-sm">
+            {narrowed ? 'Nothing matches. Clear the search or the reason.' : 'No suppressed identifiers.'}
+          </p>
+          {!narrowed && <p className="text-slate-500 text-xs mt-1">Entries removed from sends will appear here.</p>}
         </div>
       ) : (
         <div style={card}>
@@ -200,39 +280,23 @@ export default function SuppressionPage() {
               </tr>
             </thead>
             <tbody>
-              {items.map((item) => {
-                const r = item.reason ?? 'manual';
-                return (
-                  <tr key={item.id} style={{ borderBottom: '1px solid var(--surface-border)' }}>
-                    <td className="px-4 py-3 font-mono text-sm">{item.identifier}</td>
-                    <td className="px-4 py-3 text-slate-600 text-sm">{item.platform ?? '—'}</td>
-                    <td className="px-4 py-3">
-                      <span
-                        className="text-xs px-2 py-0.5 rounded-full font-medium"
-                        style={{ background: `${REASON_COLORS[r as Reason]}22`, color: REASON_COLORS[r as Reason] }}
-                      >
-                        {REASON_LABELS[r as Reason] ?? r}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-slate-600 text-xs">
-                      {new Date(item.createdAt).toLocaleDateString()}
-                    </td>
-                    <td className="px-4 py-3">
-                      <button
-                        onClick={() => handleRemove(item.id)}
-                        disabled={removingId === item.id}
-                        className="text-xs text-red-600 hover:text-red-700 transition-colors disabled:opacity-50"
-                      >
-                        {removingId === item.id ? 'Removing…' : 'Remove'}
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
+              {items.map((item) => (
+                <SuppressionRow key={item.id} item={item} removing={removingId === item.id} onRemove={handleRemove} />
+              ))}
             </tbody>
           </table>
         </div>
       )}
+      <ShowMore
+        shown={items.length}
+        total={list.total}
+        hasMore={list.hasMore}
+        loading={list.loadingMore}
+        failed={list.failed}
+        noun="suppressed identifiers"
+        onMore={() => void list.loadMore()}
+        onRetry={() => void list.retry()}
+      />
     </div>
   );
 }
