@@ -4,8 +4,8 @@ import type { SendConflict } from '../lib/api';
 function reason(c: SendConflict): { title: string; text: string } {
   if (c.volumeAnomaly) {
     return {
-      title: 'More sends than usual today',
-      text: `You have sent to ${c.currentDayCount ?? 0} channels in the last 24 hours. Your usual is about ${c.dailyAverage ?? 0} a day.`,
+      title: 'More sends than usual',
+      text: `You have sent ${c.currentDayCount ?? 0} messages in the last 24 hours. Your usual is about ${c.dailyAverage ?? 0} a day.`,
     };
   }
   if (c.conflictId) {
