@@ -6,7 +6,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { channelSpaceAssignments, channels, monitoredMessages, platformConnections } from '../db/index.js';
+import { channelSpaceAssignments, channels, monitoredMessages, platformConnections, spaces } from '../db/index.js';
 import { addTestMember, removeTestOrg, signUpTestOrg, type TestMember, type TestOrg } from './helpers/test-org.js';
 
 type Page = {
@@ -19,6 +19,7 @@ type Page = {
 let org: TestOrg;
 let other: TestOrg;
 let member: TestMember;
+let secondSpaceId = '';
 
 async function read(query: string): Promise<{ status: number; body: Page }> {
   const res = await org.call('GET', `/api/conversations?spaceId=${org.spaceId}&${query}`);
@@ -41,6 +42,21 @@ beforeAll(async () => {
   await db
     .insert(channelSpaceAssignments)
     .values({ channelId: channel!.id, spaceId: org.spaceId, assignedBy: org.userId });
+  const [second] = await db
+    .insert(spaces)
+    .values({ orgId: org.orgId, name: 'Other team', createdBy: org.userId })
+    .returning({ id: spaces.id });
+  secondSpaceId = second?.id ?? '';
+  const [hiddenChannel] = await db
+    .insert(channels)
+    .values({ orgId: org.orgId, platformConnectionId: conn!.id, platform: 'slack', externalId: 'c2', name: 'private' })
+    .returning({ id: channels.id });
+  await db
+    .insert(channelSpaceAssignments)
+    .values({ channelId: hiddenChannel!.id, spaceId: secondSpaceId, assignedBy: org.userId });
+  await db
+    .insert(monitoredMessages)
+    .values({ orgId: org.orgId, channelId: hiddenChannel!.id, body: 'Hidden from members', status: 'open' });
   const base = Date.parse('2026-12-01T10:00:00.000Z');
   await db.insert(monitoredMessages).values(
     Array.from({ length: 12 }, (_, i) => ({
@@ -101,7 +117,12 @@ describe('GET /api/conversations paging', () => {
 
   it('shows a member only the Spaces they can see, and refuses a bad cursor', async () => {
     const own = await member.call('GET', '/api/conversations');
-    expect(((await own.json()) as Page).conversations).toHaveLength(0);
+    const page = (await own.json()) as Page;
+    expect(page.total).toBe(12);
+    const hiddenSpace = await member.call('GET', `/api/conversations?spaceId=${secondSpaceId}`);
+    expect(hiddenSpace.status).toBe(404);
+    const everything = await org.call('GET', '/api/conversations');
+    expect(((await everything.json()) as Page).total).toBe(13);
     const hidden = await other.call('GET', `/api/conversations?spaceId=${org.spaceId}`);
     expect(hidden.status).toBe(404);
     const bad = await org.call('GET', '/api/conversations?cursor=nonsense');
