@@ -806,8 +806,8 @@ export default function AnnouncementDetailPage() {
           <div>
             <p className="text-sm font-medium text-amber-700">Waiting for approval</p>
             <p className="text-xs text-amber-700 mt-0.5">
-              A Space Admin or Org Admin must approve this announcement before it is sent. Use the buttons above to
-              approve or send back for revision.
+              Someone other than the author who runs this Space must approve this announcement before it is sent. Use
+              the buttons above to approve or send back for revision.
             </p>
           </div>
         </div>

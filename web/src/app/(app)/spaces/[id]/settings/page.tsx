@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { JoinRequestsList } from '../../../../../components/JoinRequestsList';
 import { auth, spaces as api, type Space, type SpaceMember, type SpaceRole } from '../../../../../lib/api';
+import { canManageSpace, canRunSpace } from '../../../../../lib/space-permissions';
 
 const ROLES: { value: SpaceRole; label: string }[] = [
   { value: 'space_admin', label: 'Space Admin' },
@@ -53,7 +54,8 @@ const messageOf = (err: unknown, fallback: string) =>
 export default function SpaceSettingsPage() {
   const { id } = useParams<{ id: string }>();
   const [space, setSpace] = useState<Space | null>(null);
-  const [canManage, setCanManage] = useState<boolean | null>(null);
+  const [canRun, setCanRun] = useState<boolean | null>(null);
+  const [canManage, setCanManage] = useState(false);
   const [members, setMembers] = useState<SpaceMember[]>([]);
   const [candidates, setCandidates] = useState<{ id: string; name: string; email: string }[]>([]);
   const [error, setError] = useState('');
@@ -77,17 +79,18 @@ export default function SpaceSettingsPage() {
         const [{ space: loaded }, me, mine] = await Promise.all([api.get(id), auth.me(), api.list()]);
         if (cancelled) return;
         const myRole = mine.spaces.find((s) => s.id === id)?.myRole;
-        const manager = me.orgRole === 'org_owner' || me.orgRole === 'org_admin' || myRole === 'space_admin';
-        if (manager) await loadPeople();
+        const runner = canRunSpace(me.orgRole, myRole);
+        if (runner) await loadPeople();
         if (cancelled) return;
         setSpace(loaded);
         setName(loaded.name);
         setDescription(loaded.description ?? '');
-        setCanManage(manager);
+        setCanRun(runner);
+        setCanManage(canManageSpace(me.orgRole, myRole));
       } catch (err) {
         if (!cancelled) {
           setError(messageOf(err, 'Could not load this space.'));
-          setCanManage(false);
+          setCanRun(false);
         }
       }
     })();
@@ -135,7 +138,7 @@ export default function SpaceSettingsPage() {
     }
   };
 
-  if (canManage === null) return <div style={{ padding: '32px 40px' }}>Loading…</div>;
+  if (canRun === null) return <div style={{ padding: '32px 40px' }}>Loading…</div>;
 
   return (
     <div style={{ padding: '32px 40px', maxWidth: 720 }}>
@@ -152,19 +155,21 @@ export default function SpaceSettingsPage() {
         </p>
       )}
 
-      {!canManage || !space ? (
+      {!canRun || !space ? (
         <p style={{ fontSize: 14, color: 'var(--color-text-secondary)' }}>
-          Only a Space Admin of this Space, an Org Admin or the Org Owner can change these settings.
+          Only people who run this Space can open this page.
         </p>
       ) : (
         <>
           <div style={card}>
             <p style={heading}>Details</p>
+            {!canManage && <p style={hint}>Only a Space Admin can change this.</p>}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <label style={{ fontSize: 12, fontWeight: 600 }}>
                 Name
                 <input
                   value={name}
+                  disabled={!canManage}
                   onChange={(e) => setName(e.target.value)}
                   style={{ ...input, display: 'block', width: '100%' }}
                 />
@@ -173,12 +178,13 @@ export default function SpaceSettingsPage() {
                 Description
                 <input
                   value={description}
+                  disabled={!canManage}
                   onChange={(e) => setDescription(e.target.value)}
                   style={{ ...input, display: 'block', width: '100%' }}
                 />
               </label>
               <div>
-                <button onClick={() => void saveDetails()} disabled={!name.trim()} style={button}>
+                <button onClick={() => void saveDetails()} disabled={!canManage || !name.trim()} style={button}>
                   Save details
                 </button>
                 {savedDetails && <span style={{ marginLeft: 10, fontSize: 12, color: '#15803D' }}>Saved ✓</span>}
@@ -188,25 +194,29 @@ export default function SpaceSettingsPage() {
 
           <div style={card}>
             <p style={heading}>Who can join</p>
+            {!canManage && <p style={hint}>Only a Space Admin can change this.</p>}
             <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 13, cursor: 'pointer' }}>
               <input
                 type="checkbox"
                 checked={space.openToJoin}
+                disabled={!canManage}
                 onChange={(e) => void change({ openToJoin: e.target.checked })}
               />
               <span>
                 <strong>Open to join</strong> — any member of your organisation can join this space as a read-only
-                viewer. When it is off, people join only when a Space Admin adds them.
+                viewer. When it is off, people join only when someone who runs this Space adds them.
               </span>
             </label>
           </div>
 
           <div style={card}>
             <p style={heading}>Approval</p>
+            {!canManage && <p style={hint}>Only a Space Admin can change this.</p>}
             <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 13, cursor: 'pointer' }}>
               <input
                 type="checkbox"
                 checked={space.approvalMode}
+                disabled={!canManage}
                 onChange={(e) => void toggleApproval(e.target.checked)}
               />
               <span>
@@ -243,12 +253,14 @@ export default function SpaceSettingsPage() {
             )}
           </div>
 
-          <JoinRequestsList spaceId={id} onDecided={() => void loadPeople()} />
+          <JoinRequestsList spaceId={id} onDecided={() => void loadPeople()} canGrantAdmin={canManage} />
 
           <div style={card}>
             <p style={heading}>Members</p>
+            {!canManage && <p style={hint}>Only a Space Admin can change a person's role or remove someone.</p>}
             <p style={hint}>
-              Space Admins manage the space. Operators send and schedule, Drafters write drafts, Viewers can only look.
+              Space Admins manage the space. Operators run it day to day, and send and schedule. Drafters write drafts,
+              Viewers can only look.
             </p>
             {members.map((m) => (
               <div
@@ -258,30 +270,36 @@ export default function SpaceSettingsPage() {
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <strong>{m.name}</strong> <span style={{ color: 'var(--color-text-secondary)' }}>{m.email}</span>
                 </span>
-                <select
-                  aria-label={`Role of ${m.name}`}
-                  value={m.role}
-                  onChange={(e) =>
-                    void people(
-                      () => api.setMemberRole(id, m.userId, e.target.value as SpaceRole),
-                      'Could not change the role.',
-                    )
-                  }
-                  style={input}
-                >
-                  {ROLES.map((r) => (
-                    <option key={r.value} value={r.value}>
-                      {r.label}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  aria-label={`Remove ${m.name}`}
-                  onClick={() => void people(() => api.removeMember(id, m.userId), 'Could not remove this person.')}
-                  style={quietButton}
-                >
-                  Remove
-                </button>
+                {canManage ? (
+                  <select
+                    aria-label={`Role of ${m.name}`}
+                    value={m.role}
+                    onChange={(e) =>
+                      void people(
+                        () => api.setMemberRole(id, m.userId, e.target.value as SpaceRole),
+                        'Could not change the role.',
+                      )
+                    }
+                    style={input}
+                  >
+                    {ROLES.map((r) => (
+                      <option key={r.value} value={r.value}>
+                        {r.label}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <span style={{ fontSize: 13 }}>{ROLES.find((r) => r.value === m.role)?.label}</span>
+                )}
+                {canManage && (
+                  <button
+                    aria-label={`Remove ${m.name}`}
+                    onClick={() => void people(() => api.removeMember(id, m.userId), 'Could not remove this person.')}
+                    style={quietButton}
+                  >
+                    Remove
+                  </button>
+                )}
               </div>
             ))}
 
@@ -300,7 +318,7 @@ export default function SpaceSettingsPage() {
                 onChange={(e) => setRoleToAdd(e.target.value as SpaceRole)}
                 style={input}
               >
-                {ROLES.map((r) => (
+                {ROLES.filter((r) => canManage || r.value !== 'space_admin').map((r) => (
                   <option key={r.value} value={r.value}>
                     {r.label}
                   </option>
