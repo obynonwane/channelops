@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { mayChooseApproval, submitOptions } from '../../../../lib/submit-options';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -406,7 +407,11 @@ export default function NewAnnouncementPage() {
   const smsChannelCount = variants.filter((v) => v.platform === 'sms').length;
   const hasPaidChannels = whatsappChannelCount > 0 || smsChannelCount > 0;
 
-  async function handleSendClick() {
+  const chosenSpace = spaceList.find((x) => x.id === spaceId);
+  const viaApprovalRef = useRef(false);
+
+  async function handleSendClick(forApproval = false) {
+    viaApprovalRef.current = forApproval;
     const isDupe = await checkDuplicate();
     if (isDupe) return;
     if (hasPaidChannels && sendAt === '') {
@@ -452,7 +457,7 @@ export default function NewAnnouncementPage() {
     }
   }
 
-  async function handleSend(force = false) {
+  async function handleSend(force = false, forApproval = viaApprovalRef.current) {
     setLoading(true);
     setError('');
     setVolumeWarning(null);
@@ -466,9 +471,8 @@ export default function NewAnnouncementPage() {
       if (Object.keys(updateFields).length > 0) {
         await announcements.update(announcementId, updateFields as Parameters<typeof announcements.update>[1]);
       }
-      const opts: Record<string, unknown> = sendAt !== '' ? { sendAt: new Date(sendAt).toISOString() } : {};
-      if (force) opts['force'] = true;
-      await announcements.submit(announcementId, opts as Parameters<typeof announcements.submit>[1]);
+      const opts = submitOptions({ sendAt, force, forApproval });
+      await announcements.submit(announcementId, opts);
       if (!requestAck) {
         try {
           const prev = parseInt(localStorage.getItem('co_ack_nudge') ?? '0', 10) || 0;
@@ -2904,6 +2908,26 @@ export default function NewAnnouncementPage() {
               }}
             >
               {loading ? 'Sending…' : sendAt ? `Schedule send` : 'Send now'}
+            </button>
+          )}
+          {mayChooseApproval(chosenSpace) && (
+            <button
+              onClick={() => void handleSendClick(true)}
+              disabled={loading}
+              style={{
+                width: '100%',
+                marginTop: 8,
+                padding: '11px',
+                background: 'transparent',
+                color: 'var(--color-text)',
+                border: '1px solid var(--color-border)',
+                borderRadius: 10,
+                cursor: loading ? 'not-allowed' : 'pointer',
+                fontSize: 13,
+                fontWeight: 600,
+              }}
+            >
+              Submit for approval instead
             </button>
           )}
         </div>

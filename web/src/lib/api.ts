@@ -173,7 +173,7 @@ export const announcements = {
       method: 'POST',
     }),
 
-  submit: (id: string, opts?: { sendAt?: string }) =>
+  submit: (id: string, opts?: { sendAt?: string; force?: boolean; forApproval?: boolean }) =>
     req<{ status: string }>(`/api/announcements/${id}/submit`, {
       method: 'POST',
       body: JSON.stringify(opts ?? {}),
@@ -837,6 +837,8 @@ export type SsoConfig = {
   domainVerification: SsoDomainVerification | null;
   hasIdpMetadataXml: boolean;
   hasIdpCertificate: boolean;
+  certificateExpiresAt: string | null;
+  testedAt: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -860,7 +862,10 @@ export const security = {
       body: JSON.stringify({ mfaRequired }),
     }),
 
-  getSso: () => req<{ config: SsoConfig | null }>('/api/security/sso'),
+  getSso: () =>
+    req<{ config: SsoConfig | null; serviceProvider: { replyUrl: string; identifier: string } }>('/api/security/sso'),
+
+  testSso: () => req<{ url: string }>('/api/security/sso/test', { method: 'POST' }),
 
   getSpMetadata: () => fetch(`${BASE}/api/security/sso/sp-metadata`, { credentials: 'include' }).then((r) => r.text()),
 
@@ -872,7 +877,7 @@ export const security = {
     idpCertificate?: string;
     emailDomain?: string;
   }) =>
-    req<{ ok: boolean; domainVerification?: SsoDomainVerification }>('/api/security/sso', {
+    req<{ ok: boolean; ssoOnlyTurnedOff?: boolean; domainVerification?: SsoDomainVerification }>('/api/security/sso', {
       method: 'PUT',
       body: JSON.stringify(body),
     }),

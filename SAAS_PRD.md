@@ -3134,7 +3134,7 @@ either at any time from Settings → Team.
 
 Space role options in the invite dropdown, with inline descriptions:
 - **Space Admin** — full control, approves sends
-- **Space Operator** — compose and send; cannot manage team
+- **Space Operator** — runs the Space day to day and approves; cannot change settings or remove people
 - **Space Drafter** — write drafts only; Admins approve
 - **Space Viewer** — read-only access
 
@@ -7219,18 +7219,22 @@ Admin in one Space and Viewer in another.
 | ------------------ | -------------- | ------------------------------------------------------------ |
 | **Org Owner**      | Org-wide       | Everything. Billing, org deletion, MFA enforcement, all Spaces. One per org |
 | **Org Admin**      | Org-wide       | Everything except billing. Cross-Space visibility and sends. Create/archive Spaces. Cannot delete org |
-| **Space Admin**    | Their Space(s) | Full control within their Space: create/send/approve announcements, manage Space members and channels, configure approval chain |
-| **Space Operator** | Their Space(s) | Draft, test, send (or submit for approval). View and act on ops alerts: reply to partner, assign, resolve. Manage reminders |
-| **Space Drafter**  | Their Space(s) | Create and edit drafts only. Submit for approval. Cannot test-send or send directly |
+| **Space Admin**    | Their Space(s) | Full control within their Space: create/send/approve announcements, manage Space members and channels, change the Space's settings, configure the approval chain |
+| **Space Operator** | Their Space(s) | Everything a Space Admin can do, including approving other people's announcements, except: change Space settings (name, description, open or closed, email sender, approval rules, people's roles), remove people, archive. Can add people (never as Space Admin), answer requests to join, place channels, send directly or submit for approval by choice (unless a Space Admin turned approval on, then always submit) |
+| **Space Drafter**  | Their Space(s) | Create and edit drafts, submit them for approval when approval is on. Cannot test-send, send directly, approve, change settings, remove people or archive |
 | **Space Viewer**   | Their Space(s) | Read-only: delivery logs, announcement history, ops alerts (view only), ack progress, analytics. Cannot create or send anything |
 
 **Full permission matrix:**
 
 | Permission                        | Org Owner | Org Admin | Space Admin   | Space Operator | Space Drafter | Space Viewer |
 | --------------------------------- | --------- | --------- | ------------- | -------------- | ------------- | ------------ |
-| Create / archive Spaces           | ✓         | ✓         | —             | —              | —             | —            |
+| Create Spaces                     | ✓         | ✓         | —             | —              | —             | —            |
+| Archive Spaces (a Space is archived, never deleted) | ✓ | ✓ | —       | —              | —             | —            |
 | Invite org members                | ✓         | ✓         | —             | —              | —             | —            |
-| Assign members to Spaces          | ✓         | ✓         | ✓ their Space | —              | —             | —            |
+| Assign members to Spaces (never as Space Admin) | ✓ | ✓   | ✓ their Space | ✓ their Space  | —             | —            |
+| Give the Space Admin role, change a person's role, remove a person | ✓ | ✓ | ✓ their Space | —       | —             | —            |
+| Answer a request to join (Space Admin role only by Admins) | ✓ | ✓ | ✓ their Space | ✓ their Space | — | —       |
+| Change a Space's name, description, email sender | ✓ | ✓  | ✓ their Space | —              | —             | —            |
 | Join an open Space (read-only until given a role) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Join any Space, with full rights  | ✓         | —         | —             | —              | —             | —            |
 | Open a Space so members can join  | ✓         | ✓         | ✓ their Space | —              | —             | —            |
@@ -7238,13 +7242,13 @@ Admin in one Space and Viewer in another.
 | Change branding and the email sending domain | ✓ | ✓      | —             | —              | —             | —            |
 | Set the custom (white-label) domain | ✓       | —         | —             | —              | —             | —            |
 | Connect new platform (org-level)  | ✓         | ✓         | —             | —              | —             | —            |
-| Assign connected channel to Space | ✓         | ✓         | ✓ their Space | —              | —             | —            |
+| Assign connected channel to Space (not one another team holds) | ✓ | ✓ | ✓ their Space | ✓ their Space | — | —       |
 | Create announcement               | ✓         | ✓         | ✓             | ✓              | ✓             | —            |
 | Edit own draft                    | ✓         | ✓         | ✓             | ✓              | ✓             | —            |
 | Test send                         | ✓         | ✓         | ✓             | ✓              | —             | —            |
 | Send (approval off)               | ✓         | ✓         | ✓             | ✓              | —             | —            |
-| Submit for approval               | ✓         | ✓         | ✓             | ✓              | ✓             | —            |
-| Approve and send                  | ✓         | ✓         | ✓             | —              | —             | —            |
+| Submit for approval (Operators: by choice when approval is off, required when it is on) | ✓ | ✓ | ✓ | ✓ | ✓ | —  |
+| Approve and send (when approvers are named, only they) | ✓ | ✓ | ✓ | ✓          | —             | —            |
 | Cross-Space send                  | ✓         | ✓         | —             | —              | —             | —            |
 | Reply to partner (ops alert)      | ✓         | ✓         | ✓             | ✓              | —             | —            |
 | View delivery logs                | ✓         | ✓         | ✓             | ✓              | ✓             | ✓            |
@@ -7262,10 +7266,11 @@ role that can send. Anyone may leave a Space at any time. The Org Owner may join
 Space Admin. Only the Org Owner and Org Admins can create, archive or unarchive Spaces. "Space Admin" is a role a person
 is given in a Space; anyone holding it in a Space has the Space Admin rights for that Space only.
 
-**Self-approval rule:** When a Space has approval mode on, even a Space Admin
-cannot approve their own announcements — a second Space Admin (or Org Admin)
-must approve. Prevents rubber-stamp approvals. If only one Space Admin exists,
-the system prompts to add a second before enabling approval mode.
+**Self-approval rule:** When a Space has approval mode on, nobody approves an announcement they wrote unless they can
+also change the approval rules. An Operator cannot approve their own announcement; another person who runs the Space must.
+A Space Admin, an Org Admin or the Org Owner may approve their own, because they could switch approval off, and
+so a one-person team is never stuck. If only one Space Admin exists, the system still prompts to add a second before
+enabling approval mode. When approval mode is off, an Operator may send directly, or choose "Submit for approval".
 
 **Approval mode per Space:**
 
@@ -7273,8 +7278,8 @@ the system prompts to add a second before enabling approval mode.
 Settings → Spaces → Tech Operations → Approval
 
   Approval mode:
-  ● Off  — Space Operators can send directly
-  ○ On   — all sends must be approved by a Space Admin or Org Admin
+  ● Off  — Space Operators can send directly, or submit for approval if they wish
+  ○ On   — all sends must be approved by someone other than the author who runs the Space (Operators, Space Admins, Org Admins, Org Owner), or by the named approvers
 
   If on, approvers: [Alice Chen ✓]  [Bob Lee ✓]  [+ Add approver]
   Fallback (all unavailable): [Escalate to Org Admin]
@@ -7374,20 +7379,34 @@ Settings → Spaces → Internal IT → Members → [+ Add member]
 **SAML setup (every plan):**
 
 ```
-Settings → Security → SSO
+Settings → Security → SAML SSO
 
-  SAML 2.0
-  Status: Not configured
+  Give your identity provider these two things   [Copy] [Copy]
+    Reply address   (where it sends people back; some call it the ACS URL)
+    Identifier      (the name it knows ChannelOps by; some call it the Entity ID)
 
-  [Configure SAML →]
+  Your provider's metadata address, or pasted metadata  → [Save configuration]
+  Email domain (proved with a DNS record)
 
-  You'll need:
-  • Your IdP's metadata URL or XML
-  • We'll give you: Entity ID, ACS URL, and our public cert
+  Test the connection   [Test connection]   Last passed on 20 December 2026
+  ⚠ The certificate your provider signs with expires on 10 January 2027.
 
-  Once configured, members can sign in via your IdP.
-  Org Owner can force SSO-only (disable email/password login).
+  SSO only  [off until a test has passed]
 ```
+
+How it behaves:
+- **Certificates.** Every signing certificate in the provider's metadata is saved and trusted, so a provider that
+  publishes the old and the new certificate during a rotation keeps working. Only the provider's own sign-in description
+  counts; keys for other entities or for encryption are ignored. If a sign-in fails its signature check and the saved
+  setup has a metadata *address*, ChannelOps reads it once (at most once a minute per company) and tries again.
+- **Sign-in must start at ChannelOps** ("Sign in with SSO"). A reply is accepted only for a request ChannelOps made in
+  the last 10 minutes, and only once; starting from the provider's own app tile is refused.
+- **Test connection** runs a sign-in at the provider that creates no account and no session, runs every check a real
+  sign-in runs (including the verified email domain) and records when it passed. Changing the provider settings or the
+  email domain clears it and turns SSO only off. The Org Owner can turn on **SSO only** only after a test has passed.
+- **Certificate expiry** is shown on the page from 30 days before the latest saved certificate expires.
+- Signing out of ChannelOps ends the ChannelOps session only.
+- The reply address and identifier are built from `BETTER_AUTH_URL`, which must be the api's public https address.
 
 **SCIM provisioning (every plan):**
 
@@ -9451,7 +9470,7 @@ This section defines what ChannelOps commits to and on what timeline.
 | MFA                    | TOTP-based MFA available for all users. MFA enforcement for all org members is an organisation setting (not enforced in code yet, issue #482) |
 | Session management     | JWT tokens. Short-lived (1h) with refresh. Revoked on password change or suspicious activity |
 | Brute force protection | Rate limiting on auth endpoints; account lockout after 10 failed attempts |
-| SSO                    | SAML 2.0 / Okta / Azure AD — every plan                      |
+| SSO                    | SAML 2.0 (Okta, Entra, Google Workspace and others), for every customer. Replies must answer a sign-in ChannelOps started, are accepted once, and must be signed by a certificate saved from the provider's metadata |
 | IP allowlisting        | API access can be restricted to specified IP ranges. Not built yet; planned for every customer |
 | API key management     | API keys can be scoped to read-only or write; per-key rate limits; revocable |
 

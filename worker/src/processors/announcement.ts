@@ -260,9 +260,11 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
         : String(meta?.['token'] ?? '');
     // Teams and Google Chat OAuth connections store tokens in meta.accessToken/refreshToken,
     // not meta.token — skip the token guard for them so they reach the OAuth dispatch path.
+    // The Telegram shared bot stores no token either; the sender uses the server's TELEGRAM_BOT_TOKEN.
     const isOAuthConnection =
       (channel.platform === 'teams' || channel.platform === 'google_chat') && meta?.['authType'] === 'oauth';
-    if (!encryptedToken && !isOAuthConnection) {
+    const isSharedTelegramBot = channel.platform === 'telegram' && meta?.['sharedBot'] === true;
+    if (!encryptedToken && !isOAuthConnection && !isSharedTelegramBot) {
       // SMS credits-path channels have no stored token — hand off to channel-dispatch
       // where the credits check and platform Twilio send happen.
       if (channel.platform === 'sms') {
