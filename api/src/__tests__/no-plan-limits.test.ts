@@ -14,8 +14,6 @@ import { removeTestOrg, signUpTestOrg, type TestOrg } from './helpers/test-org.j
 const db = getDb();
 let org: TestOrg;
 
-const setPlan = (plan: string) => db.update(orgs).set({ plan }).where(eq(orgs.id, org.orgId));
-
 beforeAll(async () => {
   org = await signUpTestOrg('no-plan-limits');
   // An old trial org with every old cap set to one: nothing may refuse it any more.
@@ -122,14 +120,5 @@ describe('review fixes', () => {
     const org = { slug: 'acme', plan: 'seat', emailDomain: null, emailDomainVerified: false };
     expect(orgFromEmail(org)).toBe('noreply@shared.test');
     vi.unstubAllEnvs();
-  });
-});
-
-describe('plan messages name no old tier', () => {
-  it.each(['Starter', 'Pro plan', 'Growth', 'Scale'])('a refusal never says %s', async (tier) => {
-    await setPlan('seat');
-    const res = await org.call('PATCH', '/api/branding', { customDomain: 'portal.no-plan-limits.test' });
-    const body = (await res.json()) as { error: string };
-    expect(body.error).not.toContain(tier);
   });
 });

@@ -29,7 +29,8 @@ describe('seats are the only plan (ADR 0029)', () => {
     expect(res.status).toBe(200);
   });
 
-  it('still refuses a domain another organisation already uses', async () => {
+  it('still refuses a domain another organisation has proved it owns', async () => {
+    await db.update(orgs).set({ customDomainVerified: true }).where(eq(orgs.id, org.orgId));
     const res = await rival.call('PATCH', '/api/branding', { customDomain: 'portal.seats-only.test' });
     expect(res.status).toBe(409);
   });
