@@ -24,9 +24,10 @@ as simple as it does today.
 
 ## Affected users and systems
 - Users: operators and drafters composing an announcement or a reminder in a Space with many channels.
-- Systems: web only to start (`web/src/components/SendToPicker.tsx`, used by `announcements/new` and `reminders/new`;
-  test `web/src/__tests__/send-to-picker.test.tsx`). The API may be affected only if the channel list must be loaded in
-  parts (`GET /api/channels`, `api/src/routes/channels.ts`). No migration expected.
+- Systems: web (`web/src/components/SendToPicker.tsx`, used by `announcements/new` and `reminders/new`; test
+  `web/src/__tests__/send-to-picker.test.tsx`) and api, because the channel list must be searchable and loadable in parts
+  (`GET /api/channels`, `api/src/routes/channels.ts`, its repository). No migration expected unless a search index is
+  needed.
 - Governing ADRs: 0027 (who an announcement goes to is fixed at approval), 0017 (repository conventions, if the API changes).
 
 ## Constraints
@@ -36,20 +37,22 @@ as simple as it does today.
 - Lint ceilings are not raised; a change removes warnings or adds none.
 - If the API changes, api and web are released together.
 
+## Decisions from the owner (2026-12-22)
+- Size: teams differ, some have hundreds of channels in a Space and some have thousands. The picker must work for both,
+  so it cannot assume the whole list is loaded in the browser. Loading in parts is in scope.
+- Use: picking specific channels is not the main route but happens, so it cannot be ruled out. It gets a proportionate
+  fix, not a rebuild. Audiences stay the main path.
+- A channel in several audiences is shown once, with its audiences beside it.
+- No "select everything that matches my search" action.
+
 ## Open questions
-- [ ] How many channels in one Space is the real target: hundreds, or thousands? It decides whether the list can be loaded
-  whole and filtered in the browser, or must be loaded in parts. Owner: the owner.
-- [ ] Is "Specific channels" a rare route (audiences cover most sends) or an everyday one? It decides how much to build.
-  Owner: the owner.
-- [ ] Should a channel in several audiences be listed once, with its audiences shown beside it? Solution idea: one flat,
-  searchable list, with audiences as a filter. Owner: the owner.
-- [ ] Should there be a "select everything that matches my search" action, and a limit to guard against picking by mistake?
-  Owner: the owner.
-- [ ] Solution ideas, not decided: a search box; a "picked" row with a remove button on each; audience groups folded by
-  default with "select all in this group"; loading in parts only if the target needs it.
+- [ ] Is "select all in this group" wanted for an audience group, or does choosing the audience itself already cover
+  that? (Not covered by the answers above.) Owner: the owner.
+- [ ] Solution ideas, not decided: a search box that asks the server; a "picked" row with a remove button on each;
+  audience as a filter on one flat list; more results loaded as the sender scrolls or asks.
 
 ## Acceptance
-- With 300 channels in a Space, a sender can find and pick three named channels without scrolling a long list, and can see
-  and remove their picks at any time.
+- With 300 channels and with 3,000 channels in a Space, a sender can find and pick three named channels without scrolling a
+  long list, the page stays quick, and they can see and remove their picks at any time.
 - With 3 channels the picker is no more work than today.
 - Sending to the picked channels reaches exactly those channels (same behaviour and test as today).
