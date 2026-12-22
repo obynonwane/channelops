@@ -83,4 +83,14 @@ describe('usePagedList refresh', () => {
     expect(result.current.total).toBe(4);
     expect(result.current.hasMore).toBe(false);
   });
+
+  it('drops the old total when the key changes and the new first page fails', async () => {
+    const fetchPage = vi.fn(async (_cursor?: string) => page(['x'], null, 9));
+    const { result, rerender } = renderHook(({ k }) => usePagedList(fetchPage, k), { initialProps: { k: 'one' } });
+    await waitFor(() => expect(result.current.total).toBe(9));
+    fetchPage.mockRejectedValueOnce(new Error('network'));
+    rerender({ k: 'two' });
+    await waitFor(() => expect(result.current.failed).toBe(true));
+    expect(result.current.total).toBeNull();
+  });
 });

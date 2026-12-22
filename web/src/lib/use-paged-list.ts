@@ -74,6 +74,7 @@ export function usePagedList<T>(
   useEffect(() => {
     if (!enabled) return;
     setRows([]);
+    setTotal(null);
     setNext(null);
     void load(undefined);
   }, [key, enabled, load]);
