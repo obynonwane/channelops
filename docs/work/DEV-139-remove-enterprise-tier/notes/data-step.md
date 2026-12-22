@@ -1,6 +1,6 @@
 # Data step: move organisations off a removed plan
 
-Run once by the owner on the live database, after the api release is deployed. I never run it.
+Run by the owner on the live database. I never run it. Run the check below before the release is deployed: an organisation billed outside the platform (for example on an offline contract) would otherwise be offered the self-serve checkout once the billing page loses its "managed by ChannelOps" card. Run the update after the release, or before it if the check returns rows.
 
 Check first:
 

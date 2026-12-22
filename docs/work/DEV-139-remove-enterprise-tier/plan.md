@@ -67,4 +67,5 @@ PR 2, words:
 - Manual: billing page for a trial organisation and a seat organisation shows the right choices and no "managed by ChannelOps" card (5); the admin app's plan control offers two choices (2); `/features/enterprise` redirects and the menu has no Enterprise entry (6); the search in step 8 finds nothing (7).
 
 ## Deviations log
+- 2026-12-22: after the code review, PR 1 also carries the `CLAUDE.md` pricing line (so `main` never contradicts the code), the branding page's "Enterprise" label, the leftover Enterprise colours, badge and label in the admin app (unknown plans now sort last), and the data-step note says to run the check before deploying.
 - 2026-12-22: also deleted `api/src/repositories/plan-limits.ts` (its only function, `getOrgPlan`, was used only by the deleted `plan-access.ts`) and removed the mock of it from `sso-any-plan.test.ts`; dropped the "a refusal never says <old tier>" test in `no-plan-limits.test.ts`, which needed a refusal that no longer exists.

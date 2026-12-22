@@ -397,15 +397,13 @@ export default function BrandingPage() {
           )}
         </div>
 
-        {/* Custom domain (Enterprise) — only the Org Owner can change it */}
+        {/* Custom domain — only the Org Owner can change it */}
         <fieldset
           disabled={!canEditCustomDomain}
           style={{ border: 0, margin: 0, padding: 0, minWidth: 0, opacity: canEditCustomDomain ? 1 : 0.6 }}
         >
           <div style={card}>
-            <p style={sectionTitle}>
-              Custom domain <span style={{ color: '#4F46E5', fontWeight: 500, letterSpacing: 0 }}>Enterprise</span>
-            </p>
+            <p style={sectionTitle}>Custom domain</p>
             <p style={hint}>
               Route partner invite links, the partner portal, and confirmation links through your own domain (e.g.{' '}
               <code style={{ fontFamily: 'monospace' }}>comms.acmecorp.com</code>).
