@@ -39,7 +39,7 @@ import { sendAckReminders } from '../services/ack-reminders.js';
 import { retryDelivery, type RetryOutcome } from '../services/delivery-retry.js';
 import { retrySmsDeliveries } from '../services/sms-retry.js';
 import { READ_ONLY_MESSAGE, readOnlyMessage, sendFailure } from '../services/can-send.js';
-import { canApproveInSpace, canDraftInSpace, canOperateSpace } from '../lib/space-access.js';
+import { canApproveInSpace, canDraftInSpace, canManageSpace, canOperateSpace } from '../lib/space-access.js';
 import { applyRecipientChoice } from '../services/announcement-recipients.js';
 import { getUserContact } from '../repositories/users.js';
 import type { HonoEnv } from '../hono-types.js';
@@ -67,11 +67,16 @@ async function refuseUnlessApprover(c: Context<HonoEnv>, id: string): Promise<Re
 async function refuseApproval(c: Context<HonoEnv>, id: string): Promise<Response | null> {
   const refusal = await refuseUnlessApprover(c, id);
   if (refusal) return refusal;
-  if ((await getAnnouncement(getDb(), id, c.get('orgId')))?.createdBy === c.get('userId')) {
+  const announcement = await getAnnouncement(getDb(), id, c.get('orgId'));
+  if (announcement?.createdBy === c.get('userId') && !(await mayManage(c, announcement.spaceId))) {
     return c.json({ error: 'You cannot approve your own announcement. Ask someone else to.' }, 403);
   }
   const blocked = await readOnlyMessage(getDb(), c.get('orgId'));
   return blocked ? c.json({ error: blocked }, 402) : null;
+}
+
+function mayManage(c: Context<HonoEnv>, spaceId: string): Promise<boolean> {
+  return canManageSpace(getDb(), c.get('userId'), c.get('orgRole'), spaceId);
 }
 
 function mayOperate(c: Context<HonoEnv>, spaceId: string): Promise<boolean> {
@@ -288,11 +293,12 @@ announcementsRoute.post('/:id/submit', zValidator('json', submitSchemaFull), asy
   const announcement = await getAnnouncement(db, id, orgId);
   if (!announcement) return c.json({ error: 'Not found' }, 404);
   const space = await getSpace(db, announcement.spaceId, orgId);
+  const viaApproval = (space?.approvalMode ?? false) || body.forApproval === true;
   const allowed = space?.approvalMode
     ? await canDraftInSpace(db, c.get('userId'), c.get('orgRole'), announcement.spaceId)
     : await mayOperate(c, announcement.spaceId);
   if (!allowed) return c.json(NOT_OPERATOR, 403);
-  const blocked = space?.approvalMode ? null : await readOnlyMessage(db, orgId);
+  const blocked = viaApproval ? null : await readOnlyMessage(db, orgId);
   if (blocked) return c.json({ error: blocked }, 402);
 
   // Duplicate send guard — warn if same title was sent in the last 30 minutes
@@ -383,13 +389,7 @@ announcementsRoute.post('/:id/submit', zValidator('json', submitSchemaFull), asy
     if (body.urgent !== undefined) submitOpts.urgent = body.urgent;
     if (body.escalationTimeoutHours !== undefined) submitOpts.escalationTimeoutHours = body.escalationTimeoutHours;
     if (body.escalationAction !== undefined) submitOpts.escalationAction = body.escalationAction;
-    const result = await submitAnnouncement(
-      db,
-      id,
-      orgId,
-      (space?.approvalMode ?? false) || body.forApproval === true,
-      submitOpts,
-    );
+    const result = await submitAnnouncement(db, id, orgId, viaApproval, submitOpts);
     const userId = c.get('userId');
     await logActivity(db, {
       orgId,

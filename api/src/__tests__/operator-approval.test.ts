@@ -2,7 +2,7 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { getDb } from '../database.js';
-import { announcements, approvalVotes, auditLog, spaces } from '../db/index.js';
+import { announcements, approvalVotes, auditLog, spaces, variants } from '../db/index.js';
 import { signUpTestOrg, removeTestOrg, addTestMember, type TestOrg, type TestMember } from './helpers/test-org.js';
 
 vi.mock('../queues.js', () => ({
@@ -63,22 +63,38 @@ describe('approving', () => {
     expect(res.status).toBe(403);
   });
 
-  it('refuses anyone approving their own announcement, whatever their role', async () => {
-    for (const who of [members['operator']!, members['spaceadmin']!, org]) {
+  it('refuses an Operator approving their own announcement', async () => {
+    const id = await seed('pending_approval', members['operator']!.userId);
+    const res = await members['operator']!.call('POST', `/api/announcements/${id}/approve`);
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: 'You cannot approve your own announcement. Ask someone else to.' });
+  });
+
+  it('lets someone who can change the approval rules approve their own, so a small team is never stuck', async () => {
+    for (const who of [members['spaceadmin']!, org]) {
       const id = await seed('pending_approval', who.userId);
       const res = await who.call('POST', `/api/announcements/${id}/approve`);
-      expect(res.status).toBe(403);
-      expect(await res.json()).toEqual({ error: 'You cannot approve your own announcement. Ask someone else to.' });
+      expect(res.status).not.toBe(403);
     }
   });
 });
 
 describe('submitting for approval by choice', () => {
-  const submit = async (who: Pick<TestOrg, 'call'>, body: unknown) =>
-    who.call('POST', `/api/announcements/${await seed('draft', org.userId)}/submit`, body);
+  const submit = async (who: Pick<TestOrg, 'call'>, body: unknown) => {
+    const id = await seed('draft', org.userId);
+    await getDb()
+      .insert(variants)
+      .values({ announcementId: id, platform: 'slack', payload: { title: 't', text: 'x' } });
+    submittedId = id;
+    return who.call('POST', `/api/announcements/${id}/submit`, body);
+  };
+  let submittedId = '';
 
   it('lets an Operator choose it when approval is off, and refuses a Drafter, who submits only when approval is on', async () => {
-    expect((await submit(members['operator']!, { forApproval: true })).status).not.toBe(403);
+    const res = await submit(members['operator']!, { forApproval: true });
+    expect(res.status).toBe(200);
+    const row = await getDb().query.announcements.findFirst({ where: eq(announcements.id, submittedId) });
+    expect(row?.status).toBe('pending_approval');
     expect((await submit(members['drafter']!, { forApproval: true })).status).toBe(403);
     expect((await submit(members['drafter']!, {})).status).toBe(403);
   });
