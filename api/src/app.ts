@@ -82,6 +82,7 @@ import { analyticsRoute } from './routes/analytics.js';
 import { searchRoute } from './routes/search.js';
 import { campaignsRoute } from './routes/campaigns.js';
 import { rateLimit } from './middleware/rate-limit.js';
+import { blockTwoFactorOffWhenRequired } from './middleware/two-factor-guard.js';
 
 let _globalRpm = 120;
 let _authRpm = 10;
@@ -246,6 +247,8 @@ app.use(
 
 // SAML sign-in. Mounted before Better Auth's /api/auth/* catch-all, which would otherwise answer these paths first.
 app.route('/api/auth/saml', samlRoute);
+
+app.post('/api/auth/two-factor/disable', blockTwoFactorOffWhenRequired);
 
 // Better Auth — handles /api/auth/* (sign-in, sign-up, session, MFA, etc.)
 app.on(['GET', 'POST'], '/api/auth/*', (c) => {

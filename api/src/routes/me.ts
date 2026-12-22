@@ -3,6 +3,7 @@ import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { getDb } from '../database.js';
 import { getSpaceChosenAt, getUserOrgRole, getUserTourSeen, markTourSeen } from '../repositories/users.js';
+import { mfaSetupRequired } from '../repositories/two-factor.js';
 import { listSpacesForUser } from '../repositories/spaces.js';
 import { chooseSpace } from '../services/space-join-requests.js';
 import { orgContext } from '../middleware/org-context.js';
@@ -22,6 +23,7 @@ meRoute.get('/', async (c) => {
     orgRole: user?.orgRole ?? null,
     tourSeen: await getUserTourSeen(db, userId, orgId),
     spaceChosen: chosenAt !== null && hasSpace,
+    twoFactorSetupRequired: await mfaSetupRequired(db, userId, orgId),
   });
 });
 

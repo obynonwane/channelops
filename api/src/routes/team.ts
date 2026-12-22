@@ -17,6 +17,7 @@ import { getOrg } from '../repositories/orgs.js';
 import { getSpace } from '../repositories/spaces.js';
 import { getUserById, transferOrgOwnership } from '../repositories/users.js';
 import { cancelRemoval, previewRemoval, RemovalError, requestRemoval } from '../services/seat-removal.js';
+import { resetTwoFactor, TwoFactorResetError } from '../services/two-factor.js';
 import { sendInviteEmail } from '../services/invite-email.js';
 import { orgFromEmail } from '../lib/org-url.js';
 import type { HonoEnv } from '../hono-types.js';
@@ -245,5 +246,22 @@ teamRoute.delete('/members/:userId/removal', seatAdminsOnly, personParam, async 
     return c.json({ ok: true });
   } catch (err) {
     return removalFailure(c, err);
+  }
+});
+
+const resetAdminsOnly = requireOrgAdmin('Only an owner or an admin can reset two-factor sign-in.');
+
+// POST /api/team/members/:userId/two-factor/reset — for a member who lost their device
+teamRoute.post('/members/:userId/two-factor/reset', resetAdminsOnly, personParam, async (c) => {
+  try {
+    await resetTwoFactor(getDb(), {
+      orgId: c.get('orgId'),
+      actorId: c.get('userId'),
+      targetUserId: c.req.valid('param').userId,
+    });
+    return c.json({ ok: true });
+  } catch (err) {
+    if (err instanceof TwoFactorResetError) return c.json({ error: err.message }, err.status);
+    throw err;
   }
 });
