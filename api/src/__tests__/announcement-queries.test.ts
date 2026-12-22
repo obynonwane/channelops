@@ -237,6 +237,42 @@ describe('send guards', () => {
   });
 });
 
+describe('confirming one send guard', () => {
+  it('confirms each guard on its own: confirming the repeat title does not skip the volume check', async () => {
+    const db = getDb();
+    const [conn] = await db
+      .insert(platformConnections)
+      .values({ orgId, platform: 'telegram', name: 'bot' })
+      .returning({ id: platformConnections.id });
+    const [ch] = await db
+      .insert(channels)
+      .values({
+        orgId,
+        platformConnectionId: conn!.id,
+        platform: 'telegram',
+        externalId: `own-${Date.now()}`,
+        name: 'c',
+      })
+      .returning({ id: channels.id });
+    const title = `Own guard ${Date.now()}`;
+    const past = await insertAnnouncement({ title, status: 'sent' });
+    await db
+      .insert(deliveryLog)
+      .values({ announcementId: past, channelId: ch!.id, status: 'sent', sentAt: new Date() });
+    const id = await insertAnnouncement({ title });
+
+    expect(await (await call('POST', `/api/announcements/${id}/submit`, {})).json()).toMatchObject({
+      conflictId: past,
+    });
+    const afterRepeat = await call('POST', `/api/announcements/${id}/submit`, { confirm: ['duplicate'] });
+    expect(afterRepeat.status).toBe(409);
+    expect(await afterRepeat.json()).toMatchObject({ volumeAnomaly: true });
+    const both = await call('POST', `/api/announcements/${id}/submit`, { confirm: ['duplicate', 'volume'] });
+    expect(both.status).not.toBe(409);
+    await db.delete(deliveryLog).where(eq(deliveryLog.announcementId, past));
+  });
+});
+
 describe('acknowledgements', () => {
   async function partnerWithAck(name: string, status: 'pending' | 'acknowledged', announcementId: string) {
     const db = getDb();
