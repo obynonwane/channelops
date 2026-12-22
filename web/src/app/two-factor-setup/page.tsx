@@ -68,6 +68,7 @@ function PasswordStep({ onDone }: { onDone: (r: { secret: string; qr: string; co
         autoComplete="current-password"
         value={password}
         onChange={(e) => setPassword(e.target.value)}
+        className="input"
         style={inputStyle}
       />
       {error && <ErrorBanner message={error} />}
@@ -112,7 +113,7 @@ function ScanStep({ secret, qr, onDone }: { secret: string; qr: string; onDone: 
       <p style={{ ...helpStyle, textAlign: 'center' }}>
         Cannot scan it? Type this key into the app instead:
         <br />
-        <code style={{ fontSize: 14, letterSpacing: '0.05em' }}>{secret}</code>
+        <code style={{ fontSize: 14, letterSpacing: '0.05em', wordBreak: 'break-all' }}>{secret}</code>
       </p>
       <label htmlFor="tf-code" style={labelStyle}>
         Enter the 6-digit code
@@ -124,6 +125,7 @@ function ScanStep({ secret, qr, onDone }: { secret: string; qr: string; onDone: 
         maxLength={7}
         value={code}
         onChange={(e) => setCode(e.target.value)}
+        className="input"
         style={inputStyle}
       />
       {error && <ErrorBanner message={error} />}
