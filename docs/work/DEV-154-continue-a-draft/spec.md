@@ -1,6 +1,6 @@
 ---
 stage: spec
-status: draft            # draft | accepted | superseded
+status: accepted
 intent: ./intent.md
 author: Claude (for the owner)
 created: 2026-12-22
