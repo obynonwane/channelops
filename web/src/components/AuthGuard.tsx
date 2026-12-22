@@ -6,6 +6,12 @@ import { auth } from '../lib/api';
 
 const BASE = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
 
+function redirectFor(me: { spaceChosen?: boolean; twoFactorSetupRequired?: boolean }, pathname: string): string | null {
+  if (me.twoFactorSetupRequired) return pathname === '/two-factor-setup' ? null : '/two-factor-setup';
+  if (me.spaceChosen === false && pathname !== '/choose-space') return '/choose-space';
+  return null;
+}
+
 export function AuthGuard({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -42,8 +48,9 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
         try {
           if (!choiceChecked.current) {
             const me = await auth.me();
-            if (me.spaceChosen === false && pathname !== '/choose-space') {
-              router.replace('/choose-space');
+            const target = redirectFor(me, pathname);
+            if (target) {
+              router.replace(target);
               return;
             }
             choiceChecked.current = true;

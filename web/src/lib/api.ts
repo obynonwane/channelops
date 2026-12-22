@@ -65,16 +65,20 @@ export const auth = {
     }),
 
   signIn: (email: string, password: string) =>
-    req('/api/auth/sign-in/email', {
+    req<{ twoFactorRedirect?: boolean }>('/api/auth/sign-in/email', {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     }),
 
   signOut: () => req('/api/auth/sign-out', { method: 'POST' }),
 
-  session: () => req<{ user?: { id: string; name: string; email: string } }>('/api/auth/get-session'),
+  session: () =>
+    req<{ user?: { id: string; name: string; email: string; twoFactorEnabled?: boolean } }>('/api/auth/get-session'),
 
-  me: () => req<{ orgRole: string | null; tourSeen?: boolean; spaceChosen?: boolean }>('/api/me'),
+  me: () =>
+    req<{ orgRole: string | null; tourSeen?: boolean; spaceChosen?: boolean; twoFactorSetupRequired?: boolean }>(
+      '/api/me',
+    ),
 
   chooseSpace: (spaceId: string) =>
     req<{ ok: boolean }>('/api/me/space-choice', { method: 'POST', body: JSON.stringify({ spaceId }) }),
@@ -782,6 +786,9 @@ export type InviteDetails = {
 };
 
 export const team = {
+  resetTwoFactor: (userId: string) =>
+    req<{ ok: boolean }>(`/api/team/members/${userId}/two-factor/reset`, { method: 'POST' }),
+
   members: () => req<{ members: OrgMember[] }>('/api/team'),
 
   invites: () => req<{ invites: PendingInvite[] }>('/api/team/invites'),
@@ -851,6 +858,20 @@ export type ScimToken = {
   name: string;
   createdAt: string;
   lastUsedAt: string | null;
+};
+
+export const twoFactor = {
+  enable: (password: string) =>
+    req<{ totpURI: string; backupCodes: string[] }>('/api/auth/two-factor/enable', {
+      method: 'POST',
+      body: JSON.stringify({ password }),
+    }),
+
+  verify: (code: string) =>
+    req<{ status?: boolean }>('/api/auth/two-factor/verify-totp', { method: 'POST', body: JSON.stringify({ code }) }),
+
+  disable: (password: string) =>
+    req<{ status?: boolean }>('/api/auth/two-factor/disable', { method: 'POST', body: JSON.stringify({ password }) }),
 };
 
 export const security = {

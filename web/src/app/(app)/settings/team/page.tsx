@@ -1,5 +1,6 @@
 'use client';
 
+import { ResetTwoFactor } from '../../../../components/ResetTwoFactor';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { team, spaces, auth, type OrgMember, type PendingInvite, type Space } from '../../../../lib/api';
@@ -359,6 +360,8 @@ export default function TeamPage() {
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                 <Badge accent={m.orgRole === 'org_owner'}>{humanOrgRole(m.orgRole)}</Badge>
+                {(currentUserRole === 'org_owner' || (currentUserRole === 'org_admin' && m.orgRole !== 'org_owner')) &&
+                  m.id !== currentUserId && <ResetTwoFactor userId={m.id} name={m.name} />}
                 {(currentUserRole === 'org_owner' || currentUserRole === 'org_admin') &&
                   m.id !== currentUserId &&
                   m.orgRole !== 'org_owner' && (
