@@ -1,0 +1,49 @@
+import { z } from 'zod';
+
+export const PAGE_SIZE = 50;
+export const MAX_PAGE_SIZE = 100;
+export const MAX_SEARCH_LENGTH = 100;
+export const MAX_CURSOR_LENGTH = 4000;
+
+export const pageQuery = z.object({
+  limit: z.coerce.number().int().min(1).max(MAX_PAGE_SIZE).default(PAGE_SIZE),
+  cursor: z.string().max(MAX_CURSOR_LENGTH).optional(),
+});
+
+export const searchQuery = z.string().max(MAX_SEARCH_LENGTH).optional();
+
+/** The last row of a page: its sort value as the database wrote it, then its id. */
+export type PageCursor = { v: string; id: string };
+
+export const BAD_CURSOR_MESSAGE = 'That page is no longer available. Search again.';
+
+export function encodeCursor(cursor: PageCursor): string {
+  return Buffer.from(JSON.stringify(cursor)).toString('base64url');
+}
+
+export function decodeCursor(text: string): PageCursor | undefined {
+  try {
+    const parsed: unknown = JSON.parse(Buffer.from(text, 'base64url').toString('utf8'));
+    if (typeof parsed !== 'object' || parsed === null) return undefined;
+    const { v, id } = parsed as Record<string, unknown>;
+    return typeof v === 'string' && typeof id === 'string' ? { v, id } : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** A missing cursor is the first page; a cursor that cannot be read is `'bad'`. */
+export function cursorOf(text: string | undefined): PageCursor | undefined | 'bad' {
+  if (!text) return undefined;
+  return decodeCursor(text) ?? 'bad';
+}
+
+/** Rows read with `limit + 1`: the extra row only says there is another page. */
+export function pageOf<T extends { id: string }>(rows: T[], limit: number, sortValue: (row: T) => string) {
+  const items = rows.slice(0, limit);
+  const last = items[items.length - 1];
+  const nextCursor = rows.length > limit && last ? encodeCursor({ v: sortValue(last), id: last.id }) : null;
+  return { items, nextCursor };
+}
+
+export const escapeLike = (text: string) => text.replace(/[\\%_]/g, (ch) => `\\${ch}`);
