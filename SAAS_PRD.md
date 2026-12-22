@@ -7427,7 +7427,7 @@ How it behaves:
   the last 10 minutes, and only once; starting from the provider's own app tile is refused.
 - **Test connection** runs a sign-in at the provider that creates no account and no session, runs every check a real
   sign-in runs (including the verified email domain) and records when it passed. Changing the provider settings or the
-  email domain clears it. The Org Owner can turn on **SSO only** only after a test has passed.
+  email domain clears it and turns SSO only off. The Org Owner can turn on **SSO only** only after a test has passed.
 - **Certificate expiry** is shown on the page from 30 days before the latest saved certificate expires.
 - Signing out of ChannelOps ends the ChannelOps session only.
 - The reply address and identifier are built from `BETTER_AUTH_URL`, which must be the api's public https address.

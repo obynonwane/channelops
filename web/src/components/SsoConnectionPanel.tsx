@@ -42,7 +42,7 @@ function ExpiryNotice({ config }: { config: SsoConfig }) {
   if (expiry === 'fine' || !config.certificateExpiresAt) return null;
   const expired = expiry === 'expired';
   return (
-    <div role="alert" style={{ ...box, borderColor: '#FDE68A', background: 'rgba(253, 230, 138, 0.15)' }}>
+    <div role="alert" style={{ ...box, borderColor: 'var(--color-warning)', background: 'var(--color-warning-light)' }}>
       <p style={{ fontSize: 13, fontWeight: 600, margin: 0 }}>
         {`The certificate your provider signs with ${expired ? 'expired' : 'expires'} on ${dateOf(config.certificateExpiresAt)}.`}
       </p>
@@ -61,7 +61,7 @@ function ExpiryNotice({ config }: { config: SsoConfig }) {
 function TestResult({ result }: { result: 'tested' | 'failed' | null }) {
   if (result === 'tested') {
     return (
-      <p role="status" style={{ fontSize: 13, color: '#166534', margin: '8px 0 0' }}>
+      <p role="status" style={{ fontSize: 13, color: 'var(--color-success)', margin: '8px 0 0' }}>
         The test passed. Your provider and ChannelOps are connected.
       </p>
     );
@@ -84,6 +84,14 @@ function TestConnection({ config }: { config: SsoConfig }) {
 
   useEffect(() => {
     setResult(testResultFromAddress(window.location.search));
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('sso')) {
+      url.searchParams.delete('sso');
+      window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+    }
+    const restored = () => setStarting(false);
+    window.addEventListener('pageshow', restored);
+    return () => window.removeEventListener('pageshow', restored);
   }, []);
 
   async function runTest() {
@@ -119,7 +127,7 @@ function TestConnection({ config }: { config: SsoConfig }) {
       <p style={hint}>
         {config.testedAt
           ? `Last passed on ${dateOf(config.testedAt)}.`
-          : 'Not tested yet. Saving new provider details also clears the last test.'}
+          : 'Not tested yet. Saving new provider details also clears the last test and turns off SSO only.'}
       </p>
       {error && <p style={{ fontSize: 13, color: 'var(--color-error)', margin: '8px 0 0' }}>{error}</p>}
     </div>

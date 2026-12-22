@@ -7,6 +7,7 @@ const getUserOrgRole = vi.fn();
 const getOrg = vi.fn();
 const setSsoOnly = vi.fn();
 const startTestSignIn = vi.fn();
+const saveSsoConfig = vi.fn();
 
 vi.mock('../database.js', () => ({ getDb: () => ({}), getOwnerDb: () => ({}) }));
 vi.mock('../auth.js', () => ({ getAuth: () => ({}) }));
@@ -20,6 +21,7 @@ vi.mock('../middleware/org-context.js', () => ({
 vi.mock('../repositories/sso-configs.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getSsoConfig,
+  saveSsoConfig,
 }));
 vi.mock('../repositories/orgs.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -146,5 +148,36 @@ describe('PATCH /api/security/sso/sso-only', () => {
     getSsoConfig.mockResolvedValue({ ...base, idpCertificate: 'x', ssoTestedAt: null });
     expect((await call('PATCH', '/sso/sso-only', { ssoOnly: false })).status).toBe(200);
     expect(setSsoOnly).toHaveBeenCalledWith({}, 'org-1', false);
+  });
+});
+
+describe('POST /api/security/sso/test when the test cannot start', () => {
+  it('answers in plain words', async () => {
+    getSsoConfig.mockResolvedValue({ ...base, idpCertificate: 'x' });
+    startTestSignIn.mockRejectedValue(new Error('Could not start the test'));
+    const res = await call('POST', '/sso/test');
+    expect(res.status).toBe(502);
+    expect(((await res.json()) as { error: string }).error).toContain('Check your provider details');
+  });
+});
+
+describe('PUT /api/security/sso when SSO only is on', () => {
+  const change = { idpEntityId: 'e', idpSsoUrl: 'https://idp.example.com/sso', idpCertificate: 'cert' };
+
+  it('turns SSO only off, because the changed settings have not been tested, and says so', async () => {
+    getOrg.mockResolvedValue({ ssoOnly: true });
+    getSsoConfig.mockResolvedValue({ ...base, idpCertificate: 'cert' });
+    const res = await call('PUT', '/sso', change);
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { ssoOnlyTurnedOff: boolean }).ssoOnlyTurnedOff).toBe(true);
+    expect(setSsoOnly).toHaveBeenCalledWith({}, 'org-1', false);
+  });
+
+  it('leaves it alone when SSO only was already off', async () => {
+    getOrg.mockResolvedValue({ ssoOnly: false });
+    getSsoConfig.mockResolvedValue({ ...base, idpCertificate: 'cert' });
+    const res = await call('PUT', '/sso', change);
+    expect(((await res.json()) as { ssoOnlyTurnedOff: boolean }).ssoOnlyTurnedOff).toBe(false);
+    expect(setSsoOnly).not.toHaveBeenCalled();
   });
 });

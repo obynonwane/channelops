@@ -265,14 +265,19 @@ function SsoSection() {
       if (metadataUrl) body.idpMetadataUrl = metadataUrl;
       if (metadataXml) body.idpMetadataXml = metadataXml;
       if (emailDomain) body.emailDomain = emailDomain.toLowerCase().replace(/^@/, '');
-      await security.saveSso(body);
+      const saved = await security.saveSso(body);
       const updated = await security.getSso();
       setConfig(updated.config);
       setShowForm(false);
       setMetadataUrl('');
       setMetadataXml('');
       setEmailDomain('');
-      setSuccess('SAML SSO configuration saved.');
+      if (saved.ssoOnlyTurnedOff) setSsoOnly(false);
+      setSuccess(
+        saved.ssoOnlyTurnedOff
+          ? 'Saved. SSO only was turned off because the settings changed. Run Test connection, then turn it on again.'
+          : 'SAML SSO configuration saved.',
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save SSO config');
     } finally {

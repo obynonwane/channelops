@@ -877,7 +877,7 @@ export const security = {
     idpCertificate?: string;
     emailDomain?: string;
   }) =>
-    req<{ ok: boolean; domainVerification?: SsoDomainVerification }>('/api/security/sso', {
+    req<{ ok: boolean; ssoOnlyTurnedOff?: boolean; domainVerification?: SsoDomainVerification }>('/api/security/sso', {
       method: 'PUT',
       body: JSON.stringify(body),
     }),

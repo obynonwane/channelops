@@ -19,7 +19,7 @@ import { randomBytes } from 'crypto';
 import { getAuth } from '../auth.js';
 import { webAppUrl } from '../lib/web-url.js';
 import { createSamlClient, samlIdentifier, samlReplyUrl } from '../services/saml-client.js';
-import { validateReply } from '../services/saml-reply.js';
+import { isCompanyEmail, validateReply } from '../services/saml-reply.js';
 import { finishTestSignIn, isTestReply } from '../services/saml-test-connection.js';
 
 export const samlRoute = new Hono();
@@ -129,10 +129,7 @@ samlRoute.post('/callback/:orgId', async (c) => {
   if (!email) return c.redirect(`${APP_URL}/sign-in?error=saml_no_email`);
 
   // An organisation's identity provider may only sign in people at the email domain the organisation proved it owns.
-  const emailDomain = email.split('@').pop()?.toLowerCase();
-  if (!config.emailDomainVerified || !config.emailDomain || emailDomain !== config.emailDomain) {
-    return c.redirect(`${APP_URL}/sign-in?error=saml_domain_mismatch`);
-  }
+  if (!isCompanyEmail(config, email)) return c.redirect(`${APP_URL}/sign-in?error=saml_domain_mismatch`);
 
   // Find or create the user
   let existingBaUser = await findAuthUserByEmailAcrossOrgs(db, email);

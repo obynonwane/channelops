@@ -114,7 +114,11 @@ securityRoute.post('/sso/test', async (c) => {
   if (!config.emailDomainVerified) {
     return c.json({ error: 'Prove you own your email domain first, then run the test.' }, 400);
   }
-  return c.json({ url: await startTestSignIn(db, orgId, config, c.get('userId')) });
+  try {
+    return c.json({ url: await startTestSignIn(db, orgId, config, c.get('userId')) });
+  } catch {
+    return c.json({ error: 'Could not start the test. Check your provider details and try again.' }, 502);
+  }
 });
 
 // GET /api/security/sso/sp-metadata — the XML metadata to give to the IdP
@@ -212,9 +216,14 @@ securityRoute.put('/sso', zValidator('json', ssoConfigSchema), async (c) => {
     throw err;
   }
 
+  const org = await getOrg(db, orgId);
+  const ssoOnlyTurnedOff = !!org?.ssoOnly;
+  if (ssoOnlyTurnedOff) await setSsoOnly(db, orgId, false);
+
   const saved = await getSsoConfig(db, orgId);
   return c.json({
     ok: true,
+    ssoOnlyTurnedOff,
     ...(saved?.emailDomain && {
       domainVerification: domainVerification(orgId, saved.emailDomain, saved.emailDomainVerified),
     }),

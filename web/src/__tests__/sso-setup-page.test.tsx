@@ -137,6 +137,14 @@ describe('the SSO setup page', () => {
     expect(await screen.findByText(/The test did not pass/)).toBeTruthy();
   });
 
+  it('removes the result from the address once read, so a refresh does not repeat it', async () => {
+    getSso.mockResolvedValue({ config: config({ testedAt: '2026-12-20T10:00:00Z' }), serviceProvider });
+    window.history.pushState({}, '', '/settings/security?sso=failed&keep=1');
+    render(<SecurityPage />);
+    await screen.findByText(/The test did not pass/);
+    expect(window.location.search).toBe('?keep=1');
+  });
+
   it('asks for the email domain to be proven before a test can run', async () => {
     getSso.mockResolvedValue({ config: config({ emailDomainVerified: false }), serviceProvider });
     render(<SecurityPage />);
