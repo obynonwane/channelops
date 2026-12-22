@@ -242,6 +242,18 @@ describe('send guards', () => {
   });
 });
 
+describe('the volume warning floor', () => {
+  it('stays quiet below 10 deliveries in 24 hours, however low the 30-day average is', async () => {
+    const db = getDb();
+    const past = await insertAnnouncement({ title: `Floor past ${Date.now()}`, status: 'sent' });
+    await seedRecentDeliveries(past, 9);
+    const id = await insertAnnouncement({ title: `Floor now ${Date.now()}` });
+    const res = await call('POST', `/api/announcements/${id}/submit`, {});
+    expect(res.status).not.toBe(409);
+    await db.delete(deliveryLog).where(eq(deliveryLog.announcementId, past));
+  });
+});
+
 describe('confirming one send guard', () => {
   it('confirms each guard on its own: confirming the repeat title does not skip the volume check', async () => {
     const db = getDb();
