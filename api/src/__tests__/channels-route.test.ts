@@ -26,6 +26,7 @@ vi.mock('../repositories/channels.js', async (importOriginal) => ({
   getChannelsByOrg,
   getChannelsBySpace,
   assignChannelToSpace,
+  listChannelSpaceIds: async () => [],
 }));
 
 const db = {

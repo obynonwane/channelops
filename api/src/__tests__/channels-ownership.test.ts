@@ -29,6 +29,7 @@ vi.mock('../repositories/channels.js', async (importOriginal) => ({
   createChannelSpaceAssignment,
   getChannelSpaceAssignment,
   updateChannel,
+  listChannelSpaceIds: async () => [],
 }));
 vi.mock('../repositories/spaces.js', async (importOriginal) => ({ ...(await importOriginal<object>()), getSpace }));
 vi.mock('../repositories/partners.js', async (importOriginal) => ({ ...(await importOriginal<object>()), getPartner }));
