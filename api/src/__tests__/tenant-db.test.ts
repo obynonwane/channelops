@@ -105,7 +105,7 @@ describe('lookups across organisations with TENANT_RLS=on', () => {
     vi.stubEnv('TENANT_RLS', 'on');
     const domain = `claimed-${Date.now()}.example.com`;
     await getDb().update(orgs).set({ customDomain: domain, customDomainVerified: true }).where(eq(orgs.id, a.orgId));
-    await getDb().update(orgs).set({ plan: 'enterprise' }).where(eq(orgs.id, b.orgId));
+    await getDb().update(orgs).set({ plan: 'seat' }).where(eq(orgs.id, b.orgId));
     const res = await b.call('PATCH', '/api/branding', { customDomain: domain });
     expect(res.status).toBe(409);
     await getDb().update(orgs).set({ customDomain: null, customDomainVerified: false }).where(eq(orgs.id, a.orgId));

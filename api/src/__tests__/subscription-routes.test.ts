@@ -121,9 +121,9 @@ describe('the billing summary', () => {
 
   it('says which plan the organisation is on, so one billed outside the platform can be told apart', async () => {
     expect(await json<{ plan: string }>(await org.call('GET', '/api/subscription'))).toMatchObject({ plan: 'trial' });
-    await db.update(orgs).set({ plan: 'enterprise' }).where(eq(orgs.id, org.orgId));
+    await db.update(orgs).set({ plan: 'seat' }).where(eq(orgs.id, org.orgId));
     expect(await json<{ plan: string }>(await org.call('GET', '/api/subscription'))).toMatchObject({
-      plan: 'enterprise',
+      plan: 'seat',
     });
     await db.update(orgs).set({ plan: 'trial' }).where(eq(orgs.id, org.orgId));
   });

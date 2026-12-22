@@ -114,22 +114,6 @@ describe('features that used to need a higher plan work on a trial org', () => {
   });
 });
 
-describe('Enterprise features still need Enterprise', () => {
-  it('refuses a custom domain on a seat plan', async () => {
-    await setPlan('seat');
-    const res = await org.call('PATCH', '/api/branding', { customDomain: 'portal.no-plan-limits.test' });
-    expect(res.status).toBe(402);
-    const body = (await res.json()) as { error: string };
-    expect(body.error).toMatch(/Enterprise/);
-  });
-
-  it('allows a custom domain on Enterprise', async () => {
-    await setPlan('enterprise');
-    const res = await org.call('PATCH', '/api/branding', { customDomain: 'portal.no-plan-limits.test' });
-    expect(res.status).toBe(200);
-  });
-});
-
 describe('review fixes', () => {
   it('a seat org keeps the shared sender address in production', async () => {
     const { orgFromEmail } = await import('../lib/org-url.js');
