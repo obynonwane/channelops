@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import SendToPicker, { type SendTo } from '../components/SendToPicker';
 import type { Channel } from '../lib/api';
 
@@ -62,15 +62,16 @@ describe('SendToPicker', () => {
     expect(onChange).toHaveBeenCalledWith({ mode: 'channels', audienceIds: [], channelIds: [] });
   });
 
-  it('ticking a channel adds it', () => {
+  it('ticking a channel adds it', async () => {
     const onChange = setup({ mode: 'channels', audienceIds: [], channelIds: [] });
-    fireEvent.click(screen.getAllByRole('checkbox', { name: /beta/ })[0]!);
+    fireEvent.click((await screen.findAllByRole('checkbox', { name: /beta/ }))[0]!);
     expect(onChange).toHaveBeenCalledWith({ mode: 'channels', audienceIds: [], channelIds: ['c2'] });
   });
 
-  it('"One from each audience" picks one channel per audience, a channel in two audiences counting for both', () => {
+  it('"One from each audience" picks one channel per audience, a channel in two audiences counting for both', async () => {
     const onChange = setup({ mode: 'channels', audienceIds: [], channelIds: [] });
     fireEvent.click(screen.getByRole('button', { name: 'One from each audience' }));
+    await waitFor(() => expect(onChange).toHaveBeenCalled());
     const picked = (onChange.mock.calls[0]![0] as SendTo).channelIds;
     expect(picked).toEqual(['c2']);
   });
