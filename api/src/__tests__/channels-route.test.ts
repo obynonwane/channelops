@@ -17,14 +17,11 @@ const mockChannel = {
 
 const mockAssignment = { id: 'asgn-1', channelId: 'ch-1', spaceId: 'space-1', isPrimary: true, assignedBy: 'user-1' };
 
-const getChannelsByOrg = vi.fn();
-const getChannelsBySpace = vi.fn();
+const channelsPage = vi.fn();
 const assignChannelToSpace = vi.fn();
 
 vi.mock('../repositories/channels.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  getChannelsByOrg,
-  getChannelsBySpace,
   assignChannelToSpace,
   listChannelSpaceIds: async () => [],
 }));
@@ -49,10 +46,13 @@ const db = {
 };
 
 vi.mock('../database.js', () => ({ getDb: () => db }));
+vi.mock('../services/channel-list.js', () => ({ channelsPage, channelHealthOf: vi.fn() }));
 vi.mock('../lib/space-access.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   canManageSpace: async () => true,
   canOperateSpace: async () => true,
+  resolveSpaceScope: async (_db: unknown, _caller: unknown, spaceId?: string) =>
+    spaceId === 'hidden' ? undefined : spaceId ? { spaceIds: [spaceId] } : null,
 }));
 vi.mock('../middleware/org-context.js', () => ({
   orgContext: vi.fn(async (c: { set: (k: string, v: string) => void }, next: () => Promise<void>) => {
@@ -76,21 +76,39 @@ async function buildApp() {
 describe('GET /api/channels', () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it('returns all org channels when no spaceId filter', async () => {
-    getChannelsByOrg.mockResolvedValueOnce([mockChannel]);
+  it('reads a page of the whole organisation when no spaceId is given', async () => {
+    channelsPage.mockResolvedValueOnce({ channels: [mockChannel], nextCursor: null, total: 1 });
     const app = await buildApp();
     const res = await app.request('/api/channels');
     expect(res.status).toBe(200);
-    const body = (await res.json()) as { channels: (typeof mockChannel)[] };
+    const body = (await res.json()) as { channels: (typeof mockChannel)[]; total: number };
     expect(body.channels).toHaveLength(1);
-    expect(getChannelsByOrg).toHaveBeenCalledWith(expect.anything(), 'org-1');
+    expect(body.total).toBe(1);
+    expect(channelsPage).toHaveBeenCalledWith(
+      expect.anything(),
+      'org-1',
+      { scope: null },
+      expect.objectContaining({ limit: 50 }),
+    );
   });
 
-  it('filters by spaceId when provided', async () => {
-    getChannelsBySpace.mockResolvedValueOnce([mockChannel]);
+  it('reads the channels of one Space, with the filters, when spaceId is given', async () => {
+    channelsPage.mockResolvedValueOnce({ channels: [], nextCursor: null, total: 0 });
     const app = await buildApp();
-    await app.request('/api/channels?spaceId=space-1');
-    expect(getChannelsBySpace).toHaveBeenCalledWith(expect.anything(), 'space-1', 'org-1');
+    await app.request('/api/channels?spaceId=space-1&q=ops&platform=slack&status=connected&limit=10');
+    expect(channelsPage).toHaveBeenCalledWith(
+      expect.anything(),
+      'org-1',
+      { scope: { spaceIds: ['space-1'] }, q: 'ops', platform: 'slack', status: 'connected' },
+      { limit: 10, cursor: undefined, spaceId: 'space-1' },
+    );
+  });
+
+  it('answers not found for a Space the caller cannot see, and 400 for a cursor it cannot read', async () => {
+    const app = await buildApp();
+    expect((await app.request('/api/channels?spaceId=hidden')).status).toBe(404);
+    channelsPage.mockResolvedValueOnce('bad_cursor');
+    expect((await app.request('/api/channels?cursor=x')).status).toBe(400);
   });
 });
 

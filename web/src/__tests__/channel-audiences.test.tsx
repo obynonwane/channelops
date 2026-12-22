@@ -14,7 +14,6 @@ vi.mock('../lib/api', () => ({
 }));
 
 import ChannelAudiences from '../components/ChannelAudiences';
-import { filterByAudience } from '../lib/audience-filter';
 
 const existing = [
   { id: 'a1', name: 'Validators', channelCount: 2 },
@@ -67,28 +66,5 @@ describe('ChannelAudiences', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save audiences' }));
     expect(await screen.findByText('We could not save the audiences. Please try again.')).toBeInTheDocument();
     expect(onChanged).not.toHaveBeenCalled();
-  });
-});
-
-describe('filterByAudience', () => {
-  const rows = [
-    { id: 'c1', audiences: [{ id: 'a1', name: 'Validators' }] },
-    {
-      id: 'c2',
-      audiences: [
-        { id: 'a2', name: 'Exchanges' },
-        { id: 'a1', name: 'Validators' },
-      ],
-    },
-    { id: 'c3', audiences: [] },
-  ];
-
-  it('keeps every channel when no audience is chosen', () => {
-    expect(filterByAudience(rows, '')).toHaveLength(3);
-  });
-
-  it('keeps the channels in the chosen audience', () => {
-    expect(filterByAudience(rows, 'a1').map((r) => r.id)).toEqual(['c1', 'c2']);
-    expect(filterByAudience(rows, 'a2').map((r) => r.id)).toEqual(['c2']);
   });
 });

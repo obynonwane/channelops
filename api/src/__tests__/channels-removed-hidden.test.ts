@@ -3,10 +3,10 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { getDb } from '../database.js';
 import { channels, platformConnections } from '../db/index.js';
+import { listChannelsPage } from '../repositories/channel-list.js';
 import {
   countChannelsByEnv,
   countOrgChannelsAmong,
-  getChannelsByOrg,
   listChannelExternalIdsOfConnection,
   listChannelSummariesByConnection,
   listLiveChannelExternalIds,
@@ -51,7 +51,9 @@ afterAll(() => removeTestOrg(org));
 describe('a removed channel', () => {
   it('is left out of the organisation list, the card, the counts and the picker', async () => {
     const db = getDb();
-    expect((await getChannelsByOrg(db, org.orgId)).map((c) => c.id)).toEqual([keptId]);
+    expect((await listChannelsPage(db, org.orgId, { scope: null }, { limit: 50 })).rows.map((c) => c.id)).toEqual([
+      keptId,
+    ]);
     expect((await listChannelSummariesByConnection(db, org.orgId, connectionId)).map((c) => c.id)).toEqual([keptId]);
     expect(await countChannelsByEnv(db, org.orgId, 'live')).toBe(1);
     expect(await listChannelExternalIdsOfConnection(db, org.orgId, connectionId)).toEqual(['kept']);
@@ -80,7 +82,7 @@ describe('a removed channel', () => {
       { audienceIds: [await testAudienceId(org.orgId)] },
     );
     expect(same.id).toBe(removedId);
-    expect((await getChannelsByOrg(db, org.orgId)).length).toBe(1);
+    expect((await listChannelsPage(db, org.orgId, { scope: null }, { limit: 50 })).rows.length).toBe(1);
   });
 
   it('comes back, with the same id, when it is added again', async () => {
@@ -92,6 +94,6 @@ describe('a removed channel', () => {
     );
     expect(back.id).toBe(removedId);
     expect(back.removedAt).toBeNull();
-    expect((await getChannelsByOrg(db, org.orgId)).length).toBe(2);
+    expect((await listChannelsPage(db, org.orgId, { scope: null }, { limit: 50 })).rows.length).toBe(2);
   });
 });
