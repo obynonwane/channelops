@@ -1,6 +1,7 @@
 /** Repository list functions that may return rows with no `limit`, with the reason. See ADR 0030. */
 export const UNBOUNDED_LIST_REASONS: Record<string, readonly string[]> = {
-  'Converted to paged reads in DEV-156 PR 2 (channels)': ['getChannelsByOrg', 'getChannelsBySpace'],
+  'Needed whole by the send and recipient paths, which must reach every channel of a Space; the Channels page reads pages through listChannelsPage':
+    ['getChannelsBySpace'],
   'Converted to paged reads in DEV-156 PR 3 (partners and segments)': [
     'listAllPartners',
     'listPartnersWithChannelCount',
