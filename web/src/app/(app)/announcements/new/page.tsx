@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { mayChooseApproval, submitOptions } from '../../../../lib/submit-options';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -127,22 +128,6 @@ function levenshtein(a: string, b: string): number {
     }
   }
   return dp[m]?.[n] ?? 0;
-}
-
-function submitOptions({
-  sendAt,
-  force,
-  forApproval,
-}: {
-  sendAt: string;
-  force: boolean;
-  forApproval: boolean;
-}): Parameters<typeof announcements.submit>[1] {
-  return {
-    ...(sendAt !== '' ? { sendAt: new Date(sendAt).toISOString() } : {}),
-    ...(force ? { force: true } : {}),
-    ...(forApproval ? { forApproval: true } : {}),
-  };
 }
 
 export default function NewAnnouncementPage() {
@@ -423,9 +408,10 @@ export default function NewAnnouncementPage() {
   const hasPaidChannels = whatsappChannelCount > 0 || smsChannelCount > 0;
 
   const chosenSpace = spaceList.find((x) => x.id === spaceId);
-  const mayChooseApproval = chosenSpace?.myRole === 'space_operator' && !chosenSpace.approvalMode;
+  const viaApprovalRef = useRef(false);
 
-  async function handleSendClick() {
+  async function handleSendClick(forApproval = false) {
+    viaApprovalRef.current = forApproval;
     const isDupe = await checkDuplicate();
     if (isDupe) return;
     if (hasPaidChannels && sendAt === '') {
@@ -471,7 +457,7 @@ export default function NewAnnouncementPage() {
     }
   }
 
-  async function handleSend(force = false, forApproval = false) {
+  async function handleSend(force = false, forApproval = viaApprovalRef.current) {
     setLoading(true);
     setError('');
     setVolumeWarning(null);
@@ -2924,9 +2910,9 @@ export default function NewAnnouncementPage() {
               {loading ? 'Sending…' : sendAt ? `Schedule send` : 'Send now'}
             </button>
           )}
-          {mayChooseApproval && (
+          {mayChooseApproval(chosenSpace) && (
             <button
-              onClick={() => void handleSend(false, true)}
+              onClick={() => void handleSendClick(true)}
               disabled={loading}
               style={{
                 width: '100%',
