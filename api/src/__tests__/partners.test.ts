@@ -39,6 +39,8 @@ const db = {
   delete: vi.fn().mockReturnThis(),
 };
 
+const partnersPage = vi.fn();
+vi.mock('../services/partner-list.js', () => ({ partnersPage: (...args: unknown[]) => partnersPage(...args) }));
 vi.mock('../database.js', () => ({ getDb: () => db }));
 vi.mock('../middleware/org-context.js', () => ({
   orgContext: vi.fn(async (c: { set: (k: string, v: string) => void }, next: () => Promise<void>) => {
@@ -78,17 +80,21 @@ describe('GET /api/partners', () => {
 
   it('returns partners filtered by spaceId', async () => {
     db.query.spaces.findFirst.mockResolvedValueOnce(mockSpace);
-    db.orderBy.mockResolvedValueOnce([
-      {
-        id: mockPartner.id,
-        name: mockPartner.name,
-        meta: mockPartner.meta,
-        createdAt: mockPartner.createdAt,
-        engagementStatus: mockPartner.engagementStatus,
-        lastContactedAt: null,
-        channelCount: 2,
-      },
-    ]);
+    partnersPage.mockResolvedValueOnce({
+      items: [
+        {
+          id: mockPartner.id,
+          name: mockPartner.name,
+          meta: mockPartner.meta,
+          createdAt: mockPartner.createdAt,
+          engagementStatus: mockPartner.engagementStatus,
+          lastContactedAt: null,
+          channelCount: 2,
+        },
+      ],
+      nextCursor: null,
+      total: 1,
+    });
     const app = await buildApp();
     const res = await app.request(`/api/partners?spaceId=${mockSpace.id}`);
     expect(res.status).toBe(200);
@@ -99,7 +105,7 @@ describe('GET /api/partners', () => {
 
   it('returns 500 when db throws', async () => {
     db.query.spaces.findFirst.mockResolvedValueOnce(mockSpace);
-    db.orderBy.mockRejectedValueOnce(new Error('db failure'));
+    partnersPage.mockRejectedValueOnce(new Error('db failure'));
     const app = await buildApp();
     const res = await app.request(`/api/partners?spaceId=${mockSpace.id}`);
     expect(res.status).toBe(500);
