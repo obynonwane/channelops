@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { security, type SsoConfig, type ScimToken } from '../../../../lib/api';
+import { SsoConnectionPanel } from '../../../../components/SsoConnectionPanel';
 
 // ─── Section wrapper ─────────────────────────────────────────────────────────
 
@@ -210,6 +211,7 @@ function BackupCodesSection() {
 
 function SsoSection() {
   const [config, setConfig] = useState<SsoConfig | null>(null);
+  const [serviceProvider, setServiceProvider] = useState<{ replyUrl: string; identifier: string } | null>(null);
   const [ssoOnly, setSsoOnly] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -228,6 +230,7 @@ function SsoSection() {
     Promise.all([security.getSso(), security.getMfaEnforcement()])
       .then(([ssoData, mfaData]) => {
         setConfig(ssoData.config);
+        setServiceProvider(ssoData.serviceProvider);
         setSsoOnly(mfaData.ssoOnly);
       })
       .catch(() => setError('Failed to load SSO settings'))
@@ -420,6 +423,8 @@ function SsoSection() {
             </div>
           )}
 
+          <SsoConnectionPanel serviceProvider={serviceProvider} config={config} />
+
           {showForm && (
             <div
               style={{
@@ -537,14 +542,20 @@ function SsoSection() {
             <div style={{ paddingTop: 8, borderTop: '1px solid var(--color-border)' }}>
               <p style={{ fontSize: 13, fontWeight: 500, marginBottom: 4 }}>SSO-only mode</p>
               <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', marginBottom: 10 }}>
-                Disable email/password sign-in. All members must use SAML SSO.
+                Turn off email and password sign-in. Everyone must then sign in through your identity provider.
               </p>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <Toggle checked={ssoOnly} onChange={toggleSsoOnly} />
+                <Toggle checked={ssoOnly} onChange={toggleSsoOnly} disabled={!ssoOnly && !config.testedAt} />
                 <span style={{ fontSize: 13 }}>
                   {ssoOnly ? 'SSO-only is enabled' : 'Email/password sign-in is allowed'}
                 </span>
               </div>
+              {!ssoOnly && !config.testedAt && (
+                <p style={{ fontSize: 12, color: 'var(--color-text-secondary)', marginTop: 6 }}>
+                  Turn on only after a test sign-in has passed, so you cannot lock everyone out. Run Test connection
+                  above first.
+                </p>
+              )}
             </div>
           )}
         </div>
