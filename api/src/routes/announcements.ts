@@ -67,6 +67,9 @@ async function refuseUnlessApprover(c: Context<HonoEnv>, id: string): Promise<Re
 async function refuseApproval(c: Context<HonoEnv>, id: string): Promise<Response | null> {
   const refusal = await refuseUnlessApprover(c, id);
   if (refusal) return refusal;
+  if ((await getAnnouncement(getDb(), id, c.get('orgId')))?.createdBy === c.get('userId')) {
+    return c.json({ error: 'You cannot approve your own announcement. Ask someone else to.' }, 403);
+  }
   const blocked = await readOnlyMessage(getDb(), c.get('orgId'));
   return blocked ? c.json({ error: blocked }, 402) : null;
 }
@@ -413,9 +416,6 @@ announcementsRoute.post('/:id/approve', async (c) => {
 
   const refusal = await refuseApproval(c, id);
   if (refusal) return refusal;
-  if ((await getAnnouncement(db, id, orgId))?.createdBy === userId) {
-    return c.json({ error: 'You cannot approve your own announcement. Ask someone else to.' }, 403);
-  }
 
   try {
     const result = await castApprovalVote(db, id, orgId, { approverId: userId, vote: 'approved' });
