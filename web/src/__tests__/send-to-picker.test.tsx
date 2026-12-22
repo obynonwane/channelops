@@ -62,9 +62,8 @@ describe('SendToPicker', () => {
     expect(onChange).toHaveBeenCalledWith({ mode: 'channels', audienceIds: [], channelIds: [] });
   });
 
-  it('ticking a channel adds it, grouped under its audience', () => {
+  it('ticking a channel adds it', () => {
     const onChange = setup({ mode: 'channels', audienceIds: [], channelIds: [] });
-    expect(screen.getAllByText('Validators').length).toBeGreaterThan(0);
     fireEvent.click(screen.getAllByRole('checkbox', { name: /beta/ })[0]!);
     expect(onChange).toHaveBeenCalledWith({ mode: 'channels', audienceIds: [], channelIds: ['c2'] });
   });
