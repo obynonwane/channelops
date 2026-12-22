@@ -7709,7 +7709,7 @@ CREATE INDEX audit_log_actor_idx ON audit_log (actor_id, created_at DESC);
 - [ ] White-label (custom domain)
 - [ ] Pre-built status page connectors (Datadog, New Relic)
 - [ ] Discord as inbound message source
-- [ ] MFA enforcement for all org members (organisation setting; not enforced in code yet, issue #482)
+- [x] MFA enforcement for all org members (organisation setting; members who sign in with a password must set up two-factor before they can use the app; sign-ins through Google or SAML follow that provider's own rules)
 - [ ] **MCP Server (§43.2):**
       - ChannelOps as an MCP server endpoint
       - Tools: create_announcement, send_announcement, get_delivery_status,
@@ -7788,7 +7788,7 @@ CREATE INDEX audit_log_actor_idx ON audit_log (actor_id, created_at DESC);
 | 49  | Audit log deferred to Phase 4                                | Not treated as day-1 need                                    | Basic audit log in Phase 1                                   |
 | 50  | Feature banners become nagging                               | No dismissal limits                                          | Dismissible, 7-day cooldown, one active at a time            |
 | 51  | No support for setup questions                               | Self-serve only at $99-$799                                  | Intercom in-app chat for paid plans                          |
-| 52  | Account compromise sends to all partner channels             | No MFA                                                       | TOTP MFA for Owner; enforcement for all members is an organisation setting (not enforced in code yet, issue #482) |
+| 52  | Account compromise sends to all partner channels             | No MFA                                                       | TOTP MFA for Owner; enforcement for all members is an organisation setting that blocks a password member until they set it up |
 | 53  | Non-tech user doesn't know what a "bot token" is             | Technical term shown in UI                                   | Never surface "token" in non-admin flows; IT request flow handles Mattermost/Rocket.Chat entirely |
 | 54  | DNS record setup (SPF/DKIM) is foreign to non-developers     | Requires DNS knowledge                                       | "Send setup to IT" button generates complete email with every record pre-filled; IT doesn't need a ChannelOps account |
 | 55  | "How do I add my partners' emails/phone numbers?" — no answer visible | Recipient import is undocumented in UI                       | CSV template downloadable from every list; manual entry + CRM sync clearly surfaced at list creation |
@@ -8697,7 +8697,7 @@ have a working product. Settings only need touching when a default is not right.
 | Approval escalation — backup approver          | None                   | ✓    | Owner/Admin |
 | Approval escalation — auto-approve after timer | Off                    | ✓    | Owner/Admin |
 | Urgent flag bypasses approval wait             | On                     | ✓    | Owner/Admin |
-| MFA enforcement for all org members (not built yet, #482) | Off                    | —    | Owner       |
+| MFA enforcement for all org members (password sign-ins) | Off                    | —    | Owner       |
 | Sandbox channel name                           | `#org-comms-test`      | ✓    | Owner/Admin |
 | **Emergency stop — pause all outgoing sends**  | Off                    | ✓    | Owner/Admin |
 | **Pause all reminders (global)**               | Off                    | ✓    | Owner/Admin |
@@ -8750,7 +8750,7 @@ composing a message and sending it to the wrong Space's channels.
 | SSO configuration (Google, Microsoft OAuth)          | Off     | ✓    | Owner                       |
 | SAML 2.0 configuration (Okta, Azure AD, etc.)        | Off     | ✓    | Owner                       |
 | SCIM provisioning (auto-create / deactivate via IdP) | Off     | ✓    | Owner                       |
-| MFA enforcement for all org members (not built yet, #482) | Off     | —    | Owner                       |
+| MFA enforcement for all org members (password sign-ins) | Off     | —    | Owner                       |
 
 ---
 
@@ -9467,7 +9467,7 @@ This section defines what ChannelOps commits to and on what timeline.
 
 | Control                | Detail                                                       |
 | ---------------------- | ------------------------------------------------------------ |
-| MFA                    | TOTP-based MFA available for all users. MFA enforcement for all org members is an organisation setting (not enforced in code yet, issue #482) |
+| MFA                    | TOTP-based MFA available for all users. MFA enforcement for all org members is an organisation setting: a password member is blocked until they set it up |
 | Session management     | JWT tokens. Short-lived (1h) with refresh. Revoked on password change or suspicious activity |
 | Brute force protection | Rate limiting on auth endpoints; account lockout after 10 failed attempts |
 | SSO                    | SAML 2.0 (Okta, Entra, Google Workspace and others), for every customer. Replies must answer a sign-in ChannelOps started, are accepted once, and must be signed by a certificate saved from the provider's metadata |
@@ -9574,7 +9574,7 @@ the most common questions are:
 | Do you perform pen testing?                    | Annual. Reports available under NDA                          |
 | What is your SLA for critical security issues? | Acknowledged within 24h; fix timeline based on severity      |
 | Do you support SSO?                            | Yes — SAML / Okta / Azure AD on every plan                   |
-| Do you support MFA?                            | Yes — TOTP for all users; enforcement is an org setting (issue #482) |
+| Do you support MFA?                            | Yes — TOTP for all users; enforcement is an organisation setting for password sign-ins |
 | Do you have an audit log?                      | Yes — all actions logged; retained 2 years                        |
 
 ---
