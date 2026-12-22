@@ -50,10 +50,10 @@ const PLAN_COLORS: Record<string, string> = {
   pro: '#8b5cf6',
   growth: '#10b981',
   scale: '#f59e0b',
-  enterprise: '#C84000',
 };
 
-const PLAN_ORDER = ['trial', 'seat', 'starter', 'pro', 'growth', 'scale', 'enterprise'];
+const PLAN_ORDER = ['trial', 'seat'];
+const planRank = (plan: string) => (PLAN_ORDER.includes(plan) ? PLAN_ORDER.indexOf(plan) : PLAN_ORDER.length);
 
 function StatCard({
   label,
@@ -132,7 +132,7 @@ export default function AnalyticsPage() {
       </div>
     );
 
-  const sortedPlans = [...data.orgs.byPlan].sort((a, b) => PLAN_ORDER.indexOf(a.plan) - PLAN_ORDER.indexOf(b.plan));
+  const sortedPlans = [...data.orgs.byPlan].sort((a, b) => planRank(a.plan) - planRank(b.plan));
 
   const maxCount = Math.max(...sortedPlans.map((p) => p.count), 1);
 

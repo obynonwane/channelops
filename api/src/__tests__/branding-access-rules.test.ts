@@ -16,7 +16,6 @@ vi.mock('../middleware/org-context.js', () => ({
     await next();
   },
 }));
-vi.mock('../services/plan-access.js', () => ({ requireEnterprise: vi.fn() }));
 vi.mock('node:dns/promises', () => ({ resolveTxt: vi.fn().mockResolvedValue([]) }));
 
 const { brandingRoute } = await import('../routes/branding.js');

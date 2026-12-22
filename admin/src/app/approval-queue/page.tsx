@@ -20,7 +20,6 @@ type ApprovalItem = {
 const ACTION_LABELS: Record<string, string> = {
   org_delete: 'Org deletion',
   large_credit: 'Large credit',
-  enterprise_override: 'Enterprise feature override',
   plan_downgrade: 'Plan downgrade',
 };
 

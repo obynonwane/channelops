@@ -230,24 +230,6 @@ describe('payments that arrive by webhook', () => {
     expect(await db.query.subscriptions.findFirst({ where: eq(subscriptions.orgId, org.orgId) })).toBeDefined();
   });
 
-  it('keeps an Enterprise organisation on its plan when it pays', async () => {
-    await db.update(orgs).set({ plan: 'enterprise' }).where(eq(orgs.id, org.orgId));
-    await db.delete(subscriptions).where(eq(subscriptions.orgId, org.orgId));
-    const invoice = await openSignup();
-    provider.recordPaid(invoice.reference, invoice.amountCents, 'pay_ent');
-    await post([
-      {
-        type: 'payment_succeeded',
-        eventId: 'ev-ent',
-        reference: invoice.reference,
-        providerPaymentId: 'pay_ent',
-        amountCents: invoice.amountCents,
-      },
-    ]);
-    expect((await db.query.orgs.findFirst({ where: eq(orgs.id, org.orgId) }))?.plan).toBe('enterprise');
-    await db.update(orgs).set({ plan: 'trial' }).where(eq(orgs.id, org.orgId));
-  });
-
   it('marks a fully refunded invoice refunded', async () => {
     await db.delete(subscriptions).where(eq(subscriptions.orgId, org.orgId));
     const invoice = await openSignup();

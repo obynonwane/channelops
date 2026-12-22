@@ -587,7 +587,7 @@ adminRoute.get('/orgs/:id', async (c) => {
 //   limit overrides, emergency stop, suspension → super admin only
 
 const orgPatchSchema = z.object({
-  plan: z.enum(['trial', 'seat', 'enterprise']).optional(),
+  plan: z.enum(['trial', 'seat']).optional(),
   planOverrideChannels: z.number().int().nullable().optional(),
   planOverrideSeats: z.number().int().nullable().optional(),
   planOverrideSpaces: z.number().int().nullable().optional(),

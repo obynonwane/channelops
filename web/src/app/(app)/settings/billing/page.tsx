@@ -161,7 +161,6 @@ function Plan({ summary }: { summary: BillingSummary }) {
 }
 
 function canStartSubscription(summary: BillingSummary): boolean {
-  if (summary.plan === 'enterprise' && !summary.subscription) return false;
   if (summary.state === 'trial' || summary.state === 'canceled') return true;
   return summary.state === 'read_only' && summary.subscription?.status !== 'active';
 }
@@ -188,9 +187,6 @@ function Choices({
 }
 
 function Subscribe({ summary, pricing, busy, onStart }: SubscribeProps) {
-  if (summary.plan === 'enterprise' && !summary.subscription) {
-    return <div style={card}>Your plan is managed by ChannelOps. Contact us for anything about billing.</div>;
-  }
   if (!canStartSubscription(summary)) return null;
   if (!summary.canPay) return <div style={card}>Payments are not open yet. Please ask ChannelOps support.</div>;
   const seats = Math.max(1, summary.seats);

@@ -75,10 +75,9 @@ const PLAN_BADGES: Record<string, { bg: string; label: string }> = {
   pro: { bg: '#8b5cf6', label: 'Pro' },
   growth: { bg: '#10b981', label: 'Growth' },
   scale: { bg: '#f59e0b', label: 'Scale' },
-  enterprise: { bg: '#C84000', label: 'Enterprise' },
 };
 
-const ASSIGNABLE_PLANS = ['trial', 'seat', 'enterprise'];
+const ASSIGNABLE_PLANS = ['trial', 'seat'];
 
 const PAUSE_TYPES = [
   { value: 'whatsapp_pending', label: 'WhatsApp approval pending' },

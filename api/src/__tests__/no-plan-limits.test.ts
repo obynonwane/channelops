@@ -14,8 +14,6 @@ import { removeTestOrg, signUpTestOrg, type TestOrg } from './helpers/test-org.j
 const db = getDb();
 let org: TestOrg;
 
-const setPlan = (plan: string) => db.update(orgs).set({ plan }).where(eq(orgs.id, org.orgId));
-
 beforeAll(async () => {
   org = await signUpTestOrg('no-plan-limits');
   // An old trial org with every old cap set to one: nothing may refuse it any more.
@@ -114,22 +112,6 @@ describe('features that used to need a higher plan work on a trial org', () => {
   });
 });
 
-describe('Enterprise features still need Enterprise', () => {
-  it('refuses a custom domain on a seat plan', async () => {
-    await setPlan('seat');
-    const res = await org.call('PATCH', '/api/branding', { customDomain: 'portal.no-plan-limits.test' });
-    expect(res.status).toBe(402);
-    const body = (await res.json()) as { error: string };
-    expect(body.error).toMatch(/Enterprise/);
-  });
-
-  it('allows a custom domain on Enterprise', async () => {
-    await setPlan('enterprise');
-    const res = await org.call('PATCH', '/api/branding', { customDomain: 'portal.no-plan-limits.test' });
-    expect(res.status).toBe(200);
-  });
-});
-
 describe('review fixes', () => {
   it('a seat org keeps the shared sender address in production', async () => {
     const { orgFromEmail } = await import('../lib/org-url.js');
@@ -138,14 +120,5 @@ describe('review fixes', () => {
     const org = { slug: 'acme', plan: 'seat', emailDomain: null, emailDomainVerified: false };
     expect(orgFromEmail(org)).toBe('noreply@shared.test');
     vi.unstubAllEnvs();
-  });
-});
-
-describe('plan messages name no old tier', () => {
-  it.each(['Starter', 'Pro plan', 'Growth', 'Scale'])('a refusal never says %s', async (tier) => {
-    await setPlan('seat');
-    const res = await org.call('PATCH', '/api/branding', { customDomain: 'portal.no-plan-limits.test' });
-    const body = (await res.json()) as { error: string };
-    expect(body.error).not.toContain(tier);
   });
 });

@@ -99,6 +99,12 @@ describe('organisations', () => {
     expect(planChange).toMatchObject({ beforeState: { plan: 'trial' }, reason: 'upgrade' });
   });
 
+  it('offers only the trial and seat plans', async () => {
+    const org = await makeOrg('only-seats');
+    expect((await asSuper('PATCH', `/admin/orgs/${org.id}`, { plan: 'enterprise' })).status).toBe(400);
+    expect((await asSuper('PATCH', `/admin/orgs/${org.id}`, { plan: 'trial' })).status).toBe(200);
+  });
+
   it('suspends with a reason, refuses a second suspension, and lifts it', async () => {
     const org = await makeOrg('suspend');
     expect((await asSupport('POST', `/admin/orgs/${org.id}/suspend`, { reason: 'abuse' })).status).toBe(403);

@@ -14,7 +14,6 @@ import {
   updateOrgBranding,
 } from '../repositories/orgs.js';
 import { orgContext } from '../middleware/org-context.js';
-import { requireEnterprise } from '../services/plan-access.js';
 import { requireBrandingEditAccess, requireOrgAdmin, requireOrgOwner } from '../middleware/space-access.js';
 import type { HonoEnv } from '../hono-types.js';
 
@@ -78,12 +77,6 @@ brandingRoute.patch('/', requireBrandingEditAccess, zValidator('json', patchSche
 
   const updates: Record<string, string | boolean | Date | null> = nameLogoAndSenderUpdates(body);
   if (body.customDomain !== undefined) {
-    // Custom domain is Enterprise-only
-    try {
-      await requireEnterprise(db, orgId, 'custom_domain');
-    } catch (err) {
-      return c.json({ error: err instanceof Error ? err.message : 'Plan limit exceeded' }, 402);
-    }
     if (body.customDomain && (await domainClaimedByAnother(orgId, body.customDomain))) {
       return c.json({ error: 'That domain is already used by another organisation' }, 409);
     }

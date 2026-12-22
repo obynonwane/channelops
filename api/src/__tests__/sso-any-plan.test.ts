@@ -24,10 +24,6 @@ vi.mock('../repositories/users.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getUserOrgRole,
 }));
-vi.mock('../repositories/plan-limits.js', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  getOrgPlan: vi.fn().mockResolvedValue('seat'),
-}));
 
 const { securityRoute } = await import('../routes/security.js');
 const { samlRoute } = await import('../routes/saml.js');
