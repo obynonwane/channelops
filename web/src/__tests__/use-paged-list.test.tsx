@@ -66,3 +66,21 @@ describe('usePagedList', () => {
     expect(result.current.loading).toBe(true);
   });
 });
+
+describe('usePagedList refresh', () => {
+  it('reads the pages already shown again without clearing them, and keeps the total', async () => {
+    let version = 'old';
+    const fetchPage = vi.fn(async (cursor?: string) =>
+      cursor ? page([`${version}-c`, `${version}-d`], null) : page([`${version}-a`, `${version}-b`], 'next', 4),
+    );
+    const { result } = renderHook(() => usePagedList(fetchPage, 'k'));
+    await waitFor(() => expect(result.current.rows).toHaveLength(2));
+    await act(() => result.current.loadMore());
+    expect(result.current.rows).toHaveLength(4);
+    version = 'new';
+    await act(() => result.current.refresh());
+    expect(result.current.rows).toEqual(['new-a', 'new-b', 'new-c', 'new-d']);
+    expect(result.current.total).toBe(4);
+    expect(result.current.hasMore).toBe(false);
+  });
+});

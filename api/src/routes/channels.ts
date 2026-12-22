@@ -10,19 +10,20 @@ import {
   deleteChannel,
   getChannel,
   getChannelSpaceAssignment,
-  getChannelsByOrg,
   getUnplacedChannels,
-  getChannelsBySpace,
   removeChannelSpaceAssignment,
   resetChannelCircuit,
   updateChannel,
 } from '../repositories/channels.js';
 import { countChannelConfirmations, getChannelDeliveryStats } from '../repositories/channel-stats.js';
+import { effectivenessScore } from '../lib/effectiveness.js';
 import { getOrg } from '../repositories/orgs.js';
 import { getPartner } from '../repositories/partners.js';
 import { getPlatformConnection } from '../repositories/platform-connections.js';
 import { getSpace, listUserSpaceIds } from '../repositories/spaces.js';
-import { canOperateSpace, isOrgAdmin } from '../lib/space-access.js';
+import { callerOf, canOperateSpace, isOrgAdmin, resolveSpaceScope } from '../lib/space-access.js';
+import { BAD_CURSOR_MESSAGE, pageQuery, searchQuery } from '../lib/paging.js';
+import { channelHealthOf, channelsPage } from '../services/channel-list.js';
 import { requireSender } from '../middleware/space-access.js';
 import { changeChannelAudiences } from '../services/audiences.js';
 import type { HonoEnv } from '../hono-types.js';
@@ -31,15 +32,31 @@ export const channelsRoute = new Hono<HonoEnv>();
 
 channelsRoute.use(orgContext);
 
-// List all channels in the org (optionally filtered by space).
-channelsRoute.get('/', async (c) => {
-  const orgId = c.get('orgId');
-  const { spaceId } = c.req.query() as { spaceId?: string };
+const listQuery = pageQuery.extend({
+  spaceId: z.string().optional(),
+  q: searchQuery,
+  audienceId: z.string().uuid().optional(),
+  platform: z.string().max(40).optional(),
+  status: z.enum(['connected', 'disconnected']).optional(),
+});
+
+// List channels, one page at a time, in name order.
+channelsRoute.get('/', zValidator('query', listQuery), async (c) => {
+  const { spaceId, limit, cursor, ...filter } = c.req.valid('query');
   const db = getDb();
+  const scope = await resolveSpaceScope(db, callerOf(c), spaceId);
+  if (scope === undefined) return c.json({ error: 'Space not found' }, 404);
+  const page = await channelsPage(db, c.get('orgId'), { ...filter, scope }, { limit, cursor, spaceId });
+  if (page === 'bad_cursor') return c.json({ error: BAD_CURSOR_MESSAGE }, 400);
+  return c.json(page);
+});
 
-  const rows = spaceId ? await getChannelsBySpace(db, spaceId, orgId) : await getChannelsByOrg(db, orgId);
-
-  return c.json({ channels: rows });
+// How many channels each platform has and how many are disconnected.
+channelsRoute.get('/health-summary', zValidator('query', z.object({ spaceId: z.string().optional() })), async (c) => {
+  const db = getDb();
+  const scope = await resolveSpaceScope(db, callerOf(c), c.req.valid('query').spaceId);
+  if (scope === undefined) return c.json({ error: 'Space not found' }, 404);
+  return c.json({ platforms: await channelHealthOf(db, c.get('orgId'), scope) });
 });
 
 channelsRoute.put(
@@ -318,7 +335,7 @@ channelsRoute.get('/:id/effectiveness', async (c) => {
     const confirmed = await countChannelConfirmations(db, channelId);
     const confirmationRate = delivered > 0 ? Math.min(confirmed / delivered, 1) : 0;
 
-    const score = Math.round(deliveredRate * 60 + confirmationRate * 40);
+    const score = effectivenessScore(total, delivered, confirmed);
 
     return c.json({ score, deliveredRate, confirmationRate, total, delivered, confirmed });
   } catch {

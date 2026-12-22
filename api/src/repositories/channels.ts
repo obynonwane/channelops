@@ -163,35 +163,17 @@ async function withAudiences<T extends { id: string }>(db: Db, orgId: string, ro
   return rows.map((r) => ({ ...r, audiences: byChannel.get(r.id) ?? [] }));
 }
 
-const healthColumns = () => ({
+export const healthColumns = () => ({
   healthStatus: channelHealth.status,
   disconnectedAt: channelHealth.disconnectedAt,
   lastCheckedAt: channelHealth.lastCheckedAt,
 });
 
 /** A channel nobody has checked yet has no health row and reads connected. */
-const withHealth = <T extends { healthStatus: string | null }>(row: T) => ({
+export const withHealth = <T extends { healthStatus: string | null }>(row: T) => ({
   ...row,
   healthStatus: row.healthStatus ?? 'connected',
 });
-
-/** Channels with their health; a channel nobody has checked yet reads connected. */
-export async function getChannelsByOrg(db: Db, orgId: string) {
-  const rows = await db
-    .select({ channel: channels, workspaceName: platformConnections.name, ...healthColumns() })
-    .from(channels)
-    .leftJoin(
-      platformConnections,
-      and(eq(platformConnections.id, channels.platformConnectionId), eq(platformConnections.orgId, channels.orgId)),
-    )
-    .leftJoin(channelHealth, eq(channelHealth.channelId, channels.id))
-    .where(and(eq(channels.orgId, orgId), channelInUse));
-  return withAudiences(
-    db,
-    orgId,
-    rows.map(({ channel, workspaceName, ...health }) => ({ ...channel, workspaceName, ...withHealth(health) })),
-  );
-}
 
 export async function listChannelExternalIdsOfConnection(db: Db, orgId: string, connectionId: string) {
   const rows = await db

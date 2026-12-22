@@ -1,0 +1,103 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
+
+const list = vi.fn();
+const healthSummary = vi.fn();
+const audienceList = vi.fn();
+
+vi.mock('../lib/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/api')>()),
+  channels: { list: (...a: unknown[]) => list(...a), healthSummary: (...a: unknown[]) => healthSummary(...a) },
+  audiences: { list: (...a: unknown[]) => audienceList(...a) },
+  smsRegistration: { get: vi.fn().mockResolvedValue(null) },
+}));
+vi.mock('../contexts/SpaceContext', () => ({
+  useSpace: () => ({ activeSpaceId: 'space-1', showSpaces: false, joinedSpaces: [] }),
+}));
+vi.mock('../components/UnplacedChannels', () => ({ UnplacedChannels: () => null }));
+vi.mock('../components/ActiveSpaceLine', () => ({ ActiveSpaceLine: () => null }));
+vi.mock('../components/ChannelAudiences', () => ({ default: () => null }));
+
+import ChannelsPage from '../app/(app)/channels/page';
+
+const channel = (n: number, extra: object = {}) => ({
+  id: `c${n}`,
+  name: `Channel ${n}`,
+  platform: n % 2 ? 'slack' : 'telegram',
+  env: 'live',
+  externalId: `x${n}`,
+  audiences: [],
+  healthStatus: 'connected',
+  score: 60,
+  ...extra,
+});
+
+beforeEach(() => {
+  list.mockReset();
+  healthSummary.mockResolvedValue({
+    platforms: [
+      { platform: 'slack', total: 2, disconnected: 0 },
+      { platform: 'telegram', total: 1, disconnected: 0 },
+    ],
+  });
+  audienceList.mockResolvedValue({ audiences: [{ id: 'a1', name: 'Exchanges', channelCount: 2 }] });
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ json: async () => ({ stats: [] }) }));
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe('channels list', () => {
+  it('shows a page with a total and score, then adds the next page', async () => {
+    list
+      .mockResolvedValueOnce({ channels: [channel(1), channel(2)], nextCursor: 'c1', total: 3 })
+      .mockResolvedValueOnce({ channels: [channel(3)], nextCursor: null });
+    render(<ChannelsPage />);
+    expect(await screen.findByText('Channel 2')).toBeTruthy();
+    expect(screen.getAllByText('60/100')).toHaveLength(2);
+    expect(screen.getByText('Showing 2 of 3')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
+    expect(await screen.findByText('Channel 3')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
+  });
+
+  it('asks the server for the search, audience, platform and status, from the first page', async () => {
+    list.mockResolvedValue({ channels: [channel(1)], nextCursor: null, total: 1 });
+    render(<ChannelsPage />);
+    await screen.findByText('Channel 1');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Audience' }), { target: { value: 'a1' } });
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ audienceId: 'a1' })));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Platform' }), { target: { value: 'slack' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Status' }), { target: { value: 'disconnected' } });
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search channels' }), { target: { value: 'ops' } });
+    await waitFor(() =>
+      expect(list).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          spaceId: 'space-1',
+          audienceId: 'a1',
+          platform: 'slack',
+          status: 'disconnected',
+          q: 'ops',
+          cursor: undefined,
+        }),
+      ),
+    );
+  });
+
+  it('says when nothing matches, and when there are no channels yet', async () => {
+    list.mockResolvedValue({ channels: [], nextCursor: null, total: 0 });
+    render(<ChannelsPage />);
+    expect(await screen.findByText('No channels connected yet.')).toBeTruthy();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Status' }), { target: { value: 'connected' } });
+    expect(await screen.findByText('No channels match. Clear the search or the filters.')).toBeTruthy();
+  });
+
+  it('does not ask for a score of each channel one by one', async () => {
+    list.mockResolvedValue({ channels: [channel(1), channel(2)], nextCursor: null, total: 2 });
+    render(<ChannelsPage />);
+    await screen.findByText('Channel 2');
+    const urls = (fetch as unknown as { mock: { calls: unknown[][] } }).mock.calls.map((c) => String(c[0]));
+    expect(urls.some((u) => u.includes('/effectiveness'))).toBe(false);
+  });
+});

@@ -2,8 +2,15 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { isUnhealthy } from '../../../lib/channel-health';
-import { stats, auth, partners, channels as channelsApi, type DashboardStats } from '../../../lib/api';
+import { PLATFORM_LABELS } from '../../../lib/platform';
+import {
+  stats,
+  auth,
+  partners,
+  channels as channelsApi,
+  type DashboardStats,
+  type PlatformHealth,
+} from '../../../lib/api';
 import { useSpace } from '../../../contexts/SpaceContext';
 import NeedsYou from '../../../components/NeedsYou';
 import { PageContainer } from '../../../components/PageContainer';
@@ -403,13 +410,24 @@ function QuickActionCard({
   );
 }
 
-type ChannelHealthItem = { id: string; name: string; platform: string; status?: string; healthStatus?: string };
+const NO_CHANNELS: ChannelHealth = { total: 0, disconnected: 0, names: [], platforms: [] };
 
-function ConnectionHealthStrip({ items }: { items: ChannelHealthItem[] }) {
-  if (items.length === 0) return null;
-  const unhealthy = items.filter(isUnhealthy);
-  const color = unhealthy.length > 0 ? 'var(--color-warning)' : 'var(--color-success)';
-  const bg = unhealthy.length > 0 ? 'var(--color-warning-light)' : 'var(--color-success-light)';
+function summariseHealth(platforms: PlatformHealth[], names: string[]): ChannelHealth {
+  return {
+    total: platforms.reduce((sum, p) => sum + p.total, 0),
+    disconnected: platforms.reduce((sum, p) => sum + p.disconnected, 0),
+    names,
+    platforms,
+  };
+}
+
+type ChannelHealth = { total: number; disconnected: number; names: string[]; platforms: PlatformHealth[] };
+
+function ConnectionHealthStrip({ health }: { health: ChannelHealth }) {
+  if (health.total === 0) return null;
+  const unhealthyCount = health.disconnected;
+  const color = unhealthyCount > 0 ? 'var(--color-warning)' : 'var(--color-success)';
+  const bg = unhealthyCount > 0 ? 'var(--color-warning-light)' : 'var(--color-success-light)';
   const border = color;
 
   return (
@@ -429,15 +447,14 @@ function ConnectionHealthStrip({ items }: { items: ChannelHealthItem[] }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
         <div style={{ width: 8, height: 8, borderRadius: '50%', background: color }} />
         <span style={{ fontSize: 13, fontWeight: 600, color }}>
-          {unhealthy.length > 0
-            ? `${unhealthy.length} of ${items.length} channels need attention: ${unhealthy
-                .slice(0, 3)
-                .map((c) => c.name)
-                .join(', ')}${unhealthy.length > 3 ? ' and more' : ''}`
-            : `All ${items.length} channel${items.length > 1 ? 's' : ''} connected`}
+          {unhealthyCount > 0
+            ? `${health.disconnected.toLocaleString('en-US')} of ${health.total.toLocaleString('en-US')} channels need attention: ${health.names.join(', ')}${
+                health.disconnected > health.names.length ? ' and more' : ''
+              }`
+            : `All ${health.total.toLocaleString('en-US')} channel${health.total > 1 ? 's' : ''} connected`}
         </span>
       </div>
-      {unhealthy.length > 0 && (
+      {unhealthyCount > 0 && (
         <Link
           href="/channels"
           style={{
@@ -454,11 +471,11 @@ function ConnectionHealthStrip({ items }: { items: ChannelHealthItem[] }) {
         </Link>
       )}
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginLeft: 'auto' }}>
-        {items.slice(0, 8).map((c) => {
-          const isOk = !isUnhealthy(c);
+        {health.platforms.map((p) => {
+          const isOk = p.disconnected === 0;
           return (
             <span
-              key={c.id}
+              key={p.platform}
               style={{
                 fontSize: 11,
                 padding: '2px 8px',
@@ -480,15 +497,10 @@ function ConnectionHealthStrip({ items }: { items: ChannelHealthItem[] }) {
                   flexShrink: 0,
                 }}
               />
-              {c.name}
+              {`${PLATFORM_LABELS[p.platform] ?? p.platform} ${p.total.toLocaleString('en-US')}`}
             </span>
           );
         })}
-        {items.length > 8 && (
-          <span style={{ fontSize: 11, color: 'var(--color-text-disabled)', padding: '2px 4px' }}>
-            +{items.length - 8} more
-          </span>
-        )}
       </div>
     </div>
   );
@@ -569,7 +581,7 @@ export default function DashboardPage() {
   const [data, setData] = useState<DashboardStats | null>(null);
   const [partnerCount, setPartnerCount] = useState<number | null>(null);
   const [userName, setUserName] = useState<string>('');
-  const [channelItems, setChannelItems] = useState<ChannelHealthItem[]>([]);
+  const [channelHealth, setChannelHealth] = useState<ChannelHealth>(NO_CHANNELS);
   const [loading, setLoading] = useState(true);
   const [dismissed, setDismissed] = useState(false);
   const [trialPaused, setTrialPaused] = useState<{ reason: string; daysLeft: number | null } | null>(null);
@@ -587,12 +599,19 @@ export default function DashboardPage() {
         .session()
         .then((s) => s.user?.name ?? '')
         .catch(() => ''),
-      channelsApi
-        .list(activeSpaceId)
-        .then((r) => r.channels as ChannelHealthItem[])
-        .catch(() => [] as ChannelHealthItem[]),
+      Promise.all([
+        channelsApi.healthSummary(activeSpaceId),
+        channelsApi.list({ spaceId: activeSpaceId, status: 'disconnected', limit: 3 }),
+      ])
+        .then(([h, down]) =>
+          summariseHealth(
+            h.platforms,
+            down.channels.map((c) => c.name),
+          ),
+        )
+        .catch(() => NO_CHANNELS),
     ])
-      .then(([s, pCount, name, chans]) => {
+      .then(([s, pCount, name, health]) => {
         setData(s);
         if (s.trialPause) {
           const reasonLabel = s.trialPause.reason.includes('whatsapp')
@@ -602,7 +621,7 @@ export default function DashboardPage() {
         }
         setPartnerCount(pCount);
         setUserName(name);
-        setChannelItems(chans);
+        setChannelHealth(health);
       })
       .catch(() => {})
       .finally(() => setLoading(false));
@@ -617,36 +636,12 @@ export default function DashboardPage() {
 
     // Check if trial is paused + build getting-ready pending items
     const BASE = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
-    Promise.all([
-      fetch(`${BASE}/api/sms-registration`, { credentials: 'include' })
-        .then((r) => r.json() as Promise<{ status?: string }>)
-        .catch(() => ({})),
-      channelsApi
-        .list(activeSpaceId)
-        .then((r) => r.channels)
-        .catch(() => [] as ChannelHealthItem[]),
-    ])
-      .then(([smsReg, chans]) => {
+    fetch(`${BASE}/api/sms-registration`, { credentials: 'include' })
+      .then((r) => r.json() as Promise<{ status?: string }>)
+      .catch(() => ({}) as { status?: string })
+      .then((smsReg) => {
         const pending: PendingItem[] = [];
-        const PLATFORM_LABELS_LOCAL: Record<string, string> = {
-          whatsapp: 'WhatsApp',
-          teams: 'Teams',
-          google_chat: 'Google Chat',
-        };
-        for (const ch of chans) {
-          if ((ch as { status?: string }).status === 'pending_approval') {
-            const pl = (ch as { platform?: string }).platform ?? '';
-            pending.push({
-              platform: pl,
-              label: `${PLATFORM_LABELS_LOCAL[pl] ?? pl}: pending platform approval`,
-              detail:
-                pl === 'whatsapp'
-                  ? 'Meta Business verification typically takes 1–3 days.'
-                  : "Approval typically takes 24–48 hours. We'll email you when ready.",
-            });
-          }
-        }
-        if ('status' in smsReg && (smsReg.status === 'pending' || smsReg.status === 'in_progress')) {
+        if (smsReg.status === 'pending' || smsReg.status === 'in_progress') {
           pending.push({
             platform: 'sms',
             label: 'SMS: US carrier registration in progress (10DLC)',
@@ -755,7 +750,7 @@ export default function DashboardPage() {
       )}
 
       {/* Connection health strip — shown once channels are loaded */}
-      {!loading && channelItems.length > 0 && <ConnectionHealthStrip items={channelItems} />}
+      {!loading && channelHealth.total > 0 && <ConnectionHealthStrip health={channelHealth} />}
 
       {/* Stat cards */}
       <div
@@ -781,7 +776,7 @@ export default function DashboardPage() {
         />
         <StatCard
           label="Channels Connected"
-          value={channelItems.length > 0 ? channelItems.filter((c) => !isUnhealthy(c)).length : s.channelsConnected}
+          value={channelHealth.total > 0 ? channelHealth.total - channelHealth.disconnected : s.channelsConnected}
           loading={loading}
           href="/channels"
           accent="#EFF6FF"

@@ -22,6 +22,8 @@ export function usePagedList<T>(
   const run = useRef(0);
   const fetchRef = useRef(fetchPage);
   fetchRef.current = fetchPage;
+  const countRef = useRef(0);
+  countRef.current = rows.length;
 
   const load = useCallback(async (cursor: string | undefined) => {
     const mine = ++run.current;
@@ -45,6 +47,30 @@ export function usePagedList<T>(
     }
   }, []);
 
+  const refresh = useCallback(async () => {
+    const mine = ++run.current;
+    const wanted = Math.max(countRef.current, 1);
+    try {
+      const items: T[] = [];
+      let cursor: string | undefined;
+      let last: PagedResult<T> | undefined;
+      let firstTotal: number | undefined;
+      do {
+        last = await fetchRef.current(cursor);
+        if (mine !== run.current) return;
+        if (cursor === undefined) firstTotal = last.total;
+        items.push(...last.items);
+        cursor = last.nextCursor ?? undefined;
+      } while (cursor && items.length < wanted);
+      setRows(items);
+      setTotal(firstTotal ?? items.length);
+      setNext(last.nextCursor);
+      setFailed(false);
+    } catch {
+      if (mine === run.current) setFailed(true);
+    }
+  }, []);
+
   useEffect(() => {
     if (!enabled) return;
     setRows([]);
@@ -59,6 +85,7 @@ export function usePagedList<T>(
     loadingMore,
     failed,
     hasMore: next !== null,
+    refresh,
     loadMore: () => (next ? load(next) : Promise.resolve()),
     retry: () => load(failed && next && rows.length > 0 ? next : undefined),
   };
