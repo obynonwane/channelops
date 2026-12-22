@@ -5,6 +5,7 @@ import { getDb } from '../database.js';
 import { orgContext } from '../middleware/org-context.js';
 import {
   assignChannelToSpace,
+  listChannelSpaceIds,
   createChannelSpaceAssignment,
   deleteChannel,
   getChannel,
@@ -21,7 +22,7 @@ import { getOrg } from '../repositories/orgs.js';
 import { getPartner } from '../repositories/partners.js';
 import { getPlatformConnection } from '../repositories/platform-connections.js';
 import { getSpace, listUserSpaceIds } from '../repositories/spaces.js';
-import { canManageSpace, isOrgAdmin } from '../lib/space-access.js';
+import { canOperateSpace, isOrgAdmin } from '../lib/space-access.js';
 import { requireSender } from '../middleware/space-access.js';
 import { changeChannelAudiences } from '../services/audiences.js';
 import type { HonoEnv } from '../hono-types.js';
@@ -60,7 +61,8 @@ channelsRoute.put(
 channelsRoute.get('/unplaced', async (c) => {
   const db = getDb();
   const memberships = isOrgAdmin(c.get('orgRole')) ? [] : await listUserSpaceIds(db, c.get('userId'));
-  const mayPlace = isOrgAdmin(c.get('orgRole')) || memberships.some((m) => m.role === 'space_admin');
+  const mayPlace =
+    isOrgAdmin(c.get('orgRole')) || memberships.some((m) => m.role === 'space_admin' || m.role === 'space_operator');
   if (!mayPlace) return c.json({ channels: [] });
   return c.json({ channels: await getUnplacedChannels(db, c.get('orgId')) });
 });
@@ -69,6 +71,19 @@ const assignSchema = z.object({
   spaceId: z.string().uuid(),
   isPrimary: z.boolean().default(true),
 });
+
+/** True when the channel already sits in a team the caller does not run: putting it elsewhere would take it from them. */
+async function takesOverChannel(
+  db: ReturnType<typeof getDb>,
+  who: { userId: string; orgRole: string | null | undefined; channelId: string; spaceId: string },
+): Promise<boolean> {
+  if (isOrgAdmin(who.orgRole)) return false;
+  const placed = (await listChannelSpaceIds(db, who.channelId)).filter((id) => id !== who.spaceId);
+  for (const other of placed) {
+    if (!(await canOperateSpace(db, who.userId, who.orgRole, other))) return true;
+  }
+  return false;
+}
 
 // Assign a channel to a space.
 channelsRoute.post('/:channelId/assign', zValidator('json', assignSchema), async (c) => {
@@ -82,8 +97,12 @@ channelsRoute.post('/:channelId/assign', zValidator('json', assignSchema), async
   if (!channel) return c.json({ error: 'Channel not found' }, 404);
   const space = await getSpace(db, spaceId, orgId);
   if (!space) return c.json({ error: 'Space not found' }, 404);
-  if (!(await canManageSpace(db, userId, c.get('orgRole'), spaceId))) {
+  if (!(await canOperateSpace(db, userId, c.get('orgRole'), spaceId))) {
     return c.json({ error: 'You do not have access to add channels to that team.' }, 403);
+  }
+
+  if (await takesOverChannel(db, { userId, orgRole: c.get('orgRole'), channelId, spaceId })) {
+    return c.json({ error: 'That channel belongs to another team. Ask someone who runs that team to move it.' }, 403);
   }
 
   const assignment = await assignChannelToSpace(db, channelId, spaceId, userId, isPrimary);

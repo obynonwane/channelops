@@ -1,5 +1,5 @@
 import { getDb } from '../database.js';
-import { canManageSpace, canSendInAnySpace, isOrgAdmin, isOrgOwner } from '../lib/space-access.js';
+import { canManageSpace, canOperateSpace, canSendInAnySpace, isOrgAdmin, isOrgOwner } from '../lib/space-access.js';
 import type { MiddlewareHandler } from 'hono';
 import type { HonoEnv } from '../hono-types.js';
 
@@ -34,6 +34,15 @@ export const requireSpaceManager =
   (message: string): MiddlewareHandler<HonoEnv> =>
   async (c, next) => {
     const allowed = await canManageSpace(getDb(), c.get('userId'), c.get('orgRole'), c.req.param('id') ?? '');
+    if (!allowed) return c.json({ error: message }, 403);
+    await next();
+  };
+
+/** A Space Operator or Space Admin of the Space in the `:id` path parameter, an Org Admin or the Org Owner. */
+export const requireSpaceRunner =
+  (message: string): MiddlewareHandler<HonoEnv> =>
+  async (c, next) => {
+    const allowed = await canOperateSpace(getDb(), c.get('userId'), c.get('orgRole'), c.req.param('id') ?? '');
     if (!allowed) return c.json({ error: message }, 403);
     await next();
   };

@@ -4,7 +4,7 @@ import { eq } from 'drizzle-orm';
 import { getDb } from '../database.js';
 import { channelAudiences, platformConnections } from '../db/index.js';
 import { upsertChannel } from '../repositories/channels.js';
-import { signUpTestOrg, removeTestOrg, testAudienceId, type TestOrg } from './helpers/test-org.js';
+import { signUpTestOrg, removeTestOrg, addTestMember, testAudienceId, type TestOrg } from './helpers/test-org.js';
 
 vi.mock('../queues.js', () => ({
   announcementQueue: { add: vi.fn().mockResolvedValue({ id: 'job-1' }) },
@@ -59,7 +59,9 @@ describe('approving after the audience emptied', () => {
     expect(((await submitted.json()) as { status: string }).status).toBe('pending_approval');
 
     await getDb().delete(channelAudiences).where(eq(channelAudiences.channelId, channelId));
-    const res = await org.call('POST', `/api/announcements/${id}/approve`, {});
+    const approver = await addTestMember(org, 'recipapp-approver', 'space_admin');
+    const res = await approver.call('POST', `/api/announcements/${id}/approve`, {});
+    await approver.remove().catch(() => undefined);
 
     expect(res.status).toBe(400);
     expect(((await res.json()) as { error: string }).error).toBe('Choose who this goes to.');

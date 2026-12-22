@@ -2,7 +2,7 @@ import { Hono, type Context } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { getDb } from '../database.js';
-import { canManageSpace } from '../lib/space-access.js';
+import { canManageSpace, canOperateSpace } from '../lib/space-access.js';
 import { orgContext } from '../middleware/org-context.js';
 import {
   getRequestInSpace,
@@ -69,20 +69,29 @@ spaceJoinRequestsRoute.get('/:id/join-requests', orgContext, async (c) => {
   const orgId = c.get('orgId');
   const db = getDb();
   const space = isId(c.req.param('id')) ? await getActiveSpace(db, orgId, c.req.param('id')) : undefined;
-  if (!space || !(await canManageSpace(db, c.get('userId'), c.get('orgRole'), space.id))) {
+  if (!space || !(await canOperateSpace(db, c.get('userId'), c.get('orgRole'), space.id))) {
     return c.json(NOT_FOUND, 404);
   }
   return c.json({ requests: await listPendingRequests(db, orgId, [space.id]) });
 });
+
+/** Who may answer: whoever runs the Space; only a Space Admin and above may grant the Space Admin role. */
+async function refusalFor(c: Context<HonoEnv>, db: ReturnType<typeof getDb>, spaceId: string, role: string) {
+  if (!(await canOperateSpace(db, c.get('userId'), c.get('orgRole'), spaceId))) return c.json(NOT_FOUND, 404);
+  if (role === 'space_admin' && !(await canManageSpace(db, c.get('userId'), c.get('orgRole'), spaceId))) {
+    return c.json({ error: 'Only a Space Admin can make someone a Space Admin.' }, 403);
+  }
+  return undefined;
+}
 
 async function decide(c: Context<HonoEnv>, approve: boolean, role: string) {
   const orgId = c.get('orgId');
   const db = getDb();
   const spaceId = c.req.param('id') ?? '';
   const space = isId(spaceId) ? await getActiveSpace(db, orgId, spaceId) : undefined;
-  if (!space || !(await canManageSpace(db, c.get('userId'), c.get('orgRole'), space.id))) {
-    return c.json(NOT_FOUND, 404);
-  }
+  if (!space) return c.json(NOT_FOUND, 404);
+  const refusal = await refusalFor(c, db, space.id, role);
+  if (refusal) return refusal;
   const requestId = c.req.param('requestId') ?? '';
   const request = isId(requestId) ? await getRequestInSpace(db, orgId, space.id, requestId) : undefined;
   if (!request) return c.json({ error: 'Request not found' }, 404);

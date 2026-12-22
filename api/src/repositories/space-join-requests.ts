@@ -158,12 +158,12 @@ export async function listMyPendingRequests(db: Db, orgId: string, userId: strin
     );
 }
 
-/** The people who may decide a request: the Space's admins and the organisation's owners and admins, each once. */
+/** The people who may decide a request: the Space's admins and operators and the organisation's owners and admins, each once. */
 export async function listDeciders(db: Db, orgId: string, spaceId: string) {
   const adminIds = db
     .select({ id: spaceMembers.userId })
     .from(spaceMembers)
-    .where(and(eq(spaceMembers.spaceId, spaceId), eq(spaceMembers.role, 'space_admin')));
+    .where(and(eq(spaceMembers.spaceId, spaceId), inArray(spaceMembers.role, ['space_admin', 'space_operator'])));
   return db
     .select({ id: users.id, name: users.name, email: users.email })
     .from(users)

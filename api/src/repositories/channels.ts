@@ -75,6 +75,14 @@ export async function assignChannelToSpace(
   return row;
 }
 
+export async function listChannelSpaceIds(db: Db, channelId: string): Promise<string[]> {
+  const rows = await db
+    .select({ spaceId: channelSpaceAssignments.spaceId })
+    .from(channelSpaceAssignments)
+    .where(eq(channelSpaceAssignments.channelId, channelId));
+  return rows.map((r) => r.spaceId);
+}
+
 export async function channelHasSpaceAssignment(db: Db, channelId: string): Promise<boolean> {
   const rows = await db
     .select({ id: channelSpaceAssignments.id })

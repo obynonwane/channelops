@@ -6,6 +6,7 @@ const canManage = vi.fn();
 const memberships = vi.fn();
 const unplaced = vi.fn();
 const assign = vi.fn();
+const placedIn = vi.fn();
 
 vi.mock('../database.js', () => ({ getDb: () => ({}) }));
 vi.mock('../middleware/org-context.js', () => ({
@@ -16,7 +17,11 @@ vi.mock('../middleware/org-context.js', () => ({
     await next();
   },
 }));
-vi.mock('../lib/space-access.js', async (orig) => ({ ...(await orig<object>()), canManageSpace: canManage }));
+vi.mock('../lib/space-access.js', async (orig) => ({
+  ...(await orig<object>()),
+  canManageSpace: canManage,
+  canOperateSpace: canManage,
+}));
 vi.mock('../repositories/spaces.js', async (orig) => ({
   ...(await orig<object>()),
   getSpace: async () => ({ id: 'space-1' }),
@@ -27,6 +32,7 @@ vi.mock('../repositories/channels.js', async (orig) => ({
   getChannel: async () => ({ id: 'ch-1' }),
   getUnplacedChannels: unplaced,
   assignChannelToSpace: assign,
+  listChannelSpaceIds: placedIn,
 }));
 
 const { channelsRoute } = await import('../routes/channels.js');
@@ -45,6 +51,7 @@ beforeEach(() => {
   memberships.mockResolvedValue([]);
   unplaced.mockResolvedValue([{ id: 'ch-1', name: 'general' }]);
   assign.mockResolvedValue({ id: 'a-1' });
+  placedIn.mockResolvedValue([]);
 });
 
 describe('putting a channel in a space', () => {
@@ -52,6 +59,24 @@ describe('putting a channel in a space', () => {
     canManage.mockResolvedValue(false);
     expect((await postAssign()).status).toBe(403);
     expect(assign).not.toHaveBeenCalled();
+  });
+
+  it('is refused when the channel already sits in a team the caller does not run', async () => {
+    state.orgRole = null;
+    placedIn.mockResolvedValue(['other-space']);
+    canManage.mockImplementation(
+      async (_db: unknown, _user: string, _role: unknown, spaceId: string) => spaceId !== 'other-space',
+    );
+    const res = await postAssign();
+    expect(res.status).toBe(403);
+    expect(((await res.json()) as { error: string }).error).toContain('belongs to another team');
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it('lets someone who runs both teams move a placed channel', async () => {
+    state.orgRole = null;
+    placedIn.mockResolvedValue(['other-space']);
+    expect((await postAssign()).status).toBe(201);
   });
 
   it('works for someone who may', async () => {

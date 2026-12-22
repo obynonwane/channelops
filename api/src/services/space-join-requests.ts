@@ -106,7 +106,7 @@ export async function listRequestsToDecide(db: Db, orgId: string, userId: string
   let spaceIds: string[] | null = null;
   if (!isOrgAdmin(orgRole)) {
     const memberships = await listUserSpaceIds(db, userId);
-    spaceIds = memberships.filter((m) => m.role === 'space_admin').map((m) => m.spaceId);
+    spaceIds = memberships.filter((m) => m.role === 'space_admin' || m.role === 'space_operator').map((m) => m.spaceId);
   }
   return listPendingRequests(db, orgId, spaceIds);
 }

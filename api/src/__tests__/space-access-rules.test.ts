@@ -70,16 +70,40 @@ beforeEach(() => {
   del.mockImplementation(() => chain(undefined).builder);
 });
 
+const runCalls: [string, string, string, unknown?][] = [
+  ['add a member', 'POST', '/s-1/members', { userId: U, role: 'space_operator' }],
+];
+
 const manageCalls: [string, string, string, unknown?][] = [
   ['rename the space', 'PATCH', '/s-1', { name: 'New name' }],
-  ['turn approvals on or off', 'PATCH', '/s-1', { approvalMode: true }],
   ['open or close the space to joining', 'PATCH', '/s-1', { openToJoin: true }],
+  ['change the email sender', 'PATCH', '/s-1/email-sender', { emailFromName: 'Ops' }],
+  ['turn approvals on or off', 'PATCH', '/s-1', { approvalMode: true }],
   ['change the approval settings', 'PATCH', '/s-1/approval-settings', { quorum: 2 }],
-  ['add a member', 'POST', '/s-1/members', { userId: U, role: 'space_operator' }],
   ["change a member's role", 'PATCH', `/s-1/members/${U}`, { role: 'space_admin' }],
   ['remove a member', 'DELETE', `/s-1/members/${U}`],
-  ['change the email sender', 'PATCH', '/s-1/email-sender', { emailFromName: 'Ops' }],
 ];
+
+const operator = members.find((m) => m.spaceRole === 'space_operator')!;
+
+describe('who may run a space (adding people)', () => {
+  for (const [what, method, path, body] of runCalls) {
+    for (const actor of members.filter((m) => m !== operator)) {
+      it(`${actor.name} may NOT ${what}`, async () => {
+        as(actor);
+        expect((await send(method, path, body)).status).toBe(403);
+        expect(update).not.toHaveBeenCalled();
+        expect(insert).not.toHaveBeenCalled();
+      });
+    }
+    for (const actor of [operator, spaceAdmin, orgAdmin, orgOwner]) {
+      it(`${actor.name} may ${what}`, async () => {
+        as(actor);
+        expect((await send(method, path, body)).status).not.toBe(403);
+      });
+    }
+  }
+});
 
 describe('who may manage a space (details, approvals, members, email sender)', () => {
   for (const [what, method, path, body] of manageCalls) {

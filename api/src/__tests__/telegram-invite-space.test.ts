@@ -22,6 +22,7 @@ vi.mock('../repositories/users.js', async (importOriginal) => ({
 vi.mock('../lib/space-access.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   canManageSpace,
+  canOperateSpace: canManageSpace,
 }));
 vi.mock('../middleware/org-context.js', () => ({
   orgContext: async (c: { set: (k: string, v: string) => void }, next: () => Promise<void>) => {

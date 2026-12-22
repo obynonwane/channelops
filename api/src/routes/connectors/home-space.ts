@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { getDb } from '../../database.js';
-import { canManageSpace } from '../../lib/space-access.js';
+import { canOperateSpace } from '../../lib/space-access.js';
 import { rememberHomeSpaceFromState } from '../../services/channel-home.js';
 import { getActiveSpace } from '../../repositories/spaces.js';
 
@@ -14,7 +14,7 @@ export async function refuseSpaceTheCallerCannotManage(
   if (!spaceId) return null;
   const db = getDb();
   if (!(await getActiveSpace(db, caller.orgId, spaceId))) return { status: 400, error: 'That team was not found.' };
-  if (!(await canManageSpace(db, caller.userId, caller.orgRole, spaceId))) {
+  if (!(await canOperateSpace(db, caller.userId, caller.orgRole, spaceId))) {
     return { status: 403, error: 'You do not have access to add channels to that team.' };
   }
   return null;

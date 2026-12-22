@@ -15,7 +15,7 @@ vi.mock('../queues.js', () => ({
 let org: TestOrg;
 const members: Record<string, TestMember> = {};
 
-async function seed(status: string) {
+async function seed(status: string, createdBy = members['viewer']!.userId) {
   const [a] = await getDb()
     .insert(announcements)
     .values({
@@ -23,7 +23,7 @@ async function seed(status: string) {
       spaceId: org.spaceId,
       title: `T-${status}`,
       source: 'x',
-      createdBy: org.userId,
+      createdBy,
       status,
     })
     .returning({ id: announcements.id });
@@ -50,8 +50,8 @@ const ROUTES: Route[] = [
     seedStatus: 'pending_approval',
     suffix: 'approve',
     allowed: 200,
-    refusedRoles: ['viewer', 'drafter', 'operator'],
-    allowedRoles: ['spaceadmin'],
+    refusedRoles: ['viewer', 'drafter'],
+    allowedRoles: ['operator', 'spaceadmin'],
     message: REFUSAL_ADMIN,
   },
   {
@@ -60,8 +60,8 @@ const ROUTES: Route[] = [
     suffix: 'reject',
     body: {},
     allowed: 200,
-    refusedRoles: ['viewer', 'drafter', 'operator'],
-    allowedRoles: ['spaceadmin'],
+    refusedRoles: ['viewer', 'drafter'],
+    allowedRoles: ['operator', 'spaceadmin'],
     message: REFUSAL_ADMIN,
   },
   {
@@ -105,6 +105,7 @@ afterAll(async () => {
   });
   for (const a of own) await db.delete(approvalVotes).where(eq(approvalVotes.announcementId, a.id));
   await db.delete(auditLog).where(eq(auditLog.orgId, org.orgId));
+  await db.delete(announcements).where(eq(announcements.orgId, org.orgId));
   for (const m of Object.values(members)) await m.remove();
   await removeTestOrg(org);
 }, 60_000);
@@ -166,7 +167,8 @@ describe('designated approvers', () => {
     await db.update(spaces).set({ approvalDesignated: '{}' }).where(eq(spaces.id, org.spaceId));
     try {
       expect((await approve(members['spaceadmin']!)).status).toBe(200);
-      expect((await approve(members['operator']!)).status).toBe(403);
+      expect((await approve(members['operator']!)).status).toBe(200);
+      expect((await approve(members['drafter']!)).status).toBe(403);
     } finally {
       await db.update(spaces).set({ approvalDesignated: null }).where(eq(spaces.id, org.spaceId));
     }
