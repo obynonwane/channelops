@@ -620,16 +620,20 @@ export type Conversation = {
   confidence: number | null;
 };
 
+export type ConversationListOptions = {
+  status?: string | undefined;
+  type?: string | undefined;
+  held?: string | undefined;
+  spaceId?: string | undefined;
+  cursor?: string | undefined;
+  limit?: number | undefined;
+};
+
 export const conversations = {
-  list: (params?: { status?: string; type?: string; held?: string; spaceId?: string }) => {
-    const qs = params
-      ? '?' +
-        new URLSearchParams(
-          Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined) as [string, string][]),
-        ).toString()
-      : '';
-    return req<{ conversations: Conversation[] }>(`/api/conversations${qs}`);
-  },
+  list: (params: ConversationListOptions = {}) =>
+    req<{ conversations: Conversation[]; nextCursor: string | null; total?: number }>(
+      `/api/conversations${listQueryString(params)}`,
+    ),
   get: (id: string) => req<{ conversation: Conversation & { messages: unknown[] } }>(`/api/conversations/${id}`),
   update: (
     id: string,
@@ -1165,26 +1169,17 @@ export type AuditEntry = {
 };
 
 export const audit = {
-  list: (params?: {
+  list: (params: {
     from?: string;
     to?: string;
     search?: string;
     limit?: number;
-    offset?: number;
-    spaceId?: string;
-  }) => {
-    const qs = params
-      ? '?' +
-        new URLSearchParams(
-          Object.fromEntries(
-            Object.entries(params)
-              .filter(([, v]) => v !== undefined)
-              .map(([k, v]) => [k, String(v)]),
-          ),
-        ).toString()
-      : '';
-    return req<{ entries: AuditEntry[]; limit: number; offset: number }>(`/api/audit${qs}`);
-  },
+    cursor?: string | undefined;
+    spaceId?: string | undefined;
+  }) =>
+    req<{ entries: AuditEntry[]; limit: number; offset: number; nextCursor: string | null }>(
+      `/api/audit${listQueryString(params)}`,
+    ),
 };
 
 // ─── Stats ─────────────────────────────────────────────────────────────────

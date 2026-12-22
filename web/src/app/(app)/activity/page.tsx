@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { spaces as spacesApi, audit, type SpaceMember, type AuditEntry } from '../../../lib/api';
 import { useSpace } from '../../../contexts/SpaceContext';
 import { PageContainer } from '../../../components/PageContainer';
+import ShowMore from '../../../components/ShowMore';
+import { usePagedList } from '../../../lib/use-paged-list';
 
 // ── Colour palette ────────────────────────────────────────────────────────────
 
@@ -266,25 +268,34 @@ function Skel({ w, h, r = 8 }: { w: string | number; h: number; r?: number }) {
 export default function ActivityPage() {
   const { activeSpaceId, activeSpace } = useSpace();
   const [members, setMembers] = useState<SpaceMember[]>([]);
-  const [entries, setEntries] = useState<AuditEntry[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [membersLoading, setMembersLoading] = useState(true);
   const [error, setError] = useState('');
   const [filterMember, setFilterMember] = useState<string | null>(null);
   const [filterCategory, setFilterCategory] = useState<string>('All');
 
+  const feed = usePagedList<AuditEntry>(
+    async (cursor) => {
+      const r = await audit.list({ spaceId: activeSpaceId ?? undefined, cursor });
+      return { items: r.entries, nextCursor: r.nextCursor };
+    },
+    `${activeSpaceId}`,
+    Boolean(activeSpaceId),
+  );
+  const entries = feed.rows;
+  const loading = membersLoading || feed.loading;
+  const failed = error !== '' || (feed.failed && entries.length === 0);
+
   useEffect(() => {
     if (!activeSpaceId) return;
-    setLoading(true);
+    setMembersLoading(true);
     setError('');
     setFilterMember(null);
     setFilterCategory('All');
-    Promise.all([spacesApi.members(activeSpaceId), audit.list({ spaceId: activeSpaceId, limit: 200 })])
-      .then(([mRes, aRes]) => {
-        setMembers(mRes.members);
-        setEntries(aRes.entries);
-      })
+    spacesApi
+      .members(activeSpaceId)
+      .then((mRes) => setMembers(mRes.members))
       .catch(() => setError('Failed to load activity.'))
-      .finally(() => setLoading(false));
+      .finally(() => setMembersLoading(false));
   }, [activeSpaceId]);
 
   // Per-member action counts
@@ -377,13 +388,13 @@ export default function ActivityPage() {
           {!loading && (
             <div style={{ display: 'flex', gap: 12 }}>
               <StatPill label="Members" value={members.length} />
-              <StatPill label="Actions logged" value={entries.length} />
+              <StatPill label="Actions loaded" value={entries.length} />
             </div>
           )}
         </div>
       </div>
 
-      {error && (
+      {failed && (
         <div
           style={{
             background: '#fef2f2',
@@ -395,7 +406,7 @@ export default function ActivityPage() {
             marginBottom: 24,
           }}
         >
-          {error}
+          {error || 'Failed to load activity.'}
         </div>
       )}
 
@@ -765,6 +776,16 @@ export default function ActivityPage() {
             ))}
           </div>
         )}
+        <ShowMore
+          shown={entries.length}
+          total={null}
+          hasMore={feed.hasMore}
+          loading={feed.loadingMore}
+          failed={feed.failed && entries.length > 0}
+          noun="activity"
+          onMore={() => void feed.loadMore()}
+          onRetry={() => void feed.retry()}
+        />
       </section>
 
       <style>{`

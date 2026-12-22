@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import { conversations as api, type Conversation } from '../../../lib/api';
 import { PLATFORM_COLORS, PLATFORM_LABELS } from '../../../lib/platform';
@@ -8,6 +8,8 @@ import { useSpace } from '../../../contexts/SpaceContext';
 import { PageHeader } from '../../../components/PageHeader';
 import { DiscoveryBanner } from '../../../components/DiscoveryBanner';
 import { PageContainer } from '../../../components/PageContainer';
+import ShowMore from '../../../components/ShowMore';
+import { usePagedList } from '../../../lib/use-paged-list';
 
 const TYPE_BADGE: Record<Conversation['type'], { label: string; color: string; bg: string }> = {
   question: { label: 'Question', color: '#60A5FA', bg: 'rgba(59,130,246,0.12)' },
@@ -212,46 +214,27 @@ const TYPE_FILTERS: { key: TypeFilter; label: string }[] = [
 
 export default function ConversationsPage() {
   const { activeSpaceId } = useSpace();
-  const [rows, setRows] = useState<Conversation[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
   const [tab, setTab] = useState<Tab>('all');
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
 
-  useEffect(() => {
-    if (!activeSpaceId) return;
-    setLoading(true);
-    setLoadError('');
-    const params =
-      tab === 'held'
-        ? { held: '1', spaceId: activeSpaceId }
-        : {
-            ...(tab !== 'all' && { status: tab }),
-            ...(typeFilter !== 'all' && { type: typeFilter }),
-            spaceId: activeSpaceId,
-          };
-    api
-      .list(params)
-      .then((r) => setRows(r.conversations))
-      .catch(() => setLoadError('Could not load conversations. Check your connection and try again.'))
-      .finally(() => setLoading(false));
-  }, [tab, typeFilter, activeSpaceId]);
-
-  const tabCounts = {
-    all: rows.length,
-    open: rows.filter((r) => r.status === 'open').length,
-    resolved: rows.filter((r) => r.status === 'resolved').length,
-    held: 0, // fetched separately; not pre-counted
-  };
-
-  const visible =
-    tab === 'held'
-      ? rows
-      : rows.filter((r) => {
-          if (tab !== 'all' && r.status !== tab) return false;
-          if (typeFilter !== 'all' && r.type !== typeFilter) return false;
-          return true;
-        });
+  const list = usePagedList<Conversation>(
+    async (cursor) => {
+      const r = await api.list({
+        spaceId: activeSpaceId ?? undefined,
+        cursor,
+        ...(tab === 'held'
+          ? { held: '1' }
+          : { ...(tab !== 'all' && { status: tab }), ...(typeFilter !== 'all' && { type: typeFilter }) }),
+      });
+      return { items: r.conversations, nextCursor: r.nextCursor, total: r.total };
+    },
+    `${activeSpaceId}|${tab}|${typeFilter}`,
+    Boolean(activeSpaceId),
+  );
+  const { loading } = list;
+  const visible = list.rows;
+  const loadError =
+    list.failed && visible.length === 0 ? 'Could not load conversations. Check your connection and try again.' : '';
 
   return (
     <PageContainer>
@@ -326,20 +309,6 @@ export default function ConversationsPage() {
             }}
           >
             {label}
-            {tabCounts[key] > 0 && (
-              <span
-                style={{
-                  fontSize: 11,
-                  fontWeight: 600,
-                  padding: '1px 6px',
-                  borderRadius: 10,
-                  background: tab === key ? 'rgba(255,255,255,0.12)' : 'var(--color-surface-subtle)',
-                  color: tab === key ? 'var(--color-text)' : 'var(--color-text-disabled)',
-                }}
-              >
-                {tabCounts[key]}
-              </span>
-            )}
           </button>
         ))}
       </div>
@@ -410,6 +379,16 @@ export default function ConversationsPage() {
           )}
         </div>
       )}
+      <ShowMore
+        shown={visible.length}
+        total={list.total}
+        hasMore={list.hasMore}
+        loading={list.loadingMore}
+        failed={list.failed && visible.length > 0}
+        noun="conversations"
+        onMore={() => void list.loadMore()}
+        onRetry={() => void list.retry()}
+      />
     </PageContainer>
   );
 }
