@@ -94,23 +94,26 @@ export function serverSource(spaceId: string, summary: ChannelSummary): ChannelS
   };
 }
 
-/** The source for either a ready-made list or a Space; `null` while the Space's summary loads. */
+/** The source for either a ready-made list or a Space; `source` is `null` while the Space's summary loads. */
 export function useChannelSource(spaceId: string | undefined, list: StaticChannel[] | undefined) {
-  const [summary, setSummary] = useState<ChannelSummary | null>(null);
+  const [loaded, setLoaded] = useState<{ spaceId: string; summary: ChannelSummary } | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (list || !spaceId) return;
     let stale = false;
-    setSummary(null);
+    setFailed(false);
     channelsApi
       .summary(spaceId)
-      .then((s) => !stale && setSummary(s))
-      .catch(() => {});
+      .then((summary) => !stale && setLoaded({ spaceId, summary }))
+      .catch(() => !stale && setFailed(true));
     return () => {
       stale = true;
     };
-  }, [spaceId, list]);
-  return useMemo(() => {
+  }, [spaceId, list, attempt]);
+  const source = useMemo(() => {
     if (list) return staticSource(list);
-    return spaceId && summary ? serverSource(spaceId, summary) : null;
-  }, [list, spaceId, summary]);
+    return spaceId && loaded?.spaceId === spaceId ? serverSource(spaceId, loaded.summary) : null;
+  }, [list, spaceId, loaded]);
+  return { source, failed, retry: () => setAttempt((n) => n + 1) };
 }

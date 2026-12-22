@@ -262,6 +262,8 @@ export default function NewAnnouncementPage() {
     let stale = false;
     setSendTo({ mode: 'all', audienceIds: [], channelIds: [] });
     setChannelsLoading(true);
+    setLiveChannelCount(0);
+    setConnectedPlatforms([]);
     setSpaceHasChannel(null);
     setChannelsElsewhere(false);
     channelsApi

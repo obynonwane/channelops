@@ -14,12 +14,13 @@ import SendToPicker, { type SendTo } from '../../../../components/SendToPicker';
 type RecipientPickerProps = {
   announcementId: string;
   channelList: PickChannel[] | null;
+  listFailed: boolean;
   spaceId: string;
   value: SendTo;
   onChange: (next: SendTo) => void;
 };
 
-function RecipientPicker({ announcementId, channelList, spaceId, value, onChange }: RecipientPickerProps) {
+function RecipientPicker({ announcementId, channelList, listFailed, spaceId, value, onChange }: RecipientPickerProps) {
   if (announcementId) {
     return (
       channelList && <SendToPicker channels={channelList} value={value} onChange={onChange} allowEveryone={false} />
@@ -33,6 +34,7 @@ export default function NewReminderPage() {
   const announcementId = useSearchParams().get('announcementId') ?? '';
   const [spaceList, setSpaceList] = useState<Space[]>([]);
   const [channelList, setChannelList] = useState<PickChannel[] | null>(null);
+  const [listFailed, setListFailed] = useState(false);
   const [spaceId, setSpaceId] = useState('');
   const [title, setTitle] = useState('');
   const [message, setMessage] = useState('');
@@ -67,7 +69,7 @@ export default function NewReminderPage() {
     announcementsApi
       .recipients(announcementId)
       .then((r) => setChannelList(r.channels))
-      .catch(() => {});
+      .catch(() => setListFailed(true));
   }, [announcementId]);
 
   const chosen = target.audienceIds.length + target.channelIds.length;
@@ -197,6 +199,7 @@ export default function NewReminderPage() {
           <RecipientPicker
             announcementId={announcementId}
             channelList={channelList}
+            listFailed={listFailed}
             spaceId={spaceId}
             value={target}
             onChange={setTarget}

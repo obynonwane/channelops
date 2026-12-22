@@ -4,6 +4,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PickChannel } from '../../lib/api';
 import type { ChannelSource, PickQuery } from './sources';
 import { SMALL_SPACE } from './sources';
+import { PLATFORM_LABELS } from '../../lib/platform';
+
+const platformName = (id: string) => PLATFORM_LABELS[id] ?? id;
 
 const SEARCH_WAIT_MS = 250;
 
@@ -34,6 +37,7 @@ function Filters({ summary, draft, query, onDraft, onQuery, onClear }: FiltersPr
         role="searchbox"
         aria-label="Search channels"
         placeholder="Search channels"
+        maxLength={100}
         className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
         value={draft}
         onChange={(e) => onDraft(e.target.value)}
@@ -60,7 +64,7 @@ function Filters({ summary, draft, query, onDraft, onQuery, onClear }: FiltersPr
         <option value="">All platforms</option>
         {summary.platforms.map((p) => (
           <option key={p} value={p}>
-            {p}
+            {platformName(p)}
           </option>
         ))}
       </select>
@@ -152,7 +156,7 @@ export default function ChannelSearch({ source, pickedIds, onToggle, onSeen }: P
               />
               <span>{c.name}</span>
               <span className="text-xs text-slate-500">
-                {[c.platform, ...c.audiences.map((a) => a.name)].join(' · ')}
+                {[platformName(c.platform), ...c.audiences.map((a) => a.name)].join(' · ')}
               </span>
             </label>
           </li>

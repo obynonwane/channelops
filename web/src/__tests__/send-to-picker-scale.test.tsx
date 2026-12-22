@@ -148,6 +148,25 @@ describe('SendToPicker in a large Space', () => {
   });
 });
 
+describe('SendToPicker when the server does not answer', () => {
+  it('says so and offers Try again when the summary fails', async () => {
+    api.summary.mockRejectedValueOnce(new Error('down'));
+    render(<Harness />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('searchbox', { name: 'Search channels' })).toBeTruthy();
+  });
+
+  it('says so when "One from each audience" fails and keeps the picks', async () => {
+    api.onePerAudience.mockRejectedValue(new Error('down'));
+    render(<Harness />);
+    await screen.findByText('chan-001');
+    tick('chan-001');
+    fireEvent.click(screen.getByRole('button', { name: 'One from each audience' }));
+    expect(await screen.findByText('Could not choose channels. Try again.')).toBeTruthy();
+    expect(latest.channelIds).toEqual(['c1']);
+  });
+});
+
 describe('SendToPicker in a small Space', () => {
   beforeEach(() => {
     api.summary.mockResolvedValue({

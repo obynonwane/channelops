@@ -5,7 +5,7 @@ import type { PickChannel } from '../lib/api';
 import ChannelSearch from './send-to/ChannelSearch';
 import PickedRow from './send-to/PickedRow';
 import RecentRow from './send-to/RecentRow';
-import { useChannelSource, type PickedChannel, type StaticChannel } from './send-to/sources';
+import { useChannelSource, type ChannelSource, type PickedChannel, type StaticChannel } from './send-to/sources';
 
 export type SendTo = { mode: 'all' | 'audiences' | 'channels'; audienceIds: string[]; channelIds: string[] };
 
@@ -37,8 +37,27 @@ function Check({ label, checked, onChange }: { label: string; checked: boolean; 
   );
 }
 
+function loadStatus(source: ChannelSource | null, failed: boolean, retry: () => void) {
+  if (!source && failed) {
+    return (
+      <p className="text-sm text-slate-600">
+        Could not load channels.{' '}
+        <button type="button" className="underline" onClick={retry}>
+          Try again
+        </button>
+      </p>
+    );
+  }
+  if (!source) return <p className="text-sm text-slate-500">Loading channels…</p>;
+  if (source.summary.total === 0) {
+    return <p className="text-sm text-slate-500">There are no channels in this Space yet.</p>;
+  }
+  return null;
+}
+
 export default function SendToPicker({ value, onChange, allowEveryone = true, spaceId, channels }: Props) {
-  const source = useChannelSource(spaceId, channels);
+  const { source, failed, retry } = useChannelSource(spaceId, channels);
+  const [chooseFailed, setChooseFailed] = useState(false);
   const [known, setKnown] = useState<Record<string, PickedChannel>>({});
   const modes = allowEveryone ? MODES : MODES.filter((m) => m.mode !== 'all');
   const set = (patch: Partial<SendTo>) => onChange({ ...value, ...patch });
@@ -60,15 +79,18 @@ export default function SendToPicker({ value, onChange, allowEveryone = true, sp
   };
   const useOneFromEach = async () => {
     if (!source) return;
-    const chosen = await source.oneFromEach();
-    remember(chosen);
-    set({ channelIds: chosen.map((c) => c.id) });
+    setChooseFailed(false);
+    try {
+      const chosen = await source.oneFromEach();
+      remember(chosen);
+      set({ channelIds: chosen.map((c) => c.id) });
+    } catch {
+      setChooseFailed(true);
+    }
   };
 
-  if (!source) return <p className="text-sm text-slate-500">Loading channels…</p>;
-  if (source.summary.total === 0) {
-    return <p className="text-sm text-slate-500">There are no channels in this Space yet.</p>;
-  }
+  const status = loadStatus(source, failed, retry);
+  if (status || !source) return status;
 
   const picked = value.channelIds.map((id) => known[id] ?? { id, name: 'Channel' });
 
@@ -119,6 +141,7 @@ export default function SendToPicker({ value, onChange, allowEveryone = true, sp
               One from each audience
             </button>
           )}
+          {chooseFailed && <p className="text-xs text-slate-600">Could not choose channels. Try again.</p>}
           <ChannelSearch source={source} pickedIds={value.channelIds} onToggle={toggleChannel} onSeen={remember} />
         </div>
       )}
