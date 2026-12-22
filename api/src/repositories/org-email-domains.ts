@@ -18,6 +18,12 @@ export async function findEmailDomainByName(db: Db, orgId: string, domain: strin
   });
 }
 
+export async function findEmailDomainById(db: Db, orgId: string, id: string) {
+  return db.query.orgEmailDomains.findFirst({
+    where: and(eq(orgEmailDomains.orgId, orgId), eq(orgEmailDomains.id, id)),
+  });
+}
+
 export async function countEmailDomains(db: Db, orgId: string): Promise<number> {
   const rows = await db
     .select({ id: orgEmailDomains.id })
