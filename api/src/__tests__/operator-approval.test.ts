@@ -67,7 +67,7 @@ describe('approving', () => {
     const id = await seed('pending_approval', members['operator']!.userId);
     const res = await members['operator']!.call('POST', `/api/announcements/${id}/approve`);
     expect(res.status).toBe(403);
-    expect(await res.json()).toEqual({ error: 'You cannot approve your own announcement. Ask someone else to.' });
+    expect(await res.json()).toEqual({ error: 'You cannot approve your own announcement. Ask another approver to approve it.' });
   });
 
   it('lets someone who can change the approval rules approve their own, so a small team is never stuck', async () => {
