@@ -12,9 +12,11 @@ const h = vi.hoisted(() => ({
   failed: vi.fn(),
   hold: vi.fn(),
   dispatch: vi.fn(),
+  telegram: vi.fn(),
 }));
 
 vi.mock('../senders/email.js', () => ({ sendEmailMessage: h.sendEmail }));
+vi.mock('../senders/telegram.js', () => ({ sendTelegramMessage: h.telegram }));
 vi.mock('../lib/held-sends.js', () => ({ holdForCredits: h.hold }));
 vi.mock('../lib/credit-holds.js', () => ({ releaseHolds: h.release }));
 vi.mock('../lib/channel-disconnect.js', () => ({ recordFailedSend: h.failed }));
@@ -133,5 +135,22 @@ describe('a send to a channel that cannot be reached', () => {
     arrange({ id: 'pc-1', meta: { fromEmail: 'f@example.com' } }, 'email');
     await processAnnouncement({ announcementId: 'ann-1', env: 'live' } as never);
     expect(h.set).not.toHaveBeenCalledWith(expect.objectContaining({ status: 'failed' }));
+  });
+
+  it('sends to a Telegram channel on the shared bot, which stores no token', async () => {
+    h.telegram.mockResolvedValue({ messageId: 'm1' });
+    arrange({ id: 'pc-1', meta: { sharedBot: true, botUsername: 'channelopsbot' } }, 'telegram');
+    await processAnnouncement({ announcementId: 'ann-1', env: 'live' } as never);
+    expect(h.set).not.toHaveBeenCalledWith(expect.objectContaining({ status: 'failed' }));
+    expect(h.telegram).toHaveBeenCalledTimes(1);
+  });
+
+  it('still fails a Telegram connection with neither a token nor the shared bot', async () => {
+    arrange({ id: 'pc-1', meta: {} }, 'telegram');
+    await processAnnouncement({ announcementId: 'ann-1', env: 'live' } as never);
+    expect(h.set).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'failed', error: expect.stringMatching(/no saved credentials/i) }),
+    );
+    expect(h.telegram).not.toHaveBeenCalled();
   });
 });
