@@ -1,6 +1,6 @@
 ---
 stage: intent
-status: draft
+status: accepted
 author: Claude (for the owner)
 created: 2026-12-22
 branch: feat/dev-153-channel-picker-at-scale
@@ -46,7 +46,7 @@ still feels as simple as it does today.
 - No "select everything that matches my search" action.
 
 ## Open questions
-- [ ] Is "select all in this group" wanted for an audience group, or does choosing the audience itself already cover
+- [ ] (Carried to the spec, which recommends no.) Is "select all in this group" wanted for an audience group, or does choosing the audience itself already cover
   that? (Not covered by the answers above.) Owner: the owner.
 - [ ] Solution ideas, not decided: a search box that asks the server; recently used channels near the top; a "picked" row with a remove button on each;
   audience as a filter on one flat list; more results loaded as the sender scrolls or asks.
