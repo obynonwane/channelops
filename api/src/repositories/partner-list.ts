@@ -1,4 +1,4 @@
-import { and, asc, eq, ilike, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, ilike, inArray, isNull, or, sql } from 'drizzle-orm';
 import { channels, partners } from '../db/index.js';
 import type { Db } from '../db/index.js';
 import { partnerNotRemoved } from '../lib/partner-visibility.js';
@@ -14,7 +14,15 @@ const sortName = sql<string>`lower(${partners.name})`;
 function matching(orgId: string, spaceId: string, filter: PartnerListFilter) {
   const conditions = [eq(partners.orgId, orgId), eq(partners.spaceId, spaceId), partnerNotRemoved()];
   const q = filter.q?.trim();
-  if (q) conditions.push(ilike(partners.name, `%${escapeLike(q)}%`));
+  if (q) {
+    const like = `%${escapeLike(q)}%`;
+    const found = or(
+      ilike(partners.name, like),
+      sql`${partners.meta}->>'contactName' ilike ${like}`,
+      sql`${partners.meta}->>'contactEmail' ilike ${like}`,
+    );
+    if (found) conditions.push(found);
+  }
   if (filter.engagement) conditions.push(eq(partners.engagementStatus, filter.engagement));
   return and(...conditions);
 }
