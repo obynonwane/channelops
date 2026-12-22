@@ -62,10 +62,10 @@ beforeEach(() => {
 });
 
 describe('Space settings page', () => {
-  it('tells a member who is not a Space Admin that they cannot change these settings, and shows no controls', async () => {
+  it('tells a member who does not run the Space that they cannot change these settings, and shows no controls', async () => {
     list.mockResolvedValue({ spaces: [space({ myRole: 'space_viewer' })] });
     render(<SpaceSettingsPage />);
-    expect(await screen.findByText(/Only a Space Admin of this Space/)).toBeTruthy();
+    expect(await screen.findByText(/Only people who run this Space can open this page/)).toBeTruthy();
     expect(screen.queryByLabelText(/Open to join/)).toBeNull();
     expect(screen.queryByRole('button', { name: /Add member/ })).toBeNull();
   });

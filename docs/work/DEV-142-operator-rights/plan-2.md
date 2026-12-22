@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: in-progress
+status: done
 spec: ./spec.md
 intent: ./intent.md
 author: Obinna Johnson
@@ -47,3 +47,6 @@ This replaces the first plan (marked superseded). The api work already built sta
 - Manual: as an Operator approve another person's announcement, submit one for approval with approval off, and try changing the Space name and a person's role (refused); as a Space Admin do all of it.
 
 ## Deviations log
+
+- PR 1 (#478): Space Admins and above may approve their own announcement (review finding: a one-person team with approval on was stuck). Operators still may not. PRD 16.3 updated to say so; it departs from the PRD's earlier "even a Space Admin cannot approve their own" line.
+- PR 2: the Spaces page still shows its link to the Space's settings page to Operators, because adding people and answering requests to join live there. The page shows name, description, open or closed and approval as read-only for them ("Only a Space Admin can change this.").

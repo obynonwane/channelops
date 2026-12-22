@@ -6,6 +6,7 @@ import { JOIN_REQUESTS_CHANGED } from '../lib/use-join-request-count';
 import { roleLabel } from '../lib/choose-space';
 
 const ROLES: SpaceRole[] = ['space_viewer', 'space_drafter', 'space_operator', 'space_admin'];
+const ROLES_WITHOUT_ADMIN = ROLES.filter((r) => r !== 'space_admin');
 
 const approveButton: React.CSSProperties = {
   background: 'var(--color-brand)',
@@ -29,7 +30,15 @@ const declineButton: React.CSSProperties = {
 
 const row: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', fontSize: 13 };
 
-export function JoinRequestsList({ spaceId, onDecided }: { spaceId: string; onDecided?: () => void }) {
+export function JoinRequestsList({
+  spaceId,
+  onDecided,
+  canGrantAdmin = true,
+}: {
+  spaceId: string;
+  onDecided?: () => void;
+  canGrantAdmin?: boolean;
+}) {
   const [requests, setRequests] = useState<JoinRequest[]>([]);
   const [roles, setRoles] = useState<Record<string, SpaceRole>>({});
   const [error, setError] = useState('');
@@ -85,7 +94,7 @@ export function JoinRequestsList({ spaceId, onDecided }: { spaceId: string; onDe
             value={roles[r.id] ?? 'space_viewer'}
             onChange={(e) => setRoles((m) => ({ ...m, [r.id]: e.target.value as SpaceRole }))}
           >
-            {ROLES.map((role) => (
+            {(canGrantAdmin ? ROLES : ROLES_WITHOUT_ADMIN).map((role) => (
               <option key={role} value={role}>
                 {roleLabel(role)}
               </option>

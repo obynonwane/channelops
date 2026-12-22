@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { auth, spaces as api, type DirectorySpace } from '../../../lib/api';
 import { toast } from '../../../components/Toaster';
 import { matchesSpace } from '../../../lib/recent-spaces';
-import { canCreateSpace } from '../../../lib/space-permissions';
+import { canCreateSpace, canRunSpace } from '../../../lib/space-permissions';
 import { useSpace } from '../../../contexts/SpaceContext';
 import { PageContainer } from '../../../components/PageContainer';
 import { JoinRequestsBanner } from '../../../components/JoinRequestsBanner';
@@ -185,7 +185,6 @@ export default function SpacesDirectoryPage() {
   const [shown, setShown] = useState(PAGE_SIZE);
   const [orgRole, setOrgRole] = useState<string | null>(null);
   const [error, setError] = useState('');
-  const isOrgAdmin = orgRole === 'org_owner' || orgRole === 'org_admin';
   const canCreate = canCreateSpace(orgRole, joinedSpaces);
 
   // create form
@@ -454,7 +453,7 @@ export default function SpacesDirectoryPage() {
               key={s.id}
               space={s}
               isCurrent={s.id === activeSpaceId}
-              canManage={isOrgAdmin || s.myRole === 'space_admin'}
+              canManage={canRunSpace(orgRole, s.myRole)}
               canJoin={s.openToJoin || orgRole === 'org_owner'}
               busy={busy === s.id}
               onSwitch={() => switchTo(s)}
