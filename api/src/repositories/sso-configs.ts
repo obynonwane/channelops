@@ -41,8 +41,19 @@ export async function saveSsoConfig(db: Db, orgId: string, values: SsoConfigValu
   if (emailDomain && domainChanged) await takeDomain(claimDb, orgId, emailDomain);
   await db
     .update(ssoConfigs)
-    .set({ ...values, emailDomain, ...(domainChanged && { emailDomainVerified: false }), updatedAt: new Date() })
+    .set({
+      ...values,
+      emailDomain,
+      ...(domainChanged && { emailDomainVerified: false }),
+      ssoTestedAt: null,
+      updatedAt: new Date(),
+    })
     .where(eq(ssoConfigs.orgId, orgId));
+}
+
+/** Records that a test sign-in through the provider passed. */
+export async function markSsoTested(db: Db, orgId: string) {
+  await db.update(ssoConfigs).set({ ssoTestedAt: new Date() }).where(eq(ssoConfigs.orgId, orgId));
 }
 
 /** Replaces the saved signing certificates (one PEM block after another). */

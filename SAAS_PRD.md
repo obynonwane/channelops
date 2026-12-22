@@ -7408,20 +7408,34 @@ Settings → Spaces → Internal IT → Members → [+ Add member]
 **SAML setup (every plan):**
 
 ```
-Settings → Security → SSO
+Settings → Security → SAML SSO
 
-  SAML 2.0
-  Status: Not configured
+  Give your identity provider these two things   [Copy] [Copy]
+    Reply address   (where it sends people back; some call it the ACS URL)
+    Identifier      (the name it knows ChannelOps by; some call it the Entity ID)
 
-  [Configure SAML →]
+  Your provider's metadata address, or pasted metadata  → [Save configuration]
+  Email domain (proved with a DNS record)
 
-  You'll need:
-  • Your IdP's metadata URL or XML
-  • We'll give you: Entity ID, ACS URL, and our public cert
+  Test the connection   [Test connection]   Last passed on 20 December 2026
+  ⚠ The certificate your provider signs with expires on 10 January 2027.
 
-  Once configured, members can sign in via your IdP.
-  Org Owner can force SSO-only (disable email/password login).
+  SSO only  [off until a test has passed]
 ```
+
+How it behaves:
+- **Certificates.** Every signing certificate in the provider's metadata is saved and trusted, so a provider that
+  publishes the old and the new certificate during a rotation keeps working. Only the provider's own sign-in description
+  counts; keys for other entities or for encryption are ignored. If a sign-in fails its signature check and the saved
+  setup has a metadata *address*, ChannelOps reads it once (at most once a minute per company) and tries again.
+- **Sign-in must start at ChannelOps** ("Sign in with SSO"). A reply is accepted only for a request ChannelOps made in
+  the last 10 minutes, and only once; starting from the provider's own app tile is refused.
+- **Test connection** runs a sign-in at the provider that creates no account and no session, runs every check a real
+  sign-in runs (including the verified email domain) and records when it passed. Changing the provider settings or the
+  email domain clears it and turns SSO only off. The Org Owner can turn on **SSO only** only after a test has passed.
+- **Certificate expiry** is shown on the page from 30 days before the latest saved certificate expires.
+- Signing out of ChannelOps ends the ChannelOps session only.
+- The reply address and identifier are built from `BETTER_AUTH_URL`, which must be the api's public https address.
 
 **SCIM provisioning (every plan):**
 
@@ -8763,7 +8777,7 @@ composing a message and sending it to the wrong Space's channels.
 | Designate backup Owner                               | —       | ✓    | Owner                       |
 | Transfer ownership                                   | —       | ✓    | Owner                       |
 | SSO configuration (Google, Microsoft OAuth)          | Off     | ✓    | Owner                       |
-| SAML 2.0 configuration (Okta, Azure AD, etc.)        | Off     | G+   | Owner                       |
+| SAML 2.0 configuration (Okta, Azure AD, etc.)        | Off     | ✓    | Owner                       |
 | SCIM provisioning (auto-create / deactivate via IdP) | Off     | Sc+  | Owner                       |
 | MFA enforcement for all org members                  | Off     | E    | Owner                       |
 
@@ -9492,7 +9506,7 @@ This section defines what ChannelOps commits to and on what timeline.
 | MFA                    | TOTP-based MFA available for all users. Mandatory for Owner on Enterprise; enforceable for all org members on Enterprise |
 | Session management     | JWT tokens. Short-lived (1h) with refresh. Revoked on password change or suspicious activity |
 | Brute force protection | Rate limiting on auth endpoints; account lockout after 10 failed attempts |
-| SSO                    | SAML 2.0 / Okta / Azure AD — Phase 4 (Enterprise)            |
+| SSO                    | SAML 2.0 (Okta, Entra, Google Workspace and others), on every plan. Replies must answer a sign-in ChannelOps started, are accepted once, and must be signed by a certificate saved from the provider's metadata |
 | IP allowlisting        | API access can be restricted to specified IP ranges. Enterprise only |
 | API key management     | API keys can be scoped to read-only or write; per-key rate limits; revocable |
 
@@ -9596,7 +9610,7 @@ the most common questions are:
 | Can we use our own AI key?                     | Yes — BYOK available on Enterprise                           |
 | Do you perform pen testing?                    | Annual. Reports available under NDA (Enterprise)             |
 | What is your SLA for critical security issues? | Acknowledged within 24h; fix timeline based on severity      |
-| Do you support SSO?                            | Phase 4 — SAML / Okta / Azure AD                             |
+| Do you support SSO?                            | Yes — SAML 2.0 on every plan                                 |
 | Do you support MFA?                            | Yes — TOTP for all users; mandatory enforcement on Enterprise |
 | Do you have an audit log?                      | Yes — all actions logged; retention up to unlimited on Enterprise |
 

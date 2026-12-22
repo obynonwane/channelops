@@ -20,6 +20,10 @@ vi.mock('../repositories/sso-configs.js', async (importOriginal) => ({
   getSsoConfig: vi.fn().mockResolvedValue(undefined),
   findSsoConfigByEmailDomainAcrossOrgs,
 }));
+vi.mock('../repositories/orgs.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  getOrg: vi.fn().mockResolvedValue({ ssoOnly: false }),
+}));
 vi.mock('../repositories/users.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getUserOrgRole,

@@ -20,6 +20,8 @@ vi.mock('../lib/safe-fetch.js', async (orig) => ({
 const { app } = await import('../app.js');
 const { getDb } = await import('../database.js');
 const { resetRefreshThrottle } = await import('../services/saml-certificate-refresh.js');
+const { startTestSignIn } = await import('../services/saml-test-connection.js');
+const { saveSsoConfig } = await import('../repositories/sso-configs.js');
 const { baUser, baSession, users, orgs, spaces, spaceMembers, ssoConfigs } = await import('../db/index.js');
 
 type IdpInstance = ReturnType<typeof samlify.IdentityProvider>;
@@ -330,6 +332,90 @@ describe('SAML sign-in against a real identity provider implementation', () => {
       }
       expect(metadataFetch).toHaveBeenCalledTimes(1);
       await setCertificates(realCert, null);
+    });
+  });
+
+  describe('a test sign-in from the setup page', () => {
+    async function startTest(): Promise<string> {
+      const config = await getDb().query.ssoConfigs.findFirst({ where: eq(ssoConfigs.orgId, orgId) });
+      const url = await startTestSignIn(getDb(), orgId, config!, userId);
+      const request = new URL(url).searchParams.get('SAMLRequest') ?? '';
+      return /ID="([^"]+)"/.exec(inflateRawSync(Buffer.from(request, 'base64')).toString('utf8'))?.[1] ?? '';
+    }
+    const testedAt = async () =>
+      (await getDb().query.ssoConfigs.findFirst({ where: eq(ssoConfigs.orgId, orgId) }))?.ssoTestedAt ?? null;
+    const clear = () => getDb().update(ssoConfigs).set({ ssoTestedAt: null }).where(eq(ssoConfigs.orgId, orgId));
+
+    it('records a pass, signs nobody in, and sends the admin back to the security page', async () => {
+      await clear();
+      const id = await startTest();
+      const res = await post(
+        `/api/auth/saml/callback/${orgId}`,
+        { SAMLResponse: await signedReply(idp, id) },
+        '10.9.4.1',
+      );
+      expect(res.headers.get('location')).toContain('/settings/security?sso=tested');
+      expect(res.headers.get('set-cookie')).toBeNull();
+      expect(await testedAt()).not.toBeNull();
+    });
+
+    it('fails, and records nothing, when the reply is signed by another key', async () => {
+      await clear();
+      const id = await startTest();
+      const res = await post(
+        `/api/auth/saml/callback/${orgId}`,
+        { SAMLResponse: await signedReply(otherIdp, id) },
+        '10.9.4.2',
+      );
+      expect(res.headers.get('location')).toContain('/settings/security?sso=failed');
+      expect(await testedAt()).toBeNull();
+    });
+
+    it('fails when the person is not at the company email domain', async () => {
+      await clear();
+      const id = await startTest();
+      const res = await post(
+        `/api/auth/saml/callback/${orgId}`,
+        { SAMLResponse: await signedReply(idp, id, `someone@elsewhere-${TS}.test`) },
+        '10.9.4.3',
+      );
+      expect(res.headers.get('location')).toContain('/settings/security?sso=failed');
+      expect(await testedAt()).toBeNull();
+    });
+
+    it('is used up by one reply: sending it again is not a test and is refused as a sign-in', async () => {
+      await clear();
+      const id = await startTest();
+      const reply = await signedReply(idp, id);
+      await post(`/api/auth/saml/callback/${orgId}`, { SAMLResponse: reply }, '10.9.4.4');
+      const again = await post(`/api/auth/saml/callback/${orgId}`, { SAMLResponse: reply }, '10.9.4.5');
+      expect(again.headers.get('location')).toContain('error=saml_invalid');
+      expect(again.headers.get('set-cookie')).toBeNull();
+    });
+
+    it('is forgotten when the provider settings or the email domain are changed', async () => {
+      await getDb().update(ssoConfigs).set({ ssoTestedAt: new Date() }).where(eq(ssoConfigs.orgId, orgId));
+      await saveSsoConfig(getDb(), orgId, {
+        idpMetadataUrl: undefined,
+        idpMetadataXml: undefined,
+        idpEntityId: IDP_ENTITY,
+        idpSsoUrl: `${IDP_ENTITY}/sso`,
+        idpCertificate: realCert,
+        emailDomain: undefined,
+      });
+      expect(await testedAt()).toBeNull();
+    });
+
+    it('does not turn an ordinary sign-in into a test', async () => {
+      await clear();
+      const id = await startLogin();
+      const res = await post(
+        `/api/auth/saml/callback/${orgId}`,
+        { SAMLResponse: await signedReply(idp, id) },
+        '10.9.4.6',
+      );
+      expect(res.headers.get('location')).toContain('/dashboard');
+      expect(await testedAt()).toBeNull();
     });
   });
 });

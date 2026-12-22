@@ -73,3 +73,4 @@ Seven, in the order above, each branched from an up-to-date `main`, each with it
 
 ## Deviations log
 - 2026-12-21: plan wording fixed after review (two audience link tables, not three; ADR 0028 accepted at the plan gate, not in PR 7). The spec gained a clarifications section binding the migration rules for audiences, monitors and webhooks, and read access for webhooks and monitors. Steps 6, 10 and 12 each gain the seeded-database case named there.
+- 2026-12-22: migrations 0104 (DEV-141) and 0105 (DEV-144) are taken. The migration numbers above (0102 to 0105) move to the next free numbers, 0106 and later, when each PR is built; check `api/migrations` for the next free number at that time.
