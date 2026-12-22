@@ -1109,9 +1109,23 @@ export const ssoConfigs = pgTable('sso_configs', {
   emailDomain: text('email_domain').unique(),
   emailDomainVerified: boolean('email_domain_verified').notNull().default(false),
   spPrivateKey: text('sp_private_key'),
+  ssoTestedAt: timestamp('sso_tested_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+export const samlCache = pgTable(
+  'saml_cache',
+  {
+    key: text('key').primaryKey(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    value: text('value').notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [index('saml_cache_expires_at_idx').on(t.expiresAt)],
+);
 
 // ─── API KEYS ────────────────────────────────────────────────────────────────
 

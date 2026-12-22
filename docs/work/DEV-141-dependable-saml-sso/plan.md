@@ -58,3 +58,4 @@ We first build the automated sign-in test against a real test identity provider,
 - Manual: local stack, set up a test provider through the page, run Test connection, then turn on "SSO only"; expect the switch to refuse before a pass and accept after.
 
 ## Deviations log
+- 2026-12-22: the first run of the real-provider test showed the sign-in client also demanded a signed reply, not only a signed assertion, so a provider that signs only the assertion (Okta's default) was refused. PR 1 sets `wantAuthnResponseSigned: false` (the assertion must still be signed). Not in the spec; it is a defect the test found and fits requirement 1.

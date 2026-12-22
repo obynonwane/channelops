@@ -15,6 +15,9 @@ const { app } = await import('../app.js');
 const { getDb } = await import('../database.js');
 const { baUser, baSession, users, orgs, spaces, spaceMembers, ssoConfigs } = await import('../db/index.js');
 
+type IdpInstance = ReturnType<typeof samlify.IdentityProvider>;
+type SpInstance = ReturnType<typeof samlify.ServiceProvider>;
+
 samlify.setSchemaValidator({ validate: async () => 'skipped' });
 
 const TS = Date.now();
@@ -23,9 +26,9 @@ const EMAIL = `vitest-idp-${TS}@${DOMAIN}`;
 const IDP_ENTITY = `https://idp-${TS}.example.test/metadata`;
 let userId = '';
 let orgId = '';
-let idp: samlify.IdentityProvider;
-let sp: samlify.ServiceProvider;
-let otherIdp: samlify.IdentityProvider;
+let idp: IdpInstance;
+let sp: SpInstance;
+let otherIdp: IdpInstance;
 
 async function makeIdp(entityID: string) {
   const pems = await generate([{ name: 'commonName', value: 'test idp' }], { keySize: 2048, algorithm: 'sha256' });
@@ -58,7 +61,7 @@ async function startLogin(): Promise<string> {
   return /ID="([^"]+)"/.exec(xml)?.[1] ?? '';
 }
 
-async function signedReply(signer: samlify.IdentityProvider, inResponseTo: string, email = EMAIL): Promise<string> {
+async function signedReply(signer: IdpInstance, inResponseTo: string, email = EMAIL): Promise<string> {
   const lib = samlify.SamlLib;
   const acs = sp.entityMeta.getAssertionConsumerService('post') as string;
   const replace = (template: string) => {

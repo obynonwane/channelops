@@ -8,7 +8,7 @@
 
 import { createHmac } from 'node:crypto';
 import { Hono } from 'hono';
-import { SAML, type Profile } from '@node-saml/node-saml';
+import type { Profile } from '@node-saml/node-saml';
 import { getDb } from '../database.js';
 import { createAuthSession, createAuthUser } from '../repositories/auth-accounts.js';
 import { findSsoConfigByEmailDomainAcrossOrgs, getSsoConfig } from '../repositories/sso-configs.js';
@@ -19,22 +19,11 @@ import { findUserByEmailAcrossOrgs, getUserById } from '../repositories/users.js
 import { randomBytes } from 'crypto';
 import { getAuth } from '../auth.js';
 import { webAppUrl } from '../lib/web-url.js';
+import { createSamlClient, samlIdentifier, samlReplyUrl } from '../services/saml-client.js';
 
 export const samlRoute = new Hono();
 
 const APP_URL = webAppUrl('http://localhost:3000');
-const BASE_URL = process.env['BETTER_AUTH_URL'] ?? 'http://localhost:3001';
-
-function getSaml(orgId: string, config: SsoConfigRow): SAML {
-  return new SAML({
-    callbackUrl: `${BASE_URL}/api/auth/saml/callback/${orgId}`,
-    entryPoint: config.idpSsoUrl ?? '',
-    issuer: `${BASE_URL}/api/auth/saml/metadata/${orgId}`,
-    idpCert: config.idpCertificate ?? '',
-    wantAssertionsSigned: true,
-    signatureAlgorithm: 'sha256',
-  });
-}
 
 /** Set-Cookie value for a Better Auth session: the name, signing and attributes Better Auth itself uses. */
 async function signedSessionCookie(auth: ReturnType<typeof getAuth>, token: string, expiresAt: Date): Promise<string> {
@@ -71,8 +60,8 @@ samlRoute.get('/discover', async (c) => {
 // GET /api/auth/saml/metadata/:orgId — SP metadata XML
 samlRoute.get('/metadata/:orgId', async (c) => {
   const orgId = c.req.param('orgId');
-  const acsUrl = `${BASE_URL}/api/auth/saml/callback/${orgId}`;
-  const entityId = `${BASE_URL}/api/auth/saml/metadata/${orgId}`;
+  const acsUrl = samlReplyUrl(orgId);
+  const entityId = samlIdentifier(orgId);
 
   const xml = `<?xml version="1.0"?>
 <EntityDescriptor xmlns="urn:oasis:names:tc:SAML:2.0:metadata" entityID="${entityId}">
@@ -102,7 +91,7 @@ samlRoute.get('/login/:orgId', async (c) => {
     return c.json({ error: 'SAML SSO is not configured for this organisation' }, 400);
   }
 
-  const saml = getSaml(orgId, config);
+  const saml = createSamlClient(db, orgId, config);
   const url = await saml.getAuthorizeUrlAsync('', undefined);
   return c.redirect(url);
 });
@@ -125,7 +114,7 @@ samlRoute.post('/callback/:orgId', async (c) => {
     const samlResponse = body['SAMLResponse'];
     if (typeof samlResponse !== 'string') throw new Error('No SAMLResponse in body');
 
-    const saml = getSaml(orgId, config);
+    const saml = createSamlClient(db, orgId, config);
     const result = await saml.validatePostResponseAsync({ SAMLResponse: samlResponse });
     profile = result.profile;
   } catch (err) {
