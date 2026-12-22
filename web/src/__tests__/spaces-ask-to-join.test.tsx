@@ -49,10 +49,11 @@ describe('Asking to join a Space that is by invitation', () => {
   it('sends the request, then shows that it was sent with a Withdraw button', async () => {
     askToJoin.mockResolvedValue({ request: { id: 'r1', status: 'pending', lastNotifiedAt: new Date().toISOString() } });
     render(<SpacesDirectoryPage />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Ask to join' }));
+    const ask = await screen.findByRole('button', { name: 'Ask to join' });
     directory.mockResolvedValue({
       spaces: [closed({ myRequest: { id: 'r1', status: 'pending', lastNotifiedAt: new Date().toISOString() } })],
     });
+    fireEvent.click(ask);
     await waitFor(() => expect(askToJoin).toHaveBeenCalledWith('s-closed'));
     expect(await screen.findByText('Request sent')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Withdraw' })).toBeTruthy();
@@ -77,8 +78,10 @@ describe('Asking to join a Space that is by invitation', () => {
     directory.mockResolvedValue({
       spaces: [closed({ myRequest: { id: 'r1', status: 'pending', lastNotifiedAt: dayAgo } })],
     });
+    askToJoin.mockResolvedValue({ request: { id: 'r1', status: 'pending', lastNotifiedAt: new Date().toISOString() } });
     render(<SpacesDirectoryPage />);
-    expect(await screen.findByRole('button', { name: 'Send again' })).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: 'Send again' }));
+    await waitFor(() => expect(askToJoin).toHaveBeenCalledWith('s-closed'));
   });
 
   it('shows a plain message when the request cannot be sent', async () => {

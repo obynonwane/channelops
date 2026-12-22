@@ -196,8 +196,8 @@ export default function SpacesDirectoryPage() {
   const [createError, setCreateError] = useState('');
   const [creating, setCreating] = useState(false);
 
-  const load = async () => {
-    setLoading(true);
+  const load = async (showLoading = true) => {
+    if (showLoading) setLoading(true);
     try {
       const { spaces } = await api.directory();
       setList(spaces);
@@ -233,7 +233,7 @@ export default function SpacesDirectoryPage() {
     setError('');
     try {
       await api.askToJoin(id);
-      await load();
+      await load(false);
     } catch (err) {
       setError(messageOf(err, 'Could not send your request. Please try again.'));
     }
@@ -245,7 +245,7 @@ export default function SpacesDirectoryPage() {
     setError('');
     try {
       await api.withdrawRequest(id);
-      await load();
+      await load(false);
     } catch (err) {
       setError(messageOf(err, 'Could not withdraw your request. Please try again.'));
     }

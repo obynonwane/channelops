@@ -4,7 +4,7 @@ import type { DirectorySpace } from '../../../lib/api';
 import { spaceAction } from '../../../lib/choose-space';
 
 const base = { padding: '6px 14px', fontSize: 13, fontWeight: 600, borderRadius: 6, cursor: 'pointer' } as const;
-const filled = { ...base, border: 'none', background: '#C84000', color: '#fff' } as const;
+const filled = { ...base, border: 'none', background: 'var(--color-brand)', color: '#fff' } as const;
 const outlined = {
   ...base,
   border: '1px solid var(--color-border)',
@@ -37,11 +37,11 @@ export function JoinControls({ space, canJoin, busy, onJoin, onAsk, onWithdraw }
         <span style={note}>Request sent</span>
         {action === 'resend' && (
           <button onClick={onAsk} disabled={busy} style={outlined}>
-            Send again
+            {busy ? '…' : 'Send again'}
           </button>
         )}
         <button onClick={onWithdraw} disabled={busy} style={outlined}>
-          Withdraw
+          {busy ? '…' : 'Withdraw'}
         </button>
       </div>
     );
