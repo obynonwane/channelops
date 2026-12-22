@@ -11,6 +11,12 @@ vi.mock('../queues.js', () => ({
   correctionQueue: { add: vi.fn() },
 }));
 
+const metadataFetch = vi.hoisted(() => vi.fn());
+vi.mock('../lib/safe-fetch.js', async (orig) => ({
+  ...(await orig<typeof import('../lib/safe-fetch.js')>()),
+  fetchPublicHttpsText: metadataFetch,
+}));
+
 const { app } = await import('../app.js');
 const { getDb } = await import('../database.js');
 const { baUser, baSession, users, orgs, spaces, spaceMembers, ssoConfigs } = await import('../db/index.js');
@@ -29,6 +35,7 @@ let orgId = '';
 let idp: IdpInstance;
 let sp: SpInstance;
 let otherIdp: IdpInstance;
+let realCert = '';
 
 async function makeIdp(entityID: string) {
   const pems = await generate([{ name: 'commonName', value: 'test idp' }], { keySize: 2048, algorithm: 'sha256' });
@@ -133,6 +140,7 @@ beforeAll(async () => {
 
   const real = await makeIdp(IDP_ENTITY);
   idp = real.provider;
+  realCert = real.cert;
   otherIdp = (await makeIdp(IDP_ENTITY)).provider;
   await getDb()
     .insert(ssoConfigs)
@@ -224,5 +232,80 @@ describe('SAML sign-in against a real identity provider implementation', () => {
     let last = 302;
     for (let i = 0; i < 12; i++) last = (await start()).status;
     expect(last).toBe(429);
+  });
+
+  describe('when the provider changes its signing certificate', () => {
+    const metadataWith = (...certs: string[]) =>
+      `<EntityDescriptor entityID="${IDP_ENTITY}"><IDPSSODescriptor>${certs
+        .map(
+          (c) =>
+            `<KeyDescriptor use="signing"><X509Data><X509Certificate>${c.replace(/-----[A-Z ]+-----|\s+/g, '')}</X509Certificate></X509Data></KeyDescriptor>`,
+        )
+        .join('')}</IDPSSODescriptor></EntityDescriptor>`;
+
+    async function setCertificates(certificate: string, metadataUrl: string | null) {
+      await getDb()
+        .update(ssoConfigs)
+        .set({ idpCertificate: certificate, idpMetadataUrl: metadataUrl })
+        .where(eq(ssoConfigs.orgId, orgId));
+    }
+
+    it('trusts the old and the new certificate while both are published', async () => {
+      const next = await makeIdp(IDP_ENTITY);
+      await setCertificates(`${realCert}\n${next.cert}`, null);
+      for (const [signer, ip] of [
+        [idp, '10.9.2.1'],
+        [next.provider, '10.9.2.2'],
+      ] as const) {
+        const id = await startLogin();
+        const res = await post(`/api/auth/saml/callback/${orgId}`, { SAMLResponse: await signedReply(signer, id) }, ip);
+        expect(res.headers.get('location')).toContain('/dashboard');
+      }
+      await setCertificates(realCert, null);
+    });
+
+    it('reads the metadata again once when a reply fails the signature check, then accepts it', async () => {
+      const next = await makeIdp(IDP_ENTITY);
+      await setCertificates(realCert, `https://idp-${TS}.example.test/metadata.xml`);
+      metadataFetch.mockResolvedValue(metadataWith(next.cert));
+      const id = await startLogin();
+      const res = await post(
+        `/api/auth/saml/callback/${orgId}`,
+        { SAMLResponse: await signedReply(next.provider, id) },
+        '10.9.2.3',
+      );
+      expect(res.headers.get('location')).toContain('/dashboard');
+      expect(metadataFetch).toHaveBeenCalledTimes(1);
+      const saved = await getDb().query.ssoConfigs.findFirst({ where: eq(ssoConfigs.orgId, orgId) });
+      expect(saved?.idpCertificate).toContain(next.cert.slice(40, 120));
+      await setCertificates(realCert, null);
+    });
+
+    it('does not read it again for a key the provider does not publish, and refuses the reply', async () => {
+      metadataFetch.mockReset();
+      metadataFetch.mockResolvedValue(metadataWith(realCert));
+      await setCertificates(realCert, `https://idp-${TS}.example.test/metadata.xml`);
+      const id = await startLogin();
+      const res = await post(
+        `/api/auth/saml/callback/${orgId}`,
+        { SAMLResponse: await signedReply(otherIdp, id) },
+        '10.9.2.4',
+      );
+      expect(res.headers.get('location')).toContain('error=saml_invalid');
+      expect(metadataFetch).toHaveBeenCalledTimes(1);
+      await setCertificates(realCert, null);
+    });
+
+    it('never reads metadata that was pasted in rather than given as an address', async () => {
+      metadataFetch.mockReset();
+      const id = await startLogin();
+      const res = await post(
+        `/api/auth/saml/callback/${orgId}`,
+        { SAMLResponse: await signedReply(otherIdp, id) },
+        '10.9.2.5',
+      );
+      expect(res.headers.get('location')).toContain('error=saml_invalid');
+      expect(metadataFetch).not.toHaveBeenCalled();
+    });
   });
 });

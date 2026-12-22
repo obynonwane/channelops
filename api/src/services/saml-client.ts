@@ -2,6 +2,7 @@ import { SAML, type ValidateInResponseTo } from '@node-saml/node-saml';
 import type { Db } from '../db/index.js';
 import type { SsoConfigRow } from '../repositories/sso-configs.js';
 import { DbCacheProvider } from './saml-cache-provider.js';
+import { savedCertificates } from './saml-certificates.js';
 
 export const SAML_REQUEST_LIFETIME_MS = 10 * 60 * 1000;
 
@@ -25,7 +26,7 @@ export function createSamlClient(db: Db, orgId: string, config: SsoConfigRow): S
     callbackUrl: samlReplyUrl(orgId),
     entryPoint: config.idpSsoUrl ?? '',
     issuer: samlIdentifier(orgId),
-    idpCert: config.idpCertificate ?? '',
+    idpCert: savedCertificates(config.idpCertificate),
     wantAssertionsSigned: true,
     wantAuthnResponseSigned: false,
     signatureAlgorithm: 'sha256',
