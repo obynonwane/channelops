@@ -87,6 +87,10 @@ describe('GET /api/announcements paging', () => {
 
   it('refuses a cursor it cannot read and a limit out of range', async () => {
     expect((await read('cursor=nonsense')).status).toBe(400);
+    const wellFormed = Buffer.from(JSON.stringify({ v: 'x', id: '11111111-1111-4111-8111-111111111111' })).toString(
+      'base64url',
+    );
+    expect((await read(`cursor=${wellFormed}`)).status).toBe(400);
     expect((await read('limit=101')).status).toBe(400);
     expect((await read('status=archived')).status).toBe(400);
   });

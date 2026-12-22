@@ -1,6 +1,6 @@
 /**
  * ADR 0030: a repository function that lists rows has a limit, or is named in the allowlist with its reason.
- * The check is a floor: it reads each exported `list*` function (and the channel reads) for the word "limit".
+ * The check is a floor: it reads each exported `list*` function (and the channel reads), comments removed, for a `.limit(` call or a `limit:` option.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -24,7 +24,8 @@ function unboundedFunctions(): string[] {
     for (const part of readFileSync(file, 'utf8').split(/^(?=export )/m)) {
       const name = /^export (?:async )?function (\w+)/.exec(part)?.[1];
       if (!name || !(name.startsWith('list') || ALSO_CHECKED.includes(name))) continue;
-      if (!/limit/i.test(part)) found.push(name);
+      const code = part.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+      if (!/\.limit\(|\blimit\s*[:,]/.test(code)) found.push(name);
     }
   }
   return found;

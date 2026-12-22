@@ -468,7 +468,7 @@ export default function NewAnnouncementPage() {
 
   async function checkDuplicate(): Promise<boolean> {
     try {
-      const recent = await announcements.list({ status: 'sent', limit: 20 });
+      const recent = await announcements.list({ status: 'sent', limit: 100 });
       const cutoff = Date.now() - 2 * 60 * 60 * 1000;
       for (const ann of recent.announcements ?? []) {
         if (ann.status === 'sent' && ann.source && new Date(ann.sendAt ?? ann.createdAt).getTime() > cutoff) {

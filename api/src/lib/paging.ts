@@ -21,21 +21,29 @@ export function encodeCursor(cursor: PageCursor): string {
   return Buffer.from(JSON.stringify(cursor)).toString('base64url');
 }
 
+const UUID = z.string().uuid();
+const POSTGRES_TIMESTAMP = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d{1,6})?[+-]\d{2}(:?\d{2})?$/;
+
 export function decodeCursor(text: string): PageCursor | undefined {
   try {
     const parsed: unknown = JSON.parse(Buffer.from(text, 'base64url').toString('utf8'));
     if (typeof parsed !== 'object' || parsed === null) return undefined;
     const { v, id } = parsed as Record<string, unknown>;
-    return typeof v === 'string' && typeof id === 'string' ? { v, id } : undefined;
+    return typeof v === 'string' && UUID.safeParse(id).success ? { v, id: id as string } : undefined;
   } catch {
     return undefined;
   }
 }
 
-/** A missing cursor is the first page; a cursor that cannot be read is `'bad'`. */
-export function cursorOf(text: string | undefined): PageCursor | undefined | 'bad' {
+/**
+ * A missing cursor is the first page; a cursor that cannot be read is `'bad'`. A list sorted by a timestamp passes
+ * `'time'`, so a sort value the database could not cast is refused here and not as a server error.
+ */
+export function cursorOf(text: string | undefined, sortsBy: 'text' | 'time' = 'text'): PageCursor | undefined | 'bad' {
   if (!text) return undefined;
-  return decodeCursor(text) ?? 'bad';
+  const cursor = decodeCursor(text);
+  if (!cursor || (sortsBy === 'time' && !POSTGRES_TIMESTAMP.test(cursor.v))) return 'bad';
+  return cursor;
 }
 
 /** Rows read with `limit + 1`: the extra row only says there is another page. */

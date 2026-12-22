@@ -59,9 +59,10 @@ describe('usePagedList', () => {
     expect(result.current.rows).toEqual(['a', 'b']);
   });
 
-  it('does nothing while disabled', () => {
+  it('does not read while disabled and still counts as loading, so no empty message flashes', () => {
     const fetchPage = vi.fn(async () => page([], null, 0));
-    renderHook(() => usePagedList(fetchPage, 'k', false));
+    const { result } = renderHook(() => usePagedList(fetchPage, 'k', false));
     expect(fetchPage).not.toHaveBeenCalled();
+    expect(result.current.loading).toBe(true);
   });
 });
