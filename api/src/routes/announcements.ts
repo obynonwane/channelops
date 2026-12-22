@@ -23,7 +23,6 @@ import {
   deleteDraftAnnouncement,
   getAnnouncement,
   getVariants,
-  listAnnouncements,
   updateAnnouncementStatus,
   updateAnnouncement,
   findRecentlySentWithTitle,
@@ -40,7 +39,16 @@ import { retryDelivery, type RetryOutcome } from '../services/delivery-retry.js'
 import { retrySmsDeliveries } from '../services/sms-retry.js';
 import { READ_ONLY_MESSAGE, readOnlyMessage, sendFailure } from '../services/can-send.js';
 import { findEmailDomainById } from '../repositories/org-email-domains.js';
-import { canApproveInSpace, canDraftInSpace, canManageSpace, canOperateSpace } from '../lib/space-access.js';
+import {
+  callerOf,
+  canApproveInSpace,
+  canDraftInSpace,
+  canManageSpace,
+  canOperateSpace,
+  resolveSpaceScope,
+} from '../lib/space-access.js';
+import { BAD_CURSOR_MESSAGE, pageQuery, searchQuery } from '../lib/paging.js';
+import { announcementsPage } from '../services/announcement-list.js';
 import { applyRecipientChoice } from '../services/announcement-recipients.js';
 import { getUserContact } from '../repositories/users.js';
 import type { HonoEnv } from '../hono-types.js';
@@ -130,14 +138,32 @@ announcementsRoute.post('/', zValidator('json', createSchema), async (c) => {
   }
 });
 
-// List announcements (optionally filtered by spaceId query param).
-announcementsRoute.get('/', async (c) => {
-  const orgId = c.get('orgId');
-  const { spaceId } = c.req.query() as { spaceId?: string };
+const ANNOUNCEMENT_STATUSES = [
+  'draft',
+  'pending_approval',
+  'scheduled',
+  'sending',
+  'sent',
+  'failed',
+  'cancelled',
+] as const;
+
+const listQuery = pageQuery.extend({
+  spaceId: z.string().optional(),
+  q: searchQuery,
+  status: z.enum(ANNOUNCEMENT_STATUSES).optional(),
+});
+
+// List announcements, one page at a time. Newest first.
+announcementsRoute.get('/', zValidator('query', listQuery), async (c) => {
+  const { spaceId, q, status, limit, cursor } = c.req.valid('query');
   const db = getDb();
   try {
-    const items = await listAnnouncements(db, orgId, spaceId);
-    return c.json({ announcements: items });
+    const scope = await resolveSpaceScope(db, callerOf(c), spaceId);
+    if (scope === undefined) return c.json({ error: 'Space not found' }, 404);
+    const page = await announcementsPage(db, c.get('orgId'), { q, status, scope }, { limit, cursor });
+    if (page === 'bad_cursor') return c.json({ error: BAD_CURSOR_MESSAGE }, 400);
+    return c.json(page);
   } catch {
     return c.json({ error: 'Failed to load announcements' }, 500);
   }
