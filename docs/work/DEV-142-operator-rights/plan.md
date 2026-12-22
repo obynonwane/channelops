@@ -51,3 +51,4 @@ We add one new permission rule, "may run this Space", true for Operators as well
 - Manual: as an Operator, change a Space's name and sender, add a Viewer, answer a join request, place a channel; then try to change a role, remove a person, turn approval on, grant Admin, approve a send: each refused with a plain message.
 
 ## Deviations log
+- 2026-12-22: no `canRunSpace` function: `canOperateSpace` already means Space Admin, Operator and above, so the new guard `requireSpaceRunner` uses it, to avoid two names for one rule. Monitoring settings are not gated by Space role in the api today, so there is nothing to change there. The all-requests list and the sidebar count now include Spaces the person operates.
