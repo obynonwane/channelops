@@ -23,6 +23,26 @@ function emptyAuthBody(path: string, init?: RequestInit): { body: string } | und
     : undefined;
 }
 
+async function failed<T>(res: Response, path: string): Promise<T> {
+  // Expired or invalid session — bounce to sign-in, except for auth routes
+  // themselves (wrong password returns 401 and must not cause a redirect loop).
+  if (res.status === 401 && !path.startsWith('/api/auth/') && typeof window !== 'undefined') {
+    window.location.href = '/sign-in';
+    // Return a never-resolving promise so callers don't see a stale error
+    return new Promise(() => {}) as Promise<T>;
+  }
+  const body = (await res.json().catch(() => ({ error: res.statusText }))) as {
+    error?: unknown;
+    message?: unknown;
+    code?: unknown;
+  };
+  if (res.status === 403 && body.code === 'two_factor_setup_required' && typeof window !== 'undefined') {
+    if (window.location.pathname !== '/two-factor-setup') window.location.href = '/two-factor-setup';
+    return new Promise(() => {}) as Promise<T>;
+  }
+  throw new Error(errorMessage(body.error ?? body.message, res.status));
+}
+
 export async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {
     ...emptyAuthBody(path, init),
@@ -34,17 +54,7 @@ export async function req<T>(path: string, init?: RequestInit): Promise<T> {
     },
   });
 
-  if (!res.ok) {
-    // Expired or invalid session — bounce to sign-in, except for auth routes
-    // themselves (wrong password returns 401 and must not cause a redirect loop).
-    if (res.status === 401 && !path.startsWith('/api/auth/') && typeof window !== 'undefined') {
-      window.location.href = '/sign-in';
-      // Return a never-resolving promise so callers don't see a stale error
-      return new Promise(() => {}) as Promise<T>;
-    }
-    const body = await res.json().catch(() => ({ error: res.statusText }));
-    throw new Error(errorMessage((body as { error?: unknown }).error, res.status));
-  }
+  if (!res.ok) return failed<T>(res, path);
 
   return res.json() as Promise<T>;
 }

@@ -1,9 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import QRCode from 'qrcode';
-import { twoFactor } from '../../lib/api';
+import { auth, twoFactor } from '../../lib/api';
 import { AuthPage, ErrorBanner } from '../../components/AuthShell';
 
 const inputStyle = {
@@ -170,6 +170,15 @@ export default function TwoFactorSetupPage() {
   const router = useRouter();
   const [setup, setSetup] = useState<{ secret: string; qr: string; codes: string[] } | null>(null);
   const [confirmed, setConfirmed] = useState(false);
+
+  useEffect(() => {
+    auth
+      .session()
+      .then((s) => {
+        if (!s.user) router.replace('/sign-in');
+      })
+      .catch(() => router.replace('/sign-in'));
+  }, [router]);
 
   return (
     <AuthPage cardWidth={440}>

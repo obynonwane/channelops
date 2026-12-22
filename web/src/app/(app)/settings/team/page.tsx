@@ -1,8 +1,8 @@
 'use client';
 
-import { ResetTwoFactor } from '../../../../components/ResetTwoFactor';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { ResetTwoFactor } from '../../../../components/ResetTwoFactor';
 import { team, spaces, auth, type OrgMember, type PendingInvite, type Space } from '../../../../lib/api';
 
 const SPACE_ROLES = [

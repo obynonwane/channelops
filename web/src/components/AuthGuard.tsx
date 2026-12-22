@@ -7,7 +7,7 @@ import { auth } from '../lib/api';
 const BASE = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
 
 function redirectFor(me: { spaceChosen?: boolean; twoFactorSetupRequired?: boolean }, pathname: string): string | null {
-  if (me.twoFactorSetupRequired) return pathname === '/two-factor-setup' ? null : '/two-factor-setup';
+  if (me.twoFactorSetupRequired) return '/two-factor-setup';
   if (me.spaceChosen === false && pathname !== '/choose-space') return '/choose-space';
   return null;
 }
