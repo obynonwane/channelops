@@ -1,7 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { mayChooseApproval, submitOptions } from '../../../../lib/submit-options';
+import { mayChooseApproval, sendStepFor, submitOptions } from '../../../../lib/submit-options';
+import { saveDraft } from '../../../../lib/save-draft';
+import { useDraftToContinue, type LoadedDraft } from '../../../../lib/use-draft-to-continue';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -144,6 +146,9 @@ export default function NewAnnouncementPage() {
   const [announcementId, setAnnouncementId] = useState('');
   const [liveChannelCount, setLiveChannelCount] = useState(0);
   const [sendTo, setSendTo] = useState<SendTo>({ mode: 'all', audienceIds: [], channelIds: [] });
+  const draftId = searchParams.get('draftId');
+  const continuing = useDraftToContinue(draftId);
+  const keepRecipientsFor = useRef('');
   const [recipients, setRecipients] = useState<AnnouncementRecipients | null>(null);
   const [variants, setVariants] = useState<Variant[]>([]);
   const [activeVariant, setActiveVariant] = useState<string>('');
@@ -222,6 +227,32 @@ export default function NewAnnouncementPage() {
       .catch(() => {});
   }, []);
 
+  const loadedDraft = continuing.draft;
+  useEffect(() => {
+    if (!loadedDraft) return;
+    applyDraft(loadedDraft);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loadedDraft]);
+
+  function applyDraft(d: LoadedDraft) {
+    keepRecipientsFor.current = d.spaceId;
+    setTitle(d.title);
+    setSource(d.source);
+    setEmailSubject(d.emailSubject);
+    setEmailDomainId(d.emailDomainId);
+    setAttachments(
+      d.attachmentUrls.map((url) => ({
+        name: decodeURIComponent(url.split('/').pop() ?? url),
+        size: 0,
+        type: '',
+        url,
+      })),
+    );
+    setSpaceId(d.spaceId);
+    setSendTo(d.sendTo);
+    setAnnouncementId(d.id);
+  }
+
   useEffect(() => {
     const templateSource = searchParams.get('templateSource');
     const templateName = searchParams.get('templateName');
@@ -232,7 +263,7 @@ export default function NewAnnouncementPage() {
       .list()
       .then((r) => {
         setSpaceList(r.spaces);
-        if (r.spaces.length > 0 && r.spaces[0]) setSpaceId(r.spaces[0].id);
+        if (r.spaces.length > 0 && r.spaces[0]) setSpaceId((current) => current || r.spaces[0]!.id);
       })
       .catch(() => {});
   }, [searchParams]);
@@ -260,7 +291,8 @@ export default function NewAnnouncementPage() {
   useEffect(() => {
     if (!spaceId) return;
     let stale = false;
-    setSendTo({ mode: 'all', audienceIds: [], channelIds: [] });
+    if (keepRecipientsFor.current === spaceId) keepRecipientsFor.current = '';
+    else setSendTo({ mode: 'all', audienceIds: [], channelIds: [] });
     setChannelsLoading(true);
     setLiveChannelCount(0);
     setConnectedPlatforms([]);
@@ -340,32 +372,26 @@ export default function NewAnnouncementPage() {
     setLoading(true);
     setError('');
     try {
-      const { announcement } = await announcements.create({
+      const savedId = await saveDraft(announcementId || null, {
         spaceId,
         title,
         source,
-        ...(emailSubject.trim() && { emailSubject: emailSubject.trim() }),
-        ...(emailDomainId && { emailDomainId }),
-        ...(attachments.length > 0 && { attachmentUrls: attachments.map((a) => a.url) }),
+        emailSubject,
+        emailDomainId,
+        attachmentUrls: attachments.map((a) => a.url),
+        sendTo,
       });
-      setAnnouncementId(announcement.id);
-      if (sendTo.mode !== 'all') {
-        await announcements.update(announcement.id, {
-          audienceMode: sendTo.mode,
-          audienceIds: sendTo.audienceIds,
-          channelIds: sendTo.channelIds,
-        });
-      }
-      await announcements.format(announcement.id);
-      setRecipients(await announcements.recipients(announcement.id));
-      const { variants: v } = await announcements.variants(announcement.id);
+      setAnnouncementId(savedId);
+      await announcements.format(savedId);
+      setRecipients(await announcements.recipients(savedId));
+      const { variants: v } = await announcements.variants(savedId);
       setVariants(v);
       if (v.length > 0 && v[0]) setActiveVariant(v[0].platform);
       setStage('preview');
       setAiSuggestionsLoading(true);
       const base = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
       Promise.all([
-        fetch(`${base}/api/ai/announcements/${announcement.id}/review`, {
+        fetch(`${base}/api/ai/announcements/${savedId}/review`, {
           method: 'POST',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
@@ -375,7 +401,7 @@ export default function NewAnnouncementPage() {
             setAiSuggestions(d.suggestions ?? []);
           })
           .catch(() => {}),
-        fetch(`${base}/api/ai/announcements/${announcement.id}/smart-schedule`, { credentials: 'include' })
+        fetch(`${base}/api/ai/announcements/${savedId}/smart-schedule`, { credentials: 'include' })
           .then((r) => r.json() as Promise<{ recommendedLabel?: string; confidence?: string; note?: string }>)
           .then((d) => {
             if (d.recommendedLabel)
@@ -841,6 +867,12 @@ export default function NewAnnouncementPage() {
               <ActiveSpaceLine label="Sending in" />
             </div>
 
+            {continuing.state === 'unavailable' && (
+              <p style={{ margin: '0 0 16px', fontSize: 13, color: 'var(--color-text-secondary)' }}>
+                That draft is no longer available. <Link href="/announcements">Back to announcements</Link>
+              </p>
+            )}
+
             {noChannel && (
               <NoChannelNotice
                 channelsElsewhere={channelsElsewhere}
@@ -867,6 +899,7 @@ export default function NewAnnouncementPage() {
                 </label>
                 <select
                   value={spaceId}
+                  disabled={announcementId !== ''}
                   onChange={(e) => setSpaceId(e.target.value)}
                   style={{
                     padding: '8px 12px',
@@ -1835,7 +1868,12 @@ export default function NewAnnouncementPage() {
             {liveChannelCount > 0 && (
               <div style={{ marginBottom: 20 }}>
                 <p style={{ margin: '0 0 8px', fontSize: 13, fontWeight: 600, color: 'var(--color-text)' }}>Send to</p>
-                <SendToPicker spaceId={spaceId} value={sendTo} onChange={setSendTo} />
+                <SendToPicker
+                  spaceId={spaceId}
+                  value={sendTo}
+                  onChange={setSendTo}
+                  {...(continuing.draft && { knownChannels: continuing.draft.channels })}
+                />
               </div>
             )}
 
@@ -2905,6 +2943,10 @@ export default function NewAnnouncementPage() {
             >
               {loading ? 'Distributing…' : `Distribute to all ${spaceList.length} Spaces`}
             </button>
+          ) : sendStepFor(chosenSpace) === 'none' ? (
+            <p style={{ margin: 0, fontSize: 13, color: 'var(--color-text-secondary)' }}>
+              This draft is saved. Someone who can send in this Space needs to send it.
+            </p>
           ) : (
             <button
               onClick={() => void handleSendClick()}
@@ -2924,7 +2966,15 @@ export default function NewAnnouncementPage() {
                 boxShadow: !loading ? '0 2px 10px rgba(200,64,0,0.3)' : 'none',
               }}
             >
-              {loading ? 'Sending…' : sendAt ? `Schedule send` : 'Send now'}
+              {sendStepFor(chosenSpace) === 'approval'
+                ? loading
+                  ? 'Submitting…'
+                  : 'Submit for approval'
+                : loading
+                  ? 'Sending…'
+                  : sendAt
+                    ? `Schedule send`
+                    : 'Send now'}
             </button>
           )}
           {mayChooseApproval(chosenSpace) && (

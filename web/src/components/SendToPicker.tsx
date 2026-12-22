@@ -17,6 +17,8 @@ type Props = {
   spaceId?: string;
   /** A ready-made list, searched in the browser. Used instead of `spaceId` when given. */
   channels?: StaticChannel[];
+  /** Names for picks the picker has not listed yet, such as the recipients of a saved draft. */
+  knownChannels?: PickedChannel[];
 };
 
 const toggle = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
@@ -55,10 +57,22 @@ function loadStatus(source: ChannelSource | null, failed: boolean, retry: () => 
   return null;
 }
 
-export default function SendToPicker({ value, onChange, allowEveryone = true, spaceId, channels }: Props) {
+export default function SendToPicker({
+  value,
+  onChange,
+  allowEveryone = true,
+  spaceId,
+  channels,
+  knownChannels,
+}: Props) {
   const { source, failed, retry } = useChannelSource(spaceId, channels);
   const [chooseFailed, setChooseFailed] = useState(false);
   const [known, setKnown] = useState<Record<string, PickedChannel>>({});
+  const [lastSeeded, setLastSeeded] = useState<PickedChannel[] | undefined>(undefined);
+  if (knownChannels && knownChannels !== lastSeeded) {
+    setLastSeeded(knownChannels);
+    setKnown((old) => ({ ...Object.fromEntries(knownChannels.map((c) => [c.id, c])), ...old }));
+  }
   const modes = allowEveryone ? MODES : MODES.filter((m) => m.mode !== 'all');
   const set = (patch: Partial<SendTo>) => onChange({ ...value, ...patch });
 

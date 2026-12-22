@@ -57,3 +57,8 @@ One PR carries all steps. Gate: api and web tests, lint ceilings, duplicates, br
 - Manual: step 8, with what was seen recorded in the PR body.
 
 ## Deviations log
+- Compose page logic sits in small modules (`web/src/lib/use-draft-to-continue.ts`, `save-draft.ts`, `sendStepFor` in `submit-options.ts`) and is tested there; the 2,900-line page itself is not rendered in a unit test, its wiring is checked in the browser (step 8). This keeps the web lint ceiling at 211.
+- The api checks that a draft's email sender domain belongs to the organisation (answers 400 otherwise); a test covers it. Not in the spec; found while writing the test, and needed so a draft cannot point at another organisation's sender.
+- Requirement 7 is made concrete: a Space Drafter in a Space that requires approval sees "Submit for approval" as the main button; in a Space that does not, they see "This draft is saved. Someone who can send in this Space needs to send it." and no send button (the api refuses their send there). A Space Viewer sees the same message.
+- The Space selector is locked once the announcement has a draft (also on the first Format), not only for a continued draft, because the update cannot move a draft to another Space.
+- `SendToPicker` gains an optional `knownChannels` so a loaded draft's picked channels show their names.
