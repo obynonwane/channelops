@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: in-progress
+status: superseded
 spec: ./spec.md
 intent: ./intent.md
 author: Obinna Johnson
