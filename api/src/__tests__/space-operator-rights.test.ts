@@ -77,8 +77,6 @@ const guardRefusal = async (res: Response): Promise<boolean> => {
 
 describe('what a Space Operator may do in their Space', () => {
   const runnerRoutes: Array<[string, () => Response | Promise<Response>]> = [
-    ['change details', () => call('PATCH', `/${SPACE}`, { name: 'New name', openToJoin: true })],
-    ['change the email sender', () => call('PATCH', `/${SPACE}/email-sender`, { emailFromAddress: '' })],
     ['list people who could be added', () => call('GET', `/${SPACE}/member-candidates`)],
     ['add a Viewer', () => call('POST', `/${SPACE}/members`, { userId: USER, role: 'space_viewer' })],
     ['add an Operator', () => call('POST', `/${SPACE}/members`, { userId: USER, role: 'space_operator' })],
@@ -104,6 +102,8 @@ describe('what a Space Operator may do in their Space', () => {
 
 describe('what only a Space Admin and above may do', () => {
   const managerRoutes: Array<[string, () => Response | Promise<Response>]> = [
+    ['change details', () => call('PATCH', `/${SPACE}`, { name: 'New name', openToJoin: true })],
+    ['change the email sender', () => call('PATCH', `/${SPACE}/email-sender`, { emailFromAddress: '' })],
     ['change a person role', () => call('PATCH', `/${SPACE}/members/${USER}`, { role: 'space_viewer' })],
     ['remove a person', () => call('DELETE', `/${SPACE}/members/${USER}`)],
     ['change approval settings', () => call('PATCH', `/${SPACE}/approval-settings`, { approvalMode: true })],
