@@ -7285,7 +7285,7 @@ Admin in one Space and Viewer in another.
 | View audit log (org-wide)         | ✓         | ✓         | —             | —              | —             | —            |
 | Delete org                        | ✓         | —         | —             | —              | —             | —            |
 
-**Joining a Space.** A Space is closed by default. An admin can mark it *open*; any member of the organisation may then
+**Joining a Space.** A Space is closed by default, except the Default Space every company starts with, which is open (an admin can close it). An admin can mark any other Space *open*; any member of the organisation may then
 join it themselves, and joins as a **Space Viewer** (read-only) until a Space Admin, Org Admin or Org Owner gives them a
 role that can send. Anyone may leave a Space at any time. The Org Owner may join any Space, open or not, and joins as a
 Space Admin. Only the Org Owner and Org Admins can create, archive or unarchive Spaces. "Space Admin" is a role a person
