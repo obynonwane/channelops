@@ -16,7 +16,11 @@ vi.mock('../middleware/org-context.js', () => ({
     await next();
   },
 }));
-vi.mock('../lib/space-access.js', async (orig) => ({ ...(await orig<object>()), canManageSpace: canManage }));
+vi.mock('../lib/space-access.js', async (orig) => ({
+  ...(await orig<object>()),
+  canManageSpace: canManage,
+  canOperateSpace: canManage,
+}));
 vi.mock('../repositories/spaces.js', async (orig) => ({
   ...(await orig<object>()),
   getSpace: async () => ({ id: 'space-1' }),

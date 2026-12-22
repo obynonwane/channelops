@@ -13,6 +13,7 @@ vi.mock('../database.js', () => ({ getDb: () => ({}) }));
 vi.mock('../lib/space-access.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   canManageSpace: async () => true,
+  canOperateSpace: async () => true,
 }));
 vi.mock('../middleware/org-context.js', () => ({
   orgContext: async (c: { set: (k: string, v: string) => void }, next: () => Promise<void>) => {
