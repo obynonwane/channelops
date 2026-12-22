@@ -78,3 +78,5 @@ Each PR links #503, carries its own `/code-review`, and is merged on green by th
 - 2026-12-23 (PR 3): the Dashboard's partner count reads `total` from a one-row page. Migration 0108 adds `partners (org_id, lower(name), id)` for the org-wide segment match; the Space-ordered partners list already uses the index 0106 created.
 - 2026-12-23 (PR 4): the reminders list now applies the Space rule (ADR 0028) as the announcements list does: with no `spaceId` it shows the Spaces the caller belongs to, and a Space the caller cannot see answers "not found". Before, any org member read every reminder of the organisation. Migration 0109 adds `(org_id, space_id, created_at desc, id desc)`; the org-wide index came in 0106.
 - 2026-12-23 (PR 5): the suppression list was oldest first and is now newest first, as the spec says; the page adds search by address or number and a reason filter. The org-wide index came in 0106, so this PR has no migration.
+- 2026-12-23 (PR 5): web lint ceiling goes 211 to 210 (the page got shorter pieces). `usePagedList` gains `removeWhere` and clears its loading state on refresh.
+

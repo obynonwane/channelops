@@ -89,6 +89,60 @@ function Filters(props: {
   );
 }
 
+const CARD: React.CSSProperties = {
+  background: 'var(--surface)',
+  border: '1px solid var(--surface-border)',
+  borderRadius: 12,
+};
+
+function SuppressionBody(props: {
+  loading: boolean;
+  items: SuppressionItem[];
+  failed: boolean;
+  narrowed: boolean;
+  removingId: string | null;
+  onRemove: (id: string) => void;
+}) {
+  const { loading, items, failed, narrowed, removingId, onRemove } = props;
+  const card = CARD;
+  return (
+    <>
+      {loading ? (
+        <p className="text-slate-500 text-sm">Loading…</p>
+      ) : items.length === 0 && failed ? null : items.length === 0 ? (
+        <div style={{ ...card, padding: 48, textAlign: 'center' }}>
+          <p className="text-slate-600 text-sm">
+            {narrowed ? 'Nothing matches. Clear the search or the reason.' : 'No suppressed identifiers.'}
+          </p>
+          {!narrowed && <p className="text-slate-500 text-xs mt-1">Entries removed from sends will appear here.</p>}
+        </div>
+      ) : (
+        <div style={card}>
+          <table className="w-full text-sm">
+            <thead>
+              <tr style={{ borderBottom: '1px solid var(--surface-border)' }}>
+                {['Identifier', 'Platform', 'Reason', 'Added', ''].map((h) => (
+                  <th
+                    key={h}
+                    className="text-left px-4 py-3 text-xs font-medium text-slate-500 uppercase tracking-wide"
+                  >
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((item) => (
+                <SuppressionRow key={item.id} item={item} removing={removingId === item.id} onRemove={onRemove} />
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
+  );
+}
+
 const SEARCH_WAIT_MS = 250;
 
 export default function SuppressionPage() {
@@ -102,6 +156,7 @@ export default function SuppressionPage() {
   const [saving, setSaving] = useState(false);
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [error, setError] = useState('');
+  const [removeError, setRemoveError] = useState('');
 
   useEffect(() => {
     const timer = setTimeout(() => setQ(draft.trim()), SEARCH_WAIT_MS);
@@ -140,11 +195,12 @@ export default function SuppressionPage() {
 
   async function handleRemove(id: string) {
     setRemovingId(id);
+    setRemoveError('');
     try {
       await suppression.remove(id);
-      void list.refresh();
+      list.removeWhere((row) => row.id === id);
     } catch {
-      /* ignore */
+      setRemoveError('Could not remove that entry. It is still on the list. Try again.');
     } finally {
       setRemovingId(null);
     }
@@ -255,38 +311,15 @@ export default function SuppressionPage() {
       <Filters draft={draft} reason={filterReason} onDraft={setDraft} onReason={setFilterReason} />
 
       {/* Table */}
-      {loading ? (
-        <p className="text-slate-500 text-sm">Loading…</p>
-      ) : items.length === 0 ? (
-        <div style={{ ...card, padding: 48, textAlign: 'center' }}>
-          <p className="text-slate-600 text-sm">
-            {narrowed ? 'Nothing matches. Clear the search or the reason.' : 'No suppressed identifiers.'}
-          </p>
-          {!narrowed && <p className="text-slate-500 text-xs mt-1">Entries removed from sends will appear here.</p>}
-        </div>
-      ) : (
-        <div style={card}>
-          <table className="w-full text-sm">
-            <thead>
-              <tr style={{ borderBottom: '1px solid var(--surface-border)' }}>
-                {['Identifier', 'Platform', 'Reason', 'Added', ''].map((h) => (
-                  <th
-                    key={h}
-                    className="text-left px-4 py-3 text-xs font-medium text-slate-500 uppercase tracking-wide"
-                  >
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((item) => (
-                <SuppressionRow key={item.id} item={item} removing={removingId === item.id} onRemove={handleRemove} />
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      {removeError && <p className="text-xs text-red-600 mb-3">{removeError}</p>}
+      <SuppressionBody
+        loading={loading}
+        items={items}
+        failed={list.failed}
+        narrowed={narrowed}
+        removingId={removingId}
+        onRemove={handleRemove}
+      />
       <ShowMore
         shown={items.length}
         total={list.total}

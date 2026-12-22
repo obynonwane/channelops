@@ -94,3 +94,36 @@ describe('usePagedList refresh', () => {
     expect(result.current.total).toBeNull();
   });
 });
+
+describe('usePagedList after a change', () => {
+  it('can load more again after a refresh interrupts a load', async () => {
+    let release: (p: PagedResult<string>) => void = () => {};
+    const fetchPage = vi.fn((cursor?: string) =>
+      cursor === 'n1'
+        ? new Promise<PagedResult<string>>((resolve) => {
+            release = resolve;
+          })
+        : Promise.resolve(page(['a'], 'n1', 5)),
+    );
+    const { result } = renderHook(() => usePagedList(fetchPage, 'k'));
+    await waitFor(() => expect(result.current.rows).toEqual(['a']));
+    void act(() => {
+      void result.current.loadMore();
+    });
+    await waitFor(() => expect(result.current.loadingMore).toBe(true));
+    fetchPage.mockImplementation(() => Promise.resolve(page(['a', 'b'], 'n2', 5)));
+    await act(() => result.current.refresh());
+    expect(result.current.loadingMore).toBe(false);
+    release(page(['z'], null));
+  });
+
+  it('drops a row and lowers the total without asking the server', async () => {
+    const fetchPage = vi.fn(async () => page(['a', 'b', 'c'], null, 3));
+    const { result } = renderHook(() => usePagedList(fetchPage, 'k'));
+    await waitFor(() => expect(result.current.rows).toHaveLength(3));
+    act(() => result.current.removeWhere((row) => row === 'b'));
+    expect(result.current.rows).toEqual(['a', 'c']);
+    expect(result.current.total).toBe(2);
+    expect(fetchPage).toHaveBeenCalledTimes(1);
+  });
+});

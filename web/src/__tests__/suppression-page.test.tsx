@@ -2,10 +2,16 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 
 const list = vi.fn();
+const add = vi.fn();
+const remove = vi.fn();
 
 vi.mock('../lib/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../lib/api')>()),
-  suppression: { list: (...a: unknown[]) => list(...a), add: vi.fn(), remove: vi.fn() },
+  suppression: {
+    list: (...a: unknown[]) => list(...a),
+    add: (...a: unknown[]) => add(...a),
+    remove: (...a: unknown[]) => remove(...a),
+  },
 }));
 
 import SuppressionPage from '../app/(app)/channels/suppression/page';
@@ -18,7 +24,11 @@ const item = (n: number) => ({
   createdAt: '2026-12-01T10:00:00Z',
 });
 
-beforeEach(() => list.mockReset());
+beforeEach(() => {
+  list.mockReset();
+  add.mockReset();
+  remove.mockReset();
+});
 afterEach(cleanup);
 
 describe('suppression list', () => {
@@ -51,5 +61,33 @@ describe('suppression list', () => {
     expect(await screen.findByText('No suppressed identifiers.')).toBeTruthy();
     fireEvent.change(screen.getByRole('combobox', { name: 'Reason' }), { target: { value: 'stop' } });
     expect(await screen.findByText('Nothing matches. Clear the search or the reason.')).toBeTruthy();
+  });
+
+  it('drops a removed row at once, without reading the list again', async () => {
+    list.mockResolvedValue({ items: [item(1), item(2)], nextCursor: null, total: 2 });
+    remove.mockResolvedValue({});
+    render(<SuppressionPage />);
+    await screen.findByText('person1@example.com');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Remove' })[0]!);
+    await waitFor(() => expect(screen.queryByText('person1@example.com')).toBeNull());
+    expect(screen.getByText('Showing 1 of 1')).toBeTruthy();
+    expect(list).toHaveBeenCalledTimes(1);
+  });
+
+  it('says so when a removal fails, and keeps the row', async () => {
+    list.mockResolvedValue({ items: [item(1)], nextCursor: null, total: 1 });
+    remove.mockRejectedValue(new Error('network'));
+    render(<SuppressionPage />);
+    await screen.findByText('person1@example.com');
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    expect(await screen.findByText(/Could not remove that entry/)).toBeTruthy();
+    expect(screen.getByText('person1@example.com')).toBeTruthy();
+  });
+
+  it('shows only the error, not "No suppressed identifiers", when the first load fails', async () => {
+    list.mockRejectedValue(new Error('network'));
+    render(<SuppressionPage />);
+    expect(await screen.findByText(/Could not load suppressed identifiers/)).toBeTruthy();
+    expect(screen.queryByText('No suppressed identifiers.')).toBeNull();
   });
 });

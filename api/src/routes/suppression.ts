@@ -17,7 +17,6 @@ const listQuery = pageQuery.extend({
   reason: z.enum(['unsubscribe', 'bounce', 'manual', 'stop']).optional(),
 });
 
-// List blocked identifiers one page at a time, newest first.
 suppressionRoute.get('/', zValidator('query', listQuery), async (c) => {
   const { limit, cursor, ...filter } = c.req.valid('query');
   const page = await blockedPage(getDb(), c.get('orgId'), filter, { limit, cursor });
