@@ -2,7 +2,9 @@ import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { getDb } from '../database.js';
-import { addBlockedIdentifier, listBlockedIdentifiers, removeBlockedIdentifier } from '../repositories/block-list.js';
+import { addBlockedIdentifier, removeBlockedIdentifier } from '../repositories/block-list.js';
+import { BAD_CURSOR_MESSAGE, pageQuery, searchQuery } from '../lib/paging.js';
+import { blockedPage } from '../services/block-list-page.js';
 import { orgContext } from '../middleware/org-context.js';
 import type { HonoEnv } from '../hono-types.js';
 
@@ -10,12 +12,16 @@ export const suppressionRoute = new Hono<HonoEnv>();
 
 suppressionRoute.use(orgContext);
 
-suppressionRoute.get('/', async (c) => {
-  const orgId = c.get('orgId');
-  const db = getDb();
-  const rows = await listBlockedIdentifiers(db, orgId);
+const listQuery = pageQuery.extend({
+  q: searchQuery,
+  reason: z.enum(['unsubscribe', 'bounce', 'manual', 'stop']).optional(),
+});
 
-  return c.json({ items: rows });
+suppressionRoute.get('/', zValidator('query', listQuery), async (c) => {
+  const { limit, cursor, ...filter } = c.req.valid('query');
+  const page = await blockedPage(getDb(), c.get('orgId'), filter, { limit, cursor });
+  if (page === 'bad_cursor') return c.json({ error: BAD_CURSOR_MESSAGE }, 400);
+  return c.json(page);
 });
 
 const addSchema = z.object({

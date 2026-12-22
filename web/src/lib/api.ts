@@ -1137,7 +1137,10 @@ export type BlockItem = {
 };
 
 export const suppression = {
-  list: () => req<{ items: BlockItem[] }>('/api/suppression'),
+  list: (
+    opts: { q?: string | undefined; reason?: string | undefined; cursor?: string | undefined; limit?: number } = {},
+  ) =>
+    req<{ items: BlockItem[]; nextCursor: string | null; total?: number }>(`/api/suppression${listQueryString(opts)}`),
   add: (body: { identifier: string; platform?: string; reason?: string }) =>
     req<{ item: BlockItem }>('/api/suppression', {
       method: 'POST',

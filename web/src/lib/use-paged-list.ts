@@ -49,6 +49,7 @@ export function usePagedList<T>(
 
   const refresh = useCallback(async () => {
     const mine = ++run.current;
+    setLoadingMore(false);
     const wanted = Math.max(countRef.current, 1);
     try {
       const items: T[] = [];
@@ -71,9 +72,19 @@ export function usePagedList<T>(
     }
   }, []);
 
+  const removeWhere = useCallback((gone: (row: T) => boolean) => {
+    setRows((old) => {
+      const kept = old.filter((row) => !gone(row));
+      const removed = old.length - kept.length;
+      setTotal((t) => (t === null ? t : Math.max(0, t - removed)));
+      return kept;
+    });
+  }, []);
+
   useEffect(() => {
     if (!enabled) return;
     setRows([]);
+    setTotal(null);
     setNext(null);
     void load(undefined);
   }, [key, enabled, load]);
@@ -86,6 +97,7 @@ export function usePagedList<T>(
     failed,
     hasMore: next !== null,
     refresh,
+    removeWhere,
     loadMore: () => (next ? load(next) : Promise.resolve()),
     retry: () => load(failed && next && rows.length > 0 ? next : undefined),
   };

@@ -56,3 +56,16 @@ status: in-progress
 | 4 | An empty scope returned `total: 0` even with a cursor | Fixed in reminders, announcements and channels |
 | 5 | The 0109 index does not serve a member's multi-Space order | Accepted: a member's Spaces keep the sets small; revisit with EXPLAIN if a large organisation reports slowness |
 
+## PR 5 (#510): Suppression list
+`/code-review high`, 7 findings.
+
+| # | Finding | Disposition |
+|---|---------|-------------|
+| 1 | "Show more" could stay disabled after a refresh interrupted a load | Fixed: `refresh` clears the loading state; test added |
+| 2 | After Remove the row stayed and the button came back | Fixed: the row is dropped at once (`removeWhere`), total lowered; test added |
+| 3 | A failed first load also said "No suppressed identifiers" | Fixed: only the error and "Try again" show; test added |
+| 4 | Every add or remove re-read every loaded page | Fixed for Remove (local); Add still re-reads the loaded pages, accepted because adding is rare |
+| 5 | A comment restated the route | Fixed: removed |
+| 6 | No tests for add and remove | Fixed: remove and failed-remove tests added; Add is covered by the refresh tests in the hook |
+| 7 | A failed removal was swallowed | Fixed: a plain message shows and the row stays |
+
