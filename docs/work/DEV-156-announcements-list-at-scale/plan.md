@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: approved
+status: in-progress
 spec: ./spec.md
 intent: ./intent.md
 author: Claude (for the owner)
@@ -65,4 +65,6 @@ Each PR links #503, carries its own `/code-review`, and is merged on green by th
 - Manual: at several thousand rows, each list opens at 50 rows, "Show more" adds the next 50 with no repeats or gaps, search and filters narrow across all rows, a bad network answer shows "Try again". On Platforms with 500 channels the card stays short.
 
 ## Deviations log
-- None yet.
+- 2026-12-22 (PR 1): migration 0106 creates its indexes with plain `CREATE INDEX IF NOT EXISTS`, not `CONCURRENTLY`: the migration runner wraps every migration in a transaction, where `CONCURRENTLY` is refused, and every earlier migration does the same. The tables are small enough today for the build to be short.
+- 2026-12-22 (PR 1): the announcements list now applies the Space rule (ADR 0028): with no `spaceId` it shows only the Spaces the caller belongs to (org owners and admins see all), and a Space the caller cannot see answers "not found". Before, any org member could read any Space's announcements. This follows the spec's requirement 4.
+- 2026-12-22 (PR 1): two other callers of the list changed with it: the compose page's duplicate check asks for the 20 newest sent announcements, and Needs You asks for up to 100 pending approvals.

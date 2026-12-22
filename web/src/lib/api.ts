@@ -170,9 +170,27 @@ export type AnnouncementRecipients = {
   }[];
 };
 
+export type AnnouncementListOptions = {
+  spaceId?: string | undefined;
+  q?: string | undefined;
+  status?: string | undefined;
+  limit?: number | undefined;
+  cursor?: string | undefined;
+};
+
+export function listQueryString(opts: Record<string, string | number | undefined>): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(opts))
+    if (value !== undefined && value !== '') params.set(key, String(value));
+  const text = params.toString();
+  return text ? `?${text}` : '';
+}
+
 export const announcements = {
-  list: (spaceId?: string) =>
-    req<{ announcements: Announcement[] }>(`/api/announcements${spaceId ? `?spaceId=${spaceId}` : ''}`),
+  list: (opts: AnnouncementListOptions = {}) =>
+    req<{ announcements: Announcement[]; nextCursor: string | null; total?: number }>(
+      `/api/announcements${listQueryString(opts)}`,
+    ),
 
   get: (id: string) => req<{ announcement: Announcement }>(`/api/announcements/${id}`),
   delete: (id: string) => req<{ ok: boolean }>(`/api/announcements/${id}`, { method: 'DELETE' }),

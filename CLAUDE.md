@@ -278,6 +278,7 @@ in Phase 2.
 - Claude model names and `max_tokens` are never written at a call site: use `aiModel(tier)` and `aiMaxTokens(tier)` from
   `src/lib/ai-models.ts` (api and worker each have one). Override with `AI_MODEL_<TIER>` / `AI_MAX_TOKENS_<TIER>`; lint rejects a `claude-` literal elsewhere
 - Drizzle for all DB queries — no raw SQL except in migrations
+- A list that can grow is read one page at a time (`limit`, `cursor`, `nextCursor` from `src/lib/paging.ts`, ADR 0030); a repository `list*` function with no limit fails `list-queries-are-bounded.test.ts` unless it is allowlisted with a reason
 - All dates stored and compared in UTC
 - Error messages are plain English — no stack traces, no HTTP codes in customer-facing surfaces
 - Each app runs independently: `npm run dev` from its own directory

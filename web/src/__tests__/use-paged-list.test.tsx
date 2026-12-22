@@ -1,0 +1,67 @@
+import { describe, it, expect, vi } from 'vitest';
+import { renderHook, act, waitFor } from '@testing-library/react';
+import { usePagedList, type PagedResult } from '../lib/use-paged-list';
+
+const page = (ids: string[], nextCursor: string | null, total?: number): PagedResult<string> => ({
+  items: ids,
+  nextCursor,
+  total,
+});
+
+describe('usePagedList', () => {
+  it('loads the first page, then adds the next one on request', async () => {
+    const fetchPage = vi.fn(async (cursor?: string) => (cursor ? page(['c', 'd'], null) : page(['a', 'b'], 'next', 4)));
+    const { result } = renderHook(() => usePagedList(fetchPage, 'k'));
+    await waitFor(() => expect(result.current.rows).toEqual(['a', 'b']));
+    expect(result.current.total).toBe(4);
+    expect(result.current.hasMore).toBe(true);
+    await act(() => result.current.loadMore());
+    expect(result.current.rows).toEqual(['a', 'b', 'c', 'd']);
+    expect(result.current.hasMore).toBe(false);
+    expect(result.current.total).toBe(4);
+  });
+
+  it('starts again from the first page when the key changes', async () => {
+    const fetchPage = vi.fn(async () => page(['x'], null, 1));
+    const { result, rerender } = renderHook(({ k }) => usePagedList(fetchPage, k), { initialProps: { k: 'one' } });
+    await waitFor(() => expect(result.current.rows).toEqual(['x']));
+    rerender({ k: 'two' });
+    await waitFor(() => expect(fetchPage).toHaveBeenCalledTimes(2));
+    expect(fetchPage).toHaveBeenLastCalledWith(undefined);
+  });
+
+  it('ignores a late answer for an old key', async () => {
+    let releaseOld: (value: PagedResult<string>) => void = () => {};
+    const fetchPage = vi
+      .fn<(cursor?: string) => Promise<PagedResult<string>>>()
+      .mockImplementationOnce(() => new Promise((resolve) => (releaseOld = resolve)))
+      .mockImplementationOnce(async () => page(['new'], null, 1));
+    const { result, rerender } = renderHook(({ k }) => usePagedList(fetchPage, k), { initialProps: { k: 'old' } });
+    rerender({ k: 'new' });
+    await waitFor(() => expect(result.current.rows).toEqual(['new']));
+    await act(async () => releaseOld(page(['old'], null, 1)));
+    expect(result.current.rows).toEqual(['new']);
+  });
+
+  it('reports a failure, keeps what was loaded, and tries the same page again', async () => {
+    const fetchPage = vi
+      .fn<(cursor?: string) => Promise<PagedResult<string>>>()
+      .mockResolvedValueOnce(page(['a'], 'next', 2))
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce(page(['b'], null));
+    const { result } = renderHook(() => usePagedList(fetchPage, 'k'));
+    await waitFor(() => expect(result.current.rows).toEqual(['a']));
+    await act(() => result.current.loadMore());
+    expect(result.current.failed).toBe(true);
+    expect(result.current.rows).toEqual(['a']);
+    await act(() => result.current.retry());
+    expect(result.current.failed).toBe(false);
+    expect(result.current.rows).toEqual(['a', 'b']);
+  });
+
+  it('does nothing while disabled', () => {
+    const fetchPage = vi.fn(async () => page([], null, 0));
+    renderHook(() => usePagedList(fetchPage, 'k', false));
+    expect(fetchPage).not.toHaveBeenCalled();
+  });
+});

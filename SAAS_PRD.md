@@ -15146,3 +15146,15 @@ API: `GET /api/announcements/:id/recipients`; `PATCH /api/announcements/:id` tak
 `audienceIds`, `channelIds`; `POST /api/reminders` takes `announcementId`, `channelIds`, `audienceIds`.
 
 **Known gaps:** any org member can create a reminder in any Space (#432); add-channel routes need only org membership (#423); the recipients read performs a write (#430).
+
+### 47.16 Lists are read one page at a time
+
+Every list that can grow is read 50 rows at a time (ADR 0030). A list read takes `limit` (1 to 100, default 50) and an optional
+`cursor`, and answers its usual key plus `nextCursor` (null on the last page) and, on the first page only, `total` for the current
+search and filters. A read with no `limit` returns the first 50 rows, not every row: a customer calling the API with a key must follow
+`nextCursor`. Search and filters run in the database; a cursor that cannot be read answers 400, and a Space the caller cannot see
+answers "not found". The pages show "Showing 50 of 1,240" and "Show more".
+
+Done so far: Announcements (`GET /api/announcements` with `q`, `status`, `spaceId`; newest first; migration 0106 adds the paging
+indexes). The guard is `api/src/__tests__/list-queries-are-bounded.test.ts`: a repository `list*` function with no limit must be named in
+`list-queries.allowlist.ts` with a reason.
