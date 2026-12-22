@@ -1,6 +1,6 @@
 ---
 stage: intent
-status: draft
+status: accepted
 author: Claude (for the owner)
 created: 2026-12-22
 branch: feat/dev-156-announcements-list-at-scale
@@ -66,13 +66,14 @@ An audit of the other list pages (read only, 2026-12-22) found the same gap on m
 - A migration, if an index is needed, has UP and DOWN.
 
 ## Open questions
-- [ ] Should the list also show a total count and per-status counts, or only the total for the current filters? Recommendation: total for the current filters only.
-- [ ] Should search match the message text as well as the title? Recommendation: title only for now.
-- [ ] Should paging be "Show more" (as the channel picker) or numbered pages? Recommendation: "Show more", for consistency.
-- [ ] Channels: reuse the filters and paging of the channel picker reads (DEV-153) for the list, or give the list its own read, since it needs more columns (score, type, status)? Recommendation: extend the same repository query so both share one filter and paging code.
-- [ ] Is one shared paging helper (cursor, page size, total) used by every list, or does each keep its own? Recommendation: one shared helper in api and one shared "Show more" hook in web, so the guard can check for it.
-- [ ] Do the small lists get paging at all, or only a cap? Recommendation: a cap of 200 with a message when it is reached, and paging only when a list proves to need it.
-- [ ] Is a "Continue" link on draft rows in the list in scope? Recommendation: no, as agreed in DEV-154; it can follow.
+Answered by the owner on 2026-12-22 ("accepted"): every recommendation below stands.
+- [x] Should the list also show a total count and per-status counts, or only the total for the current filters? Recommendation: total for the current filters only.
+- [x] Should search match the message text as well as the title? Recommendation: title only for now.
+- [x] Should paging be "Show more" (as the channel picker) or numbered pages? Recommendation: "Show more", for consistency.
+- [x] Channels: reuse the filters and paging of the channel picker reads (DEV-153) for the list, or give the list its own read, since it needs more columns (score, type, status)? Recommendation: extend the same repository query so both share one filter and paging code.
+- [x] Is one shared paging helper (cursor, page size, total) used by every list, or does each keep its own? Recommendation: one shared helper in api and one shared "Show more" hook in web, so the guard can check for it.
+- [x] Do the small lists get paging at all, or only a cap? Recommendation: a cap of 200 with a message when it is reached, and paging only when a list proves to need it.
+- [x] Is a "Continue" link on draft rows in the list in scope? Recommendation: no, as agreed in DEV-154; it can follow.
 
 ## Acceptance
 - With thousands of announcements the first page opens quickly and shows 50, and "Show more" adds the next 50 with no repeats or gaps.
