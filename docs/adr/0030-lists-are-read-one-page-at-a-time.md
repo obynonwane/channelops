@@ -1,6 +1,6 @@
 # 0030. Every list that can grow is read one page at a time, and a test enforces it
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-22
 - Issue: #503
 
