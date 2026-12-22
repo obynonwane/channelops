@@ -6,6 +6,8 @@ import { useSpace } from '../../../contexts/SpaceContext';
 import { PageHeader } from '../../../components/PageHeader';
 import { EmptyState } from '../../../components/EmptyState';
 import { PageContainer } from '../../../components/PageContainer';
+import ShowMore from '../../../components/ShowMore';
+import { usePagedList } from '../../../lib/use-paged-list';
 
 const FIELD_OPTIONS = [
   { value: 'name', label: 'Partner name' },
@@ -144,7 +146,7 @@ function SegmentModal({
     if (!segment) return;
     try {
       const res = await api.evaluate(spaceId, segment.id);
-      setCount(res.count);
+      setCount(res.count ?? res.partnerIds.length);
     } catch {
       /* ignore */
     }
@@ -314,9 +316,6 @@ function SegmentModal({
 export default function SegmentsPage() {
   const { activeSpaceId, joinedSpaces } = useSpace();
   const [spaceId, setSpaceId] = useState('');
-  const [segmentList, setSegmentList] = useState<Segment[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
   const [modal, setModal] = useState<'new' | Segment | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
 
@@ -325,36 +324,31 @@ export default function SegmentsPage() {
     else if (joinedSpaces[0]) setSpaceId(joinedSpaces[0].id);
   }, [activeSpaceId, joinedSpaces]);
 
-  useEffect(() => {
-    if (!spaceId) return;
-    setLoading(true);
-    setLoadError('');
-    api
-      .list(spaceId)
-      .then((res) => {
-        setSegmentList((res as unknown as { segments: Segment[] }).segments ?? []);
-      })
-      .catch(() => setLoadError('Could not load segments. Refresh to try again.'))
-      .finally(() => setLoading(false));
-  }, [spaceId]);
+  const list = usePagedList<Segment>(
+    async (cursor) => {
+      const res = await api.list(spaceId, { cursor });
+      return { items: res.segments, nextCursor: res.nextCursor, total: res.total };
+    },
+    spaceId,
+    Boolean(spaceId),
+  );
+  const segmentList = list.rows;
+  const loading = list.loading;
+  const loadError = list.failed && segmentList.length === 0 ? 'Could not load segments. Refresh to try again.' : '';
 
   async function handleDelete(id: string) {
     if (!confirm('Delete this segment? This cannot be undone.')) return;
     setDeleting(id);
     try {
       await api.delete(spaceId, id);
-      setSegmentList((prev) => prev.filter((s) => s.id !== id));
+      await list.refresh();
     } finally {
       setDeleting(null);
     }
   }
 
-  function handleSaved(seg: Segment) {
-    setSegmentList((prev) => {
-      const idx = prev.findIndex((s) => s.id === seg.id);
-      if (idx >= 0) return prev.map((s) => (s.id === seg.id ? seg : s));
-      return [...prev, seg];
-    });
+  function handleSaved() {
+    void list.refresh();
     setModal(null);
   }
 
@@ -517,6 +511,16 @@ export default function SegmentsPage() {
           ))}
         </div>
       )}
+      <ShowMore
+        shown={segmentList.length}
+        total={list.total}
+        hasMore={list.hasMore}
+        loading={list.loadingMore}
+        failed={list.failed && segmentList.length > 0}
+        noun="segments"
+        onMore={() => void list.loadMore()}
+        onRetry={() => void list.retry()}
+      />
 
       {modal && spaceId && (
         <SegmentModal
