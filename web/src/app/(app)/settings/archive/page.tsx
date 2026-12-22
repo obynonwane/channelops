@@ -112,9 +112,9 @@ export default function ArchiveSettingsPage() {
             textAlign: 'center',
           }}
         >
-          <p style={{ fontSize: 15, fontWeight: 600, marginBottom: 8 }}>You do not have access to the archive</p>
+          <p style={{ fontSize: 15, fontWeight: 600, marginBottom: 8 }}>The archive is not available to you</p>
           <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', marginBottom: 20 }}>
-            Ask an Org Owner or Org Admin to open it for you.
+            Your access to this workspace may have ended. Ask your Org Owner to check.
           </p>
         </div>
       )}

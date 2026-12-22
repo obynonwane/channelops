@@ -92,7 +92,7 @@ imports `drizzle-orm` or the `db` folder fails lint (`api/eslint.config.mjs`).
 
 Better Auth is open-source MIT, runs on our Postgres DB, no third party holds
 user credentials. Covers: sessions, MFA (TOTP + backup codes), SSO (SAML/OIDC)
-on every plan, org membership, invite flows, API key issuance. Do not switch
+for every customer, org membership, invite flows, API key issuance. Do not switch
 to a managed provider unless Better Auth has a critical unpatched CVE.
 
 ---

@@ -90,7 +90,7 @@ export default function BrandedReachPage() {
               marginBottom: 20,
             }}
           >
-            Add-on · every plan
+            Add-on · every customer
           </div>
           <h1
             style={{

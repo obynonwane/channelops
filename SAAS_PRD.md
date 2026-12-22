@@ -6821,7 +6821,7 @@ A final "your account has been deleted" email is sent to the Owner.
 ### 14.3 AI Provider Model
 
 Classification and formatting run on our Anthropic API key — baked into pricing.
-Bring-your-own-key (BYOK) is not built yet; it is planned for every customer.
+Bring-your-own-key (BYOK) is built and available to every customer (Settings → BYOK).
 
 ### 14.4 Implementation
 
@@ -8678,7 +8678,7 @@ have a working product. Settings only need touching when a default is not right.
 | Approval escalation — backup approver          | None                   | ✓    | Owner/Admin |
 | Approval escalation — auto-approve after timer | Off                    | ✓    | Owner/Admin |
 | Urgent flag bypasses approval wait             | On                     | ✓    | Owner/Admin |
-| MFA enforcement for all org members            | Off                    | ✓    | Owner       |
+| MFA enforcement for all org members (not built yet, #482) | Off                    | —    | Owner       |
 | Sandbox channel name                           | `#org-comms-test`      | ✓    | Owner/Admin |
 | **Emergency stop — pause all outgoing sends**  | Off                    | ✓    | Owner/Admin |
 | **Pause all reminders (global)**               | Off                    | ✓    | Owner/Admin |
@@ -8731,7 +8731,7 @@ composing a message and sending it to the wrong Space's channels.
 | SSO configuration (Google, Microsoft OAuth)          | Off     | ✓    | Owner                       |
 | SAML 2.0 configuration (Okta, Azure AD, etc.)        | Off     | ✓    | Owner                       |
 | SCIM provisioning (auto-create / deactivate via IdP) | Off     | ✓    | Owner                       |
-| MFA enforcement for all org members                  | Off     | ✓    | Owner                       |
+| MFA enforcement for all org members (not built yet, #482) | Off     | —    | Owner                       |
 
 ---
 
@@ -9039,7 +9039,7 @@ All AI features are available to every customer. Limits are credits and seats, s
 | Agent trigger: test-fire (manual)      | —                  | ✓                       | Space Admin                     |
 | Agent trigger: auto-approve drafts     | Off                | ✓                       | Space Admin (with confirmation) |
 | Agent trigger: approver                | Space Admins       | ✓                       | Space Admin                     |
-| BYOK — use own Anthropic API key (not built yet) | Off                | ✓                       | Owner                           |
+| BYOK — use own Anthropic API key | Off                | ✓                       | Owner                           |
 | EU data residency for AI calls (not built yet) | Off                | ✓                       | Owner                           |
 
 ---
@@ -10681,7 +10681,7 @@ what is white-labelled and what requires custom provisioning.
 
 | Component                                           | Reason                                                       |
 | --------------------------------------------------- | ------------------------------------------------------------ |
-| Twilio's `Powered by Twilio` in SMS footers         | Twilio carrier-level requirement. Customers using their own Twilio account via BYOK (not built yet) bypass this |
+| Twilio's `Powered by Twilio` in SMS footers         | Twilio carrier-level requirement. Customers using their own Twilio account via BYOK bypass this |
 | Meta's WhatsApp Business account verification badge | Shows "Registered business" not ChannelOps — already business-neutral |
 | Line Official Account footer links                  | Line platform requirement — cannot be removed                |
 | Underlying Stripe receipts                          | Billing emails come from Stripe. ChannelOps sets the statement descriptor and support email but cannot fully white-label Stripe receipts. Alternative: invoice-only billing (not built yet) |
@@ -10705,7 +10705,7 @@ and SMS are the longest poles). Operators can use the ChannelOps shared identity
 while custom provisioning is in progress — the transition is seamless from the
 partner's perspective.
 
-### 35.4 BYOK — Bring Your Own API Keys (not built yet; planned for every customer)
+### 35.4 BYOK — Bring Your Own API Keys (available to every customer)
 
 Customers can supply their own credentials for underlying services,
 avoiding any data flow through ChannelOps-managed accounts:
@@ -13120,7 +13120,7 @@ Admin → Feature Flags
   saml_sso                    ON
   scim_provisioning           ON
   white_label                 OFF   ← not built yet
-  byok_anthropic              OFF   ← not built yet
+  byok_anthropic              OFF
   incident_io_trigger         ON    ← new integration
   datadog_trigger             ON    ← new integration
   grafana_trigger             ON    ← new integration
@@ -13928,7 +13928,7 @@ own delivery and ack history (high-ack announcements vs low-ack ones).
 
 **Data retention:**
 Anthropic's standard API terms apply. Prompts are not used to train models.
-BYOK (Bring Your Own Key, not built yet; planned for every customer) would route all Claude
+BYOK (Bring Your Own Key, available to every customer) routes all Claude
 calls through the customer's own Anthropic account, ensuring complete data sovereignty.
 
 **EU data residency:**

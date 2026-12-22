@@ -207,7 +207,7 @@ export default function FintechPage() {
             Built for regulated teams.
           </h2>
           <p style={{ fontFamily: INTER, fontSize: 16, color: SUB, marginBottom: 28 }}>
-            Every plan includes SSO and SCIM. Book a call to discuss your compliance requirements.
+            Every customer has SSO and SCIM. Start free and set it up in minutes.
           </p>
           <Link
             href="/sign-up"
