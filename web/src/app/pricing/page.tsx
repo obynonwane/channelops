@@ -240,11 +240,11 @@ export default function PricingPage() {
       )}
 
       <div style={{ maxWidth: 640, margin: '0 auto', padding: '48px 24px 0' }}>
-        <h2 style={{ fontFamily: FRAUNCES, fontSize: 28, color: INK, margin: '0 0 8px' }}>Larger teams</h2>
+        <h2 style={{ fontFamily: FRAUNCES, fontSize: 28, color: INK, margin: '0 0 8px' }}>Everything is included</h2>
         <p style={{ fontFamily: INTER, fontSize: 14, color: SUB, lineHeight: 1.65, margin: '0 0 12px' }}>
-          Single sign-on, automatic user setup, your own domain and a service agreement are available for larger teams.{' '}
+          Single sign-on, automatic user setup and your own domain are part of every account.{' '}
           <a href="mailto:hello@channelops.io" style={{ color: ACCENT }}>
-            Talk to us
+            Questions? Write to us
           </a>
           .
         </p>
