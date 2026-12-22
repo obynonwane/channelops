@@ -14,9 +14,9 @@ export function isOrgOwner(orgRole: string | null | undefined): boolean {
 }
 
 /**
- * Who may manage a Space: its members and their roles, its approval settings, its details and email sender. That is
- * an Org Owner, an Org Admin, or anyone holding the Space Admin role in this Space (a Space Admin of another Space
- * does not count).
+ * Who may manage a Space's people and approvals: change or remove members, grant the Space Admin role, and set the
+ * approval rules. That is an Org Owner, an Org Admin, or anyone holding the Space Admin role in this Space (a Space
+ * Admin of another Space does not count). Its details, email sender and adding people are for `canOperateSpace`.
  */
 export async function canManageSpace(
   db: Db,

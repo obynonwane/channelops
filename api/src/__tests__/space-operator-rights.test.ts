@@ -28,12 +28,15 @@ const SPACE = '11111111-1111-4111-8111-111111111111';
 const USER = '99999999-9999-4999-8999-999999999999';
 const REQUEST = '22222222-2222-4222-8222-222222222222';
 
-const call = (method: string, path: string, body?: unknown) =>
-  app.request(`/api/spaces${path}`, {
+let lastPath = '';
+const call = (method: string, path: string, body?: unknown) => {
+  lastPath = path;
+  return app.request(`/api/spaces${path}`, {
     method,
     headers: { 'Content-Type': 'application/json' },
     ...(body !== undefined && { body: JSON.stringify(body) }),
   });
+};
 
 function as(orgRole: string | null, spaceRole?: string) {
   caller.orgRole = orgRole;
@@ -65,12 +68,11 @@ beforeEach(() => {
   q['spaces']!.findFirst.mockResolvedValue({ id: SPACE, orgId: 'org-1', status: 'active', name: 'Ops' });
 });
 
-const REFUSALS = ['Not found', 'Space not found'];
+const JOIN_REQUEST_PATH = /join-requests/;
 const guardRefusal = async (res: Response): Promise<boolean> => {
   if (res.status === 403) return true;
-  if (res.status !== 404) return false;
-  const body = (await res.json()) as { error?: string };
-  return REFUSALS.includes(body.error ?? '');
+  if (res.status !== 404 || !JOIN_REQUEST_PATH.test(lastPath)) return false;
+  return ((await res.json()) as { error?: string }).error === 'Space not found';
 };
 
 describe('what a Space Operator may do in their Space', () => {
