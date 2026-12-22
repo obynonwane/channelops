@@ -879,6 +879,7 @@ export default function PartnersPage() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search partners…"
+              maxLength={100}
               style={{
                 width: 260,
                 padding: '8px 12px',

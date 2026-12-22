@@ -121,11 +121,13 @@ describe('GET /api/partners paging', () => {
     expect(names((await read('engagement=at_risk&q=01')).body)).toEqual(['Partner 01']);
   });
 
-  it('refuses a bad cursor, an unknown engagement and an oversized limit in plain words or as input errors', async () => {
+  it('refuses a bad cursor and an oversized limit, and ignores an engagement it does not know', async () => {
     const bad = await org.call('GET', `/api/partners?spaceId=${org.spaceId}&cursor=nonsense`);
     expect(bad.status).toBe(400);
     expect(((await bad.json()) as { error: string }).error).toMatch(/no longer available/i);
-    expect((await read('engagement=nope')).status).toBe(400);
+    const unknown = await read('engagement=all');
+    expect(unknown.status).toBe(200);
+    expect(unknown.body.total).toBe(11);
     expect((await read('limit=101')).status).toBe(400);
   });
 

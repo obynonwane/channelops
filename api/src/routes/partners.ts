@@ -74,7 +74,7 @@ function listedPartner(r: PartnerRow) {
 const listQuery = pageQuery.extend({
   spaceId: z.string().optional(),
   q: searchQuery,
-  engagement: z.enum(['active', 'at_risk', 'inactive']).optional(),
+  engagement: z.enum(['active', 'at_risk', 'inactive']).optional().catch(undefined),
 });
 
 // List a Space's partners, one page at a time, in name order, with channel counts.

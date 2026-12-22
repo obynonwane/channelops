@@ -32,3 +32,15 @@ status: in-progress
 | 6 | Effectiveness formula in a repository | Fixed: moved to `lib/effectiveness.ts` |
 | 7 | A `pending` health row matched neither filter | Fixed: connected means not disconnected; test added |
 | 8 | Dashboard used a stand-in `{length}` object | Fixed: `unhealthyCount` |
+
+## PR 3 (#506): Partners and Segments
+`/code-review high`, 6 findings.
+
+| # | Finding | Disposition |
+|---|---------|-------------|
+| 1 | Migration 0108 reused the name of 0106's index, so it created nothing and its DOWN would drop 0106's index | Fixed: 0108 now makes `partners_org_name_page_idx` on `(org_id, lower(name), id)`; up, down, up checked |
+| 2 | The org-wide segment match order had no index | Fixed by the same index |
+| 3 | Segment matching reads every partner of the organisation, including removed ones | Accepted: the spec asks for the same answers as before; recorded in the plan log; a change to Space scope needs its own decision |
+| 4 | Search box had no length limit, but the API refuses more than 100 characters | Fixed: `maxLength` 100 |
+| 5 | Endpoint monitor partner mappings page calls the list with no Space and `limit=200` | Later: it already failed before this PR; issue #507 |
+| 6 | Unknown `engagement` value now answers 400 | Fixed: an unknown value is ignored as before; test changed |
