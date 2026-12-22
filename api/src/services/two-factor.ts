@@ -15,6 +15,7 @@ export class TwoFactorResetError extends Error {
 /** Turns off a member's two-factor sign-in, removes their secret and backup codes, and ends their sessions. */
 export async function resetTwoFactor(
   db: Db,
+  authDb: Db,
   input: { orgId: string; actorId: string; targetUserId: string },
 ): Promise<void> {
   if (input.targetUserId === input.actorId) {
@@ -22,7 +23,7 @@ export async function resetTwoFactor(
   }
   const target = await getUserOrgRole(db, input.targetUserId, input.orgId);
   if (!target) throw new TwoFactorResetError('That person is not in your team.', 404);
-  await resetTwoFactorRows(db, input.targetUserId);
+  await resetTwoFactorRows(authDb, input.targetUserId);
   await logActivity(db, {
     orgId: input.orgId,
     actorId: input.actorId,

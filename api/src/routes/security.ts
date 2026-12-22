@@ -57,7 +57,7 @@ securityRoute.patch('/mfa-enforcement', zValidator('json', mfaEnforcementSchema)
     return c.json({ error: 'Only org owners and admins can change MFA enforcement' }, 403);
   }
 
-  if (mfaRequired && (await lacksOwnTwoFactor(db, c.get('userId')))) {
+  if (mfaRequired && (await lacksOwnTwoFactor(getOwnerDb(), c.get('userId')))) {
     return c.json({ error: 'Set up your own two-factor sign-in first.' }, 400);
   }
 

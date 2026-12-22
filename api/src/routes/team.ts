@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { requireOrgAdmin } from '../middleware/space-access.js';
 import { randomBytes } from 'crypto';
 import { orgContext } from '../middleware/org-context.js';
-import { getDb } from '../database.js';
+import { getDb, getOwnerDb } from '../database.js';
 import {
   listOrgMembers,
   listPendingInvites,
@@ -254,7 +254,7 @@ const resetAdminsOnly = requireOrgAdmin('Only an owner or an admin can reset two
 // POST /api/team/members/:userId/two-factor/reset — for a member who lost their device
 teamRoute.post('/members/:userId/two-factor/reset', resetAdminsOnly, personParam, async (c) => {
   try {
-    await resetTwoFactor(getDb(), {
+    await resetTwoFactor(getDb(), getOwnerDb(), {
       orgId: c.get('orgId'),
       actorId: c.get('userId'),
       targetUserId: c.req.valid('param').userId,
