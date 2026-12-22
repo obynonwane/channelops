@@ -5,11 +5,12 @@ import { getDb } from '../database.js';
 import { createDraftCopy, getAnnouncement } from '../repositories/announcements.js';
 import { getEmailDomain } from '../repositories/org-email-domains.js';
 import { getUserInOrg, getUserOrgRole, listOrgUsers } from '../repositories/users.js';
-import { isOrgOwner } from '../lib/space-access.js';
+import { canManageSpace, isOrgOwner } from '../lib/space-access.js';
 import {
   requireOrgAdmin,
   requireSender,
   requireSpaceManager,
+  requireSpaceRunner,
   requireSpaceUpdateAccess,
 } from '../middleware/space-access.js';
 import { listAdderNames, listMyPendingRequests, summariseSpaces } from '../repositories/space-join-requests.js';
@@ -237,7 +238,7 @@ spacesRoute.get('/:id/members', async (c) => {
 // GET /spaces/:id/member-candidates — the organisation's people who could be added to this Space
 spacesRoute.get(
   '/:id/member-candidates',
-  requireSpaceManager('Only a Space Admin of this Space, an Org Admin or the Org Owner can manage its members'),
+  requireSpaceRunner('Only a Space Admin or Operator of this Space, an Org Admin or the Org Owner can add people'),
   async (c) => {
     const db = getDb();
     const space = await getSpace(db, c.req.param('id'), c.get('orgId'));
@@ -255,7 +256,7 @@ const addMemberSchema = z.object({
 // POST /spaces/:id/members
 spacesRoute.post(
   '/:id/members',
-  requireSpaceManager('Only a Space Admin of this Space, an Org Admin or the Org Owner can manage its members'),
+  requireSpaceRunner('Only a Space Admin or Operator of this Space, an Org Admin or the Org Owner can add people'),
   zValidator('json', addMemberSchema),
   async (c) => {
     const orgId = c.get('orgId');
@@ -263,6 +264,10 @@ spacesRoute.post(
     const spaceId = c.req.param('id');
     const { userId, role } = c.req.valid('json');
     const db = getDb();
+
+    if (role === 'space_admin' && !(await canManageSpace(db, currentUserId, c.get('orgRole'), spaceId))) {
+      return c.json({ error: 'Only a Space Admin can make someone a Space Admin.' }, 403);
+    }
 
     const space = await getSpace(db, spaceId, orgId);
     if (!space) return c.json({ error: 'Not found' }, 404);
@@ -520,7 +525,9 @@ const emailSenderSchema = z.object({
 
 spacesRoute.patch(
   '/:id/email-sender',
-  requireSpaceManager('Only a Space Admin of this Space, an Org Admin or the Org Owner can change its email sender'),
+  requireSpaceRunner(
+    'Only a Space Admin or Operator of this Space, an Org Admin or the Org Owner can change its email sender',
+  ),
   zValidator('json', emailSenderSchema),
   async (c) => {
     const orgId = c.get('orgId');

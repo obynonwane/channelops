@@ -1,5 +1,5 @@
 import { getDb } from '../database.js';
-import { canManageSpace, canSendInAnySpace, isOrgAdmin, isOrgOwner } from '../lib/space-access.js';
+import { canManageSpace, canOperateSpace, canSendInAnySpace, isOrgAdmin, isOrgOwner } from '../lib/space-access.js';
 import type { MiddlewareHandler } from 'hono';
 import type { HonoEnv } from '../hono-types.js';
 
@@ -38,13 +38,30 @@ export const requireSpaceManager =
     await next();
   };
 
-/** Changing a Space's status (archive, unarchive) is for Org Admins; any other change is for its managers. */
+/** A Space Operator or Space Admin of the Space in the `:id` path parameter, an Org Admin or the Org Owner. */
+export const requireSpaceRunner =
+  (message: string): MiddlewareHandler<HonoEnv> =>
+  async (c, next) => {
+    const allowed = await canOperateSpace(getDb(), c.get('userId'), c.get('orgRole'), c.req.param('id') ?? '');
+    if (!allowed) return c.json({ error: message }, 403);
+    await next();
+  };
+
+/**
+ * Changing a Space's status (archive, unarchive) is for Org Admins; the approval switch is for its managers; any other
+ * change is for whoever runs the Space.
+ */
 export const requireSpaceUpdateAccess: MiddlewareHandler<HonoEnv> = async (c, next) => {
-  const body = (await c.req.json().catch(() => ({}))) as { status?: unknown };
+  const body = (await c.req.json().catch(() => ({}))) as { status?: unknown; approvalMode?: unknown };
   if (body.status !== undefined) {
     return requireOrgAdmin('Only Org Owners and Org Admins can archive or unarchive a Space')(c, next);
   }
-  return requireSpaceManager('Only a Space Admin of this Space, an Org Admin or the Org Owner can change it')(c, next);
+  if (body.approvalMode !== undefined) {
+    return requireSpaceManager('Only a Space Admin can change this.')(c, next);
+  }
+  return requireSpaceRunner(
+    'Only a Space Admin or Operator of this Space, an Org Admin or the Org Owner can change it',
+  )(c, next);
 };
 
 /** Branding is for Org Admins; the custom (white-label) domain inside it is for the Org Owner. */

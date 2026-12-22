@@ -21,7 +21,7 @@ import { getOrg } from '../repositories/orgs.js';
 import { getPartner } from '../repositories/partners.js';
 import { getPlatformConnection } from '../repositories/platform-connections.js';
 import { getSpace, listUserSpaceIds } from '../repositories/spaces.js';
-import { canManageSpace, isOrgAdmin } from '../lib/space-access.js';
+import { canOperateSpace, isOrgAdmin } from '../lib/space-access.js';
 import { requireSender } from '../middleware/space-access.js';
 import { changeChannelAudiences } from '../services/audiences.js';
 import type { HonoEnv } from '../hono-types.js';
@@ -60,7 +60,8 @@ channelsRoute.put(
 channelsRoute.get('/unplaced', async (c) => {
   const db = getDb();
   const memberships = isOrgAdmin(c.get('orgRole')) ? [] : await listUserSpaceIds(db, c.get('userId'));
-  const mayPlace = isOrgAdmin(c.get('orgRole')) || memberships.some((m) => m.role === 'space_admin');
+  const mayPlace =
+    isOrgAdmin(c.get('orgRole')) || memberships.some((m) => m.role === 'space_admin' || m.role === 'space_operator');
   if (!mayPlace) return c.json({ channels: [] });
   return c.json({ channels: await getUnplacedChannels(db, c.get('orgId')) });
 });
@@ -82,7 +83,7 @@ channelsRoute.post('/:channelId/assign', zValidator('json', assignSchema), async
   if (!channel) return c.json({ error: 'Channel not found' }, 404);
   const space = await getSpace(db, spaceId, orgId);
   if (!space) return c.json({ error: 'Space not found' }, 404);
-  if (!(await canManageSpace(db, userId, c.get('orgRole'), spaceId))) {
+  if (!(await canOperateSpace(db, userId, c.get('orgRole'), spaceId))) {
     return c.json({ error: 'You do not have access to add channels to that team.' }, 403);
   }
 
