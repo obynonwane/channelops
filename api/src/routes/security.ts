@@ -5,6 +5,7 @@ import { randomBytes, createHash } from 'crypto';
 import { resolveTxt } from 'node:dns/promises';
 import { getDb, getOwnerDb } from '../database.js';
 import { getOrg, setMfaRequired, setSsoOnly } from '../repositories/orgs.js';
+import { lacksOwnTwoFactor } from '../repositories/two-factor.js';
 import { createScimToken, deleteScimToken, listScimTokens } from '../repositories/scim-tokens.js';
 import {
   deleteSsoConfig,
@@ -54,6 +55,10 @@ securityRoute.patch('/mfa-enforcement', zValidator('json', mfaEnforcementSchema)
   const user = await getUserOrgRole(db, c.get('userId'), orgId);
   if (!user?.orgRole || !['org_owner', 'org_admin'].includes(user.orgRole)) {
     return c.json({ error: 'Only org owners and admins can change MFA enforcement' }, 403);
+  }
+
+  if (mfaRequired && (await lacksOwnTwoFactor(getOwnerDb(), c.get('userId')))) {
+    return c.json({ error: 'Set up your own two-factor sign-in first.' }, 400);
   }
 
   await setMfaRequired(db, orgId, mfaRequired);
@@ -310,7 +315,7 @@ securityRoute.post('/backup-codes/generate', async (c) => {
     });
     return c.json(result);
   } catch {
-    return c.json({ error: 'Enable two-factor authentication before generating backup codes' }, 400);
+    return c.json({ error: 'Turn on two-factor sign-in first.' }, 400);
   }
 });
 

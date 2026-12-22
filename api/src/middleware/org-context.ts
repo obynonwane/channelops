@@ -5,6 +5,13 @@ import { getAuth } from '../auth.js';
 import { getDb, getTenantPoolDb } from '../database.js';
 import type { HonoEnv } from '../hono-types.js';
 import { RequestFailed, runAsOrg, tenantRlsEnabled } from '../lib/tenant-db.js';
+import { mfaSetupRequired } from '../repositories/two-factor.js';
+
+const OPEN_WITHOUT_TWO_FACTOR = /^\/api\/(me|auth\/.*|security\/two-factor\/.*|security\/mfa-enforcement)\/?$/;
+
+async function needsTwoFactorSetup(path: string, userId: string, orgId: string): Promise<boolean> {
+  return !OPEN_WITHOUT_TWO_FACTOR.test(path) && (await mfaSetupRequired(getDb(), userId, orgId));
+}
 
 /**
  * Verifies the Better Auth session and attaches userId + orgId to context.
@@ -24,6 +31,10 @@ export const orgContext: MiddlewareHandler<HonoEnv> = async (c, next) => {
     if (!user) return c.json({ error: 'User not found' }, 404);
     if (!user.orgId) return c.json({ error: 'No organisation found' }, 403);
     if (user.deactivatedAt) return c.json({ error: 'Your access to this workspace has ended.' }, 403);
+
+    if (await needsTwoFactorSetup(c.req.path, user.id, user.orgId)) {
+      return c.json({ error: 'Set up two-factor sign-in to continue.', code: 'two_factor_setup_required' }, 403);
+    }
 
     c.set('userId', user.id);
     c.set('orgId', user.orgId);
