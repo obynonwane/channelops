@@ -1,0 +1,70 @@
+---
+stage: plan
+status: in-progress
+spec: ./spec.md
+intent: ./intent.md
+author: Claude (for the owner)
+created: 2026-12-22
+branch: feat/dev-156-announcements-list-at-scale
+---
+
+# Plan: Every list page at scale
+
+First pull request lays the shared paging code, the test that stops new unbounded lists, the new indexes and the Announcements list, so
+the pattern is proven on one real page. Each later pull request moves one more list (or group of lists) onto it and shrinks the test's
+allowlist, so the allowlist reaches only the lists that are small by design. Every pull request leaves the app working on its own,
+and api and web are released together. A new ADR (0030) records the rule.
+
+## Execution detail
+
+### Files that change
+- `docs/adr/0030-lists-are-read-one-page-at-a-time.md`, `docs/adr/README.md` (new, modified): the rule; flips to Accepted when this plan is approved.
+- `api/src/lib/paging.ts` (new): `pageQuery`, `encodeCursor`, `decodeCursor`, `pageOf`; `api/src/__tests__/paging.test.ts` (new).
+- `api/src/__tests__/list-queries-are-bounded.test.ts` and `api/src/__tests__/list-queries.allowlist.ts` (new): the guard and its reasons.
+- `api/migrations/0106_list_paging_indexes.sql` (new): the index-only migration, UP and DOWN.
+- `api/src/{routes,services,repositories}/` for announcements, channels, partners, personalization (segments), reminders, suppression (block-list), conversations, audit, platform connections and connectors, spaces, team, api-keys, labels, audiences, announcement-templates, campaigns, admin orgs and users (modified): paged reads.
+- `api/src/__tests__/<list>-paging.test.ts` (new, one per list): paging, filters, Space scoping, bad cursor.
+- `web/src/lib/use-paged-list.ts`, `web/src/components/ShowMore.tsx` (new); `web/src/lib/api.ts` (modified): list clients take `limit`, `cursor`, filters.
+- Web pages (modified): announcements, channels, partners, segments, reminders, suppression, conversations, activity, settings/integrations (and `ConnectionChannels`), spaces, team, api keys, labels, audiences, templates, campaigns; tests per page.
+- `admin/src/app/orgs`, `admin/src/app/users` and admin client (modified).
+- Other callers of changed reads (modified): MCP tools in `api/src/routes/mcp.ts` and the reminders and compose pages where they read these lists; checked by search for each client function before it changes.
+- `SAAS_PRD.md` (+ `python3 build_prd_html.py`), `CLAUDE.md` (one line): paging rule and API contract note.
+
+### Order of work
+1. Write ADR 0030 (Proposed) and add it to the index. Verify: file in index.
+2. `lib/paging.ts` with its test (cursor round trip, oversized and malformed cursor, `limit` bounds, `limit + 1` next-page check). Verify: `cd api && npx vitest run src/__tests__/paging.test.ts`.
+3. Migration 0106 indexes. Verify: apply up, down, up on a throwaway empty local Postgres.
+4. Guard test with an allowlist holding every current unbounded `list*` function, each with a reason "to convert in DEV-156 PR n". Verify: test passes, and fails when a new unbounded function is added (checked once by hand).
+5. Announcements: repository (title search, status filter, keyset on created time then id, counts for the page's ids only), service, route, test. Verify: api tests, also with `TENANT_RLS=on`.
+6. Web `use-paged-list` and `ShowMore`, with tests; announcements page on them. Verify: web tests, typecheck, lint, format.
+7. Browser check at several thousand announcements on the throwaway stack. Verify: first page 50, "Show more", search and status filter together, drafts still open.
+8. Open PR 1; `/code-review high`; merge when green. Then repeat steps (repository, service, route, API test, web page, web test, allowlist entry removed, browser check) for each later PR below.
+
+### Pull requests
+1. ADR, paging helper, guard, indexes, Announcements.
+2. Channels (extends the picker query; the page's Audience options come from the audiences read, not from loaded rows).
+3. Partners and Segments (matching moves into the database).
+4. Reminders.
+5. Suppression list.
+6. Conversations and Activity.
+7. Platforms page (connection count and first channels, "Show all", Slack "Choose channels" paged and searchable).
+8. Small lists: Spaces, Team, API keys, Labels, Audiences, Templates, Campaigns.
+9. Staff admin orgs and users; PRD and CLAUDE.md note if not already in PR 1; allowlist now holds only lists bounded by design.
+Each PR links #503, carries its own `/code-review`, and is merged on green by the merge rule. A release tag is cut only on the owner's say.
+
+### Risks and mitigations
+- A page used a full list to build something else (for example the Audience filter built from loaded channels) -> search every client function before changing it; the audiences read supplies filter options.
+- Segment matching gives a different answer in SQL than in JavaScript (case, missing fields, empty rules) -> write the existing behaviour as tests first, in their own commit, and run them against both versions.
+- Outside API callers see only a first page -> accepted in the spec; release notes and PRD say so.
+- Index creation locks a table in production -> `CONCURRENTLY` in production, per the migration rules.
+- Total count is slow on very large tables -> count only on the first page, only over the filtered rows; measure at several thousand rows in the browser check.
+- Nine PRs is long -> each stands alone, so the unit can stop after any of them.
+
+### Proof
+- Tests: paging helper (requirements 1 to 5); one api test file per list (7 to 17, including Space scoping and a bad cursor); the guard (18); web hook and page tests (6); segment parity tests (10).
+- Manual: at several thousand rows, each list opens at 50 rows, "Show more" adds the next 50 with no repeats or gaps, search and filters narrow across all rows, a bad network answer shows "Try again". On Platforms with 500 channels the card stays short.
+
+## Deviations log
+- 2026-12-22 (PR 1): migration 0106 creates its indexes with plain `CREATE INDEX IF NOT EXISTS`, not `CONCURRENTLY`: the migration runner wraps every migration in a transaction, where `CONCURRENTLY` is refused, and every earlier migration does the same. The tables are small enough today for the build to be short.
+- 2026-12-22 (PR 1): the announcements list now applies the Space rule (ADR 0028): with no `spaceId` it shows only the Spaces the caller belongs to (org owners and admins see all), and a Space the caller cannot see answers "not found". Before, any org member could read any Space's announcements. This follows the spec's requirement 4.
+- 2026-12-22 (PR 1): two other callers of the list changed with it: the compose page's duplicate check asks for the 20 newest sent announcements, and Needs You asks for up to 100 pending approvals.

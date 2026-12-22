@@ -68,7 +68,10 @@ export default function NeedsYou({ spaceId }: { spaceId: string }) {
 
   useEffect(() => {
     let live = true;
-    Promise.all([announcements.list(spaceId), conversations.list({ status: 'open', spaceId })])
+    Promise.all([
+      announcements.list({ spaceId, status: 'pending_approval', limit: 100 }),
+      conversations.list({ status: 'open', spaceId }),
+    ])
       .then(([a, c]) => {
         if (live) setItems(pickNeedsYou(a.announcements, c.conversations));
       })

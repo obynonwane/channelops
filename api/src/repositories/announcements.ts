@@ -1,7 +1,9 @@
-import { eq, and, desc, gte, inArray, count, ne } from 'drizzle-orm';
+import { eq, and, desc, gte, ilike, inArray, count, ne, sql } from 'drizzle-orm';
 import { announcements, variants, deliveryLog, announcementAcks } from '../db/index.js';
 import type { Db } from '../db/index.js';
 import type { AnnouncementStatus, Platform } from '../types/index.js';
+import type { SpaceScope } from '../lib/space-access.js';
+import { escapeLike, type PageCursor } from '../lib/paging.js';
 
 export type NewAnnouncement = {
   orgId: string;
@@ -28,17 +30,67 @@ export async function getAnnouncement(db: Db, id: string, orgId: string) {
   });
 }
 
-export async function listAnnouncements(db: Db, orgId: string, spaceId?: string) {
-  const rows = await db.query.announcements.findMany({
-    where: spaceId
-      ? and(eq(announcements.orgId, orgId), eq(announcements.spaceId, spaceId))
-      : eq(announcements.orgId, orgId),
-    orderBy: [desc(announcements.createdAt)],
-  });
+export type AnnouncementListFilter = {
+  q?: string | undefined;
+  status?: AnnouncementStatus | undefined;
+  scope: SpaceScope;
+};
 
-  if (rows.length === 0) return rows.map((r) => ({ ...r, deliveredCount: 0, targetedCount: 0, confirmedCount: 0 }));
+function listConditions(orgId: string, filter: AnnouncementListFilter) {
+  const conditions = [eq(announcements.orgId, orgId)];
+  if (filter.scope) conditions.push(inArray(announcements.spaceId, filter.scope.spaceIds));
+  if (filter.status) conditions.push(eq(announcements.status, filter.status));
+  const q = filter.q?.trim();
+  if (q) conditions.push(ilike(announcements.title, `%${escapeLike(q)}%`));
+  return conditions;
+}
 
-  const ids = rows.map((r) => r.id);
+const createdText = sql<string>`${announcements.createdAt}::text`;
+
+/** One keyset page of announcements, newest first. Counts of deliveries and confirmations are read for these rows only. */
+export async function listAnnouncementsPage(
+  db: Db,
+  orgId: string,
+  filter: AnnouncementListFilter,
+  page: { limit: number; after?: PageCursor | undefined },
+) {
+  if (filter.scope && filter.scope.spaceIds.length === 0) return { rows: [], total: 0 };
+  const conditions = listConditions(orgId, filter);
+  const matching = and(...conditions);
+  const after = page.after
+    ? sql`(${announcements.createdAt}, ${announcements.id}) < (${page.after.v}::timestamptz, ${page.after.id}::uuid)`
+    : undefined;
+
+  const [rows, totals] = await Promise.all([
+    db
+      .select({ announcement: announcements, sortKey: createdText })
+      .from(announcements)
+      .where(and(matching, after))
+      .orderBy(desc(announcements.createdAt), desc(announcements.id))
+      .limit(page.limit + 1),
+    page.after ? Promise.resolve(undefined) : db.select({ cnt: count() }).from(announcements).where(matching),
+  ]);
+
+  const shown = rows.slice(0, page.limit).map((r) => r.announcement);
+  const counts = await countsFor(
+    db,
+    shown.map((r) => r.id),
+  );
+  const withCounts = rows.map((r, i) => ({
+    ...r.announcement,
+    sortKey: r.sortKey,
+    deliveredCount: i < page.limit ? (counts.delivered.get(r.announcement.id) ?? 0) : 0,
+    targetedCount: i < page.limit ? (counts.targeted.get(r.announcement.id) ?? 0) : 0,
+    confirmedCount: i < page.limit ? (counts.confirmed.get(r.announcement.id) ?? 0) : 0,
+  }));
+  return { rows: withCounts, total: totals?.[0]?.cnt };
+}
+
+async function countsFor(db: Db, ids: string[]) {
+  const delivered = new Map<string, number>();
+  const targeted = new Map<string, number>();
+  const confirmed = new Map<string, number>();
+  if (ids.length === 0) return { delivered, targeted, confirmed };
 
   const [deliveryRows, ackRows] = await Promise.all([
     db
@@ -52,23 +104,13 @@ export async function listAnnouncements(db: Db, orgId: string, spaceId?: string)
       .where(and(inArray(announcementAcks.announcementId, ids), eq(announcementAcks.status, 'acknowledged')))
       .groupBy(announcementAcks.announcementId),
   ]);
-
-  const deliveredMap = new Map<string, number>();
-  const targetedMap = new Map<string, number>();
-  const confirmedMap = new Map<string, number>();
   for (const r of deliveryRows) {
     const id = r.announcementId ?? '';
-    targetedMap.set(id, (targetedMap.get(id) ?? 0) + r.cnt);
-    if (r.status === 'sent') deliveredMap.set(id, r.cnt);
+    targeted.set(id, (targeted.get(id) ?? 0) + r.cnt);
+    if (r.status === 'sent') delivered.set(id, r.cnt);
   }
-  for (const r of ackRows) confirmedMap.set(r.announcementId ?? '', r.cnt);
-
-  return rows.map((r) => ({
-    ...r,
-    deliveredCount: deliveredMap.get(r.id) ?? 0,
-    targetedCount: targetedMap.get(r.id) ?? 0,
-    confirmedCount: confirmedMap.get(r.id) ?? 0,
-  }));
+  for (const r of ackRows) confirmed.set(r.announcementId ?? '', r.cnt);
+  return { delivered, targeted, confirmed };
 }
 
 export async function updateAnnouncement(

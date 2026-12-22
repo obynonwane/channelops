@@ -76,3 +76,4 @@ where the original did not name one.
 - [0027. A send fixes its recipients when it is approved, and the worker sends to exactly those](0027-a-send-fixes-its-recipients-when-it-is-approved.md): Accepted
 - [0028. What belongs to a Space is decided by its own Space or by its channel's Spaces, checked in the api](0028-space-scoping-rule.md): Accepted
 - [0029. Seats are the only plan, there is no Enterprise tier](0029-seats-are-the-only-plan.md): Accepted
+- [0030. Every list that can grow is read one page at a time, and a test enforces it](0030-lists-are-read-one-page-at-a-time.md): Accepted
