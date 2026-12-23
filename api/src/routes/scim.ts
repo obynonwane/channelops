@@ -94,8 +94,9 @@ scimRoute.get('/', async (c) => {
   const orgId = c.get('scimOrgId' as never) as string;
   const db = getDb();
 
-  const startIndex = Math.max(1, parseInt(c.req.query('startIndex') ?? '1', 10) || 1);
-  const count = Math.min(200, Math.max(0, parseInt(c.req.query('count') ?? '100', 10) || 0));
+  const startIndex = Math.min(1_000_000_000, Math.max(1, parseInt(c.req.query('startIndex') ?? '1', 10) || 1));
+  const asked = parseInt(c.req.query('count') ?? '100', 10);
+  const count = Math.min(200, Math.max(0, Number.isNaN(asked) ? 100 : asked));
   const filter = c.req.query('filter') ?? '';
 
   // Basic filter: userName eq "email@example.com"

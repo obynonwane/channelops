@@ -33,7 +33,7 @@ export async function placeConnectionChannelsInHomeSpace(
 }
 
 async function onlyActiveSpace(db: Db, orgId: string) {
-  const { rows } = await listActiveSpacesPage(db, orgId, { limit: 2 });
+  const { rows } = await listActiveSpacesPage(db, orgId, { limit: 2, skipTotal: true });
   return rows.length === 1 ? rows[0] : undefined;
 }
 

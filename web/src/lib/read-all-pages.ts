@@ -18,5 +18,5 @@ export async function readAllPages<P extends { nextCursor?: string | null | unde
     if (!result.nextCursor) return { items, first };
     cursor = result.nextCursor;
   }
-  throw new Error('There are more rows than can be read at once.');
+  throw new Error('This list is too long to show at once.');
 }

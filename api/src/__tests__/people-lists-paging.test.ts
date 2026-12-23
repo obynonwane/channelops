@@ -125,7 +125,7 @@ const LISTS = [
   { path: '/api/team/invites', key: 'invites', total: 7 },
   { path: '/api/spaces', key: 'spaces', total: 7 },
   { path: '/api/spaces/directory', key: 'spaces', total: 12 },
-  { path: '/api/approval-availability/org-members', key: 'members', total: 19 },
+  { path: '/api/approval-availability/org-members', key: 'members', total: 18 },
 ];
 
 describe.each(LISTS)('GET $path paging', ({ path, key, total }) => {
@@ -154,7 +154,7 @@ describe.each(LISTS)('GET $path paging', ({ path, key, total }) => {
 
 describe.each([
   { suffix: 'members', key: 'members', total: 13 },
-  { suffix: 'member-candidates', key: 'users', total: 7 },
+  { suffix: 'member-candidates', key: 'users', total: 6 },
 ])('GET /api/spaces/:id/$suffix paging', ({ suffix, key, total }) => {
   it('pages the people of the Space, by name, with no repeats', async () => {
     const path = `/api/spaces/${org.spaceId}/${suffix}`;

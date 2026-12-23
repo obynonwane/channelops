@@ -110,3 +110,18 @@ status: in-progress
 | 3 | `removeWhere` lowered the total inside a state updater, so React running it twice took off two | Fixed in the hook (computed from a ref); StrictMode test added |
 | 4 | `allAudiences` stopped at 50 pages silently, so past 5,000 audiences a name could look new and a duplicate be created | Fixed: it now throws, so the picker shows an error and no duplicate is made |
 | 5 | The first-page count block was copied into five repository reads | Fixed: `firstPageTotal` in `lib/paging.ts`; measured duplicate share unchanged at 0.34%, threshold kept |
+
+## PR 8b: Spaces and Team (#519)
+
+`/code-review high 519`. 8 findings.
+
+| # | Finding | Disposition |
+|---|---|---|
+| 1 | The transfer-ownership dialog said "No org admins" while it was still loading, and ignored a failed load | Fixed: it waits for the list and shows a plain error |
+| 2 | Revoking every loaded invite hid the whole block, including "Show more", while more remained | Fixed: the block shows while there is more to load |
+| 3 | SCIM: a non-numeric `count` returned no users, and a huge `startIndex` gave a 500 | Fixed: `count` falls back to 100, `startIndex` is capped |
+| 4 | The single-Space lookup also ran a count it did not use | Fixed: `skipTotal` |
+| 5 | `spaces-email-sender.test.ts` still mocked a removed function | Fixed: line removed (in the test commit) |
+| 6 | The keyset block is repeated across the seven new reads | Accepted: measured duplicate share unchanged (0.34%), under the 0.4% threshold |
+| 7 | "more rows than can be read at once" is not plain language | Fixed: "This list is too long to show at once." |
+| 8 | A deactivated person was offered as a Space candidate and as a backup approver (as before) | Fixed in both reads; test totals updated |

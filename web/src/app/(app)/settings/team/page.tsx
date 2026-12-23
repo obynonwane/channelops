@@ -53,7 +53,7 @@ export default function TeamPage() {
   );
   const { rows: members } = membersList;
   const { rows: invites } = invitesList;
-  const [everyone, setEveryone] = useState<OrgMember[]>([]);
+  const [everyone, setEveryone] = useState<OrgMember[] | null>(null);
   const [allSpaces, setAllSpaces] = useState<Space[]>([]);
   const [loading, setLoading] = useState(true);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
@@ -396,7 +396,7 @@ export default function TeamPage() {
       </div>
 
       {/* Pending invites */}
-      {invites.length > 0 && (
+      {(invites.length > 0 || invitesList.hasMore) && (
         <div style={card}>
           <div style={{ padding: '14px 18px', borderBottom: '1px solid var(--surface-border, #E0DDD7)' }}>
             <p
@@ -484,7 +484,11 @@ export default function TeamPage() {
           <button
             onClick={() => {
               setTransferModal(true);
-              void team.members().then((r) => setEveryone(r.members));
+              setEveryone(null);
+              void team
+                .members()
+                .then((r) => setEveryone(r.members))
+                .catch(() => setTransferError('Could not load the people in your organisation. Please try again.'));
               setTransferTarget('');
               setTransferError('');
             }}
@@ -558,7 +562,7 @@ export default function TeamPage() {
               }}
             >
               <option value="">Select an admin…</option>
-              {everyone
+              {(everyone ?? [])
                 .filter((m) => m.orgRole === 'org_admin' && m.id !== currentUserId)
                 .map((m) => (
                   <option key={m.id} value={m.id}>
@@ -567,11 +571,12 @@ export default function TeamPage() {
                 ))}
             </select>
             {transferError && <p style={{ fontSize: 13, color: '#DC2626', margin: '0 0 12px' }}>{transferError}</p>}
-            {everyone.filter((m) => m.orgRole === 'org_admin' && m.id !== currentUserId).length === 0 && (
-              <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: '0 0 16px' }}>
-                No org admins to transfer to. Invite someone as an admin first.
-              </p>
-            )}
+            {everyone !== null &&
+              everyone.filter((m) => m.orgRole === 'org_admin' && m.id !== currentUserId).length === 0 && (
+                <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: '0 0 16px' }}>
+                  No org admins to transfer to. Invite someone as an admin first.
+                </p>
+              )}
             <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
               <button
                 onClick={() => setTransferModal(false)}

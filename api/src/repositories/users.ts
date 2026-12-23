@@ -114,7 +114,7 @@ export async function listOtherMembersPage(
   page: { limit: number; after?: PageCursor | undefined },
 ) {
   const sortName = sql<string>`lower(${users.name})`;
-  const matching = and(eq(users.orgId, orgId), ne(users.id, exceptUserId));
+  const matching = and(eq(users.orgId, orgId), ne(users.id, exceptUserId), isNull(users.deactivatedAt));
   const after = page.after ? sql`(${sortName}, ${users.id}) > (${page.after.v}, ${page.after.id}::uuid)` : undefined;
   const [rows, total] = await Promise.all([
     db

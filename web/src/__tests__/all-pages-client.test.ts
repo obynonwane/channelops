@@ -28,7 +28,7 @@ describe('whole-list reads', () => {
 
   it('says so, rather than returning part of a list, past 50 pages', async () => {
     const page = vi.fn(() => Promise.resolve({ rows: [1], nextCursor: 'again' }));
-    await expect(readAllPages(page, (p) => p.rows)).rejects.toThrow(/more rows/);
+    await expect(readAllPages(page, (p) => p.rows)).rejects.toThrow(/too long/);
     expect(page).toHaveBeenCalledTimes(50);
   });
 });

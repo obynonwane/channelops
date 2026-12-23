@@ -1,9 +1,9 @@
-import { eq, and, ne, asc, notExists, sql } from 'drizzle-orm';
+import { eq, and, ne, asc, isNull, notExists, sql } from 'drizzle-orm';
 import { spaces, spaceMembers, users } from '../db/index.js';
 import type { Db } from '../db/index.js';
 import { firstPageTotal, type PageCursor } from '../lib/paging.js';
 
-type Page = { limit: number; after?: PageCursor | undefined };
+type Page = { limit: number; after?: PageCursor | undefined; skipTotal?: boolean };
 
 /** One keyset page of the active Spaces a person belongs to, oldest first, with their role in each. */
 export async function listSpacesForUserPage(db: Db, userId: string, orgId: string, page: Page) {
@@ -218,6 +218,7 @@ export async function listNonMembersPage(db: Db, orgId: string, spaceId: string,
   const sortName = sql<string>`lower(${users.name})`;
   const matching = and(
     eq(users.orgId, orgId),
+    isNull(users.deactivatedAt),
     notExists(
       db
         .select({ id: spaceMembers.id })
