@@ -1,6 +1,6 @@
 ---
 stage: spec
-status: draft
+status: accepted
 intent: ./intent.md
 author: Claude (for the owner)
 created: 2026-12-23
@@ -152,6 +152,8 @@ Space). The campaign list is read through the existing paged route.
 | Decision made or changed (write the ADR now) | no | Nullable partner on a confirmation and one campaign per announcement are data rules, recorded here, not architecture |
 
 ## Flagged concerns
+All accepted by the owner on 2026-12-23 ("accepted with your recommendations"): the link line for platforms without a button, the partner replies design, and one campaign per announcement.
+
 - **Non-button platforms get a link line (requirement 8).** This goes slightly beyond the intent ("works on every platform that
   can support it") and is the simplest way to make it work everywhere. Say if you would rather the composer only warn.
 - **Partner replies design (12 to 15)** is my recommendation for the open question: a switch per channel plus one action per
