@@ -13,6 +13,7 @@ import {
   getUnplacedChannels,
   removeChannelSpaceAssignment,
   resetChannelCircuit,
+  setMonitorForPlatform,
   updateChannel,
 } from '../repositories/channels.js';
 import { countChannelConfirmations, getChannelDeliveryStats } from '../repositories/channel-stats.js';
@@ -133,6 +134,27 @@ const patchChannelSchema = z.object({
   sendOnly: z.boolean().optional(),
   noiseThreshold: z.enum(['strict', 'balanced', 'permissive']).optional(),
   partnerId: z.string().uuid().nullable().optional(),
+});
+
+const monitorPlatformSchema = z.object({
+  platform: z.string().min(1).max(40),
+  spaceId: z.string().uuid(),
+  monitor: z.boolean(),
+});
+
+// Turn "See partner replies" on or off for every channel of one platform in a Space. Registered before '/:channelId'.
+channelsRoute.patch('/monitor', zValidator('json', monitorPlatformSchema), async (c) => {
+  const orgId = c.get('orgId');
+  const { platform, spaceId, monitor } = c.req.valid('json');
+  const db = getDb();
+
+  const space = await getSpace(db, spaceId, orgId);
+  if (!space) return c.json({ error: 'Space not found' }, 404);
+  if (!(await canOperateSpace(db, c.get('userId'), c.get('orgRole'), spaceId))) {
+    return c.json({ error: 'You do not have access to change channels in that Space.' }, 403);
+  }
+  const changed = await setMonitorForPlatform(db, orgId, { spaceId, platform, monitor });
+  return c.json({ changed });
 });
 
 // Update channel settings.

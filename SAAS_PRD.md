@@ -71,6 +71,15 @@ Team members reply directly from the destination and the reply is sent back to t
 partner's original channel, in the same thread where the question was asked.
 The full conversation is visible in the ops card. Resolution status syncs both ways.
 
+**Turning it on.** In the app this is the **See partner replies** switch on each row of the
+Channels screen. A bar above the list turns it on or off for every channel of one platform
+in the current Space (`PATCH /api/channels/monitor`, operators and above; send-only channels are
+skipped when turning on). Turning it on shows what the platform still needs, in plain words:
+Slack asks for the extra read permission (re-authorisation) and a one-time step in the Slack app,
+Event Subscriptions with the address `<API address>/api/connectors/slack/events` and the bot events
+`message.channels` and `message.groups`; Telegram asks for Group Privacy to be off in BotFather.
+Platforms that need nothing show nothing.
+
 ### Pillar 3 — Monitor
 Connect any partner's status page or JSON health endpoint. When something deviates
 from healthy, an alert goes directly to their channel — before they report it.

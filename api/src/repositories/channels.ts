@@ -317,6 +317,35 @@ export async function getChannel(db: Db, orgId: string, id: string) {
   return db.query.channels.findFirst({ where: and(eq(channels.id, id), eq(channels.orgId, orgId), channelInUse) });
 }
 
+/**
+ * Turns "See partner replies" on or off for every channel of one platform in one Space, and returns how many changed. Turning
+ * it on skips send-only channels, which never read replies.
+ */
+export async function setMonitorForPlatform(
+  db: Db,
+  orgId: string,
+  scope: { spaceId: string; platform: string; monitor: boolean },
+) {
+  const inSpace = db
+    .select({ id: channelSpaceAssignments.channelId })
+    .from(channelSpaceAssignments)
+    .where(eq(channelSpaceAssignments.spaceId, scope.spaceId));
+  const updated = await db
+    .update(channels)
+    .set({ monitor: scope.monitor })
+    .where(
+      and(
+        eq(channels.orgId, orgId),
+        eq(channels.platform, scope.platform),
+        channelInUse,
+        inArray(channels.id, inSpace),
+        scope.monitor ? eq(channels.sendOnly, false) : undefined,
+      ),
+    )
+    .returning({ id: channels.id });
+  return updated.length;
+}
+
 export async function updateChannel(
   db: Db,
   orgId: string,
