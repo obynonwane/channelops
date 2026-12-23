@@ -9018,7 +9018,7 @@ and attachments.
 | Remind every      | 24 hours         | Hours between reminders                                                                         |
 | Stop reminding a person after | 10 reminders | A number, at most 100. Stops a person from being reminded for ever                |
 | Deadline          | None             | Reminders stop at the deadline. Picked in a chosen time zone, kept in UTC, shown with its zone  |
-| Time zone         | Browser's zone   | Stored per reminder (`reminder_configs.time_zone`)                                              |
+| Time zone         | Last zone picked, else the browser's | Stored per reminder (`reminder_configs.time_zone`)                                              |
 | Who gets it       | Operator selects | Audiences or channels, as for announcements. Only Slack, Telegram and Discord channels today; other platforms are listed as not supported for reminders yet |
 
 Editing: an operator can edit a reminder that has not ended, including after it has started. Title, message,

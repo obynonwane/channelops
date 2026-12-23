@@ -35,3 +35,16 @@ branch: feat/dev-159-reminders-rebuild
 | 5 | Hard-coded hex and `rgba` colours in the moved code | Nit | Accepted: moved unchanged from the composer, which already uses them throughout; a colour clean-up is its own change |
 | 6 | Comments restating the JSX in the new files | Nit | Fixed: removed |
 | 7 | No test for `renderMarkdownPreview`, which feeds `dangerouslySetInnerHTML` | Nit | Fixed: `message-preview.test.ts` covers escaping in text and code, the code-block restore, bold, italic, links and warnings |
+
+## PR 3: reminder form, Edit screen, PRD (#537)
+
+Range: `origin/main..feat/dev-159-reminder-form`, `/code-review high`.
+
+| # | Finding | Verdict | Disposition |
+|---|---|---|---|
+| 1 | Edit always sent the saved deadline, so a title-only edit of a reminder whose deadline had passed was refused | Confirmed | Fixed: the form sends only the fields that changed |
+| 2 | Edit always sent the limit, deadline and every channel, so every save restarted stopped recipients | Confirmed | Fixed: same change; recipients are sent only when the selection changed. Tests added |
+| 3 | Save enabled with an empty or out-of-range interval or limit | Confirmed (nit) | Fixed: Save stays off outside 1 to 720 hours and 1 to 100 reminders |
+| 4 | Saved attachments showed "0KB" | Confirmed (nit) | Fixed: the chip hides the size when it is unknown |
+| 5 | Preview panel squeezes the form on a phone | Confirmed (nit) | Accepted: the announcement composer has the same layout and the app is used on desktop; a responsive pass covers both screens together |
+| 6 | PRD said the zone defaults to the browser's zone | Confirmed (nit) | Fixed: PRD now says last zone picked, else the browser's |

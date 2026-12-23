@@ -60,7 +60,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('edit reminder page', () => {
-  it('starts from the saved values and saves with the recipients and the time zone', async () => {
+  it('starts from the saved values and a title-only edit sends only the title', async () => {
     h.get.mockResolvedValue(reminder('active'));
     render(<EditReminderPage />);
     const title = await screen.findByDisplayValue('Confirm receipt');
@@ -70,14 +70,26 @@ describe('edit reminder page', () => {
     await waitFor(() => expect(h.update).toHaveBeenCalled());
     const [id, body] = h.update.mock.calls[0]!;
     expect(id).toBe('r1');
-    expect(body.title).toBe('Confirm again');
-    expect(body.intervalHours).toBe(12);
-    expect(body.maxSends).toBe(5);
-    expect(body.timeZone).toBe('Europe/Helsinki');
-    expect(body.channelIds).toEqual(['c1']);
-    expect(body.audienceIds).toEqual([]);
+    expect(body).toEqual({ title: 'Confirm again' });
     expect(h.create).not.toHaveBeenCalled();
     expect(h.push).toHaveBeenCalledWith('/reminders/r1');
+  });
+
+  it('sends the recipients and limits only when they changed', async () => {
+    h.get.mockResolvedValue(reminder('active'));
+    render(<EditReminderPage />);
+    await screen.findByDisplayValue('Confirm receipt');
+    h.pick.mockResolvedValue({
+      channels: [channel, { ...channel, id: 'c2', name: 'beta' }],
+      total: 2,
+      nextCursor: null,
+    });
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'beta' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'alpha' }));
+    fireEvent.change(screen.getByDisplayValue('5'), { target: { value: '8' } });
+    fireEvent.click(screen.getByRole('button', { name: /save changes/i }));
+    await waitFor(() => expect(h.update).toHaveBeenCalled());
+    expect(h.update.mock.calls[0]![1]).toEqual({ maxSends: 8, channelIds: ['c2'], audienceIds: [] });
   });
 
   it('says an ended reminder cannot be changed and offers no form', async () => {

@@ -92,6 +92,12 @@ function initialFields(existing: ExistingReminder | undefined): Fields {
   };
 }
 
+function canSave(f: Fields) {
+  const chosen = f.target.audienceIds.length + f.target.channelIds.length;
+  const filled = f.title.trim() !== '' && f.message.trim() !== '' && chosen > 0;
+  return filled && f.intervalHours >= 1 && f.intervalHours <= 720 && f.maxSends >= 1 && f.maxSends <= 100;
+}
+
 function recipientsOf(target: SendTo) {
   return target.mode === 'audiences'
     ? { audienceIds: target.audienceIds, channelIds: [] }
@@ -237,6 +243,31 @@ function Recipients({
   );
 }
 
+const sameInstant = (a: string | null, b: string | null) =>
+  (a ? new Date(a).getTime() : null) === (b ? new Date(b).getTime() : null);
+
+function recipientsChanged(target: SendTo, targets: ReminderTarget[]) {
+  if (target.mode === 'audiences') return true;
+  const before = new Set(targets.map((t) => t.channelId));
+  return target.channelIds.length !== before.size || target.channelIds.some((id) => !before.has(id));
+}
+
+function changedFields(f: Fields, existing: ExistingReminder, deadline: string | null) {
+  const { reminder, targets } = existing;
+  const urls = f.attachments.map((a) => a.url);
+  const changes: [boolean, Record<string, unknown>][] = [
+    [f.title !== reminder.title, { title: f.title }],
+    [f.message !== reminder.message, { message: f.message }],
+    [f.intervalHours !== reminder.intervalHours, { intervalHours: f.intervalHours }],
+    [f.maxSends !== reminder.maxSends, { maxSends: f.maxSends }],
+    [f.timeZone !== reminder.timeZone, { timeZone: f.timeZone }],
+    [urls.join('\n') !== reminder.attachmentUrls.join('\n'), { attachmentUrls: urls }],
+    [!sameInstant(deadline, reminder.deadlineAt), { deadlineAt: deadline }],
+    [recipientsChanged(f.target, targets), recipientsOf(f.target)],
+  ];
+  return Object.assign({}, ...changes.filter(([changed]) => changed).map(([, patch]) => patch));
+}
+
 type Status = { setLoading: (loading: boolean) => void; setError: (message: string) => void };
 
 async function saveReminder(
@@ -259,7 +290,7 @@ async function saveReminder(
   const deadline = f.deadlineAt ? new Date(f.deadlineAt).toISOString() : null;
   try {
     if (existing) {
-      await remindersApi.update(existing.reminder.id, { ...common, deadlineAt: deadline, ...recipientsOf(f.target) });
+      await remindersApi.update(existing.reminder.id, changedFields(f, existing, deadline));
       go(`/reminders/${existing.reminder.id}`);
     } else {
       const { reminder } = await remindersApi.create({
@@ -373,8 +404,7 @@ export function ReminderForm({ existing }: { existing?: ExistingReminder }) {
   const [preview, setPreview] = useState({ platform: 'slack', width: 340 });
   const [saving, setSaving] = useState({ loading: false, error: '' });
 
-  const chosen = f.target.audienceIds.length + f.target.channelIds.length;
-  const ready = !saving.loading && f.title.trim() !== '' && f.message.trim() !== '' && chosen > 0;
+  const ready = !saving.loading && canSave(f);
   const save = () =>
     saveReminder(f, existing, announcementId, router.push, {
       setLoading: (loading) => setSaving((p) => ({ ...p, loading })),
