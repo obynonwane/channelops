@@ -266,7 +266,11 @@ describe('ending a reminder when its owner leaves', () => {
   it('stops its repeating job as well as marking it ended', async () => {
     const reminder = await addReminder(leaver.userId, 'B');
     await ask([{ kind: 'reminder', id: reminder.id, action: 'cancel' }]);
-    expect(reminderQueue.removeRepeatable).toHaveBeenCalledWith(`reminder:${reminder.id}`, { every: 24 * 3600000 });
+    expect(reminderQueue.removeRepeatable).toHaveBeenCalledWith(
+      `reminder:${reminder.id}`,
+      { every: 24 * 3600000 },
+      `reminder:${reminder.id}`,
+    );
   });
 });
 

@@ -1,6 +1,6 @@
 import type { Db } from '../db/index.js';
 import { listDueRemovalsAcrossOrgs } from '../repositories/admin/seat-removals.js';
-import { reminderQueue } from '../queues.js';
+import { removeReminderJob } from './reminder-schedule.js';
 import type { Tx } from '../repositories/credit-wallets.js';
 import { findSubscription } from '../repositories/billing-records.js';
 import { isActiveMember } from '../repositories/seats.js';
@@ -113,7 +113,7 @@ async function applyAnswer(db: Db | Tx, orgId: string, answer: RemovalAnswer): P
 async function stopRepeating(endedReminders: Array<{ id: string; intervalHours: number }>): Promise<void> {
   for (const { id, intervalHours } of endedReminders) {
     try {
-      await reminderQueue.removeRepeatable(`reminder:${id}`, { every: intervalHours * 3600000 });
+      await removeReminderJob(id, intervalHours);
     } catch (err) {
       console.error('[seats] could not stop a reminder job:', err instanceof Error ? err.message : err);
     }

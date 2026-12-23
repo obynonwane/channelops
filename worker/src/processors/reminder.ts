@@ -18,6 +18,7 @@ import { orgIsReadOnly } from '../lib/read-only.js';
 import { connectionToken } from '../lib/telegram-token.js';
 import { sendDiscordMessage } from '../senders/discord.js';
 import { noteDeadChannel } from '../lib/channel-disconnect.js';
+import { formatReminderText } from '../lib/reminder-format.js';
 
 export type ReminderJob = {
   reminderId: string;
@@ -49,7 +50,11 @@ export async function processReminder(data: ReminderJob): Promise<void> {
     return;
   }
 
-  const payload = { title: reminder.title, text: reminder.message };
+  const payloadFor = (platform: string) => ({
+    title: reminder.title,
+    text: formatReminderText(platform, reminder.message),
+    ...(reminder.attachmentUrls.length > 0 && { attachmentUrls: reminder.attachmentUrls }),
+  });
   const brandingFor = reminderBranding(db, reminder.orgId);
 
   for (const target of targets) {
@@ -74,11 +79,21 @@ export async function processReminder(data: ReminderJob): Promise<void> {
 
     try {
       if (ch.platform === 'slack') {
-        await sendSlackMessage(encryptedToken ?? '', ch.externalId, payload, await brandingFor(ch.isShared));
+        await sendSlackMessage(
+          encryptedToken ?? '',
+          ch.externalId,
+          payloadFor('slack'),
+          await brandingFor(ch.isShared),
+        );
       } else if (ch.platform === 'telegram') {
-        await sendTelegramMessage(encryptedToken, ch.externalId, payload, await brandingFor(ch.isShared));
+        await sendTelegramMessage(
+          encryptedToken,
+          ch.externalId,
+          payloadFor('telegram'),
+          await brandingFor(ch.isShared),
+        );
       } else if (ch.platform === 'discord') {
-        await sendDiscordMessage(encryptedToken ?? '', ch.externalId, payload);
+        await sendDiscordMessage(encryptedToken ?? '', ch.externalId, payloadFor('discord'));
       } else {
         // Unsupported platform — skip silently.
         continue;
