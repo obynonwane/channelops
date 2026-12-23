@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: approved
+status: in-progress
 spec: ./spec.md
 intent: ./intent.md
 author: Claude (for the owner)
@@ -55,3 +55,6 @@ First, the data and the API: reminders get a time zone and attachments, and an e
 - Manual: in the browser create a reminder in a chosen zone, edit its message and interval, add and remove a recipient, confirm nothing was sent on save and one repeating job exists in Redis; open the announcement composer and confirm it looks and works as before.
 
 ## Deviations log
+- 2026-12-23: Removing a recipient on edit deletes only pending targets; confirmed or opted-out ones stay as history, so a person's confirmation is never lost. Spec requirement 6 says "removed", this is the safer reading.
+- 2026-12-23: Checked against a real Redis that BullMQ removes a repeating job added with a job id only when the id is passed again. Ending a reminder and removing its owner did not pass it, so the job stayed. PR 1 fixes both through one helper (`reminder-schedule.ts`), with the failing test first, and resume now adds the job again (a no-op when it exists) so an interval edited while paused takes effect.
+- 2026-12-23: Two existing worker tests (`reminder-branding`, `telegram-revoked-bot`) and one api test (`seat-removal`) were changed in their own commits: fake reminder rows gained `attachmentUrls`, and the seat-removal assertion expects the job id.
