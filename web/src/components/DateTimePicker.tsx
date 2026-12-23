@@ -48,6 +48,15 @@ function fmtUtc(iso: string): string {
   return `${d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}, ${d.toISOString().slice(11, 16)}`;
 }
 
+const CALENDAR_VARS = {
+  '--rdp-accent-color': 'var(--color-brand)',
+  '--rdp-accent-background-color': 'var(--color-brand-light)',
+  '--rdp-day-height': '36px',
+  '--rdp-day-width': '36px',
+  '--rdp-day_button-height': '34px',
+  '--rdp-day_button-width': '34px',
+} as React.CSSProperties;
+
 function useCloseOnOutside(open: boolean, box: React.RefObject<HTMLDivElement | null>, close: () => void) {
   useEffect(() => {
     if (!open) return;
@@ -89,21 +98,11 @@ function PickerPanel(p: PanelProps) {
       role="dialog"
       aria-label={`${p.label}: choose a date and time`}
       className="absolute z-30 mt-1 rounded-xl p-3 shadow-lg"
-      style={
-        {
-          background: 'var(--color-surface)',
-          border: '1px solid var(--color-border)',
-          '--rdp-accent-color': 'var(--color-brand)',
-          '--rdp-accent-background-color': 'var(--color-brand-light)',
-          '--rdp-day-height': '36px',
-          '--rdp-day-width': '36px',
-          '--rdp-day_button-height': '34px',
-          '--rdp-day_button-width': '34px',
-        } as React.CSSProperties
-      }
+      style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}
     >
       <DayPicker
         mode="single"
+        style={CALENDAR_VARS}
         required={false}
         {...(selected && { selected, defaultMonth: selected })}
         onSelect={(day) => day && p.onDate(day)}

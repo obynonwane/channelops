@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: in-progress
+status: done
 spec: ./spec.md
 intent: ./intent.md
 author: Claude (for the owner)
@@ -67,3 +67,7 @@ Each: lint, format, typecheck, duplicates, tests, a browser walk-through, `/code
 ## Deviations log
 
 - PR 1: the queued job id is `send-live-<id>-<sendAtMs>`, not `send:live:<id>:<sendAtMs>`, because BullMQ rejects `:` in a custom job id.
+- PR 2: changing the zone in the picker keeps the clock time and changes the moment (the spec left this open); the UTC line shows the result.
+- PR 2: a time that has passed is flagged by the picker with a plain message but still handed to the form, because no form refused a past time before and the API still does (spec 11: not more permissive, not stricter).
+- PR 2: an edited draft's saved schedule is loaded back into the composer (so Edit keeps the send time visibly); `LoadedDraft` gained `sendAt`.
+- PR 2: legal hold sent the raw `datetime-local` text, which the API's `datetime()` check rejects; it now sends a UTC time.
