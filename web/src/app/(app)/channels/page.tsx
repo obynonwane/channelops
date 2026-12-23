@@ -8,6 +8,9 @@ import ChannelFilters, { type ChannelFilterValues } from '@/components/ChannelFi
 import ShowMore from '@/components/ShowMore';
 import { usePagedList } from '@/lib/use-paged-list';
 import ChannelAudiences from '@/components/ChannelAudiences';
+import PartnerRepliesBulk from '@/components/PartnerRepliesBulk';
+import PartnerRepliesHelp from '@/components/PartnerRepliesHelp';
+import PartnerRepliesSwitch from '@/components/PartnerRepliesSwitch';
 import Link from 'next/link';
 import {
   channels as api,
@@ -962,12 +965,29 @@ export default function ChannelsPage() {
   const [showAddContacts, setShowAddContacts] = useState(false);
   const { activeSpaceId: defaultSpaceId, showSpaces, joinedSpaces } = useSpace();
   const [reloadKey, setReloadKey] = useState(0);
+  const [help, setHelp] = useState<{ platform: string; connectionIds: string[] } | null>(null);
+  const [repliesBusy, setRepliesBusy] = useState<string | null>(null);
+  const [repliesError, setRepliesError] = useState('');
   const { list, draft, setDraft, filters, setFilters, filtered } = useChannelList(defaultSpaceId);
   const { rows, loading } = list;
   const reload = () => {
     setReloadKey((k) => k + 1);
     void list.refresh();
   };
+  async function setReplies(ch: Channel, next: boolean) {
+    setRepliesBusy(ch.id);
+    setRepliesError('');
+    try {
+      await api.update(ch.id, { monitor: next });
+      if (next)
+        setHelp({ platform: ch.platform, connectionIds: ch.platformConnectionId ? [ch.platformConnectionId] : [] });
+      reload();
+    } catch (e) {
+      setRepliesError(e instanceof Error ? e.message : 'Could not change partner replies. Please try again.');
+    } finally {
+      setRepliesBusy(null);
+    }
+  }
   const [smsReg, setSmsReg] = useState<SmsRegistration | null>(null);
   const [activeTab, setActiveTab] = useState<'channels' | 'activity'>('channels');
   const [classStats, setClassStats] = useState<ClassificationStat[]>([]);
@@ -1161,6 +1181,24 @@ export default function ChannelsPage() {
           </Link>
         </div>
       )}
+      {activeTab === 'channels' && help && (
+        <PartnerRepliesHelp platform={help.platform} connectionIds={help.connectionIds} onClose={() => setHelp(null)} />
+      )}
+      {activeTab === 'channels' && defaultSpaceId && (
+        <PartnerRepliesBulk
+          platforms={platformOptions}
+          spaceId={defaultSpaceId}
+          onDone={({ platform, monitor, changed, connectionIds }) => {
+            if (monitor && changed > 0) setHelp({ platform, connectionIds });
+            reload();
+          }}
+        />
+      )}
+      {repliesError && (
+        <p role="alert" style={{ color: 'var(--color-error)', fontSize: 13, margin: '0 0 12px' }}>
+          {repliesError}
+        </p>
+      )}
       {activeTab === 'channels' && (
         <ChannelFilters
           draft={draft}
@@ -1203,11 +1241,13 @@ export default function ChannelsPage() {
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ borderBottom: '1px solid var(--color-border)' }}>
-                  {['Channel', 'Platform', 'Audiences', 'Type', 'Status', 'Score', ''].map((h) => (
-                    <th key={h} style={TH}>
-                      {h}
-                    </th>
-                  ))}
+                  {['Channel', 'Platform', 'Audiences', 'Type', 'Status', 'Score', 'See partner replies', ''].map(
+                    (h) => (
+                      <th key={h} style={TH}>
+                        {h}
+                      </th>
+                    ),
+                  )}
                 </tr>
               </thead>
               <tbody>
@@ -1248,6 +1288,14 @@ export default function ChannelsPage() {
                       </td>
                       <td style={{ padding: '0 16px' }}>
                         <ScoreBadge score={ch.score} />
+                      </td>
+                      <td style={{ padding: '0 16px' }}>
+                        <PartnerRepliesSwitch
+                          on={Boolean(ch.monitor)}
+                          disabled={Boolean(ch.sendOnly)}
+                          busy={repliesBusy === ch.id}
+                          onChange={(next) => void setReplies(ch, next)}
+                        />
                       </td>
                       <td style={{ padding: '0 16px', textAlign: 'right' }}>
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8 }}>

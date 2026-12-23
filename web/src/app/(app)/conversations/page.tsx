@@ -261,12 +261,12 @@ export default function ConversationsPage() {
             color: 'var(--color-text-secondary)',
           }}
         >
-          <strong style={{ color: 'var(--color-text)' }}>Enable partner replies</strong> on your channels to see inbound
-          messages here. Go to{' '}
+          Turn on <strong style={{ color: 'var(--color-text)' }}>See partner replies</strong> on your channels to see
+          inbound messages here. Go to{' '}
           <Link href="/channels" style={{ color: '#60A5FA', textDecoration: 'none' }}>
             Channels
           </Link>{' '}
-          → select a channel → Enable partner replies.
+          and use the switch on a channel, or the bar above the list for every channel of a platform.
         </div>
       )}
 

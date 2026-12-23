@@ -1,4 +1,4 @@
-import { eq, and, inArray, isNull, notExists, sql } from 'drizzle-orm';
+import { eq, and, inArray, isNull, ne, notExists, or, sql } from 'drizzle-orm';
 import { channels, channelHealth, channelSpaceAssignments, platformConnections, spaces } from '../db/index.js';
 import {
   addChannelAudiences,
@@ -315,6 +315,42 @@ export async function countOrgChannelsAmong(db: Db, orgId: string, ids: string[]
 
 export async function getChannel(db: Db, orgId: string, id: string) {
   return db.query.channels.findFirst({ where: and(eq(channels.id, id), eq(channels.orgId, orgId), channelInUse) });
+}
+
+/**
+ * Turns "See partner replies" on or off for every channel of one platform in one Space, and returns the ones that changed with
+ * their connections. Turning it on skips send-only channels, which never read replies. A channel only shared into the Space
+ * to look at (view only) is left alone: its own Space decides.
+ */
+export async function setMonitorForPlatform(
+  db: Db,
+  orgId: string,
+  scope: { spaceId: string; platform: string; monitor: boolean },
+) {
+  const inSpace = db
+    .select({ id: channelSpaceAssignments.channelId })
+    .from(channelSpaceAssignments)
+    .where(
+      and(
+        eq(channelSpaceAssignments.spaceId, scope.spaceId),
+        or(isNull(channelSpaceAssignments.shareMode), ne(channelSpaceAssignments.shareMode, 'view_only')),
+      ),
+    );
+  const updated = await db
+    .update(channels)
+    .set({ monitor: scope.monitor })
+    .where(
+      and(
+        eq(channels.orgId, orgId),
+        eq(channels.platform, scope.platform),
+        channelInUse,
+        inArray(channels.id, inSpace),
+        ne(channels.monitor, scope.monitor),
+        scope.monitor ? eq(channels.sendOnly, false) : undefined,
+      ),
+    )
+    .returning({ connectionId: channels.platformConnectionId });
+  return { changed: updated.length, connectionIds: [...new Set(updated.map((row) => row.connectionId))] };
 }
 
 export async function updateChannel(

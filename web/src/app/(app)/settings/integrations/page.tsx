@@ -879,8 +879,8 @@ export default function IntegrationsPage() {
             >
               <h2 className="text-lg font-bold mb-1">Connect Discord (send-only)</h2>
               <p className="text-sm mb-4" style={{ color: 'var(--color-text-secondary)' }}>
-                Paste a Discord webhook URL. Messages will be sent to this channel — but acknowledgement tracking and
-                monitoring are not available in send-only mode.
+                Paste a Discord webhook URL. Messages will be sent to this channel — but confirmations and partner
+                replies are not available in send-only mode.
               </p>
               <p className="text-xs mb-3" style={{ color: 'var(--color-text-secondary)' }}>
                 To create a webhook: Discord channel Settings → Integrations → Webhooks → New Webhook → Copy URL.
@@ -2456,8 +2456,8 @@ type SlackReauth = 'uploads' | 'monitoring' | 'uploads,monitoring';
 
 const SLACK_REAUTH_TEXT: Record<SlackReauth, string> = {
   uploads: 'Attachments and joining public channels need extra permissions',
-  monitoring: 'Monitoring needs extra permissions',
-  'uploads,monitoring': 'Attachments, joining public channels and monitoring need extra permissions',
+  monitoring: 'See partner replies needs extra permissions',
+  'uploads,monitoring': 'Attachments, joining public channels and See partner replies need extra permissions',
 };
 
 function slackReauthNeeded(d: { hasMonitoring: boolean; hasUploads: boolean }): SlackReauth | null {

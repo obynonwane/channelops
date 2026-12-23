@@ -6,7 +6,7 @@ import { ALL_PAGE_SIZE, readAllPages } from './read-all-pages';
  * All requests go to NEXT_PUBLIC_API_URL (defaults to localhost:3001 in dev).
  */
 
-const BASE = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
+export const BASE = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
 
 /** The API answers a failed input check with an object, not text: show its first reason, or a plain sentence. */
 function errorMessage(error: unknown, status: number): string {
@@ -303,6 +303,9 @@ export type Channel = {
   disconnectedAt?: string | null;
   lastCheckedAt?: string | null;
   score?: number;
+  monitor?: boolean;
+  sendOnly?: boolean;
+  platformConnectionId?: string;
 };
 
 export type DeliveryRow = {
@@ -428,6 +431,18 @@ export const channels = {
     }),
 
   delete: (channelId: string) => req(`/api/channels/${channelId}`, { method: 'DELETE' }),
+
+  setRepliesForPlatform: (body: { platform: string; spaceId: string; monitor: boolean }) =>
+    req<{ changed: number; connectionIds: string[] }>('/api/channels/monitor', {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    }),
+
+  slackScopes: (connectionId: string) =>
+    req<{ hasMonitoring: boolean }>(`/api/connectors/slack/connections/${connectionId}/scope-check`),
+
+  slackReauthUrl: (connectionId: string) =>
+    req<{ url?: string }>(`/api/connectors/slack/connections/${connectionId}/reauth?feature=monitoring`),
 };
 
 // ─── Audiences ─────────────────────────────────────────────────────────────
