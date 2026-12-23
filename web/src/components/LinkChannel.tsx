@@ -14,28 +14,35 @@ export function LinkChannel({ partnerId, onChanged }: { partnerId: string; onCha
   const [next, setNext] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [refresh, setRefresh] = useState(0);
 
   useEffect(() => {
     if (!open) return;
+    let current = true;
     setLoading(true);
     const timer = setTimeout(() => {
       partnersApi
         .linkableChannels(partnerId, { q: q.trim() || undefined })
         .then((r) => {
+          if (!current) return;
           setOptions(r.channels);
           setNext(r.nextCursor);
-          setError('');
         })
-        .catch(() => setError('We could not load your channels. Try again.'))
-        .finally(() => setLoading(false));
+        .catch(() => current && setError('We could not load your channels. Try again.'))
+        .finally(() => current && setLoading(false));
     }, 200);
-    return () => clearTimeout(timer);
-  }, [open, q, partnerId]);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [open, q, partnerId, refresh]);
 
   async function more() {
     if (!next) return;
+    const asked = q;
     try {
-      const r = await partnersApi.linkableChannels(partnerId, { q: q.trim() || undefined, cursor: next });
+      const r = await partnersApi.linkableChannels(partnerId, { q: asked.trim() || undefined, cursor: next });
+      if (asked !== q) return;
       setOptions((o) => [...o, ...r.channels]);
       setNext(r.nextCursor);
     } catch {
@@ -49,9 +56,12 @@ export function LinkChannel({ partnerId, onChanged }: { partnerId: string; onCha
       await channelsApi.update(id, { partnerId });
       setOpen(false);
       setQ('');
+      setOptions([]);
+      setNext(null);
       onChanged();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'We could not link this channel. Try again.');
+      setRefresh((n) => n + 1);
     }
   }
 
@@ -77,7 +87,10 @@ export function LinkChannel({ partnerId, onChanged }: { partnerId: string; onCha
         <input
           aria-label="Search channels"
           value={q}
-          onChange={(e) => setQ(e.target.value)}
+          onChange={(e) => {
+            setQ(e.target.value);
+            setError('');
+          }}
           placeholder="Search channels in this Space"
           style={{
             flex: 1,

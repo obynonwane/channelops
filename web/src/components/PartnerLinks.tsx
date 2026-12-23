@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import { channels as channelsApi, partners as partnersApi, type PartnerDetail } from '../lib/api';
-import { useSpace } from '../contexts/SpaceContext';
 import PartnerChannels from './PartnerChannels';
 import { LinkChannel } from './LinkChannel';
 import { PartnerTags } from './PartnerTags';
@@ -15,7 +14,6 @@ export function PartnerLinks({
   partner: PartnerDetail;
   onPartner: (update: (p: PartnerDetail) => PartnerDetail) => void;
 }) {
-  const { activeSpaceId } = useSpace();
   const [error, setError] = useState('');
 
   async function reload() {
@@ -45,7 +43,7 @@ export function PartnerLinks({
       <PartnerTags
         key={(partner.tags ?? []).join('|')}
         partnerId={partner.id}
-        spaceId={activeSpaceId}
+        spaceId={partner.spaceId}
         tags={partner.tags ?? []}
         onSaved={(tags) => onPartner((p) => ({ ...p, tags }))}
       />

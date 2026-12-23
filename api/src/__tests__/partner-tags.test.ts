@@ -106,6 +106,14 @@ describe('GET /api/partners/tags', () => {
   });
 });
 
+describe('GET /api/partners/:id', () => {
+  it("says which Space the partner is in, so the page can offer that Space's tags", async () => {
+    const made = (await (await create({ tags: ['a'] })).json()) as { partner: { id: string } };
+    const res = await org.call('GET', `/api/partners/${made.partner.id}`);
+    expect(((await res.json()) as { partner: { spaceId: string } }).partner.spaceId).toBe(org.spaceId);
+  });
+});
+
 describe('contact email of imported partners', () => {
   it('finds an earlier-imported partner by email for a data request', async () => {
     const found = await findPartnersByContactEmail(getDb(), org.orgId, 'old@acme.com');

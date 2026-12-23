@@ -7,12 +7,10 @@ import {
   customFields as customFieldsApi,
   fieldDefinitions as fieldDefsApi,
   designatedContacts as contactsApi,
-  spaces as spacesApi,
   type PartnerDetail,
   type CustomFieldValue,
   type DesignatedContact,
   type FieldDefinition,
-  type Space,
 } from '../../../../lib/api';
 import { PageContainer } from '../../../../components/PageContainer';
 import { PartnerLinks } from '../../../../components/PartnerLinks';
@@ -562,11 +560,11 @@ export default function PartnerDetailPage() {
   const [verifyMsg, setVerifyMsg] = useState('');
 
   useEffect(() => {
-    Promise.all([partnersApi.get(partnerId), spacesApi.list()])
-      .then(([partnerRes, spacesRes]) => {
+    partnersApi
+      .get(partnerId)
+      .then((partnerRes) => {
         setPartner(partnerRes.partner);
-        const spaceList = (spacesRes as unknown as { spaces: Space[] }).spaces ?? [];
-        if (spaceList[0]) setSpaceId(spaceList[0].id);
+        setSpaceId(partnerRes.partner.spaceId);
       })
       .catch(() => {})
       .finally(() => setLoading(false));
@@ -609,33 +607,37 @@ export default function PartnerDetailPage() {
 
   if (loading) {
     return (
-      <div style={{ display: 'flex', justifyContent: 'center', padding: '4rem' }}>
-        <div
-          style={{
-            width: 28,
-            height: 28,
-            border: '3px solid var(--color-border)',
-            borderTopColor: '#C84000',
-            borderRadius: '50%',
-            animation: 'spin 0.8s linear infinite',
-          }}
-        />
-        <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
-      </div>
+      <PageContainer>
+        <div style={{ display: 'flex', justifyContent: 'center', padding: '4rem' }}>
+          <div
+            style={{
+              width: 28,
+              height: 28,
+              border: '3px solid var(--color-border)',
+              borderTopColor: '#C84000',
+              borderRadius: '50%',
+              animation: 'spin 0.8s linear infinite',
+            }}
+          />
+          <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+        </div>
+      </PageContainer>
     );
   }
 
   if (!partner) {
     return (
-      <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--color-text-secondary)' }}>
-        Partner not found.{' '}
-        <button
-          onClick={() => router.push('/partners')}
-          style={{ color: '#C84000', background: 'none', border: 'none', cursor: 'pointer', fontSize: 14 }}
-        >
-          Go back
-        </button>
-      </div>
+      <PageContainer>
+        <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--color-text-secondary)' }}>
+          Partner not found.{' '}
+          <button
+            onClick={() => router.push('/partners')}
+            style={{ color: '#C84000', background: 'none', border: 'none', cursor: 'pointer', fontSize: 14 }}
+          >
+            Go back
+          </button>
+        </div>
+      </PageContainer>
     );
   }
 

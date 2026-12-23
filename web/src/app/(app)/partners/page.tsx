@@ -565,7 +565,7 @@ function AddPartnerModal({
           </div>
 
           <div>
-            <label
+            <span
               style={{
                 fontSize: 12,
                 fontWeight: 500,
@@ -575,7 +575,7 @@ function AddPartnerModal({
               }}
             >
               Tags (optional)
-            </label>
+            </span>
             <SpaceTagsField spaceId={spaceId} value={tags} onChange={setTags} />
           </div>
 
