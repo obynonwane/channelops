@@ -263,6 +263,20 @@ describe('PATCH /api/reminders/:id', () => {
     expect(((await res.json()) as { reminder: { status: string } }).reminder.status).toBe('paused');
   });
 
+  it('puts the repeating job back on resume, using the changed interval', async () => {
+    const id = await newReminder();
+    await apiPost(`/api/reminders/${id}/pause`, {});
+    await apiPatch(`/api/reminders/${id}`, { intervalHours: 12 });
+    vi.mocked(reminderQueue.add).mockClear();
+    const res = await apiPost(`/api/reminders/${id}/resume`, {});
+    expect(res.status).toBe(200);
+    expect(reminderQueue.add).toHaveBeenCalledWith(
+      `reminder:${id}`,
+      { reminderId: id },
+      { repeat: { every: 12 * 3600000 }, jobId: `reminder:${id}` },
+    );
+  });
+
   it('adds new recipients from zero, keeps counts, and stops removed ones', async () => {
     const id = await newReminder();
     await getDb().update(reminderTargets).set({ sendCount: 4 }).where(eq(reminderTargets.reminderId, id));

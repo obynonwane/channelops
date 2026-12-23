@@ -11,7 +11,7 @@ import {
   listReminderTargets,
   acknowledgeTarget,
 } from '../repositories/reminders.js';
-import { reminderQueue } from '../queues.js';
+import { addReminderJob, removeReminderJob } from '../services/reminder-schedule.js';
 import { callerOf, resolveSpaceScope } from '../lib/space-access.js';
 import { BAD_CURSOR_MESSAGE, pageQuery, searchQuery } from '../lib/paging.js';
 import { remindersPage } from '../services/reminder-list.js';
@@ -113,17 +113,7 @@ remindersRoute.post('/', zValidator('json', createSchema), async (c) => {
 
   const targets = await addReminderTargets(db, reminder.id, prepared.channelIds);
 
-  // Enqueue a repeating BullMQ job for this reminder.
-  // The job key is the reminder ID so pause/resume/end can find and manage it.
-  const repeatMs = reminder.intervalHours * 60 * 60 * 1000;
-  await reminderQueue.add(
-    `reminder:${reminder.id}`,
-    { reminderId: reminder.id },
-    {
-      repeat: { every: repeatMs },
-      jobId: `reminder:${reminder.id}`,
-    },
-  );
+  await addReminderJob(reminder.id, reminder.intervalHours);
 
   await logActivity(db, {
     orgId,
@@ -194,14 +184,10 @@ remindersRoute.post('/:id/:action', async (c) => {
     const userId = c.get('userId');
     const reminder = await updateReminderStatus(db, id, orgId, status);
 
-    // Manage the BullMQ repeating job.
-    // For 'ended', remove the repeating job entirely.
-    // For 'paused'/'active', the DB status is the source of truth — the worker
-    // checks it before processing, so no queue-level pause is needed.
-    // (reminderQueue.pause() is a global operation that would stop ALL reminders.)
-    if (status === 'ended') {
-      await reminderQueue.removeRepeatable(`reminder:${id}`, { every: reminder.intervalHours * 3600000 });
-    }
+    // Pausing keeps the job (the worker skips a paused reminder). Resuming adds it again, which is a no-op when it exists
+    // and restores it after an edit changed the interval while paused.
+    if (status === 'ended') await removeReminderJob(id, reminder.intervalHours);
+    if (status === 'active') await addReminderJob(id, reminder.intervalHours);
 
     const actionMap: Record<string, string> = {
       paused: 'reminder.paused',

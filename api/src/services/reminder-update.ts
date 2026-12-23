@@ -1,5 +1,5 @@
 import type { Db } from '../db/index.js';
-import { reminderQueue } from '../queues.js';
+import { addReminderJob, removeReminderJob } from './reminder-schedule.js';
 import { canOperateSpace } from '../lib/space-access.js';
 import {
   getReminderConfig,
@@ -50,13 +50,8 @@ function patchOf(edit: ReminderEdit): ReminderPatch {
 
 /** Replaces the repeating job so a reminder never has two schedules; a paused reminder gets its job back on resume. */
 export async function rescheduleReminder(id: string, oldHours: number, newHours: number, active: boolean) {
-  await reminderQueue.removeRepeatable(`reminder:${id}`, { every: oldHours * 3600000 }, `reminder:${id}`);
-  if (!active) return;
-  await reminderQueue.add(
-    `reminder:${id}`,
-    { reminderId: id },
-    { repeat: { every: newHours * 3600000 }, jobId: `reminder:${id}` },
-  );
+  await removeReminderJob(id, oldHours);
+  if (active) await addReminderJob(id, newHours);
 }
 
 type Existing = NonNullable<Awaited<ReturnType<typeof getReminderConfig>>>;
