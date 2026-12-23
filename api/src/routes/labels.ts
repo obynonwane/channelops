@@ -2,7 +2,9 @@ import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { getDb } from '../database.js';
-import { createLabel, deleteLabel, getLabel, listLabels, updateLabel } from '../repositories/labels.js';
+import { BAD_CURSOR_MESSAGE, pageQuery } from '../lib/paging.js';
+import { createLabel, deleteLabel, getLabel, updateLabel } from '../repositories/labels.js';
+import { labelsPage } from '../services/small-lists.js';
 import { orgContext } from '../middleware/org-context.js';
 import type { HonoEnv } from '../hono-types.js';
 
@@ -20,13 +22,11 @@ const createSchema = z.object({
 
 const updateSchema = createSchema.partial();
 
-labelsRoute.get('/', async (c) => {
-  const orgId = c.get('orgId');
-  const db = getDb();
-
-  const rows = await listLabels(db, orgId);
-
-  return c.json({ labels: rows });
+labelsRoute.get('/', zValidator('query', pageQuery), async (c) => {
+  const page = await labelsPage(getDb(), c.get('orgId'), c.req.valid('query'));
+  if (page === 'bad_cursor') return c.json({ error: BAD_CURSOR_MESSAGE }, 400);
+  const { items, ...rest } = page;
+  return c.json({ labels: items, ...rest });
 });
 
 labelsRoute.post('/', zValidator('json', createSchema), async (c) => {

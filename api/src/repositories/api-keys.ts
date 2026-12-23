@@ -1,9 +1,28 @@
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import { apiKeys, users } from '../db/index.js';
 import type { Db } from '../db/index.js';
+import type { PageCursor } from '../lib/paging.js';
 
-export async function listApiKeys(db: Db, orgId: string) {
-  return db.select().from(apiKeys).where(eq(apiKeys.orgId, orgId)).orderBy(apiKeys.createdAt);
+/** One keyset page of keys, oldest first; the total is counted on the first page only. */
+export async function listApiKeysPage(db: Db, orgId: string, page: { limit: number; after?: PageCursor | undefined }) {
+  const after = page.after
+    ? sql`(${apiKeys.createdAt}, ${apiKeys.id}) > (${page.after.v}::timestamptz, ${page.after.id}::uuid)`
+    : undefined;
+  const [rows, totals] = await Promise.all([
+    db
+      .select({ key: apiKeys, sortKey: sql<string>`${apiKeys.createdAt}::text` })
+      .from(apiKeys)
+      .where(and(eq(apiKeys.orgId, orgId), after))
+      .orderBy(asc(apiKeys.createdAt), asc(apiKeys.id))
+      .limit(page.limit + 1),
+    page.after
+      ? Promise.resolve(undefined)
+      : db
+          .select({ n: sql<number>`count(*)::int` })
+          .from(apiKeys)
+          .where(eq(apiKeys.orgId, orgId)),
+  ]);
+  return { rows: rows.map(({ key, sortKey }) => ({ ...key, sortKey })), total: totals?.[0]?.n };
 }
 
 export async function createApiKey(

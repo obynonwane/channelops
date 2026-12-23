@@ -7,10 +7,11 @@ import {
   deleteAnnouncementTemplate,
   getAnnouncementTemplate,
   getVisibleAnnouncementTemplate,
-  listVisibleAnnouncementTemplates,
   updateAnnouncementTemplate,
 } from '../repositories/announcement-templates.js';
 import type { AnnouncementTemplateChanges } from '../repositories/announcement-templates.js';
+import { BAD_CURSOR_MESSAGE, pageQuery } from '../lib/paging.js';
+import { templatesPage } from '../services/small-lists.js';
 import { orgContext } from '../middleware/org-context.js';
 import type { HonoEnv } from '../hono-types.js';
 
@@ -20,13 +21,11 @@ announcementTemplatesRoute.use(orgContext);
 
 // ── GET /api/announcement-templates ─────────────────────────────────────────
 
-announcementTemplatesRoute.get('/', async (c) => {
-  const orgId = c.get('orgId');
-  const userId = c.get('userId');
-  const db = getDb();
-
-  const templates = await listVisibleAnnouncementTemplates(db, orgId, userId);
-  return c.json({ templates });
+announcementTemplatesRoute.get('/', zValidator('query', pageQuery), async (c) => {
+  const page = await templatesPage(getDb(), c.get('orgId'), c.get('userId'), c.req.valid('query'));
+  if (page === 'bad_cursor') return c.json({ error: BAD_CURSOR_MESSAGE }, 400);
+  const { items, ...rest } = page;
+  return c.json({ templates: items, ...rest });
 });
 
 // ── GET /api/announcement-templates/:id ─────────────────────────────────────
