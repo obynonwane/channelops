@@ -24,10 +24,19 @@ export default function CampaignChoice({
     setOptions(null);
     campaignsApi
       .list(spaceId, { limit: 100 })
-      .then((r) => {
-        if (stale) return;
-        setOptions(r.campaigns);
-        if (value && !r.campaigns.some((c) => c.id === value)) onChange('');
+      .then(async (r) => {
+        const found: Option[] = [...r.campaigns];
+        if (value && !found.some((c) => c.id === value)) {
+          const own = r.nextCursor
+            ? await campaignsApi
+                .get(value)
+                .then((d) => d.campaign)
+                .catch(() => null)
+            : null;
+          if (own && own.spaceId === spaceId) found.push(own);
+          else onChange('');
+        }
+        if (!stale) setOptions(found);
       })
       .catch(() => {
         if (!stale) setOptions([]);

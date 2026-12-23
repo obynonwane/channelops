@@ -1873,7 +1873,7 @@ export const campaigns = {
     }>(`/api/campaigns${listQueryString({ spaceId, ...opts })}`),
   get: (id: string) =>
     req<{
-      campaign: { id: string; name: string; description: string | null; status: string };
+      campaign: { id: string; name: string; description: string | null; status: string; spaceId: string };
       announcements: {
         id: string;
         announcementId: string;

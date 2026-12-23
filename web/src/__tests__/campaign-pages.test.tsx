@@ -6,6 +6,7 @@ const addAnnouncement = vi.fn();
 const removeAnnouncement = vi.fn();
 const available = vi.fn();
 const list = vi.fn();
+const get = vi.fn();
 
 vi.mock('next/link', () => ({
   default: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a>,
@@ -17,6 +18,7 @@ vi.mock('../lib/api', () => ({
     removeAnnouncement: (...a: unknown[]) => removeAnnouncement(...a),
     available: (...a: unknown[]) => available(...a),
     list: (...a: unknown[]) => list(...a),
+    get: (...a: unknown[]) => get(...a),
   },
 }));
 
@@ -144,6 +146,23 @@ describe('composer campaign choice', () => {
     list.mockResolvedValue({ campaigns });
     const onChange = vi.fn();
     render(<CampaignChoice spaceId="s2" value="elsewhere" onChange={onChange} />);
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith(''));
+  });
+
+  it('keeps a choice that is beyond the first page when it is in this Space', async () => {
+    list.mockResolvedValue({ campaigns, nextCursor: 'more' });
+    get.mockResolvedValue({ campaign: { id: 'far', name: 'Far away', status: 'active', spaceId: 's1' } });
+    const onChange = vi.fn();
+    render(<CampaignChoice spaceId="s1" value="far" onChange={onChange} />);
+    expect(await screen.findByText('Far away')).toBeTruthy();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('clears a choice beyond the first page when it belongs to another Space', async () => {
+    list.mockResolvedValue({ campaigns, nextCursor: 'more' });
+    get.mockResolvedValue({ campaign: { id: 'far', name: 'Far away', status: 'active', spaceId: 'other' } });
+    const onChange = vi.fn();
+    render(<CampaignChoice spaceId="s1" value="far" onChange={onChange} />);
     await waitFor(() => expect(onChange).toHaveBeenCalledWith(''));
   });
 

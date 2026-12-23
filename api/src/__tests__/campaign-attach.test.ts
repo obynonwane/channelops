@@ -14,7 +14,13 @@ let org: TestOrg;
 let other: TestOrg;
 let spaceTwo = '';
 
-type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- response bodies in a test
+type Json = {
+  campaign: { id: string };
+  announcement: { id: string; campaign: { id: string; name: string } | null };
+  announcements: { id: string; announcementId: string }[];
+  totals: { draft: number; scheduled: number; sent: number };
+  nextCursor: string;
+};
 
 const json = async (res: Response | Promise<Response>): Promise<Json> => (await res).json() as Promise<Json>;
 
@@ -24,14 +30,14 @@ async function campaign(who: TestOrg, spaceId: string, name: string) {
 
 async function draft(who: TestOrg, spaceId: string, title: string, campaignId?: string) {
   const res = await who.call('POST', '/api/announcements', { spaceId, title, source: 'Hello', campaignId });
-  return { status: res.status, id: ((await res.json()) as Json).announcement?.id as string };
+  return { status: res.status, id: ((await res.json()) as Partial<Json>).announcement?.id ?? '' };
 }
 
 const setStatus = (id: string, status: 'sent' | 'scheduled' | 'cancelled') =>
   getDb().update(announcements).set({ status }).where(eq(announcements.id, id));
 
 const inCampaign = async (campaignId: string) =>
-  ((await json(org.call('GET', `/api/campaigns/${campaignId}`))).announcements as Json[]).map((a) => a.announcementId);
+  (await json(org.call('GET', `/api/campaigns/${campaignId}`))).announcements.map((a) => a.announcementId);
 
 beforeAll(async () => {
   org = await signUpTestOrg('campaign-attach');
@@ -96,6 +102,17 @@ describe('same organisation and Space', () => {
   });
 });
 
+describe('a refused campaign changes nothing', () => {
+  it('leaves the draft as it was when the campaign is from another Space', async () => {
+    const elsewhere = await campaign(org, spaceTwo, 'Refused');
+    const { id } = await draft(org, org.spaceId, 'Untouched title');
+    const res = await org.call('PATCH', `/api/announcements/${id}`, { title: 'Changed', campaignId: elsewhere });
+    expect(res.status).toBe(400);
+    const row = await getDb().query.announcements.findFirst({ where: eq(announcements.id, id) });
+    expect(row?.title).toBe('Untouched title');
+  });
+});
+
 describe('composer choice', () => {
   it('puts a new draft in the chosen campaign, moves it on update and takes it out with null', async () => {
     const a = await campaign(org, org.spaceId, 'Composer A');
@@ -144,9 +161,9 @@ describe('campaign page', () => {
     await setStatus(cancelled.id, 'cancelled');
     const taken = await draft(org, org.spaceId, 'Taken', c);
     const elsewhere = await draft(org, spaceTwo, 'Other Space');
-    const ids = (
-      (await json(org.call('GET', `/api/campaigns/${c}/available-announcements`))).announcements as Json[]
-    ).map((a) => a.id);
+    const ids = (await json(org.call('GET', `/api/campaigns/${c}/available-announcements`))).announcements.map(
+      (a) => a.id,
+    );
     expect(ids).toContain(free.id);
     expect(ids).toContain(sent.id);
     for (const not of [cancelled.id, taken.id, elsewhere.id]) expect(ids).not.toContain(not);
@@ -164,7 +181,7 @@ describe('campaign page', () => {
         `/api/campaigns/${c}/available-announcements?limit=2&cursor=${encodeURIComponent(first.nextCursor)}`,
       ),
     );
-    const seen = new Set([...first.announcements, ...next.announcements].map((a: Json) => a.id));
+    const seen = new Set([...first.announcements, ...next.announcements].map((a) => a.id));
     expect(seen.size).toBe(first.announcements.length + next.announcements.length);
     expect((await org.call('GET', `/api/campaigns/${c}/available-announcements?cursor=nonsense`)).status).toBe(400);
   });

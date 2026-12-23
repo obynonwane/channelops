@@ -251,12 +251,12 @@ announcementsRoute.patch('/:id', zValidator('json', updateSchema), async (c) => 
   if (body.emailDomainId && !(await findEmailDomainById(db, orgId, body.emailDomainId))) {
     return c.json({ error: 'Email sender not found' }, 400);
   }
-  const refused = await applyRecipientChoice(db, orgId, announcement, body);
-  if (refused) return c.json({ error: refused }, 400);
   if (body.campaignId) {
     const wrong = await checkCampaignFor(db, orgId, announcement.spaceId, body.campaignId);
     if (wrong) return c.json({ error: wrong.error }, wrong.status);
   }
+  const refused = await applyRecipientChoice(db, orgId, announcement, body);
+  if (refused) return c.json({ error: refused }, 400);
 
   await recordMessageChange(db, { orgId, userId, announcement, ...body });
 

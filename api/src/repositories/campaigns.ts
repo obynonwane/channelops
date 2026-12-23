@@ -76,7 +76,7 @@ export async function listCampaignAnnouncements(db: Db, orgId: string, campaignI
     .from(campaignAnnouncements)
     .innerJoin(announcements, eq(campaignAnnouncements.announcementId, announcements.id))
     .where(and(eq(announcements.orgId, orgId), eq(campaignAnnouncements.campaignId, campaignId)))
-    .orderBy(asc(campaignAnnouncements.sendOrder));
+    .orderBy(asc(campaignAnnouncements.sendOrder), asc(campaignAnnouncements.id));
 }
 
 export async function updateCampaign(db: Db, orgId: string, id: string, changes: CampaignChanges) {
@@ -103,6 +103,11 @@ export async function moveCampaignAnnouncement(
   sendOrder: number | undefined,
 ) {
   return db.transaction(async (tx) => {
+    await tx
+      .select({ id: announcements.id })
+      .from(announcements)
+      .where(eq(announcements.id, announcementId))
+      .for('update');
     await tx
       .delete(campaignAnnouncements)
       .where(

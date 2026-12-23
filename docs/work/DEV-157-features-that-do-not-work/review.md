@@ -71,3 +71,19 @@ created: 2026-12-23
 | 6 | The bulk list includes platforms that cannot read replies (email, SMS) | Accepted: the setting is harmless there and unused; narrowing the list needs a single list of reply-capable platforms, which does not exist yet |
 | 7 | Hardcoded colours in the new components | Fixed: CSS variables from `globals.css` |
 | 8 | The "not read as a channel id" test repeated the first test | Fixed: removed; the first test's `{ changed, connectionIds }` shape and the 200 already prove the route order |
+
+## PR 6: Campaigns (#529)
+
+`/code-review high 529`. 9 findings.
+
+| # | Finding | Disposition |
+|---|---|---|
+| 1 | The composer picker reads 100 campaigns; a draft in a later one was cleared and the next save took it out of its campaign | Fixed: a choice missing from the page is looked up by id and kept when it is in this Space, cleared only when it is not. Tests added |
+| 2 | PATCH changed recipients before it refused a wrong-Space campaign | Fixed: the campaign is checked first. Test added (the title is unchanged after a 400) |
+| 3 | POST can leave a draft if the link insert fails afterwards | Accepted: the campaign was just checked, so only a delete between the two calls can do it, and a retry makes a duplicate draft, not a lost one |
+| 4 | Two moves of one announcement at once hit the unique index and answer 500 | Fixed: the announcement row is locked at the start of the move |
+| 5 | Campaign announcements sorted by `send_order` alone, which is tied for older campaigns | Fixed: tie-break on the link id |
+| 6 | Campaign routes have no role check in the Space, and "add" now also moves | Accepted: same gap as #528 (all campaign routes and the channel update); a role check on every campaign route is that issue's work |
+| 7 | The add route does not refuse cancelled or failed announcements or archived campaigns | Accepted: the page and the composer limit the choices; the API stays looser on purpose, as the other campaign routes are |
+| 8 | The migration drops older links, its DOWN cannot bring them back, and the index is not CONCURRENTLY | Accepted: the spec chose the newest campaign's link; the runner wraps each migration in a transaction, which rules out CONCURRENTLY, and the table is small |
+| 9 | A test used `any` | Fixed: a typed response shape |
