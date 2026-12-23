@@ -1,6 +1,6 @@
 ---
 stage: spec
-status: draft
+status: accepted
 intent: ./intent.md
 author: Claude (for the owner)
 created: 2026-12-23
@@ -80,3 +80,6 @@ No schema change. `variants.payload` (`{ title, text }`) is unchanged. Nothing i
 - Editing a Preview's text by hand, and the multi-language translation route (`lang-variants`), which is its own AI feature.
 - The "AI Write" drafting panel in the composer, which is already optional.
 - Role checks on other routes (#528).
+
+## Owner decisions
+Accepted on 2026-12-23 as written: fixed formatting by default for every platform, "Improve ✦" side by side with the customer's text never overwritten, "Check my message" for the AI review and send-time suggestion, no migration, no ADR.
