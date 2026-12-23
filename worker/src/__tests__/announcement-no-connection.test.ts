@@ -100,7 +100,9 @@ function arrange(connection: unknown, platform = 'slack') {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv('DATABASE_URL', 'postgres://test');
-  h.set.mockReturnValue({ where: vi.fn().mockResolvedValue([]) });
+  h.set.mockReturnValue({
+    where: vi.fn(() => Object.assign(Promise.resolve([]), { returning: vi.fn().mockResolvedValue([{ id: 'ann-1' }]) })),
+  });
   h.failed.mockResolvedValue(false);
 });
 

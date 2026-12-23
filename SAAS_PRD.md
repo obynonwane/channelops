@@ -6668,7 +6668,8 @@ POST   /announcements/:id/schedule
 POST   /announcements/:id/submit-approval        Operator submits for approval
 POST   /announcements/:id/approve               Admin approves
 POST   /announcements/:id/reject                Admin rejects
-POST   /announcements/:id/cancel
+POST   /announcements/:id/cancel                Stop a scheduled message: it is not sent, credits are released, the queued send is removed
+POST   /announcements/:id/unschedule            Edit a scheduled message: back to a draft, send time kept, credits released, queued send removed
 DELETE /announcements/:id
 GET    /announcement-templates
 POST   /announcements/unfurl

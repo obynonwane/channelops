@@ -3,6 +3,7 @@
  * Reads variants from DB, fans out to channels, updates delivery_log.
  */
 
+import { skipsLiveSend } from '../lib/send-guard.js';
 import { channelsToSendTo } from '../lib/announcement-recipients.js';
 import { eq, and, isNull, sql } from 'drizzle-orm';
 import {
@@ -119,6 +120,7 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
     where: eq(announcements.id, announcementId),
   });
   if (!announcement) throw new Error(`Announcement ${announcementId} not found`);
+  if (env === 'live' && skipsLiveSend(announcement)) return;
 
   // Load org branding (display name, logo, email from-name) + safety flags.
   const org = await db.query.orgs.findFirst({
@@ -156,7 +158,15 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
     return;
   }
 
-  if (env === 'live') await releaseHolds(db, announcementId);
+  if (env === 'live') {
+    const claimed = await db
+      .update(announcements)
+      .set({ status: 'sending', updatedAt: new Date() })
+      .where(and(eq(announcements.id, announcementId), eq(announcements.status, 'scheduled')))
+      .returning({ id: announcements.id });
+    if (claimed.length === 0 && announcement.status === 'scheduled') return;
+    await releaseHolds(db, announcementId);
+  }
 
   const branding = {
     displayName: org?.displayName ?? null,

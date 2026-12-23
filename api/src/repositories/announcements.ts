@@ -1,6 +1,7 @@
 import { eq, and, desc, gte, ilike, inArray, count, ne, sql } from 'drizzle-orm';
 import { announcements, variants, deliveryLog, announcementAcks } from '../db/index.js';
 import type { Db } from '../db/index.js';
+import type { Tx } from './credit-wallets.js';
 import type { AnnouncementStatus, Platform } from '../types/index.js';
 import type { SpaceScope } from '../lib/space-access.js';
 import { escapeLike, type PageCursor } from '../lib/paging.js';
@@ -252,4 +253,27 @@ export async function findRecentlySentWithTitle(db: Db, orgId: string, title: st
     )
     .limit(1);
   return row;
+}
+
+/** A subquery of one announcement's id, only when it belongs to the organisation. */
+export function announcementIdInOrg(db: Db | Tx, orgId: string, announcementId: string) {
+  return db
+    .select({ id: announcements.id })
+    .from(announcements)
+    .where(and(eq(announcements.id, announcementId), eq(announcements.orgId, orgId)));
+}
+
+/** Moves a scheduled announcement to another status; false when it is no longer scheduled, so a send already under way is left alone. */
+export async function leaveScheduled(
+  db: Db | Tx,
+  id: string,
+  orgId: string,
+  status: 'cancelled' | 'draft',
+): Promise<boolean> {
+  const rows = await db
+    .update(announcements)
+    .set({ status, updatedAt: new Date(), ...(status === 'draft' && { approvedBy: null }) })
+    .where(and(eq(announcements.id, id), eq(announcements.orgId, orgId), eq(announcements.status, 'scheduled')))
+    .returning({ id: announcements.id });
+  return rows.length > 0;
 }
