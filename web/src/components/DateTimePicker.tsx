@@ -13,6 +13,9 @@ type Props = {
   /** Earlier days are greyed out, and an earlier time is flagged. */
   min?: Date | undefined;
   clearable?: boolean | undefined;
+  /** When given, the zone is controlled by the parent instead of remembered by the picker. */
+  zone?: string | undefined;
+  onZone?: ((zone: string) => void) | undefined;
 };
 
 const TODAY_TIME = '09:00';
@@ -205,9 +208,10 @@ function shown(value: string, zone: string, draft: { date: string; time: string 
   };
 }
 
-export function DateTimePicker({ value, onChange, label, min, clearable = false }: Props) {
+export function DateTimePicker({ value, onChange, label, min, clearable = false, zone: given, onZone }: Props) {
   const box = useRef<HTMLDivElement>(null);
-  const [zone, setZone] = useState(initialZone);
+  const [ownZone, setZone] = useState(initialZone);
+  const zone = given ?? ownZone;
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState({ date: '', time: '' });
   const [notice, setNotice] = useState('');
@@ -260,6 +264,7 @@ export function DateTimePicker({ value, onChange, label, min, clearable = false 
           onZone={(z) => {
             rememberZone(z);
             setZone(z);
+            onZone?.(z);
             if (!value) change({ date, time }, z);
           }}
           onDone={close}

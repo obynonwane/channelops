@@ -9006,13 +9006,29 @@ Bulk disconnect requires typing the count of affected channels to confirm
 
 ### 21.9 Standalone Reminders
 
-| Setting           | Default          | Notes                                                     |
-| ----------------- | ---------------- | --------------------------------------------------------- |
-| Message content   | Operator written | Plain text; per-platform formatting applied automatically |
-| Reminder interval | Operator set     | Hours between sends                                       |
-| Start time        | Now              | Or: future date                                           |
-| Deadline          | Operator set     | Reminders stop at deadline                                |
-| Target channels   | Operator selects | Same tag / partner / manual picker as announcements       |
+A reminder asks people to confirm they have done something. It repeats until they confirm, the deadline passes, or an
+operator stops it. It is written and edited in the same editor as an announcement, with the same toolbar, live preview
+and attachments.
+
+| Setting           | Default          | Notes                                                                                           |
+| ----------------- | ---------------- | ----------------------------------------------------------------------------------------------- |
+| Title             | Operator written | Shown in the Reminders list                                                                     |
+| Message content   | Operator written | Markdown. Formatted for each platform when it is sent, with no AI. Live preview for Slack, Telegram and Discord |
+| Attachments       | None             | Up to 5 files, same upload and checks as announcements                                          |
+| Remind every      | 24 hours         | Hours between reminders                                                                         |
+| Stop reminding a person after | 10 reminders | A number, at most 100. Stops a person from being reminded for ever                |
+| Deadline          | None             | Reminders stop at the deadline. Picked in a chosen time zone, kept in UTC, shown with its zone  |
+| Time zone         | Browser's zone   | Stored per reminder (`reminder_configs.time_zone`)                                              |
+| Who gets it       | Operator selects | Audiences or channels, as for announcements. Only Slack, Telegram and Discord channels today; other platforms are listed as not supported for reminders yet |
+
+Editing: an operator can edit a reminder that has not ended, including after it has started. Title, message,
+attachments, interval, limit, deadline, time zone and recipients can change; the announcement a reminder came from
+cannot. A change applies from the next reminder and saving sends nothing. A recipient added later starts at zero
+reminders; a recipient removed stops being reminded and one who has already confirmed stays in the history. Raising the
+limit, extending the deadline or choosing a person again restarts one who had stopped. An ended reminder is read-only.
+`PATCH /api/reminders/:id` needs the Space Operator role or higher.
+
+Not part of a reminder: campaigns, approval, link tracking, asking for confirmation, scheduling for later and AI Write.
 
 ---
 

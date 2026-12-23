@@ -948,6 +948,9 @@ export type ReminderConfig = {
   intervalHours: number;
   deadlineAt: string | null;
   maxSends: number;
+  timeZone: string;
+  attachmentUrls: string[];
+  announcementId: string | null;
   createdAt: string;
 };
 
@@ -983,6 +986,8 @@ export const reminders = {
     intervalHours?: number;
     deadlineAt?: string;
     maxSends?: number;
+    timeZone?: string;
+    attachmentUrls?: string[];
     announcementId?: string;
     channelIds?: string[];
     audienceIds?: string[];
@@ -991,6 +996,20 @@ export const reminders = {
       method: 'POST',
       body: JSON.stringify(body),
     }),
+  update: (
+    id: string,
+    body: {
+      title?: string;
+      message?: string;
+      intervalHours?: number;
+      deadlineAt?: string | null;
+      maxSends?: number;
+      timeZone?: string;
+      attachmentUrls?: string[];
+      channelIds?: string[];
+      audienceIds?: string[];
+    },
+  ) => req<{ reminder: ReminderConfig }>(`/api/reminders/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
   pause: (id: string) => req(`/api/reminders/${id}/pause`, { method: 'POST' }),
   resume: (id: string) => req(`/api/reminders/${id}/resume`, { method: 'POST' }),
   end: (id: string) => req(`/api/reminders/${id}/end`, { method: 'POST' }),

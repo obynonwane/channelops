@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: in-progress
+status: done
 spec: ./spec.md
 intent: ./intent.md
 author: Claude (for the owner)
@@ -60,3 +60,4 @@ First, the data and the API: reminders get a time zone and attachments, and an e
 - 2026-12-23: Two existing worker tests (`reminder-branding`, `telegram-revoked-bot`) and one api test (`seat-removal`) were changed in their own commits: fake reminder rows gained `attachmentUrls`, and the seat-removal assertion expects the job id.
 - 2026-12-23: Review of PR 1: recipients stopped by the limit or deadline are restarted when an edit allows another reminder; edit runs in one transaction and always re-adds the job for an active reminder; a PATCH must send channels and audiences together; ended reminders cannot be paused or resumed; a past deadline is refused; attachment addresses must pass `assertAllowedUrl`.
 - 2026-12-23: PR 2 also pulls the attachments block out of the composer (`AttachmentsField`) and splits the editor and preview panel into smaller parts, because the web lint ceiling could not rise; the ceiling goes from 209 to 207.
+- 2026-12-23: PR 3 splits the reminder form and the reminder page's buttons into small components so no new complexity warning appears; the web lint ceiling goes from 207 to 206. The live preview panel gained a `top` prop because the reminder form has no top bar of its own.
