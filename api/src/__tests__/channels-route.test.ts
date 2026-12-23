@@ -23,7 +23,7 @@ const assignChannelToSpace = vi.fn();
 vi.mock('../repositories/channels.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   assignChannelToSpace,
-  listChannelSpaceIds: async () => [],
+  listChannelSpaceIds: async () => ['space-1'],
 }));
 
 const db = {

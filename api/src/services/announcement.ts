@@ -188,7 +188,7 @@ export async function testSendAnnouncement(db: Db, id: string, orgId: string): P
   // Ensure delivery rows exist for test channels.
   const testChannels = await getChannelsBySpace(db, announcement.spaceId, orgId, 'test');
   if (testChannels.length === 0) {
-    throw new Error('No test channels configured in this space');
+    throw new Error('Make one of your channels a test channel first.');
   }
   if (await creditsEnforced(db)) await assertPayerCanCover(db, announcement, testChannels);
   await initDeliveryRows(

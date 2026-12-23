@@ -67,12 +67,12 @@ export async function findPartnersByContactEmail(db: Db, orgId: string, email: s
   return db
     .select()
     .from(partners)
-    .where(and(eq(partners.orgId, orgId), sql`meta->>'contactEmail' = ${email}`));
+    .where(and(eq(partners.orgId, orgId), sql`coalesce(meta->>'contactEmail', meta->>'email') = ${email}`));
 }
 
 export async function anonymisePartner(db: Db, orgId: string, id: string) {
   await db
     .update(partners)
-    .set({ name: '[deleted]', meta: sql`meta - 'contactEmail'` })
+    .set({ name: '[deleted]', meta: sql`meta - 'contactEmail' - 'email'` })
     .where(and(eq(partners.id, id), eq(partners.orgId, orgId)));
 }

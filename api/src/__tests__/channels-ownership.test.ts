@@ -29,7 +29,7 @@ vi.mock('../repositories/channels.js', async (importOriginal) => ({
   createChannelSpaceAssignment,
   getChannelSpaceAssignment,
   updateChannel,
-  listChannelSpaceIds: async () => [],
+  listChannelSpaceIds: async () => ['77777777-7777-4777-8777-777777777777'],
 }));
 vi.mock('../repositories/spaces.js', async (importOriginal) => ({ ...(await importOriginal<object>()), getSpace }));
 vi.mock('../repositories/partners.js', async (importOriginal) => ({ ...(await importOriginal<object>()), getPartner }));
@@ -49,7 +49,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   getChannel.mockResolvedValue({ id: 'ch-1', orgId: 'org-1' });
   getSpace.mockResolvedValue({ id: SPACE, orgId: 'org-1' });
-  getPartner.mockResolvedValue({ id: PARTNER, orgId: 'org-1' });
+  getPartner.mockResolvedValue({ id: PARTNER, orgId: 'org-1', spaceId: SPACE });
   getChannelSpaceAssignment.mockResolvedValue(undefined);
   assignChannelToSpace.mockResolvedValue({ id: 'a-1' });
   createChannelSpaceAssignment.mockResolvedValue({ id: 'a-1' });
