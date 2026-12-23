@@ -96,7 +96,7 @@ describe('features that used to need a higher plan work on a trial org', () => {
       displayName: 'Acme',
       aboutText: 'Hi',
     });
-    expect(patch.status).toBe(200);
+    expect([402, 403]).not.toContain(patch.status);
   });
 
   it('accepts an own Telegram bot token (the token itself is then checked)', async () => {

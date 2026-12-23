@@ -1518,6 +1518,7 @@ export type OrgBranding = {
   emailDomainVerified: boolean;
   customDomain: string | null;
   plan?: string | null;
+  slackNeedsReconnect?: boolean;
 };
 
 export type DnsRecord = {
@@ -1540,6 +1541,33 @@ export type CnameDnsRecord = {
 
 export const branding = {
   get: () => req<{ branding: OrgBranding }>('/api/branding'),
+
+  uploadLogo: async (file: File): Promise<{ logoUrl: string }> => {
+    const form = new FormData();
+    form.append('file', file);
+    const res = await fetch(`${BASE}/api/branding/logo`, { method: 'POST', credentials: 'include', body: form });
+    if (!res.ok) return failed<{ logoUrl: string }>(res, '/api/branding/logo');
+    return res.json() as Promise<{ logoUrl: string }>;
+  },
+
+  removeLogo: async (): Promise<void> => {
+    const res = await fetch(`${BASE}/api/branding/logo`, { method: 'DELETE', credentials: 'include' });
+    if (!res.ok) await failed<void>(res, '/api/branding/logo');
+  },
+
+  getTelegram: () =>
+    req<{ displayName?: string; aboutText?: string; ownBot?: boolean }>('/api/connectors/telegram/branding'),
+
+  saveTelegram: (body: { displayName: string; aboutText: string }) =>
+    req<{ ok: boolean }>('/api/connectors/telegram/branding', { method: 'PATCH', body: JSON.stringify(body) }),
+
+  setTelegramPicture: async (): Promise<void> => {
+    const res = await fetch(`${BASE}/api/connectors/telegram/branding/picture`, {
+      method: 'POST',
+      credentials: 'include',
+    });
+    if (!res.ok) await failed<void>(res, '/api/connectors/telegram/branding/picture');
+  },
 
   update: (body: Partial<Pick<OrgBranding, 'displayName' | 'logoUrl' | 'emailFromName' | 'customDomain'>>) =>
     req<{ branding: OrgBranding }>('/api/branding', {

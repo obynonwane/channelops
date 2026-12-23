@@ -293,7 +293,11 @@ telegramRoute.get('/branding', orgContext, async (c) => {
 
   const conn = await findConnectionForPlatform(db, orgId, 'telegram');
   const meta = (conn?.meta ?? {}) as Record<string, string>;
-  return c.json({ displayName: meta['brandDisplayName'] ?? '', aboutText: meta['brandAboutText'] ?? '' });
+  return c.json({
+    displayName: meta['brandDisplayName'] ?? '',
+    aboutText: meta['brandAboutText'] ?? '',
+    ownBot: !!ownBotTokenOf(conn?.meta),
+  });
 });
 
 // ── PATCH /branding — update bot branding ──────────────────────
@@ -307,12 +311,20 @@ telegramRoute.patch(
     const db = getDb();
 
     const conn = await findConnectionForPlatform(db, orgId, 'telegram');
-    const ownToken = ownBotTokenOf(conn?.meta);
+    if (!conn) return c.json({ error: 'Connect Telegram first, then set the bot name.' }, 409);
+    const ownToken = ownBotTokenOf(conn.meta);
     if (ownToken) {
       try {
         await setTelegramBotBranding(displayName, aboutText, ownToken);
       } catch (err) {
-        return c.json({ error: `Failed to update bot name: ${String(err)}` }, 502);
+        console.error('Telegram bot name failed', err instanceof Error ? err.message : 'unknown');
+        return c.json(
+          {
+            error:
+              'We could not update the bot on Telegram. Check the name and that your bot is still connected, then try again.',
+          },
+          502,
+        );
       }
     }
 
