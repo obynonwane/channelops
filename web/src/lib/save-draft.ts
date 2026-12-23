@@ -9,6 +9,9 @@ export type DraftFields = {
   emailDomainId: string;
   attachmentUrls: string[];
   sendTo: SendTo;
+  /** The campaign chosen ('' for none), and the one the draft was last saved with: a draft's campaign is only sent when it changed. */
+  campaignId?: string;
+  campaignWas?: string;
 };
 
 /** Saves what compose holds as a draft: creates it the first time, and updates the same draft after that. */
@@ -25,6 +28,7 @@ export async function saveDraft(existingId: string | null, f: DraftFields): Prom
       emailSubject: f.emailSubject.trim() || null,
       emailDomainId: f.emailDomainId || null,
       attachmentUrls: f.attachmentUrls,
+      ...(f.campaignId !== undefined && f.campaignId !== (f.campaignWas ?? '') && { campaignId: f.campaignId || null }),
       ...recipients,
     });
     return existingId;
@@ -36,6 +40,7 @@ export async function saveDraft(existingId: string | null, f: DraftFields): Prom
     ...(f.emailSubject.trim() && { emailSubject: f.emailSubject.trim() }),
     ...(f.emailDomainId && { emailDomainId: f.emailDomainId }),
     ...(f.attachmentUrls.length > 0 && { attachmentUrls: f.attachmentUrls }),
+    ...(f.campaignId && { campaignId: f.campaignId }),
   });
   if (f.sendTo.mode !== 'all') await announcements.update(announcement.id, recipients);
   return announcement.id;

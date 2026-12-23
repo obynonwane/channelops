@@ -32,6 +32,7 @@ import RecipientSummary from '../../../../components/RecipientSummary';
 import { CostConfirmModal } from '../../../../components/CostConfirmModal';
 import { NoChannelNotice } from '../../../../components/NoChannelNotice';
 import { ActiveSpaceLine } from '../../../../components/ActiveSpaceLine';
+import CampaignChoice from '../../../../components/CampaignChoice';
 
 type Stage = 'compose' | 'preview' | 'confirm';
 
@@ -151,6 +152,8 @@ export default function NewAnnouncementPage() {
   const [title, setTitle] = useState('');
   const [source, setSource] = useState('');
   const [spaceId, setSpaceId] = useState('');
+  const [campaignId, setCampaignId] = useState('');
+  const campaignWas = useRef('');
   const [spaceList, setSpaceList] = useState<Space[]>([]);
   const [announcementId, setAnnouncementId] = useState('');
   const [liveChannelCount, setLiveChannelCount] = useState(0);
@@ -259,6 +262,8 @@ export default function NewAnnouncementPage() {
     );
     setSpaceId(d.spaceId);
     setSendTo(d.sendTo);
+    setCampaignId(d.campaignId);
+    campaignWas.current = d.campaignId;
     setAnnouncementId(d.id);
   }
 
@@ -389,7 +394,10 @@ export default function NewAnnouncementPage() {
         emailDomainId,
         attachmentUrls: attachments.map((a) => a.url),
         sendTo,
+        campaignId,
+        campaignWas: campaignWas.current,
       });
+      campaignWas.current = campaignId;
       setAnnouncementId(savedId);
       await announcements.format(savedId);
       setRecipients(await announcements.recipients(savedId));
@@ -977,6 +985,8 @@ export default function NewAnnouncementPage() {
                 onBlur={(e) => (e.currentTarget.style.borderColor = 'var(--color-border)')}
               />
             </div>
+
+            <CampaignChoice spaceId={spaceId} value={campaignId} onChange={setCampaignId} />
 
             {/* Email subject — only when email channel is connected */}
             {connectedPlatforms.includes('email') && (

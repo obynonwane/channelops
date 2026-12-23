@@ -2,7 +2,7 @@ import type { Db, DbOrTx } from '../db/index.js';
 import { readPage } from '../lib/paging.js';
 import { listApiKeysPage } from '../repositories/api-keys.js';
 import { listAudiencesPage } from '../repositories/audiences.js';
-import { listCampaignsPage } from '../repositories/campaigns.js';
+import { listAnnouncementsWithoutCampaign, listCampaignsPage } from '../repositories/campaigns.js';
 import {
   listActiveSpacesPage,
   listNonMembersPage,
@@ -30,6 +30,9 @@ export const templatesPage = (db: Db, orgId: string, userId: string, page: Page)
 
 export const campaignsPage = (db: Db, orgId: string, spaceId: string | undefined, page: Page) =>
   readPage(page, 'time', (p) => listCampaignsPage(db, orgId, spaceId, p));
+
+export const announcementsWithoutCampaignPage = (db: Db, orgId: string, spaceId: string, page: Page) =>
+  readPage(page, 'time', (p) => listAnnouncementsWithoutCampaign(db, orgId, spaceId, p));
 
 export const mySpacesPage = (db: Db, userId: string, orgId: string, page: Page) =>
   readPage(page, 'time', (p) => listSpacesForUserPage(db, userId, orgId, p));

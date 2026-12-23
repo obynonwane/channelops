@@ -10014,6 +10014,22 @@ ALTER TABLE announcements ADD COLUMN campaign_order INT;
 -- campaign_order: position in campaign timeline (1, 2, 3...)
 ```
 
+### 27.6 What is built today
+
+Campaigns keep a join table, `campaign_announcements`, and not `announcements.campaign_id` as 27.5 sketches. Timeline
+(27.2), analytics beyond totals (27.3) and templates (27.4) are not built.
+
+- **One campaign per announcement.** A unique index on `campaign_announcements.announcement_id` enforces it. Adding an
+  announcement to a campaign moves it from any other. The campaign and the announcement must be in the same Space.
+- **From the campaign.** "Add an announcement" lists drafts and sent announcements in the campaign's Space that are in no
+  campaign (`GET /api/campaigns/:id/available-announcements`, one page at a time). New additions go to the end; the arrows
+  reorder. Taking one out, or deleting the campaign, leaves the announcement as it was.
+- **From the composer.** An optional "Campaign" choice lists the Space's draft and active campaigns. A draft saved with it is
+  in that campaign (`campaignId` on `POST` and `PATCH /api/announcements`; `null` takes it out). The announcement page names
+  its campaign and links to it.
+- **Totals and status.** The campaign page counts draft, scheduled and sent announcements (`totals` on
+  `GET /api/campaigns/:id`) and changes the campaign's status: draft, active, completed or archived.
+
 ---
 
 ## 28. Message Personalization — Dynamic Variables

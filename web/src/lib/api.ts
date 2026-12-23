@@ -136,6 +136,7 @@ export type Announcement = {
   /** Whether the caller may send, cancel and correct in the announcement's space. Absent from older api builds. */
   canOperate?: boolean;
   canDraft?: boolean;
+  campaign?: { id: string; name: string } | null;
   title: string;
   source: string;
   status: string;
@@ -206,6 +207,7 @@ export const announcements = {
     spaceId: string;
     title: string;
     source: string;
+    campaignId?: string;
     sendAt?: string;
     emailSubject?: string;
     emailDomainId?: string;
@@ -220,6 +222,7 @@ export const announcements = {
     id: string,
     body: {
       sendAt?: string | null;
+      campaignId?: string | null;
       trackLinks?: boolean;
       localTimeSend?: boolean;
       title?: string;
@@ -1851,6 +1854,8 @@ export const search = {
 
 // ─── Campaigns ────────────────────────────────────────────────────────────
 
+export type CampaignTotals = { draft: number; scheduled: number; sent: number };
+
 export const campaigns = {
   list: (spaceId?: string, opts: PageOptions = {}) =>
     req<{
@@ -1868,7 +1873,7 @@ export const campaigns = {
     }>(`/api/campaigns${listQueryString({ spaceId, ...opts })}`),
   get: (id: string) =>
     req<{
-      campaign: { id: string; name: string; description: string | null; status: string };
+      campaign: { id: string; name: string; description: string | null; status: string; spaceId: string };
       announcements: {
         id: string;
         announcementId: string;
@@ -1877,7 +1882,13 @@ export const campaigns = {
         status: string;
         createdAt: string;
       }[];
+      totals: CampaignTotals;
     }>(`/api/campaigns/${id}`),
+  available: (id: string, opts: PageOptions = {}) =>
+    req<{
+      announcements: { id: string; title: string; status: string; createdAt: string }[];
+      nextCursor: string | null;
+    }>(`/api/campaigns/${id}/available-announcements${listQueryString(opts)}`),
   create: (name: string, spaceId: string, description?: string) =>
     req<{ campaign: { id: string } }>('/api/campaigns', {
       method: 'POST',

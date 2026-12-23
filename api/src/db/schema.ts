@@ -987,7 +987,10 @@ export const campaignAnnouncements = pgTable(
       .references(() => announcements.id, { onDelete: 'cascade' }),
     sendOrder: integer('send_order').notNull().default(0),
   },
-  (t) => [unique().on(t.campaignId, t.announcementId)],
+  (t) => [
+    unique().on(t.campaignId, t.announcementId),
+    uniqueIndex('campaign_announcements_announcement_uniq').on(t.announcementId),
+  ],
 );
 
 // ─── RELATIONS ────────────────────────────────────────────────────────────────
