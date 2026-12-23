@@ -13,7 +13,10 @@ import {
   systemSettings,
 } from '../db/index.js';
 
-vi.mock('../services/dispatcher.js', () => ({ dispatchAnnouncement: vi.fn().mockResolvedValue('job-1') }));
+vi.mock('../services/dispatcher.js', () => ({
+  dispatchAnnouncement: vi.fn().mockResolvedValue('job-1'),
+  removeScheduledJob: vi.fn().mockResolvedValue(undefined),
+}));
 
 const { approveAndSend, cancelAnnouncement } = await import('../services/announcement.js');
 const { grantCredits, getWallet } = await import('../services/credits.js');
