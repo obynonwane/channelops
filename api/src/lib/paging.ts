@@ -55,3 +55,30 @@ export function pageOf<T extends { id: string }>(rows: T[], limit: number, sortV
 }
 
 export const escapeLike = (text: string) => text.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+
+/** The count that goes with a first page: nothing on later pages. */
+export function firstPageTotal(page: { after?: PageCursor | undefined }, count: () => Promise<{ n: number }[]>) {
+  return page.after ? Promise.resolve(undefined) : count().then((rows) => rows[0]?.n);
+}
+
+type PageRead<R> = (page: {
+  limit: number;
+  after: PageCursor | undefined;
+}) => Promise<{ rows: R[]; total?: number | undefined }>;
+
+/** Reads one page: refuses a cursor that cannot be read, drops the sort value from each row, and adds `total` on the first page. */
+export async function readPage<R extends { id: string; sortKey: string }>(
+  page: { limit: number; cursor?: string | undefined },
+  sortsBy: 'text' | 'time',
+  read: PageRead<R>,
+) {
+  const after = cursorOf(page.cursor, sortsBy);
+  if (after === 'bad') return 'bad_cursor' as const;
+  const { rows, total } = await read({ limit: page.limit, after });
+  const { items, nextCursor } = pageOf(rows, page.limit, (row) => row.sortKey);
+  return {
+    items: items.map(({ sortKey: _sortKey, ...item }) => item),
+    nextCursor,
+    ...(total !== undefined && { total }),
+  };
+}

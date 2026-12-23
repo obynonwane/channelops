@@ -186,6 +186,8 @@ export function listQueryString(opts: Record<string, string | number | undefined
   return text ? `?${text}` : '';
 }
 
+export type PageOptions = { limit?: number; cursor?: string | undefined };
+
 export const announcements = {
   list: (opts: AnnouncementListOptions = {}) =>
     req<{ announcements: Announcement[]; nextCursor: string | null; total?: number }>(
@@ -428,7 +430,8 @@ export const channels = {
 export type Audience = { id: string; name: string; channelCount: number };
 
 export const audiences = {
-  list: () => req<{ audiences: Audience[] }>('/api/audiences'),
+  list: (opts: PageOptions = {}) =>
+    req<{ audiences: Audience[]; nextCursor: string | null; total?: number }>(`/api/audiences${listQueryString(opts)}`),
   create: (name: string) =>
     req<{ audience: { id: string; name: string } }>('/api/audiences', {
       method: 'POST',
@@ -1225,7 +1228,8 @@ export const stats = {
 export type Label = { id: string; name: string; color: string | null; createdAt: string };
 
 export const labels = {
-  list: () => req<{ labels: Label[] }>('/api/labels'),
+  list: (opts: PageOptions = {}) =>
+    req<{ labels: Label[]; nextCursor: string | null; total?: number }>(`/api/labels${listQueryString(opts)}`),
   create: (name: string, color?: string) =>
     req<{ label: Label }>('/api/labels', {
       method: 'POST',
@@ -1495,7 +1499,10 @@ export type AnnouncementTemplate = {
 };
 
 export const announcementTemplates = {
-  list: () => req<{ templates: AnnouncementTemplate[] }>('/api/announcement-templates'),
+  list: (opts: PageOptions = {}) =>
+    req<{ templates: AnnouncementTemplate[]; nextCursor: string | null; total?: number }>(
+      `/api/announcement-templates${listQueryString(opts)}`,
+    ),
   create: (body: { name: string; source: string; category?: string; description?: string; visibility?: string }) =>
     req<{ template: AnnouncementTemplate }>('/api/announcement-templates', {
       method: 'POST',
@@ -1766,8 +1773,10 @@ export const search = {
 // ─── Campaigns ────────────────────────────────────────────────────────────
 
 export const campaigns = {
-  list: (spaceId?: string) =>
+  list: (spaceId?: string, opts: PageOptions = {}) =>
     req<{
+      nextCursor: string | null;
+      total?: number;
       campaigns: {
         id: string;
         name: string;
@@ -1777,7 +1786,7 @@ export const campaigns = {
         createdAt: string;
         announcementCount: number;
       }[];
-    }>(`/api/campaigns${spaceId ? `?spaceId=${spaceId}` : ''}`),
+    }>(`/api/campaigns${listQueryString({ spaceId, ...opts })}`),
   get: (id: string) =>
     req<{
       campaign: { id: string; name: string; description: string | null; status: string };

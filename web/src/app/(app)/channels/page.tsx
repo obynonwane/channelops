@@ -10,7 +10,6 @@ import { usePagedList } from '@/lib/use-paged-list';
 import ChannelAudiences from '@/components/ChannelAudiences';
 import Link from 'next/link';
 import {
-  audiences as audiencesApi,
   channels as api,
   csvImport,
   smsRegistration,
@@ -18,6 +17,7 @@ import {
   type ImportResult,
   type SmsRegistration,
 } from '../../../lib/api';
+import { allAudiences } from '../../../lib/all-audiences';
 import { useSpace } from '../../../contexts/SpaceContext';
 import { PLATFORM_COLORS, PLATFORM_LABELS } from '../../../lib/platform';
 import { PlatformWithWorkspace } from '../../../components/PlatformWithWorkspace';
@@ -981,9 +981,8 @@ export default function ChannelsPage() {
       .healthSummary(defaultSpaceId)
       .then((r) => setPlatformOptions(r.platforms.map((p) => p.platform)))
       .catch(() => {});
-    audiencesApi
-      .list()
-      .then((r) => setAudienceOptions(r.audiences.map((a) => ({ id: a.id, name: a.name }))))
+    allAudiences()
+      .then((all) => setAudienceOptions(all.map((a) => ({ id: a.id, name: a.name }))))
       .catch(() => {});
     smsRegistration
       .get()

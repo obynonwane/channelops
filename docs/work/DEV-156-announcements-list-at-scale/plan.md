@@ -48,7 +48,8 @@ and api and web are released together. A new ADR (0030) records the rule.
 5. Suppression list.
 6. Conversations and Activity.
 7. Platforms page (connection count and first channels, "Show all", Slack "Choose channels" paged and searchable).
-8. Small lists: Spaces, Team, API keys, Labels, Audiences, Templates, Campaigns.
+8. Settings lists: API keys, Labels, Audiences, Templates, Campaigns.
+8b. Spaces and Team (the space switcher, the Team page, space members and member candidates).
 9. Staff admin orgs and users; PRD and CLAUDE.md note if not already in PR 1; allowlist now holds only lists bounded by design.
 Each PR links #503, carries its own `/code-review`, and is merged on green by the merge rule. A release tag is cut only on the owner's say.
 
@@ -85,4 +86,6 @@ Each PR links #503, carries its own `/code-review`, and is merged on green by th
 - 2026-12-23 (PR 7): Slack cannot search by name, so a search reads up to five Slack pages (200 channels each) and filters here; Slack's cursor lets the person go on. Without a search it reads exactly one page.
 - 2026-12-23 (PR 7): the picker now sends only the channels newly ticked (it used to send the already-added ones too, which changed nothing), and "Import N channels" counts those. The Telegram groups on the Platforms page use the same list as the other cards (first five, "Show all"), so the plain "live" label beside a group is gone; "Test" still shows.
 - 2026-12-23 (PR 7): `listConnectionSummariesByOrg` stays unpaged and is in the allowlist as small by nature (one row per workspace or bot), where the plan said it would be converted.
-
+- 2026-12-23 (PR 8): the small lists are split in two. PR 8 does API keys, Labels, Audiences, Templates and Campaigns; PR 8b does Spaces and Team, because the Space switcher, the Team page, the removal page, agent triggers, custom fields and the Space settings page all read the whole Spaces or Team list and each needs its own decision. The allowlist group is renamed "PR 8b (Spaces and Team)".
+- 2026-12-23 (PR 8): the pickers that need every audience (the channel audience editor, the audience suggestions and the Channels page filter) read all pages through `allAudiences` (100 a page, at most 50 pages), so no audience is hidden. Labels have no page in the web app, so only the API changes for them.
+- 2026-12-23 (PR 8): API keys are listed oldest first, as before; a key made on a long list appears when "Show more" reaches the end.

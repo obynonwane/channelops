@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useState } from 'react';
-import { audiences as audiencesApi } from '../lib/api';
+import { allAudiences } from '../lib/all-audiences';
 
 type Props = { value: string[]; onChange: (names: string[]) => void };
 
@@ -11,9 +11,8 @@ function useExistingAudiences(): string[] {
   const [names, setNames] = useState<string[]>([]);
   useEffect(() => {
     let live = true;
-    audiencesApi
-      .list()
-      .then((r) => live && setNames(r.audiences.map((a) => a.name)))
+    allAudiences()
+      .then((all) => live && setNames(all.map((a) => a.name)))
       .catch(() => undefined);
     return () => {
       live = false;

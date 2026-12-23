@@ -1,7 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { campaigns as campaignsApi } from '../../../lib/api';
+import { usePagedList } from '../../../lib/use-paged-list';
+import ShowMore from '../../../components/ShowMore';
 import { useSpace } from '../../../contexts/SpaceContext';
 import { PageContainer } from '../../../components/PageContainer';
 
@@ -58,29 +60,22 @@ function SkeletonRow() {
 
 export default function CampaignsPage() {
   const { activeSpaceId } = useSpace();
-  const [list, setList] = useState<Campaign[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
+  const paged = usePagedList<Campaign>(
+    (cursor) =>
+      campaignsApi
+        .list(activeSpaceId ?? undefined, { cursor })
+        .then((r) => ({ items: r.campaigns, nextCursor: r.nextCursor, total: r.total })),
+    activeSpaceId ?? '',
+    !!activeSpaceId,
+  );
+  const { rows: list, loading } = paged;
+  const loadError = paged.failed && list.length === 0 ? 'Failed to load campaigns.' : '';
   const [selected, setSelected] = useState<CampaignDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
   const [form, setForm] = useState({ name: '', description: '', spaceId: '' });
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
-
-  function load(spaceId?: string) {
-    setLoading(true);
-    setLoadError('');
-    campaignsApi
-      .list(spaceId)
-      .then((r) => setList(r.campaigns))
-      .catch((e) => setLoadError(e instanceof Error ? e.message : 'Failed to load campaigns.'))
-      .finally(() => setLoading(false));
-  }
-
-  useEffect(() => {
-    if (activeSpaceId) load(activeSpaceId);
-  }, [activeSpaceId]);
 
   function openCreateModal() {
     setShowCreate(true);
@@ -115,7 +110,7 @@ export default function CampaignsPage() {
       await campaignsApi.create(form.name, form.spaceId, form.description || undefined);
       setShowCreate(false);
       setForm({ name: '', description: '', spaceId: activeSpaceId ?? '' });
-      load(activeSpaceId ?? undefined);
+      void paged.refresh();
     } catch (e) {
       setFormError(e instanceof Error ? e.message : 'Failed to create campaign.');
     } finally {
@@ -454,7 +449,7 @@ export default function CampaignsPage() {
         >
           <p style={{ fontSize: 14, color: '#dc2626', margin: '0 0 1rem' }}>{loadError}</p>
           <button
-            onClick={() => load(activeSpaceId ?? undefined)}
+            onClick={() => void paged.retry()}
             style={{
               background: '#C84000',
               color: '#fff',
@@ -574,6 +569,18 @@ export default function CampaignsPage() {
             );
           })}
         </div>
+      )}
+      {!loading && !loadError && list.length > 0 && (
+        <ShowMore
+          shown={list.length}
+          total={paged.total}
+          hasMore={paged.hasMore}
+          loading={paged.loadingMore}
+          failed={paged.failed}
+          noun="campaigns"
+          onMore={paged.loadMore}
+          onRetry={paged.retry}
+        />
       )}
     </PageContainer>
   );

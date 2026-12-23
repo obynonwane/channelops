@@ -4,7 +4,8 @@ import { z } from 'zod';
 import { getDb } from '../database.js';
 import { orgContext } from '../middleware/org-context.js';
 import { requireSender } from '../middleware/space-access.js';
-import { listAudiencesWithCounts } from '../repositories/audiences.js';
+import { BAD_CURSOR_MESSAGE, pageQuery } from '../lib/paging.js';
+import { audiencesPage } from '../services/small-lists.js';
 import {
   NAME_TAKEN,
   audienceNameSchema,
@@ -22,7 +23,12 @@ const nameBody = z.object({ name: audienceNameSchema });
 const idParam = z.object({ id: z.string().uuid() });
 const SENDERS_ONLY = 'Only people who can send announcements can change audiences.';
 
-audiencesRoute.get('/', async (c) => c.json({ audiences: await listAudiencesWithCounts(getDb(), c.get('orgId')) }));
+audiencesRoute.get('/', zValidator('query', pageQuery), async (c) => {
+  const page = await audiencesPage(getDb(), c.get('orgId'), c.req.valid('query'));
+  if (page === 'bad_cursor') return c.json({ error: BAD_CURSOR_MESSAGE }, 400);
+  const { items, ...rest } = page;
+  return c.json({ audiences: items, ...rest });
+});
 
 audiencesRoute.post('/', requireSender(SENDERS_ONLY), zValidator('json', nameBody), async (c) => {
   const created = await createAudience(getDb(), c.get('orgId'), c.get('userId'), c.req.valid('json').name);

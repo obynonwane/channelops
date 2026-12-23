@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import AudiencePicker from './AudiencePicker';
 import { audiences as audiencesApi } from '../lib/api';
+import { allAudiences } from '../lib/all-audiences';
 
 type Props = {
   channelId: string;
@@ -13,7 +14,7 @@ type Props = {
 const SAVE_FAILED = 'We could not save the audiences. Please try again.';
 
 async function idsFor(names: string[]): Promise<string[]> {
-  const { audiences } = await audiencesApi.list();
+  const audiences = await allAudiences();
   const byName = new Map(audiences.map((a) => [a.name.toLowerCase(), a.id]));
   const ids: string[] = [];
   for (const name of names) {

@@ -3,7 +3,9 @@ import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { randomBytes, createHash } from 'crypto';
 import { getDb } from '../database.js';
-import { createApiKey, deleteApiKey, listApiKeys } from '../repositories/api-keys.js';
+import { BAD_CURSOR_MESSAGE, pageQuery } from '../lib/paging.js';
+import { createApiKey, deleteApiKey } from '../repositories/api-keys.js';
+import { apiKeysPage } from '../services/small-lists.js';
 import { orgContext } from '../middleware/org-context.js';
 import type { HonoEnv } from '../hono-types.js';
 
@@ -16,13 +18,14 @@ function hashKey(key: string): string {
 }
 
 // GET /api/api-keys
-apiKeysRoute.get('/', async (c) => {
-  const orgId = c.get('orgId');
-  const db = getDb();
-  const rows = await listApiKeys(db, orgId);
+apiKeysRoute.get('/', zValidator('query', pageQuery), async (c) => {
+  const page = await apiKeysPage(getDb(), c.get('orgId'), c.req.valid('query'));
+  if (page === 'bad_cursor') return c.json({ error: BAD_CURSOR_MESSAGE }, 400);
 
   return c.json({
-    keys: rows.map((k) => ({
+    nextCursor: page.nextCursor,
+    ...(page.total !== undefined && { total: page.total }),
+    keys: page.items.map((k) => ({
       id: k.id,
       name: k.name,
       scopes: k.scopes,

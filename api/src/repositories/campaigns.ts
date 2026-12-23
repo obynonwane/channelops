@@ -1,6 +1,7 @@
-import { and, asc, count, eq } from 'drizzle-orm';
+import { and, asc, count, eq, sql } from 'drizzle-orm';
 import { announcements, campaignAnnouncements, campaigns } from '../db/schema.js';
 import type { Db } from '../db/index.js';
+import { firstPageTotal, type PageCursor } from '../lib/paging.js';
 
 export type CampaignChanges = {
   name?: string | undefined;
@@ -8,25 +9,45 @@ export type CampaignChanges = {
   status?: 'draft' | 'active' | 'completed' | 'archived' | undefined;
 };
 
-export async function listCampaigns(db: Db, orgId: string, spaceId?: string) {
-  const conditions = spaceId
+/** One keyset page of campaigns, oldest first; the total is counted on the first page only. */
+export async function listCampaignsPage(
+  db: Db,
+  orgId: string,
+  spaceId: string | undefined,
+  page: { limit: number; after?: PageCursor | undefined },
+) {
+  const matching = spaceId
     ? and(eq(campaigns.orgId, orgId), eq(campaigns.spaceId, spaceId))
     : eq(campaigns.orgId, orgId);
-  return db
-    .select({
-      id: campaigns.id,
-      name: campaigns.name,
-      description: campaigns.description,
-      status: campaigns.status,
-      spaceId: campaigns.spaceId,
-      createdAt: campaigns.createdAt,
-      announcementCount: count(campaignAnnouncements.id),
-    })
-    .from(campaigns)
-    .leftJoin(campaignAnnouncements, eq(campaignAnnouncements.campaignId, campaigns.id))
-    .where(conditions)
-    .groupBy(campaigns.id)
-    .orderBy(asc(campaigns.createdAt));
+  const after = page.after
+    ? sql`(${campaigns.createdAt}, ${campaigns.id}) > (${page.after.v}::timestamptz, ${page.after.id}::uuid)`
+    : undefined;
+  const [rows, total] = await Promise.all([
+    db
+      .select({
+        id: campaigns.id,
+        name: campaigns.name,
+        description: campaigns.description,
+        status: campaigns.status,
+        spaceId: campaigns.spaceId,
+        createdAt: campaigns.createdAt,
+        announcementCount: count(campaignAnnouncements.id),
+        sortKey: sql<string>`${campaigns.createdAt}::text`,
+      })
+      .from(campaigns)
+      .leftJoin(campaignAnnouncements, eq(campaignAnnouncements.campaignId, campaigns.id))
+      .where(and(matching, after))
+      .groupBy(campaigns.id)
+      .orderBy(asc(campaigns.createdAt), asc(campaigns.id))
+      .limit(page.limit + 1),
+    firstPageTotal(page, () =>
+      db
+        .select({ n: sql<number>`count(*)::int` })
+        .from(campaigns)
+        .where(matching),
+    ),
+  ]);
+  return { rows, total };
 }
 
 export async function createCampaign(

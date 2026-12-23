@@ -1,6 +1,7 @@
-import { and, eq, or } from 'drizzle-orm';
+import { and, asc, eq, or, sql } from 'drizzle-orm';
 import { announcementTemplates } from '../db/index.js';
 import type { Db } from '../db/index.js';
+import { firstPageTotal, type PageCursor } from '../lib/paging.js';
 
 export type NewAnnouncementTemplate = Omit<typeof announcementTemplates.$inferInsert, 'orgId' | 'createdBy'>;
 export type AnnouncementTemplateChanges = Partial<typeof announcementTemplates.$inferSelect>;
@@ -8,11 +9,33 @@ export type AnnouncementTemplateChanges = Partial<typeof announcementTemplates.$
 const visibleTo = (userId: string) =>
   or(eq(announcementTemplates.visibility, 'org'), eq(announcementTemplates.createdBy, userId));
 
-/** Templates shared with the organisation, plus the user's own personal ones. */
-export async function listVisibleAnnouncementTemplates(db: Db, orgId: string, userId: string) {
-  return db.query.announcementTemplates.findMany({
-    where: and(eq(announcementTemplates.orgId, orgId), visibleTo(userId)),
-  });
+/** One keyset page of the templates shared with the organisation plus the user's own, by name; the total is counted on the first page only. */
+export async function listVisibleAnnouncementTemplatesPage(
+  db: Db,
+  orgId: string,
+  userId: string,
+  page: { limit: number; after?: PageCursor | undefined },
+) {
+  const sortName = sql<string>`lower(${announcementTemplates.name})`;
+  const matching = and(eq(announcementTemplates.orgId, orgId), visibleTo(userId));
+  const after = page.after
+    ? sql`(${sortName}, ${announcementTemplates.id}) > (${page.after.v}, ${page.after.id}::uuid)`
+    : undefined;
+  const [rows, total] = await Promise.all([
+    db
+      .select({ template: announcementTemplates, sortKey: sortName })
+      .from(announcementTemplates)
+      .where(and(matching, after))
+      .orderBy(asc(sortName), asc(announcementTemplates.id))
+      .limit(page.limit + 1),
+    firstPageTotal(page, () =>
+      db
+        .select({ n: sql<number>`count(*)::int` })
+        .from(announcementTemplates)
+        .where(matching),
+    ),
+  ]);
+  return { rows: rows.map(({ template, sortKey }) => ({ ...template, sortKey })), total };
 }
 
 export async function getVisibleAnnouncementTemplate(db: Db, orgId: string, userId: string, id: string) {

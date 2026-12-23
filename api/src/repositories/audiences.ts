@@ -1,22 +1,38 @@
-import { and, count, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, count, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { audiences, channelAudiences, channels } from '../db/index.js';
 import type { DbOrTx } from '../db/index.js';
+import { firstPageTotal, type PageCursor } from '../lib/paging.js';
 
 export const PICK_AUDIENCE = 'Pick an audience for this channel.';
 
-export async function listAudiencesWithCounts(db: DbOrTx, orgId: string) {
-  return db
-    .select({
-      id: audiences.id,
-      name: audiences.name,
-      channelCount: count(channels.id),
-    })
-    .from(audiences)
-    .leftJoin(channelAudiences, eq(channelAudiences.audienceId, audiences.id))
-    .leftJoin(channels, and(eq(channels.id, channelAudiences.channelId), isNull(channels.removedAt)))
-    .where(eq(audiences.orgId, orgId))
-    .groupBy(audiences.id)
-    .orderBy(audiences.name);
+/** One keyset page of audiences by name with their live channel counts; the total is counted on the first page only. */
+export async function listAudiencesPage(
+  db: DbOrTx,
+  orgId: string,
+  page: { limit: number; after?: PageCursor | undefined },
+) {
+  const sortName = sql<string>`lower(${audiences.name})`;
+  const after = page.after
+    ? sql`(${sortName}, ${audiences.id}) > (${page.after.v}, ${page.after.id}::uuid)`
+    : undefined;
+  const [rows, total] = await Promise.all([
+    db
+      .select({ id: audiences.id, name: audiences.name, channelCount: count(channels.id), sortKey: sortName })
+      .from(audiences)
+      .leftJoin(channelAudiences, eq(channelAudiences.audienceId, audiences.id))
+      .leftJoin(channels, and(eq(channels.id, channelAudiences.channelId), isNull(channels.removedAt)))
+      .where(and(eq(audiences.orgId, orgId), after))
+      .groupBy(audiences.id)
+      .orderBy(asc(sortName), asc(audiences.id))
+      .limit(page.limit + 1),
+    firstPageTotal(page, () =>
+      db
+        .select({ n: sql<number>`count(*)::int` })
+        .from(audiences)
+        .where(eq(audiences.orgId, orgId)),
+    ),
+  ]);
+  return { rows, total };
 }
 
 export async function getAudience(db: DbOrTx, orgId: string, id: string) {

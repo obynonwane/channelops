@@ -3,7 +3,9 @@ import { z } from 'zod';
 import { zValidator } from '@hono/zod-validator';
 import { getDb } from '../database.js';
 import { orgContext } from '../middleware/org-context.js';
+import { BAD_CURSOR_MESSAGE, pageQuery } from '../lib/paging.js';
 import { logActivity } from '../services/activity.js';
+import { campaignsPage } from '../services/small-lists.js';
 import type { HonoEnv } from '../hono-types.js';
 import { getAnnouncement } from '../repositories/announcements.js';
 import {
@@ -12,7 +14,6 @@ import {
   deleteCampaign,
   getCampaign,
   listCampaignAnnouncements,
-  listCampaigns,
   removeCampaignAnnouncement,
   updateCampaign,
 } from '../repositories/campaigns.js';
@@ -37,13 +38,12 @@ const addAnnouncementSchema = z.object({
 });
 
 // GET /api/campaigns?spaceId=
-campaignsRoute.get('/', zValidator('query', z.object({ spaceId: z.string().uuid().optional() })), async (c) => {
-  const orgId = c.get('orgId');
-  const { spaceId } = c.req.valid('query');
-  const db = getDb();
-
-  const rows = await listCampaigns(db, orgId, spaceId);
-  return c.json({ campaigns: rows });
+campaignsRoute.get('/', zValidator('query', pageQuery.extend({ spaceId: z.string().uuid().optional() })), async (c) => {
+  const { spaceId, ...paging } = c.req.valid('query');
+  const page = await campaignsPage(getDb(), c.get('orgId'), spaceId, paging);
+  if (page === 'bad_cursor') return c.json({ error: BAD_CURSOR_MESSAGE }, 400);
+  const { items, ...rest } = page;
+  return c.json({ campaigns: items, ...rest });
 });
 
 // POST /api/campaigns

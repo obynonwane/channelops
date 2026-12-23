@@ -22,6 +22,8 @@ export function usePagedList<T>(
   const run = useRef(0);
   const fetchRef = useRef(fetchPage);
   fetchRef.current = fetchPage;
+  const rowsRef = useRef<T[]>([]);
+  rowsRef.current = rows;
   const countRef = useRef(0);
   countRef.current = rows.length;
 
@@ -73,12 +75,11 @@ export function usePagedList<T>(
   }, []);
 
   const removeWhere = useCallback((gone: (row: T) => boolean) => {
-    setRows((old) => {
-      const kept = old.filter((row) => !gone(row));
-      const removed = old.length - kept.length;
-      setTotal((t) => (t === null ? t : Math.max(0, t - removed)));
-      return kept;
-    });
+    const kept = rowsRef.current.filter((row) => !gone(row));
+    const removed = rowsRef.current.length - kept.length;
+    rowsRef.current = kept;
+    setRows(kept);
+    setTotal((t) => (t === null ? t : Math.max(0, t - removed)));
   }, []);
 
   useEffect(() => {
