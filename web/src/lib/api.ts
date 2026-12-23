@@ -320,7 +320,7 @@ export type DeliveryRow = {
 
 export type AnnouncementAck = {
   id: string;
-  partnerId: string;
+  partnerId: string | null;
   partnerName: string;
   status: 'pending' | 'acknowledged' | 'opted_out';
   acknowledgedAt: string | null;

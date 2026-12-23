@@ -303,6 +303,27 @@ describe('acknowledgements', () => {
     expect(body.acks).toEqual([expect.objectContaining({ partnerId, partnerName: 'acme', status: 'acknowledged' })]);
   });
 
+  it('lists the confirmation of a channel with no partner under its channel name', async () => {
+    const id = await insertAnnouncement({ status: 'sent', requestAck: true });
+    await getDb()
+      .insert(announcementAcks)
+      .values({
+        announcementId: id,
+        partnerId: null,
+        channelLabel: 'Open house',
+        status: 'pending',
+        ackToken: `tok-${Date.now()}`,
+      });
+    const body = (await (await call('GET', `/api/announcements/${id}/acks`)).json()) as {
+      acks: { partnerId: string | null; partnerName: string; status: string }[];
+    };
+    expect(body.acks).toEqual([
+      expect.objectContaining({ partnerId: null, partnerName: 'Open house', status: 'pending' }),
+    ]);
+    const remind = await (await call('POST', `/api/announcements/${id}/acks/remind`)).json();
+    expect(remind).toMatchObject({ ok: true, pendingCount: 1 });
+  });
+
   it('counts pending partners when reminding and sends nothing without an email provider key', async () => {
     vi.stubEnv('EMAIL_PROVIDER', 'resend');
     vi.stubEnv('RESEND_API_KEY', '');

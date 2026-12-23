@@ -73,7 +73,7 @@ async function telegramEdit(
   const text = heading + sanitizeTelegramHtml(correction.correctedSource);
   const ids = editTargets(row.messageIds, row.messageId, heading + announcement.source, text);
   if (!ids) return null;
-  const state = await ackStateFor(db, announcement, correction.announcementId, channel.partnerId);
+  const state = await ackStateFor(db, announcement, correction.announcementId, channel.partnerId, channel.id);
   return { ids, markup: buttonAfterCorrection(state), text };
 }
 

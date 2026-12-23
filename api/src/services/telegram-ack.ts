@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { getAckByTokenAcrossOrgs, markAckAcknowledgedByToken } from '../repositories/ack.js';
 import { listChannelsOnPlatformAcrossOrgs } from '../repositories/channels.js';
 import { handleCustomBotUpdate, telegramApi, type CustomBot } from './telegram-connector.js';
+import { channelOwnsAck } from './ack-channel.js';
 import type { Db } from '../db/index.js';
 
 const ACK_PREFIX = 'ack:';
@@ -36,9 +37,14 @@ async function tellTelegram(method: string, body: Record<string, unknown>, bot?:
   }
 }
 
-async function belongsToChat(db: Db, partnerId: string, chatId: string, bot?: AckBot): Promise<boolean> {
+async function belongsToChat(
+  db: Db,
+  ack: Parameters<typeof channelOwnsAck>[0],
+  chatId: string,
+  bot?: AckBot,
+): Promise<boolean> {
   const chans = await listChannelsOnPlatformAcrossOrgs(db, 'telegram', chatId);
-  return chans.some((ch) => ch.partnerId === partnerId && (!bot || ch.platformConnectionId === bot.connectionId));
+  return chans.some((ch) => channelOwnsAck(ack, ch) && (!bot || ch.platformConnectionId === bot.connectionId));
 }
 
 export async function handleTelegramCallbackQuery(db: Db, query: Record<string, unknown>, bot?: AckBot): Promise<void> {
@@ -64,7 +70,7 @@ export async function handleTelegramCallbackQuery(db: Db, query: Record<string, 
   }
   const { token, chatId } = tap.data;
   const ack = await getAckByTokenAcrossOrgs(db, token);
-  if (!ack || !(await belongsToChat(db, ack.partnerId, chatId, bot))) {
+  if (!ack || !(await belongsToChat(db, ack, chatId, bot))) {
     await answer('This confirmation is no longer valid.');
     return;
   }

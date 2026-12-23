@@ -83,6 +83,7 @@ export async function listAcksForExport(db: Db, announcementId: string) {
   return db
     .select({
       partnerId: announcementAcks.partnerId,
+      channelLabel: announcementAcks.channelLabel,
       status: announcementAcks.status,
       acknowledgedAt: announcementAcks.acknowledgedAt,
       platform: announcementAcks.platform,

@@ -5,6 +5,7 @@
 import { z } from 'zod';
 import { getAckByTokenAcrossOrgs, markAckAcknowledgedByToken } from '../repositories/ack.js';
 import { listChannelsOnPlatformAcrossOrgs } from '../repositories/channels.js';
+import { channelOwnsAck } from './ack-channel.js';
 import type { Db } from '../db/index.js';
 
 const ConfirmTap = z.object({
@@ -25,10 +26,10 @@ function channelIds(activity: Record<string, unknown>): string[] {
   return [channelId, ...teamIds.map((teamId) => `${teamId}:${channelId}`)].filter((id) => channelId && id);
 }
 
-async function belongsToChannel(db: Db, partnerId: string, ids: string[]): Promise<boolean> {
+async function belongsToChannel(db: Db, ack: Parameters<typeof channelOwnsAck>[0], ids: string[]): Promise<boolean> {
   for (const id of ids) {
     const channels = await listChannelsOnPlatformAcrossOrgs(db, 'teams', id);
-    if (channels.some((channel) => channel.partnerId === partnerId)) return true;
+    if (channels.some((channel) => channelOwnsAck(ack, channel))) return true;
   }
   return false;
 }
@@ -47,7 +48,7 @@ export async function handleTeamsInvoke(db: Db, activity: Record<string, unknown
   if (!tap.success) return TEAMS_ACK_MESSAGES.invalid;
   try {
     const ack = await getAckByTokenAcrossOrgs(db, tap.data.token);
-    if (!ack || !(await belongsToChannel(db, ack.partnerId, channelIds(activity)))) return TEAMS_ACK_MESSAGES.invalid;
+    if (!ack || !(await belongsToChannel(db, ack, channelIds(activity)))) return TEAMS_ACK_MESSAGES.invalid;
     if (ack.status === 'acknowledged') return TEAMS_ACK_MESSAGES.already;
     await markAckAcknowledgedByToken(db, tap.data.token, 'teams');
     return TEAMS_ACK_MESSAGES.confirmed;

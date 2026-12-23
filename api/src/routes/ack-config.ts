@@ -153,7 +153,7 @@ ackConfigRoute.get('/:id/ack-export', async (c) => {
   const headers = ['partner_id', 'partner_name', 'status', 'acknowledged_at', 'platform', 'nudge_count', 'created_at'];
   const rows = acks.map((a) => [
     a.partnerId ?? '',
-    partnerMap[a.partnerId ?? ''] ?? '',
+    partnerMap[a.partnerId ?? ''] ?? a.channelLabel ?? '',
     a.status,
     a.acknowledgedAt?.toISOString() ?? '',
     a.platform ?? '',

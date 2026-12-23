@@ -2,14 +2,8 @@ import { Hono } from 'hono';
 import { audienceBodyFields, resolveAudienceChoice } from '../../services/audiences.js';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import { createHmac, timingSafeEqual as cryptoTimingSafeEqual } from 'crypto';
-
-function timingSafeEqual(a: string, b: string): boolean {
-  const bufA = Buffer.from(a);
-  const bufB = Buffer.from(b);
-  if (bufA.length !== bufB.length) return false;
-  return cryptoTimingSafeEqual(bufA, bufB);
-}
+import { checkSlackSignature } from '../../lib/slack-signature.js';
+import { handleSlackConfirm } from '../../services/slack-ack.js';
 import { findMonitoredChannelsAcrossOrgs } from '../../repositories/channels.js';
 import { removeSlackChannel } from '../../services/slack-channel-remove.js';
 import { onePerOrg } from '../../lib/sole-owner.js';
@@ -296,18 +290,13 @@ slackRoute.post('/events', async (c) => {
   const rawBody = await c.req.text();
 
   if (!signingSecret) return c.json({ error: 'Slack events are not configured' }, 503);
-  const timestamp = c.req.header('x-slack-request-timestamp') ?? '';
-  const slackSig = c.req.header('x-slack-signature') ?? '';
-
-  if (Math.abs(Date.now() / 1000 - Number(timestamp)) > 300) {
-    return c.json({ error: 'Request too old' }, 400);
-  }
-
-  const baseString = `v0:${timestamp}:${rawBody}`;
-  const expected = 'v0=' + createHmac('sha256', signingSecret).update(baseString).digest('hex');
-  if (!timingSafeEqual(slackSig, expected)) {
-    return c.json({ error: 'Invalid signature' }, 403);
-  }
+  const signature = checkSlackSignature(signingSecret, {
+    timestamp: c.req.header('x-slack-request-timestamp') ?? '',
+    signature: c.req.header('x-slack-signature') ?? '',
+    rawBody,
+  });
+  if (signature === 'stale') return c.json({ error: 'Request too old' }, 400);
+  if (signature === 'bad') return c.json({ error: 'Invalid signature' }, 403);
 
   const body = JSON.parse(rawBody) as Record<string, unknown>;
 
@@ -326,6 +315,22 @@ slackRoute.post('/events', async (c) => {
   }
 
   return c.json({ ok: true });
+});
+
+// POST /interactions: a tap on a button in a Slack message (no auth, called by Slack, signed).
+slackRoute.post('/interactions', async (c) => {
+  const signingSecret = process.env['SLACK_SIGNING_SECRET'];
+  if (!signingSecret) return c.json({ error: 'Slack buttons are not configured' }, 503);
+  const rawBody = await c.req.text();
+  const signature = checkSlackSignature(signingSecret, {
+    timestamp: c.req.header('x-slack-request-timestamp') ?? '',
+    signature: c.req.header('x-slack-signature') ?? '',
+    rawBody,
+  });
+  if (signature !== 'ok') return c.json({ error: 'Invalid signature' }, 401);
+
+  await handleSlackConfirm(getDb(), new URLSearchParams(rawBody).get('payload'));
+  return c.body(null, 200);
 });
 
 slackRoute.post(

@@ -113,7 +113,7 @@ ackEscalationRoute.get('/:id/ack-progress', async (c) => {
     acks: acks.map((a) => ({
       id: a.id,
       partnerId: a.partnerId,
-      partnerName: (a.partner as { name: string } | null)?.name ?? '—',
+      partnerName: (a.partner as { name: string } | null)?.name ?? a.channelLabel ?? '—',
       status: a.status,
       acknowledgedAt: a.acknowledgedAt,
       extensionNote: a.extensionNote,

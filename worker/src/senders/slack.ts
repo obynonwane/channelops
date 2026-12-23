@@ -12,6 +12,37 @@ const safeTitle = (title: string) =>
     .replace(/\s+/g, ' ')
     .trim();
 
+const SECTION_LIMIT = 3000;
+
+/** The message as blocks: its text in sections of at most 3,000 characters, then the Confirm button. */
+function confirmBlocks(text: string, ackToken: string) {
+  const sections: { type: 'section'; text: { type: 'mrkdwn'; text: string } }[] = [];
+  let rest = text;
+  while (rest.length > 0) {
+    let cut = Math.min(rest.length, SECTION_LIMIT);
+    if (cut < rest.length) {
+      const newline = rest.lastIndexOf('\n', cut);
+      if (newline > 0) cut = newline;
+    }
+    const part = rest.slice(0, cut).trim();
+    if (part) sections.push({ type: 'section', text: { type: 'mrkdwn', text: part } });
+    rest = rest.slice(cut);
+  }
+  const actions = {
+    type: 'actions' as const,
+    elements: [
+      {
+        type: 'button' as const,
+        text: { type: 'plain_text' as const, text: 'Confirm' },
+        action_id: 'confirm_ack',
+        value: ackToken,
+        style: 'primary' as const,
+      },
+    ],
+  };
+  return [...sections, actions];
+}
+
 function slackCode(err: unknown): string | undefined {
   const code = ((err as { data?: { error?: unknown } } | null)?.data ?? {}).error;
   return typeof code === 'string' ? code : undefined;
@@ -33,6 +64,7 @@ export async function sendSlackMessage(
   channelExternalId: string,
   payload: { title: string; text: string; attachmentUrls?: string[] },
   branding?: { displayName?: string | null; logoUrl?: string | null },
+  options?: { ackToken?: string | null },
 ): Promise<SendResult> {
   const token = decryptSecret(encryptedToken);
   const client = new WebClient(token, { rejectRateLimitedCalls: true });
@@ -45,6 +77,7 @@ export async function sendSlackMessage(
       channel: channelExternalId,
       text,
       mrkdwn: true,
+      ...(options?.ackToken && { blocks: confirmBlocks(text, options.ackToken) }),
       ...(branding?.displayName && { username: branding.displayName }),
       ...(branding?.logoUrl && { icon_url: branding.logoUrl }),
     })
