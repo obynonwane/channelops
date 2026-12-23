@@ -9,3 +9,12 @@
 export function webAppUrl(fallback = 'https://app.channelops.io'): string {
   return process.env['WEB_APP_URL'] || process.env['APP_URL'] || fallback;
 }
+
+/**
+ * Public URL of the ChannelOps API. Tracked links (/c/<code>) and confirmation links (/ack/<token>) are served by the API,
+ * so they are built from this and not from webAppUrl(). Reads APP_URL (the API's own address). Without it the link falls
+ * back to the web address, which is what older setups, where one address served both, already used.
+ */
+export function apiPublicUrl(): string {
+  return (process.env['APP_URL'] || webAppUrl()).replace(/\/+$/, '');
+}

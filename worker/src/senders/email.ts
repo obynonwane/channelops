@@ -1,7 +1,7 @@
 import { safeFetch } from '../lib/safe-fetch.js';
 import { sendEmail } from '../services/mailer.js';
 import { getOrgCredential } from '../lib/get-org-credentials.js';
-import { webAppUrl } from '../lib/web-app-url.js';
+import { apiPublicUrl, webAppUrl } from '../lib/web-app-url.js';
 import { textToHtml, wrapEmail } from '../services/email-templates.js';
 
 function htmlEscape(s: string): string {
@@ -70,10 +70,11 @@ export async function sendEmailMessage(
 
   const unsubToken = Buffer.from(`${toEmail}:${orgId}`).toString('base64url');
   const appUrl = webAppUrl();
+  const ackUrl = apiPublicUrl();
   const unsubUrl = `${appUrl}/unsubscribe/${unsubToken}`;
 
   const ackSection = ackToken
-    ? `\n\nTo confirm you've received and actioned this message:\n${appUrl}/ack/${ackToken}\n\nNeed more time? ${appUrl}/ack/extend?token=${ackToken}`
+    ? `\n\nTo confirm you've received and actioned this message:\n${ackUrl}/ack/${ackToken}\n\nNeed more time? ${ackUrl}/ack/extend?token=${ackToken}`
     : '';
 
   const textWithFooter = `${payload.text}${ackSection}\n\n---\nTo unsubscribe, visit: ${unsubUrl}`;
@@ -82,7 +83,7 @@ export async function sendEmailMessage(
     subject,
     text: payload.text,
     ack: ackToken
-      ? { confirmUrl: `${appUrl}/ack/${ackToken}`, extendUrl: `${appUrl}/ack/extend?token=${ackToken}` }
+      ? { confirmUrl: `${ackUrl}/ack/${ackToken}`, extendUrl: `${ackUrl}/ack/extend?token=${ackToken}` }
       : null,
     orgDisplayName,
     logoUrl: branding.logoUrl,

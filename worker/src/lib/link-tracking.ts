@@ -1,7 +1,7 @@
 import { randomBytes } from 'crypto';
 import { and, eq, sql } from 'drizzle-orm';
 import { linkClicks, type createDb } from '../db/index.js';
-import { webAppUrl } from './web-app-url.js';
+import { apiPublicUrl } from './web-app-url.js';
 
 type Where = { announcementId: string; channelId: string; partnerId?: string | null };
 
@@ -47,7 +47,7 @@ export async function trackLinks(db: ReturnType<typeof createDb>, where: Where, 
       }
       return found;
     });
-    const appUrl = webAppUrl();
+    const appUrl = apiPublicUrl();
     return text.replace(LINK, (match) => {
       const { url, trailing } = splitLink(match);
       return `${appUrl}/c/${codes.get(url)}${trailing}`;

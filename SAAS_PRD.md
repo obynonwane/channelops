@@ -14654,12 +14654,14 @@ a 60-second delay and continues to hold until deactivated.
 
 Short links are generated at announcement send time when link tracking is enabled.
 Each URL in the announcement body is replaced with a short link of the form
-`https://clicks.channelops.io/XXXXXXXX` (8-character alphanumeric code).
+`<APP_URL>/c/<code>`. `APP_URL` is the API's own public address, because the API serves the redirect. The worker reads
+it too and falls back to `WEB_APP_URL` when it is not set. Confirmation links in email (`/ack/<token>`, `/ack/extend?token=`)
+are built from the same address. The announcement page lists each link with its click count.
 
 **Redirect route** (no auth — public):
 
 ```
-GET /l/:shortCode
+GET /c/:shortCode
     → 302 redirect to the original URL
       (records click: timestamp, partner_id, announcement_id, platform, channel_id)
 ```

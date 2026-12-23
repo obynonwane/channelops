@@ -41,6 +41,7 @@ app_env_worker_base:
   ANTHROPIC_API_KEY: "{{ vault_anthropic_api_key | default('') }}"
   RESEND_API_KEY: "{{ vault_resend_api_key | default('') }}"
   APP_NAME: "{{ channelops_app_name }}"
+  APP_URL: "{{ app_scheme }}://{{ channelops_domains.api }}"
   WEB_APP_URL: "{{ app_scheme }}://{{ channelops_domains.web }}"
   SMOKE_TEST_ENABLED: "{{ 'true' if app_smoke | bool else '' }}"
 app_env_worker: "{{ app_env_worker_base | combine(channelops_worker_env | default({}), vault_worker_extra_env | default({})) }}"

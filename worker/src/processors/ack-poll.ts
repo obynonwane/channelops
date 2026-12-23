@@ -23,7 +23,7 @@ import { pollDiscordReactions } from '../senders/discord.js';
 import { sendEmail } from '../services/mailer.js';
 import { chargeMessage, NotEnoughCredits, refundMessage } from '../lib/credit-spend.js';
 import { ackOverdueEmail } from '../services/email-templates.js';
-import { webAppUrl } from '../lib/web-app-url.js';
+import { apiPublicUrl, webAppUrl } from '../lib/web-app-url.js';
 
 async function markAcknowledged(
   db: ReturnType<typeof createDb>,
@@ -187,6 +187,7 @@ export async function processAckPoll(): Promise<void> {
   // ── 2. Ack deadline approaching (within 24h) — notify org admins ────────────
   const twentyFourHoursFromNow = new Date(now.getTime() + 24 * 60 * 60 * 1000);
   const appUrl = webAppUrl();
+  const ackBase = apiPublicUrl();
 
   const approachingDeadlineAnns = await db.query.announcements.findMany({
     where: and(
@@ -264,10 +265,10 @@ export async function processAckPoll(): Promise<void> {
         subject: `Reminder: action required — "${ann.title}"`,
         html: ackOverdueEmail({
           announcementTitle: ann.title,
-          ackUrl: `${appUrl}/ack/${ack.ackToken}`,
-          extendUrl: `${appUrl}/ack/extend?token=${ack.ackToken}`,
+          ackUrl: `${ackBase}/ack/${ack.ackToken}`,
+          extendUrl: `${ackBase}/ack/extend?token=${ack.ackToken}`,
         }),
-        text: `Reminder: your confirmation is overdue for "${ann.title}".\n\nConfirm: ${appUrl}/ack/${ack.ackToken}\nRequest an extension: ${appUrl}/ack/extend?token=${ack.ackToken}`,
+        text: `Reminder: your confirmation is overdue for "${ann.title}".\n\nConfirm: ${ackBase}/ack/${ack.ackToken}\nRequest an extension: ${ackBase}/ack/extend?token=${ack.ackToken}`,
       })
         .then(() => true)
         .catch(() => false);
