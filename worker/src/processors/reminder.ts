@@ -10,7 +10,7 @@
  */
 
 import { eq, and, lt } from 'drizzle-orm';
-import { createDb, reminderConfigs, reminderTargets, channels, platformConnections } from '../db/index.js';
+import { createDb, reminderConfigs, reminderTargets, channels, platformConnections, orgs } from '../db/index.js';
 import { sendSlackMessage } from '../senders/slack.js';
 import { sendTelegramMessage } from '../senders/telegram.js';
 import { orgIsReadOnly } from '../lib/read-only.js';
@@ -49,6 +49,16 @@ export async function processReminder(data: ReminderJob): Promise<void> {
   }
 
   const payload = { title: reminder.title, text: reminder.message };
+  let branding: { displayName: string | null; logoUrl: string | null } | undefined;
+  const loadBranding = async () => {
+    if (branding) return branding;
+    const org = await db.query.orgs.findFirst({
+      where: eq(orgs.id, reminder.orgId),
+      columns: { name: true, displayName: true, logoUrl: true },
+    });
+    branding = { displayName: org?.displayName || org?.name || null, logoUrl: org?.logoUrl ?? null };
+    return branding;
+  };
 
   for (const target of targets) {
     const ch = target.channel;
@@ -72,9 +82,9 @@ export async function processReminder(data: ReminderJob): Promise<void> {
 
     try {
       if (ch.platform === 'slack') {
-        await sendSlackMessage(encryptedToken ?? '', ch.externalId, payload);
+        await sendSlackMessage(encryptedToken ?? '', ch.externalId, payload, await loadBranding());
       } else if (ch.platform === 'telegram') {
-        await sendTelegramMessage(encryptedToken, ch.externalId, payload);
+        await sendTelegramMessage(encryptedToken, ch.externalId, payload, await loadBranding());
       } else if (ch.platform === 'discord') {
         await sendDiscordMessage(encryptedToken ?? '', ch.externalId, payload);
       } else {
