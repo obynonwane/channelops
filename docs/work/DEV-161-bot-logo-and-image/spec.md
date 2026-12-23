@@ -1,6 +1,6 @@
 ---
 stage: spec
-status: draft
+status: accepted
 intent: ./intent.md
 author: Claude (for the owner)
 created: 2026-12-23
@@ -75,3 +75,7 @@ API and web ship together (new routes and fields). No worker change.
 - Converting PNG to JPG.
 - Your own Slack app, Discord or Teams branding changes, a picture on every Telegram message.
 - Worker changes.
+
+## Owner decisions
+
+Accepted on 2026-12-23 as written, including: the Telegram picture is JPG only with no new image library, and production must serve the object storage publicly (`R2_PUBLIC_URL`).
