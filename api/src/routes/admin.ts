@@ -7,6 +7,8 @@ import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { randomBytes, createHmac, timingSafeEqual } from 'crypto';
 import { getDb } from '../database.js';
+import { BAD_CURSOR_MESSAGE, pageQuery, searchQuery } from '../lib/paging.js';
+import { staffOrgMembersPage, staffOrgsPage, staffUsersPage } from '../services/staff-lists.js';
 import { sendEmail } from '../services/mailer.js';
 import {
   activateAdminAccount,
@@ -42,11 +44,9 @@ import {
   getOrgForStaff,
   getOrgTrialSummary,
   getPlatformStatsForStaff,
-  listOrgMembersForStaff,
-  listOrgsForStaff,
+  countOrgMembersForStaff,
   listTrialEventsForOrg,
   recordTrialEvent,
-  searchUsersForStaff,
   updateOrgForStaff,
 } from '../repositories/admin/orgs.js';
 import {
@@ -565,11 +565,15 @@ function getActorEmail(c: Context<{ Variables: AdminVars }>): string | undefined
 
 // ── GET /admin/orgs ─────────────────────────────────────────── both roles ──
 
-adminRoute.get('/orgs', async (c) => {
-  const db = getDb();
-  const search = c.req.query('search');
-  const allOrgs = await listOrgsForStaff(db, search);
-  return c.json({ orgs: allOrgs, adminRole: c.get('adminRole') });
+adminRoute.get('/orgs', zValidator('query', pageQuery.extend({ search: searchQuery })), async (c) => {
+  const page = await staffOrgsPage(getDb(), c.req.valid('query'));
+  if (page === 'bad_cursor') return c.json({ error: BAD_CURSOR_MESSAGE }, 400);
+  return c.json({
+    orgs: page.items,
+    adminRole: c.get('adminRole'),
+    nextCursor: page.nextCursor,
+    ...(page.total !== undefined && { total: page.total }),
+  });
 });
 
 // ── GET /admin/orgs/:id ─────────────────────────────────────── both roles ──
@@ -578,8 +582,22 @@ adminRoute.get('/orgs/:id', async (c) => {
   const db = getDb();
   const org = await getOrgForStaff(db, c.req.param('id'));
   if (!org) return c.json({ error: 'Not found' }, 404);
-  const members = await listOrgMembersForStaff(db, org.id);
-  return c.json({ org, members });
+  return c.json({ org, memberCount: await countOrgMembersForStaff(db, org.id) });
+});
+
+// ── GET /admin/orgs/:id/members ─────────────────────────────── both roles ──
+
+adminRoute.get('/orgs/:id/members', zValidator('query', pageQuery), async (c) => {
+  const db = getDb();
+  const org = await getOrgForStaff(db, c.req.param('id'));
+  if (!org) return c.json({ error: 'Not found' }, 404);
+  const page = await staffOrgMembersPage(db, org.id, c.req.valid('query'));
+  if (page === 'bad_cursor') return c.json({ error: BAD_CURSOR_MESSAGE }, 400);
+  return c.json({
+    members: page.items,
+    nextCursor: page.nextCursor,
+    ...(page.total !== undefined && { total: page.total }),
+  });
 });
 
 // ── PATCH /admin/orgs/:id ───────────────────────────────── role-gated ──────
@@ -835,12 +853,19 @@ adminRoute.get('/orgs/:id/trial', async (c) => {
 
 // ── GET /admin/users ────────────────────────────────────────── both roles ──
 
-adminRoute.get('/users', async (c) => {
-  const db = getDb();
-  const email = c.req.query('email');
-  const rows = await searchUsersForStaff(db, email);
-  return c.json({ users: rows });
-});
+adminRoute.get(
+  '/users',
+  zValidator('query', pageQuery.extend({ email: searchQuery, name: searchQuery })),
+  async (c) => {
+    const page = await staffUsersPage(getDb(), c.req.valid('query'));
+    if (page === 'bad_cursor') return c.json({ error: BAD_CURSOR_MESSAGE }, 400);
+    return c.json({
+      users: page.items,
+      nextCursor: page.nextCursor,
+      ...(page.total !== undefined && { total: page.total }),
+    });
+  },
+);
 
 // ── GET /admin/analytics ─────────────────────────────────────── both roles ──
 

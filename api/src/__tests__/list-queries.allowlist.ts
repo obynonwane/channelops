@@ -6,7 +6,6 @@ export const UNBOUNDED_LIST_REASONS: Record<string, readonly string[]> = {
     'listConnectionSummariesByOrg',
   ],
   'Acts on every active Space of the organisation (cross-Space send)': ['listNonArchivedSpaces'],
-  'Paged in DEV-156 PR 9 (staff admin)': ['listOrgMembersForStaff', 'listOrgsForStaff'],
   'Rows that belong to one parent (an announcement, reminder, partner, connection or hold) and can still be large: reviewed in the follow-up issue':
     [
       'listAckStatuses',

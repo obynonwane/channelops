@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: in-progress
+status: done
 spec: ./spec.md
 intent: ./intent.md
 author: Claude (for the owner)
@@ -92,3 +92,5 @@ Each PR links #503, carries its own `/code-review`, and is merged on green by th
 - 2026-12-23 (PR 8b): the Space switcher, Spaces directory, Space settings, Team removal page, agent triggers, custom fields and other pickers keep reading whole lists: `spaces.list()`, `spaces.directory()`, `spaces.members()`, `team.members()` and the like now walk the pages (100 a time, at most 50 pages, an error past that) in the API client. Only the Team page (people and invites) shows "Show more". The directory and Space settings search and count on the client, so paging them needs server search, which the spec leaves out.
 - 2026-12-23 (PR 8b): small internal reads became purpose-built: `countSpacesForUser`, `isInActiveSpace`, `countNonArchivedSpaces`, and the directory's member counts and adder names read only the Spaces on the page. `listNonArchivedSpaces` stays whole (cross-Space send acts on every Space) and is allowlisted. SCIM list reads by position in the database (`count` capped at 200).
 - 2026-12-23 (PR 8b): the Team page learns the signed-in person's role from `/api/me`, not from the members list, and the transfer-ownership list reads every person when it opens.
+- 2026-12-23 (PR 9): the users page already sent `limit`, `offset` and `name`, but the API ignored them and answered the newest 100. `GET /admin/users` now takes `email` and `name` (each matches part of the text, as the page's "Filter by..." boxes say; the API matched the whole email before) plus `limit` and `cursor`. The organisations search matches the name or the slug on the server (the page matched both in the browser) and is debounced as you type.
+- 2026-12-23 (PR 9): `GET /admin/orgs/:id` answers `memberCount` and no longer lists the people; they come from `GET /admin/orgs/:id/members`, paged. The admin app and the API are released together. Admin lint ceiling goes 30 to 28 (the users page got shorter pieces).

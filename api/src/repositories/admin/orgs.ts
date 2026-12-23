@@ -1,37 +1,86 @@
-import { count, desc, eq, ilike, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, ilike, or, sql } from 'drizzle-orm';
 import { orgs, trialEvents, users } from '../../db/index.js';
 import type { Db } from '../../db/index.js';
+import { escapeLike, firstPageTotal, type PageCursor } from '../../lib/paging.js';
 
 // Staff queries: the admin panel works across every organisation. Only admin-authenticated routes import this file.
 
-export async function listOrgsForStaff(db: Db, search?: string) {
-  let query = db
-    .select({
-      id: orgs.id,
-      slug: orgs.slug,
-      name: orgs.name,
-      plan: orgs.plan,
-      trialEndsAt: orgs.trialEndsAt,
-      emergencyStopActive: orgs.emergencyStopActive,
-      suspendedAt: orgs.suspendedAt,
-      suspendedReason: orgs.suspendedReason,
-      createdAt: orgs.createdAt,
-    })
-    .from(orgs)
-    .$dynamic();
-  if (search) query = query.where(ilike(orgs.name, `%${search}%`));
-  return query.orderBy(desc(orgs.createdAt));
+type Page = { limit: number; after?: PageCursor | undefined };
+
+/** Newest organisation first; the search matches the name or the slug. */
+export async function listOrgsForStaffPage(db: Db, page: Page & { search?: string | undefined }) {
+  const like = page.search ? `%${escapeLike(page.search)}%` : undefined;
+  const match = like ? or(ilike(orgs.name, like), ilike(orgs.slug, like)) : undefined;
+  const after = page.after
+    ? sql`(${orgs.createdAt}, ${orgs.id}) < (${page.after.v}::timestamptz, ${page.after.id}::uuid)`
+    : undefined;
+  const [rows, total] = await Promise.all([
+    db
+      .select({
+        id: orgs.id,
+        slug: orgs.slug,
+        name: orgs.name,
+        plan: orgs.plan,
+        trialEndsAt: orgs.trialEndsAt,
+        emergencyStopActive: orgs.emergencyStopActive,
+        suspendedAt: orgs.suspendedAt,
+        suspendedReason: orgs.suspendedReason,
+        createdAt: orgs.createdAt,
+        sortKey: sql<string>`${orgs.createdAt}::text`,
+      })
+      .from(orgs)
+      .where(and(match, after))
+      .orderBy(desc(orgs.createdAt), desc(orgs.id))
+      .limit(page.limit + 1),
+    firstPageTotal(page, () =>
+      db
+        .select({ n: sql<number>`count(*)::int` })
+        .from(orgs)
+        .where(match),
+    ),
+  ]);
+  return { rows, total };
 }
 
 export async function getOrgForStaff(db: Db, id: string) {
   return db.query.orgs.findFirst({ where: eq(orgs.id, id) });
 }
 
-export async function listOrgMembersForStaff(db: Db, orgId: string) {
-  return db
-    .select({ id: users.id, email: users.email, name: users.name, orgRole: users.orgRole, createdAt: users.createdAt })
+/** The people of one organisation, oldest first. */
+export async function listOrgMembersForStaffPage(db: Db, orgId: string, page: Page) {
+  const after = page.after
+    ? sql`(${users.createdAt}, ${users.id}) > (${page.after.v}::timestamptz, ${page.after.id}::uuid)`
+    : undefined;
+  const [rows, total] = await Promise.all([
+    db
+      .select({
+        id: users.id,
+        email: users.email,
+        name: users.name,
+        orgRole: users.orgRole,
+        createdAt: users.createdAt,
+        sortKey: sql<string>`${users.createdAt}::text`,
+      })
+      .from(users)
+      .where(and(eq(users.orgId, orgId), after))
+      .orderBy(asc(users.createdAt), asc(users.id))
+      .limit(page.limit + 1),
+    firstPageTotal(page, () =>
+      db
+        .select({ n: sql<number>`count(*)::int` })
+        .from(users)
+        .where(eq(users.orgId, orgId)),
+    ),
+  ]);
+  return { rows, total };
+}
+
+export async function countOrgMembersForStaff(db: Db, orgId: string): Promise<number> {
+  const [row] = await db
+    .select({ n: sql<number>`count(*)::int` })
     .from(users)
     .where(eq(users.orgId, orgId));
+  return row?.n ?? 0;
 }
 
 export async function updateOrgForStaff(db: Db, id: string, updates: Record<string, unknown>) {
@@ -68,9 +117,33 @@ const staffUserColumns = {
   createdAt: users.createdAt,
 };
 
-export async function searchUsersForStaff(db: Db, email?: string) {
-  if (email) return db.select(staffUserColumns).from(users).where(eq(users.email, email));
-  return db.select(staffUserColumns).from(users).orderBy(desc(users.createdAt)).limit(100);
+/** Newest person first, across every organisation; the email and name filters match part of the text. */
+export async function listUsersForStaffPage(
+  db: Db,
+  page: Page & { email?: string | undefined; name?: string | undefined },
+) {
+  const match = and(
+    page.email ? ilike(users.email, `%${escapeLike(page.email)}%`) : undefined,
+    page.name ? ilike(users.name, `%${escapeLike(page.name)}%`) : undefined,
+  );
+  const after = page.after
+    ? sql`(${users.createdAt}, ${users.id}) < (${page.after.v}::timestamptz, ${page.after.id}::uuid)`
+    : undefined;
+  const [rows, total] = await Promise.all([
+    db
+      .select({ ...staffUserColumns, sortKey: sql<string>`${users.createdAt}::text` })
+      .from(users)
+      .where(and(match, after))
+      .orderBy(desc(users.createdAt), desc(users.id))
+      .limit(page.limit + 1),
+    firstPageTotal(page, () =>
+      db
+        .select({ n: sql<number>`count(*)::int` })
+        .from(users)
+        .where(match),
+    ),
+  ]);
+  return { rows, total };
 }
 
 export async function getPlatformStatsForStaff(db: Db) {
