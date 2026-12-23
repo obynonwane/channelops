@@ -16,6 +16,7 @@ import { callerOf, resolveSpaceScope } from '../lib/space-access.js';
 import { BAD_CURSOR_MESSAGE, pageQuery, searchQuery } from '../lib/paging.js';
 import { remindersPage } from '../services/reminder-list.js';
 import { readOnlyMessage } from '../services/can-send.js';
+import { editReminder } from '../services/reminder-update.js';
 import { prepareReminderTargets } from '../services/reminder-recipients.js';
 import { logActivity } from '../services/activity.js';
 import type { HonoEnv } from '../hono-types.js';
@@ -60,6 +61,16 @@ remindersRoute.get('/:id', async (c) => {
   }
 });
 
+const timeZone = z.string().refine((zone) => {
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: zone });
+    return true;
+  } catch {
+    return false;
+  }
+}, 'That is not a time zone we know.');
+const attachmentUrls = z.array(z.string().url()).max(5);
+
 const createSchema = z.object({
   spaceId: z.string().uuid(),
   title: z.string().min(1).max(200),
@@ -67,6 +78,8 @@ const createSchema = z.object({
   intervalHours: z.number().int().min(1).max(720).optional(),
   deadlineAt: z.string().datetime().optional(),
   maxSends: z.number().int().min(1).max(100).optional(),
+  timeZone: timeZone.optional(),
+  attachmentUrls: attachmentUrls.optional(),
   announcementId: z.string().uuid().optional(),
   channelIds: z.array(z.string().uuid()).optional(),
   audienceIds: z.array(z.string().uuid()).optional(),
@@ -94,6 +107,8 @@ remindersRoute.post('/', zValidator('json', createSchema), async (c) => {
     ...(body.intervalHours !== undefined && { intervalHours: body.intervalHours }),
     ...(body.deadlineAt !== undefined && { deadlineAt: new Date(body.deadlineAt) }),
     ...(body.maxSends !== undefined && { maxSends: body.maxSends }),
+    ...(body.timeZone !== undefined && { timeZone: body.timeZone }),
+    ...(body.attachmentUrls !== undefined && { attachmentUrls: body.attachmentUrls }),
   });
 
   const targets = await addReminderTargets(db, reminder.id, prepared.channelIds);
@@ -120,6 +135,40 @@ remindersRoute.post('/', zValidator('json', createSchema), async (c) => {
     metadata: { title: body.title },
   });
   return c.json({ reminder, targets }, 201);
+});
+
+const updateSchema = z
+  .object({
+    title: z.string().min(1).max(200),
+    message: z.string().min(1),
+    intervalHours: z.number().int().min(1).max(720),
+    deadlineAt: z.string().datetime().nullable(),
+    maxSends: z.number().int().min(1).max(100),
+    timeZone,
+    attachmentUrls,
+    channelIds: z.array(z.string().uuid()),
+    audienceIds: z.array(z.string().uuid()),
+  })
+  .partial()
+  .refine((body) => Object.keys(body).length > 0, 'Nothing to change.');
+
+// Change an active or paused reminder; it applies from the next round and nothing is sent now
+remindersRoute.patch('/:id', zValidator('json', updateSchema), async (c) => {
+  const db = getDb();
+  const id = c.req.param('id');
+  const caller = { orgId: c.get('orgId'), userId: c.get('userId'), orgRole: c.get('orgRole') };
+  const result = await editReminder(db, caller, id, c.req.valid('json'));
+  if (!result.ok) return c.json({ error: result.error }, result.status);
+  await logActivity(db, {
+    orgId: caller.orgId,
+    actorId: caller.userId,
+    action: 'reminder.updated',
+    spaceId: result.reminder.spaceId,
+    targetType: 'reminder',
+    targetId: id,
+    metadata: { title: result.reminder.title, changed: result.changed },
+  });
+  return c.json({ reminder: result.reminder, targets: result.targets });
 });
 
 // Pause / resume / end a reminder

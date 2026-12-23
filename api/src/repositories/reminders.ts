@@ -1,4 +1,4 @@
-import { eq, and, count, desc, ilike, inArray, sql } from 'drizzle-orm';
+import { eq, and, count, desc, ilike, inArray, notInArray, sql } from 'drizzle-orm';
 import { reminderConfigs, reminderTargets } from '../db/index.js';
 import type { Db } from '../db/index.js';
 import type { SpaceScope } from '../lib/space-access.js';
@@ -12,6 +12,8 @@ export type NewReminderConfig = {
   intervalHours?: number;
   deadlineAt?: Date;
   maxSends?: number;
+  timeZone?: string;
+  attachmentUrls?: string[];
   createdBy: string;
   payerUserId?: string;
   announcementId?: string;
@@ -28,6 +30,8 @@ export async function createReminderConfig(db: Db, data: NewReminderConfig) {
       ...(data.intervalHours !== undefined && { intervalHours: data.intervalHours }),
       ...(data.deadlineAt !== undefined && { deadlineAt: data.deadlineAt }),
       ...(data.maxSends !== undefined && { maxSends: data.maxSends }),
+      ...(data.timeZone !== undefined && { timeZone: data.timeZone }),
+      ...(data.attachmentUrls !== undefined && { attachmentUrls: data.attachmentUrls }),
       ...(data.announcementId !== undefined && { announcementId: data.announcementId }),
       createdBy: data.createdBy,
     })
@@ -131,4 +135,42 @@ export async function getPendingTargets(db: Db, reminderId: string) {
     where: and(eq(reminderTargets.reminderId, reminderId), eq(reminderTargets.status, 'pending')),
     with: { channel: true } as never,
   });
+}
+
+export type ReminderPatch = {
+  title?: string;
+  message?: string;
+  intervalHours?: number;
+  deadlineAt?: Date | null;
+  maxSends?: number;
+  timeZone?: string;
+  attachmentUrls?: string[];
+};
+
+export async function updateReminderConfig(db: Db, id: string, orgId: string, patch: ReminderPatch) {
+  const [row] = await db
+    .update(reminderConfigs)
+    .set({ ...patch, updatedAt: new Date() })
+    .where(and(eq(reminderConfigs.id, id), eq(reminderConfigs.orgId, orgId)))
+    .returning();
+  return row;
+}
+
+/** Stops reminding channels that are no longer chosen (confirmed ones stay as history) and adds the new ones. */
+export async function replaceReminderTargets(db: Db, orgId: string, reminderId: string, channelIds: string[]) {
+  const inOrg = db
+    .select({ id: reminderConfigs.id })
+    .from(reminderConfigs)
+    .where(and(eq(reminderConfigs.id, reminderId), eq(reminderConfigs.orgId, orgId)));
+  await db
+    .delete(reminderTargets)
+    .where(
+      and(
+        inArray(reminderTargets.reminderId, inOrg),
+        eq(reminderTargets.status, 'pending'),
+        channelIds.length > 0 ? notInArray(reminderTargets.channelId, channelIds) : undefined,
+      ),
+    );
+  const [owned] = await inOrg;
+  return owned ? addReminderTargets(db, reminderId, channelIds) : [];
 }

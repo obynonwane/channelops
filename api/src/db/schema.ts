@@ -542,6 +542,8 @@ export const reminderConfigs = pgTable(
     intervalHours: integer('interval_hours').notNull().default(24),
     deadlineAt: timestamp('deadline_at', { withTimezone: true }),
     maxSends: integer('max_sends').notNull().default(10),
+    timeZone: text('time_zone').notNull().default('UTC'),
+    attachmentUrls: text('attachment_urls').array().notNull().default([]),
     createdBy: uuid('created_by')
       .notNull()
       .references(() => users.id),
