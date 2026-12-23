@@ -13,6 +13,8 @@ import {
   createDraft,
   formatAnnouncement,
   testSendAnnouncement,
+  improveAnnouncement,
+  setPreviewText,
   submitAnnouncement,
   castApprovalVote,
   rejectAnnouncement,
@@ -299,7 +301,7 @@ announcementsRoute.delete('/:id', async (c) => {
   return c.json({ ok: true });
 });
 
-// Format — call Claude for all platforms in the space.
+// Format — one Preview per platform from the customer's own text, by fixed rules (no AI).
 announcementsRoute.post('/:id/format', async (c) => {
   const orgId = c.get('orgId');
   const id = c.req.param('id');
@@ -311,6 +313,46 @@ announcementsRoute.post('/:id/format', async (c) => {
   } catch (err) {
     if (err instanceof AiCreditsError) return c.json({ error: err.message }, 402);
     return c.json({ error: err instanceof Error ? err.message : String(err) }, 400);
+  }
+});
+
+// Improve — the AI's version of the message per platform. Nothing is saved.
+announcementsRoute.post('/:id/improve', async (c) => {
+  try {
+    return c.json(await improveAnnouncement(getDb(), c.req.param('id'), c.get('orgId')));
+  } catch (err) {
+    if (err instanceof AiCreditsError) return c.json({ error: err.message }, 402);
+    return c.json({ error: err instanceof Error ? err.message : String(err) }, 400);
+  }
+});
+
+const previewTextSchema = z.object({ text: z.string().min(1).max(20000) });
+const previewPlatformSchema = z.enum([
+  'slack',
+  'teams',
+  'telegram',
+  'whatsapp',
+  'discord',
+  'email',
+  'sms',
+  'line',
+  'viber',
+  'google_chat',
+  'mattermost',
+  'rocketchat',
+]);
+
+// Use this text as one platform's Preview (how the improved version is chosen).
+announcementsRoute.put('/:id/variants/:platform', zValidator('json', previewTextSchema), async (c) => {
+  const platform = previewPlatformSchema.safeParse(c.req.param('platform'));
+  if (!platform.success) return c.json({ error: 'There is no preview for that platform' }, 404);
+  try {
+    await setPreviewText(getDb(), c.req.param('id'), c.get('orgId'), platform.data, c.req.valid('json').text);
+    return c.json({ ok: true });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    const missing = message === 'Announcement not found' || message === 'There is no preview for that platform';
+    return c.json({ error: message }, missing ? 404 : 400);
   }
 });
 

@@ -24,6 +24,7 @@ import { getChannelsBySpace } from '../repositories/channels.js';
 import { initDeliveryRows, deleteDeliveryRows } from '../repositories/delivery.js';
 import { assertRecipientsReady, platformsToPreview } from './announcement-recipients.js';
 import { formatForPlatforms } from './formatter.js';
+import { formatFixed } from './format-fixed.js';
 import { dispatchAnnouncement, removeScheduledJob } from './dispatcher.js';
 import { assertCanSend } from './can-send.js';
 import { HELD_TYPES, placeHolds, releaseHolds } from './credit-holds.js';
@@ -104,37 +105,70 @@ export async function createDraft(
   return createAnnouncement(db, { ...data, payerUserId: data.createdBy });
 }
 
-/**
- * Format the announcement source for all platforms that have channels in the space.
- * Creates/updates variants rows.
- */
-export async function formatAnnouncement(db: Db, id: string, orgId: string): Promise<{ platforms: Platform[] }> {
+async function draftToPreview(db: Db, id: string, orgId: string) {
   const announcement = await getAnnouncement(db, id, orgId);
   if (!announcement) throw new Error('Announcement not found');
-  if (announcement.status !== 'draft') {
-    throw new Error('Can only format announcements in draft status');
-  }
-
-  // Discover which platforms have channels in the space.
+  if (announcement.status !== 'draft') throw new Error('Can only format announcements in draft status');
   const platforms = (await platformsToPreview(db, orgId, announcement)) as Platform[];
-
   if (platforms.length === 0) {
     throw new Error('There is no channel to send to yet. Connect one under Settings → Integrations.');
   }
+  return { announcement, platforms };
+}
 
-  // Format in parallel.
+/**
+ * Build one Preview per platform that has a channel to send to, from the customer's own text by fixed rules.
+ * No AI is involved, so this costs nothing and works without an AI key.
+ */
+export async function formatAnnouncement(db: Db, id: string, orgId: string): Promise<{ platforms: Platform[] }> {
+  const { announcement, platforms } = await draftToPreview(db, id, orgId);
+  for (const platform of platforms) {
+    await upsertVariant(db, id, platform, formatFixed(announcement.source, platform, announcement.title).payload);
+  }
+  return { platforms };
+}
+
+export class ImproveUnavailable extends Error {}
+
+/**
+ * Ask the AI for its version of the message on each platform. Nothing is saved: the customer chooses what to use.
+ * The batch costs one price, given back when the AI returned nothing.
+ */
+export async function improveAnnouncement(
+  db: Db,
+  id: string,
+  orgId: string,
+): Promise<{ platforms: { platform: Platform; text: string }[] }> {
+  if (!process.env['ANTHROPIC_API_KEY']) {
+    throw new ImproveUnavailable('AI is not set up for this workspace yet. You can send your message as it is.');
+  }
+  const { announcement, platforms } = await draftToPreview(db, id, orgId);
   const results = await formatForPlatforms(announcement.source, announcement.title, platforms, {
     db,
     orgId,
     userId: payerOf(announcement),
   });
-
-  // Persist variants.
-  for (const result of results) {
-    await upsertVariant(db, id, result.platform, result.payload);
+  const improved = results.filter((r) => !r.fellBack).map((r) => ({ platform: r.platform, text: r.text }));
+  if (improved.length === 0) {
+    throw new ImproveUnavailable('We could not improve the message right now. You can send it as it is.');
   }
+  return { platforms: improved };
+}
 
-  return { platforms };
+/** Use the given text as this platform's Preview, which is how the customer picks the improved version. */
+export async function setPreviewText(
+  db: Db,
+  id: string,
+  orgId: string,
+  platform: Platform,
+  text: string,
+): Promise<void> {
+  const announcement = await getAnnouncement(db, id, orgId);
+  if (!announcement) throw new Error('Announcement not found');
+  if (announcement.status !== 'draft') throw new Error('Can only change the preview of a draft');
+  const preview = (await getVariants(db, id)).find((v) => v.platform === platform);
+  if (!preview) throw new Error('There is no preview for that platform');
+  await upsertVariant(db, id, platform, { ...(preview.payload as Record<string, unknown>), text });
 }
 
 /**
