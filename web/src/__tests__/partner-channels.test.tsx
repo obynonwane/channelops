@@ -30,6 +30,8 @@ describe('PartnerChannels', () => {
 
   it('says so when the partner has no channels', () => {
     render(<PartnerChannels channels={[]} />);
-    expect(screen.getByText('No channels yet. Add this partner to a channel from the Channels page.')).toBeTruthy();
+    expect(
+      screen.getByText('No channels linked yet. Link a channel to see who you have messaged and how often.'),
+    ).toBeTruthy();
   });
 });

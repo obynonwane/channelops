@@ -156,6 +156,7 @@ partnersRoute.get('/:id', async (c) => {
     return c.json({
       partner: {
         id: partner.id,
+        spaceId: partner.spaceId,
         name: partner.name,
         description: (meta['description'] as string | undefined) ?? null,
         contactName: (meta['contactName'] as string | undefined) ?? null,

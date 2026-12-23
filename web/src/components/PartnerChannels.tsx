@@ -3,7 +3,13 @@ import { PLATFORM_LABELS } from '../lib/platform';
 import type { PartnerChannel } from '../lib/api';
 
 /** The channels a partner is reached on, and whether each can be sent to. */
-export default function PartnerChannels({ channels }: { channels: PartnerChannel[] }) {
+export default function PartnerChannels({
+  channels,
+  onUnlink,
+}: {
+  channels: PartnerChannel[];
+  onUnlink?: ((channelId: string) => void) | undefined;
+}) {
   return (
     <section style={{ marginTop: 24 }}>
       <h2
@@ -20,7 +26,7 @@ export default function PartnerChannels({ channels }: { channels: PartnerChannel
       </h2>
       {channels.length === 0 ? (
         <p style={{ fontSize: 14, color: 'var(--color-text-secondary)', margin: 0 }}>
-          No channels yet. Add this partner to a channel from the Channels page.
+          No channels linked yet. Link a channel to see who you have messaged and how often.
         </p>
       ) : (
         <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 8 }}>
@@ -43,6 +49,11 @@ export default function PartnerChannels({ channels }: { channels: PartnerChannel
               <span style={{ color: 'var(--color-text-secondary)' }}>{PLATFORM_LABELS[c.platform] ?? c.platform}</span>
               {c.env === 'test' && <span style={{ color: 'var(--color-warning)' }}>Test</span>}
               <ChannelStatus healthStatus={c.healthStatus} disconnectedAt={c.disconnectedAt} />
+              {onUnlink && (
+                <button type="button" className="btn btn-secondary" onClick={() => onUnlink(c.id)}>
+                  Unlink
+                </button>
+              )}
             </li>
           ))}
         </ul>

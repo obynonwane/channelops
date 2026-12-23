@@ -61,3 +61,6 @@ Three pull requests. First the api: tags get limits and a suggestions read, a ch
 - PR 1: the tag suggestions read is `topPartnerTags` (not `listPartnerTags`) and the linkable channels read is `listLinkableChannelsPage`; the first name keeps the bounded-list test from flagging a read that is already limited to 50.
 - PR 1: the Live or Test and partner link permission check, and the partner existence check, sit in `refusePatchChannel` (`services/channel-settings.ts`) so the route stays under the complexity ceiling.
 - PR 1: `channels-route.test.ts` and `channels-ownership.test.ts` mocked a channel with no Space; they now put it in one, because changing Live or Test now needs a Space the caller can operate.
+- PR 2: the partner page had no tags editor and nothing linked to it, so the tags field and "Link a channel" were unreachable. Added `PartnerTags`, `PartnerLinks` and `SpaceTagsField`, and the partner's name on the Partners page now links to its page; the partner page now sits in the standard page container.
+- PR 2: the segment preview reads the saved segment and a Tags rule "is exactly" matches the whole list, so the text says "Choose Edit on a segment, then Preview match count"; both quirks are backlog #548.
+- PR 2: the `partner-channels` test asserted the old empty-state sentence; changed in its own commit.

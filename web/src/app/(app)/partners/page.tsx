@@ -1,11 +1,14 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { partners as api, csvImport, type Partner, type ImportResult } from '../../../lib/api';
 import { useSpace } from '../../../contexts/SpaceContext';
 import { PageHeader } from '../../../components/PageHeader';
 import { EmptyState } from '../../../components/EmptyState';
 import { DiscoveryBanner } from '../../../components/DiscoveryBanner';
+import { SpaceTagsField } from '../../../components/SpaceTagsField';
+import { WhatIsThis } from '../../../components/WhatIsThis';
 import { PageContainer } from '../../../components/PageContainer';
 import ShowMore from '../../../components/ShowMore';
 import { usePagedList } from '../../../lib/use-paged-list';
@@ -363,6 +366,7 @@ function AddPartnerModal({
   const [contactName, setContactName] = useState('');
   const [contactEmail, setContactEmail] = useState('');
   const [description, setDescription] = useState('');
+  const [tags, setTags] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -381,6 +385,7 @@ function AddPartnerModal({
         ...(contactName.trim() && { contactName: contactName.trim() }),
         ...(contactEmail.trim() && { contactEmail: contactEmail.trim() }),
         ...(description.trim() && { description: description.trim() }),
+        ...(tags.length > 0 && { tags }),
       });
       onCreated(res.partner as Partner);
     } catch (err) {
@@ -559,6 +564,21 @@ function AddPartnerModal({
             />
           </div>
 
+          <div>
+            <span
+              style={{
+                fontSize: 12,
+                fontWeight: 500,
+                color: 'var(--color-text-secondary)',
+                display: 'block',
+                marginBottom: 6,
+              }}
+            >
+              Tags (optional)
+            </span>
+            <SpaceTagsField spaceId={spaceId} value={tags} onChange={setTags} />
+          </div>
+
           {error && <p style={{ fontSize: 13, color: '#f87171', margin: 0 }}>{error}</p>}
 
           <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 4 }}>
@@ -650,7 +670,11 @@ function PartnerCard({ partner, onRemove }: { partner: Partner; onRemove: (p: Pa
           {initials}
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <p style={{ fontWeight: 600, fontSize: 14, margin: 0, color: 'var(--color-text)' }}>{partner.name}</p>
+          <p style={{ fontWeight: 600, fontSize: 14, margin: 0 }}>
+            <Link href={`/partners/${partner.id}`} style={{ color: 'var(--color-text)', textDecoration: 'none' }}>
+              {partner.name}
+            </Link>
+          </p>
           {partner.contactName && (
             <p style={{ fontSize: 12, color: 'var(--color-text-secondary)', margin: '2px 0 0', lineHeight: 1 }}>
               {partner.contactName}
@@ -797,18 +821,17 @@ export default function PartnersPage() {
       <PageContainer>
         {rows.length > 0 && (
           <DiscoveryBanner
-            id="discovery-segments"
+            id="discovery-segments-v2"
             icon="🎯"
-            title="Send to exactly the right partners"
-            description="Create segments to group partners by tag, platform, or activity — then target them in a single announcement."
-            ctaLabel="Create a segment"
-            ctaHref="/segments/new"
+            title="Group your partners"
+            description="A segment is a saved filter over your partners, for example everyone tagged 'validators'. Edit one and choose Preview match count to see how many match right now."
+            ctaLabel="Open segments"
+            ctaHref="/segments"
           />
         )}
         <PageHeader
           title="Partners"
           optional
-          description="A partner is a company or person you send to. You can send to your channels without adding any."
           action={
             <div style={{ display: 'flex', gap: 8 }}>
               <button
@@ -832,6 +855,16 @@ export default function PartnersPage() {
             </div>
           }
         />
+        <WhatIsThis line="A partner is a company or person you work with. Link their channels to them to see who you have messaged and how often.">
+          <p style={{ margin: '0 0 8px' }}>
+            A partner holds a name, a contact, tags, custom fields and designated contacts. Linking channels to a
+            partner shows how many channels you reach them on, who confirmed, and when you last contacted them.
+          </p>
+          <p style={{ margin: '0 0 8px' }}>Segments group partners, for example by tag.</p>
+          <p style={{ margin: 0 }}>
+            You send announcements to channels, not to partners, so you can send without adding any.
+          </p>
+        </WhatIsThis>
 
         {loadError && (
           <div
