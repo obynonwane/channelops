@@ -24,6 +24,7 @@ vi.mock('../db/index.js', () => ({
           status: 'active',
           deadlineAt: null,
           maxSends: 5,
+          attachmentUrls: [],
           title: 'Check in',
           message: 'Please confirm',
         }),
