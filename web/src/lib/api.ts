@@ -196,6 +196,10 @@ export const announcements = {
     ),
 
   get: (id: string) => req<{ announcement: Announcement }>(`/api/announcements/${id}`),
+  linkStats: (id: string) =>
+    req<{
+      links: { id: string; originalUrl: string; clickCount: number; lastClickedAt: string | null }[];
+    }>(`/api/announcements/${id}/link-stats`),
   delete: (id: string) => req<{ ok: boolean }>(`/api/announcements/${id}`, { method: 'DELETE' }),
 
   create: (body: {

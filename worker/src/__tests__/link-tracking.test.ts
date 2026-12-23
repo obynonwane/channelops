@@ -23,6 +23,7 @@ const run = (text: string) =>
 beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv('WEB_APP_URL', 'https://app.example.com');
+  vi.stubEnv('APP_URL', '');
   find.mockResolvedValue(undefined);
   values.mockResolvedValue([]);
   execute.mockResolvedValue([]);

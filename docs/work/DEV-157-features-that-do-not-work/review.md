@@ -20,3 +20,15 @@ created: 2026-12-23
 | 5 | After the first check `AuthGuard` no longer checks the session on page changes; raw-`fetch` pages would not redirect on 401 | Accepted: the api client redirects on any 401, which covers the app; the few raw-fetch pages show their own error. The session is still checked on a first load |
 | 6 | A failed `auth.me()` kept the guard unsettled, so every click repeated the calls | Fixed: a failed profile read counts as checked for the rest of the mount |
 | 7 | The spec still named one migration 0111 where the plan has 0111 and 0112 | Fixed in the spec |
+
+## PR 2: Links (#524)
+
+`/code-review high 524`. 5 findings.
+
+| # | Finding | Disposition |
+|---|---|---|
+| 1 | A worker env with only `WEB_APP_URL` still builds dead `/c/` and `/ack/` links (same as before this PR) | Accepted: the fallback keeps older single-address setups working; the deploy defaults, worker `.env.example` and `deploy/backend.env.example` now say to set `APP_URL` |
+| 2 | `deploy/backend.env.example`, the `webAppUrl()` docblock and the PRD still described the old addresses | Fixed |
+| 3 | The API's reminder email builds `/ack/` links from its own `APP_URL` default | Fixed: `ack-reminders.ts` uses `apiPublicUrl()` and trims a trailing slash |
+| 4 | Three existing worker tests pass only while `APP_URL` is unset | Fixed: each stubs `APP_URL` to empty |
+| 5 | The link panel loads for drafts, never refreshes, and hides a failed read | Partly fixed: shown only for sent messages. Accepted: no refresh and a quiet failure, since the panel is a summary and a reload updates it |

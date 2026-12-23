@@ -17,6 +17,7 @@ import { PLATFORM_COLORS } from '../../../../lib/platform';
 import { fmtDatetime } from '../../../../lib/fmt';
 import { PresenceAvatars } from '../../../../components/PresenceAvatars';
 import ConfirmationsList from '../../../../components/ConfirmationsList';
+import LinkClicksPanel from '../../../../components/LinkClicksPanel';
 import { sendSummary } from '../../../../lib/send-summary';
 import { deliveryStatusLabel, isFailedDelivery } from '../../../../lib/delivery-status';
 import Markdown from '../../../../components/Markdown';
@@ -957,6 +958,8 @@ export default function AnnouncementDetailPage() {
       )}
 
       <ConfirmationsList acks={acks} />
+
+      {ann.status !== 'draft' && <LinkClicksPanel announcementId={ann.id} />}
 
       {/* Delivery log */}
       {delivery.length > 0 && (
