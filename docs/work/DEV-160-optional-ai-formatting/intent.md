@@ -1,6 +1,6 @@
 ---
 stage: intent
-status: draft
+status: accepted
 author: Claude (for the owner)
 created: 2026-12-23
 branch: feat/dev-160-optional-ai-formatting
@@ -53,3 +53,6 @@ What happens today:
 - The customer's formatting (bold, italic, links, lists, code) reaches each platform in that platform's syntax.
 - A customer can ask for the AI's version, compare it with their own and choose which to send; their own text is never changed without their say.
 - With no AI key or no credits, writing, previewing, test sending and sending all still work.
+
+## Owner decisions
+Accepted on 2026-12-23 with the recommendation on each of the six open questions: AI formatting off by default with an explicit button; the choice is per announcement; the fixed formatter covers every platform formatted today and anything else is plain text; the AI version is shown beside the customer's own and never overwrites it; the automatic AI review and smart-schedule suggestion move behind a button; a Preview is not hand-edited in this unit.
