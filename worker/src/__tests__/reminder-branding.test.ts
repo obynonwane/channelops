@@ -4,7 +4,14 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const { slack, telegram, state } = vi.hoisted(() => ({
   slack: vi.fn(),
   telegram: vi.fn(),
-  state: { org: null as unknown, platform: 'slack', meta: { token: 'enc:x' } as Record<string, unknown>, orgReads: 0 },
+  state: {
+    org: null as unknown,
+    platform: 'slack',
+    meta: { token: 'enc:x' } as Record<string, unknown>,
+    orgReads: 0,
+    shared: false,
+    orgFails: false,
+  },
 }));
 
 vi.mock('../db/index.js', () => ({
@@ -27,7 +34,14 @@ vi.mock('../db/index.js', () => ({
             id: `t-${id}`,
             status: 'pending',
             sendCount: 0,
-            channel: { id, platform: state.platform, externalId: id, platformConnectionId: 'pc1', removedAt: null },
+            channel: {
+              id,
+              platform: state.platform,
+              externalId: id,
+              platformConnectionId: 'pc1',
+              removedAt: null,
+              isShared: state.shared,
+            },
           })),
         findFirst: async () => null,
       },
@@ -35,6 +49,7 @@ vi.mock('../db/index.js', () => ({
       orgs: {
         findFirst: async () => {
           state.orgReads += 1;
+          if (state.orgFails) throw new Error('db down');
           return state.org;
         },
       },
@@ -60,6 +75,8 @@ beforeEach(() => {
   state.platform = 'slack';
   state.meta = { token: 'enc:x' };
   state.orgReads = 0;
+  state.shared = false;
+  state.orgFails = false;
   state.org = { name: 'Acme Ltd', displayName: 'Acme Partners', logoUrl: 'https://cdn.example.com/logo.png' };
 });
 
@@ -74,10 +91,32 @@ describe('reminder branding', () => {
     expect(state.orgReads).toBe(1);
   });
 
-  it('falls back to the organisation name when there is no display name', async () => {
+  it('without a display name a normal channel gets no name, as announcements do', async () => {
     state.org = { name: 'Acme Ltd', displayName: null, logoUrl: null };
     await processReminder({ reminderId: 'r1' });
+    expect(slack.mock.calls[0]![3]).toEqual({ displayName: null, logoUrl: null });
+  });
+
+  it('without a display name a shared channel falls back to the organisation name', async () => {
+    state.org = { name: 'Acme Ltd', displayName: null, logoUrl: null };
+    state.shared = true;
+    await processReminder({ reminderId: 'r1' });
     expect(slack.mock.calls[0]![3]).toEqual({ displayName: 'Acme Ltd', logoUrl: null });
+  });
+
+  it('still sends to every channel when the organisation cannot be read', async () => {
+    state.orgFails = true;
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await processReminder({ reminderId: 'r1' });
+    expect(slack).toHaveBeenCalledTimes(2);
+    expect(slack.mock.calls[0]![3]).toEqual({ displayName: null, logoUrl: null });
+    expect(state.orgReads).toBe(1);
+  });
+
+  it('still sends when the organisation is missing', async () => {
+    state.org = null;
+    await processReminder({ reminderId: 'r1' });
+    expect(slack).toHaveBeenCalledTimes(2);
   });
 
   it('a shared Slack bot, which has no token of its own, still gets the name', async () => {
