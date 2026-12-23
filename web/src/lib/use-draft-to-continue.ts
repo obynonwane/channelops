@@ -16,10 +16,6 @@ export type LoadedDraft = {
   channels: { id: string; name: string; platform: string }[];
 };
 
-function futureOrEmpty(sendAt: string | null | undefined): string {
-  return sendAt && new Date(sendAt) > new Date() ? sendAt : '';
-}
-
 type State = 'none' | 'loading' | 'ready' | 'unavailable' | 'failed';
 
 /** Loads the draft named by `draftId` so the compose page can carry on with it. */
@@ -49,7 +45,7 @@ export function useDraftToContinue(draftId: string | null): { state: State; draf
             attachmentUrls: a.attachmentUrls ?? [],
             sendTo: { mode: r.mode, audienceIds: r.audienceIds, channelIds: r.channelIds },
             campaignId: a.campaign?.id ?? '',
-            sendAt: futureOrEmpty(a.sendAt),
+            sendAt: a.sendAt ?? '',
             channels: r.channels.map((c) => ({ id: c.id, name: c.name, platform: c.platform })),
           },
         });

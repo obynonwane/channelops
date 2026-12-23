@@ -21,22 +21,27 @@ function Harness({ start = '', min, clearable }: { start?: string; min?: Date; c
   );
 }
 
-const open = () => fireEvent.click(screen.getByRole('button', { name: 'Send time' }));
+const open = () => fireEvent.click(screen.getByRole('button', { name: /^Send time/ }));
 const setTime = (t: string) => fireEvent.change(screen.getByLabelText('Time'), { target: { value: t } });
 const setZone = (z: string) => fireEvent.change(screen.getByLabelText('Time zone'), { target: { value: z } });
 const day = (n: number) => screen.getByRole('button', { name: new RegExp(`December ${n}\\w*, 2026`) });
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-20T10:00:00Z'));
   changes.length = 0;
   window.localStorage.clear();
   window.localStorage.setItem('channelops.timeZone', 'Europe/Berlin');
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 describe('DateTimePicker', () => {
   it('shows a saved UTC time on the clock of the chosen zone, and the same moment in UTC', () => {
     render(<Harness start="2026-12-21T14:00:00.000Z" />);
-    expect(screen.getByRole('button', { name: 'Send time' }).textContent).toContain('15:00');
+    expect(screen.getByRole('button', { name: /^Send time/ }).textContent).toContain('15:00');
     expect(screen.getByText(/Central European Standard Time/).textContent).toMatch(/Same moment in UTC: .*14:00/);
   });
 
@@ -49,13 +54,33 @@ describe('DateTimePicker', () => {
     expect(changes.at(-1)).toBe('2026-12-24T17:30:00.000Z');
   });
 
-  it('keeps the clock time when the zone changes, so the moment changes, and remembers the zone', () => {
+  it('changes only how a saved time is shown when the zone changes, and remembers the zone', () => {
     render(<Harness start="2026-12-21T14:00:00.000Z" />);
     open();
     setZone('Asia/Tokyo');
-    expect(changes.at(-1)).toBe('2026-12-21T06:00:00.000Z');
+    expect(changes).toEqual([]);
     expect(window.localStorage.getItem('channelops.timeZone')).toBe('Asia/Tokyo');
-    expect(screen.getByRole('button', { name: 'Send time' }).textContent).toContain('15:00');
+    expect(screen.getByRole('button', { name: /^Send time/ }).textContent).toContain('23:00');
+    expect(screen.getByText(/Same moment in UTC: .*14:00/)).toBeTruthy();
+  });
+
+  it('reads a day and time in the zone chosen before anything is set', () => {
+    render(<Harness />);
+    open();
+    setZone('Asia/Tokyo');
+    fireEvent.click(day(24));
+    expect(changes.at(-1)).toBe('2026-12-24T00:00:00.000Z');
+  });
+
+  it('does not hand over a time that has passed, and says so', () => {
+    render(<Harness min={new Date('2026-12-20T10:00:00Z')} />);
+    open();
+    fireEvent.click(screen.getByRole('button', { name: /December 20\w*, 2026/ }));
+    expect(changes).toEqual([]);
+    expect(screen.getByRole('alert').textContent).toContain('already passed');
+    setTime('18:00');
+    expect(changes.at(-1)).toBe('2026-12-20T17:00:00.000Z');
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('says so when a time does not exist because the clocks go forward', () => {
@@ -77,7 +102,7 @@ describe('DateTimePicker', () => {
     open();
     fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
     expect(changes.at(-1)).toBe('');
-    expect(screen.getByRole('button', { name: 'Send time' }).textContent).toBe('Choose a date and time');
+    expect(screen.getByRole('button', { name: /^Send time/ }).textContent).toBe('Choose a date and time');
   });
 
   it('sends nothing until both a day and a time are chosen', () => {

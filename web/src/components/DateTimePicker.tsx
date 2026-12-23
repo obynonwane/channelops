@@ -91,6 +91,8 @@ type PanelProps = {
 
 function PickerPanel(p: PanelProps) {
   const selected = dayOf(p.date);
+  const [typed, setTyped] = useState<string | null>(null);
+  const earliest = p.min ? dayOf(utcToZoned(p.min.toISOString(), p.zone)) : undefined;
   const zones = useMemo(() => allZones(), []);
   const options = zones.includes(p.zone) ? zones : [p.zone, ...zones];
   return (
@@ -106,15 +108,22 @@ function PickerPanel(p: PanelProps) {
         required={false}
         {...(selected && { selected, defaultMonth: selected })}
         onSelect={(day) => day && p.onDate(day)}
-        {...(p.min && { disabled: { before: p.min } })}
+        {...(earliest && { disabled: { before: earliest } })}
       />
       <div className="mt-2 flex flex-col gap-2">
         <label className="text-xs" style={{ color: 'var(--color-text-secondary)' }}>
           Time
           <input
             type="time"
-            value={p.time}
-            onChange={(e) => p.onTime(e.target.value)}
+            value={typed ?? p.time}
+            onChange={(e) => {
+              setTyped(e.target.value);
+              if (e.target.value) {
+                p.onTime(e.target.value);
+                setTyped(null);
+              }
+            }}
+            onBlur={() => setTyped(null)}
             style={{ ...fieldStyle, display: 'block', marginTop: 2 }}
           />
         </label>
@@ -173,35 +182,55 @@ function Notes({ value, zone, notice, past }: { value: string; zone: string; not
   );
 }
 
+function resolve(next: { date: string; time: string }, zone: string, min: Date | undefined) {
+  const result = next.date && next.time ? zonedToUtc(`${next.date}T${next.time}`, zone) : null;
+  if (!result) return null;
+  const notice = result.movedForward
+    ? `That time does not exist on that day, because the clocks go forward. We used ${utcToZoned(result.iso, zone).slice(11, 16)}.`
+    : '';
+  return { iso: result.iso, notice, refused: Boolean(min && new Date(result.iso) < min) };
+}
+
+function initialZone(): string {
+  return typeof window === 'undefined' ? 'UTC' : rememberedZone();
+}
+
+function shown(value: string, zone: string, draft: { date: string; time: string }, min: Date | undefined) {
+  const wall = value ? utcToZoned(value, zone) : '';
+  return {
+    wall,
+    date: wall ? wall.slice(0, 10) : draft.date,
+    time: wall ? wall.slice(11, 16) : draft.time,
+    past: Boolean(value && min && new Date(value) < min),
+  };
+}
+
 export function DateTimePicker({ value, onChange, label, min, clearable = false }: Props) {
   const box = useRef<HTMLDivElement>(null);
-  const [zone, setZone] = useState(() => (typeof window === 'undefined' ? 'UTC' : rememberedZone()));
+  const [zone, setZone] = useState(initialZone);
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState({ date: '', time: '' });
   const [notice, setNotice] = useState('');
+  const [refused, setRefused] = useState(false);
   const close = useCallback(() => setOpen(false), []);
   useCloseOnOutside(open, box, close);
 
-  const wall = value ? utcToZoned(value, zone) : '';
-  const date = wall ? wall.slice(0, 10) : draft.date;
-  const time = wall ? wall.slice(11, 16) : draft.time;
-  const past = Boolean(value && min && new Date(value) < min);
+  const { wall, date, time, past } = shown(value, zone, draft, min);
 
   function change(next: { date: string; time: string }, nextZone = zone) {
     setDraft(next);
-    const result = next.date && next.time ? zonedToUtc(`${next.date}T${next.time}`, nextZone) : null;
+    const result = resolve(next, nextZone, min);
     if (!result) return;
-    setNotice(
-      result.movedForward
-        ? `That time does not exist on that day, because the clocks go forward. We used ${utcToZoned(result.iso, nextZone).slice(11, 16)}.`
-        : '',
-    );
+    setRefused(result.refused);
+    if (result.refused) return;
+    setNotice(result.notice);
     onChange(result.iso);
   }
 
   function clear() {
     setDraft({ date: '', time: '' });
     setNotice('');
+    setRefused(false);
     onChange('');
     setOpen(false);
   }
@@ -210,14 +239,14 @@ export function DateTimePicker({ value, onChange, label, min, clearable = false 
     <div ref={box} className="relative inline-block">
       <button
         type="button"
-        aria-label={label}
+        aria-label={`${label}: ${wall ? fmtWall(wall) : 'not set'}`}
         aria-expanded={open}
         onClick={() => setOpen(!open)}
         style={{ ...fieldStyle, minWidth: 240, textAlign: 'left', cursor: 'pointer' }}
       >
         {wall ? fmtWall(wall) : 'Choose a date and time'}
       </button>
-      <Notes value={value} zone={zone} notice={notice} past={past} />
+      <Notes value={value} zone={zone} notice={notice} past={past || refused} />
       {open && (
         <PickerPanel
           label={label}
@@ -227,11 +256,11 @@ export function DateTimePicker({ value, onChange, label, min, clearable = false 
           min={min}
           canClear={clearable && Boolean(value)}
           onDate={(day) => change({ date: dayText(day), time: time || TODAY_TIME })}
-          onTime={(t) => change({ date: date || dayText(new Date()), time: t })}
+          onTime={(t) => change({ date: date || utcToZoned(new Date().toISOString(), zone).slice(0, 10), time: t })}
           onZone={(z) => {
             rememberZone(z);
             setZone(z);
-            change({ date, time }, z);
+            if (!value) change({ date, time }, z);
           }}
           onDone={close}
           onClear={clear}

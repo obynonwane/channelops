@@ -146,9 +146,7 @@ function fileNameOf(url: string): string {
 }
 
 function nextHour(): string {
-  const at = new Date(Date.now() + 3600_000);
-  at.setMinutes(0, 0, 0);
-  return at.toISOString();
+  return new Date(Math.ceil((Date.now() + 3600_000) / 3600_000) * 3600_000).toISOString();
 }
 
 export default function NewAnnouncementPage() {

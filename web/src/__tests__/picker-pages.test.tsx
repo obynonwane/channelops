@@ -21,6 +21,8 @@ import LegalHoldPage from '../app/(app)/settings/legal-hold/page';
 const fetchMock = vi.fn();
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-20T10:00:00Z'));
   window.localStorage.clear();
   window.localStorage.setItem('channelops.timeZone', 'Europe/Berlin');
   get.mockReset().mockResolvedValue({
@@ -34,13 +36,14 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
 describe('approval availability', () => {
   it('shows the saved UTC time on the clock of the chosen zone and saves the same UTC time', async () => {
     render(<ApprovalAvailabilityPage />);
-    const picker = await screen.findByRole('button', { name: 'Available again from' });
+    const picker = await screen.findByRole('button', { name: /^Available again from/ });
     expect(picker.textContent).toContain('15:00');
     fireEvent.click(screen.getByRole('button', { name: /save/i }));
     await waitFor(() =>
@@ -54,7 +57,7 @@ describe('legal hold', () => {
     render(<LegalHoldPage />);
     fireEvent.click(await screen.findByRole('button', { name: '+ New hold' }));
     fireEvent.change(screen.getByPlaceholderText(/Case #2024/), { target: { value: 'Acme case' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Hold from' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Hold from/ }));
     fireEvent.click(screen.getAllByRole('button', { name: /December \d+\w*, \d{4}/ })[10]!);
     fireEvent.change(screen.getByLabelText('Time'), { target: { value: '09:00' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create hold' }));

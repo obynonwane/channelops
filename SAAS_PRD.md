@@ -3748,8 +3748,9 @@ confirmation deadline, a reminder deadline, approval availability, a legal hold)
 used: a calendar, a time field and a time zone. The zone starts on the browser's zone, a choice is
 remembered in the browser, and the picker says the zone in words and shows the same moment in UTC.
 The value it hands over is always a UTC time. An hour the clocks skip (spring) moves forward and the
-picker says so; an hour that happens twice (autumn) uses the first. Changing the zone keeps the
-clock time and changes the moment. A schedule or deadline shown on a page carries its zone name, in
+picker says so; an hour that happens twice (autumn) uses the first. Changing the zone of a time
+that is already set only changes how it is shown; the moment stays the same. A time that has
+passed is refused with a plain message. A schedule or deadline shown on a page carries its zone name, in
 the viewer's own zone.
 
 **Stopping or editing a scheduled send (built):** a scheduled message shows Stop sending and Edit.
