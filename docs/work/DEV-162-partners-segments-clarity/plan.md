@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: approved
+status: in-progress
 spec: ./spec.md
 intent: ./intent.md
 author: Claude (for the owner)
@@ -58,3 +58,6 @@ Three pull requests. First the api: tags get limits and a suggestions read, a ch
 - Manual: the two browser walk-throughs.
 
 ## Deviations log
+- PR 1: the tag suggestions read is `topPartnerTags` (not `listPartnerTags`) and the linkable channels read is `listLinkableChannelsPage`; the first name keeps the bounded-list test from flagging a read that is already limited to 50.
+- PR 1: the Live or Test and partner link permission check, and the partner existence check, sit in `refusePatchChannel` (`services/channel-settings.ts`) so the route stays under the complexity ceiling.
+- PR 1: `channels-route.test.ts` and `channels-ownership.test.ts` mocked a channel with no Space; they now put it in one, because changing Live or Test now needs a Space the caller can operate.

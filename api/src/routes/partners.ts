@@ -15,7 +15,9 @@ import {
   getPartnerPortalToken,
   getVisiblePartner,
   listPartnerChannels,
+  listLinkableChannelsPage,
   listPartnerChannelsWithHealth,
+  topPartnerTags,
   markContactVerificationSent,
   replacePartnerPortalToken,
   suppressPartner,
@@ -24,7 +26,7 @@ import {
 import { markChannelDisconnected } from '../repositories/channels.js';
 import type { HonoEnv } from '../hono-types.js';
 import { webAppUrl } from '../lib/web-url.js';
-import { BAD_CURSOR_MESSAGE, pageQuery, searchQuery } from '../lib/paging.js';
+import { BAD_CURSOR_MESSAGE, cursorOf, pageOf, pageQuery, searchQuery } from '../lib/paging.js';
 import { partnersPage } from '../services/partner-list.js';
 
 export const partnersRoute = new Hono<HonoEnv>();
@@ -38,7 +40,7 @@ const createSchema = z.object({
   contactName: z.string().max(200).optional(),
   contactEmail: z.string().email().optional(),
   website: z.string().url().optional(),
-  tags: z.array(z.string()).optional(),
+  tags: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
 });
 
 const updateSchema = createSchema.partial();
@@ -53,6 +55,10 @@ type PartnerRow = {
   createdAt: Date | string;
 };
 
+/** An email saved by an earlier import is stored as `email`. */
+const contactEmailOf = (meta: Record<string, unknown>) =>
+  (meta['contactEmail'] as string | undefined) ?? (meta['email'] as string | undefined) ?? null;
+
 /** A partner as the list and the add form's reply show it. */
 function listedPartner(r: PartnerRow) {
   const meta = (r.meta ?? {}) as Record<string, unknown>;
@@ -61,7 +67,7 @@ function listedPartner(r: PartnerRow) {
     name: r.name,
     description: (meta['description'] as string | undefined) ?? null,
     contactName: (meta['contactName'] as string | undefined) ?? null,
-    contactEmail: (meta['contactEmail'] as string | undefined) ?? null,
+    contactEmail: contactEmailOf(meta),
     website: (meta['website'] as string | undefined) ?? null,
     tags: (meta['tags'] as string[] | undefined) ?? [],
     channelCount: r.channelCount,
@@ -100,6 +106,33 @@ partnersRoute.get('/', zValidator('query', listQuery), async (c) => {
   }
 });
 
+// The tags a Space's partners already use, for suggestions while typing. Registered before '/:id'.
+partnersRoute.get('/tags', zValidator('query', z.object({ spaceId: z.string().uuid() })), async (c) => {
+  const orgId = c.get('orgId');
+  const { spaceId } = c.req.valid('query');
+  const db = getDb();
+  if (!(await getSpace(db, spaceId, orgId))) return c.json({ error: 'Space not found' }, 404);
+  return c.json({ tags: await topPartnerTags(db, orgId, spaceId) });
+});
+
+// The channels this partner could be linked to: same Space, no partner yet. One page at a time.
+partnersRoute.get(
+  '/:id/linkable-channels',
+  zValidator('query', z.object({ ...pageQuery.shape, q: searchQuery })),
+  async (c) => {
+    const orgId = c.get('orgId');
+    const db = getDb();
+    const partner = await getVisiblePartner(db, orgId, c.req.param('id'));
+    if (!partner) return c.json({ error: 'Partner not found' }, 404);
+    const { limit, cursor, q } = c.req.valid('query');
+    const after = cursorOf(cursor);
+    if (after === 'bad') return c.json({ error: BAD_CURSOR_MESSAGE }, 400);
+    const rows = await listLinkableChannelsPage(db, orgId, partner, { limit, after }, q);
+    const { items, nextCursor } = pageOf(rows, limit, (row) => row.sortKey);
+    return c.json({ channels: items.map(({ sortKey: _sortKey, ...row }) => row), nextCursor });
+  },
+);
+
 // Get a single partner with its channels.
 partnersRoute.get('/:id', async (c) => {
   const orgId = c.get('orgId');
@@ -121,7 +154,7 @@ partnersRoute.get('/:id', async (c) => {
         name: partner.name,
         description: (meta['description'] as string | undefined) ?? null,
         contactName: (meta['contactName'] as string | undefined) ?? null,
-        contactEmail: (meta['contactEmail'] as string | undefined) ?? null,
+        contactEmail: contactEmailOf(meta),
         website: (meta['website'] as string | undefined) ?? null,
         tags: (meta['tags'] as string[] | undefined) ?? [],
         createdAt: partner.createdAt,

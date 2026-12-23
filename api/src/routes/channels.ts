@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { getDb } from '../database.js';
+import { refusePatchChannel } from '../services/channel-settings.js';
 import { orgContext } from '../middleware/org-context.js';
 import {
   assignChannelToSpace,
@@ -19,7 +20,6 @@ import {
 import { countChannelConfirmations, getChannelDeliveryStats } from '../repositories/channel-stats.js';
 import { effectivenessScore } from '../lib/effectiveness.js';
 import { getOrg } from '../repositories/orgs.js';
-import { getPartner } from '../repositories/partners.js';
 import { getPlatformConnection } from '../repositories/platform-connections.js';
 import { getSpace, listUserSpaceIds } from '../repositories/spaces.js';
 import { callerOf, canOperateSpace, isOrgAdmin, resolveSpaceScope } from '../lib/space-access.js';
@@ -166,10 +166,9 @@ channelsRoute.patch('/:channelId', zValidator('json', patchChannelSchema), async
   const existing = await getChannel(db, orgId, channelId);
   if (!existing) return c.json({ error: 'Channel not found' }, 404);
 
-  if (body.partnerId) {
-    const partner = await getPartner(db, orgId, body.partnerId);
-    if (!partner) return c.json({ error: 'Partner not found' }, 404);
-  }
+  const caller = { userId: c.get('userId'), orgRole: c.get('orgRole') };
+  const refusal = await refusePatchChannel(db, { orgId, caller, channelId, body });
+  if (refusal) return c.json({ error: refusal.error }, refusal.status);
 
   const updated = await updateChannel(db, orgId, channelId, {
     ...(body.name !== undefined && { name: body.name }),

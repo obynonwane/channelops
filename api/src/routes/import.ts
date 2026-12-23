@@ -109,7 +109,7 @@ importRoute.post('/:spaceId/partners', requireSpaceInOrg, async (c) => {
         spaceId,
         name,
         meta: {
-          ...(col(headers, row, 'email') && { email: col(headers, row, 'email') }),
+          ...(col(headers, row, 'email') && { contactEmail: col(headers, row, 'email') }),
           ...(col(headers, row, 'phone') && { phone: col(headers, row, 'phone') }),
           ...(col(headers, row, 'tags') && {
             tags: col(headers, row, 'tags')
