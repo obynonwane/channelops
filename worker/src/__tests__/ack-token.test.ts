@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 
-vi.mock('drizzle-orm', () => ({ and: vi.fn(() => ({})), eq: vi.fn(() => ({})) }));
+vi.mock('drizzle-orm', () => ({ and: vi.fn(() => ({})), eq: vi.fn(() => ({})), isNull: vi.fn(() => ({})) }));
 vi.mock('../db/index.js', () => ({ announcementAcks: {}, createDb: vi.fn() }));
 
 import { ackTokenFor } from '../lib/ack-token.js';
