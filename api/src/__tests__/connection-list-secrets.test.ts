@@ -21,9 +21,10 @@ vi.mock('../repositories/platform-connections.js', async (importOriginal) => ({
   getPlatformConnectionsByOrg,
 }));
 
-vi.mock('../repositories/channels.js', async (importOriginal) => ({
+vi.mock('../repositories/connection-channels.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  listChannelSummariesByConnection: async () => [],
+  listConnectionChannelsPage: async () => ({ rows: [], total: 0 }),
+  countChannelsByConnection: async () => new Map(),
 }));
 
 const SECRET = 'CIPHERTEXT-OF-A-SECRET';

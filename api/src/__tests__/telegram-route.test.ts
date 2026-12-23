@@ -9,7 +9,8 @@ const getChannel = vi.fn();
 const findMonitored = vi.fn();
 const listChannelsOnPlatform = vi.fn();
 const markChannelDisconnected = vi.fn();
-const listChannelSummaries = vi.fn();
+const listConnectionChannels = vi.fn();
+const countChannels = vi.fn();
 const findConnection = vi.fn();
 const listConnectionSummaries = vi.fn();
 const updateConnectionMeta = vi.fn();
@@ -22,7 +23,11 @@ vi.mock('../repositories/channels.js', async (importOriginal) => ({
   findMonitoredChannelsAcrossOrgs: findMonitored,
   listChannelsOnPlatformAcrossOrgs: listChannelsOnPlatform,
   markChannelDisconnected,
-  listChannelSummariesByConnection: listChannelSummaries,
+}));
+vi.mock('../repositories/connection-channels.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  listConnectionChannelsPage: listConnectionChannels,
+  countChannelsByConnection: countChannels,
 }));
 vi.mock('../repositories/platform-connections.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -228,7 +233,11 @@ describe('bot branding', () => {
 describe('connections list', () => {
   it('lists the organisation’s connections with their channels', async () => {
     listConnectionSummaries.mockResolvedValueOnce([{ id: 'conn-1', name: '@bot', meta: {} }]);
-    listChannelSummaries.mockResolvedValueOnce([{ id: 'chan-1', name: 'Group', env: 'live', externalId: '-100' }]);
+    listConnectionChannels.mockResolvedValueOnce({
+      rows: [{ id: 'chan-1', name: 'Group', env: 'live', externalId: '-100' }],
+      total: 1,
+    });
+    countChannels.mockResolvedValueOnce(new Map([['conn-1', 1]]));
     const res = await app.request('/t/connections');
     expect(await res.json()).toEqual({
       connections: [
@@ -237,6 +246,7 @@ describe('connections list', () => {
           name: '@bot',
           meta: {},
           channels: [{ id: 'chan-1', name: 'Group', env: 'live', externalId: '-100' }],
+          channelCount: 1,
         },
       ],
     });

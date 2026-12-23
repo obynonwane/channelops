@@ -23,7 +23,7 @@ const upsertChannel = vi.fn();
 const findMonitored = vi.fn();
 const listChannelsOnPlatform = vi.fn();
 const markChannelDisconnected = vi.fn();
-const listChannelSummaries = vi.fn();
+const listConnectionChannels = vi.fn();
 const upsertChannelHealth = vi.fn();
 const ingestMessage = vi.fn();
 
@@ -45,8 +45,12 @@ vi.mock('../repositories/channels.js', async (importOriginal) => ({
   findMonitoredChannelsAcrossOrgs: findMonitored,
   listChannelsOnPlatformAcrossOrgs: listChannelsOnPlatform,
   markChannelDisconnected,
-  listChannelSummariesByConnection: listChannelSummaries,
   upsertChannelHealth,
+}));
+vi.mock('../repositories/connection-channels.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  listConnectionChannelsPage: listConnectionChannels,
+  countChannelsByConnection: async () => new Map(),
 }));
 vi.mock('../repositories/users.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -104,7 +108,7 @@ beforeEach(() => {
   findMonitored.mockResolvedValue([]);
   listChannelsOnPlatform.mockResolvedValue([]);
   listConnectionSummaries.mockResolvedValue([]);
-  listChannelSummaries.mockResolvedValue([]);
+  listConnectionChannels.mockResolvedValue({ rows: [] });
 });
 afterEach(() => vi.clearAllMocks());
 
@@ -364,7 +368,12 @@ describe('failures around an own bot', () => {
 
   it('marks the groups it keeps as disconnected, because the shared bot is not in them', async () => {
     getConnection.mockResolvedValue({ id: CONN_ID, platform: 'telegram', meta: ownMeta() });
-    listChannelSummaries.mockResolvedValue([{ id: 'chan-1' }, { id: 'chan-2' }]);
+    listConnectionChannels.mockResolvedValue({
+      rows: [
+        { id: 'chan-1', sortKey: 'a' },
+        { id: 'chan-2', sortKey: 'b' },
+      ],
+    });
     const res = await app.request(`/t/connections/${CONN_ID}`, { method: 'DELETE' });
     expect(res.status).toBe(200);
     expect(upsertChannelHealth).toHaveBeenCalledWith({}, 'chan-1', 'disconnected');

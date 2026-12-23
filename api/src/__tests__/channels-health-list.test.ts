@@ -1,7 +1,7 @@
 /** GET /api/channels tells the web each channel's health. Requires a live DATABASE_URL. */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { getDb } from '../database.js';
-import { listChannelSummariesByConnection } from '../repositories/channels.js';
+import { listConnectionChannelsPage } from '../repositories/connection-channels.js';
 import { channels, channelHealth, channelSpaceAssignments, platformConnections } from '../db/index.js';
 import { signUpTestOrg, removeTestOrg, type TestOrg } from './helpers/test-org.js';
 
@@ -56,7 +56,7 @@ describe('GET /api/channels health', () => {
 
 describe('channel summaries on a connection', () => {
   it('carry each channel’s health so the integration cards can show it', async () => {
-    const rows = await listChannelSummariesByConnection(getDb(), org.orgId, connectionId);
+    const { rows } = await listConnectionChannelsPage(getDb(), org.orgId, connectionId, { limit: 50 });
     expect(rows.find((r) => r.id === ids['gone'])).toMatchObject({ healthStatus: 'disconnected' });
     expect(rows.find((r) => r.id === ids['fine'])).toMatchObject({ healthStatus: 'connected' });
     expect(rows.find((r) => r.id === ids['unchecked'])).toMatchObject({
