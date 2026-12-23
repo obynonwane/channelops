@@ -1,6 +1,6 @@
 /**
  * Public URL of the ChannelOps WEB app, used for links in emails and alerts
- * (unsubscribe, settings, dashboards).
+ * (unsubscribe, settings, dashboards). Tracked and confirmation links use apiPublicUrl().
  *
  * Reads WEB_APP_URL first. Falls back to APP_URL for existing deployments that
  * set it to the web app's URL. Note that the API uses APP_URL for its own URL,

@@ -3888,7 +3888,7 @@ on ChannelOps:
 Composer → Send options
 
   [✓] Track link clicks
-       Links will be wrapped as clicks.channelops.io/xxxxx
+       Links will be wrapped as <API address>/c/xxxxx
        Recipients who click any link in this announcement are recorded.
        (Email: standard pixel + link tracking  ·  SMS: short link only)
 ```

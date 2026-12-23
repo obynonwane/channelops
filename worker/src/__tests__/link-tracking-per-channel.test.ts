@@ -36,6 +36,7 @@ const track = (channelId: string, text: string) =>
 beforeEach(() => {
   rows = [];
   vi.stubEnv('WEB_APP_URL', 'https://app.example.com');
+  vi.stubEnv('APP_URL', '');
 });
 
 describe('trackLinks across channels', () => {

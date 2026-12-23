@@ -959,7 +959,7 @@ export default function AnnouncementDetailPage() {
 
       <ConfirmationsList acks={acks} />
 
-      <LinkClicksPanel announcementId={ann.id} />
+      {ann.status !== 'draft' && <LinkClicksPanel announcementId={ann.id} />}
 
       {/* Delivery log */}
       {delivery.length > 0 && (

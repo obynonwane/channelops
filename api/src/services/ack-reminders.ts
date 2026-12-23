@@ -1,3 +1,4 @@
+import { apiPublicUrl } from '../lib/public-url.js';
 import { sendEmail } from './mailer.js';
 import { ackReminderEmail } from './email-templates.js';
 import type { listPendingAcksWithPartner } from '../repositories/ack.js';
@@ -8,7 +9,7 @@ function reminderEmail(row: PendingAck): Promise<string> | null {
   const meta = (row.partnerMeta ?? {}) as Record<string, unknown>;
   const contactEmail = meta['contactEmail'];
   if (!row.ackToken || typeof contactEmail !== 'string') return null;
-  const appUrl = process.env['APP_URL'] ?? 'https://app.channelops.io';
+  const appUrl = apiPublicUrl().replace(/\/+$/, '');
   return sendEmail({
     to: contactEmail,
     subject: 'Reminder: your confirmation is needed',

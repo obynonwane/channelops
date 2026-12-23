@@ -87,6 +87,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv('DATABASE_URL', 'postgres://test');
   vi.stubEnv('WEB_APP_URL', 'https://app.example.com');
+  vi.stubEnv('APP_URL', '');
   mockUpdate.mockReturnValue({ set: vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue([]) }) });
   inserted.mockResolvedValue([]);
   mockInsert.mockReturnValue({ values: inserted });
