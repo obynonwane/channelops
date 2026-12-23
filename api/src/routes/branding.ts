@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { resolveTxt } from 'node:dns/promises';
@@ -13,6 +14,15 @@ import {
   setOrgEmailDomainVerified,
   updateOrgBranding,
 } from '../repositories/orgs.js';
+import { getPlatformConnectionsByOrg } from '../repositories/platform-connections.js';
+import {
+  LOGO_MAX_BYTES,
+  dropReplacedLogo,
+  logoIsStoredJpeg,
+  removeOrgLogo,
+  slackNeedsReconnect,
+  uploadOrgLogo,
+} from '../services/org-logo.js';
 import { orgContext } from '../middleware/org-context.js';
 import { requireBrandingEditAccess, requireOrgAdmin, requireOrgOwner } from '../middleware/space-access.js';
 import type { HonoEnv } from '../hono-types.js';
@@ -40,8 +50,42 @@ brandingRoute.get('/', async (c) => {
       emailDomainVerified: org.emailDomainVerified,
       customDomain: org.customDomain,
       plan: org.plan,
+      logoIsJpeg: logoIsStoredJpeg(orgId, org.logoUrl),
+      slackNeedsReconnect: slackNeedsReconnect(await getPlatformConnectionsByOrg(db, orgId, 'slack')),
     },
   });
+});
+
+// ── POST / DELETE /api/branding/logo ─────────────────────────────────────────
+
+const requireLogoEditor = requireOrgAdmin('Only Org Owners and Org Admins can change branding');
+
+const logoBodyLimit = bodyLimit({
+  maxSize: LOGO_MAX_BYTES + 64 * 1024,
+  onError: (c) => c.json({ error: 'That picture is larger than 1 MB. Use a smaller one.' }, 400),
+});
+
+brandingRoute.post('/logo', requireLogoEditor, logoBodyLimit, async (c) => {
+  let form: FormData;
+  try {
+    form = await c.req.formData();
+  } catch {
+    return c.json({ error: 'Choose a picture to upload.' }, 400);
+  }
+  const file = form.get('file');
+  if (!(file instanceof File)) return c.json({ error: 'Choose a picture to upload.' }, 400);
+  const result = await uploadOrgLogo(getDb(), c.get('orgId'), {
+    type: file.type,
+    size: file.size,
+    bytes: Buffer.from(await file.arrayBuffer()),
+  });
+  if (!result.ok) return c.json({ error: result.error }, result.status);
+  return c.json({ logoUrl: result.logoUrl }, 201);
+});
+
+brandingRoute.delete('/logo', requireLogoEditor, async (c) => {
+  await removeOrgLogo(getDb(), c.get('orgId'));
+  return c.body(null, 204);
 });
 
 // ── PATCH /api/branding ──────────────────────────────────────────────────────
@@ -90,7 +134,9 @@ brandingRoute.patch('/', requireBrandingEditAccess, zValidator('json', patchSche
     return c.json({ error: 'No fields to update' }, 400);
   }
 
+  const before = body.logoUrl !== undefined ? (await getOrg(db, orgId))?.logoUrl : undefined;
   const updated = await updateOrgBranding(db, orgId, updates);
+  if (body.logoUrl !== undefined) await dropReplacedLogo(orgId, before, body.logoUrl);
 
   return c.json({ branding: updated });
 });

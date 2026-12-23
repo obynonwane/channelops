@@ -597,10 +597,20 @@ export async function addTelegramChannel(
   );
 }
 
-/** Update bot display name and about text — Growth+ plan only. */
+/** Update the bot's display name and About text. */
 export async function setTelegramBotBranding(displayName: string, aboutText: string, token?: string): Promise<void> {
   await Promise.all([
     telegramApi('setMyName', { name: displayName }, token),
     telegramApi('setMyShortDescription', { short_description: aboutText }, token),
   ]);
+}
+
+/** Set the bot's profile picture (Bot API 9.4 `setMyProfilePhoto`, JPG only). Throws a message without the token. */
+export async function setTelegramBotPicture(jpg: Buffer, token: string): Promise<void> {
+  const form = new FormData();
+  form.set('photo', JSON.stringify({ type: 'static', photo: 'attach://logo' }));
+  form.set('logo', new Blob([new Uint8Array(jpg)], { type: 'image/jpeg' }), 'logo.jpg');
+  const res = await fetch(`https://api.telegram.org/bot${token}/setMyProfilePhoto`, { method: 'POST', body: form });
+  const data = (await res.json()) as { ok?: boolean; description?: string };
+  if (!data.ok) throw new Error(data.description ?? 'Telegram did not accept the picture');
 }

@@ -23,6 +23,7 @@ import {
 import { getSpace } from '../../repositories/spaces.js';
 import { canOperateSpace } from '../../lib/space-access.js';
 import { getUserContact } from '../../repositories/users.js';
+import { readStoredLogo } from '../../services/org-logo.js';
 import { orgContext } from '../../middleware/org-context.js';
 import { requireConnectorAdmin } from '../../middleware/space-access.js';
 import {
@@ -35,6 +36,7 @@ import {
   addTelegramChannel,
   getOrCreateTelegramConnection,
   setTelegramBotBranding,
+  setTelegramBotPicture,
   connectCustomBot,
   getCustomBotForWebhook,
   ownBotTokenOf,
@@ -326,6 +328,29 @@ telegramRoute.patch(
     return c.json({ ok: true });
   },
 );
+
+// ── POST /branding/picture — use the saved logo as the own bot's picture ──────
+telegramRoute.post('/branding/picture', orgContext, requireConnectorAdmin, async (c) => {
+  const orgId = c.get('orgId');
+  const db = getDb();
+  const ownToken = ownBotTokenOf((await findConnectionForPlatform(db, orgId, 'telegram'))?.meta);
+  if (!ownToken) return c.json({ error: 'This needs your own Telegram bot.' }, 409);
+
+  const logo = await readStoredLogo(db, orgId);
+  if (!logo.ok) {
+    return logo.reason === 'unreadable'
+      ? c.json({ error: 'We could not read your saved logo. Try again.' }, 502)
+      : c.json({ error: 'Upload your logo again, then use it for your bot.' }, 400);
+  }
+  if (!logo.isJpeg) return c.json({ error: 'Telegram needs a JPG picture. Upload your logo as a JPG.' }, 400);
+  try {
+    await setTelegramBotPicture(logo.bytes, ownToken);
+  } catch (err) {
+    console.error('Telegram picture failed', err instanceof Error ? err.message : 'unknown');
+    return c.json({ error: 'Telegram did not accept the picture. Try again, or set it in BotFather.' }, 502);
+  }
+  return c.json({ ok: true });
+});
 
 // ── POST /connect-custom-bot — connect the organisation's own bot token ───────
 telegramRoute.post(
