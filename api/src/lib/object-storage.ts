@@ -6,6 +6,11 @@ export function storageConfigured(): boolean {
   return REQUIRED.every((k) => !!process.env[k]);
 }
 
+/** Logos are fetched by Slack and browsers, so they also need a public address. */
+export function publicStorageConfigured(): boolean {
+  return storageConfigured() && !!process.env['R2_PUBLIC_URL'];
+}
+
 export function getR2Client(): S3Client {
   const accountId = process.env['R2_ACCOUNT_ID'];
   const accessKeyId = process.env['R2_ACCESS_KEY_ID'];

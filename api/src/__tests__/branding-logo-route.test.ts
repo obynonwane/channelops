@@ -1,10 +1,9 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 
-// Mock fetch globally before app import — prevents real Resend API calls from email-domain endpoints
 vi.stubGlobal('fetch', vi.fn());
 
 vi.mock('../lib/object-storage.js', () => ({
-  storageConfigured: () => true,
+  publicStorageConfigured: () => true,
   putObject: vi.fn().mockResolvedValue(undefined),
   deleteObject: vi.fn().mockResolvedValue(undefined),
   getObjectBytes: vi.fn(),
@@ -61,9 +60,6 @@ async function apiDelete(path: string): Promise<Response> {
 }
 
 beforeAll(async () => {
-  // Restore fetch for the sign-up network calls that go through Better Auth
-  const realFetch = globalThis.fetch;
-  // For beforeAll setup we don't need real HTTP — sign-up goes through app.fetch(), not global fetch
   const signUpRes = await app.fetch(
     new Request('http://localhost/api/auth/sign-up/email', {
       method: 'POST',
@@ -77,7 +73,6 @@ beforeAll(async () => {
   const setCookieHeader = signUpRes.headers.get('set-cookie') ?? '';
   const cookieValue = setCookieHeader.match(/better-auth\.session_token=([^;,\s]+)/)?.[1] ?? '';
   sessionCookie = `better-auth.session_token=${cookieValue}`;
-  void realFetch;
 });
 
 afterAll(async () => {
@@ -97,7 +92,7 @@ afterAll(async () => {
 
 async function upload(type: string, bytes: Uint8Array): Promise<Response> {
   const form = new FormData();
-  form.set('file', new File([bytes as BlobPart], 'logo', { type }));
+  form.set('file', new File([Buffer.from(bytes)], 'logo', { type }));
   return app.fetch(
     new Request('http://localhost/api/branding/logo', {
       method: 'POST',
@@ -116,8 +111,8 @@ describe('logo routes', () => {
     expect(((await res.json()) as { error: string }).error).toBe('Use a PNG or JPG picture.');
   });
 
-  it('rejects a file over 1 MB', async () => {
-    const res = await upload('image/png', new Uint8Array(1024 * 1024 + 1));
+  it('rejects a body far over 1 MB before reading it', async () => {
+    const res = await upload('image/png', new Uint8Array(1024 * 1024 + 200 * 1024));
     expect(res.status).toBe(400);
   });
 
@@ -127,7 +122,7 @@ describe('logo routes', () => {
   });
 
   it('saves a JPG, reports it as a JPG, then removes it', async () => {
-    const res = await upload('image/jpeg', new Uint8Array([1, 2, 3]));
+    const res = await upload('image/jpeg', new Uint8Array([0xff, 0xd8, 0xff, 1]));
     expect(res.status).toBe(201);
     const { logoUrl } = (await res.json()) as { logoUrl: string };
     expect(logoUrl).toMatch(/^https:\/\/files\.example\.test\/logos\/.+\.jpg$/);

@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { resolveTxt } from 'node:dns/promises';
@@ -14,7 +15,14 @@ import {
   updateOrgBranding,
 } from '../repositories/orgs.js';
 import { getPlatformConnectionsByOrg } from '../repositories/platform-connections.js';
-import { logoIsStoredJpeg, removeOrgLogo, slackNeedsReconnect, uploadOrgLogo } from '../services/org-logo.js';
+import {
+  LOGO_MAX_BYTES,
+  dropReplacedLogo,
+  logoIsStoredJpeg,
+  removeOrgLogo,
+  slackNeedsReconnect,
+  uploadOrgLogo,
+} from '../services/org-logo.js';
 import { orgContext } from '../middleware/org-context.js';
 import { requireBrandingEditAccess, requireOrgAdmin, requireOrgOwner } from '../middleware/space-access.js';
 import type { HonoEnv } from '../hono-types.js';
@@ -52,7 +60,12 @@ brandingRoute.get('/', async (c) => {
 
 const requireLogoEditor = requireOrgAdmin('Only Org Owners and Org Admins can change branding');
 
-brandingRoute.post('/logo', requireLogoEditor, async (c) => {
+const logoBodyLimit = bodyLimit({
+  maxSize: LOGO_MAX_BYTES + 64 * 1024,
+  onError: (c) => c.json({ error: 'That picture is larger than 1 MB. Use a smaller one.' }, 400),
+});
+
+brandingRoute.post('/logo', requireLogoEditor, logoBodyLimit, async (c) => {
   let form: FormData;
   try {
     form = await c.req.formData();
@@ -121,7 +134,9 @@ brandingRoute.patch('/', requireBrandingEditAccess, zValidator('json', patchSche
     return c.json({ error: 'No fields to update' }, 400);
   }
 
+  const before = body.logoUrl !== undefined ? (await getOrg(db, orgId))?.logoUrl : undefined;
   const updated = await updateOrgBranding(db, orgId, updates);
+  if (body.logoUrl !== undefined) await dropReplacedLogo(orgId, before, body.logoUrl);
 
   return c.json({ branding: updated });
 });

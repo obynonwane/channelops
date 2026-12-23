@@ -338,7 +338,9 @@ telegramRoute.post('/branding/picture', orgContext, requireConnectorAdmin, async
 
   const logo = await readStoredLogo(db, orgId);
   if (!logo.ok) {
-    return c.json({ error: 'Upload your logo again, then use it for your bot.' }, 400);
+    return logo.reason === 'unreadable'
+      ? c.json({ error: 'We could not read your saved logo. Try again.' }, 502)
+      : c.json({ error: 'Upload your logo again, then use it for your bot.' }, 400);
   }
   if (!logo.isJpeg) return c.json({ error: 'Telegram needs a JPG picture. Upload your logo as a JPG.' }, 400);
   try {

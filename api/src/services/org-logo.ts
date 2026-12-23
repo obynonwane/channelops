@@ -1,10 +1,24 @@
 import type { Db } from '../db/index.js';
-import { deleteObject, getObjectBytes, publicUrlFor, putObject, storageConfigured } from '../lib/object-storage.js';
+import {
+  deleteObject,
+  getObjectBytes,
+  publicStorageConfigured,
+  publicUrlFor,
+  putObject,
+} from '../lib/object-storage.js';
 import { getOrg, updateOrgBranding } from '../repositories/orgs.js';
 
 export const LOGO_MAX_BYTES = 1024 * 1024;
 export const SLACK_CUSTOMIZE_SCOPE = 'chat:write.customize';
 const EXTENSIONS: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg' };
+const SIGNATURES: Record<string, number[]> = {
+  'image/png': [0x89, 0x50, 0x4e, 0x47],
+  'image/jpeg': [0xff, 0xd8, 0xff],
+};
+
+function looksLike(type: string, bytes: Buffer): boolean {
+  return (SIGNATURES[type] ?? []).every((b, i) => bytes[i] === b);
+}
 
 export type LogoUpload = { type: string; size: number; bytes: Buffer };
 export type LogoResult = { ok: true; logoUrl: string } | { ok: false; status: 400 | 503 | 502; error: string };
@@ -30,11 +44,11 @@ async function deleteQuietly(key: string): Promise<void> {
 
 export async function uploadOrgLogo(db: Db, orgId: string, file: LogoUpload): Promise<LogoResult> {
   const ext = EXTENSIONS[file.type];
-  if (!ext) return { ok: false, status: 400, error: 'Use a PNG or JPG picture.' };
+  if (!ext || !looksLike(file.type, file.bytes)) return { ok: false, status: 400, error: 'Use a PNG or JPG picture.' };
   if (file.size > LOGO_MAX_BYTES) {
     return { ok: false, status: 400, error: 'That picture is larger than 1 MB. Use a smaller one.' };
   }
-  if (!storageConfigured()) {
+  if (!publicStorageConfigured()) {
     return {
       ok: false,
       status: 503,
@@ -51,7 +65,12 @@ export async function uploadOrgLogo(db: Db, orgId: string, file: LogoUpload): Pr
     return { ok: false, status: 502, error: 'We could not save the picture. Try again.' };
   }
   const logoUrl = publicUrlFor(key);
-  await updateOrgBranding(db, orgId, { logoUrl });
+  try {
+    await updateOrgBranding(db, orgId, { logoUrl });
+  } catch (err) {
+    await deleteQuietly(key);
+    throw err;
+  }
   if (previous && previous !== key) await deleteQuietly(previous);
   return { ok: true, logoUrl };
 }
@@ -85,4 +104,14 @@ export function slackNeedsReconnect(connections: { meta: unknown }[]): boolean {
     const granted = (c.meta as { grantedScopes?: unknown } | null)?.grantedScopes;
     return !Array.isArray(granted) || !granted.includes(SLACK_CUSTOMIZE_SCOPE);
   });
+}
+
+/** After the saved address changed some other way, drop the stored file it used to point at. */
+export async function dropReplacedLogo(
+  orgId: string,
+  previousUrl: string | null | undefined,
+  newUrl: string | null | undefined,
+) {
+  const previous = logoStorageKey(orgId, previousUrl);
+  if (previous && previous !== logoStorageKey(orgId, newUrl)) await deleteQuietly(previous);
 }

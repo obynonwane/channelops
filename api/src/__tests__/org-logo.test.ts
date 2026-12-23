@@ -4,7 +4,7 @@ const putObject = vi.fn();
 const deleteObject = vi.fn();
 const getObjectBytes = vi.fn();
 vi.mock('../lib/object-storage.js', () => ({
-  storageConfigured: () => storageOn,
+  publicStorageConfigured: () => storageOn,
   putObject,
   deleteObject,
   getObjectBytes,
@@ -16,13 +16,21 @@ const updateOrgBranding = vi.fn();
 vi.mock('../repositories/orgs.js', () => ({ getOrg, updateOrgBranding }));
 
 let storageOn = true;
-const { uploadOrgLogo, removeOrgLogo, logoStorageKey, readStoredLogo, slackNeedsReconnect, LOGO_MAX_BYTES } =
-  await import('../services/org-logo.js');
+const {
+  uploadOrgLogo,
+  dropReplacedLogo,
+  removeOrgLogo,
+  logoStorageKey,
+  readStoredLogo,
+  slackNeedsReconnect,
+  LOGO_MAX_BYTES,
+} = await import('../services/org-logo.js');
 
 const db = {} as never;
 const ORG = '11111111-1111-1111-1111-111111111111';
 const OTHER = '22222222-2222-2222-2222-222222222222';
-const png = { type: 'image/png', size: 10, bytes: Buffer.from('png') };
+const png = { type: 'image/png', size: 10, bytes: Buffer.from([0x89, 0x50, 0x4e, 0x47, 1]) };
+const jpg = { type: 'image/jpeg', size: 10, bytes: Buffer.from([0xff, 0xd8, 0xff, 1]) };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -47,7 +55,7 @@ describe('uploadOrgLogo', () => {
   });
 
   it('uses .jpg for a JPG', async () => {
-    await uploadOrgLogo(db, ORG, { ...png, type: 'image/jpeg' });
+    await uploadOrgLogo(db, ORG, jpg);
     expect(putObject.mock.calls[0]![0]).toMatch(/\.jpg$/);
   });
 
@@ -88,6 +96,31 @@ describe('uploadOrgLogo', () => {
   it("never deletes another org's file even if the saved address points at it", async () => {
     getOrg.mockResolvedValue({ id: ORG, logoUrl: `https://files.example.test/logos/${OTHER}/1.png` });
     await uploadOrgLogo(db, ORG, png);
+    expect(deleteObject).not.toHaveBeenCalled();
+  });
+});
+
+describe('upload safety', () => {
+  it('rejects a file whose bytes are not the type it claims', async () => {
+    const res = await uploadOrgLogo(db, ORG, { ...png, type: 'image/jpeg' });
+    expect(res).toEqual({ ok: false, status: 400, error: 'Use a PNG or JPG picture.' });
+    expect(putObject).not.toHaveBeenCalled();
+  });
+
+  it('removes the new file again when saving the address fails', async () => {
+    updateOrgBranding.mockRejectedValue(new Error('db down'));
+    await expect(uploadOrgLogo(db, ORG, png)).rejects.toThrow('db down');
+    expect(deleteObject).toHaveBeenCalledWith(putObject.mock.calls[0]![0]);
+  });
+});
+
+describe('dropReplacedLogo', () => {
+  it('deletes our old file when the address changed, and leaves pasted or unchanged ones', async () => {
+    await dropReplacedLogo(ORG, `https://x.test/logos/${ORG}/1.png`, null);
+    expect(deleteObject).toHaveBeenCalledWith(`logos/${ORG}/1.png`);
+    deleteObject.mockClear();
+    await dropReplacedLogo(ORG, `https://x.test/logos/${ORG}/1.png`, `https://x.test/logos/${ORG}/1.png`);
+    await dropReplacedLogo(ORG, 'https://example.com/a.png', null);
     expect(deleteObject).not.toHaveBeenCalled();
   });
 });

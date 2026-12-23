@@ -65,6 +65,11 @@ describe('POST /branding/picture', () => {
     expect((await post()).status).toBe(400);
   });
 
+  it('blames the server, not the customer, when the saved logo cannot be read', async () => {
+    readStoredLogo.mockResolvedValue({ ok: false, reason: 'unreadable' });
+    expect((await post()).status).toBe(502);
+  });
+
   it('answers in plain words when Telegram refuses, without the token', async () => {
     setTelegramBotPicture.mockRejectedValue(new Error('PHOTO_INVALID own-token'));
     const res = await post();
