@@ -54,6 +54,7 @@ vi.mock('../db/index.js', () => ({
           status: 'active',
           deadlineAt: null,
           maxSends: 5,
+          attachmentUrls: [],
           title: 'T',
           message: 'M',
         }),
