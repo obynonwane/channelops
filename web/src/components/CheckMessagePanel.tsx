@@ -1,0 +1,90 @@
+'use client';
+
+import { useState } from 'react';
+import { announcements } from '../lib/api';
+
+type Suggestion = { type: string; field: string; message: string };
+type SendTime = { recommendedLabel: string; confidence: string; note: string };
+type Result = { suggestions: Suggestion[]; sendTime: SendTime | null };
+
+const box = {
+  background: 'var(--color-surface-subtle)',
+  border: '1px solid var(--color-border)',
+  borderRadius: 10,
+  padding: '14px 18px',
+  marginBottom: 24,
+};
+
+function ResultList({ result }: { result: Result }) {
+  const { suggestions, sendTime } = result;
+  if (suggestions.length === 0 && !sendTime) {
+    return <p style={{ fontSize: 13, color: 'var(--color-success)', margin: 0 }}>✓ Looks good, no suggestions.</p>;
+  }
+  return (
+    <>
+      {suggestions.map((s, i) => (
+        <p key={i} style={{ fontSize: 13, color: 'var(--color-text)', margin: '0 0 6px' }}>
+          <strong>{s.type === 'warning' ? '⚠' : 'ℹ'}</strong> {s.message}
+        </p>
+      ))}
+      {sendTime && (
+        <p style={{ fontSize: 13, color: 'var(--color-text)', margin: 0 }}>
+          <strong>Best send time:</strong> {sendTime.recommendedLabel}
+          {sendTime.confidence === 'none' ? '.' : ` (${sendTime.confidence} confidence).`} {sendTime.note}
+        </p>
+      )}
+    </>
+  );
+}
+
+export function CheckMessagePanel({ announcementId }: { announcementId: string }) {
+  const [state, setState] = useState<{ busy: boolean; error: string; result: Result | null }>({
+    busy: false,
+    error: '',
+    result: null,
+  });
+
+  async function check() {
+    setState({ busy: true, error: '', result: null });
+    try {
+      const [review, time] = await Promise.all([
+        announcements.checkMessage(announcementId),
+        announcements.suggestedSendTime(announcementId).catch(() => null),
+      ]);
+      const sendTime = time?.recommendedLabel
+        ? { recommendedLabel: time.recommendedLabel, confidence: time.confidence ?? 'low', note: time.note ?? '' }
+        : null;
+      setState({ busy: false, error: '', result: { suggestions: review.suggestions ?? [], sendTime } });
+    } catch (err) {
+      setState({
+        busy: false,
+        error: err instanceof Error ? err.message : 'We could not check the message.',
+        result: null,
+      });
+    }
+  }
+
+  return (
+    <div style={box}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+        <span style={{ fontSize: 13, color: 'var(--color-text-secondary)' }}>
+          Want a second opinion? Uses AI to suggest changes and a send time. Nothing changes unless you change it.
+        </span>
+        <button
+          onClick={() => void check()}
+          disabled={state.busy}
+          className="btn btn-secondary"
+          style={{ fontSize: 13 }}
+        >
+          {state.busy ? 'Checking…' : 'Check my message'}
+        </button>
+      </div>
+      {state.error && <p style={{ fontSize: 13, color: 'var(--color-error)', margin: '10px 0 0' }}>{state.error}</p>}
+      {state.result && (
+        <div style={{ marginTop: 12 }}>
+          <ResultList result={state.result} />
+        </div>
+      )}
+    </div>
+  );
+}

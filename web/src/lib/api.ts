@@ -247,6 +247,25 @@ export const announcements = {
 
   variants: (id: string) => req<{ variants: Variant[] }>(`/api/announcements/${id}/variants`),
 
+  improve: (id: string) =>
+    req<{ platforms: { platform: string; text: string }[] }>(`/api/announcements/${id}/improve`, { method: 'POST' }),
+
+  setPreviewText: (id: string, platform: string, text: string) =>
+    req<{ ok: true }>(`/api/announcements/${id}/variants/${platform}`, {
+      method: 'PUT',
+      body: JSON.stringify({ text }),
+    }),
+
+  checkMessage: (id: string) =>
+    req<{ suggestions?: { type: string; field: string; message: string }[] }>(`/api/ai/announcements/${id}/review`, {
+      method: 'POST',
+    }),
+
+  suggestedSendTime: (id: string) =>
+    req<{ recommendedLabel?: string; confidence?: string; note?: string }>(
+      `/api/ai/announcements/${id}/smart-schedule`,
+    ),
+
   recipients: (id: string) => req<AnnouncementRecipients>(`/api/announcements/${id}/recipients`),
 
   test: (id: string) =>

@@ -60,7 +60,7 @@ questions from those same recipients.
 
 ### Pillar 1 — Broadcast
 Write once, send everywhere. One-click announcement to all channels across any
-connected platform. AI auto-formats for each platform's native syntax — Block Kit
+connected platform. Your text is formatted for each platform's native syntax by fixed rules (no AI unless you ask) — Block Kit
 for Slack, Adaptive Cards for Teams, HTML for email, plain text for SMS.
 
 ### Pillar 2 — Triage
@@ -3503,8 +3503,9 @@ on hover. No customer should have to guess what a button does.
 The "Improve ✦" button is not a magic rewrite button. It does two specific things
 the operator can preview before accepting:
 
-1. **Format for each platform** — takes the raw Markdown text and renders it
-   correctly for every connected platform, respecting each platform's syntax rules.
+1. **Format for each platform** — this is not AI. The raw Markdown text is rendered for every
+   connected platform by fixed rules, so it is free, always the same, and works with no AI key or
+   credits. "Improve ✦" is an optional extra on top of it.
 2. **Improve clarity** — if the message has grammatical issues, unclear structure,
    or excessive jargon, it suggests a cleaner version. The operator sees both the
    original and the suggestion side by side and chooses.
@@ -3523,7 +3524,11 @@ The diff view highlights **additions in green** and ~~deletions in strikethrough
 inline, so the operator sees exactly what changed at a glance without having to
 read both paragraphs to spot the difference.
 
-The operator is always in control. AI suggests — operator decides.
+The operator is always in control. AI suggests — operator decides. Nothing is rewritten by AI
+unless "Improve ✦" is pressed, and the operator's own text is never overwritten: the improved
+version is shown beside it per platform with "Use my version" and "Use the improved version".
+Going back to Compose rebuilds every Preview from the operator's text. The AI review and the
+send-time suggestion run only when "Check my message" is pressed.
 The button is labelled "Improve ✦" not "AI" — most non-technical users understand
 "improve" better than "AI."
 
@@ -6926,7 +6931,7 @@ take it down.
 | Suppression              | None                    | Cross-platform suppression list                              |
 | Demo mode                | None                    | WYSIWYG + localStorage persistence                           |
 | Notifications            | None                    | Email + Slack opt-in for all send outcomes                   |
-| AI (composition)         | None                    | Claude per-platform formatting + tone checks + smart schedule suggestions; every customer |
+| AI (composition)         | None                    | Optional "Improve ✦" per platform (formatting itself is by fixed rules) + "Check my message" tone checks + smart schedule suggestions; every customer |
 | AI (conversational)      | None                    | Natural language queries + send commands; every customer     |
 | AI (Developer API)       | None                    | ChannelOps as MCP tool source; every customer; rate-limited |
 | AI (Auto-pilot triggers) | None                    | PagerDuty / incident.io / Datadog / Grafana / GitHub / webhook → auto-draft; every customer |
@@ -13962,7 +13967,7 @@ Agent:  Here's a draft based on your request:
 
 ### 43.5 AI-Assisted Composition — Expanded
 
-Announcement drafting with AI already exists (Claude formats per platform). In
+Announcement drafting with AI already exists ("AI Write", and the optional "Improve ✦" per platform). In
 Phase 4 this is expanded with active assistance during composition:
 
 **Tone & completeness checks (shown after drafting, before test send):**
@@ -14046,7 +14051,7 @@ adjusted without a code deployment.
 
 | Feature                        | Free Trial | Every customer |
 | ------------------------------ | ---------- | -------------- |
-| AI composition + formatting    | ✓          | ✓              |
+| AI composition + Improve ✦     | ✓          | ✓              |
 | AI-assisted composition checks | ✓          | ✓              |
 | Conversational interface       | ✓          | ✓              |
 | MCP Server access              | —          | ✓              |
@@ -14058,7 +14063,7 @@ adjusted without a code deployment.
 significant trust escalation, so enabling it requires explicit confirmation by a
 Space Admin.
 
-**AI classification quota** (used by formatting, composition checks, monitoring
+**AI classification quota** (used by Improve ✦, composition checks, monitoring
 classification, and agent draft generation) is governed by the existing
 classification limits in the pricing table (§14.1). Agent drafts consume
 approximately 1–2 classification units each. The usage dashboard shows the
@@ -14205,7 +14210,7 @@ Every error message must:
 | `WHATSAPP_TEMPLATE_REJECTED` | "WhatsApp didn't approve your message template. We've been notified and will follow up within 24 hours." |
 | `RATE_LIMIT_EXCEEDED`        | "You've hit the sending limit for this period. Your next send is available [time]. [View plan →]" |
 | `WEBHOOK_SIGNATURE_INVALID`  | "We couldn't verify this request — the secret may have changed. [Regenerate webhook secret →]" |
-| `AI_QUOTA_EXHAUSTED`         | "The AI formatting is temporarily unavailable. Your message has been saved — [send without AI formatting →] or try again in a few minutes." |
+| `AI_QUOTA_EXHAUSTED`         | "Not enough AI credits. Your message has been saved and is formatted without AI — you can send it as it is, or add credits to use Improve ✦." |
 | `ANNOUNCEMENT_EXPIRED`       | "This announcement missed its scheduled time. [Reschedule →] or [Delete]" |
 
 Never show stack traces, HTTP status codes, or internal IDs in customer-facing
