@@ -1,6 +1,6 @@
 ---
 stage: intent
-status: draft
+status: accepted
 author: Claude (for the owner)
 created: 2026-12-23
 branch: feat/dev-161-bot-logo
@@ -56,3 +56,14 @@ What the code does today:
 - A customer with their own Telegram bot can set the logo as the bot's picture from the Branding page and sees whether it worked.
 - A customer on the shared Telegram bot is told, in plain words, what partners see and what getting their own bot would change.
 - A customer whose Slack connection lacks the permission for custom names and logos is told so and how to fix it.
+
+## Owner decisions
+
+Accepted on 2026-12-23 with the recommendation on all six open questions:
+
+1. Telegram name line: kept as it is today.
+2. Logo: upload replaces the "Logo URL" field; addresses already saved keep working.
+3. Shared Telegram bot: keeps the ChannelOps picture and the name line; no image on every message.
+4. Own Telegram bot: the logo is set as the bot's picture by a button next to name and About text.
+5. Other platforms: only check that those already reading the logo still do.
+6. One plain line says a named Slack app of their own is planned.
