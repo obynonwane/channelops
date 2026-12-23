@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { DateTimePicker } from '../../../../components/DateTimePicker';
 
 interface LegalHold {
   id: string;
@@ -151,33 +152,11 @@ export default function LegalHoldPage() {
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
               <div>
                 <label style={{ display: 'block', fontSize: 14, fontWeight: 500, marginBottom: 4 }}>Hold from</label>
-                <input
-                  type="datetime-local"
-                  value={holdFrom}
-                  onChange={(e) => setHoldFrom(e.target.value)}
-                  style={{
-                    width: '100%',
-                    padding: '8px 12px',
-                    border: '1px solid #e5e7eb',
-                    borderRadius: 6,
-                    fontSize: 14,
-                  }}
-                />
+                <DateTimePicker label="Hold from" value={holdFrom} onChange={setHoldFrom} clearable />
               </div>
               <div>
                 <label style={{ display: 'block', fontSize: 14, fontWeight: 500, marginBottom: 4 }}>Hold to</label>
-                <input
-                  type="datetime-local"
-                  value={holdTo}
-                  onChange={(e) => setHoldTo(e.target.value)}
-                  style={{
-                    width: '100%',
-                    padding: '8px 12px',
-                    border: '1px solid #e5e7eb',
-                    borderRadius: 6,
-                    fontSize: 14,
-                  }}
-                />
+                <DateTimePicker label="Hold to" value={holdTo} onChange={setHoldTo} clearable />
               </div>
             </div>
             {error && <p style={{ color: '#dc2626', fontSize: 14 }}>{error}</p>}

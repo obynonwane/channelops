@@ -12,6 +12,7 @@ export type LoadedDraft = {
   attachmentUrls: string[];
   sendTo: SendTo;
   campaignId: string;
+  sendAt: string;
   channels: { id: string; name: string; platform: string }[];
 };
 
@@ -44,6 +45,7 @@ export function useDraftToContinue(draftId: string | null): { state: State; draf
             attachmentUrls: a.attachmentUrls ?? [],
             sendTo: { mode: r.mode, audienceIds: r.audienceIds, channelIds: r.channelIds },
             campaignId: a.campaign?.id ?? '',
+            sendAt: a.sendAt ?? '',
             channels: r.channels.map((c) => ({ id: c.id, name: c.name, platform: c.platform })),
           },
         });

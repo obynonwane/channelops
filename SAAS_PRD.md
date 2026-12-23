@@ -3743,6 +3743,23 @@ Scheduled times always display in the customer's local timezone with the timezon
 name shown explicitly. Stored in UTC internally. The UI converts both ways
 transparently. There is no confusion about "9am where?"
 
+**Date and time picker (built):** wherever a person sets a date and time (the send time, a
+confirmation deadline, a reminder deadline, approval availability, a legal hold) one picker is
+used: a calendar, a time field and a time zone. The zone starts on the browser's zone, a choice is
+remembered in the browser, and the picker says the zone in words and shows the same moment in UTC.
+The value it hands over is always a UTC time. An hour the clocks skip (spring) moves forward and the
+picker says so; an hour that happens twice (autumn) uses the first. Changing the zone of a time
+that is already set only changes how it is shown; the moment stays the same. A time that has
+passed is refused with a plain message. A schedule or deadline shown on a page carries its zone name, in
+the viewer's own zone.
+
+**Stopping or editing a scheduled send (built):** a scheduled message shows Stop sending and Edit.
+Stop sending cancels it, releases its credits and removes its queued send. Edit takes it back to a
+draft (send time kept, approvals and prepared recipients cleared) and opens the composer; it goes
+through approval and credit checks again when sent. Neither works once a send has started. The
+worker refuses to send a draft, cancelled or pending-approval message, or a scheduled one more than
+a minute early, so a queued send that could not be removed still does not go out.
+
 ### 8.4 Link Unfurl Preview
 
 URL pasted → server fetches Open Graph metadata → platform-specific link cards shown
@@ -7640,7 +7657,7 @@ CREATE INDEX audit_log_actor_idx ON audit_log (actor_id, created_at DESC);
 - [ ] Smart default routing (one-question setup)
 - [ ] Test-first gate for new users
 - [ ] Cross-platform send targeting UI (tag + partner + manual)
-- [ ] Timezone-aware scheduling UI
+- [x] Timezone-aware scheduling UI
 - [ ] Delivery notifications (email on every send outcome)
 - [ ] Announcement approval workflow (optional per org, per Space)
 - [ ] **Spaces (§16):**

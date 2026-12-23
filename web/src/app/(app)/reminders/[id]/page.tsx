@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { reminders as remindersApi, type ReminderConfig, type ReminderTarget } from '../../../../lib/api';
 import { PLATFORM_COLORS } from '../../../../lib/platform';
-import { fmtDatetime } from '../../../../lib/fmt';
+import { fmtDatetime, fmtDatetimeZone } from '../../../../lib/fmt';
 
 const STATUS_TARGET: Record<string, { bg: string; text: string }> = {
   pending: { bg: 'var(--color-surface-subtle)', text: 'var(--color-text-secondary)' },
@@ -77,7 +77,7 @@ export default function ReminderDetailPage() {
           <h1 className="text-xl md:text-2xl font-bold mb-1 break-words">{reminder.title}</h1>
           <p className="text-slate-600 text-sm">
             Every {reminder.intervalHours}h · max {reminder.maxSends} sends
-            {reminder.deadlineAt ? ` · Deadline ${fmtDatetime(reminder.deadlineAt)}` : ''}
+            {reminder.deadlineAt ? ` · Deadline ${fmtDatetimeZone(reminder.deadlineAt)}` : ''}
           </p>
         </div>
         <div className="flex flex-col md:items-end gap-2 md:shrink-0">

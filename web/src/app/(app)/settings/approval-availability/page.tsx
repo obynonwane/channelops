@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { approvalAvailability, type OrgMember } from '../../../../lib/api';
-import { toLocalInputValue } from '../../../../lib/fmt';
+import { DateTimePicker } from '../../../../components/DateTimePicker';
 
 export default function ApprovalAvailabilityPage() {
   const [available, setAvailable] = useState(true);
@@ -19,7 +19,7 @@ export default function ApprovalAvailabilityPage() {
       .then(([status, { members: m }]) => {
         setAvailable(status.available);
         if (status.unavailableUntil) {
-          setUnavailableUntil(toLocalInputValue(status.unavailableUntil));
+          setUnavailableUntil(status.unavailableUntil);
         }
         setBackupUserId(status.backupUser?.id ?? '');
         setMembers(m);
@@ -33,7 +33,7 @@ export default function ApprovalAvailabilityPage() {
     setError('');
     setSaved(false);
     try {
-      const until = !available && unavailableUntil ? new Date(unavailableUntil).toISOString() : null;
+      const until = !available && unavailableUntil ? unavailableUntil : null;
       await approvalAvailability.update({
         unavailableUntil: until,
         backupUserId: backupUserId || null,
@@ -132,12 +132,12 @@ export default function ApprovalAvailabilityPage() {
             >
               Available again from
             </label>
-            <input
-              type="datetime-local"
+            <DateTimePicker
+              label="Available again from"
               value={unavailableUntil}
-              onChange={(e) => setUnavailableUntil(e.target.value)}
-              className="input"
-              style={{ borderRadius: 8, padding: '8px 12px', fontSize: 14 }}
+              onChange={setUnavailableUntil}
+              min={new Date()}
+              clearable
             />
             <p style={{ fontSize: 12, color: 'var(--color-text-disabled)', marginTop: 4 }}>
               Approvals will route to your backup until this date and time.

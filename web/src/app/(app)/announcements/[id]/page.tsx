@@ -15,7 +15,7 @@ import {
   type AnnouncementVersion,
 } from '../../../../lib/api';
 import { PLATFORM_COLORS } from '../../../../lib/platform';
-import { fmtDatetime } from '../../../../lib/fmt';
+import { fmtDatetime, fmtDatetimeZone } from '../../../../lib/fmt';
 import { PresenceAvatars } from '../../../../components/PresenceAvatars';
 import ConfirmationsList from '../../../../components/ConfirmationsList';
 import LinkClicksPanel from '../../../../components/LinkClicksPanel';
@@ -353,7 +353,7 @@ export default function AnnouncementDetailPage() {
           <h1 className="text-xl md:text-2xl font-bold mb-1 break-words">{ann.title}</h1>
           <p className="text-slate-600 text-sm">
             {ANN_STATUS_LABEL[ann.status] ?? ann.status}
-            {ann.sendAt ? ` · Scheduled for ${fmtDatetime(ann.sendAt)}` : ''}
+            {ann.sendAt ? ` · Scheduled for ${fmtDatetimeZone(ann.sendAt)}` : ''}
           </p>
           {ann.campaign && (
             <p className="text-sm text-slate-600">
