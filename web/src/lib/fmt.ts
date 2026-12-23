@@ -18,10 +18,11 @@ export function fmtDatetime(iso: string | null | undefined): string {
   });
 }
 
-/** A schedule or deadline with its zone, in the viewer's own zone: "Jan 5, 02:30 PM GMT+1". Returns "—" for null/undefined. */
-export function fmtDatetimeZone(iso: string | null | undefined): string {
+/** A schedule or deadline with its zone, in the viewer's own zone unless a zone is given: "Jan 5, 02:30 PM GMT+1". Returns "—" for null/undefined. */
+export function fmtDatetimeZone(iso: string | null | undefined, timeZone?: string): string {
   if (!iso) return '—';
   return new Date(iso).toLocaleString(undefined, {
+    ...(timeZone && { timeZone }),
     month: 'short',
     day: 'numeric',
     hour: '2-digit',

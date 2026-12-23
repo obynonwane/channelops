@@ -29,9 +29,11 @@ function Ring({ pct, color, size = 30 }: { pct: number; color: string; size?: nu
 function ResizeHandle({
   width: previewWidth,
   onWidth: setPreviewWidth,
+  top,
 }: {
   width: number;
   onWidth: (width: number) => void;
+  top: number;
 }) {
   const isDraggingRef = useRef(false);
   const dragStartXRef = useRef(0);
@@ -44,8 +46,8 @@ function ResizeHandle({
         flexShrink: 0,
         cursor: 'col-resize',
         position: 'sticky',
-        top: 52,
-        height: 'calc(100vh - 52px)',
+        top,
+        height: `calc(100vh - ${top}px)`,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -406,6 +408,7 @@ export function LivePreviewPanel({
   source,
   width,
   onWidth,
+  top = 52,
 }: {
   platforms: string[];
   platform: string;
@@ -414,17 +417,18 @@ export function LivePreviewPanel({
   source: string;
   width: number;
   onWidth: (width: number) => void;
+  top?: number;
 }) {
   return (
     <>
-      <ResizeHandle width={width} onWidth={onWidth} />
+      <ResizeHandle width={width} onWidth={onWidth} top={top} />
       <div
         style={{
           width,
           flexShrink: 0,
           position: 'sticky',
-          top: 52,
-          height: 'calc(100vh - 52px)',
+          top,
+          height: `calc(100vh - ${top}px)`,
           overflowY: 'auto',
           background: 'var(--color-bg)',
           display: 'flex',

@@ -42,9 +42,11 @@ function AttachmentChip({ attachment: a, onRemove }: { attachment: Attachment; o
     >
       <span>{a.type.startsWith('image/') ? '🖼' : '📄'}</span>
       <span style={{ color: 'var(--color-text)' }}>{a.name}</span>
-      <span style={{ color: 'var(--color-text-muted)' }}>
-        {a.size < 1048576 ? `${(a.size / 1024).toFixed(0)}KB` : `${(a.size / 1048576).toFixed(1)}MB`}
-      </span>
+      {a.size > 0 && (
+        <span style={{ color: 'var(--color-text-muted)' }}>
+          {a.size < 1048576 ? `${(a.size / 1024).toFixed(0)}KB` : `${(a.size / 1048576).toFixed(1)}MB`}
+        </span>
+      )}
       <button
         type="button"
         onClick={onRemove}

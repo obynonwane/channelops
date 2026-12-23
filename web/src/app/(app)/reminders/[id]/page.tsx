@@ -12,6 +12,73 @@ const STATUS_TARGET: Record<string, { bg: string; text: string }> = {
   opted_out: { bg: 'var(--color-error-light)', text: 'var(--color-error)' },
 };
 
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+function cadenceText(r: ReminderConfig): string {
+  const base = `Reminds every ${plural(r.intervalHours, 'hour', 'hours')} · stops after ${plural(r.maxSends, 'reminder', 'reminders')} per person`;
+  return r.deadlineAt ? `${base} · Deadline ${fmtDatetimeZone(r.deadlineAt, r.timeZone)}` : base;
+}
+
+function ReminderActions({
+  status,
+  acting,
+  id,
+  act,
+}: {
+  status: string;
+  acting: boolean;
+  id: string;
+  act: (fn: () => Promise<unknown>, newStatus: 'active' | 'paused' | 'ended') => Promise<void>;
+}) {
+  const router = useRouter();
+  const outline =
+    'text-sm px-4 py-2 rounded-lg text-slate-700 hover:text-slate-900 transition-colors disabled:opacity-40';
+  const border = { border: '1px solid var(--surface-border)' };
+  return (
+    <div className="flex gap-2">
+      {status !== 'ended' && (
+        <button
+          onClick={() => router.push(`/reminders/${id}/edit`)}
+          disabled={acting}
+          className={outline}
+          style={border}
+        >
+          Edit
+        </button>
+      )}
+      {status === 'active' && (
+        <button
+          onClick={() => act(() => remindersApi.pause(id), 'paused')}
+          disabled={acting}
+          className={outline}
+          style={border}
+        >
+          Pause
+        </button>
+      )}
+      {status === 'paused' && (
+        <button
+          onClick={() => act(() => remindersApi.resume(id), 'active')}
+          disabled={acting}
+          className="primary-btn text-sm px-4 py-2 rounded-lg text-white disabled:opacity-40"
+        >
+          Resume
+        </button>
+      )}
+      {status !== 'ended' && (
+        <button
+          onClick={() => act(() => remindersApi.end(id), 'ended')}
+          disabled={acting}
+          className="text-sm px-4 py-2 rounded-lg text-red-600 hover:text-red-700 transition-colors disabled:opacity-40"
+          style={{ border: '1px solid var(--color-error)' }}
+        >
+          End
+        </button>
+      )}
+    </div>
+  );
+}
+
 export default function ReminderDetailPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
@@ -75,53 +142,20 @@ export default function ReminderDetailPage() {
       <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between md:gap-4 mb-6 md:mb-8">
         <div className="min-w-0">
           <h1 className="text-xl md:text-2xl font-bold mb-1 break-words">{reminder.title}</h1>
-          <p className="text-slate-600 text-sm">
-            Every {reminder.intervalHours}h · max {reminder.maxSends} sends
-            {reminder.deadlineAt ? ` · Deadline ${fmtDatetimeZone(reminder.deadlineAt)}` : ''}
-          </p>
+          <p className="text-slate-600 text-sm">{cadenceText(reminder)}</p>
         </div>
         <div className="flex flex-col md:items-end gap-2 md:shrink-0">
           {actError && <p style={{ fontSize: 12, color: 'var(--color-error)', margin: 0 }}>{actError}</p>}
-          <div className="flex gap-2">
-            {reminder.status === 'active' && (
-              <button
-                onClick={() => act(() => remindersApi.pause(id), 'paused')}
-                disabled={acting}
-                className="text-sm px-4 py-2 rounded-lg text-slate-700 hover:text-slate-900 transition-colors disabled:opacity-40"
-                style={{ border: '1px solid var(--surface-border)' }}
-              >
-                Pause
-              </button>
-            )}
-            {reminder.status === 'paused' && (
-              <button
-                onClick={() => act(() => remindersApi.resume(id), 'active')}
-                disabled={acting}
-                className="primary-btn text-sm px-4 py-2 rounded-lg text-white disabled:opacity-40"
-              >
-                Resume
-              </button>
-            )}
-            {reminder.status !== 'ended' && (
-              <button
-                onClick={() => act(() => remindersApi.end(id), 'ended')}
-                disabled={acting}
-                className="text-sm px-4 py-2 rounded-lg text-red-600 hover:text-red-700 transition-colors disabled:opacity-40"
-                style={{ border: '1px solid var(--color-error)' }}
-              >
-                End
-              </button>
-            )}
-          </div>
+          <ReminderActions status={reminder.status} acting={acting} id={id} act={act} />
         </div>
       </div>
 
       {/* Summary */}
       <div className="grid grid-cols-3 gap-2 md:gap-3 mb-6 md:mb-8">
         {[
-          { label: 'Targets', value: targets.length },
-          { label: 'Acknowledged', value: acked, color: acked > 0 ? 'var(--color-success)' : undefined },
-          { label: 'Pending', value: pending, color: pending > 0 ? 'var(--color-warning)' : undefined },
+          { label: 'Recipients', value: targets.length },
+          { label: 'Confirmed', value: acked, color: acked > 0 ? 'var(--color-success)' : undefined },
+          { label: 'Waiting', value: pending, color: pending > 0 ? 'var(--color-warning)' : undefined },
         ].map((card) => (
           <div
             key={card.label}
@@ -153,7 +187,7 @@ export default function ReminderDetailPage() {
       {/* Target list */}
       {targets.length > 0 && (
         <div>
-          <h2 className="text-sm font-semibold text-slate-600 uppercase tracking-wide mb-3">Targets</h2>
+          <h2 className="text-sm font-semibold text-slate-600 uppercase tracking-wide mb-3">Recipients</h2>
           <div className="space-y-2">
             {targets.map((t) => {
               const badge = STATUS_TARGET[t.status] ?? STATUS_TARGET['pending']!;
