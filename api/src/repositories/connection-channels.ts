@@ -9,7 +9,7 @@ export async function listConnectionChannelsPage(
   db: Db,
   orgId: string,
   connectionId: string,
-  page: { limit: number; after?: PageCursor | undefined; q?: string | undefined },
+  page: { limit: number; after?: PageCursor | undefined; q?: string | undefined; countTotal?: boolean },
 ) {
   const conditions = [eq(channels.orgId, orgId), eq(channels.platformConnectionId, connectionId), channelInUse];
   const q = page.q?.trim();
@@ -33,7 +33,7 @@ export async function listConnectionChannelsPage(
       .where(and(where, after))
       .orderBy(asc(sortName), asc(channels.id))
       .limit(page.limit + 1),
-    page.after
+    page.after || page.countTotal === false
       ? Promise.resolve(undefined)
       : db
           .select({ n: sql<number>`count(*)::int` })

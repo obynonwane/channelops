@@ -176,4 +176,20 @@ describe('the Slack channel picker', () => {
     expect(failed).toHaveBeenLastCalledWith(true);
     expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy();
   });
+
+  it('lets the person keep reading when a search finds nothing in the pages read so far', async () => {
+    pickerPage.mockResolvedValueOnce({ channels: [], nextCursor: 'slack-2' });
+    render1();
+    await waitFor(() => expect(screen.getByText('Nothing yet in the channels read so far.')).toBeTruthy());
+    pickerPage.mockResolvedValueOnce({ channels: [pick(9)], nextCursor: null });
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
+    await waitFor(() => expect(screen.getByText('#slack-9')).toBeTruthy());
+  });
+
+  it('does not let an already added channel be unticked', async () => {
+    pickerPage.mockResolvedValueOnce({ channels: [pick(1, true)], nextCursor: null });
+    render1();
+    await waitFor(() => expect(screen.getByText('Already added')).toBeTruthy());
+    expect((screen.getByRole('checkbox') as HTMLInputElement).disabled).toBe(true);
+  });
 });

@@ -84,3 +84,17 @@ status: in-progress
 | 6 | The first page's rows and count are two statements, so the total can drift by one | Accepted: a one-off drift on a busy list, and the next page and a reload correct it |
 | 7 | Needs You asked for the server default of 50 where it had 100 | Fixed: asks for `limit: 100` |
 | 8 | The Held tab list key changed with the type chip | Fixed: the key ignores the type chip on Held |
+
+## PR 7: Platforms page (#515)
+
+`/code-review high 515`. 7 findings.
+
+| # | Finding | Disposition |
+|---|---|---|
+| 1 | A Slack search that finds nothing in the five pages read says "No channels match" with no way to go on | Fixed: with more to read it says "Nothing yet in the channels read so far" and offers Show more; test added |
+| 2 | Each connection's preview also counted its channels again (1 + 2N queries) | Fixed: the preview read skips the count (`countTotal: false`) |
+| 3 | The search box disappeared when a search failed | Fixed: it stays while there is search text |
+| 4 | An already added channel could be unticked, which does nothing | Fixed: it is disabled and says "Already added"; test added |
+| 5 | A name search can use up Slack's rate limit | Accepted: the picker says it could not load and offers Try again; a cache is later work if it shows up in use |
+| 6 | A stray full stop in the PRD paragraph | Fixed, HTML regenerated |
+| 7 | A connection with no channels rendered an empty paragraph on the Telegram card | Fixed: renders nothing |

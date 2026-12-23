@@ -39,7 +39,10 @@ export async function withChannelPreviews<T extends { id: string }>(db: Db, orgI
   );
   return Promise.all(
     connections.map(async (conn) => {
-      const { rows } = await listConnectionChannelsPage(db, orgId, conn.id, { limit: CONNECTION_PREVIEW });
+      const { rows } = await listConnectionChannelsPage(db, orgId, conn.id, {
+        limit: CONNECTION_PREVIEW,
+        countTotal: false,
+      });
       return {
         ...conn,
         channels: rows.slice(0, CONNECTION_PREVIEW).map(publicRow),

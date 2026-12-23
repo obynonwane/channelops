@@ -169,6 +169,7 @@ export default function ConnectionChannels({
 }) {
   const [expanded, setExpanded] = useState(false);
   if (channels.length === 0) {
+    if (!emptyHint) return null;
     return <p style={{ margin: '4px 0 0 18px', fontSize: 12, color: 'var(--color-text-secondary)' }}>{emptyHint}</p>;
   }
   if (all && expanded) return <AllChannelsList all={all} onRemove={onRemove} onClose={() => setExpanded(false)} />;

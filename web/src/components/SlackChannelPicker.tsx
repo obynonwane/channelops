@@ -39,8 +39,9 @@ function PickerRow({
         borderBottom: '1px solid var(--color-border)',
       }}
     >
-      <input type="checkbox" checked={on} onChange={(e) => onToggle(e.target.checked)} />
+      <input type="checkbox" checked={on} disabled={channel.added} onChange={(e) => onToggle(e.target.checked)} />
       <span style={{ fontSize: 13, flex: 1 }}>#{channel.name}</span>
+      {channel.added && <span style={{ fontSize: 11, color: 'var(--color-text-secondary)' }}>Already added</span>}
       {channel.is_private && <span style={{ fontSize: 11, color: '#94A3B8' }}>private</span>}
       {channel.is_ext_shared && (
         <span
@@ -80,6 +81,23 @@ function PickerList({
         </button>
         .
       </p>
+    );
+  }
+  if (list.rows.length === 0 && list.hasMore) {
+    return (
+      <>
+        <p style={muted}>Nothing yet in the channels read so far.</p>
+        <ShowMore
+          shown={0}
+          total={null}
+          hasMore
+          loading={list.loadingMore}
+          failed={false}
+          noun="channels"
+          onMore={() => void list.loadMore()}
+          onRetry={() => void list.retry()}
+        />
+      </>
     );
   }
   if (list.rows.length === 0)
@@ -234,7 +252,7 @@ export default function SlackChannelPicker({
             Don&apos;t see a private or shared channel? In Slack, open the channel, go to Agents and apps and add
             ChannelOps, then choose channels again.
           </p>
-          {usable && (
+          {(usable || search !== '') && (
             <input
               type="search"
               value={search}
