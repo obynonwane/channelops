@@ -1,6 +1,6 @@
 ---
 stage: intent
-status: draft
+status: accepted
 author: Claude (for the owner)
 created: 2026-12-23
 branch: feat/dev-159-reminders-rebuild
@@ -48,3 +48,6 @@ The owner's feedback on reminders (observations 7 to 10):
 - A reminder can be created in a chosen time zone and its deadline reads the same on every page, with the zone.
 - An active reminder can be edited, the next round uses the change, and nothing is resent on save.
 - The reminder form and the announcement form use the same message editor and preview and look like the same product.
+
+## Owner decisions
+Accepted on 2026-12-23 with the recommendation on each of the five open questions: store a time zone on each reminder; keep "every N hours"; edit title, message, interval, deadline, limit and recipients after a first send; reuse the announcement editor, toolbar, preview, attachments and recipient picker but not the announcement-only extras; keep the limit as a number, explained in one sentence.
