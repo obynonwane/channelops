@@ -15,7 +15,7 @@ const safeTitle = (title: string) =>
 const SECTION_LIMIT = 3000;
 
 /** The message as blocks: its text in sections of at most 3,000 characters, then the Confirm button. */
-function confirmBlocks(text: string, ackToken: string) {
+export function confirmBlocks(text: string, ackToken: string | null) {
   const sections: { type: 'section'; text: { type: 'mrkdwn'; text: string } }[] = [];
   let rest = text;
   while (rest.length > 0) {
@@ -28,6 +28,8 @@ function confirmBlocks(text: string, ackToken: string) {
     if (part) sections.push({ type: 'section', text: { type: 'mrkdwn', text: part } });
     rest = rest.slice(cut);
   }
+  if (!ackToken)
+    return [...sections, { type: 'context' as const, elements: [{ type: 'mrkdwn' as const, text: '✓ Confirmed' }] }];
   const actions = {
     type: 'actions' as const,
     elements: [

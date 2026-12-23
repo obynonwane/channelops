@@ -9,7 +9,8 @@ vi.mock('@slack/web-api', () => ({
 vi.mock('../db/index.js', () => ({ decryptSecret: (s: string) => s }));
 
 import { sendSlackMessage } from '../senders/slack.js';
-import { withConfirmLine } from '../lib/confirm-line.js';
+import { clipKeepingConfirm, withConfirmLine } from '../lib/confirm-line.js';
+import { confirmBlocks } from '../senders/slack.js';
 
 const TOKEN = 'a'.repeat(32);
 type Block = Record<string, unknown> & { text?: { text: string } };
@@ -59,7 +60,7 @@ describe('Slack Confirm button', () => {
 describe('Confirm line for platforms without a control', () => {
   beforeEach(() => vi.stubEnv('APP_URL', 'https://api.example.com'));
 
-  it.each(['discord', 'whatsapp', 'sms', 'teams', 'google_chat', 'line'])('adds the link on %s', (platform) => {
+  it.each(['discord', 'sms', 'teams', 'google_chat', 'line'])('adds the link on %s', (platform) => {
     expect(withConfirmLine(platform, 'Hello', TOKEN)).toBe(`Hello\n\nConfirm: https://api.example.com/ack/${TOKEN}`);
   });
 
@@ -69,5 +70,39 @@ describe('Confirm line for platforms without a control', () => {
 
   it('adds nothing when confirmation was not asked for', () => {
     expect(withConfirmLine('discord', 'Hello', null)).toBe('Hello');
+  });
+});
+
+describe('Confirm line details', () => {
+  beforeEach(() => vi.stubEnv('APP_URL', 'https://api.example.com'));
+
+  it('puts the link on the same line for WhatsApp, whose template parameters cannot hold a line break', () => {
+    const out = withConfirmLine('whatsapp', 'Hello', TOKEN);
+    expect(out).toBe(`Hello Confirm: https://api.example.com/ack/${TOKEN}`);
+    expect(out).not.toContain('\n');
+  });
+
+  it('never cuts the link when a long message is cut to fit', () => {
+    const body = withConfirmLine('sms', 'x'.repeat(1700), TOKEN) + '\n\nAttachments:\nhttps://files.example.com/a';
+    const clipped = clipKeepingConfirm(body, 1600);
+    expect(clipped.length).toBeLessThanOrEqual(1600);
+    expect(clipped).toContain(`Confirm: https://api.example.com/ack/${TOKEN}`);
+  });
+
+  it('leaves a message that fits as it is, and cuts one with no link plainly', () => {
+    expect(clipKeepingConfirm('short', 1600)).toBe('short');
+    expect(clipKeepingConfirm('y'.repeat(2000), 1600)).toHaveLength(1600);
+  });
+});
+
+describe('Slack blocks after a correction', () => {
+  it('keeps the button on a corrected message nobody has confirmed', () => {
+    expect(confirmBlocks('Corrected', TOKEN).at(-1)).toMatchObject({ type: 'actions' });
+  });
+
+  it('shows "Confirmed" instead of a button once the recipient has confirmed', () => {
+    const blocks = confirmBlocks('Corrected', null);
+    expect(blocks.at(-1)).toMatchObject({ type: 'context' });
+    expect(blocks.some((b) => b['type'] === 'actions')).toBe(false);
   });
 });

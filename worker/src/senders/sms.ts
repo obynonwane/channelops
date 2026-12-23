@@ -1,4 +1,5 @@
 import { decryptSecret } from '../db/index.js';
+import { clipKeepingConfirm } from '../lib/confirm-line.js';
 
 export async function sendSmsMessage(
   account: { accountSid: string; encryptedAuthToken: string; fromNumber: string },
@@ -15,7 +16,10 @@ export async function sendSmsMessage(
     payload.attachmentUrls && payload.attachmentUrls.length > 0
       ? '\n\nAttachments:\n' + payload.attachmentUrls.join('\n')
       : '';
-  const body = (prefix + [payload.title, payload.text].filter(Boolean).join('\n\n') + attachmentText).slice(0, 1600);
+  const body = clipKeepingConfirm(
+    prefix + [payload.title, payload.text].filter(Boolean).join('\n\n') + attachmentText,
+    1600,
+  );
 
   // Alphanumeric sender IDs are not supported for US numbers (+1); use dedicated/default number instead.
   const isUSNumber = toNumber.startsWith('+1');

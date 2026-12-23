@@ -21,6 +21,7 @@ import { decryptSecret } from '../db/index.js';
 import { orgIsReadOnly, READ_ONLY_FAILED_REASON } from '../lib/read-only.js';
 import { connectionToken } from '../lib/telegram-token.js';
 import { ackStateFor } from '../lib/ack-token.js';
+import { confirmBlocks } from '../senders/slack.js';
 import {
   buttonAfterCorrection,
   editTargets,
@@ -85,6 +86,10 @@ async function correctChannel(db: Db, target: CorrectionTarget): Promise<'edited
   const type = correction.correctionType;
   const wantsEdit = type === 'edit' || type === 'both';
   const telegram = wantsEdit ? await telegramEdit(db, target) : null;
+  const slackAck =
+    wantsEdit && channel.platform === 'slack'
+      ? await ackStateFor(db, target.announcement, correction.announcementId, channel.partnerId, channel.id)
+      : null;
   const canEdit = EDIT_PLATFORMS.has(channel.platform) && (channel.platform !== 'telegram' || telegram !== null);
 
   if (canEdit && wantsEdit && row.messageId) {
@@ -95,7 +100,7 @@ async function correctChannel(db: Db, target: CorrectionTarget): Promise<'edited
       messageId: row.messageId,
     };
     try {
-      await editMessage({ ...edit, telegram }, correction.correctedSource, meta);
+      await editMessage({ ...edit, telegram, slackAck }, correction.correctedSource, meta);
       return 'edited';
     } catch (err) {
       if (!(err instanceof PartialEditError)) throw err;
@@ -180,6 +185,7 @@ async function editMessage(
     channelId: string;
     messageId: string;
     telegram?: { ids: string[]; markup: ReplyMarkup | undefined; text: string } | null;
+    slackAck?: { token: string; acknowledged: boolean } | null;
   },
   correctedSource: string,
   meta: Record<string, unknown>,
@@ -189,7 +195,9 @@ async function editMessage(
 
   if (platform === 'slack') {
     const client = new WebClient(token);
-    const result = await client.chat.update({ channel: channelId, ts: messageId, text: correctedSource });
+    const { slackAck } = target;
+    const blocks = slackAck ? confirmBlocks(correctedSource, slackAck.acknowledged ? null : slackAck.token) : [];
+    const result = await client.chat.update({ channel: channelId, ts: messageId, text: correctedSource, blocks });
     if (!result.ok) throw new Error(`Slack edit error: ${result.error}`);
   } else if (platform === 'telegram') {
     await editTelegramParts(

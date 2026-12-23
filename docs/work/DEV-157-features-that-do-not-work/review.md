@@ -43,3 +43,16 @@ created: 2026-12-23
 | 2 | Reminders used the organisation name for every channel; announcements do that only for shared channels | Fixed: the organisation name is the fallback only for a shared channel |
 | 3 | Discord reminders carry no name or logo | Accepted: the Discord sender has no branding input and announcements pass none either; out of scope for this unit |
 | 4 | Tests missed the failing and missing read | Fixed |
+
+## PR 4: Confirmation (#526)
+
+`/code-review high 526`. 6 findings.
+
+| # | Finding | Disposition |
+|---|---|---|
+| 1 | Correcting a Slack message sent with a button did not touch its blocks, so readers kept the old text | Fixed: the correction rebuilds the blocks (button, or "Confirmed" once confirmed) with the shared `confirmBlocks` |
+| 2 | The confirm line starts with a blank line, which a WhatsApp template parameter rejects | Fixed: WhatsApp gets the link on the same line. The template response is not checked (pre-existing, unchanged) |
+| 3 | SMS cut at 1,600 characters could cut the link | Fixed: `clipKeepingConfirm` shortens the text and keeps the line whole, used by both SMS paths |
+| 4 | A channel with no partner counts in "Remind unconfirmed" but cannot be emailed | Accepted: recorded in the plan; re-posting the control in the channel is out of scope |
+| 5 | The announcement list counts channel confirmations; partner analytics do not | Accepted: recorded in the plan and the PRD; analytics are per partner by design |
+| 6 | A missing or unreadable token sends the message without a control and without a note | Accepted: same behaviour as the Telegram and email paths before; the message matters more than its button |
