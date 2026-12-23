@@ -70,7 +70,7 @@ export default function NeedsYou({ spaceId }: { spaceId: string }) {
     let live = true;
     Promise.all([
       announcements.list({ spaceId, status: 'pending_approval', limit: 100 }),
-      conversations.list({ status: 'open', spaceId }),
+      conversations.list({ status: 'open', spaceId, limit: 100 }),
     ])
       .then(([a, c]) => {
         if (live) setItems(pickNeedsYou(a.announcements, c.conversations));

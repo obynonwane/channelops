@@ -1,7 +1,8 @@
-import { and, desc, eq, isNull, lt, or } from 'drizzle-orm';
+import { and, count, desc, eq, isNull, lt, or, sql } from 'drizzle-orm';
 import { channels, monitoredMessages, users } from '../db/index.js';
 import type { Db } from '../db/index.js';
 import type { SpaceScope } from '../lib/space-access.js';
+import type { PageCursor } from '../lib/paging.js';
 import { channelInScope } from './space-channels.js';
 
 export type ConversationFilter = {
@@ -11,44 +12,63 @@ export type ConversationFilter = {
   scope: SpaceScope;
 };
 
-export async function listConversations(db: Db, orgId: string, filter: ConversationFilter) {
+function listConditions(db: Db, orgId: string, filter: ConversationFilter) {
   const { status, type, held, scope } = filter;
-  return db
-    .select({
-      id: monitoredMessages.id,
-      channelId: monitoredMessages.channelId,
-      channelName: channels.name,
-      channelPlatform: channels.platform,
-      senderId: monitoredMessages.senderId,
-      senderName: monitoredMessages.senderName,
-      body: monitoredMessages.body,
-      classification: monitoredMessages.classification,
-      confidence: monitoredMessages.confidence,
-      status: monitoredMessages.status,
-      priority: monitoredMessages.priority,
-      assigneeId: monitoredMessages.assigneeId,
-      assigneeName: users.name,
-      receivedAt: monitoredMessages.receivedAt,
-      resolvedAt: monitoredMessages.resolvedAt,
-    })
-    .from(monitoredMessages)
-    .leftJoin(channels, eq(channels.id, monitoredMessages.channelId))
-    .leftJoin(users, eq(users.id, monitoredMessages.assigneeId))
-    .where(
-      and(
-        eq(monitoredMessages.orgId, orgId),
-        channelInScope(db, monitoredMessages.channelId, scope),
-        // Held queue: confidence < 50 OR classification null (pending manual review)
-        ...(held
-          ? [or(lt(monitoredMessages.confidence, 50), isNull(monitoredMessages.classification))]
-          : [
-              ...(status && status !== 'all' ? [eq(monitoredMessages.status, status)] : []),
-              ...(type && type !== 'all' ? [eq(monitoredMessages.classification, type)] : []),
-            ]),
-      ),
-    )
-    .orderBy(desc(monitoredMessages.receivedAt))
-    .limit(100);
+  return and(
+    eq(monitoredMessages.orgId, orgId),
+    channelInScope(db, monitoredMessages.channelId, scope),
+    // Held queue: confidence < 50 OR classification null (pending manual review)
+    ...(held
+      ? [or(lt(monitoredMessages.confidence, 50), isNull(monitoredMessages.classification))]
+      : [
+          ...(status && status !== 'all' ? [eq(monitoredMessages.status, status)] : []),
+          ...(type && type !== 'all' ? [eq(monitoredMessages.classification, type)] : []),
+        ]),
+  );
+}
+
+const receivedText = sql<string>`${monitoredMessages.receivedAt}::text`;
+
+/** One keyset page of conversations, newest message first; the total is counted on the first page only. */
+export async function listConversationsPage(
+  db: Db,
+  orgId: string,
+  filter: ConversationFilter,
+  page: { limit: number; after?: PageCursor | undefined },
+) {
+  const matching = listConditions(db, orgId, filter);
+  const after = page.after
+    ? sql`(${monitoredMessages.receivedAt}, ${monitoredMessages.id}) < (${page.after.v}::timestamptz, ${page.after.id}::uuid)`
+    : undefined;
+  const [rows, totals] = await Promise.all([
+    db
+      .select({
+        id: monitoredMessages.id,
+        channelId: monitoredMessages.channelId,
+        channelName: channels.name,
+        channelPlatform: channels.platform,
+        senderId: monitoredMessages.senderId,
+        senderName: monitoredMessages.senderName,
+        body: monitoredMessages.body,
+        classification: monitoredMessages.classification,
+        confidence: monitoredMessages.confidence,
+        status: monitoredMessages.status,
+        priority: monitoredMessages.priority,
+        assigneeId: monitoredMessages.assigneeId,
+        assigneeName: users.name,
+        receivedAt: monitoredMessages.receivedAt,
+        resolvedAt: monitoredMessages.resolvedAt,
+        sortKey: receivedText,
+      })
+      .from(monitoredMessages)
+      .leftJoin(channels, eq(channels.id, monitoredMessages.channelId))
+      .leftJoin(users, eq(users.id, monitoredMessages.assigneeId))
+      .where(and(matching, after))
+      .orderBy(desc(monitoredMessages.receivedAt), desc(monitoredMessages.id))
+      .limit(page.limit + 1),
+    page.after ? Promise.resolve(undefined) : db.select({ n: count() }).from(monitoredMessages).where(matching),
+  ]);
+  return { rows, total: totals?.[0]?.n };
 }
 
 export async function getConversation(db: Db, orgId: string, id: string, scope: SpaceScope) {

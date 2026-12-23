@@ -69,3 +69,18 @@ status: in-progress
 | 6 | No tests for add and remove | Fixed: remove and failed-remove tests added; Add is covered by the refresh tests in the hook |
 | 7 | A failed removal was swallowed | Fixed: a plain message shows and the row stays |
 
+
+## PR 6: Conversations and Activity (#512)
+
+`/code-review high 512`. 8 findings.
+
+| # | Finding | Disposition |
+|---|---|---|
+| 1 | Activity member and category filters only see the entries loaded so far, so a filter can say "no activity" while older matches exist | Fixed: the empty message says "No match in the activity loaded so far" and points to Show more; filtering on the server is later work, the counts are labelled "loaded" |
+| 2 | The audit route read its query without Zod (`offset=abc` gave a 500, no search or cursor length cap) | Fixed: Zod query schema; `limit` still clamps to 200 as before; new test for bad offset, long search and bad space id |
+| 3 | Settings > Audit Log stops at 100 entries | Later: #513 (older than this PR) |
+| 4 | The audit read ignores the Space rule | Later: #514 (older than this PR, like #509) |
+| 5 | Index without `CONCURRENTLY` | Accepted: the runner wraps each migration in a transaction, where `CONCURRENTLY` is not allowed; 0106 to 0109 do the same |
+| 6 | The first page's rows and count are two statements, so the total can drift by one | Accepted: a one-off drift on a busy list, and the next page and a reload correct it |
+| 7 | Needs You asked for the server default of 50 where it had 100 | Fixed: asks for `limit: 100` |
+| 8 | The Held tab list key changed with the type chip | Fixed: the key ignores the type chip on Held |

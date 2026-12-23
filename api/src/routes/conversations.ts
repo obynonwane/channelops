@@ -4,11 +4,13 @@ import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import Anthropic from '@anthropic-ai/sdk';
 import { getDb } from '../database.js';
-import { getConversation, listConversations, updateConversation } from '../repositories/conversations.js';
+import { getConversation, updateConversation } from '../repositories/conversations.js';
 import { getOrg } from '../repositories/orgs.js';
 import { orgContext } from '../middleware/org-context.js';
 import { dispatchReply } from '../services/reply-dispatcher.js';
 import { assertCanSend, sendFailure } from '../services/can-send.js';
+import { BAD_CURSOR_MESSAGE, pageQuery } from '../lib/paging.js';
+import { conversationsPage } from '../services/conversation-list.js';
 import { callerOf, resolveSpaceScope, type Caller } from '../lib/space-access.js';
 import type { HonoEnv } from '../hono-types.js';
 import { aiMaxTokens, aiModel } from '../lib/ai-models.js';
@@ -39,23 +41,26 @@ const replySchema = z.object({
   message: z.string().min(1).max(4000),
 });
 
-conversationsRoute.get('/', async (c) => {
+const listQuery = pageQuery.extend({
+  status: z.string().max(40).optional(),
+  type: z.string().max(40).optional(),
+  held: z.string().max(10).optional(),
+  spaceId: z.string().optional(),
+});
+
+conversationsRoute.get('/', zValidator('query', listQuery), async (c) => {
   const orgId = c.get('orgId');
-  const { status, type, held, spaceId } = c.req.query() as {
-    status?: string;
-    type?: string;
-    held?: string;
-    spaceId?: string;
-  };
+  const { status, type, held, spaceId, limit, cursor } = c.req.valid('query');
   const db = getDb();
 
   try {
     const scope = await resolveSpaceScope(db, callerOf(c), spaceId);
     if (scope === undefined) return c.json({ error: 'Space not found' }, 404);
     const isHeld = held === '1' || held === 'true';
-    const rows = await listConversations(db, orgId, { status, type, held: isHeld, scope });
+    const page = await conversationsPage(db, orgId, { status, type, held: isHeld, scope }, { limit, cursor });
+    if (page === 'bad_cursor') return c.json({ error: BAD_CURSOR_MESSAGE }, 400);
 
-    return c.json({ conversations: rows, meta: { status: status ?? 'all', type: type ?? 'all', held: isHeld } });
+    return c.json({ ...page, meta: { status: status ?? 'all', type: type ?? 'all', held: isHeld } });
   } catch {
     return c.json({ error: 'Failed to load conversations' }, 500);
   }
