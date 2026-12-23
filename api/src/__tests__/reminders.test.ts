@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { app } from '../app.js';
+import { reminderQueue } from '../queues.js';
 import { getDb } from '../database.js';
 import {
   baUser,
@@ -224,6 +225,11 @@ describe('POST /api/reminders/:id/:action', () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as { reminder: { status: string } };
     expect(body.reminder.status).toBe('ended');
+    expect(reminderQueue.removeRepeatable).toHaveBeenCalledWith(
+      `reminder:${createdReminderId}`,
+      { every: 24 * 3600000 },
+      `reminder:${createdReminderId}`,
+    );
   });
 
   it('returns 400 for an unknown action', async () => {
