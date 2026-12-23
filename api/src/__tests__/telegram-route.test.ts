@@ -211,7 +211,7 @@ describe('bot branding', () => {
   it('returns saved bot branding', async () => {
     findConnection.mockResolvedValueOnce({ id: 'conn-1', meta: { brandDisplayName: 'Acme', brandAboutText: 'Hi' } });
     const res = await app.request('/t/branding');
-    expect(await res.json()).toEqual({ displayName: 'Acme', aboutText: 'Hi' });
+    expect(await res.json()).toEqual({ displayName: 'Acme', aboutText: 'Hi', ownBot: false });
   });
 
   it('saves bot branding into the connection meta', async () => {
