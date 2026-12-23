@@ -83,7 +83,9 @@ const channel = {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv('DATABASE_URL', 'postgres://test');
-  h.set.mockReturnValue({ where: vi.fn().mockResolvedValue([]) });
+  h.set.mockReturnValue({
+    where: vi.fn(() => Object.assign(Promise.resolve([]), { returning: vi.fn().mockResolvedValue([{ id: 'ann-1' }]) })),
+  });
   h.sendEmail.mockResolvedValue({ messageId: 'm1' });
   h.charge.mockResolvedValue({ orgId: 'org-1', userId: 'payer-1', type: 'email', reference: 'r' });
   h.failed.mockResolvedValue(false);
