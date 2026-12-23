@@ -33,24 +33,12 @@ import { CostConfirmModal } from '../../../../components/CostConfirmModal';
 import { NoChannelNotice } from '../../../../components/NoChannelNotice';
 import { ActiveSpaceLine } from '../../../../components/ActiveSpaceLine';
 import CampaignChoice from '../../../../components/CampaignChoice';
+import { MessageEditor } from '../../../../components/MessageEditor';
+import { LivePreviewPanel } from '../../../../components/LivePreviewPanel';
+import { AttachmentsField, type Attachment } from '../../../../components/AttachmentsField';
+import { CHAR_LIMITS, PREVIEW_CHAR_LIMITS } from '../../../../lib/message-preview';
 
 type Stage = 'compose' | 'preview' | 'confirm';
-
-const CHAR_LIMITS: Record<string, number | null> = {
-  sms: 160,
-  whatsapp: 1024,
-  discord: 2000,
-  slack: 3000,
-  telegram: null,
-  email: null,
-};
-
-const PREVIEW_CHAR_LIMITS: Record<string, number> = {
-  slack: 3000,
-  discord: 2000,
-  whatsapp: 1024,
-  sms: 160,
-};
 
 const DEFAULT_PREVIEW_PLATFORMS = ['slack', 'telegram', 'discord', 'whatsapp'];
 
@@ -59,66 +47,6 @@ const STEPS = [
   { key: 'preview' as Stage, label: 'Preview' },
   { key: 'confirm' as Stage, label: 'Confirm & send' },
 ];
-
-function getPlatformWarnings(text: string): string[] {
-  const w: string[] = [];
-  if (/__[^_]+__/.test(text) || /<u>/.test(text)) w.push('Underline renders as bold on Slack and WhatsApp.');
-  if (/\[[^\]]+\]\([^)]+\)/.test(text)) w.push('Linked text appears as plain URLs on WhatsApp.');
-  if (/^[-*] /m.test(text)) w.push('Bullet lists appear as dashes on Telegram and WhatsApp.');
-  return w;
-}
-
-function renderMarkdownPreview(md: string): string {
-  // Pull out fenced code blocks first to protect them from other transforms
-  const blocks: string[] = [];
-  let s = md.replace(/```(\w*)\n?([\s\S]*?)```/g, (_m, lang: string, code: string) => {
-    const esc = code.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    const label = lang
-      ? `<span style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:rgba(0,0,0,0.4);margin-bottom:6px;display:block">${lang}</span>`
-      : '';
-    blocks.push(
-      `<pre style="background:rgba(0,0,0,0.05);border:1px solid rgba(0,0,0,0.08);border-radius:7px;padding:12px 14px;font-family:monospace;font-size:12px;line-height:1.6;overflow-x:auto;margin:8px 0;white-space:pre">${label}${esc}</pre>`,
-    );
-    return `\x00BLOCK${blocks.length - 1}\x00`;
-  });
-
-  s = s
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    // Blockquotes (must come before inline transforms)
-    .replace(
-      /^&gt; (.+)$/gm,
-      '<div style="border-left:3px solid #C84000;padding:4px 12px;color:rgba(0,0,0,0.55);font-style:italic;margin:4px 0">$1</div>',
-    )
-    // Headings
-    .replace(/^### (.+)$/gm, '<strong style="font-size:1em">$1</strong>')
-    .replace(/^## (.+)$/gm, '<strong style="font-size:1.1em">$1</strong>')
-    .replace(/^# (.+)$/gm, '<strong style="font-size:1.2em">$1</strong>')
-    // Bold + italic (order matters)
-    .replace(/\*\*\*(.+?)\*\*\*/g, '<strong><em>$1</em></strong>')
-    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-    .replace(/\*(.+?)\*/g, '<em>$1</em>')
-    // Strikethrough
-    .replace(/~~(.+?)~~/g, '<span style="text-decoration:line-through;opacity:0.6">$1</span>')
-    // Inline code (single backtick, not touching triple-backtick placeholders)
-    .replace(
-      /`([^`]+)`/g,
-      '<code style="background:rgba(0,0,0,0.06);padding:1px 5px;border-radius:3px;font-size:0.88em;font-family:monospace">$1</code>',
-    )
-    // Links
-    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="#" style="color:#C84000;text-decoration:underline">$1</a>')
-    // Bullet lists
-    .replace(/^[-*] (.+)$/gm, '<div style="padding-left:4px">&bull;&nbsp;$1</div>')
-    // Numbered lists
-    .replace(/^\d+\. (.+)$/gm, '<div style="padding-left:4px">$1</div>')
-    // Paragraphs
-    .replace(/\n\n/g, '<br><br>')
-    .replace(/\n/g, '<br>');
-
-  // Restore code blocks
-  return s.replace(/\x00BLOCK(\d+)\x00/g, (_m, i: string) => blocks[parseInt(i)] ?? '');
-}
 
 function levenshtein(a: string, b: string): number {
   const m = a.length,
@@ -178,13 +106,7 @@ export default function NewAnnouncementPage() {
   const [conflict, setConflict] = useState<SendConflict | null>(null);
   const [currentUserId, setCurrentUserId] = useState('');
   const [showCostModal, setShowCostModal] = useState(false);
-  const [pastedHadFormatting, setPastedHadFormatting] = useState(false);
-  const [attachments, setAttachments] = useState<Array<{ name: string; size: number; type: string; url: string }>>([]);
-  const [uploadingFiles, setUploadingFiles] = useState(false);
-  const [uploadError, setUploadError] = useState('');
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const [rawPastedText, setRawPastedText] = useState('');
+  const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [duplicateWarning, setDuplicateWarning] = useState<{ hoursAgo: number } | null>(null);
   const [autoSaveStatus, setAutoSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
   const lastSavedSourceRef = useRef('');
@@ -205,9 +127,6 @@ export default function NewAnnouncementPage() {
   const [channelsElsewhere, setChannelsElsewhere] = useState(false);
   const [aiPanelOpen, setAiPanelOpen] = useState(false);
   const [previewWidth, setPreviewWidth] = useState(340);
-  const isDraggingRef = useRef(false);
-  const dragStartXRef = useRef(0);
-  const dragStartWidthRef = useRef(340);
   const [aiMode, setAiMode] = useState<'draft' | 'improve'>('draft');
   const [aiBrief, setAiBrief] = useState('');
   const [aiLoading, setAiLoading] = useState(false);
@@ -218,7 +137,6 @@ export default function NewAnnouncementPage() {
   const [emailDomainOverride, setEmailDomainOverride] = useState(false);
   const [orgDomains, setOrgDomains] = useState<EmailDomain[]>([]);
   const [emailFromPrefix, setEmailFromPrefix] = useState('');
-  const [cursorPos, setCursorPos] = useState(0);
   const [textareaFocused, setTextareaFocused] = useState(false);
   const [confettiParticles, setConfettiParticles] = useState<
     Array<{ id: number; x: number; color: string; delay: number; dur: number; size: number; shape: string }>
@@ -360,31 +278,6 @@ export default function NewAnnouncementPage() {
       if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
     };
   }, [autoSaveStatus]);
-
-  // ── Markdown toolbar helpers ──
-  function wrap(before: string, after = before) {
-    const el = textareaRef.current;
-    if (!el) return;
-    const s = el.selectionStart,
-      e = el.selectionEnd;
-    const sel = source.slice(s, e) || 'text';
-    setSource(source.slice(0, s) + before + sel + after + source.slice(e));
-    setTimeout(() => {
-      el.focus();
-      el.setSelectionRange(s + before.length, s + before.length + sel.length);
-    }, 0);
-  }
-  function linePrefix(prefix: string) {
-    const el = textareaRef.current;
-    if (!el) return;
-    const pos = el.selectionStart;
-    const ls = source.lastIndexOf('\n', pos - 1) + 1;
-    setSource(source.slice(0, ls) + prefix + source.slice(ls));
-    setTimeout(() => {
-      el.focus();
-      el.setSelectionRange(ls + prefix.length, ls + prefix.length);
-    }, 0);
-  }
 
   async function handleFormat() {
     if (!title.trim() || !source.trim() || !spaceId) return;
@@ -557,37 +450,12 @@ export default function NewAnnouncementPage() {
 
   const stageIdx = STEPS.findIndex((s) => s.key === stage);
   const len = source.length;
-  const warnings = source.length > 0 ? getPlatformWarnings(source) : [];
   const noChannel = spaceHasChannel === false;
   const sendToReady = sendTo.mode === 'all' || sendTo.audienceIds.length + sendTo.channelIds.length > 0;
   const canFormat =
     !loading && !noChannel && sendToReady && title.trim().length > 0 && source.trim().length > 0 && spaceId.length > 0;
 
-  const tightestLimit =
-    connectedPlatforms
-      .map((p) => CHAR_LIMITS[p])
-      .filter((l): l is number => l !== null && l !== undefined)
-      .sort((a, b) => a - b)[0] ?? null;
-
-  const counterColor = tightestLimit
-    ? len > tightestLimit
-      ? '#DC2626'
-      : len > tightestLimit * 0.8
-        ? '#D97706'
-        : 'var(--color-text-muted)'
-    : 'var(--color-text-muted)';
-
   const previewPlatforms = connectedPlatforms.length > 0 ? connectedPlatforms : DEFAULT_PREVIEW_PLATFORMS;
-
-  function isInsideMarker(text: string, pos: number, marker: string): boolean {
-    const esc = marker.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const count = (text.slice(0, pos).match(new RegExp(esc, 'g')) ?? []).length;
-    return count % 2 === 1;
-  }
-  const fmtBold = isInsideMarker(source, cursorPos, '**');
-  const fmtItalic = !fmtBold && isInsideMarker(source, cursorPos, '*');
-  const fmtCode = isInsideMarker(source, cursorPos, '`');
-  const fmtStrike = isInsideMarker(source, cursorPos, '~~');
 
   function spawnConfetti() {
     const colors = ['#C84000', '#F59E0B', '#10B981', '#3B82F6', '#8B5CF6', '#EC4899', '#F97316'];
@@ -602,74 +470,6 @@ export default function NewAnnouncementPage() {
     }));
     setConfettiParticles(particles);
     setTimeout(() => setConfettiParticles([]), 2500);
-  }
-
-  function Ring({ pct, color, size = 30 }: { pct: number; color: string; size?: number }) {
-    const r = (size - 5) / 2;
-    const circ = 2 * Math.PI * r;
-    return (
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ flexShrink: 0 }}>
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--color-border)" strokeWidth="3.5" />
-        <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={r}
-          fill="none"
-          stroke={color}
-          strokeWidth="3.5"
-          strokeDasharray={`${circ * Math.min(pct, 1)} ${circ}`}
-          strokeLinecap="round"
-          transform={`rotate(-90 ${size / 2} ${size / 2})`}
-          style={{ transition: 'stroke-dasharray 150ms ease, stroke 150ms ease' }}
-        />
-      </svg>
-    );
-  }
-
-  function ToolBtn({
-    title: t,
-    onClick,
-    children,
-    active,
-  }: {
-    title: string;
-    onClick: () => void;
-    children: React.ReactNode;
-    active?: boolean;
-  }) {
-    return (
-      <button
-        type="button"
-        title={t}
-        onClick={onClick}
-        style={{
-          padding: '4px 8px',
-          borderRadius: 5,
-          border: `1px solid ${active ? 'rgba(200,64,0,0.25)' : 'transparent'}`,
-          background: active ? 'rgba(200,64,0,0.08)' : 'none',
-          cursor: 'pointer',
-          color: active ? '#C84000' : 'var(--color-text-secondary)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          transition: 'all 100ms',
-        }}
-        onMouseEnter={(e) => {
-          if (!active) {
-            e.currentTarget.style.background = 'var(--color-surface-subtle)';
-            e.currentTarget.style.borderColor = 'var(--color-border)';
-          }
-        }}
-        onMouseLeave={(e) => {
-          if (!active) {
-            e.currentTarget.style.background = 'none';
-            e.currentTarget.style.borderColor = 'transparent';
-          }
-        }}
-      >
-        {children}
-      </button>
-    );
   }
 
   const activeText = variants.find((v) => v.platform === activeVariant)?.payload.text ?? '';
@@ -1187,251 +987,42 @@ export default function NewAnnouncementPage() {
                 );
               })()}
 
-            {/* Message editor */}
-            <div style={{ marginBottom: 20 }}>
-              <label
-                style={{
-                  display: 'block',
-                  fontSize: 11,
-                  fontWeight: 700,
-                  letterSpacing: '0.07em',
-                  textTransform: 'uppercase',
-                  color: 'var(--color-text-secondary)',
-                  marginBottom: 6,
-                }}
-              >
-                Message
-              </label>
-
-              {/* Editor chrome wrapper */}
-              <div
-                style={{
-                  border: '1.5px solid var(--color-border)',
-                  borderRadius: 9,
-                  background: 'var(--color-surface)',
-                  overflow: 'hidden',
-                  transition: 'border-color 150ms',
-                }}
-                onFocusCapture={(e) => {
-                  if (e.target !== e.currentTarget) (e.currentTarget as HTMLDivElement).style.borderColor = '#C84000';
-                }}
-                onBlurCapture={(e) => {
-                  (e.currentTarget as HTMLDivElement).style.borderColor = 'var(--color-border)';
-                }}
-              >
-                {/* Toolbar row */}
-                <div
+            <MessageEditor
+              source={source}
+              setSource={setSource}
+              platforms={connectedPlatforms}
+              onFocusChange={setTextareaFocused}
+              aiButton={
+                <button
+                  type="button"
+                  className={!source.trim() && !aiPanelOpen ? 'ai-btn-pulse' : undefined}
+                  onClick={() => {
+                    setAiPanelOpen((p) => !p);
+                    setAiSuggestion('');
+                    setAiError('');
+                    setAiMode(source.trim() ? 'improve' : 'draft');
+                  }}
                   style={{
                     display: 'flex',
                     alignItems: 'center',
-                    gap: 1,
-                    flexWrap: 'wrap',
-                    padding: '6px 10px',
-                    borderBottom: '1px solid var(--color-border)',
-                    background: 'var(--color-bg)',
+                    gap: 5,
+                    fontSize: 12,
+                    padding: '4px 10px',
+                    borderRadius: 6,
+                    background: aiPanelOpen ? '#C84000' : 'rgba(200,64,0,0.08)',
+                    border: '1px solid rgba(200,64,0,0.2)',
+                    color: aiPanelOpen ? '#fff' : '#C84000',
+                    cursor: 'pointer',
+                    fontWeight: 600,
+                    whiteSpace: 'nowrap',
+                    transition: 'background 0.15s, color 0.15s',
                   }}
                 >
-                  <ToolBtn title="Bold" onClick={() => wrap('**', '**')} active={fmtBold}>
-                    <span style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 14, lineHeight: 1 }}>
-                      B
-                    </span>
-                  </ToolBtn>
-                  <ToolBtn title="Italic" onClick={() => wrap('*', '*')} active={fmtItalic}>
-                    <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: 14, lineHeight: 1 }}>
-                      I
-                    </span>
-                  </ToolBtn>
-                  <ToolBtn title="Inline code" onClick={() => wrap('`', '`')} active={fmtCode}>
-                    <span style={{ fontFamily: 'monospace', fontSize: 12 }}>{`<>`}</span>
-                  </ToolBtn>
-                  <ToolBtn title="Link" onClick={() => wrap('[', '](url)')}>
-                    <svg
-                      width="14"
-                      height="14"
-                      viewBox="0 0 14 14"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.8"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <path d="M5.5 8.5a3.5 3.5 0 005 0l1.5-1.5a3.5 3.5 0 00-5-5L5.5 3.5" />
-                      <path d="M8.5 5.5a3.5 3.5 0 00-5 0L2 7a3.5 3.5 0 005 5l1.5-1.5" />
-                    </svg>
-                  </ToolBtn>
-
-                  <div
-                    style={{ width: 1, height: 16, background: 'var(--color-border)', margin: '0 3px', flexShrink: 0 }}
-                  />
-
-                  <ToolBtn title="Bullet list" onClick={() => linePrefix('- ')}>
-                    <svg
-                      width="14"
-                      height="14"
-                      viewBox="0 0 14 14"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.7"
-                      strokeLinecap="round"
-                    >
-                      <circle cx="2" cy="4" r="1" fill="currentColor" stroke="none" />
-                      <path d="M5 4h7" />
-                      <circle cx="2" cy="8" r="1" fill="currentColor" stroke="none" />
-                      <path d="M5 8h7" />
-                      <circle cx="2" cy="12" r="1" fill="currentColor" stroke="none" />
-                      <path d="M5 12h5" />
-                    </svg>
-                  </ToolBtn>
-                  <ToolBtn title="Numbered list" onClick={() => linePrefix('1. ')}>
-                    <svg
-                      width="14"
-                      height="14"
-                      viewBox="0 0 14 14"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                      strokeLinecap="round"
-                    >
-                      <text x="1" y="6" fontSize="5" fontWeight="bold" fill="currentColor" stroke="none">
-                        1.
-                      </text>
-                      <text x="1" y="11" fontSize="5" fontWeight="bold" fill="currentColor" stroke="none">
-                        2.
-                      </text>
-                      <path d="M7 4h5" strokeWidth="1.7" />
-                      <path d="M7 9h5" strokeWidth="1.7" />
-                    </svg>
-                  </ToolBtn>
-                  <ToolBtn title="Heading" onClick={() => linePrefix('## ')}>
-                    <span style={{ fontSize: 12, fontWeight: 800, letterSpacing: '-0.04em', lineHeight: 1 }}>H</span>
-                  </ToolBtn>
-
-                  <div
-                    style={{ width: 1, height: 16, background: 'var(--color-border)', margin: '0 3px', flexShrink: 0 }}
-                  />
-
-                  <ToolBtn
-                    title="Code block"
-                    onClick={() => {
-                      const el = textareaRef.current;
-                      if (!el) return;
-                      const s = el.selectionStart,
-                        e = el.selectionEnd;
-                      const sel = source.slice(s, e);
-                      const block = sel ? `\`\`\`\n${sel}\n\`\`\`` : '```\ncode here\n```';
-                      const prefix = s > 0 && source[s - 1] !== '\n' ? '\n' : '';
-                      setSource(source.slice(0, s) + prefix + block + source.slice(e));
-                      setTimeout(() => {
-                        el.focus();
-                        el.setSelectionRange(
-                          s + prefix.length + 4,
-                          s + prefix.length + 4 + (sel || 'code here').length,
-                        );
-                      }, 0);
-                    }}
-                  >
-                    <svg
-                      width="14"
-                      height="14"
-                      viewBox="0 0 14 14"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.8"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <path d="M4.5 4L1.5 7l3 3" />
-                      <path d="M9.5 4l3 3-3 3" />
-                      <path d="M8 2l-2 10" strokeWidth="1.4" />
-                    </svg>
-                  </ToolBtn>
-                  <ToolBtn title="Blockquote" onClick={() => linePrefix('> ')}>
-                    <svg
-                      width="14"
-                      height="14"
-                      viewBox="0 0 14 14"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.8"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <path d="M2 3h10" />
-                      <path d="M2 7h8" />
-                      <path d="M2 11h6" />
-                      <path d="M0.5 4v6" strokeWidth="2.5" strokeLinecap="round" />
-                    </svg>
-                  </ToolBtn>
-                  <ToolBtn title="Strikethrough" onClick={() => wrap('~~', '~~')} active={fmtStrike}>
-                    <span style={{ fontSize: 13, textDecoration: 'line-through', lineHeight: 1, fontWeight: 500 }}>
-                      S
-                    </span>
-                  </ToolBtn>
-
-                  {/* Paste-and-clean */}
-                  {pastedHadFormatting && rawPastedText && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const cleaned = rawPastedText
-                          .replace(/<[^>]*>/g, '')
-                          .replace(/\r\n/g, '\n')
-                          .replace(/\r/g, '\n')
-                          .replace(/[ \t]+$/gm, '')
-                          .replace(/\n{3,}/g, '\n\n')
-                          .trim();
-                        setSource(cleaned);
-                        setPastedHadFormatting(false);
-                      }}
-                      style={{
-                        fontSize: 11,
-                        padding: '3px 10px',
-                        borderRadius: 5,
-                        background: 'rgba(59,130,246,0.1)',
-                        border: '1px solid rgba(59,130,246,0.25)',
-                        color: '#2563EB',
-                        cursor: 'pointer',
-                        fontWeight: 500,
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
-                      Clean paste ✦
-                    </button>
-                  )}
-
-                  {/* AI Assist button — right side */}
-                  <div style={{ flex: 1 }} />
-                  <button
-                    type="button"
-                    className={!source.trim() && !aiPanelOpen ? 'ai-btn-pulse' : undefined}
-                    onClick={() => {
-                      setAiPanelOpen((p) => !p);
-                      setAiSuggestion('');
-                      setAiError('');
-                      setAiMode(source.trim() ? 'improve' : 'draft');
-                    }}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 5,
-                      fontSize: 12,
-                      padding: '4px 10px',
-                      borderRadius: 6,
-                      background: aiPanelOpen ? '#C84000' : 'rgba(200,64,0,0.08)',
-                      border: '1px solid rgba(200,64,0,0.2)',
-                      color: aiPanelOpen ? '#fff' : '#C84000',
-                      cursor: 'pointer',
-                      fontWeight: 600,
-                      whiteSpace: 'nowrap',
-                      transition: 'background 0.15s, color 0.15s',
-                    }}
-                  >
-                    <span style={{ fontSize: 13 }}>✦</span> AI Write
-                  </button>
-                </div>
-
-                {/* AI Assist panel */}
-                {aiPanelOpen && (
+                  <span style={{ fontSize: 13 }}>✦</span> AI Write
+                </button>
+              }
+              aiPanel={
+                aiPanelOpen && (
                   <div
                     style={{
                       padding: '14px 16px',
@@ -1652,234 +1243,11 @@ export default function NewAnnouncementPage() {
                       </div>
                     )}
                   </div>
-                )}
-
-                {/* Textarea */}
-                <textarea
-                  ref={textareaRef}
-                  rows={18}
-                  value={source}
-                  onChange={(e) => setSource(e.target.value)}
-                  onPaste={(e) => {
-                    const html = e.clipboardData.getData('text/html');
-                    const text = e.clipboardData.getData('text/plain');
-                    if (html && html !== text && text.length >= 100) {
-                      setRawPastedText(text);
-                      setPastedHadFormatting(true);
-                    } else {
-                      setPastedHadFormatting(false);
-                    }
-                  }}
-                  onFocus={() => setTextareaFocused(true)}
-                  onBlur={() => setTextareaFocused(false)}
-                  onKeyUp={(e) => setCursorPos(e.currentTarget.selectionStart)}
-                  onMouseUp={(e) => setCursorPos(e.currentTarget.selectionStart)}
-                  onClick={(e) => setCursorPos(e.currentTarget.selectionStart)}
-                  placeholder={
-                    'Write your message in Markdown.\n\nChannelOps formats it for each platform for you: Slack, Telegram, WhatsApp and more.'
-                  }
-                  style={{
-                    width: '100%',
-                    padding: '16px 18px',
-                    boxSizing: 'border-box',
-                    border: 'none',
-                    outline: 'none',
-                    resize: 'vertical',
-                    fontSize: 14,
-                    lineHeight: 1.75,
-                    fontFamily: '"JetBrains Mono", "Fira Code", "Cascadia Code", ui-monospace, monospace',
-                    color: 'var(--color-text)',
-                    background: 'var(--color-surface)',
-                    minHeight: 340,
-                  }}
-                />
-              </div>
-
-              {/* Platform warnings */}
-              {warnings.length > 0 && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 8 }}>
-                  {warnings.map((w) => (
-                    <div
-                      key={w}
-                      style={{
-                        fontSize: 11,
-                        color: '#92400E',
-                        background: 'rgba(251,191,36,0.08)',
-                        border: '1px solid rgba(251,191,36,0.25)',
-                        borderRadius: 6,
-                        padding: '5px 12px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 6,
-                      }}
-                    >
-                      <span>⚠</span>
-                      {w}
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {/* Character counter */}
-              {len > 0 && (
-                <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 4 }}>
-                  <span
-                    style={{
-                      fontSize: 11,
-                      color: counterColor,
-                      fontVariantNumeric: 'tabular-nums',
-                      transition: 'color 150ms',
-                    }}
-                  >
-                    {len.toLocaleString()} chars{tightestLimit ? ` / ${tightestLimit.toLocaleString()} limit` : ''}
-                    {tightestLimit && len > tightestLimit ? ' — over limit' : ''}
-                  </span>
-                </div>
-              )}
-            </div>
-
-            {/* Attachments */}
-            <div style={{ marginBottom: 32 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-                <span
-                  style={{
-                    fontSize: 11,
-                    fontWeight: 700,
-                    letterSpacing: '0.07em',
-                    textTransform: 'uppercase',
-                    color: 'var(--color-text-secondary)',
-                  }}
-                >
-                  Attachments
-                </span>
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={uploadingFiles || attachments.length >= 5}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 5,
-                    padding: '4px 10px',
-                    fontSize: 12,
-                    fontWeight: 500,
-                    border: '1px solid var(--color-border)',
-                    borderRadius: 6,
-                    background: 'transparent',
-                    cursor: uploadingFiles || attachments.length >= 5 ? 'not-allowed' : 'pointer',
-                    color: 'var(--color-text-secondary)',
-                    opacity: uploadingFiles || attachments.length >= 5 ? 0.5 : 1,
-                  }}
-                >
-                  <svg
-                    width="12"
-                    height="12"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48" />
-                  </svg>
-                  {uploadingFiles ? 'Uploading…' : 'Attach file'}
-                </button>
-                {attachments.length >= 5 && (
-                  <span style={{ fontSize: 11, color: 'var(--color-text-muted)' }}>Max 5</span>
-                )}
-              </div>
-              <input
-                ref={fileInputRef}
-                type="file"
-                multiple
-                accept="image/*,.pdf,.docx,.xlsx,.txt"
-                style={{ display: 'none' }}
-                onChange={async (e) => {
-                  const files = Array.from(e.target.files ?? []);
-                  if (!files.length) return;
-                  setUploadingFiles(true);
-                  setUploadError('');
-                  const BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
-                  for (const file of files) {
-                    if (attachments.length >= 5) break;
-                    if (file.size > 25 * 1024 * 1024) {
-                      setUploadError(`${file.name} exceeds 25 MB`);
-                      continue;
-                    }
-                    const form = new FormData();
-                    form.append('file', file);
-                    try {
-                      const res = await fetch(`${BASE}/api/attachments/upload`, {
-                        method: 'POST',
-                        credentials: 'include',
-                        body: form,
-                      });
-                      if (!res.ok) {
-                        const d = (await res.json().catch(() => ({ error: 'Upload failed' }))) as { error?: string };
-                        setUploadError(d.error ?? `Failed to upload ${file.name}`);
-                        continue;
-                      }
-                      const d = (await res.json()) as { url: string; name: string; size: number; type: string };
-                      setAttachments((prev) => [...prev, { url: d.url, name: d.name, size: d.size, type: d.type }]);
-                    } catch {
-                      setUploadError(`Failed to upload ${file.name} — check your connection`);
-                    }
-                  }
-                  setUploadingFiles(false);
-                  if (e.target) e.target.value = '';
-                }}
-              />
-              {uploadError && (
-                <div style={{ fontSize: 12, color: 'var(--color-error)', marginBottom: 6 }}>{uploadError}</div>
-              )}
-              {attachments.length > 0 ? (
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                  {attachments.map((a, i) => (
-                    <div
-                      key={i}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 6,
-                        padding: '5px 10px',
-                        border: '1px solid var(--color-border)',
-                        borderRadius: 7,
-                        fontSize: 12,
-                        background: 'var(--color-bg)',
-                      }}
-                    >
-                      <span>{a.type.startsWith('image/') ? '🖼' : '📄'}</span>
-                      <span style={{ color: 'var(--color-text)' }}>{a.name}</span>
-                      <span style={{ color: 'var(--color-text-muted)' }}>
-                        {a.size < 1048576 ? `${(a.size / 1024).toFixed(0)}KB` : `${(a.size / 1048576).toFixed(1)}MB`}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setAttachments((prev) => prev.filter((_, j) => j !== i))}
-                        style={{
-                          background: 'none',
-                          border: 'none',
-                          cursor: 'pointer',
-                          color: 'var(--color-text-muted)',
-                          fontSize: 16,
-                          padding: '0 2px',
-                          lineHeight: 1,
-                        }}
-                      >
-                        ×
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                !uploadingFiles && (
-                  <p style={{ fontSize: 12, color: 'var(--color-text-muted)', margin: 0 }}>
-                    PNG, JPG, GIF, PDF, DOCX, XLSX · Max 25 MB · Up to 5 files
-                  </p>
                 )
-              )}
-            </div>
+              }
+            />
+
+            <AttachmentsField value={attachments} onChange={setAttachments} />
 
             {error && (
               <div
@@ -1967,342 +1335,15 @@ export default function NewAnnouncementPage() {
             </button>
           </div>
 
-          {/* Drag handle */}
-          <div
-            style={{
-              width: 12,
-              flexShrink: 0,
-              cursor: 'col-resize',
-              position: 'sticky',
-              top: 52,
-              height: 'calc(100vh - 52px)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              background: 'transparent',
-              transition: 'background 0.15s',
-              zIndex: 10,
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.background = 'rgba(200,64,0,0.06)';
-            }}
-            onMouseLeave={(e) => {
-              if (!isDraggingRef.current) e.currentTarget.style.background = 'transparent';
-            }}
-            onMouseDown={(e) => {
-              e.preventDefault();
-              isDraggingRef.current = true;
-              dragStartXRef.current = e.clientX;
-              dragStartWidthRef.current = previewWidth;
-              document.body.style.cursor = 'col-resize';
-              document.body.style.userSelect = 'none';
-
-              const onMove = (ev: MouseEvent) => {
-                if (!isDraggingRef.current) return;
-                const delta = dragStartXRef.current - ev.clientX;
-                const next = Math.min(700, Math.max(220, dragStartWidthRef.current + delta));
-                setPreviewWidth(next);
-              };
-              const onUp = () => {
-                isDraggingRef.current = false;
-                document.body.style.cursor = '';
-                document.body.style.userSelect = '';
-                document.removeEventListener('mousemove', onMove);
-                document.removeEventListener('mouseup', onUp);
-              };
-              document.addEventListener('mousemove', onMove);
-              document.addEventListener('mouseup', onUp);
-            }}
-          >
-            {/* Grip indicator — 1px line with dots */}
-            <div
-              style={{
-                position: 'relative',
-                width: 1,
-                height: '100%',
-                background: 'var(--color-border)',
-                pointerEvents: 'none',
-              }}
-            >
-              <div
-                style={{
-                  position: 'absolute',
-                  top: '50%',
-                  left: '50%',
-                  transform: 'translate(-50%,-50%)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 3,
-                }}
-              >
-                {[0, 1, 2, 3].map((i) => (
-                  <div
-                    key={i}
-                    style={{
-                      width: 3,
-                      height: 3,
-                      borderRadius: '50%',
-                      background: 'var(--color-text-secondary)',
-                      opacity: 0.4,
-                    }}
-                  />
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* Right: live preview panel */}
-          <div
-            style={{
-              width: previewWidth,
-              flexShrink: 0,
-              position: 'sticky',
-              top: 52,
-              height: 'calc(100vh - 52px)',
-              overflowY: 'auto',
-              background: 'var(--color-bg)',
-              display: 'flex',
-              flexDirection: 'column',
-            }}
-          >
-            {/* Panel header */}
-            <div style={{ padding: '20px 20px 14px', borderBottom: '1px solid var(--color-border)', flexShrink: 0 }}>
-              <p
-                style={{
-                  margin: '0 0 10px',
-                  fontSize: 11,
-                  fontWeight: 700,
-                  letterSpacing: '0.07em',
-                  textTransform: 'uppercase',
-                  color: 'var(--color-text-secondary)',
-                }}
-              >
-                Live preview
-              </p>
-              {channelsLoading ? (
-                <div style={{ height: 28, display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <span
-                    style={{
-                      width: 12,
-                      height: 12,
-                      borderRadius: '50%',
-                      border: '2px solid var(--color-border)',
-                      borderTopColor: '#C84000',
-                      display: 'inline-block',
-                      animation: 'spin 0.7s linear infinite',
-                    }}
-                  />
-                  <span style={{ fontSize: 11, color: 'var(--color-text-muted)' }}>Loading channels…</span>
-                </div>
-              ) : (
-                <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                  {previewPlatforms.map((p) => (
-                    <button
-                      key={p}
-                      type="button"
-                      onClick={() => setPreviewPlatform(p)}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 5,
-                        padding: '4px 9px',
-                        borderRadius: 5,
-                        fontSize: 11,
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                        border: 'none',
-                        transition: 'all 100ms',
-                        background: previewPlatform === p ? '#C84000' : 'var(--color-surface)',
-                        color: previewPlatform === p ? '#fff' : 'var(--color-text-secondary)',
-                      }}
-                    >
-                      <span
-                        style={{
-                          width: 5,
-                          height: 5,
-                          borderRadius: '50%',
-                          background:
-                            previewPlatform === p ? 'rgba(255,255,255,0.7)' : (PLATFORM_COLORS[p] ?? '#6B7280'),
-                          flexShrink: 0,
-                        }}
-                      />
-                      {PLATFORM_LABELS[p] ?? p}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Preview content */}
-            <div style={{ flex: 1, padding: '16px 20px', overflowY: 'auto' }}>
-              {source.trim() ? (
-                <div
-                  style={{
-                    background: 'var(--color-surface)',
-                    border: '1px solid var(--color-border)',
-                    borderRadius: 10,
-                    overflow: 'hidden',
-                  }}
-                >
-                  <div
-                    style={{
-                      padding: '10px 14px',
-                      borderBottom: '1px solid var(--color-border)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      background: 'var(--color-bg)',
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <span
-                        style={{
-                          width: 7,
-                          height: 7,
-                          borderRadius: '50%',
-                          background: PLATFORM_COLORS[previewPlatform] ?? '#6B7280',
-                          flexShrink: 0,
-                        }}
-                      />
-                      <span
-                        style={{
-                          fontSize: 10,
-                          fontWeight: 700,
-                          textTransform: 'uppercase',
-                          letterSpacing: '0.07em',
-                          color: 'var(--color-text-secondary)',
-                        }}
-                      >
-                        {PLATFORM_LABELS[previewPlatform] ?? previewPlatform}
-                      </span>
-                    </div>
-                    {CHAR_LIMITS[previewPlatform] !== null && CHAR_LIMITS[previewPlatform] !== undefined && (
-                      <span
-                        style={{
-                          fontSize: 10,
-                          padding: '1px 7px',
-                          borderRadius: 4,
-                          fontWeight: 600,
-                          background:
-                            len > (CHAR_LIMITS[previewPlatform] ?? 0)
-                              ? 'rgba(220,38,38,0.1)'
-                              : len > (CHAR_LIMITS[previewPlatform] ?? 0) * 0.8
-                                ? 'rgba(217,119,6,0.1)'
-                                : 'var(--color-surface-subtle)',
-                          color:
-                            len > (CHAR_LIMITS[previewPlatform] ?? 0)
-                              ? '#DC2626'
-                              : len > (CHAR_LIMITS[previewPlatform] ?? 0) * 0.8
-                                ? '#D97706'
-                                : 'var(--color-text-disabled)',
-                          border: `1px solid ${len > (CHAR_LIMITS[previewPlatform] ?? 0) ? 'rgba(220,38,38,0.3)' : len > (CHAR_LIMITS[previewPlatform] ?? 0) * 0.8 ? 'rgba(217,119,6,0.3)' : 'var(--color-border)'}`,
-                        }}
-                      >
-                        {len}/{CHAR_LIMITS[previewPlatform]}
-                        {previewPlatform === 'sms' && len > 0 && ` · ${Math.ceil(len / 153)}pt`}
-                      </span>
-                    )}
-                  </div>
-                  <div
-                    style={{
-                      padding: '14px',
-                      fontSize: 13,
-                      lineHeight: 1.65,
-                      color: 'var(--color-text)',
-                      wordBreak: 'break-word',
-                    }}
-                    dangerouslySetInnerHTML={{ __html: renderMarkdownPreview(source) }}
-                  />
-                </div>
-              ) : (
-                <div
-                  style={{
-                    border: '1.5px dashed var(--color-border)',
-                    borderRadius: 10,
-                    padding: '40px 20px',
-                    textAlign: 'center',
-                    color: 'var(--color-text-muted)',
-                  }}
-                >
-                  <div style={{ fontSize: 28, marginBottom: 10, opacity: 0.3 }}>✉</div>
-                  <p style={{ fontSize: 12, margin: 0, lineHeight: 1.6 }}>
-                    Start typing to see a live preview on {PLATFORM_LABELS[previewPlatform] ?? previewPlatform}.
-                  </p>
-                </div>
-              )}
-            </div>
-
-            {/* Character limit bars */}
-            <div style={{ padding: '14px 20px 20px', borderTop: '1px solid var(--color-border)', flexShrink: 0 }}>
-              <p
-                style={{
-                  margin: '0 0 10px',
-                  fontSize: 11,
-                  fontWeight: 700,
-                  letterSpacing: '0.07em',
-                  textTransform: 'uppercase',
-                  color: 'var(--color-text-secondary)',
-                }}
-              >
-                Platform limits
-              </p>
-              {channelsLoading ? (
-                <div style={{ color: 'var(--color-text-muted)', fontSize: 12 }}>Loading…</div>
-              ) : previewPlatforms.filter((p) => CHAR_LIMITS[p] !== null && CHAR_LIMITS[p] !== undefined).length ===
-                0 ? (
-                <p style={{ fontSize: 11, color: 'var(--color-text-muted)', margin: 0, lineHeight: 1.5 }}>
-                  No character limits apply to your connected platforms (e.g. Email).
-                </p>
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
-                  {previewPlatforms
-                    .filter((p) => CHAR_LIMITS[p] !== null && CHAR_LIMITS[p] !== undefined)
-                    .map((p) => {
-                      const lim = CHAR_LIMITS[p] as number;
-                      const pct = Math.min(len / lim, 1);
-                      const over = len > lim;
-                      const near = len > lim * 0.8 && !over;
-                      const bar = over ? '#DC2626' : near ? '#D97706' : '#059669';
-                      const isSms = p === 'sms';
-                      return (
-                        <div key={p} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                          <Ring pct={pct} color={bar} />
-                          <div style={{ flex: 1, minWidth: 0 }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-                              <span style={{ fontSize: 11, color: 'var(--color-text-secondary)', fontWeight: 500 }}>
-                                {PLATFORM_LABELS[p] ?? p}
-                                {isSms && (
-                                  <span style={{ fontSize: 10, color: 'var(--color-text-muted)', marginLeft: 4 }}>
-                                    (per seg)
-                                  </span>
-                                )}
-                              </span>
-                              <span
-                                style={{
-                                  fontSize: 11,
-                                  color: over ? '#DC2626' : 'var(--color-text-muted)',
-                                  fontWeight: over ? 700 : 400,
-                                  whiteSpace: 'nowrap',
-                                }}
-                              >
-                                {len}/{lim}
-                                {isSms && len > 0 ? ` · ${Math.ceil(len / 153)}` : ''}
-                                {over ? ' ✗' : ''}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                </div>
-              )}
-              {previewPlatforms.includes('telegram') && (
-                <p style={{ fontSize: 11, color: 'var(--color-text-secondary)', margin: '10px 0 0', lineHeight: 1.5 }}>
-                  Telegram: a longer message is sent in several parts.
-                </p>
-              )}
-            </div>
-          </div>
+          <LivePreviewPanel
+            platforms={previewPlatforms}
+            platform={previewPlatform}
+            onPlatform={setPreviewPlatform}
+            loading={channelsLoading}
+            source={source}
+            width={previewWidth}
+            onWidth={setPreviewWidth}
+          />
         </div>
       )}
 
