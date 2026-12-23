@@ -1,6 +1,6 @@
 ---
 stage: intent
-status: draft
+status: accepted
 author: Claude (for the owner)
 created: 2026-12-23
 branch: feat/dev-162-partners-segments-clarity
@@ -51,3 +51,13 @@ What the code does today, so the questions are asked against facts:
 - Add partner has tags, and a partner added by hand can be found by that tag in a segment.
 - The owner can read the Partners, Segments and Channels pages and say what each is for and when it is used, with nothing promised that does not exist.
 - A new customer can create a test channel and knows what it will and will not receive.
+
+## Owner decisions
+
+Accepted on 2026-12-23 with my recommendation on every open question:
+
+1. Test channels: explain how to make one, what it receives and how to tell test from live, in place, with no new setting.
+2. Segments: say honestly what they do today and fix the wrong sentence; letting a send pick a segment becomes a backlog issue.
+3. Partners: stated as records you link channels to, share a portal link with, and group into segments; they do not receive messages directly.
+4. Tags on the form: free text separated by commas, with tags already in use offered as suggestions.
+5. Explanation: a short line under each page title plus a "What is this for?" that opens in place.
