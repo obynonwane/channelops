@@ -49,7 +49,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   getChannel.mockResolvedValue({ id: 'ch-1', orgId: 'org-1' });
   getSpace.mockResolvedValue({ id: SPACE, orgId: 'org-1' });
-  getPartner.mockResolvedValue({ id: PARTNER, orgId: 'org-1' });
+  getPartner.mockResolvedValue({ id: PARTNER, orgId: 'org-1', spaceId: SPACE });
   getChannelSpaceAssignment.mockResolvedValue(undefined);
   assignChannelToSpace.mockResolvedValue({ id: 'a-1' });
   createChannelSpaceAssignment.mockResolvedValue({ id: 'a-1' });
