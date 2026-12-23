@@ -6,6 +6,7 @@ import { saveDraft } from '../../../../lib/save-draft';
 import { useDraftToContinue, type LoadedDraft } from '../../../../lib/use-draft-to-continue';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
+import { TestSendError } from '../../../../components/TestSendError';
 import {
   announcements,
   announcementVersions,
@@ -1400,7 +1401,7 @@ export default function NewAnnouncementPage() {
                 marginBottom: 16,
               }}
             >
-              {error}
+              <TestSendError message={error} />
             </div>
           )}
 

@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: in-progress
+status: done
 spec: ./spec.md
 intent: ./intent.md
 author: Claude (for the owner)
@@ -64,3 +64,4 @@ Three pull requests. First the api: tags get limits and a suggestions read, a ch
 - PR 2: the partner page had no tags editor and nothing linked to it, so the tags field and "Link a channel" were unreachable. Added `PartnerTags`, `PartnerLinks` and `SpaceTagsField`, and the partner's name on the Partners page now links to its page; the partner page now sits in the standard page container.
 - PR 2: the segment preview reads the saved segment and a Tags rule "is exactly" matches the whole list, so the text says "Choose Edit on a segment, then Preview match count"; both quirks are backlog #548.
 - PR 2: the `partner-channels` test asserted the old empty-state sentence; changed in its own commit.
+- PR 3: the Live or Test label is a menu on the existing badge (`ChannelEnvControl`) and the column header reads "Live or test"; the refusal shows inside the menu. The composer link matches the message inside the api's wrapped text. `web/src/lib/test-channel.ts` holds the message text.
