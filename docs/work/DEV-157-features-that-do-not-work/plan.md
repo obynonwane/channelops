@@ -1,6 +1,6 @@
 ---
 stage: plan
-status: draft
+status: in-progress
 spec: ./spec.md
 intent: ./intent.md
 author: Claude (for the owner)
