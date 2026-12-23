@@ -98,6 +98,7 @@ export async function deleteCampaign(db: Db, orgId: string, id: string) {
  */
 export async function moveCampaignAnnouncement(
   db: Db,
+  orgId: string,
   campaignId: string,
   announcementId: string,
   sendOrder: number | undefined,
@@ -106,7 +107,7 @@ export async function moveCampaignAnnouncement(
     await tx
       .select({ id: announcements.id })
       .from(announcements)
-      .where(eq(announcements.id, announcementId))
+      .where(and(eq(announcements.id, announcementId), eq(announcements.orgId, orgId)))
       .for('update');
     await tx
       .delete(campaignAnnouncements)

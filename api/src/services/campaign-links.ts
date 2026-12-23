@@ -13,7 +13,12 @@ export async function checkCampaignFor(db: Db, orgId: string, spaceId: string, c
 }
 
 /** Puts the announcement in the campaign (moving it from another), or takes it out of any campaign when `campaignId` is null. */
-export async function setAnnouncementCampaign(db: Db, announcementId: string, campaignId: string | null) {
+export async function setAnnouncementCampaign(
+  db: Db,
+  orgId: string,
+  announcementId: string,
+  campaignId: string | null,
+) {
   if (campaignId === null) return clearCampaignAnnouncement(db, announcementId);
-  await moveCampaignAnnouncement(db, campaignId, announcementId, undefined);
+  await moveCampaignAnnouncement(db, orgId, campaignId, announcementId, undefined);
 }

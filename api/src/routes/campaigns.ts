@@ -161,7 +161,7 @@ campaignsRoute.post('/:id/announcements', zValidator('json', addAnnouncementSche
 
   if (ann.spaceId !== campaign.spaceId) return c.json({ error: CAMPAIGN_OTHER_SPACE }, 400);
 
-  const item = await moveCampaignAnnouncement(db, campaignId, announcementId, sendOrder);
+  const item = await moveCampaignAnnouncement(db, orgId, campaignId, announcementId, sendOrder);
   return c.json({ item }, 201);
 });
 

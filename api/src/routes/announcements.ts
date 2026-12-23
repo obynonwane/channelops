@@ -132,7 +132,7 @@ announcementsRoute.post('/', zValidator('json', createSchema), async (c) => {
       ...(emailDomainId && { emailDomainId }),
       ...(attachmentUrls && attachmentUrls.length > 0 && { attachmentUrls }),
     });
-    if (campaignId) await setAnnouncementCampaign(db, announcement.id, campaignId);
+    if (campaignId) await setAnnouncementCampaign(db, orgId, announcement.id, campaignId);
     await logActivity(db, {
       orgId,
       actorId: userId,
@@ -261,7 +261,7 @@ announcementsRoute.patch('/:id', zValidator('json', updateSchema), async (c) => 
   await recordMessageChange(db, { orgId, userId, announcement, ...body });
 
   const updated = await updateAnnouncement(db, id, orgId, draftChanges(body));
-  if (body.campaignId !== undefined) await setAnnouncementCampaign(db, id, body.campaignId);
+  if (body.campaignId !== undefined) await setAnnouncementCampaign(db, orgId, id, body.campaignId);
   await logActivity(db, {
     orgId,
     actorId: userId,
