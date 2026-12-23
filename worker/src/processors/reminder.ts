@@ -11,6 +11,7 @@
 
 import { eq, and, lt } from 'drizzle-orm';
 import { createDb, reminderConfigs, reminderTargets, channels, platformConnections } from '../db/index.js';
+import { reminderBranding } from '../lib/reminder-branding.js';
 import { sendSlackMessage } from '../senders/slack.js';
 import { sendTelegramMessage } from '../senders/telegram.js';
 import { orgIsReadOnly } from '../lib/read-only.js';
@@ -49,6 +50,7 @@ export async function processReminder(data: ReminderJob): Promise<void> {
   }
 
   const payload = { title: reminder.title, text: reminder.message };
+  const brandingFor = reminderBranding(db, reminder.orgId);
 
   for (const target of targets) {
     const ch = target.channel;
@@ -72,9 +74,9 @@ export async function processReminder(data: ReminderJob): Promise<void> {
 
     try {
       if (ch.platform === 'slack') {
-        await sendSlackMessage(encryptedToken ?? '', ch.externalId, payload);
+        await sendSlackMessage(encryptedToken ?? '', ch.externalId, payload, await brandingFor(ch.isShared));
       } else if (ch.platform === 'telegram') {
-        await sendTelegramMessage(encryptedToken, ch.externalId, payload);
+        await sendTelegramMessage(encryptedToken, ch.externalId, payload, await brandingFor(ch.isShared));
       } else if (ch.platform === 'discord') {
         await sendDiscordMessage(encryptedToken ?? '', ch.externalId, payload);
       } else {

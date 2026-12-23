@@ -46,6 +46,7 @@ vi.mock('../db/index.js', () => ({
       },
       announcements: { findFirst: async () => ({ id: 'a1', orgId: 'o1', title: 'T', source: 'S', requestAck: false }) },
       deliveryLog: { findMany: async () => [{ channelId: 'c1', messageId: '10', messageIds: ['10'] }] },
+      orgs: { findFirst: async () => ({ name: 'Acme', displayName: null, logoUrl: null }) },
       reminderConfigs: {
         findFirst: async () => ({
           id: 'r1',

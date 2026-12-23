@@ -32,3 +32,14 @@ created: 2026-12-23
 | 3 | The API's reminder email builds `/ack/` links from its own `APP_URL` default | Fixed: `ack-reminders.ts` uses `apiPublicUrl()` and trims a trailing slash |
 | 4 | Three existing worker tests pass only while `APP_URL` is unset | Fixed: each stubs `APP_URL` to empty |
 | 5 | The link panel loads for drafts, never refreshes, and hides a failed read | Partly fixed: shown only for sent messages. Accepted: no refresh and a quiet failure, since the panel is a summary and a reload updates it |
+
+## PR 3: Reminder name and logo (#525)
+
+`/code-review high 525`. 4 findings.
+
+| # | Finding | Disposition |
+|---|---|---|
+| 1 | A failed organisation read sat inside the per-channel `try`, so every Slack and Telegram send failed and was counted as a dead channel | Fixed: the read is in `lib/reminder-branding.ts`, once per run, and a failure logs and sends without a name. Tests for a failed and a missing organisation |
+| 2 | Reminders used the organisation name for every channel; announcements do that only for shared channels | Fixed: the organisation name is the fallback only for a shared channel |
+| 3 | Discord reminders carry no name or logo | Accepted: the Discord sender has no branding input and announcements pass none either; out of scope for this unit |
+| 4 | Tests missed the failing and missing read | Fixed |
