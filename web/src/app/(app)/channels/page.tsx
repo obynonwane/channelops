@@ -26,6 +26,7 @@ import { PLATFORM_COLORS, PLATFORM_LABELS } from '../../../lib/platform';
 import { PlatformWithWorkspace } from '../../../components/PlatformWithWorkspace';
 import { PageHeader } from '../../../components/PageHeader';
 import { ActiveSpaceLine } from '../../../components/ActiveSpaceLine';
+import { useCanRunActiveSpace } from '../../../lib/use-can-run-space';
 import { ChannelEnvControl } from '../../../components/ChannelEnvControl';
 import { WhatIsThis } from '../../../components/WhatIsThis';
 import { EmptyState } from '../../../components/EmptyState';
@@ -966,6 +967,7 @@ export default function ChannelsPage() {
   const [kitChannelId, setKitChannelId] = useState<string | null>(null);
   const [showAddContacts, setShowAddContacts] = useState(false);
   const { activeSpaceId: defaultSpaceId, showSpaces, joinedSpaces } = useSpace();
+  const canRun = useCanRunActiveSpace();
   const [reloadKey, setReloadKey] = useState(0);
   const [help, setHelp] = useState<{ platform: string; connectionIds: string[] } | null>(null);
   const [repliesBusy, setRepliesBusy] = useState<string | null>(null);
@@ -1298,7 +1300,7 @@ export default function ChannelsPage() {
                         <ChannelAudiences channelId={ch.id} audiences={ch.audiences ?? []} onChanged={reload} />
                       </td>
                       <td style={{ padding: '0 16px' }}>
-                        <ChannelEnvControl channelId={ch.id} env={ch.env} onChanged={reload} />
+                        <ChannelEnvControl channelId={ch.id} env={ch.env} canChange={canRun} onChanged={reload} />
                       </td>
                       <td style={{ padding: '0 16px' }}>
                         <ChannelStatus healthStatus={ch.healthStatus} disconnectedAt={ch.disconnectedAt} />

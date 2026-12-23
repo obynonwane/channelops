@@ -26,3 +26,15 @@ Verified each in code before fixing. Tests added for 1, 2, 3, 4, 5. `channels-ow
 | 8 | Custom fields tab used the first Space, not the partner's (existing) | Fixed with 1: the whole page uses the partner's Space |
 
 Verified each in code before fixing. One api line (`spaceId` in the partner read) with a test in `partner-tags`.
+
+## PR 3 (#550): web and PRD, `/code-review high`
+
+| # | Finding | Disposition |
+|---|---------|-------------|
+| 1 | The menu could be clipped by the table card when a Space has one or two channels | Fixed: the menu is fixed-positioned; checked in the browser with a single channel |
+| 2 | One click moved a live channel to Test with no confirmation | Fixed: a second step says "Real announcements, including scheduled ones, will no longer reach this channel." (the worker picks channels by Live or Test when it sends) |
+| 3 | No Escape or outside-click close, and an old error stayed after reopening | Fixed, with tests |
+| 4 | People who cannot change a channel (Viewer, Drafter) saw a control that could only fail | Fixed: they see the plain label |
+| 5 | The composer link depends on the api message text and had no test | Fixed: `TestSendError` with a test; the api keeps one message string, so a reword fails that test |
+
+Verified each in code before fixing. Tests added for 2 to 5.

@@ -1,31 +1,121 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { channels as channelsApi } from '../lib/api';
 
-type Env = 'live' | 'test';
+function useDismiss(open: boolean, root: RefObject<HTMLDivElement | null>, close: () => void) {
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (root.current && !root.current.contains(e.target as Node)) close();
+    };
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close();
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    window.addEventListener('scroll', close, true);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+      window.removeEventListener('scroll', close, true);
+    };
+  }, [open, root, close]);
+}
 
-/** The Live or Test badge of a channel. It opens a one-item menu that switches the channel. */
+const itemStyle = {
+  width: '100%',
+  textAlign: 'left' as const,
+  padding: '8px 10px',
+  fontSize: 13,
+  background: 'none',
+  border: 'none',
+  color: 'var(--color-text)',
+};
+
+function EnvMenu({
+  isTest,
+  at,
+  busy,
+  error,
+  onChange,
+}: {
+  isTest: boolean;
+  at: { top: number; left: number };
+  busy: boolean;
+  error: string;
+  onChange: () => void;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  const asking = !isTest && !confirming;
+  return (
+    <div
+      role="menu"
+      style={{
+        position: 'fixed',
+        zIndex: 50,
+        top: at.top,
+        left: at.left,
+        width: 240,
+        padding: 4,
+        borderRadius: 8,
+        background: 'var(--color-surface)',
+        border: '1px solid var(--color-border)',
+      }}
+    >
+      {!isTest && confirming && (
+        <p style={{ margin: 0, padding: '6px 10px', fontSize: 12, color: 'var(--color-text-secondary)' }}>
+          Real announcements, including scheduled ones, will no longer reach this channel.
+        </p>
+      )}
+      <button
+        type="button"
+        role="menuitem"
+        disabled={busy}
+        onClick={asking ? () => setConfirming(true) : onChange}
+        style={{ ...itemStyle, cursor: busy ? 'not-allowed' : 'pointer' }}
+      >
+        {busy
+          ? 'Saving…'
+          : asking
+            ? 'Make this a test channel'
+            : isTest
+              ? 'Make this a live channel'
+              : 'Yes, make it a test channel'}
+      </button>
+      {error && (
+        <div role="alert" style={{ padding: '4px 10px 6px', fontSize: 12, color: 'var(--color-error)' }}>
+          {error}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The Live or Test badge of a channel. People who can change it get a menu; others see the plain badge. */
 export function ChannelEnvControl({
   channelId,
   env,
+  canChange,
   onChanged,
 }: {
   channelId: string;
   env: string;
+  canChange: boolean;
   onChanged: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [at, setAt] = useState({ top: 0, left: 0 });
+  const root = useRef<HTMLDivElement>(null);
   const isTest = env === 'test';
-  const target: Env = isTest ? 'live' : 'test';
+  const badge = `badge ${isTest ? 'badge-test' : 'badge-live'}`;
+  useDismiss(open, root, () => setOpen(false));
 
   async function change() {
     setBusy(true);
     setError('');
     try {
-      await channelsApi.update(channelId, { env: target });
+      await channelsApi.update(channelId, { env: isTest ? 'live' : 'test' });
       setOpen(false);
       onChanged();
     } catch (err) {
@@ -35,61 +125,37 @@ export function ChannelEnvControl({
     }
   }
 
+  function toggle(button: HTMLButtonElement) {
+    const rect = button.getBoundingClientRect();
+    setAt({ top: rect.bottom + 4, left: rect.left });
+    setError('');
+    setOpen((v) => !v);
+  }
+
+  if (!canChange) {
+    return (
+      <span className={badge}>
+        <span className="badge-dot" />
+        {isTest ? 'Test' : 'Live'}
+      </span>
+    );
+  }
+
   return (
-    <div style={{ position: 'relative', display: 'inline-block' }}>
+    <div ref={root} style={{ display: 'inline-block' }}>
       <button
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`${isTest ? 'Test' : 'Live'} channel. Change`}
-        onClick={() => setOpen((v) => !v)}
-        className={`badge ${isTest ? 'badge-test' : 'badge-live'}`}
+        onClick={(e) => toggle(e.currentTarget)}
+        className={badge}
         style={{ cursor: 'pointer', border: 'none' }}
       >
         <span className="badge-dot" />
         {isTest ? 'Test' : 'Live'} ▾
       </button>
-      {open && (
-        <div
-          role="menu"
-          style={{
-            position: 'absolute',
-            zIndex: 10,
-            top: '100%',
-            left: 0,
-            marginTop: 4,
-            width: 220,
-            padding: 4,
-            borderRadius: 8,
-            background: 'var(--color-surface)',
-            border: '1px solid var(--color-border)',
-          }}
-        >
-          <button
-            type="button"
-            role="menuitem"
-            disabled={busy}
-            onClick={() => void change()}
-            style={{
-              width: '100%',
-              textAlign: 'left',
-              padding: '8px 10px',
-              fontSize: 13,
-              background: 'none',
-              border: 'none',
-              cursor: busy ? 'not-allowed' : 'pointer',
-              color: 'var(--color-text)',
-            }}
-          >
-            {busy ? 'Saving…' : isTest ? 'Make this a live channel' : 'Make this a test channel'}
-          </button>
-          {error && (
-            <div role="alert" style={{ padding: '4px 10px 6px', fontSize: 12, color: 'var(--color-error)' }}>
-              {error}
-            </div>
-          )}
-        </div>
-      )}
+      {open && <EnvMenu isTest={isTest} at={at} busy={busy} error={error} onChange={() => void change()} />}
     </div>
   );
 }

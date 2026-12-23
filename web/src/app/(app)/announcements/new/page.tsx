@@ -6,7 +6,7 @@ import { saveDraft } from '../../../../lib/save-draft';
 import { useDraftToContinue, type LoadedDraft } from '../../../../lib/use-draft-to-continue';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { NO_TEST_CHANNEL } from '../../../../lib/test-channel';
+import { TestSendError } from '../../../../components/TestSendError';
 import {
   announcements,
   announcementVersions,
@@ -1401,15 +1401,7 @@ export default function NewAnnouncementPage() {
                 marginBottom: 16,
               }}
             >
-              {error}
-              {error.includes(NO_TEST_CHANNEL) && (
-                <>
-                  {' '}
-                  <Link href="/channels" style={{ color: 'inherit', textDecoration: 'underline' }}>
-                    Go to Channels
-                  </Link>
-                </>
-              )}
+              <TestSendError message={error} />
             </div>
           )}
 
