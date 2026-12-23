@@ -752,7 +752,7 @@ function OnboardingChecklist() {
   const isAdmin = isAdminRole(checklistOrgRole);
   const steps = [
     ...(isAdmin ? [{ done: status.channelConnected, label: 'Connect a channel', href: '/settings/integrations' }] : []),
-    { done: status.testSent, label: 'Add a test channel', href: '/channels' },
+    { done: status.testSent, label: 'Make a test channel', href: '/channels' },
     ...(isAdmin ? [{ done: status.teammateInvited, label: 'Invite a teammate', href: '/settings/team' }] : []),
   ];
 

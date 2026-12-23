@@ -26,6 +26,8 @@ import { PLATFORM_COLORS, PLATFORM_LABELS } from '../../../lib/platform';
 import { PlatformWithWorkspace } from '../../../components/PlatformWithWorkspace';
 import { PageHeader } from '../../../components/PageHeader';
 import { ActiveSpaceLine } from '../../../components/ActiveSpaceLine';
+import { ChannelEnvControl } from '../../../components/ChannelEnvControl';
+import { WhatIsThis } from '../../../components/WhatIsThis';
 import { EmptyState } from '../../../components/EmptyState';
 import { PageContainer } from '../../../components/PageContainer';
 import { UnplacedChannels } from '../../../components/UnplacedChannels';
@@ -1048,6 +1050,18 @@ export default function ChannelsPage() {
           </div>
         }
       />
+      <WhatIsThis
+        line="A test channel only receives test sends, so you can check a message before it reaches partners. Live and test never mix."
+        label="What is a test channel?"
+      >
+        <p style={{ margin: '0 0 8px' }}>
+          To make one, open the Live or Test label on a channel below and choose &quot;Make this a test channel&quot;.
+        </p>
+        <p style={{ margin: '0 0 8px' }}>
+          &quot;Send test&quot; in the composer goes only to this Space&apos;s test channels.
+        </p>
+        <p style={{ margin: 0 }}>A test channel never receives a real send.</p>
+      </WhatIsThis>
 
       {/* Tabs */}
       <div style={{ display: 'flex', gap: 0, borderBottom: '1px solid var(--color-border)', marginBottom: 20 }}>
@@ -1241,13 +1255,20 @@ export default function ChannelsPage() {
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ borderBottom: '1px solid var(--color-border)' }}>
-                  {['Channel', 'Platform', 'Audiences', 'Type', 'Status', 'Score', 'See partner replies', ''].map(
-                    (h) => (
-                      <th key={h} style={TH}>
-                        {h}
-                      </th>
-                    ),
-                  )}
+                  {[
+                    'Channel',
+                    'Platform',
+                    'Audiences',
+                    'Live or test',
+                    'Status',
+                    'Score',
+                    'See partner replies',
+                    '',
+                  ].map((h) => (
+                    <th key={h} style={TH}>
+                      {h}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
@@ -1277,10 +1298,7 @@ export default function ChannelsPage() {
                         <ChannelAudiences channelId={ch.id} audiences={ch.audiences ?? []} onChanged={reload} />
                       </td>
                       <td style={{ padding: '0 16px' }}>
-                        <span className={`badge ${ch.env === 'test' ? 'badge-test' : 'badge-live'}`}>
-                          <span className="badge-dot" />
-                          {ch.env === 'test' ? 'Test' : 'Live'}
-                        </span>
+                        <ChannelEnvControl channelId={ch.id} env={ch.env} onChanged={reload} />
                       </td>
                       <td style={{ padding: '0 16px' }}>
                         <ChannelStatus healthStatus={ch.healthStatus} disconnectedAt={ch.disconnectedAt} />

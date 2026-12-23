@@ -3203,6 +3203,16 @@ This explanation appears once. It does not appear again. The "test vs live"
 distinction is explained without the words "environment," "staging," or
 "production" — all of which mean nothing to a non-technical user.
 
+**Making a test channel (DEV-162).** A channel is Live unless someone makes it a test channel. On the Channels page,
+the Live or Test label of each channel opens a menu: "Make this a test channel" or "Make this a live channel". Under the
+page title: "A test channel only receives test sends, so you can check a message before it reaches partners. Live and
+test never mix." "What is a test channel?" explains how to make one, that "Send test" in the composer goes only to the
+Space's test channels, and that a test channel never receives a real send. With no test channel in the Space, "Send test"
+says "Make one of your channels a test channel first." with a link to Channels. The setup checklist step is "Make a test
+channel". Changing a channel's Live or Test setting, or the partner it is linked to, needs permission to operate a Space
+the channel is in (Org Owner, Org Admin, Space Admin, Space Operator); others see "You do not have access to change this
+channel."
+
 **Post-send ack nudge — closing the feedback loop:**
 
 After every production send where acknowledgment tracking was NOT enabled, the
@@ -10241,6 +10251,11 @@ CREATE TABLE partner_field_definitions (
 
 > Segments group partners. Audiences group channels and are what a send or reminder targets: see §47.15.
 
+> **What is built today (DEV-162).** A segment is a saved filter over a Space's partners. You open it to see how many
+> partners match right now (the preview reads the saved segment). A segment sends nothing and is not a send target:
+> announcements and reminders go to channels (Everyone, Audiences or Specific channels, §47.15). Sections 29.3 and 29.4
+> describe intended behaviour that is **not built**; they are tracked as backlog #545 and #546.
+
 Segments, like Partners, appear in the sidebar once the first channel is connected, and are
 optional (section 7.0).
 
@@ -10307,6 +10322,8 @@ Segments → [+ New segment]
 
 ### 29.3 Using Segments in Send Targeting
 
+**Status: Not built** (backlog #545; sending to a segment needs its own decision record).
+
 Segments appear alongside tags and partner names in the send targeting picker:
 
 ```
@@ -10327,6 +10344,8 @@ the announcement is created. The operator is warned for time-sensitive campaigns
 where the segment population might change.
 
 ### 29.4 Segment Alerts
+
+**Status: Not built** (backlog #546: the join alert and the worker sweep exist but cannot be turned on from the app).
 
 A segment can be configured to notify an operator when its membership changes:
 
@@ -15230,6 +15249,7 @@ has at least one; a channel can have several. Audiences belong to the organisati
 - **Fixed at approval.** The channels are decided when the announcement is approved and stored as its delivery rows.
   The worker sends to exactly those. A channel added to an audience later does not receive a scheduled send.
 - **Preview** is built only for the platforms of the chosen channels. Nothing chosen: "Choose who this goes to."
+- **A segment is not a send target.** Segments group partners (§29); a send targets channels. Sending to a segment is not built (backlog #545).
 - **Reminders** take audiences or channels. A reminder tied to an announcement only reaches channels that
   received it ("That channel did not receive the first message." or, for an audience, "That audience did not receive the first message.").
 
