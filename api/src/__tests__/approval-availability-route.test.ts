@@ -5,9 +5,10 @@ import { chain } from './helpers/db-chain.js';
 const usersFindFirst = vi.fn();
 const usersFindMany = vi.fn();
 const update = vi.fn();
+const select = vi.fn();
 
 vi.mock('../database.js', () => ({
-  getDb: () => ({ query: { users: { findFirst: usersFindFirst, findMany: usersFindMany } }, update }),
+  getDb: () => ({ query: { users: { findFirst: usersFindFirst, findMany: usersFindMany } }, update, select }),
 }));
 vi.mock('../middleware/org-context.js', () => ({
   orgContext: async (c: { set: (k: string, v: string) => void }, next: () => Promise<void>) => {
@@ -93,7 +94,9 @@ describe('PATCH /api/approval-availability', () => {
 
 describe('GET /api/approval-availability/org-members', () => {
   it('lists the other members', async () => {
-    usersFindMany.mockResolvedValueOnce([{ id: 'user-2', name: 'Sam', email: 's@example.com', orgRole: null }]);
+    select.mockImplementation(
+      () => chain([{ id: 'user-2', name: 'Sam', email: 's@example.com', orgRole: null, sortKey: 'sam' }]).builder,
+    );
     const body = (await (await app.request('/api/approval-availability/org-members')).json()) as { members: unknown[] };
     expect(body.members).toHaveLength(1);
   });
