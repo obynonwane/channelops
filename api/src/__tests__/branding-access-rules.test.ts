@@ -6,7 +6,10 @@ const ctx = { orgRole: null as string | null };
 const orgFindFirst = vi.fn();
 const update = vi.fn();
 
-const fakeDb = () => ({ query: { orgs: { findFirst: orgFindFirst } }, update });
+const fakeDb = () => ({
+  query: { orgs: { findFirst: orgFindFirst }, platformConnections: { findMany: async () => [] } },
+  update,
+});
 vi.mock('../database.js', () => ({ getDb: fakeDb, getOwnerDb: fakeDb }));
 vi.mock('../middleware/org-context.js', () => ({
   orgContext: async (c: { set: (k: string, v: string | null) => void }, next: () => Promise<void>) => {
