@@ -4,7 +4,7 @@ import type { Db } from '../db/index.js';
 import { escapeLike, type PageCursor } from '../lib/paging.js';
 import { channelInUse, healthColumns, withHealth } from './channels.js';
 
-const sortName = sql<string>`lower(${channels.name})`;
+const nameSortKey = () => sql<string>`lower(${channels.name})`;
 
 /** One keyset page of the channels added under one connection, in name order. The total is counted on the first page only. */
 export async function listConnectionChannelsPage(
@@ -17,6 +17,7 @@ export async function listConnectionChannelsPage(
   const q = page.q?.trim();
   if (q) conditions.push(ilike(channels.name, `%${escapeLike(q)}%`));
   const where = and(...conditions);
+  const sortName = nameSortKey();
   const after = page.after ? sql`(${sortName}, ${channels.id}) > (${page.after.v}, ${page.after.id}::uuid)` : undefined;
   const [rows, totals] = await Promise.all([
     db

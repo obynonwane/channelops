@@ -78,6 +78,7 @@ function PickerList({
         <button type="button" className="btn" onClick={() => void list.retry()}>
           Try again
         </button>
+        .
       </p>
     );
   }
