@@ -709,9 +709,9 @@ export const ackEscalationEvents = pgTable(
     configId: uuid('config_id')
       .notNull()
       .references(() => ackEscalationConfigs.id, { onDelete: 'cascade' }),
-    partnerId: uuid('partner_id')
-      .notNull()
-      .references(() => partners.id, { onDelete: 'cascade' }),
+    partnerId: uuid('partner_id').references(() => partners.id, { onDelete: 'cascade' }),
+    channelId: uuid('channel_id').references(() => channels.id, { onDelete: 'set null' }),
+    channelLabel: text('channel_label'),
     escalatedAt: timestamp('escalated_at', { withTimezone: true }).notNull().defaultNow(),
     ticketUrl: text('ticket_url'),
     emailSent: boolean('email_sent').notNull().default(false),
@@ -803,10 +803,9 @@ export const announcementAcks = pgTable(
     announcementId: uuid('announcement_id')
       .notNull()
       .references(() => announcements.id, { onDelete: 'cascade' }),
-    partnerId: uuid('partner_id')
-      .notNull()
-      .references(() => partners.id, { onDelete: 'cascade' }),
+    partnerId: uuid('partner_id').references(() => partners.id, { onDelete: 'cascade' }),
     channelId: uuid('channel_id').references(() => channels.id, { onDelete: 'set null' }),
+    channelLabel: text('channel_label'),
     status: text('status').notNull().default('pending'),
     ackToken: text('ack_token').unique(),
     acknowledgedAt: timestamp('acknowledged_at', { withTimezone: true }),
@@ -818,6 +817,9 @@ export const announcementAcks = pgTable(
   },
   (t) => [
     unique().on(t.announcementId, t.partnerId),
+    uniqueIndex('announcement_acks_channel_uniq')
+      .on(t.announcementId, t.channelId)
+      .where(sql`${t.partnerId} IS NULL`),
     index('ann_acks_ann_idx').on(t.announcementId),
     index('ann_acks_partner_idx').on(t.partnerId),
   ],

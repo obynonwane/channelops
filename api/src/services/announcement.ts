@@ -43,6 +43,20 @@ import { webAppUrl } from '../lib/web-url.js';
 import { emailConfigured, sendEmail } from './mailer.js';
 import { urgentApprovalEmail } from './email-templates.js';
 
+/** One confirmation per partner, and one per channel that has no partner (the channel confirms for itself). */
+export function confirmationRows(
+  announcementId: string,
+  liveChannels: { id: string; name: string; partnerId: string | null }[],
+) {
+  return liveChannels.map((ch) => ({
+    announcementId,
+    partnerId: ch.partnerId,
+    channelId: ch.id,
+    channelLabel: ch.partnerId ? null : ch.name,
+    ackToken: crypto.randomBytes(16).toString('hex'),
+  }));
+}
+
 async function notifyAdminsUrgent(db: Db, orgId: string, announcementId: string, title: string) {
   if (!emailConfigured()) return;
 
@@ -391,15 +405,8 @@ export async function approveAndSend(
 
   // The send reads its partner's token, so the rows must exist before it is queued.
   if (announcement.requestAck) {
-    const rows = liveChannels
-      .filter((ch) => ch.partnerId)
-      .map((ch) => ({
-        announcementId: id,
-        partnerId: ch.partnerId!,
-        channelId: ch.id,
-        ackToken: crypto.randomBytes(16).toString('hex'),
-      }));
-    if (rows.length > 0) await db.insert(announcementAcks).values(rows).onConflictDoNothing(); // one row per partner per announcement
+    const rows = confirmationRows(id, liveChannels);
+    if (rows.length > 0) await db.insert(announcementAcks).values(rows).onConflictDoNothing(); // one row per partner, and one per channel with no partner
   }
 
   const delayMs = isScheduled ? sendAt!.getTime() - now.getTime() : 0;

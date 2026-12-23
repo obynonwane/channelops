@@ -2842,6 +2842,10 @@ export default function NewAnnouncementPage() {
                 <p style={{ fontSize: 11, color: 'var(--color-text-secondary)', marginTop: 6 }}>
                   ChannelOps follows up every 24 h until all targets confirm or the deadline passes.
                 </p>
+                <p style={{ fontSize: 11, color: 'var(--color-text-secondary)', marginTop: 6 }}>
+                  Slack, Telegram and email confirm with a button or link. Other platforms get a link in the message. A
+                  channel with no partner confirms for itself.
+                </p>
               </div>
             )}
           </div>

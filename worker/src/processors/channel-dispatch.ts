@@ -33,6 +33,7 @@ import { sendSlackMessage } from '../senders/slack.js';
 import { sendTelegramMessage } from '../senders/telegram.js';
 import { sentUpdate } from '../lib/send-result.js';
 import { ackTokenFor } from '../lib/ack-token.js';
+import { clipKeepingConfirm, withConfirmLine } from '../lib/confirm-line.js';
 import { sendDiscordMessage } from '../senders/discord.js';
 import { sendWhatsAppMessage } from '../senders/whatsapp.js';
 import { sendTeamsMessage } from '../senders/teams.js';
@@ -335,9 +336,10 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
   const trackedText = announcement.trackLinks
     ? await trackLinks(db, { announcementId, channelId, partnerId: channel.partnerId }, rawPayload.text ?? '')
     : (rawPayload.text ?? '');
+  const ackToken = await ackTokenFor(db, announcement, announcementId, channel.partnerId, channel.id);
   const payload = {
     title: await resolveVariables(rawPayload.title ?? ''),
-    text: await resolveVariables(trackedText),
+    text: withConfirmLine(channel.platform, await resolveVariables(trackedText), ackToken),
     attachmentUrls,
   };
 
@@ -390,9 +392,10 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
     if (channel.platform !== 'whatsapp' && channel.platform !== 'sms') charge = await pay();
 
     if (channel.platform === 'slack') {
-      ({ messageId, note } = await sendSlackMessage(encryptedToken ?? '', channel.externalId, payload, senderBranding));
+      ({ messageId, note } = await sendSlackMessage(encryptedToken ?? '', channel.externalId, payload, senderBranding, {
+        ackToken,
+      }));
     } else if (channel.platform === 'telegram') {
-      const ackToken = await ackTokenFor(db, announcement, announcementId, channel.partnerId);
       const sent = await sendTelegramMessage(encryptedToken ?? '', channel.externalId, payload, senderBranding, {
         ackToken,
       });
@@ -516,8 +519,8 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
           payload.attachmentUrls && payload.attachmentUrls.length > 0
             ? '\n\nAttachments:\n' + payload.attachmentUrls.join('\n')
             : '';
-        const smsBody = (prefix + [payload.title, payload.text].filter(Boolean).join('\n\n') + attachmentText).slice(
-          0,
+        const smsBody = clipKeepingConfirm(
+          prefix + [payload.title, payload.text].filter(Boolean).join('\n\n') + attachmentText,
           1600,
         );
         const isUSNumber = channel.externalId.startsWith('+1');
@@ -546,6 +549,7 @@ export async function processChannelDispatch(data: ChannelDispatchJob): Promise<
         orgId: announcement.orgId,
         branding,
         brandedReach: orgBrandedReach,
+        ackToken,
       }));
     } else if (channel.platform === 'line') {
       ({ messageId } = await sendLineMessage(encryptedToken ?? '', channel.externalId, payload, orgName));

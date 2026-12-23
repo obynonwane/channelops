@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 
-vi.mock('drizzle-orm', () => ({ and: vi.fn(() => ({})), eq: vi.fn(() => ({})) }));
+vi.mock('drizzle-orm', () => ({ and: vi.fn(() => ({})), eq: vi.fn(() => ({})), isNull: vi.fn(() => ({})) }));
 vi.mock('../db/index.js', () => ({ announcementAcks: {}, createDb: vi.fn() }));
 
 import { ackTokenFor } from '../lib/ack-token.js';
@@ -31,5 +31,21 @@ describe('ackTokenFor', () => {
   it('returns null when the partner has no confirmation row', async () => {
     const { db } = dbWith(undefined);
     expect(await ackTokenFor(db, { requestAck: true }, 'ann-1', 'p-1')).toBeNull();
+  });
+});
+
+describe('ackTokenFor, channel with no partner', () => {
+  it('reads the channel own confirmation when there is a channel and no partner', async () => {
+    const findFirst = vi.fn().mockResolvedValue({ ackToken: 'chan-token' });
+    const db = { query: { announcementAcks: { findFirst } } } as unknown as Parameters<typeof ackTokenFor>[0];
+    expect(await ackTokenFor(db, { requestAck: true }, 'a1', null, 'c1')).toBe('chan-token');
+    expect(findFirst).toHaveBeenCalledOnce();
+  });
+
+  it('is null when there is neither a partner nor a channel', async () => {
+    const findFirst = vi.fn();
+    const db = { query: { announcementAcks: { findFirst } } } as unknown as Parameters<typeof ackTokenFor>[0];
+    expect(await ackTokenFor(db, { requestAck: true }, 'a1', null)).toBeNull();
+    expect(findFirst).not.toHaveBeenCalled();
   });
 });

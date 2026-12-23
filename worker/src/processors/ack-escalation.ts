@@ -46,6 +46,17 @@ export async function createLinearTicket(opts: {
   return json?.data?.issueCreate?.issue?.url ?? null;
 }
 
+/** A channel with no partner confirms for itself and is named by its channel. */
+async function withPartnerName(db: ReturnType<typeof createDb>, ack: typeof announcementAcks.$inferSelect) {
+  const partner = ack.partnerId
+    ? await db.query.partners.findFirst({
+        where: eq(partners.id, ack.partnerId),
+        columns: { id: true, name: true },
+      })
+    : null;
+  return { ack, partner, name: partner?.name ?? ack.channelLabel ?? null };
+}
+
 export async function processAckEscalation(): Promise<void> {
   const db = createDb(process.env['DATABASE_URL']!);
   const now = new Date();
@@ -83,19 +94,9 @@ export async function processAckEscalation(): Promise<void> {
       continue;
     }
 
-    // Resolve partner names for unconfirmed acks
-    const unconfirmedPartners = await Promise.all(
-      unconfirmed.map(async (a) => {
-        const partner = await db.query.partners.findFirst({
-          where: eq(partners.id, a.partnerId),
-          columns: { id: true, name: true },
-        });
-        return { ack: a, partner };
-      }),
-    );
+    const unconfirmedPartners = await Promise.all(unconfirmed.map((ack) => withPartnerName(db, ack)));
 
-    // Build partner list for email body
-    const partnerList = unconfirmedPartners.map(({ partner }) => `• ${partner?.name ?? 'Unknown'}`).join('\n');
+    const partnerList = unconfirmedPartners.map(({ name }) => `• ${name ?? 'Unknown'}`).join('\n');
 
     const contacts = config.contacts as Array<{ name: string; email: string }>;
     const subject = config.emailSubject ?? `Escalation: unconfirmed acknowledgments — "${ann.title}"`;
@@ -116,14 +117,14 @@ export async function processAckEscalation(): Promise<void> {
     }
 
     // Record escalation events per non-responding partner
-    for (const { partner } of unconfirmedPartners) {
-      if (!partner) continue;
+    for (const { ack, partner, name } of unconfirmedPartners) {
+      if (!name) continue;
 
       const ticketUrl =
         config.createTicket && config.ticketProvider === 'linear' && config.ticketProject
           ? await createLinearTicket({
               teamId: config.ticketProject,
-              partnerName: partner.name,
+              partnerName: name,
               announcementTitle: ann.title,
               announcementUrl: `${appUrl}/announcements/${ann.id}`,
             })
@@ -133,7 +134,7 @@ export async function processAckEscalation(): Promise<void> {
         .insert(ackEscalationEvents)
         .values({
           configId: config.id,
-          partnerId: partner.id,
+          ...(partner ? { partnerId: partner.id } : { channelId: ack.channelId, channelLabel: ack.channelLabel }),
           ticketUrl,
           emailSent,
         })

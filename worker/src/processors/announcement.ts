@@ -45,6 +45,7 @@ import { failUnsendable } from '../lib/fail-unsendable.js';
 import { sendSlackMessage } from '../senders/slack.js';
 import { sendTelegramMessage } from '../senders/telegram.js';
 import { ackTokenFor } from '../lib/ack-token.js';
+import { withConfirmLine } from '../lib/confirm-line.js';
 import { sendDiscordMessage } from '../senders/discord.js';
 import { sendWhatsAppMessage } from '../senders/whatsapp.js';
 import { sendTeamsMessage } from '../senders/teams.js';
@@ -281,7 +282,8 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
       ? await trackLinks(db, { announcementId, channelId: channel.id, partnerId: channel.partnerId }, rawPayload.text)
       : rawPayload.text;
 
-    const payload = { ...rawPayload, text: trackedText };
+    const ackToken = await ackTokenFor(db, announcement, announcementId, channel.partnerId, channel.id);
+    const payload = { ...rawPayload, text: withConfirmLine(channel.platform, trackedText, ackToken) };
 
     let charge: Charge | null = null;
     const pay = () =>
@@ -302,9 +304,10 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
       if (channel.platform !== 'whatsapp') charge = await pay();
 
       if (channel.platform === 'slack') {
-        ({ messageId, note } = await sendSlackMessage(encryptedToken, channel.externalId, payload, branding));
+        ({ messageId, note } = await sendSlackMessage(encryptedToken, channel.externalId, payload, branding, {
+          ackToken,
+        }));
       } else if (channel.platform === 'telegram') {
-        const ackToken = await ackTokenFor(db, announcement, announcementId, channel.partnerId);
         ({ messageId, note, messageIds } = await sendTelegramMessage(
           encryptedToken,
           channel.externalId,
@@ -400,17 +403,6 @@ export async function processAnnouncement(data: DispatchJob): Promise<void> {
           fromName = connFromName;
         }
 
-        // Look up ack token for this partner (if ack tracking enabled)
-        let ackToken: string | null = null;
-        if (announcement.requestAck && channel.partnerId) {
-          const ackRow = await db.query.announcementAcks.findFirst({
-            where: and(
-              eq(announcementAcks.announcementId, announcementId),
-              eq(announcementAcks.partnerId, channel.partnerId),
-            ),
-          });
-          ackToken = ackRow?.ackToken ?? null;
-        }
         ({ messageId } = await sendEmailMessage(
           fromEmail,
           fromName,

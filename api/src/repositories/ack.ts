@@ -1,5 +1,5 @@
-import { and, eq, ne } from 'drizzle-orm';
-import { announcementAcks, partners } from '../db/index.js';
+import { and, eq, ne, sql } from 'drizzle-orm';
+import { announcementAcks, announcements, partners } from '../db/index.js';
 import type { Db } from '../db/index.js';
 
 /** Cross-organisation: the confirmation link carries only its token, and the token is the credential. */
@@ -26,7 +26,7 @@ export async function listAnnouncementAcks(db: Db, orgId: string, announcementId
     .select({
       id: announcementAcks.id,
       partnerId: announcementAcks.partnerId,
-      partnerName: partners.name,
+      partnerName: sql<string>`coalesce(${partners.name}, ${announcementAcks.channelLabel}, 'A channel')`,
       channelId: announcementAcks.channelId,
       status: announcementAcks.status,
       acknowledgedAt: announcementAcks.acknowledgedAt,
@@ -35,8 +35,9 @@ export async function listAnnouncementAcks(db: Db, orgId: string, announcementId
       createdAt: announcementAcks.createdAt,
     })
     .from(announcementAcks)
-    .innerJoin(partners, eq(announcementAcks.partnerId, partners.id))
-    .where(and(eq(announcementAcks.announcementId, announcementId), eq(partners.orgId, orgId)));
+    .innerJoin(announcements, eq(announcementAcks.announcementId, announcements.id))
+    .leftJoin(partners, eq(announcementAcks.partnerId, partners.id))
+    .where(and(eq(announcementAcks.announcementId, announcementId), eq(announcements.orgId, orgId)));
 }
 
 export async function listPendingAcksWithPartner(db: Db, orgId: string, announcementId: string) {
@@ -44,16 +45,17 @@ export async function listPendingAcksWithPartner(db: Db, orgId: string, announce
     .select({
       partnerId: announcementAcks.partnerId,
       ackToken: announcementAcks.ackToken,
-      partnerName: partners.name,
+      partnerName: sql<string>`coalesce(${partners.name}, ${announcementAcks.channelLabel}, 'A channel')`,
       partnerMeta: partners.meta,
     })
     .from(announcementAcks)
-    .innerJoin(partners, eq(announcementAcks.partnerId, partners.id))
+    .innerJoin(announcements, eq(announcementAcks.announcementId, announcements.id))
+    .leftJoin(partners, eq(announcementAcks.partnerId, partners.id))
     .where(
       and(
         eq(announcementAcks.announcementId, announcementId),
         eq(announcementAcks.status, 'pending'),
-        eq(partners.orgId, orgId),
+        eq(announcements.orgId, orgId),
       ),
     );
 }

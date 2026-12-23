@@ -3811,6 +3811,19 @@ When enabled:
 
 This is a single operation. The operator does not need to create a separate reminder.
 
+**How each platform confirms (as built):**
+
+| Platform | Control | Where the tap or click lands |
+|---|---|---|
+| Slack | A "Confirm" button under the message. Clicking it replaces the button with "Confirmed". | `POST /api/connectors/slack/interactions`, signed with `SLACK_SIGNING_SECRET`. The Slack app's Interactivity Request URL must point at it. A click counts only from a channel that belongs to that confirmation. The emoji poll still counts reactions. |
+| Telegram | A "Confirm" button | Telegram callback, same channel check |
+| Email | A confirm link and a "need more time" link in the email | `GET /ack/<token>`, `GET /ack/extend?token=` on the API |
+| Every other platform | One plain line, `Confirm: <API address>/ack/<token>` | `GET /ack/<token>` |
+
+A channel that has no partner confirms for itself: its confirmation is its own row (`announcement_acks.partner_id` is empty,
+`channel_label` keeps the channel's name) and operators see the channel name where a partner name would be. Confirmation
+analytics by partner count partner confirmations only.
+
 ---
 
 ### 8.7 Attachments and Media
