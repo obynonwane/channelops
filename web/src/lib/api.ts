@@ -805,6 +805,11 @@ export const partners = {
       method: 'PATCH',
       body: JSON.stringify(body),
     }),
+  tags: (spaceId: string) => req<{ tags: { tag: string; count: number }[] }>(`/api/partners/tags?spaceId=${spaceId}`),
+  linkableChannels: (id: string, opts: { q?: string | undefined; cursor?: string | undefined } = {}) =>
+    req<{ channels: { id: string; name: string; platform: string }[]; nextCursor: string | null }>(
+      `/api/partners/${id}/linkable-channels${listQueryString({ q: opts.q, cursor: opts.cursor, limit: 20 })}`,
+    ),
   delete: (id: string) => req(`/api/partners/${id}`, { method: 'DELETE' }),
   remove: (id: string, sendFarewell: boolean) =>
     req<{ ok: boolean; farewellSent: boolean; channelsDeactivated: number }>(`/api/partners/${id}/remove`, {

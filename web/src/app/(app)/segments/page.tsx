@@ -5,6 +5,7 @@ import { segments as api, type Segment, type SegmentRule, type Space } from '../
 import { useSpace } from '../../../contexts/SpaceContext';
 import { PageHeader } from '../../../components/PageHeader';
 import { EmptyState } from '../../../components/EmptyState';
+import { WhatIsThis } from '../../../components/WhatIsThis';
 import { PageContainer } from '../../../components/PageContainer';
 import ShowMore from '../../../components/ShowMore';
 import { usePagedList } from '../../../lib/use-paged-list';
@@ -357,7 +358,6 @@ export default function SegmentsPage() {
       <PageHeader
         title="Segments"
         optional
-        description="A segment is a saved group of partners, for example everyone tagged 'validators'."
         action={
           spaceId ? (
             <button
@@ -377,6 +377,14 @@ export default function SegmentsPage() {
           ) : undefined
         }
       />
+      <WhatIsThis line="A segment is a saved filter over your partners, for example everyone tagged 'validators'.">
+        <p style={{ margin: '0 0 8px' }}>
+          Choose Edit on a segment, then Preview match count, to see how many partners match right now.
+        </p>
+        <p style={{ margin: 0 }}>
+          A segment does not send anything. Announcements go to channels: Everyone, Audiences or Specific channels.
+        </p>
+      </WhatIsThis>
 
       {joinedSpaces.length > 1 && (
         <div style={{ marginBottom: 16 }}>
@@ -434,7 +442,7 @@ export default function SegmentsPage() {
       ) : segmentList.length === 0 && !loadError ? (
         <EmptyState
           icon="◎"
-          message="Create a segment to filter partners by name or tags, then use it to target announcements."
+          message="Create a segment to see which partners match a filter, such as everyone tagged 'validators'."
           action={
             spaceId ? (
               <button

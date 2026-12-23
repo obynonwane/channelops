@@ -14,7 +14,8 @@ import {
   type FieldDefinition,
   type Space,
 } from '../../../../lib/api';
-import PartnerChannels from '../../../../components/PartnerChannels';
+import { PageContainer } from '../../../../components/PageContainer';
+import { PartnerLinks } from '../../../../components/PartnerLinks';
 
 type Tab = 'overview' | 'custom-fields' | 'contacts';
 
@@ -639,7 +640,7 @@ export default function PartnerDetailPage() {
   }
 
   return (
-    <div>
+    <PageContainer>
       {/* Header */}
       <div style={{ marginBottom: 24 }}>
         <button
@@ -708,7 +709,7 @@ export default function PartnerDetailPage() {
         </div>
       )}
 
-      {tab === 'overview' && <PartnerChannels channels={partner.channels} />}
+      {tab === 'overview' && <PartnerLinks partner={partner} onPartner={(fn) => setPartner((p) => (p ? fn(p) : p))} />}
 
       {tab === 'overview' && partner.contactEmail && (
         <div style={{ marginTop: 16, display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -736,6 +737,6 @@ export default function PartnerDetailPage() {
       )}
       {tab === 'custom-fields' && <CustomFieldsTab partnerId={partnerId} spaceId={spaceId} />}
       {tab === 'contacts' && <ContactsTab partnerId={partnerId} />}
-    </div>
+    </PageContainer>
   );
 }
