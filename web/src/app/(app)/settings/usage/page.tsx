@@ -6,7 +6,7 @@ import Link from 'next/link';
 const BASE = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:3001';
 
 type Stats = { announcementsSent: number; channelsConnected: number; activeReminders: number };
-type Team = { members: unknown[] };
+type Team = { members: unknown[]; total?: number };
 
 function fmt(n: number) {
   return n.toLocaleString();
@@ -38,11 +38,11 @@ export default function UsagePage() {
   useEffect(() => {
     Promise.all([
       fetch(`${BASE}/api/stats`, { credentials: 'include' }).then((r) => r.json() as Promise<Stats>),
-      fetch(`${BASE}/api/team`, { credentials: 'include' }).then((r) => r.json() as Promise<Team>),
+      fetch(`${BASE}/api/team?limit=1`, { credentials: 'include' }).then((r) => r.json() as Promise<Team>),
     ])
       .then(([s, t]) => {
         setStats(s);
-        setSeatCount(Array.isArray(t.members) ? t.members.length : 0);
+        setSeatCount(t.total ?? (Array.isArray(t.members) ? t.members.length : 0));
       })
       .catch(() => setError('Failed to load usage data.'))
       .finally(() => setLoading(false));

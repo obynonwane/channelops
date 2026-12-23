@@ -136,7 +136,7 @@ describe('all audiences', () => {
 
   it('stops after 50 pages and says so, rather than returning a partial list', async () => {
     audienceList.mockResolvedValue({ audiences: [], nextCursor: 'again' });
-    await expect(allAudiences()).rejects.toThrow(/more audiences/);
+    await expect(allAudiences()).rejects.toThrow(/more rows/);
     expect(audienceList).toHaveBeenCalledTimes(50);
   });
 });

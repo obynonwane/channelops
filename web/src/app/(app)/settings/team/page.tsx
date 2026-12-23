@@ -3,6 +3,8 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { ResetTwoFactor } from '../../../../components/ResetTwoFactor';
+import ShowMore from '../../../../components/ShowMore';
+import { usePagedList } from '../../../../lib/use-paged-list';
 import { team, spaces, auth, type OrgMember, type PendingInvite, type Space } from '../../../../lib/api';
 
 const SPACE_ROLES = [
@@ -39,8 +41,19 @@ function Badge({ children, accent }: { children: string; accent?: boolean }) {
 type SpaceAssignment = { spaceId: string; role: string };
 
 export default function TeamPage() {
-  const [members, setMembers] = useState<OrgMember[]>([]);
-  const [invites, setInvites] = useState<PendingInvite[]>([]);
+  const membersList = usePagedList<OrgMember>(
+    (cursor) =>
+      team.membersPage({ cursor }).then((r) => ({ items: r.members, nextCursor: r.nextCursor, total: r.total })),
+    'members',
+  );
+  const invitesList = usePagedList<PendingInvite>(
+    (cursor) =>
+      team.invitesPage({ cursor }).then((r) => ({ items: r.invites, nextCursor: r.nextCursor, total: r.total })),
+    'invites',
+  );
+  const { rows: members } = membersList;
+  const { rows: invites } = invitesList;
+  const [everyone, setEveryone] = useState<OrgMember[]>([]);
   const [allSpaces, setAllSpaces] = useState<Space[]>([]);
   const [loading, setLoading] = useState(true);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
@@ -62,16 +75,11 @@ export default function TeamPage() {
   const [transferError, setTransferError] = useState('');
 
   useEffect(() => {
-    Promise.all([team.members(), team.invites(), spaces.list(), auth.session()])
-      .then(([m, i, s, session]) => {
-        setMembers(m.members);
-        setInvites(i.invites);
+    Promise.all([spaces.list(), auth.session(), auth.me()])
+      .then(([s, session, me]) => {
         setAllSpaces(s.spaces);
-        if (session.user) {
-          setCurrentUserId(session.user.id);
-          const me = m.members.find((mb: OrgMember) => mb.id === session.user!.id);
-          setCurrentUserRole(me?.orgRole ?? null);
-        }
+        if (session.user) setCurrentUserId(session.user.id);
+        setCurrentUserRole(me.orgRole);
       })
       .catch(() => {})
       .finally(() => setLoading(false));
@@ -107,8 +115,7 @@ export default function TeamPage() {
       setInviteOrgAdmin(false);
       setSpaceAssignments([]);
       setShowForm(false);
-      const i = await team.invites();
-      setInvites(i.invites);
+      void invitesList.refresh();
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Failed to send invite');
     } finally {
@@ -118,7 +125,7 @@ export default function TeamPage() {
 
   async function handleRevoke(id: string) {
     await team.revokeInvite(id).catch(() => {});
-    setInvites((prev) => prev.filter((i) => i.id !== id));
+    invitesList.removeWhere((i) => i.id === id);
   }
 
   async function handleResend(id: string) {
@@ -133,10 +140,8 @@ export default function TeamPage() {
       await team.transferOwnership(transferTarget);
       setTransferModal(false);
       // Refresh members to reflect new roles
-      const m = await team.members();
-      setMembers(m.members);
-      const me = m.members.find((mb: OrgMember) => mb.id === currentUserId);
-      setCurrentUserRole(me?.orgRole ?? null);
+      void membersList.refresh();
+      setCurrentUserRole((await auth.me()).orgRole);
     } catch (err) {
       setTransferError(err instanceof Error ? err.message : 'Transfer failed. Please try again.');
     } finally {
@@ -334,7 +339,7 @@ export default function TeamPage() {
             Members
           </p>
         </div>
-        {loading ? (
+        {loading || membersList.loading ? (
           <div style={{ padding: 18 }}>
             {[1, 2].map((i) => (
               <div key={i} className="skeleton" style={{ height: 20, marginBottom: 10, borderRadius: 4 }} />
@@ -375,6 +380,18 @@ export default function TeamPage() {
               </div>
             </div>
           ))
+        )}
+        {!loading && !membersList.loading && (
+          <ShowMore
+            shown={members.length}
+            total={membersList.total}
+            hasMore={membersList.hasMore}
+            loading={membersList.loadingMore}
+            failed={membersList.failed}
+            noun="people"
+            onMore={membersList.loadMore}
+            onRetry={membersList.retry}
+          />
         )}
       </div>
 
@@ -444,6 +461,16 @@ export default function TeamPage() {
               </div>
             </div>
           ))}
+          <ShowMore
+            shown={invites.length}
+            total={invitesList.total}
+            hasMore={invitesList.hasMore}
+            loading={invitesList.loadingMore}
+            failed={invitesList.failed}
+            noun="invites"
+            onMore={invitesList.loadMore}
+            onRetry={invitesList.retry}
+          />
         </div>
       )}
 
@@ -457,6 +484,7 @@ export default function TeamPage() {
           <button
             onClick={() => {
               setTransferModal(true);
+              void team.members().then((r) => setEveryone(r.members));
               setTransferTarget('');
               setTransferError('');
             }}
@@ -530,7 +558,7 @@ export default function TeamPage() {
               }}
             >
               <option value="">Select an admin…</option>
-              {members
+              {everyone
                 .filter((m) => m.orgRole === 'org_admin' && m.id !== currentUserId)
                 .map((m) => (
                   <option key={m.id} value={m.id}>
@@ -539,7 +567,7 @@ export default function TeamPage() {
                 ))}
             </select>
             {transferError && <p style={{ fontSize: 13, color: '#DC2626', margin: '0 0 12px' }}>{transferError}</p>}
-            {members.filter((m) => m.orgRole === 'org_admin' && m.id !== currentUserId).length === 0 && (
+            {everyone.filter((m) => m.orgRole === 'org_admin' && m.id !== currentUserId).length === 0 && (
               <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: '0 0 16px' }}>
                 No org admins to transfer to. Invite someone as an admin first.
               </p>

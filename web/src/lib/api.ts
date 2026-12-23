@@ -1,4 +1,5 @@
 import type { ViberDisconnect } from './disconnect-notice';
+import { ALL_PAGE_SIZE, readAllPages } from './read-all-pages';
 
 /**
  * Typed API client for the ChannelOps API.
@@ -811,8 +812,21 @@ export type SpaceMember = {
   email: string;
 };
 
+export type SpaceCandidate = { id: string; name: string; email: string };
+
 export const spaces = {
-  list: () => req<{ spaces: Space[]; activeSpaceCount?: number }>('/api/spaces'),
+  listPage: (opts: PageOptions = {}) =>
+    req<{ spaces: Space[]; activeSpaceCount?: number; nextCursor: string | null; total?: number }>(
+      `/api/spaces${listQueryString(opts)}`,
+    ),
+  list: () =>
+    readAllPages(
+      (cursor) => spaces.listPage({ limit: ALL_PAGE_SIZE, cursor }),
+      (page) => page.spaces,
+    ).then(({ items, first }) => ({
+      spaces: items,
+      ...(first.activeSpaceCount !== undefined && { activeSpaceCount: first.activeSpaceCount }),
+    })),
   get: (id: string) => req<{ space: Space }>(`/api/spaces/${id}`),
   create: (body: { name: string; description?: string }) =>
     req<{ space: Space }>('/api/spaces', {
@@ -848,7 +862,15 @@ export const spaces = {
       method: 'PATCH',
       body: JSON.stringify(body),
     }),
-  directory: () => req<{ spaces: DirectorySpace[] }>('/api/spaces/directory'),
+  directoryPage: (opts: PageOptions = {}) =>
+    req<{ spaces: DirectorySpace[]; nextCursor: string | null; total?: number }>(
+      `/api/spaces/directory${listQueryString(opts)}`,
+    ),
+  directory: () =>
+    readAllPages(
+      (cursor) => spaces.directoryPage({ limit: ALL_PAGE_SIZE, cursor }),
+      (page) => page.spaces,
+    ).then(({ items }) => ({ spaces: items })),
   people: (id: string) => req<{ people: SpacePerson[] }>(`/api/spaces/${id}/people`),
   askToJoin: (id: string) =>
     req<{ request: JoinRequestSummary }>(`/api/spaces/${id}/join-requests`, { method: 'POST' }),
@@ -862,9 +884,24 @@ export const spaces = {
     }),
   join: (id: string) => req<{ ok: boolean }>(`/api/spaces/${id}/join`, { method: 'POST' }),
   leave: (id: string) => req<{ ok: boolean }>(`/api/spaces/${id}/leave`, { method: 'POST' }),
-  members: (id: string) => req<{ members: SpaceMember[] }>(`/api/spaces/${id}/members`),
+  membersPage: (id: string, opts: PageOptions = {}) =>
+    req<{ members: SpaceMember[]; nextCursor: string | null; total?: number }>(
+      `/api/spaces/${id}/members${listQueryString(opts)}`,
+    ),
+  members: (id: string) =>
+    readAllPages(
+      (cursor) => spaces.membersPage(id, { limit: ALL_PAGE_SIZE, cursor }),
+      (page) => page.members,
+    ).then(({ items }) => ({ members: items })),
+  memberCandidatesPage: (id: string, opts: PageOptions = {}) =>
+    req<{ users: SpaceCandidate[]; nextCursor: string | null; total?: number }>(
+      `/api/spaces/${id}/member-candidates${listQueryString(opts)}`,
+    ),
   memberCandidates: (id: string) =>
-    req<{ users: { id: string; name: string; email: string }[] }>(`/api/spaces/${id}/member-candidates`),
+    readAllPages(
+      (cursor) => spaces.memberCandidatesPage(id, { limit: ALL_PAGE_SIZE, cursor }),
+      (page) => page.users,
+    ).then(({ items }) => ({ users: items })),
   addMember: (id: string, body: { userId: string; role: SpaceRole }) =>
     req<unknown>(`/api/spaces/${id}/members`, { method: 'POST', body: JSON.stringify(body) }),
   setMemberRole: (id: string, userId: string, role: SpaceRole) =>
@@ -962,9 +999,25 @@ export const team = {
   resetTwoFactor: (userId: string) =>
     req<{ ok: boolean }>(`/api/team/members/${userId}/two-factor/reset`, { method: 'POST' }),
 
-  members: () => req<{ members: OrgMember[] }>('/api/team'),
+  membersPage: (opts: PageOptions = {}) =>
+    req<{ members: OrgMember[]; nextCursor: string | null; total?: number }>(`/api/team${listQueryString(opts)}`),
 
-  invites: () => req<{ invites: PendingInvite[] }>('/api/team/invites'),
+  members: () =>
+    readAllPages(
+      (cursor) => team.membersPage({ limit: ALL_PAGE_SIZE, cursor }),
+      (page) => page.members,
+    ).then(({ items }) => ({ members: items })),
+
+  invitesPage: (opts: PageOptions = {}) =>
+    req<{ invites: PendingInvite[]; nextCursor: string | null; total?: number }>(
+      `/api/team/invites${listQueryString(opts)}`,
+    ),
+
+  invites: () =>
+    readAllPages(
+      (cursor) => team.invitesPage({ limit: ALL_PAGE_SIZE, cursor }),
+      (page) => page.invites,
+    ).then(({ items }) => ({ invites: items })),
 
   invite: (body: { email: string; orgRole?: 'org_admin' | null; spaces: Array<{ spaceId: string; role: string }> }) =>
     req<{ invite: PendingInvite }>('/api/team/invite', {
@@ -1578,7 +1631,14 @@ export const approvalAvailability = {
   get: () => req<ApprovalAvailability>('/api/approval-availability'),
   update: (body: { unavailableUntil?: string | null; backupUserId?: string | null }) =>
     req<{ ok: boolean }>('/api/approval-availability', { method: 'PATCH', body: JSON.stringify(body) }),
-  orgMembers: () => req<{ members: OrgMember[] }>('/api/approval-availability/org-members'),
+  orgMembers: () =>
+    readAllPages(
+      (cursor) =>
+        req<{ members: OrgMember[]; nextCursor: string | null }>(
+          `/api/approval-availability/org-members${listQueryString({ limit: ALL_PAGE_SIZE, cursor })}`,
+        ),
+      (page) => page.members,
+    ).then(({ items }) => ({ members: items })),
 };
 
 // ─── Ask AI ───────────────────────────────────────────────────────────────
