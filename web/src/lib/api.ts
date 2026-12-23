@@ -257,9 +257,12 @@ export const announcements = {
     }),
 
   checkMessage: (id: string) =>
-    req<{ suggestions?: { type: string; field: string; message: string }[] }>(`/api/ai/announcements/${id}/review`, {
-      method: 'POST',
-    }),
+    req<{ suggestions?: { type: string; field: string; message: string }[]; checked?: boolean }>(
+      `/api/ai/announcements/${id}/review`,
+      {
+        method: 'POST',
+      },
+    ),
 
   suggestedSendTime: (id: string) =>
     req<{ recommendedLabel?: string; confidence?: string; note?: string }>(

@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { announcements, type Variant } from '../lib/api';
 
 type Choice = 'mine' | 'improved';
-type Versions = { mine: Record<string, string>; improved: Record<string, string>; using: Record<string, Choice> };
 
 const card = {
   background: 'var(--color-surface)',
@@ -21,6 +20,7 @@ type Props = {
   platform: string;
   platformLabel: string;
   variants: Variant[];
+  original: Record<string, string>;
   onUse: (platform: string, text: string) => void;
 };
 
@@ -29,12 +29,14 @@ function Compare({
   mine,
   improved,
   using,
+  busy,
   choose,
 }: {
   platformLabel: string;
   mine: string;
   improved: string;
   using: Choice;
+  busy: boolean;
   choose: (choice: Choice) => void;
 }) {
   return (
@@ -47,7 +49,7 @@ function Compare({
           <pre style={{ ...text, fontFamily: 'var(--font-mono, monospace)' }}>{which === 'mine' ? mine : improved}</pre>
           <button
             onClick={() => choose(which)}
-            disabled={using === which}
+            disabled={busy || using === which}
             className={using === which ? 'btn btn-secondary' : 'btn btn-primary'}
             style={{ fontSize: 13 }}
           >
@@ -60,17 +62,20 @@ function Compare({
 }
 
 function Outcome({
-  platform,
   platformLabel,
-  versions,
+  mine,
+  improved,
+  current,
+  busy,
   choose,
 }: {
-  platform: string;
   platformLabel: string;
-  versions: Versions;
+  mine: string;
+  improved: string | undefined;
+  current: string;
+  busy: boolean;
   choose: (choice: Choice) => void;
 }) {
-  const improved = versions.improved[platform];
   if (improved === undefined) {
     return (
       <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: '10px 0 0' }}>
@@ -81,25 +86,24 @@ function Outcome({
   return (
     <Compare
       platformLabel={platformLabel}
-      mine={versions.mine[platform] ?? ''}
+      mine={mine}
       improved={improved}
-      using={versions.using[platform] ?? 'mine'}
+      using={current === improved ? 'improved' : 'mine'}
+      busy={busy}
       choose={choose}
     />
   );
 }
 
-export function ImprovePanel({ announcementId, platform, platformLabel, variants, onUse }: Props) {
-  const [versions, setVersions] = useState<Versions | null>(null);
+export function ImprovePanel({ announcementId, platform, platformLabel, variants, original, onUse }: Props) {
+  const [improved, setImproved] = useState<Record<string, string> | null>(null);
   const [state, setState] = useState({ busy: false, error: '' });
 
   async function improve() {
     setState({ busy: true, error: '' });
     try {
       const { platforms } = await announcements.improve(announcementId);
-      const improved = Object.fromEntries(platforms.map((p) => [p.platform, p.text]));
-      const mine = Object.fromEntries(variants.map((v) => [v.platform, v.payload.text]));
-      setVersions({ mine, improved, using: {} });
+      setImproved(Object.fromEntries(platforms.map((p) => [p.platform, p.text])));
       setState({ busy: false, error: '' });
     } catch (err) {
       setState({ busy: false, error: err instanceof Error ? err.message : 'We could not improve the message.' });
@@ -107,14 +111,12 @@ export function ImprovePanel({ announcementId, platform, platformLabel, variants
   }
 
   async function choose(choice: Choice) {
-    if (!versions) return;
-    const chosen = versions[choice][platform];
+    const chosen = choice === 'mine' ? original[platform] : improved?.[platform];
     if (chosen === undefined) return;
     setState({ busy: true, error: '' });
     try {
       await announcements.setPreviewText(announcementId, platform, chosen);
       onUse(platform, chosen);
-      setVersions({ ...versions, using: { ...versions.using, [platform]: choice } });
       setState({ busy: false, error: '' });
     } catch (err) {
       setState({ busy: false, error: err instanceof Error ? err.message : 'We could not save your choice.' });
@@ -134,12 +136,19 @@ export function ImprovePanel({ announcementId, platform, platformLabel, variants
           className="btn btn-secondary"
           style={{ fontSize: 13 }}
         >
-          {state.busy && !versions ? 'Improving…' : 'Improve ✦'}
+          {state.busy && !improved ? 'Improving…' : 'Improve ✦'}
         </button>
       </div>
       {state.error && <p style={{ fontSize: 13, color: 'var(--color-error)', margin: '10px 0 0' }}>{state.error}</p>}
-      {versions && (
-        <Outcome platform={platform} platformLabel={platformLabel} versions={versions} choose={(c) => void choose(c)} />
+      {improved && (
+        <Outcome
+          platformLabel={platformLabel}
+          mine={original[platform] ?? ''}
+          improved={improved[platform]}
+          current={variants.find((v) => v.platform === platform)?.payload.text ?? ''}
+          busy={state.busy}
+          choose={(c) => void choose(c)}
+        />
       )}
     </div>
   );

@@ -114,6 +114,7 @@ export default function NewAnnouncementPage() {
   const lastSavedSourceRef = useRef('');
   const [isOrgAdmin, setIsOrgAdmin] = useState(false);
   const [distributeToAllSpaces, setDistributeToAllSpaces] = useState(false);
+  const [originalTexts, setOriginalTexts] = useState<Record<string, string>>({});
   const [previewPlatform, setPreviewPlatform] = useState<string>('slack');
   const [connectedPlatforms, setConnectedPlatforms] = useState<string[]>([]);
   const [channelsLoading, setChannelsLoading] = useState(false);
@@ -295,6 +296,7 @@ export default function NewAnnouncementPage() {
       setRecipients(await announcements.recipients(savedId));
       const { variants: v } = await announcements.variants(savedId);
       setVariants(v);
+      setOriginalTexts(Object.fromEntries(v.map((p) => [p.platform, p.payload.text])));
       if (v.length > 0 && v[0]) setActiveVariant(v[0].platform);
       setStage('preview');
     } catch (err) {
@@ -1526,6 +1528,7 @@ export default function NewAnnouncementPage() {
               platform={activeVariant}
               platformLabel={PLATFORM_LABELS[activeVariant] ?? activeVariant}
               variants={variants}
+              original={originalTexts}
               onUse={(platform, text) =>
                 setVariants((all) =>
                   all.map((v) => (v.platform === platform ? { ...v, payload: { ...v.payload, text } } : v)),
