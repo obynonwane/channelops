@@ -94,7 +94,7 @@ describe('partners CSV', () => {
       orgId: 'org-1',
       spaceId: 's-1',
       name: 'Acme',
-      meta: { email: 'a@acme.com', phone: '+1415', tags: ['west', 'enterprise'] },
+      meta: { contactEmail: 'a@acme.com', phone: '+1415', tags: ['west', 'enterprise'] },
     });
     expect(inserts[1]?.values).toMatchObject({ name: 'Beta', meta: {} });
   });
